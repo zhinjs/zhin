@@ -50,7 +50,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
     let principal: ConsolePrincipal | undefined;
     let message: Record<string, unknown> = {};
     let decision: ConsoleRpcDecision | undefined;
-    const audit = (outcome: 'ok' | 'denied' | 'error') => {
+    const audit = (outcome: 'ok' | 'denied' | 'error', body?: Record<string, unknown>) => {
       if (!decision) return;
       if (outcome !== 'denied' && !(decision.allowed && decision.write)) return;
       try {
@@ -59,13 +59,13 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
           action: `rpc:${String(message.type ?? '')}`.slice(0, 256),
           ...(decision.allowed && rpcAuditTarget(decision.rule) ? { target: rpcAuditTarget(decision.rule)! } : {}),
           outcome,
-          detail: rpcAuditDetail(message),
+          detail: rpcAuditDetail(message, body),
           ...(context.remoteAddress ? { ip: context.remoteAddress } : {}),
         });
       } catch { /* audit never breaks a request */ }
     };
     const reply = (status: number, body: Record<string, unknown>, headers?: HeadersInit) => {
-      if (decision?.allowed && decision.write) audit(status < 400 && body.success !== false ? 'ok' : 'error');
+      if (decision?.allowed && decision.write) audit(status < 400 && body.success !== false ? 'ok' : 'error', body);
       return jsonResponse(status, body, headers);
     };
     const noStore = { 'cache-control': 'no-store' };
