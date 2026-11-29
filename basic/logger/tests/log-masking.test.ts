@@ -15,7 +15,9 @@ describe('maskLogSecrets', () => {
     ['token = "abc 123"', 'token = "[redacted]"'],
     ["password: 'hunter2'", "password: '[redacted]'"],
     ['--token=abc123 --verbose', '--token=[redacted] --verbose'],
-    ['BOT_TOKEN=abc123; next', 'BOT_TOKEN=[redacted]; next'],
+    // Alone on its line, the value runs to the line end (`;` is not a stop outside a URL query).
+    ['BOT_TOKEN=abc123; next', 'BOT_TOKEN=[redacted]'],
+    ['log BOT_TOKEN=abc123; next', 'log BOT_TOKEN=[redacted] next'],
   ])('masks key/value form %s', (input, expected) => {
     expect(maskLogSecrets(input)).toBe(expected)
   })
@@ -143,5 +145,213 @@ describe('transports use the shared masking rules', () => {
       console.log = original
     }
     expect(written).toEqual(['login {"token":"[redacted]"} monkey: banana42', 'token=abc'])
+  })
+})
+
+// #1250 b117 review: the log masker covers the same key-independent shapes as redactSecretText,
+// reads whole values, leaves prose alone and is idempotent.
+const SHAPE_CASES: ReadonlyArray<readonly [string, string]> = [
+  ['connect https://user:pass@host/x', 'connect https://user:[redacted]@host/x'],
+  ['dsn postgres://admin:S3cr3t@db:5432/app ok', 'dsn postgres://admin:[redacted]@db:5432/app ok'],
+  ['cache redis://:s3cret@localhost:6379', 'cache redis://:[redacted]@localhost:6379'],
+  ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl done', 'jwt [redacted] done'],
+  ['use sk-ant-abcdefghijklmn now', 'use [redacted] now'],
+  ['gh ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'gh [redacted]'],
+  ['aws AKIAABCDEFGHIJKLMNOP id', 'aws [redacted] id'],
+  ['google AIzaSyA-abcdefghijklmnopqrstuvwxyz012345 key', 'google [redacted] key'],
+  ['GET https://api.telegram.org/bot123456:ABCdefGHIjklMNOpqrSTUvwx/getMe', 'GET https://api.telegram.org/bot123456:[redacted]/getMe'],
+  ['//registry.npmjs.org/:_authToken=npm_abc', '//registry.npmjs.org/:_authToken=[redacted]'],
+  ['cert -----BEGIN PRIVATE KEY-----MIIEvQIBADANBg-----END PRIVATE KEY----- ok', 'cert -----BEGIN PRIVATE KEY----- [redacted] -----END PRIVATE KEY----- ok'],
+  ['-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA\nabcdef\n-----END RSA PRIVATE KEY-----', '-----BEGIN RSA PRIVATE KEY----- [redacted] -----END RSA PRIVATE KEY-----'],
+  ['cut -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg', 'cut [redacted]'],
+  ['privateKey: -----BEGIN PRIVATE KEY-----MIIE', 'privateKey: [redacted]'],
+]
+
+const VALUE_CASES: ReadonlyArray<readonly [string, string]> = [
+  // M2: plain `k=v` stops only at whitespace, quotes, `, } ]`.
+  ['x password=p@ss#word y', 'x password=[redacted] y'],
+  ['x password=a&b y', 'x password=[redacted] y'],
+  ['x password=p;w y', 'x password=[redacted] y'],
+  ['x secret=a|b y', 'x secret=[redacted] y'],
+  ["x password=it's y", 'x password=[redacted] y'],
+  ['x token=(abc) y', 'x token=[redacted] y'],
+  ['x token=<abc> y', 'x token=[redacted] y'],
+  ['x token=abc,next=1', 'x token=[redacted],next=1'],
+  ['{"msg":"token=abc"}', '{"msg":"token=[redacted]"}'],
+  // URL queries still stop at `& # ;`.
+  ['https://h/cb?token=abc&page=2#top', 'https://h/cb?token=[redacted]&page=2#top'],
+  ['https://h/cb?token=abc;v=1', 'https://h/cb?token=[redacted];v=1'],
+  // A pair alone on its line: the value runs to the line end (YAML, .env, prose config dumps).
+  ['  db_password: my secret pass', '  db_password: [redacted]'],
+  ['APP_SECRET = abc def', 'APP_SECRET = [redacted]'],
+  ['export APP_SECRET=abc def', 'export APP_SECRET=[redacted]'],
+  ['- password: p@ss#1', '- password: [redacted]'],
+  ['password: hunter 2\nuser: bob', 'password: [redacted]\nuser: bob'],
+  ['token: abc, user: bob', 'token: [redacted], user: bob'],
+  ['token=abc user=bob', 'token=[redacted] user=bob'],
+  // Full-width colon and Chinese key words.
+  ['密码：hunter2', '密码：[redacted]'],
+  ['登录 数据库密码: abc123 完成', '登录 数据库密码: [redacted] 完成'],
+  ['令牌=abc123', '令牌=[redacted]'],
+  ['x 私钥：abc y', 'x 私钥：[redacted] y'],
+  ['x 验证码: 123456 y', 'x 验证码: [redacted] y'],
+  ['x token：abc123 y', 'x token：[redacted] y'],
+  // Object / array values are replaced whole.
+  ['"credentials": {"user":"a","pass":"b"}', '"credentials": [redacted]'],
+  ['{"auth":{"token":"x","nested":[1,{"a":"}"}]}}', '{"auth":[redacted]}'],
+  ['x "password": ["a","b"] y', 'x "password": [redacted] y'],
+  ["{ privateKey: { d: 'x' }, id: 1 }", '{ privateKey: [redacted], id: 1 }'],
+  ['x pass: abc y', 'x pass: [redacted] y'],
+  ['x passwd=abc y', 'x passwd=[redacted] y'],
+  ['x private_key=abc y', 'x private_key=[redacted] y'],
+]
+
+const BEARER_CASES: ReadonlyArray<readonly [string, string]> = [
+  ['got Bearer abc123def456 done', 'got Bearer [redacted] done'],
+  ['got Bearer abcdefghijklmnopqrst', 'got Bearer [redacted]'],
+  ['header "Bearer abc.def.ghi"', 'header "Bearer [redacted]"'],
+  ['got Bearer Zm9vYmFyYmF6==', 'got Bearer [redacted]'],
+]
+
+const LEFT_ALONE: readonly string[] = [
+  // M3: a bare Bearer never swallows the next key or a plain word.
+  'expires_in=3600 token_type=Bearer refresh_after=60',
+  'scheme=Bearer realm=api',
+  'Use Bearer authentication',
+  'WWW-Authenticate: Bearer realm="api"',
+  'token_type: bearer',
+  'max_tokens: 4096, input_tokens: 12',
+  'publicKey: pk-public, secretName: bot-secret, cookie_name: sid',
+  'secret_file: /run/secrets/bot, password_hash_type: bcrypt',
+  'ts=2026-11-05T09:08:07Z path=/srv/app/token:12 id=123',
+  'at Object.token (/srv/app/token.js:1:2)',
+  'tokenizer: cl100k, bypass: on, compass: north',
+  '密码错误：请重试',
+  'npm_config_cache=/tmp/npm',
+  'auth: {',
+  'password: ********',
+]
+
+describe('maskLogSecrets — one rule set with redactSecretText', () => {
+  it.each(SHAPE_CASES)('masks key-independent shape %j', (input, expected) => {
+    expect(maskLogSecrets(input)).toBe(expected)
+  })
+
+  it('masks every shape redactSecretText masks', async () => {
+    const { redactSecretText } = await import('../src/secret-text.js')
+    for (const [input] of SHAPE_CASES) {
+      expect(maskLogSecrets(input), input).toBe(redactSecretText(input))
+    }
+  })
+})
+
+describe('maskLogSecrets — whole values', () => {
+  it.each(VALUE_CASES)('masks %j', (input, expected) => {
+    expect(maskLogSecrets(input)).toBe(expected)
+  })
+
+  it.each(BEARER_CASES)('masks bare bearer credential %j', (input, expected) => {
+    expect(maskLogSecrets(input)).toBe(expected)
+  })
+
+  it('keeps the key after a bare Bearer', () => {
+    expect(maskLogSecrets('expires_in=3600 token_type=Bearer access_token=xyz refresh_token=rrr'))
+      .toBe('expires_in=3600 token_type=Bearer access_token=[redacted] refresh_token=[redacted]')
+  })
+
+  it.each(LEFT_ALONE)('leaves %j alone', (input) => {
+    expect(maskLogSecrets(input)).toBe(input)
+  })
+
+  it('classifies new key names', () => {
+    for (const name of ['pass', 'passwd', 'credentials', 'private_key', 'privateKey', 'cookies', '_authToken', '密码', '数据库密码', '口令', '令牌', '密钥', '秘钥', '私钥', '验证码']) {
+      expect(isSensitiveLogKey(name), name).toBe(true)
+    }
+    for (const name of ['token_type', 'max_tokens', 'publicKey', 'secretName', 'cookie_name', 'bypass', 'compass', 'passStatus', '密码错误', '用户名']) {
+      expect(isSensitiveLogKey(name), name).toBe(false)
+    }
+  })
+})
+
+describe('maskLogSecrets — long values (M5)', () => {
+  it('masks a bare value longer than 4096 characters to its end', () => {
+    const masked = maskLogSecrets(`x token=${'v'.repeat(6_000)}TAIL next`)
+    expect(masked).toBe('x token=[redacted] next')
+  })
+
+  it('masks a quoted value longer than 4096 characters to its closing quote', () => {
+    expect(maskLogSecrets(`x token="${'v '.repeat(3_000)}TAIL" user=1`)).toBe('x token="[redacted]" user=1')
+    expect(maskLogSecrets(`x token="${'v'.repeat(6_000)}TAIL" user=1`)).toBe('x token="[redacted]" user=1')
+  })
+
+  it('masks an unterminated quoted value to the end of the line', () => {
+    expect(maskLogSecrets(`x token="${'v '.repeat(3_000)}TAIL\nnext line`)).toBe('x token="[redacted]\nnext line')
+    expect(maskLogSecrets("x password='unterminated user=x")).toBe("x password='[redacted]")
+  })
+
+  it('masks an unclosed or oversized structure to the end of the line', () => {
+    expect(maskLogSecrets(`x token: {"a":"${'v'.repeat(5_000)}TAIL"} after`)).toBe('x token: [redacted]')
+    expect(maskLogSecrets('x token: {"a":"b", more TAIL')).toBe('x token: [redacted]')
+  })
+
+  it('masks a long cookie header to the end of the line', () => {
+    expect(maskLogSecrets(`Cookie: ${'a=1; '.repeat(1_000)}LAST=z`)).toBe('Cookie: [redacted]')
+  })
+
+  it('never splits a surrogate pair', () => {
+    const masked = maskLogSecrets(`x token=a${'😀'.repeat(3_000)} next`)
+    expect(masked).toBe('x token=[redacted] next')
+    expect(maskLogSecrets(`x note=${'😀'.repeat(3_000)}`)).toBe(`x note=${'😀'.repeat(3_000)}`)
+  })
+})
+
+describe('maskLogSecrets — idempotence (M4)', () => {
+  const samples = [
+    ...SHAPE_CASES.map(([input]) => input),
+    ...VALUE_CASES.map(([input]) => input),
+    ...BEARER_CASES.map(([input]) => input),
+    ...LEFT_ALONE,
+    'token=abc123', 'token: abc123', 'token = "abc 123"', "password: 'hunter2'", '--token=abc123 --verbose',
+    'Authorization: Bearer abc.def.ghi', 'authorization: basic Zm9vOmJhcg==', 'Authorization: Token abcdef',
+    'Authorization: raw-credential', '{"Authorization":"Bearer abc.def"}', 'Proxy-Authorization: Basic Zm9vOmJhcg== x=1',
+    'X-Api-Key: k-123', 'x Authorization: Bearer abc next', 'Authorization: Bearer [redacted]', 'Authorization: [redacted]',
+    'token: [redacted] next', 'token=[redacted]x', '{\\"token\\":\\"abc\\",\\"user\\":\\"u\\"}', '{"token":"a\\"b","x":1}',
+    'Cookie: SESSDATA=abc; bili_jct=def', '\x1b[36mtoken\x1b[39m=\x1b[33mabc123\x1b[39m done', 'token=\x1b[33mabc\x1b[39m',
+    'GET https://api.example.com/v1?access_token=at-1&page=2', 'url=https://h/?secret=s-1&ts=1', 'token: `abc`',
+    "x password='unterminated user=x", `x token="${'v '.repeat(3_000)}TAIL`, `Cookie: ${'a=1; '.repeat(100)}`,
+    'monkey: banana42', 'token: null, password: false',
+  ]
+
+  it('masking twice equals masking once for every sample', () => {
+    for (const sample of samples) {
+      const once = maskLogSecrets(sample)
+      expect(maskLogSecrets(once), sample).toBe(once)
+    }
+  })
+
+  it('does not grow an already-masked Authorization header', () => {
+    expect(maskLogSecrets('Authorization: Bearer [redacted]')).toBe('Authorization: Bearer [redacted]')
+    expect(maskLogSecrets('x Authorization: Bearer [redacted] y')).toBe('x Authorization: Bearer [redacted] y')
+  })
+})
+
+describe('maskLogSecrets — adversarial input stays linear', () => {
+  it('handles shape and value floods quickly', () => {
+    const size = 64 * 1024
+    const inputs = [
+      'a.'.repeat(size / 2), 'a-'.repeat(size / 2), 'sk-'.repeat(size / 3), 'a://b:'.repeat(size / 6),
+      'eyJabcdefghij' + '.a'.repeat(size / 2), '-----BEGIN A-----'.repeat(size / 17),
+      Array.from({ length: size / 22 }, (_, index) => `-----BEGIN A${index}-----`).join(''),
+      '-----END A-----'.repeat(size / 15), 'token: ' + '['.repeat(size), 'token: {a} '.repeat(size / 11),
+      'token: ' + ',a'.repeat(size / 2), 'token: ' + ' a'.repeat(size / 2), 'token: x\n'.repeat(size / 9),
+      '密码：'.repeat(size / 3), 'Bearer ' + 'a'.repeat(size) + '[', 'bearer a1 '.repeat(size / 10),
+      "token='x ".repeat(size / 9), 'token="x '.repeat(size / 9), 'token=\\"x '.repeat(size / 10),
+      "password=it's".repeat(size / 13), '_'.repeat(size) + '=',
+    ]
+    for (const input of inputs) {
+      const started = performance.now()
+      maskLogSecrets(input)
+      expect(performance.now() - started, input.slice(0, 20)).toBeLessThan(500)
+    }
   })
 })

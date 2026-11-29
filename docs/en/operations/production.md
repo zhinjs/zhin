@@ -247,11 +247,14 @@ The gateway masks every instance stdout / stderr line as it captures it, before 
 - `token=…`, `token: …`, `--token=…`, `BOT_TOKEN="…"`;
 - JSON / object keys: `{"token":"…"}`, `{"appSecret":"…"}`, `{"apiKey":"…"}`, `{"access_token":"…"}`, and escaped `{\"token\":\"…\"}`;
 - `Authorization: Bearer|Basic|Token …` (the scheme is kept, only the credential is hidden), `X-Api-Key: …`, a bare `Bearer …`, and a whole `Cookie: …` header;
-- URL query parameters: `?access_token=…`, `&key=…`, `&secret=…`, `&sign=…`, `&signature=…`.
+- URL query parameters: `?access_token=…`, `&key=…`, `&secret=…`, `&sign=…`, `&signature=…`;
+- a key/value pair alone on its line (YAML, `.env`, `APP_SECRET = abc def`): the value runs to the end of the line; an object or array value is replaced whole;
+- Chinese key names (`密码`, `口令`, `令牌`, `密钥`, `秘钥`, `私钥`, `验证码`) and the full-width colon `：`;
+- the key-independent shapes `redactSecretText()` masks: URL userinfo passwords (`postgres://admin:…@db`), JWTs, `sk-…` / `ghp_…` / `AKIA…` / `AIza…`, PEM blocks (body included) and Telegram `/bot<id>:<token>` paths.
 
 `key` is masked only as a whole key name (`key=…`) or in compounds such as `apiKey` / `api_key` / `appKey` / `secret_key`; text such as `monkey: banana42`, `cacheKey` or `max_tokens` is left alone. Masked values become `[redacted]`. The rules come from `maskLogSecrets()` in `@zhin.js/logger`; transports with `maskSensitive` enabled (such as `FileTransport`) use the same rules, and `ConsoleTransport` still does not mask by default.
 
-Masking is a safety net: it matches common forms and cannot recognize a secret in an arbitrary format (for example a bare string without a key name), and log paths outside the gateway (`--standalone`, an external collector reading the process output directly) do not pass through it. Plugins still **must not** write secrets, tokens or user credentials to logs.
+Masking is a safety net: it matches common forms and cannot recognize a secret in an arbitrary format (for example a bare string without a key name), and log paths outside the gateway (`--standalone`, an external collector reading the process output directly) do not pass through it. Plugins still **must not** write secrets, tokens or user credentials to logs. The deprecated `runSupervisedInstance` foreground inherit mode (the instance writes straight to the terminal), `--standalone` mode, and any `instance.log.*` written before the upgrade are not masked.
 
 ## 7. Release and rollback
 

@@ -7,12 +7,23 @@
  * the ring buffer, the log file, live subscribers (foreground echo, Console) or failure log tails, so
  * a plugin that logs a token by mistake does not expose it to `status.view` Console users or the
  * file on disk (#1250). Plugins still must not log secrets: masking is a safety net, not a contract.
+ *
+ * Two things span more than one recorded line, and the collector handles them itself:
+ *
+ * - A line longer than {@link MAX_PENDING_LINE} is recorded in pieces. Each cut is moved back to the
+ *   last whitespace or `, ; & } ]` in the piece's final 4 KiB (and in front of a trailing
+ *   `Bearer` / `Basic` / `Token` / `Digest`), so a key and its value stay in one piece. When a
+ *   piece still ends inside a masked value (an unterminated quote, an own-line value, a key whose
+ *   value starts after the cut) or no cut point exists, the rest of that line is recorded as
+ *   `[redacted]`: over-masking a pathological line beats leaking the tail of a secret.
+ * - A multi-line PEM private key: the lines after `-----BEGIN … PRIVATE KEY-----` are masked up to
+ *   and including the matching `-----END …-----` line.
  */
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { Readable } from 'node:stream';
-import { maskLogSecrets } from '@zhin.js/logger';
+import { LOG_MASK, maskLogSecrets } from '@zhin.js/logger';
 
 export type InstanceLogStream = 'stdout' | 'stderr';
 
@@ -42,6 +53,34 @@ export const DEFAULT_INSTANCE_LOG_MAX_FILES = 5;
 export const DEFAULT_INSTANCE_LOG_CAPACITY = 1_000;
 /** A line longer than this is split, so a child that never prints a newline cannot grow memory. */
 const MAX_PENDING_LINE = 64 * 1024;
+/** How far back from {@link MAX_PENDING_LINE} a cut may move to land on whitespace or a separator. */
+const CUT_LOOKBACK = 4 * 1024;
+/**
+ * Appended to a piece of a split line before masking: if the masker swallows it, the piece ended
+ * inside a secret value, so the rest of the line is masked too.
+ */
+const CONTINUATION_PROBE = '\u0000';
+const PEM_PRIVATE_BEGIN = /-----BEGIN [A-Z0-9 ]{0,64}PRIVATE KEY-----/u;
+const PEM_END = /-----END [A-Z0-9 ]{1,64}-----/u;
+
+/** Where to cut an over-long pending line, and whether it is a hard cut through a word. */
+function cutPoint(buffer: string): { at: number; hard: boolean } {
+  const floor = MAX_PENDING_LINE - CUT_LOOKBACK;
+  let at = MAX_PENDING_LINE;
+  while (at > floor && !/[\s,;&}\]]/u.test(buffer[at - 1]!)) at -= 1;
+  if (at <= floor) {
+    // No cut point: cut at the limit, but never between the halves of a surrogate pair.
+    at = MAX_PENDING_LINE;
+    const code = buffer.charCodeAt(at);
+    if (code >= 0xdc00 && code <= 0xdfff) at -= 1;
+    return { at, hard: true };
+  }
+  // Keep an Authorization scheme with the credential after it.
+  const windowStart = Math.max(0, at - 32);
+  const scheme = /\b(?:bearer|basic|token|digest)[ \t]*$/iu.exec(buffer.slice(windowStart, at));
+  if (scheme && windowStart + scheme.index > floor) at = windowStart + scheme.index;
+  return { at, hard: false };
+}
 
 export class InstanceLogCollector {
   readonly #file: string | undefined;
@@ -51,6 +90,10 @@ export class InstanceLogCollector {
   readonly #ring: InstanceLogLine[] = [];
   readonly #listeners = new Set<(line: InstanceLogLine) => void>();
   readonly #pending: Record<InstanceLogStream, string> = { stdout: '', stderr: '' };
+  /** The current over-long line ended a piece inside a secret: mask the rest of it. */
+  readonly #maskRest: Record<InstanceLogStream, boolean> = { stdout: false, stderr: false };
+  /** Inside a multi-line PEM private key block. */
+  readonly #inPem: Record<InstanceLogStream, boolean> = { stdout: false, stderr: false };
   #seq = 0;
   #fd: number | undefined;
   #size = 0;
@@ -85,12 +128,13 @@ export class InstanceLogCollector {
     for (;;) {
       const newline = buffer.indexOf('\n');
       if (newline < 0) break;
-      this.#record(kind, buffer.slice(0, newline).replace(/\r$/u, ''));
+      this.#finishLine(kind, buffer.slice(0, newline).replace(/\r$/u, ''));
       buffer = buffer.slice(newline + 1);
     }
     while (buffer.length > MAX_PENDING_LINE) {
-      this.#record(kind, buffer.slice(0, MAX_PENDING_LINE));
-      buffer = buffer.slice(MAX_PENDING_LINE);
+      const cut = cutPoint(buffer);
+      this.#piece(kind, buffer.slice(0, cut.at), cut.hard);
+      buffer = buffer.slice(cut.at);
     }
     this.#pending[kind] = buffer;
   }
@@ -100,7 +144,8 @@ export class InstanceLogCollector {
     for (const stream of kind ? [kind] : (['stdout', 'stderr'] as const)) {
       const rest = this.#pending[stream];
       this.#pending[stream] = '';
-      if (rest) this.#record(stream, rest);
+      if (rest) this.#finishLine(stream, rest);
+      else this.#maskRest[stream] = false;
     }
   }
 
@@ -124,8 +169,45 @@ export class InstanceLogCollector {
     this.#closeFile();
   }
 
-  #record(stream: InstanceLogStream, raw: string): void {
-    const line = maskLogSecrets(raw);
+  /** Records the last (or only) piece of a line. */
+  #finishLine(stream: InstanceLogStream, raw: string): void {
+    if (this.#maskRest[stream]) {
+      this.#maskRest[stream] = false;
+      this.#record(stream, LOG_MASK);
+      return;
+    }
+    this.#record(stream, this.#maskLine(stream, raw));
+  }
+
+  /** Records a piece of an over-long line; the line continues in the next piece. */
+  #piece(stream: InstanceLogStream, raw: string, hard: boolean): void {
+    if (this.#maskRest[stream] || this.#inPem[stream]) {
+      this.#record(stream, LOG_MASK);
+      return;
+    }
+    const probed = maskLogSecrets(`${raw}${CONTINUATION_PROBE}`);
+    if (probed.endsWith(CONTINUATION_PROBE) && !hard) {
+      this.#record(stream, probed.slice(0, -CONTINUATION_PROBE.length));
+      return;
+    }
+    this.#maskRest[stream] = true;
+    this.#record(stream, probed.endsWith(CONTINUATION_PROBE) ? probed.slice(0, -CONTINUATION_PROBE.length) : probed);
+  }
+
+  /** Masks one complete line, tracking multi-line PEM private keys. */
+  #maskLine(stream: InstanceLogStream, raw: string): string {
+    if (this.#inPem[stream]) {
+      const end = PEM_END.exec(raw);
+      if (!end) return LOG_MASK;
+      this.#inPem[stream] = false;
+      return `${LOG_MASK}${maskLogSecrets(raw.slice(end.index + end[0].length))}`;
+    }
+    const begin = PEM_PRIVATE_BEGIN.exec(raw);
+    if (begin && !PEM_END.test(raw.slice(begin.index))) this.#inPem[stream] = true;
+    return maskLogSecrets(raw);
+  }
+
+  #record(stream: InstanceLogStream, line: string): void {
     const entry: InstanceLogLine = Object.freeze({ seq: ++this.#seq, time: Date.now(), stream, line });
     this.#ring.push(entry);
     if (this.#ring.length > this.#capacity) this.#ring.splice(0, this.#ring.length - this.#capacity);

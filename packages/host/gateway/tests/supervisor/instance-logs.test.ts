@@ -96,4 +96,76 @@ describe('InstanceLogCollector masking', () => {
     expect(last.endsWith('token=[redacted]')).toBe(true);
     collector.close();
   });
+
+  // M5: a line longer than 64 KiB is split, and no piece may leak the tail of a secret.
+  describe('over-long lines', () => {
+    const LIMIT = 64 * 1024;
+    function capture(...chunks: string[]): string[] {
+      const collector = new InstanceLogCollector({ file: false });
+      for (const chunk of chunks) collector.write('stdout', chunk);
+      collector.write('stdout', '\nafter token=abc ok\n');
+      const lines = collector.tail().map((line) => line.line);
+      collector.close();
+      return lines;
+    }
+
+    it('cuts at whitespace so a key and its value stay together', () => {
+      const lines = capture(`${'x'.repeat(LIMIT - 10)} token=SECRETVALUE`);
+      expect(lines.join('\n')).not.toContain('SECRETVALUE');
+      expect(lines[1]).toBe('token=[redacted]');
+      expect(lines.at(-1)).toBe('after token=[redacted] ok');
+    });
+
+    it('masks the rest of the line when a piece ends inside a quoted value', () => {
+      const lines = capture(`${'x '.repeat((LIMIT - 3_000) / 2)}token="aaa ${'b '.repeat(3_000)}TAIL" user=1`);
+      expect(lines.join('\n')).not.toMatch(/TAIL|b b/u);
+      expect(lines[0]!.endsWith('token="[redacted]')).toBe(true);
+      expect(lines[1]).toBe('[redacted]');
+      expect(lines.at(-1)).toBe('after token=[redacted] ok');
+    });
+
+    it('masks the next piece when the value starts after the cut', () => {
+      const lines = capture(`${'x '.repeat((LIMIT - 8) / 2)}token: `, 'v'.repeat(10_000));
+      expect(lines.join('\n')).not.toContain('vvvv');
+      expect(lines.at(-1)).toBe('after token=[redacted] ok');
+    });
+
+    it('keeps a Bearer scheme with its credential', () => {
+      const lines = capture(`${'x '.repeat((LIMIT - 14) / 2)}Bearer abcdef123456 done`);
+      expect(lines.join('\n')).not.toContain('abcdef123456');
+      expect(lines[1]).toBe('Bearer [redacted] done');
+    });
+
+    it('masks the rest after a hard cut and never splits a surrogate pair', () => {
+      const lines = capture(`${'a'.repeat(LIMIT + 100)}TAIL`);
+      expect(lines.join('\n')).not.toContain('TAIL');
+      const emoji = capture('😀'.repeat(LIMIT));
+      const first = emoji[0]!;
+      expect(first.charCodeAt(first.length - 1)).toBeGreaterThanOrEqual(0xdc00);
+      expect(first.charCodeAt(0)).toBe(0xd83d);
+      expect(first.length % 2).toBe(0);
+    });
+
+    it('records an ordinary long line in clean pieces', () => {
+      const lines = capture(`${'word '.repeat(20_000)}end`);
+      expect(lines.slice(0, -1).join('')).not.toContain('[redacted]');
+      expect(lines.slice(0, -1).join('')).toBe(`${'word '.repeat(20_000)}end`);
+    });
+  });
+
+  it('masks the body of a multi-line PEM private key', () => {
+    const collector = new InstanceLogCollector({ file: false });
+    collector.write('stdout', 'key:\n-----BEGIN PRIVATE KEY-----\nMIIEabc\nMIIEdef\n-----END PRIVATE KEY----- after token=x\nplain\n');
+    expect(collector.tail().map((line) => line.line)).toEqual([
+      'key:', '[redacted]', '[redacted]', '[redacted]', '[redacted] after token=[redacted]', 'plain',
+    ]);
+    collector.close();
+  });
+
+  it('does not re-mask lines the logger transport already masked', () => {
+    const collector = new InstanceLogCollector({ file: false });
+    collector.write('stdout', 'Authorization: Bearer [redacted]\n{"token":"[redacted]"}\n');
+    expect(collector.tail().map((line) => line.line)).toEqual(['Authorization: Bearer [redacted]', '{"token":"[redacted]"}']);
+    collector.close();
+  });
 });
