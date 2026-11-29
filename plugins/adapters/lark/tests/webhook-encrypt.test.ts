@@ -54,6 +54,19 @@ describe('Lark encrypted webhook events', () => {
     expect(() => decryptLarkEvent(ENCRYPT_KEY, 'AAAA')).toThrow('Malformed encrypted Lark event');
   });
 
+  it('rejects a wrong key every time, even when the garbage happens to pass the padding check', () => {
+    const plain = JSON.stringify({ type: 'url_verification', challenge: 'c' });
+    // With a random IV a wrong key passes PKCS#7 about 1 in 256 times; 2000 tries hit that case.
+    for (let i = 0; i < 2000; i += 1) {
+      expect(() => decryptLarkEvent('another-key', encrypt(plain))).toThrow('Lark event could not be decrypted');
+    }
+  });
+
+  it('rejects a payload that decrypts to something other than a JSON object', () => {
+    expect(() => decryptLarkEvent(ENCRYPT_KEY, encrypt('not json'))).toThrow('Lark event could not be decrypted');
+    expect(() => decryptLarkEvent(ENCRYPT_KEY, encrypt('[1,2]'))).toThrow('Lark event could not be decrypted');
+  });
+
   it('answers the URL-verification challenge carried in an encrypted body', async () => {
     const handler = createHandler();
     const body = JSON.stringify({ encrypt: encrypt(JSON.stringify({ type: 'url_verification', token: TOKEN, challenge: 'c-42' })) });
