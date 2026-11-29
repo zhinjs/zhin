@@ -2,11 +2,17 @@
  * Instance log capture (ADR 0054 §3): the gateway collects the instance's stdout / stderr into an
  * in-memory ring buffer (for `gateway.instance.logs` and offline viewing) and a size-rotated file
  * (`.zhin/logs/instance.log`, `.1`, `.2`, …).
+ *
+ * Every line is masked with `maskLogSecrets` (`@zhin.js/logger`) as it is captured, before it reaches
+ * the ring buffer, the log file, live subscribers (foreground echo, Console) or failure log tails, so
+ * a plugin that logs a token by mistake does not expose it to `status.view` Console users or the
+ * file on disk (#1250). Plugins still must not log secrets: masking is a safety net, not a contract.
  */
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { Readable } from 'node:stream';
+import { maskLogSecrets } from '@zhin.js/logger';
 
 export type InstanceLogStream = 'stdout' | 'stderr';
 
@@ -16,6 +22,7 @@ export interface InstanceLogLine {
   /** Epoch milliseconds when the line was captured. */
   readonly time: number;
   readonly stream: InstanceLogStream;
+  /** The captured text, secrets already masked. */
   readonly line: string;
 }
 
@@ -117,7 +124,8 @@ export class InstanceLogCollector {
     this.#closeFile();
   }
 
-  #record(stream: InstanceLogStream, line: string): void {
+  #record(stream: InstanceLogStream, raw: string): void {
+    const line = maskLogSecrets(raw);
     const entry: InstanceLogLine = Object.freeze({ seq: ++this.#seq, time: Date.now(), stream, line });
     this.#ring.push(entry);
     if (this.#ring.length > this.#capacity) this.#ring.splice(0, this.#ring.length - this.#capacity);

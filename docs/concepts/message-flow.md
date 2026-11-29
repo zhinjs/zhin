@@ -186,7 +186,7 @@ AI 工具 `ask_user` 也复用这一模块，因此工具审批、命令向导�
 `AdapterIndex` 的唯一运行时入口。Endpoint 列表、能力查询、Console 定向发送、回应、撤回、
 编辑、typing 与管理操作都由它取得并释放当前快照租约；上层 Host 只依赖所需操作组成的窄端口。
 `ImRuntime` 继续拥有统一入站网关，并把所有发送委托给实例私有的 `OutboundDeliveryRuntime`；
-因此 Console 定向发送同样经过 `render → before.sendMessage → AdapterIndex.send`，不会绕过
+因此 Console 定向发送同样经过 `OutboundRenderer → 出站中间件 → AdapterIndex.send`，不会绕过
 渲染与中间件。内部装配统一使用 `im.endpoints.*`。
 
 消息观察面通过只读 `im.messageEvents.subscribe()` 暴露。Console 与 Inbox 只能订阅截断后的

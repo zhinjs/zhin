@@ -50,8 +50,8 @@ Skill、Tool 和权限边界控制。不会把 peer role、Bot Endpoint ID 自�
   → Agent 校验完整 { messages } 对象，按条依次发送
   → 最终 Turn 事件 + ReplyPort 共用同一份消息输出
   → 媒体能力/大小处理
-  → Message.$reply / Adapter.sendMessage
-  → renderSendMessage → before.sendMessage → Endpoint
+  → Message.$reply / Runtime 出站端口
+  → OutboundRenderer → 出站中间件 → 平台 Endpoint
 ```
 
 Schema 从 Core 的 canonical 消息段契约派生，Markdown 渲染扩展使用封闭的 `data.content` 结构。

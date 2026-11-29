@@ -52,7 +52,7 @@ tags:
 
 - **禁止**：`usePlugin`、`getPlugin`、`MessageCommand`、`plugin.addCommand`、`addCron(new Cron)`、`useContext('web')` 旧写法
 - **命令**：文件路径是路由 SSOT；参数用 Next.js 风格文件名（`[name].ts` 必需 / `[[name]].ts` 可选 / `[...name].ts` 捕获所有），类型与默认值在 `defineCommand({ params })` 中声明；`execute` 读 `params` / `args` / `input`
-- **出站**：走统一发送链（`$reply` / Adapter.sendMessage），禁止直调平台 Bot
+- **出站**：走统一发送链（`$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件），禁止直调平台 Bot
 - 本地导入带 `.js` 扩展名
 
 **命令示例** `commands/greet/[name]/index.ts`：

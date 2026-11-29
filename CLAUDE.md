@@ -228,7 +228,7 @@ Agent harness engineering 提供多层安全防护：执行策略（5 层防御�
 | What | Where |
 |------|-------|
 | Plugin definition (`definePlugin`) | `packages/im/plugin-runtime/src/plugin.ts` |
-| Adapter and send chain | `packages/im/core/src/feature/adapter.ts` |
+| Outbound send chain (`OutboundRenderer`) | `packages/im/core/src/plugin-runtime/im/outbound-renderer.ts` |
 | Message dispatcher | `packages/im/core/src/plugin-runtime/im/message-dispatcher.ts` |
 | Agent runtime / turn engine | `packages/im/agent/src/plugin-runtime/` (`agent-runtime.ts`, `full-agent-turn-engine.ts`) |
 | Agent ingress (mailbox spine) | `packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts` |
@@ -250,7 +250,7 @@ Agent harness engineering 提供多层安全防护：执行策略（5 层防御�
 
 These rules are non-negotiable — violating them will break the project:
 
-1. **Never bypass the send chain** — All outbound messages must flow through `Message.$reply` or `Adapter.sendMessage` → `renderSendMessage` → `before.sendMessage` → platform Endpoint.
+1. **Never bypass the send chain** — All outbound messages must flow through `Message.$reply` / Runtime outbound port → `OutboundRenderer` → outbound middleware → platform `Endpoint`.
 2. **Respect the dependency direction** — `basic → kernel → ai → core → agent → zhin`. Lower layers must never import from higher layers. Exception: the Zhin instance composition root `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0) assembles IM/Agent/Console hosts and may import every `packages/im` layer, the protocol Hosts and the Console stack; this exception is scoped to that directory only. `@zhin.js/cli` and `@zhin.js/gateway` must not import `zhin.js` or IM layers (only `@zhin.js/plugin-runtime` contracts and `@zhin.js/runtime` config / project-file tools); the CLI resolves `zhin.js/instance` from the project at run time (`check:architecture` enforces both).
 3. **`plugin.ts`, if present, must default-export `definePlugin()`** — The Plugin Runtime loader requires it (an entry-less plugin omits `plugin.ts` and its entry entirely); capabilities belong in convention directories (`commands/`, `middlewares/`, `tools/`, …), not in imperative top-level registration.
 4. **Legacy startup is removed** — `zhin.js/node` / `bootstrapNode` and Plugin lookup APIs no longer exist; use `definePlugin()` + `zhin start` (gateway + supervised instance; `zhin runtime start` is its foreground alias) only. `check:no-removed-plugin-api` prevents their reintroduction.
