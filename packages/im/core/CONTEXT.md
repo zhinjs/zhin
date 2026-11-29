@@ -61,7 +61,7 @@ dispatch 后触发的 Plugin 事件，用于让观察者响应运行时活动。
 _避免使用_：middleware、handler
 
 **Outbound Polish**:
-Dispatcher 作用域内的回复润色逻辑，但仍必须流经 `before.sendMessage`。
+Dispatcher 作用域内的回复润色逻辑，但仍必须流经统一出站链（`Message.$reply` / Runtime outbound port → `OutboundRenderer` → 出站中间件 → 平台 Endpoint）。
 _避免使用_：send shortcut、adapter override
 
 **HTML Segment**:

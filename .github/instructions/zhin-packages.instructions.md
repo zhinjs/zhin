@@ -28,8 +28,8 @@ applyTo: "basic/**,packages/**"
 
 - `usePlugin()` / `getPlugin()` 已移除；依赖必须通过 setup 的 `context.resources`、能力执行上下文的 `context.use(token)` 或当前 operation 的 Generation View 取得。
 - 代级状态走 snapshot Resource；不要新增模块级 latest-value 单例或恢复 `createGenerationStore`。
-- 如果改动涉及 IM 出站消息，必须保留统一链路：Message.$reply 或 Adapter.sendMessage → renderSendMessage → before.sendMessage → 平台 Endpoint。
-- 不要新增绕过 before.sendMessage 的发送捷径。
+- 如果改动涉及 IM 出站消息，必须保留统一链路：`Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件 → 平台 `Endpoint`。
+- 不要新增绕过 `OutboundRenderer` 与出站中间件的发送捷径。
 
 ## 变更落点
 

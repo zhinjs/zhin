@@ -197,6 +197,15 @@ const logger = getLogger('StreamApp', {
 })
 ```
 
+`maskSensitive` 使用 `maskLogSecrets()` 的规则（网关收集实例日志时也用它）：`token=…` / `token: …`、JSON 键（`"token"`、`"appSecret"`、`"apiKey"`、`"access_token"` 等，大小写与命名风格不限）、`Authorization: Bearer|Basic|Token …`、URL 查询参数（`access_token`、`key`、`sign` 等），值替换为 `[redacted]`。`key` 只作为完整键名或 `apiKey` 这类组合时匹配。也可直接调用：
+
+```typescript
+import { maskLogSecrets } from '@zhin.js/logger'
+
+maskLogSecrets('login {"token":"abc"} monkey: banana42')
+// => 'login {"token":"[redacted]"} monkey: banana42'
+```
+
 ### 9. 自定义颜色配置 🎨
 
 完全自定义Logger的颜色方案，让不同模块、环境、团队成员拥有独特的视觉效果。

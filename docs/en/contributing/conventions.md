@@ -61,9 +61,9 @@ All outbound messages must flow through the unified chain; bypassing it is forbi
 
 ```mermaid
 flowchart LR
-  reply["Message.$reply /<br/>Adapter.sendMessage"] --> render["renderSendMessage"]
-  render --> before["root plugin<br/>before.sendMessage"]
-  before --> endpoint["Platform Endpoint"]
+  reply["Message.$reply /<br/>Runtime outbound port"] --> render["OutboundRenderer"]
+  render --> middleware["outbound middleware<br/>target: 'outbound'"]
+  middleware --> endpoint["Platform Endpoint"]
 ```
 
 For cross-platform outbound messages (sending from one platform to another), use `root.inject(adapter).sendMessage` -- do not operate on Endpoints directly.

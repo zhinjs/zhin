@@ -240,6 +240,22 @@ PostgreSQL / MySQL 部署要用 Console 的 SQL 控制台时，运行 `zhin db c
 
 前台运行时实例日志同时进入 stdout 与 `.zhin/logs/instance.log`；后台运行时网关自身输出写 `.zhin/logs/gateway.log`，实例日志写 `.zhin/logs/instance.log`，超过 10 MiB 自动轮转（保留 5 份）。告警应携带 Endpoint、Project、runtimeId 或 runId，避免只报一段错误文本。
 
+### 实例日志打码 {#log-masking}
+
+网关在收集实例 stdout / stderr 时逐行统一打码，再写入内存缓冲、`.zhin/logs/instance.log`、前台回显和 Console（`gateway.instance.logs`，持有 `status.view` 的用户可读），对插件透明。覆盖的写法（键名不区分大小写，下划线、连字符、驼峰都识别）：
+
+- `token=…`、`token: …`、`--token=…`、`BOT_TOKEN="…"`；
+- JSON / 对象键：`{"token":"…"}`、`{"appSecret":"…"}`、`{"apiKey":"…"}`、`{"access_token":"…"}`，以及转义过的 `{\"token\":\"…\"}`；
+- `Authorization: Bearer|Basic|Token …`（保留认证方案，只隐藏凭据）、`X-Api-Key: …`、单独出现的 `Bearer …`、整条 `Cookie: …`；
+- URL 查询参数：`?access_token=…`、`&key=…`、`&secret=…`、`&sign=…`、`&signature=…`；
+- 独占一行的键值对（YAML、`.env`、`APP_SECRET = abc def`）的值取到行尾；值是对象或数组时整段替换；
+- 中文键名（`密码`、`口令`、`令牌`、`密钥`、`秘钥`、`私钥`、`验证码`）与全角冒号 `：`；
+- 与 `redactSecretText()` 相同的无键名形态：URL 中的口令（`postgres://admin:…@db`）、JWT、`sk-…` / `ghp_…` / `AKIA…` / `AIza…`、PEM 块（含正文）、Telegram `/bot<id>:<token>`。
+
+`key` 只在作为完整键名（`key=…`）或 `apiKey` / `api_key` / `appKey` / `secret_key` 这类组合时才打码，`monkey: banana42`、`cacheKey`、`max_tokens` 这类不受影响。被打码的值替换为 `[redacted]`。规则由 `@zhin.js/logger` 的 `maskLogSecrets()` 提供，`FileTransport` 等开启 `maskSensitive` 的输出器也用同一套规则；`ConsoleTransport` 默认仍不打码。
+
+打码只是兜底：它按常见写法匹配，认不出任意格式里的密钥（例如不带键名的裸字符串），网关之外的日志去向（独立运行 `--standalone`、外部收集器直接读进程输出）也不经过它。插件仍然**不应该**把密钥、令牌或用户凭据写进日志。已弃用的 `runSupervisedInstance` 前台 inherit 模式（实例直接继承终端输出）、`--standalone` 模式，以及升级前已经写下的 `instance.log.*` 都不会经过打码。
+
 Runtime Process Host 在启动和运行期间记录 `unhandledRejection`，避免未观察的后台 Promise 拒绝按 Node 默认策略直接结束整个进程；操作恢复仍由对应适配器负责，例如 ICQQ 心跳超时走网络断线与重连流程。启动、命令和消息发送中被调用方观察到的拒绝仍按原链路报错。停止 Runtime 时移除该监听器，不接管 `uncaughtException`；显式配置 Node `--unhandled-rejections=strict` 时仍遵循该严格退出策略。
 
 ## 7. 发布与回滚

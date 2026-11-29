@@ -287,7 +287,24 @@ export function decryptLarkEvent(encryptKey: string, encrypted: string): string 
   }
   const key = createHash('sha256').update(encryptKey).digest();
   const decipher = createDecipheriv('aes-256-cbc', key, payload.subarray(0, 16));
-  return Buffer.concat([decipher.update(payload.subarray(16)), decipher.final()]).toString('utf8');
+  let plain: string;
+  try {
+    plain = Buffer.concat([decipher.update(payload.subarray(16)), decipher.final()]).toString('utf8');
+  } catch {
+    throw new Error('Lark event could not be decrypted');
+  }
+  // A wrong key still passes the PKCS#7 padding check about once in 256 tries and then yields
+  // garbage; a real Lark event is always a JSON object, so anything else means the key was wrong.
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(plain);
+  } catch {
+    throw new Error('Lark event could not be decrypted');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Lark event could not be decrypted');
+  }
+  return plain;
 }
 
 /** timing-safe 比较 webhook verification token（长度不同快速失败）。 */

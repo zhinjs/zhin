@@ -1,0 +1,405 @@
+/**
+ * Log-line secret masking (#1250 log-masking-never-applied).
+ *
+ * One rule set for every place that masks log text: the `@zhin.js/logger` transports
+ * (`maskSensitive`) and the management gateway, which masks every instance stdout / stderr line
+ * before it reaches the in-memory ring buffer, `.zhin/logs/instance.log` and the Console
+ * (`gateway.instance.logs`). It lives at the bottom of the dependency graph so the gateway, which
+ * must not import IM layers, can use it. The key-independent shapes (URL userinfo, JWT, vendor
+ * tokens, PEM blocks, Telegram paths) are the same patterns `redactSecretText` uses
+ * (`SECRET_SHAPE_PATTERNS` / `maskPemBlocks` in `secret-text.ts`).
+ *
+ * Covered forms (key names case-insensitive; snake_case, kebab-case, camelCase and a leading `_`
+ * all count; Chinese key words `密码` / `口令` / `令牌` / `密钥` / `秘钥` / `私钥` / `验证码` too):
+ *
+ * - `token=…`, `token: …`, `token：…`, `token = "…"`, `--token=…`, `//registry/:_authToken=…`
+ * - JSON / JS object keys: `{"token":"…"}`, `{\"appSecret\":\"…\"}`, `{ password: '…' }`; an
+ *   object or array value (`"credentials": {…}`) is replaced as a whole
+ * - a key/value pair alone on its line (`db_password: my secret pass`, `export APP_SECRET = a b`,
+ *   `- password: p@ss#1`): the value runs to the end of the line
+ * - URL query parameters: `?access_token=…`, `&key=…`, `&sign=…`
+ * - `Authorization: Bearer|Basic|Token|Digest …` (the scheme is kept), and a bare `Bearer …`
+ * - URL userinfo, JWT, `sk-…` / `ghp_…` / `AKIA…` / `AIza…` / `npm_…`, PEM blocks, `/bot<id>:<token>`
+ *
+ * `key` only counts as a whole key name (`key=…`) or in a compound such as `apiKey` / `api_key` /
+ * `X-Api-Key` / `appKey` / `secret_key`; words like `monkey`, `primaryKey` or `cacheKey` are left
+ * alone, as are counters and metadata such as `max_tokens` / `tokenCount` / `token_type` /
+ * `secretName`.
+ *
+ * Masking is idempotent: `maskLogSecrets(maskLogSecrets(x)) === maskLogSecrets(x)`, so a line the
+ * logger transport already masked passes the gateway unchanged.
+ *
+ * Performance: lines are scanned once, left to right. The key regex has bounded quantifiers only
+ * and every value is read by a plain character loop; scanning resumes after the end of each value
+ * read, so the cost is linear in the line length (no catastrophic backtracking).
+ */
+import { maskSecretShapes } from './secret-text.js';
+
+/** What a masked value is replaced with. */
+export const LOG_MASK = '[redacted]';
+
+/**
+ * Values have no length cap: a bare or quoted value of any length is masked up to its terminator
+ * (or the end of the line when the terminator is missing), so a long value never leaks its tail.
+ * Only an object / array value is bounded: one that does not close within this many characters
+ * is masked to the end of the line.
+ */
+const MAX_STRUCTURE_LENGTH = 4096;
+
+/** Words that make a key name secret wherever they appear in it (`access_token`, `appSecret`). */
+const SECRET_WORDS = new Set([
+  'token', 'secret', 'password', 'passwd', 'pwd', 'pass', 'passphrase', 'credential', 'credentials', 'cookie',
+  'cookies', 'authorization',
+]);
+
+/** Secret words that also count at the end of one lower-case word (`dbpassword`); not `pass` (`bypass`). */
+const SUFFIX_WORDS = ['token', 'secret', 'password', 'passwd', 'passphrase', 'credential', 'credentials', 'cookie', 'cookies', 'authorization'];
+
+/** Whole key names (after removing `_` / `-` and lower-casing) that are secret on their own. */
+const SECRET_NAMES = new Set([
+  'key', 'auth', 'sign', 'signature', 'sessionid', 'sessid', 'sid',
+  'apikey', 'appkey', 'accesskey', 'secretkey', 'privatekey', 'clientkey', 'signkey', 'signingkey',
+  'encryptionkey', 'masterkey', 'authkey', 'licensekey', 'subscriptionkey',
+]);
+
+/** A `key` word is secret after one of these words (`api_key`, `X-Api-Key`, `appKey`). */
+const KEY_PREFIX_WORDS = new Set([
+  'api', 'app', 'access', 'secret', 'private', 'client', 'sign', 'signing', 'encryption', 'master', 'auth',
+  'license', 'subscription', 'session',
+]);
+
+/** A key ending in one of these words names metadata about a secret, not the secret itself. */
+const METADATA_WORDS = new Set([
+  'count', 'counts', 'type', 'types', 'length', 'len', 'limit', 'limits', 'max', 'min', 'size', 'ttl',
+  'expires', 'expiry', 'expire', 'expiration', 'expired', 'usage', 'budget', 'file', 'path', 'url', 'uri',
+  'env', 'name', 'names', 'mode', 'enabled', 'required', 'set', 'present', 'source', 'header', 'field', 'hint',
+  'rate', 'status', 'state', 'kind', 'format',
+]);
+
+/** Chinese key words; a Chinese key ending in one of them is secret (`数据库密码`). */
+const CJK_SECRET_WORDS = ['密码', '口令', '令牌', '密钥', '秘钥', '私钥', '验证码'];
+
+/** Values that carry no secret (`token: null`, `password: false`). */
+const EMPTY_VALUES = new Set(['null', 'undefined', 'true', 'false', 'none', 'nil', '']);
+
+/** Authorization schemes kept in front of the masked credential. */
+const AUTH_SCHEME = /^(bearer|basic|token|digest)([ \t]+)/i;
+
+const ANSI = '(?:\\x1b\\[[0-9;]{0,16}m){0,4}';
+const CJK = '\\u4e00-\\u9fff';
+
+/**
+ * `name<sep>`: an identifier (optionally quoted, optionally with a JSON-escaped quote; up to four
+ * leading `_`) or a run of Chinese characters, followed by `:`, `=` or a full-width `：`. The name
+ * may not continue a longer identifier or a path segment (`/srv/token:12`); ANSI colour codes may
+ * sit around it.
+ */
+const KEY_SEPARATOR = new RegExp(
+  `(?:(?<![A-Za-z0-9_/${CJK}])|(?<=\\x1b\\[[0-9;]{0,16}m))(\\\\?["']|)(_{0,4}[A-Za-z][A-Za-z0-9_-]{0,63}|[${CJK}]{1,16})${ANSI}\\1${ANSI}[ \\t]{0,8}([:=\\uff1a])[ \\t]{0,8}${ANSI}`,
+  'g',
+);
+
+/**
+ * Bare `Bearer <credential>` outside a key/value pair. The credential has no `=` except base64
+ * padding, and must be followed by whitespace, a closing quote / bracket / comma or the end of the
+ * text, so `Bearer access_token=…` / `Bearer realm=api` do not match; {@link isBearerCredential}
+ * then rejects plain words (`Use Bearer authentication`).
+ */
+const BARE_BEARER = /\b(bearer)([ \t]{1,8})([A-Za-z0-9._~+/-]+=*)(?=[\s"'`,;)\]}]|$)/gi;
+
+/** A credential after a bare `Bearer`: 16+ characters, or 8+ with a digit or symbol; not `identifier=`. */
+function isBearerCredential(value: string): boolean {
+  if (/^[A-Za-z_][A-Za-z_-]*=$/u.test(value)) return false;
+  const core = value.replace(/=+$/u, '');
+  if (core.length >= 16) return true;
+  return core.length >= 8 && /[0-9._~+/=-]/u.test(value);
+}
+
+/** Splits `appSecret` / `ACCESS_TOKEN` / `x-api-key` / `APIKey` into lower-case words. */
+function keyWords(name: string): string[] {
+  const words: string[] = [];
+  for (const part of name.split(/[_-]+/u)) {
+    if (!part) continue;
+    const pieces = part.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/gu) ?? [part];
+    for (const piece of pieces) words.push(piece.toLowerCase());
+  }
+  return words;
+}
+
+/** Whether a key name marks its value as a secret (see the module comment for the rules). */
+export function isSensitiveLogKey(name: string): boolean {
+  if (/^[一-鿿]+$/u.test(name)) return CJK_SECRET_WORDS.some((word) => name.endsWith(word));
+  const words = keyWords(name);
+  if (words.length === 0) return false;
+  if (METADATA_WORDS.has(words[words.length - 1]!) && words.length > 1) return false;
+  if (SECRET_NAMES.has(words.join(''))) return true;
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index]!;
+    if (SECRET_WORDS.has(word)) return true;
+    if (word === 'key' && index > 0 && KEY_PREFIX_WORDS.has(words[index - 1]!)) return true;
+  }
+  // One lower-case word such as `accesstoken` / `appsecret` / `dbpassword`.
+  if (words.length === 1) {
+    const word = words[0]!;
+    for (const secret of SUFFIX_WORDS) if (word.length > secret.length && word.endsWith(secret)) return true;
+  }
+  return false;
+}
+
+function isSpace(code: number): boolean {
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0b || code === 0x0c
+    || code === 0xa0 || code === 0x3000;
+}
+
+function isWordChar(char: string | undefined): boolean {
+  return char !== undefined && /[A-Za-z0-9]/u.test(char);
+}
+
+/** Skips ANSI colour codes at `index`. */
+function skipAnsi(text: string, index: number): number {
+  let cursor = index;
+  for (let guard = 0; guard < 4 && text.charCodeAt(cursor) === 0x1b && text[cursor + 1] === '['; guard += 1) {
+    let end = cursor + 2;
+    while (end < text.length && end - cursor < 20 && /[0-9;]/u.test(text[end]!)) end += 1;
+    if (text[end] !== 'm') break;
+    cursor = end + 1;
+  }
+  return cursor;
+}
+
+/**
+ * How a bare value ends: in a URL query, as an ordinary `k=v`, (alone on its line) at the line end
+ * unless another pair follows, or (`Cookie:` headers, where every pair is secret) at the line end.
+ */
+type BareMode = 'query' | 'plain' | 'line' | 'rest';
+
+/** Another `key=` / `key: ` pair after a `,` or whitespace ends an own-line value (`token: null, password: false`). */
+const NEXT_PAIR = /[, \t][ \t]{0,8}["']?[A-Za-z_][A-Za-z0-9_-]{0,63}["']?[ \t]{0,8}(?:=|[:\uff1a](?=[ \t]))/y;
+
+/**
+ * End index (exclusive) of an unquoted value starting at `start`.
+ *
+ * - `query` (`?k=v` / `&k=v`): stops at whitespace, quotes, `&`, `#`, `;`, `,`, `}`, `]`.
+ * - `plain`: stops at whitespace, `,`, `}`, `]`, an ANSI escape, a closing quote (one not followed
+ *   by a letter or digit, so `it's` stays one value) and a JSON-escaped quote (`\"`).
+ * - `line`: runs to the end of the line, except before another pair on the line (`, next_key: …`,
+ *   ` next_key=…`).
+ * - `rest`: runs to the end of the line.
+ */
+function bareEnd(text: string, start: number, mode: BareMode): number {
+  let end = start;
+  const length = text.length;
+  while (end < length) {
+    const char = text[end]!;
+    const code = text.charCodeAt(end);
+    if (code === 0x0a || code === 0x0d) break;
+    if (mode === 'line' || mode === 'rest') {
+      if (mode === 'line' && (char === ',' || char === ' ' || char === '\t')) {
+        NEXT_PAIR.lastIndex = end;
+        if (NEXT_PAIR.test(text)) break;
+      }
+      end += 1;
+      continue;
+    }
+    if (isSpace(code) || char === ',' || char === '}' || char === ']' || code === 0x1b) break;
+    if (char === '\\' && (text[end + 1] === '"' || text[end + 1] === "'")) break;
+    if (char === '"' || char === "'" || char === '`') {
+      if (mode === 'query' || !isWordChar(text[end + 1])) break;
+    }
+    if (mode === 'query' && (char === '&' || char === '#' || char === ';')) break;
+    end += 1;
+  }
+  return end;
+}
+
+/** Trims trailing whitespace, quotes and ANSI colour codes off a value ending at `end`. */
+function trimValueEnd(text: string, start: number, end: number): number {
+  let cursor = end;
+  for (;;) {
+    while (cursor > start && (isSpace(text.charCodeAt(cursor - 1)) || text[cursor - 1] === '"' || text[cursor - 1] === "'")) cursor -= 1;
+    if (cursor > start && text[cursor - 1] === 'm') {
+      let back = cursor - 2;
+      while (back > start && cursor - back < 20 && /[0-9;]/u.test(text[back]!)) back -= 1;
+      if (back - 1 >= start && text[back] === '[' && text.charCodeAt(back - 1) === 0x1b) {
+        cursor = back - 1;
+        continue;
+      }
+    }
+    return cursor;
+  }
+}
+
+/** End index (exclusive) of the line containing `start` (a scan, so the caller resumes there). */
+function lineEndFrom(text: string, start: number): number {
+  let end = start;
+  while (end < text.length && text.charCodeAt(end) !== 0x0a && text.charCodeAt(end) !== 0x0d) end += 1;
+  return end;
+}
+
+interface ValueSpan {
+  /** Start of the secret part (after any quote and kept auth scheme). */
+  readonly start: number;
+  /** End of the secret part (before any closing quote). */
+  readonly end: number;
+  /** Where scanning resumes. */
+  readonly resume: number;
+}
+
+/** A quoted value: up to the closing quote, or (unterminated) to the end of the line. */
+function quotedSpan(text: string, contentStart: number, quote: string, escaped: boolean): ValueSpan {
+  let end = contentStart;
+  while (end < text.length) {
+    const char = text[end]!;
+    const code = text.charCodeAt(end);
+    if (code === 0x0a || code === 0x0d) break;
+    if (escaped) {
+      if (char === '\\' && text[end + 1] === quote) return { start: contentStart, end, resume: end + 2 };
+      end += 1;
+      continue;
+    }
+    if (char === '\\') {
+      end += 2;
+      continue;
+    }
+    if (char === quote) return { start: contentStart, end, resume: end + 1 };
+    end += 1;
+  }
+  end = Math.min(end, text.length);
+  return { start: contentStart, end: trimValueEnd(text, contentStart, end), resume: end };
+}
+
+/**
+ * An object / array value (`{…}` / `[…]`), bracket-matched with strings skipped. Returns the whole
+ * structure; one that does not close within {@link MAX_STRUCTURE_LENGTH} characters on its line is
+ * masked to the end of the line. An opening bracket with nothing after it on the line (a
+ * multi-line literal) returns `undefined`: its secret members are masked line by line.
+ */
+function structureSpan(text: string, start: number): ValueSpan | undefined {
+  const stack: string[] = [];
+  let index = start;
+  let quote = '';
+  while (index < text.length && index - start <= MAX_STRUCTURE_LENGTH) {
+    const char = text[index]!;
+    const code = text.charCodeAt(index);
+    if (code === 0x0a || code === 0x0d) break;
+    if (quote) {
+      if (char === '\\') index += 1;
+      else if (char === quote) quote = '';
+    } else if (char === '"' || char === "'" || char === '`') {
+      quote = char;
+    } else if (char === '{' || char === '[') {
+      stack.push(char === '{' ? '}' : ']');
+    } else if (char === '}' || char === ']') {
+      if (stack.pop() !== char) break;
+      if (stack.length === 0) return { start, end: index + 1, resume: index + 1 };
+    }
+    index += 1;
+  }
+  const end = lineEndFrom(text, index);
+  if (text.slice(start + 1, end).trim() === '') return undefined;
+  return { start, end: trimValueEnd(text, start, end), resume: end };
+}
+
+/** Locates the value that follows a sensitive key's separator. */
+function valueSpan(text: string, at: number, mode: BareMode): ValueSpan | undefined {
+  const start = skipAnsi(text, at);
+  if (start >= text.length) return undefined;
+  // Already masked (the logger transport and the gateway may both mask one line).
+  if (text.startsWith(LOG_MASK, start)) return undefined;
+  const first = text[start]!;
+  // JSON-escaped string inside a string: `\"token\":\"…\"`.
+  if (first === '\\' && (text[start + 1] === '"' || text[start + 1] === "'")) {
+    return quotedSpan(text, start + 2, text[start + 1]!, true);
+  }
+  if (first === '"' || first === "'" || first === '`') return quotedSpan(text, start + 1, first, false);
+  if ((first === '{' || first === '[') && mode !== 'query') return structureSpan(text, start);
+  const raw = bareEnd(text, start, mode);
+  const end = mode === 'line' || mode === 'rest' ? trimValueEnd(text, start, raw) : raw;
+  return { start, end, resume: raw };
+}
+
+/** Pushes the text before a value and the mask, keeping an Authorization scheme; returns the new cursor. */
+function maskSpan(parts: string[], text: string, span: ValueSpan, cursor: number, mode: BareMode): { cursor: number; resume: number } {
+  let { start, end } = span;
+  let resume = span.resume;
+  let value = text.slice(start, end);
+  const scheme = AUTH_SCHEME.exec(value);
+  if (scheme) {
+    start += scheme[0].length;
+    value = value.slice(scheme[0].length);
+  } else if (/^(bearer|basic|token|digest)$/iu.test(value) && /^[ \t]/u.test(text[end] ?? '')) {
+    // Unquoted `Authorization: Bearer abc` — the bare value stopped at the space after the scheme.
+    let next = end;
+    while (next < text.length && next - end < 8 && (text[next] === ' ' || text[next] === '\t')) next += 1;
+    start = next;
+    end = bareEnd(text, next, mode);
+    resume = end;
+    value = text.slice(start, end);
+  }
+  if (EMPTY_VALUES.has(value.toLowerCase()) || text.startsWith(LOG_MASK, start) || /^\*+$/u.test(value)) {
+    return { cursor, resume };
+  }
+  parts.push(text.slice(cursor, start), LOG_MASK);
+  return { cursor: end, resume };
+}
+
+/** Whether only indentation, a YAML `- ` or `export ` precede `index` on its line. */
+function startsOwnLine(text: string, index: number): boolean {
+  const from = Math.max(0, index - 80);
+  const window = text.slice(from, index);
+  const newline = Math.max(window.lastIndexOf('\n'), window.lastIndexOf('\r'));
+  if (newline < 0 && from > 0) return false;
+  return /^[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?$/u.test(window.slice(newline + 1));
+}
+
+/**
+ * Masks secrets in one log line (or any log text). Text without secrets comes back unchanged
+ * (the same string). Idempotent, and safe for long lines and high volume: linear time, no
+ * catastrophic backtracking.
+ */
+export function maskLogSecrets(text: string): string {
+  if (typeof text !== 'string' || text.length === 0) return text;
+  // Key-independent shapes first, so a PEM body or a JWT is replaced whole before key scanning.
+  let result = maskSecretShapes(text);
+  const source = result;
+  if (source.includes('=') || source.includes(':') || source.includes('：')) {
+    const parts: string[] = [];
+    let cursor = 0;
+    // Synchronous and non-reentrant, so the shared global regex is safe to reuse.
+    const pattern = KEY_SEPARATOR;
+    pattern.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(source)) !== null) {
+      const afterSeparator = match.index + match[0].length;
+      const name = match[2]!;
+      if (!isSensitiveLogKey(name)) {
+        // Rescan from the separator so `url=https://h/?token=…` still finds the inner key.
+        pattern.lastIndex = afterSeparator;
+        continue;
+      }
+      const quotedKey = match[1] !== '';
+      const before = source[match.index - 1];
+      const mode: BareMode = /cookie/iu.test(name) ? 'rest'
+        : !quotedKey && match[3] === '=' && (before === '?' || before === '&') ? 'query'
+          : !quotedKey && startsOwnLine(source, match.index) ? 'line'
+            : 'plain';
+      const span = valueSpan(source, afterSeparator, mode);
+      if (!span || span.end <= span.start) {
+        pattern.lastIndex = Math.max(afterSeparator, span?.resume ?? afterSeparator);
+        continue;
+      }
+      const masked = maskSpan(parts, source, span, cursor, mode);
+      cursor = masked.cursor;
+      pattern.lastIndex = Math.max(afterSeparator, masked.resume);
+    }
+    if (parts.length > 0) {
+      parts.push(source.slice(cursor));
+      result = parts.join('');
+    }
+  }
+  if (/bearer/iu.test(result)) {
+    result = result.replace(BARE_BEARER, (match: string, scheme: string, space: string, value: string) =>
+      isBearerCredential(value) ? `${scheme}${space}${LOG_MASK}` : match);
+  }
+  return result;
+}

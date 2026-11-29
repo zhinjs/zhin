@@ -53,8 +53,8 @@ pnpm check:plugin-capability-publish
   `packages/im/agent/src/security/policy-facade.ts` 的 `runToolPolicies`。
 - Adapter：`defineAdapter({ capabilities, createAdapter })` 创建账号所有者；Endpoint 继承真实 Client，
   通过 `endpointSpec` 接入框架。完整合同见 `docs/authoring/adapters.md`。
-- 出站：`Message.$reply` / `Adapter.sendMessage` 必须经过
-  `renderSendMessage → before.sendMessage → AdapterIndex/Endpoint`。
+- 出站：`Message.$reply` / Runtime 出站端口必须经过
+  `OutboundRenderer → 出站中间件 → AdapterIndex/Endpoint`。
 - Console 页面：`pages/<name>/index.tsx` 默认导出组件并命名导出 `meta = definePage(...)`。
 
 ## 4. 报告格式

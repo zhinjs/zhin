@@ -194,7 +194,7 @@ CAS 冲突不自动覆盖；提交未知不自动重试、不删除可能被引�
 
 Root generation lease 与 Endpoint incarnation lease 同时约束框架操作。reply 固定到实际实例，不再通过同名目录查新实例。暴露真实 Client 后，框架不能撤销已提交的平台副作用，也不能透明取消插件直接调用的全部原生 SDK 方法；不能据此宣称权限沙箱或全量可取消。
 
-统一消息链保持 `Message.$reply / Adapter.sendMessage -> renderSendMessage -> before.sendMessage -> 平台 Endpoint`。原生 SDK 可访问性不替代框架发送入口。
+统一消息链保持 `Message.$reply / Runtime 出站端口 -> OutboundRenderer -> 出站中间件 -> 平台 Endpoint`。原生 SDK 可访问性不替代框架发送入口。
 
 ## 9. 动态模型与配置形态
 

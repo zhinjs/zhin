@@ -69,9 +69,9 @@ candidate 在 commit 前可见。`createGenerationStore` 已从公开 API 删除
 
 ```mermaid
 flowchart LR
-  reply["Message.$reply /<br/>Adapter.sendMessage"] --> render["renderSendMessage"]
-  render --> before["root plugin<br/>before.sendMessage"]
-  before --> endpoint["平台 Endpoint"]
+  reply["Message.$reply /<br/>Runtime 出站端口"] --> render["OutboundRenderer"]
+  render --> middleware["出站中间件<br/>target: 'outbound'"]
+  middleware --> endpoint["平台 Endpoint"]
 ```
 
 跨平台出站（从一个平台发到另一个平台）用 `root.inject(adapter).sendMessage`，不要直接操作 Endpoint。

@@ -81,7 +81,7 @@ const checks = [
   {
     name: 'IM Send Path',
     command: 'pnpm check:harness-paths',
-    description: '检查是否绕过 Adapter.sendMessage 链路',
+    description: '检查是否绕过统一出站链路（Message.$reply / Runtime 出站端口 → OutboundRenderer → 出站中间件）',
   },
   {
     name: 'No Koa Import',
