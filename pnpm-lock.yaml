@@ -2872,8 +2872,8 @@ importers:
   plugins/adapters/milky:
     dependencies:
       '@imhelper/milky-v1':
-        specifier: 1.0.7
-        version: 1.0.7(imhelper@1.0.7)
+        specifier: 1.0.10
+        version: 1.0.10(imhelper@1.0.10)
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
@@ -2902,8 +2902,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/console/page
       imhelper:
-        specifier: 1.0.7
-        version: 1.0.7
+        specifier: 1.0.10
+        version: 1.0.10
       ws:
         specifier: ^8.21.1
         version: 8.21.1
@@ -2997,8 +2997,8 @@ importers:
   plugins/adapters/onebot11:
     dependencies:
       '@imhelper/onebot-v11':
-        specifier: 1.0.7
-        version: 1.0.7(imhelper@1.0.7)
+        specifier: 1.0.10
+        version: 1.0.10(imhelper@1.0.10)
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
@@ -3042,8 +3042,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/im/tool
       imhelper:
-        specifier: 1.0.7
-        version: 1.0.7
+        specifier: 1.0.10
+        version: 1.0.10
       ws:
         specifier: ^8.21.1
         version: 8.21.1
@@ -3070,8 +3070,8 @@ importers:
   plugins/adapters/onebot12:
     dependencies:
       '@imhelper/onebot-v12':
-        specifier: 1.0.7
-        version: 1.0.7(imhelper@1.0.7)
+        specifier: 1.0.10
+        version: 1.0.10(imhelper@1.0.10)
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
@@ -3103,8 +3103,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/console/page
       imhelper:
-        specifier: 1.0.7
-        version: 1.0.7
+        specifier: 1.0.10
+        version: 1.0.10
       ws:
         specifier: ^8.21.1
         version: 8.21.1
@@ -3274,8 +3274,8 @@ importers:
   plugins/adapters/satori:
     dependencies:
       '@imhelper/satori-v1':
-        specifier: 1.0.7
-        version: 1.0.7(imhelper@1.0.7)
+        specifier: 1.0.10
+        version: 1.0.10(imhelper@1.0.10)
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
@@ -3304,8 +3304,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/console/page
       imhelper:
-        specifier: 1.0.7
-        version: 1.0.7
+        specifier: 1.0.10
+        version: 1.0.10
       ws:
         specifier: ^8.21.1
         version: 8.21.1
@@ -5361,25 +5361,25 @@ packages:
     peerDependencies:
       '@icqqjs/icqq': '*'
 
-  '@imhelper/milky-v1@1.0.7':
-    resolution: {integrity: sha512-ayerD8D3LFMgZDF0rM1XaoihwZ7UQGlCD0jFyztjx1Uq3JTUKIQlbKhjS90oaLGN2W2tlieYa0BYHbYU5uH+MQ==}
+  '@imhelper/milky-v1@1.0.10':
+    resolution: {integrity: sha512-m9+YFu7T6EnDAhlkFg35X8Slzs6FJcjlevpEc6jm6F/W+KZbJCs88Q1+6xStfHlZrnJ1wIsVUgFEeZ3lcy8CBA==}
     peerDependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
 
-  '@imhelper/onebot-v11@1.0.7':
-    resolution: {integrity: sha512-QoMThk/FHSGgaPTEYoFqqQEs6XkjmwM402HUUG39i9tAK8/sJ0Qs/JvhD/DrwILN0N0k3Sry9uahwMzZZ+8MwA==}
+  '@imhelper/onebot-v11@1.0.10':
+    resolution: {integrity: sha512-EgNyPIw30shR/nSeYXKCEdQM+JU+9fSbeIFCPQehN956hZWQA2ePGcbG+8AhjAzf76KtHzJDXcdPybFXfLOCXQ==}
     peerDependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
 
-  '@imhelper/onebot-v12@1.0.7':
-    resolution: {integrity: sha512-bNHshtOBxpMcZMOYUgpvLYCnmtsfKpeYRyQhYJ2S/wJgGhu5JrkHb741YDlQh9JV78SemNJ2uJ/EAH8KPXA1Mg==}
+  '@imhelper/onebot-v12@1.0.10':
+    resolution: {integrity: sha512-wXe0pfoa/qxFBmYJTjupoqSzv2LXi2CeDKpiUBnat/6zYnEaSEH7yZZmKaglmLZEpr5Ia0ZNIlDMEsqGmwJv3w==}
     peerDependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
 
-  '@imhelper/satori-v1@1.0.7':
-    resolution: {integrity: sha512-+LUOfrv1k/z4M0S3WguLLb2D2WOgNWtg7pjBSaGpnYM5X1+onUS8Q61HjviIMlJ8125kemm1LmBsOv//az94xQ==}
+  '@imhelper/satori-v1@1.0.10':
+    resolution: {integrity: sha512-cf1gkznlJakaPqtpFUBfgCsgCsWJd7raCnrDi0VmB19xZG5DUIXOPlrEDAdS0CE5viPdB7yne+d1ZMYUtBAUBQ==}
     peerDependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
 
   '@inquirer/ansi@2.0.7':
     resolution: {integrity: sha512-3eTuUO1vH2cZm2ZKHeQxnOqlTi9EfZDGgIe3BL3I4u+rJHocr9Fz86M4fjYABPvFnQG/gGK551HqDiIcETwU6Q==}
@@ -8275,8 +8275,8 @@ packages:
     resolution: {integrity: sha512-z5DxEA1uRnZG73UcPA4ES5NSCGnPuuouUx43OPX7KZx1yzq3N8/vx2mtXEShT5inxB3pRgnfG1hijfu7XN2YMw==}
     engines: {node: '>=0.8.0'}
 
-  imhelper@1.0.7:
-    resolution: {integrity: sha512-esjgPvjdPtdH8Rr/gefO0CHJtYslq8/vXSgwF5DFi5BPiU73cslIFTX7AahK2L+7j0wyUPIO7R/ACfZBcJLsLw==}
+  imhelper@1.0.10:
+    resolution: {integrity: sha512-h5L/UhxJ8nvdutMfVjJbbW7neQGYMy3tFztYsxdqOQZgcm6kHBj94F0QT/9m6LboDZ5J8tvHe6MHPUmkYjheWQ==}
 
   import-fresh@3.3.1:
     resolution: {integrity: sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ==}
@@ -10809,33 +10809,33 @@ snapshots:
       '@icqqjs/icqq': 1.12.3
     optional: true
 
-  '@imhelper/milky-v1@1.0.7(imhelper@1.0.7)':
+  '@imhelper/milky-v1@1.0.10(imhelper@1.0.10)':
     dependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@imhelper/onebot-v11@1.0.7(imhelper@1.0.7)':
+  '@imhelper/onebot-v11@1.0.10(imhelper@1.0.10)':
     dependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@imhelper/onebot-v12@1.0.7(imhelper@1.0.7)':
+  '@imhelper/onebot-v12@1.0.10(imhelper@1.0.10)':
     dependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@imhelper/satori-v1@1.0.7(imhelper@1.0.7)':
+  '@imhelper/satori-v1@1.0.10(imhelper@1.0.10)':
     dependencies:
-      imhelper: 1.0.7
+      imhelper: 1.0.10
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
@@ -13941,7 +13941,7 @@ snapshots:
       readable-stream: 1.1.14
       utf7: 1.0.2
 
-  imhelper@1.0.7:
+  imhelper@1.0.10:
     dependencies:
       eventsource: 4.1.1
       ws: 8.22.0

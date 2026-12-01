@@ -25,6 +25,20 @@ type Onebot11ClientEvents = ImHelperEventMap<
 >;
 export type Onebot11ClientEventMap = ClientEventPayloads<Onebot11ClientEvents>;
 
+/**
+ * imhelper 1.0.10 converts selfId with Number() and rejects non-numeric values.
+ * `config.id` is the Endpoint name, not the QQ account (see `resolveOnebot11SelfId`).
+ * A positive safe-integer name is forwarded unchanged; anything else is `0`,
+ * which this adapter already treats as an unknown account.
+ */
+export function onebot11SdkSelfId(endpointId: string): string {
+  if (/^[1-9]\d*$/u.test(endpointId)) {
+    const numeric = Number(endpointId);
+    if (Number.isSafeInteger(numeric)) return endpointId;
+  }
+  return '0';
+}
+
 export function onebot11ClientOptions(
   config: ResolvedOneBot11Config,
   request: Onebot11ApiCall,
@@ -33,7 +47,7 @@ export function onebot11ClientOptions(
     baseUrl: config.connection === 'ws'
       ? config.url.replace(/^ws(s?):/, 'http$1:')
       : 'http://localhost',
-    selfId: config.id,
+    selfId: onebot11SdkSelfId(config.id),
     accessToken: config.access_token,
     receiveMode: 'manual',
     call: request,

@@ -53,11 +53,11 @@ export {
 
 export type {
   MilkyAdapterConfig as ImHelperMilkyAdapterConfig,
+  MilkyAdapterConfig as MilkyV1ClientConfig,
   MilkyActionUrlResolver,
   MilkyCall,
   MilkyMessageReceiveEvent,
   MilkyMessageRecallEvent,
-  MilkyV1ClientConfig,
   MilkyV1Event,
   MilkyV1Response,
 } from '@imhelper/milky-v1';
