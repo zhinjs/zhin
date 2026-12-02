@@ -173,6 +173,55 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     expect((await context.rpc('iam.users.list', {})).status).toBe(401);
   });
 
+  it('keeps credential self-service (issue / revoke tokens, change / reset passwords) to signed-in sessions (#1250)', async () => {
+    const context = await gatewayOnly({ token: 'setup-token' });
+    // The bootstrap token is stopped by the access gate before these routes, as before (not `session_required`).
+    expect(await context.call('POST', '/auth/tokens', { name: 'boot' }, 'setup-token')).toMatchObject({ status: 403, body: { code: 'setup_required' } });
+    const session = await signedInOwner(context, 'setup-token');
+    // An owner's API token holding every permission (including iam.manage).
+    const issued = await context.call('POST', '/auth/tokens', { name: 'automation' }, session);
+    expect(issued.status).toBe(201);
+    const apiToken = issued.body.data.token as string;
+    const tokenId = issued.body.data.record.id as string;
+    expect((await context.call('GET', '/auth/me', undefined, apiToken)).body.data).toMatchObject({ kind: 'api-token' });
+    expect((await context.call('GET', '/auth/me', undefined, apiToken)).body.data.permissions).toContain('iam.manage');
+    const users = (await context.rpc('iam.users.list', {}, session)).body.data.users as Array<{ id: string }>;
+    const ownerId = users[0]!.id;
+
+    const refused = {
+      status: 403,
+      body: { success: false, code: 'session_required', error: 'API 令牌不能签发或吊销令牌、修改或重置密码：请使用登录会话（Console 登录）操作' },
+    };
+    // HTTP self-service.
+    expect(await context.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    expect(await context.call('POST', '/auth/tokens/revoke', { id: tokenId }, apiToken)).toMatchObject(refused);
+    expect(await context.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject(refused);
+    // RPC, although the token holds iam.manage.
+    expect(await context.rpc('iam.tokens.create', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    expect(await context.rpc('iam.tokens.create', { name: 'successor', userId: ownerId }, apiToken)).toMatchObject(refused);
+    expect(await context.rpc('iam.tokens.revoke', { id: tokenId }, apiToken)).toMatchObject(refused);
+    expect(await context.rpc('iam.users.reset-password', { id: ownerId, password: 'another-password-1' }, apiToken)).toMatchObject(refused);
+    // Reading stays open to the token, and nothing was issued or revoked.
+    const listed = await context.call('GET', '/auth/tokens', undefined, apiToken);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.tokens.map((token: { id: string }) => token.id)).toEqual([tokenId]);
+    expect((await context.rpc('iam.users.list', {}, apiToken)).status).toBe(200);
+    // The old password still signs in.
+    expect((await context.call('POST', '/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+
+    // A signed-in session does all of it.
+    const viaRpc = await context.rpc('iam.tokens.create', { name: 'rpc-issued' }, session);
+    expect(viaRpc.status).toBe(200);
+    expect((await context.rpc('iam.tokens.revoke', { id: viaRpc.body.data.record.id }, session)).status).toBe(200);
+    expect((await context.call('POST', '/auth/tokens/revoke', { id: tokenId }, session)).status).toBe(200);
+    expect((await context.call('GET', '/auth/me', undefined, apiToken)).body.data.kind).toBe('anonymous');
+    expect((await context.rpc('iam.users.reset-password', { id: ownerId, password: 'another-password-1' }, session)).status).toBe(200);
+    const login = await context.call('POST', '/auth/login', { username: 'owner', password: 'another-password-1' });
+    expect(login.status).toBe(200);
+    const changed = await context.call('POST', '/auth/password', { currentPassword: 'another-password-1', newPassword: 'third-password-12' }, login.body.data.token);
+    expect(changed.status).toBe(200);
+  });
+
   it('ADR 0060 §2.4: a user deleted while the instance is down is reported once it is ready again', async () => {
     const context = await gatewayOnly({ token: 'setup-token' });
     const session = await signedInOwner(context, 'setup-token');

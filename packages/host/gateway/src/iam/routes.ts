@@ -13,7 +13,7 @@ import {
 } from '@zhin.js/host-http';
 import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
-import { IamError, type ConsoleIamService } from './service.js';
+import { IamError, refuseApiTokenCredentialChange, type ConsoleIamService } from './service.js';
 import type { ConsoleSetupService } from './setup-service.js';
 
 /** What `/auth/*` needs from a Host: the gateway's HTTP server or an in-process `HttpHost`. */
@@ -94,6 +94,12 @@ export function registerConsoleAuthRoutes(options: RegisterConsoleAuthRoutesOpti
     if (!isUserPrincipal(principal)) throw new IamError('unauthorized', '需要登录');
     return principal;
   };
+  /** Issuing / revoking tokens and changing the password need a signed-in session, not an API token. */
+  const requireSession = (principal: ConsolePrincipal | undefined) => {
+    const user = requireUser(principal);
+    refuseApiTokenCredentialChange(user);
+    return user;
+  };
   /** Setup is open only to the bootstrap principal while no owner exists. */
   const requireSetup = (principal: ConsolePrincipal | undefined) => {
     if (!options.setup.setupRequired()) throw new IamError('conflict', '已初始化');
@@ -145,21 +151,21 @@ export function registerConsoleAuthRoutes(options: RegisterConsoleAuthRoutesOpti
     }, 'Current Console principal'),
     route('POST', CONSOLE_AUTH_ROUTES.PASSWORD, async ({ meta, principal, body }) => {
       const input = await body();
-      const issued = await requireIam().changePassword(requireUser(principal), input.currentPassword, input.newPassword, meta);
+      const issued = await requireIam().changePassword(requireSession(principal), input.currentPassword, input.newPassword, meta);
       return ok({ changed: true, ...issued });
     }, 'Change own password'),
     route('GET', CONSOLE_AUTH_ROUTES.TOKENS, async ({ principal }) => {
       return ok({ tokens: await requireIam().listTokens(requireUser(principal).userId) });
     }, 'List own API tokens'),
     route('POST', CONSOLE_AUTH_ROUTES.TOKENS, async ({ principal, body }) => {
-      const user = requireUser(principal);
+      const user = requireSession(principal);
       const input = await body();
       const created = await requireIam().createToken(user.userId, { name: input.name, permissions: input.permissions, expiresAt: input.expiresAt });
       requireIam().audit({ actor: `user:${user.userId}`, action: 'auth.tokens.create', target: `api-token:${created.record.id}`, outcome: 'ok' });
       return ok(created, 201);
     }, 'Create own API token'),
     route('POST', CONSOLE_AUTH_ROUTES.TOKENS_REVOKE, async ({ principal, body }) => {
-      const user = requireUser(principal);
+      const user = requireSession(principal);
       const input = await body();
       await requireIam().revokeToken(String(input.id ?? ''), user.userId);
       requireIam().audit({ actor: `user:${user.userId}`, action: 'auth.tokens.revoke', target: `api-token:${String(input.id ?? '')}`, outcome: 'ok' });

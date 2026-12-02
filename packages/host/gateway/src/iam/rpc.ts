@@ -1,7 +1,7 @@
 import { IAM_RPC, toConsoleIamPluginPermissions } from '@zhin.js/console-protocol';
 import type { ConsolePrincipal } from '@zhin.js/host-http';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
-import { IamError, type BindingInput, type ConsoleIamService } from './service.js';
+import { IamError, refuseApiTokenCredentialChange, type BindingInput, type ConsoleIamService } from './service.js';
 
 export interface IamRpcReply {
   readonly status: number;
@@ -10,6 +10,13 @@ export interface IamRpcReply {
 }
 
 const IAM_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
+
+/** Credential RPCs a signed-in session may call but an API token may not (whatever it holds). */
+const SESSION_ONLY_TYPES: ReadonlySet<string> = new Set([
+  IAM_RPC.TOKENS_CREATE,
+  IAM_RPC.TOKENS_REVOKE,
+  IAM_RPC.USERS_RESET_PASSWORD,
+]);
 
 export function isIamRpc(type: unknown): boolean {
   return typeof type === 'string' && IAM_TYPES.has(type);
@@ -31,6 +38,7 @@ export async function dispatchIamRpc(
     : message) as Record<string, unknown>;
   const ok = (data: unknown): IamRpcReply => ({ status: 200, body: { success: true, data, type, requestId } });
   try {
+    if (SESSION_ONLY_TYPES.has(type)) refuseApiTokenCredentialChange(principal);
     if (!service?.ready) throw new IamError('unavailable', service?.publicUnavailable()?.message ?? 'Console 访问控制尚未就绪');
     const id = (key = 'id') => {
       const value = payload[key];

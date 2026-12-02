@@ -145,6 +145,16 @@ describe('/auth and iam.* after setup', () => {
     expect((await host.call('GET', '/system/status', undefined, vera)).status).toBe(401);
   });
 
+  it('refuses credential self-service to API tokens on the instance Host too (#1250)', async () => {
+    const { host, owner } = await initialised();
+    const apiToken = (await host.call('POST', '/auth/tokens', { name: 'automation' }, owner)).body.data.token as string;
+    const refused = { status: 403, body: { success: false, code: 'session_required' } };
+    expect(await host.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    expect(await host.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject(refused);
+    expect(await host.rpc('iam.tokens.create', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    expect((await host.rpc('iam.tokens.create', { name: 'rpc-issued' }, owner)).status).toBe(200);
+  });
+
   it('denies a delegated plugin RPC that no plugin dispatcher answers and audits it', async () => {
     const { host, owner } = await initialised();
     await host.rpc('iam.users.create', { username: 'olga', password: PASSWORD, bindings: [{ role: 'operator' }] }, owner);

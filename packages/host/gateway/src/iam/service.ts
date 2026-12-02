@@ -19,6 +19,7 @@ import {
 import type {
   ConsoleAccessProvider,
   ConsoleAuditEntry,
+  ConsolePrincipal,
   ConsoleRequestMeta,
   ConsoleUserPrincipal,
 } from '@zhin.js/host-http';
@@ -38,12 +39,25 @@ import { IAM_TABLES } from './tables.js';
 
 export type IamErrorCode =
   | 'invalid_input' | 'not_found' | 'conflict' | 'forbidden' | 'last_owner'
-  | 'unauthorized' | 'rate_limited' | 'unavailable';
+  | 'unauthorized' | 'rate_limited' | 'unavailable' | 'session_required';
 
 const STATUS: Readonly<Record<IamErrorCode, number>> = {
   invalid_input: 400, not_found: 404, conflict: 409, forbidden: 403, last_owner: 409,
-  unauthorized: 401, rate_limited: 429, unavailable: 503,
+  unauthorized: 401, rate_limited: 429, unavailable: 503, session_required: 403,
 };
+
+/** Message of the `session_required` refusal (stable; Console and scripts may show it as is). */
+export const IAM_SESSION_REQUIRED_MESSAGE = 'API 令牌不能签发或吊销令牌、修改或重置密码：请使用登录会话（Console 登录）操作';
+
+/**
+ * Credential self-service (issuing / revoking API tokens, changing or resetting passwords) is
+ * for signed-in sessions only: a leaked API token must not mint successors, revoke the owner's
+ * other tokens or take over the account. An `api-token` principal is refused with 403
+ * `session_required`; other principals pass through (the caller's own checks still apply).
+ */
+export function refuseApiTokenCredentialChange(principal: ConsolePrincipal | undefined): void {
+  if (principal?.kind === 'api-token') throw new IamError('session_required', IAM_SESSION_REQUIRED_MESSAGE);
+}
 
 export class IamError extends Error {
   readonly status: number;

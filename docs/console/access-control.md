@@ -114,6 +114,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 
 - 明文**只在签发时显示一次**，库里只存 SHA-256。
 - 令牌的权限不超过签发用户：列出的插件权限只有用户自己（按名或按级别）持有时才生效；用户被禁用、删除时令牌一起失效；也可以单独吊销。
+- 签发与吊销令牌（`POST {base}/auth/tokens`、`POST {base}/auth/tokens/revoke`、`iam.tokens.create`、`iam.tokens.revoke`）、修改密码（`POST {base}/auth/password`）和重置密码（`iam.users.reset-password`）只接受**登录会话**：用 API 令牌调用一律返回 403 `session_required`，即便令牌持有 `iam.manage`。泄露的令牌因此不能给自己续命、签发新令牌或改掉账号密码。查看令牌列表不受影响。
 - 命令行工具读 `ZHIN_CONSOLE_TOKEN`：`ZHIN_CONSOLE_TOKEN=<令牌> zhin doctor --live https://bot.example.com/api --json`。
 - MCP / A2A 客户端把令牌作为 `Authorization: Bearer` 发送；签发账号必须**全局**持有 `mcp.access` / `a2a.access`（只在某个作用域内持有不算）。也可以改用协议自己的 `mcp.token` / `a2a.token`，见[配置 · mcp / a2a](../configuration/index.md#mcp-a2a)。初始化令牌在首个所有者创建后失效，不能用于 MCP / A2A。
 
