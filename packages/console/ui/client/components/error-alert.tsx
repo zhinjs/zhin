@@ -32,7 +32,7 @@ export function ErrorAlert({ error, onRetry, className, kind = 'other', technica
   return (
     <Alert variant={variantForKind(kind)} className={className}>
       <Icon strokeWidth={CONSOLE_ICON_STROKE_WIDTH} className="size-4" />
-      <AlertDescription className="space-y-2">
+      <AlertDescription className="w-auto min-w-0 flex-1 space-y-2">
        <div className="flex items-center justify-between gap-2">
         <span>{error}</span>
         {onRetry && (

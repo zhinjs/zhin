@@ -251,7 +251,7 @@ export function checkImport(sourceLayer, sourceFile, importPath) {
     // 相对导入：解析成实际文件，判断它落在哪个包里。同包内允许。
     // - 包的 `src/` 源码一律不得跨包相对导入：构建产物会指向包外的 src，tsc 的 rootDir 也会出错；
     //   用包名导入。
-    // - 其余文件（`evals/`、`tests/` 等）跨包时按目标包所在层级走与包名导入相同的层级规则；目标不在
+    // - 其余被扫描的文件（如 `evals/`；`tests/`、`__tests__/` 与 `*.test.ts` 不扫描，见 skipDirNames）跨包时按目标包所在层级走与包名导入相同的层级规则；目标不在
     //   任何已登记层级（或不在任何包里）时报错。
     // - 工具配置（`*.config.ts` 继承根配置）不受此限。
     const relative = resolveRelativeImport(sourceFile, importPath);
@@ -419,6 +419,79 @@ export function findManagementManifestViolations(manifest, manifestPath, package
   return violations;
 }
 
+/**
+ * Plugins and examples reach the kernel only through `@zhin.js/core` (CLAUDE.md, forbidden imports).
+ * They are not an architecture layer, so the layer table above never scans them; this list does.
+ */
+export const pluginForbiddenPackages = Object.freeze(['@zhin.js/kernel']);
+export const pluginSourceRoots = Object.freeze(['plugins', 'examples']);
+
+/**
+ * Imports of packages a plugin or example must not depend on directly.
+ * @param {string} file repo-relative path, for the report
+ * @param {string} content source text
+ * @returns {Array<{ file: string, import: string, reason: string }>}
+ */
+export function findPluginForbiddenImports(file, content) {
+  const violations = [];
+  const posixFile = file.replace(/\\/gu, '/');
+  for (const importPath of parseImports(content, { includeTypeOnly: true })) {
+    let forbidden = null;
+    if (importPath.startsWith('.')) {
+      // A relative path into another package's source escapes the package-name rule.
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(posixFile), importPath));
+      forbidden = pluginForbiddenPackages.find(name => {
+        const layer = packageNameToPath[name];
+        return target === layer || target.startsWith(`${layer}/`);
+      }) ?? null;
+    } else {
+      const packageName = extractBarePackageName(importPath);
+      forbidden = packageName && pluginForbiddenPackages.includes(packageName) ? packageName : null;
+    }
+    if (!forbidden) continue;
+    violations.push({
+      file,
+      import: importPath,
+      reason: `Plugins and examples must not import ${forbidden} directly; use @zhin.js/core (or zhin.js) instead`,
+    });
+  }
+  return violations;
+}
+
+const pluginSourceExtensions = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/u;
+
+/**
+ * Like {@link walkTs} but also takes JavaScript modules: plugins and examples ship `.mjs` / `.cjs`
+ * scripts. Build output (`lib/`, `dist/`), dependencies and tests stay skipped.
+ * @param {string} dir @param {string[]} acc
+ */
+function walkPluginSources(dir, acc) {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    if (skipDirNames.has(name)) continue;
+    const p = path.join(dir, name);
+    const st = fs.statSync(p);
+    if (st.isDirectory()) walkPluginSources(p, acc);
+    else if (pluginSourceExtensions.test(name) && !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(name) && !name.endsWith('.d.ts')) acc.push(p);
+  }
+}
+
+/**
+ * Scans `plugins/` and `examples/` under `root` for {@link findPluginForbiddenImports}.
+ * @param {string} [root] repository root (tests pass a fixture directory)
+ */
+export function scanPluginSources(root = repoRoot) {
+  const violations = [];
+  for (const sourceRoot of pluginSourceRoots) {
+    const files = [];
+    walkPluginSources(path.join(root, sourceRoot), files);
+    for (const file of files) {
+      violations.push(...findPluginForbiddenImports(path.relative(root, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')));
+    }
+  }
+  return violations;
+}
+
 function managementLayerKey(packageName) {
   return packageName === '@zhin.js/cli' ? 'basic/cli' : 'packages/host/gateway';
 }
@@ -579,6 +652,9 @@ for (const file of agentFiles) {
     }
   }
 }
+
+// 插件与示例不得直接依赖 kernel（经 @zhin.js/core）。它们不属于任何层，上面的层表扫不到。
+reverseViolations.push(...scanPluginSources());
 
 if (reverseViolations.length) {
   console.error('\nHarness assistant reverse-dependency check: FAILED\n');

@@ -250,7 +250,9 @@ PostgreSQL / MySQL 部署要用 Console 的 SQL 控制台时，运行 `zhin db c
 - URL 查询参数：`?access_token=…`、`&key=…`、`&secret=…`、`&sign=…`、`&signature=…`；
 - 独占一行的键值对（YAML、`.env`、`APP_SECRET = abc def`）的值取到行尾；值是对象或数组时整段替换；
 - 中文键名（`密码`、`口令`、`令牌`、`密钥`、`秘钥`、`私钥`、`验证码`）与全角冒号 `：`；
-- 与 `redactSecretText()` 相同的无键名形态：URL 中的口令（`postgres://admin:…@db`）、JWT、`sk-…` / `ghp_…` / `AKIA…` / `AIza…`、PEM 块（含正文）、Telegram `/bot<id>:<token>`。
+- 与 `redactSecretText()` 相同的无键名形态：URL 中的口令（`postgres://admin:…@db`）、JWT、`sk-…` / `ghp_…` / `AKIA…` / `AIza…`、PEM 块、Telegram `/bot<id>:<token>`。
+
+网关按行捕获实例日志，所以 PEM 块在这里的遮盖与 `redactSecretText()` 不同（后者对一段文字里任何标签的多行 PEM 块都整体遮盖）：同一行里完整出现的 PEM 块连正文遮盖；跨多行输出时只有 `… PRIVATE KEY` 私钥块的后续行会被遮盖，证书等其他 PEM 块的正文行原样保留。
 
 `key` 只在作为完整键名（`key=…`）或 `apiKey` / `api_key` / `appKey` / `secret_key` 这类组合时才打码，`monkey: banana42`、`cacheKey`、`max_tokens` 这类不受影响。被打码的值替换为 `[redacted]`。规则由 `@zhin.js/logger` 的 `maskLogSecrets()` 提供，`FileTransport` 等开启 `maskSensitive` 的输出器也用同一套规则；`ConsoleTransport` 默认仍不打码。
 

@@ -1,6 +1,6 @@
 /**
  * Convention entry: discover `adapters/bilibili/index.ts` → defineAdapter.
- * Experimental：轮询白名单视频评论；出站只进草稿队列，master 在 Console「评论审批」页或用 `bili-draft send <id>` 审批后才发出。
+ * Experimental：轮询白名单视频评论；出站只进草稿队列，聊天角色 owner 在 Console「评论审批」页或用 `bili-draft send <id>` 审批后才发出。
  */
 import { defineAdapter } from 'zhin.js/adapter';
 import { BilibiliAdapter } from '../../src/adapter.js';

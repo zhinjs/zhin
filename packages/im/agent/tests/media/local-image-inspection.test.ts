@@ -122,3 +122,24 @@ it('counts a fresh description from a port that reports no requests as one call,
   expect(calls).toEqual([expect.objectContaining({ provider: 'svc', model: 'm', status: 'completed', usageReported: false,
     usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } })]);
 });
+
+// cubic #1447: a port that lists its requests only in the result still counts each of them.
+it('counts every request a port lists in its result when it does not report them one by one', async () => {
+  const store = new LocalImageAssetStore(directory);
+  const asset = await store.capture(image, scope, 'screenshot');
+  const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
+  const listed: MediaPerceptionCall[] = [
+    { provider: 'svc-a', model: 'a', status: 'failed', usage, usageReported: true, durationMs: 1 },
+    { provider: 'svc-b', model: 'b', status: 'completed', usage, usageReported: true, durationMs: 1 },
+  ];
+  const perception: MediaPerceptionPort = { kinds: ['image'], maxItemsPerTurn: 4, accepts: () => true,
+    describe: async () => ({ text: 'A dot.', provider: 'svc-b', model: 'b', cached: false, usage, calls: listed }) };
+  const calls: MediaPerceptionCall[] = [];
+  const inspection = new LocalImageInspection(store, scope, { remaining: 4 }, perception, call => calls.push(call));
+  const llm = wireMockLlmApi();
+  const model = { ...llm.runtime.model('mock', 'mock-model'), input: ['text'] as const };
+  const transport = inspection.wrap(llm.runtime);
+  inspection.accept(await store.inspect(asset.asset_id, scope));
+  await transport.complete(model, { messages: [] });
+  expect(calls.map(call => [call.provider, call.status])).toEqual([['svc-a', 'failed'], ['svc-b', 'completed']]);
+});

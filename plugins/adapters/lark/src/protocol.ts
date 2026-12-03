@@ -207,10 +207,19 @@ export function generateMessageId(msg: LarkMessage): string {
   return msg.message_id || `${msg.create_time ?? Date.now()}`;
 }
 
-/** 判断入站消息是否 @ 了非全员目标（Lark 群消息 @ 机器人在 mentions 列表中，key 不为 `@_all`）。 */
-export function isLarkBotMentioned(msg: LarkMessage): boolean {
+/**
+ * 判断入站消息是否 @ 了机器人。知道机器人的 open_id 时只认 `mentions[].id.open_id` 等于它的那一项
+ * （群里 @ 别人不算 @ 机器人）；不知道时（机器人信息还没查到）退回旧规则：任一非全员（key 不为 `@_all`）的 @。
+ */
+export function isLarkBotMentioned(msg: LarkMessage, botOpenId?: string): boolean {
   if (!Array.isArray(msg.mentions) || msg.mentions.length === 0) return false;
+  if (botOpenId) return msg.mentions.some((m) => m?.id?.open_id === botOpenId);
   return msg.mentions.some((m) => m && m.key !== '@_all');
+}
+
+/** 是否有非全员的 @（只有这时才需要知道机器人的 open_id）。 */
+export function hasLarkPersonalMention(msg: LarkMessage): boolean {
+  return Array.isArray(msg.mentions) && msg.mentions.some((m) => m && m.key !== '@_all');
 }
 
 /** Build inbound text for OutboundMessageService.receive. */

@@ -153,7 +153,7 @@ qq:
     id: "123456"   # the notified person's id on that platform (a QQ number for ICQQ)
 ```
 
-The notice only reports that this bot is offline. A recipient whose id equals `notify.id` cannot run `qq endpoint add` or `remove` because of that match (it is enough only for `cancel`). To bind again, use **Platform actions** on the Console QQ page (writes need `qq:write`; see above), or have an adapter-level or global chat-role `owner` send `qq endpoint add` in chat. Without `notify`, only logs and the Console QQ page show connection state.
+The notice only reports that this bot is offline. With `kind: private`, `notify.id` is the recipient's user id; a sender with that id can only `cancel`, and cannot run `qq endpoint add` or `remove` because of that match. With `kind: group` / `channel`, `notify.id` is the group / channel conversation id, not a person's id, so members of that group or channel do not get `cancel` by receiving the notice (the check compares the sender id with `notify.id`). To bind again, use **Platform actions** on the Console QQ page (writes need `qq:write`; see above), or have an adapter-level or global chat-role `owner` send `qq endpoint add` in chat. Without `notify`, only logs and the Console QQ page show connection state.
 
 ## Troubleshooting
 

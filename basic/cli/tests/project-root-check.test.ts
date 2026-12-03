@@ -96,6 +96,24 @@ describe('project root resolution: parents, workspaces, package.json (#1250 revi
     expect(locateProjectRoot(parent)).toBeUndefined();
   });
 
+  // cubic #1447: without a pnpm workspace, a local plugin that depends on zhin.js yields to the
+  // project above it with zhin.config.*, so `zhin packages list` from plugins/foo lists the bot's packages.
+  it('a plugin package depending on zhin.js yields to the parent project with zhin.config.* (no workspace)', async () => {
+    const { locateProjectRoot } = await import('../src/utils/project-root.js');
+    const { findProjectRoot } = await import('../src/utils/project-packages.js');
+    const root = await tempDir();
+    await writeFile(path.join(root, 'package.json'), zhinPackage('bot'));
+    await writeFile(path.join(root, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
+    const plugin = path.join(root, 'plugins', 'foo');
+    await mkdir(plugin, { recursive: true });
+    await writeFile(path.join(plugin, 'package.json'), zhinPackage('foo', 'devDependencies'));
+    expect(locateProjectRoot(plugin)).toBe(root);
+    expect(findProjectRoot(plugin)).toBe(root);
+    // A nested directory with its own config file stays its own project.
+    await writeFile(path.join(plugin, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
+    expect(locateProjectRoot(plugin)).toBe(plugin);
+  });
+
   it('a parent with two config files neither throws nor takes over the project below it', async () => {
     const { locateProjectRoot, requireProjectRoot } = await import('../src/utils/project-root.js');
     const parent = await tempDir();

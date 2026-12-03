@@ -427,6 +427,13 @@ describe('schedule_add guidance for the model (#1250 b96)', () => {
     expect(tools.description).toContain('只给 skills 不给 tools 时到点没有任何工具');
   });
 
+  // cubic #1447: the description names the one combination with cron that is accepted (a 0 delay).
+  it('says that a delay of 0 next to a cron counts as no delay', () => {
+    const delay = (tool(value, 'schedule_add').inputSchema.properties as Record<string, { description?: string }>).delay_minutes!;
+    expect(delay.description).toContain('不能与 cron 同时给');
+    expect(delay.description).toContain('与 cron 同时给 0 视为未给');
+  });
+
   it('warns when the plan names skills but no tools, since that run has no tool at all', async () => {
     const addJob = vi.fn(async (input: Record<string, unknown>) => ({ ...input, createdAt: 1, updatedAt: 1, state: {} }));
     const adding = { scheduleFeature: { getStatus: () => [] }, engine: { addJob } } as unknown as ScheduleManager;

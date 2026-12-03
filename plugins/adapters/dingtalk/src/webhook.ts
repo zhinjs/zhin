@@ -53,7 +53,12 @@ export async function handleDingTalkWebhookRequest(
       return new Response(JSON.stringify({ code: 0, msg: 'success' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
 
-    if (event.msgtype && handler.isOpen) {
+    if (event.msgtype && !handler.isOpen) {
+      // A closed endpoint has not handed the callback off: answer 503 so DingTalk redelivers it
+      // (as LINE does) instead of acknowledging a message nobody will process.
+      return new Response(JSON.stringify({ code: -1, msg: 'Endpoint unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (event.msgtype) {
       // Waits for the hand-off to the Runtime only, never for the Agent turn (#1250 b115).
       // A refused hand-off answers 503 (as LINE does): the msgId dedup entry is already released, so a
       // DingTalk redelivery is handed off again rather than skipped or handled twice.

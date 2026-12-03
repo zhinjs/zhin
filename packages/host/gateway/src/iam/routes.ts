@@ -159,8 +159,10 @@ export function registerConsoleAuthRoutes(options: RegisterConsoleAuthRoutesOpti
       });
     }, 'Current Console principal'),
     route('POST', CONSOLE_AUTH_ROUTES.PASSWORD, async ({ meta, principal, body }) => {
+      // Session-only guard (and its audit) before the body is read, as the token routes do.
+      const user = requireSession(principal, 'auth.password', meta);
       const input = await body();
-      const issued = await requireIam().changePassword(requireSession(principal, 'auth.password', meta), input.currentPassword, input.newPassword, meta);
+      const issued = await requireIam().changePassword(user, input.currentPassword, input.newPassword, meta);
       return ok({ changed: true, ...issued });
     }, 'Change own password'),
     route('GET', CONSOLE_AUTH_ROUTES.TOKENS, async ({ principal }) => {

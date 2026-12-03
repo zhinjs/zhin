@@ -203,6 +203,9 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     expect(await context.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject(refused);
     expect(await context.call('POST', '/auth/tokens/revoke', { id: tokenId }, apiToken)).toMatchObject(refused);
     expect(await context.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject(refused);
+    // cubic #1447: the session-only guard runs before the body is parsed, so a malformed body is refused (and audited) too.
+    const malformed = await fetch(`${context.origin}/api/auth/password`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiToken}` }, body: '{' });
+    expect({ status: malformed.status, body: await malformed.json() }).toMatchObject(refused);
     // Every iam.* write RPC, although the token holds iam.manage.
     const writes: Array<[string, Record<string, unknown>]> = [
       ['iam.users.create', { username: 'mallory', password: PASSWORD, bindings: [{ role: 'owner' }] }],
@@ -267,7 +270,7 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     const entries = (await context.rpc('iam.audit.list', { limit: 200 }, reader)).body.data.entries as AuditEntry[];
     const deniedToToken = entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'denied');
     const expectedActions = [
-      'auth.tokens.create', 'auth.tokens.revoke', 'auth.password',
+      'auth.tokens.create', 'auth.tokens.revoke', 'auth.password', 'auth.password',
       ...writes.map(([type]) => `rpc:${type}`),
     ];
     expect(deniedToToken.map(entry => entry.action).sort()).toEqual([...expectedActions].sort());

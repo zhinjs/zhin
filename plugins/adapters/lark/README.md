@@ -43,7 +43,7 @@ pnpm add @zhin.js/adapter-lark
 
 出站：`send({ conversation, payload })` → `im/v1/messages`
 
-入站 `metadata.mentioned`：**未接线**。消息事件的 `mentions[]` 元素含 `id.open_id`，但本适配器拿不到 bot 自身的 open_id——配置（`appId` / `appSecret` / `id` 等）不含 bot open_id，代码也未调用 `bot/v3/info` 获取应用信息，故无可靠判据比对 mentions。
+入站 `mentioned`：按 bot 自身比对。消息的 `mentions[]` 里有个人 @（非 `@_all`）时，适配器用 `bot/v3/info` 拿到的 bot open_id 与 `mentions[].id.open_id` 比对，只有 @ 本机器人才记为 `mentioned: true`，群里 @ 别人不再算提及。open_id 查询结果会缓存，单次查询 5 秒超时，失败时记一条 `lark_bot_open_id_lookup_failed` 警告（只含 HTTP 状态 / 平台错误码），60 秒内不再重试；暂时拿不到 open_id 时退回旧规则（任一非 `@_all` 的 @ 都记为提及）。
 
 ## 前置条件
 
@@ -122,7 +122,7 @@ pnpm --filter @zhin.js/adapter-lark test
 | --- | --- |
 | URL 验证失败 | 检查公网 HTTPS、`webhookPath`、verification token 与 encrypt key |
 | Tenant Token 获取失败 | 检查 `appId`、`appSecret` 与应用版本是否已发布 |
-| 群里 @机器人不触发 AI | 当前无法可靠判定 bot open_id；使用显式 AI 前缀 |
+| 群里 @机器人不触发 AI | 确认应用已开启机器人能力并有读取机器人信息的权限（`bot/v3/info` 失败时按旧规则判定）；仍不触发时使用显式 AI 前缀 |
 | 能收不能发 | 检查机器人消息权限、可见范围与应用是否已加入群聊 |
 
 ## 飞书长连接接收

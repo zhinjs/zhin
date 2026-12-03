@@ -155,6 +155,22 @@ it('refuses a delivery while closed without recording its msgId, so a later rede
   } finally { await endpoint.stop(); }
 });
 
+// cubic #1447: a webhook delivery that arrives while the endpoint is closed was not handed off,
+// so it answers 503 (DingTalk redelivers) instead of a 200 that acknowledges a dropped callback.
+it('answers 503 to a webhook delivery while the endpoint is closed', async () => {
+  const runtime = gatedRuntime();
+  const endpoint = await gatedFixture('webhook', runtime);
+  try {
+    const body = JSON.stringify(message);
+    endpoint.close();
+    expect((await handleDingTalkWebhookRequest(signed(body), endpoint.endpoint)).status).toBe(503);
+    expect(runtime.handled).not.toHaveBeenCalled();
+    endpoint.open();
+    expect((await handleDingTalkWebhookRequest(signed(body), endpoint.endpoint)).status).toBe(200);
+    expect(runtime.handled).toHaveBeenCalledOnce();
+  } finally { await endpoint.stop(); }
+});
+
 // #1250 b115 L5: Stream may resend one msgId under a new frame messageId; it is handled once, both frames ACKed.
 it('handles one msgId once across two Stream frames with different messageIds', async () => {
   const runtime = gatedRuntime();
@@ -202,6 +218,21 @@ describe('AdmissionDedup capacity (#1250 b115 L5)', () => {
     const again = dedup.admit('inflight', shared); // still present: shares the first hand-off
     inflight.release(); await sharing; await again;
     expect(shared).not.toHaveBeenCalled();
+  });
+  // cubic #1447: concurrent hand-offs may complete out of order; the one that completed first goes.
+  it('evicts the entry that completed first, not the one inserted first', async () => {
+    const dedup = new AdmissionDedup({ ttlMs: 60_000, capacity: 2 });
+    const a = pending(), b = pending();
+    const first = dedup.admit('a', () => a.promise), second = dedup.admit('b', () => b.promise);
+    b.release(); await second;
+    await new Promise(resolve => setTimeout(resolve, 5));
+    a.release(); await first;
+    const handoff = vi.fn(async () => undefined);
+    await dedup.admit('c', handoff); // evicts `b` (completed first), keeps `a`
+    await dedup.admit('a', handoff);
+    expect(handoff).toHaveBeenCalledOnce();
+    await dedup.admit('b', handoff);
+    expect(handoff).toHaveBeenCalledTimes(2);
   });
   it('refuses a new msgId when in-flight entries fill the table', async () => {
     const dedup = new AdmissionDedup({ ttlMs: 60_000, capacity: 2 });

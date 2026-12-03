@@ -339,7 +339,7 @@ export function upgradePackageJson(pkgPath: string, options: UpgradePackageJsonO
     const current = pkg.scripts[name];
     if (!isLegacyScript(REMOVED_PROJECT_SCRIPTS, name, current)) continue;
     console.log(chalk.cyan(`  ${options.dryRun ? '[dry-run]' : '·'} scripts.${name}: "${current}" → 删除（旧版 zhin migrate 写入，当前脚手架没有这个脚本）`));
-    const replacement = removedProjectScriptReplacement(name);
+    const replacement = removedProjectScriptReplacement(name, usesPnpm(path.dirname(pkgPath), pkg) ? 'pnpm' : 'npm');
     if (replacement) console.log(chalk.cyan(`      ${replacement}`));
     if (!options.dryRun) delete pkg.scripts[name];
     changed = true;

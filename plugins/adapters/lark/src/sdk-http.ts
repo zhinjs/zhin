@@ -44,7 +44,7 @@ export function createLarkSdkHttpInstance(fetch: LarkFetch, secrets: readonly (s
     if (!response.ok) {
       // #1250 b111: Lark answers most refusals (a bad app secret, a missing permission) with a
       // non-2xx status and a JSON body; its code and msg (masked) say why. Unreadable: status only.
-      const reason = await larkHttpFailureReason(response as { text?: () => Promise<string> }, secrets);
+      const reason = await larkHttpFailureReason(response, secrets);
       throw new EndpointDeliveryError('http_error', `Lark HTTP ${response.status}${reason ? `: ${reason}` : ''}`,
         response.status >= 400 && response.status < 500 && response.status !== 408 ? 'rejected' : 'unknown');
     }

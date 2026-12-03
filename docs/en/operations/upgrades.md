@@ -158,7 +158,7 @@ Create one checkpoint: Git commit, `package.json`, lockfile, config, `.env` key 
 
 1. On a copy or staging environment, rehearse with the latest CLI: `npx @zhin.js/cli@latest migrate --dry-run` (or `pnpm dlx`; alternatively `pnpm add @zhin.js/cli@latest`, then `zhin migrate --dry-run`).
 2. Enter a maintenance window and stop the Bot and any ingress that creates new side effects (before upgrading dependencies).
-3. Run `zhin migrate` and review package, script, and directory changes.
+3. Run the same CLI you rehearsed with: `npx @zhin.js/cli@latest migrate` (or `pnpm dlx @zhin.js/cli@latest migrate`; a project that ran `pnpm add @zhin.js/cli@latest` before the rehearsal can use `zhin migrate`), and review package, script, and directory changes.
 4. Run doctor, type checks, tests, and `zhin start --once --mode test`.
 5. Start production and accept Sandbox, a real Endpoint, Agent, and multi-Agent collaboration (when `ai.venues` is configured).
 

@@ -146,6 +146,8 @@ describe('BilibiliEndpoint', () => {
     const error = await endpoint.send({ conversation, payload: '感谢支持' }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(EndpointDeliveryError);
     expect((error as EndpointDeliveryError).code).toBe('approval_pending');
+    // cubic #1447: the approver is the chat role owner (the removed `master` is not a role).
+    expect((error as EndpointDeliveryError).message).toContain('owner approval is required');
     expect((error as EndpointDeliveryError).disposition).toBe('not_sent');
     expect(endpoint.endpoint.drafts.list()).toEqual([expect.objectContaining({ oid: '170001', root: '1', message: '感谢支持' })]);
     expect(calls.some((url) => url.includes('/x/v2/reply/add'))).toBe(false);

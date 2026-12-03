@@ -79,11 +79,16 @@ export class LocalImageInspection {
         } else if (this.perception?.accepts(payload)) {
           const started = Date.now();
           const result = await this.perception.describe(payload, signal, observe);
-          // A port that does not report its requests one by one: a fresh description is one call (#1250).
+          // A port that does not report its requests one by one: its result's `calls` (every candidate
+          // tried), else a fresh description is one call (#1250).
           if (result && !observed && !result.cached) {
-            observe({ provider: result.provider, model: result.model, status: 'completed',
-              usage: result.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
-              usageReported: Boolean(result.usage), durationMs: Date.now() - started });
+            if (result.calls?.length) {
+              for (const call of result.calls) observe(call);
+            } else {
+              observe({ provider: result.provider, model: result.model, status: 'completed',
+                usage: result.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+                usageReported: Boolean(result.usage), durationMs: Date.now() - started });
+            }
           }
           observations.push(result?.text ? renderPerceptionCaption('image', result.text)
             : `[Local image ${reference.asset_id} not interpreted: empty perception result]`);
