@@ -176,7 +176,7 @@ Host（database / schedule / outbound / agentTools）一律可选：`has(token)`
 ## 不要做什么
 
 - 不要脚手架或新增 `usePlugin` / `MessageCommand` / `bootstrapNode`
-- 不要绕过 `Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件发送链
+- 不要绕过 `Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件 → 平台 `Endpoint` 发送链
 - 不要把适配器协议写进普通插件
 - 不要无复杂度时拆大量空目录
 - 代级状态只通过 snapshot resources / 当前 operation 的 Generation View 解析；禁止裸模块级单例或 `createGenerationStore`

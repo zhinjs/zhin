@@ -36,8 +36,10 @@ export async function resolveToolApprovalRequired(
  */
 function formatLegacyApprovalQuestion(toolName: string, args: Readonly<Record<string, unknown>>, humanOnly: boolean): string {
   const command = typeof args.command === 'string' ? redactSecretText(args.command.trim()) : '';
-  const cwd = typeof args.cwd === 'string' ? args.cwd.trim() : '';
-  const path = ['file_path', 'path'].map(key => args[key]).find(value => typeof value === 'string') as string | undefined;
+  // Paths are model-chosen too: masked like the command (`/tmp/x?token=…`, `API_KEY=…` in a directory name).
+  const cwd = typeof args.cwd === 'string' ? redactSecretText(args.cwd.trim()) : '';
+  const rawPath = ['file_path', 'path'].map(key => args[key]).find(value => typeof value === 'string') as string | undefined;
+  const path = rawPath === undefined ? undefined : redactSecretText(rawPath);
   return [
     `工具「${markdownLiteral(toolName)}」需要确认后执行。是否继续？`,
     command ? `命令：${markdownLiteralLines(command)}` : undefined,

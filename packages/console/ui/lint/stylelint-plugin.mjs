@@ -27,8 +27,13 @@ const SEMANTIC = new Set(scale.css.semanticTokens);
 /** Names removed in ADR 0063 P4 → successor (`null`: none); reported by no-deprecated-tokens, not as unknown. */
 const REMOVED = new Map(Object.entries(scale.css.removedTokens));
 const KNOWN = new Set([...BASE, ...SEMANTIC]);
-/** Tier-1 tokens that have semantic replacements (D16: components use tier 2). */
-const TIER_ONE_SIZED = /^--console-(?:space-[1-8](?:-5)?|radius-(?:\d|full)|elevation-\d|border-(?:hairline|check|focus))$/u;
+/**
+ * Tier-1 tokens that have semantic replacements (D16: components use tier 2): the generated base
+ * tokens of those families only, so a name the scale does not define (`--console-space-1-5`) is
+ * reported once, by no-unknown-tokens, not also as a base-scale token.
+ */
+const TIER_ONE_SIZED = new Set([...BASE].filter((name) =>
+  /^--console-(?:space-\d+(?:-5)?|radius-(?:\d|full)|elevation-\d|border-(?:hairline|check|focus))$/u.test(name)));
 const MEDIA = new Set(scale.css.mediaParams.map(normalizeParams));
 const CONTAINER = new Set(scale.css.containerParams.map(normalizeParams));
 const CUSTOM_MEDIA = new Set(Object.keys(scale.css.customMedia));
@@ -101,7 +106,7 @@ const scaleValues = createPlugin(scaleValuesName, (primary, secondary = {}) => (
     }
     if (semanticOnly && !tierOneAllowed) {
       for (const name of varsIn(decl.value)) {
-        if (TIER_ONE_SIZED.test(name)) {
+        if (TIER_ONE_SIZED.has(name)) {
           utils.report({ ruleName: scaleValuesName, result, node: decl, word: name, message: `${property}: ${name} is a base-scale token; components use semantic tokens (ADR 0063 D16) (${scaleValuesName})` });
         }
       }

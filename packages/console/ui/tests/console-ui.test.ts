@@ -53,6 +53,9 @@ import {
   usePageChrome,
 } from '../client/index.js';
 import { cn as cnSubpath } from '../client/cn.js';
+import { Alert, AlertDescription } from '../client/components/ui/alert.js';
+import { Skeleton } from '../client/components/ui/skeleton.js';
+import { menuInputRef } from '../client/components/ui/input-modality.js';
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const clientRoot = join(packageRoot, 'client');
@@ -338,6 +341,43 @@ describe('styles', () => {
   });
 });
 
+// cubic #1447 review of the soft-card components.
+describe('Alert, ErrorAlert, Skeleton and menu input refs', () => {
+  it('a description inherits the alert state colour; ErrorAlert keeps its icon on the message row', () => {
+    const danger = renderToStaticMarkup(h(Alert, { variant: 'destructive' }, h(AlertDescription, null, 'x')));
+    expect(danger).toContain('text-danger');
+    expect(danger).not.toContain('text-muted-foreground');
+    const error = renderToStaticMarkup(h(ErrorAlert, { error: 'x' }));
+    expect(error).not.toContain('text-muted-foreground');
+    expect(error).toMatch(/class="[^"]*\bflex-1\b[^"]*\bspace-y-2\b/u);
+    expect(error).not.toMatch(/class="[^"]*\bw-full\b[^"]*\bspace-y-2\b/u);
+  });
+
+  it('a Skeleton stays decorative whatever the caller passes', () => {
+    const html = renderToStaticMarkup(h(Skeleton, { 'aria-hidden': false, 'data-slot': 'x', className: 'h-4' } as never));
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('data-slot="skeleton"');
+    expect(html).toContain('console-skeleton h-4');
+  });
+
+  it('a menu content ref follows a changed forwarded ref and keeps the node\'s data-input', () => {
+    const attached = { current: null as HTMLElement | null };
+    const node = { dataset: {} as Record<string, string> } as unknown as HTMLElement;
+    const first = { current: null as HTMLElement | null };
+    const second: HTMLElement[] = [];
+    menuInputRef(first, attached)(node);
+    expect(first.current).toBe(node);
+    expect(node.dataset.input).toBe('keyboard');
+    node.dataset.input = 'pointer';
+    // React calls the old callback with null and the new one with the node.
+    menuInputRef(first, attached)(null);
+    menuInputRef<HTMLElement>((value) => { if (value) second.push(value); }, attached)(node);
+    expect(first.current).toBeNull();
+    expect(second).toEqual([node]);
+    expect(node.dataset.input).toBe('pointer');
+  });
+});
+
 describe('EmptyState (ADR 0063 D28)', () => {
   it('draws seven 64px line-art illustrations: one 1.5px stroke, currentColor, no fill', () => {
     expect([...EMPTY_ILLUSTRATIONS]).toEqual(['messages', 'tasks', 'logs', 'table', 'record', 'not-found', 'generic']);
@@ -372,6 +412,8 @@ describe('EmptyState (ADR 0063 D28)', () => {
     const html = renderToStaticMarkup(h(EmptyState, { icon: Icon as never, title: '没有日志' }));
     expect(html).toContain('console-empty-tile');
     expect(html).toContain('console-empty-icon');
+    // D28: the empty state's icon keeps the illustrations' 1.5px stroke inside the tile.
+    expect(html).toMatch(/data-icon=""[^>]*stroke-width="1.5"|stroke-width="1.5"[^>]*data-icon=""/u);
     expect(html).not.toContain('opacity-30');
     const presets = renderToStaticMarkup(h(EmptyState, { title: '没有任务', action: { label: '新建' }, presets: h('span', null, '每日天气') }));
     expect(presets).toMatch(/console-empty-action[\s\S]*console-empty-presets[^>]*><span>每日天气/u);

@@ -4,7 +4,7 @@
  * - a redelivery while the first hand-off is in flight shares it;
  * - a completed hand-off is kept for `ttlMs`, so later redeliveries are skipped;
  * - a failed hand-off is released, so a redelivery is handed off again.
- * At capacity the oldest completed entry is evicted; in-flight entries are never evicted, and when they
+ * At capacity the entry that completed first is evicted; in-flight entries are never evicted, and when they
  * alone fill the table a new msgId is refused (the caller does not acknowledge it, DingTalk retries).
  */
 export class AdmissionDedup {
@@ -24,8 +24,12 @@ export class AdmissionDedup {
     const existing = this.#entries.get(id);
     if (existing) return existing.promise;
     if (this.#entries.size >= this.#capacity) {
-      // Evict the oldest completed entry; in-flight ones stay so a concurrent redelivery still shares them.
-      for (const [key, entry] of this.#entries) if (entry.expires !== Infinity) { this.#entries.delete(key); break; }
+      // Evict the entry that completed first (the earliest expiry, not the earliest insertion: concurrent
+      // hand-offs may complete out of order); in-flight ones stay so a concurrent redelivery still shares them.
+      let oldest: string | undefined;
+      let oldestExpires = Infinity;
+      for (const [key, entry] of this.#entries) if (entry.expires < oldestExpires) { oldest = key; oldestExpires = entry.expires; }
+      if (oldest !== undefined) this.#entries.delete(oldest);
       if (this.#entries.size >= this.#capacity) throw new Error('DingTalk admission dedup capacity exhausted');
     }
     const entry = { promise: handoff(), expires: Infinity };

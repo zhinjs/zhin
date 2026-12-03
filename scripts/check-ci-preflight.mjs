@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { affectedScope } from './ci/affected-scope.mjs';
 import { readWorkspaceGraph } from './lib/workspace-graph.mjs';
+import { createOverrideMatcher } from './lib/pnpm-override-match.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const args = new Set(process.argv.slice(2));
@@ -144,6 +145,11 @@ function checkLockfileImporters(files) {
   const importersEnd = lockfileContent.indexOf('\npackages:\n');
   const importersText = importersEnd !== -1 ? lockfileContent.slice(0, importersEnd) : lockfileContent;
   const mismatches = [];
+  // pnpm rewrites an importer's specifier to the matching `pnpm.overrides` value (and a frozen
+  // install accepts it), so a lock specifier equal to the override pnpm applies to the manifest's
+  // specifier (selector range included) is not stale.
+  const overrides = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).pnpm?.overrides ?? {};
+  const isOverridden = createOverrideMatcher(overrides, root);
   for (const manifestFile of changedManifests) {
     const importerKey = manifestFile === 'package.json' ? '.' : manifestFile.slice(0, -'/package.json'.length);
     const header = importerKey === '.' ? '\n  .:\n' : `\n  ${importerKey}:\n`;
@@ -175,7 +181,7 @@ function checkLockfileImporters(files) {
       ...Object.entries(manifest.optionalDependencies ?? {}),
     ]);
     for (const [dep, spec] of manifestSpecs) {
-      if (lockSpecifiers.get(dep) !== spec) {
+      if (lockSpecifiers.get(dep) !== spec && !isOverridden(dep, spec, lockSpecifiers.get(dep))) {
         mismatches.push(`${manifestFile}: "${dep}" specifier is "${spec}" in package.json but "${lockSpecifiers.get(dep) ?? '<missing>'}" in pnpm-lock.yaml`);
       }
     }

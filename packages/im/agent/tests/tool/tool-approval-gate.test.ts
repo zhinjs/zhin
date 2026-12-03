@@ -150,6 +150,22 @@ describe('tool-approval-gate', () => {
     expect(fileQuestion).not.toContain('本次参数');
   });
 
+  // cubic #1447: the working directory and target file are masked like the command.
+  it('masks secrets in the working directory and target file', async () => {
+    const requestApproval = vi.fn(async () => false);
+    await runToolApprovalGate({
+      toolName: 'bash', args: { command: 'ls', cwd: '/srv/API_KEY=cwd-secret-value', path: 'https://u:path-secret-value@example.com/x' },
+      sessionId: 's', commMessage: mockCommMessage(), policy: 'always',
+      port: { requestApproval }, signal: new AbortController().signal,
+    });
+    const question = (requestApproval.mock.calls[0] as unknown as [{ question: string }])[0].question;
+    // The masked values are still shown, so a formatter that drops them cannot pass.
+    expect(question.split('\n')).toContain('工作目录：`/srv/API_KEY=[redacted]`');
+    expect(question.split('\n')).toContain('目标文件：`https://u:[redacted]@example.com/x`');
+    expect(question).not.toContain('cwd-secret-value');
+    expect(question).not.toContain('path-secret-value');
+  });
+
   it('shows no argument line for a tool called without arguments outside human mode', async () => {
     const requestApproval = vi.fn(async () => false);
     await runToolApprovalGate({

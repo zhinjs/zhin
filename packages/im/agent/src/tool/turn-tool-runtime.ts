@@ -640,8 +640,10 @@ function formatApprovalQuestion(
 ): string {
   const label = (key: Parameters<typeof approvalQuestionMessages>[1], value: string) => approvalQuestionMessages(locale, key, { value });
   const command = typeof input.command === 'string' ? redactSecretText(input.command.trim()) : '';
-  const cwd = typeof input.cwd === 'string' ? input.cwd.trim() : '';
-  const path = ['file_path', 'path'].map((key) => input[key]).find((value) => typeof value === 'string') as string | undefined;
+  // Paths are masked like the command: the model chose them as well.
+  const cwd = typeof input.cwd === 'string' ? redactSecretText(input.cwd.trim()) : '';
+  const rawPath = ['file_path', 'path'].map((key) => input[key]).find((value) => typeof value === 'string') as string | undefined;
+  const path = rawPath === undefined ? undefined : redactSecretText(rawPath);
   // #1250 b102: the card is Markdown. Values the harness did not write (the command, paths and arguments the
   // model chose, a policy reason that quotes them) are shown literally, one inline code span per line.
   return [

@@ -314,10 +314,15 @@ export async function resolveTurnMediaInjection(
             if (result?.usage) perceptionUsage = addUsage(perceptionUsage, result.usage);
             // A port that does not report its requests one by one: a fresh description is one call; without
             // usage it counts with zero tokens marked as not reported (#1250 perception-success-no-usage).
+            // Its result's `calls` (every candidate tried) count one by one when it lists them.
             if (result && !observed && !result.cached) {
-              observe({ provider: result.provider, model: result.model, status: 'completed',
-                usage: result.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
-                usageReported: Boolean(result.usage), durationMs: Date.now() - started });
+              if (result.calls?.length) {
+                for (const call of result.calls) observe(call);
+              } else {
+                observe({ provider: result.provider, model: result.model, status: 'completed',
+                  usage: result.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+                  usageReported: Boolean(result.usage), durationMs: Date.now() - started });
+              }
             }
             if (result?.text.trim()) {
               textAppends.push(renderPerceptionCaption(type, result.text));

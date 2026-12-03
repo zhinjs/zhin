@@ -32,7 +32,7 @@ import { takeActorAttachments } from '../../src/media/agent-attachments.js';
 import { createTurnIngress, type TurnPolicyContext } from '../../src/turn/turn-ingress.js';
 import { PromptController } from '../../src/turn/prompt-controller.js';
 import { executionBundle } from '../helpers/execution-bundle.js';
-import { takeDelegatedMediaSkips } from '../../src/collaboration/delegated-media-notice.js';
+import { recordDelegatedMediaSkips, takeDelegatedMediaSkips } from '../../src/collaboration/delegated-media-notice.js';
 import { resolveTurnMediaInjection } from '../../src/turn/inbound-media.js';
 
 // Counts the delegated media resolutions (#1250); behaviour is the real one.
@@ -214,6 +214,15 @@ describe('renderMailBatch', () => {
     const result = renderMailBatch([{ ...base, from: { kind: 'actor', actor: 'researcher' }, to: 'zhin', kind: 'result', body: { kind: 'result', inReplyTo: 'q', status: 'completed', content: 'October' } } as unknown as Mail]);
     expect(result).toContain('[mail from researcher · result]\nResult from researcher (completed):\n[external_content source="actor:researcher"');
     expect(result).toContain('October\n[end external_content]');
+  });
+
+  // cubic #1447: a background delegate's result arrives as its own mail; it carries the media notice once.
+  it('appends the recorded media notice to a result mail when given the harness, once', () => {
+    const harness = {};
+    recordDelegatedMediaSkips(harness, ['q'], ['model_input']);
+    const mail = { ...base, from: { kind: 'actor', actor: 'researcher' }, to: 'zhin', kind: 'result', body: { kind: 'result', inReplyTo: 'q', status: 'completed', content: 'October' } } as unknown as Mail;
+    expect(renderMailBatch([mail], harness)).toContain('[end external_content]\n[Media not attached to researcher: that agent\'s model does not take this kind of media.]');
+    expect(renderMailBatch([mail], harness)).not.toContain('Media not attached');
   });
 });
 
@@ -567,6 +576,24 @@ describe('#1250 vision-ask-after-perception: a delegation carries the human\'s o
   }
   const refImage = (key: string) => ({ kind: 'image' as const, source: { kind: 'platform_ref' as const, value: `token-${key}` }, mimeType: 'image/png', referenceKey: key });
 
+  // cubic #1447: cancelled after one item was already taken, the reservation is still given back.
+  it('gives the reservation back when cancelled after some items were taken', async () => {
+    const held = heldReference(PNG);
+    const ctx = setup({ agents: agents(), tools: [], rootMedia: [image, refImage('ref-1')], references: held.port, models: visionScope(['text', 'image']) });
+    const { root, detach } = await ctx.attach();
+    const ask = mailFrom(root, { to: 'vision', kind: 'ask', body: { kind: 'ask', question: 'look?', attachMedia: true } } as never);
+    const controller = new AbortController();
+    const running = ctx.runner('vision', [ask], controller.signal);
+    await vi.waitFor(() => expect(held.calls).toHaveLength(1));
+    controller.abort(new Error('stopped'));
+    expect((await running).status).toBe('cancelled');
+    held.release();
+    await ctx.runner('vision', [{ ...ask, id: 'x2' } as Mail], new AbortController().signal);
+    expect(mediaOf(ctx.inputs[0]!)).toHaveLength(2);
+    expect(takeDelegatedMediaSkips(ctx.harness, 'x2')).toEqual([]);
+    await detach({ status: 'completed' });
+  });
+
   it('an actor cancelled while the media resolves stops waiting, gives the reservation back, and leaves the shared resolution running', async () => {
     const held = heldReference(PNG);
     const ctx = setup({ agents: agents(), tools: [], rootMedia: [refImage('ref-1')], references: held.port, models: visionScope(['text', 'image']) });
@@ -656,6 +683,18 @@ describe('#1250 vision-ask-after-perception: a delegation carries the human\'s o
     expect(takeDelegatedMediaSkips(textOnly.harness, 'x1')).toEqual(['model_input']);
     await textOnly.runner('vision', [{ ...ask, id: 'x2', body: { kind: 'ask', question: 'plain' } } as Mail], new AbortController().signal);
     expect(takeDelegatedMediaSkips(textOnly.harness, 'x2')).toEqual([]);
+    await detach({ status: 'completed' });
+  });
+
+  // cubic #1447: in a mixed batch only the mail that set attach_media hears why media was left out.
+  it('records the skip reasons only for the mails that asked for the media', async () => {
+    const textOnly = setup({ agents: agents(), tools: [], rootMedia: [image], models: visionScope(['text']) });
+    const { root, detach } = await textOnly.attach();
+    const asked = mailFrom(root, { to: 'vision', kind: 'ask', body: { kind: 'ask', question: 'look?', attachMedia: true } } as never);
+    const plain = { ...asked, id: 'x2', body: { kind: 'ask', question: 'plain' } } as Mail;
+    await textOnly.runner('vision', [asked, plain], new AbortController().signal);
+    expect(takeDelegatedMediaSkips(textOnly.harness, 'x2')).toEqual([]);
+    expect(takeDelegatedMediaSkips(textOnly.harness, 'x1')).toEqual(['model_input']);
     await detach({ status: 'completed' });
   });
 

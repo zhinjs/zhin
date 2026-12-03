@@ -55,7 +55,12 @@ import type { ModelExecutionScope, SubAgentModelKey } from '../model-runtime/typ
 import { authorizeActorAttachments, collectTurnAttachments, recordActorAttachments } from '../media/agent-attachments.js';
 import type { OutboundMediaAuthority } from '../media/media-normalize.js';
 import { applyInboundMediaInjection, resolveTurnMediaInjection } from '../turn/inbound-media.js';
-import { recordDelegatedMediaSkips, type DelegatedMediaSkipReason } from './delegated-media-notice.js';
+import {
+  recordDelegatedMediaSkips,
+  renderDelegatedMediaNotice,
+  takeDelegatedMediaSkips,
+  type DelegatedMediaSkipReason,
+} from './delegated-media-notice.js';
 import type { FileRole } from '../security/file-role-policy.js';
 import { createTurnIngress, type TurnIngress, type TurnMedia, type TurnPolicyContext } from '../turn/turn-ingress.js';
 import type {
@@ -276,7 +281,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
     ...collaboration,
   ]);
 
-  const rendered = renderMailBatch(batch);
+  const rendered = renderMailBatch(batch, harness);
   const text = run.preface ? `${run.preface}\n\n${rendered}` : rendered;
   const persona = actorPersona(agent.displayName || agent.name, agent.instructions, agent.name === options.directory.entry.name);
   // Budget is enforced per model request, not only by the iteration cap (invariant 2).
@@ -390,7 +395,8 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
   try {
     const grant = await delegatedRootMedia(options, run, (models?.chat.model ?? host.getTurnExecution().model).input, turnSignal);
     rootMedia = grant;
-    recordDelegatedMediaSkips(harness, batch.map(item => item.id), grant.skipped);
+    // Only the mails that asked for the media hear why (some of) it was left out.
+    recordDelegatedMediaSkips(harness, batch.filter(requestsRootMedia).map(item => item.id), grant.skipped);
     const result = await withModels(() => collectAgentLoopTurnRun(options.core.runText({
       host,
       sessionId: sessionKey,
@@ -612,8 +618,7 @@ async function delegatedRootMedia(
   signal: AbortSignal,
 ): Promise<DelegatedMediaGrant> {
   const { rootTurn, directory } = options;
-  const requested = run.batch.some(mail => mail.from.kind === 'actor'
-    && (mail.body.kind === 'ask' || mail.body.kind === 'delegate') && mail.body.attachMedia === true);
+  const requested = run.batch.some(requestsRootMedia);
   if (!requested) return noGrant();
   const media = rootTurn.input.media?.filter(item => item.kind !== 'audio');
   if (!media?.length) return noGrant('no_media');
@@ -631,6 +636,7 @@ async function delegatedRootMedia(
   let items = 0;
   let bytes = 0;
   let released = false;
+  let handed = false;
   const release = (): void => {
     if (released) return;
     released = true;
@@ -661,10 +667,13 @@ async function delegatedRootMedia(
       }
       blocks.push(block);
     }
+    handed = blocks.length > 0;
   } finally {
-    if (!blocks.length) release();
+    // Nothing handed over: nothing fitted, or the turn was cancelled while resolving (also after some
+    // items were taken, since the caller then never receives the grant to release it).
+    if (!handed) release();
   }
-  return { blocks, skipped: [...skipped], release: blocks.length ? release : () => undefined };
+  return { blocks, skipped: [...skipped], release: handed ? release : () => undefined };
 }
 
 function withRootMedia(message: AgentMessage, blocks: readonly MediaContentBlock[]): AgentMessage[] {
@@ -720,12 +729,22 @@ function senderName(from: MailSender): string {
   return `system:${from.source}`;
 }
 
-/** Renders the batch as the actor's user message; content from other actors is wrapped as external data. */
-export function renderMailBatch(batch: readonly Mail[]): string {
-  return batch.map(renderMail).filter(Boolean).join('\n\n');
+/** An ask / delegate from another actor that asked for the root turn's media (`attach_media: true`). */
+function requestsRootMedia(mail: Mail): boolean {
+  return mail.from.kind === 'actor'
+    && (mail.body.kind === 'ask' || mail.body.kind === 'delegate') && mail.body.attachMedia === true;
 }
 
-function renderMail(mail: Mail): string {
+/**
+ * Renders the batch as the actor's user message; content from other actors is wrapped as external data.
+ * With `harness`, a result that arrives as its own mail (a background `delegate`, or one the waiting call
+ * did not read in time) carries the media notice recorded for the request it answers (taken once).
+ */
+export function renderMailBatch(batch: readonly Mail[], harness?: object): string {
+  return batch.map(mail => renderMail(mail, harness)).filter(Boolean).join('\n\n');
+}
+
+function renderMail(mail: Mail, harness?: object): string {
   const sender = senderName(mail.from);
   const header = `[mail from ${sender} · ${mail.kind}]`;
   const external = (text: string) => mail.from.kind === 'actor' ? renderExternalContent(`actor:${sender}`, text) : text;
@@ -737,8 +756,12 @@ function renderMail(mail: Mail): string {
       return `${header}\n${external(body.deliverable ? `${body.brief}\n\nDeliverable: ${body.deliverable}` : body.brief)}`;
     case 'tell':
       return `${header}\n${external(body.content)}`;
-    case 'result':
-      return `${header}\nResult from ${sender} (${body.status}):\n${external(body.content)}`;
+    case 'result': {
+      const notice = harness && mail.from.kind === 'actor'
+        ? renderDelegatedMediaNotice(mail.from.actor, takeDelegatedMediaSkips(harness, body.inReplyTo))
+        : undefined;
+      return `${header}\nResult from ${sender} (${body.status}):\n${external(body.content)}${notice ? `\n${notice}` : ''}`;
+    }
     case 'human':
       return `${header}\n${body.text}`;
     case 'timer':

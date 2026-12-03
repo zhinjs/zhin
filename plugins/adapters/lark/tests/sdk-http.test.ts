@@ -49,7 +49,8 @@ it('isolates actual SDK token caches for old and candidate credentials of the sa
 });
 
 describe('non-2xx responses (#1250 b111)', () => {
-  const failing = (status: number, body: string): LarkFetch => async () => ({ ok: false, status, json: async () => JSON.parse(body), text: async () => body });
+  // A real Response: the reason is read from its body stream, bounded (cubic #1451).
+  const failing = (status: number, body: string): LarkFetch => async () => new Response(body, { status });
   it('carries Lark\'s code and msg from the body, with the account secrets masked', async () => {
     const sdk = createLarkSdkHttpInstance(failing(400, JSON.stringify({ code: 10014, msg: 'app secret invalid: app-secret-value token=abcdefgh1234' })), ['app-secret-value']);
     const error = await sdk.get('https://fake.invalid/open-apis/bot/v3/info').catch((cause: unknown) => cause) as Error & { code?: string };
@@ -65,5 +66,10 @@ describe('non-2xx responses (#1250 b111)', () => {
     }
     const noReader = createLarkSdkHttpInstance(async () => ({ ok: false, status: 403 }) as never);
     await expect(noReader.get('https://fake.invalid/x')).rejects.toThrow(/^Lark HTTP 403$/u);
+    // Only text() (an unbounded read): the body is not read, the status stays alone.
+    const text = vi.fn(async () => JSON.stringify({ code: 7, msg: 'no permission' }));
+    const textOnly = createLarkSdkHttpInstance(async () => ({ ok: false, status: 403, text, json: async () => ({}) }));
+    await expect(textOnly.get('https://fake.invalid/x')).rejects.toThrow(/^Lark HTTP 403$/u);
+    expect(text).not.toHaveBeenCalled();
   });
 });

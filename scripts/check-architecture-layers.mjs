@@ -251,7 +251,7 @@ export function checkImport(sourceLayer, sourceFile, importPath) {
     // 相对导入：解析成实际文件，判断它落在哪个包里。同包内允许。
     // - 包的 `src/` 源码一律不得跨包相对导入：构建产物会指向包外的 src，tsc 的 rootDir 也会出错；
     //   用包名导入。
-    // - 其余文件（`evals/`、`tests/` 等）跨包时按目标包所在层级走与包名导入相同的层级规则；目标不在
+    // - 其余被扫描的文件（如 `evals/`；`tests/`、`__tests__/` 与 `*.test.ts` 不扫描，见 skipDirNames）跨包时按目标包所在层级走与包名导入相同的层级规则；目标不在
     //   任何已登记层级（或不在任何包里）时报错。
     // - 工具配置（`*.config.ts` 继承根配置）不受此限。
     const relative = resolveRelativeImport(sourceFile, importPath);

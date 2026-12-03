@@ -12,6 +12,7 @@
 import { spawn } from 'node:child_process';
 import { createEndpointOperation } from 'zhin.js/adapter';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { redactSecretText } from '@zhin.js/logger';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
@@ -492,7 +493,8 @@ export class GhClient {
    * one bounded line. Masked first, then cut: a secret across the cut is not half kept.
    */
   safeReason(text: string): string {
-    const masked = redactGithubSecrets(text, [this._appAuth?.privateKey, this._resolvedKey ?? undefined, this.token])
+    // This client's exact credentials first, then the repository-wide rules (`Authorization: token …`, `token=…`).
+    const masked = redactSecretText(redactGithubSecrets(text, [this._appAuth?.privateKey, this._resolvedKey ?? undefined, this.token]))
       .replace(/\s+/g, ' ').trim();
     return masked.length > MAX_REASON_CHARS ? `${masked.slice(0, MAX_REASON_CHARS)}…` : masked;
   }

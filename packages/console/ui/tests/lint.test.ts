@@ -67,6 +67,9 @@ describe('stylelint config', () => {
     expect(await lint('.a { padding: var(--console-card-padding); border-radius: var(--console-pill-radius); box-shadow: var(--console-hairline-ring); color: hsl(var(--console-ink)); background: hsl(var(--console-tint-2)); }')).toEqual([]);
     expect(await lint('.a { padding: var(--console-space-3); }', '/x/tokens.css', { allowTierOneIn: ['tokens\\.css$'] })).toEqual([]);
     expect(await lint('.a { color: var(--console-nope); }')).toEqual(['console/no-unknown-tokens']);
+    // cubic #1447: a fractional space step the scale does not define is unknown, not a base-scale token.
+    expect(await lint('.a { padding: var(--console-space-1-5); }')).toEqual(['console/no-unknown-tokens']);
+    expect(await lint('.a { padding: var(--console-space-6-5); }')).toEqual(['console/scale-values']);
     expect(await lint('.a { border-radius: var(--console-radius-md); }')).toEqual(['console/no-deprecated-tokens']);
     expect(await lint('.a { box-shadow: var(--console-shadow-ring); }')).toEqual(['console/no-deprecated-tokens']);
   });

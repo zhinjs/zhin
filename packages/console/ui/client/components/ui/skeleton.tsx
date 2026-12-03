@@ -5,10 +5,11 @@ import { cn } from '../../cn.js'
 function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      {...props}
+      // Decorative: callers cannot expose it (or its children) to assistive technology.
       aria-hidden="true"
       data-slot="skeleton"
       className={cn("console-skeleton", className)}
-      {...props}
     />
   )
 }
