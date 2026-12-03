@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSensitiveLogKey, LOG_MASK, maskLogSecrets } from '../src/log-masking.js'
+import { isSensitiveLogKey, keyWords, LOG_MASK, maskLogSecrets } from '../src/log-masking.js'
 import * as logger from '../src/index.js'
 
 describe('maskLogSecrets', () => {
@@ -353,5 +353,43 @@ describe('maskLogSecrets — adversarial input stays linear', () => {
       maskLogSecrets(input)
       expect(performance.now() - started, input.slice(0, 20)).toBeLessThan(500)
     }
+  })
+})
+
+describe('keyWords (linear case split, CodeQL polynomial-redos)', () => {
+  const legacy = (name: string): string[] => {
+    const words: string[] = []
+    for (const part of name.split(/[_-]+/u)) {
+      if (!part) continue
+      const pieces = part.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/gu) ?? [part]
+      for (const piece of pieces) words.push(piece.toLowerCase())
+    }
+    return words
+  }
+
+  it('splits exactly like the previous regular expression', () => {
+    const samples = [
+      'appSecret', 'ACCESS_TOKEN', 'x-api-key', 'APIKey', 'apiKEY', 'HTTPServerURL', 'a1B2c3', 'ABC',
+      'Abc', 'aB', 'AbCDeF', 'token2FA', '__private', 'X', '9', '密钥', 'a.b', 'Key9Value', 'IDs',
+    ]
+    const alphabet = ['A', 'a', 'B', 'b', 'Z', 'z', '0', '9', '_', '-', '.', 'É', 'é', 'K', 'ſ', '密', '１']
+    let seed = 7
+    for (let n = 0; n < 2000; n += 1) {
+      let value = ''
+      const size = n % 14
+      for (let i = 0; i < size; i += 1) {
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        value += alphabet[seed % alphabet.length]
+      }
+      samples.push(value)
+    }
+    for (const sample of samples) expect(keyWords(sample), sample).toEqual(legacy(sample))
+  })
+
+  it('handles a long upper-case run followed by a non-letter quickly', () => {
+    const hostile = `${'A'.repeat(200_000)}!`
+    const started = performance.now()
+    expect(isSensitiveLogKey(hostile)).toBe(false)
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 })

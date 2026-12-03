@@ -115,12 +115,65 @@ function isBearerCredential(value: string): boolean {
   return core.length >= 8 && /[0-9._~+/=-]/u.test(value);
 }
 
-/** Splits `appSecret` / `ACCESS_TOKEN` / `x-api-key` / `APIKey` into lower-case words. */
-function keyWords(name: string): string[] {
+const isUpper = (code: number): boolean => code >= 65 && code <= 90;
+const isLower = (code: number): boolean => code >= 97 && code <= 122;
+const isDigit = (code: number): boolean => code >= 48 && code <= 57;
+
+/**
+ * Splits one `_` / `-`-free part into case words: an upper-case run not followed by a lower-case
+ * letter (`API` in `APIKey`), an optional capital plus a lower-case run (`Key`), or a digit run;
+ * other characters separate words. A single linear scan, equivalent to
+ * `/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g` but without its quadratic backtracking on long upper-case
+ * runs (`isSensitiveLogKey` is public and may get any string).
+ */
+function caseWords(part: string): string[] {
+  const pieces: string[] = [];
+  const length = part.length;
+  let index = 0;
+  while (index < length) {
+    const code = part.charCodeAt(index);
+    if (isUpper(code)) {
+      let end = index;
+      while (end < length && isUpper(part.charCodeAt(end))) end += 1;
+      if (end < length && isLower(part.charCodeAt(end))) {
+        if (end - index >= 2) {
+          // `APIKey`: the run minus its last capital, which starts the next word.
+          pieces.push(part.slice(index, end - 1));
+          index = end - 1;
+          continue;
+        }
+        let lower = end;
+        while (lower < length && isLower(part.charCodeAt(lower))) lower += 1;
+        pieces.push(part.slice(index, lower));
+        index = lower;
+        continue;
+      }
+      pieces.push(part.slice(index, end));
+      index = end;
+    } else if (isLower(code)) {
+      let end = index;
+      while (end < length && isLower(part.charCodeAt(end))) end += 1;
+      pieces.push(part.slice(index, end));
+      index = end;
+    } else if (isDigit(code)) {
+      let end = index;
+      while (end < length && isDigit(part.charCodeAt(end))) end += 1;
+      pieces.push(part.slice(index, end));
+      index = end;
+    } else {
+      index += 1;
+    }
+  }
+  return pieces;
+}
+
+/** Splits `appSecret` / `ACCESS_TOKEN` / `x-api-key` / `APIKey` into lower-case words. @internal exported for tests */
+export function keyWords(name: string): string[] {
   const words: string[] = [];
   for (const part of name.split(/[_-]+/u)) {
     if (!part) continue;
-    const pieces = part.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/gu) ?? [part];
+    const found = caseWords(part);
+    const pieces = found.length > 0 ? found : [part];
     for (const piece of pieces) words.push(piece.toLowerCase());
   }
   return words;
