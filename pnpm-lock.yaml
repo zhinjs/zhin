@@ -3168,7 +3168,7 @@ importers:
         version: link:../../../packages/im/tool
       qq-official-bot:
         specifier: ^1.3.3
-        version: 1.3.3
+        version: 1.3.5
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -8979,8 +8979,8 @@ packages:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
     engines: {node: '>=20'}
 
-  qq-official-bot@1.3.3:
-    resolution: {integrity: sha512-Vi5E9DEo93QrbkuXCjd9TEpNmrRblxYXAhHA1zU5QAxyGDbLLisumRCG0SD2nCy0Ji5eEZaxPXB8ZF9jW0WHSg==}
+  qq-official-bot@1.3.5:
+    resolution: {integrity: sha512-iSq79W6fcfQFSDU5xHEJNqa1rB6/F0A/wnHi9SvWDmILLjKfrn3FLUX+3xS/U/B3yGBEsHXvGW6L2e8AucSSmA==}
     engines: {node: '>=20.12'}
 
   qrcode@1.5.4:
@@ -14405,7 +14405,7 @@ snapshots:
     dependencies:
       hookified: 2.2.0
 
-  qq-official-bot@1.3.3:
+  qq-official-bot@1.3.5:
     dependencies:
       '@noble/curves': 1.9.7
       axios: 1.20.0

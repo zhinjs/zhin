@@ -91,10 +91,9 @@ const imageMenuPayload = [
 ];
 
 describe('image menu (image + markdown + keyboard) on QQ official', () => {
-  it('loses the image when sent as one message (documents the SDK conflict)', async () => {
-    const built = await buildSdkMessage(formatOutbound(imageMenuPayload));
-    expect(built.isFile).toBe(true);
-    expect(built.messagePayload.msg_type).toBe(2); // media msg_type 7 overwritten by markdown
+  it('rejects image and markdown in one v2 message, so the adapter splits them', async () => {
+    // qq-official-bot 1.3.4+ refuses the combination before upload instead of overwriting msg_type.
+    await expect(buildSdkMessage(formatOutbound(imageMenuPayload))).rejects.toThrow(/消息正文片段冲突: image 与 markdown/);
   });
 
   it('sends the image first as its own media message, then markdown + buttons', async () => {
