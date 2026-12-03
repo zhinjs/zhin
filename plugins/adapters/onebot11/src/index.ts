@@ -56,8 +56,8 @@ export {
 export type {
   OneBotV11ActionUrlResolver,
   OneBotV11AdapterConfig as ImHelperOneBotV11AdapterConfig,
+  OneBotV11AdapterConfig as OneBotV11ClientConfig,
   OneBotV11Call,
-  OneBotV11ClientConfig,
   OneBotV11Event as ImHelperOneBotV11Event,
   OneBotV11Response,
 } from '@imhelper/onebot-v11';
