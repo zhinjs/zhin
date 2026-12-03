@@ -494,6 +494,14 @@ describe('plugin forbidden imports', () => {
     expect(found.map(v => v.import)).toEqual(['@zhin.js/kernel', '@zhin.js/kernel/sub'])
   })
 
+  it('rejects a relative path into kernel source', () => {
+    const found = findPluginForbiddenImports(
+      'plugins/features/demo/src/a.ts',
+      "import { x } from '../../../../packages/im/kernel/src/index.js'\nimport { y } from './local.js'\n",
+    )
+    expect(found.map(v => v.import)).toEqual(['../../../../packages/im/kernel/src/index.js'])
+  })
+
   it('allows core, zhin.js and external packages', () => {
     expect(findPluginForbiddenImports(
       'examples/minimal-bot/src/index.ts',
@@ -511,10 +519,13 @@ describe('plugin forbidden imports', () => {
       const bad = "import { ScheduleEngine } from '@zhin.js/kernel'\n"
       write('plugins/features/demo/src/a.ts', bad)
       write('examples/bot/src/index.tsx', bad)
+      write('examples/bot/run.mjs', bad)
+      write('plugins/features/demo/lib/index.js', bad)
       write('plugins/features/demo/tests/a.test.ts', bad)
       write('plugins/features/demo/node_modules/x/index.ts', bad)
       write('packages/im/core/src/x.ts', bad)
       expect(scanPluginSources(root).map(v => v.file).sort()).toEqual([
+        'examples/bot/run.mjs',
         'examples/bot/src/index.tsx',
         'plugins/features/demo/src/a.ts',
       ])

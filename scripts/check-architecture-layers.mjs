@@ -434,16 +434,46 @@ export const pluginSourceRoots = Object.freeze(['plugins', 'examples']);
  */
 export function findPluginForbiddenImports(file, content) {
   const violations = [];
+  const posixFile = file.replace(/\\/gu, '/');
   for (const importPath of parseImports(content, { includeTypeOnly: true })) {
-    const packageName = extractBarePackageName(importPath);
-    if (!packageName || !pluginForbiddenPackages.includes(packageName)) continue;
+    let forbidden = null;
+    if (importPath.startsWith('.')) {
+      // A relative path into another package's source escapes the package-name rule.
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(posixFile), importPath));
+      forbidden = pluginForbiddenPackages.find(name => {
+        const layer = packageNameToPath[name];
+        return target === layer || target.startsWith(`${layer}/`);
+      }) ?? null;
+    } else {
+      const packageName = extractBarePackageName(importPath);
+      forbidden = packageName && pluginForbiddenPackages.includes(packageName) ? packageName : null;
+    }
+    if (!forbidden) continue;
     violations.push({
       file,
       import: importPath,
-      reason: `Plugins and examples must not import ${packageName} directly; use @zhin.js/core (or zhin.js) instead`,
+      reason: `Plugins and examples must not import ${forbidden} directly; use @zhin.js/core (or zhin.js) instead`,
     });
   }
   return violations;
+}
+
+const pluginSourceExtensions = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/u;
+
+/**
+ * Like {@link walkTs} but also takes JavaScript modules: plugins and examples ship `.mjs` / `.cjs`
+ * scripts. Build output (`lib/`, `dist/`), dependencies and tests stay skipped.
+ * @param {string} dir @param {string[]} acc
+ */
+function walkPluginSources(dir, acc) {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    if (skipDirNames.has(name)) continue;
+    const p = path.join(dir, name);
+    const st = fs.statSync(p);
+    if (st.isDirectory()) walkPluginSources(p, acc);
+    else if (pluginSourceExtensions.test(name) && !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(name) && !name.endsWith('.d.ts')) acc.push(p);
+  }
 }
 
 /**
@@ -454,7 +484,7 @@ export function scanPluginSources(root = repoRoot) {
   const violations = [];
   for (const sourceRoot of pluginSourceRoots) {
     const files = [];
-    walkTs(path.join(root, sourceRoot), files);
+    walkPluginSources(path.join(root, sourceRoot), files);
     for (const file of files) {
       violations.push(...findPluginForbiddenImports(path.relative(root, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')));
     }
