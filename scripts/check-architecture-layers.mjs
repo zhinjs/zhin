@@ -446,6 +446,22 @@ export function findPluginForbiddenImports(file, content) {
   return violations;
 }
 
+/**
+ * Scans `plugins/` and `examples/` under `root` for {@link findPluginForbiddenImports}.
+ * @param {string} [root] repository root (tests pass a fixture directory)
+ */
+export function scanPluginSources(root = repoRoot) {
+  const violations = [];
+  for (const sourceRoot of pluginSourceRoots) {
+    const files = [];
+    walkTs(path.join(root, sourceRoot), files);
+    for (const file of files) {
+      violations.push(...findPluginForbiddenImports(path.relative(root, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')));
+    }
+  }
+  return violations;
+}
+
 function managementLayerKey(packageName) {
   return packageName === '@zhin.js/cli' ? 'basic/cli' : 'packages/host/gateway';
 }
@@ -608,13 +624,7 @@ for (const file of agentFiles) {
 }
 
 // 插件与示例不得直接依赖 kernel（经 @zhin.js/core）。它们不属于任何层，上面的层表扫不到。
-for (const root of pluginSourceRoots) {
-  const files = [];
-  walkTs(path.join(repoRoot, root), files);
-  for (const file of files) {
-    reverseViolations.push(...findPluginForbiddenImports(path.relative(repoRoot, file), fs.readFileSync(file, 'utf8')));
-  }
-}
+reverseViolations.push(...scanPluginSources());
 
 if (reverseViolations.length) {
   console.error('\nHarness assistant reverse-dependency check: FAILED\n');

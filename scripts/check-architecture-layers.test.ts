@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -19,6 +20,7 @@ import {
   layers,
   packageNameToPath,
   resolveRelativeImport,
+  scanPluginSources,
 } from './check-architecture-layers.mjs';
 import {
   isAgentForbiddenWorkroomReference,
@@ -497,5 +499,32 @@ describe('plugin forbidden imports', () => {
       'examples/minimal-bot/src/index.ts',
       "import { x } from '@zhin.js/core'\nimport { definePlugin } from 'zhin.js'\nimport y from 'kernel-utils'\n",
     )).toEqual([])
+  })
+
+  it('scans plugins/ and examples/ (skipping tests/ and node_modules/) from a fixture root', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-arch-'))
+    try {
+      const write = (relative: string, text: string) => {
+        fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true })
+        fs.writeFileSync(path.join(root, relative), text)
+      }
+      const bad = "import { ScheduleEngine } from '@zhin.js/kernel'\n"
+      write('plugins/features/demo/src/a.ts', bad)
+      write('examples/bot/src/index.tsx', bad)
+      write('plugins/features/demo/tests/a.test.ts', bad)
+      write('plugins/features/demo/node_modules/x/index.ts', bad)
+      write('packages/im/core/src/x.ts', bad)
+      expect(scanPluginSources(root).map(v => v.file).sort()).toEqual([
+        'examples/bot/src/index.tsx',
+        'plugins/features/demo/src/a.ts',
+      ])
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('is wired into the script run', () => {
+    const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-architecture-layers.mjs'), 'utf8')
+    expect(source).toMatch(/reverseViolations\.push\(\.\.\.scanPluginSources\(\)\)/u)
   })
 })
