@@ -56,7 +56,7 @@ const AlertDescription = forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("w-full text-label text-muted-foreground [&_p]:leading-relaxed", className)}
+    className={cn("w-full text-label [&_p]:leading-relaxed", className)}
     {...props}
   />
 ))

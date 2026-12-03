@@ -18,3 +18,25 @@ it('keeps senderless Lark events and messages without inventing an unknown perso
     expect(message).not.toHaveProperty('sender'); expect(fetch).not.toHaveBeenCalled();
   } finally { await harness.stop(); await http.close(); }
 });
+
+// An @ of someone else in a group is not an @ of the bot: the bot's own open_id is compared.
+it('marks a group message as mentioning the bot only when the bot itself is @-ed', async () => {
+  const http = createHttpHost({ host: '127.0.0.1', port: 0 }), receive = vi.fn(async (_message: unknown) => undefined);
+  const fetch = vi.fn(async (url: string) => ({ ok: true, status: 200, text: async () => '',
+    json: async () => (String(url).endsWith('/bot/v3/info') ? { code: 0, bot: { open_id: 'ou_bot' } } : { code: 0, tenant_access_token: 'synthetic-token', expire: 7200 }) }));
+  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall'] });
+  try {
+    await harness.start(); harness.open();
+    const base: LarkMessage = { chat_id: 'actual-group', chat_type: 'group', message_type: 'text', content: '{"text":"hi"}' };
+    harness.endpoint.admit({ ...base, message_id: 'm1', mentions: [{ key: '@_user_1', id: { open_id: 'ou_someone' } }] });
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(1));
+    harness.endpoint.admit({ ...base, message_id: 'm2', mentions: [{ key: '@_user_1', id: { open_id: 'ou_someone' } }, { key: '@_user_2', id: { open_id: 'ou_bot' } }] });
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(2));
+    harness.endpoint.admit({ ...base, message_id: 'm3', mentions: [{ key: '@_all' }] });
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(3));
+    const mentioned = receive.mock.calls.map(([message]) => (message as { mentioned?: boolean }).mentioned === true);
+    expect(mentioned).toEqual([false, true, false]);
+    // Looked up once and cached.
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/bot/v3/info'))).toHaveLength(1);
+  } finally { await harness.stop(); await http.close(); }
+});

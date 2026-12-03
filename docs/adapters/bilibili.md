@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/bilibili/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/bilibili/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=bfe0a4041a65e980 -->
+<!-- sync-adapter-docs:sha256=7adca97888abbca0 -->
 
 # @zhin.js/adapter-bilibili
 
@@ -158,7 +158,7 @@ bilibili:
 
 ### 审批草稿
 
-在 Console「评论审批」页处理最方便；也可以用命令（只有聊天角色 `owner` 能用，可以在任意已接入的聊天平台里发）：
+在 Console「评论审批」页处理最方便；也可以用命令（只有在当前会话生效的聊天角色 `owner` 能用：全局 `owner` 在任意已接入的聊天平台里都能发，适配器层、账号层或会话层的 `owner` 只在各自范围内有效）：
 
 | 命令 | 作用 |
 |---|---|

@@ -64,7 +64,7 @@ function EmptyStateActionButton({ action }: { action: EmptyStateAction }) {
 
 /**
  * 统一空状态组件（ADR 0063 D28，柔光卡片 D41）：图标块（或线稿插画）+ 标题 + 一个按钮，下面可放一键套用的预设胶囊。
- * - 图标放在 48 的 sunken 圆形图标块里（ink 色）；插画是 muted 色线稿
+ * - 图标放在 48 的 sunken 圆形图标块里（ink 色，保持插画的 1.5px 描边，D28 例外）；插画是 muted 色线稿
  * - 只给了插画时用插画的默认说明；不再单独显示「暂无数据」
  * - compact 模式用于表格行/卡片内嵌场景
  */
@@ -73,7 +73,7 @@ export function EmptyState({ illustration, icon: Icon, title, description, actio
   const sentence = description ?? (title ? undefined : i18n.t(DEFAULT_COPY[illustration ?? 'generic']))
   const art = illustration
     ? <EmptyIllustration name={illustration} />
-    : Icon ? <span className="console-empty-tile" aria-hidden="true"><Icon aria-hidden="true" className="console-empty-icon" strokeWidth={CONSOLE_ICON_STROKE_WIDTH} /></span> : null
+    : Icon ? <span className="console-empty-tile" aria-hidden="true"><Icon aria-hidden="true" className="console-empty-icon" strokeWidth={1.5} /></span> : null
   const actionNode = action == null || action === false ? null : isAction(action) ? <EmptyStateActionButton action={action} /> : action
   return (
     <div className={cn('console-empty', className)} data-slot="empty-state" data-compact={compact ? '' : undefined}>

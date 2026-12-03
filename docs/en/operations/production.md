@@ -250,7 +250,7 @@ The gateway masks every instance stdout / stderr line as it captures it, before 
 - URL query parameters: `?access_token=…`, `&key=…`, `&secret=…`, `&sign=…`, `&signature=…`;
 - a key/value pair alone on its line (YAML, `.env`, `APP_SECRET = abc def`): the value runs to the end of the line; an object or array value is replaced whole;
 - Chinese key names (`密码`, `口令`, `令牌`, `密钥`, `秘钥`, `私钥`, `验证码`) and the full-width colon `：`;
-- the key-independent shapes `redactSecretText()` masks: URL userinfo passwords (`postgres://admin:…@db`), JWTs, `sk-…` / `ghp_…` / `AKIA…` / `AIza…`, PEM blocks (body included) and Telegram `/bot<id>:<token>` paths.
+- the key-independent shapes `redactSecretText()` masks: URL userinfo passwords (`postgres://admin:…@db`), JWTs, `sk-…` / `ghp_…` / `AKIA…` / `AIza…`, PEM blocks (body included when the whole block is on one line; across lines only the lines of a `… PRIVATE KEY` block are masked, while the body lines of other PEM blocks such as certificates are kept as is) and Telegram `/bot<id>:<token>` paths.
 
 `key` is masked only as a whole key name (`key=…`) or in compounds such as `apiKey` / `api_key` / `appKey` / `secret_key`; text such as `monkey: banana42`, `cacheKey` or `max_tokens` is left alone. Masked values become `[redacted]`. The rules come from `maskLogSecrets()` in `@zhin.js/logger`; transports with `maskSensitive` enabled (such as `FileTransport`) use the same rules, and `ConsoleTransport` still does not mask by default.
 

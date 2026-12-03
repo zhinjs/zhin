@@ -516,6 +516,22 @@ describe('UserInteraction via ImRuntime', () => {
     await f.store.close();
   });
 
+  // cubic #1447: the Console listing reads under the current snapshot, like the inbound runtime does.
+  it('does not list a detached question once its plugin node was replaced by a reload', async () => {
+    const f = await createInteractionFixture({ detached: true });
+    f.store.commit(0, { snapshot: f.store.current, dispose() {} });
+    await receive(f.im, incomingMessage('/ask'));
+    const conversation = incomingMessage('').conversation;
+    await vi.waitFor(() => expect(f.im.listPendingInteractions(conversation, 1)).toHaveLength(1));
+    const current = f.store.current;
+    const tree = new Map([...current.tree].map(([id, node]) => [id, { ...node }]));
+    f.store.commit(1, { snapshot: { ...current, tree }, dispose() {} });
+    expect(f.im.listPendingInteractions(conversation, 2)).toEqual([]);
+    expect(f.im.readPendingInteraction(conversation, 'user-1', 2)).toBeUndefined();
+    await expect(receive(f.im, incomingMessage('stale answer'))).resolves.toMatchObject({ matched: false });
+    await f.store.close();
+  });
+
   it.each(['account', 'root'] as const)('cancels a detached question on explicit %s stop and releases its captured work', async scope => {
     const f = await createInteractionFixture({ detached: true, confirmation: true });
     await receive(f.im, incomingMessage('/ask'));

@@ -11,7 +11,9 @@
  * - a directory above it: `package.json` plus `zhin.config.*` (the generic `config.*` names are
  *   too common to claim a parent directory), or a `package.json` that depends on `zhin.js`.
  * The nearest such directory wins, unless it is a member of the pnpm workspace above it
- * (`pnpm-workspace.yaml#packages`) whose root is itself a project: then the workspace root wins.
+ * (`pnpm-workspace.yaml#packages`) whose root is itself a project: then the workspace root wins;
+ * or it qualifies only through its `zhin.js` dependency and a directory above it has a
+ * `package.json` plus `zhin.config.*`: then that directory wins (a local plugin package).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,6 +82,14 @@ export function locateProjectRoot(cwd: string): string | undefined {
   }
   const workspace = enclosingWorkspace(nearest);
   if (workspace && isWorkspaceMember(workspace, nearest) && isProjectDir(workspace, workspace === start)) return workspace;
+  // A directory found only through its `zhin.js` dependency (a local plugin package such as
+  // `plugins/foo/`) yields to a project above it that has a `zhin.config.*`, as in a project
+  // without a pnpm workspace; a directory with its own config file stays its own project.
+  if (rootConfigFilesIn(nearest).length === 0) {
+    for (let dir = path.dirname(nearest); path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+      if (fs.existsSync(path.join(dir, 'package.json')) && rootConfigFilesIn(dir).some(name => name.startsWith('zhin.config.'))) return dir;
+    }
+  }
   return nearest;
 }
 

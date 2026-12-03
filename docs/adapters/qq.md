@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/qq/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/qq/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=79560322f8e9f50e -->
+<!-- sync-adapter-docs:sha256=b3fa90a9bcbe3780 -->
 
 # @zhin.js/adapter-qq
 
@@ -271,7 +271,7 @@ qq:
     id: "123456"   # 接收通知的人在那个平台上的 id（ICQQ 为 QQ 号）
 ```
 
-通知只说明这台机器人掉线了。接收者 id 与 `notify.id` 相同，并不能因此执行 `qq endpoint add` 或 `remove`（那只够 `cancel`）。重新绑定请用 Console 的 QQ 页「平台操作」扫码（写操作需要 `qq:write`，见上文），或由适配器层 / 全局聊天角色 `owner` 在聊天里发送 `qq endpoint add`。未配置 `notify` 时只在日志和 Console 的 QQ 页面显示连接状态。
+通知只说明这台机器人掉线了。`kind: private` 时 `notify.id` 是接收者的用户 id，与它相同的发送者只能 `cancel`，并不能因此执行 `qq endpoint add` 或 `remove`；`kind: group` / `channel` 时 `notify.id` 是群 / 频道的会话 id，不是某个人的 id，群或频道里的成员不会因收到通知而获得 `cancel` 权限（比对的是发送者 id 与 `notify.id` 是否相同）。重新绑定请用 Console 的 QQ 页「平台操作」扫码（写操作需要 `qq:write`，见上文），或由适配器层 / 全局聊天角色 `owner` 在聊天里发送 `qq endpoint add`。未配置 `notify` 时只在日志和 Console 的 QQ 页面显示连接状态。
 
 ## 故障排查
 

@@ -187,7 +187,7 @@ export function createScheduleTools(manager: ScheduleManager): readonly Schedule
       schema({
         schedule_kind: { type: 'string', description: 'solar|lunar|workday|freeDay|holiday，默认 solar' },
         cron: { type: 'string', description: '6 段 cron（秒 分 时 日 月 周）' },
-        delay_minutes: { type: 'number', description: '一次性延迟的分钟数，可为小数（0.5 即 30 秒）；最少 1 秒（1/60），最多 525600（365 天）；不能与 cron 同时给' },
+        delay_minutes: { type: 'number', description: '一次性延迟的分钟数，可为小数（0.5 即 30 秒）；最少 1 秒（1/60），最多 525600（365 天）；不能与 cron 同时给（与 cron 同时给 0 视为未给）' },
         prompt: { type: 'string', description: SCHEDULE_PROMPT_DESCRIPTION },
         label: { type: 'string', description: '标签' },
         notify_channel: { type: 'string', description: 'im | silent | log' },

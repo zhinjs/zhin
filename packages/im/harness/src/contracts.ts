@@ -405,6 +405,11 @@ export interface RemoteMailResult {
   readonly consumed?: Partial<BudgetAmounts>;
 }
 
+/**
+ * Carries a mail to an actor outside this process. It carries no media: `attachMedia` on an `ask` /
+ * `delegate` is only the sender's request, and the root turn's media never leaves the host, so a
+ * transport that cannot honour it should say so in its result content.
+ */
 export interface RemoteMailTransport {
   canRoute(target: ActorId): boolean;
   send(mail: Mail, grantedBudget: BudgetAmounts): Promise<RemoteMailResult>;

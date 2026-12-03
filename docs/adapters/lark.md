@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/lark/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=79031ddfe3418a8e -->
+<!-- sync-adapter-docs:sha256=d9bf4a93ab0cbb47 -->
 
 # @zhin.js/adapter-lark
 
@@ -55,7 +55,7 @@ pnpm add @zhin.js/adapter-lark
 
 出站：`send({ conversation, payload })` → `im/v1/messages`
 
-入站 `metadata.mentioned`：**未接线**。消息事件的 `mentions[]` 元素含 `id.open_id`，但本适配器拿不到 bot 自身的 open_id——配置（`appId` / `appSecret` / `id` 等）不含 bot open_id，代码也未调用 `bot/v3/info` 获取应用信息，故无可靠判据比对 mentions。
+入站 `mentioned`：**不比对 bot 自身**。消息的 `mentions[]` 里只要有一个不是 `@_all` 的 @，就记为 `mentioned: true`，不检查被 @ 的是不是本机器人，所以群里 @ 别人也算提及。适配器在凭据核验和读取自身资料时会调用 `bot/v3/info` 拿到 bot open_id，但入站 @ 判定还没有用它比对 `mentions[].id.open_id`。
 
 ## 前置条件
 
@@ -134,7 +134,7 @@ pnpm --filter @zhin.js/adapter-lark test
 | --- | --- |
 | URL 验证失败 | 检查公网 HTTPS、`webhookPath`、verification token 与 encrypt key |
 | Tenant Token 获取失败 | 检查 `appId`、`appSecret` 与应用版本是否已发布 |
-| 群里 @机器人不触发 AI | 当前无法可靠判定 bot open_id；使用显式 AI 前缀 |
+| 群里 @机器人不触发 AI | 入站 @ 判定未比对 bot open_id；使用显式 AI 前缀 |
 | 能收不能发 | 检查机器人消息权限、可见范围与应用是否已加入群聊 |
 
 ## 飞书长连接接收

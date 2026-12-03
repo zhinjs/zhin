@@ -719,6 +719,19 @@ describe('migrate', () => {
     }
   });
 
+  // cubic #1447: an npm-only project is told `npm start`, not `pnpm start`.
+  it('npm 项目删除 daemon 脚本时提示 npm start', () => {
+    const pkgPath = path.join(tmp, 'package.json');
+    fs.writeFileSync(pkgPath, JSON.stringify({ name: 'demo', dependencies: { 'zhin.js': '1.0.0' },
+      scripts: { daemon: 'zhin start --mode production --no-watch' } }, null, 2));
+    fs.writeFileSync(path.join(tmp, 'package-lock.json'), '{}');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    upgradePackageJson(pkgPath, { toLatest: true, dryRun: true, includePinned: true });
+    const output = log.mock.calls.flat().join('\n');
+    expect(output).toContain('改用 `npm start`（前台运行）');
+    expect(output).not.toContain('`pnpm start`');
+  });
+
   it('补齐缺失的启动 scripts（zhin start）', () => {
     const pkgPath = path.join(tmp, 'package.json');
     fs.writeFileSync(pkgPath, JSON.stringify({ name: 'demo', dependencies: { 'zhin.js': '1.0.0' } }, null, 2));

@@ -40,4 +40,12 @@ describe('GitHub failure reason masking (#1250 b111)', () => {
     expect(redactGithubSecrets('token expiration reached; token authentication required', [])).toBe('token expiration reached; token authentication required');
     expect(redactGithubSecrets('token abcdef12345678 rejected', [])).toBe('token *** rejected');
   });
+  // cubic #1447: an alphabetic credential the server echoes follows the repository-wide rules.
+  it('safeReason also applies the shared secret rules to credentials that are not this client\'s', () => {
+    const client = new GhClient({ token: 'own-token-0123456789' } as never);
+    const reason = client.safeReason('rejected Authorization: token abcdefghijkl and token=abcdefgh');
+    expect(reason).not.toContain('abcdefghijkl');
+    expect(reason).not.toContain('abcdefgh');
+    expect(client.safeReason('token expiration reached')).toBe('token expiration reached');
+  });
 });

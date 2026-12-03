@@ -140,3 +140,20 @@ it('shows errcode only when numeric and masks lowercase percent-encoded secrets'
     expect(dingtalkFailureReason({ errcode, errmsg: 'x' }, [])).toBe('x (errcode unknown)');
   }
 });
+
+// cubic #1447: the adapter's injected transport also reaches the endpoint (startup gettoken and delivery).
+it('hands the injected fetch to the endpoint, so startup does not fall back to the global fetch', async () => {
+  const global = vi.fn(async () => new Response('{}', { status: 500 }));
+  vi.stubGlobal('fetch', global);
+  const injected = vi.fn<DingTalkFetch>(async () => reply({ errcode: 0, errmsg: 'ok', access_token: 'issued', expires_in: 7200 }));
+  const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+  const repository = new MemoryDesiredRepository(); repository.snapshot = undefined;
+  const h = await createAdapterHarness(defineAdapter({ capabilities: ['inbound'], createAdapter: context => new DingTalkAdapter(context, { fetch: injected }) }),
+    { id: 'bot', appKey: 'ding-app-key', appSecret: SECRET, mode: 'webhook', webhookPath: '/dingtalk' },
+    { name: 'dingtalk', repository, resources: new Map([[httpHostToken.id, http]]) });
+  try {
+    await h.start();
+    expect(injected.mock.calls.some(([url]) => new URL(String(url)).pathname.endsWith('/gettoken'))).toBe(true);
+    expect(global).not.toHaveBeenCalled();
+  } finally { await h.stop(); await http.close(); vi.unstubAllGlobals(); }
+});

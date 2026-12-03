@@ -449,6 +449,17 @@ describe('resolveTurnMediaInjection — perception pre-pass', () => {
       usageReported: false, usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } })]);
   });
 
+  // cubic #1447: requests the port lists only in its result count one by one.
+  it('counts each request a port lists in its result when it does not report them as they happen', async () => {
+    const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
+    const perception = fakePerception(async () => ({ text: '图', provider: 'b', model: 'backup', cached: false, usage, calls: [
+      { provider: 'a', model: 'primary', status: 'failed' as const, usage, usageReported: true, durationMs: 1 },
+      { provider: 'b', model: 'backup', status: 'completed' as const, usage, usageReported: true, durationMs: 1 },
+    ] }));
+    const injection = await resolveMedia([pngTurn()], { providerInput: ['text'], perception });
+    expect(injection.perceptionCalls.map(call => [call.provider, call.status])).toEqual([['a', 'failed'], ['b', 'completed']]);
+  });
+
   it('notes after a perception description that the media needs no second look by another agent (#1250 vision-ask-after-perception)', async () => {
     const { perceptionDelegationNote, PERCEPTION_DELEGATION_NOTE } = await import('../../src/turn/inbound-media.js');
     const perception = fakePerception(async () => ({ text: 'Octocat', provider: 'g', model: 'm', cached: true }));

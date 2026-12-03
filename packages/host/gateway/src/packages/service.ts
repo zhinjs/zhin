@@ -288,6 +288,8 @@ export class GatewayPackageService {
   /** What a transaction would do, after authorization; changes nothing. */
   async plan(operation: GatewayPackageOperation, packages: readonly unknown[] | 'all', principal: GatewayPrincipal | undefined): Promise<GatewayPackagePlan> {
     const authorized = await this.authorize(principal, operation, packages);
+    // The same refusal the update itself gives, so a confirm-then-run client hears it before confirming.
+    if (operation === 'update' && packages !== 'all') await this.#refuseUndeclaredUpdate(authorized);
     const instanceState = this.#instanceState();
     return Object.freeze({
       operation,
@@ -376,6 +378,15 @@ export class GatewayPackageService {
     }, hot);
   }
 
+  /** Refuses an update of a bare name nobody declares (it would "succeed" without changing anything). */
+  async #refuseUndeclaredUpdate(authorized: readonly GatewayAuthorizedPackage[]): Promise<void> {
+    const declared = await declaredDependencyNames(this.#root);
+    const unknown = authorized.filter(item => item.version === undefined && !declared.has(item.name)).map(item => item.name);
+    if (unknown.length) {
+      throw new GatewayError('invalid_input', `${unknown.join(', ')} 不是本项目的依赖，没有可更新的内容；安装请用 zhin install ${unknown.join(' ')}`);
+    }
+  }
+
   /** The result of an enable / disable that found nothing to change (instance untouched). */
   #unchanged(operation: GatewayTransactionOperation, authorized: readonly GatewayAuthorizedPackage[], plugin: GatewayPluginEnablement, options: GatewayTransactionOptions): GatewayPackageTransactionResult {
     const now = (this.#options.now ?? Date.now)();
@@ -410,13 +421,7 @@ export class GatewayPackageService {
   update(packages: readonly unknown[] | 'all', options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
     // #1250: a bare name nobody declares would "succeed" without changing anything; refused
     // under the lock and before the instance is stopped. Exact versions of undeclared names still install (below).
-    const precheck = packages === 'all' ? undefined : async (authorized: readonly GatewayAuthorizedPackage[]) => {
-      const declared = await declaredDependencyNames(this.#root);
-      const unknown = authorized.filter(item => item.version === undefined && !declared.has(item.name)).map(item => item.name);
-      if (unknown.length) {
-        throw new GatewayError('invalid_input', `${unknown.join(', ')} 不是本项目的依赖，没有可更新的内容；安装请用 zhin install ${unknown.join(' ')}`);
-      }
-    };
+    const precheck = packages === 'all' ? undefined : (authorized: readonly GatewayAuthorizedPackage[]) => this.#refuseUndeclaredUpdate(authorized);
     return this.#transaction('update', packages, options, async (ctx, authorized) => {
       const recursive = await isPnpmWorkspace(this.#root) ? ['-r'] : [];
       // #1250 update-overrides-not-synced: pnpm overrides that pin Zhin packages move with them.

@@ -153,7 +153,7 @@ zhin doctor
 
 1. 在副本或预发布环境用最新 CLI 预演：`npx @zhin.js/cli@latest migrate --dry-run`（或 `pnpm dlx`；也可以先 `pnpm add @zhin.js/cli@latest` 再运行 `zhin migrate --dry-run`）。
 2. 进入维护窗口，停止 Bot 和会产生新副作用的入口（必须在升级依赖之前）。
-3. 执行 `zhin migrate`，审阅 package、scripts 与目录变化。
+3. 用与预演相同的 CLI 执行：`npx @zhin.js/cli@latest migrate`（或 `pnpm dlx @zhin.js/cli@latest migrate`；预演前已 `pnpm add @zhin.js/cli@latest` 的项目可直接 `zhin migrate`），审阅 package、scripts 与目录变化。
 4. 运行 `zhin doctor`、类型检查、测试和 `zhin start --once --mode test`。
 5. 启动生产，完成 Sandbox、真实 Endpoint、Agent 与多 Agent 协作（若配置了 `ai.venues`）验收。
 

@@ -144,6 +144,17 @@ function checkLockfileImporters(files) {
   const importersEnd = lockfileContent.indexOf('\npackages:\n');
   const importersText = importersEnd !== -1 ? lockfileContent.slice(0, importersEnd) : lockfileContent;
   const mismatches = [];
+  // pnpm rewrites an importer's specifier to the matching `pnpm.overrides` value (and a frozen
+  // install accepts it), so a lock specifier equal to an override for that dependency is not stale.
+  const overrides = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).pnpm?.overrides ?? {};
+  const overrideValues = new Map();
+  for (const [selector, value] of Object.entries(overrides)) {
+    const at = selector.indexOf('@', selector.startsWith('@') ? 1 : 0);
+    const name = at === -1 ? selector : selector.slice(0, at);
+    if (!overrideValues.has(name)) overrideValues.set(name, new Set());
+    overrideValues.get(name).add(value);
+  }
+  const isOverridden = (dep, lockSpec) => overrideValues.get(dep)?.has(lockSpec) ?? false;
   for (const manifestFile of changedManifests) {
     const importerKey = manifestFile === 'package.json' ? '.' : manifestFile.slice(0, -'/package.json'.length);
     const header = importerKey === '.' ? '\n  .:\n' : `\n  ${importerKey}:\n`;
@@ -175,7 +186,7 @@ function checkLockfileImporters(files) {
       ...Object.entries(manifest.optionalDependencies ?? {}),
     ]);
     for (const [dep, spec] of manifestSpecs) {
-      if (lockSpecifiers.get(dep) !== spec) {
+      if (lockSpecifiers.get(dep) !== spec && !isOverridden(dep, lockSpecifiers.get(dep))) {
         mismatches.push(`${manifestFile}: "${dep}" specifier is "${spec}" in package.json but "${lockSpecifiers.get(dep) ?? '<missing>'}" in pnpm-lock.yaml`);
       }
     }

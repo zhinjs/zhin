@@ -459,12 +459,27 @@ export class ImRuntime implements OutboundMessageService {
 
   /** Reads a prompt within the caller's current generation lease; answering uses the original IM ingress. */
   readPendingInteraction(conversation: ConversationRef, subjectId: string, generation: number): PendingUserInteraction | undefined {
-    return this.#interactions.readPendingInteraction(conversation, subjectId, generation);
+    return this.#withCurrentSnapshot(snapshot => this.#interactions.readPendingInteraction(conversation, subjectId, generation, snapshot));
   }
 
   /** Every current prompt of one conversation, whatever its subject; read-only, like {@link readPendingInteraction}. */
   listPendingInteractions(conversation: ConversationRef, generation: number): PendingUserInteraction[] {
-    return this.#interactions.listPendingInteractions(conversation, generation);
+    return this.#withCurrentSnapshot(snapshot => this.#interactions.listPendingInteractions(conversation, generation, snapshot));
+  }
+
+  /**
+   * Reads under the current snapshot, so a prompt is projected only while the inbound runtime would
+   * accept its answer (an operation-backed prompt of a reloaded plugin is not). Without a Root the
+   * read runs without one, as before.
+   */
+  #withCurrentSnapshot<T>(read: (snapshot: RuntimeSnapshot | undefined) => T): T {
+    let lease: SnapshotLease;
+    try { lease = this.#acquire(); } catch { return read(undefined); }
+    try {
+      return read(lease.value);
+    } finally {
+      this.#release(lease);
+    }
   }
 
   async send(request: SendRequest): Promise<DeliveryReceipt> {

@@ -41,7 +41,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`conversation.id` is the chat_id)
 Outbound: `send({ conversation, payload })` -> `im/v1/messages` (`receive_id` is `conversation.id`)
 
-Inbound `metadata.mentioned`: **not wired**. The message event's `mentions[]` elements contain `id.open_id`, but this adapter cannot obtain the bot's own open_id -- the configuration (`appId` / `appSecret` / `name`, etc.) does not include the bot open_id, and the code does not call `bot/v3/info` to get application info, so there is no reliable basis for comparing mentions.
+Inbound `mentioned`: **not compared with the bot itself**. Any entry in the message's `mentions[]` other than `@_all` sets `mentioned: true`, without checking that the bot is the one mentioned, so mentioning someone else in a group counts too. The adapter calls `bot/v3/info` and gets the bot open_id when it verifies credentials and reads its own profile, but inbound mention detection does not yet compare it with `mentions[].id.open_id`.
 
 ## Prerequisites
 
@@ -124,7 +124,7 @@ Reading requires `lark:read`; writes require `lark:write`. A global owner is unr
 | --- | --- |
 | URL verification fails | Public HTTPS, `webhookPath`, verification token, and encrypt key |
 | Tenant Token fails | `appId`, `appSecret`, and whether the App version is published |
-| @bot does not trigger AI | Bot open_id cannot yet be identified reliably; use an explicit AI prefix |
+| @bot does not trigger AI | Inbound mention detection does not compare the bot open_id; use an explicit AI prefix |
 | Receives but cannot send | Message permission, visibility range, and chat membership |
 
 Existing-group administration is in `lark-group-admin`, disclosed only in group conversations. User lookup, creating a group and other common operations remain separate.

@@ -1,6 +1,13 @@
 import { redactSecretText } from '@zhin.js/logger';
 
 const MAX_REASON_CHARS = 300;
+/** Largest non-2xx body read for its reason; a longer one is not read further (status only). */
+export const MAX_FAILURE_BODY_BYTES = 64 * 1024;
+
+/** Lark's numeric `code`; anything else (a string, an object, a huge number) is `unknown`. */
+function codeText(code: unknown): string {
+  return typeof code === 'number' && Number.isSafeInteger(code) ? String(code) : 'unknown';
+}
 
 /**
  * Lark's `code` and `msg` for a log or error line (#1250 b111): the account's secrets and
@@ -14,7 +21,7 @@ export function larkFailureReason(response: Readonly<{ code?: unknown; msg?: unk
   }
   text = redactSecretText(text).replace(/\s+/g, ' ').trim() || 'unknown';
   if (text.length > MAX_REASON_CHARS) text = `${text.slice(0, MAX_REASON_CHARS)}…`;
-  return `${text} (code ${String(response.code)})`;
+  return `${text} (code ${codeText(response.code)})`;
 }
 
 /**
@@ -22,12 +29,13 @@ export function larkFailureReason(response: Readonly<{ code?: unknown; msg?: unk
  * bounded, or `undefined` when the body cannot be read or carries neither.
  */
 export async function larkHttpFailureReason(
-  response: Readonly<{ text?: () => Promise<string> }>,
+  response: Readonly<{ text?: () => Promise<string>; body?: unknown; headers?: { get?: (name: string) => string | null } }>,
   secrets: readonly (string | undefined)[],
 ): Promise<string | undefined> {
   try {
-    if (typeof response.text !== 'function') return undefined;
-    const body = JSON.parse(await response.text()) as unknown;
+    const raw = await boundedText(response);
+    if (raw === undefined) return undefined;
+    const body = JSON.parse(raw) as unknown;
     if (!body || typeof body !== 'object') return undefined;
     const { code, msg } = body as { code?: unknown; msg?: unknown };
     if (code === undefined && (typeof msg !== 'string' || !msg.trim())) return undefined;
@@ -35,4 +43,36 @@ export async function larkHttpFailureReason(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The body as text, read at most {@link MAX_FAILURE_BODY_BYTES}: a declared or streamed longer body
+ * is cancelled and gives `undefined`, so an oversized error body is never buffered or parsed.
+ */
+async function boundedText(
+  response: Readonly<{ text?: () => Promise<string>; body?: unknown; headers?: { get?: (name: string) => string | null } }>,
+): Promise<string | undefined> {
+  const declared = Number(response.headers?.get?.('content-length') ?? Number.NaN);
+  const stream = response.body as { getReader?: () => ReadableStreamDefaultReader<Uint8Array>; cancel?: () => Promise<void> } | null | undefined;
+  if (Number.isFinite(declared) && declared > MAX_FAILURE_BODY_BYTES) {
+    await stream?.cancel?.().catch(() => undefined);
+    return undefined;
+  }
+  if (stream && typeof stream.getReader === 'function') {
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_FAILURE_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return undefined;
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+  return typeof response.text === 'function' ? response.text() : undefined;
 }

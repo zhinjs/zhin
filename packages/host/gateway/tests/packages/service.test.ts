@@ -490,6 +490,17 @@ describe('GatewayPackageService transactions', () => {
     expect(plan).toMatchObject({ operation: 'install', all: false, packageManager: 'pnpm', instanceState: 'running', restartsInstance: true });
     expect(calls).toEqual([]);
   });
+
+  // cubic #1447: plan gives the same refusal as the update would, before anything is confirmed.
+  it('plans an update of an undeclared bare name as the update refuses it', async () => {
+    const calls: string[][] = [];
+    const subject = service({ instance: new FakeInstance('running'), pm: fakePackageManager({ calls }) });
+    await expect(subject.plan('update', ['left-pad'], owner)).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(subject.update(['left-pad'], { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(await subject.plan('update', ['zod'], owner)).toMatchObject({ operation: 'update' });
+    expect(await subject.plan('update', ['left-pad@1.3.0'], owner)).toMatchObject({ operation: 'update' });
+    expect(calls).toEqual([]);
+  });
 });
 
 describe('GatewayPackageService authorization matrix', () => {

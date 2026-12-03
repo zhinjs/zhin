@@ -116,11 +116,12 @@ export async function readInboundMediaFileDetailed(
     handle = await fs.open(decision.path, fsConstants.O_RDONLY | noFollow);
     const stat = await handle.stat();
     if (!stat.isFile()) return { ok: false, reason: 'file_unreadable' };
-    if (stat.size > maxBytes) return { ok: false, reason: 'too_large' };
+    // Which file was opened before how big it is: a swapped file is `path_not_allowed` whatever its size.
     const location = await openedLocation(handle, decision.path);
     if (!location || !isInside(decision.root, location) || isSensitive(location)) return { ok: false, reason: 'path_not_allowed' };
     const named = await fs.stat(location).catch(() => undefined);
     if (!named || named.dev !== stat.dev || named.ino !== stat.ino) return { ok: false, reason: 'path_not_allowed' };
+    if (stat.size > maxBytes) return { ok: false, reason: 'too_large' };
     const buffer = Buffer.alloc(Math.min(stat.size, maxBytes) + 1);
     let length = 0;
     while (length < buffer.length) {
@@ -131,7 +132,9 @@ export async function readInboundMediaFileDetailed(
     // The file grew past the limit after stat.
     if (length > maxBytes) return { ok: false, reason: 'too_large' };
     return { ok: true, bytes: buffer.subarray(0, length) };
-  } catch {
+  } catch (error) {
+    // `O_NOFOLLOW` refuses a final symbolic link swapped in since the check: not the authorized file.
+    if ((error as NodeJS.ErrnoException | undefined)?.code === 'ELOOP') return { ok: false, reason: 'path_not_allowed' };
     return { ok: false, reason: 'file_unreadable' };
   } finally {
     await handle?.close().catch(() => undefined);

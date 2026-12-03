@@ -1,5 +1,5 @@
 import type * as React from "react"
-import { useCallback, useRef } from "react"
+import { useMemo, useRef } from "react"
 
 /**
  * Which input a menu or list is being used with (soft cards D40, menu focus): `keyboard` shows the
@@ -20,10 +20,31 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
 }
 
 /**
+ * The content element's ref callback for {@link useMenuInput}: marks a newly attached node with the
+ * input that opened the menu, then forwards it to `forwardedRef`. A callback made for another
+ * forwarded ref is called by React with `null` for the old one and the node for the new one: the old
+ * ref is cleared, the new one set, and the node keeps its `data-input` (`attached` is the node last
+ * marked, shared across the callbacks).
+ */
+export function menuInputRef<T extends HTMLElement>(
+  forwardedRef: React.ForwardedRef<T>,
+  attached: { current: T | null },
+): (node: T | null) => void {
+  return (node) => {
+    if (node && node !== attached.current) {
+      node.dataset.input = lastInput
+      attached.current = node
+    }
+    if (typeof forwardedRef === "function") forwardedRef(node)
+    else if (forwardedRef) forwardedRef.current = node
+  }
+}
+
+/**
  * Props for a menu / listbox content element: `data-input` is set from the input that opened it
  * when the element mounts (Radix Select keeps its React tree while closed, so this is done on the
  * DOM node, not in state), then follows the pointer (moving over the content) and the keyboard (a
- * key inside it). The caller's own ref and handlers still run.
+ * key inside it). The caller's own ref and handlers still run; a changed ref is followed.
  */
 export function useMenuInput<T extends HTMLElement>(
   forwardedRef: React.ForwardedRef<T>,
@@ -32,14 +53,8 @@ export function useMenuInput<T extends HTMLElement>(
     onKeyDown?: React.KeyboardEventHandler<T>
   },
 ) {
-  const forwarded = useRef(forwardedRef)
-  forwarded.current = forwardedRef
-  const ref = useCallback((node: T | null) => {
-    if (node) node.dataset.input = lastInput
-    const target = forwarded.current
-    if (typeof target === "function") target(node)
-    else if (target) target.current = node
-  }, [])
+  const attached = useRef<T | null>(null)
+  const ref = useMemo(() => menuInputRef(forwardedRef, attached), [forwardedRef])
   return {
     ref,
     onPointerMove: (event: React.PointerEvent<T>) => {

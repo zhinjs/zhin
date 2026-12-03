@@ -167,6 +167,23 @@ describe('approval card Markdown (#1250 b102)', () => {
       expect(outsideCode(line), line).not.toMatch(ACTIVE);
     }
   });
+  // cubic #1447: the working directory and target file are masked like the command.
+  it('masks secrets in the working directory and target file', async () => {
+    const asked: UserInteractionRequest[] = [];
+    const port = createRuntimeApprovalPort({
+      isMaster: false,
+      interaction: { ask: vi.fn(async (request: UserInteractionRequest) => { asked.push(request); return 'reject' as never; }), sequence: async () => ({}) as never } as never,
+    });
+    const runtime = new TurnToolRuntime(turn(port), [{
+      ...capability('run_it', async () => 'ok'), requiresApproval: 'always',
+    }]);
+    await runtime.execute('run_it', { command: 'ls', cwd: '/srv/API_KEY=cwd-secret-value', path: 'https://u:path-secret-value@example.com/x' }, 'c2');
+    const description = asked[0]!.description!;
+    expect(description).toContain('工作目录：');
+    expect(description).toContain('目标文件：');
+    expect(description).not.toContain('cwd-secret-value');
+    expect(description).not.toContain('path-secret-value');
+  });
 });
 
 /** Runs a provenance card for an MCP tool through the IM approval port and Core's interaction renderer. */

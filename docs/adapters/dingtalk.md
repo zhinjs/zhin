@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/dingtalk/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/dingtalk/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=5e21d08f53cbf59d -->
+<!-- sync-adapter-docs:sha256=8baaa6356352139e -->
 
 # @zhin.js/adapter-dingtalk
 
@@ -117,7 +117,7 @@ pnpm --filter @zhin.js/adapter-dingtalk test
 
 在所属插件的 Console 页面管理账号：查看配置与运行状态，添加、编辑、启动、停止、替换或删除账号。首次修改启动账号前，管理员需确认迁移清单；保留原身份与历史。此后保存到 Host 运行时存储，不改启动配置或 `.env`，无需重启进程。
 
-新增仅保存，需手动启动；运行账号的普通配置更新只重连该账号。身份变化走明确替换，新账号不会继承旧 Session 或登录状态。账号凭据变化先按平台实际只读接口核验；平台无法核验时需明确替换。只换 appSecret 时只用 appKey + 新 appSecret 调一次 `gettoken` 核验，不用旧密钥请求钉钉，所以旧密钥已在钉钉后台重置或吊销时也能完成；失败时提示钉钉的 errcode 与 errmsg（已脱敏，不含密钥；errcode 不是数字时显示 `unknown`）。账号身份只看 `appKey`：`apiBaseUrl` 只是接口入口（可以是反向代理），改它会用新地址调一次 `gettoken` 核验，但不当作换账号，原账号保留并继续运行。空白或遮蔽的密码不会覆盖既有密码。
+新增仅保存，需手动启动；运行账号的普通配置更新只重连该账号。身份变化走明确替换，新账号不会继承旧 Session 或登录状态。账号凭据变化先按平台实际只读接口核验；平台无法核验时需明确替换。只换 appSecret 时只用 appKey + 新 appSecret 调一次 `gettoken` 核验，不用旧密钥请求钉钉，所以旧密钥已在钉钉后台重置或吊销时也能完成；钉钉以业务错误拒绝时提示其 errcode 与 errmsg（已脱敏，不含密钥；errcode 不是数字时显示 `unknown`），HTTP 非 2xx（如代理返回的错误）只提示 HTTP 状态码，网络失败显示相应的通用错误。平台核验的账号身份只看 `appKey`；Console 仍把 `id`、`appKey`、`robotCode` 当作账号身份字段，修改其中任一项都要明确替换。`apiBaseUrl` 只是接口入口（可以是反向代理），改它会用新地址调一次 `gettoken` 核验，但不当作换账号，原账号保留并继续运行。空白或遮蔽的密码不会覆盖既有密码。
 
 读取需要 `dingtalk:read`（`read` 级别，内置角色 `viewer` 及以上都有），写入需要 `dingtalk:write`（`operate` 级别，`operator` 及以上都有，绑定到本适配器的角色也算）；首次迁移还需管理员身份，见[插件权限的级别](https://zhin.js.org/console/#插件权限的级别)。无持久化存储时管理操作不可用，提交结果未知时先刷新核实，不重复提交。
 

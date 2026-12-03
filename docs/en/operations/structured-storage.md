@@ -25,7 +25,7 @@ The retention period must be a positive integer. It defaults to 30 days. Cleanup
 
 ## Tables and counting
 
-`agent_usage_turns` stores one root turn: owner, trace/turn/session identifiers, principal, origin, complete conversation address, selected model, outcome, timestamps, duration and call count. `agent_usage_calls` stores each reported model response: root ID, actual child turn, call sequence, provider/model, stop reason, duration and numeric input/output/total, cache-read/write and reasoning tokens. Join calls to turns on `root_id = id`.
+`agent_usage_turns` stores one root turn: owner, trace/turn/session identifiers, principal, origin, complete conversation address, selected model, outcome, timestamps, duration and call count. `agent_usage_calls` stores each reported model response, and each perception pre-pass request (failed and cancelled ones included, token columns possibly `NULL`): root ID, actual child turn, call sequence, provider/model, stop reason, duration and numeric input/output/total, cache-read/write and reasoning tokens. Join calls to turns on `root_id = id`.
 
 Every perception pre-pass request is a call row too (one per request to each candidate of the fallback chain, failed ones and one in flight at cancellation included), with that request's service id as `provider`, its model as `model` and `stop`, `error` or `aborted` as `stop_reason`; a failed or cancelled request, or one whose provider reported no usage, has `NULL` token columns (the quota is still charged an estimate). When the instance has no structured usage store (not SQLite, MySQL or PostgreSQL), the first turn logs one `[ai.usage] usage_store | status: unavailable` warning saying the tables are not written; it is not repeated.
 
@@ -40,7 +40,7 @@ FROM agent_usage_calls
 GROUP BY provider, model;
 ```
 
-Cache tokens are input components; reasoning tokens are output components. These are provider-reported facts, not a billing ledger. Independent calls outside the turn event chain and failures without usage are not estimated. Records commit atomically when a turn ends, so an unfinished turn lost in a process crash may have no final record. Persistence failure logs `usage_persist | status: failed` without changing delivery or repeating the model call.
+Cache tokens are input components; reasoning tokens are output components. These are provider-reported facts, not a billing ledger. Independent calls outside the turn event chain and failures without usage (other than the perception pre-pass requests above) are not estimated. Records commit atomically when a turn ends, so an unfinished turn lost in a process crash may have no final record. Persistence failure logs `usage_persist | status: failed` without changing delivery or repeating the model call.
 
 Usage tables contain no chat body, prompt, reasoning text, tool arguments/results or exception body. Identity columns still contain business data and follow existing database/Console access controls.
 

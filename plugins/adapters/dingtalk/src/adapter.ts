@@ -39,7 +39,8 @@ export class DingTalkAdapter extends Adapter<DingTalkEndpoint, DingTalkEndpointC
   protected override validateConfiguration(config: DingTalkEndpointConfig): void { resolveDingTalkConfig(config); }
   protected createEndpoint(input: DingTalkEndpointConfig, execution: EndpointCreationContext): DingTalkEndpoint {
     const config = resolveDingTalkConfig(input);
-    return new DingTalkEndpoint({ id: execution.canonicalId, config, ...(config.mode === 'stream' ? {} : { http: this.#context.use(httpHostToken) }) });
+    // The adapter's transport for the endpoint too: identity verification and delivery use one fetch.
+    return new DingTalkEndpoint({ id: execution.canonicalId, config, fetch: this.#fetch, ...(config.mode === 'stream' ? {} : { http: this.#context.use(httpHostToken) }) });
   }
 }
 
