@@ -36,6 +36,7 @@ import {
   formatInboundContent,
   formatOutboundBody,
   generateMessageId,
+  hasLarkPersonalMention,
   isLarkBotMentioned,
   larkInboundConversation,
   resolveChatType,
@@ -50,6 +51,9 @@ import { openLarkReplyStream, supportsLarkReplyStream } from './reply-stream.js'
 
 /** 出站 HTTP 调用统一 30s 超时。 */
 const OUTBOUND_TIMEOUT_MS = 30_000;
+/** Bot-info lookup for mention checks: bounded, and retried at most once a minute after a failure. */
+const BOT_OPEN_ID_TIMEOUT_MS = 5_000;
+const BOT_OPEN_ID_RETRY_MS = 60_000;
 
 export type LarkFetch = (
   url: string,
@@ -190,7 +194,7 @@ export class LarkClient extends SdkClient {
     };
     super({ appId: options.config.appId, appSecret: options.config.appSecret,
       domain: options.config.apiBaseUrl.replace(/\/open-apis$/, ''), loggerLevel: LoggerLevel.error,
-      httpInstance: createLarkSdkHttpInstance(wire), cache: new DefaultCache() });
+      httpInstance: createLarkSdkHttpInstance(wire, [options.config.appSecret, options.config.encryptKey, options.config.verificationToken]), cache: new DefaultCache() });
     this.#bindSignal = signal => { executionSignal = signal; };
     this.#webApiTransport = transport;
     this.#logger = getAdapterLogger('lark', options.config.id);
@@ -406,7 +410,7 @@ export class LarkClient extends SdkClient {
     const role = senderId && chatType === 'group' && msg.chat_id
       ? await this.#resolveChatRole(msg.chat_id, senderId)
       : undefined;
-    const mentioned = isLarkBotMentioned(msg);
+    const mentioned = isLarkBotMentioned(msg, hasLarkPersonalMention(msg) ? await this.#botOpenId() : undefined);
     const replyToId = msg.parent_id || msg.root_id;
     await this.publishEvent('message.receive', {
       event: nativeEvent,
@@ -732,6 +736,36 @@ export class LarkClient extends SdkClient {
     if (platformCode === undefined) throw new LarkRequestError(response.status, undefined, false);
     if (platformCode !== 0) throw new LarkRequestError(response.status, platformCode, true);
     return data!;
+  }
+
+  /**
+   * The bot's own open_id (`/bot/v3/info`), so an @ of someone else in a group is not taken as an @ of the
+   * bot. Looked up once and cached; a failed lookup is logged, retried after {@link BOT_OPEN_ID_RETRY_MS} and
+   * the message falls back to the old rule (any personal @) meanwhile.
+   */
+  #botOpenIdValue: string | undefined;
+  #botOpenIdLookup: Promise<string | undefined> | undefined;
+  #botOpenIdFailedAt = 0;
+  async #botOpenId(): Promise<string | undefined> {
+    if (this.#botOpenIdValue) return this.#botOpenIdValue;
+    if (Date.now() - this.#botOpenIdFailedAt < BOT_OPEN_ID_RETRY_MS) return undefined;
+    this.#botOpenIdLookup ??= this.#request('/bot/v3/info', { method: 'GET', signal: AbortSignal.timeout(BOT_OPEN_ID_TIMEOUT_MS) })
+      .then((data) => {
+        const bot = data.bot as { open_id?: unknown } | undefined;
+        if (typeof bot?.open_id === 'string' && bot.open_id) return (this.#botOpenIdValue = bot.open_id);
+        this.#botOpenIdFailedAt = Date.now();
+        this.#logger.warn(formatCompact({ op: 'lark_bot_open_id_lookup_failed', reason: 'no_open_id' }));
+        return undefined;
+      }, (error: unknown) => {
+        this.#botOpenIdFailedAt = Date.now();
+        // Status, platform code or error name only: a missing bot permission or a timeout is visible.
+        this.#logger.warn(formatCompact({ op: 'lark_bot_open_id_lookup_failed',
+          ...(error instanceof LarkRequestError ? { httpStatus: error.status, platformCode: error.platformCode }
+            : { error: error instanceof Error ? error.name : 'unknown' }) }));
+        return undefined;
+      })
+      .finally(() => { this.#botOpenIdLookup = undefined; });
+    return this.#botOpenIdLookup;
   }
 
   async #ensureAccessToken(): Promise<string> {

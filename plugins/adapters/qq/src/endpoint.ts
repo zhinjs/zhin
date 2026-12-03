@@ -336,7 +336,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
     if (now - this.#offlineNoticeAt < 60_000) return;
     this.#offlineNoticeAt = now;
     const text = `[Zhin] QQ 机器人 ${this.#options.config.id} 掉线（${reason}）。正在自动重连。\n`
-      + '恢复：在 QQ 回复 `qq endpoint add` 重新扫码绑定，或打开 Console 的 QQ 页面。';
+      + '恢复：打开 Console 的 QQ 页「平台操作」重新扫码绑定，或由 owner 在聊天里发送 `qq endpoint add`。';
     void notifier.send(text).then((sent) => {
       if (sent) return;
       this.#logger.warn(formatCompact({
@@ -634,7 +634,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
     if (now - this.#offlineNoticeAt < 60_000) return;
     this.#offlineNoticeAt = now;
     const text = `[Zhin] QQ 机器人 ${this.#options.config.id} 掉线（${reason}）。正在自动重连。\n`
-      + '恢复：在 QQ 回复 `qq endpoint add` 重新扫码绑定，或打开 Console 的 QQ 页面。';
+      + '恢复：打开 Console 的 QQ 页「平台操作」重新扫码绑定，或由 owner 在聊天里发送 `qq endpoint add`。';
     void notifier.send(text).then((sent) => {
       if (sent) return;
       this.#logger.warn(formatCompact({

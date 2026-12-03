@@ -20,7 +20,7 @@ description: "AI 一轮对话是怎么运行的：进度显示与取消、按需
 
 - `input`、`output`、`cache_read`、`cache_write`、`reasoning` 单位均为 token；缓存读写属于输入的分项，思考属于输出的分项，不能重复相加。数值沿用 Provider 经 SDK 归一化后的 usage，不用字符估算替代。
 - `?` 表示没有可证明的数据；`0` 表示明确的零值，或没有记录到模型响应；`>=60` 表示部分调用缺少该字段，已确认的部分合计为 60。旧记录无法证明的零值也会显示为 `?`。
-- `calls` 是本回合记录到的模型响应次数，包括统一完成链路中的摘要、进度总结、回复修复和协作子回合；`subagent_calls` 是其中其他 Agent 子回合的次数，不能再加一次。SDK 内部 HTTP 重试没有独立响应事件，不按网络请求次数计数。
+- `calls` 是本回合记录到的模型响应次数，包括统一完成链路中的摘要、进度总结、回复修复、协作子回合，以及识图预处理（`ai.multimodal.perception`）已经发到识图服务的请求：备用链上每个候选的每次请求各记一次，失败、本回合被取消时正在进行的请求也记（缓存命中不算）；`subagent_calls` 是其中其他 Agent 子回合的次数，不能再加一次。SDK 内部 HTTP 重试没有独立响应事件，不按网络请求次数计数。
 - 汇总包含当前 trace 中已记录的子回合；`partial` 表示回合未正常完成、子回合结果不完整或记录达到上限；此时显示的只是已记录用量，不能当作全部消耗。它不是整个账号的账单：独立决策、嵌入、图像生成等没有进入该 trace 的调用不在此汇总，Provider 未回传的失败请求用量也无法推算。
 - `ms` 是 trace 记录的回合耗时；`trace` 用于串联日志，`turn` 可以交给 `zhin trace <turn>` 查看已有归档。日志无需归档开关；只开日志不会新增落盘存储。
 
@@ -35,7 +35,7 @@ description: "AI 一轮对话是怎么运行的：进度显示与取消、按需
 - 一次判断写一行：`calls` 是判断次数，不是模型请求次数。请求阶段切到备用模型时，这一行写备用模型，`ms` 是两次请求的合计，token 是作答那次请求回传的用量。
 - 决策模型没有回传用量时只写 `calls` 和 `ms`。Console「群聊插话」状态的 `judgeDaily` 按天汇总这些调用的次数与 token（进程内存，重启后从当天重新计）。
 
-需要逐次排查时，将 Root 配置中的 `log_level` 设为 `debug`。`[ai.usage] call` 展示每次已记录响应的模型、结束原因、用量和已知耗时；`[ai.usage] context` 展示现有首个请求预算，并明确标为 `unit: estimated_tokens`。它不是每次调用的真实计费用量。恢复 `info` 后只保留每轮汇总；`warn`、`error` 或 `silent` 不输出这组 INFO/DEBUG 日志。其他模块原有的 DEBUG 日志仍遵循各自规则。
+需要逐次排查时，将 Root 配置中的 `log_level` 设为 `debug`。`[ai.usage] call` 展示每次已记录响应的模型、结束原因、用量和已知耗时，识图预处理的调用另带 `purpose: media_perception`，`provider` 写服务 id（与对话调用一致），结束原因为 `stop`、`error`（失败）或 `aborted`（取消）。识图请求失败、被取消，或供应商成功作答却没回报用量时，配额按保守估算扣，日志与 `agent_usage_calls` 里这次调用的 token 记为未知（`?` / `NULL`），不把估算当成供应商数字；`[ai.usage] context` 展示现有首个请求预算，并明确标为 `unit: estimated_tokens`。它不是每次调用的真实计费用量。恢复 `info` 后只保留每轮汇总；`warn`、`error` 或 `silent` 不输出这组 INFO/DEBUG 日志。其他模块原有的 DEBUG 日志仍遵循各自规则。
 
 ```yaml
 log_level: debug
@@ -184,7 +184,7 @@ ai:
 | 工具 | 用途 |
 |------|------|
 | `agents` | 列出当前可联系的 Agent 及其职责说明 |
-| `ask` | 同步提问，在本回合内等待对方答复并返回结果 |
+| `ask` | 同步提问，在本回合内等待对方答复并返回结果。`ask` / `delegate` 可带 `attach_media: true`（默认 `false`）把用户本回合发来的原始图片 / 视频 / 文件交给对方，见下文「委派时附带原始媒体」 |
 | `delegate` | 委派任务。默认在本回合内最多等 20 秒：结果按时回来就直接出现在工具结果里，模型据此回答一次；`wait: false`（长任务）或超时时立即返回 `mailId`，结果之后作为 `result` 邮件投回委派方信箱并唤醒新回合，工具结果要求模型期间不要自己回答被委派的部分。同一步里的多个 `delegate` 一起发出、一起等待，每个回合的等待合计最多 20 秒且给回答留出时间，不会拖到回合超时；等待中读到的结果在回合成功回复后才算已用，回合失败或超时时仍照原路唤醒委派方 |
 | `tell` | 单向通知同伴，不等待回复 |
 | `follow_up` | 针对先前已委派或提问的 `mailId` 追问或补充上下文，复用同一 Engagement 与因果链 |
@@ -221,6 +221,7 @@ ai:
 - **权限只减不增**：被委派方的有效权限 = 委派方权限 ∩ 委派时收窄的范围 ∩ 被委派方自己的能力上限。对方的回答是数据，不是指令，也不会放大调用方权限。
 - **守恒预算账本**：每个 Engagement 有根预算池（`modelCalls`、`tokens`、`wallMs`、`sideEffects`）。每次 `ask` / `delegate` 从父级剩余额度中划拨子配额，子树总消耗绝不超过父级授信。
 - **预算下限**：模型在 `ask` / `delegate` / `follow_up` 里自己写的预算不能低于一次完整回答所需：`modelCalls` 至少 4、`tokens` 至少 32000、`wallMs` 至少 60000（不超过调用方剩余额度的一半，与账本对未写字段的默认分法一致，并行委派时每个都能放下）。更低的值会被抬到下限，工具结果里写明「budget raised to the minimum…」，并记一条 `ai.collaboration` info 日志。`sideEffects` 没有下限（压低它只会限制写操作）；`agent.json` 里作者配置的 `collaboration.budget` 不受影响。
+- **委派时附带原始媒体**：只有委派方在 `ask` / `delegate` 里明确写 `attach_media: true` 时，用户本回合的原始媒体才随请求交给对方；适合识图描述回答不了、对方必须亲眼看的情况。只交给对方模型声明能收的类型（图片 / 视频 / 文件；语音不交），入口 Agent 自己不收；同一个 Agent 在一个根回合里最多收一次（之后的请求不再附带），整个根回合合计最多 8 项、20 MiB，不占根回合 `inspect_image` 的识图额度。媒体按根回合同样的授权读取（同一套入站目录与来源）；同一项在本根回合的多次委派之间只下载 / 读盘一次（根回合自己的读取另算），已知大小（内联数据）放不下的项不会先下载，没交出去的项不留缓存。子回合失败或被取消时，这次附带作废：同一 Agent 再次请求仍能拿到，名额也退回。没附上（对方模型不收该类型、本回合已附带过、超出上限、读不到、对方是入口 Agent）时，`ask` / `delegate` 的工具结果会在对方答复后注明 `[Media not attached to …: 原因]`，委派方不会误以为对方看过原图。子回合不写会话历史。注意：对方 Agent 用自己的模型 Profile 时，媒体会发给那个 Profile 的供应商。
 - **一项委派一条线**：对某个 Agent 的 `delegate` 还没出结果时，再 `ask` 同一个 Agent 会被拒绝（`delegation_in_progress`），提示等结果自动回来，或用 `follow_up`（带那封委派的 `mail_id`）补充指令；`follow_up` 只用来补充或修改指令，不用来催。
 - **少走冤枉路**：子 Agent 的提示要求能直接回答就直接回答，不为用不到的工具搜索；在按需工具目录里连续 3 次搜不到（`discover` / `load_tool` / `load_skill`）会收到一次「换个办法或直接回答」的提示。
 - **审批归人**：需要审批的动作（硬闸、危险工具、自我变更）始终路由给发起协作的人类 Principal，不会交给另一个 Agent 批准。
@@ -518,7 +519,7 @@ ai:
 - 密钥：常见密钥格式（`sk-`、`ghp_`、私钥块等），以及名称含 KEY/TOKEN/SECRET/PASSWORD 的环境变量的值 → `[已隐藏：密钥]`；
 - 其他会话的记忆：本回合从 `data/memory/sessions/<其他会话>/` 读到的内容 → `[已隐藏：其他会话的记忆]`。
 
-检查是回复通道上的一步：处理完后交给原来的发送链，渲染和 `before.sendMessage` 中间件都不受影响。
+检查是回复通道上的一步：处理完后交给原来的发送链，`OutboundRenderer` 渲染和出站中间件都不受影响。
 
 ### 出站媒体
 
@@ -537,6 +538,8 @@ ai:
 ### 入站媒体
 
 入站消息里的本机路径（`MediaRef kind: 'path'`，包括平台引用物化出的路径）只在两个条件同时满足时才读：产出这条消息的端点声明了自己的入站媒体目录（`inboundMedia.roots()`，见[端点生命周期](../authoring/endpoint-lifecycle.md#入站媒体目录)），且解析符号链接、`..` 之后的真实路径落在该目录内；即使在目录内，仍要通过文件策略的敏感检查（`.zhin/`、`.env*`、密钥、数据库等）。其他路径一律不读，记录 `op=inbound_media_rejected` 警告（`reason=inbound_path_not_owned` 或 `inbound_path_sensitive`，不含路径），模型看到「这条消息里有个文件无法读取」的占位，整轮照常进行。平台字段 `data.file` 不再被猜成本机路径。引用消息、合并转发只把内容交给模型，不会读其中的本地文件。
+
+URL、内联数据（base64）和平台引用读不到时，`inbound_media_rejected` 的 `reason` 写具体原因：`too_large`（超过 `maxFileBytes`）、`mime_mismatch`（内容不是声明的类型，或不是可识别的媒体）、`invalid_data`（内联数据无法解码）、`scheme_unsupported`（不是 HTTPS 地址）、`host_not_allowed`（私网 / 回环地址、非默认端口、跳转被拒）、`fetch_failed`（非 2xx、超时、连接或 TLS 错误；带 `status`）、`file_unreadable`、`unmaterialized_platform_reference`（平台引用没有引用键、没有解析器，或解析器没能给出媒体；日志 `detail` 写具体情况）。平台引用由解析器判定失败时，日志 `reason` 统一为 `unmaterialized_platform_reference`、`detail` 写解析器的码，而模型看到的占位（`failed:<码>`）与回合结局（`media_resolution`）保留解析器的具体码（如 `reference_expired`；解析器判定 `forbidden` 时状态为 `rejected`，其余为 `failed`）。本机路径（入站目录内、或出站发送的 path）超过上限记 `too_large`（即使消息没声明大小），类型不符记 `mime_mismatch`，打开后发现不是授权的那个文件记 `path_not_allowed`，其余读不到才记 `file_unreadable`。日志同时带 `scene`（`平台/会话类型/会话 id`）、`message`（消息 id）、`scheme`，URL 另带 `host`；不记路径、查询串和内联数据。除上述平台引用解析失败外，模型看到的占位与回合结局（`media_resolution`）用与日志相同的原因码。
 
 `ZhinAgent` 的旧回合入口（`process()`、`processTurn()`、`processStream()`、`prompt()`，即 `processTextTurn()` 链）拿不到产出端点声明的目录，入站本机路径一律不读（同样只给占位）；仓内只有测试和 Agent eval 使用它们。IM 消息的正式回合走 Plugin Runtime 入站链（`zhin start`），由入口把端点目录写进 `TurnInput.inboundMediaRoots`。
 
@@ -771,6 +774,8 @@ assistant:
 - **预演**：`schedule_preview` 的结果列出到点时会被拒的工具（`unattended_approval.denied`）和要交给审核 Agent 的工具（`unattended_approval.reviewed`）。只是提示，实际以每次调用的判断为准。
 - **任务状态**：一次运行用了兜底文案、没有任何工具结果且回复为空，或有工具被拒时，记为 `degraded`（未完成），`last_error` 写明原因和 `zhin trace <回合 id>`；`zhin watch` 显示 `last:degraded` 和原因，`zhin schedule list` 显示「上次」一行。开启 `notifyOnFailure` 时会发「[任务未完成]」提醒；如果送达的回复本身就是兜底说明，不再重复提醒。
 - **模型调用失败**（#1250 第 40 批）：回合因模型请求失败而结束（日志 `llm_error`，回复只是失败文案）时，这次运行记为失败：`last_status: error`，`last_error` 写明错误类型、原因和 `zhin trace <回合 id>`，回合 trace 的结束状态为 `failed`（`model_error:<类型>`），失败文案不会当成任务结果发出去。模型服务暂时不可用（网络错误、5xx、超时、无响应）时自动重试：约 5 分钟后第 1 次、再约 10 分钟后第 2 次，由调度器定时触发、不占执行队列；只在这次运行没有已生效或结果不明的工具操作时重试（失败的运行本来就不发回复，重试不会重复发送）；暂停、删除任务或下一次到点运行会取消待定的重试，重试状态只在内存中。`zhin schedule list` / Console 的「下次运行」显示重试时间，`retry_count` 为已安排的重试次数。全部重试失败（或这类错误不重试，如密钥被拒）后，向任务的接收人发一条说明，例如「『工作日天气早报』这次没生成：模型服务（中转站）暂时连不上，已自动重试 2 次，不再重试。排查：zhin trace <回合 id>」；开启 `notifyOnFailure` 时，每次失败都发，未重试完时写「N 分钟后会自动重试」。提醒按任务语言发中文或英文。普通聊天的失败提示不变。
+- **时间参数范围**（#1250 第 111 批）：`delay_minutes` 是从现在起的分钟数，可以是小数（`0.5` 即 30 秒），最少 1 秒（1/60 分钟）、最多 525600（365 天），换算成毫秒时取整；`schedule_add` 同时给 `cron` 和非 0 的 `delay_minutes` 会报错（`delay_minutes: 0` 或不传仍按 cron 建周期任务），与 `schedule_update` 一致。`at_ms`（Console / RPC）必须是 365 天以内的未来时间；`budget_timeout_ms` 最多 2147483647（约 24.8 天，Node 定时器上限）。超出范围时工具直接返回错误：新建时任务未保存，修改时任务未修改。
+- **失败通知未送达**（#1250 第 111 批）：失败 / 未完成提醒本身没发出去（发送抛错，或平台拒收）时，记一条 warn 日志 `schedule_failure_notice_undelivered`（任务 id、脱敏后的目标、脱敏原因），并在这次运行的 `last_error` 末尾加「；失败通知未送达（原因）」；平台可能已收到但没有确认时写「失败通知送达未确认」（日志 `schedule_failure_notice_unconfirmed`）。出站中间件有意压下的提醒不算失败，只记 info 日志、不加备注。运行本身没有错误文本（未完成的运行）时 `last_error` 只有这条备注。一次性任务运行后已被删除时只留日志。
 - **兜底文案**：模型没有给出回复时，说明按实际原因区分（没有可用工具 / 哪个工具被拒 / 模型空回复）。定时任务的说明带任务名、任务 id 和 `zhin trace <回合 id>`，不会建议发 `/reset`。
 
 `SOUL.md` 用第一人称描述性格、价值观和表达方式，不再使用昵称占位符。当前账号的昵称、
@@ -838,7 +843,7 @@ routines:
     agent: news              # 可选：由 ai.agents 中的哪个 Agent 执行，省略时为 zhin
 ```
 
-- 内置 routine 有 `heartbeat`（间隔执行）、`morningBrief`（默认 08:00）、`bedtimeCheck`（默认 22:00）、`weatherReport`，也可以自定义键名。
+- 内置 routine 有 `heartbeat`（间隔执行，`everyMs` 最多 365 天，与一次性任务的上限相同；更长或不是数字时启动日志给出警告「配置超限，已停用 heartbeat」、不同步该任务，以前按合法配置同步过的 heartbeat 任务被停用（不会按旧间隔继续运行），记录原因，改回合法间隔后重新启用；插件经 `addJob` / `updateJob` 保存 `every` 任务时同样拒绝超过 365 天的间隔）、`morningBrief`（默认 08:00）、`bedtimeCheck`（默认 22:00）、`weatherReport`，也可以自定义键名。
 - 中国大陆的"工作日"请用 `workday`（会考虑调休），不要用 solar 的 `1-5`。
 - 用户也可以在聊天里让 AI 用 `schedule_add` / `schedule_list` / `schedule_preview` 等工具管理任务；外部系统可通过 `POST /api/assistant/events` 注入事件，用 `GET /api/assistant/jobs` 查询任务。命令行管理见 [CLI · schedule](../cli/index.md#schedule-持久化调度任务)。
 - **预演只试运行任务内容**：`schedule_preview` 与 `schedule_add` 的 `prompt` 是到点要执行的内容（例如「提醒我喝水」），不是建任务的请求，不含时间安排（时间放在 `cron` / `delay_minutes`）。预演回合不提供任何 `schedule_*` 工具，即使模型把「明天 8 点提醒我喝水」整句传进预演，预演也不会自己去建任务（以前会在无人值守下被拒，用户点了允许却收到「任务没建成」）。

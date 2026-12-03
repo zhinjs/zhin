@@ -32,7 +32,7 @@ export default defineMiddleware<Message>({
 // export default defineMiddleware({
 //   target: 'outbound',
 //   async handle(context, next) {
-//     // 改写出站内容；务必保持在发送链路内，不要绕过 Adapter.sendMessage
+//     // 改写出站内容；务必保持在发送链路内，不要绕过 OutboundRenderer 与出站中间件
 //     await next();
 //   },
 // });

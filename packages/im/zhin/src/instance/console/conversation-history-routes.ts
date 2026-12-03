@@ -1,14 +1,16 @@
 import { jsonResponse } from '@zhin.js/host-http';
 import { redactChatIdentityBindText } from '@zhin.js/kernel';
 import type { ImRuntime } from '@zhin.js/core/runtime';
-import { conversationEventQueryFields, conversationRefKey, type ConversationEvent, type ConversationRef, type ForwardEntry, type MessageRef, type Segment } from '@zhin.js/im-contract';
+import { conversationEventQueryFields, conversationRefKey, readStoredConversationEvent, type ConversationEvent, type ConversationRef, type ForwardEntry, type MessageRef, type Segment } from '@zhin.js/im-contract';
 import type { HttpHost } from '@zhin.js/host-http';
 import { encodeStorageIdentity, type DatabaseHost, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import { parseConversationSessionKey } from '@zhin.js/console-protocol';
-import { parseBoundSandboxSession, SandboxWorkspaceBindingError, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
+import { parseBoundSandboxSession, SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import { noStore } from './no-store.js';
 
 const PAGE_SIZE = 50;
+/** Recent rows read to find the latest valid event of a scene (damaged rows are skipped). */
+const LATEST_EVENT_PROBE = 20;
 
 /** Projects recorded conversation facts; never dispatches, replays, or reads Agent context. */
 export function registerConversationHistoryRoutes(options: Readonly<{
@@ -19,7 +21,7 @@ export function registerConversationHistoryRoutes(options: Readonly<{
   snapshots?: SnapshotReader;
 }>): void {
   const { http, base, im, databaseHost } = options;
-  http.route('GET', `${base}/conversations/history`, noStore(async (_request, { url }) => {
+  http.route('GET', `${base}/conversations/history`, noStore(async (_request, { url, principal }) => {
     const sessionKey = url.searchParams.get('sessionKey');
     const connectionId = url.searchParams.get('connectionId');
     const session = sessionKey && !connectionId ? parseConversationSessionKey(sessionKey) : undefined;
@@ -40,9 +42,15 @@ export function registerConversationHistoryRoutes(options: Readonly<{
         // Use the same encoded query fields as the canonical writer; opaque Endpoint IDs may contain NUL.
         const scope = { endpoint_adapter: encodeStorageIdentity(endpoint.adapter), endpoint_id: encodeStorageIdentity(endpoint.id),
           conversation_kind: session.kind, conversation_id: encodeStorageIdentity(session.id), query_version: 1 };
-        const [row] = await model.select('id', 'event_json').where(scope).orderBy('id', 'DESC').limit(1);
-        if (!row) return { status: 404, code: 'history_not_recorded', error: '该会话没有保存的聊天记录' } as const;
-        const event = JSON.parse(String(row.event_json)) as ConversationEvent;
+        // The latest valid event names the scene; a damaged row (#1250, kept by the migration) is skipped.
+        const recent = await model.select('id', 'event_json').where(scope).orderBy('id', 'DESC').limit(LATEST_EVENT_PROBE);
+        if (!recent.length) return { status: 404, code: 'history_not_recorded', error: '该会话没有保存的聊天记录' } as const;
+        let row: Record<string, unknown> | undefined, event: ConversationEvent | undefined;
+        for (const candidate of recent) {
+          const read = readStoredConversationEvent(candidate.event_json);
+          if (read.ok) { row = candidate; event = read.event; break; }
+        }
+        if (!row || !event) throw new Error('Conversation history has no readable recent event');
         const conversation = event.conversation;
         const actual = conversationEventQueryFields(event);
         if (Object.entries(scope).some(([key, value]) => actual[key] !== value)) throw new Error('Conversation history identity mismatch');
@@ -61,7 +69,9 @@ export function registerConversationHistoryRoutes(options: Readonly<{
           ? (await reader.listMessages(conversation, throughSequence + 1, PAGE_SIZE + 1)).map(({ sequence, message }) => ({ sequence,
               event: { type: 'message.created' as const, eventId: message.ref.id, conversation: message.ref.conversation,
                 timestamp: message.timestamp, message } }))
-          : await reader.listBetween(conversation, 0, throughSequence, PAGE_SIZE + 1);
+          // #1250 b114: `message.interaction_answered` is Agent-context bookkeeping, not a chat fact.
+          : (await reader.listBetween(conversation, 0, throughSequence, PAGE_SIZE + 1))
+            .filter(item => item.event.type !== 'message.interaction_answered');
         if (page.some(item => conversationRefKey(item.event.conversation) !== conversationRefKey(conversation))) throw new Error('Conversation history reader returned another scene');
         const hasMore = page.length > PAGE_SIZE;
         const entries = page.slice(-PAGE_SIZE);
@@ -84,7 +94,7 @@ export function registerConversationHistoryRoutes(options: Readonly<{
         } } as const;
       });
       const result = connectionId
-        ? await withSandboxWorkspaceScope(options.snapshots, connectionId, async scope => {
+        ? await withSandboxWorkspaceScope(options.snapshots, { connectionId, principal }, async scope => {
             const bound = parseBoundSandboxSession(scope, sessionKey);
             if (bound.status === 'scope_mismatch') {
               return { status: 403, code: 'history_scope_mismatch', error: '会话不属于当前 Sandbox 账号' } as const;
@@ -96,6 +106,8 @@ export function registerConversationHistoryRoutes(options: Readonly<{
       if (result.status === 200) return jsonResponse(200, { success: true, data: result.data });
       else return jsonResponse(result.status, { success: false, code: result.code, error: result.error });
     } catch (error) {
+      const forbidden = sandboxScopeForbiddenResponse(error);
+      if (forbidden) return forbidden;
       return jsonResponse(503, error instanceof SandboxWorkspaceBindingError
         ? { success: false, code: error.code, error: error.message }
         : { success: false, code: 'history_unavailable', error: '暂时无法读取聊天记录，请稍后重试' });

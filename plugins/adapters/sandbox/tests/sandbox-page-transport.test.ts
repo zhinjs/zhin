@@ -10,6 +10,7 @@ import * as chatIdentity from '../pages/index/chatIdentity.js';
 import * as directories from '../pages/index/workspaceDirectory.js';
 import { createWorkspaceDirectoryController } from '../pages/index/workspaceDirectoryState.js';
 import * as composer from '../pages/index/composerCommands.js';
+import { recoveredAnswerSpeaker, recoveredPromptAnswerable } from '../pages/index/conversationRecovery.js';
 import { segmentFallbackText, segmentPreviewText } from '../pages/index/segmentFallback.js';
 
 const file = new URL('../pages/index/SandboxChat.tsx', import.meta.url);
@@ -23,7 +24,7 @@ const code = ts.transpileModule(prefix + `return {locale,endpointId,canExecute,c
   trace,traceNotice,cancellationFeedback,traceLoading,currentTask,stoppingTask,showInspector,sessionKey,loadTrace,stopActiveTask,
   handleInboundPayload,handleSendMessage,sendInteractiveAction,switchChannel,addSession,updateRunConfig,setInputText,setPreviewSegments,editorRef,uploadFiles,hostedMedia,uploads,
   senderId,setSenderId,senderName,setSenderName,senderRole,setSenderRole,commandHints,atSuggestions,
-  directoryStatus,workspaceScope,activeChannel,directoryControllerRef};}`, {
+  directoryStatus,workspaceScope,activeChannel,directoryControllerRef,pendingRefreshEpoch,serverRole,sandboxEndpoints,selectSandboxEndpoint};}`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, module: ts.ModuleKind.None },
 }).outputText;
 
@@ -78,7 +79,7 @@ function fixture(options: {
   vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => [] })));
   const bindings = {
-    sandboxText, ...traces, ...playground, ...transport, ...chatIdentity, ...inboundSyntax, ...sandboxMedia,
+    sandboxText, ...traces, ...playground, ...transport, ...chatIdentity, ...inboundSyntax, ...sandboxMedia, recoveredAnswerSpeaker, recoveredPromptAnswerable,
     useSandboxHistory: () => ({ loading: false, error: null, hasMore: false, loadEarlier: async () => {}, refresh: async () => {} }),
     readSandboxCommandHints: options.readSandboxCommandHints ?? (async () => null),
     loadPlaygroundState: () => options.legacyState ?? playground.createDefaultPlaygroundState('/workspace'),
@@ -447,13 +448,13 @@ describe('Sandbox page transport boundary', () => {
     try {
       const view = f.ready(), socket = f.socket();
       expect(view.endpointId).toBe('stable-bot');
-      expect(socket.frames).toEqual([{ op: 'subscribe', conversation: { type: 'private', id: 'sandbox-user' } }]);
+      expect(socket.frames).toEqual([{ op: 'subscribe', conversation: { type: 'private', id: 'sandbox-user' }, retain: true }]);
       socket.receive({ type: 'subscribed', id: 'sandbox-user', conversation: { type: 'private', id: 'sandbox-user' }, timestamp: 2 });
       expect(f.render().messages).toEqual([]);
       view.switchChannel(view.channels[1]);
       f.render();
       expect(socket.frames).toHaveLength(2);
-      expect(socket.frames[1]).toEqual({ op: 'subscribe', conversation: { type: 'group', id: 'sandbox-group' } });
+      expect(socket.frames[1]).toEqual({ op: 'subscribe', conversation: { type: 'group', id: 'sandbox-group' }, retain: true });
       // The socket callback was created before this switch and must use the current scene ref.
       socket.receive({ type: 'ready', id: 'owner', endpoint: 'stable-bot', connectionId: 'new-connection', protocol: transport.SANDBOX_SCOPED_PROTOCOL, timestamp: 3 });
       expect(socket.frames.at(-1)).toEqual(socket.frames[1]);
@@ -561,9 +562,89 @@ describe('Sandbox page transport boundary', () => {
       stale?.({ data: JSON.stringify({ ...echo('stale'), content: text('must not appear') }) });
       expect(f.render().messages).toHaveLength(1);
       f.ready();
-      expect(second.frames).toEqual([{ op: 'subscribe', conversation: { type: 'private', id: 'sandbox-user' } }]);
+      expect(second.frames).toEqual([{ op: 'subscribe', conversation: { type: 'private', id: 'sandbox-user' }, retain: true }]);
       expect(f.render().messages).toHaveLength(1);
     } finally { f.close(); }
+  });
+
+  it('connects to the chosen Sandbox account path and forgets it only once `/sandbox` confirms it is gone (#1250 b116 M1)', () => {
+    const f = fixture();
+    const key = transport.sandboxWsPathStorageKey('http://localhost');
+    try {
+      const first = f.socket();
+      expect(new URL(first.url).pathname).toBe('/sandbox');
+      first.open();
+      const endpoints = [{ id: 'sandbox-bot', path: '/sandbox/sandbox-bot', default: true }, { id: 'sandbox-bot2', path: '/sandbox/sandbox-bot2' }];
+      first.receive({ type: 'ready', id: 'owner', endpoint: 'sandbox-bot', protocol: transport.SANDBOX_SCOPED_PROTOCOL, canExecute: true, timestamp: 1,
+        endpoints: [...endpoints, { id: 'evil', path: 'https://elsewhere.example/sandbox' }] });
+      f.render();
+      expect(f.view.sandboxEndpoints.map((entry: { id: string }) => entry.id)).toEqual(['sandbox-bot', 'sandbox-bot2']);
+      f.view.selectSandboxEndpoint('sandbox-bot2');
+      // Stored per Host (apiBase), never under the bare key.
+      expect(f.storage.get(key)).toBe('/sandbox/sandbox-bot2');
+      expect(f.storage.has(transport.SANDBOX_WS_PATH_STORAGE_KEY)).toBe(false);
+      const second = f.socket();
+      expect(second).not.toBe(first); expect(first.readyState).toBe(3);
+      expect(new URL(second.url).pathname).toBe('/sandbox/sandbox-bot2');
+      second.open();
+      second.receive({ type: 'ready', id: 'owner', endpoint: 'sandbox-bot2', protocol: transport.SANDBOX_SCOPED_PROTOCOL, canExecute: true, timestamp: 2, endpoints });
+      expect(f.render().endpointId).toBe('sandbox-bot2');
+      // Choosing the account already connected does not reconnect.
+      f.view.selectSandboxEndpoint('sandbox-bot2');
+      expect(f.socket()).toBe(second);
+
+      // A Host restart / network blip / 401: closing before `ready` keeps the choice.
+      const failChosen = (times: number) => {
+        for (let index = 0; index < times; index += 1) {
+          f.dispatch('zhin:api-base-changed');
+          const socket = f.socket();
+          expect(new URL(socket.url).pathname).toBe('/sandbox/sandbox-bot2');
+          socket.close();
+          expect(f.storage.get(key)).toBe('/sandbox/sandbox-bot2');
+        }
+      };
+      failChosen(transport.SANDBOX_PATH_PROBE_AFTER_FAILURES);
+      // Then the page asks `/sandbox`; the account is still listed, so it goes back to it.
+      f.dispatch('zhin:api-base-changed');
+      const probe = f.socket();
+      expect(new URL(probe.url).pathname).toBe('/sandbox');
+      probe.open();
+      probe.receive({ type: 'ready', id: 'owner', endpoint: 'sandbox-bot', protocol: transport.SANDBOX_SCOPED_PROTOCOL, canExecute: true, timestamp: 3, endpoints });
+      const back = f.socket();
+      expect(back).not.toBe(probe);
+      expect(new URL(back.url).pathname).toBe('/sandbox/sandbox-bot2');
+      expect(f.storage.get(key)).toBe('/sandbox/sandbox-bot2');
+      // The probe's `ready` did not switch the page to the default account.
+      expect(f.render().endpointId).toBe('sandbox-bot2');
+      back.close();
+
+      // The account really was removed: `/sandbox` no longer lists it, so the page forgets it there.
+      failChosen(transport.SANDBOX_PATH_PROBE_AFTER_FAILURES - 1);
+      f.dispatch('zhin:api-base-changed');
+      const confirm = f.socket();
+      expect(new URL(confirm.url).pathname).toBe('/sandbox');
+      confirm.open();
+      confirm.receive({ type: 'ready', id: 'owner', endpoint: 'sandbox-bot', protocol: transport.SANDBOX_SCOPED_PROTOCOL, canExecute: true, timestamp: 4,
+        endpoints: [endpoints[0]] });
+      expect(f.socket()).toBe(confirm);
+      expect(f.storage.get(key) ?? '').toBe('');
+      expect(f.render().endpointId).toBe('sandbox-bot');
+    } finally { f.close(); }
+  });
+
+  it('keeps the account choice of each Host apart (#1250 b116)', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v),
+      removeItem: (k: string) => storage.delete(k) });
+    try {
+      transport.writeSandboxWsPath('http://host-a:8086', '/sandbox/a');
+      expect(transport.readSandboxWsPath('http://host-a:8086/')).toBe('/sandbox/a');
+      expect(transport.readSandboxWsPath('http://host-b:8086')).toBeUndefined();
+      transport.writeSandboxWsPath('http://host-b:8086', '/sandbox/b');
+      transport.writeSandboxWsPath('http://host-a:8086', undefined);
+      expect(transport.readSandboxWsPath('http://host-a:8086')).toBeUndefined();
+      expect(transport.readSandboxWsPath('http://host-b:8086')).toBe('/sandbox/b');
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('drops the old protocol capability immediately when the Host connection changes', () => {
@@ -628,6 +709,92 @@ describe('Sandbox page transport boundary', () => {
         senderRole: 'admin',
         content: [{ type: 'action', data: { id: 'confirm:1', payload: 'confirm:1' } }],
       });
+    } finally { f.close(); }
+  });
+});
+
+describe('#1250 b114: switching sessions mid-reply and answering a recovered prompt', () => {
+  it('keeps a reply that finishes in the session the person switched away from, and counts it as unread', () => {
+    const f = fixture();
+    try {
+      f.ready();
+      const [first, second] = f.view.channels as playground.PlaygroundSession[];
+      const frame = { type: first!.type, id: first!.id, conversation: { type: first!.type, id: first!.id },
+        messageId: 'background-reply', bot: 'stable-bot', timestamp: 10, revision: 1, streaming: true, content: text('part one') };
+      f.socket().receive(frame); f.render();
+      f.view.switchChannel(second); f.render();
+      f.socket().receive({ ...frame, revision: 2, streaming: false, content: text('part one, part two'), timestamp: 20 }); f.render();
+      expect(f.view.activeChannel).toMatchObject({ id: second!.id, type: second!.type });
+      expect(f.view.channels.find((row: playground.PlaygroundSession) => row.id === first!.id)?.unread).toBe(1);
+      f.view.switchChannel(f.view.channels.find((row: playground.PlaygroundSession) => row.id === first!.id)); f.render();
+      const rows = f.view.messages.filter((row: playground.PlaygroundMessage) => row.id === 'background-reply');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ channelId: first!.id, revision: 2, streaming: false, content: text('part one, part two') });
+      expect(f.view.channels.find((row: playground.PlaygroundSession) => row.id === first!.id)?.unread).toBe(0);
+    } finally { f.close(); }
+  });
+
+  it('M1: a frame of a session the page does not list is added with one unread, never switched to', () => {
+    const f = fixture();
+    try {
+      f.ready();
+      const active = f.view.activeChannel as playground.PlaygroundSession;
+      const scene = { type: 'private', id: 'someone-elses-session' };
+      f.socket().receive({ ...scene, conversation: scene, messageId: 'foreign-reply', bot: 'stable-bot', timestamp: 10, content: text('not yours') });
+      f.render();
+      expect(f.view.activeChannel).toMatchObject({ id: active.id, type: active.type });
+      expect(f.view.channels.find((row: playground.PlaygroundSession) => row.id === scene.id)).toMatchObject({ unread: 1 });
+      // A later revision of the same reply does not count twice.
+      f.socket().receive({ ...scene, conversation: scene, messageId: 'foreign-reply', bot: 'stable-bot', timestamp: 11, revision: 2, content: text('still not yours') });
+      f.render();
+      expect(f.view.channels.find((row: playground.PlaygroundSession) => row.id === scene.id)).toMatchObject({ unread: 1 });
+      expect(f.view.activeChannel).toMatchObject({ id: active.id, type: active.type });
+    } finally { f.close(); }
+  });
+
+  it('L3/L4: background frames neither refresh pending prompts nor change the speaker role or the notice', () => {
+    const f = fixture();
+    try {
+      f.ready();
+      const [first, second] = f.view.channels as playground.PlaygroundSession[];
+      const background = { type: second!.type, id: second!.id };
+      const epoch = f.view.pendingRefreshEpoch;
+      f.socket().receive({ ...background, conversation: background, messageId: 'bg-reply', bot: 'stable-bot', timestamp: 10, content: text('bg') });
+      f.socket().receive({ ...background, conversation: background, direction: 'inbound', messageId: 'bg-echo', senderId: 'console-u1',
+        simulated: false, senderTrustLevel: 'owner', senderChatRole: 'owner', content: text('typed elsewhere'), timestamp: 11 });
+      f.socket().receive({ type: 'error', conversation: background, id: background.id, content: text('background failure'), timestamp: 12 });
+      f.render();
+      expect(f.view.pendingRefreshEpoch).toBe(epoch);
+      expect(f.view.serverRole).toBeNull();
+      expect(f.view.transportNotice).toBeNull();
+      // The shown session's frames still do all three.
+      const shown = { type: first!.type, id: first!.id };
+      f.socket().receive({ ...shown, conversation: shown, direction: 'inbound', messageId: 'fg-echo', senderId: 'console-u1',
+        simulated: false, senderTrustLevel: 'owner', senderChatRole: 'owner', content: text('typed here'), timestamp: 13 });
+      f.socket().receive({ type: 'error', conversation: shown, id: shown.id, content: text('shown failure'), timestamp: 14 });
+      f.render();
+      expect(f.view.pendingRefreshEpoch).toBe(epoch + 2);
+      expect(f.view.serverRole).toMatchObject({ trustLevel: 'owner' });
+      expect(f.view.transportNotice).toBe('shown failure');
+    } finally { f.close(); }
+  });
+
+  it('answers a recovered prompt as the simulated speaker it was asked of, or with the chat identity', () => {
+    const f = fixture();
+    try {
+      f.ready();
+      f.view.setSenderId('someone-else'); const view = f.render();
+      view.sendInteractiveAction('zhin:ask:a:0', 'prompt-a', undefined, { kind: 'simulated', senderId: '~sim:dev-user' });
+      view.sendInteractiveAction('zhin:ask:b:0', 'prompt-b', undefined, { kind: 'self' });
+      view.sendInteractiveAction('zhin:ask:c:0', 'prompt-c', undefined, { kind: 'anyone' });
+      const [simulated, identity, anyone] = f.socket().frames.slice(-3);
+      // A prompt asked of someone else is never answered from this page.
+      const before = f.socket().frames.length;
+      expect(view.sendInteractiveAction('zhin:ask:d:0', 'prompt-d', undefined, { kind: 'other' })).toBe(false);
+      expect(f.socket().frames).toHaveLength(before);
+      expect(simulated).toMatchObject({ senderId: '~sim:dev-user' }); expect(simulated!.asMe).toBeUndefined();
+      expect(identity).toMatchObject({ asMe: true });
+      expect(anyone).toMatchObject({ senderId: 'someone-else' }); expect(anyone!.asMe).toBeUndefined();
     } finally { f.close(); }
   });
 });

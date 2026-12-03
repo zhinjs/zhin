@@ -6,7 +6,8 @@ import {
   type ConsoleLocale,
 } from '@zhin.js/client';
 import { renderSandboxSegments, type SandboxSegmentRenderContext } from './segments/index.js';
-import { buildSandboxWebSocketUrl, captureSandboxRequestContext, createSandboxMessageId, submitSandboxFrame, SANDBOX_SCOPED_PROTOCOL, type SandboxRequestContext } from './sandboxTransport.js';
+import { buildSandboxWebSocketUrl, captureSandboxRequestContext, createSandboxMessageId, readSandboxWsPath, sandboxEndpointOptions, submitSandboxFrame, writeSandboxWsPath,
+  SANDBOX_DEFAULT_WS_PATH, SANDBOX_PATH_PROBE_AFTER_FAILURES, SANDBOX_SCOPED_PROTOCOL, type SandboxEndpointOption, type SandboxRequestContext } from './sandboxTransport.js';
 import { createWorkspaceDirectoryController, type DirectoryStatus } from './workspaceDirectoryState.js';
 import type { SandboxWorkspaceScope } from './workspaceDirectory.js';
 import { isApprovalPrompt, readSandboxCommandHints, type SandboxCommandHints } from './composerCommands.js';
@@ -31,7 +32,7 @@ import { sandboxStyles } from './styles.js';
 import { workspaceStyles } from './workspaceStyles.js';
 import ConversationRecoveryPanel from './ConversationRecoveryPanel.js';
 import { useSandboxHistory } from './useSandboxHistory.js';
-import { actionOutcomeFeedback, quietOutcomeNotice, readMessageOutcome } from './conversationRecovery.js';
+import { actionOutcomeFeedback, quietOutcomeNotice, readMessageOutcome, recoveredAnswerSpeaker, recoveredPromptAnswerable, type PendingInteractionAnswerer } from './conversationRecovery.js';
 import {
   agentSessionsPath,
   buildAgentRunReport,
@@ -97,6 +98,12 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     ))
     const [inputText, setInputText] = useState('')
     const [endpointId, setBotName] = useState('sandbox-bot')
+    /** #1250: every Sandbox account the Host serves (`ready.endpoints`); more than one offers a choice. */
+    const [sandboxEndpoints, setSandboxEndpoints] = useState<readonly SandboxEndpointOption[]>([])
+    /** The listed account path this page talks to (the default account's own path on `/sandbox`). */
+    const [endpointPath, setEndpointPath] = useState('')
+    /** The path the current socket connected to. */
+    const socketPathRef = useRef<string>(SANDBOX_DEFAULT_WS_PATH)
     const [connected, setConnected] = useState(false)
     const [canExecute, setCanExecute] = useState(false)
     const [persistenceStatus, setPersistenceStatus] = useState<'saved' | 'error'>('saved')
@@ -149,6 +156,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     // #1250 sandbox-speak-as-me: messages this page sent asking for 「以我的聊天身份发言」, and why the
     // server could not use it for the last one (the switch is turned off then, with the reason).
     const asMeSentRef = useRef(new Set<string>())
+    const unreadCountedRef = useRef(new Set<string>())
     const [asMeNotice, setAsMeNotice] = useState<SandboxAsMeNotice | null>(null)
     const [showSenderSettings, setShowSenderSettings] = useState(false)
     /** Live binding of the current socket; drives the Host-provided quick commands. */
@@ -172,11 +180,16 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         pending?: Promise<void>; cancelRefresh?: ReturnType<typeof window.setTimeout>;
     } | null>(null)
     const activeChannelRef = useRef(activeChannel)
+    /** The session the person is looking at (read through the ref: socket callbacks outlive renders). */
+    const isActiveScene = (scene: { readonly type?: unknown; readonly id?: unknown }) =>
+        activeChannelRef.current.id === scene.id && activeChannelRef.current.type === scene.type
     const endpointIdRef = useRef(endpointId)
     const directoryModeRef = useRef(directoryStatus.mode)
     const directoryHostRef = useRef<string | null>(null)
     const readyWorkingDirectoryRef = useRef('')
-    const readyIdentityRef = useRef<{ host: string; ownerId: string } | null>(null)
+    const readyIdentityRef = useRef<{ host: string; ownerId: string; endpoint?: string } | null>(null)
+    /** Reconnects the page's socket now (set by the connection effect). */
+    const reconnectRef = useRef<(() => void) | null>(null)
     const socketRequestContextRef = useRef<SandboxRequestContext | null>(null)
     const directoryControllerRef = useRef<ReturnType<typeof createWorkspaceDirectoryController> | null>(null)
     if (!directoryControllerRef.current) directoryControllerRef.current = createWorkspaceDirectoryController({
@@ -298,7 +311,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const subscribeToScene = (scene: Pick<Channel, 'id' | 'type'>) => {
         // Old Hosts parse unknown JSON as chat, so control frames require this explicit handshake.
         if (connectionRef.current.protocol !== SANDBOX_SCOPED_PROTOCOL || !connectionRef.current.canExecute) return
-        if (!submitSandboxFrame(wsRef.current, { op: 'subscribe', conversation: { type: scene.type, id: scene.id } })) {
+        // #1250 b114: `retain` keeps this socket receiving the sessions it showed before, so a reply still
+        // running in one of them is filed there instead of being lost when the person switches away.
+        if (!submitSandboxFrame(wsRef.current, { op: 'subscribe', conversation: { type: scene.type, id: scene.id }, retain: true })) {
             setTransportNotice(sandboxText(localeRef.current, "Sandbox 连接尚未就绪，会话切换未发送。"))
         }
     }
@@ -310,7 +325,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         senderName?: string; senderRole?: 'master' | 'admin' | 'member';
         senderChatRole?: string; senderTrustLevel?: string; consoleUser?: boolean;
         simulated?: boolean; displaySenderId?: string; asMeUnavailable?: string;
-        revision?: number; streaming?: boolean;
+        revision?: number; streaming?: boolean; endpoints?: unknown;
         conversation?: { type: Channel['type']; id: string };
         emoji?: string; reactionId?: string; op?: string;
     }) => {
@@ -321,16 +336,24 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             const requestContext = socketRequestContextRef.current ?? captureSandboxRequestContext()
             const host = requestContext.apiBase || window.location.origin
             const previousIdentity = readyIdentityRef.current
-            if (previousIdentity && (previousIdentity.host !== host || previousIdentity.ownerId !== data.id)) {
+            const readyEndpoint = data.endpoint || data.bot || 'sandbox-bot'
+            // Another account (#1250) is another bot: its conversations never mix with this one's.
+            if (previousIdentity && (previousIdentity.host !== host || previousIdentity.ownerId !== data.id
+                || (previousIdentity.endpoint !== undefined && previousIdentity.endpoint !== readyEndpoint))) {
                 const fresh = createDefaultPlaygroundState(data.workingDirectory?.trim())
                 activeChannelRef.current = fresh.sessions[0]!
                 setActiveChannel(fresh.sessions[0]!)
                 setChannels([...fresh.sessions])
                 setMessages([])
             }
-            readyIdentityRef.current = { host, ownerId: data.id }
-            endpointIdRef.current = data.endpoint || data.bot || 'sandbox-bot'
+            readyIdentityRef.current = { host, ownerId: data.id, endpoint: readyEndpoint }
+            endpointIdRef.current = readyEndpoint
             setBotName(endpointIdRef.current)
+            const listedEndpoints = sandboxEndpointOptions(data.endpoints)
+            setSandboxEndpoints(listedEndpoints)
+            setEndpointPath(socketPathRef.current === SANDBOX_DEFAULT_WS_PATH
+                ? listedEndpoints.find((entry) => entry.default)?.path ?? ''
+                : socketPathRef.current)
             connectionRef.current = { protocol: data.protocol, connectionId: data.connectionId, ownerId: data.id, canExecute: data.canExecute !== false }
             setReadyConnectionId(data.connectionId)
             setCanExecute(data.canExecute !== false)
@@ -350,7 +373,10 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         }
         if (data.type === 'subscribed') return
         if (data.type === 'error') {
-            setPendingRefreshEpoch((epoch) => epoch + 1)
+            // #1250 b114: an error of a background session neither refreshes nor speaks over the current view.
+            const failedScene = data.conversation
+            const inBackground = !!failedScene && !isActiveScene(failedScene)
+            if (!inBackground) setPendingRefreshEpoch((epoch) => epoch + 1)
             const notice = Array.isArray(data.content)
                 ? String((data.content[0] as { data?: { text?: unknown } } | undefined)?.data?.text ?? sandboxText(locale, "Sandbox 拒绝了本次操作"))
                 : String(data.content ?? sandboxText(locale, "Sandbox 拒绝了本次操作"))
@@ -360,7 +386,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 setMessages((prev) => setPlaygroundActionFeedback(prev, source.scene, source.cardId, { tone: 'error', text: notice }))
                 return
             }
-            setTransportNotice(notice)
+            if (!inBackground) setTransportNotice(notice)
             return
         }
         // ADR 0064 P1b: Endpoint control operations on an earlier message of a scene.
@@ -386,8 +412,6 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             return
         }
 
-        // A received message invalidates the projection; only Core decides whether a claim remains live.
-        setPendingRefreshEpoch((epoch) => epoch + 1)
         const content: MessageSegment[] = typeof data.content === 'string'
             ? parseTextToSegments(data.content)
             : Array.isArray(data.content) ? data.content as MessageSegment[] : parseTextToSegments(String(data.content ?? ''))
@@ -395,8 +419,14 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         const channelType: Channel['type'] = data.conversation?.type ?? (data.type === 'group' || data.type === 'channel' ? data.type : 'private')
         const sceneId = data.conversation?.id ?? data.id
         const isInput = data.direction === 'inbound'
+        // #1250 b114: a frame of a session other than the one shown (a retained one) is filed there quietly.
+        const inBackground = !isActiveScene({ type: channelType, id: sceneId })
+        // A received message invalidates the projection; only Core decides whether a claim remains live.
+        // Only the shown session's pending prompts are on screen, so only its frames refresh them.
+        if (!inBackground) setPendingRefreshEpoch((epoch) => epoch + 1)
         const speaker = isInput ? readServerSpeaker(data as Record<string, unknown>) : null
-        if (speaker) setServerRole(speaker)
+        // The speaker role belongs to the shown session; a background echo must not repaint it.
+        if (speaker && !inBackground) setServerRole(speaker)
         // Only this page's own messages turn its switch off (the echo reaches every subscriber).
         if (speaker && typeof data.messageId === 'string' && asMeSentRef.current.delete(data.messageId)) {
             const notice = asMeFallbackNotice(speaker)
@@ -413,14 +443,27 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             ? sandboxText(locale, "群组场景 {0}", [sceneId])
             : sandboxText(locale, "频道场景 {0}", [sceneId])
 
+        // A reply that arrives (or keeps streaming) in a background session counts once as unread.
+        const unreadKey = JSON.stringify([channelType, sceneId, data.messageId ?? ''])
+        const countsUnread = !isInput && inBackground && !(data.messageId && unreadCountedRef.current.has(unreadKey))
+        if (countsUnread && data.messageId) {
+            unreadCountedRef.current.add(unreadKey)
+            if (unreadCountedRef.current.size > 500) unreadCountedRef.current.delete(unreadCountedRef.current.values().next().value!)
+        }
         setChannels((prev) => {
-            if (prev.some((c) => c.id === sceneId && c.type === channelType)) return prev
+            if (prev.some((c) => c.id === sceneId && c.type === channelType)) {
+                return countsUnread ? prev.map((c) => c.id === sceneId && c.type === channelType ? { ...c, unread: c.unread + 1 } : c) : prev
+            }
             const created: Channel = {
-                id: sceneId, name: channelName, type: channelType, unread: 0,
+                id: sceneId, name: channelName, type: channelType, unread: countsUnread ? 1 : 0,
                 runConfig: { ...activeChannelRef.current.runConfig },
             }
-            activeChannelRef.current = created
-            setActiveChannel(created)
+            // #1250 b114 M1: a session the page did not list is added (with its unread count) but never
+            // taken over: switching the view belongs to the person, not to whoever's reply arrived.
+            if (!inBackground) {
+                activeChannelRef.current = created
+                setActiveChannel(created)
+            }
             return [...prev, created]
         })
 
@@ -443,19 +486,25 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         if (sent.size > 200) sent.delete(sent.values().next().value!)
     }
 
-    const sendInteractiveAction = (payload: string, messageId?: string, buttonId?: string) => {
+    const sendInteractiveAction = (payload: string, messageId?: string, buttonId?: string, answerAs?: PendingInteractionAnswerer) => {
         if (!connectionRef.current.canExecute) return false
+        // #1250 b114 L2: a prompt asked of someone else is shown read-only; never answer it from here.
+        if (!recoveredPromptAnswerable(answerAs)) return false
         const scene = activeChannelRef.current
         // #1250 sandbox-action-button-id-dropped: the button's own id and its payload, like a platform callback.
         const segments: MessageSegment[] = [sandboxActionSegment(payload, buttonId)]
-        const resolvedSenderId = senderId.trim() || connectionRef.current.ownerId || 'dev-user'
+        // #1250 b114: a prompt recovered after a reload answers as the speaker it was asked of, not as
+        // whatever the sender box says now (the Host still decides whether that answer is accepted).
+        const recovered = recoveredAnswerSpeaker(answerAs)
+        const speakAsMe = recovered ? recovered.asMe : asMe
+        const resolvedSenderId = recovered && !recovered.asMe ? recovered.senderId : senderId.trim() || connectionRef.current.ownerId || 'dev-user'
         const resolvedSenderName = senderName.trim() || sandboxText(localeRef.current, "测试用户")
         const actionId = createSandboxMessageId()
         const clickedAt = Date.now()
-        if (asMe) rememberAsMe(actionId)
+        if (speakAsMe) rememberAsMe(actionId)
         if (!submitSandboxFrame(wsRef.current, {
             type: scene.type, id: scene.id, messageId: actionId, content: segments,
-            senderId: resolvedSenderId, senderName: resolvedSenderName, senderRole, ...(asMe ? { asMe: true } : {}),
+            senderId: resolvedSenderId, senderName: resolvedSenderName, senderRole, ...(speakAsMe ? { asMe: true } : {}),
             agentRun: scene.runConfig, timestamp: clickedAt,
         })) {
             setTransportNotice(sandboxText(localeRef.current, "Sandbox 连接尚未就绪，审批选择未发送。"))
@@ -503,6 +552,14 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         let attempt = 0
         /** Ignore close events from a socket we intentionally replaced (login/base change). */
         let replaceInFlight = false
+        /**
+         * #1250 b116 M1: sockets to the chosen account path that closed before `ready`, in a row, on
+         * `chosenFailureHost`. A close alone never forgets the choice (a Host restart, a network blip or
+         * a 401 look the same); after {@link SANDBOX_PATH_PROBE_AFTER_FAILURES} the next attempt asks
+         * `/sandbox` for `ready.endpoints`, and only a list without the chosen path forgets it.
+         */
+        let chosenFailures = 0
+        let chosenFailureHost: string | undefined
 
         const connect = () => {
             if (closed) return
@@ -528,7 +585,18 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             connectionRef.current = { canExecute: false }
             setCanExecute(false)
             setConnected(false)
-            const wsUrl = buildSandboxWebSocketUrl(nextHost)
+            // #1250: the account this viewer chose (on this Host) has its own path; `/sandbox` is the Host's default account.
+            if (chosenFailureHost !== nextHost) {
+                chosenFailureHost = nextHost
+                chosenFailures = 0
+            }
+            const chosenPath = readSandboxWsPath(nextHost)
+            const chosen = chosenPath !== undefined && chosenPath !== SANDBOX_DEFAULT_WS_PATH ? chosenPath : undefined
+            // The chosen path kept failing: ask `/sandbox` which accounts exist before giving up on it.
+            const probing = chosen !== undefined && chosenFailures >= SANDBOX_PATH_PROBE_AFTER_FAILURES
+            const wsPath = chosen !== undefined && !probing ? chosen : SANDBOX_DEFAULT_WS_PATH
+            const wsUrl = buildSandboxWebSocketUrl(nextHost, wsPath)
+            let readyOnSocket = false
             // This page owns one connection; replacing its credentials must retire only that socket.
             const previous = wsRef.current
             if (previous) {
@@ -541,6 +609,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 replaceInFlight = false
             }
             const ws = new WebSocket(wsUrl)
+            socketPathRef.current = wsPath
             socketRequestContextRef.current = requestContext
             wsRef.current = ws
             void loadTrace()
@@ -551,7 +620,29 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             }
             ws.onmessage = (event) => {
                 if (wsRef.current !== ws) return
-                try { handleInboundPayload(JSON.parse(String(event.data))) }
+                try {
+                    const payload = JSON.parse(String(event.data))
+                    if (payload?.type === 'ready') {
+                        readyOnSocket = true
+                        if (!probing) chosenFailures = 0
+                        else {
+                            const listed = Array.isArray(payload.endpoints)
+                                && sandboxEndpointOptions(payload.endpoints).some((entry) => entry.path === chosen)
+                            if (listed) {
+                                // The account exists (it was a passing failure): go back to it, without
+                                // taking over this socket's account identity on the page.
+                                chosenFailures = 0
+                                attempt = 0
+                                connect()
+                                return
+                            }
+                            // Confirmed gone (removed, renamed; or a Host without per-account paths): fall back.
+                            writeSandboxWsPath(nextHost, undefined)
+                            chosenFailures = 0
+                        }
+                    }
+                    handleInboundPayload(payload)
+                }
                 catch (err) { console.error('[Sandbox] Failed to parse message:', err); setInlineNotices((n) => ({ ...n, parse: true })) }
             }
             ws.onclose = () => {
@@ -566,6 +657,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 connectionRef.current = { canExecute: false }
                 wsRef.current = null
                 if (closed || replaceInFlight) return
+                // Never forget the choice on a close: see `chosenFailures`.
+                if (!readyOnSocket && !probing && chosen !== undefined) chosenFailures += 1
                 const delay = Math.min(8_000, 500 * 2 ** attempt)
                 attempt += 1
                 retryTimer = setTimeout(connect, delay)
@@ -594,6 +687,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             connect()
         }
 
+        reconnectRef.current = () => { attempt = 0; connect() }
         connect()
         if (typeof window !== 'undefined') {
             window.addEventListener('storage', onAuthOrStorage)
@@ -604,6 +698,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         }
         return () => {
             closed = true
+            reconnectRef.current = null
             retireTraceReads()
             directoryControllerRef.current?.retire()
             if (retryTimer) clearTimeout(retryTimer)
@@ -620,6 +715,15 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             setConnected(false)
         }
     }, [])
+
+    /** #1250: talk to another Sandbox account — reconnect to its own path (one account per socket). */
+    const selectSandboxEndpoint = (key: string) => {
+        // Keyed by path: two plugin instances may each run an account of the same id (#1250 b116).
+        const target = sandboxEndpoints.find((entry) => entry.path === key) ?? sandboxEndpoints.find((entry) => entry.id === key)
+        if (!target || target.path === endpointPath) return
+        writeSandboxWsPath(socketRequestContextRef.current?.apiBase || window.location.origin, target.path)
+        reconnectRef.current?.()
+    }
 
     useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
     useEffect(() => { setPreviewSegments(inputText.trim() ? parseTextToSegments(inputText) : []) }, [inputText])
@@ -705,6 +809,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         onInteractionSubmitted?: () => void,
         allowInteraction = true,
         submittedPayloads?: readonly string[],
+        answerAs?: PendingInteractionAnswerer,
     ): React.ReactNode[] => {
         // ADR 0064 §2: one best-effect renderer per outbound segment type (pages/index/segments/).
         const context: SandboxSegmentRenderContext = {
@@ -712,7 +817,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             canInteract: !isSent && canExecute && allowInteraction,
             submittedPayloads,
             sendAction: (payload, buttonId) => {
-                const sent = sendInteractiveAction(payload, messageId, buttonId)
+                const sent = sendInteractiveAction(payload, messageId, buttonId, answerAs)
                 if (sent) onInteractionSubmitted?.()
                 return sent
             },
@@ -1074,7 +1179,15 @@ ${sandboxStyles}`}</style>
                 </div>
                 <div className="agent-playground-endpoint">
                     <span>{directoryLoading ? sandboxText(locale, "正在读取会话目录") : directoryStatus.mode === 'server' && !directoryStatus.error ? sandboxText(locale, "Host 会话目录") : persistenceStatus === 'saved' ? sandboxText(locale, "会话已持久化") : sandboxText(locale, "会话保存失败")}</span>
-                    <strong>{endpointId}</strong>
+                    {sandboxEndpoints.length > 1 ? (
+                        <SelectField
+                            aria-label={sandboxText(locale, "Sandbox 账号")}
+                            value={endpointPath}
+                            options={sandboxEndpoints.map((entry) => ({ value: entry.path,
+                                label: sandboxEndpoints.some((other) => other !== entry && other.id === entry.id) ? `${entry.id} (${entry.path})` : entry.id }))}
+                            onValueChange={(value) => selectSandboxEndpoint(String(value))}
+                        />
+                    ) : <strong>{endpointId}</strong>}
                 </div>
             </nav>
 
@@ -1363,7 +1476,8 @@ ${sandboxStyles}`}</style>
                             })
                         }}
                         requestContext={socketRequestContextRef.current ?? undefined}
-                        renderInteraction={(segments, id, submitted, onSubmitted) => renderMessageSegments(segments, false, id, submitted, onSubmitted)} />
+                        renderInteraction={(segments, id, submitted, onSubmitted, answerAs) => renderMessageSegments(segments, false, id, submitted, onSubmitted,
+                            recoveredPromptAnswerable(answerAs), undefined, answerAs)} />
                 )}
 
                 {showConversationDetails && props.renderConversationDetails && (

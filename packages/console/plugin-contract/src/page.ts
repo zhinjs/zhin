@@ -1336,7 +1336,7 @@ function formatRenderableValue(value: unknown): string {
 /**
  * Projects any Server-Driven Console Blueprint (`definePageBlueprint`, `defineAdapterPage`,
  * `defineCommentReviewPage`, or `DeclarativePageSpec`) + runtime status payload into a
- * structured IM Card / Markdown / Segment payload ready for `Message.$reply` or `Adapter.sendMessage`.
+ * structured IM Card / Markdown / Segment payload ready for `Message.$reply` or the Runtime outbound port.
  */
 export function projectBlueprintToImCard<TData = Record<string, unknown>>(
   input:

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, type ConsoleAuditEntry, type WsConnection } from '@zhin.js/host-http';
 import {
   EMPTY_ROUTE_TABLE,
@@ -15,7 +15,7 @@ import { startGateway, type GatewayInstanceTransport, type RunningGateway } from
 import { GatewayHttpServer } from '../../src/http/gateway-http-server.js';
 import { registerGatewayEventRoutes } from '../../src/http/gateway-events.js';
 import { ProjectDatabase } from '../../src/database/project-database.js';
-import { ConsoleIamService } from '../../src/iam/service.js';
+import { ConsoleIamService, IAM_SESSION_REQUIRED_MESSAGE } from '../../src/iam/service.js';
 import { defineConsoleIamTables } from '../../src/iam/tables.js';
 
 const fixture = fileURLToPath(new URL('../supervisor/fixtures/fake-instance.mjs', import.meta.url));
@@ -171,6 +171,149 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     const created = await context.call('POST', '/auth/setup', { username: 'owner', password: PASSWORD });
     expect(created.status).toBe(201);
     expect((await context.rpc('iam.users.list', {})).status).toBe(401);
+  });
+
+  it('keeps every IAM write to signed-in sessions: API tokens only read IAM (#1250)', async () => {
+    const context = await gatewayOnly({ token: 'setup-token' });
+    // The bootstrap token is stopped by the access gate before these routes, as before (not `session_required`).
+    expect(await context.call('POST', '/auth/tokens', { name: 'boot' }, 'setup-token')).toMatchObject({ status: 403, body: { code: 'setup_required' } });
+    const session = await signedInOwner(context, 'setup-token');
+    // An owner's API token holding every permission (including iam.manage).
+    const issued = await context.call('POST', '/auth/tokens', { name: 'automation' }, session);
+    expect(issued.status).toBe(201);
+    const apiToken = issued.body.data.token as string;
+    const tokenId = issued.body.data.record.id as string;
+    expect((await context.call('GET', '/auth/me', undefined, apiToken)).body.data).toMatchObject({ kind: 'api-token' });
+    expect((await context.call('GET', '/auth/me', undefined, apiToken)).body.data.permissions).toContain('iam.manage');
+    const users = (await context.rpc('iam.users.list', {}, session)).body.data.users as Array<{ id: string }>;
+    const ownerId = users[0]!.id;
+    const viewer = await context.rpc('iam.users.create', { username: 'vera', password: PASSWORD, bindings: [{ role: 'viewer' }] }, session);
+    expect(viewer.status).toBe(200);
+    const viewerId = viewer.body.data.user.id as string;
+    const role = await context.rpc('iam.roles.create', { name: 'auditor', permissions: ['iam.view'] }, session);
+    expect(role.status).toBe(200);
+    const roleId = role.body.data.role.id as string;
+
+    const refused = {
+      status: 403,
+      body: { success: false, code: 'session_required', error: IAM_SESSION_REQUIRED_MESSAGE },
+    };
+    expect(IAM_SESSION_REQUIRED_MESSAGE).toContain('管理用户、角色和绑定');
+    // HTTP self-service.
+    expect(await context.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    expect(await context.call('POST', '/auth/tokens/revoke', { id: tokenId }, apiToken)).toMatchObject(refused);
+    expect(await context.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject(refused);
+    // cubic #1447: the session-only guard runs before the body is parsed, so a malformed body is refused (and audited) too.
+    const malformed = await fetch(`${context.origin}/api/auth/password`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${apiToken}` }, body: '{' });
+    expect({ status: malformed.status, body: await malformed.json() }).toMatchObject(refused);
+    // Every iam.* write RPC, although the token holds iam.manage.
+    const writes: Array<[string, Record<string, unknown>]> = [
+      ['iam.users.create', { username: 'mallory', password: PASSWORD, bindings: [{ role: 'owner' }] }],
+      ['iam.users.update', { id: viewerId, displayName: 'Renamed' }],
+      ['iam.users.disable', { id: ownerId }],
+      ['iam.users.disable', { id: viewerId, disabled: false }],
+      ['iam.users.delete', { id: viewerId }],
+      ['iam.users.reset-password', { id: ownerId, password: 'another-password-1' }],
+      ['iam.bindings.set', { userId: viewerId, bindings: [{ role: 'owner' }] }],
+      ['iam.roles.create', { name: 'escalate', permissions: ['iam.manage'] }],
+      ['iam.roles.update', { id: roleId, permissions: ['iam.manage'] }],
+      ['iam.roles.delete', { id: roleId }],
+      ['iam.tokens.create', { name: 'successor' }],
+      ['iam.tokens.create', { name: 'successor', userId: ownerId }],
+      ['iam.tokens.revoke', { id: tokenId }],
+    ];
+    for (const [type, data] of writes) {
+      expect(await context.rpc(type, data, apiToken), type).toMatchObject(refused);
+    }
+    // Every iam.* read RPC stays open to the token.
+    for (const type of ['iam.users.list', 'iam.roles.list', 'iam.tokens.list', 'iam.audit.list']) {
+      const read = await context.rpc(type, {}, apiToken);
+      expect(read.status, type).toBe(200);
+      expect(read.body.success, type).toBe(true);
+    }
+    const listed = await context.call('GET', '/auth/tokens', undefined, apiToken);
+    expect(listed.status).toBe(200);
+    // Nothing was issued, revoked, created or changed.
+    expect(listed.body.data.tokens.map((token: { id: string }) => token.id)).toEqual([tokenId]);
+    const after = (await context.rpc('iam.users.list', {}, session)).body.data.users as Array<{ id: string; username: string; disabled?: boolean; displayName?: string | null }>;
+    expect(after.map(user => user.username).sort()).toEqual(['owner', 'vera']);
+    expect(after.find(user => user.id === ownerId)?.disabled).toBeFalsy();
+    expect(after.find(user => user.id === viewerId)?.displayName).not.toBe('Renamed');
+    const roles = (await context.rpc('iam.roles.list', {}, session)).body.data.roles as Array<{ name: string; permissions: string[] }>;
+    expect(roles.map(entry => entry.name)).not.toContain('escalate');
+    expect(roles.find(entry => entry.name === 'auditor')?.permissions).toEqual(['iam.view']);
+    // The old password still signs in.
+    expect((await context.call('POST', '/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+
+    // A signed-in session does all of it.
+    expect((await context.rpc('iam.users.update', { id: viewerId, displayName: 'Vera' }, session)).status).toBe(200);
+    expect((await context.rpc('iam.bindings.set', { userId: viewerId, bindings: [{ role: 'operator' }] }, session)).status).toBe(200);
+    expect((await context.rpc('iam.users.disable', { id: viewerId }, session)).status).toBe(200);
+    expect((await context.rpc('iam.users.disable', { id: viewerId, disabled: false }, session)).status).toBe(200);
+    expect((await context.rpc('iam.roles.update', { id: roleId, permissions: ['iam.view', 'plugin.manage'] }, session)).status).toBe(200);
+    expect((await context.rpc('iam.roles.delete', { id: roleId }, session)).status).toBe(200);
+    expect((await context.rpc('iam.users.delete', { id: viewerId }, session)).status).toBe(200);
+    const viaRpc = await context.rpc('iam.tokens.create', { name: 'rpc-issued' }, session);
+    expect(viaRpc.status).toBe(200);
+    expect((await context.rpc('iam.tokens.revoke', { id: viaRpc.body.data.record.id }, session)).status).toBe(200);
+    expect((await context.call('POST', '/auth/tokens/revoke', { id: tokenId }, session)).status).toBe(200);
+    expect((await context.call('GET', '/auth/me', undefined, apiToken)).body.data.kind).toBe('anonymous');
+    expect((await context.rpc('iam.users.reset-password', { id: ownerId, password: 'another-password-1' }, session)).status).toBe(200);
+    const login = await context.call('POST', '/auth/login', { username: 'owner', password: 'another-password-1' });
+    expect(login.status).toBe(200);
+    const changed = await context.call('POST', '/auth/password', { currentPassword: 'another-password-1', newPassword: 'third-password-12' }, login.body.data.token);
+    expect(changed.status).toBe(200);
+
+    // Every refusal is audited as denied under the token's actor, so probing with a leaked token shows up.
+    type AuditEntry = { actor: string; action: string; outcome: string; detail?: Record<string, unknown> };
+    const reader = (await context.call('POST', '/auth/login', { username: 'owner', password: 'third-password-12' })).body.data.token as string;
+    const entries = (await context.rpc('iam.audit.list', { limit: 200 }, reader)).body.data.entries as AuditEntry[];
+    const deniedToToken = entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'denied');
+    const expectedActions = [
+      'auth.tokens.create', 'auth.tokens.revoke', 'auth.password', 'auth.password',
+      ...writes.map(([type]) => `rpc:${type}`),
+    ];
+    expect(deniedToToken.map(entry => entry.action).sort()).toEqual([...expectedActions].sort());
+    for (const entry of deniedToToken) expect(entry.detail, entry.action).toMatchObject({ reason: 'session_required' });
+    // No refused write is logged as an error, and the session's own writes produce no denial.
+    expect(entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'error')).toEqual([]);
+    expect(entries.filter(entry => entry.actor.startsWith('user:') && entry.outcome === 'denied')).toEqual([]);
+  });
+
+  it('keeps the 403 session_required when the audit write of the refusal fails (#1250)', async () => {
+    const context = await gatewayOnly({ token: 'setup-token' });
+    const session = await signedInOwner(context, 'setup-token');
+    const apiToken = (await context.call('POST', '/auth/tokens', { name: 'automation' }, session)).body.data.token as string;
+    const audit = vi.spyOn(ConsoleIamService.prototype, 'audit').mockImplementation(() => { throw new Error('database is locked'); });
+    try {
+      expect(await context.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject({ status: 403, body: { code: 'session_required' } });
+      expect(await context.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject({ status: 403, body: { code: 'session_required' } });
+      expect(await context.rpc('iam.users.create', { username: 'mallory', password: PASSWORD, bindings: [{ role: 'owner' }] }, apiToken))
+        .toMatchObject({ status: 403, body: { code: 'session_required' } });
+      expect(audit).toHaveBeenCalled();
+    } finally {
+      audit.mockRestore();
+    }
+  });
+
+  it('stops an iam.manage API token from minting itself a way back in through a new owner, or locking the owner out (#1250)', async () => {
+    const context = await gatewayOnly({ token: 'setup-token' });
+    const session = await signedInOwner(context, 'setup-token');
+    const apiToken = (await context.call('POST', '/auth/tokens', { name: 'automation' }, session)).body.data.token as string;
+    const ownerId = ((await context.rpc('iam.users.list', {}, session)).body.data.users as Array<{ id: string }>)[0]!.id;
+
+    // Step 1 of the chain: create an owner-bound user the token's holder knows the password of.
+    expect(await context.rpc('iam.users.create', { username: 'mallory', password: PASSWORD, bindings: [{ role: 'owner' }] }, apiToken))
+      .toMatchObject({ status: 403, body: { code: 'session_required' } });
+    // So there is no such user to sign in as, and no session to issue new tokens with.
+    expect((await context.call('POST', '/auth/login', { username: 'mallory', password: PASSWORD })).status).toBe(401);
+    expect((await context.rpc('iam.users.list', {}, session)).body.data.users).toHaveLength(1);
+    expect((await context.call('GET', '/auth/tokens', undefined, session)).body.data.tokens).toHaveLength(1);
+    // Nor can it disable the real owner.
+    expect(await context.rpc('iam.users.disable', { id: ownerId }, apiToken))
+      .toMatchObject({ status: 403, body: { code: 'session_required' } });
+    expect((await context.call('POST', '/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+    expect((await context.call('GET', '/auth/me', undefined, session)).body.data.kind).toBe('user');
   });
 
   it('ADR 0060 §2.4: a user deleted while the instance is down is reported once it is ready again', async () => {

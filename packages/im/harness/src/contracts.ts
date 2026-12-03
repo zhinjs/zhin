@@ -235,8 +235,16 @@ export type MailBody =
        */
       readonly unaddressed?: boolean;
     }
-  | { readonly kind: 'ask'; readonly question: string }
-  | { readonly kind: 'delegate'; readonly brief: string; readonly deliverable?: string }
+  | {
+      readonly kind: 'ask';
+      readonly question: string;
+      /**
+       * The sender asked for the human's original media of the root turn to go with this mail
+       * (`attach_media`, #1250). The host decides what is attached; absent means none.
+       */
+      readonly attachMedia?: true;
+    }
+  | { readonly kind: 'delegate'; readonly brief: string; readonly deliverable?: string; readonly attachMedia?: true }
   | { readonly kind: 'tell'; readonly content: string }
   | {
       readonly kind: 'result';
@@ -397,6 +405,11 @@ export interface RemoteMailResult {
   readonly consumed?: Partial<BudgetAmounts>;
 }
 
+/**
+ * Carries a mail to an actor outside this process. It carries no media: `attachMedia` on an `ask` /
+ * `delegate` is only the sender's request, and the root turn's media never leaves the host, so a
+ * transport that cannot honour it should say so in its result content.
+ */
 export interface RemoteMailTransport {
   canRoute(target: ActorId): boolean;
   send(mail: Mail, grantedBudget: BudgetAmounts): Promise<RemoteMailResult>;

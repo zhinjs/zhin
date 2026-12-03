@@ -85,7 +85,7 @@ export default defineAdapter<NapCatEndpointConfig>({
 Message.$reply / OutboundMessageService
   → component render
   → canonical segment normalization
-  → before.sendMessage middleware
+  → outbound middleware (target: 'outbound')
   → AdapterIndex.send
   → Endpoint specification send hook
 ```

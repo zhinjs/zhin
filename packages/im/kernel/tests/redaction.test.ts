@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containsChatOwnerClaimCode, createChatOwnerClaimCodeScanner, isChatIdentityBindText, isSecretLikeKey, matchChatOwnerClaimText, redactChatIdentityBindText, redactChatOwnerClaimText, registerChatOwnerClaimCode, redactDecisionPayload, redactSecretText } from '../src/index.js';
+import { containsChatOwnerClaimCode, createChatOwnerClaimCodeScanner, isChatIdentityBindText, isSecretLikeKey, matchChatOwnerClaimText, redactChatIdentityBindText, redactChatOwnerClaimText, registerChatOwnerClaimCode, redactApprovalDisplay, redactDecisionPayload, redactSecretText } from '../src/index.js';
 
 describe('redaction (moved from @zhin.js/agent, ADR 0061 P1)', () => {
   it('masks secret keys, omits prompts and hides token-shaped text', () => {
@@ -20,6 +20,16 @@ describe('redaction (moved from @zhin.js/agent, ADR 0061 P1)', () => {
     expect(redactSecretText('GET https://maps.example.com/v1?q=a&key=AbCdEf123&lang=zh')).toBe('GET https://maps.example.com/v1?q=a&key=[redacted]&lang=zh');
     expect(redactSecretText('POST https://api.telegram.org/bot123456:AAH-abcdefghijklmnopqrstuvwxyz012/sendMessage failed'))
       .toBe('POST https://api.telegram.org/bot123456:[redacted]/sendMessage failed');
+  });
+
+  it('masks PEM blocks, on one line or many, and a private key cut before its END (#1250 b111)', () => {
+    const multi = 'failed: -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\nabcdEFGH1234\n-----END PRIVATE KEY-----\nafter';
+    expect(redactSecretText(multi)).toBe('failed: -----BEGIN PRIVATE KEY----- [redacted] -----END PRIVATE KEY-----\nafter');
+    const single = 'key -----BEGIN RSA PRIVATE KEY----- MIIEabcdef== -----END RSA PRIVATE KEY----- end';
+    expect(redactSecretText(single)).toBe('key -----BEGIN RSA PRIVATE KEY----- [redacted] -----END RSA PRIVATE KEY----- end');
+    expect(redactSecretText('-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgI\n-----END CERTIFICATE-----')).not.toContain('MIIBszCCAVmgAwIBAgI');
+    expect(redactSecretText('pem: -----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIOab')).toBe('pem: [redacted]');
+    expect(redactDecisionPayload({ note: single }).note).not.toContain('MIIEabcdef');
   });
 
   it('leaves numbers and ordinary prose alone', () => {
@@ -193,5 +203,21 @@ describe('chat-identity bind text (ADR 0060 §2.4, #1250 sandbox-transcript-shar
       expect(redactChatIdentityBindText(text)).toBe(text);
       expect(isChatIdentityBindText(text)).toBe(false);
     }
+  });
+});
+
+describe('redactApprovalDisplay depth bound (#1250 b113)', () => {
+  it('shows [max depth] past 8 levels instead of the raw value, like redactDecisionPayload', () => {
+    let nested: Record<string, unknown> = { api_key: 'sk-deep-secret-0123456789', note: 'Bearer abcdefgh12345678' };
+    for (let index = 0; index < 12; index++) nested = { child: nested };
+    const shown = JSON.stringify(redactApprovalDisplay({ outer: nested }));
+    expect(shown).toContain('[max depth]');
+    expect(shown).not.toContain('sk-deep-secret-0123456789');
+    expect(shown).not.toContain('abcdefgh12345678');
+    // Within the bound the structure is kept and secrets are masked.
+    const shallow = redactApprovalDisplay({ a: { b: { password: 'hunter2', n: 1 } } });
+    expect(shallow).toEqual({ a: { b: { password: '[redacted]', n: 1 } } });
+    // Primitives at any depth are unchanged values, not the marker.
+    expect(redactApprovalDisplay(5, 20)).toBe(5);
   });
 });

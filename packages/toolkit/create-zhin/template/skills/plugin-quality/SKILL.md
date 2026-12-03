@@ -61,7 +61,7 @@ export default definePlugin({ name: 'my-plugin', setup() {} })
 
 ### 3. 发送与安全
 
-- 出站不绕过 `Message.$reply` / `Adapter.sendMessage` → `before.sendMessage`
+- 出站不绕过 `Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件
 - 密钥只走环境变量 / `${VAR}` 配置引用
 - AI 工具副作用边界清晰；危险操作有策略/确认
 

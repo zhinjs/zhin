@@ -124,6 +124,8 @@ describe('JuejinEndpoint review-only outbound', () => {
     const error = await harness.send({ conversation: thread('7000000000000000100'), payload: '感谢支持' }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(EndpointDeliveryError);
     expect((error as EndpointDeliveryError).code).toBe('approval_pending');
+    // cubic #1447: the approver is the chat role owner (the removed `master` is not a role).
+    expect((error as EndpointDeliveryError).message).toContain('owner approval is required');
     expect((error as EndpointDeliveryError).disposition).toBe('not_sent');
     expect(endpoint.drafts.list()).toEqual([expect.objectContaining({
       articleId: ARTICLE, root: '7000000000000000100', parent: '7000000000000000100', message: '感谢支持', target: thread('7000000000000000100').id,

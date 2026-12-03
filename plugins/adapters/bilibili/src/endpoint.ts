@@ -802,7 +802,7 @@ export class BilibiliEndpoint extends BilibiliClient implements Endpoint {
     this.#logger.info(formatCompact({ op: 'bilibili_draft_queued', draft: draft.id, target: conversation.id }));
     this.#emitNotice({ kind: 'draft', draft });
     throw new EndpointDeliveryError('approval_pending',
-      `Reply queued as draft ${draft.id}; master approval is required before posting`, 'not_sent');
+      `Reply queued as draft ${draft.id}; owner approval is required before posting`, 'not_sent');
   }
 
   /** 审批前修改草稿正文。 */

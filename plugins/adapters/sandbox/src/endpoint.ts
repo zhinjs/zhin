@@ -23,7 +23,7 @@ import {
   type SandboxWsSocket,
   type SandboxConversation,
 } from './protocol.js';
-import { SandboxClient } from './client.js';
+import { SandboxClient, sandboxPrincipalOwner } from './client.js';
 import { redactSandboxBindCode } from './bind-redaction.js';
 import { join } from 'node:path';
 import { SandboxMediaStore } from './media-store.js';
@@ -31,54 +31,196 @@ import { mountSandboxMediaRoutes, sandboxMediaActor } from './media-routes.js';
 import { SANDBOX_MEDIA_PUBLIC_PREFIX, isSandboxMediaPath } from './media-url.js';
 
 /**
- * 多 sandbox endpoint 共用同一个 HttpHost 时，同 path 的所有 WS listener
- * 都会被回调（入站重复、出站互窜）。按 endpoint 名隔离挂载路径：
- * 首个占用 `/sandbox`（保持 Console 默认兼容），其余退到 `/sandbox/<name>`。
- * 认领记录按 HttpHost 隔离，endpoint stop() 时必须 release。
+ * 多个 Sandbox endpoint 共用同一个 HTTP Host 时，同 path 的所有 WS listener 都会被回调（入站重复、
+ * 出站互窜，一条消息被每个账号各处理一次）。所以每个 endpoint 只挂自己的路径：
+ * - 每个 endpoint 都挂 `/sandbox/<id>`（确定的地址，Console 页面按账号连这个）；
+ * - `/sandbox`（默认地址）在任一时刻只属于一个 owner：最早启动、仍在运行的那个账号。
+ *   默认账号停止（停用、删除、改名）时，`/sandbox` 交给仍在运行的下一个账号（按启动顺序），由它补挂
+ *   listener（#1250 b116 H1：否则改名 x→y 时 y 启动在先、x 释放在后，`/sandbox` 就没人接管而 404）。
+ *
+ * owner 是 endpoint 的 canonical id（插件实例 + 账号）：同一 owner 跨 generation 交接时共享路径（旧
+ * generation 的 listener 由 admission 关闭，不会重复投递）；不同插件实例里的同名账号是不同 owner，
+ * 后来者退到 `/sandbox/<id>-2`、`-3`，也不会共挂 `/sandbox`。
+ *
+ * #1250 sandbox-second-account-duplicates-replies：认领表不能以插件拿到的 HttpHost 对象为键。
+ * `CapabilityContext.use(httpHostToken)` 每次调用都会经 `bindGenerationAdmission` 生成一个新的
+ * admission 绑定外壳，两个账号拿到的是两个不同对象，按对象去重永远不生效。这里以外壳背后同一个
+ * Host 共享的 token registry 为键（一个 Host 表面的所有外壳、所有 listener 共用它），
+ * 认领表放在 `globalThis` 上，插件模块热重载后仍是同一张表。endpoint stop() 时必须 release。
  */
 interface SandboxWsPathClaim {
-  readonly name: string;
-  readonly owners: Set<symbol>;
+  readonly owner: string;
+  readonly holders: Set<symbol>;
 }
 
-const claimedWsPaths = new WeakMap<HttpHost, Map<string, SandboxWsPathClaim>>();
+interface SandboxWsAccountClaim {
+  readonly owner: string;
+  readonly name: string;
+  readonly path: string;
+  /** Called when `/sandbox` passes to this account's owner after it started (hand-over on release). */
+  readonly onDefault?: () => void;
+  serving: boolean;
+}
 
-function claimSandboxWsPath(
+interface SandboxWsHostClaims {
+  readonly paths: Map<string, SandboxWsPathClaim>;
+  /** Running accounts in start order. */
+  readonly accounts: Map<symbol, SandboxWsAccountClaim>;
+  /** The owner `/sandbox` belongs to; sticky while any of its accounts runs. */
+  defaultOwner?: string;
+}
+
+export const SANDBOX_DEFAULT_WS_PATH = '/sandbox';
+
+type SandboxWsPathRegistry = WeakMap<object, SandboxWsHostClaims>;
+const SANDBOX_WS_PATH_REGISTRY = Symbol.for('zhin.adapter-sandbox.ws-path-claims.v2');
+
+function sandboxWsPathRegistry(): SandboxWsPathRegistry {
+  const holder = globalThis as { [SANDBOX_WS_PATH_REGISTRY]?: SandboxWsPathRegistry };
+  return holder[SANDBOX_WS_PATH_REGISTRY] ??= new WeakMap();
+}
+
+/** The object every admission-bound view of one HTTP Host shares (see above); the view itself otherwise. */
+function httpHostIdentity(http: HttpHost): object {
+  try {
+    const registry: unknown = http.tokenRegistry;
+    if (registry && typeof registry === 'object') return registry;
+  } catch { /* a Host without a registry is its own identity */ }
+  return http;
+}
+
+function sandboxWsClaims(http: HttpHost): SandboxWsHostClaims {
+  const registry = sandboxWsPathRegistry();
+  const key = httpHostIdentity(http);
+  let claims = registry.get(key);
+  if (!claims) {
+    claims = { paths: new Map(), accounts: new Map() };
+    registry.set(key, claims);
+  }
+  return claims;
+}
+
+/** One Sandbox account reachable on an HTTP Host (`ready.endpoints`). */
+export interface SandboxWsEndpointListing {
+  readonly id: string;
+  /** The account's own path (`/sandbox/<id>`); pages connect here to talk to this account. */
+  readonly path: string;
+  /** This account also serves {@link SANDBOX_DEFAULT_WS_PATH}. */
+  readonly default: boolean;
+}
+
+/** Every Sandbox account currently mounted on `http` (one entry per owner), by id. */
+export function listSandboxWsEndpoints(http: HttpHost): readonly SandboxWsEndpointListing[] {
+  const claims = sandboxWsClaims(http);
+  const listed = new Map<string, SandboxWsEndpointListing>();
+  for (const account of claims.accounts.values()) {
+    if (listed.has(account.owner)) continue;
+    listed.set(account.owner, Object.freeze({ id: account.name, path: account.path, default: account.owner === claims.defaultOwner }));
+  }
+  return Object.freeze([...listed.values()].sort((a, b) => a.id.localeCompare(b.id) || a.path.localeCompare(b.path)));
+}
+
+export interface SandboxWsPathClaimOptions {
+  /**
+   * Who the claim belongs to (default: `name`). Claims of one owner share their paths (a generation
+   * hand-over of one endpoint); another owner with the same name gets `/sandbox/<name>-2`, ….
+   */
+  readonly owner?: string;
+  /** `/sandbox` passed to this claim after it was made: mount its listener now. */
+  readonly onDefault?: () => void;
+}
+
+export interface SandboxWsPathClaimResult {
+  /** The first path served: {@link SANDBOX_DEFAULT_WS_PATH} while this claim holds it, else its own. */
+  readonly path: string;
+  /** The claim's own `/sandbox/<name>` path. */
+  readonly ownPath: string;
+  /** Every path this claim serves now (`/sandbox` first once handed to it). */
+  readonly paths: readonly string[];
+  readonly release: () => void;
+}
+
+/**
+ * Claims the paths endpoint `name` mounts on `http`: its own `/sandbox/<name>` (another owner's claim
+ * pushes it to `-2`, `-3`, …) and {@link SANDBOX_DEFAULT_WS_PATH} when no running owner holds it or
+ * it is already this owner's. When the default owner's last claim is released, `/sandbox` passes to
+ * the owner of the earliest claim still held and its claims' `onDefault` run.
+ */
+export function claimSandboxWsPaths(
   http: HttpHost,
   name: string,
-): { readonly path: string; readonly release: () => void } {
-  let claims = claimedWsPaths.get(http);
-  if (!claims) {
-    claims = new Map();
-    claimedWsPaths.set(http, claims);
-  }
-  const candidates = ['/sandbox', `/sandbox/${encodeURIComponent(name)}`];
-  let path = candidates.find(
-    (candidate) => !claims!.has(candidate) || claims!.get(candidate)?.name === name,
-  );
-  if (!path) {
-    let index = 2;
-    path = `/sandbox/${encodeURIComponent(name)}-${index}`;
-    while (claims.has(path)) {
-      index += 1;
-      path = `/sandbox/${encodeURIComponent(name)}-${index}`;
-    }
-  }
-  const owner = Symbol(name);
-  const claim = claims.get(path) ?? { name, owners: new Set<symbol>() };
-  claim.owners.add(owner);
-  claims.set(path, claim);
-  const claimed = path;
-  const registry = claims;
+  options: SandboxWsPathClaimOptions = {},
+): SandboxWsPathClaimResult {
+  const claims = sandboxWsClaims(http);
+  const owner = options.owner ?? name;
+  const ownPath = (candidate: string) => !claims.paths.has(candidate) || claims.paths.get(candidate)?.owner === owner;
+  const base = `${SANDBOX_DEFAULT_WS_PATH}/${encodeURIComponent(name)}`;
+  let named = base;
+  for (let index = 2; !ownPath(named); index += 1) named = `${base}-${index}`;
+  const holder = Symbol(name);
+  const pathClaim = claims.paths.get(named) ?? { owner, holders: new Set<symbol>() };
+  pathClaim.holders.add(holder);
+  claims.paths.set(named, pathClaim);
+  if (claims.defaultOwner === undefined) claims.defaultOwner = owner;
+  const account: SandboxWsAccountClaim = {
+    owner, name, path: named, serving: claims.defaultOwner === owner,
+    ...(options.onDefault ? { onDefault: options.onDefault } : {}),
+  };
+  claims.accounts.set(holder, account);
+  const paths = () => Object.freeze(account.serving ? [SANDBOX_DEFAULT_WS_PATH, named] : [named]);
+  let released = false;
   return {
-    path: claimed,
+    get path() { return paths()[0]!; },
+    ownPath: named,
+    get paths() { return paths(); },
     release: () => {
-      claim.owners.delete(owner);
-      if (claim.owners.size === 0 && registry.get(claimed) === claim) {
-        registry.delete(claimed);
+      if (released) return;
+      released = true;
+      claims.accounts.delete(holder);
+      account.serving = false;
+      pathClaim.holders.delete(holder);
+      if (pathClaim.holders.size === 0 && claims.paths.get(named) === pathClaim) claims.paths.delete(named);
+      if (claims.defaultOwner !== owner || [...claims.accounts.values()].some(other => other.owner === owner)) return;
+      // Hand `/sandbox` to the next running account, in start order.
+      const next = claims.accounts.values().next().value as SandboxWsAccountClaim | undefined;
+      claims.defaultOwner = next?.owner;
+      if (!next) return;
+      for (const heir of claims.accounts.values()) {
+        if (heir.owner !== next.owner || heir.serving) continue;
+        heir.serving = true;
+        try { heir.onDefault?.(); } catch { /* the heir logs its own mount failure */ }
       }
     },
   };
+}
+
+/** Background scenes one retaining socket keeps (a page's session list is far shorter). */
+const MAX_RETAINED_SCENES = 32;
+
+function sandboxSceneKey(scene: { readonly type: string; readonly id: string }): string {
+  return `${scene.type}\0${scene.id}`;
+}
+
+/**
+ * Makes `scene` the socket's current one. A retaining socket keeps its previous scene in the
+ * background only when the client explicitly subscribed to it (#1250 b114 M1): the implicit initial
+ * scene (`private:<owner>`, shared by every page of the account) and a scene reached only by sending
+ * into it are never retained, so a page never receives replies of a session it did not open.
+ * `subscribed`: `scene` comes from an explicit `subscribe` frame.
+ */
+function focusSandboxScene(connection: SandboxConnection, scene: SandboxConversation, subscribed: boolean): void {
+  const retained = connection.retained;
+  const previous = connection.conversation;
+  const same = sandboxSceneKey(previous) === sandboxSceneKey(scene);
+  if (retained && !same && connection.subscribed) {
+    retained.delete(sandboxSceneKey(previous));
+    retained.set(sandboxSceneKey(previous), previous);
+    while (retained.size > MAX_RETAINED_SCENES) retained.delete(retained.keys().next().value!);
+  }
+  retained?.delete(sandboxSceneKey(scene));
+  // Sending into the scene the socket subscribed to keeps it subscribed; any other scene is implicit.
+  connection.subscribed = subscribed || (same && connection.subscribed);
+  connection.conversation = scene;
 }
 
 interface SandboxConnection {
@@ -90,8 +232,21 @@ interface SandboxConnection {
   readonly canExecute: boolean;
   conversation: SandboxConversation;
   scoped: boolean;
+  /** `conversation` was set by an explicit `subscribe` frame (not the implicit initial scene). */
+  subscribed: boolean;
+  /**
+   * #1250 b114: scenes this socket explicitly subscribed to before its current one, most recent last,
+   * kept while its subscriptions carry `retain: true` (a `subscribe` without it clears them). A reply
+   * still running in a scene the page switched away from reaches the page (which files it under that
+   * scene) instead of failing as undelivered. Lives with the socket: a reconnect starts empty.
+   */
+  retained?: Map<string, SandboxConversation>;
   /** true = 占位连接（尚无真实 WS 客户端），send 命中时按 miss 处理。 */
   readonly placeholder?: boolean;
+  /** {@link sandboxPrincipalOwner} of the socket's principal (#1250 b114 L1). */
+  readonly principalOwner?: string | null;
+  /** The signed-in Console user behind the socket, if any (never exposed by {@link SandboxClient.connections}). */
+  readonly consoleUser?: SandboxConsoleUser;
 }
 
 type ShellIsolationStatus = Readonly<{
@@ -277,6 +432,8 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
   readonly #readiness = createSandboxReadinessGate(probeShellIsolation);
   #wsHandleRelease?: () => void;
   #wsPathRelease?: () => void;
+  /** Every path this endpoint serves (its own `/sandbox/<id>`, plus `/sandbox` for the first one). */
+  #wsPaths: readonly string[] = [];
   readonly #media: SandboxMediaStore;
   #mediaRoutesRelease?: () => void;
   #mediaSweep?: ReturnType<typeof setInterval>;
@@ -305,6 +462,11 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     });
   }
 
+  /** Every WebSocket path this endpoint serves while started (`path` is the first of them). */
+  get paths(): readonly string[] {
+    return this.#wsPaths;
+  }
+
   /** The Sandbox transport is the mounted local listener, not a remote account. */
   get #transportState(): 'open' | 'idle' {
     return this.#started && this.#wsHandleRelease ? 'open' : 'idle';
@@ -313,14 +475,35 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
   #start(): void {
     if (this.#started) return;
     this.#started = true;
-    // 多 endpoint 同 path 会被全部回调（入站重复、出站互窜），按名隔离。
-    const claim = claimSandboxWsPath(this.#options.http, this.#options.defaults.id);
+    // 多 endpoint 同 path 会被全部回调（入站重复、出站互窜），每个账号只挂自己认领的路径。
+    const releases: Array<() => void> = [];
+    const mount = (path: string) => {
+      releases.push(this.#options.http.ws(path).onConnection((connection) => {
+        this.#acceptConnection(connection);
+      }));
+    };
+    const claim = claimSandboxWsPaths(this.#options.http, this.#options.defaults.id, {
+      owner: `${String(this.#options.id)}\0${this.#options.defaults.id}`,
+      // #1250 b116 H1: the account that held `/sandbox` stopped; this one serves it from now on.
+      onDefault: () => {
+        if (!this.#started) return;
+        try {
+          mount(SANDBOX_DEFAULT_WS_PATH);
+        } catch (error) {
+          this.#logger.warn(formatCompact({ op: 'sandbox_default_path_mount_failed',
+            error: error instanceof Error ? error.message : String(error) }));
+          return;
+        }
+        this.wsPathValue = claim.path;
+        this.#wsPaths = claim.paths;
+        this.#logger.info(`ws took over ${SANDBOX_DEFAULT_WS_PATH}`);
+      },
+    });
     this.#wsPathRelease = claim.release;
     this.wsPathValue = claim.path;
-    const handle = this.#options.http.ws(claim.path);
-    this.#wsHandleRelease = handle.onConnection((connection) => {
-      this.#acceptConnection(connection);
-    });
+    this.#wsPaths = claim.paths;
+    for (const path of claim.paths) mount(path);
+    this.#wsHandleRelease = () => { for (const release of releases.splice(0).reverse()) release(); };
     if (!this.#options.defaults.randomNamePerConnection) {
       this.#ensurePlaceholder(this.#options.defaults.id, this.#options.defaults.owner);
     }
@@ -328,7 +511,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     this.#sweepMedia();
     this.#mediaSweep = setInterval(() => this.#sweepMedia(), MEDIA_SWEEP_INTERVAL_MS);
     this.#mediaSweep.unref?.();
-    this.#logger.info(`ws mounted ${claim.path}`);
+    this.#logger.info(`ws mounted ${claim.paths.join(', ')}`);
   }
 
   #openEndpoint(): void {
@@ -349,6 +532,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     this.#wsHandleRelease = undefined;
     this.#wsPathRelease?.();
     this.#wsPathRelease = undefined;
+    this.#wsPaths = [];
     this.#mediaRoutesRelease?.();
     this.#mediaRoutesRelease = undefined;
     if (this.#mediaSweep) clearInterval(this.#mediaSweep);
@@ -480,7 +664,8 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
   #subscribers(scene: { readonly type: string; readonly id: string }, echo = false): SandboxConnection[] {
     return [...this.connectionRecords.values()].filter(connection => !connection.placeholder && connection.canExecute
       && (!echo || connection.scoped)
-      && connection.conversation.type === scene.type && connection.conversation.id === scene.id
+      && (connection.conversation.type === scene.type && connection.conversation.id === scene.id
+        || connection.retained?.has(sandboxSceneKey(scene)) === true)
       && (connection.socket.readyState === undefined || connection.socket.readyState === 1));
   }
 
@@ -514,7 +699,8 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     const socket = sandboxSocketOf(connection);
     const connectionId = randomUUID();
     const subscription: SandboxConnection = {
-      connectionId, target, owner, socket, canExecute, scoped: false,
+      connectionId, target, owner, socket, canExecute, scoped: false, subscribed: false,
+      principalOwner: sandboxPrincipalOwner(connection.principal), ...(consoleUser ? { consoleUser } : {}),
       conversation: { type: 'private', id: owner },
       release: () => release(),
     };
@@ -572,7 +758,10 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
             return;
           }
           if (frame.kind === 'subscribe') {
-            subscription.conversation = frame.conversation;
+            // `retain` holds only while every subscription asks for it: one without it closes it.
+            if (frame.retain) subscription.retained ??= new Map();
+            else subscription.retained = undefined;
+            focusSandboxScene(subscription, frame.conversation, true);
             subscription.scoped = true;
             socket.send(JSON.stringify({
               type: 'subscribed', id: frame.conversation.id, conversation: frame.conversation,
@@ -621,7 +810,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
             text: parsed.text.slice(0, 80),
           }));
           const scene: SandboxConversation = { type: conversation.kind as SandboxConversation['type'], id: sceneId };
-          subscription.conversation = scene;
+          focusSandboxScene(subscription, scene, false);
           const messageId = parsed.messageId ?? randomUUID();
           this.#broadcast(this.#subscribers(scene, true), JSON.stringify({
             ...scene, conversation: scene, direction: 'inbound', senderId,
@@ -730,6 +919,9 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
         canExecute,
         // Whether 「以我的聊天身份发言」 can work on this socket (a signed-in Console user).
         consoleUser: consoleUser !== undefined,
+        // #1250: every Sandbox account on this Host and the path that reaches it; the page offers the
+        // choice and connects to the chosen account's own path (one listener per path, one reply).
+        endpoints: listSandboxWsEndpoints(this.#options.http),
         shellIsolation,
         content: [{
           type: 'text',
@@ -769,6 +961,20 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
         timestamp: Date.now(),
       }));
     } catch { /* silent-ok: the socket is gone; the run log keeps the failure */ }
+  }
+
+  /**
+   * #1250 b114 L2: the chat identity (platform user id) live connection `connectionId` speaks as with
+   * 「以我的聊天身份发言」 in `conversation` — the same rule {@link #speaker} applies, without creating
+   * one. Undefined for no such connection, no Console user, or no usable identity.
+   */
+  chatIdentityOf(connectionId: string, conversation: Parameters<ChatRoleReader['factsOf']>[0]): string | undefined {
+    const connection = this.connectionRecords.get(connectionId);
+    const user = connection && !connection.placeholder ? connection.consoleUser : undefined;
+    if (!user?.canUseChatIdentity) return undefined;
+    try {
+      return this.#options.chatRoles?.consoleSpeaker?.(conversation, user.userId, { canManageGlobal: user.canManageGlobal })?.userId;
+    } catch { return undefined; }
   }
 
   /**
@@ -858,6 +1064,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
       connectionId: name,
       canExecute: false,
       scoped: false,
+      subscribed: false,
       conversation: { type: 'private', id: owner },
       target: name,
       owner,

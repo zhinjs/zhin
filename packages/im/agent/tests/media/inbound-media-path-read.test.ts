@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { authorizeInboundMediaPath, readInboundMediaFile } from '../../src/media/inbound-media-path.js';
+import { authorizeInboundMediaPath, readInboundMediaFile, readInboundMediaFileDetailed } from '../../src/media/inbound-media-path.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 let base: string;
@@ -56,5 +56,28 @@ describe('readInboundMediaFile (#1250 review: TOCTOU)', () => {
     fs.rmSync(file);
     fs.mkdirSync(file);
     expect(await readInboundMediaFile(decision, 1024)).toBeUndefined();
+  });
+
+  // cubic #1447: a swap is reported as path_not_allowed, whatever the swapped-in file is.
+  it('reports a final symbolic link swapped in after authorization as path_not_allowed', async () => {
+    const file = path.join(owned, 'sub', 'pic.png');
+    const decision = await authorized(file);
+    fs.rmSync(file);
+    fs.symlinkSync(path.join(elsewhere, 'secret.png'), file);
+    expect(await readInboundMediaFileDetailed(decision, 1024)).toEqual({ ok: false, reason: 'path_not_allowed' });
+  });
+
+  it('reports an oversized file swapped in through a parent directory as path_not_allowed, not too_large', async () => {
+    fs.writeFileSync(path.join(elsewhere, 'sub', 'pic.png'), Buffer.alloc(4096));
+    const decision = await authorized(path.join(owned, 'sub', 'pic.png'));
+    fs.rmSync(path.join(owned, 'sub'), { recursive: true });
+    fs.symlinkSync(path.join(elsewhere, 'sub'), path.join(owned, 'sub'));
+    expect(await readInboundMediaFileDetailed(decision, 1024)).toEqual({ ok: false, reason: 'path_not_allowed' });
+    // The authorized file itself over the limit is still too_large.
+    fs.rmSync(path.join(owned, 'sub'));
+    fs.mkdirSync(path.join(owned, 'sub'));
+    fs.writeFileSync(path.join(owned, 'sub', 'pic.png'), Buffer.alloc(4096));
+    const again = await authorized(path.join(owned, 'sub', 'pic.png'));
+    expect(await readInboundMediaFileDetailed(again, 1024)).toEqual({ ok: false, reason: 'too_large' });
   });
 });

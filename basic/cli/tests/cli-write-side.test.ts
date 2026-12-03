@@ -689,6 +689,49 @@ describe('migrate', () => {
     expect(pkg.scripts.daemon).toBe('zhin start --daemon');
   });
 
+  it('删除旧版 CLI 写入的 daemon 脚本，用户改过的保留，dry-run 中列出 (#1250)', () => {
+    const pkgPath = path.join(tmp, 'package.json');
+    const write = (daemon: string) => fs.writeFileSync(pkgPath, JSON.stringify({
+      name: 'demo', dependencies: { 'zhin.js': '1.0.0' }, scripts: { daemon },
+    }, null, 2));
+    write('zhin start --mode production --no-watch');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    expect(upgradePackageJson(pkgPath, { toLatest: true, dryRun: true, includePinned: true })).toBe(true);
+    expect(log.mock.calls.flat().join('\n')).toContain('[dry-run] scripts.daemon: "zhin start --mode production --no-watch" → 删除');
+    // #1250 b116: the dry-run says what to run instead.
+    const replacement = '改用 `pnpm start`（前台运行）或 `zhin start --mode production --no-watch`（后台运行';
+    expect(log.mock.calls.flat().join('\n')).toContain(replacement);
+    expect(JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).scripts.daemon).toBe('zhin start --mode production --no-watch');
+    log.mockClear();
+    upgradePackageJson(pkgPath, { toLatest: true, dryRun: false, includePinned: true });
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+    expect(pkg.scripts).not.toHaveProperty('daemon');
+    // …and the real run too; the `pnpm start` it names exists afterwards.
+    expect(log.mock.calls.flat().join('\n')).toContain(replacement);
+    expect(pkg.scripts.start).toBeTruthy();
+
+    for (const custom of ['zhin start --mode production --no-watch --foreground', 'pm2 start zhin']) {
+      write(custom);
+      log.mockClear();
+      upgradePackageJson(pkgPath, { toLatest: true, dryRun: false, includePinned: true });
+      expect(JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).scripts.daemon).toBe(custom);
+      expect(log.mock.calls.flat().join('\n')).not.toContain('scripts.daemon');
+    }
+  });
+
+  // cubic #1447: an npm-only project is told `npm start`, not `pnpm start`.
+  it('npm 项目删除 daemon 脚本时提示 npm start', () => {
+    const pkgPath = path.join(tmp, 'package.json');
+    fs.writeFileSync(pkgPath, JSON.stringify({ name: 'demo', dependencies: { 'zhin.js': '1.0.0' },
+      scripts: { daemon: 'zhin start --mode production --no-watch' } }, null, 2));
+    fs.writeFileSync(path.join(tmp, 'package-lock.json'), '{}');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    upgradePackageJson(pkgPath, { toLatest: true, dryRun: true, includePinned: true });
+    const output = log.mock.calls.flat().join('\n');
+    expect(output).toContain('改用 `npm start`（前台运行）');
+    expect(output).not.toContain('`pnpm start`');
+  });
+
   it('补齐缺失的启动 scripts（zhin start）', () => {
     const pkgPath = path.join(tmp, 'package.json');
     fs.writeFileSync(pkgPath, JSON.stringify({ name: 'demo', dependencies: { 'zhin.js': '1.0.0' } }, null, 2));
@@ -885,6 +928,8 @@ describe('migrate: build scripts of the gateway native dependencies (#1250)', ()
   });
 });
 
+const DAY_MS = 24 * 60 * 60_000;
+
 describe('schedule (running Host)', () => {
   let requests: { url: string; method: string; body: any }[];
   function stubHost(reply: (path: string) => { status: number; body: unknown }) {
@@ -929,9 +974,33 @@ describe('schedule (running Host)', () => {
   });
 
   it('--at + --prompt 可正常添加', async () => {
-    await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--at', '2099-12-31T09:00:00Z', '--prompt', '年终提醒']);
+    const at = new Date(Date.now() + 30 * DAY_MS).toISOString();
+    await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--at', at, '--prompt', '年终提醒']);
     expect(requests[0].body.schedule.kind).toBe('at');
     expect(requests[0].body.prompt).toBe('年终提醒');
+  });
+
+  it('--at 超过 365 天时 add / update 在本地报错，不发请求（与服务端 MAX_SCHEDULE_AT_DELAY_MS 一致，#1250 b112）', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((() => true) as never);
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit:${code}`);
+    }) as never);
+    const far = new Date(Date.now() + 366 * DAY_MS).toISOString();
+    await expect(scheduleCommand.parseAsync(['node', 'zhin', 'add', '--at', far, '--prompt', 'hi']))
+      .rejects.toThrow('process.exit:1');
+    await expect(scheduleCommand.parseAsync(['node', 'zhin', 'update', 'j1', '--at', far]))
+      .rejects.toThrow('process.exit:1');
+    await expect(scheduleCommand.parseAsync(['node', 'zhin', 'add', '--at', '2099-12-31T09:00:00Z', '--prompt', 'hi']))
+      .rejects.toThrow('process.exit:1');
+    expect(requests).toHaveLength(0);
+    const text = [...errors.mock.calls, ...stderr.mock.calls].map(call => String(call[0])).join('\n');
+    expect(text).toContain('365 天');
+    vi.restoreAllMocks();
+    // 364 天仍在上限内，照常发送。
+    await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'j1', '--at', new Date(Date.now() + 364 * DAY_MS).toISOString()]);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].body.schedule.kind).toBe('at');
   });
 
   it('cron 位置参数 + --prompt 仍可添加', async () => {
@@ -1335,6 +1404,33 @@ describe('migrate: release-age exclusions, allowBuilds and retired packages (#12
     const output = run(bot({ packageManager: 'pnpm@10.30.0' }), '10.30.0');
     expect(workspace()).not.toHaveProperty('minimumReleaseAgeExclude');
     expect(output).toContain('项目未设置 minimumReleaseAge（packageManager 固定的 pnpm 10 默认不启用），不写 minimumReleaseAgeExclude');
+  });
+
+  it('removes the pinned Zhin exclusions an older CLI wrote where no minimumReleaseAge applies, keeping the user\'s own entries (#1250)', () => {
+    const left = "packages:\n  - '.'\n# old migrate\nminimumReleaseAgeExclude:\n  - zhin.js@1.9.2\n  - '@zhin.js/cli@1.9.2'\n  - '@zhin.js/adapter-icqq'\n  - '@zhin.js/*'\n  - left-pad@1.3.0\n";
+    const pkgPath = bot({ packageManager: 'pnpm@10.30.0' }, left);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    // The dry-run lists every entry it would remove and writes nothing.
+    upgradePackageJson(pkgPath, { toLatest: true, dryRun: true, includePinned: true, pnpmVersion: () => '10.30.0' });
+    const preview = log.mock.calls.flat().join('\n');
+    expect(preview).toContain('[dry-run] pnpm-workspace.yaml minimumReleaseAgeExclude: - zhin.js@1.9.2');
+    expect(preview).toContain('[dry-run] pnpm-workspace.yaml minimumReleaseAgeExclude: - @zhin.js/cli@1.9.2');
+    expect(preview).not.toContain('- left-pad@1.3.0');
+    expect(fs.readFileSync(path.join(tmp, 'pnpm-workspace.yaml'), 'utf8')).toBe(left);
+    log.mockRestore();
+
+    run(pkgPath, '10.30.0');
+    expect(workspace().minimumReleaseAgeExclude).toEqual(['@zhin.js/adapter-icqq', '@zhin.js/*', 'left-pad@1.3.0']);
+    expect(fs.readFileSync(path.join(tmp, 'pnpm-workspace.yaml'), 'utf8')).toContain('# old migrate');
+
+    // Only Zhin pins: the list goes away once nothing is left in it.
+    run(bot({ packageManager: 'pnpm@10.30.0' }, "packages:\n  - '.'\nminimumReleaseAgeExclude:\n  - zhin.js@1.9.2\n"), '10.30.0');
+    expect(workspace()).toEqual({ packages: ['.'], allowBuilds: { 'node-pty': true, ssh2: true, 'cpu-features': true } });
+  });
+
+  it('keeps the exclusions where the release-age gate applies', () => {
+    run(bot({ packageManager: 'pnpm@10.30.0' }, "packages:\n  - '.'\nminimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - zhin.js@1.9.2\n"), '10.30.0');
+    expect(workspace().minimumReleaseAgeExclude).toContain('zhin.js@1.9.2');
   });
 
   it('writes minimumReleaseAgeExclude without a packageManager pin although the local pnpm is 10 (CI may run pnpm 11)', () => {

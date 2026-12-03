@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/lark/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/lark/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=c21fdd61d4976c0e -->
+<!-- sync-adapter-docs:sha256=19434f79da577ef2 -->
 
 # @zhin.js/adapter-lark
 
@@ -55,7 +55,7 @@ pnpm add @zhin.js/adapter-lark
 
 出站：`send({ conversation, payload })` → `im/v1/messages`
 
-入站 `metadata.mentioned`：**未接线**。消息事件的 `mentions[]` 元素含 `id.open_id`，但本适配器拿不到 bot 自身的 open_id——配置（`appId` / `appSecret` / `id` 等）不含 bot open_id，代码也未调用 `bot/v3/info` 获取应用信息，故无可靠判据比对 mentions。
+入站 `mentioned`：按 bot 自身比对。消息的 `mentions[]` 里有个人 @（非 `@_all`）时，适配器用 `bot/v3/info` 拿到的 bot open_id 与 `mentions[].id.open_id` 比对，只有 @ 本机器人才记为 `mentioned: true`，群里 @ 别人不再算提及。open_id 查询结果会缓存，单次查询 5 秒超时，失败时记一条 `lark_bot_open_id_lookup_failed` 警告（只含 HTTP 状态 / 平台错误码），60 秒内不再重试；暂时拿不到 open_id 时退回旧规则（任一非 `@_all` 的 @ 都记为提及）。
 
 ## 前置条件
 
@@ -124,7 +124,7 @@ pnpm --filter @zhin.js/adapter-lark test
 
 在所属插件的 Console 页面管理账号：查看配置与运行状态，添加、编辑、启动、停止、替换或删除账号。首次修改启动账号前，管理员需确认迁移清单；保留原身份与历史。此后保存到 Host 运行时存储，不改启动配置或 `.env`，无需重启进程。
 
-新增仅保存，需手动启动；运行账号的普通配置更新只重连该账号。身份变化走明确替换，新账号不会继承旧 Session 或登录状态。账号凭据变化先按平台实际只读接口核验；平台无法核验时需明确替换。空白或遮蔽的密码不会覆盖既有密码。
+新增仅保存，需手动启动；运行账号的普通配置更新只重连该账号。身份变化走明确替换，新账号不会继承旧 Session 或登录状态。账号凭据变化先按平台实际只读接口核验；平台无法核验时需明确替换。只换 appSecret 时只用新密钥读取一次机器人信息（`bot/v3/info`）核验，不用旧密钥请求飞书，所以旧密钥已重置或吊销时也能完成。账号身份为 `appId` 加平台区域（API origin）：飞书（open.feishu.cn）与 Lark Suite（open.larksuite.com）是两个独立平台，`apiBaseUrl` 换到另一个 origin 会被当作换账号。空白或遮蔽的密码不会覆盖既有密码。
 
 读取需要 `lark:read`（`read` 级别，内置角色 `viewer` 及以上都有），写入需要 `lark:write`（`operate` 级别，`operator` 及以上都有，绑定到本适配器的角色也算）；首次迁移还需管理员身份，见[插件权限的级别](https://zhin.js.org/console/#插件权限的级别)。无持久化存储时管理操作不可用，提交结果未知时先刷新核实，不重复提交。
 
@@ -134,7 +134,7 @@ pnpm --filter @zhin.js/adapter-lark test
 | --- | --- |
 | URL 验证失败 | 检查公网 HTTPS、`webhookPath`、verification token 与 encrypt key |
 | Tenant Token 获取失败 | 检查 `appId`、`appSecret` 与应用版本是否已发布 |
-| 群里 @机器人不触发 AI | 当前无法可靠判定 bot open_id；使用显式 AI 前缀 |
+| 群里 @机器人不触发 AI | 确认应用已开启机器人能力并有读取机器人信息的权限（`bot/v3/info` 失败时按旧规则判定）；仍不触发时使用显式 AI 前缀 |
 | 能收不能发 | 检查机器人消息权限、可见范围与应用是否已加入群聊 |
 
 ## 飞书长连接接收

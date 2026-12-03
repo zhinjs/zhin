@@ -12,6 +12,7 @@ import {
 } from './log-level.js'
 import { formatLogTable, type LogTableColumn, type FormatLogTableOptions } from './log-table.js'
 import { formatLogPanel, type LogPanelLine } from './log-panel.js'
+import { maskLogSecrets } from './log-masking.js'
 
 export type { LogTableColumn, FormatLogTableOptions } from './log-table.js'
 export type { LogPanelLine } from './log-panel.js'
@@ -123,14 +124,6 @@ export interface LoggerOptions {
  */
 class LogSanitizer {
   private static readonly ANSI_REGEX = /\x1b\[[0-9;]*[mGKHF]/g
-  private static readonly SENSITIVE_PATTERNS = [
-    /password['\s]*[:=]['\s]*([^'\s,}]+)/gi,
-    /token['\s]*[:=]['\s]*([^'\s,}]+)/gi,  
-    /key['\s]*[:=]['\s]*([^'\s,}]+)/gi,
-    /secret['\s]*[:=]['\s]*([^'\s,}]+)/gi,
-    /apikey['\s]*[:=]['\s]*([^'\s,}]+)/gi
-  ]
-
   /**
    * 移除ANSI转义序列
    */
@@ -139,19 +132,11 @@ class LogSanitizer {
   }
 
   /**
-   * 脱敏敏感信息
+   * 脱敏敏感信息（规则见 {@link maskLogSecrets}）
    */
   static maskSensitive(message: string): string {
-    let sanitized = message
-    for (const pattern of this.SENSITIVE_PATTERNS) {
-      sanitized = sanitized.replace(pattern, (match, value) => {
-        const masked = value.length > 4 
-          ? value.substring(0, 2) + '*'.repeat(value.length - 4) + value.substring(value.length - 2)
-          : '*'.repeat(value.length)
-        return match.replace(value, masked)
-      })
-    }
-    return sanitized
+    // 与网关收集实例日志时的打码共用同一套规则（#1250）
+    return maskLogSecrets(message)
   }
 }
 

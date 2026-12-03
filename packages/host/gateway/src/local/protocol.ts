@@ -100,7 +100,7 @@ export interface LocalGatewayRequest {
 /** Gateway RPC codes, plus the Console account codes of the `gateway.console.*` RPC. */
 export type LocalGatewayErrorCode =
   | GatewayRpcErrorCode
-  | 'not_found' | 'last_owner' | 'unauthorized' | 'rate_limited' | 'database_busy';
+  | 'not_found' | 'last_owner' | 'unauthorized' | 'rate_limited' | 'database_busy' | 'session_required';
 
 /** `errors` / `missingEnv` as in the HTTP reply ({@link GatewayRpcErrorDetails}), only when non-empty. */
 export interface LocalGatewayError extends GatewayRpcErrorDetails {

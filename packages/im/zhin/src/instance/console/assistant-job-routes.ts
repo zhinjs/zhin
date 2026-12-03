@@ -108,6 +108,22 @@ export function parseScheduleAgentField(
   };
 }
 
+/**
+ * Longest delay of a one-shot (`at`) job: 365 days, the same 365-day bound as the Agent's schedule
+ * tools. It also keeps `atMs` far below the largest `Date` (8.64e15). `zhin schedule` checks the same
+ * bound locally (`MAX_SCHEDULE_AT_DELAY_MS` in `basic/cli/src/commands/schedule.ts`; the CLI may not
+ * import this module), so change both together (#1250).
+ */
+export const MAX_SCHEDULE_AT_DELAY_MS = 365 * 24 * 60 * 60_000;
+
+/**
+ * Longest interval of an `every` job (#1250 b113): 365 days, the bound of `at` above and of the
+ * Agent's scheduler (`MAX_SCHEDULE_EVERY_MS` in `packages/im/agent/src/assistant/schedule-limits.ts`).
+ * A larger one could put the next run past the largest `Date` (8.64e15). `zhin schedule` refuses it
+ * locally with the same text (`MAX_SCHEDULE_EVERY_MS` in `basic/cli/src/commands/schedule.ts`).
+ */
+export const MAX_SCHEDULE_EVERY_MS = 365 * 24 * 60 * 60_000;
+
 const TARGET_REQUIRED = '投递渠道为 im 时需要指定投递目标：zhin schedule add --target <adapter>:<endpoint>:<kind>:<id>，'
   + '或在 assistant.defaults.notify / assistant.profile.yml 的 defaults.notify 中配置默认目标';
 
@@ -142,12 +158,18 @@ function parseScheduleBody(
     if (typeof atMs !== 'number' || !Number.isSafeInteger(atMs) || atMs <= now) {
       return invalidInput('执行时间（schedule.atMs）必须是未来的时间');
     }
+    if (atMs - now > MAX_SCHEDULE_AT_DELAY_MS) {
+      return invalidInput('执行时间（schedule.atMs）最多是 365 天以后');
+    }
     return { schedule: { kind: 'at', atMs, deleteAfterRun: true } };
   }
   if (kind === 'every') {
     const everyMs = input.everyMs;
     if (typeof everyMs !== 'number' || !Number.isSafeInteger(everyMs) || everyMs < 1000) {
       return invalidInput('执行间隔（schedule.everyMs）必须是不小于 1000 的整数毫秒');
+    }
+    if (everyMs > MAX_SCHEDULE_EVERY_MS) {
+      return invalidInput('执行间隔（schedule.everyMs）最多 365 天');
     }
     return { schedule: { kind: 'every', everyMs } };
   }
