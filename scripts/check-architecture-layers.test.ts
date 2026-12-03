@@ -12,6 +12,7 @@ import {
   checkImport,
   extractBarePackageName,
   findManagementManifestViolations,
+  findPluginForbiddenImports,
   findUndeclaredWorkspaceImports,
   getLayerForFile,
   layerForRelativePath,
@@ -481,3 +482,20 @@ describe('check-architecture-layers.mjs wiring', () => {
     expect(out).toContain('Harness undeclared workspace dependency check: OK.');
   }, 60_000);
 });
+
+describe('plugin forbidden imports', () => {
+  it('rejects a plugin importing @zhin.js/kernel directly', () => {
+    const found = findPluginForbiddenImports(
+      'plugins/features/demo/src/a.ts',
+      "import { ScheduleEngine } from '@zhin.js/kernel'\nimport type { X } from '@zhin.js/kernel/sub'\n",
+    )
+    expect(found.map(v => v.import)).toEqual(['@zhin.js/kernel', '@zhin.js/kernel/sub'])
+  })
+
+  it('allows core, zhin.js and external packages', () => {
+    expect(findPluginForbiddenImports(
+      'examples/minimal-bot/src/index.ts',
+      "import { x } from '@zhin.js/core'\nimport { definePlugin } from 'zhin.js'\nimport y from 'kernel-utils'\n",
+    )).toEqual([])
+  })
+})

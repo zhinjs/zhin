@@ -419,6 +419,33 @@ export function findManagementManifestViolations(manifest, manifestPath, package
   return violations;
 }
 
+/**
+ * Plugins and examples reach the kernel only through `@zhin.js/core` (CLAUDE.md, forbidden imports).
+ * They are not an architecture layer, so the layer table above never scans them; this list does.
+ */
+export const pluginForbiddenPackages = Object.freeze(['@zhin.js/kernel']);
+export const pluginSourceRoots = Object.freeze(['plugins', 'examples']);
+
+/**
+ * Imports of packages a plugin or example must not depend on directly.
+ * @param {string} file repo-relative path, for the report
+ * @param {string} content source text
+ * @returns {Array<{ file: string, import: string, reason: string }>}
+ */
+export function findPluginForbiddenImports(file, content) {
+  const violations = [];
+  for (const importPath of parseImports(content, { includeTypeOnly: true })) {
+    const packageName = extractBarePackageName(importPath);
+    if (!packageName || !pluginForbiddenPackages.includes(packageName)) continue;
+    violations.push({
+      file,
+      import: importPath,
+      reason: `Plugins and examples must not import ${packageName} directly; use @zhin.js/core (or zhin.js) instead`,
+    });
+  }
+  return violations;
+}
+
 function managementLayerKey(packageName) {
   return packageName === '@zhin.js/cli' ? 'basic/cli' : 'packages/host/gateway';
 }
@@ -577,6 +604,15 @@ for (const file of agentFiles) {
         reason: `packages/im/agent must not import host packages (${importPath})`,
       });
     }
+  }
+}
+
+// 插件与示例不得直接依赖 kernel（经 @zhin.js/core）。它们不属于任何层，上面的层表扫不到。
+for (const root of pluginSourceRoots) {
+  const files = [];
+  walkTs(path.join(repoRoot, root), files);
+  for (const file of files) {
+    reverseViolations.push(...findPluginForbiddenImports(path.relative(repoRoot, file), fs.readFileSync(file, 'utf8')));
   }
 }
 
