@@ -157,6 +157,8 @@ export class LarkClient extends SdkClient {
   #routeReleases: HttpRouteRegistration[] = [];
 
   #open = false;
+  /** True after the first open, so a later close drops webhook messages instead of replaying them. */
+  #inputOpened = false;
   #started = false;
   readonly #lifecycle: EndpointLifecycle;
   readonly #cardSources = new Map<string, { conversation: ConversationRef; time: number }>();
@@ -267,6 +269,7 @@ export class LarkClient extends SdkClient {
 
   protected openInput(): void {
     this.#open = true;
+    this.#inputOpened = true;
     for (const pending of this.#pendingInbound.splice(0)) this.admit(pending.message, pending.event);
   }
 
@@ -276,6 +279,8 @@ export class LarkClient extends SdkClient {
 
   protected async disconnectTransport(): Promise<void> {
     this.#open = false;
+    this.#started = false;
+    this.#inputOpened = false;
     this.#pendingInbound.length = 0;
     this.#cardSources.clear();
     this.#started = false;
@@ -387,6 +392,21 @@ export class LarkClient extends SdkClient {
     const key = data?.data?.image_key;
     if (typeof key !== 'string' || !key.trim()) throw new LarkRequestError(response.status, code, false);
     return key;
+  }
+
+  /**
+   * Webhook messages that arrive after the route is up and before input opens are kept and
+   * published once on open. After close, and after stop, they are dropped.
+   */
+  offerInbound(msg: LarkMessage, nativeEvent: unknown = msg): void {
+    if (!this.#started) return;
+    if (this.#open) {
+      this.admit(msg, nativeEvent);
+      return;
+    }
+    if (this.#inputOpened) return;
+    if (this.#pendingInbound.length < 100) this.#pendingInbound.push({ message: msg, event: nativeEvent });
+    else this.#logger.warn('lark_inbound_startup_buffer_full');
   }
 
   /** Test / internal: admit a parsed message when open (non-webhook path). */

@@ -22,6 +22,11 @@ export interface LarkWebhookHandler {
   readonly isOpen: boolean;
   admitPlatform(name: string, event: unknown): void;
   admit(msg: LarkMessage, nativeEvent?: unknown): void;
+  /**
+   * Queue a message that arrives before input opens, and admit it once open.
+   * Closed (already opened) and stopped transports drop it.
+   */
+  offerInbound?(msg: LarkMessage, nativeEvent?: unknown): void;
   admitCardAction?(event: LarkCardAction): void;
 }
 
@@ -106,12 +111,14 @@ export async function handleLarkWebhookRequest(
     const headerEventType = (event as LarkEventBody & { header?: { event_type?: string } }).header?.event_type;
     if (headerEventType === 'card.action.trigger' && handler.isOpen) handler.admitCardAction?.(event.event as LarkCardAction);
 
-    if ((event.type === 'event_callback' || headerEventType === 'im.message.receive_v1') && event.event?.message && handler.isOpen) {
+    if ((event.type === 'event_callback' || headerEventType === 'im.message.receive_v1') && event.event?.message) {
       const message: LarkMessage = {
         ...event.event.message,
         sender: event.event.message.sender ?? event.event.sender,
       };
-      handler.admit(message, event);
+      // Pre-admission deliveries must survive until open. A handler without a queue keeps the old drop.
+      if (handler.offerInbound) handler.offerInbound(message, event);
+      else if (handler.isOpen) handler.admit(message, event);
     }
 
     return new Response(JSON.stringify({ code: 0, msg: 'success' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
