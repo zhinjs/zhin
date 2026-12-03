@@ -41,7 +41,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`conversation.id` is the chat_id)
 Outbound: `send({ conversation, payload })` -> `im/v1/messages` (`receive_id` is `conversation.id`)
 
-Inbound `mentioned`: **not compared with the bot itself**. Any entry in the message's `mentions[]` other than `@_all` sets `mentioned: true`, without checking that the bot is the one mentioned, so mentioning someone else in a group counts too. The adapter calls `bot/v3/info` and gets the bot open_id when it verifies credentials and reads its own profile, but inbound mention detection does not yet compare it with `mentions[].id.open_id`.
+Inbound `mentioned`: compared with the bot itself. When `mentions[]` holds a personal mention (not `@_all`), the adapter compares `mentions[].id.open_id` with the bot open_id read from `bot/v3/info`, and sets `mentioned: true` only when the bot itself is mentioned; mentioning someone else in a group no longer counts. The open_id lookup is cached, times out after 5 seconds, and is not retried for 60 seconds after a failure; while no open_id is available, the old rule applies (any mention other than `@_all` counts).
 
 ## Prerequisites
 
