@@ -1,7 +1,7 @@
 import { IAM_RPC, toConsoleIamPluginPermissions } from '@zhin.js/console-protocol';
 import type { ConsolePrincipal } from '@zhin.js/host-http';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
-import { IamError, refuseApiTokenCredentialChange, type BindingInput, type ConsoleIamService } from './service.js';
+import { IamError, refuseApiTokenIamWrite, type BindingInput, type ConsoleIamService } from './service.js';
 
 export interface IamRpcReply {
   readonly status: number;
@@ -11,12 +11,27 @@ export interface IamRpcReply {
 
 const IAM_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
 
-/** Credential RPCs a signed-in session may call but an API token may not (whatever it holds). */
-const SESSION_ONLY_TYPES: ReadonlySet<string> = new Set([
-  IAM_RPC.TOKENS_CREATE,
-  IAM_RPC.TOKENS_REVOKE,
-  IAM_RPC.USERS_RESET_PASSWORD,
+/**
+ * The read-only `iam.*` RPCs: the only ones an API token may call (#1250). Everything else is a
+ * write and needs a signed-in session, whatever the token holds (`iam.manage` included): with it
+ * a token could otherwise create an owner-bound user, sign in as that user and issue itself new
+ * tokens, or disable the real owner. This is an allowlist on purpose: an `iam.*` RPC added later
+ * is session-only unless it is listed here, so keep this list to RPCs that change nothing.
+ * Sessions, the bootstrap principal and the local owner are not affected. The gateway's Console
+ * RPC and the instance's `/console/request` both answer `iam.*` through {@link dispatchIamRpc},
+ * so the rule holds on either Host.
+ */
+const API_TOKEN_READABLE_TYPES: ReadonlySet<string> = new Set([
+  IAM_RPC.USERS_LIST,
+  IAM_RPC.ROLES_LIST,
+  IAM_RPC.TOKENS_LIST,
+  IAM_RPC.AUDIT_LIST,
 ]);
+
+/** Whether `type` is a read-only `iam.*` RPC (open to API tokens holding `iam.view`). */
+export function isIamReadRpc(type: unknown): boolean {
+  return typeof type === 'string' && API_TOKEN_READABLE_TYPES.has(type);
+}
 
 export function isIamRpc(type: unknown): boolean {
   return typeof type === 'string' && IAM_TYPES.has(type);
@@ -38,7 +53,7 @@ export async function dispatchIamRpc(
     : message) as Record<string, unknown>;
   const ok = (data: unknown): IamRpcReply => ({ status: 200, body: { success: true, data, type, requestId } });
   try {
-    if (SESSION_ONLY_TYPES.has(type)) refuseApiTokenCredentialChange(principal);
+    if (!isIamReadRpc(type)) refuseApiTokenIamWrite(principal);
     if (!service?.ready) throw new IamError('unavailable', service?.publicUnavailable()?.message ?? 'Console 访问控制尚未就绪');
     const id = (key = 'id') => {
       const value = payload[key];

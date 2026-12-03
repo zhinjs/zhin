@@ -13,7 +13,7 @@ import {
 } from '@zhin.js/host-http';
 import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
-import { IamError, refuseApiTokenCredentialChange, type ConsoleIamService } from './service.js';
+import { IamError, refuseApiTokenIamWrite, type ConsoleIamService } from './service.js';
 import type { ConsoleSetupService } from './setup-service.js';
 
 /** What `/auth/*` needs from a Host: the gateway's HTTP server or an in-process `HttpHost`. */
@@ -94,10 +94,13 @@ export function registerConsoleAuthRoutes(options: RegisterConsoleAuthRoutesOpti
     if (!isUserPrincipal(principal)) throw new IamError('unauthorized', '需要登录');
     return principal;
   };
-  /** Issuing / revoking tokens and changing the password need a signed-in session, not an API token. */
+  /**
+   * IAM writes (issuing / revoking tokens, changing the password) need a signed-in session, not an
+   * API token (#1250; the `iam.*` RPCs follow the same rule in `dispatchIamRpc`).
+   */
   const requireSession = (principal: ConsolePrincipal | undefined) => {
     const user = requireUser(principal);
-    refuseApiTokenCredentialChange(user);
+    refuseApiTokenIamWrite(user);
     return user;
   };
   /** Setup is open only to the bootstrap principal while no owner exists. */

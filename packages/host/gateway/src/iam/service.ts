@@ -47,15 +47,17 @@ const STATUS: Readonly<Record<IamErrorCode, number>> = {
 };
 
 /** Message of the `session_required` refusal (stable; Console and scripts may show it as is). */
-export const IAM_SESSION_REQUIRED_MESSAGE = 'API 令牌不能签发或吊销令牌、修改或重置密码：请使用登录会话（Console 登录）操作';
+export const IAM_SESSION_REQUIRED_MESSAGE = 'API 令牌只能查看访问控制，不能管理用户、角色和绑定，也不能签发或吊销令牌、修改或重置密码：请使用登录会话（Console 登录）操作';
 
 /**
- * Credential self-service (issuing / revoking API tokens, changing or resetting passwords) is
- * for signed-in sessions only: a leaked API token must not mint successors, revoke the owner's
- * other tokens or take over the account. An `api-token` principal is refused with 403
- * `session_required`; other principals pass through (the caller's own checks still apply).
+ * Every IAM write (managing users, roles and bindings, issuing / revoking API tokens, changing or
+ * resetting passwords) is for signed-in sessions only (#1250): a leaked API token must not mint
+ * successors, create a user it can sign in as, disable the owner or take over the account, even
+ * when it holds `iam.manage`. An `api-token` principal is refused with 403 `session_required`;
+ * other principals (sessions, bootstrap, the local owner) pass through and the caller's own
+ * checks still apply. Reading IAM stays open to API tokens.
  */
-export function refuseApiTokenCredentialChange(principal: ConsolePrincipal | undefined): void {
+export function refuseApiTokenIamWrite(principal: ConsolePrincipal | undefined): void {
   if (principal?.kind === 'api-token') throw new IamError('session_required', IAM_SESSION_REQUIRED_MESSAGE);
 }
 

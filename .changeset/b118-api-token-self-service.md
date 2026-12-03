@@ -2,7 +2,8 @@
 "@zhin.js/gateway": patch
 ---
 
-**Console 访问控制**：签发 / 吊销 API 令牌和修改 / 重置密码只接受登录会话（#1250）。
+**Console 访问控制**：API 令牌只能读 IAM，所有 IAM 写操作只接受登录会话（#1250）。
 
-- `POST {base}/auth/tokens`、`POST {base}/auth/tokens/revoke`、`POST {base}/auth/password`，以及 RPC `iam.tokens.create`、`iam.tokens.revoke`、`iam.users.reset-password`，用 API 令牌（如 `ZHIN_CONSOLE_TOKEN`）调用时一律返回 403 `session_required`，即便令牌持有 `iam.manage`。泄露的令牌不能再给自己签发后继令牌、吊销账号的其他令牌或改掉密码。
-- 登录会话的行为不变；初始化令牌照旧只能用于首个所有者创建前的初始化；查看令牌列表等只读接口不受影响。
+- 用 API 令牌（如 `ZHIN_CONSOLE_TOKEN`）调用时，只有只读查询 `iam.users.list`、`iam.roles.list`、`iam.tokens.list`、`iam.audit.list` 与 `GET {base}/auth/tokens` 照常应答；`iam.users.create` / `update` / `disable` / `delete` / `reset-password`、`iam.bindings.set`、`iam.roles.create` / `update` / `delete`、`iam.tokens.create` / `revoke`，以及 `POST {base}/auth/tokens`、`POST {base}/auth/tokens/revoke`、`POST {base}/auth/password` 一律返回 403 `session_required`，即便令牌持有 `iam.manage`。泄露的令牌不能再签发后继令牌、改掉密码，也不能新建一个绑定所有者的用户再登录签发令牌，或停用原所有者。
+- 只读类型是白名单：以后新增的 `iam.*` RPC 默认只接受登录会话。网关与实例的 Console RPC 都经同一入口，规则一致。
+- 登录会话的行为不变；初始化令牌照旧只能用于首个所有者创建前的初始化；`zhin console …` 经本地控制套接字以本地所有者执行，不受影响。

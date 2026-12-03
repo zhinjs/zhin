@@ -8,6 +8,7 @@ import { createConfigDocument, createPluginLifecycleStore, resolvePluginLifecycl
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { ConsoleConfigurationStore } from '../../../../../../host/gateway/src/config/configuration.js';
 import { installConsoleIam } from '../../../../../../host/gateway/src/iam/install.js';
+import { IAM_SESSION_REQUIRED_MESSAGE } from '../../../../../../host/gateway/src/iam/service.js';
 import { ConsoleSetupService, upsertDotenv } from '../../../../../../host/gateway/src/iam/setup-service.js';
 import { registerConsoleRpcRoute } from '../../../../src/instance/console/rpc-route.js';
 import { consoleUserActions, runConsoleInit, type ConsoleCliIo } from '../../../../../../../basic/cli/src/commands/console.js';
@@ -145,13 +146,42 @@ describe('/auth and iam.* after setup', () => {
     expect((await host.call('GET', '/system/status', undefined, vera)).status).toBe(401);
   });
 
-  it('refuses credential self-service to API tokens on the instance Host too (#1250)', async () => {
+  it('refuses every IAM write to API tokens on the instance Host too, while reads stay open (#1250)', async () => {
     const { host, owner } = await initialised();
-    const apiToken = (await host.call('POST', '/auth/tokens', { name: 'automation' }, owner)).body.data.token as string;
-    const refused = { status: 403, body: { success: false, code: 'session_required' } };
+    const issued = (await host.call('POST', '/auth/tokens', { name: 'automation' }, owner)).body.data;
+    const apiToken = issued.token as string;
+    const tokenId = issued.record.id as string;
+    const ownerId = ((await host.rpc('iam.users.list', {}, owner)).body.data.users as Array<{ id: string }>)[0]!.id;
+    const vera = (await host.rpc('iam.users.create', { username: 'vera', password: PASSWORD, bindings: [{ role: 'viewer' }] }, owner)).body.data.user.id as string;
+    const roleId = (await host.rpc('iam.roles.create', { name: 'auditor', permissions: ['iam.view'] }, owner)).body.data.role.id as string;
+    const refused = { status: 403, body: { success: false, code: 'session_required', error: IAM_SESSION_REQUIRED_MESSAGE } };
     expect(await host.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    expect(await host.call('POST', '/auth/tokens/revoke', { id: tokenId }, apiToken)).toMatchObject(refused);
     expect(await host.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject(refused);
-    expect(await host.rpc('iam.tokens.create', { name: 'successor' }, apiToken)).toMatchObject(refused);
+    const writes: Array<[string, Record<string, unknown>]> = [
+      ['iam.users.create', { username: 'mallory', password: PASSWORD, bindings: [{ role: 'owner' }] }],
+      ['iam.users.update', { id: vera, displayName: 'Renamed' }],
+      ['iam.users.disable', { id: ownerId }],
+      ['iam.users.delete', { id: vera }],
+      ['iam.users.reset-password', { id: ownerId, password: 'another-password-1' }],
+      ['iam.bindings.set', { userId: vera, bindings: [{ role: 'owner' }] }],
+      ['iam.roles.create', { name: 'escalate', permissions: ['iam.manage'] }],
+      ['iam.roles.update', { id: roleId, permissions: ['iam.manage'] }],
+      ['iam.roles.delete', { id: roleId }],
+      ['iam.tokens.create', { name: 'successor' }],
+      ['iam.tokens.revoke', { id: tokenId }],
+    ];
+    for (const [type, data] of writes) expect(await host.rpc(type, data, apiToken), type).toMatchObject(refused);
+    for (const type of ['iam.users.list', 'iam.roles.list', 'iam.tokens.list', 'iam.audit.list']) {
+      expect((await host.rpc(type, {}, apiToken)).status, type).toBe(200);
+    }
+    // The chain from the review: no owner-bound user to sign in as, and the owner is still enabled.
+    expect((await host.call('POST', '/auth/login', { username: 'mallory', password: PASSWORD })).status).toBe(401);
+    expect((await host.call('POST', '/auth/login', { username: 'alice', password: PASSWORD })).status).toBe(200);
+    // A signed-in session still writes.
+    expect((await host.rpc('iam.bindings.set', { userId: vera, bindings: [{ role: 'operator' }] }, owner)).status).toBe(200);
+    expect((await host.rpc('iam.roles.delete', { id: roleId }, owner)).status).toBe(200);
+    expect((await host.rpc('iam.users.delete', { id: vera }, owner)).status).toBe(200);
     expect((await host.rpc('iam.tokens.create', { name: 'rpc-issued' }, owner)).status).toBe(200);
   });
 

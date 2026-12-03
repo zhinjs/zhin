@@ -5,7 +5,7 @@ export {
   IAM_UNAVAILABLE_PUBLIC_MESSAGE,
   ConsoleIamService,
   IamError,
-  refuseApiTokenCredentialChange,
+  refuseApiTokenIamWrite,
   type BindingInput,
   type ConsoleAuditView,
   type ConsoleBindingView,
