@@ -124,7 +124,7 @@ Reading requires `lark:read`; writes require `lark:write`. A global owner is unr
 | --- | --- |
 | URL verification fails | Public HTTPS, `webhookPath`, verification token, and encrypt key |
 | Tenant Token fails | `appId`, `appSecret`, and whether the App version is published |
-| @bot does not trigger AI | Inbound mention detection does not compare the bot open_id; use an explicit AI prefix |
+| @bot does not trigger AI | Check that the app has the bot capability enabled and may read bot info (when `bot/v3/info` fails, the old rule applies); if it still does not trigger, use an explicit AI prefix |
 | Receives but cannot send | Message permission, visibility range, and chat membership |
 
 Existing-group administration is in `lark-group-admin`, disclosed only in group conversations. User lookup, creating a group and other common operations remain separate.

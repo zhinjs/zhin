@@ -122,7 +122,7 @@ pnpm --filter @zhin.js/adapter-lark test
 | --- | --- |
 | URL 验证失败 | 检查公网 HTTPS、`webhookPath`、verification token 与 encrypt key |
 | Tenant Token 获取失败 | 检查 `appId`、`appSecret` 与应用版本是否已发布 |
-| 群里 @机器人不触发 AI | 入站 @ 判定未比对 bot open_id；使用显式 AI 前缀 |
+| 群里 @机器人不触发 AI | 确认应用已开启机器人能力并有读取机器人信息的权限（`bot/v3/info` 失败时按旧规则判定）；仍不触发时使用显式 AI 前缀 |
 | 能收不能发 | 检查机器人消息权限、可见范围与应用是否已加入群聊 |
 
 ## 飞书长连接接收
