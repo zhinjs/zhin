@@ -767,7 +767,7 @@ notifier}), () => bot);
     await endpoint.start();
     endpoint.endpoint.receiver.emit('close');
     expect(notifier.send).toHaveBeenCalledWith(expect.stringContaining('QQ 机器人 test-qq-bot 掉线'));
-    expect(notifier.send).toHaveBeenCalledWith(expect.stringContaining('qq endpoint add'));
+    expect(notifier.send).toHaveBeenCalledWith(expect.stringContaining('平台操作'));
     await endpoint.stop();
   });
 });

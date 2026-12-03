@@ -48,7 +48,7 @@
     "directory": "plugins/adapters/satori"
   },
   "dependencies": {
-    "@imhelper/satori-v1": "1.0.7",
+    "@imhelper/satori-v1": "1.0.10",
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/core": "workspace:*",
@@ -57,7 +57,7 @@
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/page": "workspace:*",
-    "imhelper": "1.0.7",
+    "imhelper": "1.0.10",
     "ws": "^8.21.1"
   },
   "devDependencies": {
