@@ -459,22 +459,24 @@ export class ImRuntime implements OutboundMessageService {
 
   /** Reads a prompt within the caller's current generation lease; answering uses the original IM ingress. */
   readPendingInteraction(conversation: ConversationRef, subjectId: string, generation: number): PendingUserInteraction | undefined {
-    return this.#withCurrentSnapshot(snapshot => this.#interactions.readPendingInteraction(conversation, subjectId, generation, snapshot));
+    return this.#withCurrentSnapshot(snapshot => this.#interactions.readPendingInteraction(conversation, subjectId, generation, snapshot), undefined);
   }
 
   /** Every current prompt of one conversation, whatever its subject; read-only, like {@link readPendingInteraction}. */
   listPendingInteractions(conversation: ConversationRef, generation: number): PendingUserInteraction[] {
-    return this.#withCurrentSnapshot(snapshot => this.#interactions.listPendingInteractions(conversation, generation, snapshot));
+    return this.#withCurrentSnapshot(snapshot => this.#interactions.listPendingInteractions(conversation, generation, snapshot), []);
   }
 
   /**
    * Reads under the current snapshot, so a prompt is projected only while the inbound runtime would
    * accept its answer (an operation-backed prompt of a reloaded plugin is not). Without a Root the
-   * read runs without one, as before.
+   * read runs without one, as before. An attached Root that refuses a lease (stopped or closed)
+   * accepts no answer, so the read gives `unavailable` rather than generation-only prompts.
    */
-  #withCurrentSnapshot<T>(read: (snapshot: RuntimeSnapshot | undefined) => T): T {
+  #withCurrentSnapshot<T>(read: (snapshot: RuntimeSnapshot | undefined) => T, unavailable: T): T {
+    if (!this.#snapshots && !this.#operationSnapshot.getStore()?.active) return read(undefined);
     let lease: SnapshotLease;
-    try { lease = this.#acquire(); } catch { return read(undefined); }
+    try { lease = this.#acquire(); } catch { return unavailable; }
     try {
       return read(lease.value);
     } finally {

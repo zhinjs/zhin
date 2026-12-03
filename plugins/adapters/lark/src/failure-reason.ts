@@ -47,7 +47,9 @@ export async function larkHttpFailureReason(
 
 /**
  * The body as text, read at most {@link MAX_FAILURE_BODY_BYTES}: a declared or streamed longer body
- * is cancelled and gives `undefined`, so an oversized error body is never buffered or parsed.
+ * is cancelled and gives `undefined`, so an oversized error body is never buffered or parsed. A
+ * response without a readable stream (only `text()`, which reads the whole body) gives `undefined`
+ * too: its size cannot be bounded, so the error keeps the status alone.
  */
 async function boundedText(
   response: Readonly<{ text?: () => Promise<string>; body?: unknown; headers?: { get?: (name: string) => string | null } }>,
@@ -74,5 +76,5 @@ async function boundedText(
     }
     return Buffer.concat(chunks).toString('utf8');
   }
-  return typeof response.text === 'function' ? response.text() : undefined;
+  return undefined;
 }

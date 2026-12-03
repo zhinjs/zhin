@@ -740,8 +740,8 @@ export class LarkClient extends SdkClient {
 
   /**
    * The bot's own open_id (`/bot/v3/info`), so an @ of someone else in a group is not taken as an @ of the
-   * bot. Looked up once and cached; a failed lookup is retried after {@link BOT_OPEN_ID_RETRY_MS} and the
-   * message falls back to the old rule (any personal @) meanwhile.
+   * bot. Looked up once and cached; a failed lookup is logged, retried after {@link BOT_OPEN_ID_RETRY_MS} and
+   * the message falls back to the old rule (any personal @) meanwhile.
    */
   #botOpenIdValue: string | undefined;
   #botOpenIdLookup: Promise<string | undefined> | undefined;
@@ -754,8 +754,16 @@ export class LarkClient extends SdkClient {
         const bot = data.bot as { open_id?: unknown } | undefined;
         if (typeof bot?.open_id === 'string' && bot.open_id) return (this.#botOpenIdValue = bot.open_id);
         this.#botOpenIdFailedAt = Date.now();
+        this.#logger.warn(formatCompact({ op: 'lark_bot_open_id_lookup_failed', reason: 'no_open_id' }));
         return undefined;
-      }, () => { this.#botOpenIdFailedAt = Date.now(); return undefined; })
+      }, (error: unknown) => {
+        this.#botOpenIdFailedAt = Date.now();
+        // Status, platform code or error name only: a missing bot permission or a timeout is visible.
+        this.#logger.warn(formatCompact({ op: 'lark_bot_open_id_lookup_failed',
+          ...(error instanceof LarkRequestError ? { httpStatus: error.status, platformCode: error.platformCode }
+            : { error: error instanceof Error ? error.name : 'unknown' }) }));
+        return undefined;
+      })
       .finally(() => { this.#botOpenIdLookup = undefined; });
     return this.#botOpenIdLookup;
   }

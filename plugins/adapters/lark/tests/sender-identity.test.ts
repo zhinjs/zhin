@@ -40,3 +40,22 @@ it('marks a group message as mentioning the bot only when the bot itself is @-ed
     expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/bot/v3/info'))).toHaveLength(1);
   } finally { await harness.stop(); await http.close(); }
 });
+
+// cubic #1451: a failed bot open_id lookup is logged (status / platform code only), not silently swallowed.
+it('logs a failed bot open_id lookup and falls back to the old any-@ rule', async () => {
+  const { getAdapterLogger } = await import('@zhin.js/logger');
+  const warn = vi.spyOn(getAdapterLogger('lark', 'lookup-fails'), 'warn');
+  const http = createHttpHost({ host: '127.0.0.1', port: 0 }), receive = vi.fn(async (_message: unknown) => undefined);
+  const fetch = vi.fn(async (url: string) => String(url).endsWith('/bot/v3/info')
+    ? { ok: false, status: 403, text: async () => '', json: async () => ({ code: 99991672, msg: 'no permission' }) }
+    : { ok: true, status: 200, text: async () => '', json: async () => ({ code: 0, tenant_access_token: 'synthetic-token', expire: 7200 }) });
+  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'lookup-fails', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall'] });
+  try {
+    await harness.start(); harness.open();
+    harness.endpoint.admit({ chat_id: 'actual-group', chat_type: 'group', message_type: 'text', content: '{"text":"hi"}', message_id: 'm1', mentions: [{ key: '@_user_1', id: { open_id: 'ou_someone' } }] });
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(1));
+    expect((receive.mock.calls[0]![0] as { mentioned?: boolean }).mentioned).toBe(true);
+    const line = warn.mock.calls.map(([text]) => String(text)).find(text => text.includes('lark_bot_open_id_lookup_failed'));
+    expect(line).toBe('lark_bot_open_id_lookup_failed | httpStatus: 403 | platformCode: 99991672');
+  } finally { warn.mockRestore(); await harness.stop(); await http.close(); }
+});

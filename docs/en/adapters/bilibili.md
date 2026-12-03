@@ -150,7 +150,7 @@ With `notifications: [reply, at]`, each poll also reads one page of `x/msgfeed/r
 
 ### Reviewing drafts
 
-The Console "Comment review" page is the easiest way; commands also work (only for a chat-role `owner` effective in the current conversation: a global `owner` can send them from any connected chat platform, while an adapter-, account- or conversation-level `owner` only within that scope):
+The Console "Comment review" page is the easiest way; commands also work (only for a chat-role `owner` effective in the current conversation: a global `owner` is granted to a person and can send them from any platform identity linked to that person (an identity not yet linked to that person needs a merge or its own grant), while an adapter-, account- or conversation-level `owner` only within that scope):
 
 | Command | What it does |
 |---|---|

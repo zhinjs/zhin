@@ -238,7 +238,9 @@ it('#1250 b114: a stored interaction answer survives a restart on the database s
   expect(context.blocks.map(block => block.message?.id)).toEqual(['later']);
 });
 
-it('#1250 b114: an older reader that does not know message.interaction_answered skips the row with its warning', async () => {
+// The published version before b114 does not validate rows at all (see the b114 changeset's compatibility
+// note); this covers the reader from b114 on, facing an event type newer than itself.
+it('#1250 b114: a reader that does not know an event type skips the row with its warning', async () => {
   const f = await fixture();
   const { isConversationEvent } = await import('@zhin.js/im-contract');
   const answered = { type: 'message.interaction_answered', eventId: 'answered:a', conversation: scene, timestamp: 1, message: { conversation: scene, id: 'a' } };
@@ -246,7 +248,7 @@ it('#1250 b114: an older reader that does not know message.interaction_answered 
   expect(isConversationEvent({ ...answered, message: { id: 'a' } })).toBe(false);
   await f.store.append(created('a'));
   await f.store.append(answered as ConversationEvent);
-  // Simulate an older binary: its reader rejects the unknown type like any damaged row.
+  // Simulate a type this reader does not know: it rejects the row like any damaged row.
   const reports: unknown[] = [];
   const older = new DatabaseConversationEventStore(f.events, f.host.models.get('conversation_event_cursors')!, { onInvalidRow: row => reports.push(row) });
   const original = JSON.parse;

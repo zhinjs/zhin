@@ -451,13 +451,19 @@ describe('resolveTurnMediaInjection — perception pre-pass', () => {
 
   // cubic #1447: requests the port lists only in its result count one by one.
   it('counts each request a port lists in its result when it does not report them as they happen', async () => {
-    const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
-    const perception = fakePerception(async () => ({ text: '图', provider: 'b', model: 'backup', cached: false, usage, calls: [
-      { provider: 'a', model: 'primary', status: 'failed' as const, usage, usageReported: true, durationMs: 1 },
-      { provider: 'b', model: 'backup', status: 'completed' as const, usage, usageReported: true, durationMs: 1 },
+    // As the perception service reports them: a failed request counts with an estimate (not reported), and
+    // the result's usage is the sum of every listed request.
+    const failed = { prompt_tokens: 3, completion_tokens: 0, total_tokens: 3 };
+    const completed = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
+    const total = { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 };
+    const perception = fakePerception(async () => ({ text: '图', provider: 'b', model: 'backup', cached: false, usage: total, calls: [
+      { provider: 'a', model: 'primary', status: 'failed' as const, usage: failed, usageReported: false, durationMs: 1 },
+      { provider: 'b', model: 'backup', status: 'completed' as const, usage: completed, usageReported: true, durationMs: 1 },
     ] }));
     const injection = await resolveMedia([pngTurn()], { providerInput: ['text'], perception });
-    expect(injection.perceptionCalls.map(call => [call.provider, call.status])).toEqual([['a', 'failed'], ['b', 'completed']]);
+    expect(injection.perceptionCalls.map(call => [call.provider, call.status, call.usageReported, call.usage]))
+      .toEqual([['a', 'failed', false, failed], ['b', 'completed', true, completed]]);
+    expect(injection.perceptionUsage).toEqual(expect.objectContaining(total));
   });
 
   it('notes after a perception description that the media needs no second look by another agent (#1250 vision-ask-after-perception)', async () => {

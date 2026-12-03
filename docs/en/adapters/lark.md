@@ -41,7 +41,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 Inbound: `endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })` (`conversation.id` is the chat_id)
 Outbound: `send({ conversation, payload })` -> `im/v1/messages` (`receive_id` is `conversation.id`)
 
-Inbound `mentioned`: compared with the bot itself. When `mentions[]` holds a personal mention (not `@_all`), the adapter compares `mentions[].id.open_id` with the bot open_id read from `bot/v3/info`, and sets `mentioned: true` only when the bot itself is mentioned; mentioning someone else in a group no longer counts. The open_id lookup is cached, times out after 5 seconds, and is not retried for 60 seconds after a failure; while no open_id is available, the old rule applies (any mention other than `@_all` counts).
+Inbound `mentioned`: compared with the bot itself. When `mentions[]` holds a personal mention (not `@_all`), the adapter compares `mentions[].id.open_id` with the bot open_id read from `bot/v3/info`, and sets `mentioned: true` only when the bot itself is mentioned; mentioning someone else in a group no longer counts. The open_id lookup is cached, times out after 5 seconds; a failed lookup logs a `lark_bot_open_id_lookup_failed` warning (HTTP status / platform error code only) and is not retried for 60 seconds; while no open_id is available, the old rule applies (any mention other than `@_all` counts).
 
 ## Prerequisites
 

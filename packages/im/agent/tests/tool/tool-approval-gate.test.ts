@@ -159,8 +159,9 @@ describe('tool-approval-gate', () => {
       port: { requestApproval }, signal: new AbortController().signal,
     });
     const question = (requestApproval.mock.calls[0] as unknown as [{ question: string }])[0].question;
-    expect(question).toContain('工作目录：');
-    expect(question).toContain('目标文件：');
+    // The masked values are still shown, so a formatter that drops them cannot pass.
+    expect(question.split('\n')).toContain('工作目录：`/srv/API_KEY=[redacted]`');
+    expect(question.split('\n')).toContain('目标文件：`https://u:[redacted]@example.com/x`');
     expect(question).not.toContain('cwd-secret-value');
     expect(question).not.toContain('path-secret-value');
   });

@@ -43,7 +43,7 @@ pnpm add @zhin.js/adapter-lark
 
 出站：`send({ conversation, payload })` → `im/v1/messages`
 
-入站 `mentioned`：按 bot 自身比对。消息的 `mentions[]` 里有个人 @（非 `@_all`）时，适配器用 `bot/v3/info` 拿到的 bot open_id 与 `mentions[].id.open_id` 比对，只有 @ 本机器人才记为 `mentioned: true`，群里 @ 别人不再算提及。open_id 查询结果会缓存，单次查询 5 秒超时，失败后 60 秒内不再重试；暂时拿不到 open_id 时退回旧规则（任一非 `@_all` 的 @ 都记为提及）。
+入站 `mentioned`：按 bot 自身比对。消息的 `mentions[]` 里有个人 @（非 `@_all`）时，适配器用 `bot/v3/info` 拿到的 bot open_id 与 `mentions[].id.open_id` 比对，只有 @ 本机器人才记为 `mentioned: true`，群里 @ 别人不再算提及。open_id 查询结果会缓存，单次查询 5 秒超时，失败时记一条 `lark_bot_open_id_lookup_failed` 警告（只含 HTTP 状态 / 平台错误码），60 秒内不再重试；暂时拿不到 open_id 时退回旧规则（任一非 `@_all` 的 @ 都记为提及）。
 
 ## 前置条件
 

@@ -141,19 +141,25 @@ it('shows errcode only when numeric and masks lowercase percent-encoded secrets'
   }
 });
 
-// cubic #1447: the adapter's injected transport also reaches the endpoint (startup gettoken and delivery).
+// cubic #1447: the adapter's injected transport also reaches the endpoint (startup gettoken and /robot/send delivery).
 it('hands the injected fetch to the endpoint, so startup does not fall back to the global fetch', async () => {
   const global = vi.fn(async () => new Response('{}', { status: 500 }));
   vi.stubGlobal('fetch', global);
-  const injected = vi.fn<DingTalkFetch>(async () => reply({ errcode: 0, errmsg: 'ok', access_token: 'issued', expires_in: 7200 }));
+  const injected = vi.fn<DingTalkFetch>(async url => new URL(String(url)).pathname.endsWith('/robot/send')
+    ? reply({ errcode: 0, msgId: 'out-1' })
+    : reply({ errcode: 0, errmsg: 'ok', access_token: 'issued', expires_in: 7200 }));
   const http = createHttpHost({ host: '127.0.0.1', port: 0 });
   const repository = new MemoryDesiredRepository(); repository.snapshot = undefined;
-  const h = await createAdapterHarness(defineAdapter({ capabilities: ['inbound'], createAdapter: context => new DingTalkAdapter(context, { fetch: injected }) }),
+  const h = await createAdapterHarness(defineAdapter({ capabilities: ['inbound', 'outbound'], createAdapter: context => new DingTalkAdapter(context, { fetch: injected }) }),
     { id: 'bot', appKey: 'ding-app-key', appSecret: SECRET, mode: 'webhook', webhookPath: '/dingtalk' },
     { name: 'dingtalk', repository, resources: new Map([[httpHostToken.id, http]]) });
   try {
     await h.start();
     expect(injected.mock.calls.some(([url]) => new URL(String(url)).pathname.endsWith('/gettoken'))).toBe(true);
+    // Delivery: a /robot/send request goes through the same injected transport.
+    h.open();
+    await expect(h.send({ conversation: { endpoint: { adapter: 'dingtalk', id: h.canonicalId }, kind: 'group', id: 'cid-1' }, payload: 'pong' })).resolves.toBe('out-1');
+    expect(injected.mock.calls.some(([url, init]) => new URL(String(url)).pathname.endsWith('/robot/send') && init?.method === 'POST')).toBe(true);
     expect(global).not.toHaveBeenCalled();
   } finally { await h.stop(); await http.close(); vi.unstubAllGlobals(); }
 });

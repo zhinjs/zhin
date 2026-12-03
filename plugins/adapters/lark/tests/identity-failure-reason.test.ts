@@ -38,7 +38,8 @@ describe('Lark failure reason bounds (cubic #1447)', () => {
     });
     expect(await larkHttpFailureReason(new Response(endless, { status: 500 }), [])).toBeUndefined();
     expect(cancelled).toBe(true);
-    expect(pulled * 16 * 1024).toBeLessThanOrEqual(MAX_FAILURE_BODY_BYTES + 3 * 16 * 1024);
+    // Only the chunk that crosses the limit is read past it.
+    expect(pulled * 16 * 1024).toBeLessThanOrEqual(MAX_FAILURE_BODY_BYTES + 16 * 1024);
     const declared = new Response('{}', { status: 500, headers: { 'content-length': String(MAX_FAILURE_BODY_BYTES + 1) } });
     expect(await larkHttpFailureReason(declared, [])).toBeUndefined();
   });
