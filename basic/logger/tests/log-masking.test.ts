@@ -372,7 +372,7 @@ describe('keyWords (linear case split, CodeQL polynomial-redos)', () => {
       'appSecret', 'ACCESS_TOKEN', 'x-api-key', 'APIKey', 'apiKEY', 'HTTPServerURL', 'a1B2c3', 'ABC',
       'Abc', 'aB', 'AbCDeF', 'token2FA', '__private', 'X', '9', '密钥', 'a.b', 'Key9Value', 'IDs',
     ]
-    const alphabet = 'AaBbZz09_-.'
+    const alphabet = ['A', 'a', 'B', 'b', 'Z', 'z', '0', '9', '_', '-', '.', 'É', 'é', 'K', 'ſ', '密', '１']
     let seed = 7
     for (let n = 0; n < 2000; n += 1) {
       let value = ''
@@ -386,7 +386,7 @@ describe('keyWords (linear case split, CodeQL polynomial-redos)', () => {
     for (const sample of samples) expect(keyWords(sample), sample).toEqual(legacy(sample))
   })
 
-  it('stays linear on a long upper-case run followed by a non-letter', () => {
+  it('handles a long upper-case run followed by a non-letter quickly', () => {
     const hostile = `${'A'.repeat(200_000)}!`
     const started = performance.now()
     expect(isSensitiveLogKey(hostile)).toBe(false)
