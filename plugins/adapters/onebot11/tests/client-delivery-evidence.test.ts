@@ -1,7 +1,18 @@
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import { ProtocolError } from 'imhelper';
-import { Onebot11Client, onebot11ClientOptions, callOnebot11Client, readOnebot11Response } from '../src/client.js';
+import { Onebot11Client, onebot11ClientOptions, onebot11SdkSelfId, callOnebot11Client, readOnebot11Response } from '../src/client.js';
 import { resolveOneBot11Config } from '../src/protocol.js';
+
+it('passes a numeric selfId to imhelper and keeps a numeric endpoint id', () => {
+  expect(onebot11SdkSelfId('synthetic')).toBe('0');
+  expect(onebot11SdkSelfId('0')).toBe('0');
+  expect(onebot11SdkSelfId('10001')).toBe('10001');
+  const execute = vi.fn(async () => ({ status: 'ok' as const, retcode: 0 }));
+  expect(() => new Onebot11Client(onebot11ClientOptions(
+    resolveOneBot11Config({ id: '10001', url: 'ws://offline.invalid' }),
+    execute,
+  ))).not.toThrow();
+});
 
 it.each(['not_sent', 'unknown'] as const)('retains %s evidence across the real SDK ProtocolError boundary', async disposition => {
   const failure = new EndpointDeliveryError('synthetic', 'synthetic failure', disposition);

@@ -70,12 +70,13 @@ export {
 
 export type {
   SatoriAdapterConfig as ImHelperSatoriAdapterConfig,
+  SatoriAdapterConfig as SatoriV1ClientConfig,
   SatoriActionUrlResolver,
   SatoriCall,
-  SatoriV1ClientConfig,
   SatoriV1Event,
-  SatoriV1Response,
 } from '@imhelper/satori-v1';
+/** 1.0.7 起这就是响应体 T 的别名，1.0.10 不再从 SDK 导出。 */
+export type SatoriV1Response<T = unknown> = T;
 export { ProtocolError } from '@imhelper/satori-v1';
 export type { ProtocolErrorKind, ProtocolErrorOptions } from 'imhelper';
 export { SatoriAdapter } from './adapter.js';
