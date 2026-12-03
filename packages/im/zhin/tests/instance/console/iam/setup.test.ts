@@ -183,6 +183,17 @@ describe('/auth and iam.* after setup', () => {
     expect((await host.rpc('iam.roles.delete', { id: roleId }, owner)).status).toBe(200);
     expect((await host.rpc('iam.users.delete', { id: vera }, owner)).status).toBe(200);
     expect((await host.rpc('iam.tokens.create', { name: 'rpc-issued' }, owner)).status).toBe(200);
+    // Every refusal is audited once as denied (reason session_required), never as an error; session writes are not denials.
+    type AuditEntry = { actor: string; action: string; outcome: string; detail?: Record<string, unknown> };
+    const entries = (await host.rpc('iam.audit.list', { limit: 200 }, owner)).body.data.entries as AuditEntry[];
+    const deniedToToken = entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'denied');
+    expect(deniedToToken.map(entry => entry.action).sort()).toEqual([
+      'auth.password', 'auth.tokens.create', 'auth.tokens.revoke',
+      ...writes.map(([type]) => `rpc:${type}`),
+    ].sort());
+    for (const entry of deniedToToken) expect(entry.detail, entry.action).toMatchObject({ reason: 'session_required' });
+    expect(entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'error')).toEqual([]);
+    expect(entries.filter(entry => entry.actor.startsWith('user:') && entry.outcome === 'denied')).toEqual([]);
   });
 
   it('denies a delegated plugin RPC that no plugin dispatcher answers and audits it', async () => {

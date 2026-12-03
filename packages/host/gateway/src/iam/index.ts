@@ -57,7 +57,7 @@ export {
   type LegacySourceSummary,
   type RevertLegacyImportResult,
 } from './legacy-import.js';
-export { dispatchIamRpc, isIamRpc } from './rpc.js';
+export { dispatchIamRpc, isIamRpc, type IamRpcReply } from './rpc.js';
 export { registerConsoleAuthRoutes } from './routes.js';
 export { LoginRateLimiter } from './rate-limit.js';
 export { createLocalConsoleAdmin, type LocalConsoleAdmin, type LocalConsoleAdminOptions, type LocalConsoleAdminResult } from './local-admin.js';

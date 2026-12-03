@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, type ConsoleAuditEntry, type WsConnection } from '@zhin.js/host-http';
 import {
   EMPTY_ROUTE_TABLE,
@@ -260,6 +260,37 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     expect(login.status).toBe(200);
     const changed = await context.call('POST', '/auth/password', { currentPassword: 'another-password-1', newPassword: 'third-password-12' }, login.body.data.token);
     expect(changed.status).toBe(200);
+
+    // Every refusal is audited as denied under the token's actor, so probing with a leaked token shows up.
+    type AuditEntry = { actor: string; action: string; outcome: string; detail?: Record<string, unknown> };
+    const reader = (await context.call('POST', '/auth/login', { username: 'owner', password: 'third-password-12' })).body.data.token as string;
+    const entries = (await context.rpc('iam.audit.list', { limit: 200 }, reader)).body.data.entries as AuditEntry[];
+    const deniedToToken = entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'denied');
+    const expectedActions = [
+      'auth.tokens.create', 'auth.tokens.revoke', 'auth.password',
+      ...writes.map(([type]) => `rpc:${type}`),
+    ];
+    expect(deniedToToken.map(entry => entry.action).sort()).toEqual([...expectedActions].sort());
+    for (const entry of deniedToToken) expect(entry.detail, entry.action).toMatchObject({ reason: 'session_required' });
+    // No refused write is logged as an error, and the session's own writes produce no denial.
+    expect(entries.filter(entry => entry.actor === `api-token:${tokenId}` && entry.outcome === 'error')).toEqual([]);
+    expect(entries.filter(entry => entry.actor.startsWith('user:') && entry.outcome === 'denied')).toEqual([]);
+  });
+
+  it('keeps the 403 session_required when the audit write of the refusal fails (#1250)', async () => {
+    const context = await gatewayOnly({ token: 'setup-token' });
+    const session = await signedInOwner(context, 'setup-token');
+    const apiToken = (await context.call('POST', '/auth/tokens', { name: 'automation' }, session)).body.data.token as string;
+    const audit = vi.spyOn(ConsoleIamService.prototype, 'audit').mockImplementation(() => { throw new Error('database is locked'); });
+    try {
+      expect(await context.call('POST', '/auth/tokens', { name: 'successor' }, apiToken)).toMatchObject({ status: 403, body: { code: 'session_required' } });
+      expect(await context.call('POST', '/auth/password', { currentPassword: PASSWORD, newPassword: 'another-password-1' }, apiToken)).toMatchObject({ status: 403, body: { code: 'session_required' } });
+      expect(await context.rpc('iam.users.create', { username: 'mallory', password: PASSWORD, bindings: [{ role: 'owner' }] }, apiToken))
+        .toMatchObject({ status: 403, body: { code: 'session_required' } });
+      expect(audit).toHaveBeenCalled();
+    } finally {
+      audit.mockRestore();
+    }
   });
 
   it('stops an iam.manage API token from minting itself a way back in through a new owner, or locking the owner out (#1250)', async () => {

@@ -1,12 +1,18 @@
 import { IAM_RPC, toConsoleIamPluginPermissions } from '@zhin.js/console-protocol';
 import type { ConsolePrincipal } from '@zhin.js/host-http';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
-import { IamError, refuseApiTokenIamWrite, type BindingInput, type ConsoleIamService } from './service.js';
+import { IAM_SESSION_REQUIRED_REASON, IamError, refuseApiTokenIamWrite, type BindingInput, type ConsoleIamService } from './service.js';
 
 export interface IamRpcReply {
   readonly status: number;
   readonly body: Record<string, unknown>;
   readonly headers?: Readonly<Record<string, string>>;
+  /**
+   * Set when an API token was refused an IAM write (403 `session_required`, #1250). The caller
+   * audits the refusal as `outcome: 'denied'` with this reason (instead of `error`), so probing
+   * with a leaked token shows up in the audit log.
+   */
+  readonly denial?: typeof IAM_SESSION_REQUIRED_REASON;
 }
 
 const IAM_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
@@ -39,7 +45,8 @@ export function isIamRpc(type: unknown): boolean {
 
 /**
  * `iam.*` Console RPC. The caller has already passed the permission gate
- * (`iam.view` / `iam.manage`); this only validates input and runs the operation.
+ * (`iam.view` / `iam.manage`); this only validates input and runs the operation. A write refused
+ * to an API token comes back with {@link IamRpcReply.denial} for the caller to audit as denied.
  */
 export async function dispatchIamRpc(
   message: Readonly<Record<string, unknown>>,
@@ -92,7 +99,11 @@ export async function dispatchIamRpc(
     }
   } catch (error) {
     if (error instanceof IamError) {
-      return { status: error.status, body: { success: false, code: error.code, error: error.message, requestId } };
+      return {
+        status: error.status,
+        body: { success: false, code: error.code, error: error.message, requestId },
+        ...(error.code === 'session_required' ? { denial: IAM_SESSION_REQUIRED_REASON } : {}),
+      };
     }
     if (isDatabaseBusyError(error)) {
       return { status: 503, body: { success: false, code: 'database_busy', error: '数据库正忙，请稍后重试', requestId }, headers: { 'retry-after': String(DATABASE_BUSY_RETRY_AFTER_SECONDS) } };

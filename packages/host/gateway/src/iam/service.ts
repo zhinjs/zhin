@@ -49,6 +49,32 @@ const STATUS: Readonly<Record<IamErrorCode, number>> = {
 /** Message of the `session_required` refusal (stable; Console and scripts may show it as is). */
 export const IAM_SESSION_REQUIRED_MESSAGE = 'API 令牌只能查看访问控制，不能管理用户、角色和绑定，也不能签发或吊销令牌、修改或重置密码：请使用登录会话（Console 登录）操作';
 
+/** Audit `detail.reason` of an IAM write refused to an API token. */
+export const IAM_SESSION_REQUIRED_REASON = 'session_required' as const;
+
+/**
+ * Records an IAM write refused to an API token (`outcome: 'denied'`, `detail.reason:
+ * 'session_required'`), so a leaked token probing IAM shows up in the audit log. Best effort: a
+ * missing / closed service or a failing audit sink never changes the 403 the caller returns.
+ */
+export function auditApiTokenIamWriteRefusal(
+  sink: { audit(entry: ConsoleAuditEntry): void } | undefined,
+  principal: ConsolePrincipal | undefined,
+  action: string,
+  ip?: string,
+): void {
+  if (principal?.kind !== 'api-token') return;
+  try {
+    sink?.audit({
+      actor: actorOf(principal),
+      action: action.slice(0, 256),
+      outcome: 'denied',
+      detail: { reason: IAM_SESSION_REQUIRED_REASON },
+      ...(ip ? { ip } : {}),
+    });
+  } catch { /* audit never breaks a request */ }
+}
+
 /**
  * Every IAM write (managing users, roles and bindings, issuing / revoking API tokens, changing or
  * resetting passwords) is for signed-in sessions only (#1250): a leaked API token must not mint
