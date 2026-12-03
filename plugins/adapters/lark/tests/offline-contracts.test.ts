@@ -2,7 +2,7 @@ import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { createHttpHost } from '@zhin.js/host-http/node';
-import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
+import { createEndpointHarness, createTestEndpointEventGateway, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { LarkEndpoint } from '../src/endpoint.js';
 import { resolveLarkConfig, type LarkMessage } from '../src/protocol.js';
 import type { LarkLongConnectionOptions } from '../src/long-connection.js';
@@ -147,6 +147,59 @@ describe('lark webhook offline contracts', () => {
     }
   });
 
+  it('does not acknowledge a startup message the queue cannot keep, and replays the platform event with the message', async () => {
+    const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(http);
+    const names: string[] = [];
+    const harness = await createEndpointHarness(() => new LarkEndpoint({
+      id: capabilityId(rootPluginId(), adapterFeature, 'lark-http-queue'),
+      http,
+      config: resolveLarkConfig({
+        id: 'lark-queue',
+        appId: 'cli_queue',
+        appSecret: 'secret-queue',
+        webhookPath: '/lark/queue',
+        verificationToken: 'token-queue',
+        apiBaseUrl: 'https://open.feishu.test/open-apis',
+      }),
+      fetch: jsonFetch('queue', calls),
+    }), {
+      name: 'lark-http-queue',
+      capabilities: ['inbound', 'outbound'],
+      operations: ['recall'],
+      gateway: createTestEndpointEventGateway({ async receive(event) { names.push(event.name); } }),
+    });
+    try {
+      await harness.start();
+      const epoch = harness.endpoint.inboundEpoch();
+      const { port } = await http.listen();
+      for (let index = 0; index < 100; index += 1) {
+        const body = JSON.stringify({
+          type: 'event_callback', token: 'token-queue', event: { message: message(`om-q-${index}`, `q-${index}`) },
+        });
+        const queued = await post(port, '/lark/queue', body, { token: 'token-queue' });
+        expect(queued.status).toBe(200);
+        await queued.text();
+      }
+      const overflow = await post(port, '/lark/queue', JSON.stringify({
+        type: 'event_callback', token: 'token-queue', event: { message: message('om-q-overflow', 'overflow') },
+      }), { token: 'token-queue' });
+      expect(overflow.status).toBe(503);
+      await overflow.text();
+      harness.open();
+      await vi.waitFor(() => {
+        expect(names.filter(name => name === 'message.receive')).toHaveLength(100);
+        expect(names.filter(name => name === 'platform.receive')).toHaveLength(100);
+      });
+      expect(names).not.toContain('overflow');
+      expect(harness.endpoint.offerInbound(message('om-stale', 'stale'), {}, 'event', epoch)).toBe('stale');
+      await new Promise(resolve => setImmediate(resolve));
+      expect(names.filter(name => name === 'message.receive')).toHaveLength(100);
+    } finally {
+      await harness.stop();
+    }
+  });
+
   it('isolates encrypted and plaintext apps on one host, and does not replay a message that arrived while closed', async () => {
     calls.length = 0;
     const http = createHttpHost({ host: '127.0.0.1', port: 0 });
@@ -171,6 +224,15 @@ describe('lark webhook offline contracts', () => {
       const wrongKey = await post(port, '/lark/cipher', cipherBody, { encryptKey: 'key-plain' });
       expect(wrongKey.status).toBe(403);
       await wrongKey.text();
+      const foreignBody = JSON.stringify({
+        encrypt: encrypt(JSON.stringify({
+          ...cipherEvent,
+          event: { ...cipherEvent.event, message: message('om-foreign', 'foreign-key') },
+        }), 'key-plain'),
+      });
+      const foreignKey = await post(port, '/lark/cipher', foreignBody, { encryptKey: 'key-cipher' });
+      expect(foreignKey.status).toBe(400);
+      await foreignKey.text();
       const plainOnCipher = await post(port, '/lark/cipher', JSON.stringify({
         type: 'event_callback', token: 'token-plain', event: { message: message('om-crossed', 'from-plain') },
       }), { token: 'token-plain' });
