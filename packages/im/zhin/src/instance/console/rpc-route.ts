@@ -25,7 +25,7 @@ import {
 import type { AgentConsolePort } from './agent-console.js';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import { dispatchPluginConsoleRpcRequest } from './plugin-console-rpc.js';
-import { dispatchIamRpc, isIamRpc } from '@zhin.js/gateway/iam';
+import { dispatchIamRpc, isIamRpc, type IamRpcReply } from '@zhin.js/gateway/iam';
 import { createFeatureRpcContext, dispatchFeatureConsoleRpc } from './console-feature-rpc.js';
 import { dispatchChatRolesConsoleRpc } from './chat-roles-rpc.js';
 import { dispatchChatRoleImportsConsoleRpc } from './chat-role-imports-rpc.js';
@@ -88,7 +88,7 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
     let principal: ConsolePrincipal | undefined;
     let message: Record<string, unknown> = {};
     let decision: ConsoleRpcDecision | undefined;
-    const audit = (outcome: 'ok' | 'denied' | 'error', body?: Record<string, unknown>, reason?: ConsoleDenialReason) => {
+    const audit = (outcome: 'ok' | 'denied' | 'error', body?: Record<string, unknown>, reason?: ConsoleDenialReason | IamRpcReply['denial']) => {
       if (!decision) return;
       if (outcome !== 'denied' && !(decision.allowed && decision.write)) return;
       // zhinjs/zhin#1250: an RPC the instance does not have is not a security refusal.
@@ -133,6 +133,11 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
       const access = http.tokenRegistry?.accessFor(principal) ?? unrestrictedConsoleAccess;
       if (isIamRpc(message.type)) {
         const result = await dispatchIamRpc(message, options.consoleIam?.(), principal);
+        // #1250: an IAM write refused to an API token is audited as a denial, not an error.
+        if (result.denial) {
+          audit('denied', result.body, result.denial);
+          return jsonResponse(result.status, result.body, noStore);
+        }
         return reply(result.status, result.body, noStore);
       }
       const authorizedPrincipal = principal;

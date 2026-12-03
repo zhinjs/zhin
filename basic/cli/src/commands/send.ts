@@ -1,5 +1,5 @@
 /**
- * send — 在 daemon 运行时向指定平台发送消息
+ * send — 向运行中的实例指定场景发送消息（经本项目网关）
  *
  * 调用运行中实例的 `POST {base}/message/send`（Host 经出站链投递）。
  * 默认 --scene private；适配器未指定时仅当实例只有一个适配器才自动选用。
@@ -50,7 +50,7 @@ export function resolveSendTarget(
 }
 
 export const sendCommand = new Command('send')
-  .description('向 daemon 运行中的机器人指定场景发送消息（需启用 HTTP 服务）')
+  .description('向运行中的实例指定场景发送消息（经本项目网关；网关未运行时用 zhin start 启动，或 --host 指定 Host）')
   .argument('<scene_id>', '场景 ID（私聊为用户 ID，群聊为群号等）')
   .argument('[content...]', '消息内容（可多词，用空格连接）；不传则从 stdin 读取一行')
   .option('-s, --scene <type>', '场景类型：private | group | channel', 'private')

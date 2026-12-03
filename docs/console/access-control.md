@@ -41,6 +41,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 - 上述操作和改动角色绑定都会让他在实例上打开的事件流与 WebSocket 随即断开（之后按新权限重新连接）；绑定变化对后续请求立即生效，因为每个请求都按当前绑定授权。
 - 系统里始终至少保留一个未禁用、拥有全局 `owner` 绑定的用户：删除、禁用或降级最后一个所有者会被拒绝。
 - 每个用户可以在「个人设置」里改自己的密码（`POST {base}/auth/password`）。
+- 上表除「查看列表」外的操作只接受登录会话：API 令牌缺少 `iam.manage` 时先被权限门拒绝（403 `forbidden`），持有 `iam.manage` 时返回 403 `session_required`（见 [API 令牌](#api-tokens)）。
 
 ### 角色绑定与作用域 {#scopes}
 
@@ -68,7 +69,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 | 操作 | RPC | 权限 |
 | --- | --- | --- |
 | 查看角色与插件权限目录 | `iam.roles.list` | `iam.view` |
-| 新建 / 修改 / 删除自定义角色 | `iam.roles.create` / `iam.roles.update` / `iam.roles.delete` | `iam.manage` |
+| 新建 / 修改 / 删除自定义角色 | `iam.roles.create` / `iam.roles.update` / `iam.roles.delete` | `iam.manage`（仅登录会话） |
 
 ### 权限目录 {#permissions}
 
@@ -114,6 +115,7 @@ Console 的账号存在网关自己的 `.zhin/gateway.db` 里，不在项目数�
 
 - 明文**只在签发时显示一次**，库里只存 SHA-256。
 - 令牌的权限不超过签发用户：列出的插件权限只有用户自己（按名或按级别）持有时才生效；用户被禁用、删除时令牌一起失效；也可以单独吊销。
+- **API 令牌对 IAM 只能读，不能做任何 IAM 写操作。** 这只限 IAM：`iam.manage` 同时允许的聊天角色写操作（`chat-roles.*` / `chat-principals.*`）以及其他插件写权限不在此列，令牌持有相应权限时照常可用。用 API 令牌调用时只有只读查询（`iam.users.list`、`iam.roles.list`、`iam.tokens.list`、`iam.audit.list`、`GET {base}/auth/tokens`）照常应答；管理用户（`iam.users.create` / `update` / `disable` / `delete` / `reset-password`）、角色（`iam.roles.create` / `update` / `delete`）和绑定（`iam.bindings.set`），签发与吊销令牌（`iam.tokens.create`、`iam.tokens.revoke`、`POST {base}/auth/tokens`、`POST {base}/auth/tokens/revoke`）以及修改密码（`POST {base}/auth/password`）一律返回 403 `session_required`，即便令牌持有 `iam.manage`。这些操作请在 Console 登录后完成；本机运维用 `zhin console …`（经本地控制套接字，以本地所有者执行）。泄露的令牌因此不能给自己续命、签发新令牌、改掉密码，也不能新建一个自己知道密码的所有者再登录、或停用真正的所有者。以后新增的 `iam.*` RPC 默认同样只接受登录会话。
 - 命令行工具读 `ZHIN_CONSOLE_TOKEN`：`ZHIN_CONSOLE_TOKEN=<令牌> zhin doctor --live https://bot.example.com/api --json`。
 - MCP / A2A 客户端把令牌作为 `Authorization: Bearer` 发送；签发账号必须**全局**持有 `mcp.access` / `a2a.access`（只在某个作用域内持有不算）。也可以改用协议自己的 `mcp.token` / `a2a.token`，见[配置 · mcp / a2a](../configuration/index.md#mcp-a2a)。初始化令牌在首个所有者创建后失效，不能用于 MCP / A2A。
 
