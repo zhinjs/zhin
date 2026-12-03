@@ -33,6 +33,6 @@ export async function slackFixture(options: SlackEndpointOptions, api: () => obj
   return { ...fixture,
     get management() { return fixture.index.management(fixture.canonicalId)!; },
     get control() { return fixture.index.control(fixture.canonicalId, 'recall')!; },
-    get transportState() { return fixture.index.connection('slack', fixture.canonicalId)?.transportState; },
+    get transportState() { return fixture.index.connection(name, fixture.canonicalId)?.transportState; },
   };
 }

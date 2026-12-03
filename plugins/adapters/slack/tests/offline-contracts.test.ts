@@ -96,6 +96,7 @@ describe('slack HTTP offline contracts', () => {
       await left.harness.start();
       const { port } = await http.listen();
       expect(left.harness.index.describe()[0]).toMatchObject({ admitted: false, transportState: 'open' });
+      expect(left.harness.transportState).toBe('open');
       const early = await post(port, '/slack/candidate', eventBody('too-early', '1700000000.000010'), 'secret-candidate');
       expect(early.status).toBe(200);
       await early.text();
@@ -265,6 +266,7 @@ describe('slack Socket Mode offline contracts', () => {
     try {
       await Promise.all([kept.harness.start(), dropped.harness.start()]);
       expect(kept.harness.index.describe()[0]).toMatchObject({ admitted: false, transportState: 'open' });
+      expect(kept.harness.transportState).toBe('open');
       await kept.transport.emit('slack_event', callback('buffered', '1700000000.000301'));
       await vi.waitFor(() => expect(kept.transport.acks[0]).toHaveBeenCalled());
       expect(kept.received).toEqual([]);
