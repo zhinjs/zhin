@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/bilibili/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/bilibili/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=9b7c76cb82e9f0ba -->
+<!-- sync-adapter-docs:sha256=bfe0a4041a65e980 -->
 
 # @zhin.js/adapter-bilibili
 
@@ -119,7 +119,7 @@ bilibili:
 | `bilibili:review` | 发送 / 改写 / 丢弃草稿 |
 | `bilibili:login` | 扫码登录 / 退出登录 |
 
-审批命令只认聊天角色 `owner`：在你平时和机器人聊天的那个适配器（QQ / Telegram 等）上，于 Console 对象页的「角色」页签或用 `角色 授予` 给自己授予 `owner`（见[聊天角色](https://zhin.js.org/concepts/chat-roles)）；要在 B 站评论区里用命令，你的 B 站身份也要有 `owner`。没有 owner 时谁都不能用命令发送。适配器配置里不要写已删除的 `master`：迁移完成后再写不会授予角色，实例会删掉该字段，并在 Console「需要你处理」里等你确认（见[升级到聊天角色](https://zhin.js.org/migrations/chat-roles)）。
+审批命令只认聊天角色 `owner`：在你平时和机器人聊天的那个适配器（QQ / Telegram 等）上，于 Console 对象页的「角色」页签或用 `角色 授予` 给自己授予 `owner`（Console 需要 `iam.manage`；聊天里需由更高层 owner 授予；首次部署先按[第一位全局 owner](https://zhin.js.org/migrations/chat-roles#first-owner)认领，见[聊天角色](https://zhin.js.org/concepts/chat-roles)）；要在 B 站评论区里用命令，你的 B 站身份也要有 `owner`。没有 owner 时谁都不能用命令发送。适配器配置里不要写已删除的 `master`：迁移完成后再写不会授予角色，实例会删掉该字段，并在 Console「需要你处理」里等你确认（见[升级到聊天角色](https://zhin.js.org/migrations/chat-roles)）。
 
 ## 会话与消息
 
