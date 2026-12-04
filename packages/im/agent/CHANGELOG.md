@@ -1,5 +1,107 @@
 # @zhin.js/agent
 
+## 1.11.1
+
+### Patch Changes
+
+- ba53bef: **审批卡片**：harness 没写的文字按纯文本显示，不再当 Markdown 解析（#1250）。
+
+  - 审批卡片（来源确认、普通审批与危险工具确认）按 Markdown 发送。MCP 工具首行标签之后的上游描述，以及命令、工作目录、目标文件、本次参数和普通审批里策略给出的原因，现在各放进一段单反引号的行内代码：其中的链接、图片（可当追踪像素）、内联 HTML、强调、标题、引用、表格等写法都不生效。
+  - 这些文字里的反引号显示成全角的 `｀`，换行变成空格（命令和原因按行各放一段），所以不闭合的反引号不会再和「规则」一行的反引号配对；不支持行内代码的平台上，`](`、`![` 和标签名前的小于号之间插入一个看不见的连接符，链接、图片和 HTML 照样不生效。
+  - 「来源链」「规则」「来源」几行和「调用 MCP 服务 X 的工具 Y」里的工具名、服务名也写成行内代码，名字里的 `_` 不会再被 Telegram 等平台跨名字配成斜体。
+  - 卡片每个字段的行尾带 Markdown 硬换行，在 CommonMark 平台上不会和下一行并成同一段落。
+  - 不渲染 Markdown 的平台按纯文本降级，反引号会去掉，看到的仍是原文，不会多出反斜杠。第一方与插件工具的首行不变。
+
+- cc906ef: **提问卡与背景消息**：被拆成几条发出的提问卡不再漏进下一回合的背景，确认卡写明是哪几条背景消息（#1250 `interaction-answer-counts-as-background`）。
+
+  - 核心读取会话背景时，本来就会去掉 `UserInteraction` 提问卡和被它收下的答复（`interaction_answered` / `interaction_consumed`）；但平台把一张卡拆成几条消息发出时（例如正文和按钮分开），只有第一条被去掉，其余几条以「机器人自己的消息」出现在下一回合并计入来源。现在每一条都去掉。
+  - 只去掉被提问真正收下的消息：别人点了只问某人的卡、没有待回答提问时发的「允许一次」、退出提问的消息仍进背景、仍计来源。
+  - 来源确认卡的背景消息一项按发送者和时间列出前 3 条计入的消息（「机器人自己发的消息」「本回合发起人自己的消息」或发送者的名字与 id），更多的写「等 N 条」；不显示消息内容，发送者名字与 id 按行内代码原样显示并截断。会话背景块新增仅供展示的 `timestamp`、`actor`、`ownMessage` 字段，不进模型输入、不参与判断。
+  - 读过外部内容的回合写的回复（例如调用过 `schedule_add` 的回合）下一回合仍计来源，行为不变。
+
+- 3cf69de: 「先建定时任务、紧接着改时间」不再多弹一次来源确认（#1250 第 107 批，经仓库所有者批准）：Host 自带的 `schedule_add` 和 `schedule_update` 一样带上 `trusted_output` / `untrusted_failure` 标签。它的成功结果只有新任务的 id、带框架格式化时间的固定提示和固定警告，不回显提示词或标签，因此不再算外部内容；调用失败时错误文字仍算外部内容。插件提供的同名工具仍按各自的声明判断。
+- 1641406: **识图与委派媒体（审查跟进）**：委派只在明确要求时附带原始媒体，识图每次请求单独计数（#1250）。
+
+  - `ask` / `delegate` 新增可选参数 `attach_media`（默认 `false`）：只有委派方明确要求时，用户本回合的原始图片 / 视频 / 文件才随请求交给对方 Agent。每个 Agent 每个根回合最多收一次，每个根回合合计最多 8 项、20 MiB，不再占用根回合的 `inspect_image` 识图额度；同一项在本根回合的多次委派之间只下载 / 读盘一次，已知大小放不下的项不先下载，没交出去的项不留缓存；语音不交，入口 Agent 不收。子回合失败或被取消（包括在读取媒体时被取消，此时不再等读取完成）时附带作废、名额退回，同一 Agent 重试仍能拿到。请求了却没附上（对方模型不收该类型、已附带过、超出上限、读不到、对方是入口 Agent）时，`ask` / `delegate` 的工具结果注明 `[Media not attached to …: 原因]`。有识图描述的协作回合，框架说明会提示可以用这个开关。`@zhin.js/harness` 的 `ask` / `delegate` 邮件体与 `SendRequest` 相应多出 `attachMedia`。
+  - 识图预处理按请求逐次上报：备用链上每个候选的每次请求各记一次调用（provider 为服务 id、模型、结束原因 `stop` / `error` / `aborted`、用量），失败、取消时正在进行的请求也记。失败、取消或供应商没回报用量时，配额按估算扣，trace / `[ai.usage]` / `agent_usage_calls` 把这次的 token 标为未上报（`?` / `NULL`），不再当成供应商数字；识图成功但没有用量时也算一次调用。回合在识图进行中被取消时，已发出的请求按上报用量（没有上报的按估算）扣配额（只扣一次）。`inspect_image` 对本机图片的识图同样逐次计数（取消时已发出的请求也记）。识图描述的 `provider`（trace `media[].provenance`）与该请求在 `model_calls` 里的服务 id 一致。`zhin trace` 把没有上报用量的调用的输入 / 输出显示为 `?`，合计注明「含估算」。`MediaPerceptionPort.describe()` 多一个可选的逐次回调参数，`MediaPerceptionFailedError` 的 `provider` / `model` 换成 `calls`；包根新增导出 `MediaPerceptionCall` 类型与 `MediaPerceptionFailedError`。
+  - 拒绝原因更准：本机路径超过上限（即使没声明大小）记 `too_large`，类型不符记 `mime_mismatch`，出站 path 同样区分；平台引用缺引用键 / 解析器或解析失败走统一的 `inbound_media_rejected`（`unmaterialized_platform_reference`）；解析器判定失败时，占位与回合结局保留解析器的具体码。委派附带媒体被拒时，日志同样带根回合的 `scene` 与消息 id。
+  - trace 里的识图描述与识图服务 / 模型去掉终端控制字符，`zhin trace` 输出不会被描述里的 ANSI / OSC 序列操控。
+  - 用量存储改在回合的错误处理内读取：租约失效时照常结束并保存 trace。
+
+- 53ff3ec: **识图与用量**：识图结果和调用完整可查，结构化用量真正写进数据库，入站媒体被拒说清原因（#1250）。
+
+  - 结构化用量表 `agent_usage_turns` / `agent_usage_calls` 之前从来没有写入：用量存储是 Root 私有资源，而 Agent 运行时从 generation 快照的资源表里取它，快照不含 Root 私有绑定，所以一直取不到、静默跳过。现在经 Root 资源解析读取；实例确实没有结构化用量存储（非 SQLite / MySQL / PostgreSQL）时，首个回合打一次 `[ai.usage] usage_store | status: unavailable` 警告。
+  - 识图预处理（`ai.multimodal.perception`）每次发到识图服务的请求都记为本回合的一次模型调用：进 trace 的 `model_calls`（标「识图」）、`[ai.usage]` 汇总与 `agent_usage_calls`，写实际作答的服务与模型；失败的请求按保守估算计入，缓存命中不算调用。
+  - trace 不再把 `media_resolution` 截成 120 个字符：新增 `media` 字段，逐项记录结局、原因码、识图服务 / 模型、是否缓存命中和注入的描述（最多 4000 字符，更长时标出已截断与原长度）；`zhin trace` 单列「入站媒体」。
+  - 已有识图描述时，能协作的回合在描述后附一句框架说明，不要只为了「再看一眼」去问别的 Agent；确实需要其他 Agent 亲眼看时，可在 `ask` / `delegate` 里写 `attach_media: true` 把用户的原始媒体一起交过去（见同批的审查跟进条目）。
+  - 入站 URL、base64 与平台引用媒体读不到时不再统一记 `media_validation_failed`：原因码为 `too_large`、`mime_mismatch`、`invalid_data`、`scheme_unsupported`、`host_not_allowed`、`fetch_failed`、`file_unreadable`、`unmaterialized_platform_reference`；`inbound_media_rejected` 日志带 `scene`、消息 id、`scheme`，URL 另带 `host`（不记路径、查询串和内联数据）。新增逐项结果的 `normalizeMediaRefs()`，`normalizeMediaRefsToPayloads()` 行为不变。
+
+- 0d3f57b: **发送链与项目文件**：自改代码试运行拦下更多绕过发送链的写法；控制台文件管理可以打开 `BOT.md`（#1250）。
+
+  - 自改代码试运行（`self_change` 的静态检查）以前只拦 `bot.$sendMessage(`，这个接口早已不存在。现在与 `check:harness-paths` 共用同一组规则：直调任何 `$sendMessage()`、`endpoint` / `lease` / `$client` / `bot` 上的发送方法（`send`、`sendMessage`、`sendGroupMsg`、`sendPhoto`、`postMessage` 等），`client` / `transport` / `sdk` 上的 IM 专用发送方法（`sendMessage`、`sendGroupMsg`、`sendPhoto`、`postMessage` 等），或 `adapterIndex.send` / `sendTarget`，都会判为 `forbidden_import` 失败；`endpoint!.send(`、`(endpoint as T).send(`、`endpoint?.send?.(`、`endpoint['send'](` 和跨行的链式调用同样算。`sendLike`、`sendPoke` 这类不发消息的平台动作，以及 `client.send(new PutObjectCommand())`、`transport.send(frame)` 这类 AWS SDK / WebSocket / MCP 调用不受影响。请改用 `message.$reply()` / `$sendTo()` 或出站端口 `outboundMessageToken`。
+  - 试运行的去注释改为识别字符串、模板字面量和正则的线性扫描：以前 `const u = 'a//'; await endpoint.send(req);` 或 `"/*" … "*/"` 会把后面的代码当注释藏掉，草稿因此判为通过。规则现在对去注释后的文本和原文各跑一遍，任一命中即失败，所以注释里写出禁止写法的草稿也会试跑失败。
+  - 试运行对已删除的 `zhin.js/node` 入口与 harness 脚本用同一个正则：反引号写法、子路径（`zhin.js/node/x`）、`require.resolve()` 和 `import.meta.resolve()` 都会被拦下。
+  - 项目文件白名单加入根目录的 `BOT.md`：项目有非空 `BOT.md` 时它取代 `AGENTS.md` 作为机器人的指令文件，以前却无法在控制台文件管理里打开和编辑。`data/BOT.md` 等子目录里的同名文件仍不开放。
+
+- 4bd27d8: **失败原因不再丢失**（#1250 b111）。
+
+  - 定时任务：失败通知本身发不出去时（发送抛错，或平台拒收），记一条 warn 日志 `schedule_failure_notice_undelivered`（任务 id、脱敏后的目标 `im:平台/账号/类型:前两位***`、先脱敏再截断的原因），并在该次运行的 `lastError` 末尾标注「；失败通知未送达（原因）」（有待执行的自动重试说明时放在它之前）。平台可能已收到但未确认（`deliveryUnknown`）时写「失败通知送达未确认」（日志 `schedule_failure_notice_unconfirmed`）；出站中间件有意压下（`suppressed`）的通知不算失败，只记 info 日志、不加备注。运行本身没有错误文本（未完成的运行）时，`lastError` 只写这条备注，不再写成 `unknown error`。一次性任务运行后已被删除时，没有地方可标注，只留日志。以前两处都是 `.catch(() => {})`，什么都不留。
+  - `schedule_add` / `schedule_update`：`delay_minutes` 是大于 0 的有限分钟数，可以是小数（`0.5` 即 30 秒），最少 1 秒、最多 525600（365 天），换算成毫秒时取整；`at_ms` 必须是 365 天以内的未来时间；`budget_timeout_ms` 不能超过 Node 定时器上限（约 24.8 天）。不合规时工具返回明确错误，新建时不保存、修改时不改动（文案分别是「任务未保存」「任务未修改」）。`schedule_add` 同时给 `cron` 和非 0 的 `delay_minutes` 时报错（与 `schedule_update` 一致），不再悄悄把周期任务建成一次性任务；`delay_minutes` 为 0 或不传时仍按 cron 建任务。以前：`schedule_add` 只认数字型的正 delay（小数照常接受），负数与字符串的 delay 被忽略（有 cron 时按 cron 建任务，没有时报「请提供 6 段 cron 表达式」），数字型的正 delay 和 cron 同时给时建成一次性任务；`schedule_update` 接受任意正数（含小数和数字字符串）；两处都没有上限，过大的值会先保存任务、之后才抛 RangeError，可能留下重复任务。
+  - 企业微信、GitHub、飞书、OneBot 11 / 12 的身份核验错误带上平台的错误码与消息，屏蔽账号的 secret、token、access token、私钥与 JWT，且一律先屏蔽再截断（横跨截断边界的密钥不会留下半截）。飞书非 2xx 响应会读取响应体里的 `code` / `msg`（脱敏后）附进错误（`Lark HTTP 400: <msg> (code <code>)`），读不出时仍只有状态码。GitHub 的 `token <值>` 规则只在值里含数字时屏蔽，`token expiration` 这类普通文本不再被误伤。企业微信获取 access token 失败的文案改为 `Failed to get access token (errcode N): <msg>` / `(HTTP N)`。
+  - 保存账号时身份核验失败，适配器层记一条 warn 日志（脱敏原因）；Console 的回复仍是固定文案。屏蔽集合除了经 secretRefs 解析出的密钥，还包括新旧两份配置里探针字段的值与所有长度 ≥ 8 的字符串（Console 新填的密钥以明文写在配置里）；文本规则改用与内核相同的 `redactSecretText`（覆盖 `token=…`、`{"secret":"…"}`、`access_token=…`、`Authorization: token …` 等）。
+  - `redactSecretText` 的文本规则下沉到 `@zhin.js/logger`（新导出 `redactSecretText`），`@zhin.js/kernel` 原样转出，供不能依赖内核的提供方层包使用；新增 PEM 规则：`-----BEGIN … ----- … -----END …-----` 整块屏蔽（单行或多行），缺 END 的私钥块屏蔽到文本末尾。
+
+- 1c7014e: **周期任务间隔上限、`zhin packages list` 的框架包、确认卡遗留问题**（#1250 b113）。
+
+  - 周期任务（`every`）的间隔最多 365 天，与一次性任务的上限相同，在保存前拒绝：Console / `POST /api/assistant/jobs`（含 `jobs/update`）返回 400 `invalid_argument`「执行间隔（schedule.everyMs）最多 365 天」；`zhin schedule add/update --every` 在本地报错「执行间隔（--every）最多 365 天（与实例的上限相同）」、不发请求（`0s` 这类不足 1 秒的间隔也在本地拒绝）；`TimerScheduler.addJob` / `updateJob` 以 `schedule_invalid` 拒绝「执行间隔（everyMs）最多 365 天」，任务不保存、原有计划不变；Profile 的 `routines.heartbeat.everyMs` 超出（或不是数字）时启动日志给出警告「配置超限，已停用 heartbeat」且不同步该任务，以前同步过的 heartbeat 任务被停用并记录原因，不再按旧间隔继续运行；`validateAssistantProfile` 报告的就是 `scheduleEveryMsError` 的原文（超限或不是数字）。`scheduleEveryMsError` 只是共用的 365 天上限（另拒绝非数字），正数、整数由各调用方检查，文案与实现一致。内核 `ScheduleEngine.register('every', …)` 遇到会让下次运行时间超出 `Date` 范围（8.64e15）的 `everyMs`（含 `Infinity`）时抛出 `RangeError`、不登记该任务。以前过大的间隔会先保存，之后下次运行时间变成 Invalid Date。
+  - `zhin packages list` 把 `@zhin.js/core` 与 `zhin.js` 一起归入「Zhin 框架与功能包」，不再算作插件：两者虽然声明 `zhin.type: "plugin"`，运行时把它们当作平台本身（特性载体与安装门面），Console 也从不把它们列为插件。网关 `gateway.packages.list` 的 `kind` 保持按 `zhin.type` 报告（契约取值仍为 `plugin | feature | library`）。
+  - 旧的工具审批路径（`requiresApproval` 走 `runToolApprovalGate`）的确认卡把工具名与参数原样拼进 Markdown；现在两者都按其他审批卡的方式以行内代码原样显示（`markdownLiteral`），命令、工作目录、目标文件与「本次参数」里的密钥都打码，链接、图片、标题、HTML 与 `<@…>` 提及都不会生效。显示规则与主审批卡一致：有命令 / 工作目录 / 目标文件时各占一行；`human` 策略或参数里既没有命令也没有路径时显示打码后的完整参数（以前只有 `human` 才显示参数，其他策略下等于盲批）。
+  - 审批卡参数打码（`redactApprovalDisplay`）对嵌套超过 8 层的对象 / 数组显示 `[max depth]`（独立的上限，与 `redactDecisionPayload` 的 5 层不同，只是用同一个占位文字）；以前原样返回，深层的密钥会明文显示。
+  - 交互卡片（确认 / 选择 / 审批）判断「选项列表已在正文里、不显示按钮」时不再在描述文字里搜「1. 选项名」：模型写的编号列表或审批问题里引用的参数与选项同名时，按钮曾被误删。现在只有 `projectUserInteraction` 真的把编号选项列表放进正文时（选项带说明）才省略按钮（`UserInteractionView.optionsInDescription`）。
+  - Slack：超过一条消息块数上限的长卡片，按钮全部放在最后一条、与正文末尾同一条消息，后续各条留在卡片原来的会话里（以前会自动建成第一条消息的话题，按钮进入话题后点击到达的是另一个会话，等待中的确认收不到回答）；每条都带自己的通知文字，不再是空白。编辑长卡片时截掉正文、在截断处加「[内容过长，已截断]」并保留按钮（以前超出部分连同按钮一起丢弃）；编辑只修改多条中的第一条。按钮行较多（如 25 行以上）且正文较长时，最后一条不再超出 48 块上限：最后一条只放能和按钮一起装下的正文；按钮行多到放不下正文时按原顺序拆分。不需要拆分时块顺序保持不变（以前按钮会被挪到末尾）。详见 `docs/adapters/slack.md`「长消息与卡片拆分」。
+
+- dc9c02c: fix(sandbox,cli,permission): 第二个 Sandbox 账号不再重复回复，`/sandbox` 始终有账号接管；migrate 提示用最新 CLI 并清理旧版多写的内容；只有 Sandbox 时的 owner 提示（#1250 b116）
+
+  - adapter-sandbox：多个账号共用一个 HTTP Host 时，`/sandbox` 路径认领表按插件拿到的 HttpHost 对象去重，而 `context.use(httpHostToken)` 每次都返回一个新的 admission 绑定外壳，两个账号都挂到了 `/sandbox`，每条消息（含 `/restart`）被处理两次。认领表改以同一 Host 共享的 token registry 为键（放在 `globalThis`，热重载后仍是同一张表），按 owner（endpoint canonical id + 账号）区分：同一 owner 跨 generation 交接时共享路径，不同插件实例里的同名账号退到 `-2`、`-3`。每个账号都挂自己的 `/sandbox/<id>`；`/sandbox` 由最早启动、仍在运行的账号挂上，它停用、删除或改名时交给仍在运行的下一个账号（按启动顺序）补挂，只要 Host 上还有 Sandbox 账号，`/sandbox` 就能连上且只由一个账号处理。`ready` 帧新增 `endpoints`（`id`、`path`、`default`），Console 会话页有多个账号时显示账号选择（按路径区分），切换后连到所选账号的路径：选择按 Host（apiBase）记在本浏览器；断线不清除选择，连续 3 次在 `ready` 前断开后先连 `/sandbox` 看 `endpoints`，确认账号不在列表里才回到 `/sandbox`。页面只连 `/sandbox` 或 `/sandbox/<段>`，段内只允许 `[A-Za-z0-9._~-]` 与合法 `%XX`，拒绝 `.`、`..`、`%2e` 与反斜杠，构造的 URL 路径必须与原路径一致。
+  - cli：`zhin migrate` 在改动前比较正在运行的 CLI 与 registry 上最新的 `@zhin.js/cli`；落后时 `--dry-run` 和正式执行都只打印醒目的黄色提示，首选 `npx @zhin.js/cli@latest migrate`（或 `pnpm dlx`），并说明启用 `minimumReleaseAge` 时刚发布的版本可能装不上，然后继续执行（不中断，不影响锁定的精确版本、发布冷却和 CI）。migrate 还清理 1.9.x 多写的内容并在 dry-run 中列出：值与旧 CLI 写入完全一致的 `scripts.daemon`（改过的保留，删除时提示改用 `pnpm start` 或 `zhin start --mode production --no-watch`），以及 pnpm 发布冷却不生效的项目里 zhin 包的 `name@版本` `minimumReleaseAgeExclude` 条目（其他条目保留）。
+  - permission / core / agent / zhin.js：只装了模拟适配器（按能力画像 `runtime.sandbox` 判断，新增 `isSimulationOnlyAdapterIndex`，chat owner 认领的 `simulationOnly` 也改用它）时，`/restart`、`config`、`owner@global` 指令与按钮、`/approve` 的拒绝提示改为引导在 Sandbox 打开「以我的聊天身份发言」再授予全局 owner，不再提「绑定 / 认领 <码>」（`describeGlobalOwnerRequired` / `PermitDenialOptions` 新增可选 `simulationOnly`）。
+
+- b499d3c: #1447 审查意见修复（#1250 第 121 批）：
+
+  - 钉钉：端点关闭时收到的 webhook 回调答 503（让钉钉重投），不再答 200 吞掉；适配器注入的 fetch 也交给端点（启动与发送用同一个传输）；去重表满时淘汰最早完成的条目，而不是最早插入的。
+  - GitHub：失败原因在屏蔽本客户端凭据之后，再按仓库统一的密文规则打码（`Authorization: token …`、`token=…`）。
+  - 飞书：非 2xx 错误体最多读 64 KiB，超出即取消读取（没有可读流、只能整体读取的响应不读错误体，只报状态码）；失败原因里的 `code` 只接受数字；群里 @ 别人不再当作 @ 机器人（按机器人的 open_id 比对，查不到时退回旧规则）。
+  - B 站 / 掘金：草稿审批的说明与错误文案改为聊天角色 `owner`（`master` 已删除）。
+  - Agent：协作结果作为新消息到达时（`delegate` 不等待或等待超时）也带上媒体未附带的原因；混合批次里只有请求了 `attach_media` 的 mail 收到原因；取到部分媒体后被取消时退回名额；审批卡的工作目录与目标文件按命令同样打码；入站媒体读取先校验打开的文件再看大小，符号链接替换（ELOOP）报 `path_not_allowed`；感知端口只在结果里列出请求时逐个计数；`schedule_add` 的 `delay_minutes` 说明写明与 cron 同时给 0 视为未给。
+  - Core：`listPendingInteractions` / `readPendingInteraction` 按当前快照判断，插件重载后不再列出入站已不接受的旧提问。
+  - 网关：改密码路由先检查仅会话可用再读请求体；`gateway.packages.plan` 对未声明的裸包名更新与实际更新给出同样的拒绝。
+  - Console UI：`AlertDescription` 继承提示的状态色；`ErrorAlert` 图标与文字同一行；`EmptyState` 图标恢复 1.5px 描边（D28）；`Skeleton` 不能被调用方改回可读；菜单内容的 ref 变化后跟随新 ref；stylelint 一级令牌判断只认生成的令牌。
+  - CLI：从无 pnpm workspace 项目的本地插件目录运行时，项目根回到带 `zhin.config.*` 的上级目录；`zhin migrate` 删除 `daemon` 脚本时按项目的包管理器提示 `npm start` / `pnpm start`。
+
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [1641406]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/harness@1.1.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/kernel@1.7.1
+  - @zhin.js/permission@1.3.2
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/database@1.2.4
+  - @zhin.js/ai@1.9.2
+
 ## 1.11.0
 
 ### Minor Changes

@@ -1,5 +1,14 @@
 # @zhin.js/plugin-short-url
 
+## 1.1.28
+
+### Patch Changes
+
+- Updated dependencies [24de3f2]
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/page@1.3.1
+
 ## 1.1.27
 
 ### Patch Changes

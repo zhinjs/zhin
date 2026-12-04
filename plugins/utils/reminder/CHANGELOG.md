@@ -1,5 +1,18 @@
 # @zhin.js/plugin-reminder
 
+## 1.0.25
+
+### Patch Changes
+
+- Updated dependencies [cc906ef]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [192ac78]
+- Updated dependencies [24de3f2]
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/page@1.3.1
+
 ## 1.0.24
 
 ### Patch Changes

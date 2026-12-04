@@ -1,5 +1,37 @@
 # @zhin.js/adapter-qq
 
+## 1.1.39
+
+### Patch Changes
+
+- 6128841: QQ 掉线通知的恢复提示改为 Console「平台操作」扫码或由 owner 发送 `qq endpoint add`：`notify.id` 接收者本身不能执行该命令。
+- c7f4b45: README 更正 endpoint 管理命令的权限：只有 `cancel` 接受适配器层或全局的聊天角色 `owner`，或发送者 id 与顶层 `notify.id` / `endpoints[].notify.id` 相同；`add` 与 `remove` 只接受适配器层或全局的 `owner`。已删除的 `master` 配置不会授予角色。掉线通知示例不再写入 `master`，也不再把匹配 `notify.id` 写成可以执行 `add`。
+- 271c229: 本仓库 lockfile 里 QQ 官方适配器的 `qq-official-bot` 从 1.3.3 升到 1.3.5（依赖范围仍是 `^1.3.3`，已有 lockfile 的项目可能继续用 1.3.3，适配器对两者都适用）。1.3.4 起同一条 v2 消息不能再混用富媒体和 markdown，SDK 会直接拒绝；适配器本来就会拆成两条再发。图文卡片、@全体成员、收发、notice 和群事件 subtype 沿用现有适配器实现，不另写一套。
+- Updated dependencies [824d264]
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/host-http@1.8.2
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/permission@1.3.2
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/adapter-onebot-events@0.0.18
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/page@1.3.1
+
 ## 1.1.38
 
 ### Patch Changes
