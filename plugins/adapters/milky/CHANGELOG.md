@@ -1,5 +1,32 @@
 # @zhin.js/adapter-milky
 
+## 1.1.39
+
+### Patch Changes
+
+- 5e4d93a: 协议 Client 从 imhelper 1.0.7 升到 1.0.10。`imhelper`、`@imhelper/satori-v1`、`@imhelper/onebot-v11`、`@imhelper/onebot-v12` 和 `@imhelper/milky-v1` 仍精确钉在同一版本。Endpoint 继续使用 manual 接收，适配器自己的发送端口仍按会话里的 channel id 调用协议 API。OneBot 11 的 Endpoint 名不是 QQ 号；1.0.10 要求 Client 的 selfId 是数字，非数字的 Endpoint 名会传 `0`（未知账号）。升级后的 Client 在目录查询失败时抛出结构化错误，不再把协议错误伪装成空列表；Satori Client 的私聊发送会先创建直接消息频道，回复、撤回、编辑和 reaction 使用事件上的 `channel_id`。1.0.10 不再导出旧的 `*ClientConfig` 和 `SatoriV1Response`，适配器仍用原名导出：配置名指向现在的 `*AdapterConfig`，`SatoriV1Response` 仍是响应体本身。
+- Updated dependencies [824d264]
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/host-http@1.8.2
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/page@1.3.1
+
 ## 1.1.38
 
 ### Patch Changes

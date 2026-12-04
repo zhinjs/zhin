@@ -1,5 +1,14 @@
 # @zhin.js/handler
 
+## 1.1.23
+
+### Patch Changes
+
+- Updated dependencies [cc906ef]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [192ac78]
+  - @zhin.js/im-contract@1.3.2
+
 ## 1.1.22
 
 ### Patch Changes

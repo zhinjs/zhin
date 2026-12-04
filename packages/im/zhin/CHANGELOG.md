@@ -1,5 +1,90 @@
 # zhin.js
 
+## 1.11.1
+
+### Patch Changes
+
+- b94c3cc: **项目根检查、`zhin update` 未声明的包、会话迁移坏行**（#1250）。
+
+  - `zhin start`（后台与 `--foreground`）、`zhin runtime start`、`zhin restart` 先确认当前目录是项目根：带 `package.json` 且有 `zhin.config.*`（当前目录也认 `config.*`）或 `package.json` 依赖 `zhin.js` 的目录；pnpm 工作区成员归属工作区根；上级目录里零散的 `config.json` 或两个配置文件不会抢走下面的项目，也不会让命令抛异常。在非项目目录提示用 `npm create zhin-app` 新建项目（只有配置文件时提示补 `package.json`），在项目子目录（如 `plugins/x/`）给出项目根路径与带原参数、路径加引号的重跑命令，项目根有多个配置文件时提示只保留一个，都以退出码 1 结束，不启动网关、不监听端口、不写 `.zhin/`。
+  - `zhin console init` / `console user …` / `console migrate` 从当前目录向上找到项目根，在子目录运行也操作项目根的 `.zhin/gateway.db`，并在标准错误输出打印实际使用的路径；找不到项目时提示并以退出码 1 结束，不再在当前目录新建孤立的 `gateway.db`。
+  - `zhin doctor` 在非项目目录第一条就报「Zhin 项目」错误并建议 `npm create zhin-app`（子目录给出项目根），只检查 Node 与 pnpm（`--upgrade-l4` 也一样）、以退出码 1 结束，不再建议 `pnpm init`；`--fix` 此时不写文件，诊断 gateway.db 也不再建出空的 `.zhin/`（`resolveProjectDatabaseConfig` 新增 `{ createDirectory: false }` 只读选项）。
+  - `zhin update <包名>`（不带版本）对根项目和工作区成员都没声明的包报错「不是本项目的依赖；安装请用 zhin install <包名>」并以退出码 1 结束，在拿到依赖事务锁之后、停止实例之前检查（锁内读清单，不与另一事务的修改交错）；工作区成员按 `pnpm-workspace.yaml` 的 glob 逐段展开查找（`packages/**` 不限深度，不进入 glob 之外的目录）。以前会报「✓ update 完成」却什么都没改。
+  - 启动迁移 `migrateConversationColumns` 遇到解析不了的 `event_json`（`invalid_event_json`），或解析出来不是有效会话事件（类型未知或缺失、缺地址或引用，`invalid_event`）时跳过该行并记 warn（表名、行 id 与原因，不含内容；逐行只报前 20 条，其余只计入汇总），其余行照常回填、索引照常创建，结束时汇总跳过的行数；坏行保持原样（`event_json` 不动、`query_version` 仍为空），不会丢数据，下次启动会再次提示。以前一行坏 JSON 就让实例这一代激活失败。
+  - 读取端同样跳过坏行：`DatabaseConversationEventStore` 的 `listBetween` / `listMessages` / `getMessage` / 事件去重与 Console 聊天记录接口遇到解析不了或不是有效事件的行时跳过（每行只报一次，每个 store 最多报 20 行，之后一条「已抑制」提示；报告只含行 id 与原因），分页会越过坏行补满一页，`hasMore` 仍然准确；以前这类行会让该会话的历史读取失败（Console 返回 503）。新增导出 `readStoredConversationEvent` / `isConversationEvent`（`@zhin.js/im-contract`），构造参数新增可选的 `{ onInvalidRow }`。
+  - `@zhin.js/gateway/supervisor` 的 `runSupervisedInstance` 标为 `@deprecated`：`zhin start` 早已改用 `@zhin.js/gateway/server` 的 `runGateway`，保留导出只为兼容外部调用，并列入 Public API 清单的 Deprecated 表；补充退出码与 `.zhin.pid` 的行为测试。
+
+- feec361: **Console 定时任务**：`POST /api/assistant/jobs` 与 `POST /api/assistant/jobs/update` 的 `schedule.atMs` 现在只接受 365 天以内的未来整数毫秒，与 Agent schedule 工具的 365 天上限相同；更远的时间（包括超过 `Date` 上限 8.64e15 的值）返回 400 `invalid_argument`，不再写进调度器（#1250）。
+
+  **CLI**：`zhin schedule add --at` / `zhin schedule update --at` 在本地按同样的 365 天上限检查，超过时直接报错退出，不再发请求（#1250）。
+
+- 1c7014e: **周期任务间隔上限、`zhin packages list` 的框架包、确认卡遗留问题**（#1250 b113）。
+
+  - 周期任务（`every`）的间隔最多 365 天，与一次性任务的上限相同，在保存前拒绝：Console / `POST /api/assistant/jobs`（含 `jobs/update`）返回 400 `invalid_argument`「执行间隔（schedule.everyMs）最多 365 天」；`zhin schedule add/update --every` 在本地报错「执行间隔（--every）最多 365 天（与实例的上限相同）」、不发请求（`0s` 这类不足 1 秒的间隔也在本地拒绝）；`TimerScheduler.addJob` / `updateJob` 以 `schedule_invalid` 拒绝「执行间隔（everyMs）最多 365 天」，任务不保存、原有计划不变；Profile 的 `routines.heartbeat.everyMs` 超出（或不是数字）时启动日志给出警告「配置超限，已停用 heartbeat」且不同步该任务，以前同步过的 heartbeat 任务被停用并记录原因，不再按旧间隔继续运行；`validateAssistantProfile` 报告的就是 `scheduleEveryMsError` 的原文（超限或不是数字）。`scheduleEveryMsError` 只是共用的 365 天上限（另拒绝非数字），正数、整数由各调用方检查，文案与实现一致。内核 `ScheduleEngine.register('every', …)` 遇到会让下次运行时间超出 `Date` 范围（8.64e15）的 `everyMs`（含 `Infinity`）时抛出 `RangeError`、不登记该任务。以前过大的间隔会先保存，之后下次运行时间变成 Invalid Date。
+  - `zhin packages list` 把 `@zhin.js/core` 与 `zhin.js` 一起归入「Zhin 框架与功能包」，不再算作插件：两者虽然声明 `zhin.type: "plugin"`，运行时把它们当作平台本身（特性载体与安装门面），Console 也从不把它们列为插件。网关 `gateway.packages.list` 的 `kind` 保持按 `zhin.type` 报告（契约取值仍为 `plugin | feature | library`）。
+  - 旧的工具审批路径（`requiresApproval` 走 `runToolApprovalGate`）的确认卡把工具名与参数原样拼进 Markdown；现在两者都按其他审批卡的方式以行内代码原样显示（`markdownLiteral`），命令、工作目录、目标文件与「本次参数」里的密钥都打码，链接、图片、标题、HTML 与 `<@…>` 提及都不会生效。显示规则与主审批卡一致：有命令 / 工作目录 / 目标文件时各占一行；`human` 策略或参数里既没有命令也没有路径时显示打码后的完整参数（以前只有 `human` 才显示参数，其他策略下等于盲批）。
+  - 审批卡参数打码（`redactApprovalDisplay`）对嵌套超过 8 层的对象 / 数组显示 `[max depth]`（独立的上限，与 `redactDecisionPayload` 的 5 层不同，只是用同一个占位文字）；以前原样返回，深层的密钥会明文显示。
+  - 交互卡片（确认 / 选择 / 审批）判断「选项列表已在正文里、不显示按钮」时不再在描述文字里搜「1. 选项名」：模型写的编号列表或审批问题里引用的参数与选项同名时，按钮曾被误删。现在只有 `projectUserInteraction` 真的把编号选项列表放进正文时（选项带说明）才省略按钮（`UserInteractionView.optionsInDescription`）。
+  - Slack：超过一条消息块数上限的长卡片，按钮全部放在最后一条、与正文末尾同一条消息，后续各条留在卡片原来的会话里（以前会自动建成第一条消息的话题，按钮进入话题后点击到达的是另一个会话，等待中的确认收不到回答）；每条都带自己的通知文字，不再是空白。编辑长卡片时截掉正文、在截断处加「[内容过长，已截断]」并保留按钮（以前超出部分连同按钮一起丢弃）；编辑只修改多条中的第一条。按钮行较多（如 25 行以上）且正文较长时，最后一条不再超出 48 块上限：最后一条只放能和按钮一起装下的正文；按钮行多到放不下正文时按原顺序拆分。不需要拆分时块顺序保持不变（以前按钮会被挪到末尾）。详见 `docs/adapters/slack.md`「长消息与卡片拆分」。
+
+- 192ac78: **Sandbox：刷新后恢复等待中的交互、切换会话不再丢回复**（#1250 b114）。
+
+  - 刷新 Sandbox 页面后，仍在等待回答的确认卡 / 按钮交互重新出现在「待处理操作」里并可完成。以前 `GET /api/interactions/pending` 只按连接的 `owner` 读取，而 Sandbox 页面发言用的是模拟发言人（`~sim:<ID>`）或你的聊天身份，从来不是 `owner`，所以页面自己触发的交互刷新后一个也读不到，历史消息里的按钮又是只读的，交互只能等到超时。现在该接口列出当前会话里所有仍有效的交互（含 `answeredBy: 'anyone'`），每条只返回 `id`、`generation`、`expiresAt`、`segments` 和 `answerAs`（服务端把交互所问的对象和发出请求的连接比对后给出：`{ kind: 'anyone' }`、`{ kind: 'self' }`（问的是你自己的聊天身份）、`{ kind: 'simulated', senderId }`（模拟发言人 `~sim:<ID>`）或 `{ kind: 'other' }`（问的是别人：页面只读显示、不可点击，也不下发对方 ID）），不再返回会话引用和内部主体标记；权限不变（`endpoint.view`，只读）。页面点击恢复的交互时按它所问的发言人作答（模拟发言人就用该 ID，自己的聊天身份就用「我的聊天身份」），与发送框当前填的 ID 无关；是否接受仍由 Host 判断。已经结束的交互在历史里照旧显示为不可点（禁用样式）。
+  - `ImRuntime.listPendingInteractions(conversation, generation)`：只读列出一个会话（精确匹配，会话 ID 含 `:` 也不会串到别的会话）当前所有主体的交互；`PendingUserInteraction` 新增可选 `answeredBy: 'anyone'`。
+  - 一轮回复还没结束就切到另一个会话，再切回来能看到完整回复。以前一个 Sandbox 连接只收当前会话的消息，切走后这一轮剩下的流式内容和后续消息因「没有在线连接」投递失败（`not_sent`），切回来只看到一部分或看不到。`subscribe` 控制帧新增可选 `retain: true`（页面总是带上）：之后该连接仍接收之前**显式订阅过**的会话（最多 32 个），消息按帧里的 `conversation` 归到对应会话，后台会话收到新回复时会话列表显示未读数（新出现的会话第一条就计 1）。连接建立时默认的 `private` + `owner` 会话和只靠发消息进入的会话不会被保留，所以共用一个 Sandbox 账号的两个页面不会收到对方会话里的回复；后续一次不带 `retain` 的订阅会关闭保留；断线重连后保留表为空（见 README 与协议文档）。页面收到后台会话的帧只计未读、不切换当前会话，列表里没有的会话只加入列表；后台会话的帧不会刷新待处理操作，后台的错误提示和输入回声也不会改动当前视图的提示和发言人角色。不带 `retain` 的旧客户端行为不变。
+  - 按 `connectionId` 读取的 Console 接口（`/api/interactions/pending`、`/api/conversations/history`、`/api/conversations/results`、`/api/conversations/outcomes`、`/api/conversations/workspaces*`）现在核对该连接是否由发出请求的同一个 Console 用户（会话或 API 令牌）打开，不是则返回 `403`（`sandbox_connection_forbidden`）。不上报连接归属的旧版 Sandbox 适配器不做该比对。
+  - 对提示卡的作答（如确认卡回复 `y`）和提示卡本身，除了进程内的标记，还会在会话事件表里追加一条只追加的 `message.interaction_answered` 事件（`{ message: MessageRef }`，不改表结构）。实例重启后、或进程内 1000 条上限把旧标记挤掉后，这些消息仍不会作为背景消息进入 Agent 上下文；读取窗口之后才写入的标记按 `message_key` 补查一次。会话历史（Console）、上下文聚合与迁移都忽略这类事件。`ConversationEventReader` 新增可选 `listInteractionAnswered(refs)`。**兼容性**：已发布的旧版本读取会话事件时不校验存储行，降级后会原样读出这类事件：它不认识该类型，会把它当作一条没有正文的会话事件放进上下文投影，也无法据此排除这些作答（与升级前一样，只靠进程内标记）。这些行不需要删除：再升级回来后照常生效。本版本起，读到不认识的事件类型时跳过该行并报告 `invalid_event`，以后新增的事件类型不会再这样进入投影。
+
+- 29cd4f9: fix(adapters): LINE / 钉钉收到回调先确认再处理；钉钉、飞书支持只换 appSecret，微信公众号给出中文原因（#1250 b115）
+
+  - LINE Webhook、钉钉 HTTP 回调与 Stream ACK 改用 admit + handoff：事件交给 Runtime 后立即返回 200 / ACK，不再等整轮 Agent 回合；之后的处理失败只记日志。钉钉新增按 `msgId` 去重（并发重投共享同一次交接，成功后保留 24 小时，失败释放可重试）。钉钉 HTTP 回调交接失败返回 503（与 LINE 一致）；端点关闭时不再把该 `msgId` 记为已处理，Stream 也不 ACK。
+  - adapter：`identifyConfiguration` 新增可选的第四个参数 `{ role: 'previous' | 'next' }`（未改的适配器照常编译运行）。旧配置的密钥可能已失效，平台可对 `previous` 离线给出身份，只对 `next` 调接口核验。
+  - 钉钉实现 `identifyConfiguration`：身份只看 appKey（`apiBaseUrl` 是接口入口，可为反向代理，改它不再被当作换账号）；只用新 appSecret 调一次 `gettoken`，旧密钥已重置或吊销也能完成。失败带钉钉 errcode / errmsg（脱敏，不含密钥；errcode 非数字时为 `unknown`）。
+  - 飞书：旧配置离线给出身份（appId + 平台区域 origin），只用新密钥读取一次机器人信息核验。
+  - 微信公众号只换 appSecret 时明确拒绝并提示「微信公众号暂不支持只换密钥，请使用替换账号」，不调用任何微信接口。
+  - adapter：新增 `AdapterIdentityUnsupportedError`（`name` 为同名），平台在 `identifyConfiguration` 中抛出时原因经脱敏、截断（200 字符）后传到 Console，不再被通用提示覆盖；按品牌字段识别而非 `instanceof`，插件自带另一份副本也能识别。
+  - 兼容性：`@zhin.js/adapter-wechat-mp` 从 `zhin.js/adapter` 导入 `AdapterIdentityUnsupportedError`，需要随本次发布的 `zhin.js`（peer `workspace:^` 发布时解析为本次版本起）；只升级微信公众号适配器而保留旧版 `zhin.js` 会加载失败，请一并升级。
+
+- dc9c02c: fix(sandbox,cli,permission): 第二个 Sandbox 账号不再重复回复，`/sandbox` 始终有账号接管；migrate 提示用最新 CLI 并清理旧版多写的内容；只有 Sandbox 时的 owner 提示（#1250 b116）
+
+  - adapter-sandbox：多个账号共用一个 HTTP Host 时，`/sandbox` 路径认领表按插件拿到的 HttpHost 对象去重，而 `context.use(httpHostToken)` 每次都返回一个新的 admission 绑定外壳，两个账号都挂到了 `/sandbox`，每条消息（含 `/restart`）被处理两次。认领表改以同一 Host 共享的 token registry 为键（放在 `globalThis`，热重载后仍是同一张表），按 owner（endpoint canonical id + 账号）区分：同一 owner 跨 generation 交接时共享路径，不同插件实例里的同名账号退到 `-2`、`-3`。每个账号都挂自己的 `/sandbox/<id>`；`/sandbox` 由最早启动、仍在运行的账号挂上，它停用、删除或改名时交给仍在运行的下一个账号（按启动顺序）补挂，只要 Host 上还有 Sandbox 账号，`/sandbox` 就能连上且只由一个账号处理。`ready` 帧新增 `endpoints`（`id`、`path`、`default`），Console 会话页有多个账号时显示账号选择（按路径区分），切换后连到所选账号的路径：选择按 Host（apiBase）记在本浏览器；断线不清除选择，连续 3 次在 `ready` 前断开后先连 `/sandbox` 看 `endpoints`，确认账号不在列表里才回到 `/sandbox`。页面只连 `/sandbox` 或 `/sandbox/<段>`，段内只允许 `[A-Za-z0-9._~-]` 与合法 `%XX`，拒绝 `.`、`..`、`%2e` 与反斜杠，构造的 URL 路径必须与原路径一致。
+  - cli：`zhin migrate` 在改动前比较正在运行的 CLI 与 registry 上最新的 `@zhin.js/cli`；落后时 `--dry-run` 和正式执行都只打印醒目的黄色提示，首选 `npx @zhin.js/cli@latest migrate`（或 `pnpm dlx`），并说明启用 `minimumReleaseAge` 时刚发布的版本可能装不上，然后继续执行（不中断，不影响锁定的精确版本、发布冷却和 CI）。migrate 还清理 1.9.x 多写的内容并在 dry-run 中列出：值与旧 CLI 写入完全一致的 `scripts.daemon`（改过的保留，删除时提示改用 `pnpm start` 或 `zhin start --mode production --no-watch`），以及 pnpm 发布冷却不生效的项目里 zhin 包的 `name@版本` `minimumReleaseAgeExclude` 条目（其他条目保留）。
+  - permission / core / agent / zhin.js：只装了模拟适配器（按能力画像 `runtime.sandbox` 判断，新增 `isSimulationOnlyAdapterIndex`，chat owner 认领的 `simulationOnly` 也改用它）时，`/restart`、`config`、`owner@global` 指令与按钮、`/approve` 的拒绝提示改为引导在 Sandbox 打开「以我的聊天身份发言」再授予全局 owner，不再提「绑定 / 认领 <码>」（`describeGlobalOwnerRequired` / `PermitDenialOptions` 新增可选 `simulationOnly`）。
+
+- 876b4a6: **Console 访问控制**：API 令牌只能读 IAM，所有 IAM 写操作只接受登录会话（#1250）。
+
+  - 用 API 令牌（如 `ZHIN_CONSOLE_TOKEN`）调用时，只有只读查询 `iam.users.list`、`iam.roles.list`、`iam.tokens.list`、`iam.audit.list` 与 `GET {base}/auth/tokens` 照常应答；`iam.users.create` / `update` / `disable` / `delete` / `reset-password`、`iam.bindings.set`、`iam.roles.create` / `update` / `delete`、`iam.tokens.create` / `revoke`，以及 `POST {base}/auth/tokens`、`POST {base}/auth/tokens/revoke`、`POST {base}/auth/password` 都不接受 API 令牌：上述 `iam.*` 写 RPC 对缺少 `iam.manage` 的令牌照旧先由权限门返回 403 `forbidden`（审计原因 `insufficient_permission`，只在其他作用域持有时为 `scope_denied`），对持有 `iam.manage` 的令牌返回 403 `session_required`；三个 HTTP 路由对 API 令牌一律返回 403 `session_required`。每次 `session_required` 拒绝都会写一条审计（`outcome: 'denied'`，`detail.reason: 'session_required'`，主体为 `api-token:<令牌 id>`），泄露令牌的试探因此可见。泄露的令牌不能再签发后继令牌、改掉密码，也不能新建一个绑定所有者的用户再登录签发令牌，或停用原所有者。
+  - 只读类型是白名单：以后新增的 `iam.*` RPC 默认只接受登录会话。网关与实例的 Console RPC 都经同一入口，规则一致。
+  - 登录会话的行为不变；初始化令牌照旧只能用于首个所有者创建前的初始化；`zhin console …` 经本地控制套接字以本地所有者执行，不受影响。
+
+- Updated dependencies [824d264]
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [1641406]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/host-http@1.8.2
+  - @zhin.js/console-protocol@1.10.1
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/harness@1.1.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/kernel@1.7.1
+  - @zhin.js/permission@1.3.2
+  - @zhin.js/command@1.5.2
+  - @zhin.js/database@1.2.4
+  - @zhin.js/middleware@1.1.24
+
 ## 1.11.0
 
 ### Minor Changes

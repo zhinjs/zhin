@@ -1,5 +1,12 @@
 # @zhin.js/middleware
 
+## 1.1.24
+
+### Patch Changes
+
+- Updated dependencies [dc9c02c]
+  - @zhin.js/permission@1.3.2
+
 ## 1.1.23
 
 ### Patch Changes

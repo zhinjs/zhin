@@ -1,5 +1,34 @@
 # @zhin.js/adapter-napcat
 
+## 1.1.39
+
+### Patch Changes
+
+- Updated dependencies [824d264]
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/host-http@1.8.2
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/permission@1.3.2
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/adapter-onebot-events@0.0.18
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/page@1.3.1
+
 ## 1.1.38
 
 ### Patch Changes

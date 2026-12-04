@@ -1,5 +1,11 @@
 # @zhin.js/components
 
+## 1.2.1
+
+### Patch Changes
+
+- @zhin.js/jsx@1.1.17
+
 ## 1.2.0
 
 ### Minor Changes

@@ -1,5 +1,16 @@
 # @zhin.js/pagemanager
 
+## 1.3.2
+
+### Patch Changes
+
+- Updated dependencies [24de3f2]
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/contract@1.1.35
+  - @zhin.js/runtime@1.8.0
+  - @zhin.js/layout@1.1.25
+  - @zhin.js/page@1.3.1
+
 ## 1.3.1
 
 ### Patch Changes
