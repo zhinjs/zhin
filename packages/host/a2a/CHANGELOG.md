@@ -1,5 +1,12 @@
 # @zhin.js/a2a
 
+## 1.1.32
+
+### Patch Changes
+
+- Updated dependencies [1641406]
+  - @zhin.js/harness@1.1.2
+
 ## 1.1.31
 
 ### Patch Changes
