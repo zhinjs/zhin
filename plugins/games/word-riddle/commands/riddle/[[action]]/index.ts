@@ -4,10 +4,7 @@ import { getRiddleHelp, runRiddleCommand } from '../../../src/riddle-command.js'
 import { resolveGameServices } from '../../../src/runtime-store.js';
 
 export default defineCommand({
-  description: '猜谜语',
-  descriptionI18n: { en: 'Word Riddle' },
-  alias: ['猜谜语'],
-  preferredAliasI18n: { 'zh-CN': '猜谜语' },
+  description: 'Word Riddle',
   params: { action: { type: 'string', default: '' } },
   async execute({ params, input, use, locale, formatCommand, session }) {
     const action = normalizeRiddleAction(String(params.action ?? ''));

@@ -65,8 +65,7 @@ describe('deferred auto-load × typed approvals (H2 + H4)', () => {
     expect(outcome).toEqual({
       status: 'denied',
       policy: 'approval',
-      reason: formatApprovalDenial({ status: 'timed_out' }, { toolName: 'plugin_action' }),
-      sideEffect: true,
+      reason: formatApprovalDenial({ status: 'timed_out' }),
     });
     expect(execute).not.toHaveBeenCalled();
   });

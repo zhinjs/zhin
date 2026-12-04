@@ -4,6 +4,9 @@ import { createDingtalkConsoleRpc } from './src/console.js';
 export default definePlugin({
   name: 'dingtalk',
   configUpdate: { featurePaths: [['nickname'], ['profile'], ['endpoints']] },
+  metadata: {
+    displayName: 'DingTalk (钉钉) Adapter',
+  },
   setup(context) {
     return {
       consoleRpc: createDingtalkConsoleRpc(context.resources, () => context.config.get()),

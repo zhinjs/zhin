@@ -36,22 +36,9 @@ export const CONSOLE_ATTENTION_SEVERITIES: readonly ConsoleAttentionSeverity[] =
 export type ConsoleAttentionKind =
   /** An account waits for a login step (LoginAssist: QR code, SMS, slider, device …). */
   | 'login.pending'
-  /**
-   * An account the Host runs is offline (not deliberately stopped, not waiting for login), including
-   * an account whose start failed or waits to be retried; `detail` carries the failure reason (#1250).
-   */
+  /** An account the Host runs is offline (not deliberately stopped, not waiting for login). */
   | 'endpoint.offline'
-  /**
-   * `zhin.config.yml` `endpoints` differ from the persisted accounts (the file only seeds them the
-   * first time): accounts only in the file, only saved, or configured differently (#1250).
-   */
-  | 'endpoint.config-drift'
-  /**
-   * A declared plugin is degraded (failed to load / its package is missing / other issues), or its
-   * management state cannot be read (`detail` says why). When every declared plugin fails to be
-   * read for the same reason (e.g. legacy lifecycle state), this is one project-wide item without
-   * a `plugin` subject instead of one per plugin.
-   */
+  /** A declared plugin is degraded (failed to load / its package is missing / other issues). */
   | 'plugin.error'
   /**
    * The project's plugin dependency graph is not satisfied. The check is project-wide, so this is
@@ -71,14 +58,12 @@ export type ConsoleAttentionKind =
   /** A configured MCP server is not connected. */
   | 'mcp.disconnected'
   /** The persistent log store holds error entries. */
-  | 'logs.errors'
-  /** An enabled persistent schedule job has no computable next run: it will never fire (#1250). */
-  | 'schedule.unschedulable';
+  | 'logs.errors';
 
 export const CONSOLE_ATTENTION_KINDS: readonly ConsoleAttentionKind[] = Object.freeze([
-  'login.pending', 'endpoint.offline', 'endpoint.config-drift', 'plugin.error', 'plugin.dependencies', 'plugin.config',
+  'login.pending', 'endpoint.offline', 'plugin.error', 'plugin.dependencies', 'plugin.config',
   'config.invalid', 'config.apply-failed', 'config.literal-secrets', 'tool-approval.pending',
-  'mcp.disconnected', 'logs.errors', 'schedule.unschedulable',
+  'mcp.disconnected', 'logs.errors',
 ]);
 
 /** The object an item is about. Absent fields do not apply. */
@@ -95,8 +80,6 @@ export interface ConsoleAttentionSubject {
   readonly mcpServer?: string;
   readonly approvalId?: string;
   readonly loginTaskId?: string;
-  /** Persistent schedule job id. */
-  readonly scheduleJobId?: string;
 }
 
 export interface ConsoleAttentionAction {
@@ -143,19 +126,6 @@ export interface ConsoleAttentionList {
    * list is incomplete for them, which is not the same as "nothing to do".
    */
   readonly unavailable?: readonly string[];
-  /**
-   * Why each `unavailable` source could not be read, same order as `unavailable` (added later:
-   * older Hosts omit it, so a Console falls back to `unavailable`). `reason` is a short sanitized
-   * explanation — never an absolute path or a credential — and may be in English.
-   */
-  readonly unavailableDetails?: readonly ConsoleAttentionUnavailable[];
-}
-
-/** One source of `attention.list` that could not be read, with a short sanitized reason. */
-export interface ConsoleAttentionUnavailable {
-  /** Same value as the matching `unavailable` entry (`plugins`, `logs`, …). */
-  readonly source: string;
-  readonly reason: string;
 }
 
 /** 64-bit FNV-1a over UTF-16 code units, 16 hex digits; tells states apart, never a security boundary. */

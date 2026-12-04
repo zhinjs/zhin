@@ -13,17 +13,7 @@ export interface UserInteractionControl {
   readonly signal?: AbortSignal;
 }
 
-/**
- * Why the Host asks. Presentation only: it never changes parsing, timeouts or who may answer.
- * `approval` marks a human approval of an operation (tool / command authority), so a surface can
- * show it as "needs your confirmation" instead of an ordinary choice (game card, menu page).
- */
-export type UserInteractionPurpose = 'approval';
-
-interface UserInteractionRequestBase extends UserInteractionContent, UserInteractionControl {
-  /** Optional semantic marker carried onto the rendered prompt (keyboard segment `data.purpose`). */
-  readonly purpose?: UserInteractionPurpose;
-}
+interface UserInteractionRequestBase extends UserInteractionContent, UserInteractionControl {}
 
 export interface UserInteractionTextRequest extends UserInteractionRequestBase {
   readonly type: 'text';

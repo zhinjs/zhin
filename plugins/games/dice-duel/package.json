@@ -1,17 +1,7 @@
 {
   "name": "@zhin.js/plugin-dice-duel",
-  "version": "1.1.29",
-  "description": "Two players roll dice and compare, best of three.",
-  "keywords": [
-    "zhin.js",
-    "dice",
-    "duel",
-    "骰子"
-  ],
-  "author": {
-    "name": "lc-cn",
-    "url": "https://github.com/zhinjs/zhin"
-  },
+  "version": "1.1.28",
+  "description": "Zhin.js 骰子对决 — 三局两胜比大小 (Plugin Runtime)",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -89,19 +79,7 @@
         "api": "^1.0.0"
       }
     ],
-    "plugins": [],
-    "metadata": {
-      "displayName": "Dice Duel",
-      "displayNameI18n": {
-        "zh-CN": "骰子对决",
-        "en": "Dice Duel"
-      },
-      "descriptionI18n": {
-        "zh-CN": "双方掷骰比大小，三局两胜。",
-        "en": "Two players roll dice and compare, best of three."
-      },
-      "category": "game"
-    }
+    "plugins": []
   },
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",

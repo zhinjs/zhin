@@ -1,18 +1,7 @@
 {
   "name": "@zhin.js/plugin-dungeon-expedition",
-  "version": "1.1.29",
-  "description": "A 1–4 player turn-based dungeon run that can be resumed and replayed deterministically.",
-  "keywords": [
-    "zhin.js",
-    "dungeon",
-    "multiplayer",
-    "roguelike",
-    "地牢"
-  ],
-  "author": {
-    "name": "lc-cn",
-    "url": "https://github.com/zhinjs/zhin"
-  },
+  "version": "1.1.28",
+  "description": "Zhin.js multiplayer deterministic dungeon expedition",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -90,19 +79,7 @@
         "api": "^1.0.0"
       }
     ],
-    "plugins": [],
-    "metadata": {
-      "displayName": "Dungeon Expedition",
-      "displayNameI18n": {
-        "zh-CN": "地牢远征",
-        "en": "Dungeon Expedition"
-      },
-      "descriptionI18n": {
-        "zh-CN": "1–4 人回合制地牢冒险，可中断恢复，结果可确定性回放。",
-        "en": "A 1–4 player turn-based dungeon run that can be resumed and replayed deterministically."
-      },
-      "category": "game"
-    }
+    "plugins": []
   },
   "peerDependencies": {
     "@zhin.js/command": "workspace:^",

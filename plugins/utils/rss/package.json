@@ -1,18 +1,7 @@
 {
   "name": "@zhin.js/plugin-rss",
-  "version": "1.1.22",
-  "description": "Subscribe to RSS / Atom feeds and push new items to groups or private chats.",
-  "keywords": [
-    "zhin.js",
-    "rss",
-    "atom",
-    "feed",
-    "subscription"
-  ],
-  "author": {
-    "name": "lc-cn",
-    "url": "https://github.com/zhinjs/zhin"
-  },
+  "version": "1.1.21",
+  "description": "RSS/Atom feed subscription plugin for Zhin.js (Plugin Runtime)",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -41,6 +30,22 @@
     "prepublishOnly": "pnpm run build",
     "prepack": "pnpm run build && node ../../../scripts/build-plugin-runtime-entries.mjs",
     "postpack": "node ../../../scripts/build-plugin-runtime-entries.mjs --clean"
+  },
+  "keywords": [
+    "zhin",
+    "zhin.js",
+    "bot",
+    "plugin",
+    "rss",
+    "atom",
+    "feed",
+    "subscription",
+    "push"
+  ],
+  "author": {
+    "name": "lc-cn",
+    "email": "admin@liucl.cn",
+    "url": "https://github.com/lc-cn"
   },
   "license": "MIT",
   "dependencies": {
@@ -112,18 +117,6 @@
         "api": "^1.0.0"
       }
     ],
-    "plugins": [],
-    "metadata": {
-      "displayName": "RSS",
-      "displayNameI18n": {
-        "zh-CN": "RSS 订阅",
-        "en": "RSS Feeds"
-      },
-      "descriptionI18n": {
-        "zh-CN": "订阅 RSS / Atom 源，定时轮询并把新内容推送到群聊或私聊。",
-        "en": "Subscribe to RSS / Atom feeds and push new items to groups or private chats."
-      },
-      "category": "information"
-    }
+    "plugins": []
   }
 }

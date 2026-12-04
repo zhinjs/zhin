@@ -4,10 +4,7 @@ import { getAdvHelp, runAdvCommand } from '../../../src/adv-command.js';
 import { resolveGameServices } from '../../../src/runtime-store.js';
 
 export default defineCommand({
-  description: '文字冒险',
-  descriptionI18n: { en: 'Text Adventure' },
-  alias: ['文字冒险'],
-  preferredAliasI18n: { 'zh-CN': '文字冒险' },
+  description: 'Text Adventure',
   params: { action: { type: 'string', default: '' } },
   async execute({ params, input, use, locale, formatCommand, session }) {
     const action = normalizeAdvAction(String(params.action ?? ''));
