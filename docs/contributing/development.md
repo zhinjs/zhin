@@ -85,7 +85,7 @@ Sandbox 验收同时用已安装的 CLI 在工作区子包预演和执行 `migra
 
 | 检查 | 说明 |
 | --- | --- |
-| Architecture Layers（`pnpm check:architecture`） | 分层依赖方向（basic → kernel → ai → core → agent → zhin）；包 `src/` 下的源码禁止跨包相对导入（用包名导入），`evals/` 等被扫描的非 `src/` 目录跨包相对导入按目标包层级检查（`tests/`、`__tests__/` 目录与 `*.test.ts` / `*.spec.ts` 不扫描），`*.config.ts` 不受限；路径先转成 POSIX 形式再比较（Windows 同样生效） |
+| Architecture Layers（`pnpm check:architecture`） | 分层依赖方向（basic → kernel → ai → core → agent → zhin）；包 `src/` 下的源码禁止跨包相对导入（用包名导入），`evals/` 等被扫描的非 `src/` 目录跨包相对导入按目标包层级检查（`tests/`、`__tests__/` 目录与 `*.test.ts` / `*.spec.ts` 不扫描），`*.config.ts` 不受限；路径先转成 POSIX 形式再比较（Windows 同样生效）。同一检查还扫描 `plugins/` 与 `examples/` 的源码（含 `.js` / `.mjs` / `.cjs`，跳过测试、`lib/` 与 `dist/`），禁止直接导入 `@zhin.js/kernel`（包名，或相对路径进入 kernel 源码）；插件与示例应经 `@zhin.js/core` 或 `zhin.js` |
 | Dependency Policy（`pnpm check:dependency-policy`） | 脚手架依赖策略、Changesets 配置与内部 peer 范围 |
 | Release Plan（`pnpm check:release-plan`） | 默认只放行 patch。minor 须经所有者批准，并在 `.changeset/version-policy.json` 的 `approvedNonPatchReleases` 里登记精确目标版本；major，以及未经批准的 minor（含依赖传播）一律拒绝 |
 | No Koa Import（`pnpm check:no-koa`） | 插件不得直接 import koa |
