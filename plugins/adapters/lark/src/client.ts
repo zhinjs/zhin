@@ -161,6 +161,8 @@ export class LarkClient extends SdkClient {
   #routeReleases: HttpRouteRegistration[] = [];
 
   #open = false;
+  /** True after the first open, so a later close drops webhook messages instead of replaying them. */
+  #inputOpened = false;
   #started = false;
   readonly #lifecycle: EndpointLifecycle;
   readonly #cardSources = new Map<string, { conversation: ConversationRef; time: number }>();
@@ -171,7 +173,9 @@ export class LarkClient extends SdkClient {
   /** chat.get failures: the standing stays unknown for a short while instead of retrying every message. */
   readonly #chatManagerFailures = new TtlLookupCache<string, true>({ ttlMs: LARK_CHAT_MANAGER_FAILURE_TTL_MS });
   #startupGeneration = 0;
-  readonly #pendingInbound: { message: LarkMessage; event: unknown }[] = [];
+  /** Changes on open, close, and disconnect so an in-flight webhook cannot enter a later generation. */
+  #inboundEpoch = 0;
+  readonly #pendingInbound: { message: LarkMessage; event: unknown; platformName?: string }[] = [];
 
   readonly #bindSignal: (signal: AbortSignal) => void;
   protected configName(): string { return this.#options.config.id; }
@@ -217,6 +221,9 @@ export class LarkClient extends SdkClient {
   }
 
   async [Symbol.asyncDispose](): Promise<void> { await this.disconnectTransport(); }
+
+  /** Observed by the webhook so a request that spans open, close, or restart is not admitted late. */
+  inboundEpoch(): number { return this.#inboundEpoch; }
 
   protected async connectTransport(signal?: AbortSignal): Promise<void> {
     if (signal) { this.#bindSignal(signal); signal.throwIfAborted(); }
@@ -270,24 +277,35 @@ export class LarkClient extends SdkClient {
   }
 
   protected openInput(): void {
+    this.#inboundEpoch += 1;
     this.#open = true;
-    for (const pending of this.#pendingInbound.splice(0)) this.admit(pending.message, pending.event);
+    this.#inputOpened = true;
+    for (const pending of this.#pendingInbound.splice(0)) {
+      if (pending.platformName) this.admitPlatform(pending.platformName, pending.event);
+      this.admit(pending.message, pending.event);
+    }
   }
 
   protected closeInput(): void {
     this.#open = false;
+    this.#inboundEpoch += 1;
   }
 
   protected async disconnectTransport(): Promise<void> {
+    const retiring = this.#startupGeneration;
     this.#open = false;
+    this.#inputOpened = false;
     this.#pendingInbound.length = 0;
     this.#cardSources.clear();
+    this.#inboundEpoch += 1;
+    const releases = this.#routeReleases.splice(0);
     this.#started = false;
-    ++this.#startupGeneration;
+    if (this.#startupGeneration === retiring) this.#startupGeneration = retiring + 1;
     await this.#lifecycle.stop();
-    await this.#webApiTransport?.close();
-    for (const release of this.#routeReleases.splice(0)) release();
-    this.#started = false;
+    // A start that already moved the generation owns the transport and any new routes.
+    if (this.#startupGeneration === retiring + 1) await this.#webApiTransport?.close();
+    for (const release of releases) release();
+    if (this.#startupGeneration === retiring + 1) this.#started = false;
     this.#logger.debug(formatCompact({ op: 'disconnect' }));
   }
 
@@ -391,6 +409,28 @@ export class LarkClient extends SdkClient {
     const key = data?.data?.image_key;
     if (typeof key !== 'string' || !key.trim()) throw new LarkRequestError(response.status, code, false);
     return key;
+  }
+
+  /**
+   * Webhook messages that arrive after the route is up and before input opens are kept and
+   * published once on open, together with their platform event. After close, and after stop,
+   * they are dropped. A full startup queue is not acknowledged.
+   */
+  offerInbound(msg: LarkMessage, nativeEvent: unknown = msg, platformName?: string, epoch?: number): 'queued' | 'admitted' | 'dropped' | 'overflow' | 'stale' {
+    if (epoch !== undefined && epoch !== this.#inboundEpoch) return 'stale';
+    if (!this.#started) return 'dropped';
+    if (this.#open) {
+      if (platformName) this.admitPlatform(platformName, nativeEvent);
+      this.admit(msg, nativeEvent);
+      return 'admitted';
+    }
+    if (this.#inputOpened) return 'dropped';
+    if (this.#pendingInbound.length >= 100) {
+      this.#logger.warn('lark_inbound_startup_buffer_full');
+      return 'overflow';
+    }
+    this.#pendingInbound.push({ message: msg, event: nativeEvent, ...(platformName ? { platformName } : {}) });
+    return 'queued';
   }
 
   /** Test / internal: admit a parsed message when open (non-webhook path). */
