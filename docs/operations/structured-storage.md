@@ -85,7 +85,7 @@ Agent 的 `agent_schedule_jobs` 按列保存计划、创建者、目标、状态
 
 升级前停止旧进程并备份数据库及 `data/schedule-jobs.json`，然后用新版本启动。不要让新旧版本同时写同一任务存储。新增任务表须在启动时注册，安装此次升级后需要完整重启。
 
-- 已有消息表只增加缺失字段，并分批从原记录回填；不删除旧列、消息树或摘要锚点。`agent_messages` 里无法解析的消息会使这次迁移失败，原记录保留，修复后可重新启动。`conversation_events` 里解析不了的 `event_json`（`invalid_event_json`），或解析出来不是有效会话事件（类型未知或缺失、缺地址或引用，`invalid_event`）的行会被跳过并记一条 warn（表名、行 id 与原因，不含正文；逐行最多 20 条，其余只计入结束时的汇总）：坏行保持原样（`event_json` 不动、派生列与 `query_version` 仍为空），索引照常创建，实例照常启动。读历史、去重和 Console 聊天记录同样跳过这些行（每个 store 逐行最多报 20 次，之后一条 `id: *`、`reason: reports_suppressed` 的提示）。下次启动仍会提示，数据不会因此丢失。
+- 已有消息表只增加缺失字段，并分批从原记录回填；不删除旧列、消息树或摘要锚点。`agent_messages` 里无法解析的消息会使这次迁移失败，原记录保留，修复后可重新启动。`conversation_events` 里 `query_version` 或 `message_revision` 为空、且 `event_json` 解析不了（`invalid_event_json`）或不是有效会话事件（类型未知或缺失、缺地址或引用，`invalid_event`）的行会被跳过并记一条 warn（表名、行 id 与原因，不含正文；逐行最多 20 条，其余只计入结束时的汇总）。这一行原样留下：不改 `event_json`，也不清空已经写上的派生列。两列都已有值的行这次迁移不再检查。索引照常创建，实例照常启动。读历史和 Console 聊天记录会跳过这些坏行（每个 store 逐行最多报 20 次，之后一条 `id: *`、`reason: reports_suppressed` 的提示）。同一 `event_id` 再次写入时，坏行不算已存在的事件，插入会碰到唯一键并失败，需要先修好或删掉该行。下次启动仍会提示尚未回填的坏行，数据不会因此丢失。
 - 提醒/RSS 第一次访问时，在事务中迁移旧 CAS 键。提交成功后清理旧键；持久迁移标记阻止已删除任务被旧副本重新导入。
 - Agent 首次启用 SQL 任务存储时导入 `schedule-jobs.json`，之后以数据库为准，不再读取旧文件来恢复已删除任务。导入提交后原文件改名为 `schedule-jobs.json.migrated`（已存在时依次为 `.migrated.1`、`.migrated.2`…），内容不变，免得有人改一个已不生效的文件。损坏或不支持版本的文件会阻止迁移，原文件保持原名。
 - **恢复**：要回退到读取 JSON 文件的旧版本，或改回文件模式（不配置关系型数据库），先停止进程，再把 `data/schedule-jobs.json.migrated` 改回 `data/schedule-jobs.json`。注意数据库里在迁移之后新增、修改或删除的任务不会写回该文件；SQL 存储已有迁移标记，再次启动不会重新导入它。
