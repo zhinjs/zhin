@@ -1,5 +1,14 @@
 # @zhin.js/database
 
+## 1.2.4
+
+### Patch Changes
+
+- Updated dependencies [4bd27d8]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+  - @zhin.js/logger@1.3.1
+
 ## 1.2.3
 
 ### Patch Changes

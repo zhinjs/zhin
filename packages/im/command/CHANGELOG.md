@@ -1,5 +1,16 @@
 # @zhin.js/command
 
+## 1.5.2
+
+### Patch Changes
+
+- Updated dependencies [cc906ef]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [192ac78]
+- Updated dependencies [dc9c02c]
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/permission@1.3.2
+
 ## 1.5.1
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @zhin.js/ai
 
+## 1.9.2
+
+### Patch Changes
+
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/kernel@1.7.1
+
 ## 1.9.1
 
 ### Patch Changes
