@@ -44,8 +44,20 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 /** A declared exact version (`1.2.3`, `=1.2.3`, `v1.2.3`) — what `zhin migrate` calls pinned. */
 const PINNED_VERSION = /^=?v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/u;
 
-/** Published versions of a package (ascending), or undefined when the registry cannot say. */
-export type PublishedVersions = (name: string) => Promise<readonly string[] | undefined>;
+/** What the registry publishes for one package: every version (ascending) and the `latest` dist-tag. */
+export interface PublishedRelease {
+  readonly versions: readonly string[];
+  /** The `latest` dist-tag; undefined when the registry did not say. */
+  readonly latest?: string;
+}
+
+/**
+ * Published versions of a package, or undefined when the registry cannot say. A plain list carries
+ * no `latest` dist-tag: the preview then asks `latestVersion` (when given) and otherwise names no
+ * newest release — the highest published version is not `latest` (#1250
+ * update-preview-latest-ignores-dist-tag: an abandoned 5.x line above a `latest` 1.x).
+ */
+export type PublishedVersions = (name: string) => Promise<readonly string[] | PublishedRelease | undefined>;
 
 /** The `latest` dist-tag of a package, or undefined when the registry cannot say. */
 export type LatestVersion = (name: string) => Promise<string | undefined>;
@@ -59,7 +71,7 @@ export interface UpdatePreviewChange {
   readonly range: string;
   readonly current: string | undefined;
   readonly target: string;
-  /** Newest published version when it is outside the range (not installed by `zhin update`). */
+  /** The registry's `latest` dist-tag when it is newer than `target` and outside the range (not installed by `zhin update`). */
   readonly latestOutsideRange?: string;
   /** The pnpm override that decides the version instead of `range`. */
   readonly override?: string;
@@ -196,18 +208,27 @@ export function splitUpdateSpec(spec: string): { readonly name: string; readonly
   return { name: spec };
 }
 
-/** `npm view <name> versions --json` (the project's registry configuration, mirrors included). */
+/** Parses `npm view <name> dist-tags versions --json` (a single release prints `versions` as a string). */
+export function parsePublishedRelease(stdout: string): PublishedRelease | undefined {
+  let parsed: unknown;
+  try { parsed = JSON.parse(stdout); } catch { return undefined; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+  const record = parsed as { 'dist-tags'?: unknown; versions?: unknown };
+  const raw = typeof record.versions === 'string' ? [record.versions] : Array.isArray(record.versions) ? record.versions : [];
+  const versions = raw.filter((item): item is string => typeof item === 'string');
+  const tags = record['dist-tags'];
+  const latest = tags && typeof tags === 'object' ? (tags as { latest?: unknown }).latest : undefined;
+  return { versions, ...(typeof latest === 'string' && semver.valid(latest) ? { latest } : {}) };
+}
+
+/** `npm view <name> dist-tags versions --json` (the project's registry configuration, mirrors included). */
 export const npmPublishedVersions: PublishedVersions = (name) => new Promise((resolve) => {
   if (!isValidNpmPackageName(name)) { resolve(undefined); return; }
-  execFile('npm', ['view', name, 'versions', '--json'], {
+  execFile('npm', ['view', name, 'dist-tags', 'versions', '--json'], {
     encoding: 'utf8', timeout: 30_000, maxBuffer: 16 * 1024 * 1024, shell: process.platform === 'win32',
   }, (error, stdout) => {
     if (error) { resolve(undefined); return; }
-    try {
-      const parsed = JSON.parse(stdout) as unknown;
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      resolve(list.filter((item): item is string => typeof item === 'string'));
-    } catch { resolve(undefined); }
+    resolve(parsePublishedRelease(stdout));
   });
 });
 
@@ -263,7 +284,11 @@ export async function previewUpdate(
   options: {
     readonly publishedVersions?: PublishedVersions;
     readonly packageDependencies?: PackageDependencies;
-    /** The `latest` dist-tag lookup for locked Zhin packages (default `npm view <name>@latest version`). */
+    /**
+     * The `latest` dist-tag lookup. Given, it answers for every package; otherwise the dist-tag in
+     * the `publishedVersions` answer counts, and locked Zhin packages without one fall back to
+     * `npm view <name>@latest version`.
+     */
     readonly latestVersion?: LatestVersion;
     readonly concurrency?: number;
   } = {},
@@ -279,9 +304,11 @@ export async function previewUpdate(
   const zhinOverrides = touchesZhin && detectsPnpm(root) ? readZhinOverrides(root) : undefined;
   const dirs = [root, ...(recursive ? listWorkspacePackageDirs(root) : [])];
   const lookup = options.publishedVersions ?? npmPublishedVersions;
-  const cache = new Map<string, Promise<readonly string[] | undefined>>();
-  const versionsOf = (name: string) => {
-    if (!cache.has(name)) cache.set(name, lookup(name));
+  const cache = new Map<string, Promise<PublishedRelease | undefined>>();
+  const releaseOf = (name: string) => {
+    if (!cache.has(name)) {
+      cache.set(name, lookup(name).then(found => found === undefined ? undefined : Array.isArray(found) ? { versions: found } : found as PublishedRelease));
+    }
     return cache.get(name)!;
   };
   const latestLookup = options.latestVersion ?? npmLatestVersion;
@@ -344,14 +371,15 @@ export async function previewUpdate(
     const pinned: UpdatePreviewPinned[] = [];
     const changes = (await mapLimited(considered, options.concurrency ?? 8, async (item): Promise<UpdatePreviewChange | undefined> => {
       const current = readInstalledPackageVersion(dir, item.name) ?? (isRoot ? undefined : readInstalledPackageVersion(root, item.name));
-      const published = await versionsOf(item.name);
-      if (!published) { unknown.push(item.name); return undefined; }
+      const release = await releaseOf(item.name);
+      if (!release) { unknown.push(item.name); return undefined; }
+      const published = release.versions;
       // A Zhin package locked to an exact version (in a field `zhin migrate` upgrades): `zhin update`
       // keeps it, but say a newer `latest` exists — whatever is installed, or nothing at all.
       if (item.exact === undefined && item.override === undefined && isZhinPackageName(item.name)
         && PINNED_VERSION.test(item.range.trim()) && migratable.get(item.name) === item.range) {
         const locked = semver.valid(item.range.trim().replace(/^=?v?/u, ''));
-        const latest = locked ? await latestOf(item.name) : undefined;
+        const latest = locked ? (options.latestVersion ? await latestOf(item.name) : release.latest ?? await latestOf(item.name)) : undefined;
         if (locked && latest && semver.valid(latest) && semver.gt(latest, locked)) {
           // The root keeps what `zhin migrate` treats as locked (the same `isPinnedSpecifier`), and a member
           // never moves past the root's copy: only --include-pinned upgrades it then.
@@ -362,15 +390,19 @@ export async function previewUpdate(
           unknown.push(`${item.name}@latest`);
         }
       }
-      const target = item.exact ?? semver.maxSatisfying(published, item.resolve ?? item.range) ?? undefined;
+      // The newest release is the `latest` dist-tag, never the highest published version: a
+      // package may keep an abandoned line above it (#1250 update-preview-latest-ignores-dist-tag).
+      // A caller's `latestVersion` answers first; otherwise the dist-tag in the registry answer.
+      const latest = options.latestVersion ? await latestOf(item.name) : release.latest;
+      const range = item.resolve ?? item.range;
+      // Like pnpm / npm: a range the `latest` dist-tag satisfies resolves to it, otherwise to the highest match.
+      const target = item.exact ?? (latest && semver.satisfies(latest, range) ? latest : semver.maxSatisfying(published, range) ?? undefined);
       if (!target || target === current) return undefined;
       if (item.exact && !published.includes(item.exact)) { unknown.push(`${item.name}@${item.exact}`); return undefined; }
-      const stable = published.filter(version => !version.includes('-'));
-      const latest = stable.at(-1);
       return {
         name: item.name, range: item.range, current, target,
         ...(item.override !== undefined ? { override: item.override } : {}),
-        ...(!item.exact && item.resolve === undefined && latest && latest !== target && semver.gt(latest, target) ? { latestOutsideRange: latest } : {}),
+        ...(!item.exact && item.resolve === undefined && latest && latest !== target && semver.gt(latest, target) && !semver.satisfies(latest, range) ? { latestOutsideRange: latest } : {}),
       };
     })).filter((change): change is UpdatePreviewChange => change !== undefined);
     changes.sort((a, b) => a.name.localeCompare(b.name));
@@ -465,7 +497,7 @@ export function renderUpdatePreview(preview: UpdatePreview, gatewayRunning: bool
   }
   let total = 0;
   const changeLine = (change: UpdatePreviewChange, width: number): string => {
-    const outside = change.latestOutsideRange ? `；最新 ${change.latestOutsideRange} 超出范围，不会升级` : '';
+    const outside = change.latestOutsideRange ? `；latest ${change.latestOutsideRange} 超出范围，不会升级` : '';
     // A synced Zhin override decides with the value it is written back with.
     const synced = change.override === undefined ? undefined
       : preview.overrides.changes.find(item => item.key === change.name && item.from === change.override);
@@ -520,6 +552,6 @@ export function renderUpdatePreview(preview: UpdatePreview, gatewayRunning: bool
   lines.push(total === 0 && overrideChanges === 0
     ? '所有依赖都已是范围内的最新版本。'
     : `共 ${total} 处升级${overrideChanges ? `、${overrideChanges} 处 overrides 同步` : ''}。实际执行：去掉 --dry-run${gatewayRunning ? '（网关会先停止实例，升级完成后再启动；失败时回滚）' : '（失败时回滚）'}；完成后运行 zhin doctor 检查「Zhin 包单实例」。`);
-  lines.push('提示：pnpm 的 minimumReleaseAge 可能暂缓刚发布的版本；超出范围的大版本请用 zhin update <包名>@<版本>。');
+  lines.push('提示：「latest」是 registry 的 latest 标签（高于它的版本不作为升级建议）；pnpm 的 minimumReleaseAge 可能暂缓刚发布的版本，zhin update 完成后会列出被暂缓的包；超出范围的大版本请用 zhin update <包名>@<版本>。');
   return lines;
 }

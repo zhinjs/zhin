@@ -137,6 +137,8 @@ export interface ConsoleRestPagesOptions {
   readonly mcpTestMaxConcurrent?: number;
   /** Cooldown after each MCP connection test of one server (429 + Retry-After); default 5 seconds. */
   readonly mcpTestCooldownMs?: number;
+  /** Clock of the release-cooldown marker of `/marketplace/updates` (tests). */
+  readonly now?: () => number;
 }
 
 type LogModelLike = {
@@ -188,7 +190,7 @@ export function registerConsoleRestPages(
   };
 
   registerLogsRoutes(route, base, ctx);
-  registerMarketplaceRoutes(route, base, ctx, fetchFn, pluginRegistryUrl, npmRegistryUrl);
+  registerMarketplaceRoutes(route, base, ctx, fetchFn, pluginRegistryUrl, npmRegistryUrl, options.now ?? Date.now);
   registerIntrospectionRoutes(route, base, ctx, options, (entry) => host.tokenRegistry?.accessProvider?.audit?.(entry));
   registerAgentSessionRoutes(route, base, ctx);
 
@@ -395,6 +397,7 @@ function registerMarketplaceRoutes(
   fetchFn: typeof fetch,
   pluginRegistryUrl: string,
   npmRegistryUrl: string,
+  now: () => number,
 ): void {
   const registry = new MarketplaceRegistry({
     fetchFn,
@@ -565,12 +568,21 @@ function registerMarketplaceRoutes(
     }
   }, { summary: 'Plugin marketplace detail', tags: ['pub', 'marketplace'] });
 
+  /**
+   * Installed plugin packages with the registry's `latest` dist-tag (#1250 release-cooldown-invisible:
+   * plugins declared in `zhin.config` were missing, so the Console showed the installed version as
+   * the registry's latest). An item whose `latest` is newer than `current` and younger than the
+   * project's pnpm release cooldown carries `releaseCooldown` — `{ publishedAt, availableAt,
+   * minimumReleaseAge }` (ISO times, minutes): pnpm keeps installing the previous release until
+   * `availableAt` unless `zhin migrate` excludes it. Optional: older Hosts never send it.
+   */
   route('GET', `${base}/marketplace/updates`, async () => {
     try {
       const installed = await listInstalledPluginPackages(ctx.projectRoot);
       if (!installed.length) {
         return jsonResponse(200, { success: true, data: [] });
       }
+      const cooldownMinutes = await projectReleaseCooldownMinutes(ctx.projectRoot);
       const updates = await Promise.all(
         installed.map(async ({ name, current }) => {
           try {
@@ -580,12 +592,19 @@ function registerMarketplaceRoutes(
             );
             if (!resp.ok) return null;
             const pkg = (await resp.json()) as { version?: string; description?: string };
+            const cooldown = current && pkg.version && pkg.version !== current && cooldownMinutes > 0
+              ? await releaseCooldownOf(cooldownMinutes, now(), async () => {
+                const detail = await details.get(name);
+                return detail.version === pkg.version && typeof detail.lastPublish === 'string' ? detail.lastPublish : undefined;
+              })
+              : undefined;
             return {
               name,
               latest: pkg.version,
               description: pkg.description || '',
               // 本地已装版本对照：读不到 package.json 时省略该字段。
               ...(current ? { current } : {}),
+              ...(cooldown ? { releaseCooldown: cooldown } : {}),
             };
           } catch {
             return null;
@@ -603,41 +622,101 @@ function registerMarketplaceRoutes(
   }, { summary: 'Check installed plugin updates', tags: ['console', 'marketplace'] });
 }
 
+/** One installed manifest: its version and whether it is a Zhin plugin (`zhin.type: "plugin"`). */
+async function readInstalledManifest(projectRoot: string, name: string): Promise<{ version?: string; plugin: boolean } | undefined> {
+  try {
+    const installed = JSON.parse(
+      await readFile(join(projectRoot, 'node_modules', name, 'package.json'), 'utf8'),
+    ) as { version?: unknown; zhin?: { type?: unknown } };
+    return {
+      ...(typeof installed.version === 'string' ? { version: installed.version } : {}),
+      plugin: installed.zhin?.type === 'plugin',
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * 本地已装插件包：projectRoot/package.json 的 `zhin.plugins`（{package, instanceKey}[]），
- * 按包名去重；版本读 `node_modules/<pkg>/package.json`（读不到则省略）。
+ * 本地已装插件包：projectRoot/package.json 依赖中已安装的 Zhin 插件（`zhin.type: "plugin"`，
+ * 即 `zhin install` / Console 安装并在 zhin.config 中声明的插件），以及旧式 `zhin.plugins`
+ * （{package, instanceKey}[]），按包名去重；版本读 `node_modules/<pkg>/package.json`（读不到则省略）。
  */
 async function listInstalledPluginPackages(
   projectRoot: string,
 ): Promise<Array<{ name: string; current?: string }>> {
-  const names = new Set<string>();
+  const legacy = new Set<string>();
+  const dependencies = new Set<string>();
   try {
-    const pkg = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8')) as {
+    const pkg = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8')) as Record<string, unknown> & {
       readonly zhin?: { readonly plugins?: unknown };
     };
     const list = pkg.zhin?.plugins;
     if (Array.isArray(list)) {
       for (const item of list) {
         if (typeof item === 'string' && item) {
-          names.add(item);
+          legacy.add(item);
         } else if (item && typeof item === 'object') {
           const entry = (item as { package?: unknown }).package;
-          if (typeof entry === 'string' && entry) names.add(entry);
+          if (typeof entry === 'string' && entry) legacy.add(entry);
         }
       }
+    }
+    for (const field of ['dependencies', 'optionalDependencies', 'devDependencies']) {
+      const entries = pkg[field];
+      if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
+      for (const name of Object.keys(entries)) if (isValidNpmPackageName(name)) dependencies.add(name);
     }
   } catch {
     // 无 package.json 或格式不符 — 返回空列表
   }
-  return Promise.all([...names].map(async (name) => {
-    try {
-      const installed = JSON.parse(
-        await readFile(join(projectRoot, 'node_modules', name, 'package.json'), 'utf8'),
-      ) as { version?: unknown };
-      const current = typeof installed.version === 'string' ? installed.version : undefined;
-      return current ? { name, current } : { name };
-    } catch {
-      return { name };
-    }
+  const found = await Promise.all([...new Set([...legacy, ...dependencies])].map(async (name) => {
+    const manifest = await readInstalledManifest(projectRoot, name);
+    // A dependency counts only when its installed manifest says it is a plugin; legacy entries always.
+    if (!legacy.has(name) && !manifest?.plugin) return undefined;
+    return manifest?.version ? { name, current: manifest.version } : { name };
   }));
+  return found.filter((item): item is { name: string; current?: string } => item !== undefined);
+}
+
+/** pnpm 11's default `minimumReleaseAge` (minutes). */
+const DEFAULT_RELEASE_COOLDOWN_MINUTES = 1440;
+
+/**
+ * The release cooldown (minutes) pnpm may apply when this project installs: a top-level
+ * `minimumReleaseAge` in `pnpm-workspace.yaml`; else pnpm 11's one-day default when the project
+ * pins pnpm 11+ or pins no package manager and has no npm / yarn / bun lockfile (a deployment may
+ * run pnpm 11); else 0.
+ */
+async function projectReleaseCooldownMinutes(projectRoot: string): Promise<number> {
+  try {
+    const workspace = await readFile(join(projectRoot, 'pnpm-workspace.yaml'), 'utf8');
+    const match = /^minimumReleaseAge:\s*['"]?(\d+)['"]?\s*(?:#.*)?$/mu.exec(workspace);
+    if (match) return Number(match[1]);
+  } catch { /* no workspace file */ }
+  let manager: unknown;
+  try { manager = (JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8')) as { packageManager?: unknown }).packageManager; }
+  catch { return 0; }
+  if (typeof manager === 'string') {
+    const [name, version] = manager.split('@');
+    if (name !== 'pnpm') return 0;
+    return Number.parseInt(version ?? '', 10) >= 11 ? DEFAULT_RELEASE_COOLDOWN_MINUTES : 0;
+  }
+  for (const lockfile of ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb']) {
+    try { await readFile(join(projectRoot, lockfile)); return 0; } catch { /* not this one */ }
+  }
+  return DEFAULT_RELEASE_COOLDOWN_MINUTES;
+}
+
+/** The `releaseCooldown` marker of `latest` when it was published less than `minutes` ago. */
+async function releaseCooldownOf(
+  minutes: number,
+  now: number,
+  publishedAt: () => Promise<string | undefined>,
+): Promise<{ publishedAt: string; availableAt: string; minimumReleaseAge: number } | undefined> {
+  let published: string | undefined;
+  try { published = await publishedAt(); } catch { return undefined; }
+  const at = published ? Date.parse(published) : Number.NaN;
+  if (!published || !Number.isFinite(at) || now - at >= minutes * 60_000) return undefined;
+  return { publishedAt: new Date(at).toISOString(), availableAt: new Date(at + minutes * 60_000).toISOString(), minimumReleaseAge: minutes };
 }

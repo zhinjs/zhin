@@ -559,6 +559,51 @@ describe('console-rest-pages marketplace', () => {
     }]);
   });
 
+  // #1250 release-cooldown-invisible: plugins declared in zhin.config (not package.json zhin.plugins)
+  // were missing, so the Console fell back to the installed version as the registry latest.
+  describe('GET /api/marketplace/updates for plugins installed as dependencies', () => {
+    async function project(manifest: Record<string, unknown>, workspace?: string): Promise<string> {
+      const projectRoot = await mkdtemp(join(tmpdir(), 'zhin-rest-pages-'));
+      tempDirs.push(projectRoot);
+      await writeFile(join(projectRoot, 'package.json'), JSON.stringify({
+        dependencies: { '@zhin.js/plugin-foo': '^1.0.0', 'left-pad': '^1.0.0' },
+        ...manifest,
+      }));
+      if (workspace !== undefined) await writeFile(join(projectRoot, 'pnpm-workspace.yaml'), workspace);
+      for (const [name, extra] of [['@zhin.js/plugin-foo', { zhin: { protocol: 1, type: 'plugin' } }], ['left-pad', {}]] as const) {
+        await mkdir(join(projectRoot, 'node_modules', name), { recursive: true });
+        await writeFile(join(projectRoot, 'node_modules', name, 'package.json'), JSON.stringify({ name, version: '1.0.0', ...extra }));
+      }
+      return projectRoot;
+    }
+    const updates = async (projectRoot: string, now: string) => {
+      const base = await startHost(baseCtx({ projectRoot }), { ...marketplaceOptions, now: () => Date.parse(now) });
+      return json(await fetch(`${base}/api/marketplace/updates`));
+    };
+
+    it('lists installed plugin dependencies with the registry latest, not other dependencies', async () => {
+      const body = await updates(await project({ packageManager: 'pnpm@10.30.0' }), '2026-02-01T05:00:00Z');
+      expect(body).toEqual({ success: true, data: [{ name: '@zhin.js/plugin-foo', latest: '1.1.0', description: 'foo plugin latest', current: '1.0.0' }] });
+    });
+
+    it('marks a latest still inside the pnpm release cooldown', async () => {
+      const body = await updates(await project({ packageManager: 'pnpm@11.1.0' }), '2026-02-01T05:00:00Z');
+      expect(body.data).toEqual([{
+        name: '@zhin.js/plugin-foo', latest: '1.1.0', description: 'foo plugin latest', current: '1.0.0',
+        releaseCooldown: { publishedAt: '2026-02-01T00:00:00.000Z', availableAt: '2026-02-02T00:00:00.000Z', minimumReleaseAge: 1440 },
+      }]);
+    });
+
+    it('follows minimumReleaseAge in pnpm-workspace.yaml and drops the mark once the cooldown is over', async () => {
+      const short = await updates(await project({}, 'minimumReleaseAge: 60\n'), '2026-02-01T00:30:00Z');
+      expect(short.data[0].releaseCooldown).toEqual({ publishedAt: '2026-02-01T00:00:00.000Z', availableAt: '2026-02-01T01:00:00.000Z', minimumReleaseAge: 60 });
+      expect((await updates(await project({}, 'minimumReleaseAge: 60\n'), '2026-02-01T02:00:00Z')).data[0].releaseCooldown).toBeUndefined();
+      expect((await updates(await project({}, 'minimumReleaseAge: 0\n'), '2026-02-01T00:30:00Z')).data[0].releaseCooldown).toBeUndefined();
+      // npm projects have no pnpm cooldown.
+      expect((await updates(await project({ packageManager: 'npm@10.9.0' }), '2026-02-01T00:30:00Z')).data[0].releaseCooldown).toBeUndefined();
+    });
+  });
+
   it('GET /api/marketplace/updates 无已装插件 → 空数组', async () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'zhin-rest-pages-'));
     tempDirs.push(projectRoot);

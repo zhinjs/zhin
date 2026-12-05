@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process';
 import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/plugin-management';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
+import { checkReleaseShortfalls, projectReleaseCheck, releaseShortfallLines } from '../utils/release-shortfalls.js';
+import { projectDisplayLocale } from '../utils/cli-locale.js';
 import {
   applyProjectConfigPlan,
   createProjectConfigPlan,
@@ -117,9 +119,11 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
       if (!registrySpec || options.saveDev) {
         throw new Error('网关正在运行：经网关只能安装 npm 注册表包（不支持 git / 本地路径 / --save-dev）；请先 zhin stop 再安装');
       }
+      const packages = [pluginToInstall.replace(/^npm:/u, '')];
+      // #1250 release-cooldown-invisible: name the package when pnpm's release cooldown kept it below latest.
       const result = await runPackageOperationViaGateway({ root: process.cwd() }, {
-        operation: 'install', packages: [pluginToInstall.replace(/^npm:/u, '')], enable: shouldEnable,
-      });
+        operation: 'install', packages, enable: shouldEnable,
+      }, undefined, { releaseCheck: projectReleaseCheck(process.cwd(), { operation: 'install', packages }) });
       if (!result.ok) process.exit(1);
       return;
     }
@@ -131,6 +135,14 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
       { enable: shouldEnable, saveDev: options.saveDev, source: installArgs.at(-1) },
     );
     logger.success(`✓ 依赖安装完成：${result.state.packageName}@${result.state.version ?? 'unknown'}`);
+    if (pluginType === 'npm' && registryInstallSpec(pluginToInstall)) {
+      // #1250 release-cooldown-invisible: the installed version against latest (or the version asked for).
+      const shortfalls = await checkReleaseShortfalls(process.cwd(), { operation: 'install', packages: [pluginToInstall] });
+      if (shortfalls.length) {
+        const lines = releaseShortfallLines(shortfalls, await projectDisplayLocale(process.cwd()));
+        lines.forEach((line, index) => output.line(index === 0 ? `! ${line}` : line));
+      }
+    }
     if (ignoredBuilds) output.line(`! ${ignoredBuildsHint([...new Set(ignoredBuilds)])}`);
     output.line(`插件状态: ${result.state.status}${result.state.status === 'unknown' ? '（安装时不读取运行中的实例，是否已生效未知）' : ''}；功能验证: ${result.state.verification}`);
     if (!result.state.plugin) output.line('该包是普通依赖，不会挂载到 Plugin Runtime。');
@@ -152,6 +164,11 @@ export const installCommand = new Command('install')
   .option('--no-enable', '只安装依赖，不自动写入 zhin.config')
   .option('--dry-run', '打印将要执行的安装和配置改动，不写入文件')
   .action(installPluginAction);
+
+/** An npm registry spec (`name`, `name@version`, `npm:name`), not a local path or `file:`. */
+function registryInstallSpec(spec: string): boolean {
+  return !spec.startsWith('.') && !spec.startsWith('file:') && !path.isAbsolute(spec);
+}
 
 /**
  * 检测插件类型

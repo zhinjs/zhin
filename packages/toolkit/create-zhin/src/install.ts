@@ -1,5 +1,18 @@
 import type { Locale } from '@zhin.js/plugin-runtime';
-import { wizardText } from '@zhin.js/scaffold-wizard';
+import {
+  DEFAULT_RELEASE_COOLDOWN_MINUTES,
+  compareReleaseVersions,
+  findReleaseShortfalls,
+  formatReleaseShortfalls,
+  isZhinReleasePackage,
+  npmRegistryReleaseLookup,
+  releaseShortfallHeader,
+  wizardText,
+  type RegistryReleaseInfo,
+  type RegistryReleaseLookup,
+  type ReleaseCheckItem,
+  type ReleaseShortfall,
+} from '@zhin.js/scaffold-wizard';
 import { execSync } from 'node:child_process';
 import chalk from 'chalk';
 import path from 'path';
@@ -116,4 +129,81 @@ export async function runPostInstallDoctor(projectPath: string, locale: Locale =
     console.log(chalk.cyan(`  cd ${path.basename(projectPath)}`));
     console.log(chalk.cyan('  pnpm exec zhin doctor'));
   }
+}
+/**
+ * The release cooldown (minutes) pnpm applies in the new project: a top-level `minimumReleaseAge`
+ * in its `pnpm-workspace.yaml`, else pnpm 11's one-day default when `packageManager` pins pnpm 11+
+ * (or nothing), else 0.
+ */
+export function scaffoldReleaseCooldownMinutes(projectPath: string): number {
+  try {
+    const workspace = fs.readFileSync(path.join(projectPath, 'pnpm-workspace.yaml'), 'utf8');
+    const match = /^minimumReleaseAge:\s*['"]?(\d+)['"]?\s*(?:#.*)?$/mu.exec(workspace);
+    if (match) return Number(match[1]);
+  } catch { /* no workspace file */ }
+  try {
+    const manager = (fs.readJsonSync(path.join(projectPath, 'package.json')) as { packageManager?: unknown }).packageManager;
+    if (typeof manager === 'string') {
+      const [name, version] = manager.split('@');
+      return name === 'pnpm' && Number.parseInt(version ?? '', 10) >= 11 ? DEFAULT_RELEASE_COOLDOWN_MINUTES : 0;
+    }
+  } catch { /* unreadable manifest */ }
+  return DEFAULT_RELEASE_COOLDOWN_MINUTES;
+}
+
+/** `latest` when a scaffold range (`^x.y.z`, `~x.y.z`, `x.y.z`, `latest`, `*`) admits it; otherwise nothing to compare. */
+function scaffoldRangeTarget(range: string | undefined, info: RegistryReleaseInfo): string | undefined {
+  const latest = info.tags.latest;
+  if (!latest || range === undefined) return undefined;
+  const spec = range.trim();
+  if (spec === 'latest' || spec === '*' || spec === '') return latest;
+  const match = /^([\^~]?)(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/u.exec(spec);
+  if (!match) return undefined;
+  const [, operator, major, minor] = match;
+  const base = spec.slice(operator!.length);
+  const [lMajor, lMinor] = latest.split('.');
+  if ((compareReleaseVersions(latest, base) ?? -1) < 0) return undefined;
+  if (operator === '') return undefined;
+  if (operator === '~') return lMajor === major && lMinor === minor ? latest : undefined;
+  // `^0.y.z` stays within the minor, `^x.y.z` within the major.
+  if (major === '0') return lMajor === '0' && lMinor === minor ? latest : undefined;
+  return lMajor === major ? latest : undefined;
+}
+
+/**
+ * #1250 release-cooldown-invisible: after the scaffold's install, the Zhin packages pnpm installed
+ * below the registry's `latest` (within their declared range), printed with the reason —
+ * typically pnpm 11's release cooldown holding back a release younger than a day — and how to
+ * upgrade now. A registry that cannot be reached prints nothing; this never fails the scaffold.
+ */
+export async function reportScaffoldReleaseShortfalls(
+  projectPath: string,
+  locale: Locale = 'zh-CN',
+  options: { readonly lookup?: RegistryReleaseLookup; readonly cooldownMinutes?: number; readonly now?: () => number; readonly log?: (line: string) => void } = {},
+): Promise<ReleaseShortfall[]> {
+  const log = options.log ?? ((line: string) => console.log(line));
+  let rows: ReleaseShortfall[];
+  try {
+    const pkg = fs.readJsonSync(path.join(projectPath, 'package.json')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+    const declared = new Map(Object.entries({ ...pkg.devDependencies, ...pkg.dependencies }).filter(([name]) => isZhinReleasePackage(name)));
+    const items: ReleaseCheckItem[] = [...declared.keys()].map((name) => {
+      let installed: string | undefined;
+      try { installed = (fs.readJsonSync(path.join(projectPath, 'node_modules', name, 'package.json')) as { version?: string }).version; } catch { installed = undefined; }
+      return { name, installed };
+    });
+    if (items.length === 0) return [];
+    rows = await findReleaseShortfalls(items, {
+      lookup: options.lookup ?? npmRegistryReleaseLookup(projectPath, 8_000),
+      cooldownMinutes: options.cooldownMinutes ?? scaffoldReleaseCooldownMinutes(projectPath),
+      resolveTarget: (item, info) => scaffoldRangeTarget(declared.get(item.name), info),
+      ...(options.now ? { now: options.now } : {}),
+    });
+  } catch {
+    return [];
+  }
+  if (rows.length === 0) return rows;
+  const migrateCommand = `cd ${path.basename(projectPath)} && pnpm exec zhin migrate`;
+  log(chalk.yellow(`⚠ ${releaseShortfallHeader(rows.length, locale)}`));
+  for (const line of formatReleaseShortfalls(rows, locale, { migrateCommand, ...(options.now ? { now: options.now } : {}) })) log(chalk.yellow(`  - ${line}`));
+  return rows;
 }
