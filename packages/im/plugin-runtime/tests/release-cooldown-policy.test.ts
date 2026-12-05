@@ -22,6 +22,9 @@ describe('readProjectReleaseCooldown', () => {
   it('uses pnpm 11 defaults, the workspace setting and its exclusions', () => {
     write('package.json', JSON.stringify({ packageManager: 'pnpm@11.1.0' }));
     expect(readProjectReleaseCooldown(root)).toEqual({ minutes: 1440, source: 'pnpm-default', excludes: [] });
+    // A package.json holding `null` reads as empty instead of throwing.
+    fs.writeFileSync(path.join(root, 'package.json'), 'null');
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 11 })).toEqual({ minutes: 1440, source: 'pnpm-default', excludes: [] });
     write('pnpm-workspace.yaml', "packages:\n  - plugins/*\nminimumReleaseAge: 60 # one hour\nminimumReleaseAgeExclude:\n  - 'zhin.js@1.11.1'\n  - \"@zhin.js/*\"\nallowBuilds:\n  esbuild: true\n");
     expect(readProjectReleaseCooldown(root)).toEqual({ minutes: 60, source: 'pnpm-workspace.yaml', excludes: ['zhin.js@1.11.1', '@zhin.js/*'] });
   });
@@ -54,8 +57,15 @@ describe('readProjectReleaseCooldown', () => {
 describe('helpers', () => {
   it('parses flow exclusion lists and matches entries', () => {
     expect(parseWorkspaceReleaseSettings("minimumReleaseAgeExclude: ['a', \"@s/b@1.0.0 || 1.0.1\"]\n").excludes).toEqual(['a', '@s/b@1.0.0 || 1.0.1']);
+    // A flow list over several lines is read up to its closing bracket.
+    expect(parseWorkspaceReleaseSettings('minimumReleaseAgeExclude: [\n  "a",  # first\n  "@s/b@1.0.0"\n]\nminimumReleaseAge: 30\n'))
+      .toEqual({ minutes: 30, excludes: ['a', '@s/b@1.0.0'] });
+    expect(parseWorkspaceReleaseSettings('minimumReleaseAgeExclude: [ "a",\n  "b" ]\n').excludes).toEqual(['a', 'b']);
     expect(isReleaseExcluded(['@s/b@1.0.0 || 1.0.1'], '@s/b', '1.0.1')).toBe(true);
     expect(isReleaseExcluded(['@zhin.js/*'], '@zhin.js/core', '9.9.9')).toBe(true);
+    // Build metadata does not take part in the comparison.
+    expect(isReleaseExcluded(['zhin.js@1.0.0+build.1'], 'zhin.js', '1.0.0')).toBe(true);
+    expect(isReleaseExcluded(['zhin.js@1.0.0'], 'zhin.js', '1.0.0+build.2')).toBe(true);
     expect(isReleaseExcluded(['zhin.js@1.0.0'], 'zhin.js', '1.0.1')).toBe(false);
     expect(compareReleaseVersions('1.10.0', '1.9.0')).toBe(1);
   });

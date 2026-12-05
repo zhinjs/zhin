@@ -395,9 +395,13 @@ export async function previewUpdate(
       // A caller's `latestVersion` answers first; otherwise the dist-tag in the registry answer.
       const latest = options.latestVersion ? await latestOf(item.name) : release.latest;
       const range = item.resolve ?? item.range;
-      // Like pnpm / npm: a range the `latest` dist-tag satisfies resolves to it, otherwise to the highest match.
-      const target = item.exact ?? (latest && semver.satisfies(latest, range) ? latest : semver.maxSatisfying(published, range) ?? undefined);
+      // Like pnpm / npm: a range the `latest` dist-tag satisfies resolves to it, otherwise to the
+      // highest match not above `latest` (a line kept above the tag is abandoned, not newer).
+      const belowLatest = latest && semver.valid(latest) ? published.filter(version => !semver.gt(version, latest)) : published;
+      const target = item.exact ?? (latest && semver.satisfies(latest, range) ? latest : semver.maxSatisfying(belowLatest, range) ?? undefined);
       if (!target || target === current) return undefined;
+      // `update` never shows a move below the installed copy (a `latest` tag behind it is not an update).
+      if (!item.exact && current && semver.valid(current) && semver.gt(current, target)) return undefined;
       if (item.exact && !published.includes(item.exact)) { unknown.push(`${item.name}@${item.exact}`); return undefined; }
       return {
         name: item.name, range: item.range, current, target,

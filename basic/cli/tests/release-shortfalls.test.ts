@@ -55,11 +55,11 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 describe('releaseCheckItems', () => {
-  it('reads what install asked for: an exact version or a dist-tag, never a range', () => {
+  it('reads what install asked for: an exact version, a dist-tag or a range', () => {
     expect(splitRequestedSpec('@zhin.js/plugin-qrcode')).toEqual({ name: '@zhin.js/plugin-qrcode' });
     expect(splitRequestedSpec('@zhin.js/plugin-qrcode@1.1.38')).toEqual({ name: '@zhin.js/plugin-qrcode', requested: '1.1.38' });
     expect(splitRequestedSpec('npm:zhin.js@next')).toEqual({ name: 'zhin.js', requested: 'next' });
-    expect(splitRequestedSpec('zhin.js@^1.11.0')).toEqual({ name: 'zhin.js' });
+    expect(splitRequestedSpec('zhin.js@^1.11.0')).toEqual({ name: 'zhin.js', range: '^1.11.0' });
   });
 
   it('checks every declared Zhin package after a full update, the named ones otherwise', () => {
@@ -85,9 +85,21 @@ describe('checkReleaseShortfalls', () => {
   it('targets the newest in-range release not above latest when latest is outside the range', async () => {
     write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '~1.1.36' } });
     installed('@zhin.js/plugin-qrcode', '1.1.36');
-    const rows = await checkReleaseShortfalls(root, { operation: 'update', packages: ['@zhin.js/plugin-qrcode'] }, { lookup, cooldown: { minutes: 0, excludes: [] }, now: () => NOW });
+    // `latest` (1.2.0) is outside ~1.1.36: the target comes from the in-range fallback.
+    const outside = async (name: string) => (name === '@zhin.js/plugin-qrcode' ? { ...registry[name]!, tags: { latest: '1.2.0' } } : registry[name]);
+    const rows = await checkReleaseShortfalls(root, { operation: 'update', packages: ['@zhin.js/plugin-qrcode'] }, { lookup: outside, cooldown: { minutes: 0, excludes: [] }, now: () => NOW });
     // Never 5.0.1 (above latest) and never 1.2.0 (outside ~1.1.36).
     expect(rows).toMatchObject([{ name: '@zhin.js/plugin-qrcode', target: '1.1.38', cooldown: false }]);
+  });
+
+  it('keeps in-range prereleases as fallback targets when the range asks for one', async () => {
+    registry['@zhin.js/plugin-pre'] = { tags: { latest: '1.0.0' }, time: { '1.0.0': '2026-01-01T00:00:00Z', '2.0.0-beta.1': '2026-11-01T00:00:00Z', '2.0.0-beta.2': '2026-11-02T00:00:00Z' } };
+    registry['@zhin.js/plugin-pre']!.tags.latest = '2.0.0-beta.3';
+    registry['@zhin.js/plugin-pre']!.time['2.0.0-beta.3'] = '2026-11-03T00:00:00Z';
+    write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-pre': '>=2.0.0-beta.1 <2.0.0-beta.3' } });
+    installed('@zhin.js/plugin-pre', '2.0.0-beta.1');
+    const rows = await checkReleaseShortfalls(root, { operation: 'update', packages: ['@zhin.js/plugin-pre'] }, { lookup, cooldown: { minutes: 0, excludes: [] }, now: () => NOW });
+    expect(rows).toMatchObject([{ name: '@zhin.js/plugin-pre', installed: '2.0.0-beta.1', target: '2.0.0-beta.2' }]);
   });
 
   it('is empty when the registry cannot be reached', async () => {
@@ -123,6 +135,32 @@ describe('checkReleaseShortfalls', () => {
     expect(rows).toMatchObject([{ name: '@zhin.js/plugin-x', installed: '1.9.0', target: '2.0.0', cooldown: true }]);
     // `zhin update` stays inside the declared range: 2.0.0 is not its target.
     expect(await checkReleaseShortfalls(root, { operation: 'update', packages: ['@zhin.js/plugin-x'] }, { lookup, cooldown: { minutes: 1440, excludes: [] }, now: () => NOW })).toEqual([]);
+  });
+
+  // Review (bots): `install name@=1.2.3` / `name@v1.2.3` are exact requests; `install name@^1` targets that range.
+  it('keeps =/v-prefixed exact versions and requested ranges as install targets', async () => {
+    expect(splitRequestedSpec('zhin.js@=1.11.0')).toEqual({ name: 'zhin.js', requested: '1.11.0' });
+    expect(splitRequestedSpec('zhin.js@v1.11.0')).toEqual({ name: 'zhin.js', requested: '1.11.0' });
+    expect(splitRequestedSpec('zhin.js@^1')).toEqual({ name: 'zhin.js', range: '^1' });
+    write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-x': '^1.9.0' } });
+    registry['@zhin.js/plugin-x'] = { tags: { latest: '2.0.0' }, time: { '1.9.0': '2026-11-01T00:00:00Z', '1.9.1': '2026-12-05T05:00:00Z', '2.0.0': '2026-11-05T05:00:00Z' } };
+    installed('@zhin.js/plugin-x', '1.9.0');
+    const check = (spec: string) => checkReleaseShortfalls(root, { operation: 'install', packages: [spec] }, { lookup, cooldown: { minutes: 1440, excludes: [] }, now: () => NOW });
+    expect(await check('@zhin.js/plugin-x@=1.9.0')).toEqual([]);
+    expect(await check('@zhin.js/plugin-x@v1.9.0')).toEqual([]);
+    // ^1: the newest 1.x (1.9.1, cooling down), never latest 2.0.0.
+    expect(await check('@zhin.js/plugin-x@^1')).toMatchObject([{ name: '@zhin.js/plugin-x', target: '1.9.1', cooldown: true }]);
+    installed('@zhin.js/plugin-x', '1.9.1');
+    expect(await check('@zhin.js/plugin-x@^1')).toEqual([]);
+  });
+
+  it('checks the lowest installed copy when several workspace members declare a package', async () => {
+    write('pnpm-workspace.yaml', 'packages:\n  - plugins/*\n');
+    write('plugins/a/package.json', { name: 'a', dependencies: { 'dayjs': '^1.11.0' } });
+    write('plugins/a/node_modules/dayjs/package.json', { name: 'dayjs', version: '1.11.13' });
+    write('plugins/b/package.json', { name: 'b', dependencies: { 'dayjs': '^1.10.0' } });
+    write('plugins/b/node_modules/dayjs/package.json', { name: 'dayjs', version: '1.11.10' });
+    expect(releaseCheckItems(root, { operation: 'update', packages: ['dayjs'] })).toEqual([{ name: 'dayjs', installed: '1.11.10', range: '^1.10.0' }]);
   });
 
   // Review: a dependency only a workspace member declares is read from that member.

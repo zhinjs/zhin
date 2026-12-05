@@ -56,6 +56,8 @@ export interface ReleaseShortfall {
   readonly target: string;
   /** The dist-tag the user asked for (`name@next`), when the target came from one other than `latest`. */
   readonly requestedTag?: string;
+  /** The target is the exact version the user asked for (`name@1.2.3`): migrate (which moves to `latest`) is not the remedy. */
+  readonly requestedVersion?: true;
   /** Publication time of {@link target} (ISO), when the registry said. */
   readonly publishedAt?: string;
   /** {@link target} is younger than the release cooldown and not excluded from it: pnpm held it back on purpose. */
@@ -111,12 +113,20 @@ export function parseRegistryReleaseInfo(stdout: string): RegistryReleaseInfo | 
 /** npm package names (validate-npm-package-name rules for new packages); others are never queried. */
 const NPM_PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/u;
 
+/**
+ * The `npm view` arguments of one lookup: no fetch retries and a fetch timeout matching the time
+ * left, so an unreachable registry fails at once instead of after npm's own retries and back-off.
+ */
+export function npmViewReleaseArgs(name: string, timeoutMs: number): string[] {
+  return ['view', name, 'dist-tags', 'time', '--json', '--fetch-retries=0', `--fetch-timeout=${Math.max(1, Math.floor(timeoutMs))}`];
+}
+
 /** `npm view <name> dist-tags time --json` in `cwd`, so the project's `.npmrc` picks the registry (scoped registries and auth included). */
 export function npmRegistryReleaseLookup(cwd: string): RegistryReleaseLookup {
   return (name, { timeoutMs }) => new Promise((resolve) => {
     if (name.length > 214 || !NPM_PACKAGE_NAME.test(name)) { resolve(null); return; }
     try {
-      execFile('npm', ['view', name, 'dist-tags', 'time', '--json'], {
+      execFile('npm', npmViewReleaseArgs(name, timeoutMs), {
         cwd,
         encoding: 'utf8',
         timeout: Math.max(1, timeoutMs),
@@ -179,6 +189,7 @@ export async function findReleaseShortfalls(items: readonly ReleaseCheckItem[], 
     const order = compareReleaseVersions(item.installed!, target);
     if (order === undefined || order >= 0) return;
     const requestedTag = item.requested && !isExactReleaseVersion(item.requested) && item.requested !== 'latest' ? item.requested : undefined;
+    const requestedVersion = item.requested !== undefined && isExactReleaseVersion(item.requested.trim());
     const publishedAt = info.time[target];
     const published = publishedAt ? Date.parse(publishedAt) : Number.NaN;
     const excluded = isReleaseExcluded(options.excludes ?? [], item.name, target);
@@ -188,6 +199,7 @@ export async function findReleaseShortfalls(items: readonly ReleaseCheckItem[], 
       installed: item.installed!,
       target,
       ...(requestedTag ? { requestedTag } : {}),
+      ...(requestedVersion ? { requestedVersion: true as const } : {}),
       ...(publishedAt ? { publishedAt } : {}),
       cooldown,
       ...(cooldown ? { availableAt: new Date(published + cooldownMs).toISOString() } : {}),
@@ -242,8 +254,8 @@ export interface FormatReleaseShortfallOptions {
 
 function upgradeAdvice(row: ReleaseShortfall, locale: Locale, options: FormatReleaseShortfallOptions): string {
   const en = locale === 'en';
-  // Migrate moves Zhin packages to `latest`; a requested dist-tag or another package needs an exclusion.
-  if (row.requestedTag !== undefined || !isZhinReleasePackage(row.name)) {
+  // Migrate moves Zhin packages to `latest`; a requested version or dist-tag, or another package, needs an exclusion.
+  if (row.requestedTag !== undefined || row.requestedVersion || !isZhinReleasePackage(row.name)) {
     return en
       ? `to install it now, add "${row.name}@${row.target}" to minimumReleaseAgeExclude in pnpm-workspace.yaml and run the command again`
       : `需要立即安装请在 pnpm-workspace.yaml 的 minimumReleaseAgeExclude 中加入 "${row.name}@${row.target}" 后重新运行`;

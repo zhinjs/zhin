@@ -377,6 +377,8 @@ const marketplaceOptions = {
   fetchFn: fakeMarketplaceFetch as typeof fetch,
   pluginRegistryUrl: 'https://plugins.test/plugins.json',
   npmRegistryUrl: 'https://npm.test',
+  // Never read the developer's or CI's ~/.npmrc.
+  homeDir: join(tmpdir(), 'zhin-rest-pages-no-home'),
 };
 
 describe('console-rest-pages marketplace', () => {
@@ -582,8 +584,14 @@ describe('console-rest-pages marketplace', () => {
     };
 
     it('lists installed plugin dependencies with the registry latest, not other dependencies', async () => {
-      const body = await updates(await project({ packageManager: 'pnpm@10.30.0' }), '2026-02-01T05:00:00Z');
+      const projectRoot = await project({ packageManager: 'pnpm@10.30.0' });
+      const fetched: string[] = [];
+      const fetchFn = ((url: unknown) => { fetched.push(String(url)); return fakeMarketplaceFetch(url); }) as typeof fetch;
+      const base = await startHost(baseCtx({ projectRoot }), { ...marketplaceOptions, fetchFn });
+      const body = await json(await fetch(`${base}/api/marketplace/updates`));
       expect(body).toEqual({ success: true, data: [{ name: '@zhin.js/plugin-foo', latest: '1.1.0', description: 'foo plugin latest', current: '1.0.0' }] });
+      // left-pad (not a plugin) never reaches the registry.
+      expect(fetched).toEqual(['https://npm.test/%40zhin.js%2Fplugin-foo/latest']);
     });
 
     it('marks a latest still inside the pnpm release cooldown', async () => {
@@ -653,6 +661,85 @@ describe('console-rest-pages marketplace', () => {
       const body = await json(await fetch(`${base}/api/marketplace/updates`));
       expect(body.data.map((item: { name: string }) => item.name)).toEqual(['@zhin.js/plugin-foo']);
       expect(fetched).toEqual(['https://npm.test/%40zhin.js%2Fplugin-foo/latest']);
+    });
+    describe('.npmrc default registry, dist-tags and the deadline', () => {
+      async function withPlugins(dependencies: Record<string, string>): Promise<string> {
+        const projectRoot = await project({ packageManager: 'pnpm@10.30.0', dependencies });
+        for (const name of Object.keys(dependencies)) {
+          await mkdir(join(projectRoot, 'node_modules', name), { recursive: true });
+          await writeFile(join(projectRoot, 'node_modules', name, 'package.json'), JSON.stringify({ name, version: '1.0.0', zhin: { type: 'plugin' } }));
+        }
+        return projectRoot;
+      }
+      async function fetchedFor(projectRoot: string, options: Record<string, unknown> = {}) {
+        const fetched: string[] = [];
+        const fetchFn = (async (url: unknown) => {
+          fetched.push(String(url));
+          return new Response(JSON.stringify({ version: '1.1.0', description: 'd' }), { status: 200 });
+        }) as typeof fetch;
+        const base = await startHost(baseCtx({ projectRoot }), { ...marketplaceOptions, fetchFn, ...options });
+        const body = await json(await fetch(`${base}/api/marketplace/updates`));
+        return { fetched, names: body.data.map((item: { name: string }) => item.name) };
+      }
+
+      it('skips every package a private default registry= serves (project .npmrc)', async () => {
+        const projectRoot = await withPlugins({ 'zhin-plugin-bar': '^1.0.0', '@zhin.js/plugin-foo': '^1.0.0', '@acme/plugin-pub': '^1.0.0' });
+        await writeFile(join(projectRoot, '.npmrc'), 'registry=https://npm.private.example/\n@acme:registry=https://NPM.test/\n');
+        const { fetched, names } = await fetchedFor(projectRoot);
+        // Unscoped and scope-less-mapped names follow registry=; @acme is mapped to the checked registry.
+        expect(names).toEqual(['@acme/plugin-pub']);
+        expect(fetched).toEqual(['https://npm.test/%40acme%2Fplugin-pub/latest']);
+      });
+
+      it('reads registry= from the injected home .npmrc, the project file winning', async () => {
+        const home = await mkdtemp(join(tmpdir(), 'zhin-rest-pages-home-'));
+        tempDirs.push(home);
+        await writeFile(join(home, '.npmrc'), 'registry=https://npm.private.example\n');
+        const projectRoot = await withPlugins({ 'zhin-plugin-bar': '^1.0.0' });
+        expect((await fetchedFor(projectRoot, { homeDir: home })).fetched).toEqual([]);
+        await writeFile(join(projectRoot, '.npmrc'), "registry='https://npm.test///'\n");
+        expect((await fetchedFor(projectRoot, { homeDir: home })).fetched).toEqual(['https://npm.test/zhin-plugin-bar/latest']);
+      });
+
+      it('reads the user config npm is pointed at by NPM_CONFIG_USERCONFIG when no home is injected', async () => {
+        const home = await mkdtemp(join(tmpdir(), 'zhin-rest-pages-home-'));
+        tempDirs.push(home);
+        await writeFile(join(home, 'custom-npmrc'), 'registry=https://npm.private.example\n');
+        const projectRoot = await withPlugins({ 'zhin-plugin-bar': '^1.0.0' });
+        const saved = { upper: process.env.NPM_CONFIG_USERCONFIG, lower: process.env.npm_config_userconfig };
+        process.env.NPM_CONFIG_USERCONFIG = join(home, 'custom-npmrc');
+        delete process.env.npm_config_userconfig;
+        try {
+          expect((await fetchedFor(projectRoot, { homeDir: undefined })).fetched).toEqual([]);
+        } finally {
+          if (saved.upper === undefined) delete process.env.NPM_CONFIG_USERCONFIG; else process.env.NPM_CONFIG_USERCONFIG = saved.upper;
+          if (saved.lower !== undefined) process.env.npm_config_userconfig = saved.lower;
+        }
+      });
+
+      it('treats npmjs and its public mirrors as the same registry', async () => {
+        const projectRoot = await withPlugins({ 'zhin-plugin-bar': '^1.0.0' });
+        await writeFile(join(projectRoot, '.npmrc'), 'registry=https://registry.npmjs.org/\n');
+        const { fetched } = await fetchedFor(projectRoot, { npmRegistryUrl: 'https://registry.npmmirror.com' });
+        expect(fetched).toEqual(['https://registry.npmmirror.com/zhin-plugin-bar/latest']);
+      });
+
+      it('checks plugins declared with a dist-tag', async () => {
+        const projectRoot = await withPlugins({ 'zhin-plugin-bar': 'latest', 'zhin-plugin-baz': 'next', 'zhin-plugin-x': 'github:me/x' });
+        expect((await fetchedFor(projectRoot)).names).toEqual(['zhin-plugin-bar', 'zhin-plugin-baz']);
+      });
+
+      it('answers with the lookups finished by the deadline', async () => {
+        const projectRoot = await withPlugins({ 'zhin-plugin-bar': '^1.0.0', 'zhin-plugin-slow': '^1.0.0' });
+        const fetchFn = ((url: unknown) => (String(url).includes('slow')
+          ? new Promise<Response>(() => {})
+          : Promise.resolve(new Response(JSON.stringify({ version: '1.1.0', description: 'd' }), { status: 200 })))) as typeof fetch;
+        const base = await startHost(baseCtx({ projectRoot }), { ...marketplaceOptions, fetchFn, updateCheckDeadlineMs: 200 });
+        const started = Date.now();
+        const body = await json(await fetch(`${base}/api/marketplace/updates`));
+        expect(Date.now() - started).toBeLessThan(5_000);
+        expect(body).toEqual({ success: true, data: [{ name: 'zhin-plugin-bar', latest: '1.1.0', description: 'd', current: '1.0.0' }] });
+      });
     });
   });
 

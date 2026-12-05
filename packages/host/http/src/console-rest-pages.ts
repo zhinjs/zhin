@@ -143,6 +143,13 @@ export interface ConsoleRestPagesOptions {
   readonly mcpTestCooldownMs?: number;
   /** Clock of the release-cooldown marker of `/marketplace/updates` (tests). */
   readonly now?: () => number;
+  /**
+   * Home directory whose `.npmrc` the update check reads (tests). Default: the user config npm
+   * reads — `NPM_CONFIG_USERCONFIG` / `npm_config_userconfig`, else `~/.npmrc`.
+   */
+  readonly homeDir?: string;
+  /** Whole-check deadline of `/marketplace/updates`; default 15 seconds (lookups done by then are returned). */
+  readonly updateCheckDeadlineMs?: number;
 }
 
 type LogModelLike = {
@@ -194,7 +201,11 @@ export function registerConsoleRestPages(
   };
 
   registerLogsRoutes(route, base, ctx);
-  registerMarketplaceRoutes(route, base, ctx, fetchFn, pluginRegistryUrl, npmRegistryUrl, options.now ?? Date.now);
+  registerMarketplaceRoutes(route, base, ctx, fetchFn, pluginRegistryUrl, npmRegistryUrl, {
+    now: options.now ?? Date.now,
+    homeDir: options.homeDir,
+    deadlineMs: options.updateCheckDeadlineMs ?? UPDATE_CHECK_DEADLINE_MS,
+  });
   registerIntrospectionRoutes(route, base, ctx, options, (entry) => host.tokenRegistry?.accessProvider?.audit?.(entry));
   registerAgentSessionRoutes(route, base, ctx);
 
@@ -401,8 +412,9 @@ function registerMarketplaceRoutes(
   fetchFn: typeof fetch,
   pluginRegistryUrl: string,
   npmRegistryUrl: string,
-  now: () => number,
+  updateCheck: { readonly now: () => number; readonly homeDir?: string; readonly deadlineMs: number },
 ): void {
+  const { now } = updateCheck;
   const registry = new MarketplaceRegistry({
     fetchFn,
     url: pluginRegistryUrl,
@@ -576,10 +588,12 @@ function registerMarketplaceRoutes(
    * Installed plugin packages with the registry's `latest` dist-tag (#1250 release-cooldown-invisible:
    * plugins declared in `zhin.config` were missing, so the Console showed the installed version as
    * the registry's latest). Only dependencies declared with a registry semver range are looked up
-   * (never `workspace:` / `link:` / `file:` / `catalog:` / git / `npm:` aliases), and scoped packages
-   * whose scope `.npmrc` sends to another registry are skipped: their names never reach the public
-   * registry and a same-named public package is never shown as their latest. At most
-   * {@link UPDATE_CHECK_CONCURRENCY} lookups run at a time.
+   * or a dist-tag (never `workspace:` / `link:` / `file:` / `catalog:` / git / `npm:` aliases), and
+   * packages `.npmrc` sends to another registry are skipped — a scope's `@scope:registry=`, and for
+   * unscoped names the default `registry=`: their names never reach the public registry and a
+   * same-named public package is never shown as their latest. At most
+   * {@link UPDATE_CHECK_CONCURRENCY} lookups run at a time, and the check answers with what it has
+   * after {@link UPDATE_CHECK_DEADLINE_MS}.
    *
    * An item whose `latest` is higher than `current`, younger than the project's pnpm release
    * cooldown and not in `minimumReleaseAgeExclude` carries `releaseCooldown` — `{ publishedAt,
@@ -590,16 +604,17 @@ function registerMarketplaceRoutes(
    */
   route('GET', `${base}/marketplace/updates`, async () => {
     try {
-      const installed = await listInstalledPluginPackages(ctx.projectRoot, npmRegistryUrl);
+      const deadline = Date.now() + updateCheck.deadlineMs;
+      const installed = await listInstalledPluginPackages(ctx.projectRoot, npmRegistryUrl, userNpmrcPath(updateCheck.homeDir));
       if (!installed.length) {
         return jsonResponse(200, { success: true, data: [] });
       }
       const cooldown = readProjectReleaseCooldown(ctx.projectRoot);
-      const updates = await mapLimited(installed, UPDATE_CHECK_CONCURRENCY, async ({ name, current }) => {
+      const updates = await mapLimitedUntil(installed, UPDATE_CHECK_CONCURRENCY, deadline, async ({ name, current }) => {
         try {
           const resp = await fetchFn(
             `${npmRegistryUrl}/${encodeURIComponent(name)}/latest`,
-            { signal: AbortSignal.timeout(15_000) },
+            { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) },
           );
           if (!resp.ok) return null;
           const pkg = (await resp.json()) as { version?: string; description?: string; publish_time?: unknown };
@@ -637,18 +652,39 @@ function registerMarketplaceRoutes(
 
 /** Parallel registry lookups of `/marketplace/updates`. */
 const UPDATE_CHECK_CONCURRENCY = 4;
+/** Whole-check deadline of `/marketplace/updates`. */
+const UPDATE_CHECK_DEADLINE_MS = 15_000;
 
-/** Runs `task` over `items` with at most `limit` at a time, keeping the order. */
-async function mapLimited<T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
+/**
+ * Runs `task` over `items` with at most `limit` at a time, keeping the order. At `deadline`
+ * (epoch ms) no further task starts and the results finished so far are returned (unfinished
+ * ones are `undefined`).
+ */
+async function mapLimitedUntil<T, R>(
+  items: readonly T[],
+  limit: number,
+  deadline: number,
+  task: (item: T) => Promise<R>,
+): Promise<Array<R | undefined>> {
+  const results: Array<R | undefined> = new Array(items.length).fill(undefined);
   let next = 0;
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
-    while (next < items.length) {
+  let stopped = false;
+  const workers = Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (!stopped && next < items.length) {
       const index = next++;
-      results[index] = await task(items[index]!);
+      const value = await task(items[index]!);
+      if (!stopped) results[index] = value;
     }
   }));
-  return results;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => { timer = setTimeout(resolve, Math.max(0, deadline - Date.now())); });
+  try {
+    await Promise.race([workers, expired]);
+  } finally {
+    stopped = true;
+    clearTimeout(timer);
+  }
+  return [...results];
 }
 
 /**
@@ -659,21 +695,50 @@ async function mapLimited<T, R>(items: readonly T[], limit: number, task: (item:
 function isRegistryRangeSpecifier(spec: string): boolean {
   const value = spec.trim();
   if (!value || /[:/#]/u.test(value)) return false;
+  if (/^[A-Za-z][\w.-]*$/u.test(value) && !/^[xX]$/u.test(value)) return true; // dist-tag (`latest`, `next`)
   return /^[\s^~<>=|]*(?:v?\d|[*xX])/u.test(value) && /^[\w\s.*^~<>=|+-]+$/u.test(value);
 }
 
-/** `@scope:registry=` entries of the project's and the user's `.npmrc` (scope → registry URL). */
-async function scopedRegistries(projectRoot: string): Promise<Map<string, string>> {
-  const scopes = new Map<string, string>();
-  for (const file of [join(homedir(), '.npmrc'), join(projectRoot, '.npmrc')]) {
+/** Public registries that serve the same packages (a mirror is not a private source). */
+const PUBLIC_REGISTRY_HOSTS = new Set(['registry.npmjs.org', 'registry.npmmirror.com', 'registry.npm.taobao.org', 'registry.yarnpkg.com']);
+
+/**
+ * A registry URL for comparison: unquoted, lower-case, without trailing slashes; any public
+ * registry (npmjs and its well-known mirrors) compares as `public`.
+ */
+function normalizeRegistryUrl(url: string): string {
+  const value = trimTrailingSlashes(url.trim().replace(/^['"]|['"]$/gu, '').toLowerCase());
+  try {
+    if (PUBLIC_REGISTRY_HOSTS.has(new URL(value).hostname)) return 'public';
+  } catch {
+    // not a URL — compared as written
+  }
+  return value;
+}
+
+/** The user `.npmrc`: `<homeDir>/.npmrc` when injected, else npm's user config setting, else `~/.npmrc`. */
+function userNpmrcPath(homeDir: string | undefined): string {
+  if (homeDir !== undefined) return join(homeDir, '.npmrc');
+  const configured = process.env.NPM_CONFIG_USERCONFIG ?? process.env.npm_config_userconfig;
+  return configured && configured.trim() ? configured.trim() : join(homedir(), '.npmrc');
+}
+
+/**
+ * The `registry=` (key `''`) and `@scope:registry=` entries of the user's and the project's
+ * `.npmrc` (the project wins), normalized with {@link normalizeRegistryUrl}. The global npmrc and
+ * `npm_config_registry` in the environment are not read.
+ */
+async function npmrcRegistries(projectRoot: string, userNpmrc: string): Promise<Map<string, string>> {
+  const registries = new Map<string, string>();
+  for (const file of [userNpmrc, join(projectRoot, '.npmrc')]) {
     let text: string;
     try { text = await readFile(file, 'utf8'); } catch { continue; }
     for (const line of text.split(/\r?\n/u)) {
-      const match = /^\s*(@[a-z0-9][a-z0-9._~-]*):registry\s*=\s*(\S+)/iu.exec(line);
-      if (match) scopes.set(match[1]!.toLowerCase(), trimTrailingSlashes(match[2]!.replace(/^['"]|['"]$/gu, '')));
+      const match = /^\s*(?:(@[a-z0-9][a-z0-9._~-]*):)?registry\s*=\s*(\S+)/iu.exec(line);
+      if (match) registries.set(match[1]?.toLowerCase() ?? '', normalizeRegistryUrl(match[2]!));
     }
   }
-  return scopes;
+  return registries;
 }
 
 /** One installed manifest: its version and whether it is a Zhin plugin (`zhin.type: "plugin"`). */
@@ -692,15 +757,17 @@ async function readInstalledManifest(projectRoot: string, name: string): Promise
 }
 
 /**
- * 本地已装插件包：projectRoot/package.json 中以 registry semver 范围声明、已安装的 Zhin 插件依赖
+ * 本地已装插件包：projectRoot/package.json 中以 registry semver 范围或 dist-tag 声明、已安装的 Zhin 插件依赖
  * （`zhin.type: "plugin"`，即 `zhin install` / Console 安装并在 zhin.config 中声明的插件），以及旧式
  * `zhin.plugins`（{package, instanceKey}[]，同名依赖若不是 registry 范围则剔除）；按包名去重。
- * scope 在 `.npmrc` 中指向别的 registry（私有源）的包不查询公共 registry。版本读
+ * `.npmrc`（用户目录与项目）把它指向别的 registry（私有源）的包不查询公共 registry：有 scope 的看
+ * `@scope:registry=`，没有则看默认 `registry=`；npmjs 与常见公共镜像视为同一来源。版本读
  * `node_modules/<pkg>/package.json`（读不到则省略）。
  */
 async function listInstalledPluginPackages(
   projectRoot: string,
   npmRegistryUrl: string,
+  userNpmrc: string,
 ): Promise<Array<{ name: string; current?: string }>> {
   const legacy = new Set<string>();
   const dependencies = new Map<string, string>();
@@ -729,16 +796,16 @@ async function listInstalledPluginPackages(
   } catch {
     // 无 package.json 或格式不符 — 返回空列表
   }
-  const scopes = await scopedRegistries(projectRoot);
-  const registry = trimTrailingSlashes(npmRegistryUrl);
+  const registries = await npmrcRegistries(projectRoot, userNpmrc);
+  const registry = normalizeRegistryUrl(npmRegistryUrl);
   const names = [...new Set([...legacy, ...dependencies.keys()])].filter((name) => {
     if (!isValidNpmPackageName(name)) return false;
     const spec = dependencies.get(name);
     if (spec !== undefined && !isRegistryRangeSpecifier(spec)) return false;
     if (spec === undefined && !legacy.has(name)) return false;
     const scope = name.startsWith('@') ? name.slice(0, name.indexOf('/')).toLowerCase() : undefined;
-    const scoped = scope ? scopes.get(scope) : undefined;
-    return scoped === undefined || scoped === registry;
+    const source = registries.get(scope ?? '') ?? (scope ? registries.get('') : undefined);
+    return source === undefined || source === registry;
   });
   const found = await Promise.all(names.map(async (name) => {
     const manifest = await readInstalledManifest(projectRoot, name);

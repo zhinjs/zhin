@@ -64,7 +64,15 @@ export function parseWorkspaceReleaseSettings(text: string): { readonly minutes?
       continue;
     }
     if (value.startsWith('[')) {
-      for (const item of value.replace(/^\[|\]$/gu, '').split(',')) if (unquote(item)) excludes.push(unquote(item));
+      // Flow sequence, possibly over several lines: read up to the closing `]`.
+      let flow = value;
+      while (!flow.includes(']') && index + 1 < lines.length) {
+        index += 1;
+        flow += ` ${stripComment(lines[index]!).trim()}`;
+      }
+      for (const item of flow.slice(1, flow.includes(']') ? flow.indexOf(']') : undefined).split(',')) {
+        if (unquote(item)) excludes.push(unquote(item));
+      }
       continue;
     }
     // Block sequence: the indented `- item` lines that follow.
@@ -105,7 +113,10 @@ const OTHER_LOCKFILES = ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lock
  */
 export function readProjectReleaseCooldown(projectRoot: string, options: ProjectReleaseCooldownOptions = {}): ProjectReleaseCooldown {
   let manifest: { packageManager?: unknown; pnpm?: { minimumReleaseAge?: unknown } } = {};
-  try { manifest = JSON.parse(readText(path.join(projectRoot, 'package.json')) ?? '{}') as typeof manifest; } catch { manifest = {}; }
+  try {
+    const parsed: unknown = JSON.parse(readText(path.join(projectRoot, 'package.json')) ?? '{}');
+    manifest = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as typeof manifest : {};
+  } catch { manifest = {}; }
   const workspace = parseWorkspaceReleaseSettings(readText(path.join(projectRoot, 'pnpm-workspace.yaml')) ?? '');
   const excludes = workspace.excludes;
   const manager = typeof manifest.packageManager === 'string' ? manifest.packageManager.trim() : undefined;
@@ -158,7 +169,11 @@ export function compareReleaseVersions(a: string, b: string): number | undefined
   return 0;
 }
 
-/** Whether an exclusion entry list (`name`, `name@1.2.3`, `name@1.0.0 || 1.0.1`, `@scope/*`) covers `name@version`. */
+/**
+ * Whether an exclusion entry list (`name`, `name@1.2.3`, `name@1.0.0 || 1.0.1`, `@scope/*`) covers
+ * `name@version`. Versions compare by semver precedence, so build metadata (`+build`) is ignored;
+ * name patterns support `*` only, as pnpm's matcher does.
+ */
 export function isReleaseExcluded(excludes: readonly string[], name: string, version: string): boolean {
   return excludes.some((entry) => {
     const at = entry.lastIndexOf('@');
@@ -166,6 +181,6 @@ export function isReleaseExcluded(excludes: readonly string[], name: string, ver
     const matches = pattern.includes('*')
       ? new RegExp(`^${pattern.split('*').map(part => part.replace(/[.+?^${}()|[\]\\/]/gu, '\\$&')).join('.*')}$`, 'u').test(name)
       : pattern === name;
-    return matches && (versions === undefined || versions.split('||').map(item => item.trim()).includes(version));
+    return matches && (versions === undefined || versions.split('||').some(item => compareReleaseVersions(item.trim(), version) === 0));
   });
 }

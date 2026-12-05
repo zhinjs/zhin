@@ -131,23 +131,50 @@ export async function runPostInstallDoctor(projectPath: string, locale: Locale =
     console.log(chalk.cyan('  pnpm exec zhin doctor'));
   }
 }
-/** `latest` when a scaffold range (`^x.y.z`, `~x.y.z`, `x.y.z`, `latest`, `*`) admits it; otherwise nothing to compare. */
+/** `x.y.z` of a version (no prerelease or build). */
+function releaseTuple(version: string): string {
+  return version.replace(/[-+].*$/u, '');
+}
+
+/**
+ * Whether `version` satisfies a scaffold range (`^x.y.z`, `~x.y.z`, `x.y.z`) the way semver does:
+ * `^0.y.z` stays within the minor, `^0.0.z` is that patch only, and a prerelease matches only a
+ * range whose base is a prerelease of the same `x.y.z`.
+ */
+function satisfiesScaffoldRange(version: string, operator: string, base: string): boolean {
+  if ((compareReleaseVersions(version, base) ?? -1) < 0) return false;
+  if (version.includes('-') && !(base.includes('-') && releaseTuple(version) === releaseTuple(base))) return false;
+  if (operator === '') return compareReleaseVersions(version, base) === 0;
+  const [major, minor, patch] = releaseTuple(base).split('.').map(Number) as [number, number, number];
+  const upper = operator === '~' ? `${major}.${minor + 1}.0`
+    : major > 0 ? `${major + 1}.0.0`
+    : minor > 0 ? `0.${minor + 1}.0`
+    : `0.0.${patch + 1}`;
+  // Below the upper bound, prereleases of it included (they sort below it).
+  return (compareReleaseVersions(version, `${upper}-0`) ?? 1) < 0;
+}
+
+/**
+ * The target of a scaffold range (`^x.y.z`, `~x.y.z`, `x.y.z`, `latest`, `*`), like pnpm resolves
+ * it: `latest` when the range admits it, else the newest published release in range not above
+ * `latest`; nothing to compare for another range.
+ */
 function scaffoldRangeTarget(range: string | undefined, info: RegistryReleaseInfo): string | undefined {
   const latest = info.tags.latest;
   if (!latest || range === undefined) return undefined;
   const spec = range.trim();
   if (spec === 'latest' || spec === '*' || spec === '') return latest;
-  const match = /^([\^~]?)(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/u.exec(spec);
+  const match = /^([\^~]?)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(spec);
   if (!match) return undefined;
-  const [, operator, major, minor] = match;
-  const base = spec.slice(operator!.length);
-  const [lMajor, lMinor] = latest.split('.');
-  if ((compareReleaseVersions(latest, base) ?? -1) < 0) return undefined;
-  if (operator === '') return undefined;
-  if (operator === '~') return lMajor === major && lMinor === minor ? latest : undefined;
-  // `^0.y.z` stays within the minor, `^x.y.z` within the major.
-  if (major === '0') return lMajor === '0' && lMinor === minor ? latest : undefined;
-  return lMajor === major ? latest : undefined;
+  const [, operator, base] = match as unknown as [string, string, string];
+  if (satisfiesScaffoldRange(latest, operator, base)) return latest;
+  let best: string | undefined;
+  for (const version of Object.keys(info.time)) {
+    if (compareReleaseVersions(version, version) !== 0 || (compareReleaseVersions(version, latest) ?? 1) > 0) continue;
+    if (!satisfiesScaffoldRange(version, operator, base)) continue;
+    if (best === undefined || (compareReleaseVersions(version, best) ?? 0) > 0) best = version;
+  }
+  return best;
 }
 
 /**

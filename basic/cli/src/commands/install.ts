@@ -138,13 +138,10 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
     const check = pluginType === 'npm' && registryInstallSpec(pluginToInstall)
       ? await projectReleaseCheck(process.cwd(), { operation: 'install', packages: [pluginToInstall] })(line => output.line(`  · ${line}`)).catch(() => undefined)
       : undefined;
-    const installed = `${result.state.packageName}@${result.state.version ?? 'unknown'}`;
-    if (check?.shortfalls.length) {
-      output.line(check.locale === 'en' ? `! Dependency installed, partly done: ${installed}` : `! 依赖安装部分完成：${installed}`);
-      for (const line of check.lines) process.stderr.write(`${line}\n`);
-    } else {
-      logger.success(`✓ 依赖安装完成：${installed}`);
-    }
+    const rendered = directInstallResult(`${result.state.packageName}@${result.state.version ?? 'unknown'}`, check);
+    if (rendered.done) logger.success(rendered.head);
+    else output.line(rendered.head);
+    for (const line of rendered.details) process.stderr.write(`${line}\n`);
     if (ignoredBuilds) output.line(`! ${ignoredBuildsHint([...new Set(ignoredBuilds)])}`);
     output.line(`插件状态: ${result.state.status}${result.state.status === 'unknown' ? '（安装时不读取运行中的实例，是否已生效未知）' : ''}；功能验证: ${result.state.verification}`);
     if (!result.state.plugin) output.line('该包是普通依赖，不会挂载到 Plugin Runtime。');
@@ -432,3 +429,19 @@ export const addAliasCommand = new Command('add')
     logger.warn('zhin add 是 zhin install 的旧写法，这次按安装处理；以后请用 zhin install <包名>（生成命令等文件用 zhin create）');
     await installCommand.parseAsync(command.args, { from: 'user' });
   });
+
+/**
+ * The head and stderr details of a direct (no gateway) install: "✓ 依赖安装完成" only when nothing
+ * fell short, else "! 依赖安装部分完成" with the release check's lines as details (#1250).
+ */
+export function directInstallResult(
+  installed: string,
+  check?: { readonly shortfalls: readonly unknown[]; readonly locale: string; readonly lines: readonly string[] },
+): { readonly done: boolean; readonly head: string; readonly details: readonly string[] } {
+  if (!check?.shortfalls.length) return { done: true, head: `✓ 依赖安装完成：${installed}`, details: [] };
+  return {
+    done: false,
+    head: check.locale === 'en' ? `! Dependency installed, partly done: ${installed}` : `! 依赖安装部分完成：${installed}`,
+    details: check.lines,
+  };
+}

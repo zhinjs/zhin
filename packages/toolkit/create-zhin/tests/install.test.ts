@@ -120,6 +120,32 @@ describe('reportScaffoldReleaseShortfalls', () => {
     expect(text).toContain(`需要立即升级请运行 cd ${path.basename(dir)} && pnpm exec zhin migrate`)
   })
 
+  // Review (bots): ranges resolve like semver — ^0.0.z is one patch, and a latest outside the range
+  // falls back to the newest in-range release not above latest.
+  it('resolves ^0.0.z / ^0.y.z like semver and falls back to the newest in-range release', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'create-zhin-cooldown-'))
+    dirs.push(dir)
+    await fs.writeJson(path.join(dir, 'package.json'), {
+      packageManager: 'pnpm@11.1.0',
+      dependencies: { '@zhin.js/a': '^0.0.3', '@zhin.js/b': '^0.2.0', '@zhin.js/c': '^1.5.0', '@zhin.js/d': '~1.5.0' },
+    })
+    for (const name of ['@zhin.js/a', '@zhin.js/b', '@zhin.js/c', '@zhin.js/d']) {
+      await fs.outputJson(path.join(dir, 'node_modules', name, 'package.json'), { name, version: name.endsWith('a') ? '0.0.3' : name.endsWith('b') ? '0.2.0' : '1.5.0' })
+    }
+    const reg: typeof registry = {
+      '@zhin.js/a': { tags: { latest: '0.0.4' }, time: { '0.0.3': '2026-01-01T00:00:00Z', '0.0.4': '2026-12-05T05:00:00Z' } },
+      '@zhin.js/b': { tags: { latest: '0.2.1' }, time: { '0.2.0': '2026-01-01T00:00:00Z', '0.2.1': '2026-12-05T05:00:00Z' } },
+      '@zhin.js/c': { tags: { latest: '2.0.0' }, time: { '1.5.0': '2026-01-01T00:00:00Z', '1.6.0': '2026-12-05T05:00:00Z', '1.7.0-beta.1': '2026-12-05T05:00:00Z', '2.0.0': '2026-11-01T00:00:00Z', '3.0.0': '2026-11-01T00:00:00Z' } },
+      '@zhin.js/d': { tags: { latest: '1.6.0' }, time: { '1.5.0': '2026-01-01T00:00:00Z', '1.5.1': '2026-12-05T05:00:00Z', '1.6.0': '2026-11-01T00:00:00Z' } },
+    }
+    const rows = await reportScaffoldReleaseShortfalls(dir, 'zh-CN', { lookup: async name => reg[name], now: () => NOW, log: () => {} })
+    expect(rows.map(row => [row.name, row.target, row.cooldown])).toEqual([
+      ['@zhin.js/b', '0.2.1', true],
+      ['@zhin.js/c', '1.6.0', true],
+      ['@zhin.js/d', '1.5.1', true],
+    ])
+  })
+
   it('prints only the progress line when the registry cannot be reached, and stops after the first lookup', async () => {
     const dir = await scaffold()
     const lines: string[] = []

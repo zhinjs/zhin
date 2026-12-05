@@ -7,6 +7,7 @@ import {
   compareReleaseVersions,
   findReleaseShortfalls,
   formatReleaseShortfalls,
+  npmViewReleaseArgs,
   parseRegistryReleaseInfo,
   releaseCheckProgress,
   releaseShortfallHeader,
@@ -48,9 +49,9 @@ describe('findReleaseShortfalls', () => {
       { name: 'left-pad-missing', installed: undefined, requested: '2.0.0' },
       { name: '@zhin.js/plugin-qrcode', installed: '5.0.1' },
     ], { lookup: async name => registry[name.replace('-missing', '')], cooldownMinutes: 120, now: () => NOW });
-    expect(rows.map(row => [row.name, row.target, row.cooldown, row.requestedTag])).toEqual([
-      ['zhin.js', '1.12.0-beta.1', false, 'next'],
-      ['left-pad', '2.0.0', true, undefined],
+    expect(rows.map(row => [row.name, row.target, row.cooldown, row.requestedTag, row.requestedVersion])).toEqual([
+      ['zhin.js', '1.12.0-beta.1', false, 'next', undefined],
+      ['left-pad', '2.0.0', true, undefined, true],
     ]);
   });
 
@@ -134,6 +135,10 @@ describe('formatReleaseShortfalls', () => {
     const [tagged] = formatReleaseShortfalls([{ ...held, target: '1.12.0-beta.1', requestedTag: 'next' }], 'en', { now: () => NOW });
     expect(tagged).toContain('add "zhin.js@1.12.0-beta.1" to minimumReleaseAgeExclude in pnpm-workspace.yaml');
     expect(tagged).not.toContain('zhin migrate');
+    // An exact version asked for: migrate would move to latest instead, so the exclusion is the remedy.
+    const [exact] = formatReleaseShortfalls([{ ...held, requestedVersion: true }], 'zh-CN', { now: () => NOW });
+    expect(exact).toContain('minimumReleaseAgeExclude 中加入 "zhin.js@1.11.1"');
+    expect(exact).not.toContain('zhin migrate');
     expect(releaseCheckProgress('zh-CN')).toBe('正在核对 registry latest…');
     expect(releaseCheckProgress('en')).toBe("Checking the registry's latest versions…");
   });
@@ -159,5 +164,12 @@ describe('helpers', () => {
     expect(compareReleaseVersions('1.0.0-beta.2', '1.0.0')).toBe(-1);
     expect(compareReleaseVersions('1.0.0-beta.10', '1.0.0-beta.2')).toBe(1);
     expect(compareReleaseVersions('1.0.0', 'latest')).toBeUndefined();
+  });
+});
+
+describe('npmViewReleaseArgs', () => {
+  it('disables fetch retries and bounds the fetch to the time left', () => {
+    expect(npmViewReleaseArgs('zhin.js', 7_500.8)).toEqual(['view', 'zhin.js', 'dist-tags', 'time', '--json', '--fetch-retries=0', '--fetch-timeout=7500']);
+    expect(npmViewReleaseArgs('zhin.js', 0)).toContain('--fetch-timeout=1');
   });
 });

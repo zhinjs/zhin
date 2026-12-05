@@ -2,6 +2,8 @@
 
 Plugin Runtime 负责 Plugin tree、generation 与 Root lifecycle，使同一套运行时既可由独立进程承载，也可嵌入其他 Host。
 
+范围例外：`release-cooldown-policy.ts` 是只读的 pnpm 发布冷却读取工具（`package.json`、`pnpm-workspace.yaml` 两个顶层键、项目 `.npmrc`、锁文件是否存在），供 CLI、脚手架与 Console Host 共用同一规则；它不属于 Plugin tree / generation 语言，不得扩展为通用配置解析或文件发现。
+
 ## Language
 
 **Root Lifecycle**:

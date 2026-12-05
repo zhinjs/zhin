@@ -199,6 +199,18 @@ describe('previewUpdate', () => {
       ]);
     });
 
+    // Review (bots): the in-range fallback stays at or below latest, and an update never moves down.
+    it('keeps the fallback at or below latest and never previews a downgrade', async () => {
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '~1.1.37 || ^5.0.0' } });
+      const above = await previewUpdate(root, [], { publishedVersions: async () => ({ versions: [...qrcode, '1.2.0'], latest: '1.2.0' }) });
+      // latest 1.2.0 is outside the range: the fallback is 1.1.38, never 5.0.1 above the tag.
+      expect(above.members[0]!.changes).toMatchObject([{ name: '@zhin.js/plugin-qrcode', current: '1.1.37', target: '1.1.38' }]);
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '*' } });
+      write('node_modules/@zhin.js/plugin-qrcode/package.json', { name: '@zhin.js/plugin-qrcode', version: '5.0.1' });
+      const down = await previewUpdate(root, [], { publishedVersions: async () => ({ versions: qrcode, latest: '1.1.38' }) });
+      expect(down.members[0]!.changes).toEqual([]);
+    });
+
     it('names latest when it is outside the range, and nothing when the registry gives no dist-tag', async () => {
       write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '~1.1.36' } });
       write('node_modules/@zhin.js/plugin-qrcode/package.json', { name: '@zhin.js/plugin-qrcode', version: '1.1.36' });

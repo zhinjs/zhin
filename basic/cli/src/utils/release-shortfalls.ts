@@ -3,9 +3,11 @@
  * reach their target version, and whether pnpm's release cooldown (`minimumReleaseAge`) explains it.
  *
  * - `install name`: against the registry's `latest` dist-tag (not the range pnpm wrote, which
- *   follows the held-back release); `install name@1.2.3` / `name@next`: against that version / tag.
- * - `update name…`: each named package where it is declared — the root, else the workspace member
- *   that declares it (read from that member's node_modules); `name@x.y.z` against that version, a
+ *   follows the held-back release); `install name@1.2.3` / `name@next`: against that version / tag;
+ *   `install name@^1`: against the newest release in that range.
+ * - `update name…`: each named package where it is declared — the root, else the workspace members
+ *   that declare it (the lowest installed copy; a member without its own copy resolves the root's
+ *   hoisted one, as Node does); `name@x.y.z` against that version, a
  *   bare name against `latest` when the declared range allows it, else the newest in-range release
  *   not above `latest`.
  * - `update` (all dependencies): the root's declared Zhin packages (`zhin.js`, `@zhin.js/*`) the same
@@ -18,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readProjectReleaseCooldown, type Locale, type ProjectReleaseCooldown } from '@zhin.js/plugin-runtime';
 import {
+  DEFAULT_RELEASE_CHECK_DEADLINE_MS,
   findReleaseShortfalls,
   formatReleaseShortfalls,
   npmRegistryReleaseLookup,
@@ -38,6 +41,8 @@ export type { ReleaseShortfall } from '@zhin.js/scaffold-wizard';
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
 const DIST_TAG = /^[A-Za-z][\w.-]*$/u;
+/** At most this long for `pnpm --version` when the cooldown depends on the local pnpm. */
+const PNPM_VERSION_TIMEOUT_MS = 3_000;
 
 export interface ReleaseCheckRequest {
   readonly operation: 'install' | 'update' | 'uninstall';
@@ -78,10 +83,11 @@ function isRegistryRange(spec: string): boolean {
 }
 
 /**
- * `name`, `name@1.2.3`, `name@next`, `npm:name@^1` → name plus the exact version or dist-tag asked
- * for. A range is not a target. An alias (`name@npm:real@1`) yields `alias: true` and is not checked.
+ * `name`, `name@1.2.3` (also `=1.2.3` / `v1.2.3`), `name@next`, `name@^1`, `npm:name@^1` → name plus
+ * the exact version or dist-tag asked for, or the range asked for. An alias (`name@npm:real@1`)
+ * yields `alias: true` and is not checked.
  */
-export function splitRequestedSpec(spec: string): { readonly name: string; readonly requested?: string; readonly alias?: true } {
+export function splitRequestedSpec(spec: string): { readonly name: string; readonly requested?: string; readonly range?: string; readonly alias?: true } {
   const bare = spec.trim().replace(/^npm:/u, '');
   const atAlias = bare.indexOf('@npm:', 1);
   if (atAlias > 0) return { name: bare.slice(0, atAlias), alias: true };
@@ -89,14 +95,19 @@ export function splitRequestedSpec(spec: string): { readonly name: string; reado
   if (at <= 0) return { name: bare };
   const name = bare.slice(0, at);
   const wanted = bare.slice(at + 1).trim();
-  if (semver.valid(wanted) !== null && !wanted.startsWith('v') && !wanted.startsWith('=')) return { name, requested: wanted };
+  const exact = wanted.replace(/^=?\s*v?/u, '');
+  if (wanted && semver.valid(exact) !== null) return { name, requested: exact };
   if (semver.validRange(wanted) === null && DIST_TAG.test(wanted)) return { name, requested: wanted };
+  if (wanted && semver.validRange(wanted) !== null) return { name, range: wanted };
   return { name };
 }
 
-/** The project's release cooldown (shared rule, `readProjectReleaseCooldown`); pnpm is asked only when nothing else decides. */
-export function projectReleaseCooldown(root: string, pnpmMajor?: number): ProjectReleaseCooldown {
-  return readProjectReleaseCooldown(root, { pnpmMajor: () => pnpmMajor ?? detectPnpmMajor(root) });
+/**
+ * The project's release cooldown (shared rule, `readProjectReleaseCooldown`); pnpm is asked only
+ * when nothing else decides, for at most `detectTimeoutMs`.
+ */
+export function projectReleaseCooldown(root: string, pnpmMajor?: number, detectTimeoutMs?: number): ProjectReleaseCooldown {
+  return readProjectReleaseCooldown(root, { pnpmMajor: () => pnpmMajor ?? detectPnpmMajor(root, detectTimeoutMs) });
 }
 
 /** {@link projectReleaseCooldown} in minutes. */
@@ -110,15 +121,35 @@ export interface ReleaseCheckEntry extends ReleaseCheckItem {
   readonly range?: string;
 }
 
-/** The root, else the first workspace member declaring `name`, with its specifier. */
-function declarer(root: string, name: string, rootDeclared: ReadonlyMap<string, string>, members: () => readonly string[]): { dir: string; range: string } | undefined {
+/** Where `name` is declared: the root, else every workspace member declaring it, with the specifier. */
+function declarers(root: string, name: string, rootDeclared: ReadonlyMap<string, string>, members: () => readonly string[]): Array<{ dir: string; range: string }> {
   const atRoot = rootDeclared.get(name);
-  if (atRoot !== undefined) return { dir: root, range: atRoot };
-  for (const dir of members()) {
+  if (atRoot !== undefined) return [{ dir: root, range: atRoot }];
+  return members().flatMap((dir) => {
     const range = declaredRanges(readManifest(dir)).get(name);
-    if (range !== undefined) return { dir, range };
+    return range === undefined ? [] : [{ dir, range }];
+  });
+}
+
+/**
+ * The installed copy of `name` a member resolves: its own `node_modules`, else the root's (hoisted).
+ */
+function installedFrom(root: string, dir: string, name: string): string | undefined {
+  return readInstalledPackageVersion(dir, name) ?? (dir === root ? undefined : readInstalledPackageVersion(root, name));
+}
+
+/**
+ * Among several declarers of the same package, the one whose installed copy is lowest (the one
+ * that can fall short); declarers whose specifier is not a registry range are left out.
+ */
+function lowestDeclarer(root: string, name: string, found: ReadonlyArray<{ dir: string; range: string }>): { dir: string; range: string; installed: string | undefined } | undefined {
+  let best: { dir: string; range: string; installed: string | undefined } | undefined;
+  for (const where of found) {
+    if (!isRegistryRange(where.range)) continue;
+    const installed = installedFrom(root, where.dir, name);
+    if (!best || (installed !== undefined && (best.installed === undefined || semver.lt(installed, best.installed)))) best = { ...where, installed };
   }
-  return undefined;
+  return best;
 }
 
 /** The entries to check after `request` (see the module comment). */
@@ -143,26 +174,26 @@ export function releaseCheckItems(root: string, request: ReleaseCheckRequest): R
   for (const spec of request.packages) {
     const split = splitRequestedSpec(spec);
     if (split.alias) continue;
-    const where = declarer(root, split.name, rootDeclared, members);
+    const found = declarers(root, split.name, rootDeclared, members);
+    const where = lowestDeclarer(root, split.name, found);
     // A declared alias / link / workspace package is not the registry package of that name.
-    if (where && !isRegistryRange(where.range)) continue;
+    if (found.length > 0 && !where) continue;
     if (request.operation === 'install') {
+      // `install name@^1`: the newest release in that range; a bare name: `latest` whatever was declared.
       push({
         name: split.name,
-        installed: readInstalledPackageVersion(where?.dir ?? root, split.name) ?? readInstalledPackageVersion(root, split.name),
-        ...(split.requested ? { requested: split.requested } : { latest: true as const }),
-        ...(where ? { range: where.range } : {}),
+        installed: where?.installed ?? readInstalledPackageVersion(root, split.name),
+        ...(split.requested ? { requested: split.requested } : split.range ? { range: split.range } : { latest: true as const }),
       });
       continue;
     }
     // update: only what the project declares (an exact request of an undeclared name is installed at the root).
     if (!where && !split.requested) continue;
-    const dir = where?.dir ?? root;
     push({
       name: split.name,
-      installed: readInstalledPackageVersion(dir, split.name) ?? (dir === root ? undefined : readInstalledPackageVersion(root, split.name)),
+      installed: where ? where.installed : readInstalledPackageVersion(root, split.name),
       ...(split.requested ? { requested: split.requested } : {}),
-      ...(where ? { range: where.range } : {}),
+      ...(split.range ? { range: split.range } : where ? { range: where.range } : {}),
     });
   }
   return items;
@@ -181,7 +212,8 @@ function rangeTarget(entries: readonly ReleaseCheckEntry[]) {
     if (range === undefined) return latest;
     if (!isRegistryRange(range)) return undefined;
     if (semver.satisfies(latest, range)) return latest;
-    const candidates = Object.keys(info.time).filter(version => semver.valid(version) !== null && !version.includes('-') && !semver.gt(version, latest));
+    // Prereleases stay candidates: `satisfies` admits them only for a range that asks for one.
+    const candidates = Object.keys(info.time).filter(version => semver.valid(version) !== null && !semver.gt(version, latest));
     return semver.maxSatisfying(candidates, range) ?? undefined;
   };
 }
@@ -192,14 +224,19 @@ export async function checkReleaseShortfalls(root: string, request: ReleaseCheck
     const items = releaseCheckItems(root, request).filter(item => item.installed !== undefined);
     if (items.length === 0) return [];
     deps.onStart?.();
-    const cooldown = deps.cooldown ?? projectReleaseCooldown(root);
+    // Asking the local pnpm for its version counts against the whole-check deadline.
+    const started = Date.now();
+    const total = deps.deadlineMs ?? DEFAULT_RELEASE_CHECK_DEADLINE_MS;
+    const cooldown = deps.cooldown ?? projectReleaseCooldown(root, undefined, Math.min(PNPM_VERSION_TIMEOUT_MS, total));
+    const deadlineMs = total - (Date.now() - started);
+    if (deadlineMs <= 0) return [];
     return await findReleaseShortfalls(items, {
       lookup: deps.lookup ?? npmRegistryReleaseLookup(root),
       cooldownMinutes: cooldown.minutes,
       excludes: cooldown.excludes,
       resolveTarget: rangeTarget(items),
       ...(deps.now ? { now: deps.now } : {}),
-      ...(deps.deadlineMs !== undefined ? { deadlineMs: deps.deadlineMs } : {}),
+      deadlineMs,
     });
   } catch {
     return [];
