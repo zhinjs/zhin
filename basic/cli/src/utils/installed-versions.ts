@@ -248,9 +248,9 @@ export function releaseAgeGateMayApply(dir: string, pkg: Record<string, any>, pi
 }
 
 /** pnpm major version on PATH (undefined when pnpm is unavailable). */
-export function detectPnpmMajor(dir: string): number | undefined {
+export function detectPnpmMajor(dir: string, timeoutMs = 15_000): number | undefined {
   try {
-    const output = execFileSync('pnpm', ['--version'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000, shell: process.platform === 'win32' });
+    const output = execFileSync('pnpm', ['--version'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, timeoutMs), shell: process.platform === 'win32' });
     const major = Number.parseInt(output.trim(), 10);
     return Number.isFinite(major) ? major : undefined;
   } catch {

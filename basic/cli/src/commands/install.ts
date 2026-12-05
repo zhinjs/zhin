@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/plugin-management';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
+import { projectReleaseCheck } from '../utils/release-shortfalls.js';
 import {
   applyProjectConfigPlan,
   createProjectConfigPlan,
@@ -117,9 +118,11 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
       if (!registrySpec || options.saveDev) {
         throw new Error('网关正在运行：经网关只能安装 npm 注册表包（不支持 git / 本地路径 / --save-dev）；请先 zhin stop 再安装');
       }
+      const packages = [pluginToInstall.replace(/^npm:/u, '')];
+      // #1250 release-cooldown-invisible: name the package when pnpm's release cooldown kept it below latest.
       const result = await runPackageOperationViaGateway({ root: process.cwd() }, {
-        operation: 'install', packages: [pluginToInstall.replace(/^npm:/u, '')], enable: shouldEnable,
-      });
+        operation: 'install', packages, enable: shouldEnable,
+      }, undefined, { releaseCheck: projectReleaseCheck(process.cwd(), { operation: 'install', packages }, { gatewayRunning: true }) });
       if (!result.ok) process.exit(1);
       return;
     }
@@ -130,7 +133,15 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
       undefined, undefined,
       { enable: shouldEnable, saveDev: options.saveDev, source: installArgs.at(-1) },
     );
-    logger.success(`✓ 依赖安装完成：${result.state.packageName}@${result.state.version ?? 'unknown'}`);
+    // #1250 release-cooldown-invisible: the installed version against latest (or the version asked
+    // for) before saying「完成」— the same head / details split as the gateway path.
+    const check = pluginType === 'npm' && registryInstallSpec(pluginToInstall)
+      ? await projectReleaseCheck(process.cwd(), { operation: 'install', packages: [pluginToInstall] })(line => output.line(`  · ${line}`)).catch(() => undefined)
+      : undefined;
+    const rendered = directInstallResult(`${result.state.packageName}@${result.state.version ?? 'unknown'}`, check);
+    if (rendered.done) logger.success(rendered.head);
+    else output.line(rendered.head);
+    for (const line of rendered.details) process.stderr.write(`${line}\n`);
     if (ignoredBuilds) output.line(`! ${ignoredBuildsHint([...new Set(ignoredBuilds)])}`);
     output.line(`插件状态: ${result.state.status}${result.state.status === 'unknown' ? '（安装时不读取运行中的实例，是否已生效未知）' : ''}；功能验证: ${result.state.verification}`);
     if (!result.state.plugin) output.line('该包是普通依赖，不会挂载到 Plugin Runtime。');
@@ -152,6 +163,11 @@ export const installCommand = new Command('install')
   .option('--no-enable', '只安装依赖，不自动写入 zhin.config')
   .option('--dry-run', '打印将要执行的安装和配置改动，不写入文件')
   .action(installPluginAction);
+
+/** An npm registry spec (`name`, `name@version`, `npm:name`), not a local path or `file:`. */
+function registryInstallSpec(spec: string): boolean {
+  return !spec.startsWith('.') && !spec.startsWith('file:') && !path.isAbsolute(spec);
+}
 
 /**
  * 检测插件类型
@@ -413,3 +429,19 @@ export const addAliasCommand = new Command('add')
     logger.warn('zhin add 是 zhin install 的旧写法，这次按安装处理；以后请用 zhin install <包名>（生成命令等文件用 zhin create）');
     await installCommand.parseAsync(command.args, { from: 'user' });
   });
+
+/**
+ * The head and stderr details of a direct (no gateway) install: "✓ 依赖安装完成" only when nothing
+ * fell short, else "! 依赖安装部分完成" with the release check's lines as details (#1250).
+ */
+export function directInstallResult(
+  installed: string,
+  check?: { readonly shortfalls: readonly unknown[]; readonly locale: string; readonly lines: readonly string[] },
+): { readonly done: boolean; readonly head: string; readonly details: readonly string[] } {
+  if (!check?.shortfalls.length) return { done: true, head: `✓ 依赖安装完成：${installed}`, details: [] };
+  return {
+    done: false,
+    head: check.locale === 'en' ? `! Dependency installed, partly done: ${installed}` : `! 依赖安装部分完成：${installed}`,
+    details: check.lines,
+  };
+}

@@ -45,6 +45,7 @@ import {
   type LogFilterOptions,
 } from '../utils/log-filter.js';
 import { previewUpdate, renderUpdatePreview } from '../utils/update-preview.js';
+import { projectReleaseCheck } from '../utils/release-shortfalls.js';
 import { requireProjectRoot } from '../utils/project-root.js';
 import { runtimeCommand } from './runtime.js';
 
@@ -418,9 +419,16 @@ export const updateCommand = new Command('update')
     try {
       const running = await probeGateway({ root });
       const before = installedGatewayVersion(root);
+      // #1250 release-cooldown-invisible: a package left below its target (pnpm's release cooldown,
+      // a mirror lagging) turns "完成" into "部分完成" with the list. The exit code stays 0: the
+      // transaction succeeded and was kept, and the cooldown is pnpm's intended policy — failing
+      // here would break scripts and CI after every fresh release. The hint names the remedy: `zhin migrate`
+      // for Zhin packages (`zhin.js`, `@zhin.js/*`; after `zhin stop` while a gateway runs, as it installs
+      // under the instance), and a `minimumReleaseAgeExclude` entry for any other package or a requested version.
+      const releaseCheck = projectReleaseCheck(root, request, { gatewayRunning: Boolean(running) });
       const result = running
-        ? await runPackageOperationViaGateway({ root }, request)
-        : await runPackageOperationDirect({ root }, request);
+        ? await runPackageOperationViaGateway({ root }, request, undefined, { releaseCheck })
+        : await runPackageOperationDirect({ root }, request, undefined, undefined, { releaseCheck });
       if (!result.ok) process.exitCode = 1;
       for (const line of updateGatewayNotice(running?.gateway, before, installedGatewayVersion(root))) process.stdout.write(`${line}\n`);
     } catch (error) { fail(error); }

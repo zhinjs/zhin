@@ -16,7 +16,7 @@ import {
   readProjectLocaleArgument,
 } from '@zhin.js/scaffold-wizard';
 import { createWorkspace } from './workspace.js';
-import { ensurePnpmInstalled, installDependencies, runPostInstallDoctor } from './install.js';
+import { ensurePnpmInstalled, installDependencies, reportScaffoldReleaseShortfalls, runPostInstallDoctor } from './install.js';
 import { assertCreateNodeVersion } from './node-requirement.js';
 import { parseCreateArgs, type CreateArgs } from './args.js';
 import { renderCreateSummary, resolveCreateOptions } from './flow.js';
@@ -68,6 +68,8 @@ async function main() {
     if (!skipInstall) {
       console.log(chalk.blue(wizardText(locale, "📦 正在安装依赖...")));
       await installDependencies(projectPath, locale);
+      // #1250 release-cooldown-invisible: say which Zhin packages pnpm's release cooldown kept below latest.
+      await reportScaffoldReleaseShortfalls(projectPath, locale);
       console.log('');
       await runPostInstallDoctor(projectPath, locale);
     } else {

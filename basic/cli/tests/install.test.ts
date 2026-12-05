@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   buildInstallArgs,
+  directInstallResult,
   enablePluginInProjectConfig,
   extractPluginName,
   previewEnablePlugin,
@@ -152,5 +153,19 @@ describe('install dry-run preview and exact pins (#1250)', () => {
     await projectWith({ 'zhin.js': '1.5.0' });
     expect(buildInstallArgs('user/repo', 'github', {})).not.toContain('--save-exact');
     expect(buildInstallArgs('@zhin.js/plugin-nettools', 'npm', { global: true })).not.toContain('--save-exact');
+  });
+});
+
+// #1250 release-cooldown-invisible: the direct install path says「部分完成」with stderr details when the release check found shortfalls.
+describe('directInstallResult', () => {
+  it('says done only when nothing fell short', () => {
+    expect(directInstallResult('zhin.js@1.11.1')).toEqual({ done: true, head: '✓ 依赖安装完成：zhin.js@1.11.1', details: [] });
+    expect(directInstallResult('zhin.js@1.11.1', { shortfalls: [], locale: 'zh-CN', lines: [] }).done).toBe(true);
+  });
+
+  it('says partly done with the shortfall lines as stderr details, in the project language', () => {
+    const lines = ['1 个包没有装上目标版本（registry 的 latest，或你指定的版本）：', '  - zhin.js 1.11.1 发布不足 24 小时…'];
+    expect(directInstallResult('zhin.js@1.11.0', { shortfalls: [{}], locale: 'zh-CN', lines })).toEqual({ done: false, head: '! 依赖安装部分完成：zhin.js@1.11.0', details: lines });
+    expect(directInstallResult('zhin.js@1.11.0', { shortfalls: [{}], locale: 'en', lines }).head).toBe('! Dependency installed, partly done: zhin.js@1.11.0');
   });
 });

@@ -428,6 +428,7 @@
     "export * from './plugin.js';",
     "export * from './relational-state.js';",
     "export * from './relational-target-migration.js';",
+    "export * from './release-cooldown-policy.js';",
     "export * from './retry.js';",
     "export * from './root-config-document.js';",
     "export * from './root-config-file.js';",

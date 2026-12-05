@@ -25,7 +25,9 @@ import { GatewayPackageService } from '@zhin.js/gateway/packages';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
 import { supervisedNodeArguments } from '@zhin.js/gateway/supervisor';
 import { consoleLink, loadGatewayHttpConfig } from '@zhin.js/gateway/server';
+import type { Locale } from '@zhin.js/plugin-runtime';
 import { isProcessRunning } from './process.js';
+import type { ReleaseShortfall } from './release-shortfalls.js';
 
 export interface GatewayTarget {
   readonly root: string;
@@ -202,7 +204,40 @@ function rollbackFailureLines(result: GatewayPackageTransactionResult): string[]
   return lines;
 }
 
-export function renderTransactionResult(result: GatewayPackageTransactionResult): string[] {
+/**
+ * What the CLI found after a successful install / update (#1250 release-cooldown-invisible): the
+ * packages below their target version. Read from node_modules by the CLI, not sent by the gateway.
+ */
+export interface TransactionReleaseCheck {
+  readonly shortfalls: readonly ReleaseShortfall[];
+  readonly locale: Locale;
+  /** The header and one line per shortfall (`releaseShortfallLines`). */
+  readonly lines: readonly string[];
+}
+
+/** One rendered line and its stream: the result head stays on stdout, the shortfall details go to stderr. */
+export interface TransactionResultLine {
+  readonly stream: 'out' | 'err';
+  readonly line: string;
+}
+
+/**
+ * {@link renderTransactionResult} with streams. A partly done install / update keeps its head
+ * ("! … 部分完成") and the hints on stdout and writes the shortfall details to stderr; a failure
+ * goes to stderr; everything else to stdout.
+ */
+export function transactionResultLines(result: GatewayPackageTransactionResult, check?: TransactionReleaseCheck): TransactionResultLine[] {
+  const lines = renderTransactionResult(result, check);
+  if (!result.ok) return lines.map(line => ({ stream: 'err' as const, line }));
+  const detail = result.plugin || !check?.shortfalls.length ? 0 : check.lines.length;
+  return lines.map((line, index) => ({ stream: index >= 1 && index <= detail ? 'err' as const : 'out' as const, line }));
+}
+
+function printTransactionResult(output: Output, result: GatewayPackageTransactionResult, check?: TransactionReleaseCheck): void {
+  for (const { stream, line } of transactionResultLines(result, check)) output[stream](`${line}\n`);
+}
+
+export function renderTransactionResult(result: GatewayPackageTransactionResult, check?: TransactionReleaseCheck): string[] {
   const names = result.packages.map((item) => item.spec).join(' ') || '(全部依赖)';
   if (result.ok && result.plugin) {
     const { instanceKey, packageName, enabled, changed, apply, restartDetail } = result.plugin;
@@ -218,6 +253,13 @@ export function renderTransactionResult(result: GatewayPackageTransactionResult)
       ...(restartDetail ? [`  重启原因：${restartDetail}`] : [])];
   }
   const ignored = result.ignoredBuilds ? [`! ${ignoredBuildsHint(result.ignoredBuilds)}`] : [];
+  if (result.ok && check?.shortfalls.length) {
+    // Not "done": some package stayed below the version the user expects (exit code stays 0, see updateCommand).
+    const head = check.locale === 'en'
+      ? `! ${result.operation} partly done: ${names === '(全部依赖)' ? '(all dependencies)' : names} (instance ${result.instance.before} → ${result.instance.after})`
+      : `! ${result.operation} 部分完成：${names}（实例 ${result.instance.before} → ${result.instance.after}）`;
+    return [head, ...check.lines, ...ignored, ...configurationHints(result.needsConfiguration ?? [])];
+  }
   if (result.ok) return [`✓ ${result.operation} 完成：${names}（实例 ${result.instance.before} → ${result.instance.after}）`,
     ...ignored, ...configurationHints(result.needsConfiguration ?? [])];
   const lines = result.status === 'rolledBack'
@@ -261,17 +303,31 @@ const RPC_BY_OPERATION = {
   update: GATEWAY_RPC.UPDATE,
 } as const;
 
+export interface PackageOperationOptions {
+  /**
+   * After a successful install / update, finds the packages below their target version
+   * (`checkReleaseShortfalls`); a non-empty answer turns "完成" into "部分完成" with the list.
+   */
+  readonly releaseCheck?: (progress: (line: string) => void) => Promise<TransactionReleaseCheck | undefined>;
+}
+
+async function releaseCheckOf(result: GatewayPackageTransactionResult, options: PackageOperationOptions, output: Output): Promise<TransactionReleaseCheck | undefined> {
+  if (!result.ok || !options.releaseCheck || result.plugin) return undefined;
+  try { return await options.releaseCheck(line => output.out(`  · ${line}\n`)); } catch { return undefined; }
+}
+
 /** Runs a dependency transaction through the running gateway, streaming its progress. */
 export async function runPackageOperationViaGateway(
   target: GatewayTarget,
   request: PackageOperationRequest,
   output: Output = processOutput,
+  options: PackageOperationOptions = {},
 ): Promise<GatewayPackageTransactionResult> {
   const print = packageEventPrinter(output);
   const result = await withGateway(target, (client) => client.request<GatewayPackageTransactionResult>(
     RPC_BY_OPERATION[request.operation], rpcData(request), { onEvent: print },
   ));
-  for (const line of renderTransactionResult(result)) (result.ok ? output.out : output.err)(`${line}\n`);
+  printTransactionResult(output, result, await releaseCheckOf(result, options, output));
   return result;
 }
 
@@ -301,6 +357,7 @@ export async function runPackageOperationDirect(
   request: PackageOperationRequest,
   output: Output = processOutput,
   service: GatewayPackageService = new GatewayPackageService({ projectRoot: target.root }),
+  operationOptions: PackageOperationOptions = {},
 ): Promise<GatewayPackageTransactionResult> {
   const onEvent = packageEventPrinter(output);
   const options = { principal: 'local' as const, onEvent };
@@ -311,7 +368,7 @@ export async function runPackageOperationDirect(
       : request.operation === 'install'
         ? await service.install(request.packages, { ...options, ...(request.enable === undefined ? {} : { enable: request.enable }) })
         : await service.uninstall(request.packages, { ...options, ...(request.removeDependency === undefined ? {} : { removeDependency: request.removeDependency }) });
-  for (const line of renderTransactionResult(result)) (result.ok ? output.out : output.err)(`${line}\n`);
+  printTransactionResult(output, result, await releaseCheckOf(result, operationOptions, output));
   return result;
 }
 

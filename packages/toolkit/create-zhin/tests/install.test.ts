@@ -29,7 +29,7 @@ describe('create-zhin install', () => {
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'fs-extra'
-import { areDeclaredDependenciesInstalled, findIgnoredBuildPlaceholders, installDependencies } from '../src/install.js'
+import { areDeclaredDependenciesInstalled, findIgnoredBuildPlaceholders, installDependencies, reportScaffoldReleaseShortfalls } from '../src/install.js'
 
 describe('installDependencies outcome (#1250)', () => {
   const dirs: string[] = []
@@ -81,5 +81,87 @@ describe('installDependencies outcome (#1250)', () => {
     const dir = await project(false, '')
     vi.spyOn(console, 'log').mockImplementation(() => {})
     await expect(installDependencies(dir, 'en', () => {})).resolves.toBe('ok')
+  })
+})
+
+// #1250 release-cooldown-invisible: the scaffold names the Zhin packages pnpm's release cooldown kept
+// below latest. The registry is a fixture: nothing goes to the network.
+describe('reportScaffoldReleaseShortfalls', () => {
+  const dirs: string[] = []
+  afterEach(async () => { await Promise.all(dirs.splice(0).map(dir => fs.remove(dir))) })
+  const NOW = Date.parse('2026-12-05T12:00:00Z')
+  const registry: Record<string, { tags: Record<string, string>; time: Record<string, string> }> = {
+    'zhin.js': { tags: { latest: '1.11.1' }, time: { '1.11.0': '2026-11-20T00:00:00Z', '1.11.1': '2026-12-05T05:00:00Z' } },
+    '@zhin.js/cli': { tags: { latest: '2.0.0' }, time: { '2.0.0': '2026-12-05T05:00:00Z' } },
+    '@zhin.js/core': { tags: { latest: '1.9.0' }, time: { '1.9.0': '2026-11-01T00:00:00Z' } },
+  }
+
+  async function scaffold(): Promise<string> {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'create-zhin-cooldown-'))
+    dirs.push(dir)
+    await fs.writeJson(path.join(dir, 'package.json'), {
+      packageManager: 'pnpm@11.1.0',
+      dependencies: { 'zhin.js': '^1.11.0', '@zhin.js/cli': '^1.5.0', '@zhin.js/core': '^1.9.0', chalk: '^5.0.0' },
+    })
+    for (const [name, version] of [['zhin.js', '1.11.0'], ['@zhin.js/cli', '1.5.0'], ['@zhin.js/core', '1.9.0'], ['chalk', '5.0.0']]) {
+      await fs.outputJson(path.join(dir, 'node_modules', name, 'package.json'), { name, version })
+    }
+    return dir
+  }
+
+  it('prints the held-back Zhin packages with zhin migrate, skipping a latest outside the range', async () => {
+    const dir = await scaffold()
+    const lines: string[] = []
+    const rows = await reportScaffoldReleaseShortfalls(dir, 'zh-CN', { lookup: async name => registry[name], now: () => NOW, log: line => lines.push(line) })
+    expect(rows.map(row => [row.name, row.target, row.cooldown])).toEqual([['zhin.js', '1.11.1', true]])
+    const text = lines.join('\n')
+    expect(text).toContain('1 个包没有装上目标版本')
+    expect(text).toContain('zhin.js 1.11.1 发布不足 24 小时，已被 pnpm 发布冷却（minimumReleaseAge）暂缓，当前为 1.11.0')
+    expect(text).toContain(`需要立即升级请运行 cd ${path.basename(dir)} && pnpm exec zhin migrate`)
+  })
+
+  // Review (bots): ranges resolve like semver — ^0.0.z is one patch, and a latest outside the range
+  // falls back to the newest in-range release not above latest.
+  it('resolves ^0.0.z / ^0.y.z like semver and falls back to the newest in-range release', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'create-zhin-cooldown-'))
+    dirs.push(dir)
+    await fs.writeJson(path.join(dir, 'package.json'), {
+      packageManager: 'pnpm@11.1.0',
+      dependencies: { '@zhin.js/a': '^0.0.3', '@zhin.js/b': '^0.2.0', '@zhin.js/c': '^1.5.0', '@zhin.js/d': '~1.5.0' },
+    })
+    for (const name of ['@zhin.js/a', '@zhin.js/b', '@zhin.js/c', '@zhin.js/d']) {
+      await fs.outputJson(path.join(dir, 'node_modules', name, 'package.json'), { name, version: name.endsWith('a') ? '0.0.3' : name.endsWith('b') ? '0.2.0' : '1.5.0' })
+    }
+    const reg: typeof registry = {
+      '@zhin.js/a': { tags: { latest: '0.0.4' }, time: { '0.0.3': '2026-01-01T00:00:00Z', '0.0.4': '2026-12-05T05:00:00Z' } },
+      '@zhin.js/b': { tags: { latest: '0.2.1' }, time: { '0.2.0': '2026-01-01T00:00:00Z', '0.2.1': '2026-12-05T05:00:00Z' } },
+      '@zhin.js/c': { tags: { latest: '2.0.0' }, time: { '1.5.0': '2026-01-01T00:00:00Z', '1.6.0': '2026-12-05T05:00:00Z', '1.7.0-beta.1': '2026-12-05T05:00:00Z', '2.0.0': '2026-11-01T00:00:00Z', '3.0.0': '2026-11-01T00:00:00Z' } },
+      '@zhin.js/d': { tags: { latest: '1.6.0' }, time: { '1.5.0': '2026-01-01T00:00:00Z', '1.5.1': '2026-12-05T05:00:00Z', '1.6.0': '2026-11-01T00:00:00Z' } },
+    }
+    const rows = await reportScaffoldReleaseShortfalls(dir, 'zh-CN', { lookup: async name => reg[name], now: () => NOW, log: () => {} })
+    expect(rows.map(row => [row.name, row.target, row.cooldown])).toEqual([
+      ['@zhin.js/b', '0.2.1', true],
+      ['@zhin.js/c', '1.6.0', true],
+      ['@zhin.js/d', '1.5.1', true],
+    ])
+  })
+
+  it('prints only the progress line when the registry cannot be reached, and stops after the first lookup', async () => {
+    const dir = await scaffold()
+    const lines: string[] = []
+    const asked: string[] = []
+    expect(await reportScaffoldReleaseShortfalls(dir, 'en', { lookup: async (name) => { asked.push(name); return undefined }, log: line => lines.push(line) })).toEqual([])
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain("Checking the registry's latest versions…")
+    expect(asked).toHaveLength(1)
+  })
+
+  it('judges the cooldown by the shared rule, minimumReleaseAgeExclude included', async () => {
+    const dir = await scaffold()
+    await fs.writeFile(path.join(dir, 'pnpm-workspace.yaml'), 'minimumReleaseAgeExclude:\n  - zhin.js@1.11.1\n')
+    const lines: string[] = []
+    const rows = await reportScaffoldReleaseShortfalls(dir, 'zh-CN', { lookup: async name => registry[name], now: () => NOW, log: line => lines.push(line) })
+    expect(rows).toMatchObject([{ name: 'zhin.js', target: '1.11.1', cooldown: false }])
+    expect(lines.join('\n')).toContain('zhin.js 未达到目标版本 1.11.1')
   })
 })

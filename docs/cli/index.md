@@ -381,6 +381,8 @@ zhin install <插件名或 git 地址> [--no-enable] [--dry-run]
 
 网关在运行时（`zhin start`），安装经网关的依赖事务执行：先停止实例，运行包管理器，再启动实例并等待就绪；失败时恢复 `package.json`、锁文件与配置并重新启动旧版本。进度实时输出到终端。经网关只能安装 npm 注册表包（`name` 或 `name@范围`）；git 地址、本地路径与 `--save-dev` 需先 `zhin stop`。网关未运行时直接在项目里执行。
 
+安装完成后，CLI 先输出「正在核对 registry latest…」，再把 `node_modules` 里实际装上的版本与目标版本比较：指定了精确版本或 dist-tag（`name@1.2.3`、`name@=1.2.3`、`name@v1.2.3`、`name@next`）时以它为准，指定了范围（`name@^1`）时是该范围内最新的版本，否则一律是 registry 的 `latest` 标签（不看 pnpm 写进 `package.json` 的范围——那是按被暂缓的旧版本写的）。没装上时不打印「✓ 完成」，而是「! … 部分完成」（标准输出），并在标准错误输出逐个列出原因，例如「@zhin.js/plugin-qrcode 1.1.38 发布不足 24 小时，已被 pnpm 发布冷却（minimumReleaseAge）暂缓，当前为 1.1.37（约 5 小时后可安装）；需要立即升级请运行 zhin migrate」。pnpm 11 默认不安装发布不满一天的版本，会静默装上一个版本；Zhin 包用 `zhin migrate` 立即升级（它会写 `minimumReleaseAgeExclude`；`package.json` 里写成精确版本时提示加 `--include-pinned`；网关在运行时提示先 `zhin stop` 再 migrate，完成后 `zhin start`）。其他包、以及指定了版本或 dist-tag（如 `@1.2.3`、`@next`）的安装，提示把 `name@版本` 加进 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 后重装，或等冷却期结束。目标版本已在 `minimumReleaseAgeExclude` 里、或不是冷却期造成的（registry 镜像未同步、`overrides` 等）会单独说明。冷却时长按项目的 pnpm 读取：`pnpm-workspace.yaml` 的 `minimumReleaseAge`；pnpm 10 及更早版本还读项目 `.npmrc` 的 `minimum-release-age` 与 `package.json#pnpm`；都没有时 pnpm 11 默认 1 天。整个核对最多约 10 秒，第一个查询连不上 registry 就放弃，离线时不影响安装。项目语言（`zhin.config` 的 `locale`）为 `en` 时提示用英文。
+
 ### uninstall：卸载
 
 ```bash
@@ -417,7 +419,9 @@ zhin update [包名 | 包名@精确版本 ...] [--dry-run]
 
 不带包名时更新全部依赖（`pnpm update`；pnpm 工作区里是 `pnpm update -r`，工作区成员一起更新）。不带版本的包名必须是根项目或工作区成员已声明的依赖，否则报错「不是本项目的依赖」（安装请用 `zhin install <包名>`）并以退出码 1 结束，不停止实例、不改任何文件；`包名@精确版本` 对未声明的包仍按安装处理。网关在运行时经网关执行同一事务（停实例 → 更新 → 启实例，失败回滚），否则直接执行。
 
-`--dry-run` 只列出会升级的包：按根项目和每个工作区成员分组，每组里 Zhin 包（`zhin.js`、`@zhin.js/*`）排在最前面，`@types/node` 等放在「其他依赖」；写出「当前 → 目标」版本和 `package.json` 里的范围，最新版本超出范围时一并说明（不会升级）。目标版本按范围从 registry 查询；不写任何文件，也不停止或重启实例。pnpm 的 `minimumReleaseAge` 可能让刚发布不满一天的版本暂缓。
+`--dry-run` 只列出会升级的包：按根项目和每个工作区成员分组，每组里 Zhin 包（`zhin.js`、`@zhin.js/*`）排在最前面，`@types/node` 等放在「其他依赖」；写出「当前 → 目标」版本和 `package.json` 里的范围，registry 的 `latest` 标签超出范围时一并说明（不会升级）。「最新」一律指 `latest` 标签，不是 registry 上版本号最大的版本：已废弃的旧版本线（例如 `latest` 是 1.1.38 时的 5.0.1）不会被当作最新，也不作为升级建议。目标版本按范围从 registry 查询，与 pnpm 相同：`latest` 落在范围内时就是它，否则取范围内最高的版本；不写任何文件，也不停止或重启实例。pnpm 的 `minimumReleaseAge` 可能让刚发布不满一天的版本暂缓。
+
+实际执行后，CLI 读取 `node_modules`，把每个包装上的版本与目标比较（规则、提示与时限同 install）：不带包名时检查根项目声明的全部 Zhin 包（`zhin.js`、`@zhin.js/*`），带包名时检查这些包（只由工作区成员声明的包读该成员的 `node_modules`，成员目录下没有时按 Node 的解析读根目录提升（hoisted）的副本，多个成员声明同一个包时取已安装版本最低的那个；找不到已安装版本、别名 `npm:`、`workspace:`、`link:` 等写法的包不检查）；目标是范围内的 registry `latest`（`latest` 超出范围时取范围内不高于它的最高版本），`包名@精确版本` 就是该版本。有包没达到目标时不再打印「✓ update 完成」，而是「! update 部分完成」（标准输出）并在标准错误输出逐个列出原因（发布冷却期时写明发布不足多久、约多久后可安装、立即升级用 `zhin migrate`）。依赖事务本身已成功并保留，所以退出码仍是 0：发布冷却是 pnpm 有意的策略，若以失败退出，脚本和 CI 会在每次新版本发布后的一天内失败。registry 查询失败或离线时不做这项检查。
 
 `dependencies` / `devDependencies` 里写成精确版本（如 `1.8.0`、`=1.8.0`、`v1.8.0`）的 Zhin 包不在 `zhin update` 的范围内；registry 的 `latest` 标签（与 `zhin migrate` 写入的版本相同）比锁定版本新时，预览末尾单独列出「已锁定、有新版本的 Zhin 包」：实际安装的版本 → 最新（未安装时显示「未安装」，安装版本与锁定版本不同时注明锁定值）。根项目的锁定用 `zhin migrate --include-pinned` 升级（精确版本保持精确，可先加 `--dry-run`）；工作区成员的锁定标出成员路径，普通 `zhin migrate` 就会让它随根升级（根项目也锁定了同一个包时除外，那时要加 `--include-pinned`）。由 overrides 决定的包、`optionalDependencies` 里的包（`zhin migrate` 不升级它们）以及 `npm:`、`workspace:` 等写法不列出。registry 查询失败或离线时省略这一段，不报错。
 
@@ -749,6 +753,7 @@ zhin usage report --session 'icqq:*:group:*' --json
 | `0` | 正常退出 |
 | `3` | `zhin status`：网关未运行 |
 | `130` | 被信号中断 |
+| `0`（带「! … 部分完成」） | `zhin install` / `zhin update` 成功，但有包因 pnpm 发布冷却等原因没装上目标版本（见上文 install、update） |
 | 其他非零 | 网关启动失败（端口被占用、同一项目已有网关、Node 版本不满足、配置读取失败），或管理命令失败（套接字属于其他用户、网关无响应、事务失败已回滚）。实例崩溃不会结束网关：实例由网关重启，需要重启时经控制通道请求网关，不通过退出码 |
 
 `zhin config` 与 `zhin doctor --live` 有各自的退出码（见上文）。进程模型、各启动方式的退出码与热重载行为见 [zhin start](./runtime.md#退出码)。

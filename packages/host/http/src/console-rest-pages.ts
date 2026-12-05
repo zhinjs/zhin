@@ -7,6 +7,7 @@
  * 写操作要求 `ctx.fullScope`，否则 403。
  */
 import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { HttpHost } from './http-host.js';
 import { readJsonBody } from './json-body.js';
@@ -19,12 +20,15 @@ import {
 } from './marketplace-registry.js';
 import type { ConsoleMcpConnectTestResult, ConsoleMessageEventData } from '@zhin.js/console-protocol';
 import {
+  compareReleaseVersions,
   informativeKeywords,
+  isReleaseExcluded,
   normalizePluginCategory,
   packageAuthorName,
   pickLocalizedText,
   queryLocale,
   readPluginMarketplaceMetadata,
+  readProjectReleaseCooldown,
   type PluginLocalizedText,
 } from '@zhin.js/plugin-runtime';
 import {
@@ -137,6 +141,15 @@ export interface ConsoleRestPagesOptions {
   readonly mcpTestMaxConcurrent?: number;
   /** Cooldown after each MCP connection test of one server (429 + Retry-After); default 5 seconds. */
   readonly mcpTestCooldownMs?: number;
+  /** Clock of the release-cooldown marker of `/marketplace/updates` (tests). */
+  readonly now?: () => number;
+  /**
+   * Home directory whose `.npmrc` the update check reads (tests). Default: the user config npm
+   * reads — `NPM_CONFIG_USERCONFIG` / `npm_config_userconfig`, else `~/.npmrc`.
+   */
+  readonly homeDir?: string;
+  /** Whole-check deadline of `/marketplace/updates`; default 15 seconds (lookups done by then are returned). */
+  readonly updateCheckDeadlineMs?: number;
 }
 
 type LogModelLike = {
@@ -188,7 +201,11 @@ export function registerConsoleRestPages(
   };
 
   registerLogsRoutes(route, base, ctx);
-  registerMarketplaceRoutes(route, base, ctx, fetchFn, pluginRegistryUrl, npmRegistryUrl);
+  registerMarketplaceRoutes(route, base, ctx, fetchFn, pluginRegistryUrl, npmRegistryUrl, {
+    now: options.now ?? Date.now,
+    homeDir: options.homeDir,
+    deadlineMs: options.updateCheckDeadlineMs ?? UPDATE_CHECK_DEADLINE_MS,
+  });
   registerIntrospectionRoutes(route, base, ctx, options, (entry) => host.tokenRegistry?.accessProvider?.audit?.(entry));
   registerAgentSessionRoutes(route, base, ctx);
 
@@ -395,7 +412,9 @@ function registerMarketplaceRoutes(
   fetchFn: typeof fetch,
   pluginRegistryUrl: string,
   npmRegistryUrl: string,
+  updateCheck: { readonly now: () => number; readonly homeDir?: string; readonly deadlineMs: number },
 ): void {
+  const { now } = updateCheck;
   const registry = new MarketplaceRegistry({
     fetchFn,
     url: pluginRegistryUrl,
@@ -565,33 +584,61 @@ function registerMarketplaceRoutes(
     }
   }, { summary: 'Plugin marketplace detail', tags: ['pub', 'marketplace'] });
 
+  /**
+   * Installed plugin packages with the registry's `latest` dist-tag (#1250 release-cooldown-invisible:
+   * plugins declared in `zhin.config` were missing, so the Console showed the installed version as
+   * the registry's latest). Only dependencies declared with a registry semver range are looked up
+   * or a dist-tag (never `workspace:` / `link:` / `file:` / `catalog:` / git / `npm:` aliases), and
+   * packages `.npmrc` sends to another registry are skipped — a scope's `@scope:registry=`, and for
+   * unscoped names the default `registry=`: their names never reach the public registry and a
+   * same-named public package is never shown as their latest. At most
+   * {@link UPDATE_CHECK_CONCURRENCY} lookups run at a time, and the check answers with what it has
+   * after {@link UPDATE_CHECK_DEADLINE_MS}.
+   *
+   * An item whose `latest` is higher than `current`, younger than the project's pnpm release
+   * cooldown and not in `minimumReleaseAgeExclude` carries `releaseCooldown` — `{ publishedAt,
+   * availableAt, minimumReleaseAge }` (ISO times, minutes): pnpm keeps installing the previous
+   * release until `availableAt` unless `zhin migrate` excludes it. Optional: older Hosts never send it.
+   * The publication time comes from the `/latest` manifest's `publish_time` (npmmirror); only a
+   * registry without it costs one more request (the full document, cached with the detail route).
+   */
   route('GET', `${base}/marketplace/updates`, async () => {
     try {
-      const installed = await listInstalledPluginPackages(ctx.projectRoot);
+      const deadline = Date.now() + updateCheck.deadlineMs;
+      const installed = await listInstalledPluginPackages(ctx.projectRoot, npmRegistryUrl, userNpmrcPath(updateCheck.homeDir));
       if (!installed.length) {
         return jsonResponse(200, { success: true, data: [] });
       }
-      const updates = await Promise.all(
-        installed.map(async ({ name, current }) => {
-          try {
-            const resp = await fetchFn(
-              `${npmRegistryUrl}/${encodeURIComponent(name)}/latest`,
-              { signal: AbortSignal.timeout(15_000) },
-            );
-            if (!resp.ok) return null;
-            const pkg = (await resp.json()) as { version?: string; description?: string };
-            return {
-              name,
-              latest: pkg.version,
-              description: pkg.description || '',
-              // 本地已装版本对照：读不到 package.json 时省略该字段。
-              ...(current ? { current } : {}),
-            };
-          } catch {
-            return null;
-          }
-        }),
-      );
+      const cooldown = readProjectReleaseCooldown(ctx.projectRoot);
+      const updates = await mapLimitedUntil(installed, UPDATE_CHECK_CONCURRENCY, deadline, async ({ name, current }) => {
+        try {
+          const resp = await fetchFn(
+            `${npmRegistryUrl}/${encodeURIComponent(name)}/latest`,
+            { signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) },
+          );
+          if (!resp.ok) return null;
+          const pkg = (await resp.json()) as { version?: string; description?: string; publish_time?: unknown };
+          const latest = typeof pkg.version === 'string' ? pkg.version : undefined;
+          const behind = Boolean(current && latest && (compareReleaseVersions(latest, current) ?? 0) > 0);
+          const marker = behind && cooldown.minutes > 0 && !isReleaseExcluded(cooldown.excludes, name, latest!)
+            ? await releaseCooldownOf(cooldown.minutes, now(), async () => {
+              if (typeof pkg.publish_time === 'number' && Number.isFinite(pkg.publish_time)) return new Date(pkg.publish_time).toISOString();
+              const detail = await details.get(name);
+              return detail.version === latest && typeof detail.lastPublish === 'string' ? detail.lastPublish : undefined;
+            })
+            : undefined;
+          return {
+            name,
+            latest,
+            description: pkg.description || '',
+            // 本地已装版本对照：读不到 package.json 时省略该字段。
+            ...(current ? { current } : {}),
+            ...(marker ? { releaseCooldown: marker } : {}),
+          };
+        } catch {
+          return null;
+        }
+      });
       return jsonResponse(200, { success: true, data: updates.filter(Boolean) });
     } catch (err) {
       logInternalError('marketplace_updates_failed', err);
@@ -603,41 +650,181 @@ function registerMarketplaceRoutes(
   }, { summary: 'Check installed plugin updates', tags: ['console', 'marketplace'] });
 }
 
+/** Parallel registry lookups of `/marketplace/updates`. */
+const UPDATE_CHECK_CONCURRENCY = 4;
+/** Whole-check deadline of `/marketplace/updates`. */
+const UPDATE_CHECK_DEADLINE_MS = 15_000;
+
 /**
- * 本地已装插件包：projectRoot/package.json 的 `zhin.plugins`（{package, instanceKey}[]），
- * 按包名去重；版本读 `node_modules/<pkg>/package.json`（读不到则省略）。
+ * Runs `task` over `items` with at most `limit` at a time, keeping the order. At `deadline`
+ * (epoch ms) no further task starts and the results finished so far are returned (unfinished
+ * ones are `undefined`).
+ */
+async function mapLimitedUntil<T, R>(
+  items: readonly T[],
+  limit: number,
+  deadline: number,
+  task: (item: T) => Promise<R>,
+): Promise<Array<R | undefined>> {
+  const results: Array<R | undefined> = new Array(items.length).fill(undefined);
+  let next = 0;
+  let stopped = false;
+  const workers = Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (!stopped && next < items.length) {
+      const index = next++;
+      const value = await task(items[index]!);
+      if (!stopped) results[index] = value;
+    }
+  }));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => { timer = setTimeout(resolve, Math.max(0, deadline - Date.now())); });
+  try {
+    await Promise.race([workers, expired]);
+  } finally {
+    stopped = true;
+    clearTimeout(timer);
+  }
+  return [...results];
+}
+
+/**
+ * A dependency specifier the public registry resolves: a semver range or version (`^1.2.0`,
+ * `~1.2`, `1.2.3`, `>=1 <2`, `*`). Protocols (`workspace:`, `link:`, `file:`, `catalog:`, `npm:`
+ * aliases, `git+…`, URLs), GitHub shorthands and dist-tags are not.
+ */
+function isRegistryRangeSpecifier(spec: string): boolean {
+  const value = spec.trim();
+  if (!value || /[:/#]/u.test(value)) return false;
+  if (/^[A-Za-z][\w.-]*$/u.test(value) && !/^[xX]$/u.test(value)) return true; // dist-tag (`latest`, `next`)
+  return /^[\s^~<>=|]*(?:v?\d|[*xX])/u.test(value) && /^[\w\s.*^~<>=|+-]+$/u.test(value);
+}
+
+/** Public registries that serve the same packages (a mirror is not a private source). */
+const PUBLIC_REGISTRY_HOSTS = new Set(['registry.npmjs.org', 'registry.npmmirror.com', 'registry.npm.taobao.org', 'registry.yarnpkg.com']);
+
+/**
+ * A registry URL for comparison: unquoted, lower-case, without trailing slashes; any public
+ * registry (npmjs and its well-known mirrors) compares as `public`.
+ */
+function normalizeRegistryUrl(url: string): string {
+  const value = trimTrailingSlashes(url.trim().replace(/^['"]|['"]$/gu, '').toLowerCase());
+  try {
+    if (PUBLIC_REGISTRY_HOSTS.has(new URL(value).hostname)) return 'public';
+  } catch {
+    // not a URL — compared as written
+  }
+  return value;
+}
+
+/** The user `.npmrc`: `<homeDir>/.npmrc` when injected, else npm's user config setting, else `~/.npmrc`. */
+function userNpmrcPath(homeDir: string | undefined): string {
+  if (homeDir !== undefined) return join(homeDir, '.npmrc');
+  const configured = process.env.NPM_CONFIG_USERCONFIG ?? process.env.npm_config_userconfig;
+  return configured && configured.trim() ? configured.trim() : join(homedir(), '.npmrc');
+}
+
+/**
+ * The `registry=` (key `''`) and `@scope:registry=` entries of the user's and the project's
+ * `.npmrc` (the project wins), normalized with {@link normalizeRegistryUrl}. The global npmrc and
+ * `npm_config_registry` in the environment are not read.
+ */
+async function npmrcRegistries(projectRoot: string, userNpmrc: string): Promise<Map<string, string>> {
+  const registries = new Map<string, string>();
+  for (const file of [userNpmrc, join(projectRoot, '.npmrc')]) {
+    let text: string;
+    try { text = await readFile(file, 'utf8'); } catch { continue; }
+    for (const line of text.split(/\r?\n/u)) {
+      const match = /^\s*(?:(@[a-z0-9][a-z0-9._~-]*):)?registry\s*=\s*(\S+)/iu.exec(line);
+      if (match) registries.set(match[1]?.toLowerCase() ?? '', normalizeRegistryUrl(match[2]!));
+    }
+  }
+  return registries;
+}
+
+/** One installed manifest: its version and whether it is a Zhin plugin (`zhin.type: "plugin"`). */
+async function readInstalledManifest(projectRoot: string, name: string): Promise<{ version?: string; plugin: boolean } | undefined> {
+  try {
+    const installed = JSON.parse(
+      await readFile(join(projectRoot, 'node_modules', name, 'package.json'), 'utf8'),
+    ) as { version?: unknown; zhin?: { type?: unknown } };
+    return {
+      ...(typeof installed.version === 'string' ? { version: installed.version } : {}),
+      plugin: installed.zhin?.type === 'plugin',
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 本地已装插件包：projectRoot/package.json 中以 registry semver 范围或 dist-tag 声明、已安装的 Zhin 插件依赖
+ * （`zhin.type: "plugin"`，即 `zhin install` / Console 安装并在 zhin.config 中声明的插件），以及旧式
+ * `zhin.plugins`（{package, instanceKey}[]，同名依赖若不是 registry 范围则剔除）；按包名去重。
+ * `.npmrc`（用户目录与项目）把它指向别的 registry（私有源）的包不查询公共 registry：有 scope 的看
+ * `@scope:registry=`，没有则看默认 `registry=`；npmjs 与常见公共镜像视为同一来源。版本读
+ * `node_modules/<pkg>/package.json`（读不到则省略）。
  */
 async function listInstalledPluginPackages(
   projectRoot: string,
+  npmRegistryUrl: string,
+  userNpmrc: string,
 ): Promise<Array<{ name: string; current?: string }>> {
-  const names = new Set<string>();
+  const legacy = new Set<string>();
+  const dependencies = new Map<string, string>();
   try {
-    const pkg = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8')) as {
+    const pkg = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8')) as Record<string, unknown> & {
       readonly zhin?: { readonly plugins?: unknown };
     };
     const list = pkg.zhin?.plugins;
     if (Array.isArray(list)) {
       for (const item of list) {
         if (typeof item === 'string' && item) {
-          names.add(item);
+          legacy.add(item);
         } else if (item && typeof item === 'object') {
           const entry = (item as { package?: unknown }).package;
-          if (typeof entry === 'string' && entry) names.add(entry);
+          if (typeof entry === 'string' && entry) legacy.add(entry);
         }
+      }
+    }
+    for (const field of ['dependencies', 'optionalDependencies', 'devDependencies']) {
+      const entries = pkg[field];
+      if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
+      for (const [name, spec] of Object.entries(entries as Record<string, unknown>)) {
+        if (typeof spec === 'string' && !dependencies.has(name)) dependencies.set(name, spec);
       }
     }
   } catch {
     // 无 package.json 或格式不符 — 返回空列表
   }
-  return Promise.all([...names].map(async (name) => {
-    try {
-      const installed = JSON.parse(
-        await readFile(join(projectRoot, 'node_modules', name, 'package.json'), 'utf8'),
-      ) as { version?: unknown };
-      const current = typeof installed.version === 'string' ? installed.version : undefined;
-      return current ? { name, current } : { name };
-    } catch {
-      return { name };
-    }
+  const registries = await npmrcRegistries(projectRoot, userNpmrc);
+  const registry = normalizeRegistryUrl(npmRegistryUrl);
+  const names = [...new Set([...legacy, ...dependencies.keys()])].filter((name) => {
+    if (!isValidNpmPackageName(name)) return false;
+    const spec = dependencies.get(name);
+    if (spec !== undefined && !isRegistryRangeSpecifier(spec)) return false;
+    if (spec === undefined && !legacy.has(name)) return false;
+    const scope = name.startsWith('@') ? name.slice(0, name.indexOf('/')).toLowerCase() : undefined;
+    const source = registries.get(scope ?? '') ?? (scope ? registries.get('') : undefined);
+    return source === undefined || source === registry;
+  });
+  const found = await Promise.all(names.map(async (name) => {
+    const manifest = await readInstalledManifest(projectRoot, name);
+    // A dependency counts only when its installed manifest says it is a plugin; legacy entries always.
+    if (!legacy.has(name) && !manifest?.plugin) return undefined;
+    return manifest?.version ? { name, current: manifest.version } : { name };
   }));
+  return found.filter((item): item is { name: string; current?: string } => item !== undefined);
+}
+
+/** The `releaseCooldown` marker when the release was published less than `minutes` ago. */
+async function releaseCooldownOf(
+  minutes: number,
+  now: number,
+  publishedAt: () => Promise<string | undefined>,
+): Promise<{ publishedAt: string; availableAt: string; minimumReleaseAge: number } | undefined> {
+  let published: string | undefined;
+  try { published = await publishedAt(); } catch { return undefined; }
+  const at = published ? Date.parse(published) : Number.NaN;
+  if (!published || !Number.isFinite(at) || now - at >= minutes * 60_000) return undefined;
+  return { publishedAt: new Date(at).toISOString(), availableAt: new Date(at + minutes * 60_000).toISOString(), minimumReleaseAge: minutes };
 }
