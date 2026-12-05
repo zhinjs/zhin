@@ -18,12 +18,14 @@ import {
 } from '@zhin.js/im-contract';
 import { getLogger } from '@zhin.js/logger';
 import { redactChatIdentityBindText, redactChatOwnerClaimText } from '@zhin.js/kernel';
-import { assertCanonicalSegments } from '../../built/segment-contract/assert.js';
+import { isCanonicalSegment } from '../../built/segment-contract/assert.js';
+import { projectHistorySegment } from '../../built/segment-contract/history-projection.js';
+import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';
 import { segmentsToPlainText } from '../../built/segment-contract/text.js';
 import type { Notice } from '../../notice.js';
 import type { Request } from '../../request.js';
 import { SCENE_ONLY_EVENT_TYPES, SCENE_EVENT_TEXT_MAX, clipSceneText } from '../../side-event/scene-events.js';
-import type { IncomingMessage, MessageSenderRef, SendRequest } from './contracts.js';
+import { isRawContent, type IncomingMessage, type MessageSenderRef, type SendRequest } from './contracts.js';
 import { flattenContent } from './message-events.js';
 
 /**
@@ -563,8 +565,18 @@ function isUnknownSender(actor: { readonly id: string; readonly displayName?: st
 /** In-turn progress updates (the Agent's `⏳ ` marker) are not part of the conversation. */
 const OWN_PROGRESS_PREFIX = /^⏳\s*/u;
 
+/** Keyboard button labels as `[label]`, the way a reader sees a recorded native-button message. */
+function keyboardLabels(segments: readonly Segment[]): string {
+  return segments.filter(segment => segment.type === 'keyboard').flatMap(segment => {
+    const rows = (segment.data as { rows?: unknown }).rows;
+    return Array.isArray(rows) ? rows.flatMap(row => Array.isArray(row) ? row : []) : [];
+  }).map(button => button && typeof button === 'object' ? (button as { label?: unknown }).label : undefined)
+    .filter((label): label is string => typeof label === 'string' && label.length > 0)
+    .map(label => `[${label}]`).join('');
+}
+
 function describeConversationMessage(message: ConversationMessage): string {
-  const text = segmentsToPlainText(message.segments).trim();
+  const text = (segmentsToPlainText(message.segments) + keyboardLabels(message.segments)).trim();
   if (!message.actor && OWN_PROGRESS_PREFIX.test(text)) return '';
   const actor = message.actor
     ? `${message.actor.displayName ?? message.actor.id} (${message.actor.id})`
@@ -645,14 +657,40 @@ class InboundTextEvidence {
   }
 }
 
+const RAW_PLACEHOLDER: Segment = Object.freeze({ type: 'text', data: Object.freeze({ text: '[raw]' }) });
+
+/**
+ * #1250 sandbox-history-image-as-raw: a reply whose rendered body could not be captured (a `raw()`
+ * payload, a single segment, or canonical segments the snapshot refused) is recorded from what the
+ * sender wrote, through the shared history allowlist ({@link projectHistorySegment}); a segment it
+ * refuses (a namespaced extension, an extension carrying local or inline content, anything beyond
+ * strict and media segments in a `raw()` payload) is recorded as `[raw]`.
+ */
 function segmentsFromContent(content: unknown): readonly Segment[] {
-  if (Array.isArray(content)) {
-    try {
-      assertCanonicalSegments(content);
-      return Object.freeze([...content]);
-    } catch {
-      // Fall through to a truthful text projection of non-canonical output.
-    }
-  }
+  const raw = isRawContent(content);
+  const body = raw ? content.payload : content;
+  const items = Array.isArray(body) ? body : [body];
+  if (!raw && Array.isArray(body) && !items.length) return Object.freeze([]);
+  const segments = segmentShapedContent(items, raw);
+  if (segments) return Object.freeze(segments.map(segment => projectHistorySegment(segment, { raw }) ?? RAW_PLACEHOLDER));
   return Object.freeze([{ type: 'text', data: Object.freeze({ text: flattenContent(content) }) }]);
+}
+
+function segmentShapedContent(items: readonly unknown[], raw: boolean): readonly Segment[] | undefined {
+  if (!items.length) return undefined;
+  if (!raw) return items.every(isCanonicalSegment) ? items : undefined;
+  // `raw()` payloads may use the legacy wire shape (`{ type: 'image', data: { url } }`, `record` /
+  // `voice` aliases), so they are normalized first; a bare string is platform wire text (CQ codes, …),
+  // never a segment.
+  if (!items.every(item => isPlainRecord(item) && typeof item.type === 'string' && isPlainRecord(item.data))) return undefined;
+  try {
+    const canonical = toCanonicalSegments(items);
+    return canonical.every(isCanonicalSegment) ? canonical : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

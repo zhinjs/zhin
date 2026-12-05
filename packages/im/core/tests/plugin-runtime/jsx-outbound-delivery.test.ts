@@ -257,9 +257,90 @@ describe('JSX outbound delivery through a real Endpoint', () => {
     const receipt = await f.send(jsx(Html, { children: 'original HTML body' }));
     expect(receipt.status).toBe('sent');
     const stored = await facts.reader.getMessage(receipt.message!);
-    expect(stored).toMatchObject({ contentStatus: 'unavailable', segments: [] });
+    // The confirmed rasterized bubble is kept as a media-less image (the bytes never reach history).
+    expect(stored?.contentStatus).toBeUndefined();
+    expect(stored?.segments).toEqual([{ type: 'image', data: {} }]);
     expect(JSON.stringify(stored)).not.toContain(Buffer.from('synthetic-png').toString('base64'));
+    expect(JSON.stringify(stored)).not.toContain('original HTML body');
     expect(receipt.parts?.[0]?.outboundTextDigest).toBeUndefined();
+  });
+
+  it('records a raw inline image reply as an image without its bytes, never as [raw] (#1250)', async () => {
+    const facts = new ConversationRuntime();
+    const f = await fixture();
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const dataUrl = `data:image/png;base64,${Buffer.from('synthetic-qr').toString('base64')}`;
+    const receipt = await f.send(raw({ type: 'image', data: { url: dataUrl, alt: 'QR' } }));
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(stored?.contentStatus).toBeUndefined();
+    expect(stored?.segments).toEqual([{ type: 'image', data: { alt: 'QR' } }]);
+    expect(JSON.stringify(stored)).not.toContain(Buffer.from('synthetic-qr').toString('base64'));
+    expect(JSON.stringify(stored)).not.toContain('[raw]');
+  });
+
+  it('lets the shared projector clean confirmed forward and Core extension parts', async () => {
+    const facts = new ConversationRuntime();
+    const f = await fixture({ segments: { interactive: 'native', supported: ['text', 'forward', 'keyboard'] } as AdapterSegmentPolicy });
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const keyboard = { type: 'keyboard', data: { rows: [[{ id: 'd', label: 'Detail', payload: '/detail 1' }]] } };
+    const receipt = await f.send([
+      { type: 'forward', data: { forward_id: 'f1', title: 'Chat', messages: [[{ type: 'image', data: { media: { kind: 'path', value: '/root/x.png' } } }]] } },
+      keyboard,
+    ] as SendContent);
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(stored?.contentStatus).toBeUndefined();
+    expect(stored?.segments).toEqual([{ type: 'forward', data: { forward_id: 'f1', title: 'Chat' } }, keyboard]);
+    expect(JSON.stringify(stored)).not.toContain('/root');
+  });
+
+  it('still refuses to snapshot unsafe or namespaced extensions', async () => {
+    for (const content of [
+      [{ type: 'card', data: { imagePath: '/root/x.png' } }],
+      [{ type: 'onebot:node', data: { content: 'x' } }],
+    ]) {
+      const facts = new ConversationRuntime();
+      const f = await fixture();
+      f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+      const receipt = await f.send(content as SendContent);
+      const stored = await facts.reader.getMessage(receipt.message!);
+      expect(JSON.stringify(stored)).not.toContain('/root');
+      expect(stored?.segments).not.toContainEqual(content[0]);
+    }
+  });
+
+  it('treats a base64:// media link as inline bytes when snapshotting history', async () => {
+    const facts = new ConversationRuntime();
+    const f = await fixture();
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const bytes = Buffer.from('synthetic-login-qr').toString('base64');
+    const receipt = await f.send([segment.text('scan'), { type: 'image', data: { media: { kind: 'url', value: `base64://${bytes}` } } }] as SendContent);
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(JSON.stringify(stored)).not.toContain(bytes);
+    expect(stored?.segments).toEqual([{ type: 'text', data: { text: 'scan' } }, { type: 'image', data: {} }]);
+  });
+
+  it.each([
+    ['a host path', [segment.text('x'), { type: 'image', data: { media: { kind: 'path', value: '/root/.zhin/secret.png' } } }],
+      [{ type: 'text', data: { text: 'x' } }, { type: 'image', data: {} }]],
+    ['a file: URL', [{ type: 'image', data: { media: { kind: 'url', value: 'file:///root/secret.png' } } }], [{ type: 'image', data: {} }]],
+    ['a credentialed URL', [{ type: 'image', data: { media: { kind: 'url', value: 'https://u:p@x.test/a.png' } } }], [{ type: 'image', data: {} }]],
+    ['platform fields', [{ type: 'text', data: { text: 'hi' }, platform: { token: 'SECRET' } }], [{ type: 'text', data: { text: 'hi' } }]],
+    ['uppercase Base64://', [{ type: 'image', data: { media: { kind: 'url', value: 'Base64://c3ludGhldGljLWxvZ2luLXFy' } } }], [{ type: 'image', data: {} }]],
+    ['padded DATA:', [{ type: 'image', data: { media: { kind: 'url', value: '  DATA:image/png;base64,c3ludGhldGljLWxvZ2luLXFy' } } }], [{ type: 'image', data: {} }]],
+    ['extra strict fields', [{ type: 'text', data: { text: 'hi', extra: 'base64://c3ludGhldGljLWxvZ2luLXFy' } }], [{ type: 'text', data: { text: 'hi' } }]],
+  ])('stores %s on the delivery snapshot path only through the history allowlist', async (_label, content, expected) => {
+    const facts = new ConversationRuntime();
+    const f = await fixture({ segments: { outboundMedia: ['base64', 'path', 'url'] } as AdapterSegmentPolicy });
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const receipt = await f.send(content as SendContent);
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(stored?.segments).toEqual(expected);
+    const json = JSON.stringify(stored);
+    for (const secret of ['/root', 'file:', 'u:p@', 'SECRET', 'c3ludGhldGljLWxvZ2luLXFy']) expect(json).not.toContain(secret);
   });
 
   it('retains real IDs with invalid/missing body mappings without copying the whole batch or rich bytes', async () => {

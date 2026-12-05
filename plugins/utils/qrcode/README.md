@@ -37,7 +37,19 @@ and image size in `defineCommand`; invalid values are rejected before creating t
 
 QR images are generated locally (`zhin.js/qrcode`) by the `gen` command, the `qrcode_generate`
 Agent tool and the Console page alike, and are sent as PNG data URLs; the content is never
-forwarded to a third-party service.
+forwarded to a third-party service. All three use the same default size (300 px, `QR_DEFAULT_SIZE`).
+
+## Console page
+
+The「二维码工具」page generates QR codes and lists the latest 20 generations since the plugin
+started — from the Console, the `gen` command and the Agent tool alike (one in-memory list, cleared
+on restart or with "Clear History"「清空记录」; a generation still running when the list is cleared
+is not added afterwards). Times are shown in the viewer's local time zone.
+
+Chat-command and Agent-tool generations record only their source, size and time: their content can
+come from any private or group chat, and anyone with `qrcode:read` can open the page, so it shows
+"Generated in chat (content not shown)" (Chinese: 「聊天中生成（内容不显示）」) instead. Console generations keep their content. No record stores the
+image itself; the Console action still returns the image it just generated.
 
 ## Language / 语言
 
