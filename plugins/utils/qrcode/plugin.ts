@@ -64,7 +64,7 @@ export default definePlugin({
                 ? Math.round(rawWidth)
                 : QR_DEFAULT_SIZE;
             const dataUrl = await buildQrDataUrl(rawText, width);
-            history.record(rawText, width, dataUrl);
+            history.record('console', rawText, width);
             return {
               message: '二维码已生成',
               dataUrl,

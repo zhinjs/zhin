@@ -27,3 +27,28 @@ export function collectSegmentMedia(segments: readonly Segment[] | undefined): S
   }
   return out;
 }
+
+/**
+ * Whether a media value carries the bytes inline: a `data:` URL or a `base64://` payload (an adapter
+ * convention that the legacy mapper normalizes to `kind: 'url'`). History never stores these.
+ */
+export function isInlineMediaValue(value: string): boolean {
+  const head = value.trimStart().slice(0, 16).toLowerCase();
+  return head.startsWith('data:') || head.startsWith('base64://');
+}
+
+/** Inline media: `kind: 'base64'`, or a value that {@link isInlineMediaValue} recognizes. */
+export function isInlineMediaRef(media: MediaRef): boolean {
+  return media.kind === 'base64' || isInlineMediaValue(media.value);
+}
+
+/** A plain public http(s) URL without credentials (what history may keep as a media link). */
+export function isPublicHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}

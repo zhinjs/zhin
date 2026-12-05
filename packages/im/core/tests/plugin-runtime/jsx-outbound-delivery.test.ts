@@ -276,6 +276,18 @@ describe('JSX outbound delivery through a real Endpoint', () => {
     expect(JSON.stringify(stored)).not.toContain('[raw]');
   });
 
+  it('treats a base64:// media link as inline bytes when snapshotting history', async () => {
+    const facts = new ConversationRuntime();
+    const f = await fixture();
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const bytes = Buffer.from('synthetic-login-qr').toString('base64');
+    const receipt = await f.send([segment.text('scan'), { type: 'image', data: { media: { kind: 'url', value: `base64://${bytes}` } } }] as SendContent);
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(JSON.stringify(stored)).not.toContain(bytes);
+    expect(stored?.segments).toEqual([{ type: 'text', data: { text: 'scan' } }, { type: 'image', data: {} }]);
+  });
+
   it('retains real IDs with invalid/missing body mappings without copying the whole batch or rich bytes', async () => {
     const facts = new ConversationRuntime();
     const f = await fixture({ onSend: () => ({ parts: [

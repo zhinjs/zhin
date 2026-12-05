@@ -13,7 +13,7 @@ export default defineCommand({
   execute: async ({ params, options, use }) => {
     const url = await buildQrDataUrl(params.text, options.size);
     // The Console page's recent count and table cover chat generations too (#1250 qrcode-page-records).
-    recordQrGeneration({ use }, params.text, options.size, url);
+    recordQrGeneration({ use }, 'command', options.size);
     return raw({ type: 'image', data: { url } });
   },
 });

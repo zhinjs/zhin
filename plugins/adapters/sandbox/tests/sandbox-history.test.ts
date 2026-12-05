@@ -240,7 +240,7 @@ it('old browser keyboard controls, including nested forwards, are read-only with
   expect(ordinary.messages[0]).not.toHaveProperty('interactionReadOnly');
 });
 
-it('replays a reply image whose inline bytes were not stored as "image (not stored)", never [raw] (#1250)', async () => {
+it('replays a reply image whose inline bytes were not stored as "image (not available in history)", never [raw] (#1250)', async () => {
   const React = (await import('react')).default;
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { renderSandboxSegments } = await import('../pages/index/segments/index.js');
@@ -252,8 +252,8 @@ it('replays a reply image whose inline bytes were not stored as "image (not stor
   expect(content[1]!.data).not.toHaveProperty('sandboxHistoryUnsaved');
   const html = (locale: 'zh-CN' | 'en') => renderToStaticMarkup(React.createElement(React.Fragment, null, renderSandboxSegments(content, {
     locale, isSent: false, interactionResolved: false, canInteract: false, sendAction: () => false, renderNested: () => null })));
-  expect(html('zh-CN')).toContain('[图片（未保存）] QR');
+  expect(html('zh-CN')).toContain('[图片（历史中不可显示）] QR');
   expect(html('zh-CN')).toContain('<img src="https://example.test/a.png"');
-  expect(html('en')).toContain('[Image (not stored)] QR');
+  expect(html('en')).toContain('[Image (not available in history)] QR');
   expect(html('zh-CN')).not.toContain('[raw]');
 });

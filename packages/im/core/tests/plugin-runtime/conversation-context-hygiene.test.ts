@@ -421,6 +421,42 @@ describe('outbound history body (#1250 sandbox-history-image-as-raw)', () => {
     expect((await recorded(image)).segments).toEqual([image]);
   });
 
+  it('never stores raw payload bytes, host paths, file: URLs, forward entries, platform fields or extensions', async () => {
+    const { raw } = await import('../../src/plugin-runtime/im/contracts.js');
+    // bilibili login: `base64://` is normalized to `kind: 'url'` and must still be dropped.
+    const bilibili = await recorded(raw([{ type: 'text', data: { text: 'scan\n' } }, { type: 'image', data: { url: 'base64://c3ludGhldGljLXFy' } }]));
+    expect(bilibili.segments).toEqual([{ type: 'text', data: { text: 'scan\n' } }, { type: 'image', data: {} }]);
+    const path = await recorded(raw({ type: 'image', data: { path: '/root/.env' } }));
+    expect(path.segments).toEqual([{ type: 'image', data: {} }]);
+    const file = await recorded([{ type: 'file', data: { media: { kind: 'url', value: 'file:///etc/passwd' }, name: 'passwd' } }]);
+    expect(file.segments).toEqual([{ type: 'file', data: { name: 'passwd' } }]);
+    const forward = await recorded([{ type: 'forward', data: { forward_id: 'f1', title: 'chat', messages: [[
+      { type: 'image', data: { media: { kind: 'url', value: dataUrl } } }]], entries: [{ segments: [
+      { type: 'image', data: { media: { kind: 'base64', value: 'c3ludGhldGljLXFy' } } }] }] } }]);
+    expect(forward.segments).toEqual([{ type: 'forward', data: { forward_id: 'f1', title: 'chat' } }]);
+    const platform = await recorded([{ type: 'text', data: { text: 'hi' }, platform: { token: 'secret-platform-token' } }]);
+    expect(platform.segments).toEqual([{ type: 'text', data: { text: 'hi' } }]);
+    const extension = await recorded(raw([{ type: 'onebot:node', data: { content: 'node' } }]));
+    expect(extension.segments).toEqual([{ type: 'text', data: { text: '[raw]' } }]);
+    const markdown = await recorded([{ type: 'markdown', data: { content: `![qr](${dataUrl})` } }]);
+    expect(markdown.segments).toEqual([{ type: 'text', data: { text: '[raw]' } }]);
+    for (const stored of [bilibili, path, file, forward, platform, extension, markdown]) {
+      const json = JSON.stringify(stored);
+      for (const secret of ['c3ludGhldGljLXFy', '/root/.env', 'file://', 'secret-platform-token', 'onebot:node']) expect(json).not.toContain(secret);
+    }
+  });
+
+  it('keeps plugin-authored Core extensions such as keyboards', async () => {
+    const keyboard = { type: 'keyboard', data: { rows: [[{ id: 'go', label: 'Go', payload: 'go' }]] } };
+    expect((await recorded([keyboard])).segments).toEqual([keyboard]);
+  });
+
+  it('records a raw wire string as [raw], never as its platform text', async () => {
+    const { raw } = await import('../../src/plugin-runtime/im/contracts.js');
+    expect((await recorded(raw('[CQ:image,file=base64://AAAA]'))).segments).toEqual([{ type: 'text', data: { text: '[raw]' } }]);
+    expect((await recorded(raw(['hello', { type: 'image', data: { url: dataUrl } }]))).segments).toEqual([{ type: 'text', data: { text: '[raw]' } }]);
+  });
+
   it('records a non-segment raw payload as text, as before', async () => {
     const { raw } = await import('../../src/plugin-runtime/im/contracts.js');
     expect((await recorded(raw({ op: 1 }))).segments).toEqual([{ type: 'text', data: { text: '[raw]' } }]);

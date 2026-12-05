@@ -154,10 +154,10 @@ describe('command suggestions (#1250)', () => {
     $parameter: { name: 'action', type: 'string', optional: true, rest: false } } as CommandDefinition;
     const game = [slot('dice/$action', definition)];
     const zh = String((await new CommandIndex(game, snapshot(game)).dispatch({ input: 'dice --help' })).value);
-    expect(zh).toContain('action: string (可选值：开始、继续、退出)');
+    expect(zh).toContain('action: string (建议值：开始、继续、退出)');
     expect(zh).not.toContain('默认值');
     const en = String((await new CommandIndex(game, snapshot(game, { locale: 'en' })).dispatch({ input: 'dice --help' })).value);
-    expect(en).toContain('action: string (values: start, continue, quit)');
+    expect(en).toContain('action: string (suggested: start, continue, quit)');
     expect(en).not.toContain('default');
     // A real default is still shown.
     const sized = [slot('qr', defineCommand({ options: { size: { type: 'integer', default: 300 } }, execute: () => 'qr' }))];

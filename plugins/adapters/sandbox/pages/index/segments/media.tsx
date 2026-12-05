@@ -36,7 +36,7 @@ function HostedMedia({ kind, url, resolve, locale, alt, name }: {
 function unsavedNote(kind: HostedKind, data: Readonly<Record<string, unknown>>, locale: ConsoleLocale, key: string | number): React.ReactElement | undefined {
   if (data[SANDBOX_HISTORY_UNSAVED] !== true) return undefined;
   const name = kind === 'file' ? stringField(data, 'name') : stringField(data, 'alt');
-  return <span key={key} className="sandbox-segment-note" title={sandboxText(locale, "历史记录不保存内联媒体内容")}>
+  return <span key={key} className="sandbox-segment-note" title={sandboxText(locale, "历史记录不保存内联媒体，也不提供非公开链接")}>
     {sandboxText(locale, SANDBOX_UNSAVED_MEDIA_LABELS[kind])}{name ? ` ${name}` : ''}</span>;
 }
 

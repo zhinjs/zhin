@@ -1,7 +1,7 @@
 /**
  * #1250 sandbox-history-image-as-raw: replayed history keeps a media segment whose bytes were never
  * stored (inline `data:` / base64 media, or a link the history route does not expose) without its
- * media. {@link markUnsavedHistoryMedia} flags such a segment so it reads as "not stored", not as a
+ * media. {@link markUnsavedHistoryMedia} flags such a segment so it reads as "not available in history", not as a
  * broken link or `[raw]`.
  */
 export const SANDBOX_HISTORY_UNSAVED = 'sandboxHistoryUnsaved';
@@ -10,7 +10,7 @@ export type SandboxHistoryMediaKind = 'image' | 'video' | 'audio' | 'file';
 
 /** Interface copy keys (`sandboxText`) per media kind. */
 export const SANDBOX_UNSAVED_MEDIA_LABELS: Readonly<Record<SandboxHistoryMediaKind, string>> = {
-  image: '[图片（未保存）]', video: '[视频（未保存）]', audio: '[音频（未保存）]', file: '[文件（未保存）]',
+  image: '[图片（历史中不可显示）]', video: '[视频（历史中不可显示）]', audio: '[音频（历史中不可显示）]', file: '[文件（历史中不可显示）]',
 };
 
 const nonEmpty = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;

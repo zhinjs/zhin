@@ -22,6 +22,9 @@ describe('flattenContent', () => {
     expect(flattenContent(raw({ type: 'image', data: { url: 'data:image/png;base64,AAAA' } }))).toBe('[image]');
     expect(flattenContent(raw([{ type: 'text', data: { text: 'hi ' } }, { type: 'image', data: {} }]))).toBe('hi [image]');
     expect(flattenContent(raw([]))).toBe('[raw]');
+    // A bare wire string (CQ code) is never shown as text.
+    expect(flattenContent(raw('[CQ:image,file=base64://AAAA]'))).toBe('[raw]');
+    expect(flattenContent(raw(['hi', { type: 'image', data: {} }]))).toBe('[raw]');
   });
 
   it('keeps the existing text and segment behaviour', () => {

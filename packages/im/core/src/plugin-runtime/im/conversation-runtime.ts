@@ -18,8 +18,9 @@ import {
 } from '@zhin.js/im-contract';
 import { getLogger } from '@zhin.js/logger';
 import { redactChatIdentityBindText, redactChatOwnerClaimText } from '@zhin.js/kernel';
-import { assertCanonicalSegments, isCanonicalSegment } from '../../built/segment-contract/assert.js';
-import { isMediaRef } from '../../built/segment-contract/media.js';
+import { isCanonicalSegment } from '../../built/segment-contract/assert.js';
+import { isInlineMediaRef, isInlineMediaValue, isMediaRef, isPublicHttpUrl } from '../../built/segment-contract/media.js';
+import { isStrictCanonicalSegment } from '../../built/segment-contract/validate.js';
 import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';
 import { segmentsToPlainText } from '../../built/segment-contract/text.js';
 import type { Notice } from '../../notice.js';
@@ -647,32 +648,39 @@ class InboundTextEvidence {
   }
 }
 
-const HISTORY_MEDIA_TYPES = new Set(['image', 'audio', 'video', 'file']);
+const HISTORY_MEDIA_TYPES = new Set(['image', 'audio', 'video', 'file', 'record', 'voice']);
+const STRICT_HISTORY_TYPES = new Set(['text', 'mention', 'reply', 'face', 'dice', 'rps', 'share']);
+const RAW_PLACEHOLDER: Segment = Object.freeze({ type: 'text', data: Object.freeze({ text: '[raw]' }) });
 
 /**
  * #1250 sandbox-history-image-as-raw: a reply whose rendered body could not be captured (a `raw()`
  * payload, a single segment, or canonical segments the snapshot refused) is recorded from what the
- * sender wrote. Segment-shaped bodies keep their segments; inline media bytes (`base64` or a `data:`
- * URL) never go into history: the segment stays, without its media, so a reader shows the media as
- * not stored instead of `[raw]` or the bytes.
+ * sender wrote, through an allowlist projection (aligned with the Console history projection):
+ * - strict canonical types only keep their own fields, never `platform`;
+ * - media keeps a public http(s) link plus `alt` / `name` / `duration`; inline bytes (`base64`,
+ *   `data:`, `base64://`), host paths, `file:` URLs and platform tokens are dropped, the segment stays
+ *   without media so a reader can show it as not stored;
+ * - forwards keep only their id and title; namespaced extensions and anything a `raw()` payload
+ *   carries beyond strict segments become `[raw]`;
+ * - Core extensions written by plugin code (keyboard, markdown, card, …) keep their data without
+ *   `platform`, unless any string in them carries inline bytes.
  */
 function segmentsFromContent(content: unknown): readonly Segment[] {
-  const segments = segmentShapedContent(content);
-  if (segments) return Object.freeze(segments.map(withoutInlineMedia));
-  return Object.freeze([{ type: 'text', data: Object.freeze({ text: flattenContent(content) }) }]);
-}
-
-function segmentShapedContent(content: unknown): readonly Segment[] | undefined {
-  // Untrusted content stays a text projection: its media is only what the trust policy admitted.
   const raw = isRawContent(content);
   const body = raw ? content.payload : content;
   const items = Array.isArray(body) ? body : [body];
-  if (!items.length) return raw ? undefined : [];
+  if (!raw && Array.isArray(body) && !items.length) return Object.freeze([]);
+  const segments = segmentShapedContent(items, raw);
+  if (segments) return Object.freeze(segments.map(segment => historySegment(segment, raw)));
+  return Object.freeze([{ type: 'text', data: Object.freeze({ text: flattenContent(content) }) }]);
+}
+
+function segmentShapedContent(items: readonly unknown[], raw: boolean): readonly Segment[] | undefined {
+  if (!items.length) return undefined;
   if (items.every(isCanonicalSegment)) return items;
-  // `raw()` payloads may use the legacy wire shape (`{ type: 'image', data: { url } }`).
-  if (!raw || !items.every(item => typeof item === 'string'
-    || (item !== null && typeof item === 'object' && !Array.isArray(item)
-      && typeof (item as { type?: unknown }).type === 'string' && isPlainRecord((item as { data?: unknown }).data)))) return undefined;
+  // `raw()` payloads may use the legacy wire shape (`{ type: 'image', data: { url } }`); a bare string
+  // is platform wire text (CQ codes, …), never a segment.
+  if (!raw || !items.every(item => isPlainRecord(item) && typeof item.type === 'string' && isPlainRecord(item.data))) return undefined;
   try {
     const canonical = toCanonicalSegments(items);
     return canonical.every(isCanonicalSegment) ? canonical : undefined;
@@ -685,11 +693,51 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function withoutInlineMedia(segment: Segment): Segment {
-  if (!HISTORY_MEDIA_TYPES.has(segment.type)) return segment;
+function stringFields(data: Readonly<Record<string, unknown>>, ...keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(keys.flatMap(key => typeof data[key] === 'string' ? [[key, data[key]]] : []));
+}
+
+function historySegment(segment: Segment, raw: boolean): Segment {
   const data: Readonly<Record<string, unknown>> = segment.data;
-  const media = data.media;
-  if (!isMediaRef(media) || (media.kind !== 'base64' && !media.value.trimStart().toLowerCase().startsWith('data:'))) return segment;
-  const kept = Object.fromEntries(['alt', 'name', 'summary'].flatMap(key => typeof data[key] === 'string' ? [[key, data[key]]] : []));
-  return Object.freeze({ type: segment.type, data: Object.freeze(kept) }) as unknown as Segment;
+  const frozen = (type: string, value: Record<string, unknown>) => Object.freeze({ type, data: Object.freeze(value) }) as unknown as Segment;
+  if (HISTORY_MEDIA_TYPES.has(segment.type)) {
+    const media = data.media;
+    const link = isMediaRef(media) && media.kind === 'url' && !isInlineMediaRef(media) && isPublicHttpUrl(media.value)
+      ? { media: Object.freeze({ kind: 'url', value: media.value }) } : {};
+    return frozen(segment.type, { ...stringFields(data, 'alt', 'name'),
+      ...(typeof data.duration === 'number' ? { duration: data.duration } : {}), ...link });
+  }
+  // Forward entries are nested chat content of their own (media, platform fields): never copied.
+  if (segment.type === 'forward') return frozen('forward', stringFields(data, 'forward_id', 'title'));
+  if (STRICT_HISTORY_TYPES.has(segment.type)) {
+    if (!isStrictCanonicalSegment(segment)) return RAW_PLACEHOLDER;
+    if (segment.type === 'share') return frozen('share', { ...stringFields(data, 'title', 'description'), ...(isPublicHttpUrl(data.url) ? { url: data.url } : {}) });
+    return cloneWithoutPlatform(segment) ?? RAW_PLACEHOLDER;
+  }
+  // Core extensions (keyboard, markdown, …) only from plugin authoring, never from a raw payload.
+  if (raw || segment.type.includes(':') || carriesInlineBytes(data, 0)) return RAW_PLACEHOLDER;
+  return cloneWithoutPlatform(segment) ?? RAW_PLACEHOLDER;
+}
+
+function cloneWithoutPlatform(segment: Segment): Segment | undefined {
+  try {
+    return Object.freeze({ type: segment.type, data: structuredClone(segment.data) }) as Segment;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `![](data:image/png;base64,…)` inside Markdown or HTML, or a `base64://` payload anywhere. */
+const EMBEDDED_INLINE_BYTES = /data:[^,\s]*;base64,|base64:\/\//iu;
+
+function carriesInlineBytes(value: unknown, depth: number): boolean {
+  if (depth > 16) return true;
+  if (typeof value === 'string') return isInlineMediaValue(value) || EMBEDDED_INLINE_BYTES.test(value);
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return true;
+  if (Array.isArray(value)) return value.some(item => carriesInlineBytes(item, depth + 1));
+  if (isPlainRecord(value)) {
+    if (value.kind === 'base64' || value.kind === 'path') return true;
+    return Object.values(value).some(item => carriesInlineBytes(item, depth + 1));
+  }
+  return false;
 }

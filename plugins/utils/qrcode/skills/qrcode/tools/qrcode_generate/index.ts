@@ -11,7 +11,7 @@ export default defineAgentTool<{ text: string }>({
   tags: ['qrcode', 'image'],
   async execute({ text }, context) {
     const url = await buildQrDataUrl(text, QR_DEFAULT_SIZE);
-    recordQrGeneration(context, text, QR_DEFAULT_SIZE, url);
+    recordQrGeneration(context, 'agent', QR_DEFAULT_SIZE);
     return JSON.stringify([{ type: 'image', data: { url } }]);
   },
 });

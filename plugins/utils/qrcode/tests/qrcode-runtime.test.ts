@@ -12,6 +12,7 @@ import qrcodeCommand from '../commands/gen/index.js';
 import scanCommand from '../commands/scan/[url]/index.js';
 import { QR_DEFAULT_SIZE, QR_HISTORY_LIMIT } from '../src/constants.js';
 import { QrCodeHistory, qrCodeHistoryStore } from '../src/history.js';
+import { ToolIndex, toolFeatureId } from '@zhin.js/tool';
 
 describe('@zhin.js/plugin-qrcode', () => {
   it('defines a valid Plugin Runtime entry', () => {
@@ -83,35 +84,72 @@ describe('@zhin.js/plugin-qrcode', () => {
     });
     const history = provided.get(qrCodeHistoryStore) as QrCodeHistory;
     expect(history).toBeInstanceOf(QrCodeHistory);
-    const use = <T,>(token: unknown) => { if (token !== qrCodeHistoryStore) throw new Error('missing'); return history as T; };
+    const resources = new Map<string, unknown>([[qrCodeHistoryStore.id, history]]);
 
-    const chat = await commandIndex('gen', qrcodeCommand, new Map([[qrCodeHistoryStore.id, history]])).dispatch({ input: 'gen from-chat' });
+    const chat = await commandIndex('gen', qrcodeCommand, resources).dispatch({ input: 'gen private-chat-secret' });
     expect(chat.status).toBe('executed');
-    await generateTool.execute({ text: 'from-agent' }, { use } as never);
-    // A blank Console size uses the same default as the chat command.
+    // The Agent tool runs through the real ToolIndex execution path with the owner's resources.
+    const owner = rootPluginId();
+    const toolSlot = createCapabilitySlot({ owner, feature: toolFeatureId, localName: 'qrcode_generate',
+      source: '/skills/qrcode/tools/qrcode_generate/index.ts', definition: generateTool });
+    const tools = new ToolIndex([toolSlot], { generation: 1, root: owner,
+      tree: new Map([[owner, { id: owner, instanceKey: 'root', packageName: '@test/plugin', packageRoot: '/test', children: [] }]]),
+      config: new Map([[owner, {}]]), resources: new Map([[owner, resources]]), capabilities: new Map([[toolSlot.id, toolSlot]]), projections: new Map(),
+    } satisfies RuntimeSnapshot);
+    const agentResult = await tools.execute({ requester: owner, name: 'qrcode_generate', input: { text: 'agent-group-secret' }, invocation: {
+      signal: new AbortController().signal, traceId: 'trace-1', turnId: 'turn-1', sessionKey: 'session-1',
+      origin: { kind: 'http', sessionId: 'session-1' }, principal: { subjectId: 'user-1', roles: ['user'] },
+      policy: { permissions: ['user'], unattended: false, network: { enabled: false } } } as never });
+    expect(JSON.parse(String(agentResult))[0].data.url).toBe(await buildQrDataUrl('agent-group-secret'));
+    // A blank Console size uses the same default as the chat command; the action still returns the image.
     const consoleResult = await rpc!.methods.get('generate')!.handler({ text: 'from-console', width: '' }, {});
     expect(consoleResult.dataUrl).toBe(await buildQrDataUrl('from-console', QR_DEFAULT_SIZE));
 
     const status = await rpc!.methods.get('status')!.handler({}, {});
     expect(status.recentCount).toBe(3);
-    expect(status.history.map((item: { content: string }) => item.content)).toEqual(['from-console', 'from-agent', 'from-chat']);
+    expect(status.history.map((item: { source: string; content: string }) => [item.source, item.content]))
+      .toEqual([['console', 'from-console'], ['agent', ''], ['command', '']]);
     expect(status.history.every((item: { size: number }) => item.size === QR_DEFAULT_SIZE)).toBe(true);
     expect(new Date(status.history[0].createdAt).toISOString()).toBe(status.history[0].createdAt);
+    // Neither chat content nor image bytes reach the Console status.
+    const json = JSON.stringify(status);
+    for (const hidden of ['private-chat-secret', 'agent-group-secret', 'data:image']) expect(json).not.toContain(hidden);
 
-    // The page shows the same default and renders the timestamp in the viewer's time zone.
+    // The page shows the same default, the viewer's time zone, and a source note instead of chat content.
     const page = (await import('../pages/index/index.ts')).default as unknown as () => { spec: { actions: Array<{ name: string; fields?: Array<{ key: string; defaultValue?: string }> }>;
-      sections: Array<{ columns?: Array<{ key: string; type?: string }> }> } };
+      sections: Array<{ columns?: Array<{ key: string; type?: string; render?: (value: unknown, row: unknown, ctx: unknown) => unknown }> }> } };
     const { spec } = page();
     expect(spec.actions.find(action => action.name === 'generate')!.fields!.find(field => field.key === 'width')!.defaultValue).toBe(String(QR_DEFAULT_SIZE));
-    expect(spec.sections[0]!.columns!.find(column => column.key === 'createdAt')!.type).toBe('datetime');
+    const columns = spec.sections[0]!.columns!;
+    expect(columns.find(column => column.key === 'createdAt')!.type).toBe('datetime');
+    const content = columns.find(column => column.key === 'content')!.render!;
+    expect(content('', { source: 'command' }, { locale: 'zh-CN' })).toBe('聊天中生成（内容不显示）');
+    expect(content('', { source: 'agent' }, { locale: 'en' })).toBe('Generated in chat (content not shown)');
+    expect(content('from-console', { source: 'console' }, { locale: 'zh-CN' })).toBe('from-console');
     expect(qrcodeCommand.options?.size?.default).toBe(QR_DEFAULT_SIZE);
+  });
+
+  it('logs instead of recording when the history store is unavailable', async () => {
+    const debug = vi.fn();
+    const { getLogger } = await import('zhin.js');
+    const logger = getLogger('qrcode');
+    const spy = vi.spyOn(logger, 'debug').mockImplementation(debug);
+    try {
+      const { recordQrGeneration } = await import('../src/history.js');
+      recordQrGeneration({ use: () => { throw new Error('not provided'); } }, 'command', QR_DEFAULT_SIZE);
+      recordQrGeneration({}, 'agent', QR_DEFAULT_SIZE);
+      expect(debug).toHaveBeenCalledTimes(2);
+      expect(String(debug.mock.calls[0]![0])).toContain('not provided');
+    } finally { spy.mockRestore(); }
   });
 
   it('keeps only the latest records', () => {
     const history = new QrCodeHistory();
-    for (let i = 0; i < QR_HISTORY_LIMIT + 5; i++) history.record(`item-${i}`, QR_DEFAULT_SIZE, 'data:image/png;base64,AA==');
+    for (let i = 0; i < QR_HISTORY_LIMIT + 5; i++) history.record('console', `item-${i}`, QR_DEFAULT_SIZE);
     expect(history.size).toBe(QR_HISTORY_LIMIT);
     expect(history.list()[0]!.content).toBe(`item-${QR_HISTORY_LIMIT + 4}`);
+    expect(history.record('command', 'chat text', QR_DEFAULT_SIZE).content).toBe('');
+    expect(history.list()[0]).not.toHaveProperty('dataUrl');
     history.clear();
     expect(history.list()).toEqual([]);
   });

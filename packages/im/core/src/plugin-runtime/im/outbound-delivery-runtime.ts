@@ -8,7 +8,7 @@ import {
 } from '@zhin.js/plugin-runtime';
 import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt, type DeliveryPart, type EndpointSendPart, type EndpointSendResult, type Segment, type TextSegment } from '@zhin.js/im-contract';
 import { isCanonicalSegment } from '../../built/segment-contract/assert.js';
-import { collectSegmentMedia } from '../../built/segment-contract/media.js';
+import { collectSegmentMedia, isInlineMediaRef } from '../../built/segment-contract/media.js';
 import { isStrictCanonicalSegment } from '../../built/segment-contract/validate.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { isJsxElement, type JSXElement } from '@zhin.js/jsx';
@@ -430,7 +430,7 @@ function snapshotHistorySource(segment: Segment): Segment | undefined {
   }
   // Forward entries and opaque card/extensions have no bounded, simple content contract here.
   if (!isStrictCanonicalSegment(segment) || segment.type === 'forward') return undefined;
-  if (collectSegmentMedia([segment]).some(({ media }) => media.kind === 'base64' || media.value.startsWith('data:'))) return undefined;
+  if (collectSegmentMedia([segment]).some(({ media }) => isInlineMediaRef(media))) return undefined;
   const values = [...Object.values(segment.data), ...Object.values(segment.platform ?? {})];
   if (values.some(value => ArrayBuffer.isView(value) || value instanceof ArrayBuffer)) return undefined;
   try { return structuredClone(segment); } catch { return undefined; }

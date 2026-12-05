@@ -196,8 +196,9 @@ function flattenBrandedContent(record: Record<string, unknown>, depth: number): 
       // A segment-shaped payload (`raw({ type: 'image', … })`) reads as its segments (`[image]`).
       const payload = record.payload;
       const items = Array.isArray(payload) ? payload : [payload];
-      const segmentShaped = items.length > 0 && items.every(item => typeof item === 'string'
-        || (item !== null && typeof item === 'object' && typeof (item as { type?: unknown }).type === 'string'));
+      // A bare string is platform wire text (CQ codes, …): it stays `[raw]`.
+      const segmentShaped = items.length > 0 && items.every(item => item !== null && typeof item === 'object'
+        && !Array.isArray(item) && typeof (item as { type?: unknown }).type === 'string');
       return (segmentShaped ? flattenNode(payload, depth + 1) : '') || '[raw]';
     }
     default:
