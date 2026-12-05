@@ -39,7 +39,7 @@ export function isInlineMediaValue(value: string): boolean {
 
 /** Inline media: `kind: 'base64'`, or a value that {@link isInlineMediaValue} recognizes. */
 export function isInlineMediaRef(media: MediaRef): boolean {
-  return media.kind === 'base64' || isInlineMediaValue(media.value);
+  return String(media.kind).toLowerCase() === 'base64' || isInlineMediaValue(media.value);
 }
 
 /** A plain public http(s) URL without credentials (what history may keep as a media link). */

@@ -288,6 +288,27 @@ describe('JSX outbound delivery through a real Endpoint', () => {
     expect(stored?.segments).toEqual([{ type: 'text', data: { text: 'scan' } }, { type: 'image', data: {} }]);
   });
 
+  it.each([
+    ['a host path', [segment.text('x'), { type: 'image', data: { media: { kind: 'path', value: '/root/.zhin/secret.png' } } }],
+      [{ type: 'text', data: { text: 'x' } }, { type: 'image', data: {} }]],
+    ['a file: URL', [{ type: 'image', data: { media: { kind: 'url', value: 'file:///root/secret.png' } } }], [{ type: 'image', data: {} }]],
+    ['a credentialed URL', [{ type: 'image', data: { media: { kind: 'url', value: 'https://u:p@x.test/a.png' } } }], [{ type: 'image', data: {} }]],
+    ['platform fields', [{ type: 'text', data: { text: 'hi' }, platform: { token: 'SECRET' } }], [{ type: 'text', data: { text: 'hi' } }]],
+    ['uppercase Base64://', [{ type: 'image', data: { media: { kind: 'url', value: 'Base64://c3ludGhldGljLWxvZ2luLXFy' } } }], [{ type: 'image', data: {} }]],
+    ['padded DATA:', [{ type: 'image', data: { media: { kind: 'url', value: '  DATA:image/png;base64,c3ludGhldGljLWxvZ2luLXFy' } } }], [{ type: 'image', data: {} }]],
+    ['extra strict fields', [{ type: 'text', data: { text: 'hi', extra: 'base64://c3ludGhldGljLWxvZ2luLXFy' } }], [{ type: 'text', data: { text: 'hi' } }]],
+  ])('stores %s on the delivery snapshot path only through the history allowlist', async (_label, content, expected) => {
+    const facts = new ConversationRuntime();
+    const f = await fixture({ segments: { outboundMedia: ['base64', 'path', 'url'] } as AdapterSegmentPolicy });
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const receipt = await f.send(content as SendContent);
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(stored?.segments).toEqual(expected);
+    const json = JSON.stringify(stored);
+    for (const secret of ['/root', 'file:', 'u:p@', 'SECRET', 'c3ludGhldGljLWxvZ2luLXFy']) expect(json).not.toContain(secret);
+  });
+
   it('retains real IDs with invalid/missing body mappings without copying the whole batch or rich bytes', async () => {
     const facts = new ConversationRuntime();
     const f = await fixture({ onSend: () => ({ parts: [
