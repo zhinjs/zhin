@@ -565,8 +565,18 @@ function isUnknownSender(actor: { readonly id: string; readonly displayName?: st
 /** In-turn progress updates (the Agent's `⏳ ` marker) are not part of the conversation. */
 const OWN_PROGRESS_PREFIX = /^⏳\s*/u;
 
+/** Keyboard button labels as `[label]`, the way a reader sees a recorded native-button message. */
+function keyboardLabels(segments: readonly Segment[]): string {
+  return segments.filter(segment => segment.type === 'keyboard').flatMap(segment => {
+    const rows = (segment.data as { rows?: unknown }).rows;
+    return Array.isArray(rows) ? rows.flatMap(row => Array.isArray(row) ? row : []) : [];
+  }).map(button => button && typeof button === 'object' ? (button as { label?: unknown }).label : undefined)
+    .filter((label): label is string => typeof label === 'string' && label.length > 0)
+    .map(label => `[${label}]`).join('');
+}
+
 function describeConversationMessage(message: ConversationMessage): string {
-  const text = segmentsToPlainText(message.segments).trim();
+  const text = (segmentsToPlainText(message.segments) + keyboardLabels(message.segments)).trim();
   if (!message.actor && OWN_PROGRESS_PREFIX.test(text)) return '';
   const actor = message.actor
     ? `${message.actor.displayName ?? message.actor.id} (${message.actor.id})`
@@ -668,10 +678,11 @@ function segmentsFromContent(content: unknown): readonly Segment[] {
 
 function segmentShapedContent(items: readonly unknown[], raw: boolean): readonly Segment[] | undefined {
   if (!items.length) return undefined;
-  if (items.every(isCanonicalSegment)) return items;
-  // `raw()` payloads may use the legacy wire shape (`{ type: 'image', data: { url } }`); a bare string
-  // is platform wire text (CQ codes, …), never a segment.
-  if (!raw || !items.every(item => isPlainRecord(item) && typeof item.type === 'string' && isPlainRecord(item.data))) return undefined;
+  if (!raw) return items.every(isCanonicalSegment) ? items : undefined;
+  // `raw()` payloads may use the legacy wire shape (`{ type: 'image', data: { url } }`, `record` /
+  // `voice` aliases), so they are normalized first; a bare string is platform wire text (CQ codes, …),
+  // never a segment.
+  if (!items.every(item => isPlainRecord(item) && typeof item.type === 'string' && isPlainRecord(item.data))) return undefined;
   try {
     const canonical = toCanonicalSegments(items);
     return canonical.every(isCanonicalSegment) ? canonical : undefined;

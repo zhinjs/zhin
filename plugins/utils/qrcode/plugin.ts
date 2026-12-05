@@ -63,8 +63,10 @@ export default definePlugin({
               Number.isFinite(rawWidth) && rawWidth >= QR_MIN_SIZE && rawWidth <= QR_MAX_SIZE
                 ? Math.round(rawWidth)
                 : QR_DEFAULT_SIZE;
+            // A clear while this generates wins: the finished generation is not recorded after it.
+            const startedIn = history.generation;
             const dataUrl = await buildQrDataUrl(rawText, width);
-            history.record('console', rawText, width);
+            history.record('console', rawText, width, startedIn);
             return {
               message: '二维码已生成',
               dataUrl,

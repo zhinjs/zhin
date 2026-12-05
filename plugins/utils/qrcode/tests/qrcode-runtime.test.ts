@@ -67,6 +67,11 @@ describe('@zhin.js/plugin-qrcode', () => {
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(1);
       await rpc!.methods.get('clear-history')!.handler({}, {});
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(0);
+      // A clear while a Console generation is still running wins over that generation.
+      const inFlight = rpc!.methods.get('generate')!.handler({ text: 'in-flight', width: 300 }, {});
+      await rpc!.methods.get('clear-history')!.handler({}, {});
+      expect((await inFlight).dataUrl).toMatch(/^data:image\/png;base64,/);
+      expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(0);
       const page = (await import('../pages/index/index.ts')).default as unknown as () => unknown;
       expect(JSON.stringify(page())).toContain('clear-history');
       expect(JSON.stringify(page())).not.toContain('clearHistory');
@@ -135,12 +140,29 @@ describe('@zhin.js/plugin-qrcode', () => {
     const logger = getLogger('qrcode');
     const spy = vi.spyOn(logger, 'debug').mockImplementation(debug);
     try {
-      const { recordQrGeneration } = await import('../src/history.js');
-      recordQrGeneration({ use: () => { throw new Error('not provided'); } }, 'command', QR_DEFAULT_SIZE);
-      recordQrGeneration({}, 'agent', QR_DEFAULT_SIZE);
+      const { beginQrGeneration } = await import('../src/history.js');
+      beginQrGeneration({ use: () => { throw new Error('not provided'); } }, 'command').record(QR_DEFAULT_SIZE);
+      beginQrGeneration({}, 'agent').record(QR_DEFAULT_SIZE);
       expect(debug).toHaveBeenCalledTimes(2);
       expect(String(debug.mock.calls[0]![0])).toContain('not provided');
     } finally { spy.mockRestore(); }
+  });
+
+  it('does not let a generation started before clear() repopulate the history', async () => {
+    const history = new QrCodeHistory();
+    const startedIn = history.generation;
+    history.clear();
+    expect(history.record('console', 'stale', QR_DEFAULT_SIZE, startedIn)).toBeUndefined();
+    expect(history.size).toBe(0);
+    expect(history.record('console', 'fresh', QR_DEFAULT_SIZE)).toBeDefined();
+
+    const { beginQrGeneration } = await import('../src/history.js');
+    const pending = beginQrGeneration({ use: () => history } as never, 'command');
+    history.clear();
+    pending.record(QR_DEFAULT_SIZE);
+    expect(history.size).toBe(0);
+    beginQrGeneration({ use: () => history } as never, 'agent').record(QR_DEFAULT_SIZE);
+    expect(history.list().map((item) => item.source)).toEqual(['agent']);
   });
 
   it('keeps only the latest records', () => {
@@ -148,7 +170,7 @@ describe('@zhin.js/plugin-qrcode', () => {
     for (let i = 0; i < QR_HISTORY_LIMIT + 5; i++) history.record('console', `item-${i}`, QR_DEFAULT_SIZE);
     expect(history.size).toBe(QR_HISTORY_LIMIT);
     expect(history.list()[0]!.content).toBe(`item-${QR_HISTORY_LIMIT + 4}`);
-    expect(history.record('command', 'chat text', QR_DEFAULT_SIZE).content).toBe('');
+    expect(history.record('command', 'chat text', QR_DEFAULT_SIZE)!.content).toBe('');
     expect(history.list()[0]).not.toHaveProperty('dataUrl');
     history.clear();
     expect(history.list()).toEqual([]);

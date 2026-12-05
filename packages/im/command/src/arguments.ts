@@ -312,7 +312,7 @@ function argumentHelp(name: string, schema: CommandParamSchema, locale: Locale):
   const defaultValue = schema.default === undefined || schema.default === '' ? ''
     : ` (${commandMessages(locale, 'defaultValue', { value: typeof schema.default === 'function' ? commandMessages(locale, 'dynamicValue') : JSON.stringify(schema.default) })})`;
   const suggestions = schema.suggestionsI18n?.[locale] ?? schema.suggestions;
-  const suggested = !schema.choices && suggestions?.length
+  const suggested = suggestions?.length
     ? ` (${commandMessages(locale, 'suggestedValues', { values: suggestions.join(commandMessages(locale, 'valueSeparator')) })})` : '';
   return `  ${name}: ${schema.type}${description ? ` — ${description}` : ''}${defaultValue}${suggested}${schema.choices ? ` (${schema.choices.join(', ')})` : ''}${schema.min !== undefined ? ` min=${schema.min}` : ''}${schema.max !== undefined ? ` max=${schema.max}` : ''}`;
 }

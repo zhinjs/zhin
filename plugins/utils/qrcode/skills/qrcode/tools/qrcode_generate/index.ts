@@ -1,7 +1,7 @@
 import { defineAgentTool } from '@zhin.js/tool';
 import { z } from 'zod';
 import { QR_DEFAULT_SIZE } from '../../../../src/constants.js';
-import { recordQrGeneration } from '../../../../src/history.js';
+import { beginQrGeneration } from '../../../../src/history.js';
 import { buildQrDataUrl } from '../../../../src/qrcode-lib.js';
 
 export default defineAgentTool<{ text: string }>({
@@ -10,8 +10,9 @@ export default defineAgentTool<{ text: string }>({
   keywords: ['二维码', 'QR', 'qrcode'],
   tags: ['qrcode', 'image'],
   async execute({ text }, context) {
+    const pending = beginQrGeneration(context, 'agent');
     const url = await buildQrDataUrl(text, QR_DEFAULT_SIZE);
-    recordQrGeneration(context, 'agent', QR_DEFAULT_SIZE);
+    pending.record(QR_DEFAULT_SIZE);
     return JSON.stringify([{ type: 'image', data: { url } }]);
   },
 });

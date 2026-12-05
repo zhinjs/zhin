@@ -22,7 +22,6 @@ import { isInlineMediaValue, isPublicHttpUrl } from './media.js';
 
 const MEDIA_TYPES = new Set(['image', 'audio', 'video', 'file', 'record', 'voice']);
 const STRICT_TYPES = new Set(['text', 'mention', 'reply', 'face', 'dice', 'rps', 'share', 'forward']);
-const LOCAL_KEYS = new Set(['path', 'file', 'localpath', 'filepath', 'file_path', 'local_path']);
 const MAX_DEPTH = 16;
 
 export interface HistoryProjectionOptions {
@@ -78,19 +77,29 @@ export function containsInlineOrFileReference(value: string): boolean {
   return INLINE_MARKERS.some(marker => normalized.includes(marker));
 }
 
-/** Markdown link / image targets and HTML `src` / `href` values. */
-const LINK_TARGETS = /\]\(\s*<?\s*([^)\s>]*)|\b(?:src|href)\s*=\s*["']?\s*([^"'\s>]*)/giu;
+/** Markdown inline link / image targets, reference definitions, and HTML `src` / `href` values. */
+const LINK_TARGETS = /\]\(\s*<?\s*([^)\s>]*)|\b(?:src|href)\s*=\s*["']?\s*([^"'\s>]*)|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*<?([^\s>]*)/gimu;
+/** Every `scheme://…` token inside a string. */
+const SCHEME_TOKENS = /[a-z][a-z0-9+.-]*:\/\/[^\s)"'<>\]]*/giu;
+/** Host paths: `./`, `../`, `~`, a backslash (UNC), a drive (`C:\`, `C:/`), or `/` with a second segment. */
+const PATH_LIKE = /^(?:\.{1,2}[\\/]|~|\\|[a-z]:[\\/]|[\\/][^\s\\/]*[\\/])/iu;
+/** Unmarked bytes: a long run of nothing but base64 characters (whitespace and `=` allowed). */
+const UNMARKED_BASE64 = /^[A-Za-z0-9+/=\s]+$/u;
+const UNMARKED_BASE64_MIN = 256;
+const LOCAL_KEY_PARTS = ['path', 'file', 'base64'];
 
 /**
- * Whether extension data could carry bytes or a host file: any string with an inline / `file:`
- * reference or a Markdown / HTML link to anything but a public http(s) URL; an object with a `kind`
- * that is not `url` (or a `url` that is not public http(s)); a key naming a local file (`path`, `file`,
- * `localPath`, `filePath`, …) or carrying an inline prefix; a Buffer (live or in JSON form); a
- * non-plain object; or nesting deeper than any real segment.
+ * Whether Core extension data could carry bytes, a host file or a non-public address (a value-shape
+ * allowlist): every string that looks like an address or a path must be a public http(s) URL —
+ * any `scheme://` token, a path-like string, Markdown inline links and reference definitions, HTML
+ * `src` / `href`; no string may carry `data:`, `file:` or `base64://`, or be a long unmarked base64
+ * run; no key may mention `path`, `file` or `base64` (case-insensitive) or carry an inline prefix; an
+ * object `kind` must be `url` with a public http(s) value; no Buffer (live or JSON), non-plain
+ * object, or nesting deeper than any real segment.
  */
 export function carriesLocalOrInlineContent(value: unknown, depth = 0): boolean {
   if (depth > MAX_DEPTH) return true;
-  if (typeof value === 'string') return containsInlineOrFileReference(value) || hasNonHttpLinkTarget(value);
+  if (typeof value === 'string') return isUnsafeString(value);
   if (value === null || typeof value !== 'object') return false;
   if (Array.isArray(value)) return value.some(item => carriesLocalOrInlineContent(item, depth + 1));
   if (!isPlainRecord(value)) return true;
@@ -100,16 +109,20 @@ export function carriesLocalOrInlineContent(value: unknown, depth = 0): boolean 
     if (kind !== 'url' || !isPublicHttpUrl(value.value)) return true;
   }
   for (const [key, item] of Object.entries(value)) {
-    if (LOCAL_KEYS.has(key.toLowerCase()) || containsInlineOrFileReference(key)) return true;
+    const lower = key.toLowerCase();
+    if (LOCAL_KEY_PARTS.some(part => lower.includes(part)) || containsInlineOrFileReference(key)) return true;
     if (carriesLocalOrInlineContent(item, depth + 1)) return true;
   }
   return false;
 }
 
-function hasNonHttpLinkTarget(value: string): boolean {
+function isUnsafeString(value: string): boolean {
+  if (containsInlineOrFileReference(value)) return true;
+  if (value.length >= UNMARKED_BASE64_MIN && UNMARKED_BASE64.test(value)) return true;
+  if (PATH_LIKE.test(value.trim())) return true;
+  for (const match of value.matchAll(SCHEME_TOKENS)) if (!isPublicHttpUrl(match[0])) return true;
   for (const match of value.matchAll(LINK_TARGETS)) {
-    const target = match[1] ?? match[2] ?? '';
-    if (!isPublicHttpUrl(target)) return true;
+    if (!isPublicHttpUrl(match[1] ?? match[2] ?? match[3] ?? '')) return true;
   }
   return false;
 }

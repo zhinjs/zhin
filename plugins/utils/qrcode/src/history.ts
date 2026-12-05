@@ -28,8 +28,20 @@ const logger = getLogger('qrcode');
  */
 export class QrCodeHistory {
   readonly #items: QrCodeHistoryItem[] = [];
+  /** Bumped by {@link clear}: a generation started before a clear never records after it. */
+  #generation = 0;
 
-  record(source: QrCodeSource, content: string, size: number, now = new Date()): QrCodeHistoryItem {
+  /** The clear generation a generation starts in; pass it to {@link record}. */
+  get generation(): number {
+    return this.#generation;
+  }
+
+  /**
+   * Records a finished generation; `undefined` (nothing recorded) when the list was cleared after
+   * the generation started (`startedIn` is the {@link generation} read before generating).
+   */
+  record(source: QrCodeSource, content: string, size: number, startedIn = this.#generation, now = new Date()): QrCodeHistoryItem | undefined {
+    if (startedIn !== this.#generation) return undefined;
     const entry: QrCodeHistoryItem = {
       id: randomUUID(), source, content: source === 'console' ? content : '', size, createdAt: now.toISOString(),
     };
@@ -47,27 +59,31 @@ export class QrCodeHistory {
   }
 
   clear(): void {
+    this.#generation += 1;
     this.#items.length = 0;
   }
 }
 
 export const qrCodeHistoryStore = definePluginStore<QrCodeHistory>('zhin.qrcode.history', 'Recent QR code generations of this plugin');
 
+/** A started chat or Agent generation; `record` adds it to the list unless it was cleared meanwhile. */
+export interface PendingQrGeneration {
+  record(size: number): void;
+}
+
 /**
- * Records a chat or Agent generation (metadata only). A caller without the plugin's resources (a
- * bare unit test, a context that cannot resolve the store) records nothing and logs it at debug.
+ * Starts a chat or Agent generation record (metadata only): call before generating, then `record`.
+ * A caller without the plugin's resources (a bare unit test, a context that cannot resolve the store)
+ * records nothing and logs it at debug.
  */
-export function recordQrGeneration(context: { use?<T>(token: Token<T>): T } | undefined, source: Exclude<QrCodeSource, 'console'>, size: number): void {
+export function beginQrGeneration(context: { use?<T>(token: Token<T>): T } | undefined, source: Exclude<QrCodeSource, 'console'>): PendingQrGeneration {
   let history: QrCodeHistory | undefined;
   try {
     history = context?.use ? qrCodeHistoryStore.use(context as { use<T>(token: Token<T>): T }) : undefined;
+    if (!history) logger.debug(`qrcode history store unavailable (${source}): no resource context`);
   } catch (error) {
     logger.debug(`qrcode history store unavailable (${source}): ${error instanceof Error ? error.message : String(error)}`);
-    return;
   }
-  if (!history) {
-    logger.debug(`qrcode history store unavailable (${source}): no resource context`);
-    return;
-  }
-  history.record(source, '', size);
+  const startedIn = history?.generation;
+  return { record: (size) => { if (history) history.record(source, '', size, startedIn); } };
 }

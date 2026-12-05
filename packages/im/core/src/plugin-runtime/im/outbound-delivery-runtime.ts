@@ -8,9 +8,7 @@ import {
 } from '@zhin.js/plugin-runtime';
 import { EndpointDeliveryError, type ConversationRef, type DeliveryReceipt, type DeliveryPart, type EndpointSendPart, type EndpointSendResult, type Segment, type TextSegment } from '@zhin.js/im-contract';
 import { isCanonicalSegment } from '../../built/segment-contract/assert.js';
-import { collectSegmentMedia, isInlineMediaRef } from '../../built/segment-contract/media.js';
 import { projectHistorySegment } from '../../built/segment-contract/history-projection.js';
-import { isStrictCanonicalSegment } from '../../built/segment-contract/validate.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { isJsxElement, type JSXElement } from '@zhin.js/jsx';
 import { createOutboundEnvelope, isComponentCall, isRawContent, isUntrustedContent, operationEndpoint, type OutboundEnvelope, type SendContent, type SendRequest } from './contracts.js';
@@ -422,21 +420,18 @@ function normalizeEndpointParts(parts: readonly EndpointSendPart[] | undefined, 
 }
 
 /**
- * The history form of a delivered segment through the shared allowlist ({@link projectHistorySegment}).
- * Inline media bytes (and rasterized cards) leave the body unknown, as do forwards and extensions
- * other than the closed AI Markdown shape: those fall back to the conversation's own projection or
- * become `unavailable` for mapped parts.
+ * The history form of a delivered segment: the shared allowlist ({@link projectHistorySegment}) for
+ * every segment, so a confirmed delivery records what the conversation fallback would (media without
+ * inline bytes, forward id / title, safe Core extensions); namespaced extensions, and Markdown beyond
+ * its closed `{ content }` shape, stay unknown.
  */
 function snapshotHistorySource(segment: Segment): Segment | undefined {
   if (segment.type === 'markdown') {
     const data: Readonly<Record<string, unknown>> = segment.data;
-    // The AI authoring contract has one closed Markdown shape. Core extensions remain opaque.
+    // Confirmed physical Markdown has one closed shape; anything more is not evidence of what was shown.
     if (Object.keys(segment).length !== 2 || !Object.hasOwn(segment, 'type') || !Object.hasOwn(segment, 'data')
       || Object.keys(data).length !== 1 || !Object.hasOwn(data, 'content') || typeof data.content !== 'string') return undefined;
-    return projectHistorySegment({ type: 'markdown', data: { content: data.content } } as Segment);
   }
-  if (!isStrictCanonicalSegment(segment) || segment.type === 'forward') return undefined;
-  if (collectSegmentMedia([segment]).some(({ media }) => isInlineMediaRef(media))) return undefined;
   return projectHistorySegment(segment);
 }
 

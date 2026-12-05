@@ -43,11 +43,12 @@ forwarded to a third-party service. All three use the same default size (300 px,
 
 The「二维码工具」page generates QR codes and lists the latest 20 generations since the plugin
 started — from the Console, the `gen` command and the Agent tool alike (one in-memory list, cleared
-on restart or with「清空记录」). Times are shown in the viewer's local time zone.
+on restart or with "Clear History"「清空记录」; a generation still running when the list is cleared
+is not added afterwards). Times are shown in the viewer's local time zone.
 
 Chat-command and Agent-tool generations record only their source, size and time: their content can
 come from any private or group chat, and anyone with `qrcode:read` can open the page, so it shows
-「聊天中生成（内容不显示）」 instead. Console generations keep their content. No record stores the
+"Generated in chat (content not shown)" (Chinese: 「聊天中生成（内容不显示）」) instead. Console generations keep their content. No record stores the
 image itself; the Console action still returns the image it just generated.
 
 ## Language / 语言
