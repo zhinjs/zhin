@@ -29,7 +29,7 @@ describe('create-zhin install', () => {
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'fs-extra'
-import { areDeclaredDependenciesInstalled, findIgnoredBuildPlaceholders, installDependencies, reportScaffoldReleaseShortfalls, scaffoldReleaseCooldownMinutes } from '../src/install.js'
+import { areDeclaredDependenciesInstalled, findIgnoredBuildPlaceholders, installDependencies, reportScaffoldReleaseShortfalls } from '../src/install.js'
 
 describe('installDependencies outcome (#1250)', () => {
   const dirs: string[] = []
@@ -120,19 +120,22 @@ describe('reportScaffoldReleaseShortfalls', () => {
     expect(text).toContain(`需要立即升级请运行 cd ${path.basename(dir)} && pnpm exec zhin migrate`)
   })
 
-  it('prints nothing when the registry cannot be reached', async () => {
+  it('prints only the progress line when the registry cannot be reached, and stops after the first lookup', async () => {
     const dir = await scaffold()
     const lines: string[] = []
-    expect(await reportScaffoldReleaseShortfalls(dir, 'en', { lookup: async () => undefined, log: line => lines.push(line) })).toEqual([])
-    expect(lines).toEqual([])
+    const asked: string[] = []
+    expect(await reportScaffoldReleaseShortfalls(dir, 'en', { lookup: async (name) => { asked.push(name); return undefined }, log: line => lines.push(line) })).toEqual([])
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain("Checking the registry's latest versions…")
+    expect(asked).toHaveLength(1)
   })
 
-  it('reads the cooldown from pnpm-workspace.yaml, else from the pinned pnpm', async () => {
+  it('judges the cooldown by the shared rule, minimumReleaseAgeExclude included', async () => {
     const dir = await scaffold()
-    expect(scaffoldReleaseCooldownMinutes(dir)).toBe(1440)
-    await fs.writeJson(path.join(dir, 'package.json'), { packageManager: 'pnpm@10.30.0' })
-    expect(scaffoldReleaseCooldownMinutes(dir)).toBe(0)
-    await fs.writeFile(path.join(dir, 'pnpm-workspace.yaml'), 'minimumReleaseAge: 2880\n')
-    expect(scaffoldReleaseCooldownMinutes(dir)).toBe(2880)
+    await fs.writeFile(path.join(dir, 'pnpm-workspace.yaml'), 'minimumReleaseAgeExclude:\n  - zhin.js@1.11.1\n')
+    const lines: string[] = []
+    const rows = await reportScaffoldReleaseShortfalls(dir, 'zh-CN', { lookup: async name => registry[name], now: () => NOW, log: line => lines.push(line) })
+    expect(rows).toMatchObject([{ name: 'zhin.js', target: '1.11.1', cooldown: false }])
+    expect(lines.join('\n')).toContain('zhin.js 未达到目标版本 1.11.1')
   })
 })

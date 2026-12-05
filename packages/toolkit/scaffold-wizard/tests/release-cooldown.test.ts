@@ -8,6 +8,7 @@ import {
   findReleaseShortfalls,
   formatReleaseShortfalls,
   parseRegistryReleaseInfo,
+  releaseCheckProgress,
   releaseShortfallHeader,
   type RegistryReleaseInfo,
 } from '../src/release-cooldown.js';
@@ -40,16 +41,65 @@ describe('findReleaseShortfalls', () => {
     ]);
   });
 
-  it('uses the requested version or dist-tag, and never reports an install above its target', async () => {
+  it('uses the requested version or dist-tag, skips what is not installed, never reports an install above its target', async () => {
     const rows = await findReleaseShortfalls([
       { name: 'zhin.js', installed: '1.11.0', requested: 'next' },
-      { name: 'left-pad', installed: undefined, requested: '2.0.0' },
+      { name: 'left-pad', installed: '1.0.0', requested: '2.0.0' },
+      { name: 'left-pad-missing', installed: undefined, requested: '2.0.0' },
       { name: '@zhin.js/plugin-qrcode', installed: '5.0.1' },
-    ], { lookup, cooldownMinutes: 120, now: () => NOW });
-    expect(rows.map(row => [row.name, row.target, row.cooldown])).toEqual([
-      ['zhin.js', '1.12.0-beta.1', false],
-      ['left-pad', '2.0.0', true],
+    ], { lookup: async name => registry[name.replace('-missing', '')], cooldownMinutes: 120, now: () => NOW });
+    expect(rows.map(row => [row.name, row.target, row.cooldown, row.requestedTag])).toEqual([
+      ['zhin.js', '1.12.0-beta.1', false, 'next'],
+      ['left-pad', '2.0.0', true, undefined],
     ]);
+  });
+
+  it('targets latest for a bare install whatever the resolver says', async () => {
+    const rows = await findReleaseShortfalls([{ name: 'zhin.js', installed: '1.11.0', latest: true }], {
+      lookup, cooldownMinutes: 1440, now: () => NOW, resolveTarget: () => undefined,
+    });
+    expect(rows.map(row => row.target)).toEqual(['1.11.1']);
+  });
+
+  it('does not blame the cooldown for a target minimumReleaseAgeExclude covers', async () => {
+    const rows = await findReleaseShortfalls([{ name: 'zhin.js', installed: '1.11.0' }], {
+      lookup, cooldownMinutes: 1440, now: () => NOW, excludes: ['zhin.js@1.11.1'],
+    });
+    expect(rows).toMatchObject([{ name: 'zhin.js', target: '1.11.1', cooldown: false }]);
+    expect(rows[0]!.availableAt).toBeUndefined();
+  });
+
+  it('gives up at once when the first lookup cannot reach the registry', async () => {
+    const asked: string[] = [];
+    const rows = await findReleaseShortfalls([
+      { name: 'zhin.js', installed: '1.11.0' },
+      { name: 'left-pad', installed: '1.0.0' },
+    ], { lookup: async (name) => { asked.push(name); return undefined; }, cooldownMinutes: 1440, now: () => NOW });
+    expect(rows).toEqual([]);
+    expect(asked).toEqual(['zhin.js']);
+  });
+
+  it('keeps going past a package the registry does not publish (null)', async () => {
+    const rows = await findReleaseShortfalls([
+      { name: '@private/x', installed: '1.0.0' },
+      { name: 'zhin.js', installed: '1.11.0' },
+    ], { lookup: async name => registry[name] ?? null, cooldownMinutes: 1440, now: () => NOW });
+    expect(rows.map(row => row.name)).toEqual(['zhin.js']);
+  });
+
+  it('ends at the deadline and passes each lookup the time left', async () => {
+    const timeouts: number[] = [];
+    const started = Date.now();
+    const rows = await findReleaseShortfalls([
+      { name: 'zhin.js', installed: '1.11.0' },
+      { name: 'slow', installed: '1.0.0' },
+    ], {
+      lookup: (name, { timeoutMs }) => { timeouts.push(timeoutMs); return name === 'slow' ? new Promise(() => undefined) : Promise.resolve(registry[name]); },
+      cooldownMinutes: 1440, now: () => NOW, deadlineMs: 200,
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(rows.map(row => row.name)).toEqual(['zhin.js']);
+    expect(timeouts.every(ms => ms <= 200)).toBe(true);
   });
 
   it('lets the caller pick the target and skips an unreachable registry', async () => {
@@ -78,12 +128,22 @@ describe('formatReleaseShortfalls', () => {
     expect(releaseShortfallHeader(1, 'zh-CN')).toBe('1 个包没有装上目标版本（registry 的 latest，或你指定的版本）：');
   });
 
+  it('says to stop the gateway first, adds --include-pinned for exact versions, and excludes a requested dist-tag', () => {
+    const [running] = formatReleaseShortfalls([held], 'zh-CN', { now: () => NOW, gatewayRunning: true, pinned: name => name === 'zhin.js' });
+    expect(running).toContain('需要立即升级请先运行 zhin stop，再运行 zhin migrate --include-pinned，完成后 zhin start');
+    const [tagged] = formatReleaseShortfalls([{ ...held, target: '1.12.0-beta.1', requestedTag: 'next' }], 'en', { now: () => NOW });
+    expect(tagged).toContain('add "zhin.js@1.12.0-beta.1" to minimumReleaseAgeExclude in pnpm-workspace.yaml');
+    expect(tagged).not.toContain('zhin migrate');
+    expect(releaseCheckProgress('zh-CN')).toBe('正在核对 registry latest…');
+    expect(releaseCheckProgress('en')).toBe("Checking the registry's latest versions…");
+  });
+
   it('points other packages at minimumReleaseAgeExclude and names other causes', () => {
     const [other, missed] = formatReleaseShortfalls([
-      { ...held, name: 'left-pad', target: '2.0.0', installed: undefined },
+      { ...held, name: 'left-pad', target: '2.0.0', installed: '1.0.0' },
       { name: '@zhin.js/plugin-qrcode', installed: '1.1.37', target: '1.1.38', cooldown: false, cooldownMinutes: 1440 },
     ], 'zh-CN', { now: () => NOW });
-    expect(other).toContain('当前未安装');
+    expect(other).toContain('当前为 1.0.0');
     expect(other).toContain('minimumReleaseAgeExclude 中加入 "left-pad@2.0.0"');
     expect(missed).toBe('@zhin.js/plugin-qrcode 未达到目标版本 1.1.38，当前为 1.1.37：请检查上方包管理器输出（registry 镜像同步、overrides、声明的版本范围）');
   });

@@ -10,8 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/plugin-management';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
-import { checkReleaseShortfalls, projectReleaseCheck, releaseShortfallLines } from '../utils/release-shortfalls.js';
-import { projectDisplayLocale } from '../utils/cli-locale.js';
+import { projectReleaseCheck } from '../utils/release-shortfalls.js';
 import {
   applyProjectConfigPlan,
   createProjectConfigPlan,
@@ -123,7 +122,7 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
       // #1250 release-cooldown-invisible: name the package when pnpm's release cooldown kept it below latest.
       const result = await runPackageOperationViaGateway({ root: process.cwd() }, {
         operation: 'install', packages, enable: shouldEnable,
-      }, undefined, { releaseCheck: projectReleaseCheck(process.cwd(), { operation: 'install', packages }) });
+      }, undefined, { releaseCheck: projectReleaseCheck(process.cwd(), { operation: 'install', packages }, { gatewayRunning: true }) });
       if (!result.ok) process.exit(1);
       return;
     }
@@ -134,14 +133,17 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
       undefined, undefined,
       { enable: shouldEnable, saveDev: options.saveDev, source: installArgs.at(-1) },
     );
-    logger.success(`✓ 依赖安装完成：${result.state.packageName}@${result.state.version ?? 'unknown'}`);
-    if (pluginType === 'npm' && registryInstallSpec(pluginToInstall)) {
-      // #1250 release-cooldown-invisible: the installed version against latest (or the version asked for).
-      const shortfalls = await checkReleaseShortfalls(process.cwd(), { operation: 'install', packages: [pluginToInstall] });
-      if (shortfalls.length) {
-        const lines = releaseShortfallLines(shortfalls, await projectDisplayLocale(process.cwd()));
-        lines.forEach((line, index) => output.line(index === 0 ? `! ${line}` : line));
-      }
+    // #1250 release-cooldown-invisible: the installed version against latest (or the version asked
+    // for) before saying「完成」— the same head / details split as the gateway path.
+    const check = pluginType === 'npm' && registryInstallSpec(pluginToInstall)
+      ? await projectReleaseCheck(process.cwd(), { operation: 'install', packages: [pluginToInstall] })(line => output.line(`  · ${line}`)).catch(() => undefined)
+      : undefined;
+    const installed = `${result.state.packageName}@${result.state.version ?? 'unknown'}`;
+    if (check?.shortfalls.length) {
+      output.line(check.locale === 'en' ? `! Dependency installed, partly done: ${installed}` : `! 依赖安装部分完成：${installed}`);
+      for (const line of check.lines) process.stderr.write(`${line}\n`);
+    } else {
+      logger.success(`✓ 依赖安装完成：${installed}`);
     }
     if (ignoredBuilds) output.line(`! ${ignoredBuildsHint([...new Set(ignoredBuilds)])}`);
     output.line(`插件状态: ${result.state.status}${result.state.status === 'unknown' ? '（安装时不读取运行中的实例，是否已生效未知）' : ''}；功能验证: ${result.state.verification}`);

@@ -423,7 +423,8 @@ export const updateCommand = new Command('update')
       // a mirror lagging) turns "完成" into "部分完成" with the list. The exit code stays 0: the
       // transaction succeeded and was kept, and the cooldown is pnpm's intended policy — failing
       // here would break scripts and CI after every fresh release. `zhin migrate` lifts it.
-      const releaseCheck = projectReleaseCheck(root, request);
+      // With a gateway running, migrate must wait for `zhin stop` (it installs under the instance).
+      const releaseCheck = projectReleaseCheck(root, request, { gatewayRunning: Boolean(running) });
       const result = running
         ? await runPackageOperationViaGateway({ root }, request, undefined, { releaseCheck })
         : await runPackageOperationDirect({ root }, request, undefined, undefined, { releaseCheck });

@@ -1,0 +1,62 @@
+/**
+ * #1250 release-cooldown-invisible: one reading of the project's pnpm release cooldown for the CLI,
+ * the scaffold and the Console.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  compareReleaseVersions,
+  isReleaseExcluded,
+  parseWorkspaceReleaseSettings,
+  readProjectReleaseCooldown,
+} from '../src/release-cooldown-policy.js';
+
+let root: string;
+const write = (file: string, text: string) => fs.writeFileSync(path.join(root, file), text);
+beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-cooldown-')); });
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+describe('readProjectReleaseCooldown', () => {
+  it('uses pnpm 11 defaults, the workspace setting and its exclusions', () => {
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@11.1.0' }));
+    expect(readProjectReleaseCooldown(root)).toEqual({ minutes: 1440, source: 'pnpm-default', excludes: [] });
+    write('pnpm-workspace.yaml', "packages:\n  - plugins/*\nminimumReleaseAge: 60 # one hour\nminimumReleaseAgeExclude:\n  - 'zhin.js@1.11.1'\n  - \"@zhin.js/*\"\nallowBuilds:\n  esbuild: true\n");
+    expect(readProjectReleaseCooldown(root)).toEqual({ minutes: 60, source: 'pnpm-workspace.yaml', excludes: ['zhin.js@1.11.1', '@zhin.js/*'] });
+  });
+
+  it('reads .npmrc and package.json#pnpm only for pnpm 10, asking the local pnpm lazily', () => {
+    write('package.json', JSON.stringify({ pnpm: { minimumReleaseAge: 30 } }));
+    let asked = 0;
+    const pnpm10 = () => { asked += 1; return 10; };
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: pnpm10 })).toMatchObject({ minutes: 30, source: 'package.json' });
+    write('.npmrc', 'minimum-release-age=120\n');
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: pnpm10 })).toMatchObject({ minutes: 120, source: '.npmrc' });
+    // pnpm 11 ignores both.
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 11 })).toMatchObject({ minutes: 1440, source: 'pnpm-default' });
+    // The workspace file decides without asking pnpm.
+    asked = 0;
+    write('pnpm-workspace.yaml', 'minimumReleaseAge: 0\n');
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: pnpm10 })).toMatchObject({ minutes: 0, source: 'pnpm-workspace.yaml' });
+    expect(asked).toBe(0);
+  });
+
+  it('has no gate for other package managers', () => {
+    write('package.json', JSON.stringify({ packageManager: 'npm@10.9.0' }));
+    expect(readProjectReleaseCooldown(root).minutes).toBe(0);
+    write('package.json', '{}');
+    write('yarn.lock', '');
+    expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 0, source: 'not-pnpm' });
+  });
+});
+
+describe('helpers', () => {
+  it('parses flow exclusion lists and matches entries', () => {
+    expect(parseWorkspaceReleaseSettings("minimumReleaseAgeExclude: ['a', \"@s/b@1.0.0 || 1.0.1\"]\n").excludes).toEqual(['a', '@s/b@1.0.0 || 1.0.1']);
+    expect(isReleaseExcluded(['@s/b@1.0.0 || 1.0.1'], '@s/b', '1.0.1')).toBe(true);
+    expect(isReleaseExcluded(['@zhin.js/*'], '@zhin.js/core', '9.9.9')).toBe(true);
+    expect(isReleaseExcluded(['zhin.js@1.0.0'], 'zhin.js', '1.0.1')).toBe(false);
+    expect(compareReleaseVersions('1.10.0', '1.9.0')).toBe(1);
+  });
+});
