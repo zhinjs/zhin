@@ -18,12 +18,14 @@ import {
 } from '@zhin.js/im-contract';
 import { getLogger } from '@zhin.js/logger';
 import { redactChatIdentityBindText, redactChatOwnerClaimText } from '@zhin.js/kernel';
-import { assertCanonicalSegments } from '../../built/segment-contract/assert.js';
+import { assertCanonicalSegments, isCanonicalSegment } from '../../built/segment-contract/assert.js';
+import { isMediaRef } from '../../built/segment-contract/media.js';
+import { toCanonicalSegments } from '../../built/generic-segment-mapper.js';
 import { segmentsToPlainText } from '../../built/segment-contract/text.js';
 import type { Notice } from '../../notice.js';
 import type { Request } from '../../request.js';
 import { SCENE_ONLY_EVENT_TYPES, SCENE_EVENT_TEXT_MAX, clipSceneText } from '../../side-event/scene-events.js';
-import type { IncomingMessage, MessageSenderRef, SendRequest } from './contracts.js';
+import { isRawContent, type IncomingMessage, type MessageSenderRef, type SendRequest } from './contracts.js';
 import { flattenContent } from './message-events.js';
 
 /**
@@ -645,14 +647,49 @@ class InboundTextEvidence {
   }
 }
 
+const HISTORY_MEDIA_TYPES = new Set(['image', 'audio', 'video', 'file']);
+
+/**
+ * #1250 sandbox-history-image-as-raw: a reply whose rendered body could not be captured (a `raw()`
+ * payload, a single segment, or canonical segments the snapshot refused) is recorded from what the
+ * sender wrote. Segment-shaped bodies keep their segments; inline media bytes (`base64` or a `data:`
+ * URL) never go into history: the segment stays, without its media, so a reader shows the media as
+ * not stored instead of `[raw]` or the bytes.
+ */
 function segmentsFromContent(content: unknown): readonly Segment[] {
-  if (Array.isArray(content)) {
-    try {
-      assertCanonicalSegments(content);
-      return Object.freeze([...content]);
-    } catch {
-      // Fall through to a truthful text projection of non-canonical output.
-    }
-  }
+  const segments = segmentShapedContent(content);
+  if (segments) return Object.freeze(segments.map(withoutInlineMedia));
   return Object.freeze([{ type: 'text', data: Object.freeze({ text: flattenContent(content) }) }]);
+}
+
+function segmentShapedContent(content: unknown): readonly Segment[] | undefined {
+  // Untrusted content stays a text projection: its media is only what the trust policy admitted.
+  const raw = isRawContent(content);
+  const body = raw ? content.payload : content;
+  const items = Array.isArray(body) ? body : [body];
+  if (!items.length) return raw ? undefined : [];
+  if (items.every(isCanonicalSegment)) return items;
+  // `raw()` payloads may use the legacy wire shape (`{ type: 'image', data: { url } }`).
+  if (!raw || !items.every(item => typeof item === 'string'
+    || (item !== null && typeof item === 'object' && !Array.isArray(item)
+      && typeof (item as { type?: unknown }).type === 'string' && isPlainRecord((item as { data?: unknown }).data)))) return undefined;
+  try {
+    const canonical = toCanonicalSegments(items);
+    return canonical.every(isCanonicalSegment) ? canonical : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function withoutInlineMedia(segment: Segment): Segment {
+  if (!HISTORY_MEDIA_TYPES.has(segment.type)) return segment;
+  const data: Readonly<Record<string, unknown>> = segment.data;
+  const media = data.media;
+  if (!isMediaRef(media) || (media.kind !== 'base64' && !media.value.trimStart().toLowerCase().startsWith('data:'))) return segment;
+  const kept = Object.fromEntries(['alt', 'name', 'summary'].flatMap(key => typeof data[key] === 'string' ? [[key, data[key]]] : []));
+  return Object.freeze({ type: segment.type, data: Object.freeze(kept) }) as unknown as Segment;
 }

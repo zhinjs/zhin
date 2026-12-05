@@ -10,6 +10,8 @@ import generateTool from '../skills/qrcode/tools/qrcode_generate/index.js';
 import plugin from '../plugin.js';
 import qrcodeCommand from '../commands/gen/index.js';
 import scanCommand from '../commands/scan/[url]/index.js';
+import { QR_DEFAULT_SIZE, QR_HISTORY_LIMIT } from '../src/constants.js';
+import { QrCodeHistory, qrCodeHistoryStore } from '../src/history.js';
 
 describe('@zhin.js/plugin-qrcode', () => {
   it('defines a valid Plugin Runtime entry', () => {
@@ -72,6 +74,48 @@ describe('@zhin.js/plugin-qrcode', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('counts chat, Agent and Console generations in one record list with one default size (#1250 qrcode-page-records)', async () => {
+    const provided = new Map<unknown, unknown>();
+    let rpc: { methods: ReadonlyMap<string, { handler: (input: unknown, call: unknown) => any }> } | undefined;
+    await (plugin as unknown as { setup: (context: unknown) => unknown }).setup({
+      resources: { provide: (token: unknown, value: never) => { provided.set(token, value); if (token === pluginConsoleRpcToken) rpc = value; } },
+      lifecycle: { add: () => undefined },
+    });
+    const history = provided.get(qrCodeHistoryStore) as QrCodeHistory;
+    expect(history).toBeInstanceOf(QrCodeHistory);
+    const use = <T,>(token: unknown) => { if (token !== qrCodeHistoryStore) throw new Error('missing'); return history as T; };
+
+    const chat = await commandIndex('gen', qrcodeCommand, new Map([[qrCodeHistoryStore.id, history]])).dispatch({ input: 'gen from-chat' });
+    expect(chat.status).toBe('executed');
+    await generateTool.execute({ text: 'from-agent' }, { use } as never);
+    // A blank Console size uses the same default as the chat command.
+    const consoleResult = await rpc!.methods.get('generate')!.handler({ text: 'from-console', width: '' }, {});
+    expect(consoleResult.dataUrl).toBe(await buildQrDataUrl('from-console', QR_DEFAULT_SIZE));
+
+    const status = await rpc!.methods.get('status')!.handler({}, {});
+    expect(status.recentCount).toBe(3);
+    expect(status.history.map((item: { content: string }) => item.content)).toEqual(['from-console', 'from-agent', 'from-chat']);
+    expect(status.history.every((item: { size: number }) => item.size === QR_DEFAULT_SIZE)).toBe(true);
+    expect(new Date(status.history[0].createdAt).toISOString()).toBe(status.history[0].createdAt);
+
+    // The page shows the same default and renders the timestamp in the viewer's time zone.
+    const page = (await import('../pages/index/index.ts')).default as unknown as () => { spec: { actions: Array<{ name: string; fields?: Array<{ key: string; defaultValue?: string }> }>;
+      sections: Array<{ columns?: Array<{ key: string; type?: string }> }> } };
+    const { spec } = page();
+    expect(spec.actions.find(action => action.name === 'generate')!.fields!.find(field => field.key === 'width')!.defaultValue).toBe(String(QR_DEFAULT_SIZE));
+    expect(spec.sections[0]!.columns!.find(column => column.key === 'createdAt')!.type).toBe('datetime');
+    expect(qrcodeCommand.options?.size?.default).toBe(QR_DEFAULT_SIZE);
+  });
+
+  it('keeps only the latest records', () => {
+    const history = new QrCodeHistory();
+    for (let i = 0; i < QR_HISTORY_LIMIT + 5; i++) history.record(`item-${i}`, QR_DEFAULT_SIZE, 'data:image/png;base64,AA==');
+    expect(history.size).toBe(QR_HISTORY_LIMIT);
+    expect(history.list()[0]!.content).toBe(`item-${QR_HISTORY_LIMIT + 4}`);
+    history.clear();
+    expect(history.list()).toEqual([]);
+  });
+
   it('scan validates the image URL before any request and bounds the request with a timeout', async () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify([{ symbol: [{ data: 'decoded', error: null }] }])));
     vi.stubGlobal('fetch', fetchMock);
@@ -118,12 +162,12 @@ describe('@zhin.js/plugin-qrcode', () => {
   });
 });
 
-function commandIndex(localName: string, definition: CommandDefinition) {
+function commandIndex(localName: string, definition: CommandDefinition, resources = new Map<string, unknown>()) {
   const owner = rootPluginId();
   const slot = createCapabilitySlot({ owner, feature: commandFeatureId, localName, source: `/commands/${localName}/index.ts`, definition });
   const snapshot = { generation: 1, root: owner,
     tree: new Map([[owner, { id: owner, instanceKey: 'root', packageName: '@test/plugin', packageRoot: '/test', children: [] }]]),
-    config: new Map([[owner, {}]]), resources: new Map([[owner, new Map()]]), capabilities: new Map([[slot.id, slot]]), projections: new Map(),
+    config: new Map([[owner, {}]]), resources: new Map([[owner, resources]]), capabilities: new Map([[slot.id, slot]]), projections: new Map(),
   } satisfies RuntimeSnapshot;
   return new CommandIndex([slot], snapshot);
 }

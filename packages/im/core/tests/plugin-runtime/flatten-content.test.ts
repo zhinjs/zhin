@@ -18,6 +18,12 @@ describe('flattenContent', () => {
     expect(flattenContent(raw({ op: 1 }))).toBe('[raw]');
   });
 
+  it('reads a segment-shaped raw payload as its segments (#1250 sandbox-history-image-as-raw)', () => {
+    expect(flattenContent(raw({ type: 'image', data: { url: 'data:image/png;base64,AAAA' } }))).toBe('[image]');
+    expect(flattenContent(raw([{ type: 'text', data: { text: 'hi ' } }, { type: 'image', data: {} }]))).toBe('hi [image]');
+    expect(flattenContent(raw([]))).toBe('[raw]');
+  });
+
   it('keeps the existing text and segment behaviour', () => {
     expect(flattenContent(['a', { type: 'text', data: { text: 'b' } }, { type: 'image', data: {} }])).toBe('ab[image]');
     expect(flattenContent({ other: 1 })).toBe('{"other":1}');

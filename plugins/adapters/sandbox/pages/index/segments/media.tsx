@@ -4,6 +4,7 @@ import { Download, FileText } from 'lucide-react';
 import { sandboxText } from '../messages.js';
 import { stringField, type SandboxSegmentContextResolver, type SandboxSegmentRenderer } from './context.js';
 import { isSandboxMediaPath } from '../../../src/media-url.js';
+import { SANDBOX_HISTORY_UNSAVED, SANDBOX_UNSAVED_MEDIA_LABELS } from './historyMedia.js';
 
 type HostedKind = 'image' | 'video' | 'audio' | 'file';
 
@@ -31,12 +32,22 @@ function HostedMedia({ kind, url, resolve, locale, alt, name }: {
     <Download size={16} aria-hidden="true" />{sandboxText(locale, "下载")}</a>;
 }
 
+/** A replayed media segment whose content history never stored (see `historyMedia.ts`). */
+function unsavedNote(kind: HostedKind, data: Readonly<Record<string, unknown>>, locale: ConsoleLocale, key: string | number): React.ReactElement | undefined {
+  if (data[SANDBOX_HISTORY_UNSAVED] !== true) return undefined;
+  const name = kind === 'file' ? stringField(data, 'name') : stringField(data, 'alt');
+  return <span key={key} className="sandbox-segment-note" title={sandboxText(locale, "历史记录不保存内联媒体内容")}>
+    {sandboxText(locale, SANDBOX_UNSAVED_MEDIA_LABELS[kind])}{name ? ` ${name}` : ''}</span>;
+}
+
 function hostedUrl(data: Readonly<Record<string, unknown>>): string | undefined {
   const raw = pickMediaRawUrl(data as Record<string, unknown>);
   return typeof raw === 'string' && isSandboxMediaPath(raw) ? raw : undefined;
 }
 
 export const renderImage: SandboxSegmentRenderer = (data, { locale, resolveHostedMedia }, key) => {
+  const unsaved = unsavedNote('image', data, locale, key);
+  if (unsaved) return unsaved;
   const hosted = hostedUrl(data);
   if (hosted && resolveHostedMedia) return <HostedMedia key={key} kind="image" url={hosted} resolve={resolveHostedMedia} locale={locale} alt={stringField(data, 'alt')} />;
   const src = resolveMediaSrc(pickMediaRawUrl(data as Record<string, unknown>), 'image');
@@ -53,6 +64,8 @@ export const renderImage: SandboxSegmentRenderer = (data, { locale, resolveHoste
 };
 
 export const renderVideo: SandboxSegmentRenderer = (data, { locale, resolveHostedMedia }, key) => {
+  const unsaved = unsavedNote('video', data, locale, key);
+  if (unsaved) return unsaved;
   const hosted = hostedUrl(data);
   if (hosted && resolveHostedMedia) return <HostedMedia key={key} kind="video" url={hosted} resolve={resolveHostedMedia} locale={locale} />;
   const src = resolveMediaSrc(pickMediaRawUrl(data as Record<string, unknown>), 'video');
@@ -64,6 +77,8 @@ export const renderVideo: SandboxSegmentRenderer = (data, { locale, resolveHoste
 
 /** `audio`, and the legacy `record` / `voice` aliases Core normalizes to it. */
 export const renderAudio: SandboxSegmentRenderer = (data, { locale, resolveHostedMedia }, key) => {
+  const unsaved = unsavedNote('audio', data, locale, key);
+  if (unsaved) return unsaved;
   const hosted = hostedUrl(data);
   if (hosted && resolveHostedMedia) return <HostedMedia key={key} kind="audio" url={hosted} resolve={resolveHostedMedia} locale={locale} />;
   const src = resolveMediaSrc(pickMediaRawUrl(data as Record<string, unknown>), 'audio');
@@ -120,6 +135,8 @@ function fileNameOf(data: Readonly<Record<string, unknown>>, media: Record<strin
 
 /** ADR 0064 G6: a file card with name, size and a download link. */
 export const renderFile: SandboxSegmentRenderer = (data, { locale, resolveHostedMedia }, key) => {
+  const unsaved = unsavedNote('file', data, locale, key);
+  if (unsaved) return unsaved;
   const media = data.media && typeof data.media === 'object' ? data.media as Record<string, unknown> : undefined;
   const hosted = media?.kind === 'url' && typeof media.value === 'string' && isSandboxMediaPath(media.value) ? media.value : undefined;
   const name = (hosted ? stringField(data, 'name') || (typeof media?.file_name === 'string' ? media.file_name : '') : fileNameOf(data, media)) || sandboxText(locale, "未命名文件");

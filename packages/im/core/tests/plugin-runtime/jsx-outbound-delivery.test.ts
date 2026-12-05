@@ -262,6 +262,20 @@ describe('JSX outbound delivery through a real Endpoint', () => {
     expect(receipt.parts?.[0]?.outboundTextDigest).toBeUndefined();
   });
 
+  it('records a raw inline image reply as an image without its bytes, never as [raw] (#1250)', async () => {
+    const facts = new ConversationRuntime();
+    const f = await fixture();
+    f.record.mockImplementation((request, receipt, canonical) => facts.recordOutbound(request, receipt, canonical));
+    const dataUrl = `data:image/png;base64,${Buffer.from('synthetic-qr').toString('base64')}`;
+    const receipt = await f.send(raw({ type: 'image', data: { url: dataUrl, alt: 'QR' } }));
+    expect(receipt.status).toBe('sent');
+    const stored = await facts.reader.getMessage(receipt.message!);
+    expect(stored?.contentStatus).toBeUndefined();
+    expect(stored?.segments).toEqual([{ type: 'image', data: { alt: 'QR' } }]);
+    expect(JSON.stringify(stored)).not.toContain(Buffer.from('synthetic-qr').toString('base64'));
+    expect(JSON.stringify(stored)).not.toContain('[raw]');
+  });
+
   it('retains real IDs with invalid/missing body mappings without copying the whole batch or rich bytes', async () => {
     const facts = new ConversationRuntime();
     const f = await fixture({ onSend: () => ({ parts: [

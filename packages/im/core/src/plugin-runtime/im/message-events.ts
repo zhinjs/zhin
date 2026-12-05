@@ -177,7 +177,8 @@ export function previewMessageContent(content: unknown): string {
 /**
  * Branded SendContent wrappers (#1250): a component call (`component('status-card', props)`, not yet
  * rendered) reads as its text children, or `[name] title` / `[name]`, never as serialized JSON;
- * untrusted content reads as the content it wraps; raw platform payloads as `[raw]`.
+ * untrusted content reads as the content it wraps; raw platform payloads as `[raw]` unless they are
+ * segment-shaped.
  */
 function flattenBrandedContent(record: Record<string, unknown>, depth: number): string | undefined {
   switch (record.$content) {
@@ -191,8 +192,14 @@ function flattenBrandedContent(record: Record<string, unknown>, depth: number): 
     }
     case 'zhin.untrusted-content/1':
       return flattenNode(record.content, depth + 1);
-    case 'zhin.raw-content/1':
-      return '[raw]';
+    case 'zhin.raw-content/1': {
+      // A segment-shaped payload (`raw({ type: 'image', … })`) reads as its segments (`[image]`).
+      const payload = record.payload;
+      const items = Array.isArray(payload) ? payload : [payload];
+      const segmentShaped = items.length > 0 && items.every(item => typeof item === 'string'
+        || (item !== null && typeof item === 'object' && typeof (item as { type?: unknown }).type === 'string'));
+      return (segmentShaped ? flattenNode(payload, depth + 1) : '') || '[raw]';
+    }
     default:
       return undefined;
   }

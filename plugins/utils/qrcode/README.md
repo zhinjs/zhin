@@ -37,7 +37,13 @@ and image size in `defineCommand`; invalid values are rejected before creating t
 
 QR images are generated locally (`zhin.js/qrcode`) by the `gen` command, the `qrcode_generate`
 Agent tool and the Console page alike, and are sent as PNG data URLs; the content is never
-forwarded to a third-party service.
+forwarded to a third-party service. All three use the same default size (300 px, `QR_DEFAULT_SIZE`).
+
+## Console page
+
+The「二维码工具」page generates QR codes and lists the latest 20 generations since the plugin
+started — from the Console, the `gen` command and the Agent tool alike (one in-memory list, cleared
+on restart or with「清空记录」). Times are shown in the viewer's local time zone.
 
 ## Language / 语言
 

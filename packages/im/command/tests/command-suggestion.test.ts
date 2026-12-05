@@ -147,6 +147,23 @@ describe('command suggestions (#1250)', () => {
     expect(() => defineCommand({ params: { a: { type: 'string', suggestions: [''] } }, execute: () => '' })).toThrow(TypeError);
   });
 
+  it('lists declared suggestions as values in --help and hides an empty default (#1250 command-help-ignores-suggestions)', async () => {
+    const definition = { ...defineCommand({ alias: ['骰子对决'], preferredAliasI18n: { 'zh-CN': '骰子对决' },
+      params: { action: { type: 'string', default: '', suggestions: ['start', 'continue', 'quit'],
+        suggestionsI18n: { 'zh-CN': ['开始', '继续', '退出'] } } }, execute: () => 'dice' }),
+    $parameter: { name: 'action', type: 'string', optional: true, rest: false } } as CommandDefinition;
+    const game = [slot('dice/$action', definition)];
+    const zh = String((await new CommandIndex(game, snapshot(game)).dispatch({ input: 'dice --help' })).value);
+    expect(zh).toContain('action: string (可选值：开始、继续、退出)');
+    expect(zh).not.toContain('默认值');
+    const en = String((await new CommandIndex(game, snapshot(game, { locale: 'en' })).dispatch({ input: 'dice --help' })).value);
+    expect(en).toContain('action: string (values: start, continue, quit)');
+    expect(en).not.toContain('default');
+    // A real default is still shown.
+    const sized = [slot('qr', defineCommand({ options: { size: { type: 'integer', default: 300 } }, execute: () => 'qr' }))];
+    expect(String((await new CommandIndex(sized, snapshot(sized)).dispatch({ input: 'qr --help' })).value)).toContain('默认值：300');
+  });
+
   it('can be tuned or disabled by root config commandSuggestion', async () => {
     expect(await new CommandIndex(slots, snapshot(slots, { commandSuggestion: false })).suggest('rss list')).toEqual([]);
     expect(await new CommandIndex(slots, snapshot(slots, { commandSuggestion: { maxDistance: 0 } })).suggest('gues')).toEqual([]);

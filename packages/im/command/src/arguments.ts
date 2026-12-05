@@ -308,5 +308,11 @@ export function commandHelp(name: string, definition: CommandDefinition, prefix 
 }
 function argumentHelp(name: string, schema: CommandParamSchema, locale: Locale): string {
   const description = commandDescription(schema, locale);
-  return `  ${name}: ${schema.type}${description ? ` — ${description}` : ''}${schema.default !== undefined ? ` (${commandMessages(locale, 'defaultValue', { value: typeof schema.default === 'function' ? commandMessages(locale, 'dynamicValue') : JSON.stringify(schema.default) })})` : ''}${schema.choices ? ` (${schema.choices.join(', ')})` : ''}${schema.min !== undefined ? ` min=${schema.min}` : ''}${schema.max !== undefined ? ` max=${schema.max}` : ''}`;
+  // #1250 command-help-ignores-suggestions: an empty-string default ("no action") is not worth a line.
+  const defaultValue = schema.default === undefined || schema.default === '' ? ''
+    : ` (${commandMessages(locale, 'defaultValue', { value: typeof schema.default === 'function' ? commandMessages(locale, 'dynamicValue') : JSON.stringify(schema.default) })})`;
+  const suggestions = schema.suggestionsI18n?.[locale] ?? schema.suggestions;
+  const suggested = !schema.choices && suggestions?.length
+    ? ` (${commandMessages(locale, 'suggestedValues', { values: suggestions.join(commandMessages(locale, 'valueSeparator')) })})` : '';
+  return `  ${name}: ${schema.type}${description ? ` — ${description}` : ''}${defaultValue}${suggested}${schema.choices ? ` (${schema.choices.join(', ')})` : ''}${schema.min !== undefined ? ` min=${schema.min}` : ''}${schema.max !== undefined ? ` max=${schema.max}` : ''}`;
 }

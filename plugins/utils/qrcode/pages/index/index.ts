@@ -1,5 +1,6 @@
 import { definePage, definePageBlueprint } from '@zhin.js/console-contract';
 import type { QrCodeConsoleStatus, QrCodeHistoryItem } from '../../plugin.js';
+import { QR_DEFAULT_SIZE, QR_HISTORY_LIMIT } from '../../src/constants.js';
 
 export const meta = definePage({
   title: '二维码工具',
@@ -13,8 +14,8 @@ export const meta = definePage({
 export default definePageBlueprint<QrCodeConsoleStatus>({
   title: { zh: '二维码工具', en: 'QR Code' },
   description: {
-    zh: '在线生成二维码并查看近期生成记录',
-    en: 'Generate QR codes online and view recent generation history',
+    zh: `在线生成二维码并查看近期生成记录（含聊天命令与 Agent 工具生成的，本次运行期间最近 ${QR_HISTORY_LIMIT} 条）`,
+    en: `Generate QR codes online and view recent generations (including chat commands and the Agent tool; the latest ${QR_HISTORY_LIMIT} since start)`,
   },
   stats: [
     {
@@ -39,7 +40,7 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
           key: 'width',
           label: { zh: '图片尺寸 (px)', en: 'Width (px)' },
           type: 'number',
-          defaultValue: '280',
+          defaultValue: String(QR_DEFAULT_SIZE),
         },
       ],
     },
@@ -57,12 +58,13 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
       emptyText: { zh: '暂无二维码生成记录', en: 'No QR code generation history' },
       items: 'history',
       columns: [
-        { key: 'createdAt', label: { zh: '生成时间', en: 'Created At' } },
+        { key: 'createdAt', label: { zh: '生成时间', en: 'Created At' }, type: 'datetime' },
         { key: 'content', label: { zh: '内容', en: 'Content' } },
         { key: 'size', label: { zh: '尺寸', en: 'Size' } },
       ] satisfies readonly {
         readonly key: keyof QrCodeHistoryItem & string;
         readonly label: { readonly zh: string; readonly en: string };
+        readonly type?: 'datetime';
       }[],
     },
   ],

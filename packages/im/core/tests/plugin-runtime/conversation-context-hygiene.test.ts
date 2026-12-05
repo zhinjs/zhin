@@ -396,3 +396,34 @@ describe('ConversationRuntime context hygiene', () => {
   });
 });
 
+
+describe('outbound history body (#1250 sandbox-history-image-as-raw)', () => {
+  const dataUrl = 'data:image/png;base64,c3ludGhldGljLXFy';
+  async function recorded(content: unknown) {
+    const store = new MemoryConversationEventStore();
+    const runtime = new ConversationRuntime(store);
+    const ref = { conversation, id: 'reply' };
+    await runtime.recordOutbound({ conversation, content } as never, { status: 'sent', message: ref });
+    return (await store.getMessage(ref))!;
+  }
+
+  it('keeps segments and drops inline media bytes, so a reader can show the media as not stored', async () => {
+    const stored = await recorded([{ type: 'text', data: { text: 'code:' } },
+      { type: 'image', data: { media: { kind: 'url', value: dataUrl } } },
+      { type: 'file', data: { media: { kind: 'base64', value: 'c3ludGhldGljLXFy' }, name: 'a.bin' } }]);
+    expect(stored.segments).toEqual([{ type: 'text', data: { text: 'code:' } }, { type: 'image', data: {} },
+      { type: 'file', data: { name: 'a.bin' } }]);
+    expect(JSON.stringify(stored)).not.toContain('c3ludGhldGljLXFy');
+  });
+
+  it('keeps public media links and reads a single segment as a segment', async () => {
+    const image = { type: 'image', data: { media: { kind: 'url', value: 'https://example.test/qr.png' } } };
+    expect((await recorded(image)).segments).toEqual([image]);
+  });
+
+  it('records a non-segment raw payload as text, as before', async () => {
+    const { raw } = await import('../../src/plugin-runtime/im/contracts.js');
+    expect((await recorded(raw({ op: 1 }))).segments).toEqual([{ type: 'text', data: { text: '[raw]' } }]);
+    expect((await recorded(raw({ type: 'image', data: { url: dataUrl } }))).segments).toEqual([{ type: 'image', data: {} }]);
+  });
+});

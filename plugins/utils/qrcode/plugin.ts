@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   definePlugin,
   definePluginCapabilityGraph,
@@ -7,28 +6,21 @@ import {
   pluginConsoleRpcToken,
   type PluginConsoleRpcInput,
 } from 'zhin.js';
+import { QR_DEFAULT_SIZE, QR_MAX_SIZE, QR_MIN_SIZE } from './src/constants.js';
+import { QrCodeHistory, qrCodeHistoryStore, type QrCodeHistoryItem } from './src/history.js';
 import { buildQrDataUrl } from './src/qrcode-lib.js';
 
-export interface QrCodeHistoryItem {
-  readonly id: string;
-  readonly content: string;
-  readonly size: number;
-  readonly createdAt: string;
-  readonly dataUrl: string;
-  readonly [key: string]: string | number;
-}
+export type { QrCodeHistoryItem } from './src/history.js';
 
 export interface QrCodeConsoleStatus {
   readonly recentCount: number;
   readonly history: readonly QrCodeHistoryItem[];
 }
 
-const MAX_HISTORY_ITEMS = 20;
-
 export default definePlugin({
   name: 'qrcode',
   capabilityGraph: definePluginCapabilityGraph({
-    provides: [pluginConsoleRpcToken],
+    provides: [qrCodeHistoryStore, pluginConsoleRpcToken],
     features: {
       commands: ['gen', 'scan/[url]'],
       skills: ['qrcode'],
@@ -36,8 +28,9 @@ export default definePlugin({
       pages: ['index'],
     },
   }),
-  setup() {
-    const history: QrCodeHistoryItem[] = [];
+  setup(context) {
+    // One list for the chat command, the Agent tool and the Console action (#1250 qrcode-page-records).
+    const history = qrCodeHistoryStore.provide(context, new QrCodeHistory());
 
     const rpc = definePluginConsoleRpc({
       // Day-to-day edits belong to operators; `:write` would otherwise infer `manage` (ADR 0049).
@@ -48,8 +41,8 @@ export default definePlugin({
         requiredPermissions: ['qrcode:read'],
         handler() {
           return {
-            recentCount: history.length,
-            history: [...history],
+            recentCount: history.size,
+            history: history.list(),
           };
         },
       },
@@ -65,23 +58,13 @@ export default definePlugin({
             const rawWidth =
               input.width !== undefined && input.width !== null && input.width !== ''
                 ? Number(input.width)
-                : 280;
+                : QR_DEFAULT_SIZE;
             const width =
-              Number.isFinite(rawWidth) && rawWidth >= 64 && rawWidth <= 1024
+              Number.isFinite(rawWidth) && rawWidth >= QR_MIN_SIZE && rawWidth <= QR_MAX_SIZE
                 ? Math.round(rawWidth)
-                : 280;
+                : QR_DEFAULT_SIZE;
             const dataUrl = await buildQrDataUrl(rawText, width);
-            const entry: QrCodeHistoryItem = {
-              id: randomUUID(),
-              content: rawText,
-              size: width,
-              createdAt: new Date().toISOString(),
-              dataUrl,
-            };
-            history.unshift(entry);
-            if (history.length > MAX_HISTORY_ITEMS) {
-              history.length = MAX_HISTORY_ITEMS;
-            }
+            history.record(rawText, width, dataUrl);
             return {
               message: '二维码已生成',
               dataUrl,
@@ -93,7 +76,7 @@ export default definePlugin({
           page: 'index',
           requiredPermissions: ['qrcode:write'],
           handler() {
-            history.length = 0;
+            history.clear();
             return {
               message: '生成记录已清空',
             };

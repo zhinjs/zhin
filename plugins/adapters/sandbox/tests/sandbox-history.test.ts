@@ -4,6 +4,7 @@ import ts from 'typescript';
 import * as state from '../pages/index/playgroundState.js';
 import * as transport from '../pages/index/sandboxTransport.js';
 import * as messages from '../pages/index/messages.js';
+import * as historyMedia from '../pages/index/segments/historyMedia.js';
 import { mergeSandboxHistory, readSandboxHistoryPage, type SandboxHistoryBinding } from '../pages/index/useSandboxHistory.js';
 
 const binding: SandboxHistoryBinding = { connectionId: 'socket-1', sessionKey: 'sandbox:bot:group:room',
@@ -117,7 +118,8 @@ function fixture() {
       const old = slots[i]; slots[i] = { deps, cleanup: old?.cleanup }; effects.push(() => { old?.cleanup?.(); slots[i].cleanup = fn(); }); } },
   };
   const compiled = { exports: {} as typeof import('../pages/index/useSandboxHistory.js') };
-  const imports: Record<string, unknown> = { react: hooks, './playgroundState.js': state, './sandboxTransport.js': transport, './messages.js': messages };
+  const imports: Record<string, unknown> = { react: hooks, './playgroundState.js': state, './sandboxTransport.js': transport, './messages.js': messages,
+    './segments/historyMedia.js': historyMedia };
   new Function('require', 'exports', 'module', code)((name: string) => imports[name], compiled.exports, compiled);
   const f = {
     calls, storage, updaters,
@@ -236,4 +238,22 @@ it('old browser keyboard controls, including nested forwards, are read-only with
   }
   const ordinary = state.loadPlaygroundState({ getItem: () => JSON.stringify({ ...initial, messages: [source] }), setItem() {} });
   expect(ordinary.messages[0]).not.toHaveProperty('interactionReadOnly');
+});
+
+it('replays a reply image whose inline bytes were not stored as "image (not stored)", never [raw] (#1250)', async () => {
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { renderSandboxSegments } = await import('../pages/index/segments/index.js');
+  (globalThis as { React?: unknown }).React = React;
+  const stored = [{ type: 'image', data: { alt: 'QR' } }, { type: 'image', data: { media: { kind: 'url', value: 'https://example.test/a.png' } } }];
+  const read = readSandboxHistoryPage(page([created(1, 'qr', stored as never)]), binding);
+  const content = read.messages[0]!.content as Array<{ type: string; data: Record<string, unknown> }>;
+  expect(content[0]!.data).toMatchObject({ alt: 'QR', sandboxHistoryUnsaved: true });
+  expect(content[1]!.data).not.toHaveProperty('sandboxHistoryUnsaved');
+  const html = (locale: 'zh-CN' | 'en') => renderToStaticMarkup(React.createElement(React.Fragment, null, renderSandboxSegments(content, {
+    locale, isSent: false, interactionResolved: false, canInteract: false, sendAction: () => false, renderNested: () => null })));
+  expect(html('zh-CN')).toContain('[图片（未保存）] QR');
+  expect(html('zh-CN')).toContain('<img src="https://example.test/a.png"');
+  expect(html('en')).toContain('[Image (not stored)] QR');
+  expect(html('zh-CN')).not.toContain('[raw]');
 });
