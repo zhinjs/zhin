@@ -21,17 +21,18 @@ function stubMethods(target: object, source: object): void {
 }
 
 export async function slackFixture(options: SlackEndpointOptions, api: () => object,
-  gateway?: Parameters<typeof createTestEventGateway>[0], sideEvents?: Parameters<typeof createTestEventGateway>[1]) {
+  gateway?: Parameters<typeof createTestEventGateway>[0], sideEvents?: Parameters<typeof createTestEventGateway>[1],
+  name = 'slack') {
   const fixture = await createEndpointHarness(() => {
     const endpoint = new SlackEndpoint({ ...options, webOptions: { ...options.webOptions,
       adapter: async () => { throw new Error('Unexpected unmocked Slack transport'); } } });
     stubMethods(endpoint, api());
     return endpoint;
-  }, { name: 'slack', capabilities: ['inbound', 'outbound'], operations: ['recall', 'edit', 'reaction'],
+  }, { name, capabilities: ['inbound', 'outbound'], operations: ['recall', 'edit', 'reaction'],
     gateway: createTestEventGateway(gateway, sideEvents) });
   return { ...fixture,
     get management() { return fixture.index.management(fixture.canonicalId)!; },
     get control() { return fixture.index.control(fixture.canonicalId, 'recall')!; },
-    get transportState() { return fixture.index.connection('slack', fixture.canonicalId)?.transportState; },
+    get transportState() { return fixture.index.connection(name, fixture.canonicalId)?.transportState; },
   };
 }
