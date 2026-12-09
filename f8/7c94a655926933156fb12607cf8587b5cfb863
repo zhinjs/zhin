@@ -1,0 +1,242 @@
+.changeset/native-llm-engine-and-rss-optimization.md
+  h_6f5e45c41d0910 1-23
+basic/cli/src/cli.ts
+  h_6f5e45c41d0910 8-278,295-312
+basic/cli/src/commands/build.ts
+  h_6f5e45c41d0910 18,31,39-45
+basic/cli/src/commands/lifecycle.ts
+  h_6f5e45c41d0910 15,72-73
+basic/cli/src/commands/runtime.ts
+  h_6f5e45c41d0910 5,13,25,53,129,139-142
+basic/cli/src/libs/aot-build.ts
+  h_6f5e45c41d0910 1-92
+basic/cli/src/utils/cli-locale.ts
+  h_6f5e45c41d0910 9
+basic/cli/src/utils/gateway.ts
+  h_6f5e45c41d0910 29-35,147-150
+basic/cli/src/utils/host-http.ts
+  h_6f5e45c41d0910 6
+basic/cli/src/utils/process.ts
+  h_6f5e45c41d0910 7
+basic/database/src/dialects/sqlite.ts
+  h_6f5e45c41d0910 170-171,214-219,328,399-402,456-465,483-499
+docs/public/deploy/production/Dockerfile
+  h_6f5e45c41d0910 24-26
+packages/console/pagemanager/src/client-build/module-runtime.ts
+  h_6f5e45c41d0910 29-36
+packages/console/pagemanager/src/client-build/typescript-builder.ts
+  h_6f5e45c41d0910 3,6,292-293,303,325,555-572,575
+packages/console/pagemanager/src/node/esmForBrowser.ts
+  h_6f5e45c41d0910 1-5,169,171-180,325,385,503,515,533
+packages/host/gateway/src/config/configuration-chat-policy.ts
+  h_6f5e45c41d0910 1-2
+packages/host/gateway/src/config/configuration-patch.ts
+  h_6f5e45c41d0910 3
+packages/host/gateway/src/config/configuration-projection.ts
+  h_6f5e45c41d0910 2
+packages/host/gateway/src/config/configuration-redaction.ts
+  h_6f5e45c41d0910 10
+packages/host/gateway/src/config/configuration.ts
+  h_6f5e45c41d0910 12,31
+packages/host/gateway/src/config/console-schema.ts
+  h_6f5e45c41d0910 1
+packages/host/gateway/src/config/environment-files.ts
+  h_6f5e45c41d0910 17
+packages/host/gateway/src/config/literal-secrets.ts
+  h_6f5e45c41d0910 12
+packages/host/gateway/src/config/plugin-package-map.ts
+  h_6f5e45c41d0910 2
+packages/host/gateway/src/config/plugin-schema-catalog.ts
+  h_6f5e45c41d0910 13
+packages/host/gateway/src/config/secret-storage.ts
+  h_6f5e45c41d0910 17
+packages/host/gateway/src/database/config.ts
+  h_6f5e45c41d0910 9
+packages/host/gateway/src/database/console-role.ts
+  h_6f5e45c41d0910 8
+packages/host/gateway/src/http/gateway-console.ts
+  h_6f5e45c41d0910 31
+packages/host/gateway/src/http/plugin-switch-rpc.ts
+  h_6f5e45c41d0910 44
+packages/host/gateway/src/http/start-gateway.ts
+  h_6f5e45c41d0910 9
+packages/host/gateway/src/plugin-management/config-explanation.ts
+  h_6f5e45c41d0910 2
+packages/host/gateway/src/plugin-management/workflow.ts
+  h_6f5e45c41d0910 7,25,310,379
+packages/host/gateway/src/project/config-file.ts
+  h_6f5e45c41d0910 4
+packages/host/gateway/src/project/environment.ts
+  h_6f5e45c41d0910 4
+packages/host/gateway/src/project/instance-declarations.ts
+  h_6f5e45c41d0910 6-7
+packages/host/gateway/src/project/legacy-config.ts
+  h_6f5e45c41d0910 3
+packages/host/gateway/src/project/tsx-module-loader.ts
+  h_6f5e45c41d0910 4
+packages/host/gateway/src/supervisor/instance-supervisor.ts
+  h_6f5e45c41d0910 23
+packages/host/gateway/src/supervisor/run-instance.ts
+  h_6f5e45c41d0910 10,16,22,28-37,68-70,73
+packages/im/agent/evals/nightly/matrix-cases.ts
+  h_6f5e45c41d0910 6-7
+packages/im/agent/package.json
+  h_6f5e45c41d0910 153-155
+packages/im/agent/src/core/agent-loop-turn-setup.ts
+  h_6f5e45c41d0910 193
+packages/im/agent/src/outbound/structured-reply.ts
+  h_6f5e45c41d0910 13-16,18,161-168
+packages/im/agent/src/plugin-runtime/inference/probe.ts
+  h_6f5e45c41d0910 28
+packages/im/agent/src/plugin-runtime/native-self-profile-tools.ts
+  h_6f5e45c41d0910 40-57
+packages/im/agent/tests/ai/gateway-model-harness.test.ts
+  h_6f5e45c41d0910 1,3
+packages/im/ai/package.json
+  h_6f5e45c41d0910 82-87
+packages/im/ai/src/compaction/context-budget.ts
+  h_6f5e45c41d0910 6,21-27
+packages/im/ai/src/llm/bridge/ai-sdk-messages.ts
+  h_6f5e45c41d0910 6,357-359,362-369,371
+packages/im/ai/src/llm/http-transport.ts
+  h_6f5e45c41d0910 2,21-22,31-38,40-42,46-49
+packages/im/ai/src/llm/json-schema-validate.ts
+  h_6f5e45c41d0910 1-281
+packages/im/ai/src/llm/native/native-stream.ts
+  h_6f5e45c41d0910 1-935
+packages/im/ai/src/llm/native/protocols.ts
+  h_6f5e45c41d0910 1-1016
+packages/im/ai/src/llm/native/sse.ts
+  h_6f5e45c41d0910 1-81
+packages/im/ai/src/llm/native/types.ts
+  h_6f5e45c41d0910 1-50
+packages/im/ai/src/llm/partial-json.ts
+  h_6f5e45c41d0910 3,9-327
+packages/im/ai/src/llm/tool-bridge.ts
+  h_6f5e45c41d0910 1,4,6,9-10
+packages/im/ai/src/llm/types/tool.ts
+  h_6f5e45c41d0910 4,8-9,11-12
+packages/im/ai/src/llm/validate-tool-call.ts
+  h_6f5e45c41d0910 2,49-64,68,84,86,91-95
+packages/im/ai/src/memory/context-repository.ts
+  h_6f5e45c41d0910 234-244,253,275-288,324-345,349-361,391,399-402,441,459,614-615,625-633,718,720
+packages/im/ai/src/memory/memory-entry-repository.ts
+  h_6f5e45c41d0910 142-145,154,160-162,166-176,214-215,218-221,228,233,248-255,261-267,277,279-287,292
+packages/im/ai/src/providers/api-key.ts
+  h_6f5e45c41d0910 1,137
+packages/im/ai/src/providers/lite-schema.ts
+  h_6f5e45c41d0910 1-333
+packages/im/ai/src/providers/schema.ts
+  h_6f5e45c41d0910 2,52-53,57,63-66,68-70,77,101-102,106,111,123-124,135-136,140-150,152-153,180,183,190,192
+packages/im/ai/src/providers/sdk-execution.ts
+  h_6f5e45c41d0910 2,19,100-108,110,243-247,252-296,299-302,304,316-318,320,367-369
+packages/im/ai/tests/complete-text-resilience.test.ts
+  h_6f5e45c41d0910 8-11
+packages/im/ai/tests/llm/agent-loop-failure-terminal.test.ts
+  h_6f5e45c41d0910 1
+packages/im/ai/tests/llm/agent-loop-harness.test.ts
+  h_6f5e45c41d0910 1
+packages/im/ai/tests/llm/agent-loop-missing-tool.test.ts
+  h_6f5e45c41d0910 1
+packages/im/ai/tests/llm/agent-loop-recomplete.test.ts
+  h_6f5e45c41d0910 1
+packages/im/ai/tests/llm/agent-loop-tiered.test.ts
+  h_6f5e45c41d0910 1
+packages/im/ai/tests/llm/agent-loop.test.ts
+  h_6f5e45c41d0910 1
+packages/im/ai/tests/llm/model-fallback.test.ts
+  h_6f5e45c41d0910 1,14
+packages/im/ai/tests/llm/native-protocols.test.ts
+  h_6f5e45c41d0910 1-226
+packages/im/ai/tests/llm/tool-schema-fidelity.test.ts
+  h_6f5e45c41d0910 8-9
+packages/im/command/src/provider.ts
+  h_6f5e45c41d0910 53-73,78-83,87-96,98-102,104
+packages/im/core/src/built/generated-qrcode.ts
+  h_6f5e45c41d0910 22,52
+packages/im/core/src/plugin-runtime/im/interaction-runtime.ts
+  h_6f5e45c41d0910 146,173-179,215-220,222-223
+packages/im/core/src/plugin-runtime/im/interactive-router.ts
+  h_6f5e45c41d0910 16,123-127,227-228,308-312,314-318,462,467-495
+packages/im/feature-kit/src/directory-module-convention.ts
+  h_6f5e45c41d0910 77,81,102-124
+packages/im/feature-kit/src/discovery.ts
+  h_6f5e45c41d0910 9,43-49,68,72-99
+packages/im/im-contract/src/conversation-store.ts
+  h_6f5e45c41d0910 69-71,86-90,95,97-101
+packages/im/runtime/package.json
+  h_6f5e45c41d0910 14-18,78-81
+packages/im/runtime/src/config-composer.ts
+  h_6f5e45c41d0910 9-11,16,127-137,414,418,420-424,435-438
+packages/im/runtime/src/config-entry.ts
+  h_6f5e45c41d0910 1-27
+packages/im/runtime/src/host/plugin-lifecycle-store.ts
+  h_6f5e45c41d0910 3-4
+packages/im/runtime/src/host/start-options.ts
+  h_6f5e45c41d0910 41,108
+packages/im/runtime/src/lite-config-validator.ts
+  h_6f5e45c41d0910 1-260
+packages/im/runtime/src/module-dependency-index.ts
+  h_6f5e45c41d0910 7-8,46,68-72,242
+packages/im/runtime/src/native-development-runtime.ts
+  h_6f5e45c41d0910 8,36-41,66-102,110,142,146,152-161,168,264
+packages/im/runtime/src/typescript-specifier-remap.ts
+  h_6f5e45c41d0910 143-153
+packages/im/runtime/tests/config-subpath-boundary.test.ts
+  h_6f5e45c41d0910 1-30
+packages/im/skill/src/definition.ts
+  h_6f5e45c41d0910 5,9-26,54,83-85,88,98-119,130,133,146-147,149
+packages/im/skill/src/provider.ts
+  h_6f5e45c41d0910 54
+packages/im/skill/src/skill-index.ts
+  h_6f5e45c41d0910 40-48
+packages/im/tool/src/provider.ts
+  h_6f5e45c41d0910 1,3,9-79,85
+packages/im/zhin/src/instance/console/api-routes.ts
+  h_6f5e45c41d0910 28,36-55
+packages/im/zhin/src/instance/console/host.ts
+  h_6f5e45c41d0910 44
+packages/im/zhin/src/instance/console/module.ts
+  h_6f5e45c41d0910 35-36
+packages/im/zhin/src/instance/console/plugin-task-routes.ts
+  h_6f5e45c41d0910 33,38-41
+packages/im/zhin/src/instance/console/rpc-capabilities.ts
+  h_6f5e45c41d0910 14,24,30
+packages/im/zhin/src/instance/console/rpc-route.ts
+  h_6f5e45c41d0910 28,30-31,136-138
+packages/im/zhin/src/instance/html-renderer-host-installer.ts
+  h_6f5e45c41d0910 26-27,31-32,39-63,73-74,99,105-109
+packages/im/zhin/src/instance/start-command.ts
+  h_6f5e45c41d0910 10,196-204,210,385-403
+packages/toolkit/scaffold-wizard/src/adapter-configurers.ts
+  h_6f5e45c41d0910 2
+packages/toolkit/scaffold-wizard/src/adapter.ts
+  h_6f5e45c41d0910 2
+packages/toolkit/scaffold-wizard/src/ai.ts
+  h_6f5e45c41d0910 2
+packages/toolkit/scaffold-wizard/src/apply.ts
+  h_6f5e45c41d0910 6
+packages/toolkit/scaffold-wizard/src/database.ts
+  h_6f5e45c41d0910 2
+packages/toolkit/scaffold-wizard/src/decisions.ts
+  h_6f5e45c41d0910 2,6
+packages/toolkit/scaffold-wizard/src/locale.ts
+  h_6f5e45c41d0910 1
+packages/toolkit/scaffold-wizard/src/project-config-plan.ts
+  h_6f5e45c41d0910 11
+packages/toolkit/scaffold-wizard/src/prompt-runtime.ts
+  h_6f5e45c41d0910 1-20
+tsconfig.typecheck.json
+  h_6f5e45c41d0910 308-310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f87c94a655926933156fb12607cf8587b5cfb863",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
