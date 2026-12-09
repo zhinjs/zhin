@@ -1,5 +1,145 @@
 # @zhin.js/adapter-napcat
 
+## 1.1.39
+
+### Patch Changes
+
+- Updated dependencies [824d264]
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/host-http@1.8.2
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/permission@1.3.2
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/adapter-onebot-events@0.0.18
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/page@1.3.1
+
+## 1.1.38
+
+### Patch Changes
+
+- Updated dependencies [8fb5872]
+- Updated dependencies [1bbed63]
+- Updated dependencies [99947de]
+- Updated dependencies [d2ca29a]
+  - @zhin.js/adapter@1.6.1
+  - @zhin.js/host-http@1.8.1
+  - @zhin.js/permission@1.3.1
+  - @zhin.js/core@1.15.0
+  - @zhin.js/adapter-onebot-events@0.0.17
+  - @zhin.js/tool@1.1.26
+
+## 1.1.37
+
+### Patch Changes
+
+- 0899424: 私聊里发起人自己按原文存下的消息不再算作外部内容来源（zhinjs/zhin#1250 `own-unhandled-message-counts-as-background`，ADR 0067 D8）。
+
+  - 行为变化：私聊里本回合发起人自己更早发的、没被处理的纯文本消息（例如不是指令的 `/clear`）再以背景消息出现时，不再让回合算作「读过外部内容」，之后建定时任务不再因此要求确认。只认声明了 `messaging.inboundTextAuthoredBySender` 的适配器、同一平台、同一 endpoint、同一会话里与发起人同一 sender id（发起人来源须为 `human`）、带核心入站原文证据的 `message.created`；未声明能力的适配器、带转发标记的消息、群聊、频道、别人发的、带引用 / 转发 / 媒体 / @、被改写或缺少证据的消息照旧计来源。
+  - 行为变化：清空与 `<指令前缀>reset` 的固定回复按原文送达时，以带 `key:` 前缀的会话键记入本会话投递记录，下一回合不把它算作背景来源（`/clear`、`/reset`、`/new` 本身的处理见同批 b67 changeset：直接清空本会话上下文）。
+  - `@zhin.js/adapter`（新增公开能力位）：能力画像 `messaging` 新增 `inboundTextAuthoredBySender`，声明本适配器入站的文本段都是发送者亲笔（转发、引用、卡片表示为非文本段、`replyTo` 或 `forwarded` 标记）；没声明按不保证处理。
+  - `@zhin.js/im-contract`：`ConversationMessage` 新增可选 `inboundTextDigest`，`ConversationContextBlock` 新增可选 `inboundActorId` / `inboundTextDigest`。
+  - `@zhin.js/core`（新增公开字段）：`IncomingMessage` 新增可选 `forwarded`；`ConversationRuntime` 构造参数新增可选 `{ evidenceKey }`，`recordIncoming` 新增可选第三个参数 `{ textAuthoredBySender }`。入站链按适配器画像传入声明；只对声明了能力、有发送者、无转发标记、无引用、纯文本（纯文本视图与文本段一致、非空）且未被认领码脱敏改动的入站消息写原文证据。证据是以实例进程内随机密钥计算的 HMAC-SHA256，绑定会话、消息、发送者 id 与原文；聚合背景块时按存储内容重算核对后才给出，进程重启后旧证据失效。发送者 id 去掉首尾空白后存储。
+  - `@zhin.js/adapter-telegram`：转发（`forward_origin` 与旧版 `forward_*`）、自动转发、inline bot 结果（`via_bot`）、跨会话引用（`external_reply`、`quote`）的入站消息带 `forwarded: true`；新增导出 `isTelegramRelayedMessage`；声明 `inboundTextAuthoredBySender`。
+  - `@zhin.js/adapter-onebot11`、`@zhin.js/adapter-napcat`：CQ 字符串上报格式下，`[CQ:reply,id=…]` 解析为 `replyTo`；串里出现 reply 以外的 CQ 码（at、face、卡片、转发、markdown、媒体等）、不合规的方括号，或 `message` 与 `raw_message` 不一致时，入站消息带 `forwarded: true`，不写原文证据（失败关闭）。NapCat 不再把原始 CQ 串包成单个文本段，纯文本视图改为剥掉 CQ 码后的文本，与 OneBot11 一致（判定见 `src/protocol.ts` 的 `inspectCqString` / `isCqStringRelayed`）。
+  - `@zhin.js/adapter-sandbox`、`@zhin.js/adapter-onebot11`、`@zhin.js/adapter-napcat`、`@zhin.js/adapter-discord`：核实入站转发 / 引用 / 卡片都不以纯文本段出现后声明 `inboundTextAuthoredBySender`。
+
+- Updated dependencies [0899424]
+- Updated dependencies [7f39b10]
+- Updated dependencies [637383b]
+- Updated dependencies [50b577d]
+- Updated dependencies [49f9042]
+- Updated dependencies [a05eb73]
+- Updated dependencies [ee51324]
+- Updated dependencies [58ce469]
+- Updated dependencies [d3aae4d]
+- Updated dependencies [74eb13a]
+- Updated dependencies [45dcb9e]
+- Updated dependencies [a5ac09e]
+- Updated dependencies [884d827]
+  - @zhin.js/core@1.14.0
+  - @zhin.js/im-contract@1.3.1
+  - @zhin.js/adapter@1.6.0
+  - @zhin.js/console-contract@1.5.0
+  - @zhin.js/page@1.3.0
+  - @zhin.js/host-http@1.8.0
+  - @zhin.js/permission@1.3.0
+  - @zhin.js/feature-kit@1.1.21
+  - @zhin.js/adapter-onebot-events@0.0.16
+  - @zhin.js/tool@1.1.25
+  - @zhin.js/agent-feature@1.1.22
+  - @zhin.js/skill@1.1.22
+
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [dff78e6]
+- Updated dependencies [23eb6ef]
+  - @zhin.js/host-http@1.7.1
+  - @zhin.js/core@1.13.1
+  - @zhin.js/adapter-onebot-events@0.0.15
+
+## 1.1.35
+
+### Patch Changes
+
+- 1414572: 协议端自己端口上的媒体地址不再因端口限制被拒（#1250 第 48 批端口限制的后续）。
+
+  - 端点的 `inboundMedia` 新增可选 `origins()`：声明 Endpoint 配置的协议端地址（`http(s)://` 或 `ws(s)://`，后者按同主机同端口的 `http(s)://` 处理）。`roots()` 改为可选，只声明 `origins()` 的端点同样有效。
+  - `fetchPublicMediaBytes()`（kernel）新增 `trustedOrigins`：URL 本身就在其中某个 origin 上（scheme、主机、端口完全相同）时，这个 origin 内的各跳不受默认端口限制；从别处重定向进来、或重定向到别的端口，仍只认默认端口。私网 / 回环、scheme 与 DNS 固定检查照旧。
+  - 适用范围：协议端部署在**公网**主机的非默认端口上。协议端与实例同机或在内网时，地址因私网规则被拒，与本次无关；识图下载仍只走 https，平台语音链接允许 http。
+  - 入站识图与平台语音转写会带上产出端点声明的 origin；用户输入的地址（`[audio:URL]`、`voice_stt`）不受影响。
+  - Satori、Milky 声明 `baseUrl`；OneBot11、NapCat 的正向 WebSocket 声明 `url`，NapCat 的 HTTP 方式声明 `http_url`；反向连接没有配置地址，不声明。
+
+- Updated dependencies [7131501]
+- Updated dependencies [1414572]
+- Updated dependencies [c7f6285]
+- Updated dependencies [257d289]
+  - @zhin.js/core@1.13.0
+  - @zhin.js/adapter@1.5.0
+  - @zhin.js/host-http@1.7.0
+  - @zhin.js/adapter-onebot-events@0.0.14
+
+## 1.1.34
+
+### Patch Changes
+
+- Updated dependencies [3cf5a4f]
+- Updated dependencies [9ce43fe]
+- Updated dependencies [661cc7c]
+- Updated dependencies [4ff83f3]
+- Updated dependencies [1dc5324]
+- Updated dependencies [000bec6]
+- Updated dependencies [4bd5b64]
+- Updated dependencies [2534b1d]
+  - @zhin.js/console-contract@1.4.0
+  - @zhin.js/core@1.12.0
+  - @zhin.js/adapter@1.4.0
+  - @zhin.js/feature-kit@1.1.20
+  - @zhin.js/host-http@1.6.1
+  - @zhin.js/page@1.2.2
+  - @zhin.js/adapter-onebot-events@0.0.13
+  - @zhin.js/agent-feature@1.1.21
+  - @zhin.js/permission@1.2.4
+  - @zhin.js/skill@1.1.21
+  - @zhin.js/tool@1.1.24
+
 ## 1.1.33
 
 ### Patch Changes

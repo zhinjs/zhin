@@ -3,22 +3,25 @@ import yaml from 'yaml';
 import { createHostOperationResources } from '@zhin.js/agent/runtime';
 import {
   describeSnapshotAiProvider,
+  legacyAmbientTriggerKeys,
   listSnapshotAiProviders,
   provideAiProviders,
   ProviderError,
   providerPlanFingerprint,
   reviewProviderPlan,
   type JsonObject,
+  type LegacyAmbientTrigger,
   type ProviderGraph,
   type ProviderService,
 } from '@zhin.js/ai/provider';
 import { applyModelCapabilityDefaults, builtinAiProviders } from '@zhin.js/ai/providers';
-import type { HostInference } from '@zhin.js/agent/runtime';
+import { migrateAmbientJudge, readAmbientJudgeMigration, type HostInference } from '@zhin.js/agent/runtime';
 import { turnModelPortToken } from '@zhin.js/agent/model-runtime';
 import { createOwnerApprovalMigrationProvider } from '@zhin.js/agent/runtime';
 import { pluginDataMigrationProviderToken, rootPluginId, type PluginId, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import { getProcessPeerRegistry } from '@zhin.js/adapter';
 import { resolveHostProtectedPaths } from './host-protected-paths.js';
+import { createConversationPresentationResolver } from './conversation-presentation.js';
 import { installAgentPersistence } from '@zhin.js/agent/runtime';
 import { createSelfChangeTrialOptions } from './self-change-trial.js';
 import { createSelfChangeGenerationPorts } from '@zhin.js/agent/runtime';
@@ -30,9 +33,11 @@ import {
   createVenueProjector,
   createVenueRegistry,
   venueProjectorToken,
+  untrustedContent,
   venueRegistryToken,
 } from '@zhin.js/core';
 import {
+  createIngressRouteFacade,
   groupRuleViolationToken,
   imOperationResourcesToken,
   ingressRouteToken,
@@ -60,14 +65,16 @@ import {
   botBootstrapFilenames,
   hasBotBootstrapFile,
   describeApprovalChannelConflicts,
+  createRuntimeManagementCommands,
 } from '@zhin.js/agent';
+import { commandFeatureId } from '@zhin.js/command';
 import {
   AgentRuntime,
   agentOperationResourcesToken,
   CapabilityIngress,
   type TurnIntentResolver,
 } from '@zhin.js/agent/runtime';
-import { AgentTurnIngressRoute } from '@zhin.js/agent/runtime';
+import { AgentTurnIngressRoute, type InboundAudioUrlTranscriber } from '@zhin.js/agent/runtime';
 import { AgentHostPublicationCoordinator } from '@zhin.js/agent/runtime';
 
 export { AgentRuntime, AgentTurnCoordinator } from '@zhin.js/agent/runtime';
@@ -110,7 +117,10 @@ export interface InstallAgentHostOptions {
   readonly selfChangeApply?: import('../self-change-apply.js').HostSelfChangeApply;
   /** Process-owned execution authority attached to exactly one Root. */
   readonly runtime: AgentRuntime;
-  /** Process-owned Snapshot reader; local operations hold an exact generation lease. */
+  /**
+   * Process-owned Snapshot reader; local operations hold an exact generation lease. #1250: also the
+   * source of the real command prefix and language of out-of-turn cards (IM approval, group rules).
+   */
   readonly snapshots?: SnapshotReader;
   readonly im: ImRuntime;
   readonly projectRoot: string;
@@ -126,7 +136,7 @@ export interface InstallAgentHostOptions {
   /** Extra Host tools (e.g. Speech Host voice_stt / voice_tts). */
   readonly extraTools?: readonly HostAgentTool[];
   /** Optional inbound STT (Speech Host). */
-  readonly transcribeUrl?: (audioUrl: string) => Promise<string | null>;
+  readonly transcribeUrl?: InboundAudioUrlTranscriber;
   /** Owner-scoped STT boundary for canonical turn media. */
   readonly audioTranscriber?: AudioTranscriptionPort;
   /** Optional host approval override; IM turns otherwise use createRuntimeApprovalPort. */
@@ -158,7 +168,8 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
   const localAssets = new LocalImageAssetStore(join(options.projectRoot, 'data', 'agent-assets'), message => logger.warn(message));
   // #1250: one board across generations — a retained generation keeps its MCP clients.
   const mcpStatus = new HostMcpStatusBoard({ onEvent: logMcpStatusEvent });
-  return async ({ signal, resources, lifecycle, handoff, admission, events, readCandidateSnapshot, config: primaryConfig, addFeature, watchProjectFiles }) => {
+  const conversationPresentation = createConversationPresentationResolver(() => options.snapshots);
+  return async ({ signal, resources, lifecycle, handoff, admission, events, readCandidateSnapshot, config: primaryConfig, addFeature, hasFeature, watchProjectFiles }) => {
     const aiConfig = primaryConfig.get<AIConfig>('ai');
     const assistantConfig = primaryConfig.get<AssistantConfig>('assistant');
     if (!aiConfig || typeof aiConfig !== 'object') return;
@@ -237,11 +248,12 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
       lifecycle.add(() => options.inference.retireUnusedDrivers(definitions.map(entry => entry.definition)));
       handoff.add({ activateNext() { definitions = listSnapshotAiProviders(readCandidateSnapshot()); } });
     }
-    await seedInitialAiPlanIfEmpty(options.projectRoot, options.inference, readCandidateSnapshot, true);
+    await seedInitialAiPlanIfEmpty(options.projectRoot, options.inference, readCandidateSnapshot, true, aiConfig.trigger?.ambient);
     handoff.add({
       async activateNext(handoffSignal) {
         handoffSignal.throwIfAborted();
-        await seedInitialAiPlanIfEmpty(options.projectRoot, options.inference, readCandidateSnapshot, false);
+        await seedInitialAiPlanIfEmpty(options.projectRoot, options.inference, readCandidateSnapshot, false, aiConfig.trigger?.ambient);
+        await migrateAmbientJudgeOnLoad(options.inference, aiConfig.trigger?.ambient);
       },
     });
     zhinAgent.hostProtectedPaths = hostProtectedPaths;
@@ -282,11 +294,13 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
         protectedPaths: hostProtectedPaths,
         pluginRoots: selfChangePluginRoots,
         ports: selfChangeApplyHost.ports(createSelfChangeGenerationPorts({
+          // #1250: a report quotes the change's summary and paths (model text): sent literal, never
+          // template-compiled.
           send: (target, text) => options.im.endpoints.send({
             adapter: target.adapter,
             endpointKey: target.endpointKey,
             conversation: target.conversation,
-            content: text,
+            content: untrustedContent(text, { source: 'agent:self-change-report' }),
           }),
           resolveOwner: options.resolveEndpointOwner,
           control: () => zhinAgent.controlPlane,
@@ -313,12 +327,20 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
       queue: zhinAgent.toolApprovals,
       settings: () => resolveToolHardGateImApproval(zhinAgent.config.toolHardGate?.imApproval),
       resolveOwner: options.resolveEndpointOwner,
-      send: async (target, text) => {
+      // #1250: the card spells `approve <id>` with the recipient Endpoint's real prefix, in their language.
+      resolvePresentation: target => conversationPresentation({
+        platform: target.platform,
+        endpoint: target.endpointKey,
+        conversation: target.conversation,
+        ...(target.conversation.kind === 'private' ? { recipientId: target.conversation.id } : {}),
+      }),
+      // The card keeps every user / model / plugin value as a literal piece (#1250).
+      send: async (target, content) => {
         await options.im.endpoints.send({
           adapter: target.platform,
           endpointKey: target.endpointKey,
           conversation: target.conversation,
-          content: text,
+          content,
         });
       },
       onDeliveryError: (error, target) => {
@@ -413,10 +435,36 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
       agent: agentFoundation,
       ...(options.assistantStatus ? { assistantStatus: options.assistantStatus } : {}),
       toolApprovalIm,
+      resolveConversationPresentation: conversationPresentation,
+      // #1250 第 85 批: the management paths take only a lease this Host's own dispatch handed out.
+      holdsDispatchLease: lease => operationResources.holdsDispatchLease(lease),
       withInferenceScope: (input, operation) => options.inference.withInferenceScope(input, operation),
       withModelScope: (input, operation) => options.inference.withDeploymentModels({ ...input, service }, operation),
     });
-    resources.provide(ingressRouteToken, ingressRoute);
+    // #1250 第 85 批: a Root-private token (plugin scopes cannot read it; the IM runtime reads it through
+    // the Root's real SnapshotStore), and even so it carries only the IM runtime's hooks (`preRoute` /
+    // `shouldRouteBeforeDispatch` / `route`); the route object itself, its options (the Agent runtime,
+    // the SnapshotStore) and its Host-only management paths stay here.
+    resources.provide(ingressRouteToken, createIngressRouteFacade(ingressRoute));
+    // #1250 第 83 批: the Agent management commands (`models`, `health`, `tree`, `fork`, `compact`,
+    // `reset`, and with semantic memory `memory` / `memory forget`) are Root commands: menu, help,
+    // near-miss hints, permits and the `command_replied` outcome come from the command dispatch.
+    if (hasFeature?.(commandFeatureId)) {
+      for (const command of createRuntimeManagementCommands({
+        zhinAgent,
+        semanticMemory: semanticMemory ?? null,
+        // #1250 第 84 批: only the dispatch lease ports this Host's own operation resources issued (the
+        // `im` port provided above) count; a port from another factory (a plugin's) does not.
+        isDispatchLease: port => operationResources.isDispatchLease(port),
+        // #1250 第 85 批: this Host wired those resources (`imOperationResourcesToken` above). The token is
+        // Root-private, so the commands cannot see it in the run-time snapshot; the Host declares it.
+        hostResourcesInstalled: true,
+        // Each command retains the generation that dispatched it (an operation resource bound to the
+        // IM runtime's own lease for the message), never whichever generation is current by then.
+        open: (message, dispatch, run) => ingressRoute.runManagementOperation(message, dispatch, run),
+        clear: async (message, dispatch) => { await ingressRoute.clearAsCommand(message, dispatch); },
+      })) addFeature(commandFeatureId, command.name, command.definition);
+    }
     // #1012 A9 方案②：插件旧欢迎（group-suite）发送前询问；会话开启 welcome.enabled 时让给 MemberLifecycle。
     const memberWelcomeOwner: MemberWelcomeOwner = Object.freeze({
       ownsWelcome: (conversation: ConversationRef) => ingressRoute.ownsMemberWelcome(conversation),
@@ -460,14 +508,16 @@ export function installAgentHost(options: InstallAgentHostOptions): RootResource
     }
     // Same wording as the Console / `zhin status` rows: the clients connect when this generation is
     // activated, after this line, which is logged as `mcp_connected` / `mcp_connect_failed`.
+    // #1250 第 41 批：`mcp:` lists only the servers this Agent binds (`ai.agents.<name>.mcpServers`);
+    // connected-only servers (`ai.mcpServers`) are listed apart as 「未绑定」.
     logger.info(
       `ready | ${binding.name}`
-      + ` | mcp: ${describeMcpServers(mcpStatus, mcpEntries.map((entry) => entry.name))}`
+      + ` | ${describeAgentMcpServers(mcpStatus, mcpEntries.map((entry) => entry.name), binding.mcpServers)}`
       + ` | ${features}`,
     );
     logger.debug(
       `ready detail | runtime model selection`
-      + ` | mcp: ${mcpEntries.map((entry) => entry.name).join(',') || '-'}`
+      + ` | mcp configured: ${mcpEntries.map((entry) => entry.name).join(',') || '-'}`
       + ` | tools: ${(options.extraTools ?? []).map((tool) => tool.name).join(',') || '-'}`,
     );
   };
@@ -484,6 +534,23 @@ export function describeMcpServers(status: HostMcpStatusBoard, names: readonly s
     const state = summary.connected ? 'connected' : summary.lastError ? 'failed' : 'pending';
     return `${name}(${MCP_LOG_STATES[state]})`;
   }).join(',');
+}
+
+/**
+ * The ready log's MCP part for one Agent (#1250 第 41 批 `mcp-connected-but-unbound`):
+ * `mcp: docs(已连接)` lists only the servers the Agent binds in `ai.agents.<name>.mcpServers` — a
+ * turn gets only their tools; configured servers it does not bind follow as
+ * ` | 未绑定: github(待连接)` instead of looking like its own.
+ */
+export function describeAgentMcpServers(
+  status: HostMcpStatusBoard,
+  configured: readonly string[],
+  bound: readonly string[],
+): string {
+  const boundSet = new Set(bound);
+  const unbound = configured.filter((name) => !boundSet.has(name));
+  return `mcp: ${describeMcpServers(status, [...boundSet])}`
+    + (unbound.length > 0 ? ` | 未绑定: ${describeMcpServers(status, unbound)}` : '');
 }
 
 function logMcpStatusEvent(event: HostMcpStatusEvent): void {
@@ -543,11 +610,32 @@ function truncate(value: string, max: number): string {
   return `${value.slice(0, Math.max(0, max - 1))}…`;
 }
 
+/**
+ * ADR 0066 D5: once the Provider graph is available, move the legacy ambient settings into
+ * `purposes.ambient` (one CAS write with a revertable record). The retired yml keys
+ * `ai.trigger.ambient.minConfidence` / `mode` are read by that migration only; afterwards every
+ * generation warns once while they are still in the file.
+ */
+async function migrateAmbientJudgeOnLoad(inference: HostInference, trigger: LegacyAmbientTrigger | undefined): Promise<void> {
+  const result = await migrateAmbientJudge({ store: inference.repository, rootId: inference.rootId, hostOwnerId: inference.hostOwnerId,
+    ...(trigger ? { trigger } : {}), logger: { info: message => logger.info(message), error: message => logger.error(message) } });
+  const retired = legacyAmbientTriggerKeys(trigger);
+  if (!retired.length) return;
+  // Only once a migration has stored them do the keys stop applying by themselves (H1): while the
+  // migration has not run, failed or was reverted they are still in force and nothing is retired.
+  const record = result.status === 'none' ? await readAmbientJudgeMigration(inference.repository, inference.rootId).catch(() => undefined) : result.record;
+  if (record?.status !== 'migrated') return;
+  logger.warn(formatCompact({ op: 'ambient_trigger_keys_retired', keys: retired.map(key => `ai.trigger.ambient.${key}`).join(','),
+    detail: 'stored in purposes.ambient (Console「插话判断」); a later change of these keys is converted there on the next load; zhin doctor --fix removes them' }));
+}
+
 async function seedInitialAiPlanIfEmpty(
   projectRoot: string,
   inference: HostInference,
   readCandidateSnapshot?: () => ReturnType<SnapshotReader['acquire']>['value'],
   allowDeferredDatabase = false,
+  /** ADR 0066 M1: a seeded `purposes.ambient` keeps the yml threshold / mode still in force. */
+  ambientTrigger?: LegacyAmbientTrigger,
 ): Promise<void> {
   const planPath = join(projectRoot, 'ai.plan.yml');
   let rawPlan: string;
@@ -595,6 +683,7 @@ async function seedInitialAiPlanIfEmpty(
       graph: emptyGraph,
       ownerId: inference.hostOwnerId,
       hostOwnerId: inference.hostOwnerId,
+      ...(ambientTrigger ? { ambientTrigger } : {}),
       createId: (kind) => `${kind}:${randomUUID()}`,
       resolveService: (input) => {
         const reference =

@@ -29,7 +29,7 @@ import type { RegisteredAgentTool } from '../tool/contracts.js';
 import type { ContextSystem } from '../context/context-system.js';
 import { type MemorySystem, createMemorySystemForHost } from '../memory/memory-system.js';
 import { AgentCompactionRuntime } from '../memory/compaction-runtime.js';
-import { SessionToldLedger } from '../memory/told-ledger.js';
+import { SessionToldLedger, sessionKeyLedgerId } from '../memory/told-ledger.js';
 import { OwnerApprovalRuntime } from '../security/owner-approval-runtime.js';
 import type { SessionSystem } from '../session/session-system.js';
 import type { EventSystem } from '../event/event-system.js';
@@ -215,6 +215,11 @@ export class ZhinAgent implements IAgentTurnProcessor, IAgentSessionManager, IAg
   approvalPort?: ApprovalPort;
   /** #1030: this generation's host-protected paths; set by the host installer, absent for embedders. */
   hostProtectedPaths?: HostProtectedPaths;
+  /**
+   * PermissionHost for the legacy `process` path (tests / eval): permit-gated plugin and MCP tools are
+   * checked through it; unset keeps the fail-closed behavior (ADR 0065 D4.5).
+   */
+  permissionHost?: import('@zhin.js/permission').PermissionHost | null;
   lastTurnMetrics: ZhinAgentTurnMetrics | null = null;
   /** ADR 0048 H3: every turn of this agent is a Mail turn of its long-lived host Mailbox. */
   readonly hostMailbox: HostMailbox;
@@ -503,8 +508,13 @@ export class ZhinAgent implements IAgentTurnProcessor, IAgentSessionManager, IAg
       sessionKey,
     );
     await this.turnCheckpoints.clear(sessionKey);
+    // #1250 (ADR 0067 D7): a reset session starts without the old "already told" facts and delivery
+    // record. Compaction keeps them: it rewrites the model history, not the delivered messages.
+    this.toldLedger.clear(sessionKey);
+    this.toldLedger.clear(sessionKeyLedgerId(sessionKey));
     if (active?.session_id && active.session_id !== sessionKey) {
       await this.turnCheckpoints.clear(active.session_id);
+      this.toldLedger.clear(active.session_id);
     }
     return archived;
   }
@@ -548,7 +558,7 @@ export class ZhinAgent implements IAgentTurnProcessor, IAgentSessionManager, IAg
    * concurrent IM messages from overwriting activeBinding/bootstrapContext.
    */
   async processTurn(request: AgentTurnRequest): Promise<AgentOutputElement[]> {
-    if (isCancelIntent(request.content ?? '')) {
+    if (isCancelIntent(request.content ?? '', request.message.commandPrefix)) {
       const sessionKey = resolveIMSessionIdFromMessage(request.message);
       if (this.promptController.cancelSession(sessionKey)) {
         return [{ type: 'text', content: '已取消' }];

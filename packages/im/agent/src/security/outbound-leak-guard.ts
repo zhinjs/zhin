@@ -5,8 +5,8 @@ import type { AgentOutputElement } from '../outbound/agent-output.js';
  * Runs on everything the agent sends — final replies, progress updates and
  * the text arguments of outbound tools — as a step in the existing send
  * chain: the guarded ReplyPort masks findings and then hands the message to
- * the real port, so delivery, rendering and before.sendMessage middleware
- * stay exactly as they were.
+ * the real port, so delivery, OutboundRenderer rendering and outbound
+ * middleware stay exactly as they were.
  *
  * Three kinds of leak are masked:
  * - system_prompt:        verbatim lines from the persona, bootstrap context

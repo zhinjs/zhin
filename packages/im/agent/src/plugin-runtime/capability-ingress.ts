@@ -15,6 +15,7 @@ import {
   mcpFeatureId,
   type McpDescriptor,
   type McpToolDescriptor,
+  type McpToolHints,
 } from '@zhin.js/mcp-feature';
 import {
   type SkillIndex,
@@ -48,6 +49,21 @@ import { resolveSkillTools } from './skill-tool-resolution.js';
 export interface ToolCapability extends ToolDescriptor {
   /** MCP connection identity for catalog grouping; ownership still governs execution. */
   readonly mcpServer?: string;
+  /**
+   * #1250 b100: set on MCP tools; `false` when the server wrote no description and `description` is the
+   * harness fallback. The approval question labels an upstream description as such (`describeApprovalAction`).
+   */
+  readonly mcpDescriptionFromUpstream?: boolean;
+  /**
+   * Upstream MCP annotations (ADR 0065 D1). They only decide the permission tier; they never set
+   * `readOnly` and never relax approval.
+   */
+  readonly mcpHints?: McpToolHints;
+  /**
+   * ADR 0067 D1: the owning plugin package is first-party (`zhin.js` or the `@zhin.js/` scope). Together with
+   * an effective `readOnly: true` its results count as trusted output; never set on MCP or seam tools.
+   */
+  readonly firstParty?: boolean;
   execute<TInput = unknown, TResult = unknown>(
     input: TInput,
     invocation: ToolInvocationContext,
@@ -149,6 +165,11 @@ export class CapabilityIngress {
 const TRUSTED_ADAPTER_SCOPE = '@zhin.js/';
 export function isTrustedOfficialAdapterPackage(packageName: string | undefined): boolean {
   return typeof packageName === 'string' && packageName.startsWith(TRUSTED_ADAPTER_SCOPE);
+}
+
+/** ADR 0067 D1.3: a first-party plugin package (same scope rule as ADR 0044, plus the `zhin.js` package itself). */
+export function isFirstPartyPluginPackage(packageName: string | undefined): boolean {
+  return packageName === 'zhin.js' || isTrustedOfficialAdapterPackage(packageName);
 }
 
 /** Owner predicate for the turn's conversation / endpoint; non-IM turns and unknown endpoints see every owner. */
@@ -358,6 +379,7 @@ async function bindTools(input: BindToolsInput): Promise<readonly ToolCapability
       }))
     .map((r) => Object.freeze({
       ...r.descriptor,
+      ...(isFirstPartyPluginPackage(operationSnapshot?.tree.get(r.descriptor.owner)?.packageName) ? { firstParty: true } : {}),
       hidden: isSelectedAgentTool(r.descriptor.placement, selectedAgent)
         ? false
         : r.descriptor.hidden,
@@ -380,7 +402,7 @@ function isSelectedAgentTool(
     && belongsToSelectedAgent(placement.agent, selectedAgent);
 }
 
-async function canAccessDescriptor(
+export async function canAccessDescriptor(
   descriptor: Pick<ToolDescriptor, 'platforms' | 'scopes' | 'permissions' | 'currentConversationBotRoles'> & {
     readonly requiresCapabilities?: readonly string[];
   },
@@ -445,7 +467,7 @@ async function currentPermissionSubject(
 }
 
 /** Execution-time re-check of {@link canAccessDescriptor}; throws when the gate no longer holds. */
-async function assertStillAllowed(
+export async function assertStillAllowed(
   descriptor: Parameters<typeof canAccessDescriptor>[0] & { readonly qualifiedName?: string; readonly name?: string },
   turn: TurnAccessContext | undefined,
   host: PermissionHost | undefined,
@@ -457,7 +479,7 @@ async function assertStillAllowed(
 }
 
 /** Root resources 上的 PermissionHost（command-index 同款解析；未安装时 fail-closed）。 */
-function resolvePermissionHost(snapshot: RuntimeSnapshot): PermissionHost | undefined {
+export function resolvePermissionHost(snapshot: RuntimeSnapshot): PermissionHost | undefined {
   try {
     const resources = snapshot.resources.get(snapshot.root);
     const host = resources?.get(permissionHostToken.id);

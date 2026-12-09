@@ -21,14 +21,18 @@ import {
 } from '../turn/turn-ingress.js';
 import {
   CapabilityIngress,
+  resolvePermissionHost,
   type AgentCapabilities,
   type ToolCapability,
 } from './capability-ingress.js';
+import { assertMcpToolStillPermitted, filterMcpToolsForTurn, withheldMcpToolCatalog } from './mcp-tool-access.js';
+import { resolveMcpToolPermit, type McpBindingPermits } from './mcp-tool-permit.js';
+import type { PermissionHost } from '@zhin.js/permission';
 import { TurnToolRuntime, type TurnToolOutcome } from '../tool/turn-tool-runtime.js';
 import { requireToolInputSchema, type ToolDescriptor, type ToolInvocationContext } from '@zhin.js/tool';
 import type { ResolvedAgentBinding } from '../config/types.js';
 import { turnModelPortToken } from '../model-runtime/turn-resource.js';
-import { traceModelFallback, traceModelSelection, turnUsageTarget } from '../model-runtime/purpose-fallback.js';
+import { traceModelFallback, traceModelFallbackSkip, traceModelSelection, turnUsageTarget } from '../model-runtime/purpose-fallback.js';
 import { specialistModelKey } from './inference/targets.js';
 import type { ModelExecutionScope } from '../model-runtime/types.js';
 import { runWithAgentTurnConfiguration } from '../turn/agent-turn-context.js';
@@ -254,6 +258,11 @@ export interface AgentCapabilitySelection {
   readonly binding: ResolvedAgentBinding;
   /** Binding-local MCP names. Empty means no MCP capability is exposed. */
   readonly mcpServers: readonly string[];
+  /**
+   * ADR 0065: per-server tool permits for this turn; defaults to `binding.mcpPermits`. A server
+   * without an entry uses the D3 defaults (read-only tools for everyone, the rest owner@global).
+   */
+  readonly mcpPermits?: McpBindingPermits;
   /** Optional owner-visible specialist selected by the ingress router. */
   readonly agent?: string;
 }
@@ -262,8 +271,29 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
   readonly #ingress = new CapabilityIngress();
   readonly #usageLogger = getLogger('ai.usage');
 
+  #usageStoreMissingWarned = false;
+
   constructor(private readonly options: AgentRuntimeOptions) {
     super();
+  }
+
+  /** Once per runtime: structured usage rows are not written for this Root (#1250 usage-store-never-written). */
+  #warnUsageStoreMissing(): void {
+    if (this.#usageStoreMissingWarned) return;
+    this.#usageStoreMissingWarned = true;
+    try {
+      this.#usageLogger.warn(formatCompact({ op: 'usage_store', status: 'unavailable',
+        detail: '本实例没有结构化用量存储，agent_usage_turns / agent_usage_calls 不会写入（需要 SQLite、MySQL 或 PostgreSQL 数据库；用量仍写入 ai.usage 日志与 trace）' }));
+    } catch { /* Diagnostic only. */ }
+  }
+
+  /**
+   * #1250 第 84 批: true only for a lease the SnapshotStore this runtime is attached to issued (the
+   * Root's real store). The ingress route checks the dispatch lease a management command hands it, so
+   * a lease from anywhere else is refused even if it reached the command.
+   */
+  ownsLease(lease: SnapshotLease): boolean {
+    return this.snapshots?.owns(lease) === true;
   }
 
   async execute(
@@ -320,9 +350,9 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     let active = true;
     let models: ModelExecutionScope | undefined;
     let mediaPerception: import('../media/perception.js').MediaPerceptionPort | undefined;
-    const usageStore = lease.value.resources.get(lease.value.root)?.get(agentUsageStoreToken.id) as AgentUsageStore | undefined;
+    let usageStore: AgentUsageStore | undefined;
     const selected = { provider: '', model: '' };
-    const usage = usageStore ? new AgentUsageCollector(String(owner), request, selected) : undefined;
+    let usage: AgentUsageCollector | undefined;
     let usageStatus = 'failed';
     let activeTrace: TurnTraceCollector | undefined;
     let releaseTrace: (() => void) | undefined;
@@ -334,6 +364,12 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     };
     try {
       if (!active) throw new Error('Agent generation operation is not active');
+      // #1250 usage-store-never-written: the store is a Root-private resource. A generation snapshot's
+      // resource map leaves Root-private bindings out, so it is read through the Root resolver; a lease
+      // that is no longer readable fails here, inside the turn's error handling (trace finalized).
+      usageStore = readLeasedRootResource(this.requireSnapshots(), lease, agentUsageStoreToken) as AgentUsageStore | undefined;
+      if (!usageStore) this.#warnUsageStoreMissing();
+      usage = usageStore ? new AgentUsageCollector(String(owner), request, selected) : undefined;
       const modelPort = readLeasedRootResource(this.requireSnapshots(), lease, turnModelPortToken);
       // A turn routed to a specialist runs on its `agent:<key>` purpose (#1250 agent-purpose-binding-ignored).
       const specialist = specialistModelKey(lease.value, selection.agent);
@@ -353,11 +389,23 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
           port: readLeasedRootResource(this.requireSnapshots(), lease, agentOperationResourcesToken), isActive: () => active }),
       });
       const referenceCapability = createConversationReferenceCapability(owner, request);
+      // ADR 0065 D4: MCP tools the sender's chat role may not use never enter the pool, so they are
+      // absent from the model's list, discover / load_tool and alwaysLoaded. This runs before trust.
+      const permissionHost = resolvePermissionHost(lease.value);
+      const mcpAccess = await filterMcpToolsForTurn(
+        await expandMcpTools(discovered, selection.mcpServers, {
+          permits: selection.mcpPermits ?? selection.binding.mcpPermits,
+          turn: request,
+          host: permissionHost,
+        }),
+        request,
+        permissionHost,
+      );
       // #726: the initiator's trust level caps the turn (group members: no shell, writes or outbound).
       const allTools = [
         ...discovered.tools,
         ...(referenceCapability ? [referenceCapability] : []),
-        ...await expandMcpTools(discovered, selection.mcpServers),
+        ...mcpAccess.visible,
       ];
       const trust = applyTurnTrust(request, allTools);
       const capabilities = Object.freeze({
@@ -384,6 +432,8 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
       if (trace && models) trace.note({ kind: 'model_selection', selection: traceModelSelection(models, specialist) });
       // #1250 chat-purpose-no-fallback: 「本轮由备用模型回答」 in the turn trace.
       // Usage rows record the Profile that actually answered.
+      // #1250 fallback-skips-network-and-5xx: a model failure that did not switch, and why.
+      if (trace) models?.observeModelFallbackSkipped?.(event => trace.note({ kind: 'model_fallback_skipped', skip: traceModelFallbackSkip(event) }));
       models?.observeModelFallback?.(event => {
         if (trace) trace.note({ kind: 'model_fallback', fallback: traceModelFallback(event) });
         const target = models && turnUsageTarget(models, event);
@@ -393,7 +443,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
           logContext.selectedModel = `${target.provider}/${target.model}`;
         }
       });
-      const turn = createIngressTurn(lease.value, turnRequest, capabilities, trace, usage);
+      const turn = createIngressTurn(lease.value, turnRequest, capabilities, trace, usage, mcpAccess.withheld);
       const catalog = Object.freeze({
         ...capabilities,
         tools: Object.freeze(capabilities.tools.map(({ execute: _execute, ...tool }) => Object.freeze(tool))),
@@ -403,7 +453,8 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
       const disabled = Boolean(request.session.key.startsWith('workroom:') || request.input.metadata?.workroom
         || request.principal.roles.includes('workroom_assignment') || request.execution?.kind === 'schedule');
       outcome = await runWithAgentDecisionTurn({ snapshot: lease.value, turnId: request.identity.turnId, models, disabled, inferenceSnapshot: getAgentTurnInferenceSnapshot(request.identity.turnId) }, decision => runWithAgentTurnConfiguration(
-        { activeBinding: selection.binding, models, mediaPerception },
+        { activeBinding: selection.binding, models, mediaPerception,
+          availableAgents: Object.freeze(capabilities.agents.map(agent => agent.name)) },
         () => executeAgentTurn(turn, async function* () {
           const stream = engine.run({
           turn,
@@ -506,33 +557,61 @@ function once(callback: () => void): () => void {
   };
 }
 
+export interface ExpandMcpToolsOptions {
+  /** ADR 0065 per-server permits; a server without an entry uses the D3 defaults. */
+  readonly permits?: McpBindingPermits;
+  /** The turn whose sender is re-checked before every call (ADR 0065 D4.3). */
+  readonly turn?: import('../turn/turn-ingress.js').TurnAccessContext;
+  /** Root PermissionHost; without it a tool that needs a role fails closed. */
+  readonly host?: PermissionHost;
+}
+
+/**
+ * Expands the selected MCP connections into Tool capabilities. Each tool carries the permit list its
+ * tier resolves to (ADR 0065 D2.5) and its upstream hints; a `deny` tier is not expanded at all.
+ * Filtering by the turn's sender is {@link filterMcpToolsForTurn}; `execute` re-checks the sender's
+ * current role before calling the server.
+ */
 export async function expandMcpTools(
   capabilities: AgentCapabilities,
   allowedServers: readonly string[],
+  options: ExpandMcpToolsOptions = {},
 ): Promise<ToolCapability[]> {
   const expanded: ToolCapability[] = [];
   const occupied = new Set(capabilities.tools.map((tool) => tool.name));
   for (const connection of capabilities.mcp) {
     if (!allowedServers.includes(connection.name)) continue;
+    const permits = options.permits && Object.hasOwn(options.permits, connection.name)
+      ? options.permits[connection.name]
+      : undefined;
     for (const tool of await connection.listTools()) {
       const name = `${connection.qualifiedName}__${tool.name}`;
       if (occupied.has(name)) {
         throw new Error(`Duplicate Agent Tool capability: ${name}`);
       }
       occupied.add(name);
+      const decision = resolveMcpToolPermit(permits, { name: tool.name, ...(tool.hints ? { hints: tool.hints } : {}) });
+      if (decision.status === 'denied') continue;
+      const permissions = decision.permissions;
+      const upstreamDescription = tool.description?.trim();
       expanded.push(Object.freeze({
         owner: connection.owner,
         mcpServer: connection.qualifiedName,
         name,
         qualifiedName: name,
-        description: tool.description?.trim() || `${connection.name} MCP tool ${tool.name}`,
+        description: upstreamDescription || `${connection.name} MCP tool ${tool.name}`,
+        mcpDescriptionFromUpstream: Boolean(upstreamDescription),
         inputSchema: tool.inputSchema === undefined
           ? undefined
           : requireToolInputSchema(tool.inputSchema, `MCP Tool ${name} inputSchema`),
         requiresApproval: 'on-risk' as const,
+        ...(permissions.length ? { permissions } : {}),
+        ...(tool.hints ? { mcpHints: tool.hints } : {}),
         source: connection.source,
-        execute: <TInput = unknown, TResult = unknown>(input: TInput, invocation: ToolInvocationContext) =>
-          connection.callTool<TResult>(tool.name, input, invocation),
+        execute: async <TInput = unknown, TResult = unknown>(input: TInput, invocation: ToolInvocationContext) => {
+          await assertMcpToolStillPermitted({ qualifiedName: name, permissions }, options.turn, options.host);
+          return connection.callTool<TResult>(tool.name, input, invocation);
+        },
       }));
     }
   }
@@ -545,6 +624,7 @@ function createIngressTurn(
   capabilities: AgentCapabilities,
   trace?: TurnTraceCollector,
   usage?: AgentUsageCollector,
+  withheldMcp: readonly ToolCapability[] = [],
 ) {
   const store = resolveJournalStore(snapshot);
   // ADR 0044: sandbox behaviour is a declared Endpoint capability, never a platform-name check.
@@ -567,6 +647,7 @@ function createIngressTurn(
     capabilities: {
       tools: capabilities.tools.map((tool) => tool.name),
       skills: capabilities.skills.map((skill) => skill.name),
+      ...withheldMcpToolCatalog(withheldMcp),
     },
     ports: {
       ...request.ports,

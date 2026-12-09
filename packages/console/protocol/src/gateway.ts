@@ -31,7 +31,15 @@ export const GATEWAY_PLUGINS_RPC = Object.freeze({
   DISABLE: 'gateway.plugins.disable',
 } as const);
 
-export const GATEWAY_RPC = Object.freeze({ ...GATEWAY_PACKAGES_RPC, ...GATEWAY_INSTANCE_RPC, ...GATEWAY_PLUGINS_RPC });
+/**
+ * Read-only version check (zhinjs/console#64): installed vs. published versions of the Zhin
+ * packages. The Console only shows it; framework upgrades stay with `zhin migrate` (ADR 0062).
+ */
+export const GATEWAY_VERSION_RPC = Object.freeze({
+  CHECK: 'gateway.version.check',
+} as const);
+
+export const GATEWAY_RPC = Object.freeze({ ...GATEWAY_PACKAGES_RPC, ...GATEWAY_INSTANCE_RPC, ...GATEWAY_PLUGINS_RPC, ...GATEWAY_VERSION_RPC });
 
 export type GatewayRpcType = (typeof GATEWAY_RPC)[keyof typeof GATEWAY_RPC];
 
@@ -39,6 +47,7 @@ export type GatewayRpcType = (typeof GATEWAY_RPC)[keyof typeof GATEWAY_RPC];
  * Required permission per gateway RPC. Package plans and mutations need `plugin.manage`
  * (ADR 0054 §4; the bootstrap token may still install database drivers, ADR 0053 §3); listing is
  * a read (`feature.view`). Instance `status` / `logs` need `status.view`, the rest `ops.restart` (§5).
+ * The version check is a status read (`status.view`).
  */
 export const GATEWAY_RPC_PERMISSIONS = Object.freeze({
   'gateway.packages.list': 'feature.view',
@@ -54,6 +63,7 @@ export const GATEWAY_RPC_PERMISSIONS = Object.freeze({
   'gateway.plugins.declare': 'plugin.manage',
   'gateway.plugins.enable': 'plugin.manage',
   'gateway.plugins.disable': 'plugin.manage',
+  'gateway.version.check': 'status.view',
 } as const satisfies Readonly<Record<GatewayRpcType, string>>);
 
 /**
@@ -300,13 +310,66 @@ export type GatewayPackageEvent =
   | Readonly<{ type: 'output'; id: string; stream: 'stdout' | 'stderr'; chunk: string }>
   | Readonly<{ type: 'result'; id: string; result: GatewayPackageTransactionResult }>;
 
+// ---- gateway.version.check ----
+
+/**
+ * One Zhin package of the project (`zhin.js`, `@zhin.js/gateway`, `@zhin.js/console-*`, installed
+ * `@zhin.js/*` plugins) compared with the registry the project's npm configuration points to.
+ */
+export interface GatewayVersionPackage {
+  readonly name: string;
+  /** Range declared in package.json; null when the package is not a direct dependency (the running gateway). */
+  readonly range: string | null;
+  /** Version found in node_modules (the running gateway's own version for `@zhin.js/gateway`); null when missing. */
+  readonly installed: string | null;
+  /** The registry's `latest` dist-tag; null when the registry could not be checked. */
+  readonly latest: string | null;
+  /** Highest published version within {@link range}; null when unknown or the range is not a semver range. */
+  readonly wanted: string | null;
+  /** `latest` satisfies the declared range (the dependency update reaches it). */
+  readonly latestInRange: boolean;
+  /** A version newer than `installed` exists within the declared range (the dependency update applies). */
+  readonly updateAvailable: boolean;
+  /**
+   * `latest` is newer than `installed` but outside the declared range: reaching it changes the
+   * range and may need migrations, which only `zhin migrate` does (ADR 0062), never the Console.
+   */
+  readonly needsMigrate: boolean;
+}
+
+/** `gateway.version.check` (`status.view`): answered from a cache (about 6 h); never fails when offline. */
+export interface GatewayVersionReport {
+  /** Version of the gateway answering. */
+  readonly gateway: string | null;
+  readonly packages: readonly GatewayVersionPackage[];
+  /** When the registry was last queried for this report (ms since epoch). */
+  readonly checkedAt: number;
+  /** False when no registry query succeeded (offline, timeout): every `latest` is then null. */
+  readonly registryReachable: boolean;
+  /**
+   * True when installed plugins were left out of {@link packages}. `zhin.js`, `@zhin.js/gateway`
+   * and `@zhin.js/console-*` are kept.
+   */
+  readonly truncated: boolean;
+  /**
+   * True when the check reached its deadline before every package was looked up: those rows have
+   * `latest: null` although the registry answered (distinct from {@link registryReachable} false).
+   * Optional: gateways before this field omit it.
+   */
+  readonly incomplete?: boolean;
+}
+
+/** The command the Console shows for upgrades that need a range change or migrations (ADR 0062). */
+export const GATEWAY_VERSION_MIGRATE_COMMAND = 'npx zhin migrate --dry-run' as const;
+
 // ---- forwarded requests while the instance cannot answer (ADR 0054 §3) ----
 
 /**
  * Error codes of `{base}/…` requests the gateway could not forward. `instance_unavailable` (503,
- * with `Retry-After`): no ready instance; `instance_timeout` (504): the instance did not answer
- * in time; `instance_error` (502; with `Retry-After` when the bridge was overloaded): the
- * forward failed otherwise. Gateway-owned routes (`/auth/*`, `gateway.*`, `iam.*`,
+ * with `Retry-After`): no ready instance, or any forward failure while the supervisor is not
+ * `running` (stopping, starting, backoff — e.g. during `zhin restart`); `instance_timeout` (504):
+ * a running instance did not answer in time; `instance_error` (502; with `Retry-After` when the
+ * bridge was overloaded): the forward to a running instance failed otherwise. Gateway-owned routes (`/auth/*`, `gateway.*`, `iam.*`,
  * `GET /pub/health`) never answer with these.
  */
 export const GATEWAY_INSTANCE_ERROR = Object.freeze({
@@ -323,7 +386,8 @@ export interface GatewayInstanceErrorReply {
   readonly code: GatewayInstanceErrorCode;
   /**
    * `not-dispatched`: the instance never saw the request (safe to retry). `unknown`: it may have
-   * run (timeout, failure mid-request) — re-read state before retrying a write.
+   * run (timeout, failure mid-request, the instance exiting with the request in flight) — re-read
+   * state before retrying a write.
    */
   readonly requestOutcome: 'not-dispatched' | 'unknown';
   /** Supervisor state when the gateway answered (poll `GET /pub/health` or `gateway.instance.status`). */

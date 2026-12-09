@@ -6,7 +6,7 @@ sidebar: false
 
 本目录收录 Zhin.js 的架构决策记录（Architecture Decision Records, ADR）。每份 ADR 记录一项关键架构边界、背景动机、演进取舍与代码落盘位置。
 
-## 现存 ADR 列表（0034–0063）
+## 现存 ADR 列表（0034–0068）
 
 ### 服务插件与平台适配器契约
 
@@ -15,6 +15,7 @@ sidebar: false
 | [ADR 0034](./0034-activity-feedback-service-plugin.md) | Activity Feedback 服务插件 | Accepted / Implemented | `plugins/services/activity-feedback/`、`@zhin.js/core` |
 | [ADR 0035](./0035-comment-reply-adapter-contract.md) | 评论型平台适配器契约（Bilibili 先行） | Accepted（Experimental 实现） | `plugins/adapters/bilibili/`、`plugins/adapters/github/` |
 | [ADR 0044](./0044-adapter-capability-profile.md) | 适配器能力画像——规范在 zhin，能力由适配器注入，功能按能力组合 | Implemented | `@zhin.js/im-contract`、`@zhin.js/adapter`、`@zhin.js/core` |
+| [ADR 0064](./0064-sandbox-capability-parity.md) | Sandbox 全能力渲染与「按平台预览」——Sandbox 是能力上界，降级只在 core 投影里发生并产出逐段报告，预览读真实适配器画像（按会话类型解析）；新增 `select` 语义段，`interactive` 声明扩展为对象，流式进入画像（D1–D11 按推荐）；2026-11-17 增补入站能力对齐（D12–D17：本地文件由 Sandbox 托管并签发限时地址、托管地址按签发者视为本机可信来源、引用经 `reply` 段提升 `replyTo`、平台事件经 control 帧上报） | Accepted（P0、I0 已实施） | `@zhin.js/core`（`plugin-runtime/im/outbound-segments.ts`、`outbound-renderer.ts`、`built/segment-contract/`、`built/user-interaction.ts`）、`@zhin.js/adapter`（`capability-profile.ts`）、`plugins/adapters/sandbox`、`plugins/adapters/github`、`plugins/adapters/qq` |
 
 ### 受控落地、群运营与自我演进
 
@@ -26,6 +27,8 @@ sidebar: false
 | [ADR 0039](./0039-group-ops-rules.md) | 动态群管规则——批准一次的违规阶梯 | Implemented | `@zhin.js/agent`（`group-ops/` 违规阶梯与硬闸审批） |
 | [ADR 0040](./0040-controlled-self-change.md) | 受控自我进化——变更草稿、审批生效与重启回报 | Implemented | `@zhin.js/agent/src/self-change/`、`basic/cli` |
 | [ADR 0061](./0061-inbound-message-outcomes.md) | 每条入站消息都有结局与原因——消灭静默失败：有限结局集合与人话模板、`im_message_outcomes` 一行摘要（链接决策审计与 turn trace）、`why` / Console 结局时间线 / `zhin why`、`finally` 提交与 `check:silent-catch`；IM 回合审批与 Console 共用 `ToolApprovalQueue` | Accepted | `@zhin.js/core`（`plugin-runtime/im/`）、`@zhin.js/agent`（`plugin-runtime/ingress/`、`media/`、`assistant/timer-scheduler.ts`）、`@zhin.js/im-contract`、`@zhin.js/console-protocol`、`basic/cli`、`scripts/check-silent-catch.mjs` |
+| [ADR 0065](./0065-mcp-tool-permit.md) | MCP 工具按聊天角色授权——接入时保留上游 `annotations`，`ai.mcpServers[].permit`（`readOnly` / `default` / `tools`，复用 `PermissionHost` 与插件工具 `permissions` 的 DSL，另有保留字 `everyone` / `deny`）；默认上游标注只读的对所有人开放、其余只给 `owner@global`，标注不放宽审批；`ai.agents.<name>.mcpServers` 的覆盖与服务器级取 AND、只能收窄；每轮按发送者过滤并在执行前复核；`zhin status` / Console / trace 显示；定时任务沿用降档后的创建者主体（D1–D7 所有者 2026-11-17 批准） | Accepted（未实施） | `@zhin.js/mcp-feature`（`definition.ts`）、`@zhin.js/agent`（`plugin-runtime/agent-runtime.ts` `expandMcpTools`、`capability-ingress.ts`、`mcp-client/`、`host/config.ts`、`assistant/job-creator.ts`）、`@zhin.js/runtime`（`host-config-schema.json`）、`@zhin.js/console-protocol`、`basic/cli`（`zhin status`）、Console 前端（`zhinjs/console`） |
+| [ADR 0067](./0067-high-risk-confirm-tiers.md) | 读取外部内容后的高危动作确认分级——第一方插件声明 `readOnly: true` 的工具结果算受信输出（MCP 第三方、网页、文件、记忆仍算外部内容，即使声明只读）；高危动作分五类（执行命令、写文件、外发、改配置、定时任务），级别 `off` / `untrusted_content` / `any_content` / `always`，默认只有定时任务在只读过受信输出后不确认；`confirmHighRisk` 可按类别配置，字符串写法兼容且不放宽显式配置；IM 沿用按钮确认、无渠道给 Console 替代路径；`zhin doctor` 对 `off` 提示失去的保护（所有者 2026-11-18 选定） | Accepted（已实施） | `@zhin.js/agent`（`security/provenance.ts`、`tool/turn-tool-runtime.ts`、`plugin-runtime/capability-ingress.ts`）、`@zhin.js/runtime`（`host-config-schema.json`）、`@zhin.js/cli`（`zhin doctor`）、`@zhin.js/plugin-60s`、`@zhin.js/adapter-qq`、`@zhin.js/plugin-content-moderation` |
 
 ### 提示词缓存与上下文 Token 预算
 
@@ -43,6 +46,7 @@ sidebar: false
 | [ADR 0046](./0046-personal-session-model-policy.md) | Personal Session model policy | Partially Superseded（Personal Session 有效；Model Catalog/Policy 被 ADR 0047 取代） | `@zhin.js/agent/personal-session`（有效）；模型目录与策略已迁至 `@zhin.js/ai/provider` |
 | [ADR 0047](./0047-ai-provider-subscriptions-and-decision-models.md) | AI Provider 订阅接入与多决策模型 | Implemented（Accepted，S0–S4 已合入 main） | `@zhin.js/ai/src/provider/`、`@zhin.js/ai/src/providers/`、`@zhin.js/agent/src/decision/` |
 | [ADR 0048](./0048-agent-harness.md) | Agent Harness——从流程到协作 | Implemented（Accepted，H0–H5 已全部完成） | `@zhin.js/harness`、`@zhin.js/core`（`venue/`）、`@zhin.js/agent`、`@zhin.js/a2a` |
+| [ADR 0066](./0066-ambient-judge-merge.md) | 插话判断合并——「旁听」用途与「旁听参与判断」决策合成一项 `purposes.ambient`（语言 / 决策模型可选，两类混排一条备用链，切换条件同 ADR 0047 增补；「仅评估」改为对照模型并显示一致率；门槛 `minConfidence` 与「只观察」`mode: shadow` 各只留一个，`ai.trigger.ambient` 只管群与节流；旧配置自动迁移、`zhin doctor` 提示一次、可回退） | Accepted（所有者授权按推荐处理，2026-11-17；所有者已在 2026-11-17 的维护会话中批准 P0–P3 全部实施）；本仓库 P0–P3 已实施，zhinjs/console 前端部分待做 | `@zhin.js/ai`（`provider/`）、`@zhin.js/agent`（`plugin-runtime/ingress/ambient-engagement.ts`、`plugin-runtime/inference/`）、`zhin.js/instance`（`console/assistant-status.ts`）、`basic/cli`（`zhin doctor`、`zhin ai purposes revert`）、Console 前端（`zhinjs/console`） |
 
 ### Console：访问控制、三级功能配置与运维
 
@@ -61,9 +65,15 @@ sidebar: false
 | [ADR 0059](./0059-gateway-storage-isolation.md) | 网关存储隔离——Console 账号放 `.zhin/gateway.db`，SQLite 实例连接拒绝 `ATTACH`，PostgreSQL / MySQL 原始 SQL 只用受限账号 | Accepted | `@zhin.js/database`（`dialects/sqlite.ts`、`console-credential.ts`）、`@zhin.js/gateway`（`database/gateway-store.ts`、`iam/legacy-import.ts`、`database/console-role.ts`、`http/gateway-console.ts`）、`@zhin.js/core`（`database-host-installer.ts`、`database-config.ts`）、`basic/cli`（`zhin console migrate`、`zhin db console-role`、`zhin doctor`） |
 | [ADR 0060](./0060-chat-identity-single-source.md) | 聊天身份与角色的唯一事实来源——人、平台身份与角色绑定；配置名单只作种子，Console 账号与聊天身份一对一链接，第一位 owner 的引导 | Accepted（P0–P3 已实施） | `packages/im/core`（`built/roles.ts`、`built/chat-role-reader.ts`）、`packages/im/zhin/src/instance/`（`chat-roles.ts`、`chat-role-migration.ts`、`feature-self-service.ts`）、`@zhin.js/console-protocol`、`plugins/adapters/sandbox` |
 | [ADR 0062](./0062-one-path-per-task.md) | 每件事只留一条路——重复入口清单（25 项）与收敛建议：数据库为事实来源、文件只做种子，新用户操作只在 Console 与聊天，每页只教一条路（Q0–Q25 全部按推荐定稿） | Accepted | `@zhin.js/cli`、`create-zhin-app`、`zhin.js/instance`、`@zhin.js/agent`、`@zhin.js/gateway`、`@zhin.js/console-protocol`、官方插件、Console 前端（`zhinjs/console`）、`docs/` |
-| [ADR 0063](./0063-console-plugin-ui-unification.md) | Console 与插件页面 UI 统一——Console 组件抽成 `@zhin.js/console-ui`（放在 zhinjs/zhin），插件页必须用统一页面外壳，插件页挂成插件详情页签并进入命令面板，`zk-` 弃用后在 minor 中删除（D1–D10、D12–D14 按推荐，D11 所有者已定）；增补 D15–D22（zhinjs/console#111 设计规则：三层令牌由 `@zhin.js/console-ui` 统一生成，对 Console 强制并由 stylelint、ESLint、生成的 Tailwind 主题和 Playwright 审计约束，对第三方插件页面推荐使用组件库、只设一组很小的硬性底线，`zhin plugin check` 只提示；本仓库的官方插件完整遵守全部规则，自 P2 起 D8 第 1–3 条、第 4–6 条和 Playwright 全项审计在 CI 中为错误） | Accepted（P1、P2 已实施） | `@zhin.js/console-ui`（新）、`@zhin.js/client`（声明式页面 / 适配器页 / 评论审批页渲染器）、`@zhin.js/pagemanager`、`@zhin.js/page`、`@zhin.js/cli`（`plugin check`）、Console 前端（`zhinjs/console`） |
+| [ADR 0063](./0063-console-plugin-ui-unification.md) | Console 与插件页面 UI 统一——Console 组件抽成 `@zhin.js/console-ui`（放在 zhinjs/zhin），插件页必须用统一页面外壳，插件页挂成插件详情页签并进入命令面板，`zk-` 弃用后在 minor 中删除（P4 已删除 `@zhin.js/client/ui`、`zk-`、旧令牌别名与蓝图 `mark`）（D1–D10、D12–D14 按推荐，D11 所有者已定）；增补 D15–D22（zhinjs/console#111 设计规则：三层令牌由 `@zhin.js/console-ui` 统一生成，对 Console 强制并由 stylelint、ESLint、生成的 Tailwind 主题和 Playwright 审计约束，对第三方插件页面推荐使用组件库、只设一组很小的硬性底线，`zhin plugin check` 只提示；本仓库的官方插件完整遵守全部规则，自 P2 起 D8 第 1–3 条、第 4–6 条和 Playwright 全项审计在 CI 中为错误） | Accepted（P1–P4 已实施） | `@zhin.js/console-ui`（新）、`@zhin.js/client`（声明式页面 / 适配器页 / 评论审批页渲染器）、`@zhin.js/pagemanager`、`@zhin.js/page`、`@zhin.js/cli`（`plugin check`）、Console 前端（`zhinjs/console`） |
 
 ---
+
+### 运行时资源占用与发布产物
+
+| ADR | 标题 | 状态 | 核心落盘模块 |
+| --- | --- | --- | --- |
+| [ADR 0068](./0068-lazy-capabilities-and-bundled-packages.md) | 约定目录能力按清单惰性加载，官方包发布时打包成少量文件——实测模块约占常驻内存的 5%–15%；推荐先打包官方包（esbuild 多入口 + splitting），再惰性化技能 / 子 Agent 私有工具与组件，命令惰性视堆快照归因再定（开放问题 11 项） | 提议 | `@zhin.js/feature-kit`（`discovery.ts`、`provider.ts`）、`@zhin.js/runtime`（清单 worker 与缓存）、`@zhin.js/tool`、`@zhin.js/component`、`@zhin.js/command`、官方包构建脚本、`scripts/measure-instance-memory.mjs` |
 
 ## 早期奠基 ADR 摘要（代码中引用的历史架构契约）
 

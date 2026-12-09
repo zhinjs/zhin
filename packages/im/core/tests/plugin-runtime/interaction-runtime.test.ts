@@ -131,6 +131,196 @@ describe('UserInteraction via ImRuntime', () => {
       clock.mockRestore();
     }
   });
+  it('numbers the next confirmation card from 1 once the previous one was answered (#1250 b90)', async () => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'private' as const, id: 'alice' };
+    const labels: Record<string, string>[] = [];
+    // Stands in for the outbound renderer: each delivered card's buttons become numbered text fallbacks.
+    const reply = vi.fn(async (content: unknown) => {
+      const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
+      if (payloads.length) labels.push(router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload]))));
+      return { status: 'sent' as const };
+    });
+    const message = (content: string) => new Message({ conversation, content, sender: { id: 'alice' } }, { generation: 1, reply });
+    const abort = new AbortController();
+    try {
+      const ask = () => interactions.create(message('go')).ask({
+        type: 'select', title: '确认', options: [{ label: '允许', value: 'yes' }, { label: '拒绝', value: 'no' }], signal: abort.signal,
+      });
+      for (let card = 0; card < 3; card += 1) {
+        const answer = ask();
+        await vi.waitFor(() => expect(labels).toHaveLength(card + 1));
+        expect(Object.keys(labels[card]!)).toEqual(['1', '2']);
+        await vi.waitFor(() => expect(interactions.resolveClaim(message('1'))).toBe(true));
+        await expect(answer).resolves.toBe('yes');
+      }
+      // Two cards waiting at once never share a number.
+      const first = ask().catch(error => error);
+      await vi.waitFor(() => expect(labels).toHaveLength(4));
+      const second = interactions.create(new Message({ conversation, content: 'go', sender: { id: 'bob' } }, { generation: 1, reply }))
+        .ask({ type: 'select', title: '确认', options: [{ label: '允许', value: 'yes' }, { label: '拒绝', value: 'no' }], signal: abort.signal })
+        .catch(error => error);
+      await vi.waitFor(() => expect(labels).toHaveLength(5));
+      expect(Object.keys(labels[3]!)).toEqual(['1', '2']);
+      expect(Object.keys(labels[4]!)).toEqual(['3', '4']);
+      abort.abort();
+      await first;
+      await second;
+    } finally {
+      abort.abort();
+    }
+  });
+
+  it('keeps the card on screen numbered through the reminder phase, so a new card does not reuse its numbers (#1250 b90)', async () => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
+    const labels: Record<string, string>[] = [];
+    const texts: string[] = [];
+    const reply = vi.fn(async (content: unknown) => {
+      const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
+      if (payloads.length) labels.push(router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload]))));
+      else texts.push(JSON.stringify(content));
+      return { status: 'sent' as const };
+    });
+    const from = (sender: string, content: string) => new Message({ conversation, content, sender: { id: sender } }, { generation: 1, reply });
+    const abort = new AbortController();
+    const select = { type: 'select' as const, title: '确认', options: [{ label: '允许', value: 'yes' }, { label: '拒绝', value: 'no' }], signal: abort.signal };
+    try {
+      const alice = interactions.create(from('alice', 'go')).ask(select);
+      await vi.waitFor(() => expect(labels).toHaveLength(1));
+      // First invalid answer: the card is sent again (and numbered from 1, replacing the first one).
+      await vi.waitFor(() => expect(interactions.resolveClaim(from('alice', '9'))).toBe(true));
+      await vi.waitFor(() => expect(labels).toHaveLength(2));
+      expect(Object.keys(labels[1]!)).toEqual(['1', '2']);
+      // Second invalid answer: only a reminder; the second card stays on screen.
+      const before = texts.length;
+      await vi.waitFor(() => expect(interactions.resolveClaim(from('alice', '9'))).toBe(true));
+      await vi.waitFor(() => expect(texts.length).toBeGreaterThan(before));
+      expect(labels).toHaveLength(2);
+      // A new card for bob in the same conversation continues after alice's visible card.
+      const bob = interactions.create(from('bob', 'go')).ask(select).catch(error => error);
+      await vi.waitFor(() => expect(labels).toHaveLength(3));
+      expect(Object.keys(labels[2]!)).toEqual(['3', '4']);
+      // Alice still answers by the number on her card.
+      await vi.waitFor(() => expect(interactions.resolveClaim(from('alice', '1'))).toBe(true));
+      await expect(alice).resolves.toBe('yes');
+      abort.abort();
+      await bob;
+    } finally {
+      abort.abort();
+    }
+  });
+
+  it('keeps the native buttons of the card on screen answering through the reminder phase (#1250 b90 review)', async () => {
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'private' as const, id: 'alice' };
+    const cards: string[][] = [];
+    const texts: string[] = [];
+    const reply = vi.fn(async (content: unknown) => {
+      const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
+      if (payloads.length) cards.push(payloads);
+      else texts.push(JSON.stringify(content));
+      return { status: 'sent' as const };
+    });
+    const message = (content: string, segments?: Message['segments']) =>
+      new Message({ conversation, content, sender: { id: 'alice' }, ...(segments ? { segments } : {}) }, { generation: 1, reply });
+    const press = (payload: string) => message('', [{ type: 'action', data: { payload } }]);
+    const abort = new AbortController();
+    try {
+      const answer = interactions.create(message('go')).ask({
+        type: 'select', title: '确认', options: [{ label: '允许', value: 'yes' }, { label: '拒绝', value: 'no' }], signal: abort.signal,
+      });
+      await vi.waitFor(() => expect(cards).toHaveLength(1));
+      // First invalid answer: the card is sent again with new actions.
+      await vi.waitFor(() => expect(interactions.resolveClaim(message('9'))).toBe(true));
+      await vi.waitFor(() => expect(cards).toHaveLength(2));
+      expect(cards[1]).not.toEqual(cards[0]);
+      // Second invalid answer: a reminder only; the second card stays on screen.
+      const before = texts.length;
+      await vi.waitFor(() => expect(interactions.resolveClaim(message('9'))).toBe(true));
+      await vi.waitFor(() => expect(texts.length).toBeGreaterThan(before));
+      expect(cards).toHaveLength(2);
+      // The first card was replaced: its button no longer answers.
+      expect(interactions.resolveClaim(press(cards[0]![0]!))).toBe(false);
+      // The button of the card on screen still answers (it used to be told the question expired).
+      await vi.waitFor(() => expect(interactions.resolveClaim(press(cards[1]![1]!))).toBe(true));
+      await expect(answer).resolves.toBe('no');
+    } finally {
+      abort.abort();
+    }
+  });
+
+  describe('settles the card when the question ends, also when it went out on another conversation key (#1250 b90 review)', () => {
+    const source = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
+    // The renderer delivered the card on a different conversation key (e.g. a thread of the room).
+    const outbound = { ...source, id: 'room-thread' };
+    const select = (signal: AbortSignal, extra: Record<string, unknown> = {}) => ({
+      type: 'select' as const, title: '确认', options: [{ label: '允许', value: 'yes' }, { label: '拒绝', value: 'no' }], signal, ...extra,
+    });
+    function fixture() {
+      const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+      const interactions = new RuntimeInteractionCoordinator(router);
+      const labels: Record<string, string>[] = [];
+      const reply = vi.fn(async (content: unknown) => {
+        const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
+        if (payloads.length) labels.push(router.rememberFallback(outbound, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload]))));
+        return { status: 'sent' as const };
+      });
+      const from = (sender: string, content: string) => new Message({ conversation: source, content, sender: { id: sender } }, { generation: 1, reply });
+      // Nothing waits there any more: the next keyboard starts at 1 again.
+      const restartsAtOne = () => expect(router.rememberFallback(outbound, 1, { '1': 'probe:a' })).toEqual({ '1': 'probe:a' });
+      return { interactions, labels, from, restartsAtOne };
+    }
+
+    it('on timeout', async () => {
+      const { interactions, labels, from, restartsAtOne } = fixture();
+      const abort = new AbortController();
+      try {
+        const outcome = interactions.create(from('alice', 'go')).ask(select(abort.signal, { timeout: 50 })).catch(error => error);
+        await vi.waitFor(() => expect(labels).toHaveLength(1));
+        expect((await outcome)?.constructor?.name).toBe('UserInteractionTimeoutError');
+        restartsAtOne();
+      } finally {
+        abort.abort();
+      }
+    });
+
+    it('on cancel', async () => {
+      const { interactions, labels, from, restartsAtOne } = fixture();
+      const abort = new AbortController();
+      try {
+        const outcome = interactions.create(from('alice', 'go')).ask(select(abort.signal)).catch(error => error);
+        await vi.waitFor(() => expect(labels).toHaveLength(1));
+        await vi.waitFor(() => expect(interactions.resolveClaim(from('alice', '取消'))).toBe(true));
+        expect((await outcome)?.constructor?.name).toBe('UserInteractionCancelledError');
+        restartsAtOne();
+      } finally {
+        abort.abort();
+      }
+    });
+
+    it('when a new question replaces it', async () => {
+      const { interactions, labels, from, restartsAtOne } = fixture();
+      const abort = new AbortController();
+      try {
+        const first = interactions.create(from('alice', 'go')).ask(select(abort.signal)).catch(error => error);
+        await vi.waitFor(() => expect(labels).toHaveLength(1));
+        const second = interactions.create(from('alice', 'again')).ask(select(abort.signal));
+        expect((await first)?.constructor?.name).toBe('UserInteractionSupersededError');
+        await vi.waitFor(() => expect(labels).toHaveLength(2));
+        await vi.waitFor(() => expect(interactions.resolveClaim(from('alice', '允许'))).toBe(true));
+        await expect(second).resolves.toBe('yes');
+        // Both the replaced card and the answered one are settled.
+        restartsAtOne();
+      } finally {
+        abort.abort();
+      }
+    });
+  });
+
   async function createInteractionFixture(options: { preferences?: UserLocalePreferences; confirmation?: boolean; detached?: boolean } = {}) {
     const sent: unknown[] = [];
     const events: string[] = [];
@@ -230,11 +420,13 @@ describe('UserInteraction via ImRuntime', () => {
       expect(JSON.stringify(sent[0])).toContain('Confirm');
       expect(commandExecuted).toHaveBeenLastCalledWith('en', '/ask', '/ask');
       locale = 'zh-CN';
-      await receive(im, incomingMessage('确认'));
+      await receive(im, incomingMessage('也许'));
       await vi.waitFor(() => expect(sent.length).toBeGreaterThan(1));
       expect(getResult()).toBeUndefined();
+      // The prompt keeps its language (the hint stays English) …
       expect(JSON.stringify(sent.at(-1))).toContain('Choose confirm or cancel');
-      await receive(im, incomingMessage('confirm'));
+      // … while its answers are not tied to it (#1250 第 74 批): a Chinese 确认 confirms an English prompt.
+      await receive(im, incomingMessage('确认'));
       await first;
       expect(getResult()).toBe(true);
       const beforeSecond = sent.length;
@@ -321,6 +513,36 @@ describe('UserInteraction via ImRuntime', () => {
     await expect(f.getQuestion()).resolves.toBe('retained answer');
     expect(f.getResult()).toBe('retained answer');
     await vi.waitFor(() => expect(disposed).toBe(true));
+    await f.store.close();
+  });
+
+  // cubic #1447: the Console listing reads under the current snapshot, like the inbound runtime does.
+  it('does not list a detached question once its plugin node was replaced by a reload', async () => {
+    const f = await createInteractionFixture({ detached: true });
+    f.store.commit(0, { snapshot: f.store.current, dispose() {} });
+    await receive(f.im, incomingMessage('/ask'));
+    const conversation = incomingMessage('').conversation;
+    await vi.waitFor(() => expect(f.im.listPendingInteractions(conversation, 1)).toHaveLength(1));
+    const current = f.store.current;
+    const tree = new Map([...current.tree].map(([id, node]) => [id, { ...node }]));
+    f.store.commit(1, { snapshot: { ...current, tree }, dispose() {} });
+    expect(f.im.listPendingInteractions(conversation, 2)).toEqual([]);
+    expect(f.im.readPendingInteraction(conversation, 'user-1', 2)).toBeUndefined();
+    await expect(receive(f.im, incomingMessage('stale answer'))).resolves.toMatchObject({ matched: false });
+    await f.store.close();
+  });
+
+  // cubic #1451: an attached Root that refuses a lease accepts no answer, so nothing is listed as answerable.
+  it('lists no prompt while the attached Root refuses a lease', async () => {
+    const f = await createInteractionFixture({ detached: true });
+    await receive(f.im, incomingMessage('/ask'));
+    const conversation = incomingMessage('').conversation;
+    await vi.waitFor(() => expect(f.im.listPendingInteractions(conversation, 0)).toHaveLength(1));
+    const refused = vi.spyOn(f.store, 'acquire').mockImplementation(() => { throw new Error('Root is closed'); });
+    expect(f.im.listPendingInteractions(conversation, 0)).toEqual([]);
+    expect(f.im.readPendingInteraction(conversation, 'user-1', 0)).toBeUndefined();
+    refused.mockRestore();
+    expect(f.im.listPendingInteractions(conversation, 0)).toHaveLength(1);
     await f.store.close();
   });
 

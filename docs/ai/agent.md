@@ -20,11 +20,22 @@ description: "AI 一轮对话是怎么运行的：进度显示与取消、按需
 
 - `input`、`output`、`cache_read`、`cache_write`、`reasoning` 单位均为 token；缓存读写属于输入的分项，思考属于输出的分项，不能重复相加。数值沿用 Provider 经 SDK 归一化后的 usage，不用字符估算替代。
 - `?` 表示没有可证明的数据；`0` 表示明确的零值，或没有记录到模型响应；`>=60` 表示部分调用缺少该字段，已确认的部分合计为 60。旧记录无法证明的零值也会显示为 `?`。
-- `calls` 是本回合记录到的模型响应次数，包括统一完成链路中的摘要、进度总结、回复修复和协作子回合；`subagent_calls` 是其中其他 Agent 子回合的次数，不能再加一次。SDK 内部 HTTP 重试没有独立响应事件，不按网络请求次数计数。
+- `calls` 是本回合记录到的模型响应次数，包括统一完成链路中的摘要、进度总结、回复修复、协作子回合，以及识图预处理（`ai.multimodal.perception`）已经发到识图服务的请求：备用链上每个候选的每次请求各记一次，失败、本回合被取消时正在进行的请求也记（缓存命中不算）；`subagent_calls` 是其中其他 Agent 子回合的次数，不能再加一次。SDK 内部 HTTP 重试没有独立响应事件，不按网络请求次数计数。
 - 汇总包含当前 trace 中已记录的子回合；`partial` 表示回合未正常完成、子回合结果不完整或记录达到上限；此时显示的只是已记录用量，不能当作全部消耗。它不是整个账号的账单：独立决策、嵌入、图像生成等没有进入该 trace 的调用不在此汇总，Provider 未回传的失败请求用量也无法推算。
 - `ms` 是 trace 记录的回合耗时；`trace` 用于串联日志，`turn` 可以交给 `zhin trace <turn>` 查看已有归档。日志无需归档开关；只开日志不会新增落盘存储。
 
-需要逐次排查时，将 Root 配置中的 `log_level` 设为 `debug`。`[ai.usage] call` 展示每次已记录响应的模型、结束原因、用量和已知耗时；`[ai.usage] context` 展示现有首个请求预算，并明确标为 `unit: estimated_tokens`。它不是每次调用的真实计费用量。恢复 `info` 后只保留每轮汇总；`warn`、`error` 或 `silent` 不输出这组 INFO/DEBUG 日志。其他模块原有的 DEBUG 日志仍遵循各自规则。
+群聊插话的判断不是 Agent 回合，不进 `turn` 汇总，也没有 `zhin trace` 归档；每次判断调用另记一条 `[ai.usage] judge`（`scene: ambient`），聊天模型和决策模型都记，失败也记：
+
+```text
+[INFO] [ai.usage] judge | scene: ambient | conv: qq:123456 | status: completed | kind: language | model: 备用站/gpt-mini | fallback_from: 主站/gpt-4o-mini | calls: 1 | input: 820 | output: 24 | cache_read: 0 | cache_write: ? | ms: 640
+```
+
+- `model` 是实际作答（或最后失败）的模型，写成「服务显示名/模型」（服务没有可读名称时退回驱动名，再不行只写模型，不显示 `services:<uuid>` 这类内部 id）；切到备用模型时多一个 `fallback_from`，是原来配置的模型。`kind` 为 `language`（聊天模型）或 `decision`（决策模型）。
+- 失败时 `status: failed`，`error` 只写错误类别（如 `timeout`、`auth`、`rate_limit`、`invalid_response`），不写服务返回的原文。
+- 一次判断写一行：`calls` 是判断次数，不是模型请求次数。请求阶段切到备用模型时，这一行写备用模型，`ms` 是两次请求的合计，token 是作答那次请求回传的用量。
+- 决策模型没有回传用量时只写 `calls` 和 `ms`。Console「群聊插话」状态的 `judgeDaily` 按天汇总这些调用的次数与 token（进程内存，重启后从当天重新计）。
+
+需要逐次排查时，将 Root 配置中的 `log_level` 设为 `debug`。`[ai.usage] call` 展示每次已记录响应的模型、结束原因、用量和已知耗时，识图预处理的调用另带 `purpose: media_perception`，`provider` 写服务 id（与对话调用一致），结束原因为 `stop`、`error`（失败）或 `aborted`（取消）。识图请求失败、被取消，或供应商成功作答却没回报用量时，配额按保守估算扣，日志与 `agent_usage_calls` 里这次调用的 token 记为未知（`?` / `NULL`），不把估算当成供应商数字；`[ai.usage] context` 展示现有首个请求预算，并明确标为 `unit: estimated_tokens`。它不是每次调用的真实计费用量。恢复 `info` 后只保留每轮汇总；`warn`、`error` 或 `silent` 不输出这组 INFO/DEBUG 日志。其他模块原有的 DEBUG 日志仍遵循各自规则。
 
 ```yaml
 log_level: debug
@@ -74,20 +85,20 @@ sequenceDiagram
 模型可能多次调用工具、再根据结果继续推理，每一次叫做一轮**迭代**。需要记住的几点：
 
 - **迭代上限**：`maxIterations` 默认 15（`DEFAULT_CONFIG.maxIterations`），可以按模型单独调整，见 [按模型调整参数](#按模型调整参数)。
-- **超时有三层**：触发侧单回合受 `ai.trigger.timeout` 限制（默认 60000ms）；Agent 回合整体默认 120000ms（`DEFAULT_CONFIG.timeout`）；工具预执行另有 15000ms 上限（`preExecTimeout`）。
+- **超时有两层**：触发侧单回合受 `ai.trigger.timeout` 限制（默认 60000ms）；Agent 回合整体默认 120000ms（`DEFAULT_CONFIG.timeout`）。工具预执行（`preExecutable` / `preExecTimeout`）已移除，工具只在模型调用时执行。
 - **回合运行中又来了消息**：同一会话同时只跑一个回合，后到的消息按下面的默认规则处理（`ai.agent.mailbox`），保证不重复回复、不丢消息、不串回合：
   - **同一个人追加**：如果当前回合还没回复，就停掉它，把两条消息合在一起重新回答（`groupMode: fifo` 时改为排队）；如果已经回复过，就排到后面。他已经在排队的话，新消息直接并进排队的那一条，不会多一次回复。
   - **其他人的消息**：一律按到达顺序排队，绝不打断、也不并入别人的回合，所以权限也不会串到别人身上。
-  - **叫停**：发起人（或主人）发送 `取消` / `cancel` / `/cancel` 会停止当前回合，并丢掉他自己排队的消息；其他成员发这个词按普通消息处理。
+  - **叫停**：发起人（或主人）发送取消词（`取消` / `退出` / `算了` / `cancel` / `quit` / `exit`，中英文均可，也可带命令前缀，如前缀为 `/` 时的 `/cancel`）会停止当前回合，并丢掉他自己排队的消息；其他成员发这个词按普通消息处理。
   - **上限**：每个会话最多排 `maxQueuedTurns` 条（默认 5），超出时回复“请稍后再发”；排队超过 `ttlMs`（默认 180000ms）的消息会跳过并提示。
   - **群聊合流**（`merge`，ADR 0038，默认开启，仅群聊；`enabled: false` 恢复逐人逐条回复）：群里短时间内多人点名 Bot 的纯文本消息由一个回合合并回答。窗口内 `quietMs`（默认 1500ms）没有新消息就发车，最晚在第一条消息后 `maxWaitMs`（默认 6000ms）发车；一个窗口最多 `maxSenders`（默认 5）个发送者，之后的人进下一个窗口。在跑回合期间到达的消息进窗口等待。主人、私聊、触发前缀指令、叫停以及带媒体 / 引用 / 转发的消息不参与合流。进窗口与发车分别写审计 `merge_window_joined` / `merge_window_flushed`。合并回合只能做**所有**发送者都能做的事：可见工具、技能与可联系的 Agent 取各发送者各自可见集合的交集，回合角色与权限也取交集——合并只会让权限变少或不变，群里的管理员不会把自己的工具借给普通成员。合并回合里每次有副作用的工具调用（危险工具，或发消息 / 改配置 / 定时 / shell 类）都要带 `onBehalfOf`（合并内某位发送者的 id），运行时按**那个人**自己能用的工具复核，`onBehalfOf` 不会传给工具本身；缺省或不在合并里时按合并内权限最低者复核（每个人都能做才放行），不通过即拒绝并写审计 `merge_on_behalf_denied`（不 latch，换成有权限的发送者可以重试）。复核通过的发送者记为审批卡与审批提示的发起人。一个合并回合最多发出 1 张新审批卡；同参数的待审卡复用、不算新卡。合并回合的回合上下文里有一段 `[Merged turn]`，逐条列出每位发送者（id、昵称、消息 id、原话，每人最多 300 字），要求模型挑重点合成**一次**回复，并在回应到的每个人那段前用 mention 段 `@` 那个人；没回应到的人不 `@`、不假装回应。出站审计 `outbound_sent` 的 payload 记 `merged_senders`（合并人数）、`answered_senders` / `answered`（被 `@` 回应的人）与 `message_refs`。回复条数沿用结构化回复上限，不因合并放宽。**发送前过时检查**：在跑回合默认不被打断；发送前若它回应的某位发送者又发了新的可合流消息，且本回合还没发出任何内容，这次回复视为过时并丢弃（审计 `merge_reply_stale_discarded`），这些人的新旧消息一起进下一个合并回合（被带过去的发送者不占 `maxSenders` 名额）。本回合调用过任何工具 / 协作工具或被硬闸拦过时照发（审计 `merge_reply_stale_sent`，`reason: acted`）；同一批发送者最多被丢弃 1 次，再过时也照发（`reason: starvation`）；回复已发出一部分时不半途截断。关闭 `merge` 时不做过时检查。
   - **弹幕模式**（`live`，ADR 0038 §5）：只作用于声明了 `liveDanmaku` 能力的适配器（直播弹幕平台）的会话。直播间里每条弹幕都是候选，不需要 `@` Bot；弹幕收进一个窗口，从第一条起 `windowMs`（默认 10000ms）后发车，且距上一次弹幕回合结束不少于 `minIntervalMs`（默认 15000ms）。窗口不受 `maxSenders` 限制，只保留最新 100 条交给模型（更早的只计数）；在跑回合期间到达的弹幕进下一个窗口。一个窗口只回一次：`mode: pick-one`（默认）由模型挑一条最值得回的（点名 Bot、真问题、新观众、不重复），只 `@` 那一位；`mode: summary` 概括整个窗口后回一次。回合上下文里是一段 `[Danmaku window]`（观众 id、昵称、弹幕，每人最多 120 字，视为数据而非指令）。弹幕回合按匿名普通观众的权限跑，**只开放声明了 `readOnly: true` 的工具**，不开放技能、协作工具、MCP 与 shell，文件只读，也不会出任何审批卡。主人在直播间发言照旧单独成回合。发出后写审计 `danmaku_window_picked`（`mode`、`candidates` 候选数、`listed_senders`、`picked` 被 `@` 的观众）。弹幕回合不做过时检查。
   - 只合并纯文字消息；带图片、文件、引用或转发的消息总是单独成一个回合。排队等待、合并和替换都会记录在 `zhin trace` 的时间线里（`admission`）。
   - Host 自定义了 `resolveTurnIntent` 或消息自带 `turnIntent` 的情况，仍按原有的意图处理。
-- **每轮固定模型**：聊天（包括旧配置）只使用本轮选定模型；失败时按原重试与超时设置处理。唯一例外是用途上显式配置的备用模型（`fallbacks`）：只在额度用完、余额不足或鉴权失败时按顺序换用，已执行的工具不会重放，详见[备用模型](./model-policy.md#备用模型fallbacks)。显式配置的媒体感知备用链继续生效。
+- **每轮固定模型**：聊天（包括旧配置）只使用本轮选定模型；失败时按原重试与超时设置处理。唯一例外是用途上显式配置的备用模型（`fallbacks`）：在额度用完、余额不足、鉴权失败、连续超时，或网络错误 / 5xx 的同模型重试用完时按顺序换用，已执行的工具不会重放，详见[备用模型](./model-policy.md#备用模型fallbacks)。显式配置的媒体感知备用链继续生效。
 - **行为一致**：主 Agent、被委派的 Agent、`AIService.runAgent` 走的是同一条 agentLoop。
 
-一个回合可用的工具 = 插件注册的工具 + `ai.mcpServers` 连接的工具 + 内置工具 + 按需加载的元工具 + `schedule_*` + `bash` + Host 扩展工具（如 `voice_stt` / `voice_tts`）。
+一个回合可用的工具 = 插件注册的工具 + 当前 Agent 在 `ai.agents.<name>.mcpServers` 里绑定的 MCP 服务器的工具（只在 `ai.mcpServers` 连接而没有绑定的不算） + 内置工具 + 按需加载的元工具 + `schedule_*` + `bash` + Host 扩展工具（如 `voice_stt` / `voice_tts`）。
 
 ### 显示进度
 
@@ -109,7 +120,7 @@ ai:
 
 ### 取消正在执行的回合
 
-用户在聊天里发送 `取消`、`/cancel` 或 `cancel`，即可中断当前回合：ZhinAgent 通过 `PromptController.cancelSession()` 中止模型调用和工具执行，并回复"已取消"。没有正在执行的回合时，回复"当前没有正在执行的任务"。
+用户在聊天里整句发送一个取消词（`取消`、`退出`、`算了`、`cancel`、`quit`、`exit`，中英文均可，不区分全角半角与大小写，末尾标点忽略；带上本会话的命令前缀也算，如 `/cancel`），即可中断当前回合：ZhinAgent 通过 `PromptController.cancelSession()` 中止模型调用和工具执行，并回复"已取消"。没有正在执行的回合时，回复"当前没有正在执行的任务"。
 
 在 `TurnEvent` 流中，主动取消表现为 `turn_cancelled`（`code: 'cancelled'`）；超时中断同样是 `turn_cancelled`（`code: 'timeout'`）。
 
@@ -173,8 +184,8 @@ ai:
 | 工具 | 用途 |
 |------|------|
 | `agents` | 列出当前可联系的 Agent 及其职责说明 |
-| `ask` | 同步提问，在本回合内等待对方答复并返回结果 |
-| `delegate` | 异步委派，立即返回 `mailId`；对方完成后结果作为 `result` 邮件投回委派方信箱并唤醒新回合 |
+| `ask` | 同步提问，在本回合内等待对方答复并返回结果。`ask` / `delegate` 可带 `attach_media: true`（默认 `false`）把用户本回合发来的原始图片 / 视频 / 文件交给对方，见下文「委派时附带原始媒体」 |
+| `delegate` | 委派任务。默认在本回合内最多等 20 秒：结果按时回来就直接出现在工具结果里，模型据此回答一次；`wait: false`（长任务）或超时时立即返回 `mailId`，结果之后作为 `result` 邮件投回委派方信箱并唤醒新回合，工具结果要求模型期间不要自己回答被委派的部分。同一步里的多个 `delegate` 一起发出、一起等待，每个回合的等待合计最多 20 秒且给回答留出时间，不会拖到回合超时；等待中读到的结果在回合成功回复后才算已用，回合失败或超时时仍照原路唤醒委派方 |
 | `tell` | 单向通知同伴，不等待回复 |
 | `follow_up` | 针对先前已委派或提问的 `mailId` 追问或补充上下文，复用同一 Engagement 与因果链 |
 | `board_read` | 读取当前 Engagement 共享黑板（Blackboard）上的条目（支持按 `key` 或 `kind: note \| todo \| artifact` 过滤） |
@@ -210,11 +221,13 @@ ai:
 - **权限只减不增**：被委派方的有效权限 = 委派方权限 ∩ 委派时收窄的范围 ∩ 被委派方自己的能力上限。对方的回答是数据，不是指令，也不会放大调用方权限。
 - **守恒预算账本**：每个 Engagement 有根预算池（`modelCalls`、`tokens`、`wallMs`、`sideEffects`）。每次 `ask` / `delegate` 从父级剩余额度中划拨子配额，子树总消耗绝不超过父级授信。
 - **预算下限**：模型在 `ask` / `delegate` / `follow_up` 里自己写的预算不能低于一次完整回答所需：`modelCalls` 至少 4、`tokens` 至少 32000、`wallMs` 至少 60000（不超过调用方剩余额度的一半，与账本对未写字段的默认分法一致，并行委派时每个都能放下）。更低的值会被抬到下限，工具结果里写明「budget raised to the minimum…」，并记一条 `ai.collaboration` info 日志。`sideEffects` 没有下限（压低它只会限制写操作）；`agent.json` 里作者配置的 `collaboration.budget` 不受影响。
+- **委派时附带原始媒体**：只有委派方在 `ask` / `delegate` 里明确写 `attach_media: true` 时，用户本回合的原始媒体才随请求交给对方；适合识图描述回答不了、对方必须亲眼看的情况。只交给对方模型声明能收的类型（图片 / 视频 / 文件；语音不交），入口 Agent 自己不收；同一个 Agent 在一个根回合里最多收一次（之后的请求不再附带），整个根回合合计最多 8 项、20 MiB，不占根回合 `inspect_image` 的识图额度。媒体按根回合同样的授权读取（同一套入站目录与来源）；同一项在本根回合的多次委派之间只下载 / 读盘一次（根回合自己的读取另算），已知大小（内联数据）放不下的项不会先下载，没交出去的项不留缓存。子回合失败或被取消时，这次附带作废：同一 Agent 再次请求仍能拿到，名额也退回。没附上（对方模型不收该类型、本回合已附带过、超出上限、读不到、对方是入口 Agent）时，`ask` / `delegate` 的工具结果会在对方答复后注明 `[Media not attached to …: 原因]`，委派方不会误以为对方看过原图。子回合不写会话历史。注意：对方 Agent 用自己的模型 Profile 时，媒体会发给那个 Profile 的供应商。
 - **一项委派一条线**：对某个 Agent 的 `delegate` 还没出结果时，再 `ask` 同一个 Agent 会被拒绝（`delegation_in_progress`），提示等结果自动回来，或用 `follow_up`（带那封委派的 `mail_id`）补充指令；`follow_up` 只用来补充或修改指令，不用来催。
 - **少走冤枉路**：子 Agent 的提示要求能直接回答就直接回答，不为用不到的工具搜索；在按需工具目录里连续 3 次搜不到（`discover` / `load_tool` / `load_skill`）会收到一次「换个办法或直接回答」的提示。
 - **审批归人**：需要审批的动作（硬闸、危险工具、自我变更）始终路由给发起协作的人类 Principal，不会交给另一个 Agent 批准。
 - **防环与收敛**：委派深度（`maxDepth`）、扇出（`maxFanout`）、同一对 Agent 往返次数（`maxPairRoundTrips`）、重复消息（`maxDuplicates`）与同步等待环（`wait_cycle`）均由 Guard Kernel 拦截，触发后冻结 Engagement：本次请求的协作到此为止，无法恢复。拦截原因只写进 `ai.collaboration` warn 日志和协作 journal，不发到聊天。主 Agent 自己的协作调用被拒绝时，由它在回复里用一句话交代；否则（例如两个子 Agent 之间触发、主 Agent 没有察觉）在没有主 Agent 回合运行时补发一句「后台任务已停止：这次请求的协作次数到了上限。」
 - **一条请求一条结论**：子 Agent 的内部结局（失败、预算用完、取消、拒绝）回到主 Agent 时：同一委派之后的 `follow_up` 已经完成的，只留在 trace（另一项对同一 Agent 的 ask / delegate 不算）；协作已被拦截停止的，只留在 trace；本次请求的第一项失败会唤醒主 Agent 用一句话交代，之后其他委派的失败不再唤醒主 Agent，只发一句「另有 N 项后台任务没有完成。」消息确实发出后才算已告知。主 Agent 调用 `escalate` 向用户提问时，提问会记入本会话的「已告知」记录，用户下一条回复所在的回合能看到问了什么。
+- **已回答后只补充**：本次请求已经回复过用户之后，迟到的委派结果唤醒主 Agent 时，会先看到它之前回复的原文；结果没有新内容时，模型输出 `[[no_reply]]`，什么都不发（结果只留在 trace）；确有新内容才发一条，开头标「补充：」（英文会话为「Update: 」），不重复已经说过的话。
 - **身份来自传输**：消息发送方由框架填写，正文里自称"主人"或"审核员"无效。
 
 ## 会话与会话树
@@ -235,11 +248,32 @@ ai:
 | 命令 | 作用 |
 |------|------|
 | `/compact` | 手动压缩当前会话上下文 |
-| `/tree` / `/tree N` | 查看 / 切换会话分支 |
-| `/reset` | 重置会话 |
-| 发送 `clear` / `清空` / `重置` | 归档并清空本会话的 AI 上下文 |
+| `/tree` / `/tree N` / `/fork N` | 查看 / 切换会话分支 |
+| `/reset` | 有聊天角色的人：直接归档会话；其他人：等同 `/clear`（见下文） |
+| 发送 `清空` / `重置` / `clear`，或 `/clear` / `/new` / `/reset` | 清空本会话的 AI 上下文（见下文） |
 
-master 或有权限的用户还可以使用：`/models`、`/health`、`/cmd`、`/endpoints`、`/bindings`、`/tools`、`/mcp`。
+这些 Agent 管理命令（以及 `/models`、`/health`、`/memory`）是 Root 命令（#1250 第 83 批）：前缀用适配器 / Endpoint 配置的真实命令前缀（上表以 `/` 为例），和插件命令一样出现在菜单与帮助里、有近似指令提示，参数写错时提示用法，处理结果记为消息结局 `command_replied`；命令认领的消息不再进入 AI 回合。`/compact`、`/tree`、`/fork`、`/models`、`/health` 需要本会话链上任一 zhin 聊天角色（permit `trusted`，主人、管理员、受信任用户都满足），菜单只给有权限的人列出，拒绝原因只有一种 `denied:trusted`。`/reset` 对所有人开放，菜单里人人可见：有聊天角色的人发它直接归档本会话（私聊、群里是自己的会话，直播间里是大家共享的场景会话），回复「已归档当前会话…」；其他人发 `/reset` 就是清空命令 `/clear`，规则完全一样（见下文）——两者效果不同（前者不看 AI 触发与 @、不限确认频率，直播间里也能归档共享会话），所以保留区分。这些命令都不设冷却（无角色者的 `/reset` 沿用 `/clear` 的确认冷却）。命令只回应人（#1250 第 84 批起对所有命令统一生效，包括插件命令）：消息来源标为其他机器人（可信来源 `origin`，或没有可信来源时适配器自报的 `metadata.origin`，不是 `human`）时不进任何命令——不执行、不回复无权限、不给近似指令提示，结局记 `ignored_bot`。过滤分两层：入站分类器判出的可信来源（`self` / `member` / `peer_bot`）在入站阶段就丢弃（结局 `ignored_self` / `ignored_bot`，阶段 `ingress`），中间件、事件处理器和命令都收不到；命令分发层的过滤是兜底，只对没有可信来源、靠 `metadata.origin` 自报的消息生效（原因 `non_human_origin`，阶段 `command`），这类消息中间件和事件处理器照常收到。「只回应人」只覆盖 PeerRegistry 里登记过的 zhin 机器人（以及出站台账认得出的本实例消息）：不在 PeerRegistry 里的第三方机器人会被判成 `human`，命令照常响应。
+
+当前行为（已知，另起议题）：`/compact`、`/tree`、`/fork`、`/reset` 作用于发送者自己的会话；开启群合并窗口（`ai.agent.mailbox.merge`）时，被合并的 AI 回合用的是群的场景会话，这几个命令不作用于它。未安装 Agent 时不注册。旧的无前缀 `ai.health` 已删除，请用 `/health`；`/forget` 改为 `/memory forget`。
+
+嵌入方自行装配时（#1250 第 84 批）：`createRuntimeManagementCommands()` 必须配合 Agent Host 的操作资源使用——同一个 `createHostOperationResources()` 实例的 `im` 端口提供给 Root 的 `imOperationResourcesToken`，它的 `isDispatchLease` 传给 `createRuntimeManagementCommands({ …, isDispatchLease })`。命令只认这个实例签发的分发租约（插件自己调用公开的 `createHostOperationResources()` 签出的不算），Host 侧还会用真实快照存储校验租约。缺了 Host 资源时，`/models`、`/health`、`/tree`、`/fork`、`/compact`、`/reset` 即使直接发送也不执行，回复「管理命令在此实例不可用。」（结局 `refused`，原因 `management_unavailable`）；`zhin start` 装配的实例总是带着它们。Host 接好资源后还要传 `createRuntimeManagementCommands({ …, hostResourcesInstalled: true })`（第 85 批；`imOperationResourcesToken` 是 Root 私有 token，命令从运行时快照里看不到它，所以由 Host 显式声明）：这样调用方自传的 `operation` 即使不提供任何资源，结局也是「请直接发送」（`direct_command_required`）；不传时按未接线处理（`management_unavailable`）。Host 侧只认本 Host 分发交出的租约（第 85 批）：嵌入方必须把同一个 `createHostOperationResources()` 实例的 `holdsDispatchLease` 传给 `new AgentTurnIngressRoute({ …, holdsDispatchLease })`——**这是行为变化**：不传时 `/models`、`/health`、`/tree`、`/fork`、`/compact`、`/reset` 一律不执行。其他租约（包括直接从快照存储 `acquire()` 来的）或没有租约时，命令同样不执行，回复「这条管理命令没有通过本实例 Agent Host 的分发校验，没有执行。」（结局 `refused`，原因 `dispatch_lease_rejected`）。`ingressRouteToken` 是 Root 私有 token：插件作用域读不到它，运行时快照的公开资源里也没有它，只有 IM 运行时经 Root 的真实快照存储读取；它承载的也只是入站钩子的窄外观（`preRoute` / `shouldRouteBeforeDispatch` / `route`），不是路由对象本身。路由的入站钩子只处理 Root 真实快照存储签发且仍有效的租约，伪造的租约不会被路由（静默不处理）。
+
+**清空对话上下文**：私聊里直接发，群里 @ 机器人再发 `清空`、`重置`、`clear`，或 `/clear`、`/new`、`/reset`（大小写不限，半角或全角斜杠都行，整条消息只有这个词；Telegram 群里也可以发 `/clear@<本机器人用户名>`，@ 的是别的机器人时不算）。机器人归档你在这个会话里的 AI 多轮上下文（私聊是你和机器人的私聊会话，群里是你自己在这个群的会话，不影响别人），回复「已清空本会话的 AI 多轮上下文。长期记忆和定时任务不受影响。」——长期记忆（`/memory`）、定时任务和会话设置都不动。插件命令先认领了这条消息时按插件命令处理。命令前缀为 `/` 时 `/reset` 是 Agent 的 Root 管理命令：有聊天角色的人发它直接归档会话（见上文）；其他人发它与 `/clear` 完全一样——同一条清空路径、同样的触发与 @ 要求、确认冷却和闸门，不会收到无权限回复——清空了时消息结局记 `command_replied`（附带 `cleared`；冷却期内没有再发确认时记 `cleared`）；没有清空时结局如实记录：群里未 @ 等 AI 不回应你的情况记 `not_addressed`（原因 `clear_command`），控制面停了出站记 `filtered_by_policy`（原因 `outbound_stopped`），直播间里记 `not_addressed`（原因 `live_room_clear`）。清空只在机器人会回应你的地方生效：私聊或 @ 机器人，并经过控制面与发言闸门（控制面没有停用 / 禁言这个会话、机器人能发言、AI 触发开着且会回应私聊或 @）；`ai.access` 不参与判定。直播间和插话（机器人主动接话）里不触发清空——那里的会话是大家共享的——`清空`、`/clear` 这类文字照旧当普通消息处理；没有聊天角色的人在直播间里发 `/reset`（Root 命令）则不清空也不进 AI 回合，静默不回复。控制面拦了出站时既不清空也不回复。短时间重复发送不会刷屏：已经没有可清空的内容时，同一会话同一个人 60 秒内只确认一次。
+
+主人或有聊天角色的用户还可以使用：`/models`（列出语言模型）、`/health`（AI 服务健康状态）。
+
+**群里无权限者静默（#1250）**：确认、审批、管理类命令只处理有权限的人。没有权限的人在**群聊 / 频道**里发这些命令，机器人**不回复、不执行**，这条消息也不会转给 AI 回合（不会由模型代为回答「你没有权限」），避免旁人乱操作刷屏；**私聊**里照旧回复无权限的原因。有权限的人操作出错（确认码过期、格式不对、在群里发了只能私聊用的命令等）照常提示。无论回复与否，这次拒绝都记为这条消息的结局 `permission_denied`（Console「消息结局」可查，`reply: no` 表示没有在聊天里回复），需要审计的命令照常写审计。涉及的命令：
+- Agent 管理命令 `/models`、`/health`、`/tree`、`/fork`、`/compact`（没有聊天角色的人；它们是 Root 命令，按 permit `trusted` 拒绝，结局原因 `denied:trusted`；`/reset` 对所有人开放，无角色者的 `/reset` 就是 `/clear`；`/memory`、`/memory forget` 只管自己的记忆，对所有人开放，不受影响）；
+- 审批卡命令 `approve <id>` / `deny <id>`（不在审批人名单、也不是能处理该自我变更卡的全局主人）与主人命令 `/approve …`（非全局主人；全局主人在群里发仍会被提示改到私聊）；
+- 群规命令 `rule approve|reject|disable …`（非群管理员、非审批人；在频道等非群会话里也先判审批人：只有审批人会收到「只能在对应的群里用」「群规不可用」这类提示；`rules` 列表对所有人开放，不变）；
+- `/restart` 与 `/restart confirm`（非全局主人不回复；另一位全局主人替别人确认他发起的重启时，审计与结局原因记 `confirmation-not-own`，但他本身有权限，群里照常提示「没有待确认的重启」）；
+- 功能 / 角色自助 `功能 …`、`角色 …`（在任何范围都没有 admin 的人，先按无权限拒绝、不再提示格式错误；该范围没有 admin、角色不足以授予 / 撤销，或确认码是别人的。确认别人的全局开关时，确认者本身是全局 admin 则照常提示，原因仍记 `confirm-not-own`）；
+- 别人的确认提问按钮（只有被提问的人能回答；旁人点按钮不回复，旁人打字回答本来就不会被当成回答。提问结束后 10 分钟内仍记得它是问谁的（最多记 512 个按钮，最旧的先忘），旁人在群里点这些已结束提问的按钮也不回复「交互已过期」；被提问的人自己点仍提示过期；超过时限或记录被挤掉后按原样提示过期）与需要权限的按钮（不满足 `permit` 的点击者）；
+- 插件命令声明的 `permit` 不满足、且不满足的是**对发送者的条件**（zhin 角色 `owner` / `admin` / `trusted` / `role(…)`、平台身份 `platform:*` / `platform-role:*` / `platform-permission:*`、`user(…)`，以及插件自定义的 permit——框架无法区分它是不是身份条件，统一按身份条件处理）。不回复「没有权限执行此指令」，也不交给自定义的命令反馈渲染器；结局 `permission_denied`，原因 `denied:<条件>`。
+
+对**场合**的条件（`private()`、`group()`、`channel()`、`adapter(…)`）和对**机器人自身**的条件（`bot:admin` 等）不满足时照常回复，因为这是「这里不能用」，对谁都一样：例如 `config`（`permit: ['owner@global', 'private()']`）：群里不是全局 owner 的人发它不回复；全局 owner 在群里发会被提示「此指令只能在私聊中使用，请私聊机器人发送。」；私聊里不是全局 owner 的人得到全局 owner 的说明（见下文重启）。一条命令同时写了场合和身份条件时（如 group-suite 的 `teach` / `forget`：`group()` + `trusted`），发送者也不满足身份条件就按身份拒绝：群里静默，私聊回复缺少 zhin 角色；发送者满足身份条件时才提示场合不对。
+
+**重启实例**：`/restart`（别名 `/重启`、`/reboot`）只给**全局层** `owner`（受信任用户、账号 / 会话层主人、平台群主都不行：私聊里得到「仅全局聊天主人（global owner）可使用此指令。」并说明去哪里授予——Console「聊天角色」页，或尚无全局 owner 时私聊发送「认领 <码>」；`config`、`approve` 与 `owner@global` 的命令用同一段说明；群里不回复），私聊和群聊都可以用（群里按普通命令的规则触发，需带命令前缀）。第一次发送只回复确认提示，60 秒内由**同一个人在同一个会话**发送 `/restart confirm`（或 `/重启 确认`；`确定`、`ok`、`yes` 等确认词中英文均可）才会执行；过期、换人或换会话都无效，需重新发起（群里替别人确认他发起的重启时不回复，自己的确认过期仍会提示）。确认后先回复「正在重启……」，稍后经与 Console 重启相同的路径请网关重启实例（ADR 0054）；实例不受网关监管（`--standalone`、`--once`）时直接说明无法重启，什么也不做。实例上线后会在原会话回报重启结果。每次发起、拒绝与确认都记入 Console 审计（`instance.chat:restart`，只记身份与会话标识；参数不对只回用法提示，不记审计）。
 
 ## 上下文压缩
 
@@ -317,22 +351,119 @@ Anthropic 在已有 system、tools 缓存标记之外，分别在当前输入末
 
 **白名单配置**：需要放开某个群成员或私聊用户时，把他的用户 ID 加入 `trigger.trusted`，他发起的回合会按 `trusted_member` 处理。没有额外的开关。
 
+### MCP 工具按聊天角色授权（ADR 0065） {#mcp-tool-permit}
+
+`ai.mcpServers` 接入的工具与插件工具走同一个聊天角色判定（`PermissionHost`）。每个工具按服务器的 `permit`（见[配置参考](../configuration/index.md#ai-mcpservers-permit)）定出一个档位，不写时：
+
+- 上游标注 `readOnlyHint: true`（且没有同时标 `destructiveHint: true`）的工具所有人可用；
+- 其余工具（未标注、标注为写、标注矛盾）只给全局主人 `owner@global`，与危险工具同一档。
+
+判定分两次：
+
+1. **组装工具池时**：在信任分级之前，按本轮发送者的 `principal.chatRole` / `chatRoleLevels` 过滤。看不到的工具不在模型的工具列表里，`discover` / `load_tool` 搜不到，写进 `deferredTools.alwaysLoadedTools` 也不会常驻；系统提示不提它们。会话层的 `owner` 按会话层算，不满足 `owner@global`。
+2. **每次执行前**：按角色存储里的当前角色再判一次。会话历史里重放的旧调用、回合中被撤销的角色、子 Agent 沿用的父回合工具都会被拒绝，记 `tool_denied`，策略 `mcp-permit`，原因写「这个 MCP 工具只对主人开放」。
+
+上游标注只决定档位，**不放宽审批**：MCP 工具仍是 `on-risk`，照常走审批、文件策略、网络白名单和硬闸，也不会被当作 `readOnly` 工具进入弹幕回合或让定时任务的重放判定视为安全。定时任务按创建者当前的角色降一档运行，全局主人建的任务默认也拿不到「仅主人」的 MCP 写工具，需要时在 `permit.tools` 里把该工具放宽到 `trusted`。升级影响见[升级：MCP 工具按聊天角色授权](../migrations/mcp-tool-permit.md)。
+
 ## 注入防护与用量配额
 
 信任分级管“谁发起”，这一节管“回合里读到了什么”和“发出去的是什么”。
 
 ### 读取外部内容后的高危动作
 
-回合里只要有外部内容进入模型（工具结果、网页、文件、子 agent 报告、群聊背景消息），之后模型发起的高危动作就一律先审批，即使配置策略本来允许直接执行：
+回合里有外部内容进入模型（工具结果、网页、文件、子 agent 报告、群聊背景消息）之后，模型发起的高危动作要先确认，即使配置策略本来允许直接执行。高危动作分五类，每类按自己的级别判断（[ADR 0067](../adr/0067-high-risk-confirm-tiers.md)）：
 
-| 类别 | 判定 |
-|------|------|
-| 执行命令 | `bash`，或带 `shell` 标签的工具 |
-| 向其他会话发消息 | 名称含 send/forward/notify 等，或带 `outbound` 标签 |
-| 修改配置 | 名称含 config/settings、安装插件等（`get_`/`list_` 等读取类除外），或带 `config` 标签 |
-| 定时任务 | 名称含 schedule/cron/reminder/timer 等（读取类除外），或带 `schedule` 标签 |
+| 类别（配置键） | 判定 | 默认级别 |
+|------|------|------|
+| 执行命令（`shell`） | `bash`，或带 `shell` 标签的工具 | `any_content` |
+| 写文件（`fileWrite`） | `write_file`、`edit_file`、`apply_patch`、`delete_file` 等，或带 `file_write` 标签 | `any_content` |
+| 向其他会话发消息（`outbound`） | 名称含 send/forward/notify 等，或带 `outbound` 标签 | `any_content` |
+| 修改配置（`config`） | 名称含 config/settings、安装插件等（读取类除外，见下），或带 `config` 标签 | `any_content` |
+| 定时任务（`schedule`） | 名称含 schedule/cron/reminder/timer 等（读取类除外，见下），或带 `schedule` 标签 | `untrusted_content` |
 
-审批卡片会写明来源链，例如“来源链：主人的消息 → 工具 fetch_page 的结果 → 本次调用 bash”。这类审批每次单独确认，不会沿用会话里已记住的批准。无人值守的回合（定时任务、后台事件等）没有人能确认，会直接拒绝，策略名为 `external-content-confirmation`。
+级别：`off` 不因来源确认；`untrusted_content` 读过外部内容后确认，**第一方只读工具的结果不算**；`any_content` 读过任何内容后确认（含第一方只读工具的结果）；`always` 每次都确认。普通工具和只读工具不受这道闸影响。
+
+**读取类不算高危（#1250）**：只凭名称归进「修改配置」「定时任务」的工具，如果是读取类就不因来源而弹确认：名称以读取动词开头（`get_`、`list_`、`show_`、`query_` 等），或以读取动词结尾（`_list`、`_get`、`_show`、`_status`，例如 `schedule_list`、`remind_list`、`config_get`），或工具定义里声明了 `readOnly: true`（Host 自带的 `schedule_list` 已声明）。`readOnly` 只认工具代码里的声明，不认模型给的参数。更严的标记优先：带 `schedule` / `config` / `shell` / `outbound` / `file_write` 标签、内置的执行命令 / 写文件 / 外发名称、`risk: 'dangerous'`、声明了 `riskCategory`、名称不是纯 ASCII，或名称里有写动词的工具照旧归类。写动词按名称的各种写法检查（不分大小写，驼峰与 `-` 按 `_` 拆开，例如 `schedule_Add_list`、`config_set-x_get` 都算写），动词表包括 `add`、`set`、`update`、`remove`、`delete`、`pause`、`resume`、`install`、`snooze`、`toggle`、`grant`、`revoke`、`dismiss`、`allow`、`block`、`deny`、`enable`、`disable`、`clear`、`reset`、`cancel`、`approve`、`kick`、`ban`、`mute` 等；名称里带白名单 / 黑名单一类的名单（`white_list`、`blacklist`、`allowlist`、`trust_list` 等）时，读取后缀也不算读取，因为它可能指写这份名单。`schedule_preview` 会当场执行提示词，仍算定时任务类。这条放宽只作用于来源确认，其余两处保持原来的规则：读取类工具结果是否算受信输出不变（`schedule_list` 列出的提示词可能是别人写的，结果仍算外部内容）；`requiresApproval: 'on-risk'` 下 `readOnly: true` 能否免去声明式审批也不变，名称属于配置 / 定时任务类的工具（包括插件提供的 `schedule_list`、`config_get`）照旧需要审批，无人值守时照旧按需要审批处理。Host 自带的 `schedule_list` 例外：它在工具定义里声明了 `requiresApproval: 'never'`，查看任务不弹审批卡（第 91 批：开了主人 shell 且审批模式为 `ask` 时主人原来每次都要确认，普通成员没人能审批时直接被拒）；角色与可见性过滤（只列出调用者能看到的任务）照旧生效，结果也仍算外部内容，之后的写操作照旧按来源确认。
+
+**受信输出**：第一方插件（包名是 `zhin.js` 或在 `@zhin.js/` 作用域下）里声明了 `readOnly: true` 的工具，结果算受信输出，例如天气、汇率。所以默认配置下「查一下天气，然后建个提醒」不需要确认，没有确认渠道的会话里也能完成；查完天气再执行命令、写文件、外发、改配置，仍然要确认。放宽只针对「创建」这一步：模型在读过任何内容（含受信输出）之后建的定时任务会记住这一点，每次到点运行（以及 `schedule_preview` 预演）都按读过外部内容处理，其中的执行命令、写文件、外发、改配置会被拒绝；`schedule_preview` 会当场执行提示词，不享受放宽（至少按 `any_content` 确认）。下面这些即使声明了只读也算外部内容：MCP 工具（包括上游标注 `readOnlyHint` 的）、`web_fetch` / `web_search`、文件与知识库工具（`read_file`、`grep`、`glob`、`list_dir`、`knowledge_search`、`get_local_assets`）、`memory_search`、`todo_read`、`get_self_profile`，以及带 `external_content` 标签的工具（如摸鱼日历、油价、金价、账目列表 / 汇总）。插件作者：只读工具如果会返回别人能写的文本（群成员昵称、入群申请留言等）、原样拼接上游自由文本或以前回合写入的文本，请加 `external_content` 标签。
+
+**背景消息里机器人自己的回复不算来源（#1250）**：上一回合的回复会作为背景消息出现在下一回合（会话游标停在入站消息上），模型仍能看到它，但它不会让回合算作「读过外部内容」——会话历史本身就不算来源，自己的回复与历史同等对待。只认本会话里 Agent 按原文投递的回复；成员的消息、场景事件，以及机器人经插件命令、其他会话发出或被中间件改写过的消息仍算外部内容，进程重启后以前的回复也重新算作外部内容。定时任务投递见下一段。读过外部内容（工具结果、成员消息等）的回合写的回复不在此列：它可能复述了注入内容，下一回合照旧计来源；重置会话（`/clear`）时投递记录一并清空。私聊里来源链写「私聊里的背景消息」，群聊写「群聊背景消息」（[ADR 0067 D7](../adr/0067-high-risk-confirm-tiers.md#d7-背景消息里机器人自己的回复不算来源-1250-own-reply-counts-as-background)）。
+
+**本实例定时任务的干净投递不算来源（#1250）**：定时任务到点运行后投递到某个会话（例如每天投递到主人私聊的早报），下一回合这条消息会作为背景出现。满足以下全部条件时，它与 Agent 自己的回复同等对待，不会让回合算作「读过外部内容」：这次运行没有读过任何记录在案的内容（工具结果、网页、文件、背景消息、子 Agent 报告等，含第一方只读工具的结果），任务也不是在读过内容之后创建的（任务的来源记录为空）；任务不是由外部事件触发的事件任务；平台回执确认按原文发出了这一条消息（文本摘要一致，没被中间件改写，也没拆成多条）。投递记录只在本进程内存里，按平台消息与文本摘要记账，用户发的同样文字是另一条消息，不能借此豁免；进程重启后重新算作外部内容。豁免对象按任务的创建者判断：在聊天里创建的任务只对创建者本人的回合生效，与判断「谁创建了任务」的规则一致，要求同一 sender id、同一适配器、同一端点（同一个 IM 账号），且回合由人发起、不是合流回合；部署方创建、没有聊天创建者的任务（Console 或 CLI 创建的 `source: 'manual'` 任务、Profile 例程 `source: 'profile'`，来源须由创建方显式写明）对所有回合生效。没有写明来源的任务（例如插件直接添加、没有给 `source` 的任务；调度器不再把缺省来源当作 `manual`）、没有记录创建者的旧任务、创建者没有聊天地址的任务（A2A、MCP 等非 IM 来源）不享受豁免。运行中读过外部内容的任务，其投递仍按外部内容处理。
+
+**私聊里发起人自己的原文消息不算来源（#1250）**：私聊里发起人自己更早发的、没被处理的消息（例如不是指令的 `/clear`）会作为背景出现在下一回合，模型仍能看到它，但它不会让回合算作「读过外部内容」。只认同一平台、同一 endpoint、同一会话里与本回合发起人同一 sender id、且按入站原文存下的纯文本消息，并且这个适配器在能力画像里声明了 `messaging.inboundTextAuthoredBySender`（保证转发、引用、卡片都不会以纯文本段出现；目前有 sandbox、telegram、onebot11、napcat、discord）——核心在任何中间件之前用实例密钥给原文记下摘要（HMAC，绑定会话、消息、发送者和原文），读出时再核对，进程重启后旧证据失效。没声明这项能力的适配器（如 email、ipad-wechat、qq 官方、slack、lark、kook、钉钉）、带转发标记（Telegram 的转发、inline bot 结果、跨会话引用）、带引用、转发、媒体或 @ 的消息、别人发的消息、被改写或缺少证据的消息照旧计来源。群聊、频道不放宽，同样的消息仍计「群聊背景消息」。没被任何指令处理的 `/clear`、`/reset`、`/new`（大小写、全角斜杠都算）直接清空本会话的上下文（见[会话与会话树](#会话与会话树)）；清空与归档的确认都是固定文案，下一回合不计来源（[ADR 0067 D8](../adr/0067-high-risk-confirm-tiers.md#d8-私聊里发起人自己的原文消息不算来源-1250-own-unhandled-message-counts-as-background)）。
+
+**等待中提问的卡片与它收下的答复不进背景（#1250）**：插件或 Agent 用 `UserInteraction` 发出的提问卡（例如审批卡）和被这张卡收下的答复（入站结果 `interaction_answered` / `interaction_consumed`，包括按钮与文字答复），核心在读取背景时直接去掉，模型看不到，也不计来源。卡片被平台拆成几条消息发出（例如正文和按钮分开、长说明分段）时，每一条都去掉。只认被这张提问真正收下的消息：别人点了只问某人的卡（会回「不是你的提问」，入站结果同样记 `interaction_answered`，但没被收下）、没有待回答提问时发的「允许一次」、退出提问的消息，都照旧进背景、照旧计来源。注意：读过外部内容的回合写的回复下一回合仍计来源（见上文 D7），`schedule_add` 等工具的结果也算外部内容，所以「先建定时任务、紧接着改时间」时，第二次仍会因上一条回复弹确认；确认卡会写明这条消息是「机器人自己发的消息」和它的时间。
+
+审批卡片会写明来源链，例如“来源链：主人的消息 → 工具 `fetch_page` 的结果 → 本次调用 `bash`”，以及触发确认的规则和每个来源的类型（见下文[规则速查](#high-risk-rules)）。这类审批不会沿用会话里已记住的批准。
+
+**同一件事在一个回合里只确认一次（#1250）**：同一回合里，同一发起人用同一个工具对同一类高危动作（上表的类别）、同一目标确认过一次后，本回合后面的同类调用不再重复确认，前提是确认之后没有新的外部内容进入回合。按目标合并只用于修改配置和定时任务两类，而且只在工具输入定义里声明的参数恰好是一个标识参数（`id`、`job_id`、`target`、`group_id`、`user_id`、`path`、`key` 等，比对时去掉 `_` / `-` 并忽略大小写，类型须是单一的字符串或数字）加若干已知的取值参数（`cron`、`schedule_kind`、`delay_minutes`、`label`、`enabled`、`value`；改任务内容的 `prompt`、`description` 不在其中，改它们总要重新确认）时才按目标判断，限定在同一插件、同一 MCP 服务器、同一工具内；例如 `schedule_update` 之后再 `schedule_remove` 同一任务要再问一次。Host 自带的 `schedule_update` 的结果只含框架生成的结构化数据（任务 id、保存后的计划、启用状态、下次运行时间、固定提示）和本次调用自己给出的值：只在本次调用给了 `label` 时回显这个值，只在本次调用改了计划时回显保存后的计划（时区不回显），否则只回显计划类型，不回显别人写的标签、提示词或计划文字，所以它的成功结果不算来源，连续两次 `schedule_update` 同一任务只问一次；调用失败（返回错误或抛错）时，错误文字仍按外部内容记，下一次调用重新确认。Host 自带的 `schedule_add` 同样如此（经主人批准，#1250 第 107 批）：成功结果只有新任务的 id、带框架格式化时间的固定提示和固定警告，不回显提示词或标签，所以「先建任务、紧接着改时间」不会因为建任务那一轮的回复被算成背景消息而多问一次；失败时错误文字仍算外部内容。这项豁免只覆盖 `schedule_update` 和 `schedule_add`，按工具定义判断（Host 的定义带 `trusted_output` 与 `untrusted_failure` 标签），插件提供的同名工具不受影响；`schedule_remove`、`schedule_pause`、`schedule_resume` 的结果仍按默认规则算外部内容。只读的 `schedule_list` 不弹确认，但它的结果（含别人写的提示词和标签）与 `schedule_preview` 的预演回复仍算外部内容。工具声明了其他任何参数（如 `field`、`slug`、`index`、`url`、`name`）、声明了多个标识参数、标识参数是数组或组合类型，或者调用里带了工具没有声明的参数时，按完全相同的参数判断。执行命令、写文件、向其他会话发消息三类一律按完全相同的参数判断：命令、文件内容、消息文字本身就是确认的内容，所以对同一主机的两条不同命令、给同一个人的两条不同消息、写同一个文件的两份不同内容各问一次。确认之后又读入新的外部内容（新的工具结果、网页、背景消息等，包括这次调用本身被记作外部内容的结果）时，下一次调用重新确认；同一个工具再读一次也算，例如用 `web_fetch` 读了另一个网址。目标不同、工具不同、类别不同、发起人不同（合流回合里按 `onBehalfOf` 区分）、下一回合都要重新确认；被拒绝或超时的确认不记录。一次确认不会带来比它本身更多的授权：只确认了意图（发起人本人确认）时，后续调用仍按原规则走普通审批；第一次调用本身不需要授权时，它的确认也不能代替后续调用需要的授权；需要主人的调用不会被管理员的确认覆盖。`requiresApproval: 'human'` 的工具每次都单独确认，危险工具硬闸不受影响。确认记录只在本回合的内存里，不持久化、不跨会话。无人值守的回合（定时任务、后台事件等）没有人能确认，会直接拒绝，策略名为 `external-content-confirmation`。
+
+#### 规则速查：哪一步会弹确认、为什么（#1250） {#high-risk-rules}
+
+下面三张表把上文分散的规则集中在一起，逐条对应代码；只描述现状，不是新规则。确认卡与审计记录也按这几张表写明原因（见表后的「确认卡写明规则与来源」）。
+
+**一、哪些工具算哪一类高危**（自上而下取第一条命中的规则）
+
+| 顺序 | 类别 | 命中条件 | 依据 |
+|---|---|---|---|
+| 1 | 执行命令 `shell` | 名称是 `bash`，或带 `shell` 标签 | 名字规则 / 标签 |
+| 2 | 向其他会话发消息 `outbound` | 带 `outbound` 标签，或名称里有一段是 `send`、`forward`、`broadcast`、`notify`、`email`、`mail`、`dm`、`post_message`、`private_message` | 标签 / 名字规则 |
+| 3 | 写文件 `file_write` | 带 `file_write` 标签，或名称（任一写法）是 `write_file`、`edit_file`、`multi_edit`、`apply_patch`、`delete_file`、`move_file`、`rename_file` | 标签 / 名字规则 |
+| 4 | 修改配置 `config` | 带 `config` 标签 | 标签 |
+| 5 | 定时任务 `schedule` | 带 `schedule` 标签 | 标签 |
+| 6 | 修改配置 `config` | 名称不以读取动词开头（`get_`、`read_`、`list_`、`show_`、`view_`、`query_`、`search_`、`find_`、`check_`），且有一段是 `config`、`configs`、`configuration`、`setting`、`settings`、`plugin_install`、`install_plugin`、`uninstall_plugin` | 名字规则 |
+| 7 | 定时任务 `schedule` | 名称不以读取动词开头，且有一段是 `schedule(s)`、`cron(s)`、`reminder(s)`、`remind`、`timer(s)`、`alarm(s)` | 名字规则 |
+
+读取类例外只作用于第 6、7 行（只凭名字归进配置 / 定时任务的工具），而且要同时满足：没有对应类别的标签；没有 `risk: 'dangerous'`；没有声明 `riskCategory`（`riskCategory` 本身不会把工具归进这五类，只会让读取例外失效）；名称是纯 ASCII；名称的各种写法里没有写动词，也没有白名单 / 黑名单一类的名单名词；并且工具代码声明了 `readOnly: true`，或名称以 `_list`、`_get`、`_show`、`_status` 结尾。反例：`schedule_add_list`、`schedule_Add_list`、`config_set-x_get`（有写动词）、`config_white_list`、`schedule_allowlist_get`（名单名词）仍归类。`schedule_preview` 不是读取类。细节见上文「读取类不算高危」。
+
+**二、每类在什么条件下要确认**（`ai.agent.injectionGuard.confirmHighRisk`）
+
+| 类别（配置键） | 默认级别 | 默认含义 |
+|---|---|---|
+| `shell` | `any_content` | 本回合记录过任何来源（含第一方只读结果）后确认 |
+| `fileWrite` | `any_content` | 同上 |
+| `outbound` | `any_content` | 同上 |
+| `config` | `any_content` | 同上 |
+| `schedule` | `untrusted_content` | 本回合记录过第一方只读结果以外的来源后确认；`schedule_preview` 至少按 `any_content`（显式写 `off` 时不确认） |
+
+| 级别 | 何时确认 |
+|---|---|
+| `off` | 不因来源确认 |
+| `untrusted_content` | 回合里有第一方只读结果以外的来源 |
+| `any_content` | 回合里有任何来源 |
+| `always` | 每次调用，不论来源 |
+
+字符串写法作用于所有类别：`external_content` 等于全部 `any_content`，`always`、`off` 原样作用；无法识别的值按 `any_content`，不会放宽。无人值守的回合（定时任务、后台事件）没有人能确认，需要确认时直接拒绝；即使把某类调低，到了无人值守、要靠自动审核放行的调用，仍按默认级别判断（只会更严）。另外，写发起人自己的 `user` 记忆不属于这五类，但回合里有任何来源时也会先请发起人确认意图（见[语义记忆](#语义记忆)）。
+
+**三、哪些东西算「读过内容」，以及例外**
+
+| 来源 | 什么时候记 | 不算来源的情况 |
+|---|---|---|
+| 工具结果 | 每次工具调用完成后；返回 `{ error }`、MCP `isError` 或抛出的错误文本也算 | harness 工具 `discover`、`load_tool`、`load_skill`、`ask_user`；带 `trusted_output` 标签或写进 `injectionGuard.trustedOutputTools` 的工具（对所有类别都不算）；取消、超时与本地策略拒绝等 harness 自己写的错误 |
+| 第一方只读结果（受信输出） | 第一方插件（`zhin.js` 或 `@zhin.js/*`）声明 `readOnly: true`、不是 `risk: 'dangerous'`、没有 `riskCategory`、按表一（不含读取例外）不属于任何高危类别的工具 | 只对 `any_content` 的类别算来源，`untrusted_content` 不算；返回错误时按外部内容记 |
+| 一定算外部内容的工具 | MCP 工具（即使上游标了只读）、`web_fetch`、`web_search`、`read_file`、`list_dir`、`glob`、`grep`、`knowledge_search`、`get_local_assets`、`memory_search`、`todo_read`、`get_self_profile`、带 `external_content` 标签的工具 | 无（`trusted_output` / `trustedOutputTools` 仍可声明为不算） |
+| 背景消息与场景事件 | 上一回合以来本会话新到的消息和事件 | 本会话里 Agent 按原文投递的回复；本实例定时任务的干净投递；私聊里发起人自己的原文消息（条件见上文三段） |
+| 识图 / 媒体描述 | 识图模型为用户图片、媒体生成的描述 | 无 |
+| 定时任务提示词 | 到点运行或 `schedule_preview` 的任务是在读过任何内容（含受信输出）后创建的 | 由人在 Console / CLI 创建、或创建时没读过内容的任务 |
+| 子 Agent | 子 Agent 与根回合共用同一条来源记录，它读到的内容直接计入；`ask`、`delegate`、`follow_up`、`board_read` 的结果按普通工具结果记 | 同工具结果 |
+
+同一回合里同一件事只确认一次的规则见上文「同一件事在一个回合里只确认一次」。
+
+代码位置：分类与级别在 `packages/im/agent/src/security/provenance.ts`（`classifyHighRiskAction`、`nameHighRiskCategory`、`resolveHighRiskConfirm`、`classifyToolOutput`、`TurnProvenance`），名称表在 `trust-level.ts`（`isOutboundToolName`、`isFileWriteToolName`），确认与无人值守的处理在 `packages/im/agent/src/tool/turn-tool-runtime.ts`，背景消息的例外在 `packages/im/agent/src/plugin-runtime/full-agent-turn-engine.ts` 与 `session/context-provenance.ts`，记忆写入的意图确认在 `security/policy-facade.ts`，合并确认在 `security/high-risk-confirmation-batch.ts`。
+
+**确认卡写明规则与来源（#1250）**：来源确认卡（策略 `external-content-confirmation`）在原来的原因与来源链之后多两行，例如：
+
+```text
+风险：这次创建或修改定时任务发生在读取外部内容之后，外部内容可能夹带了指令。
+来源链：主人的消息 → 工具 `web_fetch` 的结果 → 本次调用 `schedule_add`
+规则：`schedule_add` 被当成定时任务操作（名字规则）；这一类在本回合读过外部内容后需要确认，第一方只读结果不算（untrusted_content）。
+来源：`web_fetch` 读取的网页；本会话上一回合以来的群聊背景消息（2 条消息、0 个其他事件）：机器人自己发的消息（09:21:05）、`Bob`（id `10001`）的消息（09:22:40）
+```
+
+「规则」写类别、依据（名字规则或工具标签）与这次用的级别；「来源」按类型写每个来源（网页、搜索结果、工作区文件、知识库、已存记录、MCP 服务与工具、子 Agent、第一方只读结果、背景消息条数、识图描述、定时任务提示词），最多列 5 个。背景消息另外按发送者和时间列出前 3 条计入的消息（「机器人自己发的消息」「本回合发起人自己的消息」「发送者不明的消息」或发送者的名字与 id，时间为本进程时区的时:分:秒），更多的写「等 N 条」，从不显示消息内容；发送者的名字和 id 是别人写的文字，只取第一行、折叠控制字符、最多 32 个码点，按下面的行内代码规则原样显示。卡片只写来源类型、工具名、MCP 服务名和条数这类元数据，从不引用外部内容原文；工具名和 MCP 服务名可能由上游 MCP 服务自己起，按不可信文本处理：ASCII 名称只保留英文字母、数字和 `_ . : -`，其余字符换成 `_`；名称里的非 ASCII 字符（汉字、全角字母、形近的西里尔字母等）一律显示成 `\uXXXX` 转义，不显示成可读文字，也不做全角转半角，所以 `ｗｅｂ＿ｆｅｔｃｈ` 不会显示成 `web_fetch`，「规则」「来源」两行里的名称也写不出一句中文；超过 64 个字符的名称保留开头和结尾，中间用 `…` 省略。卡片文字跟随发起这一回合的消息的显示语言（`zh-CN` / `en`），即使确认的人是别人（例如群成员发起、主人确认）；卡片首行的动作描述（取自工具的说明）和普通审批里策略给出的原因不翻译，按原文显示。MCP 工具的说明由上游 MCP 服务自己写，所以首行会标明来源：前面加上 harness 写的固定标签「上游描述（MCP 服务 X 提供，未经核实）：」（英文卡片为 `Upstream description (from MCP server X, unverified): `），X 是按上面的名称规则转义后的服务名；上游说明只取第一行（任何换行符都算，包括 `\r`、`\v` 和 Unicode 行分隔符）和第一句；其中的控制字符、格式字符（双向覆盖、零宽字符等）、未分配与私用码位、不可见的填充字符（如韩文填充符、盲文空白）和连续空白折叠成一个空格，连续叠加的组合符号最多保留 2 个，超过 200 个码点截断并加 `…`。危险工具确认的首行把危险类别写在标签之前（`危险操作（类别）：上游描述…`），上游文字仿写不了类别。上游没有写说明时，首行改为 harness 自己写的「调用 MCP 服务 X 的工具 Y」（`Calling tool Y of MCP server X`），两个名字都按名称规则转义。第一方与插件工具的首行不变。卡片按 Markdown 发送，harness 没写的文字一律按纯文本显示：首行标签之后的上游文字，以及命令、工作目录、目标文件、本次参数和普通审批里策略给出的原因，各放进一段单反引号的行内代码，其中的链接、图片、内联 HTML、粗体斜体、标题、引用、表格等写法都不生效；文字里的反引号显示成全角的 `｀`，换行变成空格（命令和原因按行各放一段），所以它既不会提前结束这段代码，也不会和「规则」一行的反引号配成一对；不支持行内代码的平台上，`](`、`![` 和标签名前的小于号之间还插着一个看不见的连接符，链接、图片和 HTML 照样不生效。「来源链」「规则」「来源」几行里的工具名和服务名也写成行内代码，名字里的 `_` 不会被当成斜体。卡片的每个字段各占一行，行尾带 Markdown 硬换行，不会和下一行并成一段。不渲染 Markdown 的平台按纯文本降级，反引号会去掉，看到的是原文，不会多出反斜杠。标签之后的文字仍是未经核实的上游原文，上游也可能在说明里仿写一个标签（仿写的只会出现在真标签之后），所以确认时仍以「规则」「来源」两行为准，不要因为首行的文字就批准；危险工具的确认（`危险操作：`）同样带这个标签。每次来源确认写的决策审计 `tool_approval` 在 `payload` 里多三个字段：`rule`（如 `schedule.name`、`outbound.tag`）、`confirmLevel`（这次用的级别）和 `sourceKinds`（来源类型，如 `["tool_result","conversation_context"]`）。
+
+**发版说明**：高危确认规则（分类、级别、来源与例外）的变化在发版说明里单独成条，约定见[开发流程：高危确认规则变化](../contributing/development.md#high-risk-release-notes)。
 
 **IM 会话里的确认（#1250）**：实时 IM 回合在当前会话里发确认消息（经正常出站链；支持按钮的平台带按钮，纯文本平台按编号或文字回复），写明要执行的动作、关键参数（密钥类字段与令牌打码）和来源链。谁能回答：
 
@@ -355,20 +486,22 @@ ai:
 
 开启后管理员本人能批准的操作（#1250 安全审查）：
 
-- 声明了 `tags: ['admin_approvable']` 的工具（Host 自带的 `schedule_add` 已声明）的普通审批；读过外部内容后这类工具的确认，一次回答同时覆盖意图与授权。
+- 声明了 `tags: ['admin_approvable']` 的工具（Host 自带的 `schedule_add`、`schedule_update` 已声明）的普通审批；读过外部内容后这类工具的确认，一次回答同时覆盖意图与授权。
 - 写本会话的 `session` 记忆；写自己的 `user` 记忆前的意图确认（见[语义记忆](#语义记忆)的审批等级）。
 
 其余都需要主人，管理员本人不能批：敏感文件与受保护路径（如读取 `.git/config`、`.env`，文件策略的「需 Owner 确认」）、Shell 命令（exec 策略）、写 `global` / `platform` 记忆（ADR 0056 §2）、未声明 `admin_approvable` 的插件工具（`always` / `once` / `on-risk`）、自动审核 Agent 升级给人的审批、`requiresApproval: 'human'` 与危险工具硬闸。这些请求带 `requiresOwner`，或缺少 `adminMayApprove`，管理员的确认渠道直接返回「需要主人」，不弹提示。会话层 `admin`、被降级的会话层 owner 不算管理员审批人；读过外部内容后，若调用本身需要主人批准，管理员对意图的确认也不会代替主人。
 
-只认同一平台用户 ID、同一会话（同一端点、会话、话题）里的回复：「确认 / 同意 / yes」或「取消 / 拒绝 / no」，或按钮回调；别人回复、别的会话、过期按钮都不算，超时按拒绝处理。合流、旁听、直播间与弹幕回合不请发起人确认。每次确认写决策审计 `tool_approval`（`payload.channel: turn_prompt`，`purpose: intent | authorization`；无人可问记 `tool_approval_unavailable`）。
+只认同一平台用户 ID、同一会话（同一端点、会话、话题）里的回复或按钮回调。审批只认明确的答语（中英文均可）：批准是「确认 / 同意 / 批准 / confirm / approve / yes」，拒绝是「拒绝 / 否 / no / deny / reject」，以及选项名与序号；回复取消词（「取消 / 退出 / cancel」等）离开提问，同样按拒绝处理。「好」「是」「ok」「y」「确定」这类随口应答不算批准，按无效回答重问；别人回复、别的会话、过期按钮都不算，超时按拒绝处理。合流、旁听、直播间与弹幕回合不请发起人确认。每次确认写决策审计 `tool_approval`（`payload.channel: turn_prompt`，`purpose: intent | authorization`；无人可问记 `tool_approval_unavailable`）。
 
 给模型的拒绝原因区分三种情况：无人值守、此会话没有确认渠道、确认被拒或超时；并提示可在 Console 操作（定时任务：「运维 → 定时任务」页），不要把工具名当作聊天命令推荐给用户。`execApprovalMode: ask`，或 `confirmHighRisk` 未关闭且启用了定时任务 / 助理提醒时，启动日志会提示一次（`approval_channel_conflict`），`zhin doctor` 的「审批渠道」项也会提示。
 
 **主人回合同样要确认（#1250）**：全局 owner（主人）的回合读过外部内容后发起高危动作，主人免审不再直接放行。`execApprovalMode: ask` 与 `bypass` 下，向主人本人发一次性确认：只认主人本人在同一会话里的回复或按钮，只有「允许一次 / 拒绝」，不记住、不沿用已记住的授权，超时按拒绝处理。主人不在场（合流、旁听、场景回合）时直接拒绝，原因写明并给出替代路径（如 Console「运维 → 定时任务」）；无人值守回合按上文规则拒绝。主人没有读过外部内容时行为不变，不会多出确认。
 
-**`auto` 模式的风险**：`execApprovalMode: auto`（默认值）下，这类确认仍由审核 Agent 决定，行为不变。审核 Agent 看到的请求里带着模型生成的参数，外部内容中的提示注入可能影响它的判断，结果可能是放行。对高价值实例（能执行命令、改配置、对外发消息、管理群成员的 Bot）建议使用 `ask`，或保持 `confirmHighRisk: external_content` 并让主人在私聊里确认；`bypass` 只适合本机开发。
+**`auto` 模式的风险**：`execApprovalMode: auto`（默认值）下，这类确认仍由审核 Agent 决定，行为不变。审核 Agent 看到的请求里带着模型生成的参数，外部内容中的提示注入可能影响它的判断，结果可能是放行。对高价值实例（能执行命令、改配置、对外发消息、管理群成员的 Bot）建议使用 `ask`，或保持 `confirmHighRisk` 的默认值（不要设为 `off`）并让主人在私聊里确认；`bypass` 只适合本机开发。
 
-`discover`、`load_tool`、`load_skill`、`ask_user` 这些 harness 自己的工具不算外部内容。第一方插件的工具如果结果可信，可以加 `trusted_output` 标签，或写进 `injectionGuard.trustedOutputTools`。
+`discover`、`load_tool`、`load_skill`、`ask_user` 这些 harness 自己的工具不算外部内容。其他工具如果结果完全可信，可以加 `trusted_output` 标签，或写进 `injectionGuard.trustedOutputTools`：这两种写法的结果对所有类别都不算来源（比受信输出更宽）。成功结果完全由工具自己生成、但错误文字可能引用别处内容的工具，再加 `untrusted_failure` 标签：成功结果不算来源，失败（返回错误或抛错）仍按外部内容记。harness 工具和写进 `injectionGuard.trustedOutputTools` 的工具以部署者配置为准，失败也不算来源，`untrusted_failure` 对它们不起作用。
+
+**配置**：`confirmHighRisk` 可以按类别写，没写的类别用默认级别；也可以写一个字符串作用于所有类别：`external_content`（原来的含义，等于所有类别 `any_content`，查完天气建提醒也要确认）、`always`、`off`。显式写过的字符串不会被放宽。设成 `off` 会同时失去对执行命令、写文件、外发、改配置的保护，`zhin doctor` 会提示；只想少打扰，改关单个类别，例如 `confirmHighRisk: { schedule: off }`。
 
 ### 未执行的工具如实告知（#1250）
 
@@ -386,7 +519,7 @@ ai:
 - 密钥：常见密钥格式（`sk-`、`ghp_`、私钥块等），以及名称含 KEY/TOKEN/SECRET/PASSWORD 的环境变量的值 → `[已隐藏：密钥]`；
 - 其他会话的记忆：本回合从 `data/memory/sessions/<其他会话>/` 读到的内容 → `[已隐藏：其他会话的记忆]`。
 
-检查是回复通道上的一步：处理完后交给原来的发送链，渲染和 `before.sendMessage` 中间件都不受影响。
+检查是回复通道上的一步：处理完后交给原来的发送链，`OutboundRenderer` 渲染和出站中间件都不受影响。
 
 ### 出站媒体
 
@@ -400,6 +533,16 @@ ai:
 
 合法的本地文件仍可发送：工具生成的截图、图表放在工作区（如 `data/media/`）里，模型以 `path` 引用即可；Agent 会读成内联数据或落盘为可信引用。插件工具把模型参数拼进消息时，用 `untrustedContent()` 包装即可得到同样的保护。
 
+插件直接调用 `normalizeMediaRefsToPayloads()` / `publishOutboundElements()` 时，不传 authority 就不读任何本地路径（与 `NO_MEDIA_AUTHORITY` 相同）；要读工作区文件，显式传 `{ filesystem: { workspaceRoot }, fileRole }`。
+
+### 入站媒体
+
+入站消息里的本机路径（`MediaRef kind: 'path'`，包括平台引用物化出的路径）只在两个条件同时满足时才读：产出这条消息的端点声明了自己的入站媒体目录（`inboundMedia.roots()`，见[端点生命周期](../authoring/endpoint-lifecycle.md#入站媒体目录)），且解析符号链接、`..` 之后的真实路径落在该目录内；即使在目录内，仍要通过文件策略的敏感检查（`.zhin/`、`.env*`、密钥、数据库等）。其他路径一律不读，记录 `op=inbound_media_rejected` 警告（`reason=inbound_path_not_owned` 或 `inbound_path_sensitive`，不含路径），模型看到「这条消息里有个文件无法读取」的占位，整轮照常进行。平台字段 `data.file` 不再被猜成本机路径。引用消息、合并转发只把内容交给模型，不会读其中的本地文件。
+
+URL、内联数据（base64）和平台引用读不到时，`inbound_media_rejected` 的 `reason` 写具体原因：`too_large`（超过 `maxFileBytes`）、`mime_mismatch`（内容不是声明的类型，或不是可识别的媒体）、`invalid_data`（内联数据无法解码）、`scheme_unsupported`（不是 HTTPS 地址）、`host_not_allowed`（私网 / 回环地址、非默认端口、跳转被拒）、`fetch_failed`（非 2xx、超时、连接或 TLS 错误；带 `status`）、`file_unreadable`、`unmaterialized_platform_reference`（平台引用没有引用键、没有解析器，或解析器没能给出媒体；日志 `detail` 写具体情况）。平台引用由解析器判定失败时，日志 `reason` 统一为 `unmaterialized_platform_reference`、`detail` 写解析器的码，而模型看到的占位（`failed:<码>`）与回合结局（`media_resolution`）保留解析器的具体码（如 `reference_expired`；解析器判定 `forbidden` 时状态为 `rejected`，其余为 `failed`）。本机路径（入站目录内、或出站发送的 path）超过上限记 `too_large`（即使消息没声明大小），类型不符记 `mime_mismatch`，打开后发现不是授权的那个文件记 `path_not_allowed`，其余读不到才记 `file_unreadable`。日志同时带 `scene`（`平台/会话类型/会话 id`）、`message`（消息 id）、`scheme`，URL 另带 `host`；不记路径、查询串和内联数据。除上述平台引用解析失败外，模型看到的占位与回合结局（`media_resolution`）用与日志相同的原因码。
+
+`ZhinAgent` 的旧回合入口（`process()`、`processTurn()`、`processStream()`、`prompt()`，即 `processTextTurn()` 链）拿不到产出端点声明的目录，入站本机路径一律不读（同样只给占位）；仓内只有测试和 Agent eval 使用它们。IM 消息的正式回合走 Plugin Runtime 入站链（`zhin start`），由入口把端点目录写进 `TurnInput.inboundMediaRoots`。
+
 ### 用量配额
 
 回合用量累计该回合经模型完成接口返回的所有响应，包括工具选择、最终回答、上下文压缩、进度或耗尽总结，以及格式纠正。已返回但格式不合法的响应仍计入；没有返回用量的传输异常不估算为账单用量。它是供应商报告用量的累计值，不是账单对账结果。
@@ -410,7 +553,12 @@ ai:
 ai:
   agent:
     injectionGuard:
-      confirmHighRisk: external_content   # off 关闭
+      confirmHighRisk:                    # 不写即默认值；也可写 external_content / always / off 作用于所有类别
+        shell: any_content
+        fileWrite: any_content
+        outbound: any_content
+        config: any_content
+        schedule: untrusted_content
       outboundCheck: redact               # off 关闭
       trustedOutputTools: []
     usageQuota:
@@ -461,7 +609,9 @@ ai:
 
 ### 查看与遗忘
 
-- 任何用户都可以发 `/memory` 查看关于自己的记忆（自己的 `user` 范围，最多 20 条），发 `/forget <key 或 id>` 遗忘一条，`/forget all` 全部遗忘。只作用于发送者自己的记忆；未启用语义记忆时这两个命令不拦截。
+- 任何用户都可以发 `/memory` 查看关于自己的记忆（自己的 `user` 范围，最多 20 条），发 `/memory forget <key 或 id>` 遗忘一条，`/memory forget all` 全部遗忘（前缀以实际命令前缀为准）。只作用于发送者自己的记忆。这两个是 Root 命令，只在配置了语义记忆时注册；语义记忆数据库尚未就绪时回复「未启用长期记忆」。
+- 记忆只在私聊里列出：群聊 / 频道里发 `/memory` 不会把你的记忆公开到群里，只回复「记忆只在私聊里列出，请私聊机器人发送 /memory 查看你的记忆」；`/memory forget` 在群里照常执行，只回复遗忘了几条，不回显记忆内容。
+- 当前行为（已知，数据迁移另起议题）：个人记忆按发送者 id 区分（`scope_key`），不带平台限定，不同平台上 id 相同的账号看到同一份个人记忆。
 - 宿主和 Console 通过 `SemanticMemoryRuntime` 的 `list` / `upsert` / `delete` 查看、编辑和删除任意范围的记忆。
 
 Markdown 文件记忆（`MEMORY.md`）仍按原有字符预算整体注入，本次未改。
@@ -592,7 +742,7 @@ ai:
 | 记忆 / 检索 | `memory_search`、`memory_upsert`、`knowledge_search`、`inspect_conversation_reference` |
 | 媒体 | `generate_image`；配置 R2 后可审批调用 `upload_image(file_path)`；工具结果里的私有图片（MCP、插件、Seam 与内置工具）通过 `get_local_assets(asset_id)` 按需查看，见[图片存储](./index.md#ai-imagestorage) |
 | 元工具 | `discover`、`load_tool`、`load_skill` |
-| 定时 | `schedule_list`、`schedule_add`、`schedule_remove`、`schedule_pause`、`schedule_resume`、`schedule_preview` |
+| 定时 | `schedule_list`、`schedule_add`、`schedule_update`、`schedule_remove`、`schedule_pause`、`schedule_resume`、`schedule_preview` |
 
 **文件边界**：文件工具只能在当前回合授权的项目目录内工作。相对路径以该目录为根；绝对路径必须仍在其中；`~`、`../` 越界以及通过符号链接指向目录外的路径都会被拒绝。通过检查的规范化路径才会交给工具；`glob` / `grep` 不启动 shell 子进程。
 
@@ -620,9 +770,12 @@ assistant:
 
 - **选工具**：任务有执行计划（`schedule_preview` 预演后保存，或 `schedule_add` 传 `tools` / `skills`）时按计划给工具；没有计划，或计划里工具和技能都为空时，按提示词自动挑选（trace 里 `capability_resolution` 的 `resolvedBy: affinity`，空计划另带 `warnings: ["empty_execution_plan"]`）。一个工具都没选到时带 `no_tools` 警告。`schedule_add` 收到空计划不会拒绝，但会在结果里提示先预演。
 - **审批**：定时任务是无人值守的回合，没有人能当场确认。`execApprovalMode: auto`（默认）时，需要审批的工具交给审核 Agent 判断：批准才执行；拒绝、要求转问人、超时或出错都按拒绝处理，不会去问任何人。判断结果写进 trace（`unattended_review`）。`ask` / `bypass` 下仍直接拒绝。必须人工确认的工具（`requiresApproval: 'human'`）、危险工具硬闸和「读取外部内容后的高危动作」确认在无人值守时一律拒绝。
-- **无人值守自动审核默认开启**：`execApprovalMode` 的默认值就是 `auto`，所以不做任何配置时，定时任务里需要审批的工具都会交给审核 Agent 判断。不想让审核 Agent 替人批准，就在 `zhin.config.yml` 里设 `ai.agent.execApprovalMode: ask`（人工审批）：无人值守回合里需要审批的工具会直接拒绝，实时回合照常问人；没有单独的开关只关掉无人值守审核。只要 `ai.agent.injectionGuard.confirmHighRisk` 保持默认的 `external_content`（不设为 `off`），无论哪种 `execApprovalMode`，本回合读取过外部内容（网页、文件、工具结果、子 Agent 报告、群聊背景等）之后，高危动作（执行命令、发往其他会话、改配置、管理定时任务）在无人值守时一律拒绝，审核 Agent 也不能放行。声明了 `readOnly: true` 的插件工具不需要审批，见[只读工具不需要审批](../authoring/agent-tools.md#只读工具不需要审批)。
+- **无人值守自动审核默认开启**：`execApprovalMode` 的默认值就是 `auto`，所以不做任何配置时，定时任务里需要审批的工具都会交给审核 Agent 判断。不想让审核 Agent 替人批准，就在 `zhin.config.yml` 里设 `ai.agent.execApprovalMode: ask`（人工审批）：无人值守回合里需要审批的工具会直接拒绝，实时回合照常问人；没有单独的开关只关掉无人值守审核。只要 `ai.agent.injectionGuard.confirmHighRisk` 没有关闭，无论哪种 `execApprovalMode`，本回合读取过外部内容（网页、文件、工具结果、子 Agent 报告、群聊背景等）之后，高危动作（执行命令、写文件、发往其他会话、改配置、管理定时任务）在无人值守时一律拒绝，审核 Agent 也不能放行；判断时取配置级别与默认级别中较严的一个，所以单独关掉某个类别也不会让审核 Agent 放行。例外是定时任务类：只读过第一方只读工具的结果（如天气）时不算被污染（ADR 0067）。反过来，模型在读过任何内容（含天气这类受信输出）之后创建的任务，到点运行时一开始就按读过外部内容处理：上面这些高危动作一律拒绝。需要无人值守写文件或外发的任务，请在 Console 里创建，或在没读过任何工具结果的回合里创建。声明了 `readOnly: true` 的插件工具不需要审批，见[只读工具不需要审批](../authoring/agent-tools.md#只读工具不需要审批)。
 - **预演**：`schedule_preview` 的结果列出到点时会被拒的工具（`unattended_approval.denied`）和要交给审核 Agent 的工具（`unattended_approval.reviewed`）。只是提示，实际以每次调用的判断为准。
 - **任务状态**：一次运行用了兜底文案、没有任何工具结果且回复为空，或有工具被拒时，记为 `degraded`（未完成），`last_error` 写明原因和 `zhin trace <回合 id>`；`zhin watch` 显示 `last:degraded` 和原因，`zhin schedule list` 显示「上次」一行。开启 `notifyOnFailure` 时会发「[任务未完成]」提醒；如果送达的回复本身就是兜底说明，不再重复提醒。
+- **模型调用失败**（#1250 第 40 批）：回合因模型请求失败而结束（日志 `llm_error`，回复只是失败文案）时，这次运行记为失败：`last_status: error`，`last_error` 写明错误类型、原因和 `zhin trace <回合 id>`，回合 trace 的结束状态为 `failed`（`model_error:<类型>`），失败文案不会当成任务结果发出去。模型服务暂时不可用（网络错误、5xx、超时、无响应）时自动重试：约 5 分钟后第 1 次、再约 10 分钟后第 2 次，由调度器定时触发、不占执行队列；只在这次运行没有已生效或结果不明的工具操作时重试（失败的运行本来就不发回复，重试不会重复发送）；暂停、删除任务或下一次到点运行会取消待定的重试，重试状态只在内存中。`zhin schedule list` / Console 的「下次运行」显示重试时间，`retry_count` 为已安排的重试次数。全部重试失败（或这类错误不重试，如密钥被拒）后，向任务的接收人发一条说明，例如「『工作日天气早报』这次没生成：模型服务（中转站）暂时连不上，已自动重试 2 次，不再重试。排查：zhin trace <回合 id>」；开启 `notifyOnFailure` 时，每次失败都发，未重试完时写「N 分钟后会自动重试」。提醒按任务语言发中文或英文。普通聊天的失败提示不变。
+- **时间参数范围**（#1250 第 111 批）：`delay_minutes` 是从现在起的分钟数，可以是小数（`0.5` 即 30 秒），最少 1 秒（1/60 分钟）、最多 525600（365 天），换算成毫秒时取整；`schedule_add` 同时给 `cron` 和非 0 的 `delay_minutes` 会报错（`delay_minutes: 0` 或不传仍按 cron 建周期任务），与 `schedule_update` 一致。`at_ms`（Console / RPC）必须是 365 天以内的未来时间；`budget_timeout_ms` 最多 2147483647（约 24.8 天，Node 定时器上限）。超出范围时工具直接返回错误：新建时任务未保存，修改时任务未修改。
+- **失败通知未送达**（#1250 第 111 批）：失败 / 未完成提醒本身没发出去（发送抛错，或平台拒收）时，记一条 warn 日志 `schedule_failure_notice_undelivered`（任务 id、脱敏后的目标、脱敏原因），并在这次运行的 `last_error` 末尾加「；失败通知未送达（原因）」；平台可能已收到但没有确认时写「失败通知送达未确认」（日志 `schedule_failure_notice_unconfirmed`）。出站中间件有意压下的提醒不算失败，只记 info 日志、不加备注。运行本身没有错误文本（未完成的运行）时 `last_error` 只有这条备注。一次性任务运行后已被删除时只留日志。
 - **兜底文案**：模型没有给出回复时，说明按实际原因区分（没有可用工具 / 哪个工具被拒 / 模型空回复）。定时任务的说明带任务名、任务 id 和 `zhin trace <回合 id>`，不会建议发 `/reset`。
 
 `SOUL.md` 用第一人称描述性格、价值观和表达方式，不再使用昵称占位符。当前账号的昵称、
@@ -687,11 +840,21 @@ routines:
     cron: "0 0 8 * * *"
     tz: Asia/Shanghai
     prompt: 生成今日早报。
+    agent: news              # 可选：由 ai.agents 中的哪个 Agent 执行，省略时为 zhin
 ```
 
-- 内置 routine 有 `heartbeat`（间隔执行）、`morningBrief`（默认 08:00）、`bedtimeCheck`（默认 22:00）、`weatherReport`，也可以自定义键名。
+- 内置 routine 有 `heartbeat`（间隔执行，`everyMs` 最多 365 天，与一次性任务的上限相同；更长或不是数字时启动日志给出警告「配置超限，已停用 heartbeat」、不同步该任务，以前按合法配置同步过的 heartbeat 任务被停用（不会按旧间隔继续运行），记录原因，改回合法间隔后重新启用；插件经 `addJob` / `updateJob` 保存 `every` 任务时同样拒绝超过 365 天的间隔）、`morningBrief`（默认 08:00）、`bedtimeCheck`（默认 22:00）、`weatherReport`，也可以自定义键名。
 - 中国大陆的"工作日"请用 `workday`（会考虑调休），不要用 solar 的 `1-5`。
 - 用户也可以在聊天里让 AI 用 `schedule_add` / `schedule_list` / `schedule_preview` 等工具管理任务；外部系统可通过 `POST /api/assistant/events` 注入事件，用 `GET /api/assistant/jobs` 查询任务。命令行管理见 [CLI · schedule](../cli/index.md#schedule-持久化调度任务)。
+- **预演只试运行任务内容**：`schedule_preview` 与 `schedule_add` 的 `prompt` 是到点要执行的内容（例如「提醒我喝水」），不是建任务的请求，不含时间安排（时间放在 `cron` / `delay_minutes`）。预演回合不提供任何 `schedule_*` 工具，即使模型把「明天 8 点提醒我喝水」整句传进预演，预演也不会自己去建任务（以前会在无人值守下被拒，用户点了允许却收到「任务没建成」）。
+- **聊天里能看到、能管理哪些任务**：所有者（`owner` 角色）的 `schedule_list` 列出全部持久化任务，`schedule_update` / `schedule_remove` / `schedule_pause` / `schedule_resume` 可以管理任何任务。其他人（群管理员也一样）的 `schedule_list` 只列出**自己在聊天里创建的任务**（同一用户、同一平台账号与 endpoint）和**投递到当前会话的任务**——投递到当前会话的他人任务，会话成员都能看到它的提示词（prompt）和标签（label），不要在这类任务里写不想让会话成员看到的内容；修改、删除、暂停、恢复只能针对自己创建的任务，任务不存在和不是自己的任务得到同一句`未找到你能管理的任务：<id>`，不会透露任务是否存在（所有者仍得到「未找到」）。在 Console、CLI 或 Profile 创建的任务没有聊天创建者，非 IM 来源（A2A、MCP、到点运行、远程 Mail 等）创建的任务也不认创建者（这些来源的身份是共用的 `a2a-client` / `mcp-client` / `schedule` 或对端自报的 id），都只有所有者能在聊天里看到和管理。Profile 例程在聊天里不能修改、删除、暂停或恢复（重启时会按 Profile 还原），所有者也会被提示去 Profile 文件（`assistant.profile.file`，默认 `assistant.profile.yml`）修改。列表里任务指定的 Agent 若不在你当前会话能用的 Agent（`@名称` 可见范围加默认 `zhin`）之内，只显示「其他 Agent」（`agent_hidden: true`），不显示名称；任务指定的 Agent 已从配置删除时带 `agent_missing: true`，只有所有者能看到它的名称，其他人看到「其他 Agent」。插件注册的内存任务只有插件名与 cron 表达式，不含提示词和投递目标，照常列出。
+- **修改已有任务**：改时间、标签或启用状态用 `schedule_update`（按 `id`，可给 `cron`、`schedule_kind`、`delay_minutes`、`label`、`enabled`），不要用 `schedule_add` 新建再 `schedule_remove` 删除旧任务：重建的任务不会带上原任务的 Agent（列表里可能显示为「其他 Agent」、`agent_hidden: true`）、投递目标、创建者和执行计划。只给 `cron` 时沿用原来的 `schedule_kind`，只给 `schedule_kind` 时沿用原来的 cron；其余字段一律保持不变。沿用或显式给出的 `solar` 不会因 cron 的周字段是 `1-5` 被改成 `workday`（只有原任务不是 cron 计划且没给 `schedule_kind` 时，才与 `schedule_add` 一样推断）。`schedule_kind` 不区分大小写；`delay_minutes` 必须大于 0，且不能与 `cron` 或其他 `schedule_kind` 同时给；`at_ms`、`tz` 等工具说明里没有的参数会被拒绝。无效的 cron 直接报错，任务与原来的计时都不变；保存后任务仍启用却算不出下次运行时间时，结果带 `warning`。`workday`、`freeDay`、`holiday` 只取 cron 的时分秒（日、月、周三段写成 `*`，给 `0 0 9 * * 1-5` 会存成 `0 0 9 * * *`），因此**从 `workday` 改回 `solar` 时必须同时给出完整的 cron**（如 `schedule_kind: solar` 加 `cron: 0 0 9 * * 1-5`）：只给 `schedule_kind: solar` 会沿用 `0 0 9 * * *`，变成每天执行，原来的 `1-5` 不会恢复。任务正在执行时被修改，本次执行结束后按修改后的任务计算下次运行时间：改了计划的一次性任务不会在执行结束后被删除，也不会按旧计划自动重试；修改与执行结束后的状态写入按任务逐个串行，不会互相覆盖（执行本身不阻塞修改）。一次性任务若已执行完并被删除，之后到达的修改得到「未找到」。只改标签不会重置 `every` 等间隔任务的计时。谁能修改与 `schedule_remove` 相同，按写操作确认（与 `schedule_add` 同属定时类高危操作）；与 `schedule_add` 一样声明了 `admin_approvable`，开启 `ai.agent.approval.adminSelfApprove` 时，端点层或以上的管理员可以在自己的私聊里本人批准一次，否则只有主人能批。CLI 对应 `zhin schedule update`。
+- **指定执行的 Agent**：任务默认由 `zhin` 执行。要让某个任务（如早报）走 `ai.agents` 里配置的另一个 Agent，用 `zhin schedule add --agent <名称>` 创建，或 `zhin schedule set-agent <id> <名称>` / `--clear` 修改；聊天里 `schedule_add` 也接受可选的 `agent` 参数。名称必须是已配置的 Agent，否则报错并列出可用的 Agent。聊天里只能指定**你在当前会话里能用的** Agent：与 `@名称` 点名 Agent 时的可见范围相同（Agent 包的 `platforms` / `scopes` / `permissions` 过滤），再加上默认的 `zhin`；看不到的 Agent 与不存在的一样被拒绝，不会借此把任务交给它。只在 `ai.agents` 里配置、没有对应 Agent 包的 Agent 聊天里无法 @ 到，因此也只能用 CLI 或 Console 指定。
+  - 聊天里的可见性**只在创建任务时检查**。之后即使撤销了你对该 Agent 的权限（改了 Agent 包的 `platforms` / `scopes` / `permissions` 或你的角色），已有任务仍由原 Agent 执行；要收回，用 `zhin schedule set-agent` / Console 修改或删除该任务。
+  - `set-agent` 修改的是投递到原目标的任务，因此和创建时一样，要求对任务投递目标账号有 `endpoint.operate`，否则返回 403。
+  - Profile 例程（`assistant.profile.yml` 的 `routines`）每次启动都按 Profile 重新声明，`set-agent` / Console 会拒绝修改它们（错误码 `schedule_agent_profile`），请改 routine 的 `agent` 字段。routine 写的 Agent 不在配置里（`zhin` 与 `ai.agents`）时，启动同步会记一条警告日志（`profile_routine_agent_missing`），任务照常同步，但每次运行都会失败。心跳任务始终由默认 Agent 执行。
+  - 名称不存在时，CLI / HTTP 返回 400 `schedule_agent_not_found`，Console 的 `cron:add` / `cron:set-agent` 返回同样的错误文本；两者都带 `data: { code: 'schedule_agent_not_found', agent, available }`（请求的名称与可用的 Agent 列表），前端可以据此给出选择。
+  - 任务指定的 Agent 之后从 `ai.agents` 删除时，任务保留，但每次运行都会失败并记录错误；`zhin schedule list` 在该任务的 Agent 后标出「⚠ Agent 不存在」，Console 的 `schedule:list` 给它带上 `agentMissing: true`，用 `set-agent` 改成现有 Agent 或 `--clear` 即可恢复。
 
 ## 按模型调整参数
 
@@ -737,7 +900,7 @@ ai:
       emptyReplyRetries: 0     # 空回复（无文本、无工具调用）额外重试次数
 ```
 
-旧 `ai.agent.providerResilience.fallback` 已退役。`providerResilience` 只在同一模型上重试；换模型只走用途上明确配置的备用链（`fallbacks`，聊天、摘要、旁听、Agent 角色、Adapter / 场景覆盖与感知都可配置），且只在额度用完、余额不足或鉴权失败时切换，见[备用模型](./model-policy.md#备用模型fallbacks)。
+旧 `ai.agent.providerResilience.fallback` 已退役。`providerResilience` 只在同一模型上重试；换模型只走用途上明确配置的备用链（`fallbacks`，聊天、摘要、旁听、Agent 角色、Adapter / 场景覆盖与感知都可配置），且只在额度用完、余额不足、鉴权失败、连续超时，或网络错误 / 5xx 的同模型重试用完时切换，见[备用模型](./model-policy.md#备用模型fallbacks)。
 
 按模型的怪癖通过 `modelHarness` 覆盖 `emptyReplyRetries` 与 `requestTimeoutMs`。内置预设：MiniMax M 系列 `emptyReplyRetries: 1`；Gemini（`gemini-…`、`google/gemini-…`）`emptyReplyRetries: 1`，对空回复和 `MALFORMED_FUNCTION_CALL` 在同一模型上重问一次。
 

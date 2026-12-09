@@ -15,9 +15,15 @@ export {
 export { SystemLogStore, resolveSystemLogConfig } from './system-log.js';
 
 export {
+  AMBIENT_JUDGE_DAYS,
   AMBIENT_STATUS_PERMISSION,
   AssistantStatus,
   SKILLS_STATUS_PERMISSION,
+  type AmbientCompareCounts,
+  type AmbientCompareStatus,
+  type AmbientJudgeDay,
+  type AmbientJudgeMember,
+  type AmbientJudgeView,
   type AmbientStatus,
   type SkillsStatus,
 } from './assistant-status.js';
@@ -29,8 +35,10 @@ export {
   TOOL_APPROVALS_RESOLVE_PERMISSION,
   composeHostConsoleRpc,
   type ToolApprovalCard,
+  type ToolApprovalCardOrigin,
 } from './tool-approvals.js';
 export { HostSelfChanges, type SelfChangeCard } from './self-changes.js';
+export { readScheduleJobLabels } from './schedule-job-labels.js';
 export { defineWorkspaceConversationTable, readWorkspaceConversationNames } from './workspace-conversations.js';
 export type { ConsoleIamInstallation, InstallConsoleIamOptions } from '@zhin.js/gateway/iam';
 export type { InstallHostConsoleTerminalOptions } from '@zhin.js/gateway/terminal';

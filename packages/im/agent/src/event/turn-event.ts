@@ -101,6 +101,11 @@ export interface MediaResolutionEvent {
     model: string;
     cached: boolean;
   };
+  /**
+   * #1250 trace-media-perception-provenance-clipped: the perception description injected for this item
+   * (untrusted, derived from user media). The trace keeps it bounded and marks truncation.
+   */
+  description?: string;
 }
 
 export interface ToolCallEvent {
@@ -168,6 +173,11 @@ export interface UsageEvent {
    * whether adjacent requests could have hit a prompt cache (#1250).
    */
   prefixHash?: string;
+  /**
+   * What the call was for when it is not the turn's own chat request (#1250): `media_perception` is the
+   * perception pre-pass that described inbound media the turn's model cannot take.
+   */
+  purpose?: 'media_perception';
   usage: TurnUsage;
 }
 
@@ -181,6 +191,18 @@ export interface TurnEndEvent {
    * `empty_reply`: the model returned no visible text.
    */
   fallback?: ReplyFallback;
+  /**
+   * #1250 b40 schedule-failed-run-marked-ok: the turn ended on a failed model request; its visible
+   * reply (if any) is the failure text, not model output. `kind` is the failure class (`network`,
+   * `server`, `timeout`, ... or `unknown`); `service` the display name of the selected model's account.
+   */
+  modelFailure?: Readonly<{ kind: string; message: string; service?: string }>;
+  /**
+   * #1250 `scheduled-delivery-counts-as-background`: set by the turn engine when no recorded source
+   * (tool result, background message, perception, scheduled prompt, delegated report) reached the model
+   * in this turn. Absent means it did, or the producer does not say (treat as tainted).
+   */
+  contentProvenance?: 'clean';
   /** Control-only ingress links its own principal/journal to the affected turn. */
   control?: Readonly<{
     intent: 'steer' | 'follow_up' | 'observe';

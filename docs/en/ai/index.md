@@ -124,21 +124,32 @@ Service, Account, Profile, and purpose selection (`chat`, `compaction`, `ambient
 
 Connect the AI to **external MCP servers** and use their tools. Requires `@modelcontextprotocol/sdk`.
 
+It takes two steps, and **without the second one no Agent can use the tools**:
+
+1. `ai.mcpServers` **only connects**: it declares how to reach each server.
+2. `ai.agents.<name>.mcpServers` **binds**: list a server's `name` there and that Agent can call its tools. IM messages are handled by `zhin`, so you usually bind on `ai.agents.zhin`.
+
 ```yaml
 ai:
-  mcpServers:
-    - name: icqq
+  mcpServers:                         # step 1: connect
+    - name: github
       transport: streamable-http      # stdio | streamable-http | sse
-      url: ${ICQQ_MCP_URL}
+      url: https://api.githubcopilot.com/mcp/
       headers:
-        Authorization: Bearer ${ICQQ_MCP_TOKEN}
+        Authorization: Bearer ${GITHUB_MCP_TOKEN}
     - name: filesystem
       transport: stdio
       command: npx
       args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp/zhin-mcp-test"]
+  agents:
+    zhin:
+      mcpServers: [github, filesystem]  # step 2: bind to zhin, which handles IM messages
+    researcher:
+      mcpServers: [github]              # turns that name researcher (schedules, A2A) use its own binding
 ```
 
-- Once connected, the server's tools join the tool pool under names prefixed with the server name.
+- Once connected, the server's tools join the tool pool under names prefixed with the server name, but a turn only gets the tools of the servers listed in the `mcpServers` of the Agent it runs as. IM messages (including turns routed to a plugin sub-agent) always use `ai.agents.zhin.mcpServers`; another Agent's binding applies only to turns that name that Agent (schedules, A2A and other protocol entries). With `ai.agents.zhin: {}` and no `mcpServers`, chat cannot use a single MCP tool.
+- A server that is connected but bound to no Agent is marked "connected, but no Agent can use it" in `zhin status`, and listed by `zhin doctor` and the Console attention inbox (`mcp.unbound`); the Agent's ready log reads `ready | zhin | mcp: - | 未绑定: github(待连接)` — the `mcp:` part lists only the servers that Agent is bound to.
 - **If any server fails to connect, the new config doesn't take effect** and the old version keeps serving.
 - `ai.agents.<name>.mcpServers` may only reference names declared here, or config validation fails.
 
@@ -151,8 +162,8 @@ To let external AI clients connect to your bot, use the top-level `mcp:` config 
 ```yaml
 ai:
   trigger:
-    prefixes: ["ai:"]          # default ['#', 'AI:', 'ai:']
-    ignorePrefixes: ["/"]      # default ['/', '!', '！']
+    prefixes: ["ai:"]          # default ['#', 'AI:', 'ai:']; a prefix equal to the adapter's commandPrefix no longer triggers (see below)
+    ignorePrefixes: ["/"]      # default ['/', '!', '！']; the adapter's commandPrefix (when non-empty) always counts as a command prefix too
     respondToAt: true          # default true: trigger when mentioned in a group
     respondToPrivate: true     # default true: trigger on every DM
     keywords: []               # trigger when a DM contains one of these
@@ -160,6 +171,8 @@ ai:
     thinkingMessage: Thinking… # optional placeholder reply before processing
     # errorTemplate: "Error: {error}"  # optional; unset, the bot says it lagged in a chat voice and the owner also sees the cause
 ```
+
+A trigger prefix in `prefixes` that equals the adapter's `commandPrefix` no longer takes effect: with `commandPrefix: '#'`, `#xxx` is matched as a command first, and if no command claims it, it is still a command-like message and is not handed to the AI by the default `#` trigger prefix. To summon the AI by prefix on such an adapter, use a different trigger prefix (for example `ai:`).
 
 Mention triggering relies on the adapter flagging the message as mentioning the bot (CQ codes, Slack `app_mention`, etc.).
 
@@ -176,17 +189,14 @@ ai:
   trigger:
     ambient:
       conversations: ["icqq:1048877509"]  # platform:groupId; "*" for every group
-      judge:                              # judge model, defaults to the main Agent model; prefer a cheap, fast one
-        - groq/openai/gpt-oss-120b        # a list is tried in order when one fails or is rate limited
-        - groq/openai/gpt-oss-20b
       quietMs: 4000                       # wait until the group is quiet, then judge the burst once
       cooldownMs: 120000                  # minimum gap between two unprompted interjections
       maxPerHour: 3                       # unprompted interjections per group per hour
       conversationWindowMs: 180000        # after the bot speaks, the group is in a conversation for this long
       judgeIntervalMs: 30000              # outside a conversation, judge a group at most this often (deferred, not dropped)
-      minConfidence: 0.7                  # judge confidence required to engage
-      mode: active                        # shadow: log the judgment without replying
 ```
+
+This section only says which groups take part and how often. The judging model, the threshold and "watch only" are set in the interjection judge (`purposes.ambient`), see "Interjection judge" below. `ai.trigger.ambient.minConfidence` / `mode` are deprecated ([migration notes](../migrations/ambient-judge.md)).
 
 How it works:
 1. After a new message, wait `quietMs` for the group to go quiet; messages in that window are judged together.
@@ -195,7 +205,7 @@ How it works:
    - **Otherwise**: unprompted interjections are limited by `cooldownMs` and `maxPerHour`; the judge runs at most once per `judgeIntervalMs`, and a burst that arrives inside that window is judged when it ends (or superseded by a newer message) instead of being dropped.
 3. Above the threshold, the main Agent handles the message as usual. Its context says nobody called it, and it can still stay quiet.
 
-Each judgment logs an `ambient_engagement` line (decision, confidence, reason). Run in `shadow` first to see whether the judgments are sound, then switch to `active`.
+Each judgment logs an `ambient_engagement` line (decision, confidence, reason, and the judging model `judge`: `language:<service>/<model>` for a chat model, `decision:<model>` for a decision model; `fallbackFrom` after a switch to a fallback; on `judge_failed`, `judge` and the error class `error`, never the error text). Each judge call also writes an `[ai.usage] judge` line (`scene: ambient`, see [Agent usage logs](./agent.md)). Set the interjection judge to watch only (`purposes.ambient.mode: shadow`) first to see whether the judgments are sound, then switch back to `active`.
 
 ##### Switching interjection per group
 
@@ -207,11 +217,39 @@ Each judgment logs an `ambient_engagement` line (decision, confidence, reason). 
 
 A message that does not mention the bot, is not a command, and arrives in a group without interjection gets no reply but records an outcome: `not_addressed` (reason `no_command_not_ambient` and others). A judgment not to chime in records `ambient_silent`. These records stay in process memory for 24 hours, go to the instance log (`op=inbound_outcome`) and are attached to the Console message diagnostics record.
 
-##### Structured decisions
+##### Interjection judge
 
-Configure a decision Profile per task under the import proposal's `purposes.decisions`, or in Console. The six tasks are skills, tools, memory, agents, approval and ambient. Missing tasks are off; shadow records raw evidence, while active lets the owning task apply it. Public `evaluate` returns genuine Choice/Score/Noul evidence, not task application state. See [structured decisions](./structured-decisions.md).
+The interjection judge decides **whether** to speak when nobody addressed the bot in a group; what to say is written by the `chat` purpose. It is one deployment-level setting, in Console "Interjection judge" or an imported `ai.plan.yml`:
 
-The independent Language `ambient` purpose supplies the normal engagement judge, inheriting deployment chat when omitted. It is distinct from `decisions.ambient`; personal chat overrides do not select either Host task. Existing trigger timing and addressed-message rules remain in effect.
+```yaml
+purposes:
+  ambient:
+    profile: jev-ambient            # main judge: a language model or a decision model (e.g. TypeSafe); omitted: the deployment chat model and its fallbacks
+    fallbacks: [deepseek-flash]     # fallback chain, both model kinds may be mixed; only next to profile
+    compare: gpt-mini               # optional compared model: recorded only, never decides
+    minConfidence: 0.7              # the one threshold, 0..1, default 0.7
+    mode: active                    # shadow: record only, never speak (Console "watch only"); default active
+    timeoutMs: 3000                 # one decision-model evaluation, default 3000; language members do not use it
+```
+
+The string form `ambient: <profile>` equals `{ profile: <profile> }`; a write always replaces the whole item, `null` clears it.
+
+**Fallback chain**: one judgment is one operation; members are tried in order and share the 15-second budget of the judgment, which stops at once when the budget is used up or a newer message supersedes it. Members in their skip period are passed over (all of them skipped: `judge_failed`, reason `all_unavailable`). Every judgment starts at the head again, so a recovered primary is used again. On a member's failure:
+
+| Failure | Next member | Global skip table |
+|---|---|---|
+| Quota exhausted, billing, rejected credential (401 …) | yes | yes, until the reset time |
+| Timeout, network error, 5xx | yes | this judgment only; skipped globally for 5 minutes once 2 judgments gave up on the model within 2 minutes (timeouts and network / 5xx counted apart) |
+| Invalid answer (an invalid decision result; a language answer that is not valid JSON or misses fields) | yes | no |
+| Plain 403, rate limit, content block, context overflow | no, `judge_failed` | no |
+
+Every switch logs `ambient_judge_fallback` and shows in Console "recent switches" (`purpose: ambient`). When the whole chain fails, the `ambient_silent` outcome lists the failure class of every member.
+
+**Confidence**: for both model kinds the confidence is how sure the judge is of the choice it made: the self-reported `confidence` of a language model, the probability of the chosen option for a decision model. The bot speaks only when the judge chose to engage with at least `minConfidence`; a choice to stay quiet never speaks. The same 0.7 does not mean exactly the same for both kinds; a binary decision that chose "engage" already has a probability ≥ 0.5, so a threshold below 0.5 does nothing for a decision model (`zhin doctor` says so). Use a compared model to see the difference.
+
+**Compared model**: judges the same input at the same time and only records what it would have done (`ambient_compare` log, `compare*` audit fields); it never changes the result, has no fallback chain, and a failure is only `compare_failed`. Agreement compares "would it speak after the same threshold"; the Console ambient status shows the last 24 hours (per deciding chain member). A compared model doubles the model calls of each judgment.
+
+Temperature and output limits come from the selected Profile. For the other decision purposes see [structured decisions](./structured-decisions.md).
 
 ### ai.access
 
@@ -243,6 +281,8 @@ ai:
 ```
 
 Unsupported or failed media is explicitly marked as unrecognized and never silently presented as understood.
+
+Every request that reaches the perception service is a model call of the turn, one row per request to each candidate of the fallback chain (failed ones and one in flight at cancellation included): it appears in the trace's `model_calls` (marked as perception), the `[ai.usage]` summary and, when structured usage storage is available, `agent_usage_calls`, with that request's service id and model; a request that failed, was cut off by cancellation while in flight, or reported no usage is charged an estimate and its usage is recorded as unknown; a turn cancelled during perception is charged once: the reported usage of the requests that completed before the cancellation (an estimate for those that reported none) plus an estimate for the request that was cut off. `inspect_image` perception of a local image is counted the same way, request by request. The trace's `media[].provenance` names the same service id as `model_calls`. When media resolution completes, the trace's `media` lists each item's outcome, the perception service / model, whether the description came from the cache, and the injected description (up to 4000 characters; longer text is cut and its full length recorded); a turn cancelled while media is being resolved has no `media` outcomes, only the perception calls already sent. In a turn that can work with other agents, a framework note follows the description: answer from it, and do not ask another agent only to look at the media again. When the description is not enough and the peer must look itself, the model passes `attach_media: true` to `ask` / `delegate`; only then does the original media go with the request, if that agent's model takes images / video / files (once per agent and turn, at most 8 items and 20 MiB per turn, separate from the root turn's image budget). Nothing is attached by default.
 
 ### ai.agent
 
@@ -283,7 +323,7 @@ ai:
 | `auto` | A tool-less reviewer Agent decides; if it can't, it asks a master; model errors, timeouts or invalid output are denied |
 | `bypass` | Skip approval — but never the dangerous-command blocklist, tool permissions, file / network boundaries or the sandbox |
 
-In groups and channels an approval offers "deny / just this once / this conversation / always allow"; in DMs, "deny / just this once / always allow". "This conversation" applies to everyone in it; "always allow" applies only to the current sender; every lasting decision is bound to the current conversation. `/approve always bash` and `/approve rule <regex>` manage this account's persistent allow rules.
+In groups and channels an approval offers "deny / just this once / this conversation / always allow"; in DMs, "deny / just this once / always allow". "This conversation" applies to everyone in it; "always allow" applies only to the current sender; every lasting decision is bound to the current conversation. `approve always bash` and `approve rule <regex>` (sent with this account's command prefix) manage this account's persistent allow rules.
 
 ::: details More details
 - **Global context files**: besides `contextPaths`, `~/.config/zhin/AGENTS.md` and `~/.config/zhin/ZHIN.md` are loaded automatically (skipped if absent) as a `# User Context` section before project context; 8KB per file, 16KB total.

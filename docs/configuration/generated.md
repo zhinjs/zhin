@@ -164,7 +164,7 @@ outline: [2, 3]
 | `ai.agent.toolBudget.progressMinIntervalMs` | integer | 否 | `45000` | 两次进度更新的最小间隔（毫秒）。 |
 | `ai.agent.toolBudget.progressMaxUpdates` | integer | 否 | `3` | 0 关闭进度。正数仅限制有界任务的更新次数；持续交互任务按配置的间隔报告，不限次数。 |
 | `ai.agent.injectionGuard` | object | 否 | — | 注入防护。外部内容（工具结果、网页、文件、子 agent 报告、群聊背景消息）进入回合后，高危动作（执行命令、向其他会话发消息、改配置、定时任务）必须审批；出站回复检查系统提示、密钥与其他会话记忆泄露。 |
-| `ai.agent.injectionGuard.confirmHighRisk` | string: `"external_content"`, `"off"` | 否 | `"external_content"` | external_content：读取外部内容后的高危动作一律审批（无人值守回合直接拒绝）；off：关闭。 |
+| `ai.agent.injectionGuard.confirmHighRisk` | string: `"external_content"`, `"always"`, `"off"` \| object | 否 | — | 读取外部内容后的高危动作确认（ADR 0067）。级别：off；untrusted_content（读过外部内容后确认，第一方只读工具的结果不算）；any_content（读过任何内容后确认）；always（每次确认）。无人值守回合需要确认时直接拒绝。不写时：定时任务 untrusted_content，执行命令 / 写文件 / 外发 / 改配置 any_content。 |
 | `ai.agent.injectionGuard.outboundCheck` | string: `"redact"`, `"off"` | 否 | `"redact"` | redact：在回复和外发工具消息中屏蔽泄露的系统提示、密钥和其他会话记忆；off：关闭。 |
 | `ai.agent.injectionGuard.trustedOutputTools` | array&lt;string&gt; | 否 | `[]` | 结果不算外部内容的工具。 |
 | `ai.agent.toolHardGate` | object | 否 | — | 危险工具硬闸（ADR 0036）。始终开启，独立于 execApprovalMode：成员管理、内容发布、资金、改 Bot 身份类工具（核心名单 + 声明 risk: dangerous 的工具），以及写宿主自身配置 / 依赖 / git 钩子的调用（zhin.config.*、.env*、package.json、锁文件、node_modules/、.git/ 等）没有新鲜的人工批准或 Console 已批准的卡片就不执行，bypass 也不例外；被拒即 fail closed，同一回合不再重试。配置只能更严。 |
@@ -241,7 +241,6 @@ outline: [2, 3]
 | `ai.agent.persona` | string | 否 | — | — |
 | `ai.agent.maxIterations` | number \| string | 否 | — | — |
 | `ai.agent.timeout` | number \| string | 否 | — | — |
-| `ai.agent.preExecTimeout` | number \| string | 否 | — | — |
 | `ai.agent.maxTools` | number \| string | 否 | — | — |
 | `ai.agent.contextTailMessageLimit` | number \| string | 否 | — | — |
 | `ai.agent.rateLimit` | object | 否 | — | — |
@@ -272,7 +271,7 @@ outline: [2, 3]
 | `ai.agent.thinkingPreviewMaxLength` | number \| string | 否 | — | thinkingPreview 展示的最大字符数。 |
 | `ai.enabled` | boolean \| string | 否 | — | — |
 | `ai.agents` | object \| null | 否 | — | Agent authority and display metadata. Model selection belongs to runtime Profile purposes. |
-| `ai.agents.<key>.mcpServers` | array \| null | 否 | — | — |
+| `ai.agents.<key>.mcpServers` | array \| null | 否 | — | 该 Agent 能用哪些 MCP 服务器的工具：填 ai.mcpServers 中的 name，或 { name, permit }（Agent 层权限只能收窄，ADR 0065）。不在这里列出的服务器即使已连接，这个 Agent 也用不了它的工具（例：ai.agents.zhin.mcpServers: [github]）。同一服务器只能出现一次。 |
 | `ai.agents.<key>.nickname` | string | 否 | — | Fallback nickname when the Endpoint does not provide account profile data. |
 | `ai.sessions` | object \| null | 否 | — | — |
 | `ai.sessions.maxHistory` | number \| string | 否 | — | 最大历史消息数（数据库模式默认200，内存模式默认100） |
@@ -332,7 +331,7 @@ outline: [2, 3]
 | `ai.githubMcp` | object | 否 | — | PAT for adapter-github auto-registered server-github MCP (overrides env when set). |
 | `ai.githubMcp.token` | string | 否 | — | — |
 | `ai.githubMcp.enabled` | boolean \| string | 否 | — | 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 |
-| `ai.mcpServers` | array \| null | 否 | — | External MCP servers for the Agent MCP client (global, all bots). Listed servers are exposed to ZhinAgent tool pool when connected. |
+| `ai.mcpServers` | array \| null | 否 | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
 | `ai.access` | object \| null | 否 | — | AI 访问控制（平台 AIGC 合规；Endpoint 可用 aiAccess 覆盖） |
 | `ai.access.mode` | string | 否 | — | open \| closed \| whitelist，默认 open |
 | `ai.access.users` | array&lt;string&gt; | 否 | — | 允许触发 AI 的 sender.id |
@@ -344,7 +343,7 @@ outline: [2, 3]
 | `ai.trigger.respondToAt` | boolean \| string | 否 | — | 是否响应 @ 机器人（默认 true） |
 | `ai.trigger.respondToPrivate` | boolean \| string | 否 | — | 是否响应私聊（默认 true） |
 | `ai.trigger.keywords` | array&lt;string&gt; | 否 | — | 触发关键词（可选） |
-| `ai.trigger.ignorePrefixes` | array&lt;string&gt; | 否 | — | 忽略的前缀（命令前缀，避免与命令冲突，默认 ['/', '!', '！']） |
+| `ai.trigger.ignorePrefixes` | array&lt;string&gt; | 否 | — | 除适配器真实 commandPrefix 外额外视为命令的前缀（不当 AI 消息、不进合并窗口；默认 ['/', '!', '！']） |
 | `ai.trigger.timeout` | number \| string | 否 | — | 超时时间（毫秒，默认 60000） |
 | `ai.trigger.thinkingMessage` | string | 否 | — | 思考中提示语（可选，设置后会在处理前发送） |
 | `ai.trigger.errorTemplate` | string | 否 | — | 入口层错误提示模板，{error} 为错误信息（可选；不配置时用聊天口吻说"刚卡了一下"，主人额外看到原因） |
@@ -355,8 +354,8 @@ outline: [2, 3]
 | `ai.trigger.ambient.maxPerHour` | number \| string | 否 | — | 每个群每小时最多主动插话次数（默认 3）；对话进行中不计入 |
 | `ai.trigger.ambient.conversationWindowMs` | number \| string | 否 | — | 机器人说话后，这段时间内算作对话进行中：群友接它的话只由判断模型决定，不受冷却和每小时次数限制（毫秒，默认 180000） |
 | `ai.trigger.ambient.judgeIntervalMs` | number \| string | 否 | — | 没在对话时，同一个群至少隔这么久才判断一次（毫秒，默认 30000），节省判断模型的额度；窗口内的消息顺延到窗口结束再判，不会丢 |
-| `ai.trigger.ambient.minConfidence` | number \| string | 否 | — | 判断模型置信度门槛 0..1（默认 0.7） |
-| `ai.trigger.ambient.mode` | string: `"active"`, `"shadow"` | 否 | — | shadow 只记录判断结果、不回复（默认 active） |
+| `ai.trigger.ambient.minConfidence` | number \| string | 否 | — | 已废弃（ADR 0066）：门槛改在插话判断 purposes.ambient.minConfidence（Console「插话判断」）设置。升级后迁移时读入一次，之后不再生效；zhin doctor --fix 可删除 |
+| `ai.trigger.ambient.mode` | string: `"active"`, `"shadow"` | 否 | — | 已废弃（ADR 0066）：「只记录不插话」改在插话判断 purposes.ambient.mode 设置。升级后迁移时读入一次，之后不再生效；zhin doctor --fix 可删除 |
 | `ai.trigger.sceneEvents` | object | 否 | — | 状态感知：禁言/解禁、入群申请、成员进出、公告变更、戳 Bot 等高优先社交事件独立唤醒一次回合（不必等下一条人话）；表情回应、名片/头衔变更等低优先事件不单独唤醒，只在下一轮 [Scene events] 摘要里出现。Bot 不能发言时只更新会话画像，不调用模型。 |
 | `ai.trigger.sceneEvents.conversations` | array&lt;string&gt; | 否 | — | 允许被社交事件唤醒的群/频道，格式 platform:sceneId；* 表示所有群。缺省沿用 ai.trigger.ambient.conversations（都没配则不唤醒） |
 | `ai.trigger.sceneEvents.coalesceMs` | number \| string | 否 | — | 同一场景的合并窗口（毫秒，限定 3000～5000，默认 4000） |
@@ -514,7 +513,7 @@ outline: [2, 3]
 | `purposes` | object | 否 | — | — |
 | `purposes.chat` | string \| object \| null | 否 | — | — |
 | `purposes.summary` | string \| object \| null | 否 | — | — |
-| `purposes.ambient` | string \| object \| null | 否 | — | — |
+| `purposes.ambient` | string \| object \| null | 否 | — | 插话判断（ADR 0066）：群里没人叫机器人时决定要不要插话。字符串等同于 { profile }；null 清除整项。 |
 | `purposes.image` | string \| object \| null | 否 | — | — |
 | `purposes.perception` | object \| null | 否 | — | — |
 | `purposes.decisions` | object | 否 | — | — |
@@ -523,7 +522,7 @@ outline: [2, 3]
 | `purposes.decisions.memory` | object \| null | 否 | — | — |
 | `purposes.decisions.agents` | object \| null | 否 | — | — |
 | `purposes.decisions.approval` | object \| null | 否 | — | — |
-| `purposes.decisions.ambient` | object \| null | 否 | — | — |
+| `purposes.decisions.ambient` | object \| null | 否 | — | 已废弃（ADR 0066）：改写 purposes.ambient；废弃期内按迁移表合并转换并给出警告 |
 | `purposes.agents` | object | 否 | — | — |
 | `purposes.adapters` | object | 否 | — | — |
 | `purposes.endpoints` | object | 否 | — | — |
@@ -545,7 +544,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `bilibili.apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili.pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `bilibili.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，master 用 bili-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
+| `bilibili.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，聊天角色 owner 用 bili-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
 | `bilibili.minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
 | `bilibili.notifications` | array&lt;string: `"reply"`, `"at"`&gt; | 否 | `[]` | 额外轮询的通知：reply=回复我的，at=@我的（需要 Cookie；收视频评论，配置了 dynamics / articles 时也收动态 / 专栏评论）。默认不开 |
 | `bilibili.notificationScope` | string: `"whitelist"`, `"all"` | 否 | `"whitelist"` | 通知入站范围：whitelist=只收 videos / dynamics / articles 白名单下的通知（默认）；all=所有视频评论通知，以及配置了 dynamics / articles 时对应种类的全部评论通知 |
@@ -567,7 +566,7 @@ outline: [2, 3]
 | `bilibili.endpoints[].dynamics` | array&lt;string&gt; | 否 | — | 白名单动态：动态 id（t.bilibili.com/&lt;id&gt; 或 bilibili.com/opus/&lt;id&gt; 里的数字，请写成字符串）。启动时经动态详情解析出评论区（图文动态 type=11 / 文字动态 type=17），无法解析的动态会跳过。不做全站搜索 |
 | `bilibili.endpoints[].articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏：cv 号（cv123 或 123），评论区 type=12。不做全站搜索 |
 | `bilibili.endpoints[].pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `bilibili.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，master 用 bili-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
+| `bilibili.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，聊天角色 owner 用 bili-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
 | `bilibili.endpoints[].minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
 | `bilibili.endpoints[].notifications` | array&lt;string: `"reply"`, `"at"`&gt; | 否 | `[]` | 额外轮询的通知：reply=回复我的，at=@我的（需要 Cookie；收视频评论，配置了 dynamics / articles 时也收动态 / 专栏评论）。默认不开 |
 | `bilibili.endpoints[].notificationScope` | string: `"whitelist"`, `"all"` | 否 | `"whitelist"` | 通知入站范围：whitelist=只收 videos / dynamics / articles 白名单下的通知（默认）；all=所有视频评论通知，以及配置了 dynamics / articles 时对应种类的全部评论通知 |
@@ -1020,7 +1019,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `juejin.apiBaseUrl` | string | 否 | `"https://api.juejin.cn"` | — |
 | `juejin.pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `juejin.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，master 在 Console 或用 juejin-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
+| `juejin.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，审批后才发出（默认）：Console 页面上由有 juejin:review 权限的 Console 用户审批，聊天里由当前会话生效角色为 owner 的人用 juejin-draft send &lt;id&gt; 审批，两者权限相互独立；off=禁止出站。不提供自动直发 |
 | `juejin.minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
 | `juejin.dataDir` | string | 否 | `"data/juejin"` | 本地数据目录：待审草稿存在 &lt;dataDir&gt;/&lt;endpoint id&gt;/drafts.json（权限 600，相对进程工作目录），重启不丢。不要放进仓库 |
 | `juejin.notify` | object | 否 | — | 有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「掘金评论审批」页和日志里看到 |
@@ -1035,7 +1034,7 @@ outline: [2, 3]
 | `juejin.endpoints[].cookie` | string | 否 | — | 掘金网页登录态 Cookie 整串（至少含 sessionid；以你的账号身份操作；请用 ${JUEJIN_COOKIE} 注入，切勿写入仓库） |
 | `juejin.endpoints[].articles` | array&lt;string&gt; | 否 | — | 白名单文章：文章 id（请写成带引号的字符串）或 https://juejin.cn/post/&lt;id&gt; 链接。只轮询这些文章的评论，不做全站搜索；留空 = 不轮询 |
 | `juejin.endpoints[].pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `juejin.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，master 在 Console 或用 juejin-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
+| `juejin.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，审批后才发出（默认）：Console 页面上由有 juejin:review 权限的 Console 用户审批，聊天里由当前会话生效角色为 owner 的人用 juejin-draft send &lt;id&gt; 审批，两者权限相互独立；off=禁止出站。不提供自动直发 |
 | `juejin.endpoints[].minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
 | `juejin.endpoints[].dataDir` | string | 否 | `"data/juejin"` | 本地数据目录：待审草稿存在 &lt;dataDir&gt;/&lt;endpoint id&gt;/drafts.json（权限 600，相对进程工作目录），重启不丢。不要放进仓库 |
 | `juejin.endpoints[].notify` | object | 否 | — | 有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「掘金评论审批」页和日志里看到 |
@@ -1455,6 +1454,16 @@ outline: [2, 3]
 | `sandbox.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `sandbox.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `sandbox.endpoints[].profile.bio` | string \| null | 否 | — | — |
+| `sandbox.endpoints[].media` | object | 否 | — | Sandbox 托管的本地上传（图片、语音、文件）：大小上限、配额、链接有效期、公开下载 |
+| `sandbox.endpoints[].media.ttlHours` | integer | 否 | `24` | 签名链接与文件的有效期（小时，1–168）；到期前可删除文件来撤销 |
+| `sandbox.endpoints[].media.publicDownload` | boolean | 否 | `false` | 开放 /pub/sandbox-media 签名下载（等于生成限时外链，仍需有效签名）。默认关闭 |
+| `sandbox.endpoints[].media.maxBytes` | object | 否 | — | 单个文件按类型的字节上限；硬顶 64 MiB（网关请求体上限），更大需同时调整网关配置 |
+| `sandbox.endpoints[].media.maxBytes.image` | integer | 否 | `10485760` | 图片 |
+| `sandbox.endpoints[].media.maxBytes.audio` | integer | 否 | `20971520` | 语音 / 音频 |
+| `sandbox.endpoints[].media.maxBytes.video` | integer | 否 | `33554432` | 视频 |
+| `sandbox.endpoints[].media.maxBytes.file` | integer | 否 | `33554432` | 其他文件 |
+| `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | 否 | `209715200` | 每个上传者在本端点可占用的字节数；超出时拒绝上传，不淘汰他人文件 |
+| `sandbox.endpoints[].media.quotaBytes` | integer | 否 | `524288000` | 本端点的总配额；超出时拒绝上传 |
 | `sandbox.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
 | `sandbox.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `sandbox.profile` | object | 否 | — | 账号资料兜底 |
@@ -1465,6 +1474,16 @@ outline: [2, 3]
 | `sandbox.profile.avatar` | string \| null | 否 | — | — |
 | `sandbox.profile.interests` | array \| null | 否 | — | — |
 | `sandbox.profile.bio` | string \| null | 否 | — | — |
+| `sandbox.media` | object | 否 | — | Sandbox 托管的本地上传（图片、语音、文件）：大小上限、配额、链接有效期、公开下载 |
+| `sandbox.media.ttlHours` | integer | 否 | `24` | 签名链接与文件的有效期（小时，1–168）；到期前可删除文件来撤销 |
+| `sandbox.media.publicDownload` | boolean | 否 | `false` | 开放 /pub/sandbox-media 签名下载（等于生成限时外链，仍需有效签名）。默认关闭 |
+| `sandbox.media.maxBytes` | object | 否 | — | 单个文件按类型的字节上限；硬顶 64 MiB（网关请求体上限），更大需同时调整网关配置 |
+| `sandbox.media.maxBytes.image` | integer | 否 | `10485760` | 图片 |
+| `sandbox.media.maxBytes.audio` | integer | 否 | `20971520` | 语音 / 音频 |
+| `sandbox.media.maxBytes.video` | integer | 否 | `33554432` | 视频 |
+| `sandbox.media.maxBytes.file` | integer | 否 | `33554432` | 其他文件 |
+| `sandbox.media.uploaderQuotaBytes` | integer | 否 | `209715200` | 每个上传者在本端点可占用的字节数；超出时拒绝上传，不淘汰他人文件 |
+| `sandbox.media.quotaBytes` | integer | 否 | `524288000` | 本端点的总配额；超出时拒绝上传 |
 
 ### satori
 
@@ -2478,7 +2497,7 @@ _该 Schema 没有声明字段。_
 | `group-suite.teachCooldownMs` | number | 否 | `3000` | 同一成员两次教学之间的最短间隔 |
 | `group-suite.teachAllowRegex` | boolean | 否 | `false` | 允许成员教学正则表达式规则。默认关闭：正则会对每条入站消息执行；只接受结构安全的表达式，并且只对不超过 200 字的消息尝试匹配。 |
 | `group-suite.teachPageSize` | number | 否 | `10` | teach-list 每页显示的问答条数 |
-| `group-suite.welcomeMessage` | string | 否 | `""` | 新成员入群时发送的文本，留空则关闭；{name} 和 {id} 代表新成员。 |
+| `group-suite.welcomeMessage` | string | 否 | `""` | 新成员入群时发送的文本（出站消息模板），留空则关闭；${sender.name} 与 ${sender.id} 是新成员，${bot.menu}、${bot.prefix}、${command.*} 按发送账号的命令前缀渲染。 |
 | `group-suite.welcomeConversations` | array&lt;object&gt; | 否 | — | 发送欢迎语的精确会话名单。不填写时欢迎所有群；填 [] 则不欢迎任何会话。未填写父容器或话题时只匹配没有它们的会话，不支持通配。 |
 | `group-suite.welcomeConversations[].endpoint` | object | 是 | — | — |
 | `group-suite.welcomeConversations[].endpoint.adapter` | string | 是 | — | — |

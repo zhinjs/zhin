@@ -4,9 +4,9 @@ import type {
 } from '../../index.js';
 import { validateVenueDefinitions, type VenueDefinition } from '@zhin.js/core';
 import { existsSync, realpathSync } from 'node:fs';
+import { parseMcpToolPermit } from '../mcp-tool-permit.js';
 import { isAbsolute, relative, resolve } from 'node:path';
 import {
-  expandEnvironmentValue,
   type ConfigDocumentPort,
   type RuntimeConfigDocument,
 } from '@zhin.js/plugin-runtime';
@@ -26,6 +26,11 @@ export type AgentHostAIConfig = NonNullable<ConstructorParameters<typeof AIServi
 
 type McpServerConfig = NonNullable<AgentHostAIConfig['mcpServers']>[number];
 
+/**
+ * The `ai` block of an already environment-expanded host config document (the instance passes
+ * the document its EnvStore expanded with `.env` and process variables). No second expansion
+ * runs here: it could not see `.env`, and it would re-expand `${…}` text a variable's value holds.
+ */
 export async function resolveAiConfig(
   config: RuntimeConfigDocument | ConfigDocumentPort,
 ): Promise<AgentHostAIConfig | undefined> {
@@ -39,7 +44,7 @@ export async function resolveAiConfig(
       'Configuration key "ai.workroom" has been removed in ADR 0048. Declare shared rooms under "ai.venues" and agent collaboration ceilings under "agents/<name>/agent.json" ("collaboration").',
     );
   }
-  const expanded = expandEnvironmentValue(ai, (key) => process.env[key]) as AgentHostAIConfig;
+  const expanded = ai as AgentHostAIConfig;
   resolveAgentHostVenues(expanded);
   resolveAgentHostExternalPeers(expanded);
   return expanded;
@@ -119,7 +124,7 @@ export function resolveAgentHostMcpServers(
   if (raw == null) return Object.freeze([]);
   if (!Array.isArray(raw)) throw new TypeError('ai.mcpServers must be an array');
   return Object.freeze(raw.map((item, index) => {
-    const entry = toMcpServerEntry(item);
+    const entry = toMcpServerEntry(item, index);
     if (!entry) throw new TypeError(`Invalid ai.mcpServers[${index}] declaration`);
     return entry;
   }));
@@ -164,7 +169,7 @@ function isConfigDocumentPort(value: unknown): value is ConfigDocumentPort {
   return typeof candidate.read === 'function';
 }
 
-function toMcpServerEntry(raw: McpServerConfig): McpServerEntry | undefined {
+function toMcpServerEntry(raw: McpServerConfig, index: number): McpServerEntry | undefined {
   if (!raw || typeof raw.name !== 'string' || !raw.name.trim()) return undefined;
   const transport = raw.transport;
   if (transport !== 'stdio' && transport !== 'streamable-http' && transport !== 'sse') return undefined;
@@ -173,6 +178,7 @@ function toMcpServerEntry(raw: McpServerConfig): McpServerEntry | undefined {
   } else if (!raw.url?.trim()) {
     return undefined;
   }
+  const permit = parseMcpToolPermit((raw as { permit?: unknown }).permit, `ai.mcpServers[${index}].permit`);
   return {
     name: raw.name.trim(),
     transport,
@@ -181,5 +187,6 @@ function toMcpServerEntry(raw: McpServerConfig): McpServerEntry | undefined {
     ...(raw.args ? { args: [...raw.args] } : {}),
     ...(raw.env ? { env: { ...raw.env } } : {}),
     ...(raw.headers ? { headers: { ...raw.headers } } : {}),
+    ...(permit ? { permit } : {}),
   };
 }

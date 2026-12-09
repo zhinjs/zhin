@@ -1,5 +1,90 @@
 # @zhin.js/console-ui
 
+## 1.3.0
+
+### Minor Changes
+
+- c5c1254: **组件库改为「柔光卡片」设计规范**（ADR 0063 增补 D34–D41）：黑白主色、浅色多彩的内容，大圆角、无描边卡片、胶囊按钮，浅色和深色两套。已有组件的 API 不变。`--background`、`--primary` 等原有名字都映射到新颜色，但 Console 自己的 `theme-tokens.css` / `design-system.css` 在本包之后加载、会覆盖同名变量：**要等 Console 删掉自己的调色板（`:root`、`[data-palette]`、`.dark` 颜色块）和与本包同名的 `--console-*` 尺寸覆盖之后**（ADR 0063 第 37 条），Console 和插件页面才会换上新外观。
+
+  令牌：
+
+  - **颜色**：新增柔光卡片调色板 `--console-bg`、`-surface`、`-sunken`、`-raised`、`-line`、`-control`、`-ink`、`-muted`、`-faint`、`-primary`（浅色黑、深色白）、`-on-primary`、`-primary-hover`、`-primary-soft`、`-primary-line`、`-focus`、`-tint-1`…`5`、`-accent-1`…`5`、`-ok` / `-warn` / `-danger` 及其 `-bg`、`-danger-solid`、`-progress`、`-inverse`、`-on-inverse`，以及 `-scrim`、`-gradient-hero(-2)`、`-hero-overlay`、`-aurora-1`…`4`。`--background`、`--card`、`--primary`、`--muted-foreground`、`--border`、`--destructive` 等原有名字都映射到新颜色；Tailwind 主题新增 `bg-surface`、`text-ink`、`bg-tint-2`、`text-accent-2`、`bg-ok-bg` 等颜色类。`data-palette` 不再改变颜色；品牌色只用于 `BrandMark`，主按钮改为黑 / 白；信号色与图表色改用调色板（不含蓝紫；`chart-2` 孔雀青与 `ok` 绿拉开色相，`chart-7` 改为暖色赭石，每个图表色在卡片上 ≥ 3:1）。
+  - **主题**：浅色 `:root` / `.light` / `[data-theme="light"]`，深色 `.dark` / `[data-theme="dark"]`；**什么都不写仍是浅色**（和以前一样，只切 `.dark` 的宿主不受影响）。跟随系统改为可选：`<html data-theme="system">`。Tailwind 的 `dark:` 同步，并且在 `.light` / `[data-theme="light"]` 岛内不生效。
+  - **字号**：8 档 `xs` 12、`sm` 13、`md` 14、`lg` 15、`xl` 17、`2xl` 22、`title` 26、`display` 32（取代「最多 5 种字号」）；`label` / `body` / `section` 是 `sm` / `md` / `xl` 的别名（`section` 16 → 17，`title` 22 → 26，`display` 28 → 32）。
+  - **其他**：间距新增 20、40（Tailwind `p-5`、`p-10`）；圆角新增 `r-5` 20、`r-6` 24、`r-7` 28，卡片 24 / 28、输入框 14、按钮胶囊；阴影改为暖色 shadow-sm / md / lg，深色用内描边；卡片无描边、静态卡片带 shadow-sm；控件高 36 / 40 / 48；新增 `--console-motion-exit`、`-motion-pulse`、`-ease-fast`、`-ease-exit`，`--console-ease-out` 改为 `cubic-bezier(0.2, 0, 0, 1)`；`data` 内容宽度改为 80rem（1280px）。
+
+  组件：
+
+  - **改外观**：`Badge variant="success"` 与 `StatusBadge` / `StatusDot` 的 `ok` 从不着色改为 ok 绿（修订 ADR 0063 D15 第 1 条）；`Button` 胶囊（新增变体 `white`、`text`、`danger-text`、`danger`，尺寸 `icon-sm`，`loading`）；`Card` 无描边白卡；`Badge` 浅底胶囊（新增 `neutral`、`solid`、`tone`）；`StatusBadge` 改为「点 + 文字」，五种 `ok` / `warn` / `danger` / `neutral` / `progress`（旧状态名照常可用）；输入框、下拉、日期框高 48、圆角 14；`Switch` 46 × 28、`Checkbox`、`Radio` 按新设计；`Tabs` 改为分段样式（默认按文字宽度排列，`<Tabs fill>` 才占满等宽）；`Dialog` 圆角 28、从 96% 放大；`Sheet` 网页端是右侧 480 宽浮起抽屉、手机是底部弹层；`DropdownMenu` 圆角 20、每项 46（新增 `variant="danger"` 菜单项）；菜单项与下拉选项的键盘焦点是 primary-soft 底加 2px 焦点环，指针悬停只有 sunken 填充；`Table`、`Skeleton`、`Alert`（提示条）、`EmptyState`（图标块 + 标题 + 按钮，新增 `presets`）、`PageHeader`、`StatCard` 按新规范调整。
+  - **新增**：`Tile`、`Chip`、`Segmented`（`role="tablist"`，纯筛选可用 `role="radiogroup"`；使用方的 `onKeyDown` 先执行）、`Stepper`（到上下限时 `aria-disabled`，焦点不丢）、`StatusDot`（及 `statusTone()`）、`Banner`、`Toast` / `Toaster` / `useToast` / `createToastStore` / `toastDuration` / `TOAST_DURATION_MS` / `TOAST_UNDO_DURATION_MS`（带「撤销」至少 5 秒；悬停或焦点在内时暂停；`Toaster` 是唯一的 live region；没有 `Toaster` 时 `useToast()` 不显示，开发模式下告警一次）、`HeroCard`、`ListGroup` / `ListRow` / `ListCaption` / `ChangedDot`（按钮行选中写 `aria-pressed`，`disabled` 的链接行不再跳转）、`NavPill` / `NavIcon` / `IconButton`、`TabBar` / `TabBarItem`、`Aurora`、`ActionBar`。
+  - 动画在 `prefers-reduced-motion: reduce` 下只保留淡入。
+
+  护栏：stylelint、ESLint 与 Tailwind 类名白名单、`scale.json` 和布局审计按新尺度更新（8 档字号、`r-0`…`r-7`、间距键 `5` / `10`、卡片允许 shadow-sm；一致性只按本包 `button` / `badge` / `icon-button` / `tile` / `hero` 的已知变体细分，`aria-current="false"` 不算选中；描边、选中竖条、输入框焦点这几种复合阴影只允许出现在对应组件上；新导出 `AUDIT_VARIANT_SLOTS`、`AUDIT_RING_SLOTS`）。审计的 `setConsoleTheme()` 改为 Console 的切换方式（深色 `.dark`、浅色什么都不写）。`zhin plugin check` 第 5 条的间距键同步加入 `5` 和 `10`（`@zhin.js/cli`）。
+
+### Patch Changes
+
+- b499d3c: #1447 审查意见修复（#1250 第 121 批）：
+
+  - 钉钉：端点关闭时收到的 webhook 回调答 503（让钉钉重投），不再答 200 吞掉；适配器注入的 fetch 也交给端点（启动与发送用同一个传输）；去重表满时淘汰最早完成的条目，而不是最早插入的。
+  - GitHub：失败原因在屏蔽本客户端凭据之后，再按仓库统一的密文规则打码（`Authorization: token …`、`token=…`）。
+  - 飞书：非 2xx 错误体最多读 64 KiB，超出即取消读取（没有可读流、只能整体读取的响应不读错误体，只报状态码）；失败原因里的 `code` 只接受数字；群里 @ 别人不再当作 @ 机器人（按机器人的 open_id 比对，查不到时退回旧规则）。
+  - B 站 / 掘金：草稿审批的说明与错误文案改为聊天角色 `owner`（`master` 已删除）。
+  - Agent：协作结果作为新消息到达时（`delegate` 不等待或等待超时）也带上媒体未附带的原因；混合批次里只有请求了 `attach_media` 的 mail 收到原因；取到部分媒体后被取消时退回名额；审批卡的工作目录与目标文件按命令同样打码；入站媒体读取先校验打开的文件再看大小，符号链接替换（ELOOP）报 `path_not_allowed`；感知端口只在结果里列出请求时逐个计数；`schedule_add` 的 `delay_minutes` 说明写明与 cron 同时给 0 视为未给。
+  - Core：`listPendingInteractions` / `readPendingInteraction` 按当前快照判断，插件重载后不再列出入站已不接受的旧提问。
+  - 网关：改密码路由先检查仅会话可用再读请求体；`gateway.packages.plan` 对未声明的裸包名更新与实际更新给出同样的拒绝。
+  - Console UI：`AlertDescription` 继承提示的状态色；`ErrorAlert` 图标与文字同一行；`EmptyState` 图标恢复 1.5px 描边（D28）；`Skeleton` 不能被调用方改回可读；菜单内容的 ref 变化后跟随新 ref；stylelint 一级令牌判断只认生成的令牌。
+  - CLI：从无 pnpm workspace 项目的本地插件目录运行时，项目根回到带 `zhin.config.*` 的上级目录；`zhin migrate` 删除 `daemon` 脚本时按项目的包管理器提示 `npm start` / `pnpm start`。
+
+## 1.2.1
+
+### Patch Changes
+
+- 49f9042: 统一显示语言类型、语言解析与列表分隔（zhinjs/zhin#1250 第 77 批）。
+
+  - 新增：`@zhin.js/plugin-runtime` 导出 `formatList(locale, items, { separator? })`（`list` 默认 `、` / `, `，`comma` 为 `，` / `, `，`semicolon` 为 `；` / `; `；只拼接，英文不加 `and`），经 `zhin.js` 主入口与 `zhin.js/i18n` 再导出；`queryLocale()` 严格解析 `?locale=`；`projectLocale()` 从 `@zhin.js/core/runtime` 移入（core 不再导出）。
+  - 命令的语言回退改走与消息相同的项目语言（先取 generation 投影的项目语言，再取根配置 `locale`）；之前命令只读根配置。消息自带的语言不合法时回退项目语言，而不是固定的 `zh-CN`。
+  - Console 接口：`/conversations/workspaces/commands`、`/conversations/outcomes`、`/entries`、`/console/api/pages`、Console 首页与插件市场搜索的 `?locale=` 之前把非法值当作中文（或忽略），现在与任务、权限说明接口一样严格：不支持或重复的值返回 400（`invalid_locale`）。缺省行为不变。400 响应由 `@zhin.js/host-http` 新增导出的 `invalidLocaleResponse()` 统一给出（实例路由与插件市场共用，错误文案中英文一致：`locale 只能是 zh-CN 或 en（locale must be zh-CN or en）`；插件市场之前只有英文）。页面标题按 `titleI18n[locale]` 精确取值：`titleI18n` 的键只能是 `zh-CN` / `en`，不再按 `zh` / `en-US` 等前缀或其他键猜测。
+  - 删除别名类型（不留兼容）：`@zhin.js/client` 的 `PluginUiLocale`（改为再导出 `@zhin.js/console-protocol` 新增的 `ConsoleLocale`），`@zhin.js/console-contract` 的 `PageKeywordLocale` 与 `DeclarativeUiLocale`（合并为本包零依赖的 `ConsoleLocale`），`@zhin.js/page` 对这两个类型的再导出；内部别名 `PlatformGuidanceLocale`、`CreateLocale`、`SandboxLocale`、`AdapterConsoleLocale` 一并删除。其余内联的 `'zh-CN' | 'en'` 改用 `Locale` / `ConsoleLocale`。
+  - 语言判定改用 `resolveLocale()`：Agent 未执行工具提示与协作补充文案不再按 `en` 前缀猜测（`en-US` 之类的值回退中文；实际传入的都是已解析的语言）；系统提示的平台说明在缺少语言时改为中文（之前英文）；重启回执、消息结局文案、create-zhin、ICQQ 辅助脚本、成语接龙动作词同样改用统一解析。成语接龙的开局动作词（`chainStartAction`）之前把任何不以 `zh` 开头的值（如 `en-US`、`fr`）当作英文、给出 `pinyin` / `char`；现在只有 `en` 给出英文，其余不支持的值与缺省一样回退中文的「同音」/「同字」（`zh-CN` 与 `en` 不变）。B 站与掘金 Console RPC 删除各自的 `localeOf`。
+  - 列表分隔统一用 `formatList`，输出不变：命令建议、回复兜底的工具列表、工具审批卡、群规豁免、账号命令字段、Console 提醒、地震订阅地区与数据源告警、游戏大厅、轮盘、文字冒险、猜词选项、内容审核动作、网络工具与 RSS 任务详情。`@zhin.js/command` 与 Agent 文案表中的分隔符条目（`suggestionSeparator`、`toolSeparator`、`listSeparator`、`detailSeparator`、猜词 `separator`）删除。
+
+  `@zhin.js/console-ui`：仅补充 `ConsoleUiLocale` 与 `resolveConsoleUiLocale` 的说明注释（本地声明的理由、为何对浏览器语言标签保持宽松），行为不变。
+
+## 1.2.0
+
+### Minor Changes
+
+- 3cf5a4f: ADR 0063 P4：删除弃用期已满（至少一个 minor）的接口。按 ADR 0063 D11（所有者决定），删除走 minor，不等 major。
+
+  `@zhin.js/client`（1.3.0 弃用）：
+
+  - 删除 `@zhin.js/client/ui` 子路径（`exports["./ui"]`）及其 `zk-` 组件（`PluginPage`、`PageHeader`、`Button`、`Select`、`Modal`、`ConfirmButton` 等）和 `pluginUiStyles`。数据、语言、插件 ID 工具、声明式渲染器与会话选择工具从 `@zhin.js/client` 根入口导入（名字不变）；组件改用 `@zhin.js/console-ui`；页头交给页面外壳（`usePageChrome`）。
+  - 删除 `adapterConsoleStyles`、`conversationPickerStyles`（弃用期内为空字符串）：删掉导入和注入它们的 `<style>`。
+  - 删除 `zk-` 类名：适配器页账号编辑器不再带 `zk-account-editor-host`，宿主改用 `[data-adapter-account-editor]` 定位。
+  - 蓝图与评论审批 spec 不再读取 `mark`，也不再为它告警。
+
+  `@zhin.js/console-contract`（1.3.1 标注、随 client 1.3.0 这一轮宣布弃用）：删除 `DeclarativePageSpec.mark` 与 `CommentReviewBlueprintSpec.mark`，写了会报类型错误，删掉即可。
+
+  `@zhin.js/console-ui`（1.1.0 弃用）：
+
+  - 删除旧令牌别名 `--console-radius-sm/md/lg/xl/2xl`、`--console-shadow-xs/sm/md/lg/xl/panel/hover/button`、`--console-space-page-x/-y`、`--console-space-section/-stack/-card/-card-sm`、`--console-control-height-sm/-lg`、`--console-border-width`、`--console-focus-width`、`--console-duration-fast/-page`、`--console-text-caption/-code/-body-sm/-section-sm/-title-compact`、`--radius`，以及无后继的 `--console-shadow-ring`。对照：`radius-sm/md/lg/xl/2xl` → `radius-1/2/3/4/4`；`shadow-xs/button` → `elevation-0`，`shadow-sm/panel` → `card-elevation`，`shadow-md` → `elevation-2`，`shadow-lg/xl` → `elevation-3`，`shadow-hover` → `card-hover-elevation`；`space-page-x/-y` → `page-padding-inline/-block`，`space-section` → `section-gap`，`space-stack` → `stack-gap`，`space-card(-sm)` → `card-padding`；`control-height-sm/-lg` → `control-height-compact` / `control-height`；`border-width` / `focus-width` → `border-hairline` / `border-focus`；`duration-fast/-page` → `motion-fast` / `motion-base`；`text-caption/-code/-body-sm` → `text-label`，`text-section-sm` → `text-section`，`text-title-compact` → `text-title`；`--radius` → `--console-control-radius`（均带 `--console-` 前缀）。`scale.json` 的 `css.aliasTokens` 改为 `css.removedTokens`（旧名 → 新名）。
+  - stylelint 规则 `console/no-deprecated-tokens` 改为报出这些已删除的名字并给出新名；`createConsoleStylelintConfig({ deprecatedTokens })` 不变。
+  - 删除 `Button` 的 `variant="default"`（1.1.0 起是 `soft` 的弃用别名）：改写 `variant="soft"`，或不写 `variant`（默认就是 `soft`）。
+
+  `@zhin.js/pagemanager`：独立页外壳的样式不再覆盖 `.zk-root` / `--zk-*`，构建时注入的 `defineCommentReviewPage` 不再把 `mark` 写进蓝图。`@zhin.js/cli`：`zhin plugin check` 第 2 条在从 `@zhin.js/client/ui` 引入 `PageHeader` / `PluginPage` 的提示中注明该子路径已在 `@zhin.js/client` 1.4.0 删除。`@zhin.js/adapter-sandbox`：按钮由已删除的 `variant="default"` 改为 `soft`，外观不变。
+
+  第三方插件：已经构建好的插件把自己用的 `@zhin.js/client` 打进了包里，子路径和 `zk-` 的删除不会让它们失效，升级依赖重新构建时按 docs/authoring/console-pages.md「从 @zhin.js/client/ui 升级」与「ADR 0063 P4 删除的其他接口」迁移。`@zhin.js/console-ui` 由 Console 作为共享单例提供，Console 升级到 1.2 后，还在用 `variant="default"` 的按钮会退回基础样式，读旧令牌名的样式取不到组件库的值，请改成新名。
+
+### Patch Changes
+
+- 6c7e79c: `Tabs` 未选中页签的文字改用新令牌 `--tab-inactive`（Tailwind `text-tab-inactive`）：浅色为同色相、亮度 34%，深色沿用 `--muted-foreground`。原来的 `muted-foreground`（亮度 39%）写在页签栏底色（页面底 + 6% 前景）上只有 4.45:1，现在 8 种配色、深浅主题都 ≥ 4.5:1（zhinjs/console#151 的组件库侧）。
+
+## 1.1.1
+
+### Patch Changes
+
+- d7f8100: 修复 `cn()` 把 console-ui 主题里的字号类（`text-label`、`text-body` 等）当成文字颜色：同时出现时会删掉变体的文字颜色（例如 `size="sm"` 的 `destructive` / `destructive-outline` / `link` 按钮失去红色或链接色），或删掉字号。`cn()` 现在按 `@zhin.js/console-ui/theme.css` 的字号、字重、圆角、阴影、断点与边框宽度合并类名（zhinjs/console#138 升级时发现）。
+
 ## 1.1.0
 
 ### Minor Changes

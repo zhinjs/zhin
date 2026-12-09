@@ -309,6 +309,7 @@ export const CONSOLE_RPC_PERMISSIONS: Readonly<Record<string, ConsolePermission>
   'schedule:pause': P.OPS_SCHEDULE_WRITE,
   'schedule:resume': P.OPS_SCHEDULE_WRITE,
   'cron:add': P.OPS_SCHEDULE_WRITE,
+  'cron:set-agent': P.OPS_SCHEDULE_WRITE,
   'cron:remove': P.OPS_SCHEDULE_WRITE,
   'cron:pause': P.OPS_SCHEDULE_WRITE,
   'cron:resume': P.OPS_SCHEDULE_WRITE,
@@ -617,6 +618,13 @@ export const CONSOLE_HTTP_PERMISSIONS: readonly ConsoleHttpPermissionRule[] = Ob
   httpRule('GET', '/conversations/workspaces/commands', P.ENDPOINT_VIEW),
   httpRule('GET', '/interactions/pending', P.ENDPOINT_VIEW),
   httpRule('POST', '/message/send', P.ENDPOINT_OPERATE),
+  // ADR 0064 D12 / D13 (I1): Sandbox hosted uploads. `/sandbox/media/<endpoint>` uploads and
+  // `…/<id>` deletes (revokes) with the same permission as the `/sandbox` socket; the Console
+  // download `GET …/<endpoint>/<id>` needs view. The handlers also check the endpoint scope, the
+  // conversation the file belongs to and, for delete, its uploader.
+  httpRule('POST', '/sandbox/media', P.ENDPOINT_OPERATE, true),
+  httpRule('DELETE', '/sandbox/media', P.ENDPOINT_OPERATE, true),
+  httpRule('GET', '/sandbox/media', P.ENDPOINT_VIEW, true),
   httpRule('GET', '/data-migrations', P.OPS_DATABASE_READ),
   httpRule('POST', '/data-migrations/commands', P.OPS_DATABASE_WRITE),
   httpRule('GET', '/agent/sessions', P.AGENT_VIEW, true),
@@ -699,6 +707,19 @@ export function bindingScopeCovers(
   if (target.kind === 'global') return false;
   if (scope.kind === 'adapter') return target.adapter === scope.key;
   return target.kind === 'endpoint' && scope.key === `${target.adapter}/${target.endpoint}`;
+}
+
+/**
+ * Whether a grant (or a user's role binding) is the built-in `owner` role at the **global** scope —
+ * the Console owner (ADR 0049). The one definition the Host, the gateway and its token registry share.
+ */
+export function isGlobalOwnerGrant(grant: Readonly<{ role?: string; scope: ConsoleBindingScope }>): boolean {
+  return grant.role === 'owner' && grant.scope.kind === 'global';
+}
+
+/** Whether any of `grants` (grants or role bindings) is a global `owner` ({@link isGlobalOwnerGrant}). */
+export function hasGlobalOwnerGrant(grants: readonly Readonly<{ role?: string; scope: ConsoleBindingScope }>[]): boolean {
+  return grants.some(isGlobalOwnerGrant);
 }
 
 /**

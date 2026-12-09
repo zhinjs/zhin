@@ -1,5 +1,36 @@
 # @zhin.js/layout
 
+## 1.1.25
+
+### Patch Changes
+
+- Updated dependencies [24de3f2]
+  - @zhin.js/console-contract@1.5.1
+
+## 1.1.24
+
+### Patch Changes
+
+- Updated dependencies [7f39b10]
+- Updated dependencies [49f9042]
+- Updated dependencies [ee51324]
+- Updated dependencies [58ce469]
+- Updated dependencies [45dcb9e]
+  - @zhin.js/plugin-runtime@1.5.0
+  - @zhin.js/console-contract@1.5.0
+  - @zhin.js/feature-kit@1.1.21
+
+## 1.1.23
+
+### Patch Changes
+
+- Updated dependencies [3cf5a4f]
+- Updated dependencies [c2cc4ba]
+- Updated dependencies [1dc5324]
+  - @zhin.js/console-contract@1.4.0
+  - @zhin.js/plugin-runtime@1.4.1
+  - @zhin.js/feature-kit@1.1.20
+
 ## 1.1.22
 
 ### Patch Changes

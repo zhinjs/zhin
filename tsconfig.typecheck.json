@@ -438,6 +438,7 @@
     "packages/im/core/src/**/*",
     "packages/im/adapter-onebot-events/src/**/*",
     "packages/im/core/tests/public-events.test-d.ts",
+    "basic/schedule/tests/types.smoke.test-d.ts",
     "packages/im/agent/src/**/*",
     "packages/im/zhin/src/instance/**/*",
     "packages/host/gateway/src/**/*",
@@ -479,10 +480,13 @@
     "packages/im/tool/tests/types/config.ts",
     "packages/im/plugin-runtime/tests/types/persistent-state.ts",
     "packages/toolkit/testing/tests/types/public.ts",
+    "packages/toolkit/testing/tests/test-module-runtime.test.ts",
+    "packages/console/pagemanager/tests/client-build/client-build.test.ts",
     "packages/im/schedule-feature/tests/types/config.ts",
     "packages/im/feature-kit/tests/construction-types.fixture.ts",
     "packages/im/agent/tests/types/ai-completion-contract.ts",
-    "tests/fixtures/database-types/third-party.ts"
+    "tests/fixtures/database-types/third-party.ts",
+    "tests/contracts/locale-types.test.ts"
   ],
   "exclude": [
     "node_modules",

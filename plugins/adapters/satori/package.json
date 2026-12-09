@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-satori",
-  "version": "1.1.34",
+  "version": "1.1.40",
   "description": "Satori protocol adapter: forward WebSocket client and webhook ingress for Satori-compatible implementations.",
   "keywords": [
     "zhin.js",
@@ -48,7 +48,7 @@
     "directory": "plugins/adapters/satori"
   },
   "dependencies": {
-    "@imhelper/satori-v1": "1.0.7",
+    "@imhelper/satori-v1": "1.0.10",
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/core": "workspace:*",
@@ -57,7 +57,7 @@
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/page": "workspace:*",
-    "imhelper": "1.0.7",
+    "imhelper": "1.0.10",
     "ws": "^8.21.1"
   },
   "devDependencies": {

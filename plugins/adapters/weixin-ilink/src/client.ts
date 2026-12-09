@@ -16,7 +16,8 @@ import {
   type EndpointOperationOptions,
 } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
-import type { CapabilityId } from 'zhin.js';
+import type { OutboundMediaFetcher } from '@zhin.js/core';
+import { sleep as abortableSleep, type CapabilityId } from 'zhin.js';
 import { getUpdates, notifyStart, notifyStop, sendTyping, type WeixinApiOptions } from './ilink-api.js';
 import { IlinkClientMetadata } from './ilink-meta.js';
 import {
@@ -45,12 +46,16 @@ import {
   formatOutboundSegments,
   inboundMessageId,
   segmentLocalPath,
-  sleep,
   weixinIlinkInboundConversation,
   type ResolvedWeixinIlinkConfig,
   type WeixinMessageWithMedia,
   type WeixinWireSegment,
 } from './protocol.js';
+
+/** The shared abortable sleep; an abort ends the wait early (the poll loop then stops). */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return abortableSleep(ms, signal).catch(() => undefined);
+}
 
 const MAX_CONSECUTIVE_FAILURES = 3;
 const BACKOFF_DELAY_MS = 30_000;
@@ -76,6 +81,8 @@ export interface WeixinIlinkEndpointOptions {
   ) => Promise<WeixinIlinkCredentials>;
   /** Test / internal: override network side effects. */
   readonly notifyStart?: WeixinIlinkNotifyStart;
+  /** Downloads outbound media URLs on this host; defaults to core `fetchOutboundMedia` (tests inject one). */
+  readonly fetchMedia?: OutboundMediaFetcher;
   readonly notifyStop?: WeixinIlinkNotifyStop;
   readonly getUpdates?: WeixinIlinkGetUpdates;
   readonly sendText?: WeixinIlinkSendText;
@@ -127,6 +134,11 @@ export class WeixinIlinkClient extends EventEmitter {
     typing: ({ conversation, active, signal }) => this.sendTyping(conversation.id, active === false ? 2 : 1, { signal }).then(() => undefined),
   });
 
+  /** #1250: inbound media is decrypted only into this Endpoint's `media/inbound` directory. */
+  protected readonly endpointInboundMedia: import('zhin.js/adapter').EndpointInboundMediaPort = Object.freeze({
+    roots: () => [this.#state.mediaDirectory('inbound')],
+  });
+
   protected configName(): string { return this.#options.config.id; }
   get transportState(): import('zhin.js/adapter').EndpointTransportState | undefined { return undefined; }
   protected executionSignal?: AbortSignal;
@@ -147,7 +159,15 @@ export class WeixinIlinkClient extends EventEmitter {
     try { return Promise.resolve(receive()); } catch (error) { return Promise.reject(error); }
   }
   protected publishEvent(name: string, payload: unknown): Promise<unknown> { this.emit(name, payload); return Promise.resolve(); }
+  /** Resolves once the Runtime accepted the event, never after its dispatch (#1250 adapter-inbound-deadlock). */
   protected publishAccepted(name: string, payload: unknown): Promise<void> { return this.publishEvent(name, payload).then(() => undefined); }
+  /** A dispatch that failed after its hand-over is not refetched (the cursor moved on); keep it in the log. */
+  protected reportDispatch(dispatched: Promise<unknown>, target: string): void {
+    void dispatched.catch((err: unknown) => {
+      this.#logger.warn(formatCompact({ op: 'weixin_ilink_dispatch_failed', target,
+        error: err instanceof Error ? err.message : String(err) }));
+    });
+  }
   protected publishPlatform(name: string, event: unknown): Promise<unknown> { this.emit(name, event); return Promise.resolve(); }
 
   constructor(options: WeixinIlinkEndpointOptions) {
@@ -377,7 +397,7 @@ export class WeixinIlinkClient extends EventEmitter {
     const outboundDir = this.#state.mediaDirectory('outbound');
     const wire = formatOutboundSegments(payload);
     const operation = createEndpointOperation({ signal });
-    const materialized = await operation.prepare(() => materializeOutboundMedia(wire, outboundDir, signal));
+    const materialized = await operation.prepare(() => materializeOutboundMedia(wire, outboundDir, signal, this.#options.fetchMedia));
     const segments = Array.isArray(materialized) ? materialized : [materialized];
     let lastId = '';
     let pendingText = '';
@@ -475,7 +495,7 @@ export class WeixinIlinkClient extends EventEmitter {
         continue;
       }
       if (this.#sessionGuard.paused) {
-        await sleep(this.#sessionGuard.remainingMs, abortSignal);
+        await pause(this.#sessionGuard.remainingMs, abortSignal);
         continue;
       }
 
@@ -508,21 +528,22 @@ export class WeixinIlinkClient extends EventEmitter {
           if (sessionExpired) {
             this.#sessionGuard.pause();
             consecutiveFailures = 0;
-            await sleep(this.#sessionGuard.remainingMs, abortSignal);
+            await pause(this.#sessionGuard.remainingMs, abortSignal);
             continue;
           }
           consecutiveFailures += 1;
           // 退避后不清零：对端持续挂时清零会让重试固定打满 RETRY_DELAY_MS。
           if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-            await sleep(BACKOFF_DELAY_MS, abortSignal);
+            await pause(BACKOFF_DELAY_MS, abortSignal);
           } else {
-            await sleep(RETRY_DELAY_MS, abortSignal);
+            await pause(RETRY_DELAY_MS, abortSignal);
           }
           continue;
         }
 
         consecutiveFailures = 0;
-        // 先分发再推进 buf：分发途中崩溃时 buf 未推进，下一轮重拉不丢消息。
+        // 先交给 Runtime 再推进 buf：交接前崩溃时 buf 未推进，下一轮重拉不丢消息。只等交接、不等分发
+        // （#1250 adapter-inbound-deadlock）：分发可能是一轮 Agent 回合，正在等下一轮才拉得到的用户回复。
         const nextBuf = resp.get_updates_buf;
         for (const inbound of resp.msgs ?? []) {
           await this.#handleInboundMessage(inbound);
@@ -542,9 +563,9 @@ export class WeixinIlinkClient extends EventEmitter {
           error: err instanceof Error ? err.message : String(err),
         }));
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-          await sleep(BACKOFF_DELAY_MS, abortSignal);
+          await pause(BACKOFF_DELAY_MS, abortSignal);
         } else {
-          await sleep(RETRY_DELAY_MS, abortSignal);
+          await pause(RETRY_DELAY_MS, abortSignal);
         }
       }
     }

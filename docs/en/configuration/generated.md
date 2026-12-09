@@ -164,7 +164,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.agent.toolBudget.progressMinIntervalMs` | integer | no | `45000` | Minimum time between progress updates in ms. |
 | `ai.agent.toolBudget.progressMaxUpdates` | integer | no | `3` | 0 disables progress. Positive values cap bounded turns only; continuous interactive turns use the configured interval without a count cap. |
 | `ai.agent.injectionGuard` | object | no | — | Prompt-injection defences. After lower-trust content (tool results, web pages, files, sub-agent reports, background messages) enters a turn, high-risk actions (shell, messaging other conversations, config changes, scheduling) need approval; replies are checked for system-prompt, secret and other-session memory leaks. |
-| `ai.agent.injectionGuard.confirmHighRisk` | string: `"external_content"`, `"off"` | no | `"external_content"` | external_content: high-risk actions after external content always ask for approval (denied in unattended turns). off: disabled. |
+| `ai.agent.injectionGuard.confirmHighRisk` | string: `"external_content"`, `"always"`, `"off"` \| object | no | — | High-risk action confirmation after lower-trust content (ADR 0067). Levels: off; untrusted_content (after external content; trusted first-party read-only output does not count); any_content (after any content); always (every call). Confirmation is denied in unattended turns. Unset: schedule untrusted_content, shell / fileWrite / outbound / config any_content. |
 | `ai.agent.injectionGuard.outboundCheck` | string: `"redact"`, `"off"` | no | `"redact"` | redact: mask leaked system-prompt lines, secrets and other sessions' memory in replies and outbound tool messages. off: disabled. |
 | `ai.agent.injectionGuard.trustedOutputTools` | array&lt;string&gt; | no | `[]` | Tools whose results do not count as external content. |
 | `ai.agent.toolHardGate` | object | no | — | Dangerous-tool hard gate (ADR 0036). Always on and independent of execApprovalMode: tools that manage members, publish content, move money or change the bot's identity (a core list, plus tools that declare risk: dangerous), and any call that writes the host's own configuration, dependencies or git hooks (zhin.config.*, .env*, package.json, lockfiles, node_modules/, .git/, …) never run without a fresh human approval or a Console-approved card, even under bypass. A denial fails closed and is not retried in the same turn. Settings can only make it stricter. |
@@ -241,7 +241,6 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.agent.persona` | string | no | — | — |
 | `ai.agent.maxIterations` | number \| string | no | — | — |
 | `ai.agent.timeout` | number \| string | no | — | — |
-| `ai.agent.preExecTimeout` | number \| string | no | — | — |
 | `ai.agent.maxTools` | number \| string | no | — | — |
 | `ai.agent.contextTailMessageLimit` | number \| string | no | — | — |
 | `ai.agent.rateLimit` | object | no | — | — |
@@ -272,7 +271,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.agent.thinkingPreviewMaxLength` | number \| string | no | — | thinkingPreview 展示的最大字符数。 |
 | `ai.enabled` | boolean \| string | no | — | — |
 | `ai.agents` | object \| null | no | — | Agent authority and display metadata. Model selection belongs to runtime Profile purposes. |
-| `ai.agents.<key>.mcpServers` | array \| null | no | — | — |
+| `ai.agents.<key>.mcpServers` | array \| null | no | — | 该 Agent 能用哪些 MCP 服务器的工具：填 ai.mcpServers 中的 name，或 { name, permit }（Agent 层权限只能收窄，ADR 0065）。不在这里列出的服务器即使已连接，这个 Agent 也用不了它的工具（例：ai.agents.zhin.mcpServers: [github]）。同一服务器只能出现一次。 |
 | `ai.agents.<key>.nickname` | string | no | — | Fallback nickname when the Endpoint does not provide account profile data. |
 | `ai.sessions` | object \| null | no | — | — |
 | `ai.sessions.maxHistory` | number \| string | no | — | 最大历史消息数（数据库模式默认200，内存模式默认100） |
@@ -332,7 +331,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.githubMcp` | object | no | — | PAT for adapter-github auto-registered server-github MCP (overrides env when set). |
 | `ai.githubMcp.token` | string | no | — | — |
 | `ai.githubMcp.enabled` | boolean \| string | no | — | 为 true 时注册 server-github MCP（PAT，人身份）；默认 false，Bot 写操作用 adapter github_* 工具 |
-| `ai.mcpServers` | array \| null | no | — | External MCP servers for the Agent MCP client (global, all bots). Listed servers are exposed to ZhinAgent tool pool when connected. |
+| `ai.mcpServers` | array \| null | no | — | 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在 ai.agents.&lt;name&gt;.mcpServers 里写上服务器的 name，对应的 Agent 才能调用它的工具（例：ai.agents.zhin.mcpServers: [github]）。没有任何 Agent 绑定的服务器，zhin status、zhin doctor 与 Console「需要你处理」会提示。 |
 | `ai.access` | object \| null | no | — | AI 访问控制（平台 AIGC 合规；Endpoint 可用 aiAccess 覆盖） |
 | `ai.access.mode` | string | no | — | open \| closed \| whitelist，默认 open |
 | `ai.access.users` | array&lt;string&gt; | no | — | 允许触发 AI 的 sender.id |
@@ -344,7 +343,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.trigger.respondToAt` | boolean \| string | no | — | 是否响应 @ 机器人（默认 true） |
 | `ai.trigger.respondToPrivate` | boolean \| string | no | — | 是否响应私聊（默认 true） |
 | `ai.trigger.keywords` | array&lt;string&gt; | no | — | 触发关键词（可选） |
-| `ai.trigger.ignorePrefixes` | array&lt;string&gt; | no | — | 忽略的前缀（命令前缀，避免与命令冲突，默认 ['/', '!', '！']） |
+| `ai.trigger.ignorePrefixes` | array&lt;string&gt; | no | — | 除适配器真实 commandPrefix 外额外视为命令的前缀（不当 AI 消息、不进合并窗口；默认 ['/', '!', '！']） |
 | `ai.trigger.timeout` | number \| string | no | — | 超时时间（毫秒，默认 60000） |
 | `ai.trigger.thinkingMessage` | string | no | — | 思考中提示语（可选，设置后会在处理前发送） |
 | `ai.trigger.errorTemplate` | string | no | — | 入口层错误提示模板，{error} 为错误信息（可选；不配置时用聊天口吻说"刚卡了一下"，主人额外看到原因） |
@@ -355,8 +354,8 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `ai.trigger.ambient.maxPerHour` | number \| string | no | — | 每个群每小时最多主动插话次数（默认 3）；对话进行中不计入 |
 | `ai.trigger.ambient.conversationWindowMs` | number \| string | no | — | 机器人说话后，这段时间内算作对话进行中：群友接它的话只由判断模型决定，不受冷却和每小时次数限制（毫秒，默认 180000） |
 | `ai.trigger.ambient.judgeIntervalMs` | number \| string | no | — | 没在对话时，同一个群至少隔这么久才判断一次（毫秒，默认 30000），节省判断模型的额度；窗口内的消息顺延到窗口结束再判，不会丢 |
-| `ai.trigger.ambient.minConfidence` | number \| string | no | — | 判断模型置信度门槛 0..1（默认 0.7） |
-| `ai.trigger.ambient.mode` | string: `"active"`, `"shadow"` | no | — | shadow 只记录判断结果、不回复（默认 active） |
+| `ai.trigger.ambient.minConfidence` | number \| string | no | — | 已废弃（ADR 0066）：门槛改在插话判断 purposes.ambient.minConfidence（Console「插话判断」）设置。升级后迁移时读入一次，之后不再生效；zhin doctor --fix 可删除 |
+| `ai.trigger.ambient.mode` | string: `"active"`, `"shadow"` | no | — | 已废弃（ADR 0066）：「只记录不插话」改在插话判断 purposes.ambient.mode 设置。升级后迁移时读入一次，之后不再生效；zhin doctor --fix 可删除 |
 | `ai.trigger.sceneEvents` | object | no | — | Scene awareness: high-priority social events (bot muted/unmuted, join request, member joined/left, notice updated, bot poked) wake one turn on their own without waiting for the next human message; low-priority events (reactions, card/title changes) never wake alone and only appear in the next turn's [Scene events] summary. When the bot cannot speak, only the session profile is updated and the model is not called. |
 | `ai.trigger.sceneEvents.conversations` | array&lt;string&gt; | no | — | Groups/channels that social events may wake, as platform:sceneId; * for every group. Defaults to ai.trigger.ambient.conversations (no wake when neither is set) |
 | `ai.trigger.sceneEvents.coalesceMs` | number \| string | no | — | Coalesce window per scene in ms, clamped to 3000–5000 (default 4000) |
@@ -514,7 +513,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `purposes` | object | no | — | — |
 | `purposes.chat` | string \| object \| null | no | — | — |
 | `purposes.summary` | string \| object \| null | no | — | — |
-| `purposes.ambient` | string \| object \| null | no | — | — |
+| `purposes.ambient` | string \| object \| null | no | — | 插话判断（ADR 0066）：群里没人叫机器人时决定要不要插话。字符串等同于 { profile }；null 清除整项。 |
 | `purposes.image` | string \| object \| null | no | — | — |
 | `purposes.perception` | object \| null | no | — | — |
 | `purposes.decisions` | object | no | — | — |
@@ -523,7 +522,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `purposes.decisions.memory` | object \| null | no | — | — |
 | `purposes.decisions.agents` | object \| null | no | — | — |
 | `purposes.decisions.approval` | object \| null | no | — | — |
-| `purposes.decisions.ambient` | object \| null | no | — | — |
+| `purposes.decisions.ambient` | object \| null | no | — | 已废弃（ADR 0066）：改写 purposes.ambient；废弃期内按迁移表合并转换并给出警告 |
 | `purposes.agents` | object | no | — | — |
 | `purposes.adapters` | object | no | — | — |
 | `purposes.endpoints` | object | no | — | — |
@@ -545,7 +544,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `bilibili.apiBaseUrl` | string | no | `"https://api.bilibili.com"` | — |
 | `bilibili.pollIntervalSec` | number | no | `60` | Polling interval in seconds, at least 60; adds 0–20% random jitter. |
-| `bilibili.sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts; a master approves each send with the bili-draft send command. off disables outbound messages. Automatic direct replies are not supported. |
+| `bilibili.sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts; a holder of the chat role owner approves each send with the bili-draft send command. off disables outbound messages. Automatic direct replies are not supported. |
 | `bilibili.minSendIntervalSec` | number | no | `30` | Minimum interval between approved sends in seconds (at least 10). Sending too soon is rejected, not queued. |
 | `bilibili.notifications` | array&lt;string: `"reply"`, `"at"`&gt; | no | `[]` | Additional notifications to poll: reply (replies to me) and at (mentions). Requires cookies; video comments, plus dynamic or article comments when dynamics or articles are configured. Disabled by default. |
 | `bilibili.notificationScope` | string: `"whitelist"`, `"all"` | no | `"whitelist"` | Notification scope: whitelist (default) accepts only configured videos, dynamics and articles; all accepts notifications from any video, plus any dynamic or article comment when dynamics or articles are configured. |
@@ -567,7 +566,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `bilibili.endpoints[].dynamics` | array&lt;string&gt; | no | — | Allowed dynamics (posts), as dynamic IDs quoted as strings (the number in t.bilibili.com/&lt;id&gt; or bilibili.com/opus/&lt;id&gt;). Each is resolved to its comment area at startup (image post type=11 / text post type=17); dynamics that cannot be resolved are skipped. No site-wide search. |
 | `bilibili.endpoints[].articles` | array&lt;string \| number&gt; | no | — | Allowed articles, as cv IDs (cv123 or 123); comment area type=12. No site-wide search. |
 | `bilibili.endpoints[].pollIntervalSec` | number | no | `60` | Polling interval in seconds, at least 60; adds 0–20% random jitter. |
-| `bilibili.endpoints[].sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts; a master approves each send with the bili-draft send command. off disables outbound messages. Automatic direct replies are not supported. |
+| `bilibili.endpoints[].sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts; a holder of the chat role owner approves each send with the bili-draft send command. off disables outbound messages. Automatic direct replies are not supported. |
 | `bilibili.endpoints[].minSendIntervalSec` | number | no | `30` | Minimum interval between approved sends in seconds (at least 10). Sending too soon is rejected, not queued. |
 | `bilibili.endpoints[].notifications` | array&lt;string: `"reply"`, `"at"`&gt; | no | `[]` | Additional notifications to poll: reply (replies to me) and at (mentions). Requires cookies; video comments, plus dynamic or article comments when dynamics or articles are configured. Disabled by default. |
 | `bilibili.endpoints[].notificationScope` | string: `"whitelist"`, `"all"` | no | `"whitelist"` | Notification scope: whitelist (default) accepts only configured videos, dynamics and articles; all accepts notifications from any video, plus any dynamic or article comment when dynamics or articles are configured. |
@@ -1020,7 +1019,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `juejin.apiBaseUrl` | string | no | `"https://api.juejin.cn"` | — |
 | `juejin.pollIntervalSec` | number | no | `60` | Polling interval in seconds, at least 60; adds 0–20% random jitter. |
-| `juejin.sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts; a master approves each send on the Console page or with juejin-draft send. off disables outbound messages. Automatic direct replies are not supported. |
+| `juejin.sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts, sent only after approval: on the Console page by a Console user with the juejin:review permission, in chat with juejin-draft send by someone whose effective role in that conversation is owner (the two permissions are separate). off disables outbound messages. Automatic direct replies are not supported. |
 | `juejin.minSendIntervalSec` | number | no | `30` | Minimum interval between approved sends in seconds (at least 10). Sending too soon is rejected, not queued. |
 | `juejin.dataDir` | string | no | `"data/juejin"` | Local data directory. Pending drafts are stored in &lt;dataDir&gt;/&lt;endpoint id&gt;/drafts.json (mode 600, relative to the working directory) and survive restarts. Keep it out of the repository. |
 | `juejin.notify` | object | no | — | Chat conversation to notify when a new draft arrives or the login expires (usually your private chat with the bot). Without it, drafts only appear on the Console Juejin comment review page and in logs. |
@@ -1035,7 +1034,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `juejin.endpoints[].cookie` | string | no | — | Full Juejin web login Cookie header (must include sessionid), acting as your account. Reference ${JUEJIN_COOKIE}; never commit it to the repository. |
 | `juejin.endpoints[].articles` | array&lt;string&gt; | no | — | Allowed articles: article IDs (quoted strings) or https://juejin.cn/post/&lt;id&gt; links. Only these articles are polled; there is no site-wide search. Empty means nothing is polled. |
 | `juejin.endpoints[].pollIntervalSec` | number | no | `60` | Polling interval in seconds, at least 60; adds 0–20% random jitter. |
-| `juejin.endpoints[].sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts; a master approves each send on the Console page or with juejin-draft send. off disables outbound messages. Automatic direct replies are not supported. |
+| `juejin.endpoints[].sendMode` | string: `"review"`, `"off"` | no | `"review"` | Outbound mode: review (default) queues AI replies as drafts, sent only after approval: on the Console page by a Console user with the juejin:review permission, in chat with juejin-draft send by someone whose effective role in that conversation is owner (the two permissions are separate). off disables outbound messages. Automatic direct replies are not supported. |
 | `juejin.endpoints[].minSendIntervalSec` | number | no | `30` | Minimum interval between approved sends in seconds (at least 10). Sending too soon is rejected, not queued. |
 | `juejin.endpoints[].dataDir` | string | no | `"data/juejin"` | Local data directory. Pending drafts are stored in &lt;dataDir&gt;/&lt;endpoint id&gt;/drafts.json (mode 600, relative to the working directory) and survive restarts. Keep it out of the repository. |
 | `juejin.endpoints[].notify` | object | no | — | Chat conversation to notify when a new draft arrives or the login expires (usually your private chat with the bot). Without it, drafts only appear on the Console Juejin comment review page and in logs. |
@@ -1455,6 +1454,16 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `sandbox.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `sandbox.endpoints[].profile.interests` | array \| null | no | — | — |
 | `sandbox.endpoints[].profile.bio` | string \| null | no | — | — |
+| `sandbox.endpoints[].media` | object | no | — | Sandbox-hosted local uploads (images, voice, files): size limits, quotas, link lifetime, public download |
+| `sandbox.endpoints[].media.ttlHours` | integer | no | `24` | Lifetime of signed links and files in hours (1–168); delete a file to revoke it earlier |
+| `sandbox.endpoints[].media.publicDownload` | boolean | no | `false` | Open signed downloads under /pub/sandbox-media (time-limited external links; a valid signature is still required). Off by default |
+| `sandbox.endpoints[].media.maxBytes` | object | no | — | Per-type byte limit of one file; hard ceiling 64 MiB (the gateway's request body limit); larger needs the gateway raised too |
+| `sandbox.endpoints[].media.maxBytes.image` | integer | no | `10485760` | Images |
+| `sandbox.endpoints[].media.maxBytes.audio` | integer | no | `20971520` | Voice / audio |
+| `sandbox.endpoints[].media.maxBytes.video` | integer | no | `33554432` | Video |
+| `sandbox.endpoints[].media.maxBytes.file` | integer | no | `33554432` | Other files |
+| `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | no | `209715200` | Bytes one uploader may hold on this endpoint; over it uploads are refused, nobody else's files are evicted |
+| `sandbox.endpoints[].media.quotaBytes` | integer | no | `524288000` | Total quota of this endpoint; over it uploads are refused |
 | `sandbox.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
 | `sandbox.nickname` | string \| null | no | — | Fallback account nickname |
 | `sandbox.profile` | object | no | — | Fallback account profile |
@@ -1465,6 +1474,16 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `sandbox.profile.avatar` | string \| null | no | — | — |
 | `sandbox.profile.interests` | array \| null | no | — | — |
 | `sandbox.profile.bio` | string \| null | no | — | — |
+| `sandbox.media` | object | no | — | Sandbox-hosted local uploads (images, voice, files): size limits, quotas, link lifetime, public download |
+| `sandbox.media.ttlHours` | integer | no | `24` | Lifetime of signed links and files in hours (1–168); delete a file to revoke it earlier |
+| `sandbox.media.publicDownload` | boolean | no | `false` | Open signed downloads under /pub/sandbox-media (time-limited external links; a valid signature is still required). Off by default |
+| `sandbox.media.maxBytes` | object | no | — | Per-type byte limit of one file; hard ceiling 64 MiB (the gateway's request body limit); larger needs the gateway raised too |
+| `sandbox.media.maxBytes.image` | integer | no | `10485760` | Images |
+| `sandbox.media.maxBytes.audio` | integer | no | `20971520` | Voice / audio |
+| `sandbox.media.maxBytes.video` | integer | no | `33554432` | Video |
+| `sandbox.media.maxBytes.file` | integer | no | `33554432` | Other files |
+| `sandbox.media.uploaderQuotaBytes` | integer | no | `209715200` | Bytes one uploader may hold on this endpoint; over it uploads are refused, nobody else's files are evicted |
+| `sandbox.media.quotaBytes` | integer | no | `524288000` | Total quota of this endpoint; over it uploads are refused |
 
 ### satori
 
@@ -2478,7 +2497,7 @@ _This Schema declares no fields._
 | `group-suite.teachCooldownMs` | number | no | `3000` | Minimum interval between two teach commands from the same member. |
 | `group-suite.teachAllowRegex` | boolean | no | `false` | Allow members to teach regular-expression rules. Off by default: patterns run against every inbound message. Only structurally safe patterns are accepted and they are tried on messages of at most 200 characters. |
 | `group-suite.teachPageSize` | number | no | `10` | Rules shown per page by teach-list. |
-| `group-suite.welcomeMessage` | string | no | `""` | Group welcome text. Empty disables; {name}/{id} refer to the joined member. |
+| `group-suite.welcomeMessage` | string | no | `""` | Group welcome text, an outbound message template. Empty disables; ${sender.name} / ${sender.id} are the joined member, ${bot.menu} / ${bot.prefix} / ${command.*} use the sending account's command prefix. |
 | `group-suite.welcomeConversations` | array&lt;object&gt; | no | — | Exact welcome conversations. Omitted welcomes all groups; [] welcomes none. Missing parent/thread requires their absence; no wildcards. |
 | `group-suite.welcomeConversations[].endpoint` | object | yes | — | — |
 | `group-suite.welcomeConversations[].endpoint.adapter` | string | yes | — | — |

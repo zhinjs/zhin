@@ -160,7 +160,7 @@ export default defineCommand({
 | --- | --- |
 | `hasResource(context, token)` | `context.use(token)` 能成功时返回 `true`，不抛错。优先用上下文的 `has()`，没有时退回试探 `use()` |
 | `context.has?.(token)` | 内置的构造 / 能力上下文（命令、工具、中间件、`@zhin.js/testing` 的假插件）都提供 `has()`；它是可选成员，自己手写的上下文不必实现 |
-| `usageSubjectFromMessage(message)` | 按和 Agent 回合相同的规则生成 `onBehalfOf`：平台优先取 `clientAdapter`，账号优先取 `endpointId`，群 / 频道里 `groupId` 为 `${platform}:${endpoint}:${sceneId}`，发送者有 `master` 角色时 `owner` 为 `true`。**消息没有发送者时返回 `undefined`**（不抛错），这时不计入任何人的配额 |
+| `usageSubjectFromMessage(message)` | 按和 Agent 回合相同的规则生成 `onBehalfOf`：平台优先取 `clientAdapter`，账号优先取 `endpointId`，群 / 频道里 `groupId` 为 `${platform}:${endpoint}:${sceneId}`，只有发送者是**全局**聊天角色 `owner` 时 `owner` 才为 `true`（账号层或会话层的 owner 不算）。**消息没有发送者时返回 `undefined`**（不抛错），这时不计入任何人的配额，也不检查会话。有发送者时，会话缺少平台、账号或 id，或 `kind` 不是 `private` / `group` / `channel` 时抛 `TypeError` |
 | `isAiCompletionQuotaError(error)` | 判断是否为超额错误（`scope` 为 `user` 或 `group`，`retryAfterSeconds` 为建议等待秒数），`message` 可以直接回复给用户；不需要导入 `@zhin.js/agent` |
 
 ::: tip 和 Agent 包的关系
@@ -220,7 +220,7 @@ async function deliver(stateTarget: DeliveryTarget, use: UseAccessor) {
 
 ## 内部 token
 
-AI 兜底回复不是插件可以修改的 API。composition root 在启动时向 root 资源提供内部的 `ingressRouteToken`，`ImRuntime.receive` 只从当前消息持有的快照中读取它。普通插件不应注册或替换这个 token。
+AI 兜底回复不是插件可以修改的 API。composition root 在启动时向 root 资源提供内部的 `ingressRouteToken`（Root 私有 token，#1250 第 85 批：插件作用域 `use` / `has` 读不到它，运行时快照的公开资源里也没有它），`ImRuntime.receive` 只经 Root 的真实快照存储、按当前消息持有的租约读取它（`resolveIngressRoute(snapshots, lease)`）。普通插件不能注册、替换或读取这个 token。
 
 ## 下一步
 

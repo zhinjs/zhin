@@ -1,4 +1,4 @@
-import { resolveHostCredentialSource, type CapabilityId } from '@zhin.js/plugin-runtime';
+import { createEnvironmentLookup, findUnsetEnvironmentReferences, resolveHostCredentialSource, type CapabilityId, type EnvironmentLookup } from '@zhin.js/plugin-runtime';
 import { createConfigurationChatAuthorizer, createSenderEnricher } from '@zhin.js/core/runtime';
 import { chatRoleMigrationAdapterKinds, prepareChatRoleMigration } from './chat-role-migration.js';
 import { prepareFeatureOverrideMigration } from './feature-override-migration.js';
@@ -41,6 +41,7 @@ import {
   createEnvStore,
   envStoreToken,
   type ConfigFileDocument,
+  type EnvironmentLayers,
   type RootResourceInstaller,
   ensureTypeScriptSpecifierRemap,
   expandEnvironmentValue,
@@ -67,6 +68,7 @@ import {
   RuntimeFailureJournal,
   startRuntimeFailureSync,
   syncRuntimeFailures,
+  readScheduleJobLabels,
 } from './console/module.js';
 import { DEFAULT_HTTP_PORT, installHttpHost, resolveHttpConfig } from '@zhin.js/host-http';
 import { createDatabaseHost, installDatabaseHost, resolveDatabaseConfig } from '@zhin.js/core/runtime';
@@ -74,6 +76,7 @@ import { installLocaleHost } from '@zhin.js/core/runtime';
 import { installConfigurationHost } from './configuration-host-installer.js';
 import { createFeatureHost } from './feature-host-installer.js';
 import { createChatOwnerClaimGuard } from './chat-owner-claim.js';
+import { combineInboundSecretGuards, createChatIdentityBindGuard } from './chat-identity-bind.js';
 import { PersonalPrincipalImportBook } from './chat-personal-principals.js';
 import { setProjectPluginEnabled } from '@zhin.js/runtime';
 import {
@@ -150,6 +153,8 @@ export class InstanceGatewayRequiredError extends Error {
 type InstanceHttpHost = HttpHost & GenerationAdmissionBindable<HttpHost> & {
   listen(): Promise<HttpHostAddress | undefined>;
   close(): Promise<void>;
+  /** ADR 0060 §5.4: whether this Host attached that very principal object to a route or socket. */
+  isHostIssuedPrincipal(value: unknown): boolean;
 };
 
 /** Loads the Node transport only in standalone mode: the bridged instance never loads `node:http` / `ws`. */
@@ -237,8 +242,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   await readProjectPluginLifecycleState(options.root, pluginLifecycleFile);
   const pluginLifecycleStore = createPluginLifecycleStore(options.root);
   await applyRuntimeLogLevel(hostConfig);
-  const envOverlay = environmentVariables.environments?.[parsed.environment];
-  const httpConfig = await resolveHttpConfig(hostConfig, envOverlay, options.root);
+  const httpConfig = await resolveInstanceHttpConfig(rawConfigDocument, environmentVariables, parsed.environment, options.root);
   const {listeners: additionalHttpListeners = [], ...primaryHttpListener} = httpConfig;
   // ADR 0054 §2: under the gateway, routes are served over the control channel (additional
   // listeners are opened by the gateway); standalone (dev / test) runs the Node server here.
@@ -262,8 +266,10 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   const chatPeopleRef: { current?: import('./chat-people.js').ChatPeople } = {};
   // #1270: latest failure per account / Endpoint / MCP server, kept across restarts (instance-owned file).
   const runtimeFailures = RuntimeFailureJournal.open(options.root, { warn: message => getLogger('runtime').warn(message) });
+  const assistantStatusRef: { current?: AssistantStatus } = {};
   const agentHost = await loadConfiguredAgentHost({ config: hostConfig, projectRoot: options.root, database: databaseHost,
     failureJournal: runtimeFailures,
+    ambientTrigger: () => assistantStatusRef.current?.ambientTriggerConfig(),
     resolveSource: reference => resolveHostCredentialSource(reference, name => hostEnvironment.get(name)),
     chatLinks: () => {
       const people = chatPeopleRef.current;
@@ -288,6 +294,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   const featureHost = createFeatureHost({
     database: databaseHost, hostConfig, snapshots: () => host.runtime.snapshots, projectRoot: options.root,
     personalPrincipalImports,
+    // ADR 0060 §5.4: the Sandbox identity port trusts only principals this Host issued.
+    isHostIssuedPrincipal: value => httpHost.isHostIssuedPrincipal(value),
     ...(controlChannel ? { gatewayMessages: controlChannel } : {}),
     afterLoad: async (roles, candidate, overrides, audit) => {
       await chatRoleMigration.complete(roles, {
@@ -306,8 +314,11 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   });
   chatPeopleRef.current = featureHost.people;
   const senderEnricher = createSenderEnricher({ roles: () => featureHost.roles, observe: sighting => featureHost.observe(sighting) });
-  // #1250: claim-shaped messages are taken before anything records, logs or routes them.
-  const im = new ImRuntime({ enrichSender: senderEnricher, inboundSecret: createChatOwnerClaimGuard({ claim: featureHost.claim }) });
+  // #1250: claim-shaped messages are taken before anything records, logs or routes them; bind
+  // messages (`绑定 <码>`) the same way, so neither needs the command prefix.
+  const im = new ImRuntime({ enrichSender: senderEnricher, inboundSecret: combineInboundSecretGuards(
+    createChatOwnerClaimGuard({ claim: featureHost.claim }),
+    ...(featureHost.stores.bindCodes ? [createChatIdentityBindGuard({ codes: featureHost.stores.bindCodes })] : [])) });
   im.loginAssist.configure({ captchaHelperUrl: readConsoleLoginAssistConfig(hostConfig).captchaHelperUrl });
   const endpointRepository = new PersistentEndpointRepository({ rootId: resolve(options.root),
     directory: join(options.root, '.zhin', 'endpoint-credentials'), state: () => databaseHost.state });
@@ -356,6 +367,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   const consoleEventHub = createConsoleEventHub();
   // 群聊插话 / 技能助手 Console status (#970): process-owned, survives HMR generations.
   const assistantStatus = new AssistantStatus();
+  assistantStatusRef.current = assistantStatus;
   // 受控自我进化审批（ADR 0040 §4）：进程持有，绑定当前 generation 的变更暂存区与审批。
   const selfChanges = new HostSelfChanges();
   const consoleConfigurationStore = new ConsoleConfigurationStore({
@@ -478,6 +490,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
         authorize: authorizeRestartChat,
         restartSupported: () => restartSupported,
         requestRestart: () => requestProcessRestart('chat'),
+        audit: entry => { httpHost.tokenRegistry?.accessProvider?.audit?.(entry); },
       })(context);
       if (isRelationalDialect) {
         context.handoff.add({
@@ -494,6 +507,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
               durableConversationEventStore = new DatabaseConversationEventStore(
                 events as unknown as ConversationDbModel,
                 cursors as unknown as ConversationDbModel,
+                // #1250: damaged rows are skipped by the readers; reported by id and reason only.
+                { onInvalidRow: row => getLogger('Database').warn(formatCompact({ op: 'conversation_event_skip', ...row })) },
               );
               im.replaceConversationEventStore(durableConversationEventStore);
             }
@@ -519,12 +534,12 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
           resolveConfiguredEndpointKeys: () => {
             const candidate = context.readCandidateSnapshot?.();
             if (candidate && candidate.generation !== context.generation) throw new Error('Endpoint validation targets another candidate generation');
-            return readConfiguredEndpointKeys(config, candidate);
+            return readConfiguredEndpointKeys(config, candidate, name => hostEnvironment.get(name));
           },
           extraTools: speechHandle?.tools,
           audioTranscriber: speechHandle,
           transcribeUrl: speechHandle
-            ? (url) => speechHandle.transcribeUrl(url)
+            ? (url, source) => speechHandle.transcribeUrl(url, source)
             : undefined,
         })(context);
       }
@@ -534,12 +549,6 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
         snapshots: host.runtime.snapshots,
         production: parsed.mode === 'production',
         projectRoot: options.root,
-        secureCredentialProvider: {
-          resolve(secretRef) {
-            const match = /^env:\/\/([A-Z_][A-Z0-9_]*)$/u.exec(secretRef);
-            return match ? hostEnvironment.get(match[1]!) : undefined;
-          },
-        },
       })(context);
       installConsoleRuntime(consoleHost.console)(context);
       installConsoleApiResources(consoleEventHub)(context);
@@ -633,6 +642,11 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   };
   const stopRuntimeFailureSync = startRuntimeFailureSync(runtimeFailureSources);
   if (agentHost) assistantStatus.bindProviderDisplay(() => agentHost.providerDisplay());
+  // `usage-stats` account labels: only each account's id, name and client adapter are read (#1250 第 58 批).
+  // `endpoint.adapter` is what traces record as `origin.platform` (`row.adapter` is the package name).
+  assistantStatus.bindUsageEndpoints(() => im.endpoints.list().map(row => ({ id: row.id, name: row.name, adapter: row.endpoint.adapter })));
+  // `usage-stats` names `schedule:<id>` sessions after the job's label (#1250 b63).
+  assistantStatus.bindUsageScheduleJobs(() => readScheduleJobLabels(host.runtime.snapshots));
   function requestProcessRestart(reason: string): Promise<void> {
     // ADR 0054 §3: restarts belong to the gateway. It answers `restart-request` with `shutdown`
     // and starts a fresh instance once this one has exited.
@@ -905,7 +919,7 @@ interface ConfiguredAgentHost {
    */
   personalPrincipalSeeds(snapshot: import('@zhin.js/plugin-runtime').RuntimeSnapshot | undefined): readonly import('./chat-personal-principals.js').PersonalPrincipalSeed[];
   registerHttp(http: import('@zhin.js/host-http').HttpHost, base: string): void;
-  ambientModels(input: Readonly<{ lease: import('@zhin.js/plugin-runtime').SnapshotLease; signal: AbortSignal }>): Promise<readonly string[]>;
+  ambientModels(input: Readonly<{ lease: import('@zhin.js/plugin-runtime').SnapshotLease; signal: AbortSignal }>): Promise<import('./console/module.js').AmbientJudgeView>;
   /** Drops journaled account / model failures that are no longer current (#1270). */
   pruneFailureJournal(): Promise<void>;
   /** Host model accounts that need an operator (#1270). */
@@ -924,7 +938,7 @@ interface ConfiguredAgentHost {
     readonly resolveConfiguredEndpointKeys: () => Promise<ReadonlySet<string>>;
     readonly extraTools?: readonly unknown[];
     readonly audioTranscriber?: import('@zhin.js/agent').AudioTranscriptionPort;
-    readonly transcribeUrl?: (url: string) => Promise<string | null>;
+    readonly transcribeUrl?: import('@zhin.js/agent/runtime').InboundAudioUrlTranscriber;
     readonly assistantStatus?: AssistantStatus;
     readonly selfChanges?: HostSelfChanges;
     readonly selfChangeApply?: HostSelfChangeApply;
@@ -940,6 +954,8 @@ async function loadConfiguredAgentHost(options: Readonly<{
   chatLinks?: () => ChatConsoleLinks | undefined;
   /** #1270: preparation and model call failures are written through it. */
   failureJournal?: import('@zhin.js/agent/runtime').InferenceFailureJournal;
+  /** ADR 0066 D7: the current `ai.trigger.ambient` (late-bound: the status store is created later). */
+  ambientTrigger?: () => Readonly<{ conversations?: readonly string[] }> | undefined;
 }>): Promise<ConfiguredAgentHost | undefined> {
   const { config, projectRoot } = options;
   const document = isConfigDocumentPort(config) ? (await config.read()).document : config;
@@ -993,6 +1009,8 @@ async function loadConfiguredAgentHost(options: Readonly<{
   };
   const consoleUserOf = (principalId: string | undefined) => principalId ? /^user:(.+)$/u.exec(principalId)?.[1] : undefined;
   const inference = new agentHost.HostInference({ projectRoot, database: options.database, resolveSource: options.resolveSource,
+    // ADR 0066 D7: whether interjection runs at all, for `purposeEffects.ambient` and the judge status.
+    ...(options.ambientTrigger ? { ambientTrigger: options.ambientTrigger } : {}),
     ...(options.failureJournal ? { failureJournal: options.failureJournal } : {}),
     personalOwners: () => (options.chatLinks?.()?.linkedUsers() ?? []).flatMap(user => linkedOwners(user)),
     snapshots: () => {
@@ -1011,7 +1029,22 @@ async function loadConfiguredAgentHost(options: Readonly<{
     providerDisplay: async () => {
       try {
         const graph = await inference.repository.readGraph({ rootId: inference.rootId });
-        return graph ? createProviderDisplayIndex(graph) : undefined;
+        if (!graph) return undefined;
+        // Driver display names ("Anthropic") from the loaded AI provider plugins, read once per index.
+        const driverLabels = new Map<string, string>();
+        if (snapshotReader) {
+          try {
+            const { listSnapshotAiProviders } = await import('@zhin.js/ai/provider');
+            const lease = snapshotReader.acquire();
+            try {
+              for (const { definition } of listSnapshotAiProviders(lease.value)) {
+                const label = typeof definition.label === 'string' ? definition.label.trim() : '';
+                if (label && !driverLabels.has(definition.id)) driverLabels.set(definition.id, label);
+              }
+            } finally { lease.release(); }
+          } catch { /* labels are cosmetic: the Driver id stands in */ }
+        }
+        return createProviderDisplayIndex(graph, { driverLabel: id => driverLabels.get(id) });
       } catch {
         return undefined;
       }
@@ -1031,7 +1064,8 @@ async function loadConfiguredAgentHost(options: Readonly<{
     ambientModels: input => inference.ambientModels(input),
     accountAttention: () => inference.accountAttention(),
     pruneFailureJournal: () => inference.pruneFailureJournal(),
-    purposeEffects: lease => inference.purposeEffects(lease),
+    // Only `agents.<key>` effects (the ambient / decision effects of ADR 0066 are in the management view).
+    purposeEffects: lease => inference.purposeEffects(lease) as Promise<Readonly<Record<string, import('./console/module.js').PurposeEffectRow>>>,
     registerHttp(http, base) {
       if (!snapshotReader) throw new Error('Agent Host Snapshot reader is not attached');
       agentHost.registerInferenceRoutes({ http, base, acquire: () => inference.acquireManagement(),
@@ -1132,9 +1166,26 @@ function printFirstRunGuidance(httpOrigin: string, tokenConfigured: boolean): vo
 }
 
 /**
- * Warns once about `${VAR}` placeholders whose variable is unset. The business block of an
- * instance listed in `disable_plugins` (same key as its alias) is skipped: that plugin never
- * loads, so its unset variables are not a startup problem.
+ * The instance's `http` config, resolved exactly like the gateway and the CLI do
+ * (`loadGatewayHttpConfig`): from the stored, unexpanded document with the environment overlay
+ * (`.env` / `.env.<environment>`) over the process environment, expanded once. Passing the
+ * already-expanded host config would expand a second time (`${B:-${C}}` with `B` unset would
+ * become `C`'s value; a `.env` value containing `${X}` would be expanded again).
+ */
+export function resolveInstanceHttpConfig(
+  rawDocument: unknown,
+  environmentVariables: Readonly<EnvironmentLayers>,
+  environment: string,
+  projectRoot: string,
+): ReturnType<typeof resolveHttpConfig> {
+  return resolveHttpConfig(rawDocument as RuntimeConfigDocument, environmentVariables.environments?.[environment], projectRoot);
+}
+
+/**
+ * Warns once about `${VAR}` placeholders whose variable is unset (the same check as the
+ * gateway's config validation, `findUnsetEnvironmentReferences`: `${VAR:-…}` / `${VAR:=…}`
+ * never count). The business block of an instance listed in `disable_plugins` (same key as its
+ * alias) is skipped: that plugin never loads, so its unset variables are not a startup problem.
  */
 export function warnUnsetConfigEnvPlaceholders(
   document: unknown,
@@ -1142,38 +1193,17 @@ export function warnUnsetConfigEnvPlaceholders(
   configFile: string,
   logger: Pick<ReturnType<typeof getLogger>, 'warn'> = getLogger('setup'),
 ): void {
-  const unset = new Set<string>();
-  const visit = (value: unknown): void => {
-    if (typeof value === 'string') {
-      for (const match of value.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
-        const varName = match[1];
-        if (varName && getEnv(varName) === undefined) {
-          unset.add(varName);
-        }
-      }
-      return;
-    }
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item);
-      return;
-    }
-    if (value && typeof value === 'object') {
-      for (const item of Object.values(value)) visit(item);
-    }
-  };
+  let checked: unknown = document;
   if (document && typeof document === 'object' && !Array.isArray(document)) {
     const record = document as Record<string, unknown>;
     const disabled = new Set(Array.isArray(record.disable_plugins)
       ? record.disable_plugins.filter((key): key is string => typeof key === 'string')
       : []);
-    for (const [key, value] of Object.entries(record)) {
-      if (!disabled.has(key)) visit(value);
-    }
-  } else {
-    visit(document);
+    checked = Object.entries(record).filter(([key]) => !disabled.has(key)).map(([, value]) => value);
   }
-  if (unset.size > 0) {
-    const vars = [...unset].map(name => `\${${name}}`).join(', ');
+  const unset = findUnsetEnvironmentReferences(checked, name => getEnv(name) !== undefined);
+  if (unset.length > 0) {
+    const vars = unset.map(name => `\${${name}}`).join(', ');
     const rel = relative(process.cwd(), configFile) || configFile;
     logger.warn(`配置文件 ${rel} 中引用了未设置的环境变量: ${vars}（已展开为空字符串，请检查 .env）`);
   }
@@ -1284,10 +1314,15 @@ export function runtimeSandboxOwners(snapshot: RuntimeSnapshot | undefined): Rea
   return owners;
 }
 
-/** Reads Bot Endpoint identities from the candidate config, not the old live ImRuntime. */
+/**
+ * Reads Bot Endpoint identities from the candidate config, not the old live ImRuntime. Without a
+ * candidate the raw config document is expanded with `environment` (the instance passes its
+ * EnvStore, so `.env` variables count; default: the process environment only).
+ */
 export async function readConfiguredEndpointKeys(
   config: RuntimeConfigDocument | ConfigDocumentPort,
   candidate?: RuntimeSnapshot,
+  environment: EnvironmentLookup = createEnvironmentLookup(process.env),
 ): Promise<ReadonlySet<string>> {
   const keys = new Set<string>();
   const adapters = candidate?.projections.get(adapterFeatureId);
@@ -1307,7 +1342,7 @@ export async function readConfiguredEndpointKeys(
   const document = await readConfigDocumentValue(config);
   if (!document || typeof document !== 'object') return keys;
   const plugins = readPluginConfigurationMap(document as Record<string, unknown>);
-  const expanded = expandEnvironmentValue(plugins, (key) => process.env[key]) as Record<string, unknown>;
+  const expanded = expandEnvironmentValue(plugins, environment) as Record<string, unknown>;
   for (const [adapter, raw] of Object.entries(expanded)) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const endpoints = (raw as Record<string, unknown>).endpoints;

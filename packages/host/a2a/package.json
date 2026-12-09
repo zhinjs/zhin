@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/a2a",
-  "version": "1.1.30",
+  "version": "1.1.32",
   "description": "A2A Protocol server for Zhin.js — multi-agent Agent Cards and task delegation",
   "type": "module",
   "main": "./lib/index.js",
@@ -50,6 +50,7 @@
     "@types/node": "^26.1.2",
     "@zhin.js/agent": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
+    "@zhin.js/permission": "workspace:*",
     "rimraf": "^6.1.4",
     "typescript": "^6.0.3"
   },

@@ -366,7 +366,16 @@ Rows are kept for 14 days by default; change it with `ai.audit.retentionDays`. E
 
 - Input (all optional): `since` / `until` (epoch ms; `until` defaults to now, `since` to 7 days before it), `bucket` (`'hour'` or `'day'`; default `day` when the range is over 2 days, else `hour`), `session` (substring of the session key, or a glob with `*`). Ranges over 31 days return `invalid_input`.
 - Output: `range` (with the host `timeZone`), `totals`, `byModel` (by input tokens, descending), `bySession` (top 50), `series` (one entry per bucket in range, zero-filled, ascending), `segments` (summed history / fixed / user context estimates), `filesRead`, `malformedLines`. `totals`, `byModel`, `bySession` and `series` carry `cacheReadTokens`, `cacheWriteTokens` and `cacheShare` (0 to 1); `totals.cacheShareByCall` is the p50 / p90 of per-call cache share.
-- Only counts, session keys and provider / model names are returned, never message text. Results are cached in memory for 60 s (at most 32 entries) and dropped when the generation changes.
+- Dimension fields (from `schemaVersion: 2`; older data degrades gracefully):
+  - `schemaVersion`: integer version of the response shape (currently 2). Older instances omit it; treat that as 1 and hide the new tabs.
+  - `byModel[]` also carries `driverLabel` (display name of the service's Driver, e.g. "OpenAI compatible") and `profileId` / `profileName` (only when every call of the row is attributed to the same model Profile — a single unattributed call leaves them out; after a model fallback, calls go to the Profile switched to; `profileName` only when the Profile has a name). Use them to tell services with the same name apart.
+  - `byAgent[]`: totals per Agent — `agent`, `label`, `kind` (`main` / `agent` / `unrecorded`), `turns`, `calls`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `cacheShare`. Each (sub-)turn's calls count toward its own `model_selection`; traces that recorded no model selection go to `agent: '@unrecorded'` ("not recorded"), the main assistant is `agent: '@main'`. Token columns add up to `totals`; `turns` counts (sub-)turns — a turn with a sub-agent counts once for the main assistant and once for the sub-agent — so the rows' `turns` can add up to more than `totals.turns`.
+  - `byPurpose[]`: totals per purpose — `purpose` (`chat`, `agent`, `summary`, `ambient`, `perception`, …; `agent:<name>` counts as `agent`) with a readable `label`; other fields as in `byAgent`. Each (sub-)turn node is classified by its own `model_selection.purpose` (not the root turn's); unrecorded calls use `@unrecorded`. Tokens and `turns` follow the same rules as `byAgent`.
+  - `bySession[]` also carries structured name parts: `scopeKind` (`group` / `private` / `channel` / `schedule` / `internal` / `http` / `a2a` / `mcp`), `sceneLabel` (group name, user name, the schedule job's `label` while the instance still knows the job, else its id, … without a type word) and `shortKey` (the short session key, same rule as `zhin usage report`). `displayName` is unchanged (a pre-built Chinese label); a Console should build the label from `scopeKind` + `sceneLabel` in its own language and append `shortKey` when names collide.
+  - `bySession[]` also carries `endpoint` (the account recorded in the trace) and `accountLabel` (that account's current name, matched by the platform the trace recorded — the client adapter name — and the account id / name; absent once the account is gone or when its name is just the raw account id). For hashed session keys (`personal-session:v1:…`), which carry no address, `platform` comes from the trace's recorded origin. Top-level `sessionsTotal` counts every session in range and `othersTotals` sums the sessions beyond the top 50 (`sessions`, `turns` and the token fields).
+  - Input `compare: 'previous'` also sums the window of the same length right before `since` and returns `previous: { since, until, truncated, totals }` (totals only, no breakdown). The previous window is shifted by its length in milliseconds (`since - (until - since)` to `since`), not aligned to calendar days, and the `session` filter applies to it too. The current and the previous window are each limited to 31 days (at most 62 days are scanned per request), so "last 30 days" gets a complete previous period; only a previous window that had to be cut short (e.g. at timestamp 0) is marked `truncated: true` — the Console should then say the previous period is partial. Any other `compare` value returns `invalid_input`.
+- The permission is still `control:read`; the new fields are display names and groupings of data already returned, with no prompt or message content.
+- Only counts, session keys and provider / model / Profile / Agent / account names are returned, never message text. Results are cached in memory for 60 s (at most 32 entries; a different `compare` is a separate entry) and dropped when the generation changes.
 
 ### Built-in actions: control plane
 
@@ -485,7 +494,7 @@ Group moderation rules (ADR 0039 slice B) are an "approve once" violation ladder
 
 - `sceneId` must be `group:<id>`; `trigger` is `advertising` / `abuse` / `flood`; each `ladder` stage is `{ action: 'remind' | 'warn' | 'mute' | 'suggest_kick', durationSec? }`, with mutes between 60 seconds and 24 hours; `windowMs` (the cool-down) defaults to 30 minutes.
 - `group-rule-create` drafts the rule and **submits it right away** (`pending`), posting a preview card to that group. The model only has the `rule_draft` tool (`risk: safe`, group chats only): the person asking must be the group owner or an admin (judged from the live platform role on their message); otherwise it is refused and `rule_draft_forbidden` is recorded.
-- Commands in the group (they only work in the rule's own group): `/rule approve <code>`, `/rule reject <code>`, `/rule disable <code|trigger>`, `/rules` (lists the group's rules; anyone can read it). The code is the first 8 characters of the `content_hash` on the card; changing any part of the rule changes the code, so an old card can't approve new content. Approvers are the group owner / admins plus `ai.agent.toolHardGate.imApproval.approverIds`; in the Console it is `ops:approve`.
+- Commands in the group (they only work in the rule's own group; send them with this account's command prefix, none by default — the preview card already spells them with the group account's prefix): `rule approve <code>`, `rule reject <code>`, `rule disable <code|trigger>`, `rules` (lists the group's rules; anyone can read it). The code is the first 8 characters of the `content_hash` on the card; changing any part of the rule changes the code, so an old card can't approve new content. Approvers are the group owner / admins plus `ai.agent.toolHardGate.imApproval.approverIds`; in the Console it is `ops:approve`.
 - Status only moves forward: `draft` → `pending` → `active`, with `rejected` / `expired` (not approved within 24 hours) / `disabled` on the side. A group has at most one `active` rule per `trigger`; approving a new one disables the old one (`rule_superseded`). Disabling needs no approval; to relax a rule, disable it and draft a new one.
 - Each transition writes `kind=group_rule` (`rule_drafted` / `_submitted` / `_approved` / `_rejected` / `_expired` / `_disabled` / `_superseded` / `_hash_mismatch`, `rule_draft_forbidden`). Data lives in the `ai_group_rules` table; final-state rules are deleted after 30 days or beyond 50 per group (pruned at startup and hourly).
 - Enforcement (slice C): when a detector reports a hit, the group's active rule runs its current stage and writes `kind=rule_enforcement`:
@@ -521,16 +530,16 @@ Controlled self-changes drafted by the bot (see [Letting the bot change itself](
 
 The Console follows one set of rules for information density, typography, spacing and responsive layout (the "设计规则" addendum of [ADR 0063](../../adr/0063-console-plugin-ui-unification.md)). They are mandatory for the Console's own pages; for third-party plugin pages they are **recommended**, plus a small set of hard-floor rules; the official plugins in this repository (zhinjs/zhin `plugins/**`) **follow them in full** since ADR 0063 P2 and serve as reference implementations (see the end of this section).
 
-**Recommended: compose the Console's components instead of styling things yourself.** Pages written as a pure blueprint (`definePageBlueprint`) are rendered by the Console and need no extra work: the renderers now use the unified component library (ADR 0063 P2) and follow the rules automatically. For hand-written `.tsx` pages, compose the Console's components and use its semantic tokens rather than hard-coding font sizes, radii, shadows or padding, or arbitrary Tailwind values (`p-[…]` and the like), and do not use native `<button>`, `<select>` or `<table>` in place of components. If you use Tailwind, keep spacing to the 8 standard keys `1`, `2`, `3`, `4`, `6`, `8`, `12` and `16` (the 8-step scale from 0.25 to 4rem); other keys such as `p-5` or `gap-2.5` are off the scale. Why:
+**Recommended: compose the Console's components instead of styling things yourself.** Pages written as a pure blueprint (`definePageBlueprint`) are rendered by the Console and need no extra work: the renderers now use the unified component library (ADR 0063 P2) and follow the rules automatically. For hand-written `.tsx` pages, compose the Console's components and use its semantic tokens rather than hard-coding font sizes, radii, shadows or padding, or arbitrary Tailwind values (`p-[…]` and the like), and do not use native `<button>`, `<select>` or `<table>` in place of components. If you use Tailwind, keep spacing to the keys on the 4px grid: `1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`, `12` and `16` (4–64px); other keys such as `p-7` or `gap-2.5` are off the scale. Why:
 
 - your page looks like part of the same product when it sits next to the Console's own pages;
 - the type scale, spacing, narrow-screen layout changes (tables turning into cards, for example), touch target sizes, focus styles and light/dark mode all come with the components, and your page follows when the Console adjusts its styles later.
 
-The unified component library is `@zhin.js/console-ui` (with a precompiled `styles.css`; see [its README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)). The renderers of declarative, adapter and comment review pages use it (ADR 0063 P2); hand-written pages follow "[Page shell and components](#page-shell)" below. `@zhin.js/client/ui` is deprecated, see "[Upgrading from @zhin.js/client/ui](#upgrade-client-ui)".
+The unified component library is `@zhin.js/console-ui` (with a precompiled `styles.css`; see [its README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)). The renderers of declarative, adapter and comment review pages use it (ADR 0063 P2); hand-written pages follow "[Page shell and components](#page-shell)" below. `@zhin.js/client/ui` was removed in ADR 0063 P4, see "[Upgrading from @zhin.js/client/ui](#upgrade-client-ui)".
 
-Its `tokens/tokens.mjs` is the single source of the scale (ADR 0063 P1b): spacing `space-1`…`space-8` is the Tailwind keys `1`, `2`, `3`, `4`, `6`, `8`, `12`, `16` (`space-5` is `p-6`), font sizes `label` / `body` / `section` / `title` / `display`, weights `regular` / `medium` / `strong`, radii `r-0`…`r-4` / `full`, shadows `e-1`…`e-3`; content width is `reading` (60rem, settings and forms) or `data` (120rem, lists and tables, the default). Hand-written pages that use Tailwind can import the generated `@zhin.js/console-ui/theme.css`, so off-scale keys simply do not exist; `@zhin.js/console-ui/audit` is the same layout audit and can be run against your own pages.
+Its `tokens/tokens.mjs` is the single source of the scale (ADR 0063 P1b; from 1.3.0 with the "soft cards" values, D34–D41): spacing `space-1`…`space-8` plus `space-4-5` (20px) and `space-6-5` (40px) are the Tailwind keys `1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`, `12`, `16` (`space-5` is `p-6`); eight font sizes `xs` 12 / `sm` 13 / `md` 14 / `lg` 15 / `xl` 17 / `2xl` 22 / `title` 26 / `display` 32 (the old names `label` / `body` / `section` are aliases of `sm` / `md` / `xl`); weights `regular` / `medium` / `strong`; radii `r-0`…`r-7` / `full` (web cards 28, phone cards 24, inputs 14, every button a pill); shadows `e-1`…`e-3` (shadow-sm / md / lg); content width is `reading` (60rem, settings and forms) or `data` (80rem = 1280px, lists and tables, the default). Hand-written pages that use Tailwind can import the generated `@zhin.js/console-ui/theme.css`, so off-scale keys simply do not exist; `@zhin.js/console-ui/audit` is the same layout audit and can be run against your own pages.
 
-Use colors by role (ADR 0063 D23–D25, zhinjs/console#125): the brand color `brand` (`#76EEC6` light, `#7FFFD4` dark, the same under every palette) is only for the one solid primary button of a view, `Button variant="primary"`; as text or a thin line (links, selection) use `brand-text`. States use only the signal colors `signal-*-fill` (fills and marks) and `signal-*-text` (text), and steady states (running, succeeded, 0 failures) get no color; charts use `chart-1`…`chart-8`. Dangerous actions on a page use `variant="destructive"` (ghost) or `destructive-outline`; the solid red `destructive-solid` appears only in confirmation dialogs. Motion uses only `--console-motion-fast` / `-base` / `-slow` and `--console-ease-out`.
+Use colors by role (ADR 0063 D34, "soft cards"): the primary color is black or white only (`primary`: the one solid primary button per screen, `Button variant="primary"`, selection, switches); surfaces and text are warm greys (`bg` → `surface` → `sunken` → `raised`; text is only `ink` / `muted` / `faint`); color is for content only, and light (`tint-1`…`5` fills with `accent-1`…`5` icon colors — icon colors draw shapes, never text); states use `ok` / `warn` / `danger` (each with a `-bg`) and `progress` for work in progress; no blue or purple. The brand color `brand` is only for the brand mark. The names the Console and plugins already use (`--background`, `--primary`, `--muted-foreground`, `--border`, `--destructive`, …) map onto the new colors: a plugin page that reads only these names and hard-codes no colors needs no code changes, but the new colors show in the Console only once the Console removes its own overrides of these variables (ADR 0063 item 37). Dangerous actions on a page use `variant="danger-text"` or `destructive-outline`; the solid red `destructive-solid` (alias `danger`) appears only in confirmation dialogs. Motion uses only `--console-motion-fast` / `-base` / `-slow` / `-exit` and `--console-ease-out` / `-fast` / `-exit`. The full rules and the component list are in "[Soft cards: components and usage](#soft-cards)" below.
 
 **Custom UI is allowed.** Interfaces the components cannot cover (charts, canvases, games, workspaces) may be designed your own way, but please follow the same rules as far as you can.
 
@@ -553,10 +562,10 @@ Use colors by role (ADR 0063 D23–D25, zhinjs/console#125): the brand color `br
 | Rule | What it checks | Use instead |
 | --- | --- | --- |
 | 1 | Native `<select>` (JSX or `createElement('select')`) | `Select` from `@zhin.js/console-ui` (`SearchableSelect` when it needs search) |
-| 2 | Custom page header: `<h1>`, or `PageHeader` / `PluginPage` imported from `@zhin.js/client/ui` | Put the title in `definePage({ title })` and header actions in `usePageChrome()`; start sections at `<h2>` |
+| 2 | Custom page header: `<h1>`, or `PageHeader` / `PluginPage` imported from `@zhin.js/client/ui` (removed; importing it fails the build) | Put the title in `definePage({ title })` and header actions in `usePageChrome()`; start sections at `<h2>` |
 | 3 | Fixed content width: `width` / `max-width` of at least 640px or 40rem (styles, CSS, `max-w-[…]` / `w-[…]`, `max-w-2xl` and up, `max-w-prose`, `max-w-screen-*`), or setting `--console-content-max` yourself | Remove it and leave it to the shell; use `definePage({ fullWidth: true })` for full width |
 | 4 | Raw style values: literal font size, font weight, radius, shadow, padding, margin or gap in a `style` attribute, a style object whose name ends in `style` / `styles`, a CSS string or a stylesheet (`0`, keywords such as `auto` / `none`, and `var(--console-…)` are fine) | Components, or `var(--console-…)` semantic tokens |
-| 5 | Off-scale Tailwind classes: arbitrary values (`p-[…]`, `rounded-[…]`, `text-[…]`; references to Console tokens such as `p-(--console-…)` are fine), off-scale spacing keys (`p-5`, `gap-2.5`), default `shadow` / `shadow-sm` … `shadow-2xl` | Spacing keys `1`, `2`, `3`, `4`, `6`, `8`, `12`, `16`, radius `0`–`4` / `full`, shadows `e1`–`e3`, or components |
+| 5 | Off-scale Tailwind classes: arbitrary values (`p-[…]`, `rounded-[…]`, `text-[…]`; references to Console tokens such as `p-(--console-…)` are fine), off-scale spacing keys (`p-7`, `gap-2.5`), default `shadow` / `shadow-sm` … `shadow-2xl` | Spacing keys `1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`, `12`, `16`, radius `0`–`7` / `full` / `pill`, shadows `e1`–`e3`, or components |
 | 6 | Native `<button>`, `<input>`, `<textarea>`, `<table>`, `<dialog>` | `Button`, `Input`, `Textarea`, `Table`, `Dialog` |
 
 Rule 3 is an approximation: a static check cannot tell which element is the page's root container, so a fixed width of at least 640px / 40rem is taken to set the content width.
@@ -586,7 +595,7 @@ Plugin pages do not draw their own header or container. **The Console renders th
 | Content width (`--console-content-max`), page padding, header actions folded into "More" on phones | The page's own data and actions (`usePluginRpc`, `pluginRpc`) |
 | Under the plugin detail page: plugin name, description and status (the page `title` becomes the tab label) | Confirmation of dangerous actions (built into the components) |
 
-- **Declarative pages** (`definePageBlueprint`, `defineAdapterPage`, `defineCommentReviewPage`) get the shell automatically: the renderer hands the blueprint's `title`, `description`, form-less `actions`, status badges and refresh setting to the shell and renders only content blocks. The blueprint `mark` (letter tile) is no longer shown and warns once in the console; remove it. Actions with `variant: 'danger'` render as outline buttons with a confirmation dialog, and get the default text `Confirm <action>?` when they have no `confirm`, with no change to the plugin. Without a shell around it (an older Console) the renderer draws the header at the top of its content.
+- **Declarative pages** (`definePageBlueprint`, `defineAdapterPage`, `defineCommentReviewPage`) get the shell automatically: the renderer hands the blueprint's `title`, `description`, form-less `actions`, status badges and refresh setting to the shell and renders only content blocks. The `mark` field (letter tile) of blueprints and comment review specs was removed in ADR 0063 P4; setting it is a type error, so delete it. Actions with `variant: 'danger'` render as outline buttons with a confirmation dialog, and get the default text `Confirm <action>?` when they have no `confirm`, with no change to the plugin. Without a shell around it (an older Console) the renderer draws the header at the top of its content.
 - **Hand-written `.tsx` pages** render only content from their default export, with components from `@zhin.js/console-ui` (declare it in `peerDependencies`; the Console provides one shared copy). For header actions or the refresh control call `usePageChrome` and let the shell place them; it returns `false` when no shell listens, and the page may then draw them itself:
 
 ```tsx
@@ -606,12 +615,12 @@ export default function Feeds() {
 
 A page that writes its own `<h1>`, `PageHeader` or `PluginPage` breaks the rule (`zhin plugin check` reports it). The full component list is in the [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); its layout components and content blocks switch layout by the width of **their own container** (container queries, not the viewport):
 
-- **Page and sections**: `PageShell` `width` tells reading / form pages (`reading`, 60rem) from data pages (`data`, 120rem, the default) and full-width pages (`full`, i.e. `definePage({ fullWidth: true })`); sections use `Section` (an `<h2>` title, one description, section actions), card grids `Grid` (`auto-fit`, `min` is the narrowest column), statistics `StatGrid` + `StatCard` (two per row in a narrow container; `StatCard` takes a unit, a badge and a footer such as a progress meter), list + detail `ListDetail` (side by side from 90rem, otherwise the detail opens in a side sheet).
+- **Page and sections**: `PageShell` `width` tells reading / form pages (`reading`, 60rem) from data pages (`data`, 80rem = 1280px, the default) and full-width pages (`full`, i.e. `definePage({ fullWidth: true })`); sections use `Section` (an `<h2>` title, one description, section actions), card grids `Grid` (`auto-fit`, `min` is the narrowest column), statistics `StatGrid` + `StatCard` (two per row in a narrow container; `StatCard` takes a unit, a badge and a footer such as a progress meter), list + detail `ListDetail` (side by side from 90rem, otherwise the detail opens in a side sheet).
 - **Tables**: below 40rem of its own width `Table` turns every row into a card, each cell labelled with its column; `priority="secondary"` columns are left out of the cards, and nothing scrolls sideways.
 - **Actions**: header actions go through `usePageChrome({ menuActions, moreActions })` or `PageActions` (folded into 「更多」 below 40rem), row actions through `RowActions` (one labelled main action, the rest in the `MoreMenu`); every action has a visible label, and dangerous ones are outline buttons with a confirmation dialog.
 - **Overlays and touch**: selects, popovers and dialogs are bottom drawers at phone width; interactive controls are at least 44px there (checkboxes, radios, switches and inline links get a larger hit area with `.console-touch`).
-- **Status**: `StatusBadge` only colors states that need attention; normal ones are muted.
-- **Empty states** (ADR 0063 D28): `EmptyState` is one 64px line-art illustration + one sentence + at most one action, e.g. `illustration="tasks"` with the `action` `{ label: 'New scheduled task', variant: 'primary', onSelect }`. The seven illustrations are `messages`, `tasks`, `logs`, `table`, `record`, `not-found` and `generic`; without copy the illustration's own sentence is used. Do not write a bare "No data".
+- **Status**: `StatusBadge` (alias `StatusDot`) is a dot and a word in five tones, `ok` / `warn` / `danger` / `neutral` / `progress`; `Badge` is a light pill (versions, counts, "enabled").
+- **Empty states** (ADR 0063 D28, D41): `EmptyState` is an icon tile (or a 64px line-art illustration) + a title + at most one action, with optional `presets` (one-tap chips) below, e.g. `illustration="tasks"` with the `action` `{ label: 'New scheduled task', variant: 'primary', onSelect }`. The seven illustrations are `messages`, `tasks`, `logs`, `table`, `record`, `not-found` and `generic`; without copy the illustration's own sentence is used. Do not write a bare "No data".
 - **Forms** (D29): secondary fields (fallback models, unset slots) use `variant="ghost"` (`Input`, `Textarea`, `SelectField`, `SearchableSelectField`, `DateField`, `DateTimeField`), which shows a border only on hover or focus. Dates use `DateField` (value `YYYY-MM-DD`) and `DateTimeField` (value `YYYY-MM-DDTHH:mm`) instead of the browser's native date inputs; values are local-time ISO strings, an empty string when cleared, and the pickers work from the keyboard.
 - **Short identifiers and icons** (D30, D31): package names, RPC names and IDs use `InlineCode` (monospace, a very light fill, no border), not bordered chips. Lucide icons use `strokeWidth={CONSOLE_ICON_STROKE_WIDTH}` (1.75), 16px inside controls and 18px in navigation; icons in lists and toolbars are not put in tinted squares.
 - **Fonts** (D33): the library only defines the font stacks (Inter / JetBrains Mono first, then system fonts); the Console loads the fonts, so plugin pages do not bring their own.
@@ -619,9 +628,68 @@ A page that writes its own `<h1>`, `PageHeader` or `PluginPage` breaks the rule 
 
 The rules live in the components, and tokens and breakpoints are defined once in `tokens/tokens.mjs`; `@zhin.js/console-ui`'s own styles are held to them by the shared stylelint / ESLint rules (`@zhin.js/console-ui/stylelint`, `@zhin.js/console-ui/eslint`), which plugins can enable for their own styles too.
 
+### Soft cards: components and usage {#soft-cards}
+
+From 1.3.0 `@zhin.js/console-ui` draws the "soft cards" design ([ADR 0063](../../adr/0063-console-plugin-ui-unification.md) D34–D41): large radii, borderless white cards, pill buttons, a black / white primary color and light, colorful content. The component APIs are unchanged and existing pages need no code changes; but the Console's own `theme-tokens.css` / `design-system.css` load after the library and override the palette and size variables of the same names, so **the Console and plugin pages take the new look only once the Console removes those overrides (ADR 0063 item 37)**. New pages combine the components below.
+
+**Components**
+
+| To show | Use |
+| --- | --- |
+| Cards, sub-blocks | `Card` (white, borderless, shadow-sm); a `Card` inside a card is a sunken sub-block |
+| The one most important thing on the page | `HeroCard` (`hero` / `hero-2` gradients, at most one per page) |
+| Category icons | `Tile` (40; `size="sm"` 32 / `"lg"` 48; `tone` 1–5, or neutral) |
+| Primary and other actions | `Button`: `primary` (one per screen), `secondary` (default), `white` (on tints and hero cards), `text` (cancel, reset), `danger-text`, `danger` (confirm dialogs only); `size="sm"` 36; `loading` while waiting |
+| Filters, multi-select | `Chip` (`pressed` → `aria-pressed`, optional `tone` tint) |
+| 2–4 exclusive options | `Segmented` (or `Tabs` with panels — same look; `Tabs` size to their labels, `<Tabs fill>` stretches them to equal widths); a plain filter that switches no panel can use `role="radiogroup"` |
+| Quantities | `Stepper` (the value carries its unit: `unit="times"`; at a limit the button is `aria-disabled` and keeps the focus) |
+| Switches, checkboxes, radios | `Switch`, `Checkbox`, `RadioGroup` |
+| Inputs | `Input`, `Textarea`, `SelectField`, `SearchableSelectField`, `DateField` (48 tall; `aria-invalid` for errors) |
+| Lists | `ListCaption` (group caption, outside the card) + `ListGroup` + `ListRow` (`icon`, `title`, `description`, `end`; `selected`, `plain`, `changed`) |
+| Tables | `Table` (turns into cards in narrow containers) |
+| States | `StatusDot` (dot + word), `Badge` (light pill) |
+| A state that needs action | `Banner` (one short state + one small white button) |
+| The result of an action | `useToast().toast('Saved', { onUndo })` (needs a `Toaster` around the page; once the Console provides one, it works as is. Until the Console provides it, the call shows nothing and returns -1, and in development it logs one warning; a toast with "Undo" stays at least 5 s, and the time stops while the pointer is on it or focus is in it) |
+| Bottom actions | `ActionBar` (text button left, primary right) |
+| Loading | `Skeleton` (the size of the real content), never "Loading…" |
+| Empty | `EmptyState` (icon + title + button; `presets` for one-tap presets) |
+
+`NavPill`, `NavIcon`, `TabBar` and `Aurora` are for the Console shell; plugin pages rarely need them.
+
+**Category colors**
+
+- The five category colors are "light tint fill + icon color": `Tile tone={n}`, `Badge tone={n}`, `Chip tone={n}`, Tailwind `bg-tint-n` / `text-accent-n`. Icon colors draw shapes (icons, charts, dots) and **never text**; text in a tile is `ink`.
+- **Plugin pages always use group 2** (`tint-2` / `accent-2`, pink / rose): the Console marks "plugins" with group 2 in the plugin list and plugin details, so the things that stand for the plugin on its own page (its icon, its items) use it too — the same thing has the same color everywhere. To tell several kinds of things inside a plugin apart you may use the other groups, one fixed group per kind, and at most one icon color per row.
+- Never use color for state (states are `ok` / `warn` / `danger`), never colored text to mark something clickable (text buttons are ink with an underline), no large dark or saturated blocks, no blue or purple.
+- **No colored state text on a hero card** (`HeroCard`): text on the gradient is always ink. Show a state there with `StatusDot tone="progress"` (ink text + a colored dot) or plain text, not the colored `ok` / `warn` / `danger` text (its contrast is only guaranteed on surfaces and its own `-bg`).
+- Charts take `chart-1`…`chart-8` in order (the five icon colors interleaved with peacock, brown and ochre; no blue or purple); states such as "ok / failed" use `ok` / `danger`, not chart colors.
+
+**One primary button per screen**
+
+`Button variant="primary"` (solid black / white) appears once per screen, for that screen's next step; everything else is `secondary`, `white` or `text`. In dialogs the primary button is rightmost; a dangerous confirmation uses `danger` (solid red). With `usePageChrome({ menuActions })`, give only one action `tone: 'primary'`.
+
+**Let components explain themselves**: name a switch by what it does instead of adding "when on, …" below it; put the unit in the field ("60 s", "2 cards"); a banner is one state plus one action ("Notifications off · Turn on"); mark only changed settings with the `changed` dot and write "Default 0" under them.
+
+**Copy length** (Chinese characters; keep English equally short)
+
+| Where | At most |
+| --- | --- |
+| Page title | 6 |
+| Button | 2–4, at most 6, starts with a verb |
+| List description | one line, 18 |
+| Group caption | 6 |
+| Banner | one state ≤ 8 + one button |
+| Sheet / confirm title | 8; confirm dialogs ask a question |
+| Toast | 8 + optional "Undo" |
+| Error reason | 18 |
+
+No "please", no exclamation marks; one name per thing across the plugin.
+
+**Theme**: components follow the Console's light / dark theme (`.dark` or `data-theme="dark"` is dark, nothing is light; the system preference applies only when the host writes `data-theme="system"` on `<html>`) and respect reduced motion. Plugin styles read tokens only — no hard-coded colors and no theme detection of your own; Tailwind's `dark:` does not apply inside a `.light` island.
+
 ### Upgrading from @zhin.js/client/ui {#upgrade-client-ui}
 
-`@zhin.js/client/ui` is deprecated (ADR 0063 P2): for the deprecation period (at least one minor) it re-exports everything unchanged and warns once in the browser console on first import; the `zk-` class names are deprecated with it. A later minor (P4) removes it. Migrate as follows:
+`@zhin.js/client/ui` was deprecated in ADR 0063 P2 (`@zhin.js/client` 1.3.0) and, after a deprecation period of one minor, removed in P4 (`@zhin.js/client` 1.4.0): importing it fails the build, and the `zk-` components, `zk-` class names and `--zk-*` variables are gone with it. Migrate as follows:
 
 | Old export (`@zhin.js/client/ui`) | New home |
 | --- | --- |
@@ -629,9 +697,24 @@ The rules live in the components, and tokens and breakpoints are defined once in
 | `useLocale`, `detectLocale`, `translate`, `formatClock` and their types | `@zhin.js/client` root entry |
 | `resolvePluginId`, `resolveSyncPluginId`, `resolveAdapterConsolePluginId` | `@zhin.js/client` root entry |
 | `DeclarativePageView`, `createDeclarativePage`, `DataTable` and the declarative types | `@zhin.js/client` root entry (`DataTable` now uses the new table component; column `fixed` and `responsiveStack` no longer apply, a narrow container shows cards instead) |
+| Conversation helpers such as `ConversationPicker`, `ConversationLabel`, `useConversationDirectory` | `@zhin.js/client` root entry |
 | `zk-` components such as `Button`, `Badge`, `Select`, `Modal`, `Card`, `Tabs`, `Input` | The same or matching components of `@zhin.js/console-ui`; the [`@zhin.js/client` README](https://github.com/zhinjs/zhin/blob/main/packages/console/client/README.md) lists the property differences (for example `Button variant="danger"` → `variant="destructive-outline"` plus `ConfirmDialog`, `Select` → `SelectField`, `Modal` → `Dialog`) |
 | `PluginPage`, `PageHeader` | None: the page shell owns the header; hand-written pages use `usePageChrome` |
 | `pluginUiStyles` | None: the styles come from `@zhin.js/console-ui/styles.css`, which the Console loads |
+
+### Other interfaces removed in ADR 0063 P4 {#p4-removals}
+
+These were deprecated in P1b / P2 and, after a deprecation period of at least one minor, removed in P4 (`@zhin.js/client` 1.4.0, `@zhin.js/console-ui` 1.2.0, `@zhin.js/console-contract` 1.4.0):
+
+| Removed | Change |
+| --- | --- |
+| `adapterConsoleStyles`, `conversationPickerStyles` of `@zhin.js/client` (empty strings during the deprecation period) | Delete the imports and the `<style>` elements that inject them; the styles come from `@zhin.js/console-ui/styles.css` |
+| `zk-` class names (`zk-root`, `zk-page`, `zk-card`, `zk-account-editor-host`, …) and `--zk-*` variables | Use `@zhin.js/console-ui` components and `--console-*` tokens; find the adapter page's account editor by `[data-adapter-account-editor]` |
+| `mark` of blueprints (`definePageBlueprint` / `DeclarativePageSpec`) and comment review specs (`defineCommentReviewPage`) | Delete it; the shell renders the header and there is no letter tile |
+| `Button variant="default"` of `@zhin.js/console-ui` | `variant="soft"`, or no `variant` (`soft` is the default) |
+| Old token aliases of `@zhin.js/console-ui`: `--console-radius-sm/md/lg/xl/2xl`, `--console-shadow-*`, `--console-space-page-x/-y`, `--console-space-section/-stack/-card(-sm)`, `--console-control-height-sm/-lg`, `--console-border-width`, `--console-focus-width`, `--console-duration-fast/-page`, `--console-text-caption/-code/-body-sm/-section-sm/-title-compact`, `--radius` | Use the new names, listed in the "令牌" (tokens) section of the [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); the stylelint rule `console/no-deprecated-tokens` (`@zhin.js/console-ui/stylelint`) points at each old name in a stylesheet and names its successor |
+
+Third-party plugins that are already built bundle the `@zhin.js/client` they use, so removing `@zhin.js/client/ui`, the `zk-` components and `mark` does not break them; they keep their old look until their authors upgrade the dependencies and rebuild, which is when the table above applies. `@zhin.js/console-ui` is different: it is a shared singleton provided by the Console, so once the Console moves to 1.2 a button still written as `variant="default"` loses the soft look (it falls back to the button's base style), and stylesheets that read an old token name such as `var(--console-radius-md)` no longer get it from the component library and may get no value (unless they give a fallback). Move to the new names now. Rule 2 of `zhin plugin check` still points out `PageHeader` / `PluginPage` imported from `@zhin.js/client/ui`.
 
 ## Adapter Console pages
 
@@ -730,7 +813,7 @@ flowchart LR
     E --> BR
 ```
 
-- **Pure Blueprint (`.ts`)**: Node evaluates only the pure-data blueprint descriptor, **completely skipping `esbuild` bundling and `.bundle.js` artifacts**. `GET /console/api/pages` embeds the `blueprint` JSON directly in the page manifest, and `renderConsoleShell` (in `@zhin.js/pagemanager`) renders stat cards, filter forms, action bars, and tables in the browser via `createBlueprintPage` from `@zhin.js/client`.
+- **Pure Blueprint (`.ts`)**: Node evaluates only the pure-data blueprint descriptor, **completely skipping `esbuild` bundling and `.bundle.js` artifacts**. `GET /console/api/pages` embeds the `blueprint` JSON directly in the page manifest, and `renderConsoleShell` (in `@zhin.js/pagemanager`) renders stat cards, filter forms, action bars, and tables in the browser via `createBlueprintPage` from `@zhin.js/client`. Blueprint modules are stripped of types one by one with esbuild `transform` (no bundling); page `meta` is parsed with TypeScript in a short-lived worker thread that ends after about 2 seconds idle, so a long-running instance does not keep the TypeScript compiler loaded.
 - **Heavy-Interaction Static Assets (`.tsx`)**: Only `pages/*/index.tsx` (such as `plugins/adapters/sandbox`) uses static `.bundle.js` mounting or `TypeScriptClientBuilder` bundling; the Node process never calls `import()` on browser React code at runtime. Bare imports on `ALLOWED_ESM_CANONICAL` (`react`, `react-dom`, etc.) are rewritten to `/esm/<enc>.mjs` so the entire Console shares a single React instance.
 - **Routes and Shell**: The Console shell renderer lives in `@zhin.js/pagemanager` (`packages/console/pagemanager/src/shell/page-renderer.ts`) and is wired by `packages/im/zhin/src/instance/console/host.ts`. `GET /console` is the page index, `GET /console/api/pages` returns the page manifest, and other paths match pages and serve the Console shell; no match returns 404, insufficient permission 403.
 

@@ -1,5 +1,126 @@
 # @zhin.js/adapter-line
 
+## 1.1.39
+
+### Patch Changes
+
+- 29cd4f9: fix(adapters): LINE / 钉钉收到回调先确认再处理；钉钉、飞书支持只换 appSecret，微信公众号给出中文原因（#1250 b115）
+
+  - LINE Webhook、钉钉 HTTP 回调与 Stream ACK 改用 admit + handoff：事件交给 Runtime 后立即返回 200 / ACK，不再等整轮 Agent 回合；之后的处理失败只记日志。钉钉新增按 `msgId` 去重（并发重投共享同一次交接，成功后保留 24 小时，失败释放可重试）。钉钉 HTTP 回调交接失败返回 503（与 LINE 一致）；端点关闭时不再把该 `msgId` 记为已处理，Stream 也不 ACK。
+  - adapter：`identifyConfiguration` 新增可选的第四个参数 `{ role: 'previous' | 'next' }`（未改的适配器照常编译运行）。旧配置的密钥可能已失效，平台可对 `previous` 离线给出身份，只对 `next` 调接口核验。
+  - 钉钉实现 `identifyConfiguration`：身份只看 appKey（`apiBaseUrl` 是接口入口，可为反向代理，改它不再被当作换账号）；只用新 appSecret 调一次 `gettoken`，旧密钥已重置或吊销也能完成。失败带钉钉 errcode / errmsg（脱敏，不含密钥；errcode 非数字时为 `unknown`）。
+  - 飞书：旧配置离线给出身份（appId + 平台区域 origin），只用新密钥读取一次机器人信息核验。
+  - 微信公众号只换 appSecret 时明确拒绝并提示「微信公众号暂不支持只换密钥，请使用替换账号」，不调用任何微信接口。
+  - adapter：新增 `AdapterIdentityUnsupportedError`（`name` 为同名），平台在 `identifyConfiguration` 中抛出时原因经脱敏、截断（200 字符）后传到 Console，不再被通用提示覆盖；按品牌字段识别而非 `instanceof`，插件自带另一份副本也能识别。
+  - 兼容性：`@zhin.js/adapter-wechat-mp` 从 `zhin.js/adapter` 导入 `AdapterIdentityUnsupportedError`，需要随本次发布的 `zhin.js`（peer `workspace:^` 发布时解析为本次版本起）；只升级微信公众号适配器而保留旧版 `zhin.js` 会加载失败，请一并升级。
+
+- Updated dependencies [824d264]
+- Updated dependencies [cc906ef]
+- Updated dependencies [c311d24]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [192ac78]
+- Updated dependencies [29cd4f9]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/host-http@1.8.2
+  - @zhin.js/core@1.15.1
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/adapter@1.6.2
+  - @zhin.js/logger@1.3.1
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/tool@1.1.27
+  - @zhin.js/page@1.3.1
+
+## 1.1.38
+
+### Patch Changes
+
+- Updated dependencies [8fb5872]
+- Updated dependencies [1bbed63]
+- Updated dependencies [99947de]
+- Updated dependencies [d2ca29a]
+  - @zhin.js/adapter@1.6.1
+  - @zhin.js/host-http@1.8.1
+  - @zhin.js/core@1.15.0
+  - @zhin.js/tool@1.1.26
+
+## 1.1.37
+
+### Patch Changes
+
+- Updated dependencies [0899424]
+- Updated dependencies [7f39b10]
+- Updated dependencies [637383b]
+- Updated dependencies [50b577d]
+- Updated dependencies [49f9042]
+- Updated dependencies [a05eb73]
+- Updated dependencies [ee51324]
+- Updated dependencies [58ce469]
+- Updated dependencies [d3aae4d]
+- Updated dependencies [74eb13a]
+- Updated dependencies [45dcb9e]
+- Updated dependencies [a5ac09e]
+- Updated dependencies [884d827]
+  - @zhin.js/core@1.14.0
+  - @zhin.js/im-contract@1.3.1
+  - @zhin.js/adapter@1.6.0
+  - @zhin.js/console-contract@1.5.0
+  - @zhin.js/page@1.3.0
+  - @zhin.js/host-http@1.8.0
+  - @zhin.js/feature-kit@1.1.21
+  - @zhin.js/tool@1.1.25
+  - @zhin.js/agent-feature@1.1.22
+  - @zhin.js/skill@1.1.22
+
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [dff78e6]
+- Updated dependencies [23eb6ef]
+  - @zhin.js/host-http@1.7.1
+  - @zhin.js/core@1.13.1
+
+## 1.1.35
+
+### Patch Changes
+
+- Updated dependencies [7131501]
+- Updated dependencies [1414572]
+- Updated dependencies [c7f6285]
+- Updated dependencies [257d289]
+  - @zhin.js/core@1.13.0
+  - @zhin.js/adapter@1.5.0
+  - @zhin.js/host-http@1.7.0
+
+## 1.1.34
+
+### Patch Changes
+
+- Updated dependencies [3cf5a4f]
+- Updated dependencies [9ce43fe]
+- Updated dependencies [661cc7c]
+- Updated dependencies [4ff83f3]
+- Updated dependencies [1dc5324]
+- Updated dependencies [000bec6]
+- Updated dependencies [4bd5b64]
+- Updated dependencies [2534b1d]
+  - @zhin.js/console-contract@1.4.0
+  - @zhin.js/core@1.12.0
+  - @zhin.js/adapter@1.4.0
+  - @zhin.js/feature-kit@1.1.20
+  - @zhin.js/host-http@1.6.1
+  - @zhin.js/page@1.2.2
+  - @zhin.js/agent-feature@1.1.21
+  - @zhin.js/skill@1.1.21
+  - @zhin.js/tool@1.1.24
+
 ## 1.1.33
 
 ### Patch Changes

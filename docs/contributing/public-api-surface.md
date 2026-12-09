@@ -62,13 +62,20 @@
 
 ### 语言与命令指引
 
-`zhin.js/i18n` 的 `createMessages`、`Locale`、`MessageCatalog`、`MessageValues`、`DEFAULT_LOCALE`、`SUPPORTED_LOCALES`、`isLocale`、`resolveLocale` 和 `projectLocaleToken` 为 stable 创作面。`Message.locale`、`CommandContext.locale` 与两者的 `formatCommand()` 来自当前操作环境；未知调用环境返回 `undefined`。个人偏好存储端口属于内部 Host 装配，不由插件各自实现。具体配置和用法见[语言与本地化](../configuration/localization.md)。
+`zhin.js/i18n` 的 `createMessages`、`Locale`、`MessageCatalog`、`MessageValues`、`DEFAULT_LOCALE`、`SUPPORTED_LOCALES`、`isLocale`、`resolveLocale`、`formatList`、`FormatListOptions` 和 `projectLocaleToken` 为 stable 创作面。`Message.locale`、`CommandContext.locale` 与两者的 `formatCommand()` 来自当前操作环境；未知调用环境返回 `undefined`。个人偏好存储端口属于内部 Host 装配，不由插件各自实现。具体配置和用法见[语言与本地化](../configuration/localization.md)。
 
 ### Agent 能力资源
 
 | API | 稳定性 | 来源包 | 一句话 |
 |-----|--------|--------|--------|
 | `ctx.agent` / `AgentResourceHub` | `experimental` | `@zhin.js/agent` | generation-scoped Skill/SubAgent/Hook 支持资源；Tool 与 MCP 分别由对应 Feature 投影 |
+
+### 适配器 Endpoint 端口
+
+| API | 稳定性 | 作者 import | 一句话 |
+|-----|--------|-------------|--------|
+| `EndpointInboundMediaPort`（`roots()` / `origins()`）/ `EndpointHooks.inboundMedia` / `EndpointRuntime.inboundMedia` | `experimental` | `zhin.js/adapter` | 端点声明自己下载入站媒体的目录；Agent 只读这些目录内（解析符号链接后）且通过文件策略敏感检查的入站本机路径（#1250）。只声明 Endpoint 自己写入的目录。`origins()`（#1250 第 48 批）声明 Endpoint 配置的协议端地址，入站媒体和平台语音地址只在完全同源时保留非默认端口 |
+| `fetchOutboundMedia()` / `createOutboundMediaFetcher()` / `OutboundMediaFetchError`（`refused`）/ `isOutboundMediaRefused()` / `outboundMediaNotice()` | `experimental` | `@zhin.js/core` | 适配器在本机下载出站媒体 URL 的唯一入口：只连公网 HTTPS、按校验过的地址连接、逐跳校验重定向、限大小与超时（含 DNS 与排队），本机最多 8 个并发（`maxConcurrent`），`probe` 用于尺寸探测；被拒时把该媒体换成 `outboundMediaNotice()` 的说明文字，消息照常发出（#1250 第 46 批）。平台服务端自己下载的 URL 不经过它 |
 
 ### Removed Legacy Hooks
 
@@ -119,6 +126,8 @@
 | `MessageDispatcher` | `internal` | `@zhin.js/core/runtime` | `InboundRuntime` 持有的 generation-owned 消息分发器 |
 | `EndpointRuntime` | `internal` | `@zhin.js/core/runtime` | `ImRuntime.endpoints` 持有的 generation-leased Endpoint 目录、控制与管理边界 |
 | `RuntimeMessageEventSource` | `internal` | `@zhin.js/core/runtime` | `ImRuntime.messageEvents` 暴露的只读消息观察端口；发布权留在 Core |
+| `endpointInboundMediaOf()` / `endpointInboundMediaRoots()` / `endpointInboundMediaOrigins()` / `AdapterIndex.inboundMediaRoots()` · `inboundMediaOrigins()` / `ImRuntime.inboundMediaRoots()` · `inboundMediaOrigins()` / `TurnInput.inboundMediaRoots` · `inboundMediaOrigins` | `internal` | `@zhin.js/adapter` · `@zhin.js/core/runtime` · `@zhin.js/agent` | 入站媒体目录的读取链：Runtime ingress 取产出端点声明的目录写进回合输入，插件作者只需实现 `inboundMedia.roots()` |
+| `fetchPublicMediaBytes()` / `InboundAudioUrlTranscriber`（`transcribeUrl` 的返回含 `{ status: 'refused', code: 'speech_url_blocked' }`） | `internal` | `@zhin.js/kernel` · `@zhin.js/agent/security` · `@zhin.js/agent/runtime` | 下载用户给的媒体地址：只连公网 HTTPS（`allowHttp` 时也接受公网 HTTP，只用于平台产出的语音地址，`InboundAudioUrlOrigin` 区分来源）、按解析出的地址连接、逐跳校验重定向（调用方请求头只发给首个地址的同源）、限大小与超时（DNS 解析也受时限约束）；Speech Host 的语音下载、`voice_stt`、入站识图 `fetchUrlAsBase64` 与 core `fetchOutboundMedia`（出站从不打开 `allowHttp`）共用（#1250 第 45 / 46 批；实现在 kernel，agent 转导出） |
 | Agent Host 装配（`composeZhinAgentRuntime`） | `internal` | `@zhin.js/agent/runtime` | CLI composition root 使用的装配函数；返回显式 `host` 契约，不暴露 `asPrivate` 转换口 |
 | classic `ToolRuntime` / builtin policy resolver | `internal` | `@zhin.js/agent` 包内实现 | 旧独立执行链的内部机制；生产回合只使用 generation-owned `TurnToolRuntime` |
 | Root Host 安装器（`*-host-installer.ts`） | `internal` | `@zhin.js/core/runtime` · `zhin.js/instance` | database / outbound / component / locale 安装器归 `@zhin.js/core/runtime`；agent（`agent/host-installer.ts`）、configuration、feature、schedule、restart、protocol（MCP / A2A）、speech、html-renderer 安装器与 console 装配在 `packages/im/zhin/src/instance/`；装配细节随时可变 |
@@ -150,6 +159,7 @@
 | `bootstrapNode` / `zhin.js/node` | `removed` | 不再导出 | 唯一启动入口：`zhin start` |
 | `AgentOrchestrator` / `ResourceHub` | `removed` | 兼容名称不再导出 | 能力注册改用 `AgentResourceHub`；多 Agent 协作改走 `@zhin.js/harness`（ADR 0048） |
 | 「`host` 插件」叙事 | `deprecated` | 文档已收口 | Host 能力改为 token 化（见上表 Host Token），不再是插件概念 |
+| `runSupervisedInstance`（`@zhin.js/gateway/supervisor`） | `deprecated` | 保留导出，CLI 已不调用 | `zhin start` / `zhin runtime start` 由 `@zhin.js/gateway/server` 的 `runGateway` 启动网关并监管实例；新代码改用 `runGateway`，一个 minor 周期后删除（#1250） |
 | `examples/test-bot` 作为用户路径 | `deprecated` | 维护者厨房水槽 | 用户路径为 minimal-bot（Stable）→ full-bot（L4），勿把 test-bot 配置当模板 |
 | `plugin.yml` / Core `PluginManifest` | `removed` | 构建识别、源码类型与仓库重复清单均已删除 | 插件身份与清单只认严格校验的 `package.json#zhin` |
 

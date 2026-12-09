@@ -1,5 +1,132 @@
 # @zhin.js/pagemanager
 
+## 1.3.2
+
+### Patch Changes
+
+- Updated dependencies [24de3f2]
+  - @zhin.js/console-contract@1.5.1
+  - @zhin.js/contract@1.1.35
+  - @zhin.js/runtime@1.8.0
+  - @zhin.js/layout@1.1.25
+  - @zhin.js/page@1.3.1
+
+## 1.3.1
+
+### Patch Changes
+
+- aadbab4: #1250 第 94 批：生产实例的常驻内存。
+
+  API 变化：**`officialPluginCatalog()` 改为异步（不兼容）**；新增 `NativeDevelopmentModuleRuntime` 选项 `dependencyTracking` 与 `ModuleRuntime` / `NativeDevelopmentModuleRuntime` 的 `prepareInvalidation()`。版本级别暂按 patch，是否升 minor 待所有者决定。
+
+  - `--no-watch` 不再分析依赖（prod-runs-dependency-index）：`NativeDevelopmentModuleRuntime` 新增选项 `dependencyTracking: 'eager' | 'lazy'`（开 `watch` 时默认 `eager`，否则 `lazy`）。`lazy` 时加载模块不做导入分析，也不加载 `es-module-lexer`（它的 WebAssembly 内存涨上去就不回落）和依赖索引；第一次显式重载（Agent 自改代码经 `RootHost.reloadSources()`）时才按已提交的入口分析一次，此后随加载保持更新；之后每次重载前还会补分析尚未进图的已提交入口（例如在依赖索引就绪前开始、之后才提交的加载），分析失败的入口会以 Node 进程警告报出（类型 `ZhinModuleRuntimeWarning`、代码 `ZHIN_DEPENDENCY_ANALYSIS_FAILED`，消息含入口路径与错误），在仍加载时让其它可被导入的文件（Markdown、YAML 除外；JSON 可经 `with { type: 'json' }` 导入，仍在保守范围内）的重载保守地要求重启，并在下次重载时重试；依赖索引加载失败不缓存，下次重载重试。`?zhin-generation=` 的版本号照旧记录，显式重载仍能换代。新增公开 API：`ModuleRuntime` 可选方法 `prepareInvalidation()`（HMR 协调器在每个重载事务的依赖查询前等待它）、`NativeDevelopmentModuleRuntime.prepareInvalidation()` 与选项 `dependencyTracking`；`@zhin.js/pagemanager` 的 `ClientBuildModuleRuntime` 与 `@zhin.js/testing` 的测试模块运行时转发该方法，并补上此前漏转发的 `staleDependents()` 与 `updateRevisionableRoots()`（真实实例经 `ClientBuildModuleRuntime` 包装模块运行时，漏转发时跨包重载会静默失效：导入已挂载工作区插件包的入口重载后仍拿到旧实例）。依赖图建立前，`affectedSources()` 只返回文件本身，`requiresProcessRestart()` 对辅助模块保守地要求重启。
+  - 实例不再加载脚手架向导（instance-still-loads-cli-bits）：网关里实例也会导入的模块（`@zhin.js/gateway/iam` 的 Console 初始化服务、`@zhin.js/gateway/plugin-management` 的插件事务与官方插件候选）改为首次用到时才动态加载 `@zhin.js/scaffold-wizard`。**不兼容：`officialPluginCatalog()` 改为异步**，返回 `Promise`，调用方需要 `await`。打开 Console 后，插件检查、官方插件候选或 Console 初始化第一次用到脚手架向导时才加载它，此后驻留到进程退出；首次用到才加载是设计本意。`puppeteer-core` 不是本仓库任何包的依赖（`@zhin.js/html-renderer` 用 `@pixel.js/shotium`），实例里的它来自项目里的第三方插件。新增测试检查 `zhin.js/instance` 的静态导入图里没有 `@zhin.js/scaffold-wizard`、`@zhin.js/cli`、`puppeteer-core`、`inquirer`、`typescript` 和 `es-module-lexer`。
+  - 文档（tsx-loader-for-one-jsx-file）：命令编写页写明项目里的 `.tsx` 文件会让实例常驻 tsx 和 esbuild 子进程（约 16MB），以及不用 JSX 的 `.ts` 写法；生产部署页说明 `--no-watch` 的实例不分析依赖。tsx 加载器本来就只在第一次加载 `.tsx` 失败后才注册，没有 `.tsx` 的项目不受影响。
+
+- Updated dependencies [aadbab4]
+  - @zhin.js/runtime@1.8.0
+  - @zhin.js/contract@1.1.34
+
+## 1.3.0
+
+### Minor Changes
+
+- 58ce469: #1250 第 80 批：小型去重，统一多轨实现。
+
+  - **重试、退避与可中断等待**：`@zhin.js/plugin-runtime` 新增 `sleep(ms, signal?)`（中止时清理计时器并以 `signal.reason` 拒绝）、`parseRetryAfterMs()`（解析秒数与 HTTP 日期：接受小数秒、`.5`、`5.` 与前导 `+`；负数、`1e3`、`0x10` 等非法值返回 `undefined`，AI 路径遇到这类值退回普通退避）和 `computeBackoffDelay()`（指数退避，默认等量抖动，可选对称抖动比例），插件经 `zhin.js` 导入。AI Provider 重试、OAuth 刷新冷却、适配器启动重试、地震与网络工具插件的 HTTP 重试、B 站直播 / QQ 扫码 / Telegram 轮询 / 微信 iLink 的等待全部改用它们；`@zhin.js/kernel` 删除不支持中止的 `sleep`，`@zhin.js/ai` 不再导出 `computeBackoffDelay` / `parseRetryAfterMs`，地震、网络工具和微信 iLink 插件不再导出各自的副本。
+  - **HTML 转义**：`@zhin.js/plugin-runtime` 新增 `escapeHtml()`（转义 `& < > " '`），AI 输出、Console 页面外壳、`segment.escape`、链接海报和日历回调页改用它；`@zhin.js/pagemanager` 不再导出自己的 `escapeHtml`。`@zhin.js/jsx` 因只依赖 IM 契约保留同一实现，由契约测试锁定一致。
+  - **`MarkdownView`**：`@zhin.js/components` 的 `Markdown` 组件改名为 `MarkdownView`（`MarkdownProps` → `MarkdownViewProps`，主题组件名同步），与 `zhin.js/jsx` 输出 Markdown 消息段的 `Markdown` 标签区分，不保留旧名。
+  - **会话键**：`@zhin.js/console-protocol` 新增四段会话键 `parseConversationSessionKey()` / `formatConversationSessionKey()` / `isHashedSessionKey()`，网关用量统计（`parseSessionKey` 改名为 `sessionAddressOf`；endpoint 段为空的会话键照常解析，三段键只给出 platform）、实例的聊天记录与收件箱校验、沙盒页面都改用它。功能会话键在 plugin-runtime 与 console-protocol 中各保留一份（两者都是零依赖契约），由契约测试锁定语法、转义与错误文案一致。
+  - **聊天角色导出格式**：`@zhin.js/console-protocol` 新增 `CHAT_ROLES_EXPORT_FORMAT`、`CHAT_ROLES_EXPORT_VERSION`、`CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS`、`chatRolesBackupFileName()` 与 `isConsoleChatRolesExport()`，`zhin chat-roles export|import` 与实例的导出、导入和迁移前备份共用；实例导入现在与 CLI 一样要求四个列表都存在。
+
+### Patch Changes
+
+- 63d7fd9: fix: 实例不再常驻 TypeScript 编译器与 CLI 命令树（#1250 第 66 批）
+
+  - `@zhin.js/pagemanager`：纯 Blueprint 页面改用已有的 esbuild `transform`（CommonJS、ES2022，与原 `ts.transpileModule` 选项对应）转译，不再在实例里加载 TypeScript；Page / Layout 静态元数据的解析移到短时 worker 线程，空闲 2 秒后结束 worker 并释放其中的 TypeScript（主线程加载过的 TypeScript 会被 V8 编译缓存留住，卸载模块也不释放）；worker 起不来时照旧在进程内解析。结果与报错不变。
+  - `@zhin.js/cli`：网关拉起的实例子进程（`zhin runtime start` + 实例子进程环境变量）不再加载 CLI 的全部命令模块，只加载启动实例所需的部分。
+  - `@zhin.js/scaffold-wizard`：`inquirer` 改为第一次提问时才加载；网关与实例只用到适配器列表、版本表等数据，不再连带加载交互提示库。
+
+- 49f9042: 统一显示语言类型、语言解析与列表分隔（zhinjs/zhin#1250 第 77 批）。
+
+  - 新增：`@zhin.js/plugin-runtime` 导出 `formatList(locale, items, { separator? })`（`list` 默认 `、` / `, `，`comma` 为 `，` / `, `，`semicolon` 为 `；` / `; `；只拼接，英文不加 `and`），经 `zhin.js` 主入口与 `zhin.js/i18n` 再导出；`queryLocale()` 严格解析 `?locale=`；`projectLocale()` 从 `@zhin.js/core/runtime` 移入（core 不再导出）。
+  - 命令的语言回退改走与消息相同的项目语言（先取 generation 投影的项目语言，再取根配置 `locale`）；之前命令只读根配置。消息自带的语言不合法时回退项目语言，而不是固定的 `zh-CN`。
+  - Console 接口：`/conversations/workspaces/commands`、`/conversations/outcomes`、`/entries`、`/console/api/pages`、Console 首页与插件市场搜索的 `?locale=` 之前把非法值当作中文（或忽略），现在与任务、权限说明接口一样严格：不支持或重复的值返回 400（`invalid_locale`）。缺省行为不变。400 响应由 `@zhin.js/host-http` 新增导出的 `invalidLocaleResponse()` 统一给出（实例路由与插件市场共用，错误文案中英文一致：`locale 只能是 zh-CN 或 en（locale must be zh-CN or en）`；插件市场之前只有英文）。页面标题按 `titleI18n[locale]` 精确取值：`titleI18n` 的键只能是 `zh-CN` / `en`，不再按 `zh` / `en-US` 等前缀或其他键猜测。
+  - 删除别名类型（不留兼容）：`@zhin.js/client` 的 `PluginUiLocale`（改为再导出 `@zhin.js/console-protocol` 新增的 `ConsoleLocale`），`@zhin.js/console-contract` 的 `PageKeywordLocale` 与 `DeclarativeUiLocale`（合并为本包零依赖的 `ConsoleLocale`），`@zhin.js/page` 对这两个类型的再导出；内部别名 `PlatformGuidanceLocale`、`CreateLocale`、`SandboxLocale`、`AdapterConsoleLocale` 一并删除。其余内联的 `'zh-CN' | 'en'` 改用 `Locale` / `ConsoleLocale`。
+  - 语言判定改用 `resolveLocale()`：Agent 未执行工具提示与协作补充文案不再按 `en` 前缀猜测（`en-US` 之类的值回退中文；实际传入的都是已解析的语言）；系统提示的平台说明在缺少语言时改为中文（之前英文）；重启回执、消息结局文案、create-zhin、ICQQ 辅助脚本、成语接龙动作词同样改用统一解析。成语接龙的开局动作词（`chainStartAction`）之前把任何不以 `zh` 开头的值（如 `en-US`、`fr`）当作英文、给出 `pinyin` / `char`；现在只有 `en` 给出英文，其余不支持的值与缺省一样回退中文的「同音」/「同字」（`zh-CN` 与 `en` 不变）。B 站与掘金 Console RPC 删除各自的 `localeOf`。
+  - 列表分隔统一用 `formatList`，输出不变：命令建议、回复兜底的工具列表、工具审批卡、群规豁免、账号命令字段、Console 提醒、地震订阅地区与数据源告警、游戏大厅、轮盘、文字冒险、猜词选项、内容审核动作、网络工具与 RSS 任务详情。`@zhin.js/command` 与 Agent 文案表中的分隔符条目（`suggestionSeparator`、`toolSeparator`、`listSeparator`、`detailSeparator`、猜词 `separator`）删除。
+
+  `@zhin.js/console-ui`：仅补充 `ConsoleUiLocale` 与 `resolveConsoleUiLocale` 的说明注释（本地声明的理由、为何对浏览器语言标签保持宽松），行为不变。
+
+- Updated dependencies [7f39b10]
+- Updated dependencies [49f9042]
+- Updated dependencies [ee51324]
+- Updated dependencies [58ce469]
+- Updated dependencies [74eb13a]
+- Updated dependencies [45dcb9e]
+  - @zhin.js/plugin-runtime@1.5.0
+  - @zhin.js/console-contract@1.5.0
+  - @zhin.js/page@1.3.0
+  - @zhin.js/runtime@1.7.2
+  - @zhin.js/contract@1.1.33
+  - @zhin.js/feature-kit@1.1.21
+  - @zhin.js/layout@1.1.24
+
+## 1.2.4
+
+### Patch Changes
+
+- Updated dependencies [23eb6ef]
+  - @zhin.js/runtime@1.7.1
+  - @zhin.js/contract@1.1.32
+
+## 1.2.3
+
+### Patch Changes
+
+- Updated dependencies [2f49a9c]
+  - @zhin.js/runtime@1.7.0
+  - @zhin.js/contract@1.1.31
+
+## 1.2.2
+
+### Patch Changes
+
+- 3cf5a4f: ADR 0063 P4：删除弃用期已满（至少一个 minor）的接口。按 ADR 0063 D11（所有者决定），删除走 minor，不等 major。
+
+  `@zhin.js/client`（1.3.0 弃用）：
+
+  - 删除 `@zhin.js/client/ui` 子路径（`exports["./ui"]`）及其 `zk-` 组件（`PluginPage`、`PageHeader`、`Button`、`Select`、`Modal`、`ConfirmButton` 等）和 `pluginUiStyles`。数据、语言、插件 ID 工具、声明式渲染器与会话选择工具从 `@zhin.js/client` 根入口导入（名字不变）；组件改用 `@zhin.js/console-ui`；页头交给页面外壳（`usePageChrome`）。
+  - 删除 `adapterConsoleStyles`、`conversationPickerStyles`（弃用期内为空字符串）：删掉导入和注入它们的 `<style>`。
+  - 删除 `zk-` 类名：适配器页账号编辑器不再带 `zk-account-editor-host`，宿主改用 `[data-adapter-account-editor]` 定位。
+  - 蓝图与评论审批 spec 不再读取 `mark`，也不再为它告警。
+
+  `@zhin.js/console-contract`（1.3.1 标注、随 client 1.3.0 这一轮宣布弃用）：删除 `DeclarativePageSpec.mark` 与 `CommentReviewBlueprintSpec.mark`，写了会报类型错误，删掉即可。
+
+  `@zhin.js/console-ui`（1.1.0 弃用）：
+
+  - 删除旧令牌别名 `--console-radius-sm/md/lg/xl/2xl`、`--console-shadow-xs/sm/md/lg/xl/panel/hover/button`、`--console-space-page-x/-y`、`--console-space-section/-stack/-card/-card-sm`、`--console-control-height-sm/-lg`、`--console-border-width`、`--console-focus-width`、`--console-duration-fast/-page`、`--console-text-caption/-code/-body-sm/-section-sm/-title-compact`、`--radius`，以及无后继的 `--console-shadow-ring`。对照：`radius-sm/md/lg/xl/2xl` → `radius-1/2/3/4/4`；`shadow-xs/button` → `elevation-0`，`shadow-sm/panel` → `card-elevation`，`shadow-md` → `elevation-2`，`shadow-lg/xl` → `elevation-3`，`shadow-hover` → `card-hover-elevation`；`space-page-x/-y` → `page-padding-inline/-block`，`space-section` → `section-gap`，`space-stack` → `stack-gap`，`space-card(-sm)` → `card-padding`；`control-height-sm/-lg` → `control-height-compact` / `control-height`；`border-width` / `focus-width` → `border-hairline` / `border-focus`；`duration-fast/-page` → `motion-fast` / `motion-base`；`text-caption/-code/-body-sm` → `text-label`，`text-section-sm` → `text-section`，`text-title-compact` → `text-title`；`--radius` → `--console-control-radius`（均带 `--console-` 前缀）。`scale.json` 的 `css.aliasTokens` 改为 `css.removedTokens`（旧名 → 新名）。
+  - stylelint 规则 `console/no-deprecated-tokens` 改为报出这些已删除的名字并给出新名；`createConsoleStylelintConfig({ deprecatedTokens })` 不变。
+  - 删除 `Button` 的 `variant="default"`（1.1.0 起是 `soft` 的弃用别名）：改写 `variant="soft"`，或不写 `variant`（默认就是 `soft`）。
+
+  `@zhin.js/pagemanager`：独立页外壳的样式不再覆盖 `.zk-root` / `--zk-*`，构建时注入的 `defineCommentReviewPage` 不再把 `mark` 写进蓝图。`@zhin.js/cli`：`zhin plugin check` 第 2 条在从 `@zhin.js/client/ui` 引入 `PageHeader` / `PluginPage` 的提示中注明该子路径已在 `@zhin.js/client` 1.4.0 删除。`@zhin.js/adapter-sandbox`：按钮由已删除的 `variant="default"` 改为 `soft`，外观不变。
+
+  第三方插件：已经构建好的插件把自己用的 `@zhin.js/client` 打进了包里，子路径和 `zk-` 的删除不会让它们失效，升级依赖重新构建时按 docs/authoring/console-pages.md「从 @zhin.js/client/ui 升级」与「ADR 0063 P4 删除的其他接口」迁移。`@zhin.js/console-ui` 由 Console 作为共享单例提供，Console 升级到 1.2 后，还在用 `variant="default"` 的按钮会退回基础样式，读旧令牌名的样式取不到组件库的值，请改成新名。
+
+- Updated dependencies [3cf5a4f]
+- Updated dependencies [49a1136]
+- Updated dependencies [5cfb5d7]
+- Updated dependencies [c2cc4ba]
+- Updated dependencies [1dc5324]
+- Updated dependencies [a8377d4]
+  - @zhin.js/console-contract@1.4.0
+  - @zhin.js/runtime@1.6.1
+  - @zhin.js/plugin-runtime@1.4.1
+  - @zhin.js/feature-kit@1.1.20
+  - @zhin.js/layout@1.1.23
+  - @zhin.js/page@1.2.2
+  - @zhin.js/contract@1.1.30
+
 ## 1.2.1
 
 ### Patch Changes

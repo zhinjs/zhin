@@ -24,7 +24,7 @@
  * 审计写 `tool_approval` / `tool_hard_gate` / `ops_cooldown`（`ai_decision_events`）；审计写失败不影响判定。
  */
 import { redactApprovalDisplay, type DecisionEventInput, type DecisionReasonCode } from '../decision-events.js';
-import { approvalActionLabel } from '../tool/approval-presentation.js';
+import { describeApprovalAction, markdownLiteral, type ApprovalActionTool } from '../tool/approval-presentation.js';
 import {
   isApprovalPortAvailable,
   requestApprovalOutcome,
@@ -41,6 +41,8 @@ import {
 } from './tool-approval-queue.js';
 import { opsCooldownTarget, type OpsCooldownView } from './ops-cooldown.js';
 import { hostWriteImpact, type HostProtectedPaths } from './host-config-paths.js';
+import type { ToolInvocationOrigin } from '@zhin.js/tool';
+import { sanitizeOriginText } from '../trace/turn-origin-label.js';
 
 export type ToolRisk = 'dangerous' | 'safe';
 /**
@@ -264,6 +266,11 @@ export interface ToolRiskView {
   readonly qualifiedName?: string;
   readonly risk?: ToolRisk;
   readonly riskCategory?: DangerousToolCategory;
+  /** #1250 b100: MCP connection identity; the approval question labels the description as upstream text. */
+  readonly mcpServer?: string;
+  readonly mcpDescriptionFromUpstream?: boolean;
+  /** The legacy MCP bridge's marker (`McpAgentTool.mcpOrigin`), read when `mcpServer` is absent. */
+  readonly mcpOrigin?: { readonly server: string; readonly descriptionFromUpstream?: boolean };
 }
 
 export interface ToolRiskAssessment {
@@ -350,6 +357,9 @@ export interface ToolHardGateContext {
   readonly queue?: ToolApprovalQueue;
   /** 触发会话的原生定位；写进审批卡片，供 IM 审批通道选择 Endpoint、拒绝业务会话内结算。 */
   readonly origin?: ToolApprovalOrigin;
+  /** 发起回合的来源（任意种类）与发起人显示名；写进审批卡片的 `turnOrigin` / 可读名（#1250 b63）。 */
+  readonly turnOrigin?: ToolInvocationOrigin;
+  readonly requesterName?: string;
   /** 控制面；未接时不做控制面判定（与入站 / 出站闸一致）。每次判定现读，回合中途开关变化也生效。 */
   readonly controlPlane?: ToolHardGateControlSource;
   /**
@@ -524,6 +534,11 @@ export class ToolHardGate {
         args: input,
         ttlMs: this.#settings.approvalTimeoutMs,
         ...(this.#context.origin ? { origin: this.#context.origin } : {}),
+        ...(this.#context.turnOrigin ? { turnOrigin: this.#context.turnOrigin } : {}),
+        // The turn initiator's name only: a merged turn may act for another sender (`options.requesterId`).
+        // A platform-given display name: cleaned of control / bidi characters and bounded (#1250 b63).
+        ...(requesterId === this.#context.requesterId && sanitizeOriginText(this.#context.requesterName)
+          ? { requesterName: sanitizeOriginText(this.#context.requesterName) } : {}),
       });
     } catch (error) {
       if (!(error instanceof ToolApprovalQueueClosedError)) throw error;
@@ -545,7 +560,7 @@ export class ToolHardGate {
         entry ? pendingCardHint(imDeliverable) : '当前没有可用的人工审批渠道');
     }
 
-    const settled = await this.#awaitApproval(port, name, category, input, toolUseId, entry, tool.description, requesterId);
+    const settled = await this.#awaitApproval(port, name, category, input, toolUseId, entry, tool, requesterId);
     if (settled.kind === 'cancelled') return CANCELLED;
     const withId = {
       ...payload,
@@ -700,7 +715,7 @@ export class ToolHardGate {
     input: Readonly<Record<string, unknown>>,
     toolUseId: string,
     entry: ToolApprovalEntry | undefined,
-    description: string | undefined,
+    tool: ApprovalActionTool,
     requesterId: string | undefined,
   ): Promise<
     | { kind: 'approved'; via: string; channel: ToolApprovalAuditChannel; decidedBy: string | null }
@@ -727,7 +742,7 @@ export class ToolHardGate {
         toolName,
         // Never matches a remembered grant: every dangerous call is confirmed on its own.
         scopeKey: `${TOOL_HARD_GATE_POLICY}:${this.#context.turnId}:${toolUseId}`,
-        question: formatHardGateQuestion(toolName, category, input, entry, description),
+        question: formatHardGateQuestion(toolName, category, input, entry, tool),
         timeoutMs,
         signal: controller.signal,
       }).then(
@@ -926,13 +941,15 @@ export function formatHardGateQuestion(
   category: DangerousToolCategory | null,
   input: Readonly<Record<string, unknown>>,
   entry?: ToolApprovalEntry,
-  description?: string,
+  tool?: Omit<ApprovalActionTool, 'name'>,
 ): string {
   return [
-    `危险操作：${approvalActionLabel(toolName, description)}${category ? `（${DANGEROUS_TOOL_CATEGORY_LABELS[category]}）` : ''}`,
+    // #1250 b100 review: the category comes before the (possibly upstream) action text, so the text cannot
+    // append a look-alike category of its own after the real one.
+    `危险操作${category ? `（${DANGEROUS_TOOL_CATEGORY_LABELS[category]}）` : ''}：${describeApprovalAction({ ...tool, name: toolName }, 'zh-CN')}`,
     // #1250 review: the prompt may be shown in a chat; mask secrets. The Console card and the
-    // same-argument fingerprint keep the exact arguments.
-    `本次参数：${stableJson(redactApprovalDisplay(input))}`,
+    // same-argument fingerprint keep the exact arguments. #1250 b102: shown literally, never as Markdown.
+    `本次参数：${markdownLiteral(stableJson(redactApprovalDisplay(input)))}`,
     entry ? `Console 审批：${entry.id}` : undefined,
     '需逐次确认，超时拒绝。',
   ].filter((line): line is string => Boolean(line)).join('\n');

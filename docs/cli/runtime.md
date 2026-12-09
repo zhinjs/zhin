@@ -67,7 +67,7 @@ zhin start --once --mode test
 
 前台网关（`zhin start --foreground`，systemd、PM2、launchd、容器里的推荐方式）挂在终端或服务管理器上，`zhin restart --gateway` 不会停止它，而是说明原因并以退出码 `1` 结束，同时给出替代命令：在 Linux 上读取网关进程的环境变量识别服务管理器，systemd（`INVOCATION_ID`，单元名取自进程的 cgroup）提示 `sudo systemctl restart <单元>`（用户服务为 `systemctl --user restart <单元>`），PM2（`pm_id`）提示 `pm2 restart <应用名>`；在 macOS 上从 `launchctl list` 找到运行网关进程的 launchd 任务（`zhin service install` 安装的标签是 `com.zhinjs.<项目名>`，即进程的 `XPC_SERVICE_NAME`），提示 `launchctl kickstart -k gui/<uid>/<标签>`；识别不到时提示通过服务管理器重启，或在其终端按 Ctrl+C 后用原启动参数重新执行 `zhin start --foreground …`。只重启实例用 `zhin restart`，前台网关同样支持。
 
-经网关安装只接受 npm 注册表包（`name` / `name@范围`）；git 地址、本地路径与 `--save-dev` 需要先 `zhin stop`。`zhin update` 不带包名时更新全部依赖；pnpm 工作区（`pnpm-workspace.yaml` 列出了 `packages`）里以 `pnpm update -r` 运行，工作区里的本地插件一起更新。
+经网关安装只接受 npm 注册表包（`name` / `name@范围`）；git 地址、本地路径与 `--save-dev` 需要先 `zhin stop`。`zhin update` 不带包名时更新全部依赖；pnpm 工作区（`pnpm-workspace.yaml` 列出了 `packages`）里以 `pnpm update -r` 运行，工作区里的本地插件一起更新。 标准升级路径（`zhin update --dry-run` → `zhin update` → `zhin doctor`）与 pnpm overrides 的同步规则见 [CLI 参考](./index.md#update-path)。
 
 ### 运行状态与网关版本 {#runtime-state}
 
@@ -140,7 +140,7 @@ flowchart TD
 
 ### 网关与实例
 
-网关常驻：实例的 stdout/stderr 写入日志文件（默认 `.zhin/logs/instance.log`，超过 10 MiB 轮转为 `instance.log.1` … `.5`），同时保留最近 1000 行的内存缓冲供 `zhin logs` 与 Console 读取；前台运行时同时回显到终端。实例崩溃（信号或非零退出）会被重新拉起，**风暴保护**限制自动重启（崩溃与实例请求的重启）最多每分钟 10 次、每次间隔 3 秒；超出预算实例停在 `crashed`，**网关继续运行**，Console 与 `zhin status` 显示最近失败与日志尾部，等人处理（`zhin restart` 或 Console 重新启动）。经 Console / `zhin` 停止实例、或依赖事务进行中，网关同样不退出。
+网关常驻：实例的 stdout/stderr 写入日志文件（默认 `.zhin/logs/instance.log`，超过 10 MiB 轮转为 `instance.log.1` … `.5`），同时保留最近 1000 行的内存缓冲供 `zhin logs` 与 Console 读取；前台运行时同时回显到终端。每行在收集时统一打码（`token=…`、JSON 密钥字段、`Authorization` 头、URL 中的 `access_token` / `key` / `sign` 等参数，见[生产部署：实例日志打码](../operations/production.md#log-masking)）。实例崩溃（信号或非零退出）会被重新拉起，**风暴保护**限制自动重启（崩溃与实例请求的重启）最多每分钟 10 次、每次间隔 3 秒；超出预算实例停在 `crashed`，**网关继续运行**，Console 与 `zhin status` 显示最近失败与日志尾部，等人处理（`zhin restart` 或 Console 重新启动）。经 Console / `zhin` 停止实例、或依赖事务进行中，网关同样不退出。
 
 网关只在以下情况结束：前台 Ctrl+C / SIGTERM（以及前台的 SIGHUP）、`zhin stop`（`gateway.shutdown`），或 `--once` 的实例结束。结束时先向实例发送 `shutdown` 等它完整停止，再关闭 HTTP 监听与控制套接字；第二次信号直接结束实例。
 
@@ -164,7 +164,7 @@ flowchart TD
 
 **实例不含 HTTP 服务器**（ADR 0054 §2）：在监管进程下，实例用 `BridgedHttpHost` 经控制通道承载自己的路由，不监听端口，也不导入 `node:http` / `ws`；HTTP 由网关唯一的服务器接收后转发。网关认证调用方并随请求传递主体，实例只做授权（按 Console 权限表），不再自行解析凭据，也不访问 `console_*` 表（协议版本 3）。
 
-**网关监听 `http.port`**：`zhin start`（`pnpm dev`）的网关进程同时是监管进程，在配置的 `http.host` / `http.port`（以及 `http.listeners` 额外端口）上监听，按项目的 `http.*` 与 `.env.<environment>` 解析。`/pub/health` 由网关回答（含实例状态）。**Console 访问控制在网关**：网关自己打开项目数据库（与实例同一份 `database` 配置；SQLite 为 WAL 模式，两个进程共用文件），持有 `console_*` 表，处理 `{base}/auth/*`（登录、初始化向导、`/auth/me`、自助令牌）、终端（`{base}/console/terminal*`）与审计；`POST {base}/console/request` 里的 `gateway.*`（依赖事务、实例起停与日志）、`iam.*` 与 `onboarding.update` 由网关处理，其他类型原样转发给实例；`{base}/events` 由网关合并实例事件与 `gateway.packages.progress`（实例离线时只含网关事件）；其余请求全部转发。没有实例（未启动、崩溃、已停止、依赖事务中）时 Console 照样能登录、初始化并使用网关 RPC。初始化向导切换数据库后，网关关闭自己的连接、打开新库，再重启实例。实例未就绪时转发请求得到 `503 { code: 'instance_unavailable', state }` 与 `Retry-After`，超时 `504 instance_timeout`，其他桥接失败 `502 instance_error`。实例停止、崩溃或依赖事务进行中，网关都不会退出。
+**网关监听 `http.port`**：`zhin start`（`pnpm dev`）的网关进程同时是监管进程，在配置的 `http.host` / `http.port`（以及 `http.listeners` 额外端口）上监听，按项目的 `http.*` 与 `.env.<environment>` 解析。`/pub/health` 由网关回答（含实例状态）。**Console 访问控制在网关**：网关自己打开项目数据库（与实例同一份 `database` 配置；SQLite 为 WAL 模式，两个进程共用文件），持有 `console_*` 表，处理 `{base}/auth/*`（登录、初始化向导、`/auth/me`、自助令牌）、终端（`{base}/console/terminal*`）与审计；`POST {base}/console/request` 里的 `gateway.*`（依赖事务、实例起停与日志）、`iam.*` 与 `onboarding.update` 由网关处理，其他类型原样转发给实例；`{base}/events` 由网关合并实例事件与 `gateway.packages.progress`（实例离线时只含网关事件）；其余请求全部转发。没有实例（未启动、崩溃、已停止、依赖事务中）时 Console 照样能登录、初始化并使用网关 RPC。初始化向导切换数据库后，网关关闭自己的连接、打开新库，再重启实例。实例未就绪时转发请求得到 `503 { code: 'instance_unavailable', state }` 与 `Retry-After`；实例停止、重启或启动期间转发失败也一律是这个 503；实例运行中超时 `504 instance_timeout`，其他桥接失败 `502 instance_error`；实例自己返回的错误响应原样转发。实例停止、崩溃或依赖事务进行中，网关都不会退出。
 
 实例就绪超时（默认 60 秒）按启动失败处理。`--once` 不处理重启请求。`ZHIN_RUNTIME_CHILD` 的值是网关的协议版本，版本不兼容时实例拒绝启动。`zhin.js/instance` 没有控制通道时拒绝启动；开发与测试可用 `zhin start --standalone`（编程方式：`runStartCommand({ standaloneHttp: true })`）在本进程内自带 HTTP 服务器，此时没有受管重启，重启请求只会停止进程。
 
@@ -175,6 +175,7 @@ flowchart TD
 | `zhin start --foreground` / `zhin runtime start` | `0` | 正常结束（SIGTERM、`zhin stop`）；systemd 视为正常停止 |
 | | `130` | 被 Ctrl+C（SIGINT）中断 |
 | | 非零 | 启动失败（端口被占用、同一项目已有网关、Node 版本不满足、配置读取失败）。实例崩溃**不会**结束网关 |
+| | `1` | 当前目录不是项目根（项目根：带 `package.json` 且有 `zhin.config.*`（当前目录也认 `config.*`）或 `package.json` 依赖 `zhin.js` 的目录；pnpm 工作区成员归属工作区根，上级目录里零散的 `config.json` 不算）：不是 Zhin 项目时提示 `npm create zhin-app`，只有配置文件时提示补 `package.json`，在项目子目录里时给出项目根路径与带原参数的重跑命令，项目根有多个配置文件时提示只保留一个；不启动网关、不写 `.zhin/`（`zhin start` 后台运行与 `zhin restart` 同样检查；被网关监管的实例子进程不检查） |
 | `zhin start --once` | 实例退出码 | 实例完成一次启动后的退出码；启动失败或崩溃时非零 |
 | `zhin start`（后台） | `0` / `1` | 网关就绪 / 网关进程提前退出或 30 秒内未就绪（打印 `.zhin/logs/gateway.log` 尾部） |
 | `zhin status` | `0` / `3` | 网关在运行 / 未运行 |

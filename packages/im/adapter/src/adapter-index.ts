@@ -2,6 +2,7 @@ import {
   assertDeclaredProfileActions,
   deriveLegacyProfile,
   operationsImpliedByProfile,
+  profileStreamingMismatch,
   resolveStaticCapabilities,
   resolveTurnCapabilities,
   selfStandingDeclared,
@@ -23,6 +24,7 @@ import {
   type RuntimeSnapshot,
 } from '@zhin.js/plugin-runtime';
 import { createConstructionContext } from '@zhin.js/feature-kit';
+import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   endpointCapabilitiesOf,
   resolveAdapterOperations,
@@ -48,6 +50,7 @@ import {
   type EndpointControl,
 } from './endpoint-control.js';
 import { endpointContentOf, type EndpointContentResolveContext } from './endpoint-content.js';
+import { endpointInboundMediaOrigins, endpointInboundMediaRoots } from './endpoint-inbound-media.js';
 import {
   EndpointDeliveryError,
   normalizePlatformStanding,
@@ -60,11 +63,13 @@ import {
 } from '@zhin.js/im-contract';
 
 import type { AdapterInstance } from './adapter.js';
-import { type EndpointDesiredRepository, type EndpointSecretResolver, type EndpointDesiredRecord, type EndpointChildLease, type EndpointChildView, type EndpointPortScope,
+import { isTrustedSimulationAdapter, type EndpointDesiredRepository, type EndpointSecretResolver, type EndpointDesiredRecord, type EndpointChildLease, type EndpointChildView, type EndpointPortScope,
   type EndpointStartFailure, type EndpointStartPhase } from './adapter-types.js';
 import { bindPlatformEndpoint, endpointRuntimeOf, type AnyEndpoint } from './endpoint-specification.js';
 import { configuredSelfProfile, endpointCreationConfiguration, isEndpointProfileConfigurationChange, mergeEndpointProfileConfiguration,
   type SelfProfile, type SelfProfilePort, type SelfProfileSnapshot } from './endpoint-profile.js';
+
+const logger = getLogger('adapter');
 
 /** ADR 0056 §1: how long the Bot's own standing in one conversation is reused. */
 export const SELF_STANDING_TTL_MS = 60_000;
@@ -95,6 +100,8 @@ export interface AdapterPersistencePorts {
   readonly secrets?: EndpointSecretResolver;
   /** Stored configuration file port (#1250 drift / import / write-back). */
   readonly configSource?: import('./endpoint-config-drift.js').EndpointConfigSource;
+  /** ADR 0060 §5.4: bound per trusted simulation Adapter (`isTrustedSimulationAdapter`) as `AdapterContext.consoleSpeaker`. */
+  readonly consoleSpeaker?: import('./adapter-types.js').SimulatedConsoleSpeakerHost;
   /** @internal Activation grace for account starts (tests); see `DEFAULT_ENDPOINT_START_GRACE_MS`. */
   readonly startGraceMs?: number;
 }
@@ -278,7 +285,16 @@ export class AdapterIndex {
           config: mergeEndpointProfileConfiguration(creationDefaults, record.config),
           id: record.canonicalId, endpointId: record.endpointId, name: slot.localName,
         });
-        const baseContext = Object.freeze({ ...construction, id: slot.id, endpointId: slot.localName, name: slot.localName });
+        // ADR 0060 §5.4: only a trusted local simulation Adapter gets the Console Sandbox identity port, bound to its owner.
+        const { consoleSpeaker: consoleSpeakerHost, ...adapterPorts } = persistence;
+        // Defence in depth: a third-party plugin declaring `runtime.sandbox` stays a simulation but gets no port.
+        const owner = slot.owner;
+        const trustedSimulation = isTrustedSimulationAdapter(definition.profile, snapshot.tree.get(owner)?.packageName);
+        const consoleSpeaker = consoleSpeakerHost && trustedSimulation
+          ? Object.freeze({ ensure: (conversation: ConversationRef, principal: unknown) => consoleSpeakerHost.ensure(Object.freeze({ owner, conversation, principal })) })
+          : undefined;
+        const baseContext = Object.freeze({ ...construction, id: slot.id, endpointId: slot.localName, name: slot.localName,
+          ...(consoleSpeaker ? { consoleSpeaker } : {}) });
         const adapter = definition.createAdapter(baseContext);
         await adapter.initialize({
           descriptor: { id: slot.id, owner: slot.owner, name: slot.localName, source: slot.source,
@@ -286,7 +302,8 @@ export class AdapterIndex {
             ...(definition.profile ? { profile: definition.profile } : {}),
             ...(definition.resolveCapabilities ? { resolveCapabilities: definition.resolveCapabilities } : {}),
             ...(definition.login ? { login: definition.login } : {}) }, initial,
-          ...persistence,
+          // The unbound Root port never reaches Adapter code (only the per-owner binding above).
+          ...adapterPorts,
           creationDefaults,
           bind: (endpoint, record, childSignal) => {
             const context = makeContext(record, childSignal);
@@ -304,6 +321,12 @@ export class AdapterIndex {
             if (definition.profile) {
               assertDeclaredProfileActions(runtime, definition.profile, String(record.canonicalId),
                 definition.capabilities.includes('outbound'));
+              // ADR 0064 D11: a streaming declaration that disagrees with the Endpoint is a warning for now.
+              const streamingMismatch = profileStreamingMismatch(definition.profile, runtime.streaming?.mode);
+              if (streamingMismatch) {
+                logger.warn(formatCompact({ op: 'profile_streaming_mismatch', endpoint: String(record.canonicalId),
+                  reason: streamingMismatch }));
+              }
             }
             return operations;
           },
@@ -747,6 +770,20 @@ export class AdapterIndex {
     const lease = this.acquire(id, context.signal, record.endpoint);
     try { return await lease.run((_endpoint, signal) => content.resolve(reference, { ...context, signal })); }
     finally { lease.release(); }
+  }
+
+  /** #1250: inbound media directories the active Endpoint declared; none for an unknown or stopped one. */
+  inboundMediaRoots(id: CapabilityId): readonly string[] {
+    const record = this.#record(id);
+    if (!record?.started || record.stopped || !record.endpoint) return Object.freeze([]);
+    return endpointInboundMediaRoots(endpointRuntimeOf(record.endpoint));
+  }
+
+  /** #1250 第 48 批: protocol-server origins the active Endpoint declared; none for an unknown or stopped one. */
+  inboundMediaOrigins(id: CapabilityId): readonly string[] {
+    const record = this.#record(id);
+    if (!record?.started || record.stopped || !record.endpoint) return Object.freeze([]);
+    return endpointInboundMediaOrigins(endpointRuntimeOf(record.endpoint));
   }
 }
 

@@ -19,6 +19,7 @@ import {
 import type {
   ConsoleAccessProvider,
   ConsoleAuditEntry,
+  ConsolePrincipal,
   ConsoleRequestMeta,
   ConsoleUserPrincipal,
 } from '@zhin.js/host-http';
@@ -38,12 +39,53 @@ import { IAM_TABLES } from './tables.js';
 
 export type IamErrorCode =
   | 'invalid_input' | 'not_found' | 'conflict' | 'forbidden' | 'last_owner'
-  | 'unauthorized' | 'rate_limited' | 'unavailable';
+  | 'unauthorized' | 'rate_limited' | 'unavailable' | 'session_required';
 
 const STATUS: Readonly<Record<IamErrorCode, number>> = {
   invalid_input: 400, not_found: 404, conflict: 409, forbidden: 403, last_owner: 409,
-  unauthorized: 401, rate_limited: 429, unavailable: 503,
+  unauthorized: 401, rate_limited: 429, unavailable: 503, session_required: 403,
 };
+
+/** Message of the `session_required` refusal (stable; Console and scripts may show it as is). */
+export const IAM_SESSION_REQUIRED_MESSAGE = 'API 令牌只能查看访问控制，不能管理用户、角色和绑定，也不能签发或吊销令牌、修改或重置密码：请使用登录会话（Console 登录）操作';
+
+/** Audit `detail.reason` of an IAM write refused to an API token. */
+export const IAM_SESSION_REQUIRED_REASON = 'session_required' as const;
+
+/**
+ * Records an IAM write refused to an API token (`outcome: 'denied'`, `detail.reason:
+ * 'session_required'`), so a leaked token probing IAM shows up in the audit log. Best effort: a
+ * missing / closed service or a failing audit sink never changes the 403 the caller returns.
+ */
+export function auditApiTokenIamWriteRefusal(
+  sink: { audit(entry: ConsoleAuditEntry): void } | undefined,
+  principal: ConsolePrincipal | undefined,
+  action: string,
+  ip?: string,
+): void {
+  if (principal?.kind !== 'api-token') return;
+  try {
+    sink?.audit({
+      actor: actorOf(principal),
+      action: action.slice(0, 256),
+      outcome: 'denied',
+      detail: { reason: IAM_SESSION_REQUIRED_REASON },
+      ...(ip ? { ip } : {}),
+    });
+  } catch { /* audit never breaks a request */ }
+}
+
+/**
+ * Every IAM write (managing users, roles and bindings, issuing / revoking API tokens, changing or
+ * resetting passwords) is for signed-in sessions only (#1250): a leaked API token must not mint
+ * successors, create a user it can sign in as, disable the owner or take over the account, even
+ * when it holds `iam.manage`. An `api-token` principal is refused with 403 `session_required`;
+ * other principals (sessions, bootstrap, the local owner) pass through and the caller's own
+ * checks still apply. Reading IAM stays open to API tokens.
+ */
+export function refuseApiTokenIamWrite(principal: ConsolePrincipal | undefined): void {
+  if (principal?.kind === 'api-token') throw new IamError('session_required', IAM_SESSION_REQUIRED_MESSAGE);
+}
 
 export class IamError extends Error {
   readonly status: number;

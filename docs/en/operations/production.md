@@ -20,6 +20,8 @@ Use this for a single Bot, a multi-Bot collaboration venue, or Remote Console. T
 
 Use `/pub/health` and `/pub/ready` for health checks; see [6. Monitoring and alerts](#_6-monitoring-and-alerts).
 
+For rules deployers keep running into (yml accounts are only a first-start seed, `--watch` does not save re-logins, MCP servers must be bound to an Agent, when fallback models switch, and more) see [Gotchas and counter-intuitive behavior](./gotchas.md).
+
 ## 1. Release baseline
 
 - Use Node `>=22.19.0` (projects and the compiled IM library) and commit the lockfile.
@@ -162,6 +164,16 @@ The image keeps your project's own `zhin.config.yml`, while the Secret projects 
 printf '%s\n' "$OWNER_PASSWORD" | kubectl exec -i deploy/zhin -- ./node_modules/.bin/zhin console init -y --owner admin --password-stdin
 ```
 
+### Process time zone (`TZ`) {#timezone}
+
+The image is based on `node:*-slim`, and `.env.example` and Compose default to `TZ=UTC`; systemd and Kubernetes keep the host's or container's system zone (usually UTC in Kubernetes too). The following features have no time-zone setting of their own and take "today" in the **process zone** (`TZ`, else the system zone):
+
+- the lottery plugin (`@zhin.js/plugin-lottery`): the daily report date, the `predict_date` of pending predictions and the "already recommended today" check;
+- the Agent: the daily notes file `data/memory/global/<YYYY-MM-DD>.md`, when the daily affinity gain cap resets, and the run time shown by `schedule_add` for one-off jobs;
+- the process monitor's tracking start date, RSS preview item times, the Bilibili `bili-login` expiry date and the GitHub `whoami` binding time.
+
+In a UTC process, 00:00–08:00 in Beijing still counts as the previous day. For users in UTC+8, set `TZ=Asia/Shanghai` in `.env` (systemd reads it through `EnvironmentFile`, Kubernetes injects it with the Secret) and restart. Node.js ships full time-zone data, so the `slim` image needs no `tzdata` package. The reminder, ledger, answers, earthquake and calendar plugins take the day in their own `timezone` setting and ignore `TZ`.
+
 ### Creating the first owner {#first-owner}
 
 A new deployment's project database has no Console owner yet. Until it has one, `http.token` (`HTTP_TOKEN` in `.env`) is a **bootstrap token**: anyone who holds it and can reach the Host can create the first owner and, through it, read and write the configuration, `.env`, the database and project files. So:
@@ -197,6 +209,8 @@ zhin service stop --user    # stays stopped; zhin service start starts it again
 
 On macOS, use the same commands without `--user` (launchd). `zhin service install` is the one recommended way to run the bot as a service: the file is generated on the spot with the current absolute `node` and project CLI paths and restarts the gateway only after a failure; see the [CLI reference](../cli/index.md#service). Keep one restart owner: with systemd, launchd, or Kubernetes, let the external supervisor own a foreground gateway (`--foreground`). Use the background `zhin start` only for a directly managed bare-metal process.
 
+An instance started with `--no-watch` watches no files and does not analyze the imports of the modules it loads at startup; the first explicit reload (for example an Agent self-change) analyzes them once and keeps the graph current from then on. A `.tsx` file in the project keeps the tsx loader resident in the instance; if memory is tight, see [Commands · what a `.tsx` file costs in memory](../authoring/commands.md). Neither the instance nor the gateway loads the scaffold wizard (`@zhin.js/scaffold-wizard`) at startup; the gateway loads it on demand the first time the Console uses a plugin check, the official plugin candidates or the Console setup, and it then stays resident until the process exits. This is by design: it costs nothing until used, and a later use does not load it again.
+
 Advanced: in an existing PM2 setup, create the project with `create-zhin-app --with pm2` (adds `ecosystem.config.cjs` and `pm2:*` scripts); Docker is covered by the templates above.
 
 The gateway (ADR 0054) is long-lived and supervises the instance: Console restarts, dependency changes and instance crashes are handled by restarting the instance inside the gateway; after a crash storm the instance stays `crashed` while the gateway stays online (the Console shows the logs and can start it again). The gateway exits with code 0 on SIGTERM / `zhin stop` and non-zero when it fails to start; an external supervisor only needs to restart it after an abnormal exit. Exit codes and a systemd example: [zhin start](../cli/runtime.md#exit-codes).
@@ -222,7 +236,27 @@ To use the Console SQL editor on PostgreSQL / MySQL, create the restricted accou
 
 Monitor the HTTP probe, restart count, Endpoint health, SSE recovery gaps, error rate, database capacity, collaborations (Engagements) frozen and waiting for a human, and Agent failure/cancellation ratio.
 
+Memory: what the instance's resident memory consists of, the measuring script and the V8 options to tune (`--max-semi-space-size`, `--max-old-space-size`) are in [Memory usage and measurement](./memory.md).
+
 In the foreground the instance logs go to stdout and `.zhin/logs/instance.log`; in the background the gateway's own output goes to `.zhin/logs/gateway.log` and the instance logs to `.zhin/logs/instance.log`, rotated past 10 MiB (5 files kept). Include Endpoint, Project, runtimeId, or runId in alerts instead of forwarding only an error string.
+
+### Instance log masking {#log-masking}
+
+The gateway masks every instance stdout / stderr line as it captures it, before the line reaches the in-memory buffer, `.zhin/logs/instance.log`, the foreground echo and the Console (`gateway.instance.logs`, readable with `status.view`). Plugins need no changes. Covered forms (key names are case-insensitive; snake_case, kebab-case and camelCase are all recognized):
+
+- `token=…`, `token: …`, `--token=…`, `BOT_TOKEN="…"`;
+- JSON / object keys: `{"token":"…"}`, `{"appSecret":"…"}`, `{"apiKey":"…"}`, `{"access_token":"…"}`, and escaped `{\"token\":\"…\"}`;
+- `Authorization: Bearer|Basic|Token …` (the scheme is kept, only the credential is hidden), `X-Api-Key: …`, a bare `Bearer …`, and a whole `Cookie: …` header;
+- URL query parameters: `?access_token=…`, `&key=…`, `&secret=…`, `&sign=…`, `&signature=…`;
+- a key/value pair alone on its line (YAML, `.env`, `APP_SECRET = abc def`): the value runs to the end of the line; an object or array value is replaced whole;
+- Chinese key names (`密码`, `口令`, `令牌`, `密钥`, `秘钥`, `私钥`, `验证码`) and the full-width colon `：`;
+- the key-independent shapes `redactSecretText()` masks: URL userinfo passwords (`postgres://admin:…@db`), JWTs, `sk-…` / `ghp_…` / `AKIA…` / `AIza…`, PEM blocks and Telegram `/bot<id>:<token>` paths.
+
+The gateway captures instance logs line by line, so PEM blocks are masked differently here than by `redactSecretText()` (which masks a multi-line PEM block of any label within one text whole): a block that is whole on one line is masked with its body; across lines only the lines of a `… PRIVATE KEY` block are masked, while the body lines of other PEM blocks such as certificates are kept as is.
+
+`key` is masked only as a whole key name (`key=…`) or in compounds such as `apiKey` / `api_key` / `appKey` / `secret_key`; text such as `monkey: banana42`, `cacheKey` or `max_tokens` is left alone. Masked values become `[redacted]`. The rules come from `maskLogSecrets()` in `@zhin.js/logger`; transports with `maskSensitive` enabled (such as `FileTransport`) use the same rules, and `ConsoleTransport` still does not mask by default.
+
+Masking is a safety net: it matches common forms and cannot recognize a secret in an arbitrary format (for example a bare string without a key name), and log paths outside the gateway (`--standalone`, an external collector reading the process output directly) do not pass through it. Plugins still **must not** write secrets, tokens or user credentials to logs. The deprecated `runSupervisedInstance` foreground inherit mode (the instance writes straight to the terminal), `--standalone` mode, and any `instance.log.*` written before the upgrade are not masked.
 
 ## 7. Release and rollback
 

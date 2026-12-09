@@ -4,6 +4,7 @@
  * dependency, moved here from `@zhin.js/agent/src/decision-events.ts` so Core can redact without
  * importing Agent; Agent re-exports them under the same names.
  */
+import { redactSecretText } from '@zhin.js/logger';
 
 /** A redactable JSON-like payload (plain object). */
 export type RedactablePayload = Record<string, unknown>;
@@ -41,52 +42,16 @@ const PROMPT_KEYS = new Set([
   'prompt', 'systemprompt', 'system', 'messages', 'instructions', 'rawprompt', 'fullprompt',
 ]);
 
-/** Name fragments that mark an env variable, flag or header as carrying a secret. */
-const SECRET_NAME = '(?:token|secret|password|passwd|pwd|api[-_]?key|private[-_]?key|access[-_]?key|credentials?|cookie|session[-_]?id)';
-
-const SECRET_VALUE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
-  // `Authorization: token abc`, `Proxy-Authorization: Basic …` — the whole credential.
-  [/\b((?:proxy-)?authorization)\s*([:=])\s*(?:(?:bearer|basic|token|digest)\s+)?[^\s"',;]{4,}/gi, `$1$2 ${REDACTED}`],
-  // `X-Api-Key: …`, `X-Auth-Token: …`
-  [new RegExp(`\\b(x-[a-z0-9-]*(?:${SECRET_NAME}|auth)[a-z0-9-]*)\\s*:\\s*[^\\s"',;]+`, 'gi'), `$1: ${REDACTED}`],
-  // `FOO_TOKEN=…`, `export API_KEY="…"`, `DB_PASSWORD: …` (env / config assignments).
-  // Quoted values keep their quotes: `apiKey = "[redacted]"`.
-  [new RegExp(`\\b([A-Za-z0-9_]*${SECRET_NAME}[A-Za-z0-9_]*\\s*=\\s*)(["'])(?:(?!\\2).)*\\2`, 'gi'), `$1$2${REDACTED}$2`],
-  [new RegExp(`\\b([A-Za-z0-9_]*${SECRET_NAME}[A-Za-z0-9_]*\\s*=\\s*)(?!["'\\[])[^\\s;&|"']+`, 'gi'), `$1${REDACTED}`],
-  // `--password=…`, `--token …`, `--api-key …`
-  [new RegExp(`(--?[A-Za-z0-9-]*${SECRET_NAME}[A-Za-z0-9-]*(?:=|\\s+))(["'])(?:(?!\\2).)*\\2`, 'gi'), `$1$2${REDACTED}$2`],
-  [new RegExp(`(--?[A-Za-z0-9-]*${SECRET_NAME}[A-Za-z0-9-]*(?:=|\\s+))(?!["'\\[])[^\\s"']+`, 'gi'), `$1${REDACTED}`],
-  // `https://user:pass@host` — keep the user, hide the password.
-  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+):[^\s/@]+@/gi, `$1:${REDACTED}@`],
-  // JWT (`eyJ…`), AWS access key ids, Google API keys.
-  [/\beyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/g, REDACTED],
-  [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, REDACTED],
-  [/\bAIza[0-9A-Za-z_-]{30,}/g, REDACTED],
-  [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${REDACTED}`],
-  [/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}/g, REDACTED],
-  [/\b(?:ghp|gho|ghs|ghu|ghr|github_pat|xox[abpr])_[A-Za-z0-9_]{8,}/g, REDACTED],
-  [/\b(?:SESSDATA|bili_jct|cookie)\s*[=:]\s*[^;\s]+/gi, REDACTED],
-  // JSON fields: `"token":"…"`, `"api_key": "…"` (#1250 batch 26: tool outputs reach logs).
-  [new RegExp(`("[A-Za-z0-9_-]*${SECRET_NAME}[A-Za-z0-9_-]*"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, 'gi'), `$1"${REDACTED}"`],
-  // YAML / prose fields: `api_key: …`, `password: '…'`; a bare number (`max_tokens: 100`) is not a secret.
-  [new RegExp(`\\b([A-Za-z0-9_]*${SECRET_NAME}[A-Za-z0-9_]*\\s*:\\s*)(["'])(?:(?!\\2).)+\\2`, 'gi'), `$1$2${REDACTED}$2`],
-  [new RegExp(`\\b([A-Za-z0-9_]*${SECRET_NAME}[A-Za-z0-9_]*\\s*:\\s*)(?![\\d.]+(?![^\\s,;}\\]]))(?!["'\\[{]|\\[redacted\\])[^\\s,;"'}\\]]+`, 'gi'), `$1${REDACTED}`],
-  // URL query keys: `?key=…`, `&key=…`.
-  [/([?&]key=)[^&\s#"']+/gi, `$1${REDACTED}`],
-  // Telegram Bot API paths: `/bot<id>:<token>/`.
-  [/\/bot(\d+):[A-Za-z0-9_-]{20,}/g, `/bot$1:${REDACTED}`],
-];
-
 function normalizeKey(key: string): string {
   return key.replaceAll('-', '').replaceAll('_', '').toLowerCase();
 }
 
-/** Masks token-shaped text (bearer / API keys / cookies) without truncating; for display surfaces. */
-export function redactSecretText(value: string): string {
-  let text = value;
-  for (const [pattern, replacement] of SECRET_VALUE_PATTERNS) text = text.replace(pattern, replacement);
-  return text;
-}
+/**
+ * Masks token-shaped text (bearer / API keys / cookies / PEM blocks) without truncating; for display
+ * surfaces. The text rules live in `@zhin.js/logger` (#1250 b111) so provider-layer packages that may
+ * not import the kernel (`@zhin.js/adapter`) redact with the same rules; re-exported here unchanged.
+ */
+export { redactSecretText };
 
 /**
  * ADR 0060 §3.3 (zhinjs/zhin#1250): a chat-owner claim message is the keyword `认领` or `claim` (any
@@ -263,13 +228,80 @@ export function redactChatOwnerClaimText(text: string): string {
   return result;
 }
 
+/** Keep the alphabet and length in sync with `zhin.js/instance` (chat-identity-bind). */
+const CHAT_BIND_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CHAT_BIND_CODE_LENGTH = 8;
+const CHAT_BIND_HEAD = /^([^\p{L}\p{N}\s]{0,3}\s*(?:绑定|綁定|bind)(?:码|碼|\s*code)?)/iu;
+/**
+ * What may follow the keyword: up to three punctuation marks, the code as one word or two words
+ * joined by whitespace or one `-`, up to three punctuation marks. The pieces never overlap (letters
+ * and digits / whitespace / other marks), so matching stays linear (no polynomial backtracking).
+ */
+const CHAT_BIND_REST = /^\s*(?:[^\p{L}\p{N}\s]{1,3}\s*)?([\p{L}\p{N}]{1,8})(?:(?:\s+|-)([\p{L}\p{N}]{1,8}))?\s*(?:[^\p{L}\p{N}\s]{1,3}\s*)?$/u;
+const CHAT_BIND_CODE_SHAPE = new RegExp(`^[${CHAT_BIND_CODE_ALPHABET}]{${CHAT_BIND_CODE_LENGTH}}$`, 'u');
+
+function bindHead(candidate: string): string | undefined {
+  const head = CHAT_BIND_HEAD.exec(candidate)?.[1];
+  if (!head) return undefined;
+  // Invisible characters (zero-width, format) and stray combining marks do not change what is read.
+  const rest = candidate.slice(head.length).replace(/\p{Cf}/gu, '').normalize('NFKC').replace(/\p{M}/gu, '');
+  const match = CHAT_BIND_REST.exec(rest);
+  if (!match) return undefined;
+  const typed = `${match[1]}${match[2] ?? ''}`.toUpperCase();
+  // Every bind code holds a digit (`zhin.js/instance` redraws one without), so a word without one
+  // (`username`, `ABCDEFGH`, `ME PLEASE`) is never a code.
+  return /\p{N}/u.test(typed) && CHAT_BIND_CODE_SHAPE.test(typed) ? head : undefined;
+}
+
+/**
+ * ADR 0060 §2.4 (#1250 sandbox-transcript-shared-bind-code): the bind message `text` with its code
+ * replaced by `***` (`绑定 ABCD2345` → `绑定 ***`, `/bind abcd-2345` → `/bind ***`), or `text`
+ * unchanged when it is not one. A bind message is the keyword `绑定` / `綁定` / `bind` (any letter
+ * case; `码` / `code` may follow it) as the first word — after up to three punctuation marks (a
+ * command prefix such as `/` or `#`, a quote) or `prefix` (the adapter's command prefix, which may
+ * be a word, and is kept) — then the code and nothing else: up to three punctuation marks around it
+ * (`<ABCD2345>`), written as one word or as two words joined by whitespace or `-`, that are, once
+ * folded (NFKC, zero-width characters and combining marks dropped, upper case), exactly 8 symbols
+ * of the bind-code alphabet (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), at least one of them a digit
+ * (every bind code holds one; `username`, `ABCDEFGH` and `ME PLEASE` are words, not codes).
+ *
+ * Decided by the shape alone, never by whether such a code is open: an expired code is shown no
+ * more than a live one. So an argument with the shape of a code (`绑定 23456789`) is hidden too,
+ * while `bind username`, `绑定 ABCDEFGH`, `BIND ME PLEASE` and `bind a-b-c-d-e-f-g-h` are kept as
+ * written.
+ */
+export function redactChatIdentityBindText(text: string, prefix = ''): string {
+  if (!text) return text;
+  const body = text.trim();
+  if (prefix && body.startsWith(prefix)) {
+    const rest = body.slice(prefix.length);
+    const lead = rest.length - rest.trimStart().length;
+    const head = bindHead(rest.trimStart());
+    if (head) return `${prefix}${rest.slice(0, lead)}${head} ***`;
+  }
+  const head = bindHead(body);
+  return head ? `${head} ***` : text;
+}
+
+/**
+ * Whether `text` is a chat-identity bind message with a code-shaped argument, i.e. whether
+ * {@link redactChatIdentityBindText} would change it (the same shape, the same `prefix`).
+ */
+export function isChatIdentityBindText(text: string, prefix = ''): boolean {
+  return redactChatIdentityBindText(text, prefix) !== text;
+}
+
 /**
  * Display-only masking for approval prompts (#1250: they may be shown in a chat): secret-named keys and
- * token-shaped text are hidden. Execution, fingerprints and approval scope keys still use the exact arguments.
+ * token-shaped text are hidden; an object or array nested deeper than 8 levels shows as `[max depth]`.
+ * Execution, fingerprints and approval scope keys still use the exact arguments.
  */
 export function redactApprovalDisplay(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') return redactSecretText(value);
-  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  if (value === null || typeof value !== 'object') return value;
+  // #1250 b113: deeper than 8 levels is not shown (as in `redactDecisionPayload`), never the raw value,
+  // which could hold an unmasked secret.
+  if (depth > 8) return '[max depth]';
   if (Array.isArray(value)) return value.map(item => redactApprovalDisplay(item, depth + 1));
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
     key,
@@ -278,8 +310,7 @@ export function redactApprovalDisplay(value: unknown, depth = 0): unknown {
 }
 
 function redactString(value: string): string {
-  let text = value;
-  for (const [pattern, replacement] of SECRET_VALUE_PATTERNS) text = text.replace(pattern, replacement);
+  const text = redactSecretText(value);
   return text.length > MAX_STRING_CHARS ? `${text.slice(0, MAX_STRING_CHARS)}… [truncated]` : text;
 }
 

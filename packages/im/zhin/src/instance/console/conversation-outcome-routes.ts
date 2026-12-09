@@ -7,11 +7,11 @@
  * Like the task results route, only the live connection owner's messages are listed: a record whose
  * sender is neither the owner nor the owner's simulated id (ADR 0060 §5.4) is never returned.
  */
-import { jsonResponse, type HttpHost } from '@zhin.js/host-http';
+import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/host-http';
 import { formatMessageOutcome, type MessageOutcomeReader, type MessageOutcomeRecord } from '@zhin.js/core/runtime';
-import type { SnapshotReader } from '@zhin.js/plugin-runtime';
+import { queryLocale, type Locale, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import type { ConsoleConversationOutcome } from '@zhin.js/console-protocol';
-import { parseBoundSandboxSession, SandboxWorkspaceBindingError, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
+import { parseBoundSandboxSession, SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import { noStore } from './no-store.js';
 
 const MAX_MESSAGE_ID = 2048;
@@ -28,7 +28,7 @@ function ownerSenderIds(ownerId: string): readonly string[] {
  * One record as the Sandbox shows it: codes and the sender-facing text. The operator text (plugin
  * names, stage) is never returned: this route needs only `endpoint.view`.
  */
-export function consoleConversationOutcome(record: MessageOutcomeRecord, locale: 'zh-CN' | 'en'): ConsoleConversationOutcome {
+export function consoleConversationOutcome(record: MessageOutcomeRecord, locale: Locale): ConsoleConversationOutcome {
   return Object.freeze({
     id: record.id,
     ...(record.messageId ? { messageId: record.messageId } : {}),
@@ -51,11 +51,12 @@ export function registerConversationOutcomeRoutes(options: Readonly<{
   outcomes?: MessageOutcomeReader;
   snapshots?: SnapshotReader;
 }>): void {
-  options.http.route('GET', `${options.base}/conversations/outcomes`, noStore(async (_request, { url }) => {
+  options.http.route('GET', `${options.base}/conversations/outcomes`, noStore(async (_request, { url, principal }) => {
     const sessionKey = url.searchParams.get('sessionKey') ?? '';
     const connectionId = url.searchParams.get('connectionId') ?? '';
     const messageId = url.searchParams.get('messageId');
-    const locale = url.searchParams.get('locale') === 'en' ? 'en' : 'zh-CN';
+    const locale = queryLocale(url.searchParams);
+    if (!locale) return invalidLocaleResponse();
     if (!connectionId || !sessionKey || (messageId !== null && (!messageId || messageId.length > MAX_MESSAGE_ID))) {
       return jsonResponse(400, { success: false, code: 'invalid_outcome_query', error: '请提供当前连接和有效的 Sandbox 会话' });
     }
@@ -64,7 +65,7 @@ export function registerConversationOutcomeRoutes(options: Readonly<{
     }
     const outcomes = options.outcomes;
     try {
-      return await withSandboxWorkspaceScope(options.snapshots, connectionId, async scope => {
+      return await withSandboxWorkspaceScope(options.snapshots, { connectionId, principal }, async scope => {
         const session = parseBoundSandboxSession(scope, sessionKey);
         if (session.status === 'scope_mismatch') {
           return jsonResponse(403, { success: false, code: 'outcome_scope_mismatch', error: '会话不属于当前 Sandbox 账号' });
@@ -84,6 +85,8 @@ export function registerConversationOutcomeRoutes(options: Readonly<{
         } });
       });
     } catch (error) {
+      const forbidden = sandboxScopeForbiddenResponse(error);
+      if (forbidden) return forbidden;
       if (!(error instanceof SandboxWorkspaceBindingError)) throw error;
       return jsonResponse(503, { success: false, code: error.code, error: error.message });
     }

@@ -6,7 +6,7 @@
 
 **Zhin.js** 是 TypeScript 多通道 IM Bot 框架（私聊、群聊、记忆、定时、通知），定位是生活/工作助手 Bot——**不是** Cursor / Claude Code 类 coding agent。核心特性：插件热重载、Sandbox、Remote Console、可选 AI Agent 栈。
 
-- 版本：1.1.x 稳定线。默认安装仅 IM 核心（production `node_modules` <10MB），AI 按需加装 `@zhin.js/agent` + `zod` + `ai` + 所选 `@ai-sdk/*`（ADR 0019 安装分层）。
+- 版本：1.x 稳定线（2026-07 起重置到 1.1.0；常规发布只走 patch，含不兼容公开 API 变更的发布经所有者批准走 minor，登记在 `.changeset/version-policy.json`，major 一律不发，所以各包版本可能已到 1.10、1.14 等，以 dist-tag `latest` 为准）。默认安装仅 IM 核心（production `node_modules` <10MB），AI 按需加装 `@zhin.js/agent` + `zod` + `ai` + 所选 `@ai-sdk/*`（ADR 0019 安装分层）。
 - 这是 pnpm workspace monorepo（pnpm 9，`pnpm-workspace.yaml` 为准），构建编排用 turbo。
 - Node 版本要求：`>=22.19.0`（@zhin.js/ai 依赖的 undici 8 不支持更低版本）。
 - 发布流：changesets（`pnpm release` 记 changeset，`pnpm bump` 升版本，`pnpm pub` 发布）。
@@ -72,11 +72,11 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - [examples/test-bot](examples/test-bot/)：维护者厨房水槽（多 Endpoint / Advanced 能力），**非默认模板**；根目录用 `pnpm dev:test` 进入。
 - 进阶路径：**单文件（single-file-bot）→ Stable（minimal-bot）→ L4（full-bot）→ 厨房水槽（test-bot）**。
 
-### zhin.js 1.1.x 安装分档
+### zhin.js 1.x 安装分档
 
 - 默认安装仅 IM（<10MB）；AI 另装 `@zhin.js/agent` + `zod` + `ai` + 所选 `@ai-sdk/*`。
 - 用户向分档表 SSOT：[`docs/snippets/install-tiers.md`](docs/snippets/install-tiers.md)（中文 [`README.zh-CN.md`](README.zh-CN.md) 的 Install tiers 表必须与之一致，`pnpm check:install-tiers-ssot` 门禁；根 [`README.md`](README.md) 为英文入口）。
-- 安装分档（IM 核心 <10MB）见 [docs/snippets/install-tiers.md](docs/snippets/install-tiers.md)。1.1 稳定线中 `import from 'zhin.js'` 不含 `ZhinAgent` / `AIService`；请 `import from 'zhin.js/agent'` 或 `zhin.js/ai`。
+- 安装分档（IM 核心 <10MB）见 [docs/snippets/install-tiers.md](docs/snippets/install-tiers.md)。1.x 稳定线中 `import from 'zhin.js'` 不含 `ZhinAgent` / `AIService`；请 `import from 'zhin.js/agent'` 或 `zhin.js/ai`。
 - `pnpm check:install-size`：IM 核心 production `node_modules` ≤10MB。
 
 ### 项目脚手架
@@ -112,7 +112,7 @@ composition root，可装配 IM、Agent 与 Console Host；`@zhin.js/cli` 与 `@
 - **唯一入口：Plugin Runtime**：`plugin.ts`（如果有）default-export `definePlugin()`；只有约定目录的插件可以省略 `plugin.ts` 与 `zhin.entry`（插件名取去掉 scope 的包名），用 `zhin start` 启动（ADR 0054：管理网关 `@zhin.js/gateway` 监管 Zhin 实例；默认后台运行，`--foreground` 前台运行，生产模板与 `pnpm start` 用它；`zhin runtime start` 是 `zhin start --foreground` 的别名；`--standalone` 仅用于测试与开发）。网关持有 HTTP 端口、Console 账号存储 `.zhin/gateway.db`（ADR 0059）与 Console 认证（`/auth/*`、`iam.*`、终端、审计），实例只对网关转发的主体做授权；代码能力统一使用命名目录与固定入口：`commands/**/index.ts`、`adapters|components|handlers|middlewares|pages|mcps|schedules/<name>/index.ts`、`tools|hooks/<name>/index.ts`。Skill 使用 `skills/<name>/SKILL.md`，Agent 使用 `agents/<name>/agent.json`。同一能力目录的其他文件都是 helper。Tool 的四个正式位置是根 `tools/`、`agents/<name>/tools/`、`skills/<name>/tools/`、`agents/<name>/skills/<name>/tools/`；后三者只随 Agent 选择或 Skill 激活渐进披露。主 Agent 使用插件根 `AGENTS.md`；子 Agent 必须同时包含 `system.md`、`boundaries.md`、`conventions.md`，后者只能延伸根规则。`zhin.js/node` 与 `bootstrapNode` **已删除且不再导出**。
 - 服务端 TSX 只负责 JSX 转译；不支持直接导入 `.css`、CSS Modules、`?raw`，不包含 Sass/SCSS、Less、Stylus、PostCSS 等样式构建。使用原生内联 `style`、组件主题与 `custom.style`；可选 `@zhin.js/tailwind` 的 `createTailwindStyle()` 将静态工具类转内联样式，不接管 `className` 或 CSS 文件。图片渲染统一为 `@zhin.js/html-renderer` → `@pixel.js/shotium`。
 - **Legacy API 已移除**：`usePlugin()` / `getPlugin()` 已不再导出，也勿导入已不存在的 `zhin.js/node`；门禁 `pnpm check:no-removed-plugin-api` 防止仓库内重新引入这些调用。
-- 发送消息不能绕过统一链路：`Message.$reply` 或 `Adapter.sendMessage` → `renderSendMessage` → `before.sendMessage` → 平台 Endpoint（`pnpm check:harness-paths` 门禁）。
+- 发送消息不能绕过统一链路：`Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件 → 平台 `Endpoint`（`pnpm check:harness-paths` 门禁）。
 - Endpoint 可按 `capabilities`（`inbound` / `outbound`）拆分 IO；跨平台出站用 `inject(adapter).sendMessage`，见 [docs/concepts/message-flow.md](docs/concepts/message-flow.md)。
 - 保持 [架构 SSOT](docs/concepts/architecture.md) 中的依赖方向；契约与运行时底座不依赖 Core/Agent。例外仅限实例装配根 `packages/im/zhin/src/instance/`（见上）。
 - 代级运行时状态必须通过 snapshot Resource / 当前 operation 的 Generation View 解析；禁止新增裸模块级单例或 latest-value stack；`createGenerationStore` 已删除并由门禁禁止回归。WS 类端点的 start/stop/重连/心跳统一走 `createEndpointLifecycle`（`zhin.js/adapter`），不要手写状态机。

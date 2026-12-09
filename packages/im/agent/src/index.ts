@@ -121,11 +121,14 @@ export {
 } from './security/approval-channel-conflicts.js';
 export { managementCommandText } from './init/command-presentation.js';
 export {
-  handleRuntimeManagementCommand,
+  createRuntimeManagementCommands,
+  RUNTIME_MANAGEMENT_PERMIT,
 } from './init/runtime-management-commands.js';
 export type {
-  RuntimeManagementDeps,
-  RuntimeManagementSenderRoles,
+  RuntimeManagementCommand,
+  RuntimeManagementCommandHost,
+  RuntimeManagementDispatch,
+  RuntimeManagementOperation,
 } from './init/runtime-management-commands.js';
 export {
   buildRichSystemPrompt,
@@ -639,9 +642,11 @@ export {
   SCHEDULE_JOBS_FILENAME,
 } from './schedule-manager.js';
 export type { ScheduleManager, ScheduleToolRegistration } from './schedule-manager.js';
+export type { ScheduleJobAgentErrorCode } from './assistant/index.js';
 
 export {
   TimerScheduler,
+  ScheduleJobAgentError,
   createTimerMailDueHandler,
   ScheduleJobStore,
   AssistantEventIngress,
@@ -661,6 +666,7 @@ export {
   parseExecutionPlanFromArgs,
   parseScheduleJobExecutionPlan,
   addScheduleJob,
+  buildCronJobSchedule,
   parseScheduleAddFromToolArgs,
   parseScheduleAddFromRpcMessage,
   bootstrapAssistantHome,
@@ -680,6 +686,9 @@ export type {
   ScheduleJobFile,
   ScheduleJobCreator,
   ScheduleJobExecutionPlan,
+  ScheduleJobProvenance,
+  ScheduleJobUpdate,
+  CronJobScheduleErrorCode,
   ScheduleInvocationContext,
   AssistantEventRequest,
   AssistantEventResult,
@@ -760,8 +769,8 @@ export {
 } from './media/index.js';
 export type { AudioTranscriptionPort, MediaBinaryPayload, MultimodalConfig, OutboundMediaAuthority, OutboundMediaCapabilities } from './media/index.js';
 export type { ImageAssetPublisher, PublishedImage, R2ImageStorageConfig } from './media/image-assets.js';
-export { createLlmMediaPerceptionPort, resolvePerceptionConfig } from './media/index.js';
-export type { MediaPerception, MediaPerceptionPort, PerceptionMediaKind, ResolvedPerceptionConfig } from './media/index.js';
+export { createLlmMediaPerceptionPort, MediaPerceptionFailedError, resolvePerceptionConfig } from './media/index.js';
+export type { MediaPerception, MediaPerceptionCall, MediaPerceptionPort, PerceptionMediaKind, ResolvedPerceptionConfig } from './media/index.js';
 
 
 export {
@@ -850,6 +859,7 @@ export type {
   TaskExecutor,
   TaskExecutionOptions,
   TaskExecutionResult,
+  SchedulePreviewOptions,
   TaskExecutorDeps,
   ScheduleActivityEvent,
   ScheduleActivityPort,

@@ -103,12 +103,10 @@ export {
   DEFAULT_PROVIDER_RESILIENCE,
   ProviderRequestError,
   classifyProviderError,
-  computeBackoffDelay,
   createResilientCompletionPort,
   describeProviderFailure,
   providerFailureKind,
   isProviderFailureMessage,
-  parseRetryAfterMs,
   resolveProviderResilienceConfig,
 } from './llm/index.js';
 export type {
@@ -134,6 +132,7 @@ export {
   estimateRequestTokens,
   fallbackTranscriptFit,
   modelAvailability,
+  classifyFallbackFailure,
   modelFallbackFailure,
   modelFallbackResetAt,
   nextPacificMidnight,

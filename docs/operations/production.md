@@ -20,6 +20,8 @@ description: "把 Bot 部署成可恢复的服务：发布前检查、反向代�
 
 用 `/pub/health` 和 `/pub/ready` 做健康检查，见 [6. 监控与告警](#_6-监控与告警)。
 
+部署者常踩的规律（yml 账号只是首次种子、`--watch` 省不掉重登、MCP 要绑定给 Agent、备用模型何时切换等）见[常见问题与反直觉行为](./gotchas.md)。
+
 ## 1. 发布前基线
 
 - 使用 Node `>=22.19.0`（脚手架项目与编译后的 IM 库相同），依赖由 lockfile 固定。
@@ -162,6 +164,16 @@ kubectl port-forward service/zhin 8068:8068
 printf '%s\n' "$OWNER_PASSWORD" | kubectl exec -i deploy/zhin -- ./node_modules/.bin/zhin console init -y --owner admin --password-stdin
 ```
 
+### 进程时区（`TZ`） {#timezone}
+
+官方镜像基于 `node:*-slim`，`.env.example` 与 Compose 默认 `TZ=UTC`；systemd 与 Kubernetes 则沿用宿主或容器的系统时区（Kubernetes 容器通常也是 UTC）。下列功能没有自己的时区配置，按**进程时区**（`TZ`，否则系统时区）取“今天”：
+
+- 彩票插件（`@zhin.js/plugin-lottery`）：每日推荐日期、待评预测的 `predict_date`、“今天是否已推荐”的判断；
+- Agent：每日笔记文件 `data/memory/global/<YYYY-MM-DD>.md`、好感度每日增长上限的重置时刻、`schedule_add` 一次性任务的执行时间显示；
+- 进程监控的统计起始日、RSS 预览条目时间、B 站 `bili-login` 的过期日期、GitHub `whoami` 的绑定时间。
+
+在 UTC 进程里，北京时间 0–8 点仍会被算作前一天。面向东八区用户时在 `.env` 中设置 `TZ=Asia/Shanghai`（systemd 写在 `EnvironmentFile` 指向的 `.env`，Kubernetes 随 Secret 注入），然后重启。Node.js 自带完整时区数据，`slim` 镜像无需额外安装 `tzdata`。提醒、记账、答案之书、地震速报与日历插件按各自的 `timezone` 配置取日，不受 `TZ` 影响。
+
 ### 首次创建所有者 {#first-owner}
 
 新部署还没有 Console 所有者（账号在 `.zhin/gateway.db`）。这时 `http.token`（`.env` 里的 `HTTP_TOKEN`）是**初始化令牌**：任何持有它、能连到 Host 的人都可以创建第一个所有者，进而读写配置、`.env`、数据库与项目文件。所以：
@@ -197,6 +209,8 @@ zhin service stop --user    # 停止后不会被立即拉起；zhin service star
 
 macOS 使用不带 `--user` 的同一组命令（launchd）。`zhin service install` 是托管与开机自启的唯一推荐方式：服务文件现场生成，写入当前 `node` 与项目 CLI 的绝对路径，只在异常退出时重启，详见 [CLI 参考](../cli/index.md#service)。只保留一层进程重启策略：使用 systemd、launchd 或 Kubernetes 时，让外部 supervisor 管理前台网关（`--foreground`）；只有直接裸机运行时才用后台的 `zhin start`。
 
+`--no-watch` 的实例不监听文件，也不在启动时分析已加载模块的导入关系；只有 Agent 自改代码等显式重载第一次发生时，才分析一次并从此保持更新。项目里的 `.tsx` 文件会让实例常驻 tsx 加载器，内存紧张时见 [命令 · `.tsx` 文件的内存代价](../authoring/commands.md)。实例和网关启动时都不加载脚手架向导（`@zhin.js/scaffold-wizard`）；打开 Console 用到插件检查、官方插件候选或 Console 初始化时，网关才按需加载它，加载后一直驻留到进程退出。这是有意的设计：没人用到就不占内存，用到一次后再用不必重新加载。
+
 高级用法：已有 PM2 环境时，可以用 `create-zhin-app --with pm2` 创建项目（生成 `ecosystem.config.cjs` 与 `pm2:*` 脚本）；Docker 见上文模板。
 
 网关（ADR 0054）常驻并监管实例：Console 重启、依赖变化、实例崩溃都由网关在进程内重启实例，崩溃风暴后实例停在 `crashed` 而网关保持在线（Console 可看日志、可重新启动）。网关只在 SIGTERM / `zhin stop` 时以退出码 0 结束，启动失败时非零；外部 supervisor 只需在网关异常退出时重新拉起。退出码与 systemd 示例见 [zhin start](../cli/runtime.md#退出码)。
@@ -222,7 +236,27 @@ PostgreSQL / MySQL 部署要用 Console 的 SQL 控制台时，运行 `zhin db c
 
 监控至少覆盖 HTTP 探针、进程重启次数、Endpoint 在线状态、SSE recovery gap、日志错误率、数据库容量、被冻结待人处理的协作（Engagement）和 Agent 失败/取消比例。
 
+内存：实例常驻内存的构成、测量脚本和可调的 V8 参数（`--max-semi-space-size`、`--max-old-space-size`）见 [内存占用与测量](./memory.md)。
+
 前台运行时实例日志同时进入 stdout 与 `.zhin/logs/instance.log`；后台运行时网关自身输出写 `.zhin/logs/gateway.log`，实例日志写 `.zhin/logs/instance.log`，超过 10 MiB 自动轮转（保留 5 份）。告警应携带 Endpoint、Project、runtimeId 或 runId，避免只报一段错误文本。
+
+### 实例日志打码 {#log-masking}
+
+网关在收集实例 stdout / stderr 时逐行统一打码，再写入内存缓冲、`.zhin/logs/instance.log`、前台回显和 Console（`gateway.instance.logs`，持有 `status.view` 的用户可读），对插件透明。覆盖的写法（键名不区分大小写，下划线、连字符、驼峰都识别）：
+
+- `token=…`、`token: …`、`--token=…`、`BOT_TOKEN="…"`；
+- JSON / 对象键：`{"token":"…"}`、`{"appSecret":"…"}`、`{"apiKey":"…"}`、`{"access_token":"…"}`，以及转义过的 `{\"token\":\"…\"}`；
+- `Authorization: Bearer|Basic|Token …`（保留认证方案，只隐藏凭据）、`X-Api-Key: …`、单独出现的 `Bearer …`、整条 `Cookie: …`；
+- URL 查询参数：`?access_token=…`、`&key=…`、`&secret=…`、`&sign=…`、`&signature=…`；
+- 独占一行的键值对（YAML、`.env`、`APP_SECRET = abc def`）的值取到行尾；值是对象或数组时整段替换；
+- 中文键名（`密码`、`口令`、`令牌`、`密钥`、`秘钥`、`私钥`、`验证码`）与全角冒号 `：`；
+- 与 `redactSecretText()` 相同的无键名形态：URL 中的口令（`postgres://admin:…@db`）、JWT、`sk-…` / `ghp_…` / `AKIA…` / `AIza…`、PEM 块、Telegram `/bot<id>:<token>`。
+
+网关按行捕获实例日志，所以 PEM 块在这里的遮盖与 `redactSecretText()` 不同（后者对一段文字里任何标签的多行 PEM 块都整体遮盖）：同一行里完整出现的 PEM 块连正文遮盖；跨多行输出时只有 `… PRIVATE KEY` 私钥块的后续行会被遮盖，证书等其他 PEM 块的正文行原样保留。
+
+`key` 只在作为完整键名（`key=…`）或 `apiKey` / `api_key` / `appKey` / `secret_key` 这类组合时才打码，`monkey: banana42`、`cacheKey`、`max_tokens` 这类不受影响。被打码的值替换为 `[redacted]`。规则由 `@zhin.js/logger` 的 `maskLogSecrets()` 提供，`FileTransport` 等开启 `maskSensitive` 的输出器也用同一套规则；`ConsoleTransport` 默认仍不打码。
+
+打码只是兜底：它按常见写法匹配，认不出任意格式里的密钥（例如不带键名的裸字符串），网关之外的日志去向（独立运行 `--standalone`、外部收集器直接读进程输出）也不经过它。插件仍然**不应该**把密钥、令牌或用户凭据写进日志。已弃用的 `runSupervisedInstance` 前台 inherit 模式（实例直接继承终端输出）、`--standalone` 模式，以及升级前已经写下的 `instance.log.*` 都不会经过打码。
 
 Runtime Process Host 在启动和运行期间记录 `unhandledRejection`，避免未观察的后台 Promise 拒绝按 Node 默认策略直接结束整个进程；操作恢复仍由对应适配器负责，例如 ICQQ 心跳超时走网络断线与重连流程。启动、命令和消息发送中被调用方观察到的拒绝仍按原链路报错。停止 Runtime 时移除该监听器，不接管 `uncaughtException`；显式配置 Node `--unhandled-rejections=strict` 时仍遵循该严格退出策略。
 

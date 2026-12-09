@@ -4,8 +4,12 @@ import {
   type MessageSegment,
 } from 'segment-matcher';
 import {
+  disabledFeatureOwners,
   htmlRendererToken,
-  resolveLocale,
+  resolveFeatureTargetKey,
+  formatList,
+  isLocale,
+  projectLocale,
   type CapabilityId,
   type CapabilitySlot,
   type PluginId,
@@ -13,9 +17,10 @@ import {
   type Locale,
 } from '@zhin.js/plugin-runtime';
 import type { UserInteractionFactory } from '@zhin.js/im-contract';
-import { bindOperationInput, type CapabilityOperationFactory } from '@zhin.js/feature-kit';
+import { bindOperationInput, readOperationInputResources, readOperationInputSnapshot, reportOperationInputOutcome, type CapabilityOperationFactory } from '@zhin.js/feature-kit';
 import {
   describeDeniedPermit,
+  parsePermitName,
   permissionHostToken,
   type PermissionHost,
 } from '@zhin.js/permission';
@@ -23,7 +28,7 @@ import { commandAdapterMatches, toCommandPermissionSubject } from './permission-
 import { commandUsage, commandHelp, parseCommandArguments, requestsCommandHelp, commandValidationIssue, type CommandValidationIssue } from './arguments.js';
 import { commandDescription, commandMessages } from './messages.js';
 import { userFacingErrorText, userFacingRefusalReason } from './user-facing-error.js';
-import { rankCommandSuggestions, resolveCommandSuggestionConfig, type CommandNameCandidate } from './command-suggestion.js';
+import { rankCommandSuggestions, rankDisplayNameSuggestions, resolveCommandSuggestionConfig, type CommandNameCandidate, type DisplayNameCandidate } from './command-suggestion.js';
 export type { CommandSuggestionConfig } from './command-suggestion.js';
 import { MENU_PAGE_SIZE, readMenuAppearance, renderCommandMenu, type CommandMenuSegment, type CommandMenuEntry, type CommandMenuAppearance } from './command-menu.js';
 export type { CommandMenuEntry, CommandMenuAppearance } from './command-menu.js';
@@ -107,8 +112,15 @@ export interface CommandDispatchRequest {
   readonly input: CommandMatchInput;
   readonly source?: unknown;
   readonly interactionFactory?: UserInteractionFactory;
+  /** The prefix shown in help / references; defaults to the source message's own `commandPrefix`. */
   readonly commandPrefix?: string;
+  /** Defaults to the source's own operation snapshot; passing exactly that one is the same dispatch. */
   readonly snapshot?: RuntimeSnapshot;
+  /**
+   * The command's operation factory, used as given; defaults to the source message's own (Host
+   * resources opened for the command's author). Host-only authority (an Agent dispatch lease) is
+   * never taken from a factory a caller built itself.
+   */
   readonly operation?: CapabilityOperationFactory;
   readonly locale?: Locale;
 }
@@ -177,6 +189,8 @@ interface CommandMenuResult {
 interface CommandRecord extends CommandDescriptor {
   readonly slot: Readonly<CapabilitySlot<CommandDefinition>>;
   readonly segments: readonly string[];
+  /** The owner's `commandNamespace` words (empty without one). */
+  readonly namespace: readonly string[];
   readonly preferredSegments: Readonly<Partial<Record<Locale, readonly string[]>>>;
   readonly parameter?: CommandParameterDefinition;
   readonly pattern?: RegExp;
@@ -227,9 +241,23 @@ export interface CommandMenuConfig {
 const ADAPTER_FEATURE = 'zhin.adapter';
 const DEFAULT_MENU_KEYWORDS = new Set(['菜单', '帮助', 'help', 'menu']);
 
+/** Permit kinds that are conditions on the sender (zhin role, platform standing, user id). */
+const SENDER_PERMIT_KINDS: ReadonlySet<string> = new Set(['role', 'platform', 'platform-role', 'platform-permission', 'user']);
+
+/**
+ * Whether a permit is a condition on the sender rather than on the place (`group()`, `adapter(…)`) or
+ * the Bot (`bot:admin`). Custom (non-builtin) permits cannot be told apart and count as the sender's.
+ */
+function deniesSender(permit: string): boolean {
+  const parsed = parsePermitName(permit);
+  return parsed ? SENDER_PERMIT_KINDS.has(parsed.kind) : true;
+}
+
 export class CommandIndex {
   readonly $projection = 'zhin.command-index/1' as const;
+  readonly #slots: readonly Readonly<CapabilitySlot<CommandDefinition>>[];
   readonly #commands: readonly CommandRecord[];
+  readonly #endpointGated = new Map<string, CommandIndex>();
   readonly #routes: readonly CommandRoute[];
   readonly #shortcuts: ReadonlyMap<string, ShortcutEntry>;
   readonly #menu?: CommandMenuConfig;
@@ -241,6 +269,7 @@ export class CommandIndex {
     menu?: CommandMenuConfig,
   ) {
     this.#menu = menu;
+    this.#slots = slots;
     const commands: CommandRecord[] = [];
     const routes: CommandRoute[] = [];
     const occupancy = new Map<string, CommandRouteClaimant>();
@@ -395,6 +424,7 @@ export class CommandIndex {
         ...(slot.definition.match ? { match: String(slot.definition.match), pattern: slot.definition.match } : {}),
         slot,
         segments: Object.freeze(primarySegments),
+        namespace,
         // A preferred alias that was skipped (taken by another command) is not displayed.
         preferredSegments: Object.freeze(Object.fromEntries(Object.entries(slot.definition.preferredAliasI18n ?? {})
           .filter(([, entry]) => routedAliases.has(splitCommand(entry).join(' ')))
@@ -483,6 +513,35 @@ export class CommandIndex {
   }
 
   /**
+   * @internal Whether `input` (prefix already removed) routes to a command: the menu keyword, a
+   * shortcut, a route (also one with invalid arguments, which answers with its usage) or a `match`
+   * pattern. Nothing runs and no permission is checked (#1250: a pending prompt ends when its
+   * sender sends a command meanwhile). With `source`, a command restricted to another adapter does
+   * not route, exactly as {@link dispatch} treats it.
+   */
+  routes(input: CommandMatchInput, locale: Locale = 'zh-CN', source?: unknown): boolean {
+    const text = typeof input === 'string' ? input.trim() : exactMessageText(input);
+    if (this.#menu && text !== undefined) {
+      const keyword = this.#menu.keyword ?? commandMessages(locale, 'menuKeyword');
+      const first = (text.split(/\s/u)[0] ?? '').replace(/^\//u, '').toLowerCase();
+      if (text === keyword || text.startsWith(`${keyword} `)
+        || (this.#menu.keyword === undefined && DEFAULT_MENU_KEYWORDS.has(first))) return true;
+    }
+    try {
+      // Same resolution order as `dispatch`: the routed command (or the invalid-argument candidate)
+      // decides, and its adapter restriction applies when the source is known.
+      const shortcut = this.#matchShortcut(input);
+      const command = shortcut?.record ?? this.#match(input, false)?.command ?? this.#matchPattern(input)?.command
+        ?? this.#invalidRoute(input);
+      if (!command) return false;
+      return source === undefined || commandAdapterMatches(command, source);
+    } catch (error) {
+      if (error instanceof CommandParameterValueError) return false;
+      throw error;
+    }
+  }
+
+  /**
    * Near-miss names for text that did not route (issue #1250): display names (with
    * `commandPrefix`) of commands the sender may run whose name or alias resembles the
    * start of `text`. Root config `commandSuggestion` tunes or disables it (`false`).
@@ -500,7 +559,11 @@ export class CommandIndex {
       words: route.segments.filter(segment => !segment.startsWith('$')),
       arity: route.record.parameters.length + Object.keys(route.record.options).length,
     }));
-    const ranked = rankCommandSuggestions(text, candidates, { ...config, limit: Number.MAX_SAFE_INTEGER }, { explicitPrefix });
+    const byName = rankCommandSuggestions(text, candidates, { ...config, limit: Number.MAX_SAFE_INTEGER }, { explicitPrefix });
+    // #1250: nothing resembles a command name — compare with the plugins' display names, which
+    // is what menus and help call a game (`地牢探险` → the plugin shown as `地牢远征`).
+    const ranked = byName.length > 0 ? byName
+      : rankDisplayNameSuggestions(text, this.#displayNameCandidates(operationSnapshot), { ...config, limit: Number.MAX_SAFE_INTEGER }, { explicitPrefix });
     const locale = localeOverride ?? commandLocale(source, operationSnapshot);
     const names: string[] = [];
     for (const record of ranked) {
@@ -512,12 +575,27 @@ export class CommandIndex {
     return names;
   }
 
+  /** Each plugin's display names, pointing at its entry command (the shortest route it owns). */
+  #displayNameCandidates(snapshot: RuntimeSnapshot): DisplayNameCandidate<CommandRecord>[] {
+    const entry = new Map<PluginId, CommandRecord>();
+    for (const record of this.#commands) {
+      const current = entry.get(record.slot.owner);
+      if (!current || record.segments.length < current.segments.length) entry.set(record.slot.owner, record);
+    }
+    return [...entry].flatMap(([owner, record]) => {
+      const metadata = snapshot.tree.get(owner)?.metadata;
+      const names = [metadata?.displayName, ...Object.values(metadata?.displayNameI18n ?? {})]
+        .filter((name): name is string => typeof name === 'string' && name.trim().length > 0);
+      return names.length > 0 ? [{ value: record, names }] : [];
+    });
+  }
+
   /** Localized "no such command, did you mean …" reply, or `undefined` when nothing is similar. */
   async suggestReply(text: string, options: Parameters<CommandIndex['suggest']>[1] = {}): Promise<string | undefined> {
     const names = await this.suggest(text, options);
     if (names.length === 0) return undefined;
     const locale = options.locale ?? commandLocale(options.source, options.snapshot ?? this.snapshot);
-    return commandMessages(locale, 'didYouMean', { commands: names.join(commandMessages(locale, 'suggestionSeparator')) });
+    return commandMessages(locale, 'didYouMean', { commands: formatList(locale, names) });
   }
 
   async execute(name: string, args: readonly string[] = [], operationSnapshot: RuntimeSnapshot = this.snapshot): Promise<unknown> {
@@ -545,10 +623,42 @@ export class CommandIndex {
     }
   }
 
-  async dispatch({ input, source, interactionFactory, commandPrefix, snapshot: operationSnapshot = this.snapshot,
-    locale: localeOverride, operation: operationFactory }: CommandDispatchRequest): Promise<CommandDispatchResult> {
+  async dispatch(request: CommandDispatchRequest): Promise<CommandDispatchResult> {
+    // #1250 第 84 批: an explicit `snapshot` that is the source's own operation snapshot is the same
+    // dispatch as passing none — validated against this index, gated per endpoint (ADR 0050) and, without
+    // an explicit factory, given the source's own operation resources. Only a source that carries its own
+    // operation (a framework Message) has such a snapshot.
+    const own = readOperationInputSnapshot(request.source);
+    const sourceSnapshot = request.snapshot === undefined || (own !== undefined && request.snapshot === own)
+      ? this.#sourceSnapshot(own) : undefined;
+    const sourceResources = request.operation ? undefined : sourceSnapshot;
+    const effective = sourceSnapshot ? { ...request, snapshot: sourceSnapshot } : request;
+    if (sourceSnapshot) {
+      // ADR 0050: a Plugin switched off for this message's endpoint has no commands there, also when a
+      // middleware/handler dispatches through the raw projection (Core's dispatcher passes a gated index).
+      const gated = this.#gatedForEndpoint(request.source, sourceSnapshot);
+      if (gated !== this) return gated.#dispatch(effective, sourceResources);
+    }
+    return this.#dispatch(effective, sourceResources);
+  }
+
+  /**
+   * `sourceResources`: the snapshot of the source's own operation when its resources are read from the
+   * source (no explicit factory: a plugin middleware / handler / button callback dispatching the
+   * message it received; Core's dispatcher always passes its factory). They are read from the
+   * author-bound view of the source (#1250 第 84 批): its factory opens Host resources only for that
+   * very author, and delegated (`delegatedFrom`) when the view was bound from a plugin author (a plugin
+   * dispatching a Root command), so the Host withholds Root-only dispatch authority — the command still
+   * runs. Nothing here refuses the dispatch. A command's refusal (UserFacingError) on this path is also
+   * reported as the message's `refused` outcome (ADR 0061), since no Core dispatcher records it.
+   */
+  async #dispatch(request: CommandDispatchRequest, sourceResources: RuntimeSnapshot | undefined): Promise<CommandDispatchResult> {
+    const { input, source, interactionFactory, commandPrefix, locale: localeOverride } = request;
+    const operationSnapshot = request.snapshot ?? this.snapshot;
     const locale = localeOverride ?? commandLocale(source, operationSnapshot);
-    const prefix = commandPrefix ?? '';
+    // #1250 第 84 批: a middleware / handler rarely knows the prefix; the message it dispatches does.
+    const sourcePrefix = commandPrefix ?? sourceCommandPrefix(source);
+    const prefix = sourcePrefix ?? '';
     if (this.#menu) {
       const keyword = this.#menu.keyword ?? commandMessages(locale, 'menuKeyword');
       const menuResult = await this.#dispatchMenu(input, { commandPrefix: prefix, snapshot: operationSnapshot, locale, keyword, source });
@@ -569,7 +679,10 @@ export class CommandIndex {
     const match = routed ? withPattern(routed, input) : this.#matchPattern(input);
     if (!match) {
       const candidate = this.#invalidRoute(input);
-      if (!candidate) return Object.freeze({ matched: false, status: 'unmatched' });
+      if (!candidate) {
+        const group = await this.#groupHelp(input, { prefix, source, snapshot: operationSnapshot, locale });
+        return group ?? Object.freeze({ matched: false, status: 'unmatched' });
+      }
       if (!commandAdapterMatches(candidate, source)) return Object.freeze({ matched: false, status: 'unmatched' });
       const candidateDenial = await this.#permitDenial(candidate, source, operationSnapshot);
       if (candidateDenial !== undefined) return this.#denied(candidate, candidateDenial, locale);
@@ -586,11 +699,18 @@ export class CommandIndex {
     const authorSource = bindOperationInput(source, match.command.slot.owner, operationSnapshot);
     const help = commandHelp(commandDisplayName(match.command, locale), definition, prefix, locale);
     if (match.helpRequested) {
-      return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value: help });
+      const subcommands = await this.#subcommandLines(staticPrefix(match.command.segments), { prefix, source, snapshot: operationSnapshot, locale });
+      const value = subcommands.length > 0 ? [help, '', commandMessages(locale, 'subcommandTitle'), ...subcommands].join('\n') : help;
+      return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value });
     }
     const parsed = parseCommandArguments(definition, match.remaining, resolveDynamicParams(match.params, authorSource), resolveCommandSession(authorSource), locale);
     if (parsed.issues.length > 0) return Object.freeze({ matched: true, status: 'invalid', command: match.command.name,
       owner: match.command.slot.owner, issues: parsed.issues, help });
+    // A source that carries its own operation (a framework Message) also brings that operation's
+    // resources, read from the command author's view; an explicit factory from the caller is used as given.
+    // Read before admission: whatever could fail here does so before the command's budget is spent.
+    const operationFactory = request.operation
+      ?? (sourceResources ? readOperationInputResources(authorSource, sourceResources) : undefined);
     const limit = admitCommandExecution(authorSource, match.command.slot.id, match.command.slot.owner, match.command.execution, operationSnapshot);
     if (limit) return Object.freeze({ matched: true, status: 'limited', command: match.command.name, owner: match.command.slot.owner, limit });
     const operation = operationFactory?.create({ owner: match.command.slot.owner, signal: operationFactory.signal });
@@ -600,7 +720,7 @@ export class CommandIndex {
         operation,
         interaction: interactionFactory?.(authorSource), adapter: definition.adapter,
         presentation: { locale, formatCommand: (localPath, owner = match.command.owner) => this.formatCommand(owner, localPath,
-          source && typeof source === 'object' && 'conversation' in source ? commandPrefix : undefined, locale) },
+          source && typeof source === 'object' && 'conversation' in source ? sourcePrefix : undefined, locale) },
       }, { args: textArgs(parsed.remaining), params: parsed.params, segments: parsed.remaining, options: parsed.options,
         ...(match.regex ? { match: match.regex } : {}) }));
       return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value });
@@ -610,11 +730,89 @@ export class CommandIndex {
       const text = userFacingErrorText(error, locale);
       if (text === undefined) throw error;
       const refusalReason = userFacingRefusalReason((error as { reason?: unknown }).reason);
+      if (sourceResources) {
+        reportOperationInputOutcome(source, { outcome: 'refused', reason: refusalReason ?? 'user_facing_error', stage: 'command',
+          command: match.command.name, owner: match.command.slot.owner });
+      }
       return Object.freeze({ matched: true, status: 'executed', command: match.command.name, owner: match.command.slot.owner, value: text, refused: true,
         ...(refusalReason ? { refusalReason } : {}) });
     } finally {
       try { await operation?.resources?.close(); } catch { /* Cleanup never replaces the command's actual outcome. */ }
     }
+  }
+
+  /**
+   * `<namespace>` / `<group> --help` (#1250): text that names a command group but no command lists
+   * the commands under it the sender may run. Without `--help` only a configured `commandNamespace`
+   * answers, so a chat word that happens to start a command path still reaches the Agent.
+   */
+  async #groupHelp(input: CommandMatchInput, context: GroupHelpContext): Promise<CommandDispatchResult | undefined> {
+    const text = exactMessageText(input);
+    if (text === undefined) return undefined;
+    const tokens = splitCommand(text);
+    const words = tokens.filter(token => token !== '--help' && token !== '-h');
+    if (words.length === 0) return undefined;
+    const helpFlag = words.length < tokens.length;
+    if (words.length + 1 < tokens.length) return undefined;
+    const isNamespace = this.#commands.some(record => record.namespace.length === words.length
+      && record.namespace.every((word, index) => word === words[index]));
+    if (!helpFlag && !isNamespace) return undefined;
+    const lines = await this.#subcommandLines(words, context);
+    if (lines.length === 0) return undefined;
+    const group = words.join(' ');
+    const owner = this.#commands.find(record => startsWithWords(record.segments, words))?.slot.owner ?? context.snapshot.root;
+    return Object.freeze({ matched: true, status: 'executed', command: group, owner,
+      value: [commandMessages(context.locale, 'groupTitle', { group: `${context.prefix}${group}` }), ...lines,
+        '', commandMessages(context.locale, 'helpHint', { command: `${context.prefix}${group} <…>` })].join('\n') });
+  }
+
+  /**
+   * Commands strictly under `words` that the sender may run, as menu lines. "Under" means at least
+   * one more literal word: `fanyi <text>` is not a subcommand of `fanyi`, so a parameter command's
+   * own `--help` does not list itself, and a bare `dungeon` does not list `dungeon [action]`.
+   */
+  async #subcommandLines(words: readonly string[], { prefix, source, snapshot, locale }: GroupHelpContext): Promise<readonly string[]> {
+    const lines: string[] = [];
+    for (const record of this.#commands) {
+      if (staticSegmentCount(record.segments) <= words.length || !startsWithWords(record.segments, words)) continue;
+      if (!(await this.#listable(record, source, snapshot))) continue;
+      if (source === undefined && (record.permit?.length ?? 0) > 0) continue;
+      const description = commandDescription(record.slot.definition, locale);
+      lines.push(`  ${prefix}${commandDisplayName(record, locale)}${description ? `  - ${description}` : ''}`);
+    }
+    return lines;
+  }
+
+  /**
+   * Issue #1250: this index was projected against a projection-time view of its generation, not the
+   * committed snapshot a message's operation runs on. Without an explicit `snapshot`, a source that
+   * carries an operation (a Message such as `context.input`) supplies that snapshot, so an index from
+   * `context.project()` in a middleware or handler dispatches as that message's real author. The
+   * operation's snapshot must hold this very index; one kept across a reload is refused.
+   */
+  #sourceSnapshot(bound: RuntimeSnapshot | undefined): RuntimeSnapshot | undefined {
+    if (!bound) return undefined;
+    if (bound !== this.snapshot && ![...bound.projections.values()].includes(this)) {
+      throw new Error(`This CommandIndex (generation ${this.snapshot.generation}) is not the command projection of the message's generation `
+        + `${bound.generation}: resolve it with context.project(commandFeatureId) inside the current middleware/handler `
+        + 'instead of keeping it across a reload. See docs/authoring/commands.md#dispatch-from-middleware.');
+    }
+    return bound;
+  }
+
+  /** This index without the commands of owners disabled for `source`'s endpoint in `snapshot` (ADR 0050 §6). */
+  #gatedForEndpoint(source: unknown, snapshot: RuntimeSnapshot): CommandIndex {
+    let key: string | undefined;
+    try { key = resolveFeatureTargetKey(snapshot, source as Parameters<typeof resolveFeatureTargetKey>[1]); } catch { return this; }
+    const disabled = disabledFeatureOwners(snapshot, snapshot.tree.keys(), key);
+    if (disabled.size === 0 || !this.#slots.some(slot => disabled.has(slot.owner))) return this;
+    const cacheKey = [...disabled].sort().join('\0');
+    let gated = this.#endpointGated.get(cacheKey);
+    if (!gated) {
+      gated = new CommandIndex(this.#slots.filter(slot => !disabled.has(slot.owner)), snapshot, this.#menu);
+      this.#endpointGated.set(cacheKey, gated);
+    }
+    return gated;
   }
 
   #denied(record: CommandRecord, permit: string | null, locale: Locale): CommandDispatchResult {
@@ -652,7 +850,18 @@ export class CommandIndex {
     const options = { source, ...(cachedOnly ? { cachedOnly } : {}) };
     if (await host.checkAll(permits, subject, options)) return undefined;
     // Denied: name the first unmet permit for the reply (same evaluator; Bot standing is cached now).
-    try { return (await host.firstDenied?.(permits, subject, options)) ?? null; } catch { return null; }
+    let first: string | undefined;
+    try { first = await host.firstDenied?.(permits, subject, options); } catch { return null; }
+    if (first === undefined) return null;
+    if (deniesSender(first)) return first;
+    // zhinjs/zhin#1250: a scene or Bot condition failed first (`group()`, `bot:admin` …). When the
+    // sender also fails a condition on themself (`trusted`, `platform:admin` …), that one is named
+    // instead: the denial is then about the sender's permission, which a group answers silently.
+    for (const permit of permits) {
+      if (permit === first || !deniesSender(permit)) continue;
+      try { if (!(await host.check(permit, subject))) return permit; } catch { return permit; }
+    }
+    return first;
   }
 
   /** Whether the menu should list `record` for `source` (adapter restriction + permits). */
@@ -887,6 +1096,23 @@ export class CommandIndex {
   }
 }
 
+interface GroupHelpContext {
+  readonly prefix: string;
+  readonly source: unknown;
+  readonly snapshot: RuntimeSnapshot;
+  readonly locale: Locale;
+}
+
+function startsWithWords(segments: readonly string[], words: readonly string[]): boolean {
+  return words.every((word, index) => segments[index] === word);
+}
+
+/** The literal words before a route's parameter segment. */
+function staticPrefix(segments: readonly string[]): readonly string[] {
+  const at = segments.findIndex(segment => segment.startsWith('$'));
+  return at === -1 ? segments : segments.slice(0, at);
+}
+
 function commandDisplaySegments(record: CommandRecord, locale: Locale): readonly string[] {
   return record.preferredSegments[locale] ?? record.segments;
 }
@@ -908,9 +1134,17 @@ function commandSuggestionName(record: CommandRecord, locale: Locale): string {
     .map(segment => segment === `$${parameter.name}` ? values.join('|') : segment).join(' ');
 }
 
+/** The command prefix the dispatched message carries (`Message.commandPrefix`), if any. */
+function sourceCommandPrefix(source: unknown): string | undefined {
+  if (!source || typeof source !== 'object') return undefined;
+  const prefix = (source as { readonly commandPrefix?: unknown }).commandPrefix;
+  return typeof prefix === 'string' ? prefix : undefined;
+}
+
+/** The message's resolved language, else the same project language messages use ({@link projectLocale}). */
 function commandLocale(source: unknown, snapshot: RuntimeSnapshot): Locale {
   const locale = source && typeof source === 'object' && 'locale' in source ? source.locale : undefined;
-  return resolveLocale(locale ?? (snapshot.config.get(snapshot.root) as { locale?: unknown } | undefined)?.locale);
+  return isLocale(locale) ? locale : projectLocale(snapshot);
 }
 
 export function isCommandIndex(value: unknown): value is CommandIndex {
@@ -1296,9 +1530,14 @@ function compareRecords(left: CommandRecord, right: CommandRecord): number {
   return left.name.localeCompare(right.name);
 }
 
+/**
+ * Route precedence: the longer literal path first (#1250 command-namespace-param-commands-swallowed:
+ * `60s fanyi <text>` must beat a bare `60s` command that would otherwise take `fanyi 你好` as
+ * ignored trailing words), then a static route before a dynamic one of the same literal length.
+ */
 function compareRoutes(left: CommandRoute, right: CommandRoute): number {
-  return dynamicWeight(left) - dynamicWeight(right)
-    || staticSegmentCount(right.segments) - staticSegmentCount(left.segments)
+  return staticSegmentCount(right.segments) - staticSegmentCount(left.segments)
+    || dynamicWeight(left) - dynamicWeight(right)
     || right.segments.length - left.segments.length
     || right.record.name.length - left.record.name.length
     || left.record.name.localeCompare(right.record.name);
@@ -1391,6 +1630,7 @@ function withPattern(match: CommandMatch, input: CommandMatchInput): CommandMatc
 function toDescriptor({
   slot: _slot,
   segments: _segments,
+  namespace: _namespace,
   parameter: _parameter,
   pattern: _pattern,
   ...descriptor

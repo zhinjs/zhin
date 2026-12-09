@@ -152,8 +152,8 @@ Existing tool discovery, skills and permissions still control member lookup.
 The Agent validates the complete object, then shares the structured output between
 the final turn event and ReplyPort. Markdown stays intact for the existing renderer;
 media still passes through capability and attachment-size handling. Sending uses
-`Message.$reply` / `Adapter.sendMessage` → `renderSendMessage` → `before.sendMessage`
-→ Endpoint. No adapter-specific send API is introduced.
+`Message.$reply` / Runtime outbound port → `OutboundRenderer` → outbound middleware
+→ platform `Endpoint`. No adapter-specific send API is introduced.
 
 The IM output type lives in `@zhin.js/agent`; the reusable `@zhin.js/ai` engine stays
 transport-neutral. Intermediate tool calls use their own schemas. Progress summaries

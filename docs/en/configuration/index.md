@@ -159,6 +159,24 @@ An unset variable without a default expands to an empty string. For fields such 
 
 Dotenv loads `.env` then `.env.<environment>`. `--environment` selects the name and defaults to `development`. Keep secrets in environment variables, never in the configuration file.
 
+Rules (the instance, the gateway, the Console and the CLI share one parser, so recognition always matches expansion):
+
+- A variable name starts with a letter or `_`, followed by letters, digits or `_`. `${1A}`, `${A-B}`, `${A:x}` and an unclosed `${A` are not references and stay as written.
+- A default runs from `:-` / `:=` to the first `}` and may be empty (`${VAR:-}`). Both forms behave the same: the default applies when the variable is unset **or empty**; `:=` does not assign the variable.
+- A default is stored in plain text in the configuration file: **never put a secret in a default**. `${VAR:-…}` counts as a reference, so the startup warning and `zhin doctor` do not report it as a literal secret, and the Console database wizard keeps `${DB_PASS:-…}` as written; keep secrets in `.env` only and write `${VAR}` in the configuration.
+- A value may hold several references and surrounding text (`http://${HOST}:${PORT:-80}`). There is no escape: `$${VAR}` expands to `$` followed by the value.
+- "Missing environment variable" reports (the startup warning, `missingEnv` in Console validation results) list only references without a default whose variable is unset; a reference with a default (even an empty one) is never missing.
+- Fields that take a whole reference only (such as `http.port`) accept `${VAR}` and both default forms; surrounding whitespace is ignored.
+
+### `${VAR}` versus `env://`
+
+| Syntax | Where | Meaning |
+|--------|-------|---------|
+| `${VAR}` / `${VAR:-default}` | Any string value in `zhin.config.yml` | Expanded to the variable's value when the configuration loads; may be embedded in text and may carry a default |
+| `env://VAR` | Only AI account credential sources, `ai.accounts.*.auth.source` (written by `zhin ai account add`, the scaffold and legacy-config migration) | The whole value names one variable: the Host reads it when it authorizes the account, and it is never expanded into the configuration; no default, no surrounding text |
+
+An `env://…` value in an ordinary configuration field is not expanded and stays as written; write `${VAR}` to reference an environment variable there.
+
 ## Top-Level Keys
 
 | Key | Type | Description |
@@ -195,7 +213,7 @@ http:
 
 Without `http.port` the gateway listens on 8068, the value the scaffold writes (early 1.x runtimes defaulted to 8086; projects that set a port are unaffected). `http.port` accepts only an integer from 1 to 65535, or a `${VAR}` reference that expands to one (`0` lets the system pick a free port, for tests); anything else is refused by `zhin config set`, Console saves and `zhin config check`, and startup fails instead of silently using the default port.
 
-Local development can access without `token`; production must set one. `tokens` supports multiple scoped tokens.
+Until the first owner exists, Console/API routes on a Host with no `http.token` accept unauthenticated requests only from loopback peers whose request carries no `X-Forwarded-For` / `Forwarded` header (local development). Those two headers are the only proxy signal: a reverse proxy on the same machine that does not add them cannot be told apart, so never put this open mode behind a reverse proxy; configure `http.token` or create the owner before exposing the Host through one. After an owner exists, Console routes accept only Console sessions and API tokens (`mcp.token`, `a2a.token` and adapter protocol credentials keep authenticating their own routes), and `http.token` is refused everywhere. `http.tokens` is removed: startup fails while it is still configured; use Console users and API tokens instead.
 
 ## database
 
@@ -398,12 +416,15 @@ ai:
       mcpServers: [icqq]             # References names in ai.mcpServers
     researcher:
       nickname: 'Researcher'         # Task role name; IM identity comes from the Endpoint
+      mcpServers:
+        - name: icqq                 # Object form: one more permit layer that can only narrow
+          permit: { default: deny }
 ```
 
 | Field | Description |
 | --- | --- |
 | `nickname` | Task role display name; the Endpoint supplies the current account profile |
-| `mcpServers` | MCP Server names visible to this Agent |
+| `mcpServers` | MCP Servers this Agent can use: a server name (a `name` from `ai.mcpServers`), or `{ name, permit }`; a server not listed here is unusable for this Agent even when connected. The object form's `permit` is ANDed with the server layer, can only narrow, and omitted keys add no restriction; a server may appear only once |
 
 Model role bindings belong to runtime purpose configuration. IM messages always enter `zhin`. `priority` / `match` are deprecated (they never took effect); `zhin config check --fix` removes them.
 
@@ -424,7 +445,36 @@ ai:
       env: { FOO: bar }
 ```
 
-Once connected successfully, these Servers' tools enter the Agent tool pool (assigned by `agents.<name>.mcpServers`).
+`ai.mcpServers` only connects. A connected Server's tools go only to the Agents that bind it in `ai.agents.<name>.mcpServers`; for a Server no Agent binds, `zhin status`, `zhin doctor` and the Console attention inbox say "connected, but no Agent can use it". See [ai.mcpServers](../ai/index.md#ai-mcpservers) for a complete example.
+
+Bound tools are also filtered by the turn sender's chat role.
+
+#### permit: who may use which tools {#ai-mcpservers-permit}
+
+```yaml
+ai:
+  mcpServers:
+    - name: github
+      transport: stdio
+      command: npx
+      args: ['-y', '@modelcontextprotocol/server-github']
+      permit:
+        readOnly: everyone          # tools annotated read-only and not matched by tools; default everyone
+        default: owner@global       # every other tool; default owner@global
+        tools:                      # overrides by upstream tool name; default {}
+          get_me: trusted
+          search_*: everyone
+          create_*: deny
+          merge_pull_request: [owner@global, private(*)]
+```
+
+| Key | Description |
+| --- | --- |
+| `readOnly` | Tier of tools annotated `readOnlyHint: true` upstream (and not `destructiveHint: true`) that no `tools` rule matched; default `everyone` |
+| `default` | Tier of every other tool (not annotated, annotated as writing, contradictory); default `owner@global` |
+| `tools` | Overrides by the raw upstream tool name (no server prefix, case-sensitive). An exact name wins; otherwise the `*` pattern with the most literal characters, and tied patterns must all hold; non-ASCII tool names are matched only by their exact name |
+
+A tier is `everyone`, `deny` (nobody; the tool is not expanded), one permit string (the same as one item of a plugin tool's `permissions`, e.g. `trusted`, `owner@global`, `platform:admin`), or a list of strings (all must hold). `everyone` / `deny` cannot go into a list; an empty list, an unknown key or an invalid permit (including the removed `master`) fails startup. Upstream annotations only pick the tier and never relax approval. Upgrade impact and common shapes: [Upgrading: MCP tools authorized by chat role](../migrations/mcp-tool-permit.md).
 
 ### Other ai Sub-sections
 
@@ -535,7 +585,8 @@ Expansion rules (`@zhin.js/adapter`'s `expandEndpointConfigs`):
 When the two differ:
 
 - startup (and a reload triggered by a configuration change) logs one `endpoint_config_drift` warning with the account ids and kinds of difference, never field values;
-- the Console attention inbox shows "Accounts … in the configuration file differ from the saved ones" per adapter instance, in three groups: **only in the configuration file** (not running), **no longer in the configuration file** (still run as saved), **configured differently**;
+- the Console attention inbox shows "Accounts … in the configuration file differ from the saved ones" per adapter instance, in three groups: **only in the configuration file** (not running), **only in the saved accounts** (not in the configuration file; they still run as saved — if you removed them on purpose, delete them on the accounts page, or write them back to the configuration file), **configured differently**;
+- **an account added in the Console is not a difference**: it was never in the configuration file and, once the saved accounts are the authority, it simply runs; it is left out of the startup warning, the attention inbox, `zhin status` and `zhin doctor`. The drift endpoint still lists it as `snapshot_only` with `origin: "console"`, so it can be written back. An account that came from the file (the first seed, or "Import from configuration", which drops the mark) and is later deleted from it is still a difference; "Write back to configuration" drops the mark of the accounts it writes as well (a failed write-back keeps it), so a Console account that was written back and is later deleted from the file is a difference too. Accounts an older version added in the Console carry no such mark and still show under "only in the saved accounts"; they run as saved. If you removed one from the file on purpose, delete it on the accounts page; otherwise you can write it back to the configuration file;
 - the accounts page resolves each account:
   - **Import from configuration** (`plugin.<instance>.endpoint-import`, optionally starting it): writes that YAML account into the saved accounts. `${VAR}` references are saved as references and resolved against the current environment only when the account starts; the database never stores the resolved value. An existing account with that id takes the YAML configuration (its identity is kept). When the YAML entry's identity fields (the platform's declared account identity, such as a bot uin or appid) differ from the saved account, the import is **refused** — that is another platform account: replace the account, or delete it and import again. Imported configuration is validated and prepared by the adapter like an add or update. The call must carry `expectedRevision` (the account list revision; a missing one is rejected). Importing an account that is not saved yet adds an account and needs `endpoint.manage` at the adapter level (a binding to one account is not enough);
   - **Write back to the configuration file** (`plugin.<instance>.endpoint-writeback`): writes saved accounts into the YAML `endpoints`. Credential fields are written only as `${VAR}` references; a credential value is never written into the file:
@@ -545,7 +596,7 @@ When the two differ:
     - the single-account form (the account of a block without an `endpoints` list) is edited in the file directly. Because it rewrites the configuration file, it needs a global `ops.config.write` (like every configuration write) on top of `endpoint.manage` for that adapter;
     - write-back regenerates the whole `endpoints` sequence: comments inside the list are lost and entries that were not written back are re-serialized in the standard format (same content);
     - it changes the instance's configuration block, which reloads that plugin instance: **every account of that adapter instance reconnects**, not only the written ones (the result carries `reconnectsAll: true` and says so in its message).
-  - An account no longer in the file that you do not want to keep is deleted on the accounts page.
+  - An account not in the file that you do not want to keep is deleted on the accounts page.
 
 Comparison: accounts are matched by id (an id written as `${VAR}` is matched by its resolved value); a reference equals the same reference. When the file holds a reference and the saved account a value (every account seeded before this release), the reference is resolved in-process and compared (the value is never output): a different value counts as a (sensitive) difference, an unset variable lists the field as unverified rather than different. Importing the account once turns such fields into references.
 

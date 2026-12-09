@@ -22,6 +22,13 @@ export interface LarkWebhookHandler {
   readonly isOpen: boolean;
   admitPlatform(name: string, event: unknown): void;
   admit(msg: LarkMessage, nativeEvent?: unknown): void;
+  /** Changes when input opens, closes, or the transport disconnects. */
+  inboundEpoch?(): number;
+  /**
+   * Queue a message that arrives before input opens, and admit it once open.
+   * `overflow` and `stale` must not be acknowledged: the platform should retry.
+   */
+  offerInbound?(msg: LarkMessage, nativeEvent?: unknown, platformName?: string, epoch?: number): 'queued' | 'admitted' | 'dropped' | 'overflow' | 'stale';
   admitCardAction?(event: LarkCardAction): void;
 }
 
@@ -39,7 +46,9 @@ export async function handleLarkWebhookRequest(
   request: Request,
   handler: LarkWebhookHandler,
 ): Promise<Response> {
+  const unavailable = () => new Response(JSON.stringify({ code: -1, msg: 'unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   try {
+    const epoch = handler.inboundEpoch?.();
     const rawBody = await readTextBody(request);
 
     let event: LarkEventBody;
@@ -92,27 +101,35 @@ export async function handleLarkWebhookRequest(
       }
     }
 
-    if (handler.isOpen) {
-      const eventName = event.type === 'event_callback'
-        ? String(event.event?.type ?? event.type)
-        : String(event.type ?? 'event');
-      handler.admitPlatform(eventName, event);
-    }
+    if (handler.inboundEpoch && epoch !== handler.inboundEpoch()) return unavailable();
+
+    const eventName = event.type === 'event_callback'
+      ? String(event.event?.type ?? event.type)
+      : String(event.type ?? 'event');
+    const headerEventType = (event as LarkEventBody & { header?: { event_type?: string } }).header?.event_type;
+    const messageEvent = (event.type === 'event_callback' || headerEventType === 'im.message.receive_v1') && event.event?.message
+      ? {
+        ...event.event.message,
+        sender: event.event.message.sender ?? event.event.sender,
+      } satisfies LarkMessage
+      : undefined;
 
     if (event.type === 'url_verification') {
+      if (handler.isOpen) handler.admitPlatform(eventName, event);
       return new Response(JSON.stringify({ challenge: event.challenge }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
 
-    const headerEventType = (event as LarkEventBody & { header?: { event_type?: string } }).header?.event_type;
     if (headerEventType === 'card.action.trigger' && handler.isOpen) handler.admitCardAction?.(event.event as LarkCardAction);
 
-    if ((event.type === 'event_callback' || headerEventType === 'im.message.receive_v1') && event.event?.message && handler.isOpen) {
-      const message: LarkMessage = {
-        ...event.event.message,
-        sender: event.event.message.sender ?? event.event.sender,
-      };
-      handler.admit(message, event);
-    }
+    if (messageEvent) {
+      // Pre-admission deliveries must survive until open. A handler without a queue keeps the old drop.
+      const outcome = handler.offerInbound?.(messageEvent, event, eventName, epoch);
+      if (outcome === 'overflow' || outcome === 'stale') return unavailable();
+      if (outcome === undefined && handler.isOpen) {
+        handler.admitPlatform(eventName, event);
+        handler.admit(messageEvent, event);
+      }
+    } else if (handler.isOpen) handler.admitPlatform(eventName, event);
 
     return new Response(JSON.stringify({ code: 0, msg: 'success' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   } catch (error) {

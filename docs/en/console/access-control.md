@@ -41,6 +41,7 @@ Lists every user: username, display name, roles, status and when the password la
 - Those actions and binding changes also close the event streams and WebSockets the user has open on the instance (they reconnect with the new permissions); binding changes apply to the next request immediately, because every request is authorized against the current bindings.
 - There is always at least one enabled user with a global `owner` binding: deleting, disabling or demoting the last owner is refused.
 - Every user can change their own password under personal settings (`POST {base}/auth/password`).
+- Every action in the table except listing refuses API tokens (before the first owner exists, the bootstrap token or an open Host can perform setup; `zhin console …` on the machine runs as the local owner; otherwise only a signed-in session can): an API token without `iam.manage` is refused first by the permission gate (403 `forbidden`); one holding `iam.manage` gets 403 `session_required` (see [API tokens](#api-tokens)).
 
 ### Bindings and scopes {#scopes}
 
@@ -68,7 +69,7 @@ Built-in roles cannot be changed or deleted, but can be copied:
 | Action | RPC | Permission |
 | --- | --- | --- |
 | List roles and the plugin permission catalog | `iam.roles.list` | `iam.view` |
-| Create / update / delete custom roles | `iam.roles.create` / `iam.roles.update` / `iam.roles.delete` | `iam.manage` |
+| Create / update / delete custom roles | `iam.roles.create` / `iam.roles.update` / `iam.roles.delete` | `iam.manage` (signed-in session only) |
 
 ### Permission catalog {#permissions}
 
@@ -114,6 +115,7 @@ On the API tokens page, click **Issue for a user**, pick the user and set a name
 
 - The plaintext is **shown once, at issue time**; the database stores only its SHA-256.
 - A token never exceeds its user: listed plugin permissions take effect only if the user holds them (by name or level); disabling or deleting the user invalidates the token; tokens can also be revoked individually.
+- **API tokens can only read IAM; they cannot make any IAM change.** This covers IAM only: the chat-role writes that `iam.manage` also allows (`chat-roles.*` / `chat-principals.*`) and other plugin write permissions are not affected and keep working for a token that holds them. Called with an API token, only the read-only queries (`iam.users.list`, `iam.roles.list`, `iam.tokens.list`, `iam.audit.list`, `GET {base}/auth/tokens`) answer as usual; managing users (`iam.users.create` / `update` / `disable` / `delete` / `reset-password`), roles (`iam.roles.create` / `update` / `delete`) and bindings (`iam.bindings.set`), issuing and revoking tokens (`iam.tokens.create`, `iam.tokens.revoke`, `POST {base}/auth/tokens`, `POST {base}/auth/tokens/revoke`) and changing your password (`POST {base}/auth/password`) all answer 403 `session_required`, even when the token holds `iam.manage`. Do these in a signed-in Console session; on the machine itself use `zhin console …`: with the gateway running it goes through the local control socket as the local owner; with the gateway stopped it works on `.zhin/gateway.db` directly, so offline rescue does not need the gateway started. A leaked token therefore cannot renew itself, mint more tokens, change the password, create an owner it knows the password of and sign in as it, or disable the real owner. `iam.*` RPCs added later are session-only by default as well.
 - Command-line tools read `ZHIN_CONSOLE_TOKEN`: `ZHIN_CONSOLE_TOKEN=<token> zhin doctor --live https://bot.example.com/api --json`.
 - MCP / A2A clients send the token as `Authorization: Bearer`; the issuing account must hold `mcp.access` / `a2a.access` **globally** (a grant limited to one scope does not count). The protocols' own `mcp.token` / `a2a.token` work as well; see [Configuration · mcp / a2a](../configuration/index.md#mcp-a2a). The bootstrap token stops working once the first owner exists and cannot be used for MCP / A2A.
 

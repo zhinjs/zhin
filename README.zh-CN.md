@@ -191,7 +191,7 @@ pnpm install && pnpm dev
 | Discord | `@zhin.js/adapter-discord` | Telegram | `@zhin.js/adapter-telegram` |
 | Slack | `@zhin.js/adapter-slack` | KOOK | `@zhin.js/adapter-kook` |
 | 钉钉 | `@zhin.js/adapter-dingtalk` | 飞书 | `@zhin.js/adapter-lark` |
-| 企业微信 | `@zhin.js/adapter-wecom` | 微信公众号 | `@zhin.js/adapter-wechat-mp` |
+| 企业微信 | `@zhin.js/adapter-wecom` | 微信公众号 / 微信 iPad | `@zhin.js/adapter-wechat-mp` / `@zhin.js/adapter-ipad-wechat` |
 | LINE | `@zhin.js/adapter-line` | NapCat / Milky / Satori | `napcat` / `milky` / `satori` |
 | Email | `@zhin.js/adapter-email` | GitHub | `@zhin.js/adapter-github` |
 
@@ -245,7 +245,7 @@ defaults:
 
 默认只装 IM 核心；AI、模型 SDK、MCP、图片渲染、语音都是可选包。启用 AI 时推荐使用 `npx zhin setup --ai`，它会一并写好依赖与 Feature 声明。
 
-### Install tiers（zhin.js 1.1.x）
+### Install tiers（zhin.js 1.x）
 
 | 档位 | 安装 | 约 production 体积 | 能力 |
 |------|------|-------------------|------|

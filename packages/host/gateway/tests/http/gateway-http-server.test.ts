@@ -276,6 +276,52 @@ describe('GatewayHttpServer routing', () => {
     expect(forwarded!.request.headers.get('x-hub-signature')).toBe('sha256=1');
   });
 
+  // ADR 0064 I1: the Sandbox's hosted media reaches the instance through the gateway unchanged.
+  it('forwards Sandbox media: the signed public link as-is, uploads and downloads with the principal', async () => {
+    const transport = new FakeTransport();
+    transport.handler = async (request) => new URL(request.url).pathname.startsWith('/pub/')
+      ? new Response('bytes', { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="x.svg"' } })
+      : jsonResponse(201, { success: true });
+    const { server, origin } = await startServer(transport);
+    withUsers(server);
+
+    const link = `/pub/sandbox-media/0123456789abcdef/${'A'.repeat(22)}?exp=1900000000&sig=${'B'.repeat(43)}`;
+    const download = await fetch(`${origin}${link}`);
+    expect(download.status).toBe(200);
+    expect(download.headers.get('content-disposition')).toBe('attachment; filename="x.svg"');
+    expect(download.headers.get('x-content-type-options')).toBe('nosniff');
+    const [pub] = transport.requests;
+    expect(`${new URL(pub!.request.url).pathname}${new URL(pub!.request.url).search}`).toBe(link);
+    expect(pub!.context.principal).toBeUndefined();
+    expect(pub!.context.remoteAddress).toMatch(/127\.0\.0\.1/u);
+
+    // Upload: authorized at the gateway (endpoint.operate), forwarded with the raw body and its headers.
+    const refused = await fetch(`${origin}/api/sandbox/media/bot?type=group&id=room-1`, {
+      method: 'POST', headers: { authorization: 'Bearer viewer-token', 'content-type': 'image/png' }, body: 'PNGDATA',
+    });
+    expect(refused.status).toBe(403);
+    expect(transport.requests).toHaveLength(1);
+    const uploaded = await fetch(`${origin}/api/sandbox/media/bot?type=group&id=room-1`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer owner-token', 'content-type': 'image/png', 'x-zhin-file-name': encodeURIComponent('图.png') },
+      body: 'PNGDATA',
+    });
+    expect(uploaded.status).toBe(201);
+    const upload = transport.requests[1]!;
+    expect(upload.request.method).toBe('POST');
+    expect(upload.body).toBe('PNGDATA');
+    expect(upload.request.headers.get('content-length')).toBe('7');
+    expect(upload.request.headers.get('content-type')).toBe('image/png');
+    expect(upload.request.headers.get('x-zhin-file-name')).toBe(encodeURIComponent('图.png'));
+    expect(new URL(upload.request.url).search).toBe('?type=group&id=room-1');
+    expect(upload.context.principal).toMatchObject({ kind: 'user', userId: 'owner-token' });
+
+    // Console download: endpoint.view is enough.
+    const viewed = await fetch(`${origin}/api/sandbox/media/bot/${'A'.repeat(22)}?type=group&id=room-1`, { headers: { authorization: 'Bearer viewer-token' } });
+    expect(viewed.status).toBe(201);
+    expect(transport.requests[2]!.context.principal).toMatchObject({ userId: 'viewer-token' });
+  });
+
   it('rejects forwarded bodies over the limit', async () => {
     const transport = new FakeTransport();
     const { origin } = await startServer(transport, { maxBody: 8 });
@@ -474,28 +520,76 @@ describe('GatewayHttpServer instance availability', () => {
     expect((await fetch(`${origin}/webhook/x`)).status).toBe(502);
   });
 
-  it('maps InstanceTransportError codes to 503 / 504 / 502', async () => {
+  it('maps InstanceTransportError codes to 503 / 504 / 502 while the instance is running', async () => {
     const transport = new FakeTransport();
-    const { origin } = await startServer(transport, { state: () => 'stopping' });
-    transport.handler = async () => { throw new InstanceTransportError('instance-offline', 'gone'); };
+    const { origin } = await startServer(transport, { state: () => 'running' });
+    transport.handler = async () => { throw new InstanceTransportError('instance-offline', 'gone', { dispatched: false }); };
     const offline = await fetch(`${origin}/webhook/x`);
     expect(offline.status).toBe(503);
     expect(offline.headers.get('retry-after')).toBe('7');
-    expect(await offline.json()).toEqual({ success: false, code: 'instance_unavailable', requestOutcome: 'not-dispatched', state: 'stopping', error: expect.any(String) });
-    transport.handler = async () => { throw new InstanceTransportError('timeout', 'slow'); };
+    expect(await offline.json()).toEqual({ success: false, code: 'instance_unavailable', requestOutcome: 'not-dispatched', state: 'running', error: expect.any(String) });
+    // Went away after the request was sent: it may have run.
+    transport.handler = async () => { throw new InstanceTransportError('instance-offline', 'exited', { dispatched: true }); };
+    const lost = await fetch(`${origin}/webhook/x`);
+    expect(lost.status).toBe(503);
+    expect(await lost.json()).toMatchObject({ code: 'instance_unavailable', requestOutcome: 'unknown' });
+    transport.handler = async () => { throw new InstanceTransportError('timeout', 'slow', { dispatched: true }); };
     const timeout = await fetch(`${origin}/webhook/x`);
     expect(timeout.status).toBe(504);
     expect(timeout.headers.get('retry-after')).toBeNull();
-    expect(await timeout.json()).toEqual({ success: false, code: 'instance_timeout', requestOutcome: 'unknown', state: 'stopping', error: expect.any(String) });
-    transport.handler = async () => { throw new InstanceTransportError('instance-error', 'handler failed'); };
+    expect(await timeout.json()).toEqual({ success: false, code: 'instance_timeout', requestOutcome: 'unknown', state: 'running', error: expect.any(String) });
+    transport.handler = async () => { throw new InstanceTransportError('instance-error', 'handler failed', { dispatched: true }); };
     const failed = await fetch(`${origin}/webhook/x`);
     expect(failed.status).toBe(502);
-    expect(await failed.json()).toEqual({ success: false, code: 'instance_error', requestOutcome: 'unknown', state: 'stopping', error: expect.any(String) });
+    expect(failed.headers.get('retry-after')).toBeNull();
+    expect(await failed.json()).toEqual({ success: false, code: 'instance_error', requestOutcome: 'unknown', state: 'running', error: expect.any(String) });
     transport.handler = async () => { throw new InstanceTransportError('overloaded', 'busy'); };
     const busy = await fetch(`${origin}/webhook/x`);
     expect(busy.status).toBe(502);
     expect(busy.headers.get('retry-after')).toBe('7');
     expect(await busy.json()).toMatchObject({ code: 'instance_error', requestOutcome: 'not-dispatched' });
+  });
+
+  it('answers 503 with Retry-After for every forward failure while the instance stops, restarts or starts (#1250 b103)', async () => {
+    const transport = new FakeTransport();
+    let state = 'stopping';
+    const { origin } = await startServer(transport, { state: () => state });
+    // A stopping instance ends its open exchanges (`http.response.error`) while the transport is still ready.
+    const failures: Array<[string, () => Error, 'not-dispatched' | 'unknown']> = [
+      ['instance-error', () => new InstanceTransportError('instance-error', 'Instance stopping', { dispatched: true }), 'unknown'],
+      ['timeout', () => new InstanceTransportError('timeout', 'slow', { dispatched: true }), 'unknown'],
+      ['overloaded', () => new InstanceTransportError('overloaded', 'busy', { dispatched: false }), 'not-dispatched'],
+      ['plain error', () => new Error('channel closed'), 'unknown'],
+    ];
+    for (const current of ['stopping', 'starting', 'backoff']) {
+      state = current;
+      for (const [label, failure, requestOutcome] of failures) {
+        transport.handler = async () => { throw failure(); };
+        const response = await fetch(`${origin}/webhook/x`);
+        expect(response.status, `${current} ${label}`).toBe(503);
+        expect(response.headers.get('retry-after'), `${current} ${label}`).toBe('7');
+        expect(await response.json(), `${current} ${label}`).toEqual({ success: false, code: 'instance_unavailable', requestOutcome, state: current, error: expect.any(String) });
+      }
+    }
+    // Back to running: real instance failures are reported as they are again.
+    state = 'running';
+    transport.handler = async () => { throw new InstanceTransportError('instance-error', 'handler failed', { dispatched: true }); };
+    expect((await fetch(`${origin}/webhook/x`)).status).toBe(502);
+  });
+
+  it('passes the instance\'s own error responses through unchanged, whatever the supervisor state', async () => {
+    const transport = new FakeTransport();
+    let state = 'running';
+    const { origin } = await startServer(transport, { state: () => state });
+    for (const current of ['running', 'stopping']) {
+      state = current;
+      for (const status of [500, 502, 404]) {
+        transport.handler = async () => jsonResponse(status, { from: 'instance', status });
+        const response = await fetch(`${origin}/webhook/x`);
+        expect(response.status, `${current} ${status}`).toBe(status);
+        expect(await response.json()).toEqual({ from: 'instance', status });
+      }
+    }
   });
 });
 

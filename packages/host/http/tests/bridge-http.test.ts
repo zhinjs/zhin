@@ -286,6 +286,23 @@ describe('bridge HTTP', () => {
     await context.host.close();
   });
 
+  // ADR 0064 I1: the Sandbox upload route requires Content-Length; the bridge must keep it.
+  it('keeps Content-Length, Content-Type and custom headers of a raw upload', async () => {
+    const context = await started();
+    let seen: Record<string, string | null> = {};
+    context.host.route('POST', '/api/sandbox/media/bot', async (request) => {
+      seen = { length: request.headers.get('content-length'), type: request.headers.get('content-type'), name: request.headers.get('x-zhin-file-name') };
+      return jsonResponse(201, { size: (await request.arrayBuffer()).byteLength });
+    });
+    await opened(context);
+    const response = await context.transport.fetch(new Request('http://gateway/api/sandbox/media/bot?type=group&id=r', {
+      method: 'POST', body: new Uint8Array(1234), headers: { 'content-type': 'image/png', 'content-length': '1234', 'x-zhin-file-name': 'a.png' },
+    }), { principal: { kind: 'bootstrap', open: true } });
+    expect(await response.json()).toEqual({ size: 1234 });
+    expect(seen).toEqual({ length: '1234', type: 'image/png', name: 'a.png' });
+    await context.host.close();
+  });
+
   it('streams a large request body in bounded chunks with credit-based backpressure', async () => {
     const context = await started();
     const total = 2 * 1024 * 1024 + 123;
@@ -442,16 +459,40 @@ describe('bridge HTTP', () => {
       else request.signal.addEventListener('abort', () => { aborted = true; });
     }));
     await opened(context);
-    await expect(context.transport.fetch(new Request('http://gateway/hang'))).rejects.toMatchObject({ code: 'timeout' });
+    await expect(context.transport.fetch(new Request('http://gateway/hang'))).rejects.toMatchObject({ code: 'timeout', dispatched: true });
     await until(() => aborted, 'instance handler aborted after timeout');
 
     const pending = context.transport.fetch(new Request('http://gateway/hang'));
     await until(() => context.host.activeStreams > 0, 'in flight');
     context.disconnect();
     await expect(pending).rejects.toBeInstanceOf(InstanceTransportError);
-    await expect(pending).rejects.toMatchObject({ code: 'instance-offline' });
-    await expect(context.transport.fetch(new Request('http://gateway/hang'))).rejects.toMatchObject({ code: 'instance-offline' });
+    // Sent before the instance went away: it may have run.
+    await expect(pending).rejects.toMatchObject({ code: 'instance-offline', dispatched: true });
+    // Refused before anything is sent.
+    await expect(context.transport.fetch(new Request('http://gateway/hang'))).rejects.toMatchObject({ code: 'instance-offline', dispatched: false });
     await context.host.close();
+  });
+
+  it('#1250 b103: a stopping instance ends an open exchange with instance-error while the transport is still ready', async () => {
+    const context = await started();
+    context.host.route('GET', '/hang', () => new Promise<Response>(() => undefined));
+    await opened(context);
+    const pending = context.transport.fetch(new Request('http://gateway/hang'));
+    await until(() => context.host.activeStreams > 0, 'in flight');
+    await context.host.close();
+    await expect(pending).rejects.toMatchObject({ code: 'instance-error', message: 'Instance stopping', dispatched: true });
+    // Only the process exit (detach) takes the transport down; the gateway maps this by supervisor state.
+    expect(context.transport.ready).toBe(true);
+    // A request sent after close() is not answered by the closed host (it stopped listening to the
+    // channel): it waits for the process exit, which the gateway maps to 503 with Retry-After.
+    const late = context.transport.fetch(new Request('http://gateway/hang'));
+    let settled = false;
+    void late.then(() => { settled = true; }, () => { settled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(settled).toBe(false);
+    context.disconnect();
+    expect(context.transport.ready).toBe(false);
+    await expect(late).rejects.toMatchObject({ code: 'instance-offline', dispatched: true });
   });
 
   it('carries the gateway principal and still authorizes against the permission map', async () => {
@@ -548,6 +589,24 @@ describe('bridge WebSocket', () => {
       .toEqual([{ status: 404 }, { status: 401 }, { status: 401 }]);
     await until(() => context.host.activeStreams === 1, 'one open socket');
     await context.host.close();
+  });
+
+  it('ADR 0060 §5.4: vouches for the principal it parsed from the gateway, never for a look-alike', async () => {
+    const context = await started();
+    const other = await started();
+    let principal: ConsolePrincipal | undefined;
+    context.host.ws('/sandbox').onConnection((conn) => { principal = conn.principal; });
+    await opened(context);
+    const sent = user(['endpoint.operate', 'iam.manage']);
+    expect(await context.transport.openWebSocket({ url: new URL('http://gateway/sandbox'), headers: new Headers(), principal: sent }, new FakePeer())).toBe(true);
+    expect(principal).toEqual(sent);
+    expect(context.host.isHostIssuedPrincipal(principal)).toBe(true);
+    // The gateway's own object (crossed the channel as a clone), copies, and another bridge: no.
+    expect(context.host.isHostIssuedPrincipal(sent)).toBe(false);
+    expect(context.host.isHostIssuedPrincipal({ ...principal! })).toBe(false);
+    expect(other.host.isHostIssuedPrincipal(principal)).toBe(false);
+    await context.host.close();
+    await other.host.close();
   });
 
   it('reports bufferedAmount until the client socket drained (backpressure)', async () => {

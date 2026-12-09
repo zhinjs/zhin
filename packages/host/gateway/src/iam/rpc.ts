@@ -1,15 +1,43 @@
 import { IAM_RPC, toConsoleIamPluginPermissions } from '@zhin.js/console-protocol';
 import type { ConsolePrincipal } from '@zhin.js/host-http';
 import { DATABASE_BUSY_RETRY_AFTER_SECONDS, isDatabaseBusyError } from '../database/project-database.js';
-import { IamError, type BindingInput, type ConsoleIamService } from './service.js';
+import { IAM_SESSION_REQUIRED_REASON, IamError, refuseApiTokenIamWrite, type BindingInput, type ConsoleIamService } from './service.js';
 
 export interface IamRpcReply {
   readonly status: number;
   readonly body: Record<string, unknown>;
   readonly headers?: Readonly<Record<string, string>>;
+  /**
+   * Set when an API token was refused an IAM write (403 `session_required`, #1250). The caller
+   * audits the refusal as `outcome: 'denied'` with this reason (instead of `error`), so probing
+   * with a leaked token shows up in the audit log.
+   */
+  readonly denial?: typeof IAM_SESSION_REQUIRED_REASON;
 }
 
 const IAM_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
+
+/**
+ * The read-only `iam.*` RPCs: the only ones an API token may call (#1250). Everything else is a
+ * write and needs a signed-in session, whatever the token holds (`iam.manage` included): with it
+ * a token could otherwise create an owner-bound user, sign in as that user and issue itself new
+ * tokens, or disable the real owner. This is an allowlist on purpose: an `iam.*` RPC added later
+ * is session-only unless it is listed here, so keep this list to RPCs that change nothing.
+ * Sessions, the bootstrap principal and the local owner are not affected. The gateway's Console
+ * RPC and the instance's `/console/request` both answer `iam.*` through {@link dispatchIamRpc},
+ * so the rule holds on either Host.
+ */
+const API_TOKEN_READABLE_TYPES: ReadonlySet<string> = new Set([
+  IAM_RPC.USERS_LIST,
+  IAM_RPC.ROLES_LIST,
+  IAM_RPC.TOKENS_LIST,
+  IAM_RPC.AUDIT_LIST,
+]);
+
+/** Whether `type` is a read-only `iam.*` RPC (open to API tokens holding `iam.view`). */
+export function isIamReadRpc(type: unknown): boolean {
+  return typeof type === 'string' && API_TOKEN_READABLE_TYPES.has(type);
+}
 
 export function isIamRpc(type: unknown): boolean {
   return typeof type === 'string' && IAM_TYPES.has(type);
@@ -17,7 +45,8 @@ export function isIamRpc(type: unknown): boolean {
 
 /**
  * `iam.*` Console RPC. The caller has already passed the permission gate
- * (`iam.view` / `iam.manage`); this only validates input and runs the operation.
+ * (`iam.view` / `iam.manage`); this only validates input and runs the operation. A write refused
+ * to an API token comes back with {@link IamRpcReply.denial} for the caller to audit as denied.
  */
 export async function dispatchIamRpc(
   message: Readonly<Record<string, unknown>>,
@@ -31,6 +60,7 @@ export async function dispatchIamRpc(
     : message) as Record<string, unknown>;
   const ok = (data: unknown): IamRpcReply => ({ status: 200, body: { success: true, data, type, requestId } });
   try {
+    if (!isIamReadRpc(type)) refuseApiTokenIamWrite(principal);
     if (!service?.ready) throw new IamError('unavailable', service?.publicUnavailable()?.message ?? 'Console 访问控制尚未就绪');
     const id = (key = 'id') => {
       const value = payload[key];
@@ -69,7 +99,11 @@ export async function dispatchIamRpc(
     }
   } catch (error) {
     if (error instanceof IamError) {
-      return { status: error.status, body: { success: false, code: error.code, error: error.message, requestId } };
+      return {
+        status: error.status,
+        body: { success: false, code: error.code, error: error.message, requestId },
+        ...(error.code === 'session_required' ? { denial: IAM_SESSION_REQUIRED_REASON } : {}),
+      };
     }
     if (isDatabaseBusyError(error)) {
       return { status: 503, body: { success: false, code: 'database_busy', error: '数据库正忙，请稍后重试', requestId }, headers: { 'retry-after': String(DATABASE_BUSY_RETRY_AFTER_SECONDS) } };

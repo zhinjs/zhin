@@ -11,6 +11,13 @@ export interface ConversationMessage {
   readonly replyTo?: MessageRef;
   /** SHA-256 of the exact final plain-text outbound payload; absent when content is unverified/rich. */
   readonly outboundTextDigest?: string;
+  /**
+   * #1250 (ADR 0067 D8): SHA-256 of the plain text of `segments`, set only by the runtime's inbound
+   * path when it stores a human message exactly as the endpoint delivered it, before any middleware
+   * or plugin sees it: every segment is text, the message quotes nothing (`replyTo`) and nothing was
+   * redacted. Absent means "no evidence that this is the sender's original text".
+   */
+  readonly inboundTextDigest?: string;
   /** Confirmed content revision; messages written before versioning have revision zero. */
   readonly revision?: number;
   /** A recall is permanent for this message identity; later updates cannot revive it. */
@@ -36,6 +43,13 @@ export type ConversationEvent =
   | (ConversationEventBase & Readonly<{ type: 'message.created'; message: ConversationMessage }>)
   | (ConversationEventBase & Readonly<{ type: 'message.updated'; message: ConversationMessage & { readonly revision: number } }>)
   | (ConversationEventBase & Readonly<{ type: 'message.recalled'; message: MessageRef; actor?: ActorRef; operator?: ActorRef }>)
+  /**
+   * #1250 b114: `message` answered an interaction prompt (an approval `y`, a menu choice) or is a
+   * delivered prompt itself. Append-only bookkeeping, never a chat fact: readers keep such messages
+   * out of Agent context and show nothing for the event. Readers older than this type skip the row
+   * as an invalid event (with their rate-limited warning) instead of failing.
+   */
+  | (ConversationEventBase & Readonly<{ type: 'message.interaction_answered'; message: MessageRef }>)
   | (ConversationEventBase & Readonly<{ type: 'message.reaction_changed'; message: MessageRef; actor?: ActorRef; reaction: string; operation: 'added' | 'removed' }>)
   | (ConversationEventBase & Readonly<{ type: 'conversation.poked'; actor?: ActorRef; target?: ActorRef }>)
   | (ConversationEventBase & Readonly<{ type: 'member.joined'; member: ActorRef; actor?: ActorRef }>)
@@ -66,4 +80,21 @@ export interface ConversationContextBlock {
   /** Canonical source of a created message, retained separately from its display text. */
   readonly message?: MessageRef;
   readonly messageTextDigest?: string;
+  /**
+   * #1250 (ADR 0067 D8): present only on a `message.created` block of an inbound message whose stored
+   * text still matches its {@link ConversationMessage.inboundTextDigest}: the stable sender id the
+   * runtime recorded with it. Together with `message.conversation` (platform, endpoint, conversation)
+   * it identifies who wrote the text; absent means no such evidence.
+   */
+  readonly inboundActorId?: string;
+  readonly inboundTextDigest?: string;
+  /**
+   * #1250 `interaction-answer-counts-as-background`: display metadata of a message block, for the
+   * approval card's source line only (never a trust signal, never shown to the model): the message's
+   * runtime-assigned timestamp and its stored sender (`actor`), or `ownMessage` for the bot's own
+   * (actor-less) outbound message. A block with neither has no known sender.
+   */
+  readonly timestamp?: number;
+  readonly actor?: ActorRef;
+  readonly ownMessage?: true;
 }

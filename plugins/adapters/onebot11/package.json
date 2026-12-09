@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-onebot11",
-  "version": "1.1.33",
+  "version": "1.1.39",
   "description": "OneBot 11 adapter: forward WebSocket client with reverse WS support, for any OneBot 11 implementation.",
   "keywords": [
     "zhin.js",
@@ -51,7 +51,7 @@
     "directory": "plugins/adapters/onebot11"
   },
   "dependencies": {
-    "@imhelper/onebot-v11": "1.0.7",
+    "@imhelper/onebot-v11": "1.0.10",
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
@@ -65,7 +65,7 @@
     "@zhin.js/permission": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
-    "imhelper": "1.0.7",
+    "imhelper": "1.0.10",
     "ws": "^8.21.1",
     "zod": "^4.6.7"
   },

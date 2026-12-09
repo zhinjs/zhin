@@ -37,7 +37,7 @@ import { openGatewayStore, type GatewayStore, type OpenGatewayStoreOptions } fro
 import { projectEnvironment } from '../iam/install.js';
 import { createLocalConsoleAdmin, type LocalConsoleAdmin } from '../iam/local-admin.js';
 import { registerConsoleAuthRoutes } from '../iam/routes.js';
-import { dispatchIamRpc, isIamRpc } from '../iam/rpc.js';
+import { dispatchIamRpc, isIamRpc, type IamRpcReply } from '../iam/rpc.js';
 import { ensureGatewayStoreMarker, importLegacyIamTables, inspectLegacyIamImport, isTransientLegacyImportError, LegacyImportError, readLegacyImportRecord } from '../iam/legacy-import.js';
 import { ConsoleIamService, type IamDatabase } from '../iam/service.js';
 import { ConsoleSetupService } from '../iam/setup-service.js';
@@ -437,7 +437,7 @@ export function createGatewayAccountRpc(options: GatewayAccountRpcOptions): Gate
         return jsonResponse(401, { success: false, code: 'unauthorized', error: 'Invalid or missing token', requestId }, noStore);
       }
       const decision: ConsoleRpcDecision = authorizeConsoleRpc(principal, message);
-      const audit = (outcome: 'ok' | 'denied' | 'error', reason?: ConsoleDenialReason): void => {
+      const audit = (outcome: 'ok' | 'denied' | 'error', reason?: ConsoleDenialReason | IamRpcReply['denial']): void => {
         try {
           registry.accessProvider?.audit?.({
             actor: auditActor(principal),
@@ -456,7 +456,9 @@ export function createGatewayAccountRpc(options: GatewayAccountRpcOptions): Gate
       const result = isIamRpc(message.type)
         ? await dispatchIamRpc(message, options.iam(), principal)
         : await updateOnboarding(options.onboarding, message, principal);
-      if (decision.write) audit(result.status < 400 && result.body.success !== false ? 'ok' : 'error');
+      // #1250: an IAM write refused to an API token is a denial, not an error.
+      if ('denial' in result && result.denial) audit('denied', result.denial);
+      else if (decision.write) audit(result.status < 400 && result.body.success !== false ? 'ok' : 'error');
       else if (result.status === 403) audit('denied', CONSOLE_DENIAL_REASONS.HANDLER_DENIED);
       return jsonResponse(result.status, result.body, { ...noStore, ...result.headers });
     },

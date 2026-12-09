@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
+import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
 import { consoleRpc, getApiBase, getToken, pluginRpc, PluginRpcError } from '../console-utils/remoteApi.js';
 import {
   adapterConsoleLocale,
   adapterConsoleText as t,
   pickI18n,
-  type AdapterConsoleLocale,
 } from './messages.js';
 import {
   Button,
@@ -73,7 +72,7 @@ const PAGE_POLL_MS = 6_000;
 const EXPIRY_WARNING_SECONDS = 10;
 
 /** 把失败说成用户能据此行动的话；原始信息只放在技术详情里。 */
-function describeError(error: unknown, locale: AdapterConsoleLocale, context: string): string {
+function describeError(error: unknown, locale: ConsoleLocale, context: string): string {
   if (error instanceof PluginRpcError) {
     if (error.code === 'forbidden') return t(locale, '{0}：没有权限。请联系管理员，或换用有权限的令牌。', context);
     if (error.code === 'unavailable' || error.code === 'timeout') return t(locale, '{0}：Host 暂时无法响应，请稍后重试。', context);
@@ -113,12 +112,12 @@ function runtimeLoginMatches(task: AdapterConsoleLoginTask, runtime: AdapterCons
     && endpoint.canonicalId === identity.canonicalId && endpoint.instanceId === identity.instanceId && endpoint.epoch === identity.epoch && endpoint.incarnationId === identity.incarnationId);
 }
 
-function operationLabel(action: AdapterConsoleExecution['action'], locale: AdapterConsoleLocale): string {
+function operationLabel(action: AdapterConsoleExecution['action'], locale: ConsoleLocale): string {
   const labels = { add: '保存', update: '保存', start: '启动', stop: '停止', remove: '删除', replace: '替换' };
   return t(locale, labels[action] ?? '操作');
 }
 
-function executionLabel(execution: AdapterConsoleExecution, locale: AdapterConsoleLocale): string {
+function executionLabel(execution: AdapterConsoleExecution, locale: ConsoleLocale): string {
   if (execution.status === 'failed') return execution.code === 'endpoint_cleanup_failed'
     ? t(locale, '关闭未完成') : t(locale, '{0}失败', operationLabel(execution.action, locale));
   return t(locale, execution.status === 'pending' ? '操作进行中' : '已完成');
@@ -140,7 +139,7 @@ function sanitizeAddValues(
 
 function renderConfigInput({ field, locale, id, value, disabled, placeholder, onValueChange, allowDefault = true }: {
   field: AdapterConsoleFieldView;
-  locale: AdapterConsoleLocale;
+  locale: ConsoleLocale;
   id?: string;
   value: string;
   disabled: boolean;
@@ -170,7 +169,7 @@ function connectionTone(endpoint: ConsoleEndpointSummary | undefined, known: boo
   return 'danger';
 }
 
-function connectionLabel(endpoint: ConsoleEndpointSummary | undefined, locale: AdapterConsoleLocale, known: boolean): string {
+function connectionLabel(endpoint: ConsoleEndpointSummary | undefined, locale: ConsoleLocale, known: boolean): string {
   if (!known) return t(locale, '状态未知');
   if (!endpoint) return t(locale, '离线');
   if (endpoint.pendingLogin) return t(locale, '等待登录');
@@ -189,7 +188,7 @@ function connectionLabel(endpoint: ConsoleEndpointSummary | undefined, locale: A
   return t(locale, '离线');
 }
 
-function loginTypeLabel(type: string, locale: AdapterConsoleLocale): string {
+function loginTypeLabel(type: string, locale: ConsoleLocale): string {
   switch (type) {
     case 'qrcode': return t(locale, '二维码');
     case 'slider': return t(locale, '滑块验证');
@@ -429,9 +428,8 @@ export function useAdapterAccounts(): AdapterAccounts {
 export function AdapterAccountEditor() {
   const scope = React.useContext(AdapterAccountsContext);
   if (!scope || !scope.model.editor) return null;
-  // `zk-account-editor-host` is kept only as a marker for Consoles that scroll to the editor by it;
-  // it carries no styles any more (use `data-adapter-account-editor`).
-  return <div className="zk-account-editor-host" data-adapter-account-editor="">{renderAccountEditor(scope.model)}</div>;
+  // Hosts find the editor (to scroll to it) by `data-adapter-account-editor`.
+  return <div data-adapter-account-editor="">{renderAccountEditor(scope.model)}</div>;
 }
 
 type EditorState = { instanceId: string; id: string; originalId: string; values: Record<string, string>; originalValues: Readonly<Record<string, string>>; generation: number; revision: number | null };
@@ -1002,7 +1000,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
 /** One configuration field of the add form or the account editor. */
 function renderAccountField({ field, locale, adapterKey, value, disabled, allowDefault, onValueChange }: {
   field: AdapterConsoleFieldView;
-  locale: AdapterConsoleLocale;
+  locale: ConsoleLocale;
   adapterKey: string;
   value: string;
   disabled: boolean;
@@ -1046,7 +1044,7 @@ function renderAccountField({ field, locale, adapterKey, value, disabled, allowD
 }
 
 /** Field list with group headings (fields of one group stay together, in first-seen group order). */
-function renderFieldBlock(fields: readonly AdapterConsoleFieldView[], locale: AdapterConsoleLocale, adapterKey: string, render: (field: AdapterConsoleFieldView) => React.ReactNode) {
+function renderFieldBlock(fields: readonly AdapterConsoleFieldView[], locale: ConsoleLocale, adapterKey: string, render: (field: AdapterConsoleFieldView) => React.ReactNode) {
   const order: string[] = [];
   const byGroup = new Map<string, AdapterConsoleFieldView[]>();
   for (const field of fields) {
@@ -1099,7 +1097,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
     <Button asChild variant="outline" size="sm"><a href={docsUrl} target="_blank" rel="noreferrer">{t(locale, '文档')}</a></Button>
   ) : null;
   const addButton = canAdd ? (
-    <Button type="button" variant={addOpen ? 'outline' : 'default'} size="sm" disabled={addDisabled} aria-expanded={addOpen} aria-controls="adapter-add-account" onClick={toggleAdd}>
+    <Button type="button" variant={addOpen ? 'outline' : 'soft'} size="sm" disabled={addDisabled} aria-expanded={addOpen} aria-controls="adapter-add-account" onClick={toggleAdd}>
       {addOpen ? t(locale, '取消') : t(locale, '添加')}
     </Button>
   ) : null;
@@ -1112,6 +1110,11 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
   // The host draws the account list, editor and account status from `useAdapterAccounts()`.
   const showAccounts = !hostAccounts;
   const showEditor = !!editor && showAccounts;
+  // The read-only configured list (no runtime). The host cannot render it (its rows come from the
+  // runtime), so it shows whether or not the host owns the accounts.
+  const showConfiguredFallback = !runtime && !!status;
+  // The 账号 link points at whichever account section this page draws.
+  const accountsLinked = showAccounts || showConfiguredFallback;
   const fieldDisabled = mutating || !!migration;
 
   const embeddedToolbar = embedded
@@ -1188,8 +1191,8 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                       </> : null}
                       <ContentStack direction="row" gap="tight">
                         {needsValue
-                          ? <Button type="button" variant="default" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired || !currentLoginVal.trim()} onClick={() => submitLogin(task, currentLoginVal)}>{t(locale, '提交')}</Button>
-                          : <Button type="button" variant="default" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired} onClick={() => submitLogin(task, 'ok')}>{task.type === 'qrcode' ? t(locale, '已扫码，继续') : t(locale, '完成')}</Button>}
+                          ? <Button type="button" variant="soft" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired || !currentLoginVal.trim()} onClick={() => submitLogin(task, currentLoginVal)}>{t(locale, '提交')}</Button>
+                          : <Button type="button" variant="soft" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired} onClick={() => submitLogin(task, 'ok')}>{task.type === 'qrcode' ? t(locale, '已扫码，继续') : t(locale, '完成')}</Button>}
                         <Button type="button" variant="ghost" size="sm" aria-busy={isBusy(`login-cancel:${task.id}`) || undefined} disabled={isBusy(`login-cancel:${task.id}`)} onClick={() => cancelLogin(task)}>{t(locale, '取消')}</Button>
                       </ContentStack>
                     </ContentStack>
@@ -1223,7 +1226,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       <Section title={t(locale, 'QQ 官方机器人双轨接入工作台')} actions={<ToneBadge tone="neutral">QR + AppID</ToneBadge>} role="region" aria-label={t(locale, 'QQ 官方机器人双轨接入工作台')}>
         <ContentStack direction="row" gap="tight">
           {startAction && (
-            <Button type="button" variant="default" size="sm" disabled={addDisabled} onClick={() => void runAction(startAction)}>
+            <Button type="button" variant="soft" size="sm" disabled={addDisabled} onClick={() => void runAction(startAction)}>
               {t(locale, '用手机 QQ 扫码一键创建/绑定官方机器人')}
             </Button>
           )}
@@ -1253,7 +1256,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
             />
             {selectedKind && (
               <ContentStack direction="row" gap="tight">
-                <Button type="button" variant="default" size="sm" disabled={addDisabled} onClick={() => void runAction(kindAction)}>{t(locale, '确认创建并写入配置')}</Button>
+                <Button type="button" variant="soft" size="sm" disabled={addDisabled} onClick={() => void runAction(kindAction)}>{t(locale, '确认创建并写入配置')}</Button>
               </ContentStack>
             )}
           </ContentStack>
@@ -1340,12 +1343,14 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
     </Grid>
   ) : null;
 
-  const accountsSection = runtime ? (
+  // With `hostAccounts` the host lists and edits the accounts: every child below is gated on
+  // `showAccounts`, so the section would be an empty box that still takes a section gap.
+  const accountsSection = runtime && showAccounts ? (
     <Section id="adapter-accounts" aria-label={t(locale, '账号')}>
       {showAccounts && runtime.needsMigration && (
         <NoticeBlock
           tone="warning"
-          actions={canMigrateNow ? <Button type="button" variant="default" size="sm" disabled={mutating || !!migration || runtimeBlocked} onClick={() => void migrateNow()}>{t(locale, '立即迁移')}</Button> : undefined}
+          actions={canMigrateNow ? <Button type="button" variant="soft" size="sm" disabled={mutating || !!migration || runtimeBlocked} onClick={() => void migrateNow()}>{t(locale, '立即迁移')}</Button> : undefined}
         >
           <ContentStack gap="tight">
             <strong>{t(locale, '首次修改前需迁移以下账号，保留身份和历史。')}</strong>
@@ -1497,7 +1502,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                 )}
                 {formError && <NoticeBlock tone="danger">{formError}</NoticeBlock>}
                 <ContentStack direction="row" gap="tight">
-                  <Button type="button" variant="default" size="sm" aria-busy={isBusy('mutate:add:') || undefined} disabled={addDisabled} onClick={addEndpoint}>{t(locale, '添加')}</Button>
+                  <Button type="button" variant="soft" size="sm" aria-busy={isBusy('mutate:add:') || undefined} disabled={addDisabled} onClick={addEndpoint}>{t(locale, '添加')}</Button>
                   <Button type="button" variant="outline" size="sm" aria-busy={isBusy('mutate:add-start:') || undefined} disabled={addDisabled} onClick={addAndStartEndpoint}>{t(locale, '保存并立即启动')}</Button>
                   <Button type="button" variant="ghost" size="sm" onClick={toggleAdd}>{t(locale, '取消')}</Button>
                 </ContentStack>
@@ -1551,7 +1556,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                   <ContentStack direction="row" gap="tight">
                     <ActionButton
                       label={label}
-                      fallbackVariant="default"
+                      fallbackVariant="soft"
                       locale={locale}
                       busy={actionBusy}
                       disabled={actionDisabled}
@@ -1593,12 +1598,16 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
     >
       {embeddedToolbar}
 
-      {status && (
+      {status && (accountsLinked || visibleLogins.length > 0 || sidebarActions.length > 0) && (
         <nav aria-label={t(locale, '页面导航')}>
           <ContentStack direction="row" gap="tight">
-            {showAccounts && (
+            {accountsLinked && (
               <Button asChild variant="ghost" size="sm">
-                <a className="console-touch" href="#adapter-accounts" onClick={(e) => { if (addOpen || editor) { e.preventDefault(); if (addOpen) toggleAdd(); if (editor) closeEdit(); } }}>
+                <a className="console-touch" href="#adapter-accounts" onClick={(e) => {
+                  // The add form and editor only exist with a runtime; without one the link points at the
+                  // read-only fallback, so let it jump instead of closing a form that is no longer drawn.
+                  if (runtime && (addOpen || editor)) { e.preventDefault(); if (addOpen) toggleAdd(); if (editor) closeEdit(); }
+                }}>
                   {t(locale, '账号')} <ToneBadge tone="neutral">{runtime?.endpoints.length ?? status.configured.length}</ToneBadge>
                 </a>
               </Button>
@@ -1672,7 +1681,11 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       {qqWorkbench}
       {accountsSection}
 
-      {!runtime && status && (
+      {/*
+        * Without a runtime the headless accounts are `unmanaged` (no rows), so a host cannot list
+        * these: the read-only fallback stays even with `hostAccounts`, and the navigation links to it.
+        */}
+      {showConfiguredFallback && (
         <Section id="adapter-accounts" title={t(locale, '已配置的账号')} description={t(locale, '当前环境只能查看账号配置。')}>
           {!status.configured.length
             ? <p className="console-form-field-hint">{runningIds.length > 0 ? t(locale, '此适配器没有提供账号清单；运行中的连接见上方。') : t(locale, '配置里还没有账号。')}</p>
@@ -1751,7 +1764,7 @@ function renderAccountEditor(m: AdapterConsoleModel) {
                   ? (
                     <ActionButton
                       label={t(locale, '保存')}
-                      fallbackVariant="default"
+                      fallbackVariant="soft"
                       locale={locale}
                       confirm={t(locale, '替换账号「{0}」？旧账号将关闭，历史保留；新账号不继承会话和设置，保存后需手动启动。', editor.originalId)}
                       confirmLabel={t(locale, '替换账号')}
@@ -1760,7 +1773,7 @@ function renderAccountEditor(m: AdapterConsoleModel) {
                       onRun={saveEdit}
                     />
                   )
-                  : <Button type="button" variant="default" size="sm" aria-busy={saveBusy || undefined} disabled={runtimeBlocked || !!migration || (mutating && !saveBusy) || stale} onClick={saveEdit}>{t(locale, '保存')}</Button>}
+                  : <Button type="button" variant="soft" size="sm" aria-busy={saveBusy || undefined} disabled={runtimeBlocked || !!migration || (mutating && !saveBusy) || stale} onClick={saveEdit}>{t(locale, '保存')}</Button>}
                 <Button type="button" variant="ghost" size="sm" onClick={closeEdit}>{t(locale, '取消')}</Button>
               </ContentStack>
             </ContentStack>

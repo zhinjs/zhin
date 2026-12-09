@@ -37,6 +37,7 @@ import {
   completedOutput,
   flattenOutputElements,
   preprocessInboundTurn,
+  type InboundAudioUrlTranscriber,
 } from './content.js';
 import {
   auditModelError,
@@ -129,7 +130,7 @@ export function createIngressReplyPort(input: CreateIngressReplyPortInput): {
   const replySegments = resolveAiOutboundSegments(
     replyConversation.endpoint.id as CapabilityId,
     snapshot,
-    replyConversation.kind,
+    replyConversation,
   );
   let replyOperation: CapturedEndpointOperation | undefined;
   let danmakuAudited = false;
@@ -140,7 +141,7 @@ export function createIngressReplyPort(input: CreateIngressReplyPortInput): {
     filesystem: turnPolicy.filesystem,
     imageAssets: service.imageAssets,
     ...(turnPolicy.network ? { network: turnPolicy.network } : {}),
-    fileRole: toolRequesterRoleToFileRole(senderRoles.isMaster ? 'owner' : senderRoles.isTrusted ? 'trusted' : 'other'),
+    fileRole: toolRequesterRoleToFileRole(senderRoles.hostRole === 'owner' ? 'owner' : senderRoles.hostRole ? 'trusted' : 'other'),
   });
   const mediaTrust = modelMediaTrust('agent:reply', mediaAuthority, {
     locale: message.locale,
@@ -342,7 +343,11 @@ export function createIngressReplyPort(input: CreateIngressReplyPortInput): {
 export async function admitIngressMailTurn(input: {
   readonly message: Message;
   readonly matchedContent: string;
-  readonly transcribeUrl: ((audioUrl: string) => Promise<string | null>) | undefined;
+  readonly transcribeUrl: InboundAudioUrlTranscriber | undefined;
+  /** The Endpoint's voice segments come from the platform payload (not `runtime.sandbox`); see `preprocessInboundTurn`. */
+  readonly platformSegments?: boolean;
+  /** #1250 第 48 批: the Endpoint's declared protocol-server origins, for a platform voice address. */
+  readonly platformOrigins?: () => readonly string[];
   readonly matchedVenue: VenueDefinition | undefined;
   readonly venueRoute: VenueRouteResult | undefined;
   readonly mailbox: HostMailbox;
@@ -370,6 +375,8 @@ export async function admitIngressMailTurn(input: {
     message,
     matchedContent,
     transcribeUrl,
+    platformSegments,
+    platformOrigins,
     matchedVenue,
     venueRoute,
     mailbox,
@@ -386,18 +393,21 @@ export async function admitIngressMailTurn(input: {
     audit,
     reply,
   } = input;
-  const preprocessed = await preprocessInboundTurn(message, matchedContent, transcribeUrl);
+  const preprocessed = await preprocessInboundTurn(message, matchedContent, transcribeUrl, {
+    platformSegments: platformSegments === true,
+    ...(platformOrigins ? { platformOrigins } : {}),
+  });
   let inbound = preprocessed;
   const venueDescriptor = buildAdmittedVenueDescriptor(message, matchedVenue, venueRoute);
   const admitted = await mailbox.admit({
     sessionKey: gate ? sessionKey : `turn:${turnId}`,
     senderId,
     entry: entryActorName,
-    isMaster: senderRoles.isMaster,
+    isMaster: senderRoles.hostRole === 'owner',
     text: preprocessed.text,
     plainText,
     ...(venueDescriptor ? { venue: venueDescriptor } : {}),
-    live: gate !== undefined && liveRoom && !senderRoles.isMaster,
+    live: gate !== undefined && liveRoom && senderRoles.hostRole !== 'owner',
     mergeable,
     ...(message.sender?.name ? { senderName: message.sender.name } : {}),
     ...(message.message?.id ? { messageId: message.message.id } : {}),

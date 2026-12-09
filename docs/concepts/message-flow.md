@@ -155,11 +155,13 @@ Core 会在 `$reply`、Agent 结构化输出和 Console IM 视图中保留它，
 `select` / `multiselect` / `list`，通过 `sequence()` 声明连续交互。
 
 每个请求都可以声明 `title`、`description` 与 `tip`。`UserInteraction` 隐藏呈现和回复解析：
-确认与小规模单选先转换为平台无关的
-`UserInteractionView`，再统一渲染为 `markdown` + canonical `keyboard`。声明
+确认与单选先转换为平台无关的
+`UserInteractionView`，再统一渲染为 `markdown` + canonical `keyboard`（单选的全部选项都成为按钮）。声明
 `segments.interactive: native` 的 Adapter（如 QQ）编码为原生按钮；其他 Adapter 在 Core
-中降级为编号列表，点击按钮和手动回复最终进入同一文本解析入口。多选和过多选项直接使用
-列表，避免平台按钮数量限制。
+中降级为编号列表，点击按钮和手动回复最终进入同一文本解析入口。按钮数量上限由 Adapter 在
+能力画像里声明（`segments.interactiveLimits.maxButtons`，如 QQ 官方 25）：超出时前 N 项保留按钮，
+其余选项在 Core 中改为紧挨按钮的编号列表。选择提示只写「回复序号或选项名称」，不承诺一定有按钮。
+多选直接使用列表。
 
 `ImRuntime` 把交互职责委托给实例私有的 `RuntimeInteractionCoordinator`：它统一拥有待回复
 claim、超时与取消、连续问答、action handler 和编号 fallback。状态同时按用户、generation
@@ -184,7 +186,7 @@ AI 工具 `ask_user` 也复用这一模块，因此工具审批、命令向导�
 `AdapterIndex` 的唯一运行时入口。Endpoint 列表、能力查询、Console 定向发送、回应、撤回、
 编辑、typing 与管理操作都由它取得并释放当前快照租约；上层 Host 只依赖所需操作组成的窄端口。
 `ImRuntime` 继续拥有统一入站网关，并把所有发送委托给实例私有的 `OutboundDeliveryRuntime`；
-因此 Console 定向发送同样经过 `render → before.sendMessage → AdapterIndex.send`，不会绕过
+因此 Console 定向发送同样经过 `OutboundRenderer → 出站中间件 → AdapterIndex.send`，不会绕过
 渲染与中间件。内部装配统一使用 `im.endpoints.*`。
 
 消息观察面通过只读 `im.messageEvents.subscribe()` 暴露。Console 与 Inbox 只能订阅截断后的

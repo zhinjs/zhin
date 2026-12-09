@@ -6,10 +6,12 @@ import {
 } from '@zhin.js/command';
 import type { UserInteractionFactory } from '@zhin.js/im-contract';
 import { formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
-import type { CapabilityId, PluginId, RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { redactChatIdentityBindText } from '@zhin.js/kernel';
+import { resolveLocale, type CapabilityId, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import type { Message, MessageDispatchResult, SendContent } from './contracts.js';
 import { commandMenuReply, renderCommandFeedback } from './command-feedback.js';
 import { gatedCommandIndex } from './feature-gate.js';
+import { isNonHumanOrigin } from './inbound-origin.js';
 
 const logger = getLogger('command');
 
@@ -95,6 +97,30 @@ export class MessageDispatcher {
     return (await this.dispatchWithReply(message, snapshot, interactionFactory, observe)).dispatch;
   }
 
+  /**
+   * @internal ADR 0061 decision 11 (revised, #1250): whether this message routes to a command of
+   * this endpoint (the CommandIndex's own matching, prefix included). Nothing runs, no permission
+   * is checked; a pending prompt ends when the sender sends a command meanwhile.
+   */
+  routesToCommand(message: Message, snapshot: RuntimeSnapshot): boolean {
+    // #1250 第 84 批: a message from something other than a person reaches no command (inbound spine).
+    if (isNonHumanOrigin(message)) return false;
+    const prefix = message.commandPrefix ?? this.resolvePrefix(message, snapshot);
+    let input = normalizeCommandInputText(message);
+    if (prefix && !input.startsWith(prefix)) return false;
+    if (prefix) input = input.slice(prefix.length).trim();
+    if (!input) return false;
+    const commands = gatedCommandIndex(message, snapshot);
+    if (!commands || typeof commands.routes !== 'function') return false;
+    const structuredInput = message.segments ? stripCommandPrefix(message.segments, prefix) : undefined;
+    try {
+      return commands.routes(structuredInput ?? input, message.locale, message);
+    } catch (error) {
+      logger.debug(formatCompact({ op: 'command_route_probe_failed', error: error instanceof Error ? error.message : String(error) }));
+      return false;
+    }
+  }
+
   /** @internal The inbound runtime retains reply authorship without changing command facts. */
   async dispatchWithReply(
     message: Message,
@@ -129,7 +155,10 @@ export class MessageDispatcher {
     const matchInput = structuredInput ?? input;
     note('dispatch', 'started');
     const result = await commands.dispatch({ input: matchInput, source: message, interactionFactory: interactionFactory, commandPrefix: prefix, snapshot: snapshot, operation: readOperationInputResources(message, snapshot) });
-    const feedback = await renderCommandFeedback(result, message, snapshot);
+    // The global owner refusal names the Root `bind` command as it is sent here (prefix included),
+    // the same text `restart` / `config` build with `formatCommand('bind')`.
+    const bindCommand = result.status === 'denied' ? commands.formatCommand(snapshot.root, 'bind', prefix, resolveLocale(message.locale)) : undefined;
+    const feedback = await renderCommandFeedback(result, message, snapshot, bindCommand);
     if (feedback) return dispatchOutcome(Object.freeze({ ...result, value: feedback.content }), feedback.owner);
     if (result.matched && result.value !== undefined) {
       if (!result.owner) throw new Error('Matched Command is missing its owner');
@@ -142,7 +171,8 @@ export class MessageDispatcher {
     } else if (!result.matched) {
       logger.debug(formatCompact({
         op: 'dispatch_miss',
-        preview: truncatePreview(input),
+        // #1250: a bind message is logged as `绑定 ***` (shape alone, open code or not).
+        preview: truncatePreview(redactChatIdentityBindText(input)),
       }));
     }
     return dispatchOutcome(result.menu ? Object.freeze({ ...result,

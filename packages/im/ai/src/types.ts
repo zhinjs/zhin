@@ -120,7 +120,7 @@ export interface AgentTool {
   keywords?: string[];
   /** permit 门禁字符串（如 owner） */
   permissions?: readonly string[];
-  /** 是否允许预执行（opt-in），默认 false */
+  /** @deprecated No effect: tool pre-execution was removed (#1250 第 56 批); tools run only when the model calls them. */
   preExecutable?: boolean;
   /** 工具执行超时时间（毫秒），默认 30000 */
   timeout?: number;
@@ -283,9 +283,15 @@ export interface AmbientEngagementConfig {
    * (default 180000): replies there skip the interjection cooldown and hourly cap; the judge still decides.
    */
   conversationWindowMs?: number;
-  /** Judge confidence required to engage, 0..1 (default 0.7). */
+  /**
+   * @deprecated ADR 0066: set `purposes.ambient.minConfidence` (Console「插话判断」). Read once by the
+   * migration while `purposes.ambient` is not stored; ignored afterwards (startup warns, `zhin doctor --fix` removes it).
+   */
   minConfidence?: number;
-  /** `shadow` logs the judgment without replying (default `active`). */
+  /**
+   * @deprecated ADR 0066: set `purposes.ambient.mode`. Read once by the migration while
+   * `purposes.ambient` is not stored; ignored afterwards (startup warns, `zhin doctor --fix` removes it).
+   */
   mode?: 'active' | 'shadow';
 }
 

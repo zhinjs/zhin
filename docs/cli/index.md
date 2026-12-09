@@ -61,7 +61,7 @@ zhin logs [-f] [-n <N>] [--level debug|info|warn|error] [--since <时间>] [--un
           [--grep <文字>] [--name <日志来源>] [--interval <ms>]
 ```
 
-`zhin start` 启动管理网关（常驻，承载 HTTP 与 Console）并由它拉起 Zhin 实例；默认后台运行，`--foreground`（`-f`）前台运行（开发、systemd、容器、PM2）。只有 `--foreground`、`--once`、`--standalone` 会前台运行：单写 `--mode production` 仍在后台，进程管理器里必须带 `--foreground`。网关在运行时，其余命令经本地控制套接字 `.zhin/gateway.sock` 请求网关：`stop` 停止实例与网关，`restart` 只重启实例（`--gateway` 重启后台网关），`status` 显示两者状态（未运行时退出码 3），`logs` 读取实例日志。网关未运行时 `stop` / `restart` 无事可做，`logs` 读取 `.zhin/logs/instance.log`。管理命令必须以启动网关的同一个系统用户运行。选项、退出码与 systemd 示例见 [zhin start](./runtime.md)。
+`zhin start` 启动管理网关（常驻，承载 HTTP 与 Console）并由它拉起 Zhin 实例；默认后台运行，`--foreground`（`-f`）前台运行（开发、systemd、容器、PM2）。只有 `--foreground`、`--once`、`--standalone` 会前台运行：单写 `--mode production` 仍在后台，进程管理器里必须带 `--foreground`。网关在运行时，其余命令经本地控制套接字 `.zhin/gateway.sock` 请求网关：`stop` 停止实例与网关，`restart` 只重启实例（`--gateway` 重启后台网关），`status` 显示两者状态（未运行时退出码 3），`logs` 读取实例日志。网关未运行时 `stop` / `restart` 无事可做，`logs` 读取 `.zhin/logs/instance.log`。管理命令必须以启动网关的同一个系统用户运行。`start` / `restart` 只在项目根目录运行（项目根：带 `package.json` 且有 `zhin.config.*`（当前目录也认 `config.*`）或 `package.json` 依赖 `zhin.js` 的目录；pnpm 工作区成员归属工作区根，上级目录里零散的 `config.json` 不算；只有配置文件、没有 `package.json` 的目录不是项目，会提示补 `package.json`）：在非项目目录会提示用 `npm create zhin-app` 新建项目，在项目子目录（如 `plugins/x/`）会给出项目根路径和带原参数的重跑命令（路径含空格时加引号），以上情况都以退出码 1 结束、不写任何文件；项目根同时有多个配置文件时也报错，提示只保留一个。选项、退出码与 systemd 示例见 [zhin start](./runtime.md)。
 
 日志行的格式是 `[2026-11-15 09:00:01.234][WARN] [来源] 内容`：文件和管道里带日期，终端里只显示时间。键值统一写成 `动作 | 键: 值 | 标记`（如 `usage_persist | status: failed | detail: …`）。
 
@@ -86,10 +86,10 @@ zhin logs --name icqq --grep reconnect -f
 
 ```bash
 zhin runtime start [...]    # 前台运行网关，等同于 zhin start --foreground
-zhin runtime inspect
+zhin runtime inspect [--json]
 zhin runtime codegen [dir] [--write] [--json]
-zhin runtime build
-zhin runtime publish [--execute|--resume] [--tag latest]
+zhin runtime build [--json]
+zhin runtime publish [--execute|--resume] [--tag latest] [--json]
 zhin runtime migrate [extract|cutover|verify|status] [--check|--write]
 ```
 
@@ -98,22 +98,26 @@ zhin runtime migrate [extract|cutover|verify|status] [--check|--write]
 | 子命令 | 作用 |
 | --- | --- |
 | `start` | 前台运行网关与实例（`zhin start --foreground` 的别名），详见 [zhin start](./runtime.md) |
-| `inspect` | 输出项目结构 JSON（插件清单、构建计划） |
+| `inspect` | 输出插件实例表：实例、包、来源（workspace / node_modules）、启用状态、features 数；`disable_plugins` 里的实例也列出并标「已停用」。`--json` 输出完整结构（各实例的 features 与子插件、构建顺序、已停用实例） |
 | `codegen` | 扫描约定目录，输出插件能力的静态类型声明与 `capabilityGraph` 摘要；`--write` 写入目标目录的 `plugin.capabilities.d.ts`，`--json` 输出扫描结果。`dir` 默认当前目录 |
-| `build` / `publish` | 按项目结构构建、发布。`publish` 默认只打印计划，加 `--execute` 才执行，中断后可 `--resume` |
+| `build` / `publish` | 作用于整个 workspace，按依赖顺序处理（单个插件用 `zhin build` / `zhin pub`）。两者都先打印计划：会处理哪些包、版本，跳过了哪些包及原因（没有 `build` 脚本 / `private: true`）；计划为空时明确说明。`publish` 默认 dry-run（打印计划并运行 `pnpm publish --dry-run`），加 `--execute` 才把全部非 private 包发到 npm（需要 npm 登录；先用临时 dist-tag 发布，全部成功后改到 `--tag`），进度写入 `.zhin/publish-journal.json`，中断后用 `--resume` 继续。`--json` 只输出计划（含 `empty` 字段），不执行任何命令。dry-run 计划为空时退出码为 0，`--execute` / `--resume` 计划为空时退出码为 1 |
 | `migrate` | 生成并应用项目结构迁移计划：`--check` 只看计划，`--write` 原子写入，`status` 输出就绪报告 |
 
-脚手架生成的项目里已有这些惯例脚本：
+脚手架生成的项目里已有这些惯例脚本（`zhin migrate` 给升级的项目补齐的也正是这一组，缺哪个补哪个，已有的不动）：
 
 ```json
 {
   "scripts": {
     "dev": "zhin start --foreground --watch source config",
     "start": "zhin start --foreground --mode production --no-watch",
-    "stop": "zhin stop"
+    "stop": "zhin stop",
+    "preview": "zhin preview",
+    "build": "tsc --noEmit"
   }
 }
 ```
+
+要后台运行直接用 `zhin start`（默认就在后台），不需要单独的 `daemon` 脚本。
 
 ### service：系统服务 {#service}
 
@@ -163,12 +167,14 @@ zhin console migrate [--revert]
 
 Console 的用户、角色、会话、API 令牌与审计存在网关自己的 `.zhin/gateway.db` 里（[ADR 0049](../adr/0049-console-rbac.md)、[ADR 0059](../adr/0059-gateway-storage-isolation.md)），不在项目数据库里。这组命令与 Console 网页上的初始化向导、「访问控制」页做同一件事，适合在服务器上、容器构建里或忘记密码时使用。
 
+- **作用于哪个项目**：从当前目录向上找到项目根（与 `zhin start` 同一口径：项目根：带 `package.json` 且有 `zhin.config.*`（当前目录也认 `config.*`）或 `package.json` 依赖 `zhin.js` 的目录；pnpm 工作区成员归属工作区根，上级目录里零散的 `config.json` 不算），在项目子目录（如 `plugins/x/`）运行也使用项目根的 `.zhin/gateway.db`，并在标准错误输出打印实际使用的路径（`账号库：…`）；找不到项目时提示 `npm create zhin-app` 并以退出码 1 结束，不创建任何文件。
 - **经由谁执行**：项目的网关在运行时，命令经本地控制套接字 `.zhin/gateway.sock` 交给网关处理（连上即视为本机所有者），切换数据库、创建所有者立即生效；网关未运行时直接打开 `.zhin/gateway.db`（离线初始化与救援），先把旧版留在项目数据库里的账号表迁过来。套接字存在但属于其他系统用户或无响应时报错，不会绕过网关改文件。
 - **`init`**：两步——选择数据库（默认保留当前配置，通常是 SQLite），再创建第一个所有者。不带参数时交互提问；`--status` 只用几行文字说明初始化状态与当前数据库，加 `--json` 输出 JSON（供脚本使用）。选择的数据库与当前一致（例如默认 SQLite 下 `--database sqlite`）时不写配置、不提示迁移、不重启实例。已经有所有者时报错退出，请改用 `zhin console user`。
   - `--database <dialect>` 换数据库，连接字段用 `--database-filename`、`--database-host`、`--database-port`、`--database-user`、`--database-database`、`--database-url`、`--database-db-name`、`--database-mode` 等传入；CLI 先测试连接，成功后写入配置，机密字段写进 `.env`。
   - 数据库密码有两种推荐方式（三种来源只能选一个）：`--database-password-env <VAR>` 引用已有环境变量（配置里写入 `${VAR}`）；`--database-password-stdin` 从标准输入第一行读取，写进 `.env`，配置里写 `${VAR}`。同时用 `--password-stdin` 时，第一行是数据库密码、第二行是所有者密码。
   - `--database-password <值>` 仍可用但**不推荐**：机密会留在 shell 历史与进程列表（`ps`）里，命令执行时会打印警告。
   - `--owner` 加 `--password-stdin` 可非交互创建所有者（密码取标准输入第一行，与 `--database-password-stdin` 同用时取第二行；至少 10 位）；加 `-y` 时缺少参数直接失败而不提问，适合脚本。
+  - 标准输入不是终端（管道、`< /dev/null`、CI）时，`init` / `user create` / `user passwd` / `init --reset-store` 不会进入交互提问，而是直接报错退出（退出码 1）并提示改用 `--password-stdin` / `--owner` / `--yes`；`zhin setup`、`zhin onboard`、不带插件名的 `zhin install` 同理。
 - **`user`**：`create` 默认绑定全局 `viewer`，`--role` 可指定 `owner` / `admin` / `operator` / `viewer` 或自定义角色；`passwd` 重置密码并吊销该用户的全部会话；`disable` / `enable` 禁用与恢复；`list` 列出用户名、显示名、状态、角色绑定和**用户 id**（`ai.personalPrincipals` 的键写 `user:<用户 id>`），`--json` 输出 `{ users: [{ id, username, displayName, disabled, roles }] }`。适配器 / 账号作用域的绑定在 Console「访问控制」里设置。
 - **`init --reset-store`**：`.zhin/gateway.db` 丢失或被替换（项目数据库的标记 `zhin_gateway_store` 指向另一个 store）时 Console 保持关闭；确认放弃原有账号后用它重置（需先 `zhin stop`，会要求确认，`--yes` 跳过），重置记入新的审计日志，然后继续初始化。
 - **`migrate`**：把旧版存在项目数据库里的 Console 账号表迁入 `.zhin/gateway.db`（网关启动时也会自动执行；网关运行时只显示状态）。`--revert` 写回项目数据库并清空 gateway.db，降级到旧版本之前必须执行，需先 `zhin stop`。见[升级说明](../migrations/gateway-storage.md)。
@@ -250,7 +256,7 @@ zhin doctor [--fix] [--upgrade-l4]
 zhin doctor --live <host-url> [--json]
 ```
 
-检查 Node、端口、Token、配置等环境问题；`--fix` 自动修复能修复的项，不能自动修复的项仍列出「需手动修复」的方法，一项也修不了时会明确说明；有任何警告时不显示「所有检查通过」。网关运行时，Console「需要你处理」的每一项和暂时读不到的来源都列为警告，运行中网关与已安装的 `@zhin.js/gateway` 版本不一致时给出重启命令；网关未运行时读取 `.zhin/runtime-failures.json`，把其中记录的失败显示为「上次运行」：这个文件由实例（zhin.js）在运行中记下模型账号、适配器账号和 MCP 服务的最近一次失败，恢复后删除；还没有记录、或实例版本尚不写这个文件时，这一项不显示，也不报错。TypeScript 一项读取项目自己安装的版本（`node_modules/typescript`）和 `package.json` 声明的范围，不看 PATH 上的全局 `tsc`。「Zhin 包单实例」列出每个副本由谁依赖，例如 `zhin.js ×2：1.4.0 ← 根项目；1.2.0 ← plugins/foo ("~1.2.0")`，并给出具体修复（改哪个 `package.json`，或运行 `zhin migrate`）。`--upgrade-l4` 诊断从最小项目升级到完整 AI 栈需要补什么。`--live` 读取运行中 Host 的就绪报告（需要 `ZHIN_CONSOLE_TOKEN` 里带 `status.view` 的 API 令牌，自定义 `http.base` 写进 URL 路径），`--json` 输出 JSON；就绪时退出码 `0`，否则 `1`，见[生产部署与运维](../operations/production.md#_2-网络与鉴权)。`--fix` 补写依赖时使用与 CLI 同一次发布的真实版本范围（如 `^1.1.11`），不写 `latest`；写入后运行 `pnpm install`。项目装了 `@zhin.js/gateway` 时，`doctor` 还在项目目录里加载网关的 `node-pty`：加载失败（多半是 pnpm 跳过了它的构建脚本）给出警告与修复命令，此时 Console 的本地终端不可用，见[原生依赖的构建脚本](../console/operations.md#native-build)。
+检查 Node、端口、Token、配置等环境问题。不在项目根目录（判定口径同 `zhin start`）时只检查 Node 与 pnpm（`--upgrade-l4` 也一样），随后报「Zhin 项目」错误并以退出码 1 结束：非项目目录建议 `npm create zhin-app`，项目子目录给出项目根路径；`--fix` 此时也不写任何文件，诊断本身从不创建 `.zhin/`。`--fix` 自动修复能修复的项，不能自动修复的项仍列出「需手动修复」的方法，一项也修不了时会明确说明；有任何警告时不显示「所有检查通过」。网关运行时，Console「需要你处理」的每一项和暂时读不到的来源都列为警告，运行中网关与已安装的 `@zhin.js/gateway` 版本不一致时给出重启命令；网关未运行时读取 `.zhin/runtime-failures.json`，把其中记录的失败显示为「上次运行」：这个文件由实例（zhin.js）在运行中记下模型账号、适配器账号和 MCP 服务的最近一次失败，恢复后删除；还没有记录、或实例版本尚不写这个文件时，这一项不显示，也不报错。TypeScript 一项读取项目自己安装的版本（`node_modules/typescript`）和 `package.json` 声明的范围，不看 PATH 上的全局 `tsc`。「Zhin 包单实例」列出每个副本由谁依赖，例如 `zhin.js ×2：1.4.0 ← 根项目；1.2.0 ← plugins/foo ("~1.2.0")`，并给出具体修复（改哪个 `package.json`，或运行 `zhin migrate`）；副本经由其他已安装的包间接拖进来时，先沿依赖链指出是根项目或工作区成员的哪个直接依赖拖进了旧版本（如 `@zhin.js/config-yaml@1.1.0 → @zhin.js/runtime@1.1.0 → @zhin.js/plugin-runtime@1.1.9`），`pnpm.overrides` 只作为最后一条建议。「已停更的 Zhin 包」检查根目录和每个工作区成员的 `package.json`：直接依赖了已并入或删除的 `@zhin.js` 包（例如 `@zhin.js/config-yaml`，已并入 `@zhin.js/runtime` 的 `YamlConfigDocument`）时给出警告，写明改用什么、删除这个依赖；项目源码 import 了已删除的子路径（如 `@zhin.js/agent/tools`，改从 `@zhin.js/tool` 导入 `defineAgentTool`）时也给出警告并列出文件与行号；这类包的最后版本仍依赖旧的 Zhin 包，用 overrides 压住只是掩盖，完整清单见[已并入或停更的包](../migrations/retired-packages.md)。`--upgrade-l4` 诊断从最小项目升级到完整 AI 栈需要补什么。`--live` 读取运行中 Host 的就绪报告（需要 `ZHIN_CONSOLE_TOKEN` 里带 `status.view` 的 API 令牌，自定义 `http.base` 写进 URL 路径），`--json` 输出 JSON；就绪时退出码 `0`，否则 `1`，见[生产部署与运维](../operations/production.md#_2-网络与鉴权)。`--fix` 补写依赖时使用与 CLI 同一次发布的真实版本范围（如 `^1.1.11`），不写 `latest`；写入后运行 `pnpm install`。项目装了 `@zhin.js/gateway` 时，`doctor` 还在项目目录里加载网关的 `node-pty`：加载失败（多半是 pnpm 跳过了它的构建脚本）给出警告与修复命令，此时 Console 的本地终端不可用，见[原生依赖的构建脚本](../console/operations.md#native-build)。
 
 HTTP 端口被占用、又不是本项目经控制套接字能连上的网关时，`doctor` 按配置的 `http.host` 与 TLS（`0.0.0.0` / `::` 换成回环地址）向 `<http|https>://<host>:<端口>/pub/health` 发一次不带任何凭据的请求，区分「另一个项目的 Zhin 网关」「本项目的另一个网关（控制套接字不可用）」「不经网关运行的 Zhin 实例」和其他程序（连接被拒、TLS 握手失败——例如自签证书——或超时时报「无法确认占用者」）；是别的项目的网关时，用它报告的项目标识与监听进程的工作目录比对，写出是哪个项目目录（pid），修复建议是到那里运行 `zhin stop` 或修改 `http.port`。项目根目录里还留着旧版脚手架生成的服务文件（按 `package.json` 的 `name`：`<name>.service`、`com.zhinjs.<name>.plist`、`install-service.ps1`、`<name>-task.xml`）时，「旧服务文件」一项提示可以删除，改用 `zhin service install`；`ecosystem.config.*` 只在 `package.json` 里没有 `pm2` 依赖、也没有 `pm2:*` 脚本时才提示。这一项只是提示（不计为警告），`doctor` 和 `--fix` 都不会删除文件。
 
@@ -275,19 +281,21 @@ zhin onboard [--quick] [--flow quickstart|full]
 
 在已有项目里复用现有配置、环境变量和数据，选择保留或重新配置。`--quick`（`-q`）只显示快速开始提示，不进入向导；`--flow` 默认 `full`，`quickstart` 问得更少。
 
-### migrate：项目升级
+### migrate：项目升级 {#migrate}
 
 ```bash
 zhin migrate [--dry-run] [--no-install] [--include-pinned]
 ```
 
-把旧版本 Zhin 项目升级到最新：依赖、scripts 与目录结构。`--dry-run` 只打印计划，结束时提示“nothing was changed”；`--no-install` 跳过最后的 `pnpm install`。依赖升级到 registry（按项目 npm 配置，含镜像）上的最新发布：范围写成 `^x.y.z`，精确版本保持精确，`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides:` 中的 `@zhin.js/*` 按目标 `zhin.js` 的依赖对齐。pnpm 工作区（`pnpm-workspace.yaml` 的 `packages`）里的每个包也一并升级 zhin 依赖：精确版本同样升级（保持精确），`workspace:`、`link:`、`file:` 等本地来源不动；scripts、engines 只改根目录。精确版本（如 `1.1.6`）、`link:`、`file:` 等用户锁定的依赖默认保留，`--include-pinned` 才会一并升级。完整升级流程见 [版本兼容与迁移](../operations/upgrades.md)。
+正在运行的 CLI 若落后于 registry 上最新的 `@zhin.js/cli`，`--dry-run` 和正式执行都只打印醒目的黄色提示，然后按当前 CLI 的规则继续，不会中断，也没有跳过这次检查的选项。它还会清理旧版多写的内容，并在 `--dry-run` 里列出：去掉首尾空白、把连续空白压成一个空格后，与旧 CLI 写入的 `zhin start --mode production --no-watch` 相同的 `scripts.daemon`（命令文字有别的保留），以及不受 `minimumReleaseAge` 限制的项目里 zhin 包的 `name@version` 排除条目（其他条目保留）。预演和正式执行用同一个 CLI：先 `npx @zhin.js/cli@latest migrate --dry-run`，确认后再运行 `npx @zhin.js/cli@latest migrate`（pnpm 项目把这两次调用换成 `pnpm dlx @zhin.js/cli@latest`）。详见下文与[版本兼容与迁移](../operations/upgrades.md)。
+
+把旧版本 Zhin 项目升级到最新：依赖、scripts 与目录结构。已并入或停更的 `@zhin.js` 包（见[已并入或停更的包](../migrations/retired-packages.md)）不升级；「已停更的 Zhin 包」一步列出声明它们的 `package.json`、替代包，以及项目源码里要改写的 import（文件与行号，如 `src/config.ts:2 '@zhin.js/config-yaml' → '@zhin.js/runtime'`；已删除的子路径 `@zhin.js/agent/tools` 同样列出，改为 `@zhin.js/tool`）。`zhin migrate` 不自动改写源码，也不删除这些依赖：停更包导出的内容不一定全部搬进了替代包，改完 import 后自己删除依赖再运行 `pnpm install`。源码扫描跳过隐藏目录与 `node_modules`、`dist`、`build`、`out`、`coverage` 等依赖与构建产物目录；`lib` 也跳过，除非所在包的 `package.json`（`main` / `module` / `exports`）指向 `lib` 里的 `.js` 文件、且没有 `src` 目录（用纯 JavaScript 写的包，`lib` 就是源码）。最多读 5000 个源文件、访问 20000 个目录条目，达到上限时 `zhin migrate` 与 `zhin doctor` 都会提示「仅扫描了前 N 个源文件」；检查本身出错（如工作区文件读不了）时只打印警告，迁移照常继续。`--dry-run` 只打印计划，结束时提示「dry-run 结束：未写入任何文件，也未安装依赖。」；`--no-install` 跳过最后的 `pnpm install`。依赖升级到 registry（按项目 npm 配置，含镜像）上的最新发布：范围写成 `^x.y.z`，精确版本保持精确，`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides:` 中的 `@zhin.js/*` 按目标 `zhin.js` 的依赖对齐。pnpm 工作区（`pnpm-workspace.yaml` 的 `packages`）里的每个包也一并升级 zhin 依赖：精确版本同样升级（保持精确），`workspace:`、`link:`、`file:` 等本地来源不动；scripts、engines 只改根目录。精确版本（如 `1.1.6`）默认保留，`--include-pinned` 才会一并升级；`npm:` 别名、`link:`、`file:`、git 等非 registry 来源即使加 `--include-pinned` 也保留（改写成 `^x.y.z` 会丢掉别名或来源）。完整升级流程见 [版本兼容与迁移](../operations/upgrades.md)。
 
 项目目录（有 `zhin.config.*`）里，`zhin start` 在生产环境也要用 CLI 和管理网关，所以 `zhin migrate` 把 `zhin.js`、`@zhin.js/cli`、`@zhin.js/gateway` 一起放进 `dependencies`：只写在 `devDependencies` 的连同版本挪过去，两处都有时删掉 `devDependencies` 里的重复项，缺 `@zhin.js/gateway` 就补上（CLI 是 `latest` 等标签时用同一标签，否则用与当前 CLI 同批发布的版本范围）。`--prod` 安装因此不会丢掉启动所需的包。插件包（没有项目配置）的 CLI 仍留在 `devDependencies`。`zhin runtime migrate` 的 cutover 对私有（项目）包做同样的调整。
 
-声明了 `@zhin.js/gateway` 的 pnpm 项目，`zhin migrate` 还在 `pnpm-workspace.yaml` 的 `allowBuilds` 中补齐网关原生依赖 `node-pty`、`ssh2`、`cpu-features`（没有该文件时创建；已有的 `true` / `false` 保留，pnpm 11 留下的 `set this to true or false` 占位值改为 `true`，已有的 `onlyBuiltDependencies` 列表也追加），随后的安装会构建它们。见[原生依赖的构建脚本](../console/operations.md#native-build)。
+声明了 `@zhin.js/gateway` 的 pnpm 项目，`zhin migrate` 还在 `pnpm-workspace.yaml` 的 `allowBuilds` 中补齐网关原生依赖 `node-pty`、`ssh2`、`cpu-features`（没有该文件时创建；已有的 `true` / `false` 保留，pnpm 11 留下的 `set this to true or false` 占位值改为 `true`，已有的 `onlyBuiltDependencies` 列表也追加），随后的安装会构建它们。`package.json` 的 `packageManager` 字段固定了 pnpm 10 及更早版本、且项目有 pnpm 会读的 `onlyBuiltDependencies` 列表（`pnpm-workspace.yaml` 或根项目的 `package.json#pnpm`）时，三个包（`node-pty`、`ssh2`、`cpu-features`）一律只写进这个列表（已在列表里的不重复），不再写 `allowBuilds`（pnpm 10 按列表构建）；其余情况（固定了 pnpm 11，或没有固定 pnpm）照写 `allowBuilds`：pnpm 11 只读 `allowBuilds`，旧版 pnpm 忽略该键，重复写无害。是否跳过 `allowBuilds` 只看 `packageManager`，不看本机的 `pnpm --version`，因为部署或 CI 用的 pnpm 可能与本机不同（本机是 pnpm 10、CI 是 pnpm 11 时，不写就不会构建这三个包）。项目明确禁止构建的包不会加入任何允许名单（`allowBuilds`、`onlyBuiltDependencies`）：列在 `ignoredBuiltDependencies` 或 `neverBuiltDependencies`（`package.json#pnpm` 或 `pnpm-workspace.yaml`；项目在上层 pnpm workspace 内时也读根目录的这两个文件）中，或 `allowBuilds` 里写成 `false`（含 `ssh2@1.16.0: false` 这类带版本的键）。计划里按所在名单显示「已跳过：在 ignoredBuiltDependencies 中」或「已跳过：在 neverBuiltDependencies 中」；被禁止的包同时在允许名单里时两处都不改，只打印冲突警告。`set this to true or false` 占位值之外的非布尔值（如 `'false'`、`no`）原样保留并警告。`--dry-run` 与实际执行写入的内容一致。见[原生依赖的构建脚本](../console/operations.md#native-build)。
 
-pnpm 11 默认不安装发布不满一天的版本（`minimumReleaseAge`），刚发布的 Zhin 版本会被留在旧版本（`Already up to date`）。因此 `zhin migrate` 把升级目标以 `name@version` 写进 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`（与 pnpm 在新脚手架里写的形式相同，已覆盖的条目不重复），安装后逐个读取 `node_modules` 列出每个包升级前后的实际版本；有包没装上声明的版本时以失败退出并说明原因（发布冷却期、`overrides` 冲突等）。`zhin doctor` 也会在已安装版本不满足 `package.json` 声明时给出警告和修复命令。
+pnpm 11 默认不安装发布不满一天的版本（`minimumReleaseAge`），刚发布的 Zhin 版本会被留在旧版本（`Already up to date`）。因此 `zhin migrate` 把升级目标以 `name@version` 写进 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`（与 pnpm 在新脚手架里写的形式相同，已覆盖的条目不重复）。只在冷却期可能生效时才写：项目把 `minimumReleaseAge` 设为大于 0 的值，或没有设置、但项目可能用 pnpm 11 及以上。pnpm 版本只看 `packageManager` 字段：没有固定 pnpm 时，即使本机是 pnpm 10 也按「可能是 pnpm 11」处理，因为部署或 CI 可能用 pnpm 11；这时只有 `pnpm-workspace.yaml` 的 `minimumReleaseAge: 0` 能让它不写。读取位置随 pnpm 版本：pnpm 11 及以上只读 `pnpm-workspace.yaml`（pnpm 11 不再读 `package.json` 的 `pnpm` 字段，`.npmrc` 只读认证、registry、TLS 与代理设置，所以写在这两处的 `minimumReleaseAge: 0` 不关闭冷却期）；`packageManager` 固定 pnpm 10 及更早版本时，还读项目 `.npmrc`（`minimum-release-age`）与 `package.json#pnpm`。设为 `0`，或没有设置且固定的是 pnpm 10 及更早版本时不写，并打印一行原因（用户级与全局 pnpm 配置不读取）。migrate 在安装后逐个读取 `node_modules`，列出每个包升级前后的实际版本；有包没装上声明的版本时以失败退出并说明原因（发布冷却期、`overrides` 冲突等）。`zhin doctor` 也会在已安装版本不满足 `package.json` 声明时给出警告和修复命令。
 
 `zhin migrate` 只补当前脚手架也会创建的目录（`data/`、`plugins/`），不再创建 `src/plugins`；`SOUL.md` / `TOOLS.md` / `AGENTS.md` 只在项目使用 AI（配置启用 AI 或声明了 `@zhin.js/agent`）时补齐，仍是旧中文模板的文件会升级并留 `.bak`。
 
@@ -378,11 +386,11 @@ zhin install <插件名或 git 地址> [--no-enable] [--dry-run]
 ### uninstall：卸载
 
 ```bash
-zhin uninstall plugin <name> [--remove-pkg]
+zhin uninstall plugin <name> [--remove-pkg] [--remove-dir]
 zhin uninstall adapter <name> [--remove-pkg]
 ```
 
-`name` 可以是 npm 包名或 instanceKey；`--remove-pkg` 同时从 `package.json` 移除依赖。网关在运行时经网关执行（停启实例、失败回滚）。系统服务用 `zhin service uninstall` 卸载。
+`name` 可以是 npm 包名或 instanceKey；`--remove-pkg` 同时从 `package.json` 移除依赖。卸载插件时若存在本地插件目录 `./plugins/<name>`：加 `--remove-dir` 直接删除、不再询问（交互终端也一样）；不加时在交互终端里询问（默认保留），非交互环境（管道、CI）保留目录。`package.json` 仍依赖这个本地包（没加 `--remove-pkg`，或还有其他实例在用）时，目录一律保留并给出提示，以免留下指向已删目录的依赖。网关在运行时经网关执行（停启实例、失败回滚）。系统服务用 `zhin service uninstall` 卸载。
 
 ### enable / disable：启用或停用插件实例 {#enable-disable}
 
@@ -409,9 +417,29 @@ zhin enable <instanceKey 或包名>
 zhin update [包名 | 包名@精确版本 ...] [--dry-run]
 ```
 
-不带包名时更新全部依赖（`pnpm update`；pnpm 工作区里是 `pnpm update -r`，工作区成员一起更新）。网关在运行时经网关执行同一事务（停实例 → 更新 → 启实例，失败回滚），否则直接执行。
+不带包名时更新全部依赖（`pnpm update`；pnpm 工作区里是 `pnpm update -r`，工作区成员一起更新）。不带版本的包名必须是根项目或工作区成员已声明的依赖，否则报错「不是本项目的依赖」（安装请用 `zhin install <包名>`）并以退出码 1 结束，不停止实例、不改任何文件；`包名@精确版本` 对未声明的包仍按安装处理。网关在运行时经网关执行同一事务（停实例 → 更新 → 启实例，失败回滚），否则直接执行。
 
-`--dry-run` 只列出会升级的包：按根项目和每个工作区成员分组，写出「当前 → 目标」版本和 `package.json` 里的范围，最新版本超出范围时一并说明（不会升级）。`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides` 里按包名写的项按 override 的版本显示；`link:` 等无法预览的 override 和带条件的 override（`a>b`、`name@<2`）在输出里单独说明。目标版本按范围从 registry 查询；不写任何文件，也不停止或重启实例。pnpm 的 `minimumReleaseAge` 可能让刚发布不满一天的版本暂缓。
+`--dry-run` 只列出会升级的包：按根项目和每个工作区成员分组，每组里 Zhin 包（`zhin.js`、`@zhin.js/*`）排在最前面，`@types/node` 等放在「其他依赖」；写出「当前 → 目标」版本和 `package.json` 里的范围，最新版本超出范围时一并说明（不会升级）。目标版本按范围从 registry 查询；不写任何文件，也不停止或重启实例。pnpm 的 `minimumReleaseAge` 可能让刚发布不满一天的版本暂缓。
+
+`dependencies` / `devDependencies` 里写成精确版本（如 `1.8.0`、`=1.8.0`、`v1.8.0`）的 Zhin 包不在 `zhin update` 的范围内；registry 的 `latest` 标签（与 `zhin migrate` 写入的版本相同）比锁定版本新时，预览末尾单独列出「已锁定、有新版本的 Zhin 包」：实际安装的版本 → 最新（未安装时显示「未安装」，安装版本与锁定版本不同时注明锁定值）。根项目的锁定用 `zhin migrate --include-pinned` 升级（精确版本保持精确，可先加 `--dry-run`）；工作区成员的锁定标出成员路径，普通 `zhin migrate` 就会让它随根升级（根项目也锁定了同一个包时除外，那时要加 `--include-pinned`）。由 overrides 决定的包、`optionalDependencies` 里的包（`zhin migrate` 不升级它们）以及 `npm:`、`workspace:` 等写法不列出。registry 查询失败或离线时省略这一段，不报错。
+
+#### 标准升级路径 {#update-path}
+
+```bash
+zhin update --dry-run   # 1. 看会升级什么、overrides 会怎么改
+zhin update             # 2. 执行（网关在运行时：停实例 → 更新 → 启实例，失败回滚）
+zhin doctor             # 3. 确认「Zhin 包单实例」等检查通过
+```
+
+**pnpm overrides 的处理**：项目常在 `package.json#pnpm.overrides`（或 `pnpm-workspace.yaml` 的 `overrides`）里锁住 Zhin 包的版本，保证每个 Zhin 包只装一份。更新涉及 Zhin 包时（不带包名，或指定了 `zhin.js` / `@zhin.js/*`），`zhin update` 会把这些锁同步到升级后的版本：
+
+- 包管理器运行前先去掉能同步的 Zhin 条目，让更新真正移动这些包；运行后按安装结果重新写回——取已安装 `zhin.js` 精确依赖的版本（同一次发布对齐的一组），没有时取项目里装着的那份；保留原来的写法（`1.2.3`、`^1.2.3`、`~1.2.3`）和条目顺序，再执行一次 `pnpm install` 让 lockfile 跟上。
+- 支持按包名写的键（`"@zhin.js/core": "1.12.0"`）和单级 `>` 选择器（`"zhin.js>@zhin.js/core": "1.12.0"`）。
+- 非 Zhin 包的条目、`link:` / `file:` / `workspace:` / `$引用` 等本地接线不动。
+- 无法自动同步的写法（键上带版本选择器如 `@zhin.js/core@<2`、父包带版本选择器、多级 `>`、复杂范围如 `>=1 <2`、嵌套对象）保持原样，并打印「请手动修改 package.json:行号 …」，指出要改的文件、行和键。
+- overrides 的改动和其他文件一样在事务快照里：任一步失败都会连同 `package.json`、lockfile 一起回滚。`--dry-run` 也会单独列出「pnpm overrides」一组，显示每条锁会从哪个版本改到哪个版本、哪些需要手改。
+
+只更新其他依赖（如 `zhin update @types/node`）时不动 Zhin 包的锁。
 
 ### search / info：发现插件
 
@@ -420,7 +448,7 @@ zhin search [keyword] [-c utility|service|game|adapter|admin|ai] [-l 20] [--offi
 zhin info <package>
 ```
 
-搜索插件市场，或查看单个插件的详情。详情含作者（`author`，缺省时取 `maintainers`）；插件已安装到当前项目时，还列出它的命令、Agent 工具和配置项（从约定目录与 `schema.json` 静态读取，不运行插件代码）。
+搜索插件市场，或查看单个插件的详情。`zhin search` 只列出 Zhin 生态的包（官方 `@zhin.js/*`、`zhin.js-*` 命名，或带 `zhin.js` / `zhin` / `zhinjs` / `zhin-plugin` / `zhin-package` 关键词、带 `package.json#zhin` 的包），通用的 `plugin` 关键词不算。`zhin info` 先查本项目的 workspace 包与已安装的包（本地读取，不查询 npm），都没有时再查 npm registry。详情含作者（`author`，缺省时取 `maintainers`）；本地包还列出它的命令、Agent 工具和配置项（从约定目录与 `schema.json` 静态读取，不运行插件代码）。
 
 ### use-cases：按用途找到配置入口 {#use-cases}
 
@@ -496,20 +524,22 @@ zhin packages update [source] [--local]
 
 `--local`（`-l`）安装到项目的 `.zhin/packages/`，而不是全局。
 
-`zhin packages list` 分组列出项目 `package.json` 里的依赖（在子目录里运行时向上找到项目根目录）：适配器、插件、Zhin 框架与功能包（`zhin.js`、`package.json#zhin.type` 为 `feature` 的包）、其他依赖、已声明但未安装，最后是技能包；`--json` 输出 `{ packages, skillPacks }`。类别按已安装包的 `package.json#zhin` 判断，与 Console 插件页相同。
+`zhin packages list` 分组列出项目 `package.json` 里的依赖（在子目录里运行时向上找到项目根目录）：适配器、插件、Zhin 框架与功能包（`zhin.js`、`@zhin.js/core`，以及 `package.json#zhin.type` 为 `feature` 的包；前两者虽然声明为 `plugin`，但运行时把它们当作平台本身，不算项目的插件）、其他依赖、已声明但未安装，最后是技能包；`--json` 输出 `{ packages, skillPacks }`。类别按已安装包的 `package.json#zhin` 判断，与 Console 插件页相同。
 
 npm 插件请用 `zhin install` / `zhin search` / `zhin info`（[ADR 0062](../adr/0062-one-path-per-task.md) 第 11 项）。`zhin packages install <npm 包>`、`zhin packages search`、`zhin packages info` 仍然可用、行为不变，但会提示已弃用，将在后续版本删除。
 
 **查看插件是否真正生效**：安装完成不等于已经加载、平台已上线或功能已验证。用下面的命令查看状态并执行验证：
 
 ```bash
-zhin packages status <instanceKey>
+zhin packages status <instanceKey>                       # 经本项目网关读取运行中的实例
 zhin packages status <instanceKey> --live http://127.0.0.1:8068
-zhin packages verification-plan <instanceKey> --live http://127.0.0.1:8068
-zhin packages apply <instanceKey> --live http://127.0.0.1:8068 --project-revision <revision>
-zhin packages verify <instanceKey> <check-id> --live http://127.0.0.1:8068 \
+zhin packages verification-plan <instanceKey>            # --json 输出原始结构
+zhin packages apply <instanceKey> --project-revision <revision>
+zhin packages verify <instanceKey> <check-id> \
   --generation <generation> --project-revision <revision> --check-revision <checkRevision>
 ```
+
+省略 `--live` 时，这四个命令经本项目网关的本地套接字（`.zhin/gateway.sock`）转给它监管的实例，由实例按当前 generation 回答，不需要 Console token；`--live <host-url>` 改为连接指定的 Host。网关未运行或实例没有应答时，`status` / `verification-plan` 只检查本地文件并说明原因，`apply` / `verify` 直接拒绝。
 
 `status` 返回的状态：
 
@@ -519,6 +549,7 @@ zhin packages verify <instanceKey> <check-id> --live http://127.0.0.1:8068 \
 | `declared` | 实例已声明 |
 | `missing-config` | 必填配置或环境变量缺失，或配置值不符合 schema |
 | `pending-restart` | 当前运行的版本还没有应用 |
+| `unknown` | 没有拿到运行中实例的状态（网关未运行、实例没有应答或尚未上报 generation），无法判断是否已生效；`statusReason` 说明原因 |
 | `enabled` | 已生效，配置与包版本一致 |
 | `degraded` | 声明与实际安装不一致，或依赖检查失败 |
 
@@ -527,7 +558,7 @@ zhin packages verify <instanceKey> <check-id> --live http://127.0.0.1:8068 \
 ::: details 实时请求、验证流程与并发规则
 - **Token**：实时请求从 `ZHIN_CONSOLE_TOKEN` 读取 Console token，也可以用 `--token-env <变量名>` 指定。`verification-plan`、`apply`、`verify` 需要完整权限。不要把 token 写在 URL 或命令参数里。
 - **HTTPS**：携带 token 的远程请求必须使用 HTTPS；HTTP 只允许 `localhost`、`127.0.0.0/8` 和 `::1`。
-- **离线模式**：离线 `status` 只提供文件与包解析证据；离线验证计划没有当前版本或可执行的检查，也不会启动 Runtime。
+- **离线模式**：离线 `status` 只提供文件与包解析证据，已声明且启用的插件报 `unknown`（不是 `pending-restart`）；离线验证计划没有当前版本或可执行的检查，也不会启动 Runtime。
 - **验证步骤**：先看 `verification-plan` 的作用范围与副作用，再把返回的 `generation`、`projectRevision`、`checkRevision` 传给 `verify`。配置、版本或检查定义变化后，旧计划会被拒绝。未提供检查的插件返回 `not-configured`；本地检查通过不代表平台投递已验证。`apply` 只是申请应用，之后用实时 `status` 确认是否真正生效。
 - **Schema**：已加载的配置 schema 只适用于同一包版本，更新后改读磁盘上的 `schema.json`。如果新版本只在 TypeScript 中声明配置、没有可读的 schema，`validation.schemaAvailable` 为 `false`，此时只检查环境变量引用，完整校验要由真正的 Runtime 预检完成。
 - **生产依赖**：自动启用的插件必须安装为生产依赖；`--save-dev` 必须同时指定 `--no-enable`，这个组合会在安装前检查。
@@ -566,7 +597,12 @@ zhin watch [-i 3] [--once] [--json] [--no-clear] [--host <url>]
 zhin schedule list [--json] [--host <url>]
 zhin schedule add "0 0 9 * * *" --prompt "早上好，汇报今日日程" [--kind solar|lunar|workday|freeDay]
 zhin schedule add --every 30m --prompt "检查一下 RSS"
-zhin schedule add --at 2026-08-01T09:00:00Z --prompt "一次性提醒"
+zhin schedule add --at <iso8601> --prompt "一次性提醒"   # 未来 365 天以内，如明天 09:00 的 ISO8601 时间
+zhin schedule add "0 0 8 * * *" --prompt "整理今日早报" --agent news
+zhin schedule set-agent <id> <agent>     # 修改任务由哪个 Agent 执行
+zhin schedule set-agent <id> --clear     # 恢复默认 Agent（zhin）
+zhin schedule update <id> --cron "0 0 8 * * *"   # 改时间，其余设置不变
+zhin schedule update <id> [--kind <kind>] [--at <iso8601> | --every <interval>] [--label <label>] [--enable | --disable]
 zhin schedule remove <id>
 zhin schedule pause <id>
 zhin schedule resume <id>
@@ -579,9 +615,18 @@ zhin schedule resume <id>
 | `--kind` | `solar`（默认，公历）/ `lunar`（农历）/ `workday`（工作日）/ `freeDay`（休息日） |
 | `--notify-channel` | `im` / `silent`（默认；给了 `--target` 时为 `im`）/ `log` |
 | `--target` | `im` 投递目标 `<adapter>:<endpoint>:<kind>:<id>`（`kind` 为 `private` / `group` / `channel`），如 `sandbox:sandbox-bot:private:u1`；省略时沿用 `assistant.defaults.notify` 或 profile 的 `defaults.notify`。没有可用目标或目标账号不存在时，实例拒绝添加并说明原因。显式给出的目标还要求调用者在该账号上有 `endpoint.operate`（与 `zhin send` / `/message/send` 相同；Console 的 `cron:add` 同样），否则返回 403 `schedule_target_forbidden` |
-| cron 表达式、`--at`、`--every` | 三选一：六段 cron（秒 分 时 日 月 周）、单次 ISO8601 时间、或间隔（如 `30m`、`1h`、`1d`） |
+| `--agent` | 到点由哪个 Agent 执行，填 `ai.agents` 中的名称（如 `ai.agents.news`）；省略时用默认 Agent `zhin`，与以前相同。名称不存在时实例拒绝添加（400 `schedule_agent_not_found`），并列出可用的 Agent |
+| cron 表达式、`--at`、`--every` | 三选一：六段 cron（秒 分 时 日 月 周）、单次 ISO8601 时间、或间隔（如 `30m`、`1h`、`1d`）。`--at` 须是未来 365 天以内的时间（与 Agent schedule 工具的上限相同），更远的时间 CLI 在本地报错、不发请求；直接调用 `POST /api/assistant/jobs` / `jobs/update` 时实例返回 400 `invalid_argument`。`--every` 的间隔为 1 秒到 365 天（与 `--at` 上限相同），更长的间隔同样在本地报错「执行间隔（--every）最多 365 天」，直接调用接口时实例返回 400 `invalid_argument`（`执行间隔（schedule.everyMs）最多 365 天`） |
 
-`zhin schedule list` 显示每个任务实际解析出的投递目标（账号名 + 会话）和已启用任务的下次运行时间；目标账号已不存在或缺少目标时标为「⚠ 无效」，算不出下次运行时间的已启用任务标为「⚠ 无（不会触发）」，它也会出现在 Console「需要你处理」里。多行内容逐行缩进，超过 2 行时截断；`--json` 输出完整的任务数据。
+已有任务改用别的 Agent 用 `zhin schedule set-agent <id> <agent>`，`--clear` 恢复默认 Agent；不必停服改数据库。名称同样按 `ai.agents` 校验，心跳任务始终由默认 Agent 执行、不能修改；Profile 例程会被拒绝（每次启动按 Profile 重新声明，请改 `assistant.profile.yml` 中该 routine 的 `agent` 字段）；任务有投递目标时需要该账号上的 `endpoint.operate`，否则 403。`zhin schedule list` 对 Agent 已从 `ai.agents` 删除的任务标出「⚠ Agent 不存在」。修改在下次运行时生效。两条命令都需要 `ops.schedule.write`（经 `POST /api/assistant/jobs`、`POST /api/assistant/jobs/set-agent`；Console 对应 `cron:add` 的 `agent` 字段与 `cron:set-agent`）。
+
+修改已有任务的时间、标签或启用状态用 `zhin schedule update <id>`，不要删除后重建（重建会丢掉任务的 Agent、投递目标、创建者和执行计划）。`--cron`（或位置参数）给新的 cron，省略 `--kind` 时沿用任务原来的计划类型；只给 `--kind` 时沿用原来的 cron；`--at` / `--every` 改为单次或固定间隔（三类只能选一种）；`--label` 改标签，`--label ""` 清除；`--enable` / `--disable` 启用或停用。Agent、提示词、投递目标与创建者保持不变，修改后按新计划重新计算下次运行时间。至少要给一项修改，否则不发请求并以非零状态退出。经 `POST /api/assistant/jobs/update`，需要 `ops.schedule.write`；任务修改后仍会运行且有 IM 投递目标时，与 `resume` / `set-agent` 一样要求该账号上的 `endpoint.operate`：改时间、改标签或启用都需要，只有 `--disable` 不需要，被拒绝时 CLI 的提示也会这样说明。Profile 例程会被拒绝（400 `schedule_update_profile`，请改 `assistant.profile.yml`）。聊天里对应的工具是 `schedule_update`。
+
+`--kind` 可选 `solar`、`lunar`、`workday`、`freeDay`、`holiday`，不区分大小写。实例按与 `schedule_update` 相同的规则构造并校验计划：`workday`、`freeDay`、`holiday` 只取 cron 的时分秒（日、月、周写成 `*`，`--cron "0 0 9 * * 1-5"` 会存成 `0 0 9 * * *`）；cron 本身写错（字段数不对、取值越界，例如 `0 0 9 32 * *`）时返回 400 `schedule_invalid`，任务不变，CLI 说明原因并以非零状态退出。cron 语法正确但按该计划类型算不出运行时间（例如 `0 0 9 30 2 *`）时不算错误：`update` 照常保存并在响应里带 `warning`，`add` 照常保存。**从 `workday` 改回 `solar` 时请同时给出完整的 cron**，例如 `zhin schedule update <id> --kind solar --cron "0 0 9 * * 1-5"`：只给 `--kind solar` 会沿用 `0 0 9 * * *`、变成每天执行，原来的周一至周五不会恢复。保存后任务仍启用却算不出下次运行时间时，实例在响应里带 `warning`，CLI 会打印出来。`zhin schedule add` 的 `--kind` 同样不区分大小写、支持 `holiday`，并按同一规则校验。
+
+`zhin schedule resume`（`POST /api/assistant/jobs/resume`，Console 的 `cron:resume`）恢复后任务会再次向投递目标发送，因此与 `add` / `set-agent` 一样，任务有 IM 投递目标时要求该账号上的 `endpoint.operate`，否则 403 `schedule_target_forbidden`（Console RPC 在 `data.code` / `data.status` 中给出）；`pause` / `remove` 只停止投递，仍只需要 `ops.schedule.write`。被拒绝时 CLI 以非零状态退出并说明原因，例如「无法恢复任务 `<id>`：你没有权限向它的投递目标发消息（需要 `<adapter>` / `<endpoint>` 上的 endpoint.operate）」，并提示请管理员授权，或删除后以自己有权限的目标重新创建。`add` / `set-agent` 遇到 `schedule_agent_not_found` 时列出实例返回的可用 Agent（`data.available`），并提示用 `--agent` 或 `zhin schedule set-agent <id> <名称>` 改选；没有可用 Agent 时提示先在 `ai.agents` 中添加。
+
+`zhin schedule list` 显示每个任务用的 Agent（未指定时为「zhin（默认）」）、实际解析出的投递目标（账号名 + 会话）和已启用任务的下次运行时间；目标账号已不存在或缺少目标时标为「⚠ 无效」，算不出下次运行时间的已启用任务标为「⚠ 无（不会触发）」，它也会出现在 Console「需要你处理」里。多行内容逐行缩进，超过 2 行时截断；`--json` 输出完整的任务数据。
 
 ### agent：Agent 诊断
 
@@ -630,7 +675,7 @@ zhin trace <engagementId>         # 指定协作，可以只写 id 前缀
 | 选项 | 作用 |
 | --- | --- |
 | `-l, --list` | 每个回合一行：时间、结束状态、回合 id、会话、工具次数、token 数。会话显示为与 `zhin usage report` 相同的可读名称加短键（如 `sandbox · 私聊 Developer（personal-session:ab12cd34）`），没有记录来源时显示短键；`--json` 保留完整的 `session_key`，并加上 `session_display_name` |
-| `--sessions` | 每个会话一行：回合数、最近一次时间与状态、累计 token |
+| `--sessions` | 每个会话一行：会话名（与 `zhin usage report` 同格式：`平台 · 私聊/群 名称`，加短键，如 `sandbox · 私聊 Developer（personal-session:ab12cd34）`）、回合数、最近一次时间与状态、累计 token；一个会话跨多段聊天时，下面缩进列出每段聊天（最多 10 段；只有 IM 会话、定时任务与内部来源按聊天 / 任务 / 来源分段，同一会话里的 A2A、MCP、HTTP 回合各算一段）。名称里的控制字符、换行与双向控制符会转义成 `\uXXXX` 后再打印。没有记录来源的旧 trace 只显示完整会话键；`--json` 输出会话摘要的 `origin`、`platform`、`scope_kind`、`scene_label`、`display_name`、`conversations` 字段（见下文） |
 | `--engagements` | 改为读取多 Agent 协作记录（数据库 `engagement_events` 表，需要 SQLite、MySQL 或 PostgreSQL）：配合 `--list` 列出最近的协作，否则显示最近一次或指定协作的参与者、消息跳数、黑板与预算。见[多 Agent 协作与场所](../ai/multi-agent-harness.md) |
 | `-s, --session <key>` | 只看这个会话（sessionKey），会自动按列表输出 |
 | `--since <time>` / `--until <time>` | 时间范围（`--until` 不含）：`30m`、`2h`、`7d`（多久以前）、ISO 日期/时间或毫秒时间戳 |
@@ -643,6 +688,8 @@ zhin trace <engagementId>         # 指定协作，可以只写 id 前缀
 一条 trace 包含：发起人与角色、会话、每次模型调用的 token、每次工具调用（参数摘要、耗时、结果大小、错误或拒绝策略）、预算延长与自动续跑、嵌套的子 agent 回合、上下文分段开销，以及结束原因。输出开头会单独标出**首个失败步骤**。
 
 **触发消息。** 从 #1250 起，trace 还记录触发这一回合的消息：正文摘录（空白合并、凭据脱敏后截断到 120 个字符）、发送者 id 与发送者名、会话（适配器、Endpoint、会话类型与 id）、消息 id，以及收到时间、等待与排队时长、合流消息数。也就是说 trace 文件里会出现用户发言的片段和身份标识：能读 `data/agent-traces` 目录的人、能运行 `zhin trace` 的人，以及 Console 里有 `agent.view` 权限的账号或 API 令牌（`/api/agent/traces`、`/api/agent/trace-archive/*`）都能看到。不希望留存时缩短 `ZHIN_TRACE_RETENTION_DAYS`。
+
+**入站媒体。** 回合带媒体时，trace 的 `media` 记录每一项的结局与原因码；识图预处理描述的项写明用的哪个服务 / 模型、是否缓存命中，并保留描述原文（凭据脱敏、去掉终端控制字符，最多 4000 字符，更长时标「已截断，共 N 字符」）。识图请求本身计入「模型调用」，在明细里标「（识图）」。供应商没回报用量的调用（识图失败、被取消，或成功但没给用量）只有估算值：明细和时间线里它的输入 / 输出写 `?`（与 `[ai.usage]` 一致），合计后面注明「（含估算）」。
 
 子 agent（`ask` / `delegate` 的协作 Agent）的模型调用记在其嵌套回合里，父回合的「模型调用 / tokens」汇总写成「合计（自身 N，子 agent M）」，trace 字段 `subagent_usage` 单列子 agent 部分；`ai.usage` 日志与用量统计各算一次，不重复计。时间线、`requests` 与 `model_calls` 对同一次请求记录同一个 provider（实际解析出的服务 ID），显示时换成服务名（`服务名 · 模型`），读不到服务配置时只显示模型名。
 
@@ -659,7 +706,15 @@ export const meta = definePage({ title: 'Agent Trace', icon: 'Activity', order: 
 export default TraceArchivePage;
 ```
 
-页面背后是只读接口 `GET /api/agent/trace-archive/sessions`、`/turns?sessionKey=&since=&until=&limit=`、`/turn?turnId=`，需要 `agent.view` 权限，没有该权限的账号或 API 令牌会得到 403。
+页面背后是只读接口 `GET /api/agent/trace-archive/sessions`、`/turns?sessionKey=&since=&until=&limit=`、`/turn?turnId=`，需要 `agent.view` 权限，没有该权限的账号或 API 令牌会得到 403。会话列表里定时任务会话按任务的 `label` 命名——这是有意的：`agent.view` 本来就能看到该任务回合的完整内容（提示词、回复、工具调用），任务名并不额外泄露信息，因此不另要求 `ops:schedule:read`。
+
+会话摘要（`/sessions` 每一项，也是 `zhin trace --sessions --json` 的输出）除 `session_key`、`turns`、`first_started_at`、`last_started_at`、`last_status`、`total_tokens` 外，从 #1250 起还带（都可能缺省，旧 trace 没有记录来源时不出现）：
+
+- `origin`：最近一个记录了来源的回合的来源，形状与回合的 `origin` 相同（`kind` 为 `im` 时有 `platform`、`endpoint`、`scope`、`sceneId`、`conversation` 等，其中可能含原始用户 id；与 `/turns` 返回的信息相同，权限同为 `agent.view`）。
+- `platform`、`scope_kind`、`scene_label`、`display_name`：可读名的几部分。`platform` 是 IM 平台；`scope_kind` 是 `private` / `group` / `channel`，非 IM 来源时是 `schedule` / `http` / `a2a` / `mcp` / `internal`；`scene_label` 是群名 / 频道名、私聊对方的显示名，都没有时是原始会话 id；定时任务会话在实例还认得该任务时是任务的 `label`，否则是任务 id；`display_name` 是拼好的中文名，格式与用量统计 `bySession[].displayName`（Console 用量页正在用的格式）相同：`sandbox · 私聊 Developer`、`sandbox · 群 开发群`、`定时任务 每日早报`、`HTTP`。Console 应按界面语言用 `scope_kind` + `scene_label` 自己拼名；账号名按 `origin.platform` / `origin.endpoint` 匹配。
+- `conversations`：只在一个会话的回合来自多段聊天时出现，每段 `{ origin, turns, last_started_at }` 加上同样的 `platform` / `scope_kind` / `scene_label` / `display_name`，最近的在前，最多 10 段；超过时 `conversations_total` 给出总段数。
+
+群名从这一版起才写进 trace（`origin.conversation.name`，最长 128 个码点），更早的 trace 里群聊只能显示群号。平台给的名字（群名、发起人显示名）在记录与生成可读名时都会清理：去掉首尾空白，控制字符（含 ESC 序列、换行）、U+2028 / U+2029 与双向控制符（U+202A–202E、U+2066–2069）转义为 `\uXXXX`，再按码点截断到 128（不会拆开代理对）；会话摘要里旧 trace 的 `origin.conversation.name` 也按同样规则清理。
 
 **评测联动。** `pnpm eval:agent` 里失败的用例会把它的回合 trace 写进 `ZHIN_EVAL_TRACE_DIR`（默认系统临时目录下的 `zhin-eval-traces`），报告里每个回合一行 `↪ zhin trace <turnId> --dir …`，复制运行即可查看。
 

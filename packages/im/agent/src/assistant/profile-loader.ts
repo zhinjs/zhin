@@ -9,6 +9,7 @@ import type { ScheduleJobStore } from './job-store.js';
 import type { JobNotify, ScheduleJob } from './types.js';
 import { parseJobNotify, resolveEffectiveNotify } from './notification-router.js';
 import { buildJobScheduleFromCronInput } from '../schedule-cron.js';
+import { scheduleEveryMsError } from './schedule-limits.js';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 const logger = getLogger('assistant-profile');
@@ -156,12 +157,14 @@ export function buildScheduleJobFromRoutine(
     throw new Error(`profile routine "${jobId}": ${built.error}`);
   }
   const now = Date.now();
+  const agent = typeof routine.agent === 'string' ? routine.agent.trim() : '';
   return {
     id: jobId,
     label: routine.label?.trim() || defaultLabel,
     enabled: routine.enabled !== false,
     schedule: built,
-    action: { kind: 'agent', prompt: routine.prompt.trim() },
+    // #1250 b52: the routine's Agent; absent = the default. An unknown name fails each run visibly.
+    action: { kind: 'agent', prompt: routine.prompt.trim(), ...(agent ? { agent } : {}) },
     notify: resolveProfileJobNotify(routine.notify, profileDefaults),
     createdAt: now,
     updatedAt: now,
@@ -212,6 +215,24 @@ export async function syncProfileHeartbeatToStore(
   }
 
   const job = buildHeartbeatJobFromRoutine(routine, profile.defaults?.notify);
+  // #1250 b113: an interval past 365 days (or not a number) is not saved (`validateAssistantProfile`
+  // reports it). A heartbeat synced from an earlier, valid profile is switched off like `enabled: false`,
+  // with the reason, so it does not keep running at the old interval.
+  const invalid = job.schedule.kind === 'every' ? scheduleEveryMsError(job.schedule.everyMs) : undefined;
+  if (invalid) {
+    const notice = '配置超限，已停用 heartbeat';
+    logger.warn(formatCompact({ op: 'profile_heartbeat_invalid', job: PROFILE_HEARTBEAT_JOB_ID, notice, error: invalid }));
+    const existing = await store.getJob(PROFILE_HEARTBEAT_JOB_ID);
+    if (existing?.source === 'profile' && existing.enabled) {
+      await store.upsertJob({
+        ...existing,
+        enabled: false,
+        updatedAt: Date.now(),
+        state: { ...existing.state, nextRunAtMs: undefined, lastStatus: 'error', lastError: `Profile heartbeat ${notice}：${invalid}` },
+      });
+    }
+    return false;
+  }
   await upsertProfileJob(store, job);
   return true;
 }
@@ -222,10 +243,15 @@ const PROFILE_CRON_LABELS: Record<string, string> = {
   weatherReport: '天气早报',
 };
 
-/** 将 Profile routines 中的 cron 调度 Job 同步进 JobStore（含 weatherReport 等扩展 routine） */
+/**
+ * 将 Profile routines 中的 cron 调度 Job 同步进 JobStore（含 weatherReport 等扩展 routine）。
+ * `options.agents`: the configured Agents (`zhin` and `ai.agents`); a routine naming another one is
+ * still synced (its runs fail visibly until fixed) and logged as a warning (#1250 b55).
+ */
 export async function syncProfileRoutinesToStore(
   store: ScheduleJobStore,
   profile: AssistantProfile | null,
+  options: Readonly<{ agents?: readonly string[] }> = {},
 ): Promise<number> {
   if (!profile?.routines) return 0;
   const profileDefaults = profile.defaults?.notify;
@@ -235,7 +261,33 @@ export async function syncProfileRoutinesToStore(
     if (routine.enabled === false || !routine.cron?.trim() || !routine.prompt?.trim()) continue;
     const jobId = profileCronJobId(key);
     const defaultLabel = PROFILE_CRON_LABELS[key] ?? key;
-    await upsertProfileJob(store, buildScheduleJobFromRoutine(jobId, defaultLabel, routine, profileDefaults));
+    const agent = typeof routine.agent === 'string' ? routine.agent.trim() : '';
+    if (agent && options.agents && !options.agents.includes(agent)) {
+      logger.warn(formatCompact({
+        op: 'profile_routine_agent_missing', routine: key, job: jobId, agent, available: options.agents.join(','),
+      }));
+    }
+    let job: ScheduleJob;
+    try {
+      job = buildScheduleJobFromRoutine(jobId, defaultLabel, routine, profileDefaults);
+    } catch (error) {
+      // #1250 b99: one invalid routine (e.g. an unknown time zone) is skipped with a warning; the others
+      // sync. A job synced from an earlier, valid version is disabled with the reason, so it does not keep
+      // running the old settings unnoticed.
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.warn(formatCompact({ op: 'profile_routine_invalid', routine: key, job: jobId, error: reason }));
+      const stale = await store.getJob(jobId);
+      if (stale) {
+        await store.upsertJob({
+          ...stale,
+          enabled: false,
+          updatedAt: Date.now(),
+          state: { ...stale.state, nextRunAtMs: undefined, lastStatus: 'error', lastError: `Profile routine 配置无效：${reason}` },
+        });
+      }
+      continue;
+    }
+    await upsertProfileJob(store, job);
     synced++;
   }
   return synced;
@@ -283,6 +335,11 @@ export function validateAssistantProfile(profile: AssistantProfile): string[] {
   }
   if (profile.routines?.heartbeat?.everyMs != null && profile.routines.heartbeat.everyMs <= 0) {
     errors.push('routines.heartbeat.everyMs must be positive');
+  } else if (profile.routines?.heartbeat?.everyMs != null) {
+    // #1250 b113: the same 365-day bound as every other `every` job; such a heartbeat is not synced
+    // (a stored one is switched off). The error names the actual cause (too long, or not a number).
+    const everyMsError = scheduleEveryMsError(profile.routines.heartbeat.everyMs);
+    if (everyMsError) errors.push(everyMsError);
   }
   for (const key of Object.keys(profile.routines ?? {})) {
     if (key === 'heartbeat') continue;
@@ -291,6 +348,9 @@ export function validateAssistantProfile(profile: AssistantProfile): string[] {
     if (!routine.cron?.trim()) continue;
     if (!routine.prompt?.trim()) {
       errors.push(`routines.${key}.prompt is required when cron is set`);
+    }
+    if (routine.agent !== undefined && typeof routine.agent !== 'string') {
+      errors.push(`routines.${key}.agent must be an Agent name`);
     }
   }
   return errors;

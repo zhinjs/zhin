@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { findMissingEndpointFields, loadPluginSchemaJson } from '../src/utils/adapter-endpoints-check.js';
 
+// Built at run time so the source has no literal import of the removed subpath (check:agent-tool-authoring-boundaries).
+const REMOVED_TOOLS_SUBPATH = ['@zhin.js', 'agent', 'tools'].join('/');
+
 vi.mock('child_process', async importOriginal => ({
   ...await importOriginal<typeof import('child_process')>(),
   exec: (_command: string, callback: (error: null, result: { stdout: string; stderr: string }) => void) => callback(null, { stdout: '9.0.0', stderr: '' }),
@@ -552,6 +555,29 @@ describe('doctor: runtime health (#1250 doctor-blind-to-runtime-health)', () => 
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   });
 
+  it('lists a connected MCP server that no Agent binds (#1250 第 41 批 mcp-connected-but-unbound)', async () => {
+    runningGateway.current = gatewayInfo(true);
+    runtime.current = {
+      endpoints: { available: true, items: [] },
+      mcp: { available: true, items: [{ name: 'github', status: 'connected', toolCount: 49, boundAgents: [] }] },
+      attention: {
+        available: true,
+        items: [{
+          kind: 'mcp.unbound', severity: 'warning', source: 'mcp',
+          title: 'MCP 服务 github 已连接但没有 Agent 能用',
+          detail: 'ai.mcpServers 只负责连接，没有任何 Agent 绑定它，所以它的工具不会出现在任何回合里。在 ai.agents.<name>.mcpServers 里绑定，例如 ai.agents.zhin.mcpServers: [github]（zhin 处理 IM 消息）。',
+        }],
+        unavailable: [],
+      },
+    };
+    const { output, directory } = await runDoctor(() => {});
+    try {
+      expect(output).toContain('需要你处理：MCP 服务 github 已连接但没有 Agent 能用: ai.mcpServers 只负责连接');
+      expect(output).toContain('在 ai.agents.<name>.mcpServers 里绑定');
+      expect(output).not.toContain('所有检查通过');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it('warns when the attention list cannot be read', async () => {
     runningGateway.current = gatewayInfo(true);
     const { output, directory } = await runDoctor(() => {});
@@ -646,5 +672,146 @@ describe('doctor: TypeScript version (#1250 doctor-typescript-global)', () => {
     expect(await diagnoseTypeScript(project(), { devDependencies: { typescript: '^6.0.0' } }, async () => 'Version 5.9.3'))
       .toMatchObject({ status: 'warn', fix: 'pnpm install' });
     expect(await diagnoseTypeScript(project(), {}, async () => undefined)).toMatchObject({ status: 'warn', message: '未安装' });
+  });
+});
+
+describe('doctor: retired @zhin.js packages (#1250 retired-package-not-flagged)', () => {
+  it('warns about a retired dependency of the root and of a workspace member, with the replacement', async () => {
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+        name: 'doctor-run', private: true, dependencies: { 'zhin.js': '^1.0.0', '@zhin.js/config-yaml': '^1.1.0' },
+      }));
+      fs.writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), "packages:\n  - 'plugins/*'\n");
+      fs.mkdirSync(path.join(dir, 'plugins', 'foo'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'plugins', 'foo', 'package.json'), JSON.stringify({ name: 'foo', dependencies: { '@zhin.js/interaction': '^1.0.0' } }));
+    });
+    try {
+      expect(output).toContain('已停更的 Zhin 包: package.json 的 dependencies 依赖 @zhin.js/config-yaml（^1.1.0）：已停更并入 @zhin.js/runtime：改用 @zhin.js/runtime 的 YamlConfigDocument');
+      expect(output).toContain('plugins/foo/package.json 的 dependencies 依赖 @zhin.js/interaction（^1.0.0）：已并入 @zhin.js/im-contract');
+      expect(output).toContain('从 package.json 删除 @zhin.js/config-yaml');
+      expect(output).toContain('从 plugins/foo/package.json 删除 @zhin.js/interaction');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('warns about an import of the deleted subpath @zhin.js/agent/tools, whose package is still current', async () => {
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+        name: 'doctor-run', private: true, dependencies: { 'zhin.js': '^1.0.0', '@zhin.js/agent': '^1.0.0' },
+      }));
+      fs.mkdirSync(path.join(dir, 'tools', 'echo'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'tools', 'echo', 'index.ts'), `import { defineAgentTool } from '${REMOVED_TOOLS_SUBPATH}';\nexport default defineAgentTool({} as never);\n`);
+    });
+    try {
+      expect(output).toContain("已停更的 Zhin 包: 要改写的 import：tools/echo/index.ts:1 '@zhin.js/agent/tools' → '@zhin.js/tool'：子路径 @zhin.js/agent/tools 已删除");
+      expect(output).toContain('按上面的提示改写 import');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('reports ok when no retired package is declared', async () => {
+    const { output, directory } = await runDoctor(() => {});
+    try {
+      expect(output).toContain('已停更的 Zhin 包: 没有依赖已并入或停更的 @zhin.js 包');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+});
+
+describe('doctor outside a project (#1250 doctor-non-project-advice)', () => {
+  async function doctorIn(directory: string, flags: string[] = []): Promise<{ output: string; exited: boolean }> {
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(directory);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    let exited = false;
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => { exited = true; throw new Error('doctor exited'); });
+    try {
+      const { doctorCommand } = await import('../src/commands/doctor.js');
+      await doctorCommand.parseAsync(['node', 'zhin', ...flags]).catch(() => {});
+      return { output: log.mock.calls.map(args => args.join(' ')).join('\n'), exited };
+    } finally {
+      cwd.mockRestore();
+      log.mockRestore();
+      exit.mockRestore();
+    }
+  }
+
+  it.each([[[]], [['--fix']]])('reports "not a Zhin project" with the scaffold command, exits 1 and writes nothing (flags %j)', async flags => {
+    const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-not-project-')));
+    try {
+      const { output, exited } = await doctorIn(directory, flags);
+      expect(output).toContain('不是 Zhin 项目');
+      expect(output).toContain('npm create zhin-app');
+      expect(output).not.toContain('pnpm init');
+      expect(exited).toBe(true);
+      expect(fs.readdirSync(directory)).toEqual([]);
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('names the project root when run from a sub-directory', async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-sub-')));
+    try {
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'bot', private: true, dependencies: { 'zhin.js': '^1.0.0' } }));
+      const member = path.join(root, 'plugins', 'x');
+      fs.mkdirSync(member, { recursive: true });
+      const { output, exited } = await doctorIn(member);
+      expect(output).toContain(`项目根在 ${root}`);
+      expect(exited).toBe(true);
+      expect(fs.readdirSync(member)).toEqual([]);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('--upgrade-l4 outside a project still runs the Node.js and pnpm checks before stopping', async () => {
+    const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-l4-not-project-')));
+    try {
+      const { output, exited } = await doctorIn(directory, ['--upgrade-l4']);
+      expect(output).toContain('Node.js 版本');
+      expect(output).toContain('pnpm');
+      expect(output).toContain('不是 Zhin 项目');
+      expect(output).not.toContain('L4 升级诊断');
+      expect(exited).toBe(true);
+      expect(fs.readdirSync(directory)).toEqual([]);
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('from a sub-directory suggests the quoted root with the same flags', async () => {
+    const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-quoted-')));
+    const root = path.join(parent, 'my bot');
+    try {
+      fs.mkdirSync(path.join(root, 'plugins', 'x'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'bot', private: true, dependencies: { 'zhin.js': '^1.0.0' } }));
+      const { output } = await doctorIn(path.join(root, 'plugins', 'x'), ['--fix']);
+      const quoted = process.platform === 'win32' ? `"${root}"` : `'${root}'`;
+      expect(output).toContain(`cd ${quoted} && zhin doctor --fix`);
+    } finally { fs.rmSync(parent, { recursive: true, force: true }); }
+  });
+
+  it('reports two config files at the root instead of throwing', async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-two-configs-')));
+    try {
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'bot', private: true, dependencies: { 'zhin.js': '^1.0.0' } }));
+      fs.writeFileSync(path.join(root, 'zhin.config.yml'), 'plugins: {}\n');
+      fs.writeFileSync(path.join(root, 'config.json'), '{}');
+      const { output, exited } = await doctorIn(root);
+      expect(output).toContain('同时有多个配置文件');
+      expect(output).not.toContain('Multiple Root config files');
+      expect(exited).toBe(true);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('a config file without package.json is reported as missing package.json', async () => {
+    const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-config-only-')));
+    try {
+      fs.writeFileSync(path.join(directory, 'zhin.config.yml'), 'plugins: {}\n');
+      const { output, exited } = await doctorIn(directory);
+      expect(output).toContain('缺少 package.json');
+      expect(exited).toBe(true);
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('gateway storage diagnosis does not create .zhin/ in a project without one', async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-storage-')));
+    try {
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'bot', private: true, dependencies: { 'zhin.js': '^1.0.0' } }));
+      const { diagnoseGatewayStorage } = await import('../src/utils/gateway-storage-check.js');
+      await diagnoseGatewayStorage(root);
+      expect(fs.existsSync(path.join(root, '.zhin'))).toBe(false);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 });

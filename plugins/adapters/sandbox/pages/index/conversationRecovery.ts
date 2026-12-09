@@ -1,12 +1,55 @@
-import type { MessageSegment } from '@zhin.js/client';
+import type { MessageSegment, ConsoleLocale } from '@zhin.js/client';
 import { captureSandboxRequestContext, type SandboxRequestContext } from './sandboxTransport.js';
+
+/** `SANDBOX_SIMULATED_PREFIX` of `src/protocol.ts` (a Node module the page cannot import); a test keeps them equal. */
+export const SANDBOX_PAGE_SIMULATED_PREFIX = '~sim:';
+
+/**
+ * Who the Host says may answer a recovered prompt, seen from this page's connection (#1250 b114):
+ * anyone; this person's own chat identity (`self`); a simulated sender (`~sim:<id>`, any page may
+ * speak as it); or someone else (`other`: shown read-only, the Host never sends that id).
+ */
+export type PendingInteractionAnswerer =
+  | Readonly<{ kind: 'anyone' }>
+  | Readonly<{ kind: 'self' }>
+  | Readonly<{ kind: 'simulated'; senderId: string }>
+  | Readonly<{ kind: 'other' }>;
 
 export interface PendingInteraction {
   readonly id: string;
   readonly generation: number;
-  readonly subjectId: string;
   readonly expiresAt: number;
   readonly segments: MessageSegment[];
+  /** Absent on an older Host (owner-only read): the click then uses the page's current speaker. */
+  readonly answerAs?: PendingInteractionAnswerer;
+}
+
+/** The Host's answerer field, or undefined when it is missing or malformed (never a guessed sender). */
+export function readPendingAnswerer(value: unknown): PendingInteractionAnswerer | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const item = value as Record<string, unknown>;
+  if (item.kind === 'anyone' || item.kind === 'self' || item.kind === 'other') return { kind: item.kind };
+  return item.kind === 'simulated' && typeof item.senderId === 'string' && item.senderId.startsWith(SANDBOX_PAGE_SIMULATED_PREFIX)
+    && item.senderId.length > SANDBOX_PAGE_SIMULATED_PREFIX.length
+    ? { kind: 'simulated', senderId: item.senderId.slice(0, 256) } : undefined;
+}
+
+/**
+ * The speaker fields a click on a recovered prompt carries. A prompt asked of a simulated speaker
+ * (`~sim:<id>`) is answered as that speaker — the Host keeps a `~sim:` id as is — whatever the page's
+ * sender box says now; one asked of this person's own chat identity is answered with
+ * 「以我的聊天身份发言」. `anyone` uses the current speaker; `other` is never clicked (read-only card).
+ * The Host still decides whether this socket's speaker may answer; nothing here grants it.
+ */
+export function recoveredAnswerSpeaker(answerAs: PendingInteractionAnswerer | undefined):
+  Readonly<{ senderId: string; asMe: false }> | Readonly<{ asMe: true }> | undefined {
+  if (answerAs?.kind === 'simulated') return { senderId: answerAs.senderId, asMe: false };
+  return answerAs?.kind === 'self' ? { asMe: true } : undefined;
+}
+
+/** Whether this page may click a recovered prompt at all (`other`: someone else answers it). */
+export function recoveredPromptAnswerable(answerAs: PendingInteractionAnswerer | undefined): boolean {
+  return answerAs?.kind !== 'other';
 }
 
 export interface RecoveredDelivery {
@@ -45,8 +88,13 @@ async function readRecovery<T>(path: string, connectionId: string, sessionKey: s
   return body.data;
 }
 
-export function readPendingInteractions(connectionId: string, sessionKey: string, signal?: AbortSignal, context?: SandboxRequestContext) {
-  return readRecovery<{ generation: number; pending: readonly PendingInteraction[] }>('/api/interactions/pending', connectionId, sessionKey, signal, undefined, context);
+export async function readPendingInteractions(connectionId: string, sessionKey: string, signal?: AbortSignal, context?: SandboxRequestContext) {
+  const data = await readRecovery<{ generation: number; pending: readonly PendingInteraction[] }>('/api/interactions/pending', connectionId, sessionKey, signal, undefined, context);
+  if (!data || !Array.isArray(data.pending)) return data;
+  return { ...data, pending: data.pending.map(({ answerAs, ...interaction }) => {
+    const answerer = readPendingAnswerer(answerAs);
+    return answerer ? { ...interaction, answerAs: answerer } : interaction;
+  }) };
 }
 
 export function readConversationResults(connectionId: string, sessionKey: string, signal?: AbortSignal, cursor?: string, context?: SandboxRequestContext) {
@@ -84,7 +132,7 @@ export interface ConversationOutcome {
  * Why one sent message got (or did not get) a reply: `null` on a Host without the route,
  * `undefined` while the message is still being processed (not settled yet).
  */
-export async function readMessageOutcome(connectionId: string, sessionKey: string, messageId: string, locale: 'zh-CN' | 'en',
+export async function readMessageOutcome(connectionId: string, sessionKey: string, messageId: string, locale: ConsoleLocale,
   signal?: AbortSignal, context: SandboxRequestContext = captureSandboxRequestContext()): Promise<ConversationOutcome | null | undefined> {
   const url = new URL('/api/conversations/outcomes', `${context.apiBase || window.location.origin}/`);
   url.searchParams.set('connectionId', connectionId);
@@ -102,8 +150,24 @@ export async function readMessageOutcome(connectionId: string, sessionKey: strin
  * The notice for a message nobody answered: only outcomes with no chat reply by design
  * (`reply: 'no'`), with the code and reason so the run log and the trace can be matched.
  */
-export function quietOutcomeNotice(outcome: ConversationOutcome | null | undefined, locale: 'zh-CN' | 'en' = 'zh-CN'): string | null {
+export function quietOutcomeNotice(outcome: ConversationOutcome | null | undefined, locale: ConsoleLocale = 'zh-CN'): string | null {
   if (!outcome || outcome.reply !== 'no') return null;
   const code = `${outcome.outcome}${outcome.reason ? ` · ${outcome.reason}` : ''}`;
   return locale === 'en' ? `${outcome.text} (${code})` : `${outcome.text}（${code}）`;
+}
+
+const FAILED_OUTCOMES: ReadonlySet<string> = new Set(['internal_error', 'delivery_failed', 'unrecorded', 'model_error', 'model_timeout']);
+
+/**
+ * #1250 `sandbox-submitted-without-feedback`: what to show next to a clicked card once the click's
+ * outcome settled. A failure is an error; an outcome without a reply is a quiet notice; a reply
+ * needs no notice. `undefined` (not settled yet) is decided by the caller after its last attempt.
+ */
+export function actionOutcomeFeedback(outcome: ConversationOutcome | null | undefined, locale: ConsoleLocale = 'zh-CN'):
+  { readonly tone: 'error' | 'quiet'; readonly text: string } | null {
+  if (!outcome) return null;
+  const code = `${outcome.outcome}${outcome.reason ? ` · ${outcome.reason}` : ''}`;
+  const text = locale === 'en' ? `${outcome.text} (${code})` : `${outcome.text}（${code}）`;
+  if (FAILED_OUTCOMES.has(outcome.outcome)) return { tone: 'error', text };
+  return outcome.reply === 'no' ? { tone: 'quiet', text } : null;
 }

@@ -143,7 +143,7 @@ napcat:
 
 SDK listener 用 `events.run(async () => { ... })` 跟踪完整异步回调，包括解码、平台事件和规范化消息，不能只跟踪最后一次 emit。`close` 不打断已接纳回调；`stop` 的取消信号必须传到实际 IO。不要从自己的入站回调等待自己的关闭，否则会自等；生命周期由所属 Adapter 操作。
 
-保留 SDK 公开事件实际给出的 payload 对象，另行产生 canonical message；原生事件不自动等于网络原始 packet，SDK 没有公开的 wire bytes 不能伪称已暴露。游标或 ACK 只有在 `events.emitAccepted` 确认实际派发后才推进。
+保留 SDK 公开事件实际给出的 payload 对象，另行产生 canonical message；原生事件不自动等于网络原始 packet，SDK 没有公开的 wire bytes 不能伪称已暴露。游标或 ACK 只有在 Runtime 接下这条事件后才推进，但不要等它派发完：消息的派发可能是一整轮 Agent 回合，而回合可能正在等这个平台的下一条入站（确认卡按钮、对 ask_user 的回答）。轮询、SDK ACK、Webhook 响应这类「拿下一条入站」的调用方用 `events.admit(...)`（同 `run` 的接收凭据，但只等回调本身），回调里用 `events.handoff(name, payload)` / `events.handoffMessage(input)`：Runtime 接下（入站已记录）即 resolve，没接下则 reject（此时不得推进游标），之后的派发结果在返回的 `dispatched` 上。`events.run` 与 `events.emitAccepted` 仍会等到派发结束，不要在拿下一条入站之前 await 它们。
 
 对于 `NapCatWsEndpoint`，specification 将钩子绑定到私有 `#start/#openEndpoint/#close/#stop`；实际 SDK API 保持原样。重连和心跳由同一 Client 的 `createEndpointLifecycle` 管理，不建立第二份运行账号状态。
 
@@ -168,7 +168,40 @@ interface EndpointContentPort {
 - 结果必须是 `resolved | not_found | unsupported | forbidden | expired | failed` 之一。平台不支持时返回 `unsupported`，不要返回空内容或猜测的内容。
 - `resolve()` 必须响应 `signal`，并遵守深度、条数和字符预算；整个异步调用期间，Core 持有当前版本的快照租约。
 - 消息和转发中的作者只写成中性的 `actor` 数据，**不能**映射成模型的 role。
-- 媒体可以返回稳定 URL、经过校验的 base64 / 路径，或明确失败；不要把带 token 的下载 URL 暴露给 Agent。
+- 媒体可以返回稳定 URL、经过校验的 base64 / 路径，或明确失败；不要把带 token 的下载 URL 暴露给 Agent。返回的路径同样受下面「入站媒体目录」约束。
+
+## 入站媒体目录
+
+入站消息是远端输入，里面的本机路径可能来自平台字段、被解析的文本或转发节点。Agent 只读一种本机路径：产出这条消息的 Endpoint 声明过的入站媒体目录里、解析符号链接后的真实路径仍在目录内的文件，并且还要通过文件策略的敏感检查（`.zhin/`、`.env*`、密钥、数据库等）。其他路径一律不读，模型只看到「这条消息里有个文件无法读取」的占位（`inbound_path_not_owned` / `inbound_path_sensitive`），整轮照常进行。
+
+适配器把自己下载的文件写进一个专用目录，在 specification 里声明它，并显式产出 `media: { kind: 'path' }`：
+
+```ts
+createEndpointSpecification(this, {
+  // ...
+  inboundMedia: { roots: () => [this.#state.mediaDirectory('inbound')] },
+});
+```
+
+- `roots()` 在每个回合构建时读取，可以跟随配置（例如附件下载目录、关闭附件时返回空数组）。
+- 只声明 Endpoint 自己写入的目录，不要声明项目根目录、`data/` 或家目录。
+- 平台字段里的 `data.file` 不再被猜成本机路径（以 `/`、`./`、`~/` 开头的值是平台不透明引用 `kind: 'file'`）；确实是本地文件时显式写 `data.path` 或 `media.kind: 'path'`。
+
+### 协议端地址
+
+入站媒体地址和语音地址只连默认端口（https 443，平台语音链接允许 http 时为 80），其他端口一律拒绝，防止借实例扫描端口。协议端（Satori、OneBot、NapCat、Milky 等）给出的资源地址常常带它自己的端口（例如 `http://1.2.3.4:5140/v1/proxy/...`）。适配器在 specification 里声明自己配置的协议端地址，这一个地址（scheme、主机、端口完全相同）就可以保留端口：
+
+```ts
+createEndpointSpecification(this, {
+  // ...
+  inboundMedia: { origins: () => [options.config.baseUrl] },
+});
+```
+
+- 可以写 `http(s)://` 或 `ws(s)://`（按 `http(s)://` 同一主机、同一端口处理），路径会被忽略。
+- 只声明 Endpoint 配置里的协议端地址，不要声明从消息里拿到的地址；反向连接（协议端连进来）没有配置地址，就不声明。
+- `origins()` 只放开端口这一条，而且只对直接指向该地址的媒体 URL 生效：从别处重定向进来、或从它重定向到别的端口，都按默认端口处理。
+- 私网、回环地址仍然被拒：协议端和实例在同一台机器或同一内网时，它给出的地址照旧不可用，这与端口无关。识图下载只走 https；平台语音链接允许 http。
 
 ## 深入
 

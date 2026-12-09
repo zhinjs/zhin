@@ -1,5 +1,5 @@
 import type { AmbientEngagementConfig } from '@zhin.js/ai';
-import type { SnapshotLease, SnapshotReader } from '@zhin.js/plugin-runtime';
+import type { Locale, SnapshotLease, SnapshotReader } from '@zhin.js/plugin-runtime';
 import type {
   AIService,
   AiControlPlane,
@@ -13,7 +13,7 @@ import type { ApprovalJudgmentPort } from '../../session/index.js';
 import type { AgentTraceRecorder } from '../agent-trace-runtime.js';
 import type { SemanticMemoryRuntime } from '../native-semantic-memory-tools.js';
 import type { ZhinAgent } from '../../zhin-agent/index.js';
-import type { AmbientDecision } from './ambient-engagement.js';
+import type { AmbientDecision, EngagementCompareReport, EngagementJudgeCall } from './ambient-engagement.js';
 import type { AnnouncementDispatcher } from './announcement-dispatch.js';
 import type { MemberLifecycle } from './member-lifecycle.js';
 
@@ -47,6 +47,18 @@ export interface ImApprovalCommandInput {
   readonly sceneId: string;
   readonly senderId: string;
   readonly commandText: string | undefined;
+  /**
+   * Whether the sender is a global chat owner (ADR 0056 §2): any global owner may settle a self-change
+   * card in a private chat, not only the owner the card was delivered to.
+   */
+  readonly senderIsGlobalOwner?: boolean;
+  /** The sender's display language for the reply (#1250); absent: the default language. */
+  readonly locale?: Locale;
+  /**
+   * zhinjs/zhin#1250: called when the reply refuses a sender who may settle no card here (`reason`:
+   * closed code). The ingress then answers only in a private chat; the returned text is unchanged.
+   */
+  readonly onUnauthorized?: (reason: string) => void;
 }
 
 export interface ImApprovalChannelPort {
@@ -73,8 +85,13 @@ export interface AgentAssistantStatusPort {
   bindGroupRules(read: () => ReturnType<ZhinAgent['getGroupRules']>): void;
   bindUsageTraces(read: () => string | undefined): void;
   recordAmbient(group: string, decision: AmbientDecision): void;
+  /** @deprecated ADR 0066 D3: use `recordAmbientCompare` (kept for the deprecation window). */
   recordAmbientShadow(decisionEngage: boolean | undefined, judgeEngage: boolean | undefined): void;
+  /** One judgment compared with `purposes.ambient.compare` (ADR 0066 D3), both sides after the threshold. */
+  recordAmbientCompare?(report: EngagementCompareReport): void;
   recordDecision(observation: DecisionObservation): void;
+  /** One ambient judge model call (language or decision), for the Console daily totals (#1250). */
+  recordAmbientJudgeCall?(call: EngagementJudgeCall): void;
 }
 
 export function observeAgentTurnTrace(

@@ -1,5 +1,6 @@
 import type { Locale } from '@zhin.js/plugin-runtime';
 import { interactionMessages as t } from './interaction-messages.js';
+import { isApprovalApproveWord, isApprovalDenyWord, isCancelWord, isConfirmWord, normalizeReplyWord } from './confirm-words.js';
 import type {
   UserInteractionContent,
   UserInteractionOption,
@@ -19,6 +20,13 @@ export interface UserInteractionView extends UserInteractionContent {
   readonly actions?: readonly UserInteractionAction[];
   /** Copied from the request; rendered as keyboard `data.purpose` so surfaces can label approvals. */
   readonly purpose?: UserInteractionPurpose;
+  /**
+   * #1250 b113: the numbered option list (`1. label …`) is already part of `description` (options with
+   * descriptions), so the card answers by number and shows no buttons. Set by `projectUserInteraction`;
+   * the description text is not searched for it, since a model-written description or an approval
+   * question can contain a numbered list that only looks like the options.
+   */
+  readonly optionsInDescription?: boolean;
 }
 
 export interface UserInteractionProgress extends UserInteractionContent {
@@ -78,9 +86,7 @@ export function renderUserInteraction(
     view.tip?.trim() ? quoteTip(view.tip.trim()) : undefined,
   ].filter((part): part is string => !!part).join('\n\n');
   const actions = view.actions ?? [];
-  const hasInlineOptionList = actions.length > 0
-    && actions.every((action, index) => view.description?.includes(`${index + 1}. ${action.label}`));
-  if (actions.length === 0 || hasInlineOptionList) {
+  if (actions.length === 0 || view.optionsInDescription === true) {
     return [{ type: 'markdown', data: { content: markdown } }];
   }
   const buttons = actions.map((action, index) => ({
@@ -120,10 +126,11 @@ export function projectUserInteraction(
     ? request.options.some((option) => !!option.description)
     : false;
   const actions = actionsFor(request, locale);
+  const listInDescription = !!optionList && (!actions || optionsHaveDescriptions);
   const stepDescription = [
     progress ? `**${progress.index}/${progress.total} · ${request.title}**` : undefined,
     request.description,
-    optionList && (!actions || optionsHaveDescriptions) ? optionList : undefined,
+    listInDescription ? optionList : undefined,
   ].filter((part): part is string => !!part).join('\n\n');
   return Object.freeze({
     title: progress?.title ?? request.title,
@@ -133,6 +140,7 @@ export function projectUserInteraction(
     tip: [request.tip, instruction, progress?.tip].filter(Boolean).join('\n'),
     ...(actions ? { actions: Object.freeze(actions) } : {}),
     ...(request.purpose ? { purpose: request.purpose } : {}),
+    ...(actions && listInDescription ? { optionsInDescription: true } : {}),
   });
 }
 
@@ -168,14 +176,16 @@ export function parseUserInteractionAnswer(
       const normalized = raw.toLowerCase();
       if (action && normalized === 'yes') return valid(true);
       if (action && normalized === 'no') return valid(false);
-      const confirmLabel = request.confirmLabel?.trim().toLocaleLowerCase();
-      const cancelLabel = request.cancelLabel?.trim().toLocaleLowerCase();
-      if (CONFIRM_VALUES[locale].has(normalized) || (confirmLabel && normalized === confirmLabel)) return valid(true);
-      if (CANCEL_VALUES[locale].has(normalized) || (cancelLabel && normalized === cancelLabel)) return valid(false);
+      // #1250 第 74 批：确认 / 取消词中英文都认，不分提问语言；`1` / `2` 是本题两个选项的序号。
+      const word = normalizeReplyWord(raw);
+      const confirmLabel = request.confirmLabel ? normalizeReplyWord(request.confirmLabel) : '';
+      const cancelLabel = request.cancelLabel ? normalizeReplyWord(request.cancelLabel) : '';
+      if (word === '1' || isConfirmWord(raw, YES_NO) || (confirmLabel && word === confirmLabel)) return valid(true);
+      if (word === '2' || isCancelWord(raw, YES_NO) || (cancelLabel && word === cancelLabel)) return valid(false);
       return invalid(t(locale, 'confirmOrCancel'));
     }
     case 'select': {
-      const option = resolveOption(request.options, raw);
+      const option = resolveOption(request.options, raw, request.purpose === 'approval');
       return option ? valid(option.value) : invalid(t(locale, 'select'));
     }
     case 'multiselect': {
@@ -199,7 +209,7 @@ export function parseUserInteractionAnswer(
         return values.every(Number.isFinite) ? valid(Object.freeze(values)) : invalid(t(locale, 'invalidNumbers'));
       }
       if (request.valueType === 'boolean') {
-        const values = tokens.map(value => parseBoolean(value, locale));
+        const values = tokens.map(value => parseBoolean(value));
         return values.every((value) => value !== undefined)
           ? valid(Object.freeze(values as boolean[]))
           : invalid(t(locale, 'invalidBooleans'));
@@ -216,7 +226,9 @@ function actionsFor(request: UserInteractionRequest, locale: Locale): UserIntera
       { label: request.cancelLabel ?? t(locale, 'cancel'), value: 'no', style: 'danger' },
     ];
   }
-  if (request.type === 'select' && request.options.length <= 10) {
+  // Every option becomes a button; the endpoint's capability profile decides how many it shows
+  // natively (`segments.interactiveLimits.maxButtons`) and text-only endpoints number them (#1250).
+  if (request.type === 'select') {
     return request.options.map((option, index) => ({ label: option.label, value: String(index + 1), style: 'secondary' }));
   }
   return undefined;
@@ -225,6 +237,7 @@ function actionsFor(request: UserInteractionRequest, locale: Locale): UserIntera
 function instructionFor(request: UserInteractionRequest, locale: Locale): string | undefined {
   switch (request.type) {
     case 'confirm': return t(locale, 'confirmation');
+    case 'number': return t(locale, 'numberInstruction');
     case 'select': return t(locale, 'selection');
     case 'multiselect': return t(locale, 'multiple', { separator: request.separator ?? ',' });
     case 'list': return t(locale, 'list', { separator: request.separator ?? ',' });
@@ -240,13 +253,32 @@ function renderOptions(options: readonly UserInteractionOption[]): string {
   }).join('\n');
 }
 
-function resolveOption<V>(options: readonly UserInteractionOption<V>[], raw: string): UserInteractionOption<V> | undefined {
+function resolveOption<V>(
+  options: readonly UserInteractionOption<V>[],
+  raw: string,
+  approval = false,
+): UserInteractionOption<V> | undefined {
   const index = Number(raw);
   if (Number.isInteger(index) && index >= 1 && index <= options.length) return options[index - 1];
-  const normalized = raw.trim().toLocaleLowerCase();
-  const matches = (candidate: string) => candidate.trim().toLocaleLowerCase() === normalized;
+  const normalized = normalizeReplyWord(raw);
+  const matches = (candidate: string) => normalizeReplyWord(candidate) === normalized;
   return options.find((option) => matches(option.label))
-    ?? options.find((option) => option.aliases?.some(matches));
+    ?? options.find((option) => option.aliases?.some(matches))
+    ?? (approval ? approvalWordOption(options, raw) : undefined);
+}
+
+/**
+ * #1250 第 74 批（审查 M1/M2）：只在审批（`purpose: 'approval'`）里，一个以明确批准词为名称 / 别名的
+ * 选项接受所有明确批准词（`确认` / `同意` / `批准` / `confirm` / `approve` / `yes`），以明确拒绝词为
+ * 名称 / 别名的选项接受所有明确拒绝词（`拒绝` / `否` / `no` / `deny` / `reject`），中英文都算；
+ * `好` / `是` / `ok` / `y` / `确定` 这类随口应答不算批准。只有恰好一个选项属于该类时才匹配。
+ * 普通 select / multiselect 只按名称、别名与序号匹配，不做同类词扩展。
+ */
+function approvalWordOption<V>(options: readonly UserInteractionOption<V>[], raw: string): UserInteractionOption<V> | undefined {
+  const test = isApprovalApproveWord(raw) ? isApprovalApproveWord : isApprovalDenyWord(raw) ? isApprovalDenyWord : undefined;
+  if (!test) return undefined;
+  const candidates = options.filter((option) => test(option.label) || option.aliases?.some(test));
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 function uniqueOptions<V>(options: readonly (UserInteractionOption<V> | undefined)[]): UserInteractionOption<V>[] {
@@ -255,12 +287,10 @@ function uniqueOptions<V>(options: readonly (UserInteractionOption<V> | undefine
   return result;
 }
 
-function parseBoolean(raw: string, locale: Locale): boolean | undefined {
-  const normalized = raw.toLowerCase();
-  if (normalized === 'true') return true;
-  if (normalized === 'false') return false;
-  if (CONFIRM_VALUES[locale].has(normalized)) return true;
-  if (CANCEL_VALUES[locale].has(normalized)) return false;
+function parseBoolean(raw: string): boolean | undefined {
+  const word = normalizeReplyWord(raw);
+  if (word === '1' || isConfirmWord(raw, YES_NO)) return true;
+  if (word === '2' || isCancelWord(raw, YES_NO)) return false;
   return undefined;
 }
 
@@ -288,8 +318,8 @@ function validBounds(minimum?: number, maximum?: number): boolean {
     && (minimum === undefined || maximum === undefined || minimum <= maximum);
 }
 
-const CONFIRM_VALUES = { 'zh-CN': new Set(['1', '是', '确认', '同意']), en: new Set(['1', 'y', 'yes', 'true', 'confirm', 'agree']) };
-const CANCEL_VALUES = { 'zh-CN': new Set(['2', '否', '取消', '拒绝']), en: new Set(['2', 'n', 'no', 'false', 'cancel', 'reject']) };
+/** confirm 提问与布尔列表都是是非问答：`是` / `否` / `no` 等是非答语也算（见 `confirm-words.ts`）。 */
+const YES_NO = Object.freeze({ yesNo: true });
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const rows: T[][] = [];

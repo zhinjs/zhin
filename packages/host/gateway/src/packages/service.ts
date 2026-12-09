@@ -34,7 +34,9 @@ import { InstanceStartError, type InstanceFailure, type InstancePluginApplyResul
 import type { InstanceLogLine } from '../supervisor/instance-logs.js';
 import { authorizePackages, gatewayPrincipalAllows, type GatewayPackageAction, type GatewayPrincipal } from './authorization.js';
 import { GatewayError } from './errors.js';
+import { declaredDependencyNames } from './declared.js';
 import { ProjectFileSnapshot } from './snapshot.js';
+import { formatOverrideChanges, isZhinPackageName, pinZhinOverrides, readZhinOverrides, releaseZhinOverrides } from '../plugin-management/zhin-overrides.js';
 
 /** The part of `InstanceSupervisor` a transaction drives. */
 export interface PackageTransactionInstance {
@@ -254,6 +256,14 @@ export class GatewayPackageService {
   /** Declared dependencies with their installed versions. */
   async list(principal: GatewayPrincipal | undefined): Promise<GatewayPackageList> {
     await this.authorize(principal, 'list');
+    return this.inventory();
+  }
+
+  /**
+   * {@link list} without authorization, for gateway services that authorize on their own (the
+   * version check, `status.view`). Never hand its result to a caller that was not authorized.
+   */
+  async inventory(): Promise<GatewayPackageList> {
     const manifest = JSON.parse(await readFile(join(this.#root, 'package.json'), 'utf8')) as Record<string, unknown>;
     const allowlist = await this.allowlist();
     const packages: GatewayInstalledPackage[] = [];
@@ -278,6 +288,8 @@ export class GatewayPackageService {
   /** What a transaction would do, after authorization; changes nothing. */
   async plan(operation: GatewayPackageOperation, packages: readonly unknown[] | 'all', principal: GatewayPrincipal | undefined): Promise<GatewayPackagePlan> {
     const authorized = await this.authorize(principal, operation, packages);
+    // The same refusal the update itself gives, so a confirm-then-run client hears it before confirming.
+    if (operation === 'update' && packages !== 'all') await this.#refuseUndeclaredUpdate(authorized);
     const instanceState = this.#instanceState();
     return Object.freeze({
       operation,
@@ -366,6 +378,15 @@ export class GatewayPackageService {
     }, hot);
   }
 
+  /** Refuses an update of a bare name nobody declares (it would "succeed" without changing anything). */
+  async #refuseUndeclaredUpdate(authorized: readonly GatewayAuthorizedPackage[]): Promise<void> {
+    const declared = await declaredDependencyNames(this.#root);
+    const unknown = authorized.filter(item => item.version === undefined && !declared.has(item.name)).map(item => item.name);
+    if (unknown.length) {
+      throw new GatewayError('invalid_input', `${unknown.join(', ')} 不是本项目的依赖，没有可更新的内容；安装请用 zhin install ${unknown.join(' ')}`);
+    }
+  }
+
   /** The result of an enable / disable that found nothing to change (instance untouched). */
   #unchanged(operation: GatewayTransactionOperation, authorized: readonly GatewayAuthorizedPackage[], plugin: GatewayPluginEnablement, options: GatewayTransactionOptions): GatewayPackageTransactionResult {
     const now = (this.#options.now ?? Date.now)();
@@ -398,18 +419,49 @@ export class GatewayPackageService {
    * so local workspace packages (e.g. `plugins/*`) move with the root (#1250).
    */
   update(packages: readonly unknown[] | 'all', options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
+    // #1250: a bare name nobody declares would "succeed" without changing anything; refused
+    // under the lock and before the instance is stopped. Exact versions of undeclared names still install (below).
+    const precheck = packages === 'all' ? undefined : (authorized: readonly GatewayAuthorizedPackage[]) => this.#refuseUndeclaredUpdate(authorized);
     return this.#transaction('update', packages, options, async (ctx, authorized) => {
       const recursive = await isPnpmWorkspace(this.#root) ? ['-r'] : [];
-      if (packages === 'all') { await ctx.run(['update', ...recursive]); return; }
-      const ranged = authorized.filter(item => item.version === undefined).map(item => item.name);
-      for (const item of authorized) {
-        if (item.version === undefined) continue;
-        const declared = await ctx.workflow.inspect(item.name).then(state => state.declared, () => false);
-        if (declared) await ctx.workflow.update(item.name, item.version);
-        else await ctx.workflow.install(item.spec, undefined, undefined, { enable: false });
+      // #1250 update-overrides-not-synced: pnpm overrides that pin Zhin packages move with them.
+      // Only pnpm reads `pnpm.overrides` / pnpm-workspace.yaml: other managers leave them alone.
+      const overrides = (packages === 'all' || authorized.some(item => isZhinPackageName(item.name)))
+        && await detectPackageManager(this.#root) === 'pnpm'
+        ? readZhinOverrides(this.#root)
+        : undefined;
+      const syncing = overrides?.entries.some(entry => entry.class.kind === 'sync') === true;
+      const release = overrides && syncing ? await releaseZhinOverrides(this.#root, overrides) : undefined;
+      if (packages === 'all') await ctx.run(['update', ...recursive]);
+      else {
+        const ranged = authorized.filter(item => item.version === undefined).map(item => item.name);
+        for (const item of authorized) {
+          if (item.version === undefined) continue;
+          const declared = await ctx.workflow.inspect(item.name).then(state => state.declared, () => false);
+          if (declared) await ctx.workflow.update(item.name, item.version);
+          else await ctx.workflow.install(item.spec, undefined, undefined, { enable: false });
+        }
+        if (ranged.length) await ctx.run(['update', ...recursive, ...ranged]);
       }
-      if (ranged.length) await ctx.run(['update', ...recursive, ...ranged]);
-    });
+      if (!overrides?.entries.length) return;
+      const say = (line: string, stream: 'stdout' | 'stderr' = 'stdout') => this.#relay.output(stream, `${line}\n`);
+      // `name@x.y.z` the user asked for: an override must not pin it back (#1250).
+      const requested = packages === 'all' ? [] : authorized.flatMap(item => item.version !== undefined && isZhinPackageName(item.name) ? [{ name: item.name, version: item.version }] : []);
+      const synced = await pinZhinOverrides(this.#root, overrides, { ...(release ? { release } : {}), requested });
+      for (const line of formatOverrideChanges(synced.changes)) say(`同步 overrides：${line}`);
+      for (const line of synced.manual) say(line, 'stderr');
+      if (!syncing || !synced.written) return;
+      // The update ran without the released overrides: install once with them for the lockfile.
+      // The lockfile changes on purpose, so a CI environment's frozen lockfile must not refuse it.
+      await ctx.run(['install', '--no-frozen-lockfile']);
+      // What the reinstall actually resolved: a request the overrides moved fails (and rolls back).
+      for (const item of requested) {
+        const installed = await this.#installedManifest(item.name);
+        if (installed?.version !== item.version) {
+          throw new GatewayError('conflict', `${item.name} 请求的是 ${item.version}，同步 overrides 并重装后实际安装的是 ${installed?.version ?? '（未安装）'}；已回滚。请检查 package.json 的 pnpm.overrides 与 pnpm-workspace.yaml 的 overrides 中关于 ${item.name} 的条目，或改为升级 zhin.js`);
+        }
+      }
+    }, undefined, precheck);
   }
 
   /** {@link install} / {@link uninstall} / {@link update} as an async iterator of its events. */
@@ -428,6 +480,12 @@ export class GatewayPackageService {
     options: GatewayTransactionOptions,
     execute: TransactionBody,
     hot?: HotPluginApply,
+    /**
+     * Runs under the transaction lock, before the instance is stopped or the package manager runs:
+     * it reads the manifests no other dependency transaction can change meanwhile, and a throw
+     * changes nothing.
+     */
+    precheck?: (authorized: readonly GatewayAuthorizedPackage[]) => Promise<void>,
   ): Promise<GatewayPackageTransactionResult> {
     if (this.#active) throw new GatewayError('conflict', '另一个依赖事务正在进行，请等待它结束');
     const id = randomUUID();
@@ -436,6 +494,7 @@ export class GatewayPackageService {
       const authorized = await this.authorize(options.principal, operation, packages);
       const release = await this.#lock();
       try {
+        await precheck?.(authorized);
         await this.#options.beforeTransaction?.().catch(() => undefined);
         return await this.#run(id, operation, authorized, options, execute, hot);
       } finally {

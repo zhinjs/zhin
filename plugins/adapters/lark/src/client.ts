@@ -25,6 +25,7 @@ import {
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
+import { isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';
 import {
   buildImageUploadForm,
@@ -35,6 +36,7 @@ import {
   formatInboundContent,
   formatOutboundBody,
   generateMessageId,
+  hasLarkPersonalMention,
   isLarkBotMentioned,
   larkInboundConversation,
   resolveChatType,
@@ -49,6 +51,9 @@ import { openLarkReplyStream, supportsLarkReplyStream } from './reply-stream.js'
 
 /** 出站 HTTP 调用统一 30s 超时。 */
 const OUTBOUND_TIMEOUT_MS = 30_000;
+/** Bot-info lookup for mention checks: bounded, and retried at most once a minute after a failure. */
+const BOT_OPEN_ID_TIMEOUT_MS = 5_000;
+const BOT_OPEN_ID_RETRY_MS = 60_000;
 
 export type LarkFetch = (
   url: string,
@@ -73,6 +78,8 @@ export interface LarkEndpointOptions {
   readonly config: ResolvedLarkConfig;
   readonly signal?: AbortSignal;
   readonly fetch?: LarkFetch;
+  /** Downloads outbound media URLs on this host; defaults to core `fetchOutboundMedia` (tests inject one). */
+  readonly fetchMedia?: OutboundMediaFetcher;
 }
 
 export interface LarkClientApi {
@@ -154,6 +161,8 @@ export class LarkClient extends SdkClient {
   #routeReleases: HttpRouteRegistration[] = [];
 
   #open = false;
+  /** True after the first open, so a later close drops webhook messages instead of replaying them. */
+  #inputOpened = false;
   #started = false;
   readonly #lifecycle: EndpointLifecycle;
   readonly #cardSources = new Map<string, { conversation: ConversationRef; time: number }>();
@@ -164,7 +173,9 @@ export class LarkClient extends SdkClient {
   /** chat.get failures: the standing stays unknown for a short while instead of retrying every message. */
   readonly #chatManagerFailures = new TtlLookupCache<string, true>({ ttlMs: LARK_CHAT_MANAGER_FAILURE_TTL_MS });
   #startupGeneration = 0;
-  readonly #pendingInbound: { message: LarkMessage; event: unknown }[] = [];
+  /** Changes on open, close, and disconnect so an in-flight webhook cannot enter a later generation. */
+  #inboundEpoch = 0;
+  readonly #pendingInbound: { message: LarkMessage; event: unknown; platformName?: string }[] = [];
 
   readonly #bindSignal: (signal: AbortSignal) => void;
   protected configName(): string { return this.#options.config.id; }
@@ -187,7 +198,7 @@ export class LarkClient extends SdkClient {
     };
     super({ appId: options.config.appId, appSecret: options.config.appSecret,
       domain: options.config.apiBaseUrl.replace(/\/open-apis$/, ''), loggerLevel: LoggerLevel.error,
-      httpInstance: createLarkSdkHttpInstance(wire), cache: new DefaultCache() });
+      httpInstance: createLarkSdkHttpInstance(wire, [options.config.appSecret, options.config.encryptKey, options.config.verificationToken]), cache: new DefaultCache() });
     this.#bindSignal = signal => { executionSignal = signal; };
     this.#webApiTransport = transport;
     this.#logger = getAdapterLogger('lark', options.config.id);
@@ -210,6 +221,9 @@ export class LarkClient extends SdkClient {
   }
 
   async [Symbol.asyncDispose](): Promise<void> { await this.disconnectTransport(); }
+
+  /** Observed by the webhook so a request that spans open, close, or restart is not admitted late. */
+  inboundEpoch(): number { return this.#inboundEpoch; }
 
   protected async connectTransport(signal?: AbortSignal): Promise<void> {
     if (signal) { this.#bindSignal(signal); signal.throwIfAborted(); }
@@ -263,24 +277,35 @@ export class LarkClient extends SdkClient {
   }
 
   protected openInput(): void {
+    this.#inboundEpoch += 1;
     this.#open = true;
-    for (const pending of this.#pendingInbound.splice(0)) this.admit(pending.message, pending.event);
+    this.#inputOpened = true;
+    for (const pending of this.#pendingInbound.splice(0)) {
+      if (pending.platformName) this.admitPlatform(pending.platformName, pending.event);
+      this.admit(pending.message, pending.event);
+    }
   }
 
   protected closeInput(): void {
     this.#open = false;
+    this.#inboundEpoch += 1;
   }
 
   protected async disconnectTransport(): Promise<void> {
+    const retiring = this.#startupGeneration;
     this.#open = false;
+    this.#inputOpened = false;
     this.#pendingInbound.length = 0;
     this.#cardSources.clear();
+    this.#inboundEpoch += 1;
+    const releases = this.#routeReleases.splice(0);
     this.#started = false;
-    ++this.#startupGeneration;
+    if (this.#startupGeneration === retiring) this.#startupGeneration = retiring + 1;
     await this.#lifecycle.stop();
-    await this.#webApiTransport?.close();
-    for (const release of this.#routeReleases.splice(0)) release();
-    this.#started = false;
+    // A start that already moved the generation owns the transport and any new routes.
+    if (this.#startupGeneration === retiring + 1) await this.#webApiTransport?.close();
+    for (const release of releases) release();
+    if (this.#startupGeneration === retiring + 1) this.#started = false;
     this.#logger.debug(formatCompact({ op: 'disconnect' }));
   }
 
@@ -336,6 +361,7 @@ export class LarkClient extends SdkClient {
    * im/v1 消息 image 段只接受 image_key：canonical MediaRef（base64/本地路径/URL）
    * 先经 /im/v1/images 物化，产物回写为 MediaRef kind=file（平台不透明引用）；
    * 上传失败阻止消息发送并保留拒绝或未知分类。
+   * URL 被本机抓取策略拒绝（内网 / 非 HTTPS / 重定向到内网 / 过大）时该图换成说明文字，消息照常发出（#1250 第 46 批）。
    */
   async #materializeOutboundMedia(payload: unknown, request: EndpointManagementRequest): Promise<unknown> {
     if (!Array.isArray(payload)) return payload;
@@ -346,7 +372,13 @@ export class LarkClient extends SdkClient {
       const data = seg.data ?? {};
       const media = readOutboundImageMedia(data);
       if (!media) return item;
-      const imageKey = await this.uploadImage(media, request);
+      let imageKey: string;
+      try {
+        imageKey = await this.uploadImage(media, request);
+      } catch (error) {
+        if (!isOutboundMediaRefused(error)) throw error;
+        return { type: 'text', data: { text: outboundMediaNotice('image') } };
+      }
       if (!imageKey) throw new EndpointDeliveryError('delivery_unconfirmed', 'Lark image upload returned no image key', 'unknown');
       return {
         type: 'image',
@@ -359,7 +391,10 @@ export class LarkClient extends SdkClient {
   async uploadImage(media: Parameters<typeof resolveMediaBinary>[0], request: EndpointManagementRequest = {}): Promise<string> {
     const operation = createEndpointOperation(request);
     const token = await operation.prepare(() => this.#ensureAccessToken());
-    const binary = await operation.prepare(() => resolveMediaBinary(media, request));
+    const binary = await operation.prepare(() => resolveMediaBinary(media, {
+      ...(request.signal ? { signal: request.signal } : {}),
+      ...(this.#options.fetchMedia ? { fetchMedia: this.#options.fetchMedia } : {}),
+    }));
     const form = buildImageUploadForm(binary);
     const response = await this.#fetch(`${this.#options.config.apiBaseUrl}/im/v1/images`, {
       method: 'POST',
@@ -374,6 +409,28 @@ export class LarkClient extends SdkClient {
     const key = data?.data?.image_key;
     if (typeof key !== 'string' || !key.trim()) throw new LarkRequestError(response.status, code, false);
     return key;
+  }
+
+  /**
+   * Webhook messages that arrive after the route is up and before input opens are kept and
+   * published once on open, together with their platform event. After close, and after stop,
+   * they are dropped. A full startup queue is not acknowledged.
+   */
+  offerInbound(msg: LarkMessage, nativeEvent: unknown = msg, platformName?: string, epoch?: number): 'queued' | 'admitted' | 'dropped' | 'overflow' | 'stale' {
+    if (epoch !== undefined && epoch !== this.#inboundEpoch) return 'stale';
+    if (!this.#started) return 'dropped';
+    if (this.#open) {
+      if (platformName) this.admitPlatform(platformName, nativeEvent);
+      this.admit(msg, nativeEvent);
+      return 'admitted';
+    }
+    if (this.#inputOpened) return 'dropped';
+    if (this.#pendingInbound.length >= 100) {
+      this.#logger.warn('lark_inbound_startup_buffer_full');
+      return 'overflow';
+    }
+    this.#pendingInbound.push({ message: msg, event: nativeEvent, ...(platformName ? { platformName } : {}) });
+    return 'queued';
   }
 
   /** Test / internal: admit a parsed message when open (non-webhook path). */
@@ -393,7 +450,7 @@ export class LarkClient extends SdkClient {
     const role = senderId && chatType === 'group' && msg.chat_id
       ? await this.#resolveChatRole(msg.chat_id, senderId)
       : undefined;
-    const mentioned = isLarkBotMentioned(msg);
+    const mentioned = isLarkBotMentioned(msg, hasLarkPersonalMention(msg) ? await this.#botOpenId() : undefined);
     const replyToId = msg.parent_id || msg.root_id;
     await this.publishEvent('message.receive', {
       event: nativeEvent,
@@ -719,6 +776,36 @@ export class LarkClient extends SdkClient {
     if (platformCode === undefined) throw new LarkRequestError(response.status, undefined, false);
     if (platformCode !== 0) throw new LarkRequestError(response.status, platformCode, true);
     return data!;
+  }
+
+  /**
+   * The bot's own open_id (`/bot/v3/info`), so an @ of someone else in a group is not taken as an @ of the
+   * bot. Looked up once and cached; a failed lookup is logged, retried after {@link BOT_OPEN_ID_RETRY_MS} and
+   * the message falls back to the old rule (any personal @) meanwhile.
+   */
+  #botOpenIdValue: string | undefined;
+  #botOpenIdLookup: Promise<string | undefined> | undefined;
+  #botOpenIdFailedAt = 0;
+  async #botOpenId(): Promise<string | undefined> {
+    if (this.#botOpenIdValue) return this.#botOpenIdValue;
+    if (Date.now() - this.#botOpenIdFailedAt < BOT_OPEN_ID_RETRY_MS) return undefined;
+    this.#botOpenIdLookup ??= this.#request('/bot/v3/info', { method: 'GET', signal: AbortSignal.timeout(BOT_OPEN_ID_TIMEOUT_MS) })
+      .then((data) => {
+        const bot = data.bot as { open_id?: unknown } | undefined;
+        if (typeof bot?.open_id === 'string' && bot.open_id) return (this.#botOpenIdValue = bot.open_id);
+        this.#botOpenIdFailedAt = Date.now();
+        this.#logger.warn(formatCompact({ op: 'lark_bot_open_id_lookup_failed', reason: 'no_open_id' }));
+        return undefined;
+      }, (error: unknown) => {
+        this.#botOpenIdFailedAt = Date.now();
+        // Status, platform code or error name only: a missing bot permission or a timeout is visible.
+        this.#logger.warn(formatCompact({ op: 'lark_bot_open_id_lookup_failed',
+          ...(error instanceof LarkRequestError ? { httpStatus: error.status, platformCode: error.platformCode }
+            : { error: error instanceof Error ? error.name : 'unknown' }) }));
+        return undefined;
+      })
+      .finally(() => { this.#botOpenIdLookup = undefined; });
+    return this.#botOpenIdLookup;
   }
 
   async #ensureAccessToken(): Promise<string> {

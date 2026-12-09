@@ -143,7 +143,7 @@ A platform Endpoint extends a real SDK or substantive protocol Client, `implemen
 
 Wrap the complete asynchronous SDK listener in `events.run(async () => { ... })`, including decoding, native events and normalized messages, rather than tracking only the final emit. `close` drains accepted callbacks; `stop` cancellation must reach actual IO. An inbound callback must not wait for its own account to close; the owning Adapter controls lifecycle.
 
-Preserve the actual public SDK payload and separately produce canonical messages. A native event is not automatically a raw network packet: do not claim exposure of wire bytes that the SDK never provides. Advance a cursor or ACK only after `events.emitAccepted` confirms real dispatch.
+Preserve the actual public SDK payload and separately produce canonical messages. A native event is not automatically a raw network packet: do not claim exposure of wire bytes that the SDK never provides. Advance a cursor or ACK only after the Runtime accepted the event, but do not wait for its dispatch: a message's dispatch may be a whole Agent turn, and that turn may be waiting for this platform's next inbound (a confirm button, an ask_user answer). Callers that fetch the next inbound (a poll loop, an SDK ACK, a webhook response) use `events.admit(...)` (the same receipt as `run`, settled with the callback alone) and, inside it, `events.handoff(name, payload)` / `events.handoffMessage(input)`: it resolves once the Runtime accepted (recorded) the event and rejects when it did not, in which case the cursor must not advance; the later dispatch outcome is on the returned `dispatched`. `events.run` and `events.emitAccepted` still wait for the dispatch, so never await them before taking the next inbound.
 
 `NapCatWsEndpoint` binds specification hooks to private `#start/#openEndpoint/#close/#stop` methods, preserving SDK APIs. The same Client uses `createEndpointLifecycle` for heartbeat and reconnect, without a second live-account state store.
 
@@ -168,7 +168,40 @@ interface EndpointContentPort {
 - The result must be one of `resolved | not_found | unsupported | forbidden | expired | failed`. Without platform support return `unsupported` — never empty or guessed content.
 - `resolve()` must honor `signal` and the depth, entry and character budgets; Core holds the current version's snapshot lease for the whole async call.
 - Authors inside messages and forwards are written as neutral `actor` data and must **never** be mapped to model roles.
-- Media may return a stable URL, validated base64 / path, or an explicit failure; never expose token-bearing download URLs to the Agent.
+- Media may return a stable URL, validated base64 / path, or an explicit failure; never expose token-bearing download URLs to the Agent. A returned path is bound by the inbound media directories below as well.
+
+## Inbound media directories
+
+An inbound message is remote input: a local path in it may come from a platform field, parsed text or a forwarded node. The Agent reads only one kind of local path: a file whose real path (symbolic links resolved) lies inside an inbound media directory declared by the Endpoint that produced the message, and which also passes the file policy's secret checks (`.zhin/`, `.env*`, keys, databases). Every other path is not read; the model sees a placeholder saying the message carries a file that cannot be read (`inbound_path_not_owned` / `inbound_path_sensitive`), and the turn continues.
+
+An adapter writes the files it downloads into a dedicated directory, declares it on the specification and emits `media: { kind: 'path' }` explicitly:
+
+```ts
+createEndpointSpecification(this, {
+  // ...
+  inboundMedia: { roots: () => [this.#state.mediaDirectory('inbound')] },
+});
+```
+
+- `roots()` is read when each turn is built, so it may follow configuration (an attachment download directory, or an empty list while attachments are off).
+- Declare only directories the Endpoint itself writes; never the project root, `data/` or a home directory.
+- A platform `data.file` is no longer guessed to be a local path (values starting with `/`, `./`, `~/` are opaque platform refs, `kind: 'file'`); write `data.path` or `media.kind: 'path'` for a real local file.
+
+### Protocol server origins
+
+Inbound media and voice addresses connect only to the default port (https 443, and 80 when a platform voice link may use http); any other port is refused, so a URL cannot make the instance probe ports. A protocol server (Satori, OneBot, NapCat, Milky, …) often hands out resource addresses on its own port (`http://1.2.3.4:5140/v1/proxy/...`). An adapter declares the protocol server it is configured to talk to on the specification, and that one origin (same scheme, host and port) keeps its port:
+
+```ts
+createEndpointSpecification(this, {
+  // ...
+  inboundMedia: { origins: () => [options.config.baseUrl] },
+});
+```
+
+- `http(s)://` and `ws(s)://` are accepted (a `ws(s)://` address counts as `http(s)://` on the same host and port); the path is ignored.
+- Declare only the protocol server from the Endpoint's configuration, never an address taken from a message; a reverse connection (the protocol server connects in) has no configured address and declares none.
+- `origins()` lifts the port rule only, and only for a media URL that points at that origin directly: a redirect into it from elsewhere, or from it to another port, is held to the default port.
+- Private and loopback hosts are still refused: a protocol server on the same machine or private network as the instance hands out addresses that stay unusable, whatever the port. Image downloads are HTTPS only; platform voice links may use http.
 
 ## Going deeper
 

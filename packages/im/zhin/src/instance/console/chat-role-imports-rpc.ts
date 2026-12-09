@@ -15,8 +15,7 @@ import {
   CHAT_ROLES_RPC,
   type ConsoleChatRoleImportsListResult, type ConsoleChatRoleImportsResolveResult,
 } from '@zhin.js/console-protocol';
-import { ChatRoleStorageUnavailableError, type InstanceChatRoleService } from '../chat-roles.js';
-import { hasGlobalOwner } from '../chat-owner-claim.js';
+import { ChatRoleStorageUnavailableError, hasGlobalOwner, type InstanceChatRoleService } from '../chat-roles.js';
 import type { ChatRoleAudit, ChatRoleImportBook } from '../chat-role-migration.js';
 import { personalPrincipalPending, type PersonalPrincipalImportBook } from '../chat-personal-principals.js';
 import type { ChatPeople } from '../chat-people.js';
@@ -24,6 +23,8 @@ import { FeatureRpcError, type FeatureRpcReply } from './console-feature-rpc.js'
 
 export interface ChatRoleImportsRpcContext {
   readonly imports?: ChatRoleImportBook;
+  /** Aliases of the loaded local simulation adapters: an owner grant nobody speaks as there does not count (#1250). */
+  readonly simulatedAdapters?: () => readonly string[];
   /** ADR 0060 §4.1 (P3): `ai.personalPrincipals` import record; `acknowledge` marks it read as well. */
   readonly personal?: PersonalPrincipalImportBook;
   /** Applies a confirmed personal link. */
@@ -65,7 +66,7 @@ export async function dispatchChatRoleImportsConsoleRpc(message: Record<string, 
         ...(state.importedAcknowledgedAt ? { acknowledgedAt: state.importedAcknowledgedAt } : {}),
         pending: state.pending,
         ...(personalPending.length ? { personalPending: Object.freeze(personalPending) } : {}),
-        hasGlobalOwner: context.roles ? hasGlobalOwner(context.roles) : false,
+        hasGlobalOwner: context.roles ? hasGlobalOwner(context.roles, context.simulatedAdapters?.() ?? []) : false,
       });
     } else {
       const decision = input.decision;

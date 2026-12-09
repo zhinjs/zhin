@@ -20,9 +20,14 @@ export default defineAdapter<TelegramEndpointConfig>({
         segments: {
           outboundMedia: ['url', 'upload'],
           interactive: 'native',
+          // Telegram: an inline keyboard holds at most 100 buttons; core lists the rest as numbered text (#1250).
+          interactiveLimits: { maxButtons: 100 },
           markdown: 'native',
         },
         quote: true,
+        // ADR 0067 D8：文本段只取 text / caption；回复带 replyTo，转发、inline bot 结果、跨会话引用带 forwarded 标记，
+        // 媒体、贴纸、按钮回调都是非文本段。
+        inboundTextAuthoredBySender: true,
         recall: { timeLimitSeconds: 172800 },
       },
       actions: {
@@ -34,6 +39,8 @@ export default defineAdapter<TelegramEndpointConfig>({
       },
       delivery: { send: true, proactive: true, spool: true },
     },
+    // ADR 0064 §5：仅私聊以草稿消息流式回复（端点 supports 只接受私聊）。
+    private: { messaging: { streaming: { mode: 'draft' } } },
     // ADR 0056 §1：群消息经 getChatMember 上报 creator / administrator / member，管理员 can_* 权限进 permissions。
     // 机器人自身：getChatMember(bot) → selfStanding（bot:admin、bot-permission:restrict_members 等）。
     group: { scene: { platformStanding: { standing: true, permissions: true }, selfStanding: { standing: true, permissions: true } } },

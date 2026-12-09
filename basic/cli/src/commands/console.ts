@@ -37,10 +37,12 @@ import {
   LocalGatewayRpcError,
 } from '@zhin.js/gateway/local';
 import { findConfigFile } from '@zhin.js/gateway/project';
-import { openGatewayStore, resolveProjectDatabaseConfig } from '@zhin.js/gateway/database';
+import { gatewayStorePath, openGatewayStore, resolveProjectDatabaseConfig } from '@zhin.js/gateway/database';
 import { localGatewayFetch } from '../utils/host-http.js';
 import { describeGatewayError, probeGateway } from '../utils/gateway.js';
 import { recordOnboardingSteps, setupOnboardingDeps } from './setup-onboarding.js';
+import { NonInteractiveError, stdinIsInteractive } from '../utils/interactive.js';
+import { requireProjectRoot } from '../utils/project-root.js';
 
 export interface ConsoleCliIo {
   log(message: string): void;
@@ -48,6 +50,11 @@ export interface ConsoleCliIo {
   /** Reads all of stdin (for `--password-stdin`). */
   readStdin(): Promise<string>;
   prompt<T extends Record<string, unknown>>(questions: readonly Record<string, unknown>[]): Promise<T>;
+  /**
+   * False when `prompt` cannot be answered (standard input is not a terminal): the commands then
+   * fail with the non-interactive flag to use instead of waiting forever (#1250). Left out: can prompt.
+   */
+  interactive?(): boolean;
   /** True when a Host answers on the configured address. */
   hostRunning(projectRoot: string): Promise<boolean>;
 }
@@ -183,6 +190,7 @@ export async function openConsoleAdmin(projectRoot: string, options: OpenConsole
 /** Errors the commands report as a message (exit 1) instead of a stack. */
 function reportable(error: unknown): string | undefined {
   if (error instanceof IamError) return error.message;
+  if (error instanceof NonInteractiveError) return error.message;
   if (error instanceof LegacyImportError) {
     return error.code === 'store_lost' || error.code === 'store_mismatch' ? error.message : `迁移旧版 Console 账号表失败：${error.message}`;
   }
@@ -200,6 +208,7 @@ export const defaultConsoleCliIo: ConsoleCliIo = {
     return Buffer.concat(chunks).toString('utf8');
   },
   prompt: questions => inquirer.prompt(questions as never) as never,
+  interactive: () => stdinIsInteractive(),
   // Only this project's gateway counts: probing the configured port could find another project's (#1250).
   hostRunning: async projectRoot => Boolean(await localGatewayFetch(projectRoot)),
 };
@@ -231,6 +240,13 @@ export interface ConsoleInitOptions {
 }
 
 type Opener = (projectRoot: string) => Promise<ConsoleAdmin>;
+
+/** Throws {@link NonInteractiveError} when `io` cannot prompt (no terminal on standard input). */
+function ensureInteractive(io: Pick<ConsoleCliIo, 'interactive'>, what: string, hint: string): void {
+  if (io.interactive && !io.interactive()) throw new NonInteractiveError(what, hint);
+}
+
+const NON_INTERACTIVE_INIT_HINT = '非交互初始化请用 zhin console init --owner <name> --password-stdin（密码从标准输入读取）';
 
 function firstLine(text: string): string {
   return text.replace(/\r?\n$/u, '').split(/\r?\n/u)[0] ?? '';
@@ -322,6 +338,7 @@ export async function runConsoleInit(
       }
       databaseInput = { dialect: options.database, connection };
     } else if (interactive) {
+      ensureInteractive(io, 'zhin console init 的交互式向导', NON_INTERACTIVE_INIT_HINT);
       io.log(`当前数据库：${status.database.dialect}（${status.database.source === 'config' ? '配置文件' : '默认'}）`);
       const { change } = await io.prompt<{ change: boolean }>([{
         type: 'confirm', name: 'change', message: '要更换数据库吗？', default: false,
@@ -342,6 +359,7 @@ export async function runConsoleInit(
         io.error('非交互初始化需要 --owner <name> 与 --password-stdin');
         return 1;
       }
+      ensureInteractive(io, password === undefined ? '交互式输入所有者密码' : '交互式输入所有者用户名', NON_INTERACTIVE_INIT_HINT);
       const answers = await io.prompt<{ username?: string; displayName?: string; password?: string; confirm?: string }>([
         ...(username ? [] : [{ type: 'input', name: 'username', message: '所有者用户名' }]),
         ...(displayName || username ? [] : [{ type: 'input', name: 'displayName', message: '显示名（可留空）' }]),
@@ -466,6 +484,7 @@ async function withProject<T>(projectRoot: string, open: Opener, io: ConsoleCliI
 
 async function readPassword(io: ConsoleCliIo, fromStdin: boolean | undefined): Promise<string> {
   if (fromStdin) return firstLine(await io.readStdin());
+  ensureInteractive(io, '交互式输入密码', '改用 --password-stdin 从标准输入读取密码（例如 printf \'%s\\n\' "$PASSWORD" | zhin console user create <name> --password-stdin）');
   const { password, confirm } = await io.prompt<{ password: string; confirm: string }>([
     { type: 'password', name: 'password', message: '密码（至少 10 位）', mask: '*' },
     { type: 'password', name: 'confirm', message: '再次输入密码', mask: '*' },
@@ -531,6 +550,7 @@ async function resetStoreStep(projectRoot: string, options: ConsoleInitOptions, 
   const store = await openGatewayStore(projectRoot);
   try {
     if (!options.yes) {
+      ensureInteractive(io, '确认重置 Console 账号存储', '确认无误后加 --yes 重新运行 zhin console init --reset-store');
       // A store that already holds accounts loses nothing: only the marker is pointed at it.
       const counts = await store.counts();
       const healthy = legacyImportSettled(await readLegacyImportRecord(store)) && (counts.console_users ?? 0) > 0;
@@ -624,6 +644,29 @@ function finish(code: number): void {
   if (code !== 0) process.exitCode = code;
 }
 
+/**
+ * The project root the `zhin console` commands work on (#1250 `console-cli-store-in-cwd`, plan a):
+ * found up the tree from the current directory, so a run from `plugins/x/` uses the project's
+ * `.zhin/gateway.db` instead of creating a stray one there. Prints the store it uses (stderr, so
+ * `--json` output stays clean); outside any project reports it and exits 1 without creating files.
+ */
+function consoleProjectRoot(): string | undefined {
+  const project = requireProjectRoot(process.cwd(), { from: 'nearest' });
+  if (!project.ok) {
+    process.stderr.write(`zhin: ${project.message}\n`);
+    process.exitCode = 1;
+    return undefined;
+  }
+  process.stderr.write(`账号库：${gatewayStorePath(project.root)}\n`);
+  return project.root;
+}
+
+/** Runs `action` at the project root (see {@link consoleProjectRoot}). */
+async function atProjectRoot(action: (projectRoot: string) => Promise<number>): Promise<void> {
+  const root = consoleProjectRoot();
+  if (root !== undefined) finish(await action(root));
+}
+
 const initCommand = new Command('init')
   .description('初始化 Console：选择数据库并创建第一个所有者（与 Console 初始化向导相同）')
   .option('--status', '只显示初始化状态')
@@ -649,7 +692,7 @@ initCommand.action(async (raw: Record<string, unknown>) => {
     const value = raw[key];
     if (typeof value === 'string') connection[field === 'db-name' ? 'dbName' : field] = value;
   }
-  finish(await runConsoleInit(process.cwd(), {
+  await atProjectRoot(projectRoot => runConsoleInit(projectRoot, {
     status: raw.status === true,
     json: raw.json === true,
     ...(typeof raw.database === 'string' ? { database: raw.database } : {}),
@@ -671,31 +714,31 @@ userCommand.command('create <username>')
   .option('--display-name <name>', '显示名')
   .option('--password-stdin', '从标准输入读取密码')
   .action(async (username: string, raw: { role?: string; displayName?: string; passwordStdin?: boolean }) => {
-    finish(await consoleUserActions.create(process.cwd(), username, raw));
+    await atProjectRoot(projectRoot => consoleUserActions.create(projectRoot, username, raw));
   });
 userCommand.command('passwd <username>')
   .description('重置密码（吊销该用户全部会话）')
   .option('--password-stdin', '从标准输入读取密码')
   .action(async (username: string, raw: { passwordStdin?: boolean }) => {
-    finish(await consoleUserActions.passwd(process.cwd(), username, raw));
+    await atProjectRoot(projectRoot => consoleUserActions.passwd(projectRoot, username, raw));
   });
 userCommand.command('disable <username>').description('禁用用户').action(async (username: string) => {
-  finish(await consoleUserActions.setDisabled(process.cwd(), username, true));
+  await atProjectRoot(projectRoot => consoleUserActions.setDisabled(projectRoot, username, true));
 });
 userCommand.command('enable <username>').description('启用用户').action(async (username: string) => {
-  finish(await consoleUserActions.setDisabled(process.cwd(), username, false));
+  await atProjectRoot(projectRoot => consoleUserActions.setDisabled(projectRoot, username, false));
 });
 userCommand.command('list').description('列出用户（含用户 id）')
   .option('--json', '以 JSON 输出（供脚本使用）')
   .action(async (raw: { json?: boolean }) => {
-    finish(await consoleUserActions.list(process.cwd(), defaultConsoleCliIo, openConsoleAdmin, { json: raw.json === true }));
+    await atProjectRoot(projectRoot => consoleUserActions.list(projectRoot, defaultConsoleCliIo, openConsoleAdmin, { json: raw.json === true }));
   });
 
 const migrateCommand = new Command('migrate')
   .description('把旧版存在项目数据库里的 Console 账号表迁入 .zhin/gateway.db（ADR 0059；网关启动时也会自动执行）')
   .option('--revert', '写回项目数据库并清空 gateway.db（安装旧版本之前必须执行；需先 zhin stop）')
   .action(async (raw: { revert?: boolean }) => {
-    finish(await runConsoleMigrate(process.cwd(), { revert: raw.revert === true }));
+    await atProjectRoot(projectRoot => runConsoleMigrate(projectRoot, { revert: raw.revert === true }));
   });
 
 export const consoleCommand = new Command('console')

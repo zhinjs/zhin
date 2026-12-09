@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-onebot12",
-  "version": "1.1.33",
+  "version": "1.1.39",
   "description": "OneBot 12 adapter: forward WebSocket client, plus HTTP webhook and reverse WS.",
   "keywords": [
     "zhin.js",
@@ -48,7 +48,7 @@
     "directory": "plugins/adapters/onebot12"
   },
   "dependencies": {
-    "@imhelper/onebot-v12": "1.0.7",
+    "@imhelper/onebot-v12": "1.0.10",
     "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
@@ -58,7 +58,7 @@
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/page": "workspace:*",
-    "imhelper": "1.0.7",
+    "imhelper": "1.0.10",
     "ws": "^8.21.1"
   },
   "devDependencies": {

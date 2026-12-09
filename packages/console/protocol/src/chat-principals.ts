@@ -79,6 +79,14 @@ export interface ConsoleChatIdentity {
   readonly lastSeenAt?: number;
   /** Display name cache (cleared after 90 days); never used for authorization. */
   readonly lastDisplayName?: string;
+  /**
+   * #1250 (ADR 0060 §5.4): an id on a local simulation adapter (`runtime.sandbox`) that the Sandbox
+   * never speaks as — senders typed there go out under reserved simulated ids that are neither
+   * recorded nor role-bearing; only a Console Sandbox identity (`console-<userId>`, its person
+   * linked to that Console user) speaks. Show 「模拟发送者，不会发言」 instead of 「90 天内没有发言」;
+   * roles cannot be granted to it (`chat-roles.grant` answers 400 `simulated-identity`).
+   */
+  readonly simulatedSender?: true;
 }
 
 /**
@@ -194,6 +202,13 @@ export interface ConsoleChatRecentIdentity extends ConsoleChatIdentity {
 
 export interface ConsoleChatIdentitiesRecentResult {
   readonly identities: readonly ConsoleChatRecentIdentity[];
+  /**
+   * #1250: aliases of local simulation adapters at this scope (among those the caller manages).
+   * Their simulated senders (ids typed in the Sandbox) are deliberately never recorded, so they never
+   * appear in `identities`: show 「模拟发送者不出现在这里；在 Sandbox 打开「以我的聊天身份发言」后，你的
+   * Sandbox 身份会出现」. Console Sandbox identities that spoke are listed as usual.
+   */
+  readonly simulatedSendersOmitted?: readonly string[];
 }
 
 /**
@@ -218,10 +233,35 @@ export interface ConsoleChatIdentityMeResult {
   readonly suggestGlobalOwner?: boolean;
 }
 
+/** `format` of a {@link ConsoleChatRolesExport} (ADR 0060 §4.5). */
+export const CHAT_ROLES_EXPORT_FORMAT = 'zhin.chat-roles' as const;
+/** `version` of a {@link ConsoleChatRolesExport}. */
+export const CHAT_ROLES_EXPORT_VERSION = 1 as const;
+/**
+ * Where `zhin chat-roles export` writes without a file argument and where the instance puts its
+ * pre-migration backup, relative to the project root, as path segments.
+ */
+export const CHAT_ROLES_BACKUP_DIRECTORY_SEGMENTS: readonly string[] = Object.freeze(['.zhin', 'backups']);
+
+/** `chat-roles-<ISO time with : and . as ->.json`, the file name of an export / backup taken at `at`. */
+export function chatRolesBackupFileName(at: Date | number): string {
+  return `chat-roles-${new Date(at).toISOString().replace(/[:.]/gu, '-')}.json`;
+}
+
+/**
+ * Whether `value` is a {@link ConsoleChatRolesExport}: the format / version header plus the four
+ * lists. Rows inside the lists are checked by the importer, which skips malformed ones.
+ */
+export function isConsoleChatRolesExport(value: unknown): value is ConsoleChatRolesExport {
+  const data = value as Partial<ConsoleChatRolesExport> | undefined;
+  return !!data && typeof data === 'object' && data.format === CHAT_ROLES_EXPORT_FORMAT && data.version === CHAT_ROLES_EXPORT_VERSION
+    && Array.isArray(data.principals) && Array.isArray(data.identities) && Array.isArray(data.roles) && Array.isArray(data.consoleLinks);
+}
+
 /** ADR 0060 §4.5 export format (`zhin chat-roles export` / `import`). */
 export interface ConsoleChatRolesExport {
-  readonly format: 'zhin.chat-roles';
-  readonly version: 1;
+  readonly format: typeof CHAT_ROLES_EXPORT_FORMAT;
+  readonly version: typeof CHAT_ROLES_EXPORT_VERSION;
   readonly exportedAt: number;
   readonly principals: readonly Readonly<{ id: string; displayName?: string; createdBy?: string; createdAt?: number }>[];
   readonly identities: readonly Readonly<{

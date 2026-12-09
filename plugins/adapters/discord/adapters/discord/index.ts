@@ -30,9 +30,14 @@ export default defineAdapter<DiscordEndpointConfig>({
         segments: {
           outboundMedia: ['url', 'upload'],
           interactive: 'native',
+          // Discord: at most 5 action rows of 5 buttons per message; core lists the rest as numbered text (#1250).
+          interactiveLimits: { maxButtons: 25 },
           markdown: 'native',
         },
         quote: true,
+        // ADR 0067 D8：文本段只取 message.content；转发（message_reference）与回复都带 replyTo，附件为媒体段，
+        // embed 标题、贴纸名只进纯文本视图（与段不一致，核心不写证据），按钮是 action 段。
+        inboundTextAuthoredBySender: true,
         recall: {},
       },
       actions: {

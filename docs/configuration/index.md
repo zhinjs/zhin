@@ -159,6 +159,24 @@ http:
 
 dotenv 按 `.env` → `.env.<环境>` 加载。环境名由 `--environment` 指定，默认 `development`。密钥一律走环境变量，不要硬编码进配置文件。
 
+规则细节（实例、网关、Console 与 CLI 用同一个解析器，识别结果与展开完全一致）：
+
+- 变量名以字母或 `_` 开头，后面只能是字母、数字或 `_`。`${1A}`、`${A-B}`、`${A:x}`、没有闭合的 `${A` 都不是引用，按原文保留。
+- 默认值从 `:-` / `:=` 之后一直到第一个 `}`，可以为空（`${VAR:-}`）。两种写法相同：变量未设置**或为空**时用默认值，`:=` 不会回写变量。
+- 默认值会以明文保存在配置文件中：**不要把密钥写进默认值**。`${VAR:-…}` 按引用处理，启动警告与 `zhin doctor` 不会把它当作明文密钥提示，Console 数据库向导也会按原样保留 `${DB_PASS:-…}`；密钥只放在 `.env` 里，配置写 `${VAR}`。
+- 一个值里可以有多个引用，也可以和普通文字拼接（`http://${HOST}:${PORT:-80}`）。没有转义写法：`$${VAR}` 展开为 `$` 加变量的值。
+- 「缺少环境变量」的提示（启动时的警告、Console 校验结果里的 `missingEnv`）只列没有默认值、且变量未设置的引用；带默认值的引用（即使默认值为空）不算缺失。
+- 只接受整段引用的字段（例如 `http.port`）认 `${VAR}` 与两种带默认值的写法，前后空白会忽略。
+
+### `${VAR}` 与 `env://` 的分工
+
+| 写法 | 用在哪里 | 含义 |
+|------|----------|------|
+| `${VAR}` / `${VAR:-默认值}` | `zhin.config.yml` 里任何字符串值 | 加载配置时展开成变量的值，可以嵌在文字里、可以带默认值 |
+| `env://VAR` | 只用于 AI 账号的凭据来源 `ai.accounts.*.auth.source`（`zhin ai account add`、脚手架与旧配置迁移写入） | 整个值就是一个变量名：主机在授权该账号时才读取这个变量，从不展开进配置；没有默认值，也不能拼接 |
+
+配置文件里普通字段的 `env://…` 不会被展开，按原文保留；要引用环境变量请写 `${VAR}`。
+
 ## 顶层键
 
 | 键 | 类型 | 说明 |
@@ -195,7 +213,7 @@ http:
 
 未配置 `http.port` 时网关监听 8068，与脚手架写入的值一致（1.x 早期版本的运行时默认是 8086，已写入端口的项目不受影响）。`http.port` 只接受 1–65535 的整数，或展开后为该范围整数的 `${VAR}` 引用（`0` 表示由系统分配空闲端口，用于测试）；其他值在 `zhin config set`、Console 保存和 `zhin config check` 时都会被拒绝，启动时报错退出，不会悄悄换成默认端口。
 
-`token` 未设置时本地开发可直接访问；生产环境务必设置。`tokens` 支持按作用域配置多枚令牌。
+未配置 `http.token`、且还没有所有者时，Console / API 路由只接受来自本机回环地址、且不带 `X-Forwarded-For` / `Forwarded` 转发头的无凭据请求（适合本地开发）。是否经过代理只看这两个请求头：不添加它们的同机反向代理识别不出来，所以不要把这种开放模式放在反向代理之后；要经代理暴露，先配置 `http.token` 或创建所有者。创建所有者之后，Console 路由只接受 Console 会话和 API 令牌（`mcp.token`、`a2a.token` 和适配器协议凭据仍各自认证自己的路由），`http.token` 一律拒绝。`http.tokens` 已删除：配置里还有它时启动失败，请改用 Console 用户与 API 令牌。
 
 ## database
 
@@ -391,12 +409,15 @@ ai:
       mcpServers: [icqq]             # 引用 ai.mcpServers 的 name
     researcher:
       nickname: '搜搜'               # 任务角色显示名；IM 资料优先取当前 Endpoint
+      mcpServers:
+        - name: icqq                 # 对象形式：再叠加一层权限，只能收窄
+          permit: { default: deny }
 ```
 
 | 字段 | 说明 |
 | --- | --- |
 | `nickname` | 任务角色显示名；当前账号资料仍由 Endpoint 提供 |
-| `mcpServers` | 该 Agent 可见的 MCP Server 名列表 |
+| `mcpServers` | 该 Agent 能用的 MCP Server：服务器名（`ai.mcpServers` 的 `name`），或 `{ name, permit }`；不列出的服务器即使已连接，这个 Agent 也用不了。对象形式的 `permit` 与服务器级结果取 AND，只能收窄，省略的键不额外限制；同一服务器只能出现一次 |
 
 模型角色绑定在运行时用途配置中管理。IM 消息总是交给 `zhin`。`priority` / `match` 已弃用（从未生效），`zhin config check --fix` 会删除。
 
@@ -417,7 +438,36 @@ ai:
       env: { FOO: bar }
 ```
 
-连接成功后，这些 Server 的工具进入 Agent 工具池（按 `agents.<name>.mcpServers` 分配）。
+`ai.mcpServers` 只负责连接。连接成功后，Server 的工具只给在 `ai.agents.<name>.mcpServers` 里绑定了它的 Agent 用；没有任何 Agent 绑定的 Server，`zhin status`、`zhin doctor` 与 Console「需要你处理」会提示「已连接但没有 Agent 能用」。完整示例见 [ai.mcpServers](../ai/index.md#ai-mcpservers)。
+
+绑定后的工具还按本轮发送者的聊天角色过滤。
+
+#### permit：谁能用哪些工具 {#ai-mcpservers-permit}
+
+```yaml
+ai:
+  mcpServers:
+    - name: github
+      transport: stdio
+      command: npx
+      args: ['-y', '@modelcontextprotocol/server-github']
+      permit:
+        readOnly: everyone          # 上游标注只读、且没被 tools 命中的工具；缺省 everyone
+        default: owner@global       # 其余工具；缺省 owner@global
+        tools:                      # 按上游工具名覆盖；缺省 {}
+          get_me: trusted
+          search_*: everyone
+          create_*: deny
+          merge_pull_request: [owner@global, private(*)]
+```
+
+| 键 | 说明 |
+| --- | --- |
+| `readOnly` | 上游标注 `readOnlyHint: true`（且不是 `destructiveHint: true`）、没被 `tools` 命中的工具的档位，缺省 `everyone` |
+| `default` | 其余工具（未标注、标注为写、标注矛盾）的档位，缺省 `owner@global` |
+| `tools` | 按上游原始工具名（不带服务器前缀，区分大小写）覆盖。精确名优先；否则取字面字符最多的 `*` 模式，并列的模式都要满足；非 ASCII 工具名只能被精确名命中 |
+
+档位写法：`everyone`（所有人）、`deny`（谁都不能用，工具不展开）、一个 permit 字符串（与插件工具 `permissions` 的一项相同，如 `trusted`、`owner@global`、`platform:admin`），或字符串数组（各项都要满足）。`everyone` / `deny` 不能放进数组，空数组、未知键、写错的 permit（含已移除的 `master`）都会让启动报错。上游标注只决定档位，不放宽审批。升级影响与常见写法见[升级：MCP 工具按聊天角色授权](../migrations/mcp-tool-permit.md)。
 
 ### 其余 ai 子段
 
@@ -528,7 +578,8 @@ icqq:
 两边不一致时：
 
 - 启动（以及修改配置触发的重载）时记一条 `endpoint_config_drift` 警告，列出账号 id 和差异类别，不含任何字段值；
-- Console「需要你处理」出现「配置文件账号与已保存账号不一致」，按适配器实例列出三类：**仅在配置文件**（未运行）、**已不在配置文件**（仍按已保存账号运行）、**配置不同**；
+- Console「需要你处理」出现「配置文件账号与已保存账号不一致」，按适配器实例列出三类：**仅在配置文件**（未运行）、**仅存在于已保存账号中**（配置文件里没有，仍按已保存账号运行；若是有意删除，请在账号页删除该账号，或写回配置文件）、**配置不同**；
+- **在 Console 里新增的账号不算不一致**：它本来就不在配置文件里，迁移到「以已保存账号为准」之后照常运行，不会出现在启动警告、「需要你处理」、`zhin status` 和 `zhin doctor` 里；账号漂移接口仍把它列为 `snapshot_only` 并带 `origin: "console"`，方便需要时写回配置文件。来自配置文件的账号（首次种子或「从配置导入」，导入会去掉这个标记）以后从配置文件里删掉，仍算不一致；「写回配置文件」同样会去掉写回账号的标记（写回失败则保留），所以写回过的 Console 账号之后再从配置文件里删掉，也算不一致。旧版本在 Console 里新增的账号没有这个标记，仍会列在「仅存在于已保存账号中」，照常运行；若是有意从配置文件删除的账号，请在账号页删除，否则可写回配置文件；
 - 账号页可以逐个处理：
   - **从配置导入**（`plugin.<实例>.endpoint-import`，可选同时启动）：把 yml 里该账号写入已保存账号。`${VAR}` 引用原样保存，启动时才按当前环境解析，数据库里不存解析后的值；已存在同名账号时以 yml 为准覆盖其配置（账号身份不变）。yml 里该账号的身份字段（平台声明的账号身份，如机器人 uin、appid）与已保存账号不同时**拒绝导入**——那是另一个平台账号，请用「替换账号」，或删除后重新导入；导入的配置与新增、修改一样经过适配器的校验和准备。调用必须带 `expectedRevision`（账号清单的版本，缺省即拒绝）；导入一个尚未保存的账号相当于新增账号，需要该适配器级别的 `endpoint.manage`（只绑定到某个账号的权限不够）；
   - **写回配置文件**（`plugin.<实例>.endpoint-writeback`）：把已保存账号写回 yml 的 `endpoints`。密钥类字段只写成 `${VAR}` 引用，明文绝不写进 yml：
@@ -538,7 +589,7 @@ icqq:
     - 单账号写法（没有 `endpoints` 列表的那个账号）请直接编辑配置文件。它会改写配置文件，所以除该适配器的 `endpoint.manage` 外还需要全局的 `ops.config.write`（与其他配置写入相同）；
     - 写回会重新生成整个 `endpoints` 序列：列表内部的注释会丢失，未被写回的条目也会按标准格式重新序列化（内容不变）；
     - 写回改了该实例的配置块，会触发该插件实例的配置重载：**该适配器实例的全部账号都会重新连接**，不只是写回的那几个（结果里 `reconnectsAll: true`，提示文案同样说明）。
-  - 已不在配置文件、也不想保留的账号，直接在账号页删除。
+  - 配置文件里没有、也不想保留的账号，直接在账号页删除。
 
 比较规则：按账号 id 对应（id 写成 `${VAR}` 时按解析后的 id 对应）；引用与同一个引用相等。yml 写的是引用而已保存账号存的是值（升级前首次导入的账号都是这样）时，在进程内解析引用再比较（值不输出）：不同就算差异（标为敏感字段），变量未设置则列为「未核对」，不算差异；导入一次后即转为引用。
 

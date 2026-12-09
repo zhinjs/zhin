@@ -1,5 +1,49 @@
 # @zhin.js/tool
 
+## 1.1.27
+
+### Patch Changes
+
+- Updated dependencies [cc906ef]
+- Updated dependencies [b94c3cc]
+- Updated dependencies [192ac78]
+- Updated dependencies [dc9c02c]
+  - @zhin.js/im-contract@1.3.2
+  - @zhin.js/permission@1.3.2
+
+## 1.1.26
+
+### Patch Changes
+
+- Updated dependencies [8fb5872]
+  - @zhin.js/permission@1.3.1
+
+## 1.1.25
+
+### Patch Changes
+
+- Updated dependencies [0899424]
+- Updated dependencies [7f39b10]
+- Updated dependencies [49f9042]
+- Updated dependencies [a05eb73]
+- Updated dependencies [ee51324]
+- Updated dependencies [58ce469]
+- Updated dependencies [45dcb9e]
+  - @zhin.js/im-contract@1.3.1
+  - @zhin.js/plugin-runtime@1.5.0
+  - @zhin.js/permission@1.3.0
+  - @zhin.js/feature-kit@1.1.21
+
+## 1.1.24
+
+### Patch Changes
+
+- Updated dependencies [c2cc4ba]
+- Updated dependencies [1dc5324]
+  - @zhin.js/plugin-runtime@1.4.1
+  - @zhin.js/feature-kit@1.1.20
+  - @zhin.js/permission@1.2.4
+
 ## 1.1.23
 
 ### Patch Changes

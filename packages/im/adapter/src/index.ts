@@ -10,7 +10,7 @@ export * from './definition.js';
 export * from './capability-profile.js';
 export { endpointEventGatewayToken } from './endpoint.js';
 export type { EndpointReceipt, EndpointEventGateway, EndpointEventEmitter } from './endpoint.js';
-export type { EndpointIdentity, EndpointEvent, EndpointEventSink, EndpointIncomingMessage, EndpointConversation, EndpointSendRequest, EndpointSendPart, EndpointSendResult, EndpointTransportState, PlatformEvent } from './endpoint-contract.js';
+export type { EndpointIdentity, EndpointEvent, EndpointEventSink, EndpointHandoff, EndpointIncomingMessage, EndpointConversation, EndpointSendRequest, EndpointSendPart, EndpointSendResult, EndpointTransportState, PlatformEvent } from './endpoint-contract.js';
 /** @internal Process-level Peer Registry (framework mechanism, no semver promise). */
 export * from './peer-registry.js';
 export * from './endpoint-configuration.js';
@@ -21,6 +21,7 @@ export * from './endpoint-lifecycle.js';
 export * from './endpoint-management.js';
 export * from './endpoint-control.js';
 export * from './endpoint-content.js';
+export * from './endpoint-inbound-media.js';
 export * from './endpoint-stream.js';
 export * from './endpoint-profile.js';
 /** @public ADR 0058 login declaration and Endpoint login control port. */

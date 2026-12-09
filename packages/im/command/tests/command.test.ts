@@ -16,6 +16,7 @@ import {
   defineCommand,
   isCommandIndex,
   parseCommandDefinition,
+  bindCommandSource,
   type CommandParameterDefinition,
 } from '../src/index.js';
 import { PermissionHost, permissionHostToken } from '@zhin.js/permission';
@@ -255,6 +256,22 @@ describe('Command Feature', () => {
       get $client() { reads += 1; return client; },
     } })).resolves.toMatchObject({ matched: true, value: 'client-1' });
     expect(reads).toBe(1);
+  });
+
+  it('routes() applies the adapter restriction like dispatch, and ignores permissions (#1250)', () => {
+    const owner = rootPluginId();
+    const bound = createCapabilitySlot({ owner, feature: commandFeatureId, localName: 'client-id', source: '/commands/client-id/index.ts',
+      definition: defineCommand({ adapter: 'command-test', execute: () => 'ok' }) });
+    const free = createCapabilitySlot({ owner, feature: commandFeatureId, localName: 'status', source: '/commands/status/index.ts',
+      definition: defineCommand({ permit: ['owner'], execute: () => 'ok' }) });
+    const index = new CommandIndex([bound, free], snapshotWithOwners([owner], [bound, free]));
+    // Without a source the probe stays a pure route match.
+    expect(index.routes('client-id')).toBe(true);
+    expect(index.routes('client-id', 'zh-CN', { clientAdapter: 'command-test' })).toBe(true);
+    expect(index.routes('client-id', 'zh-CN', { clientAdapter: 'other' })).toBe(false);
+    expect(index.routes('nothing-here', 'zh-CN', { clientAdapter: 'command-test' })).toBe(false);
+    // Permits are not checked by the probe (a denied command still answers, so it still ends a prompt).
+    expect(index.routes('status', 'zh-CN', { clientAdapter: 'other' })).toBe(true);
   });
 
   it('passes the same bound operation Session and preserves optional direct execution', async () => {
@@ -1740,6 +1757,28 @@ describe('内置菜单命令', () => {
       .toMatchObject({ status: 'denied', denial: { permit: 'platform:admin' } });
   });
 
+  it('names a failing condition on the sender before a failing place or Bot condition (#1250)', async () => {
+    const { root, slots, snapshot } = menuSnapshot();
+    const teach = createCapabilitySlot({
+      owner: root, feature: commandFeatureId, localName: 'teach', source: '/commands/teach/index.ts',
+      definition: defineCommand({ description: '教学', permit: ['group()', 'bot:admin', 'trusted'], execute: () => 'taught' }),
+    });
+    const all = [...slots, teach];
+    const withHost = { ...snapshot, capabilities: new Map(all.map(slot => [slot.id, slot])) } as RuntimeSnapshot;
+    const host = new PermissionHost();
+    host.setBotStandingResolver(async () => ({ standing: 'member' }));
+    withHost.resources.get(root)!.set(permissionHostToken.id, host);
+    const index = new CommandIndex(all, withHost, {});
+    const at = (kind: string, chatRole?: string) => ({ conversation: { endpoint: { id: 'ep', adapter: 'test' }, kind, id: 'g' },
+      sender: { id: 'm', ...(chatRole ? { chatRole } : {}) } });
+    // Neither the place nor the role: the role is named (a group answers that silently).
+    expect(await index.dispatch({ input: 'teach', source: at('channel') })).toMatchObject({ status: 'denied', denial: { permit: 'trusted' } });
+    expect(await index.dispatch({ input: 'teach', source: at('private') })).toMatchObject({ status: 'denied', denial: { permit: 'trusted' } });
+    // The sender holds the role: the place, then the Bot condition, is named as before.
+    expect(await index.dispatch({ input: 'teach', source: at('private', 'trusted') })).toMatchObject({ status: 'denied', denial: { permit: 'group()' } });
+    expect(await index.dispatch({ input: 'teach', source: at('group', 'trusted') })).toMatchObject({ status: 'denied', denial: { permit: 'bot:admin' } });
+  });
+
   it('菜单列表自动加上 commandPrefix', async () => {
     const { slots, snapshot } = menuSnapshot();
     const index = new CommandIndex(slots, snapshot, { keyword: '菜单' });
@@ -1997,6 +2036,21 @@ describe('central command argument declarations', () => {
     expect(index.list()[0]?.usage).toBe('daily remind <minutes> [--count <integer>]');
   });
 
+  it('takes the prefix from the dispatched message when the caller passes none (#1250 第 84 批)', async () => {
+    const owner = rootPluginId();
+    const references: (string | undefined)[] = [];
+    const definition = defineCommand({ description: 'Reminder', params: { minutes: { type: 'integer', min: 1 } },
+      execute: context => { references.push(context.formatCommand('remind')); return 'ok'; } });
+    const slot = createCapabilitySlot({ owner, feature: commandFeatureId, localName: 'remind', source: '/commands/remind/index.ts', definition });
+    const index = new CommandIndex([slot], snapshotFor(owner, [slot]));
+    const source = { conversation: { endpoint: { adapter: 'test', id: 'account' }, kind: 'private', id: 'alice' }, commandPrefix: '#' };
+    expect(String((await index.dispatch({ input: 'remind --help', source })).value)).toContain('#remind <minutes>');
+    await index.dispatch({ input: 'remind 3', source });
+    // An explicit prefix still wins (Core's dispatcher passes the one it matched).
+    await index.dispatch({ input: 'remind 3', source, commandPrefix: '!' });
+    expect(references).toEqual(['#remind', '!remind']);
+  });
+
   it('leaves normal chat, token-prefix accidents and ambiguous dynamic input unmatched', async () => {
     const index = indexFor(defineCommand({ params: { value: { type: 'integer' } }, execute: () => 'ok' }), '$value', { name: 'value', type: 'integer' });
     await expect(index.dispatch({ input: 'hello everyone' })).resolves.toEqual({ matched: false, status: 'unmatched' });
@@ -2176,4 +2230,75 @@ it('accepts native numeric face ids and structured catch-all media values', asyn
   const index = new CommandIndex([slot], snapshotFor(owner, [slot]));
   const result = await index.dispatch({ input: [{ type: 'text', data: { text: 'native ' } }, { type: 'face', data: { id: 1 } }, { type: 'image', data: { media: { kind: 'url', url: 'https://example.test/image.png' } } }] });
   expect(result).toMatchObject({ status: 'executed', value: { face: 1, images: [{ kind: 'url', url: 'https://example.test/image.png' }] } });
+});
+
+describe('commandNamespace with parameter segments (#1250 command-namespace-param-commands-swallowed)', () => {
+  function namespacedIndex(extra: readonly ReturnType<typeof createCapabilitySlot>[] = []) {
+    const root = rootPluginId();
+    const owner = childPluginId(root, 'sixty');
+    const slot = (path: string, definition: ReturnType<typeof defineCommand>) => {
+      const bound = bindCommandSource(definition, `/sixty/commands/${path}/index.ts`);
+      return createCapabilitySlot({ owner, feature: commandFeatureId, localName: bound.localName, source: path, definition: bound.definition });
+    };
+    const slots = [
+      slot('60s', defineCommand({ description: '每日60秒新闻', execute: () => 'news' })),
+      slot('gold', defineCommand({ description: '金价', execute: () => 'gold' })),
+      slot('fanyi/[text]', defineCommand({ description: '翻译', params: { text: { type: 'string' } }, execute: ({ params }) => `fanyi:${String(params.text)}` })),
+      slot('douyin/[[limit]]', defineCommand({ description: '抖音', params: { limit: { type: 'integer', default: 10 } }, execute: ({ params }) => `douyin:${String(params.limit)}` })),
+      ...extra,
+    ];
+    const snapshot = snapshotWithOwners([owner], slots);
+    const index = new CommandIndex(slots, { ...snapshot, config: new Map([[root, {}], [owner, { commandNamespace: '60s' }]]) });
+    return { index, root };
+  }
+
+  it('routes `ns cmd <arg>` to the parameter command', async () => {
+    const { index } = namespacedIndex();
+    await expect(index.dispatch({ input: '60s fanyi 你好世界' })).resolves.toMatchObject({ status: 'executed', value: 'fanyi:你好世界' });
+    await expect(index.dispatch({ input: '60s douyin 3' })).resolves.toMatchObject({ status: 'executed', value: 'douyin:3' });
+    await expect(index.dispatch({ input: '60s gold' })).resolves.toMatchObject({ value: 'gold' });
+  });
+
+  it('routes `ns cmd [[opt]]` without a value to the optional parameter command', async () => {
+    const { index } = namespacedIndex();
+    await expect(index.dispatch({ input: '60s douyin' })).resolves.toMatchObject({ status: 'executed', value: 'douyin:10' });
+  });
+
+  it('keeps parameter subcommands when the namespace equals a local command name, even beside a bare command of that name', async () => {
+    const { index } = namespacedIndex();
+    await expect(index.dispatch({ input: '60s 60s' })).resolves.toMatchObject({ value: 'news' });
+    // Another plugin owning the bare `60s` route must not swallow `60s fanyi …` / `60s douyin`.
+    const root = rootPluginId();
+    const bare = createCapabilitySlot({ owner: root, feature: commandFeatureId, localName: '60s', source: '/commands/60s/index.ts',
+      definition: defineCommand({ execute: () => 'bare' }) });
+    const { index: withBare } = namespacedIndex([bare]);
+    await expect(withBare.dispatch({ input: '60s fanyi hello' })).resolves.toMatchObject({ value: 'fanyi:hello' });
+    await expect(withBare.dispatch({ input: '60s douyin' })).resolves.toMatchObject({ value: 'douyin:10' });
+    await expect(withBare.dispatch({ input: '60s' })).resolves.toMatchObject({ value: 'bare' });
+    // The bare command's help also lists the commands under it.
+    const help = await withBare.dispatch({ input: '60s --help' });
+    expect(String(help.value)).toContain('子指令');
+    expect(String(help.value)).toContain('60s fanyi <text>');
+  });
+
+  it("does not list a parameter command as its own subcommand in `--help`", async () => {
+    const { index } = namespacedIndex();
+    const help = String((await index.dispatch({ input: '60s fanyi --help' })).value);
+    expect(help).toContain('60s fanyi <text>');
+    expect(help).not.toContain('子指令');
+    const douyin = String((await index.dispatch({ input: '60s douyin --help' })).value);
+    expect(douyin).not.toContain('子指令');
+  });
+
+  it('lists every command under the namespace for `<namespace>` and `<namespace> --help`', async () => {
+    const { index } = namespacedIndex();
+    for (const input of ['60s --help', '60s']) {
+      const result = await index.dispatch({ input, commandPrefix: '#' });
+      expect(result).toMatchObject({ matched: true, status: 'executed' });
+      const text = String(result.value);
+      for (const name of ['#60s 60s', '#60s gold', '#60s fanyi <text>', '#60s douyin [limit]']) expect(text).toContain(name);
+    }
+    // A plain chat word that starts a command path still reaches the Agent.
+    await expect(index.dispatch({ input: 'gold' })).resolves.toEqual({ matched: false, status: 'unmatched' });
+  });
 });

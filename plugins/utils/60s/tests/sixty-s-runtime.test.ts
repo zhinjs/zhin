@@ -5,6 +5,10 @@ import { DEFAULT_API_BASE, SixtySClient, sixtySClientToken } from '../src/client
 import plugin from '../plugin.ts';
 import weatherTool from '../skills/60s-life/tools/weather/index.ts';
 import newsTool from '../skills/60s-news/tools/60s_news/index.ts';
+import moyuTool from '../skills/60s-life/tools/moyu/index.ts';
+import fuelPriceTool from '../skills/60s-market/tools/fuel_price/index.ts';
+import goldPriceTool from '../skills/60s-market/tools/gold_price/index.ts';
+import exchangeRateTool from '../skills/60s-market/tools/exchange_rate/index.ts';
 import weatherCommand from '../commands/weather/[city]/index.ts';
 import newsCommand from '../commands/60s/index.ts';
 
@@ -19,6 +23,18 @@ describe('@zhin.js/plugin-60s', () => {
     expect(typeof newsTool.execute).toBe('function');
     expect(weatherTool.description).toContain('天气');
     expect(weatherTool.keywords).toContain('weather');
+  });
+
+  it('marks tools that splice upstream free text as external content (ADR 0067 D1.2)', () => {
+    for (const tool of [moyuTool, fuelPriceTool, goldPriceTool]) {
+      expect(tool.readOnly).toBe(true);
+      expect(tool.tags).toContain('external_content');
+    }
+    // Weather and exchange rates return short structured values and stay trusted output.
+    for (const tool of [weatherTool, exchangeRateTool]) {
+      expect(tool.readOnly).toBe(true);
+      expect(tool.tags).not.toContain('external_content');
+    }
   });
 
   it('exposes chat commands', () => {
@@ -196,5 +212,22 @@ describe('60s owner-scoped client', () => {
     const second = new SixtySClient(() => 'https://second.example.com');
     expect(first.apiBase).toBe('https://first.example.com');
     expect(second.apiBase).toBe('https://second.example.com');
+  });
+});
+
+describe('gold prices (#1250 60s-gold-currency-mixed)', () => {
+  it('uses the currency symbol of the unit the API returns', async () => {
+    const { default: goldPrice, currencySymbol } = await import('../src/handlers/gold-price.js');
+    expect(currencySymbol('美元/盎司')).toBe('$');
+    expect(currencySymbol('元/克')).toBe('¥');
+    expect(currencySymbol('港元/两')).toBe('');
+    const client = { fetch: vi.fn().mockResolvedValue({ metals: [
+      { name: '伦敦金(现货黄金)', today_price: '3839.45', unit: '美元/盎司' },
+      { name: '国内金价', today_price: '780', unit: '元/克' },
+    ] }) } as unknown as SixtySClient;
+    const text = await goldPrice(client, 'zh-CN');
+    expect(text).toContain('伦敦金(现货黄金): $3839.45 美元/盎司');
+    expect(text).toContain('国内金价: ¥780 元/克');
+    expect(text).not.toContain('¥3839.45');
   });
 });

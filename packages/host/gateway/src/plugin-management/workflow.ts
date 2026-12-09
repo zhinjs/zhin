@@ -3,11 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, unlink, access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify, isDeepStrictEqual } from 'node:util';
-import { loadProjectConfig, packageToInstanceKey } from '@zhin.js/scaffold-wizard';
+import { loadScaffoldWizard } from '../scaffold-wizard-loader.js';
 import { createConfigDocument, HOST_CONFIG_KEYS, JsonConfigDocument, NodePackageResolver, PackageResolutionError, ProjectGraphService, primaryConfigToken, parsePluginConfigSchema, envStoreToken, runtimeEnvironmentToken, type ConfigFileDocument, type EnvStore, type RuntimeEnvironment, type ResolvedPackage, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import {
   featureId, pluginVerificationToken, rootPluginId, readPluginConfigurationMap,
   type SnapshotReader, type PluginNodeSnapshot, type RuntimeSnapshot, type RuntimeConfigDocument,
+  type Locale,
 } from '@zhin.js/plugin-runtime';
 import type {
   PluginDependencyCheck, PluginInspectOptions, PluginInstallPlan, PluginManagementPort, PluginManagementState,
@@ -117,6 +118,19 @@ export interface PluginEnablementPlan {
 /** Keys that never name a plugin instance (Host sections and the declaration protocol). */
 const RESERVED_INSTANCE_KEYS: ReadonlySet<string> = new Set([...HOST_CONFIG_KEYS, 'configVersion', 'plugins', 'disable_plugins', 'plugin', 'root']);
 
+/** `statusReason` of an `unknown` state read without any running-instance view (CLI offline, gateway). */
+export const NO_RUNNING_INSTANCE = '没有连上运行中的实例：只检查了本地文件，无法判断插件是否已在当前 generation 发布、是否需要重启';
+/** `statusReason` of an `unknown` state read inside an instance that has not committed a generation yet. */
+export const INSTANCE_NOT_REPORTED = '实例尚未上报 generation（仍在启动或正在切换代），稍后重新查询';
+
+/**
+ * Whether a change just made needs a (re)start to reach the instance. Without a running-instance
+ * view (`unknown`) a declared, enabled instance is assumed to need one, as before #1250 第 39 批.
+ */
+function restartAfterChange(state: PluginManagementState): boolean {
+  return state.status === 'unknown' ? state.declared && !state.disabled : state.restartRequired;
+}
+
 /** One installation authority for CLI and Console. No generation or package parser of its own. */
 export class PluginManagementWorkflow implements PluginManagementPort {
   readonly #root: string;
@@ -133,7 +147,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     return { document, source, project: source.document as Project };
   }
 
-  #configuration(snapshot?: RuntimeSnapshot) {
+  async #configuration(snapshot?: RuntimeSnapshot) {
+    // The scaffold wizard loads on first use: the supervised instance imports this module (#1250).
+    const { loadProjectConfig } = await loadScaffoldWizard();
     const loaded = loadProjectConfig(this.#root);
     if (loaded.status === 'missing') return undefined;
     if (loaded.status !== 'loaded' || !loaded.configPath) throw new Error(loaded.message ?? 'Root configuration must use YAML or JSON');
@@ -177,7 +193,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   }
 
   async #declaredEntries() {
-    const configuration = this.#configuration();
+    const configuration = await this.#configuration();
     const config = configuration ? (await configuration.document.read()).document : {};
     const declaration = readApplicationPluginDeclaration(config);
     if ((await this.#project()).project.zhin?.plugins?.length) throw new Error('Legacy package.json zhin.plugins detected; run zhin migrate instances');
@@ -193,6 +209,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     if (matches.length > 1) throw new Error('此包存在多个插件实例，请使用精确 instanceKey');
     if (matches.length === 1) return { packageName: matches[0]!.package, instanceKey: matches[0]!.instanceKey };
     const spec = npmSpec(request);
+    const { packageToInstanceKey } = await loadScaffoldWizard();
     return { packageName: spec.name, instanceKey: packageToInstanceKey(spec.name) };
   }
 
@@ -237,7 +254,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const resolver = await NodePackageResolver.create(this.#root);
     const root = await resolver.root(this.#root);
     if (root.packageJson.zhin.type !== 'plugin') throw new Error('Project root is not a Plugin');
-    const configuration = capturedDocument ? undefined : this.#configuration();
+    const configuration = capturedDocument ? undefined : await this.#configuration();
     const document = capturedDocument ?? (configuration ? (await configuration.document.read()).document : {});
     readApplicationPluginDeclaration(document);
     const next = candidate ? { ...document, plugins: {...document.plugins as Record<string, unknown>, [candidate.instanceKey]: candidate.packageName} } : document;
@@ -247,7 +264,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
 
   async #revisions() {
     const { source } = await this.#project();
-    const config = this.#configuration();
+    const config = await this.#configuration();
     const revision = config ? (await config.document.read()).revision : null;
     return { revision, projectRevision: createHash('sha256').update(JSON.stringify([source.revision, revision])).digest('hex') };
   }
@@ -264,7 +281,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
    * `{ dependencies: 'skip' }` to `inspect`.
    */
   async checkDependencies(): Promise<PluginDependencyCheck> {
-    const configuration = this.#configuration();
+    const configuration = await this.#configuration();
     const document = configuration ? (await configuration.document.read()).document : {};
     try {
       await this.#checkDependencies(undefined, document);
@@ -330,19 +347,25 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     // Publication compares this file's default-completed semantics with the
     // generation authority; it does not attest an applied raw-file revision.
     const missingConfig = declared && (validation?.valid === false || Boolean(validation?.missingEnv.length));
-    const restartRequired = declared && (disabled ? Boolean(node) : !published || dependencies !== 'passed');
+    // #1250 第 39 批：没有运行中实例的 snapshot 时，无法判断是否已发布、是否需要重启：
+    // 一个声明且启用的实例报 `unknown` 并说明原因，而不是一律 `pending-restart`。
+    const unobserved = !snapshot && declared && !disabled && !issues.length && !missingConfig;
+    const restartRequired = !unobserved && declared && (disabled ? Boolean(node) : !published || dependencies !== 'passed');
     const status: PluginManagementState['status'] = issues.length ? 'degraded'
       : missingConfig ? 'missing-config'
       : published && !disabled ? 'enabled'
+      : unobserved ? 'unknown'
       : restartRequired ? 'pending-restart'
       : declared ? 'declared' : installed.installed ? 'installed' : 'not-installed';
     await this.#assertConfigurationObservation(projectRevision, snapshot);
-    return Object.freeze({ ...target, revision, projectRevision, installed: installed.installed, plugin: installed.plugin, version: installed.version, declared, status, dependencies, validation, generation, published, readiness, restartRequired, disabled, issues: Object.freeze(issues), verification });
+    return Object.freeze({ ...target, revision, projectRevision, installed: installed.installed, plugin: installed.plugin, version: installed.version, declared, status,
+      ...(status === 'unknown' ? { statusReason: this.#options.snapshots ? INSTANCE_NOT_REPORTED : NO_RUNNING_INSTANCE } : {}),
+      dependencies, validation, generation, published, readiness, restartRequired, disabled, issues: Object.freeze(issues), verification });
   }
 
   async #configurationObservation(snapshot?: RuntimeSnapshot) {
     const project = await this.#project();
-    const configuration = this.#configuration(snapshot);
+    const configuration = await this.#configuration(snapshot);
     if (!configuration) throw new Error('Missing configVersion: 2 configuration; run zhin setup');
     const source = await configuration.document.read();
     const document = source.document;
@@ -394,13 +417,13 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const spec = npmSpec(request);
     const state = await this.inspect(spec.name);
     if (state.declared && state.packageName !== spec.name) throw new Error(`Instance ${state.instanceKey} already references ${state.packageName}; install by the package name or edit its declaration explicitly`);
-    const config = this.#configuration();
+    const config = await this.#configuration();
     const document = config ? await config.store.readDocument() : {};
     const enable = options.enable !== false;
     const raw = config ? (await config.document.read()).document : {};
     const v2 = readApplicationPluginDeclaration(raw).version === 2;
     if (v2 && enable) readApplicationPluginDeclaration({...raw, plugins: {...raw.plugins as Record<string, unknown>, [state.instanceKey]: spec.name}});
-    return Object.freeze({ packageName: spec.name, instanceKey: state.instanceKey, projectRevision: state.projectRevision, configurationRevision: state.revision, alreadyInstalled: state.installed, alreadyDeclared: state.declared, restartRequired: enable ? !state.declared || state.restartRequired : state.declared && state.restartRequired, changes: Object.freeze({ packageManifest: v2 || !enable || state.declared ? 'unchanged' : 'add-plugin', config: !enable ? 'unchanged' : !config ? 'schema-required' : Object.hasOwn(document, state.instanceKey) ? 'unchanged' : 'create-entry' }), warnings: Object.freeze([...state.issues, ...(enable && !config ? ['Root YAML/JSON 配置文件缺失，请先运行 zhin setup'] : []), '安装/声明不表示业务验证通过；配置就绪后显式 apply 和 verify']) });
+    return Object.freeze({ packageName: spec.name, instanceKey: state.instanceKey, projectRevision: state.projectRevision, configurationRevision: state.revision, alreadyInstalled: state.installed, alreadyDeclared: state.declared, restartRequired: enable ? !state.declared || restartAfterChange(state) : state.declared && restartAfterChange(state), changes: Object.freeze({ packageManifest: v2 || !enable || state.declared ? 'unchanged' : 'add-plugin', config: !enable ? 'unchanged' : !config ? 'schema-required' : Object.hasOwn(document, state.instanceKey) ? 'unchanged' : 'create-entry' }), warnings: Object.freeze([...state.issues, ...(enable && !config ? ['Root YAML/JSON 配置文件缺失，请先运行 zhin setup'] : []), '安装/声明不表示业务验证通过；配置就绪后显式 apply 和 verify']) });
   }
 
   async #assertRevision(expectedRevision?: string, expectedProjectRevision?: string) {
@@ -499,7 +522,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
         if ((await this.#revisions()).revision !== previous.revision) throw new Error('Root config changed during installation');
         const target = { packageName: spec.name, instanceKey: plan.instanceKey };
         await this.#checkDependencies(target);
-        const configuration = this.#configuration();
+        const configuration = await this.#configuration();
         if (!configuration) throw new Error('Missing configVersion: 2 configuration; run zhin setup');
         const currentConfig = await configuration.document.read();
         readApplicationPluginDeclaration(currentConfig.document);
@@ -530,7 +553,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       }
 
       const state = await this.inspect(spec.name);
-      const result: { readonly plan: PluginInstallPlan; readonly restartRequired: boolean; readonly state: PluginManagementState; readonly needsConfiguration?: GatewayPluginConfigurationNeed } = { plan, restartRequired: state.restartRequired, state, ...(needsConfiguration ? { needsConfiguration } : {}) };
+      const result: { readonly plan: PluginInstallPlan; readonly restartRequired: boolean; readonly state: PluginManagementState; readonly needsConfiguration?: GatewayPluginConfigurationNeed } = { plan, restartRequired: restartAfterChange(state), state, ...(needsConfiguration ? { needsConfiguration } : {}) };
       return Object.freeze(result);
     }, spec.name);
   }
@@ -542,11 +565,11 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   async planDeclaration(request: string, config: unknown = {}, options: Pick<PluginDeclareOptions, 'instanceKey'> = {}) {
     const spec = npmSpec(request);
     if (spec.version !== undefined) throw new PluginDeclarationError('声明插件时不能指定版本');
-    const instanceKey = options.instanceKey ?? packageToInstanceKey(spec.name);
+    const instanceKey = options.instanceKey ?? (await loadScaffoldWizard()).packageToInstanceKey(spec.name);
     if (typeof instanceKey !== 'string' || instanceKey.length > 128 || !/^[a-z0-9][a-z0-9-]*$/u.test(instanceKey)) throw new PluginDeclarationError('instanceKey 只能包含小写字母、数字和连字符');
     if ((HOST_CONFIG_KEYS as readonly string[]).includes(instanceKey) || ['configVersion', 'plugins', 'disable_plugins', 'plugin', 'root'].includes(instanceKey)) throw new PluginDeclarationError(`instanceKey ${instanceKey} 是保留配置键`);
     if (!config || typeof config !== 'object' || Array.isArray(config)) throw new PluginDeclarationError('config 必须是对象');
-    const configuration = this.#configuration();
+    const configuration = await this.#configuration();
     if (!configuration) throw new PluginDeclarationError('Missing configVersion: 2 configuration; run zhin setup');
     const current = await configuration.document.read();
     const declaration = readApplicationPluginDeclaration(current.document);
@@ -579,7 +602,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     return this.#mutate(async completed => {
       const plan = await this.planDeclaration(request, config, options);
       if (options.expectedRevision !== undefined && plan.revision !== options.expectedRevision) throw new PluginDeclarationError('项目或配置已被其他会话修改，请刷新后重试');
-      const configuration = this.#configuration();
+      const configuration = await this.#configuration();
       if (!configuration) throw new PluginDeclarationError('Missing configVersion: 2 configuration; run zhin setup');
       const current = await configuration.document.read();
       if (current.revision !== plan.revision) throw new PluginDeclarationError('配置在校验期间变化，请刷新后重试');
@@ -589,7 +612,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       ])).commit();
       completed.push('application-declaration', 'config');
       const state = await this.inspect(plan.instanceKey);
-      return Object.freeze({ packageName: plan.packageName, instanceKey: plan.instanceKey, restartRequired: state.restartRequired, state });
+      return Object.freeze({ packageName: plan.packageName, instanceKey: plan.instanceKey, restartRequired: restartAfterChange(state), state });
     }, request);
   }
 
@@ -619,7 +642,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     if (enabled && (!state.installed || !state.plugin)) {
       throw new PluginEnablementError('not-installed', `${state.packageName} ${state.installed ? `不是可加载的 Plugin 包${state.issues[0] ? `：${state.issues[0]}` : ''}` : '未安装'}；先运行 zhin install ${state.packageName}`);
     }
-    const configuration = this.#configuration();
+    const configuration = await this.#configuration();
     if (!configuration) throw new Error('Missing configVersion: 2 configuration; run zhin setup');
     const current = await configuration.document.read();
     if (current.revision !== state.revision) throw new Error('配置在读取期间变化，请重试');
@@ -642,7 +665,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     }
     return Object.freeze({ packageName: state.packageName, instanceKey: state.instanceKey, enabled, changed,
       disabled: Object.freeze([...disabled]), projectRevision: state.projectRevision, configurationRevision: current.revision,
-      restartRequired: changed || state.restartRequired });
+      restartRequired: changed || restartAfterChange(state) });
   }
 
   /** Writes `disable_plugins` in one atomic config write; already in the requested state → nothing written. */
@@ -652,7 +675,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       const plan = await this.planSetEnabled(request, enabled);
       let revision = plan.configurationRevision;
       if (plan.changed) {
-        const configuration = this.#configuration();
+        const configuration = await this.#configuration();
         if (!configuration) throw new Error('Missing configVersion: 2 configuration; run zhin setup');
         const current = await configuration.document.read();
         if (current.revision !== plan.configurationRevision) throw new Error('配置在校验期间变化，请刷新后重试');
@@ -661,7 +684,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       }
       const state = await this.inspect(plan.instanceKey);
       // `revision`: the configuration revision after the write (what a running instance applies).
-      return Object.freeze({ plan, changed: plan.changed, restartRequired: plan.changed || state.restartRequired, state, revision });
+      return Object.freeze({ plan, changed: plan.changed, restartRequired: plan.changed || restartAfterChange(state), state, revision });
     }, request);
   }
 
@@ -681,7 +704,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
 
   async planUninstall(request: string): Promise<PluginUninstallPlan> {
     const state = await this.inspect(request);
-    const configuration = this.#configuration();
+    const configuration = await this.#configuration();
     const config = configuration ? await configuration.store.readDocument() : {};
     return { packageName: state.packageName, instanceKey: state.instanceKey, projectRevision: state.projectRevision, configurationRevision: state.revision, installed: state.installed, declared: state.declared, hasConfig: Object.hasOwn(config, state.instanceKey), restartRequired: state.declared || state.published };
   }
@@ -695,7 +718,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (plan.installed && !keepDependency && !plan.packageName.startsWith('./')) await this.#pnpm(['remove', plan.packageName]);
       if (plan.installed && !keepDependency && !plan.packageName.startsWith('./')) completed.push('dependency-remove');
       if ((await this.#revisions()).revision !== previous.revision) throw new Error('Root config changed during uninstall');
-      const configuration = this.#configuration();
+      const configuration = await this.#configuration();
       const config = configuration ? await configuration.document.read() : undefined;
       if (!config || !configuration) throw new Error('Missing configVersion: 2 configuration');
       const declaration = readApplicationPluginDeclaration(config.document);
@@ -761,7 +784,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       const state = await this.inspect(request);
       if (!state.declared || !state.disabled && (!state.installed || !state.plugin || state.status === 'missing-config' || state.status === 'degraded')) throw new Error('插件未通过安装、依赖和配置检查，不能应用');
       if (!this.#options.requestRestart) return { requested: false, state };
-      if (!state.restartRequired) return { requested: false, state };
+      if (!restartAfterChange(state)) return { requested: false, state };
       // The caller receives pending-restart; only a subsequent generation can prove publication.
       await this.#options.requestRestart();
       return { requested: true, state };
@@ -829,7 +852,7 @@ function verificationChecks(host?: import('@zhin.js/plugin-runtime').PluginVerif
   if (new Set(checks.map(check => check.id)).size !== checks.length) throw new Error('Duplicate plugin verification check id');
   return Object.freeze(checks);
 }
-function verificationTranslations<T extends boolean>(value: unknown, list: T, expectedLength?: number): Readonly<Partial<Record<'zh-CN' | 'en', T extends true ? readonly string[] : string>>> | undefined {
+function verificationTranslations<T extends boolean>(value: unknown, list: T, expectedLength?: number): Readonly<Partial<Record<Locale, T extends true ? readonly string[] : string>>> | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid plugin verification translations');
   const result: Record<string, string | readonly string[]> = {};
@@ -840,7 +863,7 @@ function verificationTranslations<T extends boolean>(value: unknown, list: T, ex
     if (list ? !Array.isArray(entry) || entry.length !== expectedLength || !entry.every(nonempty) : !nonempty(entry)) throw new Error('Invalid plugin verification translations');
     result[locale] = Array.isArray(entry) ? Object.freeze([...entry]) : entry as string;
   }
-  return Object.freeze(result) as Readonly<Partial<Record<'zh-CN' | 'en', T extends true ? readonly string[] : string>>>;
+  return Object.freeze(result) as Readonly<Partial<Record<Locale, T extends true ? readonly string[] : string>>>;
 }
 function checksRevision(incarnation: string, owner: string | undefined, checks: readonly import('@zhin.js/plugin-runtime').PluginVerificationCheck[]) {
   return createHash('sha256').update(JSON.stringify([incarnation, owner, checks])).digest('hex');

@@ -13,6 +13,7 @@
  * | `config.invalid` / `config.apply-failed` / `config.literal-secrets` | configuration store | `ops.config.read` |
  * | `tool-approval.pending` | the Agent Root's tool approval queue | `tool_approvals:read` or `ops:approve` |
  * | `mcp.disconnected` | Agent MCP servers whose last connect failed (not those still waiting for their first connect) | `status.view` |
+ * | `mcp.unbound` | Agent MCP servers that are connected but bound by no Agent in `ai.agents.<name>.mcpServers` (#1250) | `status.view` |
  * | `speech.unavailable` | Speech Host: a configured speech feature whose external command cannot run (`edge-tts`, #1250) | `status.view` |
  * | `inference.account` | Host model accounts: reauthorize / disconnected / uncertain / preparation failed (#1270) | `agent.view` |
  * | `config.ineffective` | `purposes.agents.<key>` choices the runtime ignores (#1270) | `agent.view` |
@@ -41,6 +42,7 @@ import {
   compareAttentionItems,
   isConsoleAttentionRpcType,
   type ConsoleAttentionItem,
+  type ConsoleAttentionItemState,
   type ConsoleAttentionKind,
   type ConsoleAttentionList,
   type ConsoleAttentionReason,
@@ -51,7 +53,7 @@ import {
   type ConsoleScopeTarget,
 } from '@zhin.js/console-protocol';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
-import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { createMessages, formatList, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
 
 // ---------------------------------------------------------------- sources
 
@@ -182,6 +184,11 @@ export interface AttentionMcpServer {
   readonly lastError?: Readonly<{ category: string; message: string; at?: number; exitCode?: number }>;
   /** The reason comes from the runtime failure journal (before the last restart). */
   readonly restored?: boolean;
+  /**
+   * Agents that bind the server in `ai.agents.<name>.mcpServers` (#1250 第 41 批); empty: connected
+   * or not, no Agent can use its tools. Absent when unknown (no `mcp.unbound` item then).
+   */
+  readonly boundAgents?: readonly string[];
 }
 
 /**
@@ -272,6 +279,8 @@ export interface AttentionChatRoles {
   readonly hasGlobalOwner: boolean;
   /** A claim code is open (`zhin status`). */
   readonly claimOpen: boolean;
+  /** #1250: only simulation adapters are loaded (claims and bind codes are refused there). */
+  readonly simulationOnly?: boolean;
   /** First import not yet marked as read: grants written / raised / skipped. */
   readonly imported?: {
     readonly at: number;
@@ -601,7 +610,8 @@ const messages = createMessages({
   'endpoint.reason': { 'zh-CN': '最近一次启动失败（{category}）：{message}', en: 'Last start failed ({category}): {message}' },
   'drift.title': { 'zh-CN': '{adapter} 的配置文件账号与已保存账号不一致', en: 'Accounts of {adapter} in the configuration file differ from the saved ones' },
   'drift.configOnly': { 'zh-CN': '仅在配置文件（未运行）：{ids}', en: 'Only in the configuration file (not running): {ids}' },
-  'drift.savedOnly': { 'zh-CN': '已不在配置文件（仍按已保存账号运行）：{ids}', en: 'No longer in the configuration file (still run as saved): {ids}' },
+  // Not "removed from the file": an account saved by an older version may never have been in it (#1250).
+  'drift.savedOnly': { 'zh-CN': '仅存在于已保存账号中（配置文件里没有，仍按已保存账号运行；若是有意删除，请在账号页删除该账号，或写回配置文件）：{ids}', en: 'Only in the saved accounts (not in the configuration file; they still run as saved — if you removed them on purpose, delete them on the accounts page, or write them back to the configuration file): {ids}' },
   'drift.changed': { 'zh-CN': '配置不同：{ids}', en: 'Configured differently: {ids}' },
   'drift.detail': { 'zh-CN': '{parts}。配置文件里的 endpoints 只在首次启动时导入；之后以已保存账号为准。请在账号页「从配置导入」或「写回配置文件」。', en: '{parts}. The endpoints list is only imported on first start; the saved accounts win afterwards. Import from the configuration or write back on the accounts page.' },
   'drift.action': { 'zh-CN': '处理账号差异', en: 'Review accounts' },
@@ -657,6 +667,12 @@ const messages = createMessages({
   'mcp.title': { 'zh-CN': 'MCP 服务 {server} 连接失败', en: 'MCP server {server} failed to connect' },
   'mcp.detail': { 'zh-CN': 'Agent 暂时无法调用它提供的工具。', en: 'The Agent cannot use its tools for now.' },
   'mcp.reason': { 'zh-CN': '最近一次连接失败（{category}）：{message}', en: 'Last connect failed ({category}): {message}' },
+  'mcp.unbound.title': { 'zh-CN': 'MCP 服务 {server} 已连接但没有 Agent 能用', en: 'MCP server {server} is connected, but no Agent can use it' },
+  'mcp.unbound.detail': {
+    'zh-CN': 'ai.mcpServers 只负责连接，没有任何 Agent 绑定它，所以它的工具不会出现在任何回合里。在 ai.agents.<name>.mcpServers 里绑定，例如 ai.agents.zhin.mcpServers: [{server}]（zhin 处理 IM 消息）。',
+    en: 'ai.mcpServers only connects; no Agent binds this server, so its tools never reach a turn. Bind it in ai.agents.<name>.mcpServers, e.g. ai.agents.zhin.mcpServers: [{server}] (zhin handles IM messages).',
+  },
+  'mcp.unbound.action': { 'zh-CN': '打开配置文件', en: 'Open configuration' },
   'restored': { 'zh-CN': '（重启前记录）', en: ' (recorded before the restart)' },
   'inference.title.reauthorize': { 'zh-CN': '模型账号 {account} 需要重新登录', en: 'Model account {account} must sign in again' },
   'inference.title.disconnected': { 'zh-CN': '模型账号 {account} 已断开', en: 'Model account {account} is disconnected' },
@@ -695,12 +711,16 @@ const messages = createMessages({
   'schedule.action': { 'zh-CN': '查看定时任务', en: 'Open scheduled tasks' },
   'roles.noOwner.title': { 'zh-CN': '还没有聊天主人（全局 owner）', en: 'There is no chat owner (global owner) yet' },
   'roles.noOwner.detail': {
-    'zh-CN': '危险工具、改配置与重启等宿主能力只对全局 owner 开放。先「把聊天身份绑定到我」（私聊机器人发送「绑定 <码>」），再在「聊天角色」中把自己设为全局 owner；平台群主不会自动成为 zhin 角色。',
-    en: 'Host-wide abilities (dangerous tools, configuration, restart) need a global owner. Bind your chat identity first (send 「bind <code>」 to the bot in a private chat), then grant yourself global owner under Chat roles; platform group owners never become zhin roles automatically.',
+    'zh-CN': '危险工具、改配置与重启等宿主能力只对全局 owner 开放。先「把聊天身份绑定到我」（私聊机器人发送「绑定 <码>」，不需要命令前缀），再在「聊天角色」中把自己设为全局 owner；平台群主不会自动成为 zhin 角色。',
+    en: 'Host-wide abilities (dangerous tools, configuration, restart) need a global owner. Bind your chat identity first (send 「bind <code>」 to the bot in a private chat; no command prefix needed), then grant yourself global owner under Chat roles; platform group owners never become zhin roles automatically.',
   },
   'roles.noOwner.claim': {
     'zh-CN': '也可以在私聊中直接向机器人发送「认领 <码>」（不需要命令前缀），认领码见 zhin status（一次性，重启轮换；日志只记哈希前缀）。',
     en: 'Or send 「claim <code>」 to the bot in a private chat (no command prefix needed); zhin status shows the code (one-time, rotates on restart; logs carry only a hash prefix).',
+  },
+  'roles.noOwner.sandbox': {
+    'zh-CN': '危险工具、改配置与重启等宿主能力只对全局 owner 开放。当前只装了模拟适配器（Sandbox），认领与绑定在这里都不被接受：在 Sandbox 打开「以我的聊天身份发言」并发一条消息（会为你的 Console 账号建立 console-<用户 id> 身份），再到「聊天角色」把全局 owner 授予这个身份。',
+    en: 'Host-wide abilities (dangerous tools, configuration, restart) need a global owner. Only simulation adapters (the Sandbox) are loaded, where claims and bind codes are refused: turn on "Speak as my chat identity" in the Sandbox and send a message (it creates the identity console-<user id> for your Console account), then grant that identity global owner under Chat roles.',
   },
   'roles.action': { 'zh-CN': '打开聊天角色', en: 'Open chat roles' },
   'roles.imported.title': { 'zh-CN': '已从配置导入 {count} 条聊天角色', en: '{count} chat role grants were imported from the configuration' },
@@ -747,7 +767,7 @@ function clip(text: string): string {
 }
 
 function listed(values: readonly string[], locale: Locale): string {
-  const shown = values.slice(0, MAX_LISTED).join(locale === 'en' ? ', ' : '、');
+  const shown = formatList(locale, values.slice(0, MAX_LISTED));
   return values.length > MAX_LISTED ? `${shown} …(+${values.length - MAX_LISTED})` : shown;
 }
 
@@ -878,6 +898,8 @@ interface AttentionDraft {
   readonly reason?: ConsoleAttentionReason;
   /** People a chat-roles item is about (#1250); not part of the id or the revision. */
   readonly links?: readonly ConsoleAttentionPersonLink[];
+  /** What of `state` the item publishes (`ConsoleAttentionItem.state`, #1250); `state` alone feeds the revision. */
+  readonly published?: ConsoleAttentionItemState;
 }
 
 interface ConfigRead {
@@ -946,6 +968,7 @@ export async function collectAttention(sources: AttentionSources, options: Colle
         source: name,
         ...(draft.reason ? { reason: Object.freeze({ ...draft.reason }) } : {}),
         ...(draft.links?.length ? { links: Object.freeze(draft.links.map(link => Object.freeze({ ...link }))) } : {}),
+        ...(draft.published ? { state: Object.freeze({ ...draft.published }) } : {}),
       }));
     }
     observations.settle(name, present);
@@ -1060,7 +1083,7 @@ export async function collectAttention(sources: AttentionSources, options: Colle
         subject: { adapter: drift.instanceKey, plugin: drift.instanceKey },
         state: { configOnly: drift.configOnly, savedOnly: drift.savedOnly, changed: drift.changed },
         title: t('drift.title', { adapter: drift.instanceKey }),
-        detail: t('drift.detail', { parts: parts.join(locale === 'en' ? '; ' : '；') }),
+        detail: t('drift.detail', { parts: formatList(locale, parts, { separator: 'semicolon' }) }),
         action: { label: t('drift.action'), path: ATTENTION_PATHS.adapterAccounts(drift.instanceKey) },
         visible: allows(P.ENDPOINT_VIEW, Object.freeze({ kind: 'adapter', adapter: drift.instanceKey })),
       };
@@ -1215,10 +1238,12 @@ export async function collectAttention(sources: AttentionSources, options: Colle
   }
 
   if (sources.mcpServers && allows(P.STATUS_VIEW)) {
-    // #1250: only a failed connect is something to act on. A server that has not connected yet
-    // (waiting to connect) or is not loaded by the running Agent is shown on the MCP page only.
-    await read('mcp', async () => (await shared('mcp', async () => sources.mcpServers!()))
-      .filter(server => !server.connected && server.lastError !== undefined).map((server): AttentionDraft => {
+    // #1250: a failed connect, or a connected server no Agent binds (第 41 批), is something to act
+    // on. A server that has not connected yet (waiting to connect) or is not loaded by the running
+    // Agent is shown on the MCP page only.
+    await read('mcp', async () => {
+      const servers = await shared('mcp', async () => sources.mcpServers!());
+      return servers.filter(server => !server.connected && server.lastError !== undefined).map((server): AttentionDraft => {
         const failure = server.lastError;
         const message = failure ? attentionFailureReason(failure.message) : undefined;
         return {
@@ -1236,7 +1261,19 @@ export async function collectAttention(sources: AttentionSources, options: Colle
             ...(failure.at !== undefined ? { at: new Date(failure.at).toISOString() } : {}),
           } } : {}),
         };
-      }));
+      }).concat(servers
+        // #1250 第 41 批 mcp-connected-but-unbound: `ai.mcpServers` only connects; a turn gets the
+        // tools of the servers its Agent binds. Connected but bound by no Agent: nobody can use it.
+        .filter(server => server.connected && server.boundAgents !== undefined && server.boundAgents.length === 0)
+        .map((server): AttentionDraft => ({
+          kind: 'mcp.unbound', severity: 'warning', subject: { mcpServer: server.name, configPath: 'ai.agents' },
+          state: { connected: true, boundAgents: 0 },
+          title: t('mcp.unbound.title', { server: server.name }),
+          detail: t('mcp.unbound.detail', { server: server.name }),
+          action: { label: t('mcp.unbound.action'), path: ATTENTION_PATHS.config },
+          reason: { code: 'unbound' },
+        })));
+    });
   }
 
   // #1250 第 29 批：配置的语音能力因外部命令不可执行而不可用（如 edge TTS 没有可运行的 edge-tts）。
@@ -1368,9 +1405,14 @@ export async function collectAttention(sources: AttentionSources, options: Colle
         identities: person.identities.map(identity => ({ adapter: identity.adapter, ...(identity.endpoint ? { endpoint: identity.endpoint } : {}),
           userIdTail: [...identity.userId].slice(-4).join('') })) }));
       if (!state.hasGlobalOwner) {
-        drafts.push({ kind: 'chat-roles.no-owner', severity: 'warning', state: { claimOpen: state.claimOpen },
+        drafts.push({ kind: 'chat-roles.no-owner', severity: 'warning',
+          state: { claimOpen: state.claimOpen, ...(state.simulationOnly ? { simulationOnly: true } : {}) },
+          // #1250: published for the Console to offer 「打开 Sandbox」 (the client does not read it yet);
+          // the revision input above is unchanged.
+          published: { simulationOnly: state.simulationOnly === true },
           title: t('roles.noOwner.title'),
-          detail: state.claimOpen ? `${t('roles.noOwner.detail')}${locale === 'en' ? ' ' : ''}${t('roles.noOwner.claim')}` : t('roles.noOwner.detail'),
+          detail: state.simulationOnly ? t('roles.noOwner.sandbox')
+            : state.claimOpen ? `${t('roles.noOwner.detail')}${locale === 'en' ? ' ' : ''}${t('roles.noOwner.claim')}` : t('roles.noOwner.detail'),
           action });
       }
       const personal = state.personal?.entries ?? [];

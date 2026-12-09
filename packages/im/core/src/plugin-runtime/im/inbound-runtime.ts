@@ -3,7 +3,7 @@ import type { CommandExecutionBudget, CommandOperationController } from '@zhin.j
 import type { OperationResourceView } from '@zhin.js/feature-kit';
 import { normalizePlatformStanding, type DeliveryReceipt, type UserInteraction } from '@zhin.js/im-contract';
 import { createErrorId, formatCompact, getLogger, truncatePreview } from '@zhin.js/logger';
-import { redactSecretText } from '@zhin.js/kernel';
+import { redactChatIdentityBindText, redactSecretText } from '@zhin.js/kernel';
 import type {
   CapabilityId,
   GenerationAdmissionGate,
@@ -31,6 +31,8 @@ import {
   type SendRequest,
 } from './contracts.js';
 import { requireAdapters } from './endpoint-runtime.js';
+import type { RecordIncomingOptions } from './conversation-runtime.js';
+import { adapterDeclaresInboundTextAuthoredBySender } from './outbound-segments.js';
 import type { InboundDeduper } from './inbound-dedup.js';
 import type { InboundOriginClassifier } from './inbound-origin.js';
 import {
@@ -42,18 +44,20 @@ import {
   interactionResult,
   isAddressedMessage,
   messageLocale,
-  resolveIngressRoute,
   resolveRoomMembership,
   runInboundMiddlewareAndSpine,
   withEndpointEventPayload,
   type InboundInteractionPort,
   type InboundOutcome,
+  type IngressRoute,
 } from './inbound-spine.js';
 import type { RuntimeMessageDiagnostics } from './message-diagnostics.js';
 import { InboundOutcomeLedger, type MessageOutcomeLog } from './inbound-outcome-ledger.js';
 import { QUIET_MESSAGE_OUTCOMES, type MessageOutcomeRecord } from './message-outcome.js';
 import { defaultCommandPrefixResolver, MessageDispatcher, normalizeCommandInputText } from './message-dispatcher.js';
 import { suggestCommandReply } from './command-suggestion.js';
+import type { OutboundCommandEnvironmentInput } from './outbound-command-environment.js';
+import { interactionMessages } from '../../built/interaction-messages.js';
 import {
   formatConversationLog,
   previewMessageContent,
@@ -70,7 +74,12 @@ interface InboundRuntimeContext {
   readonly outcomes?: Pick<MessageOutcomeLog, 'record'>;
   readonly interactions: InboundInteractionPort;
   captureOperation(input: CaptureEndpointOperationInput): CapturedEndpointOperation;
-  createOperationResources?(input: Readonly<{ lease: SnapshotLease; message: RuntimeMessage; owner: PluginId; signal: AbortSignal }>): OperationResourceView | undefined;
+  createOperationResources?(input: Readonly<{ lease: SnapshotLease; message: RuntimeMessage; owner: PluginId; signal: AbortSignal; conversationSequence?: number; delegatedFrom?: PluginId }>): OperationResourceView | undefined;
+  /**
+   * #1250 第 85 批: the generation's ingress route for `lease` (the Root-private `ingressRouteToken`, read
+   * through the Root's real SnapshotStore). Absent: no ingress route runs.
+   */
+  resolveIngressRoute?(lease: SnapshotLease): IngressRoute | undefined;
   readonly inboundClaim?: (message: Message) => boolean | Promise<boolean>;
   /** One-time secrets (ADR 0060 §3.3 claim code): handled before anything records, logs or routes them. */
   readonly inboundSecret?: InboundSecretGuard;
@@ -95,6 +104,7 @@ interface InboundRuntimeContext {
   recordIncoming(
     input: IncomingMessage,
     sender: MessageSenderRef | undefined,
+    options?: RecordIncomingOptions,
   ): Promise<number | undefined>;
   recordNotice(notice: Notice): Promise<unknown>;
   /** #996: join requests into a group/channel are conversation facts too. */
@@ -133,6 +143,17 @@ export class InboundRuntime {
     bind?: { readonly subjectId: string },
   ): UserInteraction | undefined {
     return this.context.interactions.createForMessage(message, bind);
+  }
+
+  /**
+   * zhinjs/zhin#1250: the command environment of an outbound send's account, computed by the same
+   * dispatcher (and prefix resolver) as inbound command dispatch on that account.
+   */
+  outboundCommandEnvironment(input: OutboundCommandEnvironmentInput, snapshot: RuntimeSnapshot): Readonly<{ prefix: string; menu?: string }> {
+    const source = { conversation: input.conversation, locale: input.locale,
+      ...(input.endpointId !== undefined ? { endpointId: input.endpointId } : {}) };
+    // The resolver and the feature gate read only the conversation, the endpoint name and the locale.
+    return this.#dispatcher.commandEnvironment(source as unknown as Message, snapshot);
   }
 
   async receive(
@@ -225,11 +246,14 @@ export class InboundRuntime {
       // ADR 0060 §3.3: a one-time secret is recognized before it is logged, recorded or routed.
       const secret = this.#matchSecret(input, lease.value);
       const visibleContent = secret ? secret.redacted : input.content;
+      // #1250: a bind message no guard took (no open code, a group) is still logged as `绑定 ***`;
+      // only logs and previews use it — what is delivered (`incoming.content`) is `visibleContent`.
+      const logContent = secret ? secret.redacted : redactChatIdentityBindText(input.content);
       logger.debug(formatCompact({
         op: 'receive',
         conv: formatConversationLog(conversation),
         sender: `${input.sender?.name || 'undefined'}(${input.sender?.id || 'undefined'})`,
-        preview: truncatePreview(visibleContent),
+        preview: truncatePreview(logContent),
       }));
       const enrichedSender = this.context.enrichSender
         ? this.context.enrichSender(input.sender, conversation, lease.value)
@@ -344,6 +368,7 @@ export class InboundRuntime {
       });
       const execute = async (): Promise<MessageDispatchResult> => {
         const segments = input.segments ? Object.freeze([...input.segments]) : undefined;
+        const recorded: { sequence?: number } = {};
         const message = new RuntimeMessage(
           {
             conversation,
@@ -398,7 +423,10 @@ export class InboundRuntime {
             captureInteraction: owner => this.context.captureOperation({ target: conversation,
               client: source.client, requester: owner, signal: boundEndpoint.signal }),
             registerOperationView: commandOperation?.bind,
-            createOperationResources: request => this.context.createOperationResources?.({ ...request, lease }),
+            // #1250 第 84 批: the message's own conversation sequence (recorded below, before any
+            // command runs), so a command's operation resources can fold scene events up to it.
+            createOperationResources: request => this.context.createOperationResources?.({ ...request, lease,
+              ...(recorded.sequence !== undefined ? { conversationSequence: recorded.sequence } : {}) }),
             assertActive: () => {
               if (!active) throw new Error('Message author binding scope has ended');
               boundEndpoint.assertActive();
@@ -412,7 +440,15 @@ export class InboundRuntime {
           },
         );
         // A secret-bearing message never enters the conversation history.
-        const conversationSequence = secret ? undefined : await this.context.recordIncoming(input, enrichedSender);
+        const conversationSequence = secret ? undefined : await this.context.recordIncoming(input, enrichedSender, {
+          // ADR 0067 D8: original-text evidence only where the adapter vouches for its text segments.
+          textAuthoredBySender: adapterDeclaresInboundTextAuthoredBySender(adapter, lease.value, conversation),
+        });
+        recorded.sequence = conversationSequence;
+        // #1250 adapter-inbound-deadlock: the message is now this Runtime's (recorded, about to be routed).
+        // A handed-off Endpoint takes its platform's next inbound from here on instead of after this
+        // dispatch, which may be an Agent turn waiting for exactly that next inbound (a button, an answer).
+        acceptInboundEvent(source);
         let result: MessageDispatchResult = Object.freeze({ matched: false });
         let reply: InboundOutcome['reply'];
         ledger.markAddressed(isAddressedMessage(message));
@@ -434,7 +470,7 @@ export class InboundRuntime {
             direction: 'inbound',
             conversation,
             ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
-            contentPreview: previewMessageContent(visibleContent),
+            contentPreview: previewMessageContent(logContent),
             ...(input.message?.id ? { messageId: input.message.id } : {}),
             timestamp: receivedAt,
           });
@@ -454,7 +490,7 @@ export class InboundRuntime {
             direction: 'inbound',
             conversation,
             ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
-            contentPreview: previewMessageContent(visibleContent),
+            contentPreview: previewMessageContent(logContent),
             ...(input.message?.id ? { messageId: input.message.id } : {}),
             timestamp: receivedAt,
           });
@@ -474,7 +510,7 @@ export class InboundRuntime {
             direction: 'inbound',
             conversation,
             ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
-            contentPreview: previewMessageContent(visibleContent),
+            contentPreview: previewMessageContent(logContent),
             ...(input.message?.id ? { messageId: input.message.id } : {}),
             timestamp: receivedAt,
           });
@@ -482,7 +518,7 @@ export class InboundRuntime {
         }
         ledger.enter('interaction');
         const claimed = await this.context.inboundClaim?.(message) === true;
-        const claim = claimed ? undefined : this.#resolveClaim(message);
+        const claim = claimed ? undefined : await this.#resolveClaim(message, lease.value);
         if (claimed) {
           ledger.report({ outcome: 'interaction_answered', reason: 'prompt', stage: 'interaction' });
           this.context.diagnostics?.route('interaction');
@@ -505,7 +541,7 @@ export class InboundRuntime {
             admission,
             signal: operationSignal,
             interactionFactory,
-            ingressRoute: resolveIngressRoute(lease.value),
+            ingressRoute: this.context.resolveIngressRoute?.(lease),
             diagnostics: this.context.diagnostics,
             runHandlers: () => dispatchInboundHandlers({
               lease,
@@ -554,7 +590,7 @@ export class InboundRuntime {
           direction: 'inbound',
           conversation,
           ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
-          contentPreview: previewMessageContent(visibleContent),
+          contentPreview: previewMessageContent(logContent),
           ...(input.message?.id ? { messageId: input.message.id } : {}),
           timestamp: receivedAt,
         });
@@ -624,11 +660,32 @@ export class InboundRuntime {
     }
   }
 
-  /** Claim resolution with the answer classification, when the coordinator offers it. */
-  #resolveClaim(message: Message): { answerLike: boolean; owner?: string } | undefined {
+  /**
+   * Claim resolution with the answer classification, when the coordinator offers it. ADR 0061
+   * decision 11 (revised, #1250): a command or media from the asked sender ends the prompt
+   * instead (a mention alone does not); the sender is told once (throttled) and the message is processed normally.
+   */
+  async #resolveClaim(message: Message, snapshot: RuntimeSnapshot): Promise<{ answerLike: boolean; owner?: string } | undefined> {
     const interactions = this.context.interactions;
-    if (typeof interactions.resolveClaimDetailed === 'function') return interactions.resolveClaimDetailed(message) || undefined;
-    return interactions.resolveClaim(message) ? { answerLike: true } : undefined;
+    if (typeof interactions.resolveClaimDetailed !== 'function') {
+      return interactions.resolveClaim(message) ? { answerLike: true } : undefined;
+    }
+    const resolution = interactions.resolveClaimDetailed(message, undefined, {
+      matchesCommand: () => this.#dispatcher.routesToCommand(message, snapshot),
+    });
+    if (!resolution) return undefined;
+    if (!resolution.escaped) return resolution;
+    logger.info(formatCompact({ op: 'interaction_interrupted', conv: formatConversationLog(message.conversation),
+      owner: resolution.owner, notified: resolution.notify === true }));
+    if (resolution.notify) {
+      try {
+        await message.$replyFrom(snapshot.root, interactionMessages(message.locale, 'exited'));
+      } catch (error) {
+        // The notice is a courtesy: the new message is processed whether or not it was delivered.
+        logger.warn(formatCompact({ op: 'interaction_exit_notice_failed', error: logSafeError(error) }));
+      }
+    }
+    return undefined;
   }
 
   /** True for the first `not_addressed` of `conv` in the minute of `at` (see {@link InboundRuntime.#quietLogged}). */
@@ -796,4 +853,11 @@ function logSafeError(failure: unknown): string {
   const text = redactSecretText(failure instanceof Error ? failure.message : String(failure)).replace(/\p{Cc}+/gu, ' ').trim();
   const chars = [...text];
   return chars.length > MAX_LOGGED_ERROR_CHARS ? `${chars.slice(0, MAX_LOGGED_ERROR_CHARS - 1).join('')}…` : text;
+}
+
+/** Tell a handed-off Endpoint its event was accepted; its callback can never fail the message. */
+function acceptInboundEvent(source: EndpointEvent): void {
+  try { source.accepted?.(); } catch (error) {
+    logger.warn(formatCompact({ op: 'inbound_accept_callback_failed', error: logSafeError(error) }));
+  }
 }

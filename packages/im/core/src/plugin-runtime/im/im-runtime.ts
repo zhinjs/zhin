@@ -66,7 +66,8 @@ import {
   type OutboundDeliveryExecution,
 } from './outbound-delivery-runtime.js';
 import { InboundRuntime } from './inbound-runtime.js';
-import { messageLocale } from './inbound-spine.js';
+import { outboundCommandEnvironmentToken } from './outbound-command-environment.js';
+import { messageLocale, resolveIngressRoute } from './inbound-spine.js';
 import { InboundDeduper } from './inbound-dedup.js';
 import { createInboundOriginClassifier, OutboundLedger, ledgerScopeOf } from './inbound-origin.js';
 import { RuntimeMessageDiagnostics, type RuntimeMessageDiagnosticsReader } from './message-diagnostics.js';
@@ -188,6 +189,12 @@ export class ImRuntime implements OutboundMessageService {
         if (!snapshots || !snapshots.owns(input.lease) || !input.lease.active) throw new Error('IM operation lease is not active');
         return readLeasedRootResource(snapshots, input.lease, imOperationResourcesToken)?.open({ ...input, snapshots });
       },
+      // #1250 第 85 批: the ingress route is a Root-private resource, read through the Root's real store.
+      resolveIngressRoute: lease => {
+        const snapshots = this.#snapshots;
+        if (!snapshots || !snapshots.owns(lease) || !lease.active) return undefined;
+        return resolveIngressRoute(snapshots, lease);
+      },
       inboundClaim: options.inboundClaim,
       ...(options.inboundSecret ? { inboundSecret: options.inboundSecret } : {}),
       originClassifier,
@@ -199,7 +206,7 @@ export class ImRuntime implements OutboundMessageService {
       acquire: () => this.#acquire(),
       release: (lease) => this.#release(lease),
       deliver: (request, snapshot) => this.#deliver(request, snapshot),
-      recordIncoming: (input, sender) => this.#conversations.recordIncoming(input, sender),
+      recordIncoming: (input, sender, options) => this.#conversations.recordIncoming(input, sender, options),
       recordNotice: async (notice) => this.#publishSceneEvent(notice, await this.#conversations.recordNotice(notice)),
       recordRequest: async (request) => this.#publishSceneEvent(request, await this.#conversations.recordRequest(request)),
       markInteractionAnswer: (message) => this.#conversations.markInteractionAnswer(message),
@@ -307,6 +314,24 @@ export class ImRuntime implements OutboundMessageService {
     );
   }
 
+  /**
+   * #1250: directories the conversation's Endpoint declared for the inbound media it downloads.
+   * An inbound `path` media source is read only inside one of them; none when the lease expired.
+   */
+  inboundMediaRoots(lease: SnapshotLease, conversation: ConversationRef): readonly string[] {
+    if (!this.#snapshots?.owns(lease) || !lease.active) return Object.freeze([]);
+    return requireAdapters(lease.value).inboundMediaRoots(conversation.endpoint.id as CapabilityId);
+  }
+
+  /**
+   * #1250 第 48 批: protocol-server origins the conversation's Endpoint declared. A media download from
+   * one of its messages keeps that exact origin's port; none when the lease expired.
+   */
+  inboundMediaOrigins(lease: SnapshotLease, conversation: ConversationRef): readonly string[] {
+    if (!this.#snapshots?.owns(lease) || !lease.active) return Object.freeze([]);
+    return requireAdapters(lease.value).inboundMediaOrigins(conversation.endpoint.id as CapabilityId);
+  }
+
   async readConversationContext(
     conversation: ConversationRef,
     consumer: string,
@@ -349,6 +374,8 @@ export class ImRuntime implements OutboundMessageService {
     resources.provide(permissionHostToken, this.permissionHost);
     resources.provide(commandExecutionAdmissionToken, this.#commandExecution.admission);
     resources.provide(messageBusToken, this.messageBus);
+    // #1250: outbound templates resolve `${bot.prefix}` / `${bot.menu}` with this runtime's own dispatcher.
+    resources.provide(outboundCommandEnvironmentToken, (input, snapshot) => this.#inbound.outboundCommandEnvironment(input, snapshot));
   }
 
   /** The sole Adapter ingress, also installed as endpointEventGatewayToken. */
@@ -432,7 +459,29 @@ export class ImRuntime implements OutboundMessageService {
 
   /** Reads a prompt within the caller's current generation lease; answering uses the original IM ingress. */
   readPendingInteraction(conversation: ConversationRef, subjectId: string, generation: number): PendingUserInteraction | undefined {
-    return this.#interactions.readPendingInteraction(conversation, subjectId, generation);
+    return this.#withCurrentSnapshot(snapshot => this.#interactions.readPendingInteraction(conversation, subjectId, generation, snapshot), undefined);
+  }
+
+  /** Every current prompt of one conversation, whatever its subject; read-only, like {@link readPendingInteraction}. */
+  listPendingInteractions(conversation: ConversationRef, generation: number): PendingUserInteraction[] {
+    return this.#withCurrentSnapshot(snapshot => this.#interactions.listPendingInteractions(conversation, generation, snapshot), []);
+  }
+
+  /**
+   * Reads under the current snapshot, so a prompt is projected only while the inbound runtime would
+   * accept its answer (an operation-backed prompt of a reloaded plugin is not). Without a Root the
+   * read runs without one, as before. An attached Root that refuses a lease (stopped or closed)
+   * accepts no answer, so the read gives `unavailable` rather than generation-only prompts.
+   */
+  #withCurrentSnapshot<T>(read: (snapshot: RuntimeSnapshot | undefined) => T, unavailable: T): T {
+    if (!this.#snapshots && !this.#operationSnapshot.getStore()?.active) return read(undefined);
+    let lease: SnapshotLease;
+    try { lease = this.#acquire(); } catch { return unavailable; }
+    try {
+      return read(lease.value);
+    } finally {
+      this.#release(lease);
+    }
   }
 
   async send(request: SendRequest): Promise<DeliveryReceipt> {

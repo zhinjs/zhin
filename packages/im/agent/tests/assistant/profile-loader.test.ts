@@ -1,4 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+const warn = vi.hoisted(() => vi.fn());
+vi.mock('@zhin.js/logger', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@zhin.js/logger')>()),
+  getLogger: () => ({ info: vi.fn(), warn, debug: vi.fn(), error: vi.fn() }),
+  formatCompact: (fields: Record<string, unknown>) => JSON.stringify(fields),
+}));
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -8,6 +15,7 @@ import {
   syncProfileRoutinesToStore,
   pruneStaleProfileCronJobs,
   validateAssistantProfile,
+  buildScheduleJobFromRoutine,
 } from '../../src/assistant/profile-loader.js';
 import { ScheduleJobStore } from '../../src/assistant/job-store.js';
 import {
@@ -132,6 +140,48 @@ agents: |
     }
   });
 
+  it('skips a routine with an unknown time zone and still syncs the others (#1250 b99)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zhin-profile-tz-'));
+    try {
+      const store = new ScheduleJobStore({ dataDir: dir });
+      const count = await syncProfileRoutinesToStore(store, {
+        version: 1,
+        routines: {
+          morningBrief: { enabled: true, cron: '0 0 8 * * *', prompt: '早报', tz: 'Mars/Olympus' },
+          bedtimeCheck: { enabled: true, cron: '0 0 22 * * *', prompt: '睡前', tz: 'Asia/Shanghai' },
+        },
+      });
+      expect(count).toBe(1);
+      expect(await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID)).toBeFalsy();
+      expect((await store.getJob(PROFILE_BEDTIME_CHECK_JOB_ID))?.schedule).toMatchObject({ tz: 'Asia/Shanghai' });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('disables a job synced earlier when its routine becomes invalid, and says why (#1250 b99)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zhin-profile-tz-stale-'));
+    try {
+      const store = new ScheduleJobStore({ dataDir: dir });
+      const routine = { enabled: true, cron: '0 0 8 * * *', prompt: '早报', tz: 'Asia/Shanghai' };
+      expect(await syncProfileRoutinesToStore(store, { version: 1, routines: { morningBrief: routine } })).toBe(1);
+      expect((await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID))?.enabled).toBe(true);
+      // A typo in the zone: the old job must not keep running the old settings.
+      expect(await syncProfileRoutinesToStore(store, {
+        version: 1, routines: { morningBrief: { ...routine, cron: '0 0 9 * * *', tz: 'Asia/Shangai' } },
+      })).toBe(0);
+      const job = await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID);
+      expect(job).toMatchObject({ enabled: false, schedule: { cron: '0 0 8 * * *', tz: 'Asia/Shanghai' } });
+      expect(job?.state).toMatchObject({ lastStatus: 'error', lastError: expect.stringContaining('时区无效') });
+      expect(job?.state.nextRunAtMs).toBeUndefined();
+      // Fixing the zone enables it again with the new settings.
+      await syncProfileRoutinesToStore(store, { version: 1, routines: { morningBrief: { ...routine, cron: '0 0 9 * * *' } } });
+      expect(await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID)).toMatchObject({ enabled: true, schedule: { cron: '0 0 9 * * *' } });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('pruneStaleProfileCronJobs 移除 profile 中已删的 cron job', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'zhin-profile-prune-'));
     try {
@@ -208,11 +258,91 @@ agents: |
     }
   });
 
+  it('disables a stored heartbeat when the profile interval goes past 365 days, with a warning (#1250 b113)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zhin-profile-heartbeat-too-long-'));
+    try {
+      const store = new ScheduleJobStore({ dataDir: dir });
+      await syncProfileHeartbeatToStore(store, { version: 1, routines: { heartbeat: { everyMs: 60_000 } } });
+      await store.updateJobState(PROFILE_HEARTBEAT_JOB_ID, { nextRunAtMs: 1, lastExecutedAt: 2 });
+      warn.mockClear();
+
+      const tooLong = 365 * 24 * 60 * 60_000 + 1;
+      expect(await syncProfileHeartbeatToStore(store, { version: 1, routines: { heartbeat: { everyMs: tooLong } } })).toBe(false);
+      const stale = await store.getJob(PROFILE_HEARTBEAT_JOB_ID);
+      // The old interval does not keep running: the job is off, its timing unchanged, the reason recorded.
+      expect(stale?.enabled).toBe(false);
+      expect(stale?.schedule).toEqual({ kind: 'every', everyMs: 60_000 });
+      expect(stale?.state.nextRunAtMs).toBeUndefined();
+      expect(stale?.state.lastExecutedAt).toBe(2);
+      expect(stale?.state.lastError).toContain('配置超限，已停用 heartbeat');
+      expect(warn).toHaveBeenCalledOnce();
+      expect(JSON.parse(warn.mock.calls[0]![0] as string)).toMatchObject({
+        op: 'profile_heartbeat_invalid', job: PROFILE_HEARTBEAT_JOB_ID, notice: '配置超限，已停用 heartbeat',
+      });
+
+      // A valid interval again re-enables the same job with it.
+      expect(await syncProfileHeartbeatToStore(store, { version: 1, routines: { heartbeat: { everyMs: 120_000 } } })).toBe(true);
+      expect(await store.getJob(PROFILE_HEARTBEAT_JOB_ID)).toMatchObject({ enabled: true, schedule: { kind: 'every', everyMs: 120_000 } });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('validateAssistantProfile 拒绝非法 everyMs', () => {
     const errors = validateAssistantProfile({
       version: 1,
       routines: { heartbeat: { everyMs: 0 } },
     });
     expect(errors.length).toBeGreaterThan(0);
+  });
+
+  it('routine 的 agent 写入 action.agent，省略或空白时为默认 Agent (#1250 b52)', () => {
+    const routine = { cron: '0 0 8 * * *', prompt: '早报' };
+    expect(buildScheduleJobFromRoutine(PROFILE_MORNING_BRIEF_JOB_ID, '早报', { ...routine, agent: ' news ' }).action)
+      .toEqual({ kind: 'agent', prompt: '早报', agent: 'news' });
+    expect(buildScheduleJobFromRoutine(PROFILE_MORNING_BRIEF_JOB_ID, '早报', routine).action).toEqual({ kind: 'agent', prompt: '早报' });
+    expect(buildScheduleJobFromRoutine(PROFILE_MORNING_BRIEF_JOB_ID, '早报', { ...routine, agent: '  ' }).action).toEqual({ kind: 'agent', prompt: '早报' });
+    expect(validateAssistantProfile({ version: 1, routines: { morningBrief: { ...routine, agent: 3 as never } } }))
+      .toContain('routines.morningBrief.agent must be an Agent name');
+    expect(validateAssistantProfile({ version: 1, routines: { morningBrief: { ...routine, agent: 'news' } } })).toEqual([]);
+  });
+
+  it('每次同步都按 Profile 重新声明 routine 的 agent (#1250 b52)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zhin-profile-agent-'));
+    try {
+      const store = new ScheduleJobStore({ dataDir: dir });
+      const profile = (agent?: string) => ({ version: 1, routines: { morningBrief: { cron: '0 0 8 * * *', prompt: '早报', ...(agent ? { agent } : {}) } } });
+      await syncProfileRoutinesToStore(store, profile('news'));
+      expect((await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID))?.action).toEqual({ kind: 'agent', prompt: '早报', agent: 'news' });
+      await syncProfileRoutinesToStore(store, profile());
+      expect((await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID))?.action).toEqual({ kind: 'agent', prompt: '早报' });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('warns when a routine names an Agent that is not configured, and still syncs it (#1250 b55)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zhin-profile-agent-missing-'));
+    try {
+      warn.mockClear();
+      const store = new ScheduleJobStore({ dataDir: dir });
+      const profile = { version: 1, routines: {
+        morningBrief: { cron: '0 0 8 * * *', prompt: '早报', agent: 'ghost' },
+        bedtimeCheck: { cron: '0 0 22 * * *', prompt: '巡检', agent: 'news' },
+        weatherReport: { cron: '0 0 7 * * *', prompt: '天气' },
+      } };
+      expect(await syncProfileRoutinesToStore(store, profile, { agents: ['zhin', 'news'] })).toBe(3);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(JSON.parse(warn.mock.calls[0]![0] as string)).toEqual({
+        op: 'profile_routine_agent_missing', routine: 'morningBrief', job: PROFILE_MORNING_BRIEF_JOB_ID, agent: 'ghost', available: 'zhin,news',
+      });
+      expect((await store.getJob(PROFILE_MORNING_BRIEF_JOB_ID))?.action).toEqual({ kind: 'agent', prompt: '早报', agent: 'ghost' });
+      // Without the configured Agents nothing is checked.
+      warn.mockClear();
+      await syncProfileRoutinesToStore(store, profile);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

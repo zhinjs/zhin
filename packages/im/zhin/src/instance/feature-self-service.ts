@@ -21,10 +21,12 @@ import { readFeatureConversationDeclaration, type JsonSchema, type RootResourceI
 import { containsEnvironmentReference, dispatchFeatureConsoleRpc, type FeatureRpcContext, type FeatureRpcReply } from './console/module.js';
 import { AMBIENT_FEATURE_ID, AMBIENT_FEATURE_WORDS } from '@zhin.js/core/runtime';
 import {
-  chatRoleIncludes, chatScopeChain, isChatIdentity, isChatRole, resolveChatRoleMessageContext,
+  chatRoleIncludes, chatScopeChain, isChatIdentity, isChatRole, isConfirmWord, resolveChatRoleMessageContext,
   type ChatIdentity, type ChatRole, type ChatRoleContext, type ChatRoleEntry, type ChatRoleSubjectFailure,
 } from '@zhin.js/core';
-import { ChatRoleStorageUnavailableError, type InstanceChatRoleService } from './chat-roles.js';
+import { ChatRoleStorageUnavailableError, hasGlobalOwner, simulatedIdentitySpeaks, type InstanceChatRoleService } from './chat-roles.js';
+import { simulatedAdapterAliases } from './chat-role-migration.js';
+import { unauthorizedCommandReply } from './unauthorized-command-reply.js';
 
 export interface FeatureSelfServiceConfig {
   readonly enabled: boolean;
@@ -155,7 +157,7 @@ const LEVEL_WORDS: Readonly<Record<string, FeatureConfigLevel>> = Object.freeze(
 });
 const SUBCOMMANDS: Readonly<Record<string, string>> = Object.freeze({
   列表: 'list', list: 'list', 开启: 'enable', enable: 'enable', 关闭: 'disable', disable: 'disable',
-  设置: 'set', set: 'set', 重置: 'reset', reset: 'reset', 确认: 'confirm', confirm: 'confirm',
+  设置: 'set', set: 'set', 重置: 'reset', reset: 'reset',
 });
 const ROLE_SUBCOMMANDS: Readonly<Record<string, string>> = Object.freeze({
   列表: 'list', list: 'list', 授予: 'grant', grant: 'grant', 撤销: 'revoke', revoke: 'revoke',
@@ -172,6 +174,15 @@ const messages = createMessages({
   // ADR 0060 §5.3: platform standing is not a zhin role; say where roles come from.
   deniedStanding: { 'zh-CN': '你是本群群主 / 管理员，但平台身份不等于 zhin 角色；该范围需要 zhin 的 admin 角色。请联系本机器人的主人授予，或由主人在 Console「聊天角色」页授予。', en: 'You are a group owner / admin on the platform, but that is not a zhin role; this scope needs the zhin admin role. Ask the owner of this bot to grant it, in chat or on the Console "Chat roles" page.' },
   noOwnerHint: { 'zh-CN': '本机器人还没有主人：部署者可在私聊中直接向机器人发送「认领 <码>」（不需要命令前缀；码见 zhin status）。', en: 'This bot has no owner yet: the deployer can send 「claim <code>」 to it in a private chat (no command prefix needed; zhin status shows the code).' },
+  // #1250 owner-hints-dead-end-sandbox-only: claims and bind codes are refused on a simulation adapter.
+  noOwnerHintSandbox: {
+    'zh-CN': '本机器人还没有主人：在 Sandbox 打开「以我的聊天身份发言」并发一条消息（会为你的 Console 账号建立 console-<用户 id> 身份），再到 Console「聊天角色」把全局 owner 授予这个身份。',
+    en: 'This bot has no owner yet: turn on "Speak as my chat identity" in the Sandbox and send a message (it creates the identity console-<user id> for your Console account), then grant that identity global owner under Chat roles in the Console.',
+  },
+  simulatedTarget: {
+    'zh-CN': '不能把角色授予模拟发送者 {user}：Sandbox 里手填的发送者以保留 id 发言、从不解析 zhin 角色。请让对方在 Sandbox 打开「以我的聊天身份发言」，再把角色授予其 console-<用户 id> 身份。',
+    en: 'Roles cannot be granted to the simulated sender {user}: senders typed in the Sandbox speak under reserved ids and never hold zhin roles. Ask them to turn on "Speak as my chat identity" in the Sandbox, then grant the role to their console-<user id> identity.',
+  },
   roleDenied: { 'zh-CN': '你在该范围的角色不足以授予或撤销 {role}。', en: 'Your role at that scope cannot grant or revoke {role}.' },
   ownerDenied: { 'zh-CN': 'owner 只能由更高层的 owner 授予或撤销；全局 owner 在 Console「聊天角色」页授予。', en: 'Only an owner at a higher level can grant or revoke owner; global owners are granted on the Console "Chat roles" page.' },
   peerDenied: {
@@ -185,13 +196,16 @@ const messages = createMessages({
     en: 'Not saved: chat roles need a relational project database (sqlite / mysql / pg); the current database cannot persist them.',
   },
   privateConversation: { 'zh-CN': '私聊的会话级覆盖只能在 Console 修改；可指定层级（账号 / 适配器 / 全局）。', en: 'Private conversation overrides are Console-only; pass a level (endpoint / adapter / global).' },
+  // #1250: `{command}` is the command as this conversation sends it (its real prefix included).
+  featureWord: { 'zh-CN': '功能', en: 'feature' },
+  roleWord: { 'zh-CN': '角色', en: 'role' },
   usage: {
-    'zh-CN': '用法：功能 列表 [页码] | 开启 <插件> [层级] | 关闭 <插件> [层级] | 设置 <插件> <字段> <值> [层级] | 重置 <插件> [层级]。层级：会话（默认）/ 账号 / 适配器 / 全局。含空格的值可用引号包裹，如 "欢迎 新朋友"',
-    en: 'Usage: feature list [page] | enable <plugin> [level] | disable <plugin> [level] | set <plugin> <field> <value> [level] | reset <plugin> [level]. Levels: conversation (default) / endpoint / adapter / global. Quote values with spaces, e.g. "Welcome aboard"',
+    'zh-CN': '用法：{command} 列表 [页码] | 开启 <插件> [层级] | 关闭 <插件> [层级] | 设置 <插件> <字段> <值> [层级] | 重置 <插件> [层级]。层级：会话（默认）/ 账号 / 适配器 / 全局。含空格的值可用引号包裹，如 "欢迎 新朋友"',
+    en: 'Usage: {command} list [page] | enable <plugin> [level] | disable <plugin> [level] | set <plugin> <field> <value> [level] | reset <plugin> [level]. Levels: conversation (default) / endpoint / adapter / global. Quote values with spaces, e.g. "Welcome aboard"',
   },
   roleUsage: {
-    'zh-CN': '用法：角色 列表 | 授予 <用户|#人 id 前缀> <owner|admin|trusted> [层级] | 撤销 <用户> <角色> [层级]。层级：会话（默认）/ 账号 / 适配器 / 全局',
-    en: 'Usage: role list | grant <user|#person-id-prefix> <owner|admin|trusted> [level] | revoke <user> <role> [level]. Levels: conversation (default) / endpoint / adapter / global',
+    'zh-CN': '用法：{command} 列表 | 授予 <用户|#人 id 前缀> <owner|admin|trusted> [层级] | 撤销 <用户> <角色> [层级]。层级：会话（默认）/ 账号 / 适配器 / 全局',
+    en: 'Usage: {command} list | grant <user|#person-id-prefix> <owner|admin|trusted> [level] | revoke <user> <role> [level]. Levels: conversation (default) / endpoint / adapter / global',
   },
   locked: { 'zh-CN': '{plugin} 已在{level}层停用，下级不能开启或修改开关。', en: '{plugin} is disabled at the {level} level; levels below it cannot enable or change it.' },
   saved: { 'zh-CN': '已保存（{level}层），立即生效。', en: 'Saved ({level} level), effective now.' },
@@ -208,8 +222,8 @@ const messages = createMessages({
   failed: { 'zh-CN': '操作失败：{error}', en: 'Failed: {error}' },
   value: { 'zh-CN': '值必须是数字、布尔值、字符串或数组。', en: 'The value must be a number, boolean, string or array.' },
   confirmGlobal: {
-    'zh-CN': '全局{action} {plugin} 会重启实例。确认请在 2 分钟内发送：功能 确认 {code}',
-    en: 'Globally {action} {plugin} restarts the instance. To confirm within 2 minutes send: feature confirm {code}',
+    'zh-CN': '全局{action} {plugin} 会重启实例。确认请在 2 分钟内发送：{command} 确认 {code}',
+    en: 'Globally {action} {plugin} restarts the instance. To confirm within 2 minutes send: {command} confirm {code}',
   },
   confirmMissing: { 'zh-CN': '没有待确认的操作，或确认码已过期。', en: 'Nothing to confirm, or the code expired.' },
   restarting: { 'zh-CN': '已{action} {plugin}（全局），实例正在重启。', en: '{plugin} {action} globally; the instance is restarting.' },
@@ -224,8 +238,8 @@ const messages = createMessages({
   globallyDisabled: { 'zh-CN': '（全局停用）', en: ' (disabled globally)' },
   configDisabled: { 'zh-CN': '（配置 enabled: false）', en: ' (enabled: false in its configuration)' },
   listPage: { 'zh-CN': '第 {page}/{pages} 页 · 共 {total} 项', en: 'Page {page}/{pages} · {total} items' },
-  listNext: { 'zh-CN': '下一页：功能 列表 {page}', en: 'Next page: feature list {page}' },
-  listPageOutOfRange: { 'zh-CN': '页码超出范围：共 {pages} 页。请使用「功能 列表 <页码>」。', en: 'Page out of range: {pages} pages available. Use feature list <page>.' },
+  listNext: { 'zh-CN': '下一页：{command} 列表 {page}', en: 'Next page: {command} list {page}' },
+  listPageOutOfRange: { 'zh-CN': '页码超出范围：共 {pages} 页。请使用「{command} 列表 <页码>」。', en: 'Page out of range: {pages} pages available. Use {command} list <page>.' },
   listEmpty: { 'zh-CN': '（本会话没有可管理的功能）', en: '(No features to manage in this conversation)' },
   overridden: { 'zh-CN': '（会话层有字段覆盖）', en: ' (conversation field overrides)' },
   yourRoles: { 'zh-CN': '你的角色：{roles}', en: 'Your roles: {roles}' },
@@ -355,11 +369,30 @@ function auditor(deps: FeatureSelfServiceDeps, actor: FeatureChatActor, prefix: 
 }
 
 /** ADR 0060 §5.3: the denial says where roles come from, and tells platform group owners / admins their standing is not a zhin role. */
+/**
+ * Whether the sender holds the admin role at any scope (here or anywhere else). `功能` and `角色`
+ * check it before reading their arguments: a sender without it is refused for lack of permission
+ * (`not-admin`, silent in a group, #1250), never told about a usage mistake.
+ */
+function holdsAdminAnywhere(deps: FeatureSelfServiceDeps, actor: FeatureChatActor): boolean {
+  return deps.roles.entriesFor(actor.identity, actor.conversationKey).some(entry => chatRoleIncludes(entry.role, 'admin'))
+    || deps.roles.heldBy(actor.identity).some(entry => chatRoleIncludes(entry.role, 'admin'));
+}
+
 function deniedReply(deps: FeatureSelfServiceDeps, actor: FeatureChatActor, locale: Locale): string {
   const standing = actor.context.platform?.standing;
   const reply = messages(locale, standing === 'owner' || standing === 'admin' ? 'deniedStanding' : 'denied');
-  const ownerless = !deps.roles.store.list().some(entry => entry.level === 'global' && entry.role === 'owner');
-  return refuse('not-admin', ownerless ? `${reply}\n${messages(locale, 'noOwnerHint')}` : reply);
+  const simulated = currentSimulatedAdapters(deps);
+  const ownerless = !hasGlobalOwner(deps.roles, simulated);
+  const hint = simulated.includes(actor.identity.adapter) ? 'noOwnerHintSandbox' : 'noOwnerHint';
+  return refuse('not-admin', ownerless ? `${reply}\n${messages(locale, hint)}` : reply);
+}
+
+/** Aliases of the current generation's local simulation adapters (`runtime.sandbox`). */
+function currentSimulatedAdapters(deps: FeatureSelfServiceDeps): readonly string[] {
+  const lease = deps.context.snapshots?.acquire();
+  if (!lease) return [];
+  try { return simulatedAdapterAliases(lease.value); } finally { lease.release(); }
 }
 
 /** One `feature.list` row as the chat list reads it. */
@@ -423,6 +456,11 @@ export interface FeatureChatInput {
   readonly locale: Locale;
   /** The message's native client adapter: `功能 列表` hides plugins whose chat capabilities all target another one. */
   readonly clientAdapter?: string;
+  /**
+   * #1250: the invoked command as this conversation sends it (`command.formatCommand('feature' | 'role')`,
+   * the real prefix included), used in usage and follow-up hints. Absent: the bare command word.
+   */
+  readonly command?: string;
 }
 
 /** The resolved actor, or a refusal naming why there is none. */
@@ -440,17 +478,18 @@ export async function executeFeatureChat(input: FeatureChatInput, deps: FeatureS
 /** {@link executeFeatureChat}, throwing a {@link FeatureChatRefusal} for a refusal. */
 export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfServiceDeps): Promise<string> {
   const { locale } = input;
+  const command = input.command ?? messages(locale, 'featureWord');
+  const usage = () => messages(locale, 'usage', { command });
   if (!deps.config.enabled) return refuse('self-service-disabled', messages(locale, 'disabled'));
   const actor = requireActor(input.actor, locale);
   const administers = (key: string) => deps.roles.hasRole(actor.identity, key, 'admin');
-  if (!deps.roles.entriesFor(actor.identity, actor.conversationKey).some(entry => chatRoleIncludes(entry.role, 'admin'))
-    && !deps.roles.heldBy(actor.identity).some(entry => chatRoleIncludes(entry.role, 'admin'))) {
-    return deniedReply(deps, actor, locale);
-  }
+  if (!holdsAdminAnywhere(deps, actor)) return deniedReply(deps, actor, locale);
   const words = input.tokens.map(tokenText);
   // A bare `功能` lists (#1250): the list is what someone typing only the command wants.
-  const sub = words.length === 0 ? 'list' : SUBCOMMANDS[(words[0] ?? '').toLowerCase()];
-  if (!sub) return refuse('usage', messages(locale, 'usage'));
+  // #1250 第 74 批：确认子命令认所有确认词（`确认` / `确定` / `confirm` / `ok` …，见 `@zhin.js/core`）。
+  const sub = words.length === 0 ? 'list'
+    : isConfirmWord(words[0] ?? '') ? 'confirm' : SUBCOMMANDS[(words[0] ?? '').toLowerCase()];
+  if (!sub) return refuse('usage', usage());
   const { mayReferenceEnvironment: _never, ...base } = deps.context;
   const context: FeatureRpcContext = {
     ...base,
@@ -466,7 +505,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
   const audit = auditor(deps, actor, 'feature.chat');
   const pickLevel = levelPicker;
   const describe = (reply: FeatureRpcReply | null, plugin: string, level: FeatureConfigLevel): string => {
-    if (!reply) return refuse('usage', messages(locale, 'usage'));
+    if (!reply) return refuse('usage', usage());
     const body = reply.body as Record<string, any>;
     if (!body.success) {
       if (body.code === 'ambient-not-configured') return refuse('ambient-not-configured', messages(locale, 'ambientNotConfigured'));
@@ -499,7 +538,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
     case 'list': {
       const pageWord = words[1];
       const page = pageWord === undefined ? 1 : /^[1-9]\d{0,5}$/u.test(pageWord) ? Number(pageWord) : NaN;
-      if (!Number.isInteger(page) || words.length > 2) return refuse('usage', messages(locale, 'usage'));
+      if (!Number.isInteger(page) || words.length > 2) return refuse('usage', usage());
       const listed = await call('feature.list', {});
       const features = ((listed?.body as Record<string, any>)?.data?.features ?? []) as FeatureListItem[];
       const view = chatListView(deps, input.clientAdapter);
@@ -536,11 +575,11 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
         }
       }
       const pages = Math.max(1, Math.ceil(lines.length / FEATURE_LIST_PAGE_SIZE));
-      if (page > pages) return refuse('usage', messages(locale, 'listPageOutOfRange', { pages }));
+      if (page > pages) return refuse('usage', messages(locale, 'listPageOutOfRange', { pages, command }));
       const out = [messages(locale, 'listHeader')];
       if (pages > 1) out.push(messages(locale, 'listPage', { page, pages, total: lines.length }));
       out.push(...(lines.length ? lines.slice((page - 1) * FEATURE_LIST_PAGE_SIZE, page * FEATURE_LIST_PAGE_SIZE) : [messages(locale, 'listEmpty')]));
-      if (page < pages) out.push(messages(locale, 'listNext', { page: page + 1 }));
+      if (page < pages) out.push(messages(locale, 'listNext', { page: page + 1, command }));
       out.push(messages(locale, 'yourRoles', { roles: describeEntries(deps.roles.entriesFor(actor.identity, actor.conversationKey), locale) }));
       return out.join('\n');
     }
@@ -548,7 +587,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
     case 'disable': {
       const plugin = featureTarget(words[1]);
       const level = levelAt(input.tokens, 2);
-      if (!plugin || level === null || words.length > 3) return refuse('usage', messages(locale, 'usage'));
+      if (!plugin || level === null || words.length > 3) return refuse('usage', usage());
       const enabled = sub === 'enable';
       if (plugin === AMBIENT_FEATURE_ID && level === 'global') return refuse('ambient-global', messages(locale, 'ambientGlobal'));
       const scope = target(level);
@@ -557,7 +596,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
         const code = deps.code?.() ?? String(randomInt(100000, 1000000));
         deps.pending?.set(actorName(actor), { code, conversationKey: actor.conversationKey, plugin, enabled,
           expiresAt: (deps.now?.() ?? Date.now()) + 120_000 });
-        return messages(locale, 'confirmGlobal', { action: messages(locale, enabled ? 'enableWord' : 'disableWord'), plugin, code });
+        return messages(locale, 'confirmGlobal', { action: messages(locale, enabled ? 'enableWord' : 'disableWord'), plugin, code, command });
       }
       const reply = await call('feature.set-enabled', { plugin, level, key: scope.key, enabled });
       audit(sub, level, scope.key, reply?.body.success ? 'ok' : reply?.status === 403 ? 'denied' : 'error', { plugin });
@@ -567,7 +606,11 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
       const pending = deps.pending?.get(actorName(actor));
       const now = deps.now?.() ?? Date.now();
       if (!pending || pending.code !== words[1] || pending.expiresAt < now || pending.conversationKey !== actor.conversationKey) {
-        return refuse('confirm-missing', messages(locale, 'confirmMissing'));
+        // zhinjs/zhin#1250: the code belongs to another sender's confirmation here (none of the
+        // sender's own matches): refused like an unauthorized one, not as an expired code.
+        const othersCode = !pending && [...deps.pending?.entries() ?? []].some(([key, entry]) => key !== actorName(actor)
+          && entry.code === words[1] && entry.conversationKey === actor.conversationKey && entry.expiresAt >= now);
+        return refuse(othersCode ? 'confirm-not-own' : 'confirm-missing', messages(locale, 'confirmMissing'));
       }
       deps.pending?.delete(actorName(actor));
       if (!administers('')) return refuse('not-admin', messages(locale, 'denied'));
@@ -587,7 +630,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
       const levelWord = !isQuoted(input.tokens.at(-1)) && rest.length > 1 && rest.at(-1) !== undefined && LEVEL_WORDS[rest.at(-1)!.toLowerCase()] ? rest.pop() : undefined;
       const raw = rest.length && rest.every(word => word !== undefined) ? rest.join(' ') : undefined;
       const level = pickLevel(levelWord);
-      if (!plugin || !field || raw === undefined || level === null) return refuse('usage', messages(locale, 'usage'));
+      if (!plugin || !field || raw === undefined || level === null) return refuse('usage', usage());
       const parsed = parseValue(raw);
       if (!parsed) return refuse('invalid-value', messages(locale, 'value'));
       // Configuration files are environment-expanded: chat never plants `${…}` / `env://` at any level.
@@ -613,7 +656,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
     case 'reset': {
       const plugin = featureTarget(words[1]);
       const level = levelAt(input.tokens, 2);
-      if (!plugin || level === null || level === 'global' || words.length > 3) return refuse('usage', messages(locale, 'usage'));
+      if (!plugin || level === null || level === 'global' || words.length > 3) return refuse('usage', usage());
       const scope = target(level);
       if ('error' in scope) { audit('reset', level, scopeAt(actor, level), 'denied', { plugin }); return refuse(scope.reason, scope.error); }
       const reply = await call('feature.remove-override', { plugin, level, key: scope.key });
@@ -621,7 +664,7 @@ export async function runFeatureChat(input: FeatureChatInput, deps: FeatureSelfS
       return describe(reply, plugin === AMBIENT_FEATURE_ID ? messages(locale, 'ambientName') : plugin, level);
     }
   }
-  return refuse('usage', messages(locale, 'usage'));
+  return refuse('usage', usage());
 }
 
 /** Global field write through the configuration store (whole-document validation and application). */
@@ -687,12 +730,18 @@ export async function executeRoleChat(input: FeatureChatInput, deps: FeatureSelf
 /** {@link executeRoleChat}, throwing a {@link FeatureChatRefusal} for a refusal. */
 export async function runRoleChat(input: FeatureChatInput, deps: FeatureSelfServiceDeps): Promise<string> {
   const { locale } = input;
+  const command = input.command ?? messages(locale, 'roleWord');
   if (!deps.config.enabled) return refuse('self-service-disabled', messages(locale, 'disabled'));
   const actor = requireActor(input.actor, locale);
   const words = input.tokens.map(tokenText);
   // A bare `角色` lists (#1250).
   const sub = words.length === 0 ? 'list' : ROLE_SUBCOMMANDS[(words[0] ?? '').toLowerCase()];
-  if (!sub) return refuse('usage', messages(locale, 'roleUsage'));
+  // zhinjs/zhin#1250: like `功能`, a sender holding admin nowhere is refused for lack of permission
+  // before the arguments are read (usage, unknown person, …), so a group never hears about their typos.
+  if (!holdsAdminAnywhere(deps, actor)) {
+    return sub === 'list' ? refuse('not-admin', messages(locale, 'listDenied')) : deniedReply(deps, actor, locale);
+  }
+  if (!sub) return refuse('usage', messages(locale, 'roleUsage', { command }));
   if (sub === 'list') {
     // Who holds roles is not public: listing needs admin here, and identities granted above the
     // scopes the actor administers (e.g. global owners) are not shown.
@@ -714,7 +763,7 @@ export async function runRoleChat(input: FeatureChatInput, deps: FeatureSelfServ
   if (person && 'error' in person) return refuse(person.error === 'principalAmbiguous' ? 'person-ambiguous' : 'person-not-found', messages(locale, person.error, { prefix: person.prefix }));
   const role = ROLE_WORDS[(words[2] ?? '').toLowerCase()];
   const level = levelAt(input.tokens, 3);
-  if (!role || !isChatRole(role) || level === null || input.tokens.length > 4) return refuse('usage', messages(locale, 'roleUsage'));
+  if (!role || !isChatRole(role) || level === null || input.tokens.length > 4) return refuse('usage', messages(locale, 'roleUsage', { command }));
   const audit = auditor(deps, actor, 'chat-roles.chat');
   if (level === 'conversation' && actor.kind === 'private') return refuse('private-conversation', messages(locale, 'privateConversation'));
   const scope = scopeAt(actor, level);
@@ -728,6 +777,10 @@ export async function runRoleChat(input: FeatureChatInput, deps: FeatureSelfServ
     target = { adapter: chosen.adapter, userId: chosen.userId };
   }
   if (!isChatIdentity(target)) return refuse('usage', messages(locale, 'userMissing'));
+  // #1250: a role on an id the Sandbox never speaks as would be saved in vain (ADR 0060 §5.4).
+  if (sub === 'grant' && currentSimulatedAdapters(deps).includes(target.adapter) && !simulatedIdentitySpeaks(deps.roles.store, target)) {
+    return refuse('simulated-target', messages(locale, 'simulatedTarget', { user: `${target.adapter}:${target.userId}` }));
+  }
   const current = deps.roles.store.get(level, scope, target);
   // A revoke with nothing stored is checked like handling the named role (no silent "unchanged" for outsiders).
   const denial = sub === 'revoke' && !current
@@ -825,6 +878,13 @@ export interface InstallFeatureSelfServiceOptions extends Omit<FeatureSelfServic
   readonly onActor?: (actor: FeatureChatActor) => void;
 }
 
+/**
+ * Refusals for lack of permission (zhinjs/zhin#1250): no admin role at the scope, a role change above
+ * the sender's own, or a confirmation code that belongs to another sender. Mistakes of a sender who
+ * holds the permission (usage, expired code, validation) are not among them.
+ */
+const UNAUTHORIZED_REFUSALS: ReadonlySet<string> = new Set(['not-admin', 'role-denied', 'owner-denied', 'peer-denied', 'confirm-not-own']);
+
 /** Root commands `feature` (alias `功能`) and `role` (alias `角色`); only when enabled. */
 export function installFeatureSelfService(options: InstallFeatureSelfServiceOptions): RootResourceInstaller {
   const pending = new Map<string, PendingGlobal>();
@@ -840,20 +900,34 @@ export function installFeatureSelfService(options: InstallFeatureSelfServiceOpti
       return resolved.actor;
     };
     // Refusals throw (FeatureChatRefusal): the reply is the same, the outcome is `refused` with the reason.
-    const run = (command: CommandContext, execute: typeof runFeatureChat) => {
+    // zhinjs/zhin#1250: a refusal for lack of permission is the `permission_denied` outcome instead, and
+    // silent in a group or channel (a private chat still says why).
+    const run = async (command: CommandContext, execute: typeof runFeatureChat, localPath: 'feature' | 'role') => {
       const clientAdapter = operationClientAdapter(command.input);
-      return execute({ tokens: featureChatTokens(command), actor: actorOf(command), locale: command.locale,
-        ...(clientAdapter ? { clientAdapter } : {}) }, { ...options, pending });
+      const invocation = command.formatCommand(localPath);
+      const actor = actorOf(command);
+      try {
+        return await execute({ tokens: featureChatTokens(command), actor, locale: command.locale,
+          ...(clientAdapter ? { clientAdapter } : {}), ...(invocation ? { command: invocation } : {}) }, { ...options, pending });
+      } catch (error) {
+        if (!(error instanceof FeatureChatRefusal) || !UNAUTHORIZED_REFUSALS.has(error.reason ?? '')) throw error;
+        // Confirming another sender's global change: a sender who could make that change (global
+        // admin) made a mistake and is told so in a group too; the reason stays `confirm-not-own`.
+        const authorized = error.reason === 'confirm-not-own' && typeof actor === 'object'
+          && options.roles.hasRole(actor.identity, '', 'admin');
+        return unauthorizedCommandReply({ input: command.input, kind: typeof actor === 'object' ? actor.kind : undefined,
+          text: error.message, reason: error.reason!, command: localPath, authorized });
+      }
     };
     context.addFeature(commandFeatureId, 'feature', defineCommand({
       description: messages('zh-CN', 'description'), descriptionI18n: { en: messages('en', 'description') },
-      alias: ['功能'], options: {},
-      execute: (command: CommandContext) => run(command, runFeatureChat),
+      alias: ['功能'], preferredAliasI18n: { 'zh-CN': '功能' }, options: {},
+      execute: (command: CommandContext) => run(command, runFeatureChat, 'feature'),
     }));
     context.addFeature(commandFeatureId, 'role', defineCommand({
       description: messages('zh-CN', 'roleDescription'), descriptionI18n: { en: messages('en', 'roleDescription') },
-      alias: ['角色'], options: {},
-      execute: (command: CommandContext) => run(command, runRoleChat),
+      alias: ['角色'], preferredAliasI18n: { 'zh-CN': '角色' }, options: {},
+      execute: (command: CommandContext) => run(command, runRoleChat, 'role'),
     }));
   };
 }

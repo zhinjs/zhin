@@ -124,6 +124,8 @@ export interface SendRequest {
   readonly deliverable?: string;
   /** Optional timeout (ms) for remote transport calls. */
   readonly timeoutMs?: number;
+  /** For `ask` / `delegate`: the sender asks for the root turn's media to be attached (`MailBody.attachMedia`). */
+  readonly attachMedia?: boolean;
 }
 
 export interface OpenEngagementInput {
@@ -462,7 +464,18 @@ export function createHarness(options: HarnessOptions): Harness {
       createdAt: clock(),
     });
     options.ledger.close(request.grantId);
-    state.outstanding.delete(request.id);
+    // The request stays outstanding until its result is posted (or handed to a waiting asker): the
+    // journal writes below yield, and an engagement with no pending turn and nothing outstanding
+    // would close in between, dropping the result that is about to be posted.
+    try {
+      await deliverReply(state, request, back, result, requester, content);
+    } finally {
+      state.outstanding.delete(request.id);
+    }
+  }
+
+  async function deliverReply(state: EngagementState, request: Mail, back: Mail, result: ActorTurnResult,
+    requester: string, content: string): Promise<void> {
     const ceiling = options.ceilingOf(agentOf(requester), state.engagement.id);
     const decision = ceiling
       ? options.guard.admitMail(back, { graph: graphOf(state), targetCeiling: ceiling, limits })
@@ -610,9 +623,10 @@ export function createHarness(options: HarnessOptions): Harness {
     const granted = options.ledger.grant(current.grantId, budgetRequest);
     const grantId: GrantId = granted.ok ? granted.value : current.grantId;
     const body: MailBody = request.kind === 'ask'
-      ? { kind: 'ask', question: request.text }
+      ? { kind: 'ask', question: request.text, ...(request.attachMedia ? { attachMedia: true as const } : {}) }
       : request.kind === 'delegate'
-        ? { kind: 'delegate', brief: request.text, ...(request.deliverable ? { deliverable: request.deliverable } : {}) }
+        ? { kind: 'delegate', brief: request.text, ...(request.deliverable ? { deliverable: request.deliverable } : {}),
+            ...(request.attachMedia ? { attachMedia: true as const } : {}) }
         : { kind: 'tell', content: request.text };
     const mail: Mail = Object.freeze({
       id: newId(),

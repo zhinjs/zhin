@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 > **See also**: `AGENTS.md` for the universal agent entry point; `.github/copilot-instructions.md` for detailed API patterns and plugin examples.
 
+## Communication
+
+- 与仓库所有者沟通一律用中文（回复、汇报、提问、PR 与 issue 评论）。代码、标识符和提交前缀照常用英文。
+
 ## Project Overview
 
 Zhin.js is a TypeScript chatbot framework — AI-driven, plugin-based, hot-reload, multi-platform. ESM-only (`"type": "module"`), targets Node.js >=22.19.0.
@@ -35,7 +39,7 @@ pnpm vitest run packages/im/core/tests/message.test.ts
 ```
 
 Custom lint checks:
-- `pnpm check:harness-paths` — 检测插件是否绕过 Adapter.sendMessage 直调 bot.$sendMessage，以及适配器 Agent 工具（`plugins/adapters/*/agents/**`）是否绕过出站端口直调平台发送接口（白名单 `scripts/agent-send-bypass-allowlist.json`）
+- `pnpm check:harness-paths` — 检测插件、示例与宿主代码是否绕过发送链直调平台发送接口（`$sendMessage`、`endpoint`/`lease`/`bot` 上的 send 系方法、`client`/`transport`/`sdk` 上的 IM 专用发送方法等，规则见 `scripts/lib/send-bypass-rules.mjs`，与 self-change trial 共用；适配器自身 `src/`、`adapters/` 实现除外），以及适配器 Agent 工具（`plugins/adapters/*/agents/**`）是否绕过出站端口（白名单 `scripts/agent-send-bypass-allowlist.json`）
 - `pnpm check:no-koa` — 检测插件是否直接 import koa（应使用 RouterContext）
 - `pnpm check:prod` — 检查生产环境配置（无 console.log/debugger/TODO/FIXME）
 - `pnpm check:plugin` — 检查插件是否符合标准规范（入口文件、测试、README）
@@ -224,7 +228,7 @@ Agent harness engineering 提供多层安全防护：执行策略（5 层防御�
 | What | Where |
 |------|-------|
 | Plugin definition (`definePlugin`) | `packages/im/plugin-runtime/src/plugin.ts` |
-| Adapter and send chain | `packages/im/core/src/feature/adapter.ts` |
+| Outbound send chain (`OutboundRenderer`) | `packages/im/core/src/plugin-runtime/im/outbound-renderer.ts` |
 | Message dispatcher | `packages/im/core/src/plugin-runtime/im/message-dispatcher.ts` |
 | Agent runtime / turn engine | `packages/im/agent/src/plugin-runtime/` (`agent-runtime.ts`, `full-agent-turn-engine.ts`) |
 | Agent ingress (mailbox spine) | `packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts` |
@@ -246,7 +250,7 @@ Agent harness engineering 提供多层安全防护：执行策略（5 层防御�
 
 These rules are non-negotiable — violating them will break the project:
 
-1. **Never bypass the send chain** — All outbound messages must flow through `Message.$reply` or `Adapter.sendMessage` → `renderSendMessage` → `before.sendMessage` → platform Endpoint.
+1. **Never bypass the send chain** — All outbound messages must flow through `Message.$reply` / Runtime outbound port → `OutboundRenderer` → outbound middleware → platform `Endpoint`.
 2. **Respect the dependency direction** — `basic → kernel → ai → core → agent → zhin`. Lower layers must never import from higher layers. Exception: the Zhin instance composition root `packages/im/zhin/src/instance/` (`zhin.js/instance`, ADR 0054 §0) assembles IM/Agent/Console hosts and may import every `packages/im` layer, the protocol Hosts and the Console stack; this exception is scoped to that directory only. `@zhin.js/cli` and `@zhin.js/gateway` must not import `zhin.js` or IM layers (only `@zhin.js/plugin-runtime` contracts and `@zhin.js/runtime` config / project-file tools); the CLI resolves `zhin.js/instance` from the project at run time (`check:architecture` enforces both).
 3. **`plugin.ts`, if present, must default-export `definePlugin()`** — The Plugin Runtime loader requires it (an entry-less plugin omits `plugin.ts` and its entry entirely); capabilities belong in convention directories (`commands/`, `middlewares/`, `tools/`, …), not in imperative top-level registration.
 4. **Legacy startup is removed** — `zhin.js/node` / `bootstrapNode` and Plugin lookup APIs no longer exist; use `definePlugin()` + `zhin start` (gateway + supervised instance; `zhin runtime start` is its foreground alias) only. `check:no-removed-plugin-api` prevents their reintroduction.

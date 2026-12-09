@@ -20,7 +20,7 @@
 - [ ] `defineAdapter({ capabilities, createAdapter })` 创建所属 Adapter，Endpoint 继承真实 SDK／实质协议 Client，并通过 `endpointSpec` 实现结构规范。
 - [ ] 原生完整回调由 `events.run` 跟踪；消息由 `events.message` 投影。Adapter 持有账号状态，实际 Client 持有 IO／pending 请求，清理由所属实例负责。
 - [ ] WS/SSE、重连与心跳使用 `createEndpointLifecycle`，并通过 `pnpm check:adapter-endpoint-boundaries`。
-- [ ] 出站仍经过 `renderSendMessage → before.sendMessage → AdapterIndex/Endpoint`；运行 `pnpm check:harness-paths`。
+- [ ] 出站仍经过 `OutboundRenderer → 出站中间件 → AdapterIndex/Endpoint`；运行 `pnpm check:harness-paths`。
 
 ## 相关模块的设计质量
 

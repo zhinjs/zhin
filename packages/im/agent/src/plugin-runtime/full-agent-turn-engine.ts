@@ -2,9 +2,10 @@ import type { CoreReplyStream } from '@zhin.js/core/runtime';
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { deliverProgressiveReply } from '../outbound/progressive-reply-delivery.js';
 import { MessageAliasTable } from '@zhin.js/ai';
-import { conversationContextMessage, deliveredReplyContextRef, deliveredReplyContextRefs, plannedReplyTexts } from '../session/context-provenance.js';
+import { isOwnScheduledDelivery, sessionKeyLedgerId } from '../memory/told-ledger.js';
+import { conversationContextMessage, deliveredReplyContextRef, deliveredReplyContextRefs, ownPrivateInbound, plannedReplyTexts, summarizeCountedMessages, unrepresentedConversationBlocks } from '../session/context-provenance.js';
 import type { AIEventPayload } from '../ai-event-subscriber.js';
-import { applyInboundMediaInjection, resolveTurnMediaInjection } from '../turn/inbound-media.js';
+import { applyInboundMediaInjection, perceptionDelegationNote, resolveTurnMediaInjection, type InboundPerceptionCall } from '../turn/inbound-media.js';
 import type { TurnEvent } from '../event/turn-event.js';
 import type { ReplyPhaseFacts, ReplyPhaseLifecycle } from '../core/reply-phase.js';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
@@ -34,7 +35,7 @@ import { TurnProvenance } from '../security/provenance.js';
 import { OutboundLeakInspector } from '../security/outbound-leak-guard.js';
 import { usageSubjectFromTurn } from '../security/usage-subject.js';
 import { currentMailTurn } from '../collaboration/mail-turn-context.js';
-import { startTurnCollaboration } from '../collaboration/turn-collaboration.js';
+import { startTurnCollaboration, stripNoReplyMarker, stripNoReplyOutput, withoutNoReplyStream } from '../collaboration/turn-collaboration.js';
 import type { ActorModelSelection } from '../collaboration/contracts.js';
 import { recordRelationTurn } from '../user-relation-turn.js';
 import { DEFAULT_PERCEPTION_SETTINGS } from '../config/perception-config.js';
@@ -250,16 +251,43 @@ async function* runInteractiveTurn(
   const providerInput = context.turn.input.media?.length
     ? prompt.modelInput
     : undefined;
-  const media = await resolveTurnMediaInjection(
+  // #1250: every perception request is a model call of this turn (trace `model_calls`, `ai.usage`, usage rows),
+  // one per candidate tried, also when the turn is cancelled while media is being described.
+  const perceptionCalls: InboundPerceptionCall[] = [];
+  let media: Awaited<ReturnType<typeof resolveTurnMediaInjection>> | undefined;
+  try {
+  media = await resolveTurnMediaInjection(
     context.turn.input.media,
     {
+      onPerceptionCall: call => { perceptionCalls.push(call); },
       references: context.turn.ports.references,
       signal: context.turn.signal,
       providerInput,
       transcriber: host.audioTranscriber,
       perception: host.mediaPerception,
+      ...(context.turn.input.inboundMediaRoots ? { inboundMediaRoots: context.turn.input.inboundMediaRoots } : {}),
+      ...(context.turn.input.inboundMediaOrigins ? { inboundMediaOrigins: context.turn.input.inboundMediaOrigins } : {}),
+      ...(context.turn.origin.kind === 'im' ? {
+        scene: `${context.turn.origin.platform}/${context.turn.origin.scope}/${context.turn.origin.sceneId}`,
+        ...(context.turn.origin.messageId ? { messageId: context.turn.origin.messageId } : {}),
+      } : { scene: context.turn.origin.kind }),
     },
   );
+  } finally {
+    // #1250: a resolution that throws (the turn was cancelled during perception) has no `perceptionUsage`;
+    // the requests already sent are charged their reported or estimated tokens here. A resolution that
+    // returns is charged below (`perceptionUsage`), so this never charges twice.
+    if (!media) {
+      const spent = perceptionCalls.reduce((sum, call) => sum + call.usage.total_tokens, 0);
+      if (spent > 0) {
+        try {
+          if (interactiveRun) interactiveRun.recordUsage(spent);
+          else host.usageQuota.record(quotaSubject, spent);
+        } catch { /* Accounting must not replace the cancellation. */ }
+      }
+    }
+    for (const call of perceptionCalls) yield perceptionUsageEvent(call);
+  }
   for (const [index, outcome] of media.outcomes.entries()) {
     yield Object.freeze({
       type: 'media_resolution' as const,
@@ -268,18 +296,34 @@ async function* runInteractiveTurn(
       status: outcome.status,
       code: outcome.code,
       ...(outcome.provenance ? { provenance: { ...outcome.provenance } } : {}),
+      ...(outcome.description ? { description: outcome.description } : {}),
     });
   }
   imageInspectionBudget.remaining = Math.max(0, imageInspectionBudget.remaining
     - (media.perceptionItems ?? 0) - media.blocks.filter(block => block.type === 'image').length);
   if (media.perceptionUsage) interactiveRun?.recordUsage(media.perceptionUsage.total_tokens);
   const background = pendingContext ? conversationContextMessage(pendingContext.blocks) : undefined;
+  // #1250 vision-ask-after-perception: with collaboration tools, say the media is already described.
+  const delegationNote = collaboration ? perceptionDelegationNote(media.outcomes) : undefined;
   const userMessages = applyInboundMediaInjection(
     background ? [background, ...prompt.userMessages] : prompt.userMessages,
-    media,
+    delegationNote ? { ...media, textAppends: [...media.textAppends, delegationNote] } : media,
   );
   actorModel.current = { modelId: prompt.modelId, modelCandidates: prompt.modelCandidates };
-  if (background) provenance.record({ kind: 'conversation_context' });
+  // #1250: the bot's own reply delivered in this session is history, not new content (ADR 0067 D7);
+  // so is the initiator's own original message in this private chat (ADR 0067 D8).
+  const counted = background ? unrepresentedConversationBlocks(pendingContext!.blocks,
+    ref => (host.toldLedger?.hasDelivered(prep.sessionId, ref) || host.toldLedger?.hasDelivered(sessionKeyLedgerId(context.turn.session.key), ref)
+      || isOwnScheduledDelivery(host.toldLedger, context.turn, ref)) ?? false,
+    ownPrivateInbound(context.turn)) : [];
+  if (counted.length) {
+    // #1250 high-risk-rules-explain: the counts only describe the source on the approval card.
+    const messages = counted.filter(block => block.eventType === 'message.created' || block.eventType === 'message.updated').length;
+    const summaries = summarizeCountedMessages(counted, context.turn.principal.subjectId);
+    provenance.record({ kind: 'conversation_context',
+      ...(context.turn.origin.kind === 'im' ? { scene: context.turn.origin.scope } : {}),
+      messages, events: counted.length - messages, ...(summaries.length ? { summaries } : {}) });
+  }
   // Perception descriptions are generated from user media (text in an image is an injection path).
   if (media.outcomes.some((outcome) => outcome.provenance?.source === 'media_perception')) {
     provenance.record({ kind: 'media_perception' });
@@ -290,7 +334,9 @@ async function* runInteractiveTurn(
   const leakInspector = new OutboundLeakInspector({
     promptTexts: [effectivePersona, options.bootstrapContext ?? ''],
   });
-  const reply = guardedReply(host, context.turn, leakInspector);
+  const guarded = guardedReply(host, context.turn, leakInspector);
+  // #1250 第 56 批: a root turn with collaboration filters `[[no_reply]]` out of its streams, updates included.
+  const reply = collaboration && guarded ? withoutNoReplyStream(guarded) : guarded;
   const messageAliases = new MessageAliasTable();
   const toolRuntime = new TurnToolRuntime(context.turn, plan.capabilities, {
     messageAliases,
@@ -352,6 +398,19 @@ async function* runInteractiveTurn(
   let replyStream: CoreReplyStream | undefined;
   const replyStreams = new Map<string, CoreReplyStream>();
   const phaseFacts = new Map<string, ReplyPhaseFacts>();
+  const phaseDeliveredRefs: string[] = [];
+  /**
+   * #1250 (ADR 0067 D7): a delivered reply is history only when the turn that wrote it read no
+   * recorded content. The final provenance of this turn decides (tool results and failures,
+   * background, perception, delegated agents, a scheduled prompt): a reply of a tainted turn may
+   * repeat what it read, so it stays out of the delivery record and the next turn counts it as
+   * background (the reply inherits the taint).
+   */
+  const recordOwnDeliveries = (refs: readonly string[] | undefined) => {
+    if (provenance.tainted) return;
+    const all = [...new Set([...phaseDeliveredRefs, ...(refs ?? [])])];
+    if (all.length) host.toldLedger?.recordDelivered(prep.sessionId, all);
+  };
   const executions: BufferedExecution[] = [];
   let phaseSequence = 0;
   const replyLifetime = new AbortController();
@@ -361,9 +420,12 @@ async function* runInteractiveTurn(
     if (stream) { replyStreams.set(id, stream); replyStream = stream; }
     return { id, ...(stream ? { stream } : {}) };
   };
-  const settlePhase: ReplyPhaseLifecycle['settle'] = async phase => {
-    const existing = phaseFacts.get(phase.id);
+  const settlePhase: ReplyPhaseLifecycle['settle'] = async settled => {
+    const existing = phaseFacts.get(settled.id);
     if (existing) return existing;
+    // #1250 第 56 批: a root turn's answer phases never show `[[no_reply]]` either (its streams filter
+    // every update and the finish, see withoutNoReplyStream).
+    const phase = collaboration ? { ...settled, output: stripNoReplyOutput(settled.output) } : settled;
     if (!reply) throw new Error('Answer phase has no reply port');
     const answer = { intent: 'answer' as const, phaseId: phase.id };
     let delivery: DeliveryOutcome, confirmedOutput: AgentOutputElement[];
@@ -399,9 +461,14 @@ async function* runInteractiveTurn(
       ...(stopped ? { stopped: true } : {}),
     };
     phaseFacts.set(phase.id, facts);
-    const told = renderAgentOutput(confirmedOutput);
+    // Recorded at projection, and only when the whole turn stayed clean (see recordOwnDeliveries).
+    if (facts.contextRefs) phaseDeliveredRefs.push(...facts.contextRefs);
+    // A collaborating root turn's stream keeps the space a stripped marker leaves; what it told does not.
+    const rendered = renderAgentOutput(confirmedOutput);
+    const told = collaboration ? rendered.trim() : rendered;
     if (told.trim()) host.toldLedger?.record(prep.sessionId, told, 'reply', context.turn.identity.turnId,
       deliveredReplyContextRef(prep.sessionId, context.turn.identity.turnId, phase.id));
+    if (told.trim()) collaboration?.replied(told);
     return facts;
   };
   const cancelReplyStreams = async () => { await Promise.all([...replyStreams.values()].map(stream => stream.cancel())); };
@@ -494,11 +561,16 @@ async function* runInteractiveTurn(
       completion.terminal = { ...completion.terminal, output };
       completion.result = { ...completion.result, reply: renderAgentOutput(output), output };
     }
+    // #1250: whether this turn's output may carry recorded content (a scheduled run's delivery reads it).
+    if (completion.terminal.type === 'turn_end' && !provenance.tainted) {
+      completion.terminal = { ...completion.terminal, contentProvenance: 'clean' };
+    }
     yield completion.terminal;
     projectionOwnsReply = true;
     return {
       project: async () => {
         let projectionError: Error | undefined;
+        const modelFailed = completion.terminal.type === 'turn_end' && completion.terminal.modelFailure !== undefined;
         try {
           // The perception pre-pass is billed to the same subject as the turn itself.
           if (!interactiveRun) host.usageQuota.record(quotaSubject, completion.result.usage.total_tokens + (media.perceptionUsage?.total_tokens ?? 0));
@@ -508,9 +580,11 @@ async function* runInteractiveTurn(
           let confirmedOutput: AgentOutputElement[] | undefined = phaseFacts.size
             ? [...phaseFacts.values()].flatMap(facts => facts.confirmedOutput) : undefined;
           if (completion.terminal.type === 'turn_end' && reply) {
-            const outbound = completion.terminal.output.length > 0
+            const built = completion.terminal.output.length > 0
               ? completion.terminal.output
               : buildTextTurnOutbound(completion.result.reply, completion.result);
+            // #1250: the supplement marker `[[no_reply]]` is control output, never shown to the human.
+            const outbound = collaboration ? stripNoReplyOutput(built) : built;
             const progressive = completion.result.progressive;
             if (!progressive && !phaseFacts.size) await replyStream?.cancel();
             const progressiveDelivery = phaseFacts.size ? aggregateReplyPhases([...phaseFacts.values()])
@@ -535,8 +609,14 @@ async function* runInteractiveTurn(
               if (!progressive && !phaseFacts.size) throw error;
               projectionError = error;
             }
-            const told = confirmedOutput ? renderAgentOutput(confirmedOutput) : delivery.status === 'sent' ? completion.result.reply : '';
+            const rendered = confirmedOutput ? renderAgentOutput(confirmedOutput)
+              : delivery.status === 'sent' ? (collaboration ? stripNoReplyMarker(completion.result.reply) : completion.result.reply) : '';
+            const told = collaboration ? rendered.trim() : rendered;
             if (told.trim() && !phaseFacts.size) host.toldLedger?.record(prep.sessionId, told, 'reply', context.turn.identity.turnId);
+            // #1250 delegate-result-double-reply: later delegated results only supplement this answer.
+            // A failure line (the model request failed) is no answer: delegated results read in the turn
+            // still wake the entry agent.
+            if (told.trim() && !phaseFacts.size && !modelFailed) collaboration?.replied(told);
             if (progressive || phaseFacts.size) {
               const messages = 'messages' in delivery ? delivery.messages ?? [] : [];
               deliveredMessageIds = messages.map(message => message?.id ?? null);
@@ -544,6 +624,7 @@ async function* runInteractiveTurn(
             }
             await deliverUnexecutedFollowup(completion.result.unexecutedNotice, reply, context.turn.identity.turnId);
           }
+          recordOwnDeliveries(deliveredContextRefs);
           // 画像 + 好感度：回复已发出后异步写，不阻塞、不抛错。
           recordRelationTurn(host.userProfiles?.relations, context.turn, completion.result);
           if (context.turn.intent.kind === 'observe') {
@@ -583,7 +664,7 @@ async function* runInteractiveTurn(
           if (projectionError) throw projectionError;
         } finally {
           // Delegated work keeps running; its results reach the human as follow-up replies.
-          await collaboration?.finish(completion.terminal.type === 'turn_end' && !projectionError ? 'completed' : 'failed');
+          await collaboration?.finish(completion.terminal.type === 'turn_end' && !projectionError && !modelFailed ? 'completed' : 'failed');
           replyLifetime.abort();
           await cancelReplyStreams();
           // Stop activity-feedback AFTER the reply is sent. Awaiting icqq
@@ -643,4 +724,26 @@ export async function deliverUnexecutedFollowup(
   }
   noteTurnTrace(turnId, { kind: 'unexecuted_tool_notice', tools: notice.tools, delivered });
   return delivered;
+}
+
+/**
+ * One perception request as a `usage` event (#1250): `stop` / `error` / `aborted` as its stop reason, and an
+ * estimate (failed or cancelled request, provider reported nothing) marked as not reported, so usage rows store
+ * unknown instead of a provider figure.
+ */
+export function perceptionUsageEvent(call: InboundPerceptionCall): Extract<TurnEvent, { type: 'usage' }> {
+  return Object.freeze({
+    type: 'usage' as const,
+    purpose: 'media_perception' as const,
+    ...(call.provider ? { provider: call.provider } : {}),
+    ...(call.model ? { model: call.model } : {}),
+    durationMs: call.durationMs,
+    stopReason: call.status === 'completed' ? 'stop' : call.status === 'cancelled' ? 'aborted' : 'error',
+    usage: {
+      promptTokens: call.usage.prompt_tokens,
+      completionTokens: call.usage.completion_tokens,
+      totalTokens: call.usage.total_tokens,
+      ...(call.usageReported ? {} : { reported: { input: false, output: false, totalTokens: false } }),
+    },
+  });
 }

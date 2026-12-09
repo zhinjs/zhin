@@ -6,7 +6,8 @@
  * - `run()` is the single long-lived owner (login/restore → NewInit → online);
  *   `stop()` + awaiting `run()` before `close()`; `logout()` is never called.
  * - A `message` listener's promise is the ACK: it resolves only after Zhin
- *   admitted the message; while input is closed it waits instead of failing,
+ *   admitted the message — accepted it, not finished dispatching it (an Agent
+ *   turn may wait for the next delivery); while input is closed it waits instead of failing,
  *   and on stop it rejects so the SDK keeps the delivery for the next run.
  * - Every send uses a fresh `operationId` and is acknowledged only after a
  *   terminal result; an unknown result is reported as `unknown`, never resent.
@@ -28,7 +29,14 @@ import {
   type EndpointTransportState,
 } from 'zhin.js/adapter';
 import { EndpointDeliveryError, type MediaRef } from '@zhin.js/im-contract';
-import type { LoginAssist, LoginAssistEndpointIdentity } from '@zhin.js/core';
+import {
+  fetchOutboundMedia,
+  isOutboundMediaRefused,
+  outboundMediaNotice,
+  type LoginAssist,
+  type LoginAssistEndpointIdentity,
+  type OutboundMediaFetcher,
+} from '@zhin.js/core';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import {
   loadIpadSdk,
@@ -62,6 +70,8 @@ export interface IpadWechatEndpointOptions {
   readonly loginAssist?: LoginAssist;
   readonly endpointIdentity?: LoginAssistEndpointIdentity;
   readonly signal?: AbortSignal;
+  /** Downloads outbound media URLs on this host; defaults to core `fetchOutboundMedia` (tests inject one). */
+  readonly fetchMedia?: OutboundMediaFetcher;
 }
 
 /** The finite login ended without an online session (verification, rejection, risk …). */
@@ -121,6 +131,11 @@ export class IpadWechatClient extends EventEmitter {
     });
   }
 
+  /** #1250: downloaded inbound images live only under `<dataDir>/media/inbound`; the Agent reads nothing else. */
+  protected readonly endpointInboundMedia: import('zhin.js/adapter').EndpointInboundMediaPort = Object.freeze({
+    roots: () => [path.join(this.#options.config.dataDir, 'media', 'inbound')],
+  });
+
   protected configName(): string { return this.#options.config.id; }
   get transportState(): EndpointTransportState { return this.#state; }
   /** Logged-in wxid, once known. */
@@ -132,7 +147,14 @@ export class IpadWechatClient extends EventEmitter {
   protected receiveInboundCallback<T>(receive: () => T | Promise<T>): Promise<T> {
     try { return Promise.resolve(receive()); } catch (error) { return Promise.reject(error); }
   }
+  /** Resolves once the Runtime accepted the event, never after its dispatch (#1250 adapter-inbound-deadlock). */
   protected publishAccepted(name: string, payload: unknown): Promise<unknown> { this.emit(name, payload); return Promise.resolve(); }
+  /** A dispatch that failed after the delivery was ACKed is not redelivered; keep it in the log. */
+  protected reportDispatch(dispatched: Promise<unknown>, target: string): void {
+    void dispatched.catch((error: unknown) => {
+      this.#logger.warn(formatCompact({ op: 'dispatch', ok: false, target, error: describe(error) }));
+    });
+  }
   protected publishPlatform(name: string, event: unknown): Promise<unknown> { this.emit(name, event); return Promise.resolve(); }
   protected inboundConversation(conversation: Readonly<{ kind: 'private' | 'group'; id: string }>): unknown { return conversation; }
   protected reportSelf(_account: string | null): void {}
@@ -428,7 +450,15 @@ export class IpadWechatClient extends EventEmitter {
         if (part.kind === 'text') {
           sent.push({ messageId: await operation.run(() => this.#sendText(client, target, part.text, part.at)) });
         } else {
-          const source = await operation.prepare(() => mediaSource(part.media, signal));
+          let source: Uint8Array | string;
+          try {
+            source = await operation.prepare(() => mediaSource(part.media, signal, this.#options.fetchMedia));
+          } catch (error) {
+            // #1250 第 46 批：URL 被本机抓取策略拒绝 → 改发说明文字，其余部分照常发出。
+            if (!isOutboundMediaRefused(error)) throw error;
+            sent.push({ messageId: await operation.run(() => this.#sendText(client, target, outboundMediaNotice('image'), [])) });
+            continue;
+          }
           sent.push({ messageId: await operation.run(() => this.#sendImage(client, target, source, signal)) });
         }
       } catch (error) {
@@ -517,18 +547,24 @@ function loginFailureMessage(status: string): string {
   }
 }
 
-/** Canonical MediaRef → an SDK image source (bytes, `base64://…` or an https URL). */
-export async function mediaSource(media: MediaRef, signal?: AbortSignal): Promise<Uint8Array | string> {
+/**
+ * Canonical MediaRef → an SDK image source (bytes or `base64://…`). The SDK uploads image bytes to the
+ * WeChat CDN from this host, so a URL is never handed to it: it is downloaded here through core
+ * `fetchOutboundMedia` (public HTTPS only, pinned DNS, every redirect checked; #1250 第 46 批).
+ */
+export async function mediaSource(
+  media: MediaRef,
+  signal?: AbortSignal,
+  fetchMedia: OutboundMediaFetcher = fetchOutboundMedia,
+): Promise<Uint8Array | string> {
   switch (media.kind) {
     case 'base64': {
       const value = media.value.replace(/^data:[^,]*;base64,/u, '').replace(/^base64:\/\//u, '');
       return `base64://${value}`;
     }
     case 'url': {
-      if (media.value.startsWith('https://')) return media.value;
-      const response = await fetch(media.value, signal ? { signal } : {});
-      if (!response.ok) throw new Error(`ipad-wechat: image download failed with HTTP ${response.status}`);
-      return new Uint8Array(await response.arrayBuffer());
+      const { bytes } = await fetchMedia(media.value, { ...(signal ? { signal } : {}), source: 'ipad-wechat' });
+      return new Uint8Array(bytes);
     }
     case 'path':
     case 'file':

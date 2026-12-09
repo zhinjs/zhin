@@ -15,6 +15,7 @@ export { scrubSecrets } from './trace-redaction.js';
 import { renderAgentOutput } from '../outbound/agent-output.js';
 import { claimWithoutToolCall } from './lookup-claim.js';
 import type { ToolInvocationOrigin } from '@zhin.js/tool';
+import { snapshotOrigin } from './turn-origin-label.js';
 import { captureRequestBody, DEFAULT_TRACE_MAX_BYTES, RequestBodyTooLargeError, type TurnTraceRequest, type TurnTraceRequestStart } from './request-trace.js';
 
 export const TURN_TRACE_VERSION = 1;
@@ -25,6 +26,13 @@ const MAX_SUBAGENTS = 20;
 const ARGS_SUMMARY_LENGTH = 200;
 const TEXT_SUMMARY_LENGTH = 300;
 export const TRIGGER_TEXT_LENGTH = 120;
+/**
+ * #1250 trace-media-perception-provenance-clipped: upper bound for one perception description in the trace
+ * (`ai.multimodal.perception.maxChars` defaults to 800). Longer text is cut and marked with its full length.
+ */
+export const MEDIA_DESCRIPTION_TRACE_LENGTH = 4_000;
+/** Bound on inbound media items recorded per (sub-)turn. */
+const MAX_MEDIA_ENTRIES = 32;
 
 export type TurnTraceStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'budget_exceeded' | 'unknown';
 export type TurnTraceToolStatus = 'running' | 'ok' | 'failed' | 'denied' | 'cancelled';
@@ -55,6 +63,23 @@ export interface TurnTraceModelCall {
   readonly reasoning_tokens?: number;
   /** Hash of the request's system prompt + tool definitions (#1250); equal hashes share a cacheable prefix. */
   readonly prefix_hash?: string;
+  /** Set when the call was not the turn's own chat request: `media_perception` is the perception pre-pass (#1250). */
+  readonly purpose?: 'media_perception';
+}
+
+/** Terminal state of one inbound media item (#1250 trace-media-perception-provenance-clipped). */
+export interface TurnTraceMediaResolution {
+  readonly index: number;
+  readonly kind: 'image' | 'audio' | 'video' | 'file';
+  readonly status: 'accepted' | 'derived' | 'unsupported' | 'rejected' | 'failed';
+  readonly code: string;
+  /** Which perception model described the item, and whether the description came from its cache. */
+  readonly provenance?: Readonly<{ source: 'media_perception'; provider: string; model: string; cached: boolean }>;
+  /** Redacted perception description, at most {@link MEDIA_DESCRIPTION_TRACE_LENGTH} characters. */
+  readonly description?: string;
+  /** Present when the description was cut: the full length is `description_chars`. */
+  readonly description_truncated?: true;
+  readonly description_chars?: number;
 }
 
 export interface TurnTraceToolCall {
@@ -65,8 +90,14 @@ export interface TurnTraceToolCall {
   /** Milliseconds since the turn started. */
   readonly started_at_ms: number;
   readonly duration_ms?: number;
-  /** Size of the tool output in characters (output itself is never stored). */
+  /**
+   * Size in characters of the tool result the model received (output itself is never stored):
+   * after media splitting and inline-binary elision (#1250 第 39 批). Until the agent loop reports
+   * it, the size of the tool's own output.
+   */
   readonly result_size?: number;
+  /** Size of the tool's own output, when the model received a different size (e.g. audio stripped). */
+  readonly raw_result_size?: number;
   readonly error?: string;
   /** Policy that denied the call, for `denied`. */
   readonly policy?: string;
@@ -103,7 +134,10 @@ export interface TurnTraceModelFallback {
   readonly to_profile_id: string;
   readonly to_account_id: string;
   readonly to_model: string;
-  /** `quota_exhausted`, `billing`, `auth` (rejected credential), `timeout` (repeated) or `context_overflow` (a fallback in use no longer fits). */
+  /**
+   * `quota_exhausted`, `billing`, `auth` (rejected credential), `timeout` (repeated), `network` / `server`
+   * (same-model retries used up) or `context_overflow` (a fallback in use no longer fits).
+   */
   readonly reason: string;
   /** `selection`: the primary was already being skipped; `request`: a request failed and was re-issued. */
   readonly phase: 'selection' | 'request';
@@ -185,6 +219,8 @@ export interface TurnTrace {
   readonly ended_at?: number;
   readonly duration_ms?: number;
   readonly model_calls: readonly TurnTraceModelCall[];
+  /** Inbound media items of this turn and how each was resolved (#1250). Absent when the turn had none. */
+  readonly media?: readonly TurnTraceMediaResolution[];
   readonly usage: Readonly<{ prompt_tokens: number; completion_tokens: number; total_tokens: number }>;
   /** Estimated prompt cost by segment for the turn's first model request (#729). */
   readonly context_budget?: ContextBudgetReport;
@@ -201,6 +237,14 @@ export interface TurnTrace {
   readonly model_selection?: TurnTraceModelSelection;
   /** Purpose fallbacks used by this (sub-)turn, in order (#1250). Absent when none. */
   readonly model_fallbacks?: readonly TurnTraceModelFallback[];
+  /**
+   * Model failures that did not switch to a fallback, and why (#1250 fallback-skips-network-and-5xx):
+   * `no_fallbacks`, `not_switching` (the failure class does not switch), `exhausted` (every fallback
+   * was tried or passed over), `streamed` or `retry_forbidden`. Absent when none.
+   */
+  readonly model_fallback_skips?: readonly Readonly<{
+    purpose: string; profile_id: string; account_id: string; model: string; kind: string; reason: string;
+  }>[];
   /**
    * The final reply claims a lookup ("查了 / 根据最新 / I checked") but the turn made
    * no tool call: likely made up (#1250 tool-capability-unverified). Flag only.
@@ -231,6 +275,8 @@ export type TurnTraceNote =
   | Readonly<{ kind: 'model_selection'; selection: TurnTraceModelSelection }>
   /** The turn was answered (from here on) by a purpose fallback model (#1250). */
   | Readonly<{ kind: 'model_fallback'; fallback: TurnTraceModelFallback }>
+  /** A model failure that did not switch to a fallback, and why (#1250 fallback-skips-network-and-5xx). */
+  | Readonly<{ kind: 'model_fallback_skipped'; skip: NonNullable<TurnTrace['model_fallback_skips']>[number] }>
   /**
    * Final reply of a turn that does not record `turn_end` (a sub-agent actor turn):
    * checked for a lookup claim without any tool call, like `turn_end` output.
@@ -251,7 +297,12 @@ export type TurnTraceNote =
   /** #1250 b33: the visible reply is the framework's fallback text, and why. */
   | Readonly<{ kind: 'reply_fallback'; cause: string; tools?: readonly string[] }>
   /** A model request attempt hit its first-response or whole-request deadline (#1250). */
-  | Readonly<{ kind: 'model_timeout'; phase: 'first_response' | 'request'; timeout_ms: number; attempt: number; provider: string; model: string }>;
+  | Readonly<{ kind: 'model_timeout'; phase: 'first_response' | 'request'; timeout_ms: number; attempt: number; provider: string; model: string }>
+  /**
+   * #1250 第 39 批：the tool result as the model received it, in characters (after media splitting
+   * and inline-binary elision); replaces `result_size`, which keeps the raw size in `raw_result_size`.
+   */
+  | Readonly<{ kind: 'tool_model_result'; tool_use_id: string; size: number }>;
 
 export interface TurnTraceInit {
   readonly turnId: string;
@@ -274,6 +325,7 @@ interface MutableToolCall {
   started_at_ms: number;
   duration_ms?: number;
   result_size?: number;
+  raw_result_size?: number;
   error?: string;
   policy?: string;
 }
@@ -292,17 +344,21 @@ export class TurnTraceCollector {
   #endedAt: number | undefined;
   #termination: TurnTraceTermination = { status: 'running' };
   readonly #modelCalls: TurnTraceModelCall[] = [];
+  readonly #media: TurnTraceMediaResolution[] = [];
   readonly #toolCalls = new Map<string, MutableToolCall>();
   readonly #extensions: TurnTraceBudgetExtension[] = [];
   #continuations = 0;
   #contextBudget: ContextBudgetReport | undefined;
   #modelSelection: TurnTraceModelSelection | undefined;
   readonly #modelFallbacks: TurnTraceModelFallback[] = [];
+  readonly #modelFallbackSkips: NonNullable<TurnTrace['model_fallback_skips']>[number][] = [];
   #claimWithoutToolCall: string | undefined;
   #unexecutedNotice: TurnTrace['unexecuted_tool_notice'];
   #trigger: TurnTraceTrigger | undefined;
   readonly #children = new Map<string, TurnTraceCollector>();
   readonly #timeline: TurnTraceTimelineEntry[] = [];
+  /** Timeline index of each tool's `tool_result` entry, so the model-visible size can replace it. */
+  readonly #toolResultTimeline = new Map<string, number>();
   readonly #requestTimeline = new Map<string, number>();
   #dropped = 0;
 
@@ -441,6 +497,10 @@ export class TurnTraceCollector {
       this.#modelFallbacks.push(Object.freeze({ ...fallback }));
       this.#addTimeline('model_fallback', `${fallback.notice}: ${fallback.purpose} ${fallback.from_account_id}/${fallback.from_model}`
         + ` → ${fallback.to_account_id}/${fallback.to_model} (${fallback.reason})`);
+    } else if (note.kind === 'model_fallback_skipped') {
+      const skip = note.skip;
+      this.#modelFallbackSkips.push(Object.freeze({ ...skip }));
+      this.#addTimeline('fallback_skipped', `${skip.purpose} ${skip.account_id}/${skip.model}: ${skip.kind} (${skip.reason})`);
     } else if (note.kind === 'copied_inline_media_dropped') {
       this.#addTimeline('copied_inline_media_dropped', `${note.path}: ${note.count} × ${note.kinds.join(', ')}`);
     } else if (note.kind === 'unexecuted_tool_notice') {
@@ -467,6 +527,18 @@ export class TurnTraceCollector {
       this.#addTimeline('unattended_review', `${note.tool} (${note.policy}): ${note.outcome}`);
     } else if (note.kind === 'reply_fallback') {
       this.#addTimeline('reply_fallback', `${note.cause}${note.tools?.length ? `: ${note.tools.join(', ')}` : ''}`);
+    } else if (note.kind === 'tool_model_result') {
+      const tool = this.#toolCalls.get(note.tool_use_id);
+      if (!tool || tool.status !== 'ok') return;
+      const raw = tool.raw_result_size ?? tool.result_size;
+      tool.result_size = note.size;
+      if (raw !== undefined && raw !== note.size) tool.raw_result_size = raw;
+      else delete tool.raw_result_size;
+      const index = this.#toolResultTimeline.get(note.tool_use_id);
+      const entry = index === undefined ? undefined : this.#timeline[index];
+      if (entry?.kind === 'tool_result') {
+        this.#timeline[index!] = Object.freeze({ ...entry, detail: toolResultDetail(tool) });
+      }
     } else if (note.kind === 'model_timeout') {
       this.#addTimeline('model_timeout', `${note.provider}/${note.model} ${note.phase === 'first_response' ? 'no response' : 'request'} after ${note.timeout_ms}ms (attempt ${note.attempt})`);
     } else {
@@ -500,11 +572,19 @@ export class TurnTraceCollector {
           ...(event.usage.cacheReadTokens !== undefined ? { cache_read_tokens: event.usage.cacheReadTokens } : {}),
           ...(event.usage.reasoningTokens !== undefined ? { reasoning_tokens: event.usage.reasoningTokens } : {}),
           ...(event.prefixHash ? { prefix_hash: event.prefixHash } : {}),
+          ...(event.purpose ? { purpose: event.purpose } : {}),
         });
         this.#modelCalls.push(call);
-        this.#addTimeline('model_call', `#${call.index} in=${call.prompt_tokens} out=${call.completion_tokens}`);
+        const purpose = call.purpose === 'media_perception'
+          ? ` 识图 ${call.provider ?? '?'}/${call.model ?? '?'}` : '';
+        // An unreported (estimated) figure prints as `?`, as in the call list and `[ai.usage]` (#1250).
+        this.#addTimeline('model_call', `#${call.index} in=${call.reported?.input === false ? '?' : call.prompt_tokens}`
+          + ` out=${call.reported?.output === false ? '?' : call.completion_tokens}${purpose}`);
         return;
       }
+      case 'media_resolution':
+        this.#recordMedia(event);
+        return;
       case 'tool_call':
         this.#startTool(event.toolUseId, event.toolName, summarizeArgs(event.args));
         this.#addTimeline('tool_call', `${event.toolName} ${summarizeArgs(event.args)}`);
@@ -515,7 +595,10 @@ export class TurnTraceCollector {
         tool.status = 'ok';
         tool.duration_ms = Math.round(event.durationMs);
         tool.result_size = outputSize(event.output);
-        this.#addTimeline('tool_result', `${event.toolName} ok ${tool.duration_ms}ms ${tool.result_size} chars`);
+        delete tool.raw_result_size;
+        const entries = this.#timeline.length;
+        this.#addTimeline('tool_result', toolResultDetail(tool));
+        if (this.#timeline.length > entries) this.#toolResultTimeline.set(event.toolUseId, entries);
         return;
       }
       case 'tool_failed': {
@@ -547,7 +630,10 @@ export class TurnTraceCollector {
       }
       case 'turn_end': {
         this.#checkLookupClaim(renderAgentOutput(event.output));
-        this.#finish({ status: 'completed' });
+        // #1250 b40: a turn that ended on a failed model request did not answer, whatever text it showed.
+        this.#finish(event.modelFailure
+          ? { status: 'failed', code: `model_error:${event.modelFailure.kind}`, reason: summarizeText(event.modelFailure.message) }
+          : { status: 'completed' });
         return;
       }
       case 'error':
@@ -607,6 +693,7 @@ export class TurnTraceCollector {
         ? { ended_at: this.#endedAt, duration_ms: this.#endedAt - this.#startedAt }
         : {}),
       model_calls: Object.freeze([...this.#modelCalls]),
+      ...(this.#media.length ? { media: Object.freeze([...this.#media]) } : {}),
       usage: Object.freeze(usage),
       ...(this.#contextBudget ? { context_budget: this.#contextBudget } : {}),
       tool_calls: Object.freeze([...this.#toolCalls.values()].map(tool => Object.freeze({ ...tool }))),
@@ -618,6 +705,7 @@ export class TurnTraceCollector {
       ...(subagentUsage ? { subagent_usage: subagentUsage } : {}),
       ...(this.#modelSelection ? { model_selection: this.#modelSelection } : {}),
       ...(this.#modelFallbacks.length ? { model_fallbacks: Object.freeze([...this.#modelFallbacks]) } : {}),
+      ...(this.#modelFallbackSkips.length ? { model_fallback_skips: Object.freeze([...this.#modelFallbackSkips]) } : {}),
       ...(this.#claimWithoutToolCall ? { claim_without_tool_call: Object.freeze({ phrase: this.#claimWithoutToolCall }) } : {}),
       timeline: Object.freeze([...this.#timeline]),
       termination: Object.freeze({ ...this.#termination }),
@@ -663,6 +751,31 @@ export class TurnTraceCollector {
     this.#addTimeline('end', [termination.status, termination.code, termination.reason].filter(Boolean).join(' '));
   }
 
+  #recordMedia(event: Extract<TurnEvent, { type: 'media_resolution' }>): void {
+    const provenance = event.provenance ? Object.freeze({
+      source: event.provenance.source,
+      provider: clip(stripControlCharacters(scrubSecrets(String(event.provenance.provider))), 200),
+      model: clip(stripControlCharacters(scrubSecrets(String(event.provenance.model))), 200),
+      cached: event.provenance.cached === true,
+    }) : undefined;
+    // Untrusted text derived from user media: no terminal control sequences reach `zhin trace` output.
+    const raw = typeof event.description === 'string' ? stripControlCharacters(scrubSecrets(event.description)).trim() : '';
+    const chars = Array.from(raw);
+    const truncated = chars.length > MEDIA_DESCRIPTION_TRACE_LENGTH;
+    const entry: TurnTraceMediaResolution = Object.freeze({
+      index: event.index,
+      kind: event.mediaKind,
+      status: event.status,
+      code: clip(stripControlCharacters(scrubSecrets(String(event.code))), 120),
+      ...(provenance ? { provenance } : {}),
+      ...(raw ? { description: truncated ? `${chars.slice(0, MEDIA_DESCRIPTION_TRACE_LENGTH).join('')}…` : raw } : {}),
+      ...(truncated ? { description_truncated: true as const, description_chars: chars.length } : {}),
+    });
+    if (this.#media.length >= MAX_MEDIA_ENTRIES) this.#dropped += 1;
+    else this.#media.push(entry);
+    this.#addTimeline('media_resolution', describeMediaResolution(entry));
+  }
+
   #addTimeline(kind: string, detail: string): void {
     if (this.#timeline.length >= MAX_TIMELINE_ENTRIES) {
       this.#dropped += 1;
@@ -686,28 +799,26 @@ export class TurnTraceCollector {
   }
 }
 
-function snapshotOrigin(origin: ToolInvocationOrigin): ToolInvocationOrigin {
-  if (origin.kind !== 'im') {
-    switch (origin.kind) {
-      case 'http': return Object.freeze({ kind: origin.kind, sessionId: origin.sessionId });
-      case 'a2a': return Object.freeze({ kind: origin.kind, taskId: origin.taskId });
-      case 'schedule': return Object.freeze({ kind: origin.kind, jobId: origin.jobId });
-      case 'internal': return Object.freeze({ kind: origin.kind, source: origin.source });
-      case 'mcp': return Object.freeze({ kind: origin.kind, requestId: origin.requestId });
-    }
+/**
+ * C0 / C1 control characters and DEL become spaces (#1250): an ESC-introduced CSI / OSC sequence in a
+ * media description cannot drive the terminal that prints the trace; what remains is plain text.
+ */
+export function stripControlCharacters(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, ' ');
+}
+
+/** `#0 image derived media_perception · 识图 provider/model · 缓存命中`: never clipped mid-provenance. */
+export function describeMediaResolution(media: TurnTraceMediaResolution): string {
+  const parts = [`#${media.index} ${media.kind} ${media.status} ${media.code}`];
+  if (media.provenance) {
+    parts.push(`识图 ${media.provenance.provider}/${media.provenance.model}`);
+    parts.push(media.provenance.cached ? '缓存命中' : '新调用');
   }
-  const conversation = origin.conversation;
-  return Object.freeze({ kind: origin.kind, platform: origin.platform, endpoint: origin.endpoint,
-    scope: origin.scope, sceneId: origin.sceneId,
-    ...(origin.messageId === undefined ? {} : { messageId: origin.messageId }),
-    ...(origin.threadId === undefined ? {} : { threadId: origin.threadId }),
-    ...(conversation ? { conversation: Object.freeze({
-      endpoint: Object.freeze({ adapter: conversation.endpoint.adapter, id: conversation.endpoint.id }),
-      kind: conversation.kind, id: conversation.id,
-      ...(conversation.parent ? { parent: Object.freeze({ kind: conversation.parent.kind, id: conversation.parent.id }) } : {}),
-      ...(conversation.threadId === undefined ? {} : { threadId: conversation.threadId }),
-    }) } : {}),
-  });
+  if (media.description !== undefined) {
+    parts.push(media.description_truncated ? `描述 ${media.description_chars} 字符（已截断）` : `描述 ${Array.from(media.description).length} 字符`);
+  }
+  return parts.join(' · ');
 }
 
 /** Redacted, single-line, length-bounded summary of tool arguments. */
@@ -731,6 +842,11 @@ function summarizeText(value: unknown, max = TEXT_SUMMARY_LENGTH): string {
   return clip(scrubSecrets(text.replace(/\s+/g, ' ').trim()), max);
 }
 
+
+function toolResultDetail(tool: MutableToolCall): string {
+  const raw = tool.raw_result_size === undefined ? '' : ` (raw ${tool.raw_result_size} chars)`;
+  return `${tool.tool_name} ok ${tool.duration_ms}ms ${tool.result_size} chars${raw}`;
+}
 
 function outputSize(output: unknown): number {
   if (output == null) return 0;

@@ -1,6 +1,7 @@
 import type { AmbientEngagementConfig, SceneEventWakeConfig, ModelHarnessConfig, ProviderResilienceConfig } from '@zhin.js/ai';
 import type { VenueDefinition } from '@zhin.js/core';
 import type { AgentBindingConfig } from './types.js';
+import type { HighRiskConfirmLevel } from '../security/provenance.js';
 
 /** Agent startup policies only. Provider resources and selections belong to the Host runtime graph. */
 export interface AgentStartupConfig {
@@ -115,8 +116,10 @@ export interface AgentStartupConfig {
     enabled?: boolean;
   };
   /**
-   * External MCP servers for the Agent MCP client (global, all bots).
-   * Listed servers are exposed to ZhinAgent tool pool when connected.
+   * 要连接的外部 MCP 服务器（只负责连接）。连接成功不等于能用：还要在
+   * `ai.agents.<name>.mcpServers` 里写上服务器的 `name`，对应的 Agent 才能调用它的工具
+   * （例：`ai.agents.zhin.mcpServers: [github]`）。没有任何 Agent 绑定的服务器，
+   * `zhin status`、`zhin doctor` 与 Console「需要你处理」会提示。
    */
   mcpServers?: Array<{
     name: string;
@@ -126,6 +129,11 @@ export interface AgentStartupConfig {
     args?: string[];
     env?: Record<string, string>;
     headers?: Record<string, string>;
+    /**
+     * ADR 0065: who may use each tool. Omitted keys default to `readOnly: everyone`,
+     * `default: owner@global`, `tools: {}`.
+     */
+    permit?: McpToolPermitConfig;
   }>;
   /** Agent 工具开关与执行安全 */
   agent?: {
@@ -202,9 +210,16 @@ export interface AgentStartupConfig {
     modelHarness?: ModelHarnessConfig;
     /** Provider 韧性：重试 / 退避 / 超时 / fallback（见 ProviderResilienceConfig，默认保守） */
     providerResilience?: ProviderResilienceConfig;
-    /** 注入防护：读取外部内容后的高危动作需确认；出站回复屏蔽系统提示 / 密钥 / 其他会话记忆泄露 */
+    /** 注入防护：读取外部内容后的高危动作需确认（ADR 0067 按类别分级）；出站回复屏蔽系统提示 / 密钥 / 其他会话记忆泄露 */
     injectionGuard?: {
-      confirmHighRisk?: 'external_content' | 'off';
+      /** 字符串作用于所有类别（`external_content` = 所有类别 `any_content`）；对象按类别设置，没写的类别用默认级别。 */
+      confirmHighRisk?: 'external_content' | 'always' | 'off' | {
+        shell?: HighRiskConfirmLevel;
+        fileWrite?: HighRiskConfirmLevel;
+        outbound?: HighRiskConfirmLevel;
+        config?: HighRiskConfirmLevel;
+        schedule?: HighRiskConfirmLevel;
+      };
       outboundCheck?: 'redact' | 'off';
       trustedOutputTools?: string[];
     };
@@ -292,7 +307,7 @@ export interface AgentStartupConfig {
     respondToPrivate?: boolean;
     /** 触发关键词（可选） */
     keywords?: string[];
-    /** 忽略的前缀（命令前缀，避免与命令冲突，默认 ['/', '!', '！']） */
+    /** 除适配器真实 commandPrefix 外额外视为命令的前缀（不当 AI 消息、不进合并窗口；默认 ['/', '!', '！']） */
     ignorePrefixes?: string[];
     /** 超时时间（毫秒，默认 60000） */
     timeout?: number;
@@ -305,4 +320,14 @@ export interface AgentStartupConfig {
     /** 状态感知（#996）：禁言/入群申请/成员进出/公告/戳 Bot 等高优先社交事件可独立唤醒回合 */
     sceneEvents?: SceneEventWakeConfig;
   };
+}
+
+/** One tier in config: `everyone`, `deny`, a permit DSL string, or a non-empty list of them (AND). */
+export type McpPermitConfigValue = string | readonly string[];
+
+/** `ai.mcpServers[].permit` / `ai.agents.<name>.mcpServers[].permit` as written in config (ADR 0065 D2). */
+export interface McpToolPermitConfig {
+  readonly readOnly?: McpPermitConfigValue;
+  readonly default?: McpPermitConfigValue;
+  readonly tools?: Readonly<Record<string, McpPermitConfigValue>>;
 }

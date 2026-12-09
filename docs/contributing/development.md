@@ -85,9 +85,9 @@ Sandbox 验收同时用已安装的 CLI 在工作区子包预演和执行 `migra
 
 | 检查 | 说明 |
 | --- | --- |
-| Architecture Layers（`pnpm check:architecture`） | 分层依赖方向（basic → kernel → ai → core → agent → zhin） |
+| Architecture Layers（`pnpm check:architecture`） | 分层依赖方向（basic → kernel → ai → core → agent → zhin）；包 `src/` 下的源码禁止跨包相对导入（用包名导入），`evals/` 等被扫描的非 `src/` 目录跨包相对导入按目标包层级检查（`tests/`、`__tests__/` 目录与 `*.test.ts` / `*.spec.ts` 不扫描），`*.config.ts` 不受限；路径先转成 POSIX 形式再比较（Windows 同样生效）。同一检查还扫描 `plugins/` 与 `examples/` 的源码（含 `.js` / `.mjs` / `.cjs`，跳过测试、`lib/` 与 `dist/`），禁止直接导入 `@zhin.js/kernel`（包名，或相对路径进入 kernel 源码）；插件与示例应经 `@zhin.js/core` 或 `zhin.js` |
 | Dependency Policy（`pnpm check:dependency-policy`） | 脚手架依赖策略、Changesets 配置与内部 peer 范围 |
-| Release Plan（`pnpm check:release-plan`） | 只允许 patch；minor/major（含依赖传播）均由门禁拒绝 |
+| Release Plan（`pnpm check:release-plan`） | 默认只放行 patch。minor 须经所有者批准，并在 `.changeset/version-policy.json` 的 `approvedNonPatchReleases` 里登记精确目标版本；major，以及未经批准的 minor（含依赖传播）一律拒绝 |
 | No Koa Import（`pnpm check:no-koa`） | 插件不得直接 import koa |
 | Install Size（`pnpm check:install-size`） | zhin.js IM 核心 production `node_modules` ≤ 10MB |
 
@@ -108,10 +108,10 @@ Sandbox 验收同时用已安装的 CLI 在工作区子包预演和执行 `migra
 
 | 检查 | 说明 |
 | --- | --- |
-| IM Send Path（`pnpm check:harness-paths`） | 不得绕过 Adapter.sendMessage 统一链路 |
+| IM Send Path（`pnpm check:harness-paths`） | 不得绕过 `Message.$reply` / Runtime 出站端口 → `OutboundRenderer` → 出站中间件统一链路 |
 | IM Session SSOT（`pnpm check:im-session-ssot`） | IM 场景/session 身份解析走 core SSOT |
-| No Platform Branches（`pnpm check:no-platform-branches`） | core / agent / ai / adapter `src`、实例装配根 `packages/im/zhin/src/instance` 与管理网关 `packages/host/gateway/src` 禁止平台名字面量与平台名表键（`icqq`、`discord`…），差异须读适配器能力画像（ADR 0044）；例外登记在 `scripts/no-platform-branches-allowlist.json` 并写明理由 |
-| Removed Plugin API（`pnpm check:no-removed-plugin-api`） | 禁止在生产源码中重新引入已删除的 Plugin lookup API |
+| No Platform Branches（`pnpm check:no-platform-branches`） | core / agent / ai / adapter `src`、实例装配根 `packages/im/zhin/src/instance` 与管理网关 `packages/host/gateway/src` 禁止平台名字面量与平台名表键（`icqq`、`discord`…），差异须读适配器能力画像（ADR 0044）；例外登记在 `scripts/no-platform-branches-allowlist.json` 并写明理由，用 `text` 片段限定到具体行。平台名从 `plugins/adapters/*` 自动收集，新适配器的 id 若是常见词（如 `line`、`email`）会带来误报：`check-no-platform-branches.test.ts` 保存收集结果的快照，新增适配器时须在那里确认，并按需加入 `LITERAL_ONLY_NAMES`（加入后只查字面量、不查对象键；未加入的名字如 `sandbox` 作对象键时同样报错） |
+| Removed Plugin API（`pnpm check:no-removed-plugin-api`） | 禁止在生产源码中重新引入已删除的 Plugin lookup API、`bootstrapNode` 与 `zhin.js/node`（含 `require.resolve`、`import.meta.resolve`、反引号与子路径；运行时拼接的说明符不处理）；检测代码本身按行豁免（`DESCRIBES_REMOVED_API`），不整文件豁免 |
 
 **AI 层**
 
@@ -200,10 +200,32 @@ pnpm pub       # = pnpm changeset publish，发布到 npm
 
 日常开发只需 `pnpm release` 提交 changeset 文件；`bump` 和 `pub` 由 CI 执行。
 
-版本策略只允许 `patch`。所有 changeset 声明都必须使用 `patch`，
-`.changeset/version-policy.json` 的 `approvedNonPatchReleases` 必须保持为空。
-`pnpm check:release-plan` 会同时检查原始声明和 Changesets 推导出的完整发布计划；
-只要出现 `minor` 或 `major`（包括依赖传播推导出的升级）就会让 CI 失败，不提供豁免入口。
+版本策略默认只允许 `patch`，`major` 永远不允许。`pnpm check:release-plan` 会同时检查原始声明和
+Changesets 推导出的完整发布计划（包括依赖传播推导出的升级）。`minor` 只有经仓库所有者批准、
+在 `.changeset/version-policy.json` 的 `approvedNonPatchReleases` 中登记后才能通过：
+
+```json
+{ "package": "@zhin.js/core", "type": "minor", "version": "1.14.0", "reason": "所有者已批准（…）：…" }
+```
+
+- `version` 必填，是批准的目标版本（`X.Y.0`），必须与发布计划中该包的 `newVersion` 完全一致；
+  只登记包名、或版本对不上，都按“未批准的 minor”拦截，报错里会给出应写的 `version`。
+- 每个包同时只能有一条批准（一个目标版本）；未知字段报错。
+- 报错会打印完整可复制的条目，`reason` 是占位，须换成所有者的批准说明，例如
+  `"reason": "所有者已批准（zhinjs/zhin#1250，2026-11-20）：…"`。
+- 计划里的 `newVersion` 还会与该包最近一次发布的稳定 tag 比较：换 major 一律拒绝，
+  进入更高的 minor 必须有 `version` 恰好等于 `newVersion` 的批准，因此手改 `package.json`
+  跨 minor 再挂 patch 也会被拦截（细则与撞号流程见 [发布](./publishing.md#版本号撞号)）。
+- 不支持预发布：存在 `.changeset/pre.json` 或计划版本带预发布标识时直接报错。
+- **发布后必须删除该条。** 以下四种情况都按陈旧批准报错并要求删除：
+  1. 不是可发布的 workspace 包（包名写错、包已删除或已改为 private）；
+  2. 该版本已发布（tag `<包名>@<version>` 已存在）；
+  3. 低于当前 `package.json` 版本（之后的版本已经发出）；
+  4. 本次计划没有该包的 minor，且 `package.json` 也不是这个版本（孤儿批准）。
+
+  计划正要升到该版本，或版本 PR 已把 `package.json` 升到该版本但尚未打 tag，这两种是合法的。
+  这样往届批准不会让新的 minor 未经所有者同意就通过。发版打 tag 后，没删的批准会让之后的 PR
+  失败：发版后删除对应条目，通常在 main→feat 回同步的那次提交里一起删。
 发布覆盖检查只忽略测试文件和 Changesets 生成的 `CHANGELOG.md`。包内构建、类型检查和
 工具配置仍可能改变最终产物或声明文件，因此这些配置变更也必须由 patch changeset 覆盖。
 
@@ -215,13 +237,16 @@ Git 历史中是否存在消费 patch changeset、提升 patch 版本并新增�
 内部 `peerDependencies` 使用 `workspace:^`，避免兼容的内部 minor 升级被发布成精确版本，
 进而把无关的上游包推成 major。私有示例包不参与 Changesets version/tag。
 
-### 1.1 稳定线
+### 1.x 稳定线
 
 官方 npm 生态统一使用 1.1.x 稳定线。81 个未占用该版本号的包从 1.1.0 开始；
 7 个历史上已经发布过 1.1.0 的包使用各自在 1.1.x 中下一个可用 patch，因为 npm
 不允许复用已发布版本号。历史更高版本保留在 npm 以免破坏已有 lockfile，并标记为
 由对应包的 1.1.x 稳定版本取代。发布后每个官方包的 `latest` 与 `stable` 均指向其
-1.1.x 稳定版本，后续常规发布只增加 patch。
+1.1.x 稳定版本，后续常规发布只增加 patch。含不兼容公开 API 变更的发布经所有者批准后走 minor：
+在 `.changeset/version-policy.json` 的 `approvedNonPatchReleases` 里登记包名、目标版本 `X.Y.0` 与理由，
+`pnpm check:release-plan` 只放行登记过的 minor，major 一律拒绝。所以各包版本会前进到 1.10、1.14 等，
+仍属同一条 1.x 稳定线；下表只记录重置时的起始版本。
 
 | 1.1.0 已占用的包 | 稳定版本 |
 | --- | --- |
@@ -232,6 +257,16 @@ Git 历史中是否存在消费 patch changeset、提升 patch 版本并新增�
 | `@zhin.js/console-protocol` | `1.1.5` |
 | `@zhin.js/core` | `1.1.35` |
 | `@zhin.js/plugin-runtime` | `1.1.9` |
+
+### 高危确认规则变化 {#high-risk-release-notes}
+
+部署者需要能从发版说明里直接看出「哪一步会多弹或少弹确认」，所以高危确认规则（[规则速查](../ai/agent.md#high-risk-rules)里的分类、级别、来源与例外，以及确认卡写明的原因）的变化在发版说明里单独成条。
+
+当前的 changelog 生成器是 `.changeset/config.json` 里的默认 `@changesets/cli/changelog`：它只按 Major / Minor / Patch 分组，每个 changeset 的正文写成一条列表项（首行跟在提交哈希后面，其余行缩进在这一条里）；GitHub Release 的正文（`scripts/create-github-releases.mjs`）照抄该包 `CHANGELOG.md` 里这一版的内容。它不支持自定义分节，正文里写 `### 高危确认规则` 这样的标题只会落在某一条列表项里面。因此不改发布脚本，改用下面的约定：
+
+- 规则变化单独写一个 changeset 文件，文件名带 `high-risk`（例如 `.changeset/b95-1250-high-risk-explain.md`），不和其他改动混在同一个文件里，这样它在发版说明里是单独的一条。
+- 正文首行以固定前缀 `**高危确认规则**：` 开头，后面一句话说明对部署者的影响；判定没变、只改了说明或卡片文案时写「判定不变」。
+- 正文其余部分逐条列出变化（哪类工具、哪个级别、哪种来源或例外），同一提交里同步更新中英文文档的规则速查表。
 
 ## 发版（GitHub CI）
 

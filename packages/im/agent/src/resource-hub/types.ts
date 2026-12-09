@@ -69,6 +69,7 @@ export interface Tool<TArgs extends Record<string, any> = Record<string, any>> {
   keywords?: string[];
   hidden?: boolean;
   source?: string;
+  /** @deprecated No effect: tool pre-execution was removed (#1250 第 56 批); tools run only when the model calls them. */
   preExecutable?: boolean;
   kind?: string;
   /** Per-tool approval (ADR 0039 P1); stacks with ExecPolicy. */
@@ -162,6 +163,15 @@ export interface McpServerEntry {
   args?: string[];
   env?: Record<string, string>;
   headers?: Record<string, string>;
+  /**
+   * ADR 0065: who may use each tool of this server (parsed `ai.mcpServers[].permit`, same shape as
+   * `McpToolPermit`); absent means the D3 defaults. Each tier is `everyone`, `deny` or a permit list.
+   */
+  permit?: {
+    readonly readOnly?: 'everyone' | 'deny' | readonly string[];
+    readonly default?: 'everyone' | 'deny' | readonly string[];
+    readonly tools?: Readonly<Record<string, 'everyone' | 'deny' | readonly string[]>>;
+  };
 }
 
 export interface McpResource {

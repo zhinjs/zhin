@@ -10,6 +10,7 @@
  * messages) stays verbatim inside them.
  */
 
+import type { ConsoleLocale } from './locale.js';
 export const ATTENTION_RPC = Object.freeze({
   LIST: 'attention.list',
 } as const);
@@ -82,6 +83,13 @@ export type ConsoleAttentionKind =
    */
   | 'mcp.disconnected'
   /**
+   * A configured MCP server is connected but no Agent binds it in `ai.agents.<name>.mcpServers`, so
+   * no Agent can use its tools (#1250 第 41 批 `mcp-connected-but-unbound`): `ai.mcpServers` only
+   * connects. `subject.mcpServer` names the server, `subject.configPath` is `ai.agents`. Visible with
+   * `status.view`.
+   */
+  | 'mcp.unbound'
+  /**
    * A configured speech feature cannot run because the external command it needs is not executable
    * (#1250 第 29 批: `speech.tts.provider: edge` without a runnable `edge-tts`). `subject.configPath`
    * names the setting (`speech.tts.edgeTtsCommand`); `reason.code` is `not-found` / `not-executable` /
@@ -118,7 +126,7 @@ export type ConsoleAttentionKind =
 export const CONSOLE_ATTENTION_KINDS: readonly ConsoleAttentionKind[] = Object.freeze([
   'login.pending', 'endpoint.offline', 'endpoint.config-drift', 'plugin.error', 'plugin.dependencies', 'plugin.config',
   'config.invalid', 'config.apply-failed', 'config.literal-secrets', 'tool-approval.pending',
-  'mcp.disconnected', 'logs.errors', 'schedule.unschedulable',
+  'mcp.disconnected', 'mcp.unbound', 'logs.errors', 'schedule.unschedulable',
   'chat-roles.no-owner', 'chat-roles.imported', 'chat-roles.import-pending',
   'inference.account', 'config.ineffective', 'command.conflict', 'speech.unavailable',
 ]);
@@ -140,6 +148,7 @@ export const CONSOLE_ATTENTION_KIND_PERMISSIONS: Readonly<Record<ConsoleAttentio
   'config.literal-secrets': 'ops.config.read',
   'tool-approval.pending': 'tool_approvals:read',
   'mcp.disconnected': 'status.view',
+  'mcp.unbound': 'status.view',
   'logs.errors': 'status.view',
   'schedule.unschedulable': 'ops.schedule.read',
   'chat-roles.no-owner': 'iam.manage',
@@ -242,6 +251,21 @@ export interface ConsoleAttentionItem {
    * Console replaces `Console 用户 #<id prefix>` with the user's name from `iam.users.list`.
    */
   readonly links?: readonly ConsoleAttentionPersonLink[];
+  /**
+   * Facts of the item's state a Console client may act on (#1250; older Hosts omit it). Only the fields
+   * listed in {@link ConsoleAttentionItemState} are sent; the rest of the state only feeds `revision`.
+   */
+  readonly state?: ConsoleAttentionItemState;
+}
+
+/** The published part of an attention item's state (see {@link ConsoleAttentionItem.state}). */
+export interface ConsoleAttentionItemState {
+  /**
+   * `chat-roles.no-owner`: only simulation adapters (the Sandbox) are loaded, where claims and bind
+   * codes are refused; the first owner is made through the Sandbox (「以我的聊天身份发言」 + a chat
+   * role grant). Published so the Console can offer 「打开 Sandbox」 (the client does not read it yet).
+   */
+  readonly simulationOnly?: boolean;
 }
 
 /** One Console user and the chat identities a configured link gives them (platform ids masked, #1250). */
@@ -257,7 +281,7 @@ export interface ConsoleAttentionPersonLink {
 }
 
 export interface ConsoleAttentionListRequest {
-  readonly locale?: 'zh-CN' | 'en';
+  readonly locale?: ConsoleLocale;
 }
 
 export interface ConsoleAttentionList {

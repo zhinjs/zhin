@@ -61,14 +61,27 @@ All outbound messages must flow through the unified chain; bypassing it is forbi
 
 ```mermaid
 flowchart LR
-  reply["Message.$reply /<br/>Adapter.sendMessage"] --> render["renderSendMessage"]
-  render --> before["root plugin<br/>before.sendMessage"]
-  before --> endpoint["Platform Endpoint"]
+  reply["Message.$reply /<br/>Runtime outbound port"] --> render["OutboundRenderer"]
+  render --> middleware["outbound middleware<br/>target: 'outbound'"]
+  middleware --> endpoint["Platform Endpoint"]
 ```
 
 For cross-platform outbound messages (sending from one platform to another), use `root.inject(adapter).sendMessage` -- do not operate on Endpoints directly.
 
 Adapter Agent tools (`plugins/adapters/<name>/agents/**`) must not call a platform SDK / Client send API either: send to the current conversation with `context.use(outboundMessageToken).send({ requester, conversation, content })`, expressing platform-specific content as the adapter's namespaced segment (such as `discord:embed`, `telegram:poll`, `telegram:sticker`, `napcat:node`) that its outbound encoder renders. `check:harness-paths` scans for such calls; a call the outbound chain cannot express (creating a forum post, a work notice) is recorded with its reason in `scripts/agent-send-bypass-allowlist.json`.
+
+Plugin code (everything under `plugins/**` except an adapter's own `src/` and `adapters/` implementation — games, services and utils included — and `examples/**`) and the framework host sources are scanned by `check:harness-paths` too. These fail the check:
+
+- calling `$sendMessage()` (including `obj['$sendMessage'](` and `$sendMessage?.(`);
+- a send-family method on `endpoint` / `lease` / `$client` / `bot` (`send`, `send*Message`, `send*Msg`, `sendPhoto`, ...; platform actions such as `sendLike` are not sends);
+- an IM-specific method on `client` / `transport` / `sdk` (`send*Message`, `send*Msg`, `sendPhoto` / `sendFile` / ..., `postMessage`). Those three names are also what AWS SDK clients, WebSockets and MCP / A2A transports are usually called, so a bare `.send(` (`client.send(new PutObjectCommand())`, `transport.send(frame)`) does not count;
+- `send` / `sendTarget` on `adapterIndex` / `adapters`.
+
+`obj!.send(`, `(obj as T).send(`, `obj?.send?.(`, `obj['send'](` and call chains broken across lines all count: the rules run on the whole file and each match is mapped back to its line. Comments are blanked first by `scripts/lib/strip-comments.mjs`, which knows strings, template literals and regexes, so `'a//'` or `"/*"` cannot hide the code after it. The rules live in `scripts/lib/send-bypass-rules.mjs`; the self-change trial (`packages/im/agent/src/self-change/trial.ts`) uses the same patterns and the same comment stripping (tests keep the two in sync) and runs the rules on the raw text as well, so forbidden code written in a comment also fails a draft's trial. Exceptions go in the same allowlist, `scripts/agent-send-bypass-allowlist.json`: plugin / host exceptions as `{ file, rule, text, reason }` (`rule` is the rule id), adapter Agent tool (`plugins/adapters/*/agents/**`) exceptions as `{ file, call, text, reason }` (`call` is the call name); `text` limits the entry to lines containing that fragment; it is required on `rule` entries (a test rejects one without it) and optional on `call` entries.
+
+This is a lint-level guard rail: destructuring (`const { send } = endpoint`), aliasing, `.bind` / `.call` and other indirection are out of its reach. The real constraint is that the runtime never hands an Endpoint to plugin code (plugins send through the outbound port or `$reply` / `$sendTo`; `Message.$client` still exposes the native platform client, and send calls on it are caught by the rules above), plus the owner's manual approval of every self-change draft.
+
+`check:no-removed-plugin-api` rejects the deleted `zhin.js/node` entry through `from`, `import()`, `require()`, `require.resolve()` and `import.meta.resolve()`, with quotes or backticks, subpaths included; specifiers assembled at run time (`import(base + '/node')`) are not handled. The self-change trial uses the same regex (asserted by a test).
 
 ## Host Token Pattern
 

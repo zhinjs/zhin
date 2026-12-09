@@ -12,7 +12,6 @@ export function commandDescription(
 export const commandMessages = createMessages({
   menuKeyword: { 'zh-CN': '菜单', en: 'menu' },
   didYouMean: { 'zh-CN': '没有这个指令，你是不是想用：{commands}', en: 'No such command. Did you mean: {commands}?' },
-  suggestionSeparator: { 'zh-CN': '、', en: ', ' },
   progress: { 'zh-CN': '正在处理中，请稍候。', en: 'Working on it, please wait.' },
   invalidPage: { 'zh-CN': '页码必须是正整数。用法：{command} [插件名] --page <页码>', en: 'The page must be a positive integer. Usage: {command} [plugin] --page <page>' },
   missingPlugin: { 'zh-CN': '未找到插件: {plugin}', en: 'Plugin not found: {plugin}' },
@@ -33,6 +32,8 @@ export const commandMessages = createMessages({
   commandIndex: { 'zh-CN': '指令索引', en: 'Commands' },
   pluginIndex: { 'zh-CN': '插件导航', en: 'Plugins' },
   guideEmpty: { 'zh-CN': '暂无指令和子插件', en: 'No commands or plugins' },
+  groupTitle: { 'zh-CN': '{group} 下的指令：', en: 'Commands under {group}:' },
+  subcommandTitle: { 'zh-CN': '子指令：', en: 'Subcommands:' },
   helpHint: { 'zh-CN': '查看参数与用法：{command} --help', en: 'View arguments and usage: {command} --help' },
   genericHelpHint: { 'zh-CN': '在当前环境的指令后追加 --help 查看用法', en: 'Append --help to a command in this environment to view its usage' },
   expectedType: { 'zh-CN': '{field}：应为 {type}', en: '{field}: expected {type}' },

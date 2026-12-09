@@ -8,7 +8,7 @@ import type {
   ToolInvocationOrigin,
   ToolQuestionPort,
 } from '@zhin.js/tool';
-import type { ScheduleJobCreator, ScheduleJobExecutionPlan } from '../assistant/types.js';
+import type { ScheduleJobCreator, ScheduleJobExecutionPlan, ScheduleJobProvenance } from '../assistant/types.js';
 import type { ConversationContextBlock, MessageRef } from '@zhin.js/im-contract';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
 import type { CoreReplyStream } from '@zhin.js/core/runtime';
@@ -157,6 +157,17 @@ export interface TurnInput {
   readonly commandMenu?: string;
   readonly text: string;
   readonly media?: readonly TurnMedia[];
+  /**
+   * #1250: directories the Endpoint that produced this message declared for the inbound media it
+   * downloads, set by the trusted ingress. A `path` media source is read only when its real path lies
+   * inside one of them (and passes the FilePolicy secret checks); absent = no local path is read.
+   */
+  readonly inboundMediaRoots?: readonly string[];
+  /**
+   * #1250 第 48 批: protocol-server origins the producing Endpoint declared, set by the trusted ingress.
+   * A media URL on one of them keeps its port; any other URL must use the scheme's default port.
+   */
+  readonly inboundMediaOrigins?: readonly string[];
   readonly references?: readonly TurnReference[];
   readonly metadata?: Readonly<Record<string, unknown>>;
   readonly contextState?: TurnContextState;
@@ -240,6 +251,13 @@ export type TurnExecutionProfile =
       kind: 'schedule';
       executionPlan?: Readonly<ScheduleJobExecutionPlan>;
       createdBy?: Readonly<ScheduleJobCreator>;
+      /** ADR 0067 D2.1: the job was created after recorded content; the run starts tainted. */
+      provenance?: Readonly<ScheduleJobProvenance>;
+      /**
+       * #1250 b55: a `schedule_preview` run. It offers no `schedule_*` tool: the preview only tries
+       * out the job's prompt, it never creates, changes or previews jobs itself.
+       */
+      preview?: boolean;
       security: Readonly<{
         execPreset: 'readonly' | 'network';
         allowedDomains: readonly string[];
@@ -249,6 +267,11 @@ export type TurnExecutionProfile =
 export interface FrozenCapabilityCatalog {
   readonly tools: readonly string[];
   readonly skills: readonly string[];
+  /**
+   * ADR 0065: MCP tools withheld from this turn because of the sender's chat role, with the permits
+   * each needs. A call to one (a replay from history) is denied with policy `mcp-permit`.
+   */
+  readonly withheldMcpTools?: Readonly<Record<string, readonly string[]>>;
 }
 
 export type DeliveryOutcome =
@@ -405,7 +428,11 @@ export type TurnAccessContext = Pick<TurnRequest, 'origin' | 'principal' | 'poli
 }>;
 
 export type TurnOutcome =
-  | Readonly<{ status: 'completed'; output: readonly AgentOutputElement[]; usage: Usage }>
+  | Readonly<{
+    status: 'completed'; output: readonly AgentOutputElement[]; usage: Usage;
+    /** #1250: the turn read no recorded content (see `TurnEndEvent.contentProvenance`); absent: it did. */
+    contentProvenance?: 'clean';
+  }>
   | Readonly<{ status: 'failed'; error: Readonly<{ code: string; message: string; retryable: boolean }>; usage: Usage }>
   | Readonly<{ status: 'cancelled'; reason: string; usage: Usage }>
   | Readonly<{ status: 'budget_exceeded'; budget: string; usage: Usage }>;

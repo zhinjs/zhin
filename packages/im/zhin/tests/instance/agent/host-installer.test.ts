@@ -1,13 +1,16 @@
 import { agentHostToken } from '@zhin.js/agent/runtime';
-import { ingressRouteToken } from '@zhin.js/core/runtime';
+import { imOperationResourcesToken, ingressRouteToken, RuntimeMessage } from '@zhin.js/core/runtime';
+import { CommandIndex, commandFeatureId, type CommandDefinition } from '@zhin.js/command';
 import {
   Scope,
   SnapshotStore,
+  createCapabilitySlot,
   rootPluginId,
+  type RuntimeSnapshot,
   definePlugin,
   createPluginEventChannel,
 } from '@zhin.js/plugin-runtime';
-import { RootRuntime } from '@zhin.js/runtime';
+import { RootRuntime, createConfigDocument } from '@zhin.js/runtime';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -161,6 +164,69 @@ describe('installAgentHost', () => {
 
     expect(resources.has(agentHostToken)).toBe(true);
     expect(resources.has(ingressRouteToken)).toBe(true);
+  });
+
+  it('publishes only the ingress hooks under ingressRouteToken: no route object, options, SnapshotStore or management path (#1250 第 85 批)', async () => {
+    const resources = new Scope(rootPluginId());
+    await install()(context(resources));
+    // What any plugin scope reading the token gets.
+    const published = resources.use(ingressRouteToken) as unknown as Record<PropertyKey, unknown>;
+    expect(Object.isFrozen(published)).toBe(true);
+    expect(Object.getPrototypeOf(published)).toBe(Object.prototype);
+    expect(Reflect.ownKeys(published).sort()).toEqual(['preRoute', 'route', 'shouldRouteBeforeDispatch']);
+    for (const key of ['options', 'runtime', 'snapshots', 'clearAsCommand', 'runManagementOperation', 'hostMailbox', 'dispose']) {
+      expect(published[key]).toBeUndefined();
+    }
+    // The hooks are plain closures: neither they nor their prototype lead back to the route.
+    for (const key of ['preRoute', 'route', 'shouldRouteBeforeDispatch']) {
+      const hook = published[key] as Record<PropertyKey, unknown>;
+      expect(typeof hook).toBe('function');
+      expect(Reflect.ownKeys(hook).filter(own => own !== 'length' && own !== 'name')).toEqual([]);
+    }
+    // Writing a field onto it (to swap a hook, say) does nothing.
+    expect(Reflect.set(published, 'route', () => true)).toBe(false);
+  });
+
+  it('registers the Agent management commands as Root commands when the Command Feature is present (#1250 第 83 批)', async () => {
+    const withCommands = { ...(context(new Scope(rootPluginId())) as object), hasFeature: (feature: string) => feature === 'zhin.command' };
+    await install()(withCommands as never);
+    const added = vi.mocked((withCommands as unknown as { addFeature: (...args: unknown[]) => void }).addFeature).mock.calls
+      .filter(([feature]) => feature === 'zhin.command').map(([, name]) => name);
+    // Semantic memory is off in this fixture: `memory` / `memory forget` are not registered.
+    expect(added).toEqual(['models', 'health', 'tree', 'fork', 'compact', 'reset']);
+    const without = context(new Scope(rootPluginId()));
+    await install()(without);
+    expect(vi.mocked((without as unknown as { addFeature: (...args: unknown[]) => void }).addFeature).mock.calls
+      .filter(([feature]) => feature === 'zhin.command')).toEqual([]);
+  });
+
+  it('declares its operation resources to the management commands: a caller\'s resourceless operation gets the direct-send request (#1250 第 85 批)', async () => {
+    const root = rootPluginId();
+    const resources = new Scope(root);
+    const withCommands = { ...(context(resources) as object), hasFeature: (feature: string) => feature === 'zhin.command' };
+    await install()(withCommands as never);
+    resources.seal();
+    // The Host provided its IM operation resources under the Root-private token: the Root reads them,
+    // but they are not in the public resources the run-time snapshot is assembled from.
+    expect(resources.has(imOperationResourcesToken)).toBe(true);
+    const published = resources.snapshot();
+    expect(published.has(imOperationResourcesToken.id)).toBe(false);
+    expect(published.has(ingressRouteToken.id)).toBe(false);
+    const added = vi.mocked((withCommands as unknown as { addFeature: (...args: unknown[]) => void }).addFeature).mock.calls
+      .filter(([feature]) => feature === 'zhin.command') as unknown as Array<[string, string, CommandDefinition]>;
+    const slots = added.map(([, name, definition]) => createCapabilitySlot({ owner: root, feature: commandFeatureId, localName: name,
+      source: `/agent/${name}`, definition }));
+    // The run-time snapshot carries the Root Scope's public resources, as the assembler builds it.
+    const snapshot = { generation: 1, root, tree: new Map([[root, { id: root, instanceKey: 'root', packageName: 'app', packageRoot: defaultProjectRoot, children: [] }]]),
+      config: new Map(), resources: new Map([[root, published]]), capabilities: new Map(slots.map(slot => [slot.id, slot])), projections: new Map() } as unknown as RuntimeSnapshot;
+    const signal = new AbortController().signal;
+    const message = new RuntimeMessage({ conversation: { endpoint: { adapter: 'root', id: 'root\0zhin.adapter\0qq' }, kind: 'group', id: 'group' },
+      content: 'reset', endpointId: 'account', sender: { id: 'alice', roles: ['user'] } },
+      { generation: snapshot.generation, snapshot, clientAdapter: 'qq', signal, reply: vi.fn() });
+    // A caller's own `operation` factory that opens no resources at all.
+    const operation = { signal, create: ({ signal: own }: { signal: AbortSignal }) => ({ signal: own, resources: undefined }) };
+    const result = await new CommandIndex(slots, snapshot).dispatch({ input: 'reset', source: message, operation, locale: 'en' });
+    expect(result).toMatchObject({ matched: true, status: 'executed', refused: true, refusalReason: 'direct_command_required' });
   });
 
   it('captures each real bootstrap source before formatting its headings', async () => {
@@ -563,6 +629,50 @@ describe('installAgentHost', () => {
       expect(seeded).toBeDefined();
       expect(seeded?.revision).toBe(1);
       expect(Object.values(seeded?.services ?? {}).map(s => s.driver.id)).toEqual(['openai']);
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  });
+
+  it('converts an old-key write of ai.trigger.ambient.mode into purposes.ambient on the next generation (ADR 0066 review N4)', async () => {
+    const project = await realpath(await mkdtemp(join(tmpdir(), 'zhin-ambient-trigger-')));
+    try {
+      await writeFile(join(project, 'ai.plan.yml'), [
+        'version: 1',
+        'services:', '  openai:', '    driver: openai', '    models:', '      gpt-4o:', '        id: gpt-4o', '        kinds: [language]', '        protocol: openai-chat', '        input: [text]',
+        'accounts:', '  openai:', '    service: openai', '    auth:', '      method: api-key', '      source: env://AI_API_KEY',
+        'profiles:', '  judge:', '    account: openai', '    model: gpt-4o',
+        'purposes:', '  chat:', '    profile: judge', '  ambient: judge', '',
+      ].join('\n'), 'utf8');
+      const configFile = join(project, 'zhin.config.yml');
+      await writeFile(configFile, 'ai:\n  enabled: true\n  sessions:\n    useDatabase: false\n  trigger:\n    ambient:\n      conversations: ["*"]\n      minConfidence: 0.75\n', 'utf8');
+      const document = createConfigDocument(configFile);
+      const inference = inferenceFor(project);
+      // One Root generation: the installer composes with the configuration file's `ai`, then activates.
+      const generation = async () => {
+        const ai = ((await document.read()).document as { ai?: unknown }).ai;
+        const activations: Array<{ activateNext(signal: AbortSignal): Promise<void> }> = [];
+        const base = context(new Scope(rootPluginId())) as unknown as Record<string, unknown>;
+        await installAgentHost({ runtime: {} as never, im: {} as never, projectRoot: project, inference })({
+          ...base, handoff: { add: (handler: { activateNext(signal: AbortSignal): Promise<void> }) => activations.push(handler) },
+          config: { get: (key: string) => (key === 'ai' ? ai : undefined) },
+          admission: { onActivate: () => () => undefined },
+        } as never);
+        for (const handler of activations) await handler.activateNext?.(new AbortController().signal);
+        return inference.repository.readGraph({ rootId: inference.rootId });
+      };
+      // Seeded ambient judge + yml threshold: the first generation migrates and keeps 0.75.
+      const first = await generation();
+      const judge = Object.values(first?.profiles ?? {})[0]!.id;
+      expect(first?.purposes.ambient).toEqual({ profile: judge, minConfidence: 0.75 });
+      // An older Console writes `ai.trigger.ambient.mode: shadow` through the configuration document (config:patch).
+      const snapshot = await document.read();
+      await (await document.prepare(snapshot, [{ op: 'set', path: ['ai', 'trigger', 'ambient', 'mode'], value: 'shadow' }])).commit();
+      const second = await generation();
+      expect(second?.purposes.ambient).toEqual({ profile: judge, minConfidence: 0.75, mode: 'shadow' });
+      // The same file again on the next generation changes nothing.
+      const third = await generation();
+      expect(third?.revision).toBe(second?.revision);
     } finally {
       await rm(project, { recursive: true, force: true });
     }

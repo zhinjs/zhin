@@ -1,18 +1,18 @@
-import { sandboxText, type SandboxLocale } from './messages.js';
+import { sandboxText } from './messages.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
-  CodeBlock,
   MarkdownContent,
-  resolveMediaSrc,
-  pickMediaRawUrl,
   type MessageSegment,
+  type ConsoleLocale,
 } from '@zhin.js/client';
-import { buildSandboxWebSocketUrl, captureSandboxRequestContext, createSandboxMessageId, submitSandboxFrame, SANDBOX_SCOPED_PROTOCOL, type SandboxRequestContext } from './sandboxTransport.js';
+import { renderSandboxSegments, type SandboxSegmentRenderContext } from './segments/index.js';
+import { buildSandboxWebSocketUrl, captureSandboxRequestContext, createSandboxMessageId, readSandboxWsPath, sandboxEndpointOptions, submitSandboxFrame, writeSandboxWsPath,
+  SANDBOX_DEFAULT_WS_PATH, SANDBOX_PATH_PROBE_AFTER_FAILURES, SANDBOX_SCOPED_PROTOCOL, type SandboxEndpointOption, type SandboxRequestContext } from './sandboxTransport.js';
 import { createWorkspaceDirectoryController, type DirectoryStatus } from './workspaceDirectoryState.js';
 import type { SandboxWorkspaceScope } from './workspaceDirectory.js';
 import { isApprovalPrompt, readSandboxCommandHints, type SandboxCommandHints } from './composerCommands.js';
-import { ensureSandboxChatIdentity, readServerSpeaker, wantsAsMe, type SandboxServerSpeaker, type SandboxSpeakerMode } from './chatIdentity.js';
-import { isJsxNode, segmentFallbackText, segmentPreviewText } from './segmentFallback.js';
+import { asMeFallbackNotice, ensureSandboxChatIdentity, readServerSpeaker, wantsAsMe, type SandboxAsMeNotice, type SandboxServerSpeaker, type SandboxSpeakerMode } from './chatIdentity.js';
+import { segmentPreviewText } from './segmentFallback.js';
 import {
   User, Bot, Users, Trash2, Send, Hash, MessageSquare,
   Wifi, WifiOff, Smile, Image, X, Check, Search,
@@ -20,7 +20,7 @@ import {
   Sparkles, Activity, Wrench, Coins, CircleAlert, Gauge,
   SlidersHorizontal, FolderOpen, ShieldCheck, Network,
   Square, RotateCcw, FileDiff, Terminal, FlaskConical, ChevronDown,
-  FileDown, ListChecks, MoreHorizontal, Keyboard, AtSign,
+  FileDown, ListChecks, MoreHorizontal, Keyboard, AtSign, Paperclip, Mic, Upload,
 } from 'lucide-react';
 import {
   Alert, AlertDescription, AlertTitle, Badge, Button, ConfirmDialog, DropdownMenu, DropdownMenuCheckboxItem,
@@ -28,12 +28,11 @@ import {
   SelectField, Switch, Tabs, TabsList, TabsTrigger, cn, usePageChrome,
 } from '@zhin.js/console-ui';
 import RichTextEditor, { type RichTextEditorRef } from './RichTextEditor.js';
-import HtmlMessage from './HtmlMessage.js';
 import { sandboxStyles } from './styles.js';
 import { workspaceStyles } from './workspaceStyles.js';
 import ConversationRecoveryPanel from './ConversationRecoveryPanel.js';
 import { useSandboxHistory } from './useSandboxHistory.js';
-import { quietOutcomeNotice, readMessageOutcome } from './conversationRecovery.js';
+import { actionOutcomeFeedback, quietOutcomeNotice, readMessageOutcome, recoveredAnswerSpeaker, recoveredPromptAnswerable, type PendingInteractionAnswerer } from './conversationRecovery.js';
 import {
   agentSessionsPath,
   buildAgentRunReport,
@@ -56,11 +55,18 @@ import {
   loadPlaygroundState,
   savePlaygroundState,
   mergePlaygroundMessage,
+  reactPlaygroundMessage,
+  recallPlaygroundMessage,
+  markPlaygroundActionSubmitted,
+  sandboxActionSegment,
+  setPlaygroundActionFeedback,
   retirePlaygroundInteractions,
   type PlaygroundMessage,
   type PlaygroundSession,
 } from './playgroundState.js';
 import type { SandboxAgentRunConfig } from '../../src/run-config.js';
+import { SANDBOX_INBOUND_SYNTAX, expandSandboxInboundSyntax, parseSandboxInboundText } from '../../src/inbound-syntax.js';
+import { createSandboxHostedMediaResolver, uploadSandboxMedia } from './sandboxMedia.js';
 
 type Message = PlaygroundMessage
 type Channel = PlaygroundSession
@@ -77,8 +83,8 @@ function platformStandingLabel(role: 'master' | 'admin' | 'member', locale: stri
 }
 
 export default function Sandbox(props: SandboxPageProps = {}) {
-    const [locale, setLocale] = useState<SandboxLocale>('zh-CN')
-    const localeRef = useRef<SandboxLocale>('zh-CN')
+    const [locale, setLocale] = useState<ConsoleLocale>('zh-CN')
+    const localeRef = useRef<ConsoleLocale>('zh-CN')
     const [initialState] = useState(() => createDefaultPlaygroundState())
     const [messages, setMessages] = useState<Message[]>(() => [...initialState.messages])
     const [channels, setChannels] = useState<Channel[]>(() => [...initialState.sessions])
@@ -92,12 +98,20 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     ))
     const [inputText, setInputText] = useState('')
     const [endpointId, setBotName] = useState('sandbox-bot')
+    /** #1250: every Sandbox account the Host serves (`ready.endpoints`); more than one offers a choice. */
+    const [sandboxEndpoints, setSandboxEndpoints] = useState<readonly SandboxEndpointOption[]>([])
+    /** The listed account path this page talks to (the default account's own path on `/sandbox`). */
+    const [endpointPath, setEndpointPath] = useState('')
+    /** The path the current socket connected to. */
+    const socketPathRef = useRef<string>(SANDBOX_DEFAULT_WS_PATH)
     const [connected, setConnected] = useState(false)
     const [canExecute, setCanExecute] = useState(false)
     const [persistenceStatus, setPersistenceStatus] = useState<'saved' | 'error'>('saved')
     const [directoryStatus, setDirectoryStatus] = useState<DirectoryStatus>({ mode: 'loading', error: null })
     const [workspaceScope, setWorkspaceScope] = useState<SandboxWorkspaceScope | null>(null)
     const [transportNotice, setTransportNotice] = useState<string | null>(null)
+    // #1250 (`sandbox-typed-media-syntax-sent-as-text`): a typed media token whose link was not accepted.
+    const [syntaxNotice, setSyntaxNotice] = useState<string | null>(null)
     // #1250 (`unaddressed-message-no-record`): why the last message got no reply, from its settled outcome.
     const [outcomeNotice, setOutcomeNotice] = useState<{ messageId: string; sessionKey: string; text: string } | null>(null)
     const [shellIsolation, setShellIsolation] = useState<{ available: boolean; provider: string; message: string } | null>(null)
@@ -109,6 +123,12 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     /** 输入区：插入图片 / 视频 / 音频 URL */
     const [mediaPanel, setMediaPanel] = useState<null | 'image' | 'video' | 'audio'>(null)
     const [mediaUrl, setMediaUrl] = useState('')
+    // ADR 0064 D13 (I1): files being uploaded (or that failed) before they become hosted links.
+    const [uploads, setUploads] = useState<Array<{ key: string; name: string; state: 'uploading' | 'failed'; message?: string }>>([])
+    const [dragActive, setDragActive] = useState(false)
+    const fileInputRef = useRef<HTMLInputElement>(null)
+    const voiceInputRef = useRef<HTMLInputElement>(null)
+    const previewUrlsRef = useRef<string[]>([])
     const [atPopoverPosition, setAtPopoverPosition] = useState<{ top: number; left: number } | null>(null)
     const [atSearchQuery, setAtSearchQuery] = useState('')
     const [faceSearchQuery, setFaceSearchQuery] = useState('')
@@ -133,6 +153,11 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const [consoleUser, setConsoleUser] = useState(false)
     const [identitySetup, setIdentitySetup] = useState<{ status: 'idle' | 'busy' | 'done' | 'unsupported' } | { status: 'failed'; message: string }>({ status: 'idle' })
     const asMe = wantsAsMe(speakerMode, consoleUser)
+    // #1250 sandbox-speak-as-me: messages this page sent asking for 「以我的聊天身份发言」, and why the
+    // server could not use it for the last one (the switch is turned off then, with the reason).
+    const asMeSentRef = useRef(new Set<string>())
+    const unreadCountedRef = useRef(new Set<string>())
+    const [asMeNotice, setAsMeNotice] = useState<SandboxAsMeNotice | null>(null)
     const [showSenderSettings, setShowSenderSettings] = useState(false)
     /** Live binding of the current socket; drives the Host-provided quick commands. */
     const [readyConnectionId, setReadyConnectionId] = useState<string | undefined>(undefined)
@@ -155,11 +180,16 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         pending?: Promise<void>; cancelRefresh?: ReturnType<typeof window.setTimeout>;
     } | null>(null)
     const activeChannelRef = useRef(activeChannel)
+    /** The session the person is looking at (read through the ref: socket callbacks outlive renders). */
+    const isActiveScene = (scene: { readonly type?: unknown; readonly id?: unknown }) =>
+        activeChannelRef.current.id === scene.id && activeChannelRef.current.type === scene.type
     const endpointIdRef = useRef(endpointId)
     const directoryModeRef = useRef(directoryStatus.mode)
     const directoryHostRef = useRef<string | null>(null)
     const readyWorkingDirectoryRef = useRef('')
-    const readyIdentityRef = useRef<{ host: string; ownerId: string } | null>(null)
+    const readyIdentityRef = useRef<{ host: string; ownerId: string; endpoint?: string } | null>(null)
+    /** Reconnects the page's socket now (set by the connection effect). */
+    const reconnectRef = useRef<(() => void) | null>(null)
     const socketRequestContextRef = useRef<SandboxRequestContext | null>(null)
     const directoryControllerRef = useRef<ReturnType<typeof createWorkspaceDirectoryController> | null>(null)
     if (!directoryControllerRef.current) directoryControllerRef.current = createWorkspaceDirectoryController({
@@ -281,7 +311,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const subscribeToScene = (scene: Pick<Channel, 'id' | 'type'>) => {
         // Old Hosts parse unknown JSON as chat, so control frames require this explicit handshake.
         if (connectionRef.current.protocol !== SANDBOX_SCOPED_PROTOCOL || !connectionRef.current.canExecute) return
-        if (!submitSandboxFrame(wsRef.current, { op: 'subscribe', conversation: { type: scene.type, id: scene.id } })) {
+        // #1250 b114: `retain` keeps this socket receiving the sessions it showed before, so a reply still
+        // running in one of them is filed there instead of being lost when the person switches away.
+        if (!submitSandboxFrame(wsRef.current, { op: 'subscribe', conversation: { type: scene.type, id: scene.id }, retain: true })) {
             setTransportNotice(sandboxText(localeRef.current, "Sandbox 连接尚未就绪，会话切换未发送。"))
         }
     }
@@ -293,8 +325,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         senderName?: string; senderRole?: 'master' | 'admin' | 'member';
         senderChatRole?: string; senderTrustLevel?: string; consoleUser?: boolean;
         simulated?: boolean; displaySenderId?: string; asMeUnavailable?: string;
-        revision?: number; streaming?: boolean;
+        revision?: number; streaming?: boolean; endpoints?: unknown;
         conversation?: { type: Channel['type']; id: string };
+        emoji?: string; reactionId?: string; op?: string;
     }) => {
         const locale = data.type === 'ready' && data.locale === 'en' ? 'en' : data.type === 'ready' ? 'zh-CN' : localeRef.current
         if (data.type === 'ready') {
@@ -303,16 +336,24 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             const requestContext = socketRequestContextRef.current ?? captureSandboxRequestContext()
             const host = requestContext.apiBase || window.location.origin
             const previousIdentity = readyIdentityRef.current
-            if (previousIdentity && (previousIdentity.host !== host || previousIdentity.ownerId !== data.id)) {
+            const readyEndpoint = data.endpoint || data.bot || 'sandbox-bot'
+            // Another account (#1250) is another bot: its conversations never mix with this one's.
+            if (previousIdentity && (previousIdentity.host !== host || previousIdentity.ownerId !== data.id
+                || (previousIdentity.endpoint !== undefined && previousIdentity.endpoint !== readyEndpoint))) {
                 const fresh = createDefaultPlaygroundState(data.workingDirectory?.trim())
                 activeChannelRef.current = fresh.sessions[0]!
                 setActiveChannel(fresh.sessions[0]!)
                 setChannels([...fresh.sessions])
                 setMessages([])
             }
-            readyIdentityRef.current = { host, ownerId: data.id }
-            endpointIdRef.current = data.endpoint || data.bot || 'sandbox-bot'
+            readyIdentityRef.current = { host, ownerId: data.id, endpoint: readyEndpoint }
+            endpointIdRef.current = readyEndpoint
             setBotName(endpointIdRef.current)
+            const listedEndpoints = sandboxEndpointOptions(data.endpoints)
+            setSandboxEndpoints(listedEndpoints)
+            setEndpointPath(socketPathRef.current === SANDBOX_DEFAULT_WS_PATH
+                ? listedEndpoints.find((entry) => entry.default)?.path ?? ''
+                : socketPathRef.current)
             connectionRef.current = { protocol: data.protocol, connectionId: data.connectionId, ownerId: data.id, canExecute: data.canExecute !== false }
             setReadyConnectionId(data.connectionId)
             setCanExecute(data.canExecute !== false)
@@ -332,11 +373,31 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         }
         if (data.type === 'subscribed') return
         if (data.type === 'error') {
-            setPendingRefreshEpoch((epoch) => epoch + 1)
+            // #1250 b114: an error of a background session neither refreshes nor speaks over the current view.
+            const failedScene = data.conversation
+            const inBackground = !!failedScene && !isActiveScene(failedScene)
+            if (!inBackground) setPendingRefreshEpoch((epoch) => epoch + 1)
             const notice = Array.isArray(data.content)
                 ? String((data.content[0] as { data?: { text?: unknown } } | undefined)?.data?.text ?? sandboxText(locale, "Sandbox 拒绝了本次操作"))
                 : String(data.content ?? sandboxText(locale, "Sandbox 拒绝了本次操作"))
-            setTransportNotice(notice)
+            // A failed click is reported on its card (#1250 sandbox-submitted-without-feedback).
+            const source = data.messageId ? actionSourcesRef.current.get(data.messageId) : undefined
+            if (source) {
+                setMessages((prev) => setPlaygroundActionFeedback(prev, source.scene, source.cardId, { tone: 'error', text: notice }))
+                return
+            }
+            if (!inBackground) setTransportNotice(notice)
+            return
+        }
+        // ADR 0064 P1b: Endpoint control operations on an earlier message of a scene.
+        if ((data.type === 'recall' || data.type === 'reaction') && data.messageId) {
+            const scene = data.conversation ?? activeChannelRef.current
+            const messageId = data.messageId
+            if (data.type === 'recall') setMessages((prev) => recallPlaygroundMessage(prev, scene, messageId))
+            else if (data.reactionId && (data.op === 'add' || data.op === 'remove')) {
+                const change = { messageId, reactionId: data.reactionId, op: data.op, ...(data.emoji ? { emoji: data.emoji } : {}) } as const
+                setMessages((prev) => reactPlaygroundMessage(prev, scene, change))
+            }
             return
         }
         if (data.type === 'edit' && data.messageId) {
@@ -351,8 +412,6 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             return
         }
 
-        // A received message invalidates the projection; only Core decides whether a claim remains live.
-        setPendingRefreshEpoch((epoch) => epoch + 1)
         const content: MessageSegment[] = typeof data.content === 'string'
             ? parseTextToSegments(data.content)
             : Array.isArray(data.content) ? data.content as MessageSegment[] : parseTextToSegments(String(data.content ?? ''))
@@ -360,8 +419,22 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         const channelType: Channel['type'] = data.conversation?.type ?? (data.type === 'group' || data.type === 'channel' ? data.type : 'private')
         const sceneId = data.conversation?.id ?? data.id
         const isInput = data.direction === 'inbound'
+        // #1250 b114: a frame of a session other than the one shown (a retained one) is filed there quietly.
+        const inBackground = !isActiveScene({ type: channelType, id: sceneId })
+        // A received message invalidates the projection; only Core decides whether a claim remains live.
+        // Only the shown session's pending prompts are on screen, so only its frames refresh them.
+        if (!inBackground) setPendingRefreshEpoch((epoch) => epoch + 1)
         const speaker = isInput ? readServerSpeaker(data as Record<string, unknown>) : null
-        if (speaker) setServerRole(speaker)
+        // The speaker role belongs to the shown session; a background echo must not repaint it.
+        if (speaker && !inBackground) setServerRole(speaker)
+        // Only this page's own messages turn its switch off (the echo reaches every subscriber).
+        if (speaker && typeof data.messageId === 'string' && asMeSentRef.current.delete(data.messageId)) {
+            const notice = asMeFallbackNotice(speaker)
+            if (notice) {
+                setAsMeNotice(notice)
+                setSpeakerMode('simulated')
+            }
+        }
         // Interactive choices are transport inputs, not another chat turn or an approval result.
         if (isInput && content.every((segment) => segment.type === 'action')) return
         const channelName = channelType === 'private'
@@ -370,14 +443,27 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             ? sandboxText(locale, "群组场景 {0}", [sceneId])
             : sandboxText(locale, "频道场景 {0}", [sceneId])
 
+        // A reply that arrives (or keeps streaming) in a background session counts once as unread.
+        const unreadKey = JSON.stringify([channelType, sceneId, data.messageId ?? ''])
+        const countsUnread = !isInput && inBackground && !(data.messageId && unreadCountedRef.current.has(unreadKey))
+        if (countsUnread && data.messageId) {
+            unreadCountedRef.current.add(unreadKey)
+            if (unreadCountedRef.current.size > 500) unreadCountedRef.current.delete(unreadCountedRef.current.values().next().value!)
+        }
         setChannels((prev) => {
-            if (prev.some((c) => c.id === sceneId && c.type === channelType)) return prev
+            if (prev.some((c) => c.id === sceneId && c.type === channelType)) {
+                return countsUnread ? prev.map((c) => c.id === sceneId && c.type === channelType ? { ...c, unread: c.unread + 1 } : c) : prev
+            }
             const created: Channel = {
-                id: sceneId, name: channelName, type: channelType, unread: 0,
+                id: sceneId, name: channelName, type: channelType, unread: countsUnread ? 1 : 0,
                 runConfig: { ...activeChannelRef.current.runConfig },
             }
-            activeChannelRef.current = created
-            setActiveChannel(created)
+            // #1250 b114 M1: a session the page did not list is added (with its unread count) but never
+            // taken over: switching the view belongs to the person, not to whoever's reply arrived.
+            if (!inBackground) {
+                activeChannelRef.current = created
+                setActiveChannel(created)
+            }
             return [...prev, created]
         })
 
@@ -391,26 +477,73 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         }))
     }
 
-    const sendInteractiveAction = (payload: string, messageId?: string) => {
+    /** Inputs sent by a button click → the card they came from (failure frames name the input). */
+    const actionSourcesRef = useRef(new Map<string, { cardId: string; scene: Pick<Channel, 'id' | 'type'> }>())
+
+    const rememberAsMe = (id: string) => {
+        const sent = asMeSentRef.current
+        sent.add(id)
+        if (sent.size > 200) sent.delete(sent.values().next().value!)
+    }
+
+    const sendInteractiveAction = (payload: string, messageId?: string, buttonId?: string, answerAs?: PendingInteractionAnswerer) => {
         if (!connectionRef.current.canExecute) return false
+        // #1250 b114 L2: a prompt asked of someone else is shown read-only; never answer it from here.
+        if (!recoveredPromptAnswerable(answerAs)) return false
         const scene = activeChannelRef.current
-        const segments: MessageSegment[] = [{ type: 'action', data: { id: payload, payload } }]
-        const resolvedSenderId = senderId.trim() || connectionRef.current.ownerId || 'dev-user'
+        // #1250 sandbox-action-button-id-dropped: the button's own id and its payload, like a platform callback.
+        const segments: MessageSegment[] = [sandboxActionSegment(payload, buttonId)]
+        // #1250 b114: a prompt recovered after a reload answers as the speaker it was asked of, not as
+        // whatever the sender box says now (the Host still decides whether that answer is accepted).
+        const recovered = recoveredAnswerSpeaker(answerAs)
+        const speakAsMe = recovered ? recovered.asMe : asMe
+        const resolvedSenderId = recovered && !recovered.asMe ? recovered.senderId : senderId.trim() || connectionRef.current.ownerId || 'dev-user'
         const resolvedSenderName = senderName.trim() || sandboxText(localeRef.current, "测试用户")
+        const actionId = createSandboxMessageId()
+        const clickedAt = Date.now()
+        if (speakAsMe) rememberAsMe(actionId)
         if (!submitSandboxFrame(wsRef.current, {
-            type: scene.type, id: scene.id, messageId: createSandboxMessageId(), content: segments,
-            senderId: resolvedSenderId, senderName: resolvedSenderName, senderRole, ...(asMe ? { asMe: true } : {}),
-            agentRun: scene.runConfig, timestamp: Date.now(),
+            type: scene.type, id: scene.id, messageId: actionId, content: segments,
+            senderId: resolvedSenderId, senderName: resolvedSenderName, senderRole, ...(speakAsMe ? { asMe: true } : {}),
+            agentRun: scene.runConfig, timestamp: clickedAt,
         })) {
             setTransportNotice(sandboxText(localeRef.current, "Sandbox 连接尚未就绪，审批选择未发送。"))
             return false
         }
         if (messageId) {
-            setMessages((current) => current.map((message) => message.id === messageId
-                && message.channelType === scene.type && message.channelId === scene.id && message.type === 'received'
-                ? { ...message, interactionResolved: true } : message))
+            actionSourcesRef.current.set(actionId, { cardId: messageId, scene: { id: scene.id, type: scene.type } })
+            setMessages((current) => markPlaygroundActionSubmitted(current, scene, messageId, payload))
+            watchActionOutcome(actionId, messageId, scene, clickedAt)
         }
         return true
+    }
+
+    /**
+     * #1250 sandbox-submitted-without-feedback: 「已提交」 only means delivered. The click's outcome is
+     * read a few times; a failure is shown next to the card, and so is the absence of any answer.
+     */
+    const watchActionOutcome = (actionId: string, cardId: string, scene: Channel, clickedAt: number) => {
+        const connectionId = connectionRef.current.connectionId
+        if (!connectionId) return
+        const key = buildSandboxSessionKey(endpointIdRef.current, scene.type, scene.id)
+        const requestContext = socketRequestContextRef.current ?? captureSandboxRequestContext()
+        const delays = [3_000, 8_000, 20_000]
+        const noAnswer = () => setMessages((current) => setPlaygroundActionFeedback(current, scene, cardId,
+            { tone: 'quiet', text: sandboxText(localeRef.current, "没有收到机器人的处理结果") }, clickedAt))
+        const attempt = (index: number) => {
+            window.setTimeout(() => {
+                if (connectionRef.current.connectionId !== connectionId) return
+                void readMessageOutcome(connectionId, key, actionId, localeRef.current, undefined, requestContext).then((outcome) => {
+                    if (outcome === undefined && index + 1 < delays.length) { attempt(index + 1); return }
+                    const feedback = actionOutcomeFeedback(outcome, localeRef.current)
+                    if (feedback) {
+                        setMessages((current) => setPlaygroundActionFeedback(current, scene, cardId, feedback,
+                            feedback.tone === 'quiet' ? clickedAt : undefined))
+                    } else if (outcome == null) noAnswer()
+                }).catch(() => { if (index + 1 < delays.length) attempt(index + 1); else noAnswer() })
+            }, delays[index])
+        }
+        attempt(0)
     }
 
     useEffect(() => {
@@ -419,6 +552,14 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         let attempt = 0
         /** Ignore close events from a socket we intentionally replaced (login/base change). */
         let replaceInFlight = false
+        /**
+         * #1250 b116 M1: sockets to the chosen account path that closed before `ready`, in a row, on
+         * `chosenFailureHost`. A close alone never forgets the choice (a Host restart, a network blip or
+         * a 401 look the same); after {@link SANDBOX_PATH_PROBE_AFTER_FAILURES} the next attempt asks
+         * `/sandbox` for `ready.endpoints`, and only a list without the chosen path forgets it.
+         */
+        let chosenFailures = 0
+        let chosenFailureHost: string | undefined
 
         const connect = () => {
             if (closed) return
@@ -444,7 +585,18 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             connectionRef.current = { canExecute: false }
             setCanExecute(false)
             setConnected(false)
-            const wsUrl = buildSandboxWebSocketUrl(nextHost)
+            // #1250: the account this viewer chose (on this Host) has its own path; `/sandbox` is the Host's default account.
+            if (chosenFailureHost !== nextHost) {
+                chosenFailureHost = nextHost
+                chosenFailures = 0
+            }
+            const chosenPath = readSandboxWsPath(nextHost)
+            const chosen = chosenPath !== undefined && chosenPath !== SANDBOX_DEFAULT_WS_PATH ? chosenPath : undefined
+            // The chosen path kept failing: ask `/sandbox` which accounts exist before giving up on it.
+            const probing = chosen !== undefined && chosenFailures >= SANDBOX_PATH_PROBE_AFTER_FAILURES
+            const wsPath = chosen !== undefined && !probing ? chosen : SANDBOX_DEFAULT_WS_PATH
+            const wsUrl = buildSandboxWebSocketUrl(nextHost, wsPath)
+            let readyOnSocket = false
             // This page owns one connection; replacing its credentials must retire only that socket.
             const previous = wsRef.current
             if (previous) {
@@ -457,6 +609,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 replaceInFlight = false
             }
             const ws = new WebSocket(wsUrl)
+            socketPathRef.current = wsPath
             socketRequestContextRef.current = requestContext
             wsRef.current = ws
             void loadTrace()
@@ -467,7 +620,29 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             }
             ws.onmessage = (event) => {
                 if (wsRef.current !== ws) return
-                try { handleInboundPayload(JSON.parse(String(event.data))) }
+                try {
+                    const payload = JSON.parse(String(event.data))
+                    if (payload?.type === 'ready') {
+                        readyOnSocket = true
+                        if (!probing) chosenFailures = 0
+                        else {
+                            const listed = Array.isArray(payload.endpoints)
+                                && sandboxEndpointOptions(payload.endpoints).some((entry) => entry.path === chosen)
+                            if (listed) {
+                                // The account exists (it was a passing failure): go back to it, without
+                                // taking over this socket's account identity on the page.
+                                chosenFailures = 0
+                                attempt = 0
+                                connect()
+                                return
+                            }
+                            // Confirmed gone (removed, renamed; or a Host without per-account paths): fall back.
+                            writeSandboxWsPath(nextHost, undefined)
+                            chosenFailures = 0
+                        }
+                    }
+                    handleInboundPayload(payload)
+                }
                 catch (err) { console.error('[Sandbox] Failed to parse message:', err); setInlineNotices((n) => ({ ...n, parse: true })) }
             }
             ws.onclose = () => {
@@ -482,6 +657,8 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 connectionRef.current = { canExecute: false }
                 wsRef.current = null
                 if (closed || replaceInFlight) return
+                // Never forget the choice on a close: see `chosenFailures`.
+                if (!readyOnSocket && !probing && chosen !== undefined) chosenFailures += 1
                 const delay = Math.min(8_000, 500 * 2 ** attempt)
                 attempt += 1
                 retryTimer = setTimeout(connect, delay)
@@ -510,6 +687,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             connect()
         }
 
+        reconnectRef.current = () => { attempt = 0; connect() }
         connect()
         if (typeof window !== 'undefined') {
             window.addEventListener('storage', onAuthOrStorage)
@@ -520,6 +698,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         }
         return () => {
             closed = true
+            reconnectRef.current = null
             retireTraceReads()
             directoryControllerRef.current?.retire()
             if (retryTimer) clearTimeout(retryTimer)
@@ -536,6 +715,15 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             setConnected(false)
         }
     }, [])
+
+    /** #1250: talk to another Sandbox account — reconnect to its own path (one account per socket). */
+    const selectSandboxEndpoint = (key: string) => {
+        // Keyed by path: two plugin instances may each run an account of the same id (#1250 b116).
+        const target = sandboxEndpoints.find((entry) => entry.path === key) ?? sandboxEndpoints.find((entry) => entry.id === key)
+        if (!target || target.path === endpointPath) return
+        writeSandboxWsPath(socketRequestContextRef.current?.apiBase || window.location.origin, target.path)
+        reconnectRef.current?.()
+    }
 
     useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
     useEffect(() => { setPreviewSegments(inputText.trim() ? parseTextToSegments(inputText) : []) }, [inputText])
@@ -586,28 +774,10 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         }
     }, [sessionKey, loadTrace])
 
+    // Same table and parser as the send path and the endpoint (src/inbound-syntax.ts).
     const parseTextToSegments = (text: string): MessageSegment[] => {
-        const segments: MessageSegment[] = []
-        const regex = /\[@([^\[\]]+)\]|\[face:(\d+)\]|\[image:([^\[\]]+)\]|\[video:([^\[\]]+)\]|\[audio:([^\[\]]+)\]/g
-        let lastIndex = 0
-        let match: RegExpExecArray | null
-        while ((match = regex.exec(text)) !== null) {
-            if (match.index > lastIndex) {
-                const t = text.substring(lastIndex, match.index)
-                if (t) segments.push({ type: 'text', data: { text: t } })
-            }
-            if (match[1]) segments.push({ type: 'mention', data: { target: match[1], name: match[1] } })
-            else if (match[2]) segments.push({ type: 'face', data: { id: parseInt(match[2], 10) } })
-            else if (match[3]) segments.push({ type: 'image', data: { media: { kind: 'url', value: match[3] } } })
-            else if (match[4]) segments.push({ type: 'video', data: { media: { kind: 'url', value: match[4] } } })
-            else if (match[5]) segments.push({ type: 'audio', data: { media: { kind: 'url', value: match[5] } } })
-            lastIndex = regex.lastIndex
-        }
-        if (lastIndex < text.length) {
-            const r = text.substring(lastIndex)
-            if (r) segments.push({ type: 'text', data: { text: r } })
-        }
-        return segments.length > 0 ? segments : [{ type: 'text', data: { text } }]
+        const { segments } = parseSandboxInboundText(text)
+        return segments.length > 0 ? segments as MessageSegment[] : [{ type: 'text', data: { text } }]
     }
 
     const hasRenderableSegments = (segments: MessageSegment[]) => {
@@ -619,6 +789,18 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         })
     }
 
+    // Hosted links of the active conversation, shown through the Console download (D12.5).
+    const hostedMedia = useMemo(() => createSandboxHostedMediaResolver({
+        endpointId, scene: { type: activeChannel.type, id: activeChannel.id },
+        context: socketRequestContextRef.current ?? captureSandboxRequestContext(),
+    }), [endpointId, activeChannel.type, activeChannel.id, connected])
+    useEffect(() => () => hostedMedia.dispose(), [hostedMedia])
+    useEffect(() => () => {
+        for (const url of previewUrlsRef.current.splice(0)) {
+            try { URL.revokeObjectURL(url) } catch { /* already revoked */ }
+        }
+    }, [])
+
     const renderMessageSegments = (
         segments: (MessageSegment | string)[],
         isSent: boolean,
@@ -626,276 +808,23 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         interactionResolved = false,
         onInteractionSubmitted?: () => void,
         allowInteraction = true,
-    ) => {
-        return segments.map((segment, index) => {
-            if (typeof segment === 'string') {
-                return <MarkdownContent key={index} text={segment} className={isSent ? 'zhin-markdown--inverse' : undefined} />
-            }
-            // Unrendered JSX (or a segment without data) is read as text with `[button]` labels, never as raw JSON.
-            if (isJsxNode(segment) || !segment.data || typeof segment.data !== 'object') {
-                const fallback = segmentFallbackText(segment)
-                return fallback
-                    ? <MarkdownContent key={index} text={fallback} className={isSent ? 'zhin-markdown--inverse' : undefined} />
-                    : <span key={index} className="sandbox-segment-note">[{String(segment.type)}]</span>
-            }
-            const d = segment.data as Record<string, unknown>
-            switch (segment.type) {
-                case 'text':
-                case 'markdown':
-                case 'md':
-                    return <MarkdownContent key={index} text={typeof d.text === 'string' ? d.text : typeof d.content === 'string' ? d.content : segmentFallbackText(segment) ?? ''} className={isSent ? 'zhin-markdown--inverse' : undefined} />
-                case 'html':
-                    return <HtmlMessage locale={locale} key={index} html={String(d.html ?? d.content ?? d.text ?? '')}
-                        width={typeof d.width === 'number' ? d.width : undefined} />
-                case 'code':
-                    return <CodeBlock key={index} code={String(d.code ?? d.text ?? d.content ?? '')} language={String(d.language ?? d.lang ?? '')} />
-                case 'mention':
-                case 'at':
-                    return <span key={index} className="sandbox-chip is-mention">@{String(d.name ?? d.target ?? d.qq ?? '')}</span>
-                case 'face':
-                    return <img key={index} src={`https://face.viki.moe/apng/${d.id}.png`} alt={String(d.name ?? '')} className="sandbox-inline-face" title={String(d.name ?? d.id ?? '')} />
-                case 'dice':
-                    return <span key={index} className="sandbox-chip">🎲 {d.result != null ? sandboxText(locale, "点数 {0}", [String(d.result)]) : sandboxText(locale, "骰子")}</span>
-                case 'rps':
-                    return <span key={index} className="sandbox-chip">✊ {d.result != null ? sandboxText(locale, "结果 {0}", [String(d.result)]) : sandboxText(locale, "猜拳")}</span>
-                case 'image': {
-                    const raw = pickMediaRawUrl(d)
-                    const src = resolveMediaSrc(raw, 'image')
-                    if (!src) return <span key={index} className="sandbox-segment-note">{sandboxText(locale, "[图片]")}</span>
-                    return (
-                        // resolveMediaSrc allowlists non-executable URL schemes and image data MIME types.
-                        // lgtm[js/xss,js/client-side-unvalidated-url-redirection]
-                        <a key={index} href={src} target="_blank" rel="noreferrer" className="sandbox-media-link">
-                            {/* lgtm[js/xss,js/client-side-unvalidated-url-redirection] */}
-                            <img src={src} alt="" className="sandbox-media-image" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                        </a>
-                    )
-                }
-                case 'video': {
-                    const raw = pickMediaRawUrl(d)
-                    const src = resolveMediaSrc(raw, 'video')
-                    if (!src) return <span key={index} className="sandbox-segment-note">{sandboxText(locale, "[视频无地址]")}</span>
-                    return (
-                        // resolveMediaSrc allowlists non-executable URL schemes and video data MIME types.
-                        // lgtm[js/xss,js/client-side-unvalidated-url-redirection]
-                        <video
-                            key={index}
-                            src={src}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            className="sandbox-media-video"
-                        />
-                    )
-                }
-                case 'audio':
-                case 'record': {
-                    const raw = pickMediaRawUrl(d)
-                    const src = resolveMediaSrc(raw, 'audio')
-                    if (!src) return <span key={index} className="sandbox-segment-note">{sandboxText(locale, "[音频无地址]")}</span>
-                    return (
-                        // resolveMediaSrc allowlists non-executable URL schemes and audio data MIME types.
-                        // lgtm[js/xss,js/client-side-unvalidated-url-redirection]
-                        <audio
-                            key={index}
-                            src={src}
-                            controls
-                            preload="metadata"
-                            className="sandbox-media-audio"
-                        />
-                    )
-                }
-                case 'reply':
-                    return (
-                        <div key={index} className="sandbox-reply-quote">
-                            {sandboxText(locale, "↩ 引用消息 #")}{String(d.message_id ?? d.id ?? '')}
-                        </div>
-                    )
-                case 'forward': {
-                    const messages = d.messages as Array<Array<{ type?: string; data?: Record<string, unknown> }>> | undefined
-                    const title = String(d.title ?? sandboxText(locale, "聊天记录"))
-                    return (
-                        <div key={index} className="sandbox-forward">
-                            <div className="sandbox-forward-title">📨 {title}</div>
-                            {Array.isArray(messages) && messages.length > 0 ? (
-                                <div className="sandbox-forward-list">
-                                    {messages.slice(0, 3).map((batch, bi) => (
-                                        <div key={bi}>
-                                            {batch.map((s, si) => (
-                                                <span key={si}>
-                                                    {s.type === 'text' ? String(s.data?.text ?? '') : `[${s.type ?? 'seg'}]`}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    ))}
-                                    {messages.length > 3 && <div className="sandbox-forward-more">{sandboxText(locale, "…共")}{messages.length} {sandboxText(locale, "条")}</div>}
-                                </div>
-                            ) : (
-                                <div className="sandbox-forward-empty">{sandboxText(locale, "[合并转发]")}</div>
-                            )}
-                        </div>
-                    )
-                }
-                case 'card': {
-                    const title = typeof d.title === 'string' ? d.title : ''
-                    const subtitle = typeof d.subtitle === 'string' ? d.subtitle : ''
-                    const description = typeof d.description === 'string'
-                        ? d.description
-                        : typeof d.content === 'string'
-                            ? d.content
-                            : typeof d.summary === 'string'
-                                ? d.summary
-                                : ''
-                    const rawImage = typeof d.image === 'string'
-                        ? d.image
-                        : typeof d.thumbnail === 'string'
-                            ? d.thumbnail
-                            : typeof d.imageUrl === 'string'
-                                ? d.imageUrl
-                                : pickMediaRawUrl(d)
-                    const imageSrc = rawImage ? resolveMediaSrc(rawImage, 'image') : undefined
-                    const fields = Array.isArray(d.fields)
-                        ? (d.fields as Array<Record<string, unknown>>)
-                        : []
-                    const buttons = Array.isArray(d.buttons)
-                        ? (d.buttons as Array<Record<string, unknown>>)
-                        : Array.isArray(d.actions)
-                            ? (d.actions as Array<Record<string, unknown>>)
-                            : []
-                    const resolved = Boolean(messageId && interactionResolved)
-                    return (
-                        <div key={index} className="sandbox-rich-card">
-                            {imageSrc && (
-                                /* lgtm[js/xss,js/client-side-unvalidated-url-redirection] */
-                                <img src={imageSrc} alt={title} className="sandbox-rich-card-image" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                            )}
-                            <div className="sandbox-rich-card-body">
-                                {title && <div className="sandbox-rich-card-title">{title}</div>}
-                                {subtitle && <div className="sandbox-rich-card-subtitle">{subtitle}</div>}
-                                {description && <div className="sandbox-rich-card-desc"><MarkdownContent text={description} /></div>}
-                                {fields.length > 0 && (
-                                    <dl className="sandbox-rich-card-fields">
-                                        {fields.map((field, fi) => (
-                                            <div key={fi} className="sandbox-rich-card-field">
-                                                <dt>{String(field.label ?? field.name ?? field.key ?? '')}</dt>
-                                                <dd>{String(field.value ?? '')}</dd>
-                                            </div>
-                                        ))}
-                                    </dl>
-                                )}
-                                {buttons.length > 0 && (
-                                    <div className="agent-playground-approval-actions sandbox-rich-card-actions">
-                                        <div>
-                                            {buttons.map((btn, bi) => {
-                                                const label = String(btn.label ?? btn.text ?? btn.title ?? btn.id ?? `Action ${bi + 1}`)
-                                                const payload = String(btn.payload ?? btn.value ?? btn.url ?? btn.id ?? label)
-                                                return (
-                                                    <Button
-                                                        key={`${payload}-${bi}`}
-                                                        type="button"
-                                                        size="sm"
-                                                        variant={interactionVariant(btn.style === 'primary', btn.style === 'danger')}
-                                                        disabled={Boolean(btn.disabled) || isSent || resolved || !canExecute || !allowInteraction}
-                                                        onClick={() => { if (sendInteractiveAction(payload, messageId)) onInteractionSubmitted?.() }}
-                                                    >
-                                                        {label}
-                                                    </Button>
-                                                )
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
-                                {!title && !subtitle && !description && fields.length === 0 && buttons.length === 0 && (
-                                    <CodeBlock code={JSON.stringify(d, null, 2)} language="json" />
-                                )}
-                            </div>
-                        </div>
-                    )
-                }
-                case 'share': {
-                    const url = typeof d.url === 'string' ? d.url : ''
-                    const title = String(d.title ?? (url || 'Share'))
-                    const description = typeof d.description === 'string'
-                        ? d.description
-                        : typeof d.content === 'string'
-                            ? d.content
-                            : typeof d.artist === 'string'
-                                ? d.artist
-                                : ''
-                    const rawImage = typeof d.image === 'string' ? d.image : pickMediaRawUrl(d)
-                    const imageSrc = rawImage ? resolveMediaSrc(rawImage, 'image') : undefined
-                    return (
-                        <div key={index} className="sandbox-share-card">
-                            {imageSrc && (
-                                /* lgtm[js/xss,js/client-side-unvalidated-url-redirection] */
-                                <img src={imageSrc} alt={title} className="sandbox-share-card-thumb" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                            )}
-                            <div className="sandbox-share-card-main">
-                                <div className="sandbox-share-card-title">
-                                    <span>{title} <ExternalLink size={12} /></span>
-                                </div>
-                                {description && <div className="sandbox-share-card-desc">{description}</div>}
-                                {url && <div className="sandbox-share-card-url">{url}</div>}
-                            </div>
-                        </div>
-                    )
-                }
-                case 'button': {
-                    const label = String(d.label ?? d.text ?? d.id ?? 'Button')
-                    const payload = String(d.payload ?? d.id ?? label)
-                    const resolved = Boolean(messageId && interactionResolved)
-                    return (
-                        <div key={index} className="agent-playground-approval-actions">
-                            <div>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={interactionVariant(d.style === 'primary', d.style === 'danger')}
-                                    disabled={Boolean(d.disabled) || isSent || resolved || !canExecute || !allowInteraction}
-                                    onClick={() => { if (sendInteractiveAction(payload, messageId)) onInteractionSubmitted?.() }}
-                                >
-                                    {label}
-                                </Button>
-                            </div>
-                        </div>
-                    )
-                }
-                case 'keyboard': {
-                    const rows = (d.rows as Array<Array<{ label: string; payload: string; disabled?: boolean; style?: string }>>) ?? []
-                    const resolved = Boolean(messageId && interactionResolved)
-                    return (
-                        <div key={index} className="agent-playground-approval-actions">
-                            {rows.map((row, ri) => (
-                                <div key={ri}>
-                                    {row.map((btn) => (
-                                        <Button
-                                            key={btn.payload}
-                                            type="button"
-                                            size="sm"
-                                            variant={interactionVariant(
-                                                btn.style === 'primary' || /^允许/u.test(btn.label),
-                                                btn.style === 'danger' || /拒绝|取消/u.test(btn.label),
-                                            )}
-                                            disabled={btn.disabled || isSent || resolved || !canExecute || !allowInteraction}
-                                            onClick={() => { if (sendInteractiveAction(btn.payload, messageId)) onInteractionSubmitted?.() }}
-                                        >
-                                            {btn.label}
-                                        </Button>
-                                    ))}
-                                </div>
-                            ))}
-                            {resolved && <small><Check size={12} />{sandboxText(locale, "已提交本次选择")}</small>}
-                        </div>
-                    )
-                }
-                default: {
-                    const fallback = segmentFallbackText(segment)
-                    return fallback
-                        ? <MarkdownContent key={index} text={fallback} className={isSent ? 'zhin-markdown--inverse' : undefined} />
-                        : <span key={index} className="sandbox-segment-note">[{segment.type}]</span>
-                }
-            }
-        })
+        submittedPayloads?: readonly string[],
+        answerAs?: PendingInteractionAnswerer,
+    ): React.ReactNode[] => {
+        // ADR 0064 §2: one best-effect renderer per outbound segment type (pages/index/segments/).
+        const context: SandboxSegmentRenderContext = {
+            locale, isSent, messageId, interactionResolved,
+            canInteract: !isSent && canExecute && allowInteraction,
+            submittedPayloads,
+            sendAction: (payload, buttonId) => {
+                const sent = sendInteractiveAction(payload, messageId, buttonId, answerAs)
+                if (sent) onInteractionSubmitted?.()
+                return sent
+            },
+            renderNested: (nested) => renderSandboxSegments(nested, { ...context, canInteract: false, messageId: undefined }),
+            resolveHostedMedia: hostedMedia.resolve,
+        }
+        return renderSandboxSegments(segments, context)
     }
 
     /** Reads the sent message's outcome a few times while it settles; a reply-less one gets a notice. */
@@ -918,7 +847,10 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         attempt(0)
     }
 
-    const handleSendMessage = (_text: string, segments: MessageSegment[]) => {
+    const handleSendMessage = (_text: string, editorSegments: MessageSegment[]) => {
+        // Typed `[image:URL]` etc. become the segments the buttons insert; rejected links stay text.
+        const typed = expandSandboxInboundSyntax(editorSegments)
+        const segments = typed.segments as MessageSegment[]
         if (!connectionRef.current.canExecute || directoryModeRef.current === 'loading' || !hasRenderableSegments(segments)) return
         const scene = activeChannelRef.current
         const resolvedSenderId = senderId.trim() || connectionRef.current.ownerId || 'dev-user'
@@ -928,6 +860,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             channelName: scene.name, senderId: resolvedSenderId,
             senderName: resolvedSenderName, content: segments, timestamp: Date.now(),
         }
+        if (asMe) rememberAsMe(newMessage.id)
         if (!submitSandboxFrame(wsRef.current, {
             type: scene.type, id: scene.id, messageId: newMessage.id, content: segments,
             senderId: resolvedSenderId, senderName: resolvedSenderName, senderRole, ...(asMe ? { asMe: true } : {}),
@@ -939,6 +872,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         void directoryControllerRef.current?.save(scene, true)
         setPendingRefreshEpoch((epoch) => epoch + 1)
         setOutcomeNotice(null)
+        setSyntaxNotice(typed.issues.length > 0
+            ? sandboxText(localeRef.current, "{0} 不是可用的链接（只支持 http(s) 链接，图片、视频、音频也可用对应类型的 data URL），已按文本发送。", [typed.issues.map((issue) => issue.token).join(' ')])
+            : null)
         watchQuietOutcome(newMessage.id, scene)
         setMessages((prev) => mergePlaygroundMessage(prev, newMessage))
         setInputText(''); setPreviewSegments([]); setComposerMode('write')
@@ -986,6 +922,37 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     }
     const getChannelIcon = (type: string) => { switch (type) { case 'private': return <User size={16} />; case 'group': return <Users size={16} />; case 'channel': return <Hash size={16} />; default: return <MessageSquare size={16} /> } }
     const insertFace = (faceId: number) => { editorRef.current?.insertFace(faceId); setShowFacePicker(false) }
+    /** Uploads picked / pasted / dropped files, then inserts each one's hosted link (D13.3). */
+    const uploadFiles = (files: readonly File[]) => {
+        setDragActive(false)
+        if (!files.length) return
+        const scene = { type: activeChannel.type, id: activeChannel.id }
+        const context = socketRequestContextRef.current ?? captureSandboxRequestContext()
+        const endpoint = endpointIdRef.current
+        for (const file of files) {
+            const key = createSandboxMessageId()
+            const name = file.name || sandboxText(locale, "未命名文件")
+            setUploads((current) => [...current, { key, name, state: 'uploading' }])
+            void uploadSandboxMedia(file, { endpointId: endpoint, scene, context }).then((result) => {
+                if (!result.ok) {
+                    setUploads((current) => current.map((entry) => entry.key === key ? { ...entry, state: 'failed', message: result.message } : entry))
+                    return
+                }
+                let preview: string | undefined
+                if (result.reply.kind === 'image' && typeof URL.createObjectURL === 'function') {
+                    preview = URL.createObjectURL(file)
+                    previewUrlsRef.current.push(preview)
+                }
+                editorRef.current?.insertUploaded(result.segment, preview)
+                setUploads((current) => current.filter((entry) => entry.key !== key))
+            })
+        }
+    }
+    const pickFiles = (input: HTMLInputElement | null) => {
+        if (!input) return
+        input.value = ''
+        input.click()
+    }
     const commitMediaUrl = () => {
         const u = mediaUrl.trim()
         if (!u || !mediaPanel) return
@@ -1212,7 +1179,15 @@ ${sandboxStyles}`}</style>
                 </div>
                 <div className="agent-playground-endpoint">
                     <span>{directoryLoading ? sandboxText(locale, "正在读取会话目录") : directoryStatus.mode === 'server' && !directoryStatus.error ? sandboxText(locale, "Host 会话目录") : persistenceStatus === 'saved' ? sandboxText(locale, "会话已持久化") : sandboxText(locale, "会话保存失败")}</span>
-                    <strong>{endpointId}</strong>
+                    {sandboxEndpoints.length > 1 ? (
+                        <SelectField
+                            aria-label={sandboxText(locale, "Sandbox 账号")}
+                            value={endpointPath}
+                            options={sandboxEndpoints.map((entry) => ({ value: entry.path,
+                                label: sandboxEndpoints.some((other) => other !== entry && other.id === entry.id) ? `${entry.id} (${entry.path})` : entry.id }))}
+                            onValueChange={(value) => selectSandboxEndpoint(String(value))}
+                        />
+                    ) : <strong>{endpointId}</strong>}
                 </div>
             </nav>
 
@@ -1291,7 +1266,10 @@ ${sandboxStyles}`}</style>
                         <div className="sandbox-speaker-mode">
                             <label className="sandbox-speaker-toggle">
                                 <Switch checked={speakerMode === 'me'} disabled={!consoleUser}
-                                    onCheckedChange={(checked) => setSpeakerMode(checked ? 'me' : 'simulated')} />
+                                    onCheckedChange={(checked) => {
+                                        setSpeakerMode(checked ? 'me' : 'simulated')
+                                        if (checked) setAsMeNotice(null)
+                                    }} />
                                 <span>{sandboxText(locale, "以我的聊天身份发言")}</span>
                             </label>
                             <p>
@@ -1301,9 +1279,13 @@ ${sandboxStyles}`}</style>
                                     ? sandboxText(locale, "以链接到你 Console 账号的聊天身份发言，角色按你的聊天角色解析。")
                                     : sandboxText(locale, "模拟身份，无角色：自填的发送者 ID 只用于模拟别人，不解析 zhin 角色。")}
                             </p>
-                            {asMe && serverRole?.asMeUnavailable === 'needs-global-iam' && (
+                            {asMeNotice && (
                                 <div className="sandbox-speaker-setup" role="status">
-                                    <span>{sandboxText(locale, "链接到你的聊天身份持有全局角色，以它发言需要全局 iam.manage 权限；上一条消息按模拟身份（无角色）发送。")}</span>
+                                    <span>{asMeNotice.reason === 'needs-global-iam'
+                                        ? sandboxText(locale, "链接到你的聊天身份持有全局角色，以它发言需要全局 iam.manage 权限；上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。")
+                                        : asMeNotice.reason === 'needs-self-chat-identity'
+                                        ? sandboxText(locale, "以你的聊天身份发言需要 Console 权限 self.chat-identity；上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。请联系管理员授予。")
+                                        : sandboxText(locale, "未能建立你的 Sandbox 聊天身份：{0}。上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。", [asMeNotice.error || '-'])}</span>
                                 </div>
                             )}
                             {asMe && serverRole?.asMeUnavailable === 'no-identity' && (
@@ -1313,6 +1295,11 @@ ${sandboxStyles}`}</style>
                                         setIdentitySetup({ status: 'busy' })
                                         void ensureSandboxChatIdentity(socketRequestContextRef.current ?? undefined).then((result) => {
                                             setIdentitySetup(result.status === 'ok' ? { status: 'done' } : result)
+                                            // Not created: the switch goes off with the reason instead of staying on in vain.
+                                            if (result.status === 'failed') {
+                                                setAsMeNotice({ reason: 'identity-failed', error: result.message })
+                                                setSpeakerMode('simulated')
+                                            }
                                         })
                                     }}>{sandboxText(locale, "在 Sandbox 上创建我的聊天身份")}</Button>
                                     {identitySetup.status === 'done' && <em>{sandboxText(locale, "已创建，下一条消息生效。")}</em>}
@@ -1392,6 +1379,13 @@ ${sandboxStyles}`}</style>
                     message: outcomeNotice.text,
                     role: 'status',
                     action: <Button type="button" size="sm" variant="outline" onClick={() => setOutcomeNotice(null)}>{sandboxText(locale, "知道了")}</Button>,
+                })}
+
+                {syntaxNotice && notice('syntax', {
+                    title: sandboxText(locale, "有写法没有生效"),
+                    message: syntaxNotice,
+                    role: 'status',
+                    action: <Button type="button" size="sm" variant="outline" onClick={() => setSyntaxNotice(null)}>{sandboxText(locale, "知道了")}</Button>,
                 })}
 
                 {transportNotice && notice('transport', {
@@ -1482,7 +1476,8 @@ ${sandboxStyles}`}</style>
                             })
                         }}
                         requestContext={socketRequestContextRef.current ?? undefined}
-                        renderInteraction={(segments, id, submitted, onSubmitted) => renderMessageSegments(segments, false, id, submitted, onSubmitted)} />
+                        renderInteraction={(segments, id, submitted, onSubmitted, answerAs) => renderMessageSegments(segments, false, id, submitted, onSubmitted,
+                            recoveredPromptAnswerable(answerAs), undefined, answerAs)} />
                 )}
 
                 {showConversationDetails && props.renderConversationDetails && (
@@ -1530,7 +1525,17 @@ ${sandboxStyles}`}</style>
                                                 {msg.recalled && <span>{sandboxText(locale, '已撤回')}</span>}
                                                 <time>{new Date(msg.timestamp).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>
                                             </div>
-                                            <div className="agent-playground-message-content">{renderMessageSegments(msg.content, msg.type === 'sent', msg.id, msg.interactionResolved === true, undefined, msg.interactionReadOnly !== true)}</div>
+                                            <div className="agent-playground-message-content">{renderMessageSegments(msg.content, msg.type === 'sent', msg.id, msg.interactionResolved === true, undefined, msg.interactionReadOnly !== true, msg.submittedActions)}</div>
+                                            {msg.actionFeedback && (
+                                                <p className={cn("sandbox-action-feedback", `is-${msg.actionFeedback.tone}`)} role={msg.actionFeedback.tone === 'error' ? 'alert' : 'status'}>
+                                                    <CircleAlert size={14} aria-hidden="true" />{msg.actionFeedback.text}
+                                                </p>
+                                            )}
+                                            {msg.reactions && msg.reactions.length > 0 && (
+                                                <div className="sandbox-reactions" aria-label={sandboxText(locale, "表情回应")}>
+                                                    {msg.reactions.map((reaction) => <span key={reaction.id} className="sandbox-reaction">{reaction.emoji}</span>)}
+                                                </div>
+                                            )}
                                         </div>
                                     </article>
                                     {currentTaskMessage?.id === msg.id && inlineRunCard}
@@ -1564,6 +1569,20 @@ ${sandboxStyles}`}</style>
                             onClick={() => { setMediaPanel((p) => (p === 'audio' ? null : 'audio')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入音频 URL")} title={sandboxText(locale, "插入音频 URL")}>
                             <Music />
                         </Button>
+                        <Button type="button" variant="ghost" size="icon" disabled={!canExecute}
+                            onClick={() => { setShowFacePicker(false); setMediaPanel(null); pickFiles(fileInputRef.current) }}
+                            aria-label={sandboxText(locale, "上传文件")} title={sandboxText(locale, "上传文件（图片、语音、任意文件；也可拖放或粘贴）")}>
+                            <Paperclip />
+                        </Button>
+                        <Button type="button" variant="ghost" size="icon" disabled={!canExecute}
+                            onClick={() => { setShowFacePicker(false); setMediaPanel(null); pickFiles(voiceInputRef.current) }}
+                            aria-label={sandboxText(locale, "上传语音")} title={sandboxText(locale, "上传语音（本地音频文件）")}>
+                            <Mic />
+                        </Button>
+                        <Input ref={fileInputRef} type="file" multiple hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-file-input"
+                            onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
+                        <Input ref={voiceInputRef} type="file" accept="audio/*" hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-voice-input"
+                            onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
                         <Button type="button" variant="ghost" size="icon"
                             onClick={() => { editorRef.current?.insertAt(endpointId, endpointId); setShowFacePicker(false); setMediaPanel(null) }}
                             title={sandboxText(locale, "@ 机器人（插入 [@{0}]）", [endpointId])} aria-label={sandboxText(locale, "@ 机器人")}>
@@ -1654,14 +1673,36 @@ ${sandboxStyles}`}</style>
                         </div>
                     )}
 
+                    {uploads.length > 0 && (
+                        <ul className="sandbox-upload-list" aria-label={sandboxText(locale, "上传")}>
+                            {uploads.map((entry) => (
+                                <li key={entry.key} className={cn("sandbox-upload-item", entry.state === 'failed' && "is-failed")}
+                                    role={entry.state === 'failed' ? 'alert' : 'status'}>
+                                    {entry.state === 'failed' ? <CircleAlert size={14} aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
+                                    <span className="sandbox-upload-name">{entry.name}</span>
+                                    <span className="sandbox-upload-state">{entry.state === 'failed'
+                                        ? sandboxText(locale, "上传失败：{0}", [entry.message ?? ''])
+                                        : sandboxText(locale, "正在上传…")}</span>
+                                    {entry.state === 'failed' && (
+                                        <Button type="button" variant="ghost" size="icon" aria-label={sandboxText(locale, "关闭")}
+                                            onClick={() => setUploads((current) => current.filter((item) => item.key !== entry.key))}><X /></Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+
                     {/* Editor + send */}
                     <div className="sandbox-editor-row">
-                        <div className="sandbox-editor-wrap">
+                        <div className={cn("sandbox-editor-wrap", dragActive && "is-drag-active")}
+                            onDragEnter={(event) => { if (canExecute && Array.from(event.dataTransfer.types ?? []).includes('Files')) setDragActive(true) }}
+                            onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragActive(false) }}>
                             <div hidden={composerMode !== 'write'}>
                                 <RichTextEditor
                                     locale={locale}
                                     ref={editorRef} placeholder={sandboxText(locale, "向 {0} 发送消息，支持 Markdown...", [activeChannel.name])}
                                     onSend={handleSendMessage} onChange={handleEditorChange} onAtTrigger={handleAtTrigger}
+                                    onFiles={canExecute ? uploadFiles : undefined}
                                     minHeight="44px" maxHeight="200px"
                                 />
                             </div>
@@ -1703,11 +1744,15 @@ ${sandboxStyles}`}</style>
                         <ul>
                             <li><span className="sandbox-hint-key">Enter</span> {sandboxText(locale, "发送")}</li>
                             <li><span className="sandbox-hint-key">Shift+Enter</span> {sandboxText(locale, "换行")}</li>
-                            <li><span className="sandbox-hint-key">```ts</span> {sandboxText(locale, "代码块")}</li>
-                            <li><span className="sandbox-hint-key">{sandboxText(locale, "**文本**")}</span> {sandboxText(locale, "加粗")}</li>
-                            <li><span className="sandbox-hint-key">{sandboxText(locale, "[@名称]")}</span> {sandboxText(locale, "@某人")}</li>
-                            <li><span className="sandbox-hint-key">[@{endpointId}]</span> {sandboxText(locale, "@机器人（群聊里唤起机器人，也可点 @ 按钮插入）")}</li>
-                            <li><span className="sandbox-hint-key">[image:URL]</span> <span className="sandbox-hint-key">[video:URL]</span> <span className="sandbox-hint-key">[audio:URL]</span> {sandboxText(locale, "媒体")}</li>
+                            <li><Paperclip size={11} /> {sandboxText(locale, "拖放、粘贴或用附件按钮上传本地文件，发送时带 Sandbox 托管的签名地址")}</li>
+                            {/* Only forms the send path really parses: rendered from the parser's own table. */}
+                            {SANDBOX_INBOUND_SYNTAX.map((entry) => (
+                                <li key={entry.kind} data-syntax={entry.kind}>
+                                    <span className="sandbox-hint-key">{sandboxText(locale, entry.syntax)}</span>
+                                    {entry.kind === 'mention' && <> <span className="sandbox-hint-key">[@{endpointId}]</span></>}
+                                    {' '}{sandboxText(locale, entry.label)}
+                                </li>
+                            ))}
                             {commandHints && <li><Terminal size={11} /> {commandHints.prefix
                                 ? sandboxText(locale, "命令以 {0} 开头", [commandHints.prefix])
                                 : sandboxText(locale, "命令无需前缀")}</li>}
@@ -1863,13 +1908,7 @@ function useMediaQuery(media: string): boolean {
     return matches
 }
 
-/** ADR 0063 决策 5: a dangerous choice is an outline button with destructive text, never a solid red one. */
-function interactionVariant(primary: boolean, danger: boolean): 'default' | 'destructive-outline' | 'outline' {
-    if (danger) return 'destructive-outline'
-    return primary ? 'default' : 'outline'
-}
-
-function taskStatusLabel(status: 'running' | 'completed' | 'failed' | 'cancelled', locale: SandboxLocale = 'zh-CN'): string {
+function taskStatusLabel(status: 'running' | 'completed' | 'failed' | 'cancelled', locale: ConsoleLocale = 'zh-CN'): string {
     if (status === 'running') return sandboxText(locale, "Agent 运行中")
     if (status === 'completed') return sandboxText(locale, "最近任务已完成")
     if (status === 'failed') return sandboxText(locale, "最近任务失败")
@@ -1884,13 +1923,13 @@ function messageText(segments: readonly MessageSegment[]): string {
     }).join(' ').trim()
 }
 
-function formatDuration(durationMs: number, locale: SandboxLocale = 'zh-CN'): string {
+function formatDuration(durationMs: number, locale: ConsoleLocale = 'zh-CN'): string {
     if (durationMs < 1_000) return `${durationMs.toLocaleString(locale)} ms`
     if (durationMs < 60_000) return `${(durationMs / 1_000).toFixed(durationMs < 10_000 ? 1 : 0)} s`
     return `${Math.floor(durationMs / 60_000)}m ${Math.round((durationMs % 60_000) / 1_000)}s`
 }
 
-function runStepStatusLabel(status: 'running' | 'completed' | 'failed' | 'denied' | 'cancelled', locale: SandboxLocale = 'zh-CN'): string {
+function runStepStatusLabel(status: 'running' | 'completed' | 'failed' | 'denied' | 'cancelled', locale: ConsoleLocale = 'zh-CN'): string {
     if (status === 'running') return sandboxText(locale, "进行中")
     if (status === 'completed') return sandboxText(locale, "完成")
     if (status === 'denied') return sandboxText(locale, "已拒绝")

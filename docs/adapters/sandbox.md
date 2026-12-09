@@ -8,7 +8,7 @@ tier: Stable
 本页由 [`plugins/adapters/sandbox/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/sandbox/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=237a76a0bc323ac0 -->
+<!-- sync-adapter-docs:sha256=90567c1b61f4727b -->
 
 # @zhin.js/adapter-sandbox
 
@@ -112,13 +112,42 @@ Console 原生渲染 Markdown 格式的流式回复（`markdown` 段，`data.con
 
 关闭页面不会取消任务。重新进入会话后，可只读查看 journal 中已完成但未投递、部分投递或投递结果未知的结果，每页 50 个回合；这些结果不会补发、重跑，也不会写成已发送消息。结果正文复用 journal，媒体只保留已授权的资源链接，不复制 base64，不改变 journal 留存规则。
 
-刷新后仅恢复当前进程和 generation 中仍有效的待处理交互，继续使用原发起人、会话、期限和单次处理规则。历史与浏览器缓存中的控件不提供当前审批权限；已结束或重启前的操作不会重新激活。
+刷新后仅恢复当前进程和 generation 中仍有效的待处理交互，继续使用原发起人、会话、期限和单次处理规则。历史与浏览器缓存中的控件不提供当前审批权限；已结束或重启前的操作不会重新激活。恢复的交互按它所问的发言人作答：服务端把它所问的对象和本次请求的连接比对后给出 `answerAs`——`simulated`（带模拟 ID `~sim:<id>`）以该模拟身份作答，与发送框当前填的 ID 无关；`self`（问的是你自己的聊天身份）以「我的聊天身份」作答；`anyone`（`answeredBy: 'anyone'`）用当前发言人；`other`（问的是别人的真实身份）只读显示，不可点击，也不下发对方的 ID。读取接口 `GET /api/interactions/pending`（`endpoint.view`）只返回 `id`、`generation`、`expiresAt`、`segments` 和 `answerAs`。它和会话历史、任务结果等按 `connectionId` 读取的接口一样，只接受由同一个 Console 用户（会话或 API 令牌）打开的连接，其他用户的连接返回 `403`（`sandbox_connection_forbidden`）。
 
 无人值守任务等产生的 Host 工具审批，可在「运维 → 定时任务 → 管理员任务」的「Host 工具审批」中查看并逐次确认。该入口沿用 Console 操作者的权限，只显示当前有效请求，不改变 IM 审批规则。
 
 「变更与产物」中的成功文件写入、编辑在 Host 提供项目文件引用时，可打开现有文件管理器查看当前文件。入口沿用文件管理器的项目根与读取权限；旧记录或无法映射的文件仍显示执行记录，不推测链接。该入口读取当前内容，不是执行时的历史快照。
 
 每个 endpoint 通过 Root 提供的 HTTP Host（`httpHostToken`）挂载一个 WebSocket 路径，协议见下文「消息格式（wire 协议）」。
+
+## 本地文件上传（ADR 0064 增补 I1）
+
+页面输入区可以**拖放**、**粘贴**或用「上传文件」「上传语音」按钮选择本地文件（图片、语音 / 音频、任意文件）。文件先以原始字节上传到 Sandbox，再以签名地址插入消息，发出的入站段与其他平台一致：
+
+```ts
+{ type: 'image', data: { media: { kind: 'url', value: '<签名地址>', mime_type, size, file_name } } }
+```
+
+- **存储**：项目的 `.zhin/sandbox/media/<端点目录键>/`，对象只按 128 位随机 `id` 命名，上传者给的文件名只记在元数据里。元数据记录上传时的会话（端点 + 会话）、上传者、按内容嗅探的 MIME、大小与过期时间。签名密钥在 `.zhin/sandbox/media/secret`（0600）。Agent 的文件工具与 Shell 命令不能访问 `.zhin/sandbox/`。
+- **会话绑定**：文件只能在上传它的会话里、由上传者发送；带着别的会话或别人上传的托管地址发消息，会被拒绝（错误帧 `sandbox_media_rejected`）并记一条日志。
+- **上传接口**：`POST /api/sandbox/media/<endpoint>?type=<private|group|channel>&id=<会话>`，请求体是原始字节，必须带 `Content-Length`，文件名放在 URL 编码的 `X-Zhin-File-Name`。需要 `endpoint.operate`。
+- **大小与配额**（`media` 配置，可放在顶层或 `endpoints[i]`）：
+
+  | 字段 | 默认 | 上限 |
+  |---|---|---|
+  | `maxBytes.image` | 10 MiB | 64 MiB |
+  | `maxBytes.audio` | 20 MiB | 64 MiB |
+  | `maxBytes.video` / `maxBytes.file` | 32 MiB | 64 MiB |
+  | `uploaderQuotaBytes`（每个上传者） | 200 MiB | 5 GiB，且不超过 `quotaBytes` |
+  | `quotaBytes`（整个端点） | 500 MiB | 5 GiB |
+  | `ttlHours` | 24 | 1–168 |
+
+  单文件上限是网关的请求体上限（64 MiB）；要放更大的文件，需要同时调大网关的请求体上限。超过配额时直接拒绝上传，不会删除别人的文件。对象个数另有固定上限：每个上传者 1000 个、每个端点 10000 个（含正在上传的）。
+- **下载**：Console 页面经 `GET /api/sandbox/media/<endpoint>/<id>?type=&id=`（需要 `endpoint.view`，且必须是文件所属的会话）显示文件。`/pub/sandbox-media/...` 签名下载**默认关闭**；端点配置 `media.publicDownload: true` 才开放，开放后仍要求签名有效、未过期——这等于生成限时外链，只在远程部署、需要外部服务取文件时打开。来源地址（是否回环）从不作为授权依据。SVG、HTML 和其他非图片 / 音视频文件一律以附件下载，带 `X-Content-Type-Options: nosniff`。
+- **撤销**：过期文件每小时清扫一次；`DELETE /api/sandbox/media/<endpoint>/<id>`（上传者或所有者）立即作废该文件的所有链接；所有者可 `POST /api/sandbox/media/<endpoint>/secret` `{ "action": "rotate" }`（新密钥签发，旧密钥仍可验签）或 `{ "action": "revoke-all" }`（丢弃旧密钥，此前签发的链接全部失效）。签名密钥由项目里所有 Sandbox 端点共用（签名内容含端点 id，互不能冒用），在任一端点上轮换或全部作废，对所有端点生效。
+- **本机路径**：入站消息里指向本机文件的媒体（`media.kind: 'path'`，或 `path` / `file_path` / 以 `/` 开头的 `file` 等旧写法）整条拒绝；页面发送本地文件只能走上传。
+
+> **I1 阶段的限制**：插件和 Agent 在进程内读取上传的文件要等 I2（`LocalMediaSource` 端口与 core 侧的信任）。在此之前，插件按网络地址下载签名链接时仍受它自己的域名白名单约束，Agent 的入站媒体也会按现有网络策略拒绝本机地址（只取 HTTPS、拒绝私有地址），所以 Agent 暂时看不到上传的图片。
 
 ## 在 Console 管理账号
 
@@ -130,7 +159,7 @@ Console 沙盒页和自己写的测试客户端都用这套协议。每个 WebSo
 
 ### 连接
 
-- **地址**：`ws://<host>:<port>/sandbox`。同一个 HTTP Host 上的第一个 Sandbox endpoint 挂在 `/sandbox`，其余 endpoint 挂在 `/sandbox/<endpoint id>`（重名时依次加 `-2`、`-3`），启动日志会打印 `ws mounted <path>`。
+- **地址**：每个 Sandbox 账号（endpoint）都挂在自己的 `ws://<host>:<port>/sandbox/<endpoint id>`；默认地址 `/sandbox` 由同一个 HTTP Host 上最早启动、仍在运行的账号另外挂上；它停用、删除或改名后，`/sandbox` 交给仍在运行的下一个账号（按启动顺序），只要 Host 上还有 Sandbox 账号在运行，`/sandbox` 就能连上。启动日志会打印 `ws mounted <path>`，接管时打印 `ws took over /sandbox`。每条路径只属于一个账号，一条消息只被它处理一次（多个账号同在 `/sandbox` 时每条消息会被每个账号各处理一次，#1250）。`ready` 帧的 `endpoints` 列出这个 Host 上的全部账号（`id`、`path`、`default`）；Console 会话页有多个账号时在左下角显示账号选择，切换后连到所选账号的路径（按 Host 记在本浏览器里；断线不会清掉选择，连续连不上时页面先连 `/sandbox` 查看 `endpoints`，确认账号已不存在才回到 `/sandbox`）。同一账号在热重载交接时共用这些路径；不同插件实例里重名的账号是不同账号，依次退到 `-2`、`-3`，也不会共挂 `/sandbox`。
 - **鉴权**：Host 需要凭据时（已配置 `http.token` 或已完成初始化），握手请求需带 Console 凭据：`Authorization: Bearer <会话或 API 令牌>` 或查询参数 `?token=`，并且该账号要有 `endpoint.operate` 权限（所有者、管理员、运营），否则返回 `401`。初始化令牌不能连接。
 - **多连接**：同一 endpoint 的浏览器连接可以并存，共用已配置的 `owner`；`connectionId` 只标识连接，不改变 Bot 或 Agent 会话身份。关闭一个页面只移除该连接，不取消或重跑任务；endpoint 停止时关闭全部连接（`1001`），generation 退役继续由 Host 关闭（`1012`）。
 - **会话投递**：每个连接订阅一个 `type` + `id`；默认订阅 `private` + `owner`，发送普通消息也会更新该连接的订阅。回复只投递到同会话的连接。无匹配连接时不确认发送，所有发送尝试失败时保留结果未知，不自动重试。
@@ -144,6 +173,14 @@ Console 沙盒页和自己写的测试客户端都用这套协议。每个 WebSo
 ```
 
 `type` 为 `private`、`group` 或 `channel`。订阅替换该连接的当前会话，服务端返回 `type: "subscribed"` 和同一个 `conversation`。这类控制帧及无效控制帧不会进入命令、Agent 或平台消息钩子。
+
+可选 `"retain": true`（Sandbox 页面总是带上）：此后该连接切换会话时，之前**显式订阅过**的会话（最多 32 个）继续投递到这个连接，帧里的 `conversation` 标明它属于哪个会话。这样一轮回复还没结束就切到别的会话，回复也不会因「没有在线连接」而投递失败，切回来能看到完整内容。规则：
+
+- 只保留客户端用 `subscribe` 订阅过的会话。连接建立时默认的 `private` + `owner` 会话（同一账号的所有页面共用）不会被保留，除非该连接自己订阅过它；只靠发送消息进入的会话也不会被保留。所以共用一个 Sandbox 账号的两个页面，不会收到对方打开、自己从未订阅的会话里的回复。
+- 保留只在每次订阅都带 `retain: true` 时生效：之后一次不带 `retain` 的订阅会关闭保留并清空保留表，该连接回到只收当前会话。
+- 保留表跟随连接，只在服务端内存里：断线重连（或页面刷新）后是新连接，保留表为空，只恢复当前会话的订阅。断线期间后台会话的回复不会补发；需要时从会话历史或「待处理操作 / 任务结果」恢复。
+
+页面收到后台会话的帧时只归档到那个会话并计未读，不会切换当前会话；列表里没有的会话会被加入列表（带未读数），同样不会切过去。后台会话的错误提示、发言人角色和待处理操作刷新都不影响当前视图。不带 `retain` 的旧客户端仍是一个连接只收当前会话。
 
 已订阅新协议的页面会收到同会话用户消息的 `direction: "inbound"` 回声，用于同步显示；回声不会再次进入框架。旧客户端无需修改即可发送原消息格式、接收当前会话回复，服务端不会向其发送无法识别的用户回声。新页面连接旧服务端时不发送订阅控制帧，沿用原发送方式。重连只恢复订阅，不重新提交消息。
 
@@ -172,6 +209,7 @@ Console 沙盒页和自己写的测试客户端都用这套协议。每个 WebSo
 - 帧内容不是 JSON 时，整段文本按一条纯文本消息处理。
 - 消息的发送者固定为 endpoint 的 `owner`。
 - **@ 提及**：文本里的 `[@名称]` 解析为 `mention` 段。名称等于 endpoint 的 `id`（如 `sandbox-bot`）或配置的 `nickname`（不区分大小写）时视为 @ 机器人：群聊里 `[@sandbox-bot] /help` 会被识别为对机器人说话，且命令文本去掉这段提及（`/help`）；其他名称保留为 `@名称`。从输入框 @ 选择器插入的 `mention` 段若带的是机器人名称，也会改写成机器人 `id`。
+- **表情与媒体**：文本里的 `[face:ID]`、`[image:URL]`、`[video:URL]`、`[audio:URL]`、`[file:URL]` 解析为 `face` / `image` / `video` / `audio` / `file` 段，和 Sandbox 页面上用按钮插入的段完全相同（共用 `src/inbound-syntax.ts` 的写法表，页面「快捷操作与语法」也只列这张表里的写法）。`URL` 须是 `http(s)` 链接；图片、视频、音频也可以是同类型的 base64 `data:` URL（作为 `base64` 媒体引用）。链接不合法的写法保留为文本，页面会提示「已按文本发送」。这些写法不出现在消息的纯文本里；只含图片的消息纯文本为空。
 - **按钮回传**：`content` 中的 `{ "type": "action", "data": { "id": "...", "payload": "..." } }` 段会作为交互动作交给命令或 Agent；只填 `id` 或 `payload` 时，另一个取相同的值。消息里没有文本时，`payload` 作为消息文本。
 
 `agentRun` 字段：
@@ -266,3 +304,11 @@ MIT License
 ## 成员身份
 
 模拟器的发送者角色（`master` = 群主 / `admin` / `member`）在群聊、频道中作为 `sender.platform.standing`（`owner` / `admin` / `member`）上报，私聊不上报。它只模拟平台身份，不授予框架角色（主人等由账号配置或聊天角色决定）。能力画像：`group` / `channel` 的 `scene.platformStanding = { standing: true }`。详见 [ADR 0056 §1](https://github.com/zhinjs/zhin/blob/main/docs/adr/0056-chat-roles.md)。
+
+## 会话共享与绑定码
+
+一个 Sandbox 账号的会话对所有能打开 Sandbox 的 Console 用户共享：同一会话的消息回显给每个打开它的页面，会话记录（`/api/conversations/history`）也对他们回放。因此绑定消息（`绑定 <码>`、`/绑定 <码>`、`bind <code>`：关键词后只有一个形如绑定码的参数——8 位绑定码字母表字符、至少含一位数字（绑定码生成时总含数字），可以用空白或 `-` 拆成两段）在端点收到时就改成 `绑定 ***`（关键词与命令前缀照写），之后的广播、发送者自己的气泡、日志、原生 `platform.receive` 事件、会话记录与回放里都没有码的原文。
+
+- **按形态判断，与码是否仍有效无关**：Sandbox 中形如绑定码的参数都会被改写。项目自己的 `绑定` / `bind` 命令若参数恰好形如绑定码（例如全由 2–9 组成的 8 位 QQ 号 `绑定 23456789`），在 Sandbox 里只会收到 `绑定 ***`；`bind username`、`绑定 ABCDEFGH`、`BIND ME PLEASE`（没有数字）、`绑定 12345678`（含 1）这类参数照常到达。
+- **改写后的回复**：Sandbox 本来就不接受绑定码。命令前缀为空（默认）或带着命令前缀发送时，`绑定 ***` 由 `bind` 命令回复「这个适配器上不接受绑定」；配置了命令前缀却不带前缀发送时，它不是命令，按普通消息处理（交给 Agent 等），不会得到这条回复。
+- 其它内容仍对所有 Console 用户可见。后续计划：会话按 Console 用户隔离（见 [ADR 0060](https://github.com/zhinjs/zhin/blob/main/docs/adr/0060-chat-identity-single-source.md)「共享 Sandbox 里的绑定码」）。

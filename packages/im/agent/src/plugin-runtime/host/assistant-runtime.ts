@@ -44,6 +44,9 @@ import {
 import { observeAgentTurnTrace } from '../ingress/ports.js';
 import { createRuntimeProactiveOutbound } from './runtime-factory.js';
 import type { ApprovalPort } from '../../session/approval-port.js';
+import type { SchedulePreviewOptions } from '../../task-executor.js';
+import { DEFAULT_ZHIN_AGENT_NAME } from '../../config/types.js';
+import { scheduleTurnExecutionProfile } from './schedule-turn-profile.js';
 
 const logger = getLogger('agent');
 
@@ -133,6 +136,8 @@ export function createAssistantScheduleRuntime(
     router: notificationRouter,
     defaultNotify,
     observations: history,
+    // #1250: a clean scheduled delivery is not background for the next turn of its creator.
+    deliveryLedger: agent.toldLedger,
   });
 
   const store = createScheduleJobStoreFromConfig(dataDir, {
@@ -153,12 +158,18 @@ export function createAssistantScheduleRuntime(
     workspaceDir: projectRoot,
   });
 
+  // `zhin` and the `ai.agents` bindings a scheduled job may run on.
+  const scheduleAgentNames = (): readonly string[] => {
+    const names = service.getBindingRegistry().listAgentNames();
+    return names.includes(DEFAULT_ZHIN_AGENT_NAME) ? names : [DEFAULT_ZHIN_AGENT_NAME, ...names];
+  };
   const scheduleManager = {
     scheduleFeature: {
       getStatus: () => [],
     },
     engine: timerScheduler,
-    previewTask: (prompt: string, context: ScheduleInvocationContext, options?: { activityFeedback?: boolean }) =>
+    agents: () => service.getBindingRegistry().listAgentNames(),
+    previewTask: (prompt: string, context: ScheduleInvocationContext, options?: SchedulePreviewOptions) =>
       executor.preview(prompt, context, options),
   };
 
@@ -184,6 +195,9 @@ export function createAssistantScheduleRuntime(
         pause: (id) => timerScheduler.pauseJob(id),
         resume: (id) => timerScheduler.resumeJob(id),
         unschedulable: () => timerScheduler.listUnschedulable(),
+        agents: () => Object.freeze(service.getBindingRegistry().listAgentNames()),
+        setAgent: (id, agent) => timerScheduler.setJobAgent(id, agent),
+        update: (id, update) => timerScheduler.updateJob(id, update),
         defaultImNotify: () => {
           const fallback = defaultNotify?.channel === 'im' ? defaultNotify
             : profileDefaultNotify?.channel === 'im' ? profileDefaultNotify : undefined;
@@ -206,7 +220,7 @@ export function createAssistantScheduleRuntime(
           }
         }
         await syncProfileHeartbeatToStore(store, profile);
-        await syncProfileRoutinesToStore(store, profile);
+        await syncProfileRoutinesToStore(store, profile, { agents: scheduleAgentNames() });
         await pruneStaleProfileCronJobs(store, profile);
       } catch (error) {
         logger.warn(formatCompact({ op: 'assistant_profile_load_fail', error: error instanceof Error ? error.message : String(error) }));
@@ -277,21 +291,15 @@ function createRuntimeScheduleTurnPort(
           shell: { preset: input.security.execPreset },
           filesystem: { workspaceRoot: projectRoot },
         },
-        execution: {
-          kind: 'schedule',
-          executionPlan: input.executionPlan,
-          createdBy: input.createdBy,
-          security: {
-            execPreset: input.security.execPreset,
-            allowedDomains: [...input.security.allowedDomains],
-          },
-        },
+        execution: scheduleTurnExecutionProfile(input),
         signal: input.signal,
         ports: { operationEvidence: input.operationEvidence, ...(unattendedReview ? { unattendedReview } : {}) },
       };
       return runtime.execute(rootPluginId(), request, {
         binding,
         mcpServers: binding.mcpServers,
+        // ADR 0065 D6: filtered by the schedule principal (the creator's current role, demoted one step).
+        ...(binding.mcpPermits ? { mcpPermits: binding.mcpPermits } : {}),
         ...(binding.name === 'zhin' ? {} : { agent: binding.name }),
       }, observeAgentTurnTrace(trace, request, input.onTurnEvent));
     },

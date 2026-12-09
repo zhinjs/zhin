@@ -160,7 +160,7 @@ export default defineCommand({
 | --- | --- |
 | `hasResource(context, token)` | `true` when `context.use(token)` would succeed, without throwing. Uses the context's `has()` and falls back to probing `use()` when it is missing |
 | `context.has?.(token)` | Built-in construction / capability contexts (commands, tools, middleware, `@zhin.js/testing` fake plugins) all provide `has()`. It is an optional member, so hand-written contexts do not have to implement it |
-| `usageSubjectFromMessage(message)` | Builds `onBehalfOf` with the same rules as Agent turns: platform prefers `clientAdapter`, endpoint prefers `endpointId`, `groupId` is `${platform}:${endpoint}:${sceneId}` in group / channel chats, and `owner` is `true` when the sender has the `master` role. **Returns `undefined` when the message has no sender** (it does not throw); the call then counts against nobody's quota |
+| `usageSubjectFromMessage(message)` | Builds `onBehalfOf` with the same rules as Agent turns: platform prefers `clientAdapter`, endpoint prefers `endpointId`, `groupId` is `${platform}:${endpoint}:${sceneId}` in group / channel chats, and `owner` is `true` only when the sender is a **global** chat-role `owner` (an account- or conversation-level owner does not count). **Returns `undefined` when the message has no sender** (it does not throw); the call then counts against nobody's quota, and the conversation is not checked. With a sender, throws `TypeError` when the conversation is missing a platform, endpoint or id, or `kind` is not `private` / `group` / `channel` |
 | `isAiCompletionQuotaError(error)` | Recognises the over-quota error (`scope` is `user` or `group`, `retryAfterSeconds` is the suggested wait). Its `message` can be replied to the user as is. No `@zhin.js/agent` import needed |
 
 ::: tip Relation to the Agent package
@@ -220,7 +220,7 @@ An `update` callback may run several times (up to 64 retries, then it errors und
 
 ## Internal tokens
 
-The AI fallback reply is not a plugin-modifiable API. The composition root provides an internal `ingressRouteToken` to root resources at startup, and `ImRuntime.receive` reads it only from the snapshot the current message holds. Regular plugins must not register or replace it.
+The AI fallback reply is not a plugin-modifiable API. The composition root provides an internal `ingressRouteToken` to root resources at startup (a Root-private token, #1250 batch 85: plugin scopes cannot `use` / `has` it, and the run-time snapshot's public resources do not carry it), and `ImRuntime.receive` reads it only through the Root's real snapshot store, for the lease the current message holds (`resolveIngressRoute(snapshots, lease)`). Regular plugins cannot register, replace or read it.
 
 ## Next steps
 

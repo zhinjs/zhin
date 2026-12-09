@@ -6,6 +6,7 @@ import { agentConsoleDisabledReason, withGenerationAgentConsole } from './agent-
 import { consoleFeatureDisabled, type ConsoleFeatureDisabledReason } from '@zhin.js/console-protocol';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';
 import { registerTraceArchiveRoutes } from './trace-archive-routes.js';
+import { readScheduleJobLabels } from './schedule-job-labels.js';
 import { registerScheduleExecutionRoutes } from './schedule-execution-routes.js';
 import { registerAssistantJobRoutes } from './assistant-job-routes.js';
 import { internalErrorResponse } from './internal-error.js';
@@ -78,7 +79,8 @@ export function registerAgentConsoleRoutes(
         const jobs = withScheduleTargets(await runtime.jobs.list(), endpoints);
         return jsonResponse(200, {
           success: true,
-          data: { jobs, eventsActive: runtime.events.isEnabled() },
+          // `agents` (#1250 b52): the Agents a job may run on (`action.agent`).
+          data: { jobs, eventsActive: runtime.events.isEnabled(), ...(runtime.jobs.agents ? { agents: [...runtime.jobs.agents()] } : {}) },
         });
       } catch (error) {
         return internalErrorResponse(500, 'assistant_jobs_failed', error);
@@ -222,7 +224,10 @@ export function registerAgentConsoleRoutes(
     tags: ['agent', 'collaboration'],
   });
 
-  if (options.projectRoot) registerTraceArchiveRoutes({ http, base, projectRoot: options.projectRoot });
+  if (options.projectRoot) {
+    registerTraceArchiveRoutes({ http, base, projectRoot: options.projectRoot,
+      scheduleJobLabels: () => readScheduleJobLabels(snapshots) });
+  }
 
 }
 

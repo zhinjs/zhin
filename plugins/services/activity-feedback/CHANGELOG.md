@@ -1,5 +1,107 @@
 # @zhin.js/service-activity-feedback
 
+## 1.1.41
+
+### Patch Changes
+
+- Updated dependencies [ba53bef]
+- Updated dependencies [cc906ef]
+- Updated dependencies [3cf69de]
+- Updated dependencies [1641406]
+- Updated dependencies [53ff3ec]
+- Updated dependencies [0d3f57b]
+- Updated dependencies [4bd27d8]
+- Updated dependencies [1c7014e]
+- Updated dependencies [dc9c02c]
+- Updated dependencies [24de3f2]
+- Updated dependencies [3759a1c]
+- Updated dependencies [b499d3c]
+  - @zhin.js/agent@1.11.1
+  - @zhin.js/logger@1.3.1
+
+## 1.1.40
+
+### Patch Changes
+
+- Updated dependencies [20aa347]
+- Updated dependencies [8fb5872]
+- Updated dependencies [99947de]
+- Updated dependencies [d2ca29a]
+- Updated dependencies [699da76]
+- Updated dependencies [b483c83]
+- Updated dependencies [c6edbc1]
+- Updated dependencies [7572286]
+- Updated dependencies [b947d1b]
+  - @zhin.js/agent@1.11.0
+
+## 1.1.39
+
+### Patch Changes
+
+- Updated dependencies [64612cf]
+- Updated dependencies [0899424]
+- Updated dependencies [ea1195f]
+- Updated dependencies [4bb60d7]
+- Updated dependencies [7f39b10]
+- Updated dependencies [53d2523]
+- Updated dependencies [637383b]
+- Updated dependencies [50b577d]
+- Updated dependencies [00bebe8]
+- Updated dependencies [49f9042]
+- Updated dependencies [a05eb73]
+- Updated dependencies [ee51324]
+- Updated dependencies [58ce469]
+- Updated dependencies [d3aae4d]
+- Updated dependencies [74eb13a]
+- Updated dependencies [93c5172]
+- Updated dependencies [45dcb9e]
+- Updated dependencies [a5ac09e]
+  - @zhin.js/agent@1.10.0
+
+## 1.1.38
+
+### Patch Changes
+
+- Updated dependencies [dff78e6]
+- Updated dependencies [23eb6ef]
+- Updated dependencies [a4b52bd]
+  - @zhin.js/agent@1.9.1
+
+## 1.1.37
+
+### Patch Changes
+
+- Updated dependencies [7131501]
+- Updated dependencies [1414572]
+- Updated dependencies [a73fd9c]
+- Updated dependencies [c7f6285]
+- Updated dependencies [2f49a9c]
+- Updated dependencies [257d289]
+  - @zhin.js/agent@1.9.0
+
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [9ce43fe]
+- Updated dependencies [49a1136]
+- Updated dependencies [f5bf768]
+- Updated dependencies [5cfb5d7]
+- Updated dependencies [3b88aa7]
+- Updated dependencies [c86e2f6]
+- Updated dependencies [8c0d262]
+- Updated dependencies [5889197]
+- Updated dependencies [000bec6]
+- Updated dependencies [cccf20f]
+- Updated dependencies [a8377d4]
+- Updated dependencies [4760a96]
+- Updated dependencies [4bd5b64]
+- Updated dependencies [14bf59c]
+- Updated dependencies [2534b1d]
+- Updated dependencies [14d752e]
+- Updated dependencies [b944f80]
+  - @zhin.js/agent@1.8.0
+
 ## 1.1.35
 
 ### Patch Changes

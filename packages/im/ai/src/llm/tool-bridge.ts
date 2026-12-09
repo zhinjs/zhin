@@ -14,7 +14,6 @@ export function agentToolToLlmTool(tool: AgentTool): LlmTool {
     name: tool.name,
     description: tool.description,
     inputJsonSchema: toolInputJsonSchema(tool.parameters),
-    preExecutable: tool.preExecutable,
   };
 }
 

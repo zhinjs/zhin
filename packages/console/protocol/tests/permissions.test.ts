@@ -16,6 +16,8 @@ import {
   bindingScopeCovers,
   consoleRpcPermission,
   grantsAllow,
+  hasGlobalOwnerGrant,
+  isGlobalOwnerGrant,
   grantsAllowAlsoRequired,
   isConsolePermission,
   isPluginConsoleRpcType,
@@ -223,6 +225,9 @@ describe('Console permission catalog (ADR 0049 §3)', () => {
     expect(resolveConsoleHttpPermission('POST', '/agent/inference/apply')?.permission).toBe('agent.configure');
     expect(resolveConsoleHttpPermission('GET', '/plugins/%40zhin.js%2Fx')?.permission).toBe('feature.view');
     expect(resolveConsoleHttpPermission('POST', '/plugins')).toBeNull();
+    // #1250 b114: the Sandbox pending-prompt read stays a read-only, endpoint-scoped GET.
+    expect(resolveConsoleHttpPermission('GET', '/interactions/pending')?.permission).toBe('endpoint.view');
+    expect(resolveConsoleHttpPermission('POST', '/interactions/pending')).toBeNull();
     expect(resolveConsoleHttpPermission('GET', '/config')).toBeNull();
     expect(resolveConsoleHttpPermission('GET', '/introspectionx')).toBeNull();
     // #1250: recent Agent turns need agent.view, ahead of the /introspection status.view prefix.
@@ -233,6 +238,17 @@ describe('Console permission catalog (ADR 0049 §3)', () => {
     // Gateway-owned (ADR 0054 §4, ADR 0053 §4).
     expect(resolveConsoleHttpPermission('GET', '/gateway/packages/progress')?.permission).toBe('plugin.manage');
     expect(CONSOLE_RPC_PERMISSIONS[ONBOARDING_RPC.UPDATE]).toBe('plugin.manage');
+  });
+
+  it('maps the Sandbox hosted-media routes (ADR 0064 I1): upload / delete operate, download view', () => {
+    expect(resolveConsoleHttpPermission('POST', '/sandbox/media/sandbox-bot')?.permission).toBe('endpoint.operate');
+    expect(resolveConsoleHttpPermission('POST', '/sandbox/media/sandbox-bot/secret')?.permission).toBe('endpoint.operate');
+    expect(resolveConsoleHttpPermission('DELETE', '/sandbox/media/sandbox-bot/AAAAAAAAAAAAAAAAAAAAAA')?.permission).toBe('endpoint.operate');
+    expect(resolveConsoleHttpPermission('GET', '/sandbox/media/sandbox-bot/AAAAAAAAAAAAAAAAAAAAAA')?.permission).toBe('endpoint.view');
+    // Not a blanket /sandbox rule, and no other verb.
+    expect(resolveConsoleHttpPermission('GET', '/sandbox')).toBeNull();
+    expect(resolveConsoleHttpPermission('PUT', '/sandbox/media/sandbox-bot')).toBeNull();
+    expect(resolveConsoleHttpPermission('GET', '/sandbox/mediax')).toBeNull();
   });
 
   it('maps only the Console WebSocket paths, including per-endpoint sandbox sockets', () => {
@@ -272,5 +288,17 @@ describe('conversation level and chat roles (ADR 0055 / 0056)', () => {
     expect(parseFeatureConversationKey(key)).toEqual({ adapter: 'qq', endpointId: 'bot', kind: 'channel', id: 'a/b%:c' });
     expect(parseFeatureConversationKey('qq/bot/channel:a%2fb')).toBeUndefined();
     expect(() => formatFeatureConversationKey({ adapter: 'qq', endpointId: 'b/c', kind: 'group', id: '1' })).toThrow(TypeError);
+  });
+});
+
+describe('isGlobalOwnerGrant / hasGlobalOwnerGrant (#1250 第 78 批)', () => {
+  it('is the built-in owner role at the global scope only', () => {
+    expect(isGlobalOwnerGrant({ role: 'owner', scope: { kind: 'global' } })).toBe(true);
+    expect(isGlobalOwnerGrant({ role: 'owner', scope: { kind: 'adapter', key: 'qq' } })).toBe(false);
+    expect(isGlobalOwnerGrant({ role: 'admin', scope: { kind: 'global' } })).toBe(false);
+    expect(isGlobalOwnerGrant({ scope: { kind: 'global' } })).toBe(false);
+    expect(hasGlobalOwnerGrant([{ role: 'admin', scope: { kind: 'global' } }, { role: 'owner', scope: { kind: 'global' } }])).toBe(true);
+    expect(hasGlobalOwnerGrant([{ role: 'owner', scope: { kind: 'endpoint', key: 'qq/1' } }])).toBe(false);
+    expect(hasGlobalOwnerGrant([])).toBe(false);
   });
 });

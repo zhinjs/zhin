@@ -94,9 +94,9 @@ Below are the checks grouped by responsibility (the command in parentheses can b
 
 | Check | Description |
 | --- | --- |
-| Architecture Layers (`pnpm check:architecture`) | Layer dependency direction (basic -> kernel -> ai -> core -> agent -> zhin) |
+| Architecture Layers (`pnpm check:architecture`) | Layer dependency direction (basic -> kernel -> ai -> core -> agent -> zhin); source under a package's `src/` must not import another package by relative path (import it by name), relative imports from scanned non-`src/` directories such as `evals/` follow the target package's layer (`tests/` / `__tests__/` directories and `*.test.ts` / `*.spec.ts` files are not scanned), `*.config.ts` is exempt; paths are compared in POSIX form (so the check also works on Windows). The same check also scans source under `plugins/` and `examples/` (including `.js` / `.mjs` / `.cjs`, skipping tests, `lib/` and `dist/`) and forbids a direct import of `@zhin.js/kernel` (by package name, or a relative path into kernel source); plugins and examples go through `@zhin.js/core` or `zhin.js` |
 | Dependency Policy (`pnpm check:dependency-policy`) | Scaffold dependency policy, Changesets config, and internal peer ranges |
-| Release Plan (`pnpm check:release-plan`) | Patch only; the gate rejects minor/major, including bumps inferred through dependency propagation |
+| Release Plan (`pnpm check:release-plan`) | Patch by default. A minor passes only after the owner approves it and `approvedNonPatchReleases` in `.changeset/version-policy.json` names that exact version. Major, and any unapproved minor (including bumps inferred through dependency propagation), is rejected |
 | No Koa Import (`pnpm check:no-koa`) | Plugins must not directly import koa |
 | Install Size (`pnpm check:install-size`) | zhin.js IM core production `node_modules` <= 10MB |
 
@@ -117,10 +117,10 @@ Below are the checks grouped by responsibility (the command in parentheses can b
 
 | Check | Description |
 | --- | --- |
-| IM Send Path (`pnpm check:harness-paths`) | Must not bypass the Adapter.sendMessage unified chain |
+| IM Send Path (`pnpm check:harness-paths`) | Must not bypass the unified `Message.$reply` / Runtime outbound port → `OutboundRenderer` → outbound middleware chain |
 | IM Session SSOT (`pnpm check:im-session-ssot`) | IM scene/session identity resolution uses core SSOT |
-| No Platform Branches (`pnpm check:no-platform-branches`) | Platform name literals and platform-keyed tables (`icqq`, `discord`…) are forbidden in core / agent / ai / adapter `src`, the instance composition root `packages/im/zhin/src/instance` and the management gateway `packages/host/gateway/src`; differences must read the adapter capability profile (ADR 0044). Exceptions are listed in `scripts/no-platform-branches-allowlist.json` with a reason |
-| Removed Plugin API (`pnpm check:no-removed-plugin-api`) | Removed Plugin lookup APIs must not reappear in production source |
+| No Platform Branches (`pnpm check:no-platform-branches`) | Platform name literals and platform-keyed tables (`icqq`, `discord`…) are forbidden in core / agent / ai / adapter `src`, the instance composition root `packages/im/zhin/src/instance` and the management gateway `packages/host/gateway/src`; differences must read the adapter capability profile (ADR 0044). Exceptions are listed in `scripts/no-platform-branches-allowlist.json` with a reason and a `text` fragment that limits them to specific lines. Platform names are collected from `plugins/adapters/*`; a new adapter id that is a common word (such as `line` or `email`) brings false positives, so `check-no-platform-branches.test.ts` keeps a snapshot of the collected names that must be confirmed for every new adapter, adding the name to `LITERAL_ONLY_NAMES` where needed (then only literals are checked, not object keys; a name not on that list, such as `sandbox`, is still flagged as an object key) |
+| Removed Plugin API (`pnpm check:no-removed-plugin-api`) | Removed Plugin lookup APIs, `bootstrapNode` and `zhin.js/node` (including `require.resolve`, `import.meta.resolve`, backticks and subpaths; specifiers assembled at run time are not handled) must not reappear in production source; detector code is exempt line by line (`DESCRIBES_REMOVED_API`), never as a whole file |
 
 **AI Layer**
 
@@ -216,11 +216,41 @@ pnpm pub       # = pnpm changeset publish; publishes to npm
 
 During daily development you only need `pnpm release` to commit the changeset file; `bump` and `pub` are executed by CI.
 
-The version policy permits `patch` only. Every changeset declaration must use `patch`, and
-`approvedNonPatchReleases` in `.changeset/version-policy.json` must stay empty.
-`pnpm check:release-plan` inspects both the raw declarations and the complete plan Changesets
-derives; any `minor` or `major`, including bumps inferred through dependency propagation, fails CI,
-and there is no exemption entry.
+The version policy permits `patch` by default and never permits `major`. `pnpm check:release-plan`
+inspects both the raw declarations and the complete plan Changesets derives, including bumps inferred
+through dependency propagation. A `minor` passes only after the repository owner approves it and it is
+recorded in `approvedNonPatchReleases` of `.changeset/version-policy.json`:
+
+```json
+{ "package": "@zhin.js/core", "type": "minor", "version": "1.14.0", "reason": "Approved by the owner (…): …" }
+```
+
+- `version` is required: the approved target version (`X.Y.0`). It must equal the package's
+  `newVersion` in the release plan; a package-only entry or a different version is rejected as an
+  unapproved minor, and the error prints the `version` to record.
+- A package has at most one approval (one target version) at a time; unknown keys are rejected.
+- The error prints a complete entry to copy; its `reason` is a placeholder to replace with the
+  owner's approval, e.g. `"reason": "所有者已批准（zhinjs/zhin#1250，2026-11-20）：…"`.
+- Each planned `newVersion` is also compared with the package's most recently released stable tag
+  (newest tag commit; the pre-1.x line's higher numbers are ignored): a different major is always rejected, and a higher minor needs an approval whose `version`
+  equals `newVersion`, so hand-editing `package.json` into a new minor and adding a patch is blocked
+  too (details and the version-collision flow are in the Chinese publishing guide,
+  `docs/contributing/publishing.md`).
+- Prereleases are not supported: `.changeset/pre.json` or a prerelease version in the plan fails
+  with an explicit error.
+- **Delete the entry after publishing.** The check fails on these four kinds of stale approval and
+  asks for their removal:
+  1. the package is not a publishable workspace package (misspelled, deleted, or now private);
+  2. the version is already published (tag `<name>@<version>` exists);
+  3. it is lower than the current `package.json` version (a later release already went out);
+  4. the plan has no minor for the package and `package.json` does not carry that version either
+     (an orphan).
+
+  Two states are valid: the plan is about to bump to that version, or a version PR has already set
+  `package.json` to it and the tag does not exist yet. An old approval therefore never lets a new
+  minor through without the owner's consent. Once publishing has tagged the version, a leftover
+  entry fails every later PR: delete it after the release, usually in the commit that syncs `main`
+  back into the feature branch.
 Release coverage deliberately ignores only tests and Changesets-generated `CHANGELOG.md` files.
 Package-local build, type-check, and tooling configuration can change emitted code or declarations,
 so those configuration changes also require a patch changeset.
@@ -235,14 +265,18 @@ Tags are created by the real publish flow and never need to be created ahead of 
 Internal peer dependencies use `workspace:^` so compatible internal minor releases publish as caret
 ranges instead of exact versions, which would otherwise push unrelated upstream packages to major. Private examples do not participate in Changesets versioning or tags.
 
-### 1.1 stable line
+### 1.x stable line
 
 The official npm ecosystem uses the 1.1.x stable line. Eighty-one packages whose 1.1.0 version
 was still available start at 1.1.0. Seven packages that had already published 1.1.0 use their next
 available 1.1.x patch because npm does not permit version reuse. Historical higher versions remain
 available to preserve existing lockfiles and are marked as superseded by the corresponding 1.1.x
 stable release. Each official package points both `latest` and `stable` to that release; routine
-releases then increment patch only.
+releases then increment patch only. A release with an incompatible public API change goes out as a
+minor once the owner approves it: the package, its target version `X.Y.0` and the reason are listed in
+`approvedNonPatchReleases` of `.changeset/version-policy.json`, and `pnpm check:release-plan` lets only
+those minors through and refuses every major. Package versions therefore move on to 1.10, 1.14 and so
+on within the same 1.x line; the table below records only the versions at the reset.
 
 | Package whose 1.1.0 is reserved | Stable version |
 | --- | --- |
@@ -253,6 +287,16 @@ releases then increment patch only.
 | `@zhin.js/console-protocol` | `1.1.5` |
 | `@zhin.js/core` | `1.1.35` |
 | `@zhin.js/plugin-runtime` | `1.1.9` |
+
+### High-risk confirmation rule changes {#high-risk-release-notes}
+
+Deployers need to see in the release notes which step will ask more or less often, so changes to the high-risk confirmation rules (the categories, levels, sources and exceptions of the [rule reference](../ai/agent.md#high-risk-rules), and the reasons the confirmation card states) get their own entry.
+
+The changelog generator is the default `@changesets/cli/changelog` set in `.changeset/config.json`: it groups only by Major / Minor / Patch and writes each changeset's summary as one list item (the first line after the commit hash, the other lines indented inside that item); the GitHub Release body (`scripts/create-github-releases.mjs`) copies that version's section of the package's `CHANGELOG.md`. It has no custom sections: a heading such as `### 高危确认规则` in a summary would only end up inside one list item. The release scripts stay as they are; the convention is:
+
+- Rule changes go into a changeset file of their own whose name contains `high-risk` (for example `.changeset/b95-1250-high-risk-explain.md`), never mixed with other changes, so they form a separate entry in the release notes.
+- Its first line starts with the fixed prefix `**高危确认规则**：` followed by one sentence on what changes for deployers; when only the explanation or the card text changed, it says the decisions are unchanged.
+- The rest lists each change (which tools, which level, which source or exception), and the same commit updates the rule reference tables of the Chinese and English docs.
 
 ## Publishing (GitHub CI)
 

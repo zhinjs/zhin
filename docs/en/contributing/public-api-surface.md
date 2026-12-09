@@ -57,13 +57,20 @@ Three tiers:
 
 ### Language and command references
 
-The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Locale`, `MessageCatalog`, `MessageValues`, `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`, and `projectLocaleToken`. `Message.locale`, `CommandContext.locale`, and their `formatCommand()` methods use the current operation environment; an unknown command environment returns `undefined`. Personal preference storage is an internal Host responsibility. See [localization](../configuration/localization.md) for configuration and examples.
+The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Locale`, `MessageCatalog`, `MessageValues`, `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `isLocale`, `resolveLocale`, `formatList`, `FormatListOptions`, and `projectLocaleToken`. `Message.locale`, `CommandContext.locale`, and their `formatCommand()` methods use the current operation environment; an unknown command environment returns `undefined`. Personal preference storage is an internal Host responsibility. See [localization](../configuration/localization.md) for configuration and examples.
 
 ### Agent Capability Resources
 
 | API | Stability | Source Package | One-liner |
 |-----|-----------|----------------|-----------|
 | `ctx.agent` / `AgentResourceHub` | `experimental` | `@zhin.js/agent` | Generation-scoped Skill/SubAgent/MCP/Hook support resources; Tools enter `ToolIndex` only through `context.addTool()` |
+
+### Adapter Endpoint ports
+
+| API | Stability | Author import | One-liner |
+|-----|-----------|---------------|-----------|
+| `EndpointInboundMediaPort` (`roots()` / `origins()`) / `EndpointHooks.inboundMedia` / `EndpointRuntime.inboundMedia` | `experimental` | `zhin.js/adapter` | An Endpoint declares the directories it downloads inbound media into; the Agent reads an inbound local path only inside them (symbolic links resolved) and only when it passes the file policy's secret checks (#1250). Declare only directories the Endpoint itself writes. `origins()` (#1250 batch 48) declares the Endpoint's configured protocol server: inbound media and platform voice addresses keep a non-default port only on that exact origin |
+| `fetchOutboundMedia()` / `createOutboundMediaFetcher()` / `OutboundMediaFetchError` (`refused`) / `isOutboundMediaRefused()` / `outboundMediaNotice()` | `experimental` | `@zhin.js/core` | The only way an adapter downloads an outbound media URL on this host: public HTTPS only, connects to the address it checked, checks every redirect hop, caps size and time; a refused URL is replaced by the `outboundMediaNotice()` text and the message is still sent (#1250 batch 46). URLs the platform's servers download are not passed through it |
 
 ### Removed Legacy Hooks
 
@@ -114,6 +121,8 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 | `MessageDispatcher` | `internal` | `@zhin.js/core/runtime` | Generation-owned message dispatcher held by `InboundRuntime` |
 | `EndpointRuntime` | `internal` | `@zhin.js/core/runtime` | Generation-leased Endpoint directory, control, and management boundary exposed as `ImRuntime.endpoints` |
 | `RuntimeMessageEventSource` | `internal` | `@zhin.js/core/runtime` | Read-only message observation port exposed as `ImRuntime.messageEvents`; publication remains inside Core |
+| `endpointInboundMediaOf()` / `endpointInboundMediaRoots()` / `endpointInboundMediaOrigins()` / `AdapterIndex.inboundMediaRoots()` · `inboundMediaOrigins()` / `ImRuntime.inboundMediaRoots()` · `inboundMediaOrigins()` / `TurnInput.inboundMediaRoots` · `inboundMediaOrigins` | `internal` | `@zhin.js/adapter` · `@zhin.js/core/runtime` · `@zhin.js/agent` | The read chain for inbound media directories: the Runtime ingress puts the producing Endpoint's declared directories into the Turn input; plugin authors only implement `inboundMedia.roots()` |
+| `fetchPublicMediaBytes()` / `InboundAudioUrlTranscriber` (`transcribeUrl` may return `{ status: 'refused', code: 'speech_url_blocked' }`) | `internal` | `@zhin.js/kernel` · `@zhin.js/agent/security` · `@zhin.js/agent/runtime` | Downloads a media address a user supplied: public HTTPS only (also public HTTP with `allowHttp`, used only for platform-produced voice links; `InboundAudioUrlOrigin` tells the origin), connects to the resolved address it checked, checks every redirect hop, caps size and time; shared by the Speech Host voice download, `voice_stt`, inbound image download `fetchUrlAsBase64` and core `fetchOutboundMedia` (outbound never sets `allowHttp`) (#1250 batches 45 / 46; implemented in kernel, re-exported by agent) |
 | Root Host installers (`*-host-installer.ts`) | `internal` | `@zhin.js/core/runtime` · `zhin.js/instance` | The database / outbound / component / locale installers belong to `@zhin.js/core/runtime`; the agent (`agent/host-installer.ts`), configuration, feature, schedule, restart, protocol (MCP / A2A), speech, and html-renderer installers and Console assembly live in `packages/im/zhin/src/instance/`; assembly details may change at any time |
 | `@zhin.js/harness` (Mailbox / Authority / BudgetLedger / GuardKernel / Journal) | `internal` | `@zhin.js/harness` | ADR 0048 multi-Agent collaboration microkernel, assembled by `@zhin.js/agent`; plugin authors use it through `collaboration` in `agent.json` and the collaboration tools, never as a direct dependency |
 
@@ -134,6 +143,7 @@ The stable authoring surface at `zhin.js/i18n` includes `createMessages`, `Local
 | `bootstrapNode` / `zhin.js/node` | `removed` | No longer exported | Use `zhin start` |
 | `AgentOrchestrator` / `ResourceHub` | `removed` | Compatibility names are no longer exported | Use `AgentResourceHub` for capability registration; multi-Agent collaboration goes through `@zhin.js/harness` (ADR 0048) |
 | "Host plugin" narrative | `deprecated` | Documentation has been consolidated | Host capabilities are now token-based (see Host Token table above), no longer a plugin concept |
+| `runSupervisedInstance` (`@zhin.js/gateway/supervisor`) | `deprecated` | Still exported; the CLI no longer calls it | `zhin start` / `zhin runtime start` run the gateway with `runGateway` from `@zhin.js/gateway/server`, which supervises the instance; new code uses `runGateway`; removed after one minor cycle (#1250) |
 | `examples/test-bot` as a user path | `deprecated` | Maintainer kitchen sink | User paths are minimal-bot (Stable) -> full-bot (L4); do not use test-bot config as a template |
 | `plugin.yml` / Core `PluginManifest` | `removed` | Build detection, source types, and the duplicate repository manifest were deleted | Plugin identity and metadata come only from strictly validated `package.json#zhin` |
 

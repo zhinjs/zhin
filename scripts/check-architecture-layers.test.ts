@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,11 +10,17 @@ import {
 import { findForbiddenRelativeImports } from './lib/find-forbidden-imports.mjs';
 import { findBarrelViolations, parseImports, parseReexports } from './lib/parse-imports.mjs';
 import {
+  checkImport,
   extractBarePackageName,
   findManagementManifestViolations,
+  findPluginForbiddenImports,
   findUndeclaredWorkspaceImports,
+  getLayerForFile,
+  layerForRelativePath,
   layers,
   packageNameToPath,
+  resolveRelativeImport,
+  scanPluginSources,
 } from './check-architecture-layers.mjs';
 import {
   isAgentForbiddenWorkroomReference,
@@ -383,6 +390,75 @@ describe('ADR 0054 management packages', () => {
   });
 });
 
+describe('relative imports are resolved to their package', () => {
+  it('allows relative imports inside the same package', () => {
+    expect(checkImport('packages/im/core', 'packages/im/core/src/message.ts', './utils.js')).toEqual({ valid: true });
+    expect(checkImport('packages/im/zhin', 'packages/im/zhin/src/index.ts', './instance/start-command.js')).toEqual({ valid: true });
+  });
+
+  it('resolves the target package and layer', () => {
+    expect(resolveRelativeImport('packages/im/core/src/message.ts', '../../agent/src/index.js')).toMatchObject({
+      target: 'packages/im/agent/src/index.js',
+      sourcePackage: 'packages/im/core',
+      targetPackage: 'packages/im/agent',
+      targetLayer: 'packages/im/agent',
+      samePackage: false,
+    });
+  });
+
+  it('checks a cross-package relative import outside src/ against the target layer', () => {
+    expect(checkImport('packages/im/core', 'packages/im/core/evals/message.ts', '../../agent/src/index.js'))
+      .toMatchObject({ valid: false, targetLayer: 'packages/im/agent', reason: 'Layer "packages/im/core" cannot import from "packages/im/agent"' });
+    expect(checkImport('packages/im/kernel', 'packages/im/kernel/scripts/index.ts', '../../core/src/index.js'))
+      .toMatchObject({ valid: false, targetLayer: 'packages/im/core' });
+    // agent may depend on core / ai, whether by name or by (eval-only) relative path
+    expect(checkImport('packages/im/agent', 'packages/im/agent/evals/framework/driver.ts', '../../../core/src/index.js'))
+      .toEqual({ valid: true });
+  });
+
+  it('rejects relative imports that leave every layered package', () => {
+    expect(checkImport('packages/im/core', 'packages/im/core/evals/message.ts', '../../../../plugins/utils/rss/plugin.js'))
+      .toMatchObject({ valid: false, reason: expect.stringContaining('outside every architecture layer') });
+    expect(checkImport('packages/im/kernel', 'packages/im/kernel/evals/index.ts', '../../../../scripts/lib/parse-imports.mjs'))
+      .toMatchObject({ valid: false, reason: expect.stringContaining('"scripts/lib/parse-imports.mjs"') });
+    // from src/ the stricter rule answers first
+    expect(checkImport('packages/im/core', 'packages/im/core/src/message.ts', '../../../../plugins/utils/rss/plugin.js'))
+      .toMatchObject({ valid: false, reason: expect.stringContaining('by relative path') });
+  });
+
+  it('forbids any cross-package relative import from a package src/ (#1250 review L1)', () => {
+    // zhin's instance root may import every IM layer by name, but never by relative path from src/
+    expect(checkImport('packages/im/zhin/src/instance', 'packages/im/zhin/src/instance/start-command.ts', '../../../agent/src/index.js'))
+      .toMatchObject({ valid: false, reason: expect.stringContaining('by relative path') });
+    expect(checkImport('packages/im/agent', 'packages/im/agent/src/index.ts', '../../core/src/index.js'))
+      .toMatchObject({ valid: false, reason: expect.stringContaining('import the package by name') });
+    // evals/ (and tests/) still follow the target layer
+    expect(checkImport('packages/im/agent', 'packages/im/agent/evals/framework/driver.ts', '../../../core/src/index.js')).toEqual({ valid: true });
+  });
+
+  it('lets tool configs extend the root config', () => {
+    expect(checkImport('packages/im/agent', 'packages/im/agent/evals/vitest.config.ts', '../../../../vitest.config.js')).toEqual({ valid: true });
+  });
+});
+
+describe('layer lookup is separator-agnostic (#1250 review M5)', () => {
+  it('maps Windows relative paths to their layer', () => {
+    expect(layerForRelativePath('packages\\im\\core\\src\\message.ts')).toBe('packages/im/core');
+    expect(layerForRelativePath('packages\\im\\zhin\\src\\instance\\start-command.ts')).toBe('packages/im/zhin/src/instance');
+    expect(layerForRelativePath('packages/im/core/src/message.ts')).toBe('packages/im/core');
+    expect(layerForRelativePath('scripts\\x.mjs')).toBeNull();
+  });
+
+  it('resolves the layer of a win32 absolute path', () => {
+    expect(getLayerForFile('C:\\repo\\packages\\im\\agent\\src\\index.ts', { pathImpl: path.win32, root: 'C:\\repo' })).toBe('packages/im/agent');
+    expect(getLayerForFile('C:\\repo\\plugins\\x\\index.ts', { pathImpl: path.win32, root: 'C:\\repo' })).toBe(layerForRelativePath('plugins/x/index.ts'));
+  });
+
+  it('checks a relative import from a Windows-style source path', () => {
+    expect(checkImport('packages/im/core', 'packages\\im\\core\\src\\message.ts', './utils.js')).toEqual({ valid: true });
+  });
+});
+
 describe('check-architecture-layers.mjs wiring', () => {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const scriptPath = path.join(scriptDir, 'check-architecture-layers.mjs');
@@ -408,3 +484,58 @@ describe('check-architecture-layers.mjs wiring', () => {
     expect(out).toContain('Harness undeclared workspace dependency check: OK.');
   }, 60_000);
 });
+
+describe('plugin forbidden imports', () => {
+  it('rejects a plugin importing @zhin.js/kernel directly', () => {
+    const found = findPluginForbiddenImports(
+      'plugins/features/demo/src/a.ts',
+      "import { ScheduleEngine } from '@zhin.js/kernel'\nimport type { X } from '@zhin.js/kernel/sub'\n",
+    )
+    expect(found.map(v => v.import)).toEqual(['@zhin.js/kernel', '@zhin.js/kernel/sub'])
+  })
+
+  it('rejects a relative path into kernel source', () => {
+    const found = findPluginForbiddenImports(
+      'plugins/features/demo/src/a.ts',
+      "import { x } from '../../../../packages/im/kernel/src/index.js'\nimport { y } from './local.js'\n",
+    )
+    expect(found.map(v => v.import)).toEqual(['../../../../packages/im/kernel/src/index.js'])
+  })
+
+  it('allows core, zhin.js and external packages', () => {
+    expect(findPluginForbiddenImports(
+      'examples/minimal-bot/src/index.ts',
+      "import { x } from '@zhin.js/core'\nimport { definePlugin } from 'zhin.js'\nimport y from 'kernel-utils'\n",
+    )).toEqual([])
+  })
+
+  it('scans plugins/ and examples/ (skipping tests/ and node_modules/) from a fixture root', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-arch-'))
+    try {
+      const write = (relative: string, text: string) => {
+        fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true })
+        fs.writeFileSync(path.join(root, relative), text)
+      }
+      const bad = "import { ScheduleEngine } from '@zhin.js/kernel'\n"
+      write('plugins/features/demo/src/a.ts', bad)
+      write('examples/bot/src/index.tsx', bad)
+      write('examples/bot/run.mjs', bad)
+      write('plugins/features/demo/lib/index.js', bad)
+      write('plugins/features/demo/tests/a.test.ts', bad)
+      write('plugins/features/demo/node_modules/x/index.ts', bad)
+      write('packages/im/core/src/x.ts', bad)
+      expect(scanPluginSources(root).map(v => v.file).sort()).toEqual([
+        'examples/bot/run.mjs',
+        'examples/bot/src/index.tsx',
+        'plugins/features/demo/src/a.ts',
+      ])
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('is wired into the script run', () => {
+    const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-architecture-layers.mjs'), 'utf8')
+    expect(source).toMatch(/reverseViolations\.push\(\.\.\.scanPluginSources\(\)\)/u)
+  })
+})
