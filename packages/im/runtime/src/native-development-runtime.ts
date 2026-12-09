@@ -121,7 +121,6 @@ function resolveAotCompiledSource(projectRoot: string, source: string): string |
 export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
   readonly #projectRoot: string;
   readonly #watchEnabled: boolean;
-  readonly #trackDependencies: boolean;
   readonly #tsxLoader: TsxModuleLoader | undefined;
   /** Created on first use: by every load when tracking is eager, else by `prepareInvalidation()`. */
   #dependencies?: ModuleDependencyIndex;
