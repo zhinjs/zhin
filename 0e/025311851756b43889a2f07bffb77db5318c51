@@ -1,0 +1,18 @@
+basic/database/src/dialects/sqlite.ts
+  h_6f5e45c41d0910 11-42,488
+packages/im/ai/src/llm/native/native-stream.ts
+  h_6f5e45c41d0910 244-246
+packages/im/runtime/src/lite-config-validator.ts
+  h_6f5e45c41d0910 186,188-189,199-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e025311851756b43889a2f07bffb77db5318c51",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
