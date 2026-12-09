@@ -212,11 +212,19 @@ export class InMemoryMemoryEntryRepository implements MemoryEntryRepository {
 
 export class DatabaseMemoryEntryRepository implements MemoryEntryRepository {
   readonly #scopeCache = new Map<string, { readonly records: readonly MemoryEntryRecord[]; readonly cachedAt: number }>();
+  #scopeCacheGen = 0;
 
   constructor(private readonly model: DbModel) {}
 
   #invalidateScopeCache(): void {
+    this.#scopeCacheGen += 1;
     if (this.#scopeCache.size > 0) this.#scopeCache.clear();
+  }
+
+  #pruneExpiredScopes(now: number): void {
+    for (const [k, v] of this.#scopeCache) {
+      if (now - v.cachedAt >= SCOPE_CACHE_TTL_MS) this.#scopeCache.delete(k);
+    }
   }
 
   async upsert(input: MemoryEntryUpsertInput): Promise<MemoryEntryRecord> {
@@ -247,23 +255,27 @@ export class DatabaseMemoryEntryRepository implements MemoryEntryRepository {
   async search(input: MemoryEntrySearchInput): Promise<MemoryEntryRecord[]> {
     const cacheKey = `${input.scope ?? '*'}::${input.scope_key ?? '*'}`;
     const now = Date.now();
+    this.#pruneExpiredScopes(now);
     const cached = this.#scopeCache.get(cacheKey);
     if (cached && now - cached.cachedAt < SCOPE_CACHE_TTL_MS) {
       this.#scopeCache.delete(cacheKey);
       this.#scopeCache.set(cacheKey, cached);
       return filterAndRank([...cached.records], input);
     }
+    const gen = this.#scopeCacheGen;
     const where: Record<string, unknown> = {};
     if (input.scope) where.scope = input.scope;
     if (input.scope_key) where.scope_key = input.scope_key;
     const rows = await this.model.select().where(where);
     const records = rows.map(rowToRecord);
-    this.#scopeCache.delete(cacheKey);
-    this.#scopeCache.set(cacheKey, { records, cachedAt: now });
-    while (this.#scopeCache.size > MAX_SCOPE_CACHE_BUCKETS) {
-      const oldest = this.#scopeCache.keys().next().value;
-      if (oldest === undefined) break;
-      this.#scopeCache.delete(oldest);
+    if (gen === this.#scopeCacheGen) {
+      this.#scopeCache.delete(cacheKey);
+      this.#scopeCache.set(cacheKey, { records, cachedAt: Date.now() });
+      while (this.#scopeCache.size > MAX_SCOPE_CACHE_BUCKETS) {
+        const oldest = this.#scopeCache.keys().next().value;
+        if (oldest === undefined) break;
+        this.#scopeCache.delete(oldest);
+      }
     }
     return filterAndRank(records, input);
   }

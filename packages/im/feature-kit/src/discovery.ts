@@ -74,8 +74,9 @@ export class FeatureDiscovery {
     const concurrency = Math.min(8, pending.length);
     const results = new Array<CapabilitySlot<TDefinition>>(pending.length);
     let nextIndex = 0;
+    let failed = false;
     const runWorker = async (): Promise<void> => {
-      while (nextIndex < pending.length) {
+      while (!failed && nextIndex < pending.length) {
         const index = nextIndex++;
         const item = pending[index]!;
         const validation: ValidationContext = {
@@ -84,15 +85,21 @@ export class FeatureDiscovery {
           localName: item.discovered.localName,
           source: item.discovered.source,
         };
-        const loaded = await item.convention.load(item.discovered, item.context);
-        const definition = provider.authoring.validate(loaded, validation);
-        results[index] = createCapabilitySlot({
-          owner: item.owner,
-          feature: provider.id,
-          localName: item.discovered.localName,
-          source: item.discovered.source,
-          definition,
-        });
+        try {
+          const loaded = await item.convention.load(item.discovered, item.context);
+          if (failed) return;
+          const definition = provider.authoring.validate(loaded, validation);
+          results[index] = createCapabilitySlot({
+            owner: item.owner,
+            feature: provider.id,
+            localName: item.discovered.localName,
+            source: item.discovered.source,
+            definition,
+          });
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
       }
     };
     await Promise.all(Array.from({ length: concurrency }, () => runWorker()));

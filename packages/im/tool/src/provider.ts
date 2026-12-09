@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { featureId } from '@zhin.js/plugin-runtime';
 import { capture, captured, defineFeatureProvider, directoryModules, type DiscoveredSource, type DiscoveryContext, type SourceConvention } from '@zhin.js/feature-kit';
-import { parseAgentToolDefinition } from './definition.js';
+import { defineAgentTool, parseAgentToolDefinition } from './definition.js';
 import { ToolIndex } from './tool-index.js';
 
 export const toolFeatureId = featureId('zhin.agent-tool');
@@ -50,8 +50,8 @@ const lazyAwareToolConvention: SourceConvention = {
         if (manifest && typeof manifest === 'object' && typeof manifest.description === 'string') {
           let loadedExecute: ((input: unknown, ctx: unknown) => Promise<unknown> | unknown) | undefined;
           let loading: Promise<(input: unknown, ctx: unknown) => Promise<unknown> | unknown> | undefined;
-          return {
-            ...manifest,
+          return defineAgentTool({
+            ...(manifest as Parameters<typeof defineAgentTool>[0]),
             async execute(input: unknown, execContext: unknown) {
               if (!loadedExecute) {
                 loading ??= context.host.loadModule<{ default?: { execute?: (i: unknown, c: unknown) => unknown } }>(source.source)
@@ -62,12 +62,16 @@ const lazyAwareToolConvention: SourceConvention = {
                     }
                     loadedExecute = fn;
                     return fn;
+                  })
+                  .catch((err) => {
+                    loading = undefined;
+                    throw err;
                   });
                 loadedExecute = await loading;
               }
               return loadedExecute(input, execContext);
             },
-          };
+          });
         }
       } catch {
         // Fall back to eager module load when tool.json is absent or malformed.

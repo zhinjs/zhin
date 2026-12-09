@@ -7,10 +7,18 @@ import type { ErrorObject } from 'ajv/dist/2020.js';
 
 export type LiteConfigSchema = Readonly<Record<string, unknown>>;
 
-const UNSUPPORTED_KEYWORDS = new Set([
-  'if', 'then', 'else', 'patternProperties', 'dependentRequired', 'dependentSchemas',
-  'propertyNames', 'prefixItems', 'contains', 'minContains', 'maxContains',
-  'unevaluatedProperties', 'unevaluatedItems', 'format', 'multipleOf', 'minProperties', 'maxProperties',
+const SUPPORTED_KEYWORDS = new Set([
+  '$schema', '$id', '$defs', 'definitions', '$ref', '$comment',
+  'title', 'description', 'default', 'examples', 'readOnly', 'writeOnly', 'deprecated',
+  'type', 'const', 'enum',
+  'properties', 'required', 'additionalProperties',
+  'items', 'minItems', 'maxItems', 'uniqueItems',
+  'minLength', 'maxLength', 'pattern',
+  'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
+  'allOf', 'anyOf', 'oneOf', 'not',
+  // Zhin UI/annotation metadata keywords
+  'x-descriptionZh', 'x-i18n', 'x-keyPlaceholder', 'x-zhin-config', 'x-zhin-secret',
+  'label', 'en', 'enumLabels', 'options', 'secret', 'security', 'value',
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -22,7 +30,7 @@ export function canValidateNatively(schema: unknown): boolean {
   if (typeof schema === 'boolean') return true;
   if (!isRecord(schema)) return false;
   for (const [key, val] of Object.entries(schema)) {
-    if (UNSUPPORTED_KEYWORDS.has(key)) return false;
+    if (!SUPPORTED_KEYWORDS.has(key)) return false;
     if (key === '$ref' && (typeof val !== 'string' || !val.startsWith('#/'))) return false;
     if (key === 'properties' || key === '$defs' || key === 'definitions') {
       if (isRecord(val)) {
@@ -100,10 +108,11 @@ function validateNode(
 
   if (typeof schema.$ref === 'string') {
     const target = resolvePointer(scope, schema.$ref);
-    if (target !== undefined) {
+    if (target === undefined) {
+      errors.push(makeError(path, '$ref', `cannot resolve reference "${schema.$ref}"`, { ref: schema.$ref }));
+    } else {
       validateNode(scope, target, value, path, errors, applyDefaults);
     }
-    return;
   }
 
   if (schema.const !== undefined && !deepEqual(value, schema.const)) {
@@ -123,10 +132,13 @@ function validateNode(
   }
 
   if (typeof value === 'string') {
-    if (typeof schema.minLength === 'number' && value.length < schema.minLength) {
+    const cpLength = typeof schema.minLength === 'number' || typeof schema.maxLength === 'number'
+      ? [...value].length
+      : value.length;
+    if (typeof schema.minLength === 'number' && cpLength < schema.minLength) {
       errors.push(makeError(path, 'minLength', `must NOT have fewer than ${schema.minLength} characters`, { limit: schema.minLength }));
     }
-    if (typeof schema.maxLength === 'number' && value.length > schema.maxLength) {
+    if (typeof schema.maxLength === 'number' && cpLength > schema.maxLength) {
       errors.push(makeError(path, 'maxLength', `must NOT have more than ${schema.maxLength} characters`, { limit: schema.maxLength }));
     }
     if (typeof schema.pattern === 'string') {

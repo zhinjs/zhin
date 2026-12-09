@@ -208,12 +208,22 @@ async function* withChunkTimeout(
   source: AsyncGenerator<SseEvent>,
   chunkMs: number | undefined,
   onTimeout?: () => void,
+  firstChunkMs?: number | undefined,
 ): AsyncGenerator<SseEvent> {
-  if (!chunkMs || chunkMs <= 0) {
+  if ((!chunkMs || chunkMs <= 0) && (!firstChunkMs || firstChunkMs <= 0)) {
     yield* source;
     return;
   }
+  let receivedFirst = false;
   while (true) {
+    const activeTimeoutMs = !receivedFirst && firstChunkMs && firstChunkMs > 0 ? firstChunkMs : chunkMs;
+    if (!activeTimeoutMs || activeTimeoutMs <= 0) {
+      const next = await source.next();
+      if (next.done) break;
+      receivedFirst = true;
+      yield next.value;
+      continue;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const next = await Promise.race([
@@ -221,12 +231,13 @@ async function* withChunkTimeout(
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
             onTimeout?.();
-            const timeoutErr = Object.assign(new Error(`LLM stream chunk timed out after ${chunkMs}ms`), { name: 'TimeoutError' });
+            const timeoutErr = Object.assign(new Error(`LLM stream chunk timed out after ${activeTimeoutMs}ms`), { name: 'TimeoutError' });
             reject(timeoutErr);
-          }, chunkMs);
+          }, activeTimeoutMs);
         }),
       ]);
       if (next.done) break;
+      receivedFirst = true;
       yield next.value;
     } finally {
       if (timer) clearTimeout(timer);
@@ -433,7 +444,7 @@ async function* consumeOpenAiResponsesSse(
       const id = callByItemId.get(payload.item_id) ?? payload.call_id ?? payload.item_id;
       const entry = id ? acc.toolCalls.get(id) : undefined;
       if (entry && typeof payload.delta === 'string') entry.rawArgs += payload.delta;
-    } else if (type === 'response.completed' && payload.response) {
+    } else if ((type === 'response.completed' || type === 'response.incomplete') && payload.response) {
       const u = payload.response.usage;
       if (u) {
         if (u.input_tokens !== undefined) acc.reported.input = true;
@@ -449,7 +460,7 @@ async function* consumeOpenAiResponsesSse(
           totalTokens: u.total_tokens ?? ((u.input_tokens ?? 0) + (u.output_tokens ?? 0)),
         };
       }
-      if (payload.response.status === 'incomplete') acc.rawFinishReason = 'incomplete';
+      if (type === 'response.incomplete' || payload.response.status === 'incomplete') acc.rawFinishReason = 'incomplete';
       else if (payload.response.status) acc.rawFinishReason = payload.response.status;
     }
   }
@@ -698,10 +709,12 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
   }
   const acc = createAccumulator();
   const chunkMs = input.model.streamTimeout?.chunkMs;
+  const firstChunkMs = input.model.streamTimeout?.firstChunkMs;
   const sseStream = withChunkTimeout(
     parseSseStream(response.body, input.options?.signal),
     chunkMs,
     () => { void response.body?.cancel().catch(() => undefined); },
+    firstChunkMs,
   );
   try {
     yield* consumeSseForProtocol(protocol, sseStream, acc, encoded.toolNames);

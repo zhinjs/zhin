@@ -539,9 +539,10 @@ function loadEsbuild(): Promise<typeof import('esbuild')> {
 async function pruneStaleClientAssets(outDir: string, prefix: string, keepFileName: string): Promise<void> {
   try {
     const entries = await readdir(outDir);
+    const hashSuffix = /^[0-9a-f]{16}\.js$/u;
     await Promise.all(
       entries
-        .filter((name) => name.startsWith(prefix) && name.endsWith('.js') && name !== keepFileName)
+        .filter((name) => name !== keepFileName && name.startsWith(prefix) && hashSuffix.test(name.slice(prefix.length)))
         .map((name) => unlink(join(outDir, name)).catch(() => undefined)),
     );
   } catch {

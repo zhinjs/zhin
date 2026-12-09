@@ -140,6 +140,14 @@ function sanitizeSchemaForGemini(schema: unknown): unknown {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(src)) {
     if (k === '$schema' || k === 'additionalProperties' || k === 'const') continue;
+    if (k === 'properties' && v && typeof v === 'object' && !Array.isArray(v)) {
+      const props: Record<string, unknown> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+        props[pk] = sanitizeSchemaForGemini(pv);
+      }
+      out.properties = props;
+      continue;
+    }
     out[k] = sanitizeSchemaForGemini(v);
   }
   if (src.const !== undefined) {
@@ -183,7 +191,7 @@ function zodLikeToJsonSchema(schema: unknown): Record<string, unknown> {
   if (!def || typeof def !== 'object') return {};
   const desc = typeof obj.description === 'string' ? obj.description : typeof def.description === 'string' ? def.description : undefined;
   const withDesc = (s: Record<string, unknown>) => (desc && !s.description ? { ...s, description: desc } : s);
-  const type: string = def.type ?? def.typeName ?? '';
+  const type: string = typeof def.type === 'string' ? def.type : (def.typeName ?? '');
 
   if (type === 'optional' || type === 'ZodOptional') {
     return withDesc(zodLikeToJsonSchema(def.innerType));
@@ -528,7 +536,8 @@ function encodeOpenAiResponses(
     ...(maxTokens !== undefined ? { max_output_tokens: maxTokens } : {}),
     ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
     ...(options?.thinkingLevel && options.thinkingLevel !== 'off' ? { reasoning: { effort: options.thinkingLevel } } : {}),
-    ...(options?.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
+    ...(!storeEnabled ? { store: false } : {}),
+    ...(isStreamPromptCacheEnabled(options?.promptCache) && options?.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
   };
 
   const obsTools: NativeObservationTool[] = [];
@@ -709,7 +718,7 @@ function encodeAnthropic(
     : undefined;
   const thinkingConfig = isMiniMax && model.reasoning && thinkingLevel !== 'off'
     ? { type: 'adaptive' }
-    : thinkingBudget
+    : thinkingBudget && maxTokens > 1024
       ? { type: 'enabled', budget_tokens: Math.min(thinkingBudget, Math.max(1024, maxTokens - 256)) }
       : undefined;
 

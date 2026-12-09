@@ -530,7 +530,7 @@ export async function getOrBuildCanonicalEsmBundle(
 
   let code = readFileSync(outfile, "utf8");
   code = rewriteBareImportsForBrowser(code, basePath, "");
-  setBoundedMapEntry(esmCache, canonical, code);
+  setBoundedMapEntry(esmCache, cacheKey, code);
   return code;
 }
 

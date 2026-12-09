@@ -37,9 +37,12 @@ import { registerPermissionExplanationRoutes } from './permission-explanation-ro
 export function createPluginManagementPort(projectRoot: string, options: PluginManagementOptions = {}): PluginManagementWorkflow {
   let workflowPromise: Promise<PluginManagementWorkflow> | undefined;
   const load = (): Promise<PluginManagementWorkflow> => {
-    workflowPromise ??= import('@zhin.js/gateway/plugin-management').then(
-      ({ PluginManagementWorkflow: Workflow }) => new Workflow(projectRoot, options),
-    );
+    workflowPromise ??= import('@zhin.js/gateway/plugin-management')
+      .then(({ PluginManagementWorkflow: Workflow }) => new Workflow(projectRoot, options))
+      .catch((error) => {
+        workflowPromise = undefined;
+        throw error;
+      });
     return workflowPromise;
   };
   return new Proxy({} as PluginManagementWorkflow, {

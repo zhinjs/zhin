@@ -42,6 +42,14 @@ export const buildCommand = new Command("build")
         const cwd = process.cwd();
 
         if (options.aot) {
+          if (pluginName) {
+            logger.error("--aot 不能与 [plugin] 参数同时使用");
+            process.exit(1);
+          }
+          if (options.watch) {
+            logger.error("--aot 不能与 --watch 同时使用");
+            process.exit(1);
+          }
           const { buildProjectAot } = await import('../libs/aot-build.js');
           const result = await buildProjectAot(cwd, { clean: options.clean });
           logger.success(`AOT 预编译完成：${result.filesCompiled} 个文件 → ${path.relative(cwd, result.outDir)}（${result.durationMs}ms）`);

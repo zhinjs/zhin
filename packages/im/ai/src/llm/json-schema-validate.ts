@@ -7,6 +7,7 @@
  * type arrays (e.g. `["string","null"]`), `nullable: true`, `integer`,
  * string/number/array bounds, and `additionalProperties: false`.
  */
+import { isDeepStrictEqual } from 'node:util';
 import type { JsonSchema } from '../types.js';
 
 type Schema = Record<string, unknown>;
@@ -188,14 +189,14 @@ function validateNode(
   let ok = true;
 
   if (schema.const !== undefined) {
-    if (!Object.is(value, schema.const)) {
+    if (!isDeepStrictEqual(value, schema.const)) {
       issues.push({ path, message: `Expected literal ${JSON.stringify(schema.const)}` });
       ok = false;
     }
   }
 
   if (Array.isArray(schema.enum) && schema.enum.length > 0) {
-    if (!schema.enum.some((candidate) => Object.is(value, candidate))) {
+    if (!schema.enum.some((candidate) => isDeepStrictEqual(value, candidate))) {
       issues.push({ path, message: `Invalid enum value. Expected one of ${schema.enum.map((v) => JSON.stringify(v)).join(', ')}` });
       ok = false;
     }

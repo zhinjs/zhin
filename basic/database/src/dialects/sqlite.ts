@@ -246,7 +246,6 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
         if (!isInMemoryFilename(this.config.filename)) {
           db.exec('PRAGMA journal_mode = WAL');
           db.exec('PRAGMA synchronous = NORMAL');
-          db.exec('PRAGMA temp_store = MEMORY');
           db.exec('PRAGMA cache_size = -8000');
         }
       } catch (error) {

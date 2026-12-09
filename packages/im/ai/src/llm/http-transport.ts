@@ -32,6 +32,8 @@ export class AiHttpTransport {
       const agent = new ProxyAgent(proxyUrl);
       return { agent, undiciFetch };
     });
+    // Prevent unhandledRejection if ProxyAgent construction fails before first fetch/dispose.
+    void this.#proxyAgentPromise.catch(() => undefined);
 
     this.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const { agent, undiciFetch } = await this.#proxyAgentPromise!;

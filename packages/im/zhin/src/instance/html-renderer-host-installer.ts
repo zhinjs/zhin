@@ -49,7 +49,11 @@ export async function prepareHtmlRendererHost(config?: unknown): Promise<HtmlRen
         logger.debug(formatCompact({ op: 'html_renderer_ready' }));
         return host;
       })();
-      loadedHost.catch(() => {
+      loadedHost.catch((error) => {
+        logger.warn(formatCompact({
+          op: 'html_renderer_load_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }));
         loadedHost = undefined;
       });
     }

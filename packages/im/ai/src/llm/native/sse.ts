@@ -7,6 +7,13 @@ export interface SseEvent {
   readonly data: string;
 }
 
+const MAX_SSE_EVENT_BYTES = 16 * 1024 * 1024;
+
+function abortError(signal: AbortSignal): Error {
+  if (signal.reason instanceof Error) return signal.reason;
+  return new DOMException(typeof signal.reason === 'string' ? signal.reason : 'Aborted', 'AbortError');
+}
+
 /** Parses an HTTP `text/event-stream` ReadableStream into discrete SSE events. */
 export async function* parseSseStream(
   body: ReadableStream<Uint8Array>,
@@ -17,6 +24,7 @@ export async function* parseSseStream(
   let buffer = '';
   let eventName: string | undefined;
   let dataLines: string[] = [];
+  let dataBytes = 0;
 
   const flush = (): SseEvent | undefined => {
     if (dataLines.length === 0 && eventName === undefined) return undefined;
@@ -26,35 +34,47 @@ export async function* parseSseStream(
     };
     eventName = undefined;
     dataLines = [];
+    dataBytes = 0;
     return event;
+  };
+
+  const processLine = (line: string): SseEvent | undefined => {
+    if (line === '') return flush();
+    if (line.startsWith(':')) return undefined;
+    const colon = line.indexOf(':');
+    const field = colon >= 0 ? line.slice(0, colon) : line;
+    let fieldValue = colon >= 0 ? line.slice(colon + 1) : '';
+    if (fieldValue.startsWith(' ')) fieldValue = fieldValue.slice(1);
+    if (field === 'event') {
+      eventName = fieldValue;
+    } else if (field === 'data') {
+      dataBytes += fieldValue.length;
+      if (dataBytes > MAX_SSE_EVENT_BYTES) {
+        throw new Error(`SSE event exceeded maximum size (${MAX_SSE_EVENT_BYTES} bytes)`);
+      }
+      dataLines.push(fieldValue);
+    }
+    return undefined;
   };
 
   try {
     while (true) {
-      if (signal?.aborted) break;
+      if (signal?.aborted) throw abortError(signal);
       const { value, done } = await reader.read();
+      if (signal?.aborted) throw abortError(signal);
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
+      if (buffer.length > MAX_SSE_EVENT_BYTES) {
+        throw new Error(`SSE line buffer exceeded maximum size (${MAX_SSE_EVENT_BYTES} bytes)`);
+      }
 
       let lineEnd = buffer.indexOf('\n');
       while (lineEnd >= 0) {
         let line = buffer.slice(0, lineEnd);
         buffer = buffer.slice(lineEnd + 1);
         if (line.endsWith('\r')) line = line.slice(0, -1);
-
-        if (line === '') {
-          const emitted = flush();
-          if (emitted) yield emitted;
-        } else if (line.startsWith(':')) {
-          // SSE comment / keepalive
-        } else {
-          const colon = line.indexOf(':');
-          const field = colon >= 0 ? line.slice(0, colon) : line;
-          let fieldValue = colon >= 0 ? line.slice(colon + 1) : '';
-          if (fieldValue.startsWith(' ')) fieldValue = fieldValue.slice(1);
-          if (field === 'event') eventName = fieldValue;
-          else if (field === 'data') dataLines.push(fieldValue);
-        }
+        const emitted = processLine(line);
+        if (emitted) yield emitted;
         lineEnd = buffer.indexOf('\n');
       }
     }
@@ -62,14 +82,8 @@ export async function* parseSseStream(
     buffer += decoder.decode();
     if (buffer.length > 0) {
       for (const rawLine of buffer.split(/\r?\n/u)) {
-        if (rawLine === '') {
-          const emitted = flush();
-          if (emitted) yield emitted;
-        } else if (rawLine.startsWith('event:')) {
-          eventName = rawLine.slice(6).trimStart();
-        } else if (rawLine.startsWith('data:')) {
-          dataLines.push(rawLine.slice(5).trimStart());
-        }
+        const emitted = processLine(rawLine);
+        if (emitted) yield emitted;
       }
     }
     const tail = flush();
