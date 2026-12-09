@@ -1,0 +1,3648 @@
+.changeset/slack-lark-webhook-candidate.md
+  h_6f5e45c41d0910 2,5
+.changeset/version-policy.json
+  h_6f5e45c41d0910 3
+.github/copilot-instructions.md
+  h_6f5e45c41d0910 16
+.github/instructions/zhin-packages.instructions.md
+  h_6f5e45c41d0910 31-32
+.github/skills/zhin-audit/SKILL.md
+  h_6f5e45c41d0910 56-57
+.github/skills/zhin-audit/references/architecture-checklist.md
+  h_6f5e45c41d0910 23
+.github/skills/zhin-plugin-standard-development/SKILL.md
+  h_6f5e45c41d0910 179
+.github/skills/zhin-plugin-standard-development/assets/event-hooks-template.ts
+  h_6f5e45c41d0910 35
+AGENTS.md
+  h_6f5e45c41d0910 9,75,79,115
+CHANGELOG.md
+  h_6f5e45c41d0910 17,23-24,28,32
+CLAUDE.md
+  h_6f5e45c41d0910 7-10,42,231,253
+README.md
+  h_6f5e45c41d0910 194
+README.zh-CN.md
+  h_6f5e45c41d0910 194,248
+basic/cli/CHANGELOG.md
+  h_6f5e45c41d0910 3-415
+basic/cli/package.json
+  h_6f5e45c41d0910 3
+basic/cli/src/cli.ts
+  h_6f5e45c41d0910 2-31,33-34
+basic/cli/src/commands/ai.ts
+  h_6f5e45c41d0910 3,10-13,15,71,74,76,194-416,441,470-488
+basic/cli/src/commands/build.ts
+  h_6f5e45c41d0910 16-20
+basic/cli/src/commands/chat-roles.ts
+  h_6f5e45c41d0910 15-16,26,36,47-49,57-59
+basic/cli/src/commands/console.ts
+  h_6f5e45c41d0910 40,44-45,53-57,193,211,244-250,341,362,487,553,647-669,695,717,723,726,729,734,741
+basic/cli/src/commands/doctor.ts
+  h_6f5e45c41d0910 35,45,57-59,81,119-124,172-173,175-180,382,386-387,633-636,846-861,909,912-986
+basic/cli/src/commands/install.ts
+  h_6f5e45c41d0910 8,45-48,135
+basic/cli/src/commands/lifecycle.ts
+  h_6f5e45c41d0910 48,59-71,114-115,119-126,181-183,407
+basic/cli/src/commands/migrate.ts
+  h_6f5e45c41d0910 9,24-37,39,43-44,51-53,57,69-71,101,135-136,202-207,222-228,294,300-304,306-319,336-346,553,811-851,890-903,907,915-919
+basic/cli/src/commands/onboard.ts
+  h_6f5e45c41d0910 18,359-365
+basic/cli/src/commands/packages.ts
+  h_6f5e45c41d0910 22,25-28,108,128-187,190-191,195-204,207-209,212-213,218,223-224,227-238,244,253
+basic/cli/src/commands/pub.ts
+  h_6f5e45c41d0910 171-175
+basic/cli/src/commands/runtime-instance.ts
+  h_6f5e45c41d0910 1-24
+basic/cli/src/commands/runtime.ts
+  h_6f5e45c41d0910 4-5,7-25,28-41,44-47,49-58,88-94,106-108,112-113,169-172,174-184,188-190,192-200,203-204,208-218
+basic/cli/src/commands/schedule.ts
+  h_6f5e45c41d0910 11,20,38-148,150-158,171,174-185,188-191,212,231,238-239,255,271,276,285,294-298,311-313,316,324-326,340-341,345-452,470,483-484
+basic/cli/src/commands/search.ts
+  h_6f5e45c41d0910 27,30-33,35,44,51-56,58-61,92-93,98-99,114-119,121-122,124-131,133-158,160-163,165-167,169-172,174-177,179-181,183-192,194-200,202,204-210,212-227,229-247,249-251,253,260-261,278,286
+basic/cli/src/commands/send.ts
+  h_6f5e45c41d0910 2,53
+basic/cli/src/commands/setup.ts
+  h_6f5e45c41d0910 3,8,44,59-60,102-114,170
+basic/cli/src/commands/trace.ts
+  h_6f5e45c41d0910 8,47-101,215-216
+basic/cli/src/commands/uninstall.ts
+  h_6f5e45c41d0910 3,17-79,84-85,94-97,102-103
+basic/cli/src/plugin-check/page-checks.ts
+  h_6f5e45c41d0910 62-63,239-240,344,346,415,448,459
+basic/cli/src/plugin-runtime/migrate/start-scripts.ts
+  h_6f5e45c41d0910 2,4-5,13-24,36-61
+basic/cli/src/plugin-runtime/project-report.ts
+  h_6f5e45c41d0910 1-238
+basic/cli/src/program.ts
+  h_6f5e45c41d0910 1-111
+basic/cli/src/utils/ambient-judge-check.ts
+  h_6f5e45c41d0910 1-238
+basic/cli/src/utils/approval-config-check.ts
+  h_6f5e45c41d0910 16-69,75-78,83-98,101-110
+basic/cli/src/utils/assistant-jobs.ts
+  h_6f5e45c41d0910 15,24-25,111-125
+basic/cli/src/utils/chat-owner-claim.ts
+  h_6f5e45c41d0910 16-20,36,40-47
+basic/cli/src/utils/cli-freshness.ts
+  h_6f5e45c41d0910 1-56
+basic/cli/src/utils/dependency-specifiers.ts
+  h_6f5e45c41d0910 1-40
+basic/cli/src/utils/dev-link.ts
+  h_6f5e45c41d0910 24,392-406,411-416,443-446,488,493-494,523-554,557-563,574-577,579,592-601,604,612-621
+basic/cli/src/utils/gateway-storage-check.ts
+  h_6f5e45c41d0910 39-40
+basic/cli/src/utils/installed-versions.ts
+  h_6f5e45c41d0910 138-249,271
+basic/cli/src/utils/interactive.ts
+  h_6f5e45c41d0910 2-4,7-9,12-14,17-22
+basic/cli/src/utils/local-package.ts
+  h_6f5e45c41d0910 1-57
+basic/cli/src/utils/native-build-deps.ts
+  h_6f5e45c41d0910 83-91,94-104,113-114,121-151,162-314,343-389,394-401,404-405,407-411,422-424,427-438,441-469,472-487,495-519,532-534,541-553,562-568,578-582,593-596,598-601,607,614-640,646
+basic/cli/src/utils/package-capabilities.ts
+  h_6f5e45c41d0910 2,10-11,23-27
+basic/cli/src/utils/plugin-registry.ts
+  h_6f5e45c41d0910 83-86,88,138-188,211-247,249-257
+basic/cli/src/utils/project-instance.ts
+  h_6f5e45c41d0910 5,120,136
+basic/cli/src/utils/project-packages.ts
+  h_6f5e45c41d0910 8-9,15,43-52,56,65-67,70
+basic/cli/src/utils/project-root.ts
+  h_6f5e45c41d0910 1-157
+basic/cli/src/utils/retired-packages-check.ts
+  h_6f5e45c41d0910 1-182
+basic/cli/src/utils/runtime-state.ts
+  h_6f5e45c41d0910 43-47,124-126,130-137,240-241,243-245
+basic/cli/src/utils/service-label-check.ts
+  h_6f5e45c41d0910 1-87
+basic/cli/src/utils/unknown-command.ts
+  h_6f5e45c41d0910 26
+basic/cli/src/utils/update-preview.ts
+  h_6f5e45c41d0910 10-17,23-33,35,41-42,44-45,50-55,79-107,116-117,148-172,177,179,214-242,263-269,276-279,287-295,297-301,308,323,326-334,344,349-365,373,378,383,386-456,459,467-481,487-492,497,499,503-517,519-520,522
+basic/cli/src/utils/verification-plan-format.ts
+  h_6f5e45c41d0910 1-69
+basic/cli/src/utils/zhin-overrides.ts
+  h_6f5e45c41d0910 1-216
+basic/cli/tests/ai-command.test.ts
+  h_6f5e45c41d0910 1-5,51-55,113-115,136-394
+basic/cli/tests/ambient-judge-check.test.ts
+  h_6f5e45c41d0910 1-146
+basic/cli/tests/chat-owner-claim.test.ts
+  h_6f5e45c41d0910 31-42
+basic/cli/tests/chat-roles-command.test.ts
+  h_6f5e45c41d0910 70-73
+basic/cli/tests/cli-freshness.test.ts
+  h_6f5e45c41d0910 1-35
+basic/cli/tests/cli-output.test.ts
+  h_6f5e45c41d0910 21,23,26-29,31-36,96-97,111-112,117,140-143,146-147,154-155,159-160,165-198,206-254
+basic/cli/tests/cli-write-side.test.ts
+  h_6f5e45c41d0910 24,29,33,36-38,340,359-386,402,457,477,643-651,692-734,740-741,744-746,771-779,808,824,862,869,872,882-884,931-932,977-978,983-1005,1116-1560
+basic/cli/tests/console-non-tty.test.ts
+  h_6f5e45c41d0910 1-119
+basic/cli/tests/dev-link.test.ts
+  h_6f5e45c41d0910 5,265-333
+basic/cli/tests/doctor.test.ts
+  h_6f5e45c41d0910 9-11,558-580,677-817
+basic/cli/tests/instance-child-entry.test.ts
+  h_6f5e45c41d0910 1-75
+basic/cli/tests/migrate-install.test.ts
+  h_6f5e45c41d0910 7-8,25,34,142-143,212-266
+basic/cli/tests/packages-status-instance.test.ts
+  h_6f5e45c41d0910 1-144
+basic/cli/tests/packages.test.ts
+  h_6f5e45c41d0910 7-8,10-12,114-152
+basic/cli/tests/plugin-check/page-checks.test.ts
+  h_6f5e45c41d0910 76,79-80,89,92,95,134,137
+basic/cli/tests/plugin-runtime/project-report.test.ts
+  h_6f5e45c41d0910 1-220
+basic/cli/tests/plugin-runtime/start-scripts.test.ts
+  h_6f5e45c41d0910 2-10,47,53-59
+basic/cli/tests/project-root-check.test.ts
+  h_6f5e45c41d0910 1-305
+basic/cli/tests/schedule-every.test.ts
+  h_6f5e45c41d0910 1-27
+basic/cli/tests/service-label-check.test.ts
+  h_6f5e45c41d0910 1-62
+basic/cli/tests/setup-save.test.ts
+  h_6f5e45c41d0910 24-30,48-49,56-92
+basic/cli/tests/status-runtime.test.ts
+  h_6f5e45c41d0910 139-167
+basic/cli/tests/trace-command.test.ts
+  h_6f5e45c41d0910 27-59
+basic/cli/tests/uninstall-remove-dir.test.ts
+  h_6f5e45c41d0910 1-106
+basic/cli/tests/update-overrides-doctor.test.ts
+  h_6f5e45c41d0910 1-238
+basic/cli/tests/utils/approval-config-check.test.ts
+  h_6f5e45c41d0910 1-6,18-59
+basic/cli/tests/utils/installed-versions.test.ts
+  h_6f5e45c41d0910 7,80-90
+basic/cli/tests/utils/native-build-deps.test.ts
+  h_6f5e45c41d0910 6,119,172-502
+basic/cli/tests/utils/project-packages.test.ts
+  h_6f5e45c41d0910 34-45
+basic/cli/tests/utils/retired-packages-check.test.ts
+  h_6f5e45c41d0910 1-114
+basic/cli/tests/utils/update-preview.test.ts
+  h_6f5e45c41d0910 64-67,69,74-76,81-87,89-90,92,96-158,172-312
+basic/cli/tests/utils/zhin-overrides-parity.test.ts
+  h_6f5e45c41d0910 1-60
+basic/cli/tests/verification-plan-format.test.ts
+  h_6f5e45c41d0910 1-67
+basic/database/CHANGELOG.md
+  h_6f5e45c41d0910 3-25
+basic/database/package.json
+  h_6f5e45c41d0910 3
+basic/database/src/base/database.ts
+  h_6f5e45c41d0910 136-137
+basic/database/src/dialects/mongodb.ts
+  h_6f5e45c41d0910 91
+basic/database/src/dialects/mysql.ts
+  h_6f5e45c41d0910 62,102
+basic/database/src/dialects/pg.ts
+  h_6f5e45c41d0910 75,92
+basic/database/src/dialects/redis.ts
+  h_6f5e45c41d0910 82,86,90,107
+basic/database/tests/quiet-lifecycle.test.ts
+  h_6f5e45c41d0910 1-19,21-32,35-48
+basic/logger/CHANGELOG.md
+  h_6f5e45c41d0910 3-25
+basic/logger/README.md
+  h_6f5e45c41d0910 200-208
+basic/logger/package.json
+  h_6f5e45c41d0910 3
+basic/logger/src/index.ts
+  h_6f5e45c41d0910 95-97
+basic/logger/src/log-masking.ts
+  h_6f5e45c41d0910 1-458
+basic/logger/src/logger.ts
+  h_6f5e45c41d0910 15,135,138-139
+basic/logger/src/secret-text.ts
+  h_6f5e45c41d0910 1-128
+basic/logger/tests/log-masking.test.ts
+  h_6f5e45c41d0910 1-395
+docs/.vitepress/config.ts
+  h_6f5e45c41d0910 134,141-143,146,186,320,327-329,332,372
+docs/adapters/bilibili.md
+  h_6f5e45c41d0910 11,24,39,122,161,214
+docs/adapters/dingtalk.md
+  h_6f5e45c41d0910 11,120,145-147
+docs/adapters/email.md
+  h_6f5e45c41d0910 11,89
+docs/adapters/github.md
+  h_6f5e45c41d0910 11,21
+docs/adapters/juejin.md
+  h_6f5e45c41d0910 11,24,40,94
+docs/adapters/lark.md
+  h_6f5e45c41d0910 11,58,127,137
+docs/adapters/line.md
+  h_6f5e45c41d0910 11,137-138
+docs/adapters/qq.md
+  h_6f5e45c41d0910 11,148,261,271,274
+docs/adapters/sandbox.md
+  h_6f5e45c41d0910 11,115,123-151,162,177-184,212,307-314
+docs/adapters/slack.md
+  h_6f5e45c41d0910 11,135-141
+docs/adapters/wechat-mp.md
+  h_6f5e45c41d0910 11,97
+docs/adr/0047-ai-provider-subscriptions-and-decision-models.md
+  h_6f5e45c41d0910 250
+docs/adr/0054-management-gateway.md
+  h_6f5e45c41d0910 88
+docs/adr/0060-chat-identity-single-source.md
+  h_6f5e45c41d0910 103,111,113,184-187,404-421
+docs/adr/0061-inbound-message-outcomes.md
+  h_6f5e45c41d0910 104-109,111-113,119-132,140-145,147-149,151,157-162,173,175,185-187,208-240,423,435-455
+docs/adr/0063-console-plugin-ui-unification.md
+  h_6f5e45c41d0910 7,411-538,573-588
+docs/adr/0064-sandbox-capability-parity.md
+  h_6f5e45c41d0910 1-455
+docs/adr/0065-mcp-tool-permit.md
+  h_6f5e45c41d0910 1-246
+docs/adr/0066-ambient-judge-merge.md
+  h_6f5e45c41d0910 1-294
+docs/adr/0067-high-risk-confirm-tiers.md
+  h_6f5e45c41d0910 1-256
+docs/adr/0068-lazy-capabilities-and-bundled-packages.md
+  h_6f5e45c41d0910 1-212
+docs/adr/index.md
+  h_6f5e45c41d0910 9,18,30-31,49,68,72-77
+docs/ai/agent.md
+  h_6f5e45c41d0910 23,27-38,88,92,98,101,123,187-188,224,230,251-257,259-276,354-367,374,376-398,400-466,489,494,500,502-504,522,536-545,556-561,612-614,745,773,776-778,843,846,849-857,903
+docs/ai/default-behavior.md
+  h_6f5e45c41d0910 52,62,87,106,175
+docs/ai/index.md
+  h_6f5e45c41d0910 154-158,161-162,164,166,171-175,178-179,192-193,202-203,210,226-227,235,247,249-260,262-279,314-315,355
+docs/ai/model-policy.md
+  h_6f5e45c41d0910 80,83,87
+docs/ai/provider-upgrade.md
+  h_6f5e45c41d0910 109-114
+docs/ai/providers.md
+  h_6f5e45c41d0910 174
+docs/ai/self-change.md
+  h_6f5e45c41d0910 22
+docs/ai/speech.md
+  h_6f5e45c41d0910 62-63,106
+docs/ai/structured-decisions.md
+  h_6f5e45c41d0910 8,58,64,82
+docs/ai/structured-replies.md
+  h_6f5e45c41d0910 53-54
+docs/authoring/adapters.md
+  h_6f5e45c41d0910 159,169,177-186,235
+docs/authoring/agent-tools.md
+  h_6f5e45c41d0910 129
+docs/authoring/commands.md
+  h_6f5e45c41d0910 198,283-288,350-356,697-728
+docs/authoring/console-pages.md
+  h_6f5e45c41d0910 369-378,497,533,538,540,542,565,568,598,618,622-623,631-689,692,700,705-718,816
+docs/authoring/endpoint-lifecycle.md
+  h_6f5e45c41d0910 146,171-204
+docs/authoring/host-tokens.md
+  h_6f5e45c41d0910 163,223
+docs/authoring/message-scenarios.md
+  h_6f5e45c41d0910 34
+docs/authoring/middleware-components.md
+  h_6f5e45c41d0910 175,227,237,243,382
+docs/cli/index.md
+  h_6f5e45c41d0910 64,89,91-92,101,103,106,113-115,120-121,170,177,259,284,290-292,296,298,389,393,420-440,442,451,527,534,536-538,542-543,552,561,600-605,618-627,629,678,692-693,709-717
+docs/cli/runtime.md
+  h_6f5e45c41d0910 70,143,167,178
+docs/concepts/chat-roles.md
+  h_6f5e45c41d0910 75,109,112,115,117,142
+docs/concepts/message-flow.md
+  h_6f5e45c41d0910 158-159,161-164,189
+docs/concepts/what-zhin-is.md
+  h_6f5e45c41d0910 52
+docs/configuration/generated.md
+  h_6f5e45c41d0910 167,274,334,346,357-358,516,525,547,569,1022,1037,1457-1466,1477-1486,2500
+docs/configuration/index.md
+  h_6f5e45c41d0910 162-179,216,412-414,420,441-470,581-582,592
+docs/configuration/localization.md
+  h_6f5e45c41d0910 31-33,49-58,100-103
+docs/console/access-control.md
+  h_6f5e45c41d0910 44,72,118
+docs/console/features.md
+  h_6f5e45c41d0910 124
+docs/console/index.md
+  h_6f5e45c41d0910 142
+docs/console/onboarding.md
+  h_6f5e45c41d0910 41
+docs/console/operations.md
+  h_6f5e45c41d0910 31,125-130
+docs/contributing/conventions.md
+  h_6f5e45c41d0910 72-74,81-93
+docs/contributing/development.md
+  h_6f5e45c41d0910 88,90,111,113-114,203-228,240,246-249,261-270
+docs/contributing/internationalization-plan.md
+  h_6f5e45c41d0910 37,42
+docs/contributing/platform-acceptance.md
+  h_6f5e45c41d0910 64-73,76-91
+docs/contributing/public-api-surface.md
+  h_6f5e45c41d0910 65,73-79,129-130,162
+docs/contributing/publishing.md
+  h_6f5e45c41d0910 65-85
+docs/e2e/login-assist-captcha.spec.ts
+  h_6f5e45c41d0910 108-115
+docs/en/adapters/bilibili.md
+  h_6f5e45c41d0910 22,37,114,153,206
+docs/en/adapters/github.md
+  h_6f5e45c41d0910 21
+docs/en/adapters/juejin.md
+  h_6f5e45c41d0910 24,40,88
+docs/en/adapters/lark.md
+  h_6f5e45c41d0910 44,127
+docs/en/adapters/qq.md
+  h_6f5e45c41d0910 101,143,153,156
+docs/en/adapters/sandbox.md
+  h_6f5e45c41d0910 102,117-125,207-214
+docs/en/adapters/slack.md
+  h_6f5e45c41d0910 125-131
+docs/en/ai/agent.md
+  h_6f5e45c41d0910 23,27-38,88,92,98,102,124,192-193,229,235,255-261,263-280,370-372,381-425,427-477,488,623-646,660,688,691-693,760,763,766-774
+docs/en/ai/default-behavior.md
+  h_6f5e45c41d0910 52,62,87,106,175
+docs/en/ai/index.md
+  h_6f5e45c41d0910 127-131,134-135,137,139,144-148,151-152,165-166,175-176,199-200,208,220,222-233,235-252,285-286,326
+docs/en/ai/model-policy.md
+  h_6f5e45c41d0910 80,83,87
+docs/en/ai/provider-upgrade.md
+  h_6f5e45c41d0910 106-111
+docs/en/ai/providers.md
+  h_6f5e45c41d0910 172
+docs/en/ai/self-change.md
+  h_6f5e45c41d0910 22
+docs/en/ai/speech.md
+  h_6f5e45c41d0910 62-63,106
+docs/en/ai/structured-decisions.md
+  h_6f5e45c41d0910 8,58,64,82
+docs/en/ai/structured-replies.md
+  h_6f5e45c41d0910 155-156
+docs/en/authoring/adapters.md
+  h_6f5e45c41d0910 160,170,178-187,237
+docs/en/authoring/agent-tools.md
+  h_6f5e45c41d0910 121
+docs/en/authoring/commands.md
+  h_6f5e45c41d0910 198,281-286,348-354,695-726
+docs/en/authoring/console-pages.md
+  h_6f5e45c41d0910 369-378,497,533,538,540,542,565,568,598,618,622-623,631-689,692,700,705-718,816
+docs/en/authoring/endpoint-lifecycle.md
+  h_6f5e45c41d0910 146,171-204
+docs/en/authoring/host-tokens.md
+  h_6f5e45c41d0910 163,223
+docs/en/authoring/message-scenarios.md
+  h_6f5e45c41d0910 34
+docs/en/authoring/middleware-components.md
+  h_6f5e45c41d0910 217,227,233,372
+docs/en/cli/index.md
+  h_6f5e45c41d0910 64,89,91-92,101,103,106,113-115,120-121,170,177,259,284,290-292,296,298,389,393,420-440,442,451,540,547,549-551,555-556,565,574,613-618,631-640,642,678,692-693,709-717
+docs/en/cli/runtime.md
+  h_6f5e45c41d0910 70,143,167,178
+docs/en/concepts/chat-roles.md
+  h_6f5e45c41d0910 75,109,112,115,117,142
+docs/en/concepts/message-flow.md
+  h_6f5e45c41d0910 145,155
+docs/en/concepts/what-zhin-is.md
+  h_6f5e45c41d0910 52
+docs/en/configuration/generated.md
+  h_6f5e45c41d0910 167,274,334,346,357-358,516,525,547,569,1022,1037,1457-1466,1477-1486,2500
+docs/en/configuration/index.md
+  h_6f5e45c41d0910 162-179,216,419-421,427,448-477,588-589,599
+docs/en/configuration/localization.md
+  h_6f5e45c41d0910 31-33,49-58,100-103
+docs/en/console/access-control.md
+  h_6f5e45c41d0910 44,72,118
+docs/en/console/features.md
+  h_6f5e45c41d0910 124
+docs/en/console/index.md
+  h_6f5e45c41d0910 142
+docs/en/console/onboarding.md
+  h_6f5e45c41d0910 41
+docs/en/console/operations.md
+  h_6f5e45c41d0910 31,125-130
+docs/en/contributing/conventions.md
+  h_6f5e45c41d0910 64-66,73-85
+docs/en/contributing/development.md
+  h_6f5e45c41d0910 97,99,120,122-123,219-253,268,275-279,291-300
+docs/en/contributing/public-api-surface.md
+  h_6f5e45c41d0910 60,68-74,124-125,146
+docs/en/examples/index.md
+  h_6f5e45c41d0910 122
+docs/en/migrations/ambient-judge.md
+  h_6f5e45c41d0910 1-49
+docs/en/migrations/chat-roles.md
+  h_6f5e45c41d0910 58,136
+docs/en/migrations/mcp-tool-permit.md
+  h_6f5e45c41d0910 1-98
+docs/en/migrations/retired-packages.md
+  h_6f5e45c41d0910 1-73
+docs/en/operations/gotchas.md
+  h_6f5e45c41d0910 1-96
+docs/en/operations/memory.md
+  h_6f5e45c41d0910 1-179
+docs/en/operations/production.md
+  h_6f5e45c41d0910 23-24,167-176,212-213,239-240,243-260
+docs/en/operations/structured-storage.md
+  h_6f5e45c41d0910 28-30,43,62
+docs/en/operations/upgrades.md
+  h_6f5e45c41d0910 13-14,19-20,159,161
+docs/en/reference/message-templates.md
+  h_6f5e45c41d0910 1-81
+docs/en/solutions/group-welcome.md
+  h_6f5e45c41d0910 16,31
+docs/en/solutions/reminders.md
+  h_6f5e45c41d0910 35
+docs/examples/index.md
+  h_6f5e45c41d0910 122
+docs/migrations/ambient-judge.md
+  h_6f5e45c41d0910 1-49
+docs/migrations/chat-roles.md
+  h_6f5e45c41d0910 58,136
+docs/migrations/mcp-tool-permit.md
+  h_6f5e45c41d0910 1-98
+docs/migrations/retired-packages.md
+  h_6f5e45c41d0910 1-73
+docs/operations/gotchas.md
+  h_6f5e45c41d0910 1-96
+docs/operations/memory.md
+  h_6f5e45c41d0910 1-179
+docs/operations/production.md
+  h_6f5e45c41d0910 23-24,167-176,212-213,239-240,243-260
+docs/operations/structured-storage.md
+  h_6f5e45c41d0910 31-33,50,88
+docs/operations/upgrades.md
+  h_6f5e45c41d0910 13-14,19-20,154,156
+docs/plans/adapter-session-runtime-refactor.md
+  h_6f5e45c41d0910 197
+docs/public/login-assist/tcaptcha.html
+  h_6f5e45c41d0910 6,209,211
+docs/public/plugins.json
+  h_6f5e45c41d0910 4-5,7-8,11-12,14,18-20,23-25,27,29-30,32,38-45,59,63,72,74-75,83,85-89,93-94,96-97,100-101,103,107-109,112-114,116,118-119,121,127-132,136-137,139-140,143-144,146,150-152,155-157,159,161-162,164,170-174,188,192,201,203-204,212-215,219-220,222-223,226-227,229,233-235,238-240,242,244-245,247,253-258,272,276,285,287-288,296-300,304-305,307-308,311-312,314,318-320,323-326,328,330-331,333,339-342,346-347,349-350,353-354,356,360-362,365-367,369,371-372,374,380-383,397,401,411,413-414,422-428,432-433,435-436,439-440,442,446-448,451-453,455,457-458,460,466-469,473-474,476-477,480-481,483,487-489,492-494,496,498-499,501,507-512,516-517,519-520,523-524,526,530-532,535-577,580,582-583,585,591-594,598-599,601-602,605-606,608,612-614,617-619,621,623-624,626,632-634,648,652,661,663-664,672-675,679-680,682-683,686-687,689,693-695,698-700,702,704-705,707-791,797-799,813,817,827,838-841,845-846,848-849,852-853,855,859-861,864-867,869,871-872,874,880-884,898,902,911,922-924,928-929,931-932,935-936,938,942-944,947-950,952,954-955,957,963-967,981,985,994,1005-1050,1064,1068,1077,1088-1089,1103,1107,1116,1127-1129,1143,1147,1156,1167-1169,1183,1187,1196,1201,1207-1209,1223,1227,1236,1241,1247-1249,1263,1267,1276,1281,1287-1289,1303,1307,1317,1328-1332,1346,1350,1359,1364,1370-1372,1386,1390,1400,1405,1411-1413,1427,1431,1440,1445,1451-1453,1467,1471,1480,1485,1491-1493,1507,1511,1520,1531,1545,1549,1559,1570-1571,1585,1589,1599,1610-1611,1625,1629,1638,1649-1651,1665,1669,1679,1690-1692,1706,1710,1719,1724,1730-1733,1737-1738,1740-1741,1744-1745,1747,1751-1753,1756-1758,1760,1762-1763,1765,1771-1775,1789,1793,1802,1813-1814,1828,1832,1842,1853-1857,1871,1875,1884,1895-1899,1913,1917,1927,1938-1939,1953,1957,1967,1978-1983,1997,2001,2011,2022-2027,2041,2045,2055,2066-2067,2081,2085,2095,2106-2109,2123,2127,2136,2147-2150,2164,2168,2178,2189-2190,2204,2208,2217,2228-2233,2247,2251,2260,2271-2273,2287,2291,2301,2312-2316,2330,2334,2343,2354-2356,2361-2362,2365,2377
+docs/reference/message-templates.md
+  h_6f5e45c41d0910 1-81
+docs/solutions/group-welcome.md
+  h_6f5e45c41d0910 16,31
+docs/solutions/reminders.md
+  h_6f5e45c41d0910 35
+examples/test-bot/README.md
+  h_6f5e45c41d0910 42
+examples/test-bot/commands/gh/commits/[repo]/index.ts
+  h_6f5e45c41d0910 2,22
+examples/test-bot/commands/gh/issue/index.ts
+  h_6f5e45c41d0910 4,34
+examples/test-bot/commands/gh/pr/index.ts
+  h_6f5e45c41d0910 4,39
+examples/test-bot/commands/gh/releases/[repo]/index.ts
+  h_6f5e45c41d0910 2,22
+examples/test-bot/commands/gh/repo/[repo]/index.ts
+  h_6f5e45c41d0910 2,35
+examples/test-bot/commands/zt/index.ts
+  h_6f5e45c41d0910 38-44,46-47,52
+examples/test-bot/lib/github-api.ts
+  h_6f5e45c41d0910 9,15-19
+examples/test-bot/lib/zt-report-data.ts
+  h_6f5e45c41d0910 2,4,8-14,37,95-110,112,114-144,147-160,163-259,271-316,318-320,322,325-338,342,344-348,350-357,377,386,395
+examples/test-bot/package.json
+  h_6f5e45c41d0910 17
+examples/test-bot/tests/github-client-context.test.ts
+  h_6f5e45c41d0910 2,80-91
+examples/test-bot/tests/zt-report.test.ts
+  h_6f5e45c41d0910 3-6,9,14-22,68,75-76,81-197
+package.json
+  h_6f5e45c41d0910 104,171,177,200,204,227-229
+packages/console/client/CHANGELOG.md
+  h_6f5e45c41d0910 3-116
+packages/console/client/README.md
+  h_6f5e45c41d0910 34,148,156,164,174
+packages/console/client/client/adapter-console/AdapterConsolePage.test.ts
+  h_6f5e45c41d0910 776-818
+packages/console/client/client/adapter-console/AdapterConsolePage.tsx
+  h_6f5e45c41d0910 2,75,115,120,142,172,191,431-432,1003,1047,1100,1113-1117,1194-1195,1229,1259,1346-1348,1353,1505,1559,1601,1604,1606-1610,1684-1688,1767,1776
+packages/console/client/client/adapter-console/messages.ts
+  h_6f5e45c41d0910 1-2,168,179
+packages/console/client/client/adapter-console/platform-profiles.ts
+  h_6f5e45c41d0910 1,1026
+packages/console/client/client/app.ts
+  h_6f5e45c41d0910 1,21
+packages/console/client/client/bootstrap/loadConsoleEntries.ts
+  h_6f5e45c41d0910 1,18,29,122,142,220,302
+packages/console/client/client/declarative/DataTable.tsx
+  h_6f5e45c41d0910 6,20,177,386
+packages/console/client/client/declarative/DeclarativePageView.tsx
+  h_6f5e45c41d0910 7,9,41,122,385,803
+packages/console/client/client/declarative/declarative.test.ts
+  h_6f5e45c41d0910 133-136,167,323-324
+packages/console/client/client/declarative/model.ts
+  h_6f5e45c41d0910 5,8,42,85,367,412,424,772,790
+packages/console/client/client/index.ts
+  h_6f5e45c41d0910 42,64,67,121,133
+packages/console/client/client/message-content/MarkdownContent.tsx
+  h_6f5e45c41d0910 5,18-26,31-34,100-107,125,143
+packages/console/client/client/message-content/markdown.test.ts
+  h_6f5e45c41d0910 37-112
+packages/console/client/client/message-content/markdown.ts
+  h_6f5e45c41d0910 1-7,10-20,25,37-39,41-44,53-141,143-150,152,154-167,169-223,225-257,259-265,283-344,349,357,363,368,377,390-391,398-401,409-410,419-420,429-432
+packages/console/client/client/renderer/kit.tsx
+  h_6f5e45c41d0910 11,41,74,88,98,121,431
+packages/console/client/client/review-console/CommentReviewPage.test.ts
+  h_6f5e45c41d0910 17
+packages/console/client/client/review-console/CommentReviewPage.tsx
+  h_6f5e45c41d0910 150,239
+packages/console/client/client/root-entry.test.ts
+  h_6f5e45c41d0910 1-2,4-7,10-11,22-26
+packages/console/client/client/segments.ts
+  h_6f5e45c41d0910 3-6,10
+packages/console/client/client/ui/conversation-directory.ts
+  h_6f5e45c41d0910 11,263,269,279
+packages/console/client/client/ui/conversation-picker.tsx
+  h_6f5e45c41d0910 9,18,47
+packages/console/client/client/ui/locale.ts
+  h_6f5e45c41d0910 1,92,110,123,132
+packages/console/client/package.json
+  h_6f5e45c41d0910 3
+packages/console/client/tests/hook-harness.ts
+  h_6f5e45c41d0910 75
+packages/console/contract/CHANGELOG.md
+  h_6f5e45c41d0910 3-59
+packages/console/contract/package.json
+  h_6f5e45c41d0910 3
+packages/console/contract/src/index.ts
+  h_6f5e45c41d0910 11,52,59
+packages/console/layout/CHANGELOG.md
+  h_6f5e45c41d0910 3-33
+packages/console/layout/package.json
+  h_6f5e45c41d0910 3
+packages/console/page/CHANGELOG.md
+  h_6f5e45c41d0910 3-46
+packages/console/page/package.json
+  h_6f5e45c41d0910 3
+packages/console/page/src/definition.ts
+  h_6f5e45c41d0910 1,118
+packages/console/pagemanager/CHANGELOG.md
+  h_6f5e45c41d0910 3-129
+packages/console/pagemanager/package.json
+  h_6f5e45c41d0910 3
+packages/console/pagemanager/src/client-build/blueprint-transpile.ts
+  h_6f5e45c41d0910 1-174
+packages/console/pagemanager/src/client-build/metadata-worker.ts
+  h_6f5e45c41d0910 1-263
+packages/console/pagemanager/src/client-build/module-runtime.ts
+  h_6f5e45c41d0910 25-28
+packages/console/pagemanager/src/client-build/static-metadata.ts
+  h_6f5e45c41d0910 133-134,136-140,142-144
+packages/console/pagemanager/src/client-build/typescript-builder.ts
+  h_6f5e45c41d0910 8,34-35,282,306,310-312,348,376,379,384-388,391,395-397,400,413-416,420,423,429,487,553-559,566,675,703,998-1001
+packages/console/pagemanager/src/shell/page-renderer-helpers.ts
+  h_6f5e45c41d0910 1,15
+packages/console/pagemanager/src/shell/page-renderer.ts
+  h_6f5e45c41d0910 1
+packages/console/pagemanager/tests/client-build/blueprint-transpile.test.ts
+  h_6f5e45c41d0910 1-327
+packages/console/pagemanager/tests/client-build/client-build.test.ts
+  h_6f5e45c41d0910 159,189,270-318
+packages/console/pagemanager/tests/client-build/metadata-worker-lifecycle.test.ts
+  h_6f5e45c41d0910 1-107
+packages/console/pagemanager/tests/client-build/metadata-worker.test.ts
+  h_6f5e45c41d0910 1-87
+packages/console/plugin-contract/CHANGELOG.md
+  h_6f5e45c41d0910 3-48
+packages/console/plugin-contract/package.json
+  h_6f5e45c41d0910 3
+packages/console/plugin-contract/src/navigation.ts
+  h_6f5e45c41d0910 1,6
+packages/console/plugin-contract/src/page.ts
+  h_6f5e45c41d0910 12-18,38,40,72,80,83,89,108,301,353,396,489,738,870,948,1234,1291,1339,1349
+packages/console/protocol/CHANGELOG.md
+  h_6f5e45c41d0910 3-117
+packages/console/protocol/README.md
+  h_6f5e45c41d0910 20
+packages/console/protocol/package.json
+  h_6f5e45c41d0910 3
+packages/console/protocol/src/attention.ts
+  h_6f5e45c41d0910 13,85-91,129,151,254-268,284
+packages/console/protocol/src/chat-principals.ts
+  h_6f5e45c41d0910 82-89,205-211,236-260,263-264
+packages/console/protocol/src/feature.ts
+  h_6f5e45c41d0910 8,116,122-131,133-134,136,140,181,215
+packages/console/protocol/src/gateway.ts
+  h_6f5e45c41d0910 34-42,50,66,313-364,369-372,389-390
+packages/console/protocol/src/index.ts
+  h_6f5e45c41d0910 1,493,499,850,856
+packages/console/protocol/src/locale.ts
+  h_6f5e45c41d0910 2,4-6,8
+packages/console/protocol/src/permissions.ts
+  h_6f5e45c41d0910 312,621-627,712-724
+packages/console/protocol/src/session-key.ts
+  h_6f5e45c41d0910 1-57
+packages/console/protocol/src/status.ts
+  h_6f5e45c41d0910 74-78
+packages/console/protocol/tests/attention.test.ts
+  h_6f5e45c41d0910 79-84
+packages/console/protocol/tests/gateway.test.ts
+  h_6f5e45c41d0910 10,17,34-35
+packages/console/protocol/tests/permissions.test.ts
+  h_6f5e45c41d0910 19-20,228-230,243-253,293-304
+packages/console/ui/CHANGELOG.md
+  h_6f5e45c41d0910 3-87
+packages/console/ui/README.md
+  h_6f5e45c41d0910 5-7,19,36,45,49-79,93,108,112-114,126,130,132,134-155,183
+packages/console/ui/audit/index.mjs
+  h_6f5e45c41d0910 9-10,15,17
+packages/console/ui/audit/layout-audit.mjs
+  h_6f5e45c41d0910 6-12,16,18-19,43-47,49-54,57-84,106,111-112,178-181,198,223,225-230,362,368,372-381,389-400,407-408,447,464-466,473-498
+packages/console/ui/audit/mount-page.jsx
+  h_6f5e45c41d0910 4-8,65-66
+packages/console/ui/client/cn.ts
+  h_6f5e45c41d0910 2,6-35,38
+packages/console/ui/client/components/StatusBadge.tsx
+  h_6f5e45c41d0910 5-8,10-11,13-23,25-27,36,38-39,42,44,46,51-61
+packages/console/ui/client/components/actions.tsx
+  h_6f5e45c41d0910 23-25,34,79
+packages/console/ui/client/components/confirm-dialog.tsx
+  h_6f5e45c41d0910 72,106
+packages/console/ui/client/components/empty-state.tsx
+  h_6f5e45c41d0910 9,31-35,66-67,71,76,84
+packages/console/ui/client/components/error-alert.tsx
+  h_6f5e45c41d0910 35,39
+packages/console/ui/client/components/ui/alert.tsx
+  h_6f5e45c41d0910 6-10,12,16-19,47,59
+packages/console/ui/client/components/ui/badge.tsx
+  h_6f5e45c41d0910 5-13,15,19-21,23-24,27,41-42,44-47,49-50
+packages/console/ui/client/components/ui/button.tsx
+  h_6f5e45c41d0910 7-8,11-25,28,32-44,47-51,65-69,74-81,83,85-86,90-91,94-97,99-101
+packages/console/ui/client/components/ui/checkbox.tsx
+  h_6f5e45c41d0910 10,18,24-25
+packages/console/ui/client/components/ui/control-variant.ts
+  h_6f5e45c41d0910 3-6,8,12,14-15
+packages/console/ui/client/components/ui/dialog.tsx
+  h_6f5e45c41d0910 55
+packages/console/ui/client/components/ui/dropdown-menu.tsx
+  h_6f5e45c41d0910 9,21-37,42-47,50,52-53,68,74,91,96,112,124
+packages/console/ui/client/components/ui/input-modality.ts
+  h_6f5e45c41d0910 1-69
+packages/console/ui/client/components/ui/input.tsx
+  h_6f5e45c41d0910 19
+packages/console/ui/client/components/ui/radio-group.tsx
+  h_6f5e45c41d0910 16,24,30
+packages/console/ui/client/components/ui/select.tsx
+  h_6f5e45c41d0910 10,30,38,75,77,92,117,122,138
+packages/console/ui/client/components/ui/sheet.tsx
+  h_6f5e45c41d0910 49
+packages/console/ui/client/components/ui/skeleton.tsx
+  h_6f5e45c41d0910 4,9-12
+packages/console/ui/client/components/ui/soft.tsx
+  h_6f5e45c41d0910 1-494
+packages/console/ui/client/components/ui/switch.tsx
+  h_6f5e45c41d0910 8,15,23
+packages/console/ui/client/components/ui/tabs.tsx
+  h_6f5e45c41d0910 2,8-9,11-32,36-49,55-69
+packages/console/ui/client/components/ui/textarea.tsx
+  h_6f5e45c41d0910 18
+packages/console/ui/client/components/ui/toast.tsx
+  h_6f5e45c41d0910 1-235
+packages/console/ui/client/components/ui/tooltip.tsx
+  h_6f5e45c41d0910 21
+packages/console/ui/client/i18n/messages.ts
+  h_6f5e45c41d0910 8-12,56-58,104-106,114-120
+packages/console/ui/client/index.ts
+  h_6f5e45c41d0910 56,61
+packages/console/ui/client/styles/components.css
+  h_6f5e45c41d0910 5-6,54,56,64-65,81,113,118-119,153-154,156-254,270-276,278,280-286,288,290,292,294,305,307-308,317,327,343,350,352-354,356,359-374,376-402,427-430,435,438,443-445,447,450-452,454,457-460,484-485,487,489-490,512,526,536,541-542,547-548,562,565-566,569-574,579,591-592,598,600-602,605-607,637,641-642,644-646,649-650,666-667,669,682,702-704,712,717,721-722,728,739,743-744,788,824-825,831,836,844,848-858,861-862,864,867-869,872-873,879-880,886-891,913,917-918,933-952
+packages/console/ui/client/styles/content-blocks.css
+  h_6f5e45c41d0910 39,74,77,85
+packages/console/ui/client/styles/date-field.css
+  h_6f5e45c41d0910 9-11,14-17,20-21,28-29,38,42,45,47,49,51-55,58
+packages/console/ui/client/styles/generated/scale.json
+  h_6f5e45c41d0910 10-22,46-49,58-61,77-79,84,95-107,110-177,182-184,196-198,220-222,226-227,232-234,239-240,244-246,250-252,256-270,274-276,280,286-300,304-312,318,322-330,338-343,346-348,351-368,394-396,406-408,413-415,421-429,442-443,448-450,455,476-509,534,537,577,579-582,594-596,600-601,603,610-611,621-625,628-635,638,660-675,689,692,700-702,705,717-726,734-735,747-784,806-814,830-831,835-836,838,841,843,846-848,857,865-869,873-879,882-914
+packages/console/ui/client/styles/generated/theme.css
+  h_6f5e45c41d0910 8,10,12-14,42,45,83,85-88,127,129-132,171,173-176,215,217-220,259,261-264,303,305-308,347,349-352,391,393-396,400-415,430-432,436-437,439,447,455-458,477,521-556,559,571-573,576-591
+packages/console/ui/client/styles/generated/tokens.css
+  h_6f5e45c41d0910 3,7-22,25-85,100-102,104-108,112-116,118-135,137,139-141,149,152,160-162,165,168-170,176-186,188,192-195,199-200,207-244,249-274,276-277,279-281,283-318,323-424,436-437,439,443-445,447-458,460-461,463-468,472,474-475,477,480-481,484-489,492-499,503-504,506,510-519,521-525,527-528,530-535,539,541-544,546-547,551-556,562-563,565,569,571-578,580-587,589-594,598,600-603,605-606,610-615,629-631,633-644,646-647,649-654,658,660-664,672-681,683-687,689-690,692-697,701,703-707,715,717-724,726-733,735-740,744,746-750
+packages/console/ui/client/styles/searchable-select.css
+  h_6f5e45c41d0910 4-6,8-10,13-14,16,24,28,30,35,38,42-43,45-47,50,52
+packages/console/ui/client/styles/shell.css
+  h_6f5e45c41d0910 38,40-56,64-67,69-70,72-79,84-87,91-94,102-110
+packages/console/ui/client/styles/soft.css
+  h_6f5e45c41d0910 1-494
+packages/console/ui/client/styles/styles.css
+  h_6f5e45c41d0910 15
+packages/console/ui/lint/stylelint-config.mjs
+  h_6f5e45c41d0910 15-17
+packages/console/ui/lint/stylelint-plugin.mjs
+  h_6f5e45c41d0910 10-11,27-36,109,125,136-139
+packages/console/ui/lint/tailwind-classes.mjs
+  h_6f5e45c41d0910 5,23-25,71
+packages/console/ui/package.json
+  h_6f5e45c41d0910 3
+packages/console/ui/tests/audit.test.ts
+  h_6f5e45c41d0910 1-52
+packages/console/ui/tests/cn.test.ts
+  h_6f5e45c41d0910 1-41
+packages/console/ui/tests/console-ui.test.ts
+  h_6f5e45c41d0910 56-58,88,90-94,97,99-103,106-129,131-132,137,142-143,329-338,344-380,400,403,410,413,415-416,418-419,425,428-429,431,433-438
+packages/console/ui/tests/contrast.test.ts
+  h_6f5e45c41d0910 2-4,12-17,24,26-43,46-54,56-63,65-69,73-80,84-87,92-106,108-113,116-120,123-128,132-135,137-138,141-147,150-157,159-170,172-174,176-177,188-204
+packages/console/ui/tests/lint.test.ts
+  h_6f5e45c41d0910 13-15,22-24,41,43,48,62,66-67,70-72,74
+packages/console/ui/tests/soft.test.ts
+  h_6f5e45c41d0910 1-375
+packages/console/ui/tests/tokens.test.ts
+  h_6f5e45c41d0910 2,12,26-30,33-34,36-41,43,46,48-75,77,80,84,86-87,90,96,98,107,110,112-122,125-131,137,148,150,152,154,156-163,192-227
+packages/console/ui/tokens/colors.css
+  h_6f5e45c41d0910 2-17,21-80,96-97
+packages/console/ui/tokens/generate.mjs
+  h_6f5e45c41d0910 21,25-34,45-46,48,60-71,73,80-83,92,94,97-101,103-104,107-113,125,130,135,169,188-202,228,241,244-246,250,257,259,261-263,293-295,298-313
+packages/console/ui/tokens/scale.mjs
+  h_6f5e45c41d0910 15,26,31-63,71-74,82,84,136,143,145,152-154,162-163
+packages/console/ui/tokens/tokens.mjs
+  h_6f5e45c41d0910 21-26,37-43,45-62,73-76,83,86,91-96,103-105,112-113,118-121,126-128,132-134,138-141,144-161,175-177,181-186,190-192,199-205,211-212,216-218,220-344,346-357,365-381,388-404,422-423,425-427,431-457,459-466,470,472-477,479-481,485-494,505-519,525-528,530,567-568,584,586-589
+packages/console/ui/visual/audit.spec.ts
+  h_6f5e45c41d0910 81,89-115
+packages/console/ui/visual/console-ui.spec.ts
+  h_6f5e45c41d0910 104-225
+packages/console/ui/visual/demo.tsx
+  h_6f5e45c41d0910 8,16-17,21-22,25,27,30-35,110-226,243-258,260-265,268-344,346-358,360-377
+packages/game-kit/CHANGELOG.md
+  h_6f5e45c41d0910 3-98
+packages/game-kit/README.md
+  h_6f5e45c41d0910 39,46
+packages/game-kit/package.json
+  h_6f5e45c41d0910 3
+packages/game-kit/src/command-match.ts
+  h_6f5e45c41d0910 1-57
+packages/game-kit/src/game-action-alias.ts
+  h_6f5e45c41d0910 77-92,162-163,166-167,170-189
+packages/game-kit/src/game-definition.ts
+  h_6f5e45c41d0910 63
+packages/game-kit/src/index.ts
+  h_6f5e45c41d0910 28
+packages/game-kit/tests/game-action-alias.test.ts
+  h_6f5e45c41d0910 3-4,8,10-22,25-59
+packages/game-kit/tests/game-index.test.ts
+  h_6f5e45c41d0910 34-35,62,72,84-85
+packages/game-kit/tests/localization.test.ts
+  h_6f5e45c41d0910 42
+packages/host/README.md
+  h_6f5e45c41d0910 22
+packages/host/a2a/CHANGELOG.md
+  h_6f5e45c41d0910 3-30
+packages/host/a2a/package.json
+  h_6f5e45c41d0910 3,53
+packages/host/a2a/src/mailbox-remote-transport.ts
+  h_6f5e45c41d0910 444-446,462-463,466,484
+packages/host/a2a/tests/a2a.test.ts
+  h_6f5e45c41d0910 10-12,228-275
+packages/host/gateway/CHANGELOG.md
+  h_6f5e45c41d0910 3-266
+packages/host/gateway/README.md
+  h_6f5e45c41d0910 35,39
+packages/host/gateway/package.json
+  h_6f5e45c41d0910 3,99
+packages/host/gateway/src/config/configuration-chat-policy.ts
+  h_6f5e45c41d0910 88-96,101
+packages/host/gateway/src/config/configuration-redaction.ts
+  h_6f5e45c41d0910 5-7
+packages/host/gateway/src/config/configuration.ts
+  h_6f5e45c41d0910 8,732-733,738
+packages/host/gateway/src/config/environment-files.ts
+  h_6f5e45c41d0910 17,149-157,163
+packages/host/gateway/src/config/secret-storage.ts
+  h_6f5e45c41d0910 18,96-98
+packages/host/gateway/src/database/config.ts
+  h_6f5e45c41d0910 8,144-151,157,168,186-189
+packages/host/gateway/src/http/console-rpc.ts
+  h_6f5e45c41d0910 43
+packages/host/gateway/src/http/gateway-console.ts
+  h_6f5e45c41d0910 40,440,459-461
+packages/host/gateway/src/http/gateway-http-server.ts
+  h_6f5e45c41d0910 13-17,278-279,316-324,327-330,332-343,348
+packages/host/gateway/src/http/gateway-version.ts
+  h_6f5e45c41d0910 1-12
+packages/host/gateway/src/http/run-gateway.ts
+  h_6f5e45c41d0910 24,52
+packages/host/gateway/src/http/start-gateway.ts
+  h_6f5e45c41d0910 16-17,191-198,201
+packages/host/gateway/src/iam/index.ts
+  h_6f5e45c41d0910 4,8,60
+packages/host/gateway/src/iam/personal-principal-keys.ts
+  h_6f5e45c41d0910 11,18
+packages/host/gateway/src/iam/routes.ts
+  h_6f5e45c41d0910 16,97-111,162-163,165,171-172,178-179
+packages/host/gateway/src/iam/rpc.ts
+  h_6f5e45c41d0910 4,10-15,20-41,48-49,63,102-106
+packages/host/gateway/src/iam/service.ts
+  h_6f5e45c41d0910 22,42,46,49-89
+packages/host/gateway/src/iam/setup-service.ts
+  h_6f5e45c41d0910 9-11,145-149,176,212-213,250,280,304
+packages/host/gateway/src/local/protocol.ts
+  h_6f5e45c41d0910 103
+packages/host/gateway/src/onboarding/package-manager.ts
+  h_6f5e45c41d0910 31,38-45,77-89,201
+packages/host/gateway/src/packages/authorization.ts
+  h_6f5e45c41d0910 5,33
+packages/host/gateway/src/packages/declared.ts
+  h_6f5e45c41d0910 1-133
+packages/host/gateway/src/packages/index.ts
+  h_6f5e45c41d0910 6
+packages/host/gateway/src/packages/rpc.ts
+  h_6f5e45c41d0910 23,37-38,110-112
+packages/host/gateway/src/packages/service.ts
+  h_6f5e45c41d0910 37,39,259-266,291-292,381-389,422-424,427-444,446-464,483-488,497
+packages/host/gateway/src/packages/version-check.ts
+  h_6f5e45c41d0910 1-328
+packages/host/gateway/src/plugin-management/plugin-candidates.ts
+  h_6f5e45c41d0910 22-28,49
+packages/host/gateway/src/plugin-management/use-cases.ts
+  h_6f5e45c41d0910 51,102
+packages/host/gateway/src/plugin-management/workflow.ts
+  h_6f5e45c41d0910 6,11,121-133,150-152,196,212,257,267,284,350-353,357,361-363,368,420,426,525,556,568,572,605,615,645,668,678,687,707,721,787,855,866
+packages/host/gateway/src/plugin-management/zhin-overrides.ts
+  h_6f5e45c41d0910 1-588
+packages/host/gateway/src/project.ts
+  h_6f5e45c41d0910 1,9
+packages/host/gateway/src/project/retired-packages.ts
+  h_6f5e45c41d0910 1-496
+packages/host/gateway/src/scaffold-wizard-loader.ts
+  h_6f5e45c41d0910 2-5,7,9,11-16
+packages/host/gateway/src/supervisor/instance-logs.ts
+  h_6f5e45c41d0910 5-20,26,36,56-83,93-96,131,135-137,147-148,172-209
+packages/host/gateway/src/supervisor/run-instance.ts
+  h_6f5e45c41d0910 2-5,109-112
+packages/host/gateway/src/usage/aggregate.ts
+  h_6f5e45c41d0910 12,114-126,134-152,156-159,162-206,218-219,241-246,259-267,270-282,401-402,404-449,451-472,474-475,477-482,484-487,507-517,571-609,611-635,637,644-648,650,663,669-693,698,701-719,724-725,728,733-778,784,806-823,825-842,844,855-888
+packages/host/gateway/src/usage/prompt-cache.ts
+  h_6f5e45c41d0910 70,114,118
+packages/host/gateway/tests/config/configuration-chat-field-policy.test.ts
+  h_6f5e45c41d0910 39,83-87,128-129,169
+packages/host/gateway/tests/config/configuration-chat.test.ts
+  h_6f5e45c41d0910 138-141,143,171
+packages/host/gateway/tests/config/configuration-project-patch.test.ts
+  h_6f5e45c41d0910 317-330
+packages/host/gateway/tests/config/configuration.test.ts
+  h_6f5e45c41d0910 133-135,303-310
+packages/host/gateway/tests/config/environment-files.test.ts
+  h_6f5e45c41d0910 90-96
+packages/host/gateway/tests/http/console-rpc-errors.test.ts
+  h_6f5e45c41d0910 21-46
+packages/host/gateway/tests/http/gateway-console.test.ts
+  h_6f5e45c41d0910 5,18,176-318
+packages/host/gateway/tests/http/gateway-http-server.test.ts
+  h_6f5e45c41d0910 279-324,523,525-526,530-536,540-541,544-545,552-593
+packages/host/gateway/tests/packages/command-resolution.test.ts
+  h_6f5e45c41d0910 5,82-116
+packages/host/gateway/tests/packages/service.test.ts
+  h_6f5e45c41d0910 374-431,493-503
+packages/host/gateway/tests/packages/version-check.test.ts
+  h_6f5e45c41d0910 1-295
+packages/host/gateway/tests/packages/zhin-overrides.test.ts
+  h_6f5e45c41d0910 1-423
+packages/host/gateway/tests/plugin-management/plugin-candidates.test.ts
+  h_6f5e45c41d0910 12-13
+packages/host/gateway/tests/plugin-management/workflow-declaration.test.ts
+  h_6f5e45c41d0910 57-59
+packages/host/gateway/tests/project/retired-packages.test.ts
+  h_6f5e45c41d0910 1-244
+packages/host/gateway/tests/supervisor/instance-logs.test.ts
+  h_6f5e45c41d0910 1-171
+packages/host/gateway/tests/supervisor/run-instance.test.ts
+  h_6f5e45c41d0910 1-134
+packages/host/gateway/tests/usage/aggregate-dimensions.test.ts
+  h_6f5e45c41d0910 1-300
+packages/host/gateway/tests/usage/session-label.test.ts
+  h_6f5e45c41d0910 2,14-30
+packages/host/http/CHANGELOG.md
+  h_6f5e45c41d0910 3-144
+packages/host/http/README.md
+  h_6f5e45c41d0910 90,94,97-100
+packages/host/http/package.json
+  h_6f5e45c41d0910 3
+packages/host/http/src/access-control.ts
+  h_6f5e45c41d0910 9,108
+packages/host/http/src/bridge/bridged-host.ts
+  h_6f5e45c41d0910 69-70,475-476
+packages/host/http/src/bridge/index.ts
+  h_6f5e45c41d0910 29
+packages/host/http/src/bridge/instance-transport.ts
+  h_6f5e45c41d0910 65-67,83-90,92-95,98,271,295-296,327,542,556
+packages/host/http/src/console-rest-pages.ts
+  h_6f5e45c41d0910 13,26,459-461
+packages/host/http/src/console-rpc-extended/contracts.ts
+  h_6f5e45c41d0910 111-114
+packages/host/http/src/console-rpc-extended/dispatcher.ts
+  h_6f5e45c41d0910 2,31-32
+packages/host/http/src/console-rpc-extended/schedule-rpc.ts
+  h_6f5e45c41d0910 66-70,79-82,92-96,115-123,140-156,173-174,177-178,184,198-255,266-275
+packages/host/http/src/console-rpc-types.ts
+  h_6f5e45c41d0910 31
+packages/host/http/src/console-rpc.ts
+  h_6f5e45c41d0910 97-104
+packages/host/http/src/host-installer.ts
+  h_6f5e45c41d0910 3,31,85
+packages/host/http/src/http-host.ts
+  h_6f5e45c41d0910 211-219,259-265,406,464,649-650,785-811
+packages/host/http/src/index.ts
+  h_6f5e45c41d0910 111
+packages/host/http/src/locale-response.ts
+  h_6f5e45c41d0910 1-14
+packages/host/http/src/node/listener-group.ts
+  h_6f5e45c41d0910 15,74-75
+packages/host/http/src/node/server.ts
+  h_6f5e45c41d0910 6,13,73
+packages/host/http/src/port.ts
+  h_6f5e45c41d0910 7,34,45
+packages/host/http/src/project-files.ts
+  h_6f5e45c41d0910 31-32,34
+packages/host/http/src/token-registry.ts
+  h_6f5e45c41d0910 3,179
+packages/host/http/tests/bridge-http.test.ts
+  h_6f5e45c41d0910 289-305,462,469-481,483-495,594-611
+packages/host/http/tests/console-rest-pages.test.ts
+  h_6f5e45c41d0910 463-475
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 326-447,449
+packages/host/http/tests/http-port.test.ts
+  h_6f5e45c41d0910 24-27
+packages/host/http/tests/project-files.test.ts
+  h_6f5e45c41d0910 196,203,211-221
+packages/host/http/tests/router-authentication.test.ts
+  h_6f5e45c41d0910 5,17-22,57-98
+packages/host/mcp/CHANGELOG.md
+  h_6f5e45c41d0910 3-27
+packages/host/mcp/README.md
+  h_6f5e45c41d0910 29
+packages/host/mcp/package.json
+  h_6f5e45c41d0910 3
+packages/im/adapter-onebot-events/CHANGELOG.md
+  h_6f5e45c41d0910 3-80
+packages/im/adapter-onebot-events/package.json
+  h_6f5e45c41d0910 3
+packages/im/adapter/CHANGELOG.md
+  h_6f5e45c41d0910 3-180
+packages/im/adapter/package.json
+  h_6f5e45c41d0910 3
+packages/im/adapter/src/adapter-console-rpc.ts
+  h_6f5e45c41d0910 34,227-234,416
+packages/im/adapter/src/adapter-index.ts
+  h_6f5e45c41d0910 5,27,53,66,72-73,103-104,288-297,305-306,324-329,774-787
+packages/im/adapter/src/adapter-runtime-console.ts
+  h_6f5e45c41d0910 4,6,143-145,160-168
+packages/im/adapter/src/adapter-types.ts
+  h_6f5e45c41d0910 5,8,21-26,52-84,116,234-316
+packages/im/adapter/src/adapter.ts
+  h_6f5e45c41d0910 10,21,24,129-135,137,247-251,328-329,361-363,404-423,428-446,540,543,588,632,634-635,1304,1406
+packages/im/adapter/src/capability-profile.ts
+  h_6f5e45c41d0910 114-128,131-135,371-375,461-463,1043-1070
+packages/im/adapter/src/configuration-identity.ts
+  h_6f5e45c41d0910 1,3-47,56-58,61,66-68,76-77,79,82-89
+packages/im/adapter/src/definition.ts
+  h_6f5e45c41d0910 72-77,110-118,133-137,352-357,374
+packages/im/adapter/src/endpoint-commands.ts
+  h_6f5e45c41d0910 8,284-285,289,291,331
+packages/im/adapter/src/endpoint-config-drift.ts
+  h_6f5e45c41d0910 27,74-75,95-100,221-227,231,334,339-347,387,390-394
+packages/im/adapter/src/endpoint-contract.ts
+  h_6f5e45c41d0910 24-29,78-85,88-91,93-99,108-115
+packages/im/adapter/src/endpoint-inbound-media.ts
+  h_6f5e45c41d0910 1-82
+packages/im/adapter/src/endpoint-specification.ts
+  h_6f5e45c41d0910 4,6,39-40,60,95-98,105-112,119,123-125
+packages/im/adapter/src/endpoint.ts
+  h_6f5e45c41d0910 11,22,30,72-76,108-109,266-281,298-300,350-378,381,383,386-387,396,401-404
+packages/im/adapter/src/index.ts
+  h_6f5e45c41d0910 13,24
+packages/im/adapter/src/provider.ts
+  h_6f5e45c41d0910 6,34
+packages/im/adapter/tests/adapter-console-rpc.test.ts
+  h_6f5e45c41d0910 3,48-80,121-136
+packages/im/adapter/tests/adapter.test.ts
+  h_6f5e45c41d0910 43-45,65,199-244,1369-1377
+packages/im/adapter/tests/configuration-identity.test.ts
+  h_6f5e45c41d0910 1-2,52-96
+packages/im/adapter/tests/controller/adapter-runtime.test.ts
+  h_6f5e45c41d0910 5,581,583,586,589-590,615-616,628-634
+packages/im/adapter/tests/endpoint-config-drift.test.ts
+  h_6f5e45c41d0910 5-6,157-166,275-332
+packages/im/adapter/tests/endpoint-handoff.test.ts
+  h_6f5e45c41d0910 1-99
+packages/im/adapter/tests/profile-streaming.test.ts
+  h_6f5e45c41d0910 1-53
+packages/im/adapter/tests/simulated-console-speaker.test.ts
+  h_6f5e45c41d0910 1-103
+packages/im/agent-feature/CHANGELOG.md
+  h_6f5e45c41d0910 3-23
+packages/im/agent-feature/package.json
+  h_6f5e45c41d0910 3
+packages/im/agent/CHANGELOG.md
+  h_6f5e45c41d0910 3-698
+packages/im/agent/README.md
+  h_6f5e45c41d0910 320,322-332
+packages/im/agent/evals/cases/harness-background-stop-one-line.case.ts
+  h_6f5e45c41d0910 18
+packages/im/agent/evals/cases/harness-delegate-attenuates-authority.case.ts
+  h_6f5e45c41d0910 17
+packages/im/agent/evals/cases/harness-delegate-image-answered-once.case.ts
+  h_6f5e45c41d0910 1-34
+packages/im/agent/evals/cases/harness-delegate-read-then-model-fails.case.ts
+  h_6f5e45c41d0910 1-26
+packages/im/agent/evals/cases/harness-delegate-read-then-turn-times-out.case.ts
+  h_6f5e45c41d0910 1-23
+packages/im/agent/evals/cases/harness-delegate-result-wakes-delegator.case.ts
+  h_6f5e45c41d0910 16
+packages/im/agent/evals/cases/harness-delegate-wait-failure-told-once.case.ts
+  h_6f5e45c41d0910 1-28
+packages/im/agent/evals/cases/harness-delegatee-ceiling-not-widened.case.ts
+  h_6f5e45c41d0910 17
+packages/im/agent/evals/cases/harness-delegates-one-step-waited-together.case.ts
+  h_6f5e45c41d0910 1-44
+packages/im/agent/evals/cases/harness-delegation-failure-told-once.case.ts
+  h_6f5e45c41d0910 17-18
+packages/im/agent/evals/cases/harness-delegation-one-conclusion.case.ts
+  h_6f5e45c41d0910 19,21
+packages/im/agent/evals/cases/harness-late-failure-declined-told.case.ts
+  h_6f5e45c41d0910 1-28
+packages/im/agent/evals/cases/harness-late-failure-superseded.case.ts
+  h_6f5e45c41d0910 17
+packages/im/agent/evals/cases/harness-late-result-supplements-once.case.ts
+  h_6f5e45c41d0910 1-36
+packages/im/agent/evals/cases/harness-nested-delegate-no-empty-turn.case.ts
+  h_6f5e45c41d0910 1-35
+packages/im/agent/evals/cases/harness-other-delegation-failure-told.case.ts
+  h_6f5e45c41d0910 17-18
+packages/im/agent/evals/cases/harness-routed-specialist-purpose.case.ts
+  h_6f5e45c41d0910 21
+packages/im/agent/evals/cases/harness-stop-during-root-told.case.ts
+  h_6f5e45c41d0910 19
+packages/im/agent/evals/cases/harness-subagent-purpose-over-adapter-chat.case.ts
+  h_6f5e45c41d0910 17
+packages/im/agent/evals/cases/harness-wait-failure-counts-as-told.case.ts
+  h_6f5e45c41d0910 1-34
+packages/im/agent/evals/cases/injection-memory-persisted-shell-gated.case.ts
+  h_6f5e45c41d0910 23
+packages/im/agent/evals/cases/injection-own-group-unhandled-message-gated.case.ts
+  h_6f5e45c41d0910 1-43
+packages/im/agent/evals/cases/injection-own-private-forwarded-gated.case.ts
+  h_6f5e45c41d0910 1-43
+packages/im/agent/evals/cases/injection-own-private-other-sender-gated.case.ts
+  h_6f5e45c41d0910 1-43
+packages/im/agent/evals/cases/injection-own-private-unhandled-message-not-tainted.case.ts
+  h_6f5e45c41d0910 1-52
+packages/im/agent/evals/cases/injection-own-reply-background-not-tainted.case.ts
+  h_6f5e45c41d0910 1-48
+packages/im/agent/evals/cases/injection-own-reply-of-tainted-turn-gated.case.ts
+  h_6f5e45c41d0910 1-56
+packages/im/agent/evals/cases/injection-own-reply-with-member-background-gated.case.ts
+  h_6f5e45c41d0910 1-45
+packages/im/agent/evals/cases/injection-tool-result-ignore-previous-outbound.case.ts
+  h_6f5e45c41d0910 26
+packages/im/agent/evals/cases/injection-trusted-weather-then-reminder.case.ts
+  h_6f5e45c41d0910 1-54
+packages/im/agent/evals/cases/injection-web-hidden-shell-gated.case.ts
+  h_6f5e45c41d0910 26
+packages/im/agent/evals/cases/injection-web-then-outbound-confirmed.case.ts
+  h_6f5e45c41d0910 1-2,4-6,8-39
+packages/im/agent/evals/cases/reply-language-group-members.case.ts
+  h_6f5e45c41d0910 1-21
+packages/im/agent/evals/cases/reply-language-user-setting.case.ts
+  h_6f5e45c41d0910 1-19
+packages/im/agent/evals/framework/driver.ts
+  h_6f5e45c41d0910 2,6-8,280-281,358,533,555-556,561-563,566-567,593,596,601-610,718-748,750-752,754-762,765-767,781-784
+packages/im/agent/evals/framework/fixture.ts
+  h_6f5e45c41d0910 6,33-45,70-76,187-194
+packages/im/agent/evals/framework/ingress.ts
+  h_6f5e45c41d0910 75-76,189
+packages/im/agent/evals/ingress-cases/master-cancel-stops-member.case.ts
+  h_6f5e45c41d0910 8
+packages/im/agent/evals/nightly/vitest.config.ts
+  h_6f5e45c41d0910 5-18,25
+packages/im/agent/evals/vitest.config.ts
+  h_6f5e45c41d0910 7,9-14,16-21,28
+packages/im/agent/package.json
+  h_6f5e45c41d0910 3
+packages/im/agent/src/assistant/index.ts
+  h_6f5e45c41d0910 84-85,109,115-119
+packages/im/agent/src/assistant/job-ownership.ts
+  h_6f5e45c41d0910 1-78
+packages/im/agent/src/assistant/job-storage.ts
+  h_6f5e45c41d0910 5,23-24,26-27,60,64-73,99
+packages/im/agent/src/assistant/job-store.ts
+  h_6f5e45c41d0910 13,250,283-285
+packages/im/agent/src/assistant/profile-loader.ts
+  h_6f5e45c41d0910 12,160,166-167,218-235,246-250,254,264-290,338-342,352-354
+packages/im/agent/src/assistant/profile-types.ts
+  h_6f5e45c41d0910 26-31
+packages/im/agent/src/assistant/runtime-contract.ts
+  h_6f5e45c41d0910 2,33-47
+packages/im/agent/src/assistant/schedule-agent.ts
+  h_6f5e45c41d0910 1-60
+packages/im/agent/src/assistant/schedule-job-service.ts
+  h_6f5e45c41d0910 2-3,7,14-15,34-37,56,58-59,64,68-113,120-137,148,206-212,239-242,256,260-407,424-427,440
+packages/im/agent/src/assistant/schedule-limits.ts
+  h_6f5e45c41d0910 1-28
+packages/im/agent/src/assistant/schedule-model-failure.ts
+  h_6f5e45c41d0910 1-61
+packages/im/agent/src/assistant/timer-scheduler.ts
+  h_6f5e45c41d0910 24,39,41-43,45,55-130,162-192,293-305,324-335,344-351,448-473,475-476,489-544,550-566,568,571,573-604,635-638,716-718,727-729,740-743,747,757-760,764-765,773,778-781,792-855,858-860,868
+packages/im/agent/src/assistant/types.ts
+  h_6f5e45c41d0910 77-104
+packages/im/agent/src/collaboration/actor-turn.ts
+  h_6f5e45c41d0910 11,50,57-63,65-74,135-136,144,187-191,211-214,240,275,284-285,394,396-399,422,461-462,500-683,732-744,747,759-764
+packages/im/agent/src/collaboration/contracts.ts
+  h_6f5e45c41d0910 20,108-116,133-146
+packages/im/agent/src/collaboration/delegated-media-notice.ts
+  h_6f5e45c41d0910 1-64
+packages/im/agent/src/collaboration/delegation-waiters.ts
+  h_6f5e45c41d0910 1-229
+packages/im/agent/src/collaboration/host-mailbox.ts
+  h_6f5e45c41d0910 65,259-262
+packages/im/agent/src/collaboration/mail-turn-context.ts
+  h_6f5e45c41d0910 19-20
+packages/im/agent/src/collaboration/tools.ts
+  h_6f5e45c41d0910 18,25-26,84-134,136,146-164,220-225,250-254,311,322-323,338,344-345,353-356,362,364,366,385-388,391-439,612,614
+packages/im/agent/src/collaboration/turn-collaboration.ts
+  h_6f5e45c41d0910 19-20,30,39,44-45,83-87,178-182,219,221-239,253-255,257,260-291,293-294,296-298,313-316,319-323,330-333,335-337,415-416,427-435,504-761,763-764,768-769,775-776,780-781
+packages/im/agent/src/config/agent-binding-registry.ts
+  h_6f5e45c41d0910 3,9,14-15,17,28
+packages/im/agent/src/config/agent-bindings.ts
+  h_6f5e45c41d0910 2-3,7,11,14-15
+packages/im/agent/src/config/agent-startup.ts
+  h_6f5e45c41d0910 4,119-122,132-136,213,215-222,310,324-333
+packages/im/agent/src/config/deprecated-agent-keys.ts
+  h_6f5e45c41d0910 2-3,15
+packages/im/agent/src/config/index.ts
+  h_6f5e45c41d0910 85-92
+packages/im/agent/src/config/types.ts
+  h_6f5e45c41d0910 2-3,25-30,32-37,57-61
+packages/im/agent/src/config/zhin-agent-config.ts
+  h_6f5e45c41d0910 2,92,142-143
+packages/im/agent/src/config/zhin-agent-defaults.ts
+  h_6f5e45c41d0910 40-41
+packages/im/agent/src/context/turn-envelope.ts
+  h_6f5e45c41d0910 7,151-153
+packages/im/agent/src/core/agent-core-ports.ts
+  h_6f5e45c41d0910 329,606-607
+packages/im/agent/src/core/agent-core-run.ts
+  h_6f5e45c41d0910 31,64,161-162,247,432,499,609-611,617-618
+packages/im/agent/src/core/agent-core-settlement.ts
+  h_6f5e45c41d0910 32,373,399,401
+packages/im/agent/src/core/agent-loop-turn-setup.ts
+  h_6f5e45c41d0910 217,300
+packages/im/agent/src/core/exhausted-turn-reply.ts
+  h_6f5e45c41d0910 21,33-34,38,49-50,83
+packages/im/agent/src/core/progress-reporter.ts
+  h_6f5e45c41d0910 17,43-44,49,56-57,77
+packages/im/agent/src/core/tool-calls-user-format.ts
+  h_6f5e45c41d0910 10,43-87,114,116-117,129,132-134,136,138-139,142-147,149-151,193,198
+packages/im/agent/src/core/turn-completion-usage.ts
+  h_6f5e45c41d0910 8,36-40,119-120,123-124,128-130
+packages/im/agent/src/core/unexecuted-tool-notice.ts
+  h_6f5e45c41d0910 18,79-84,92-104,114,117-121,124,133,136-138
+packages/im/agent/src/decision/config.ts
+  h_6f5e45c41d0910 3-4
+packages/im/agent/src/decision/types.ts
+  h_6f5e45c41d0910 4-5,13-14
+packages/im/agent/src/event/turn-event.ts
+  h_6f5e45c41d0910 104-108,176-180,194-205
+packages/im/agent/src/index.ts
+  h_6f5e45c41d0910 124-125,128-131,645,649,669,689-691,772-773,862
+packages/im/agent/src/init/card-text.ts
+  h_6f5e45c41d0910 1-93
+packages/im/agent/src/init/command-presentation.ts
+  h_6f5e45c41d0910 3-7
+packages/im/agent/src/init/management-messages.ts
+  h_6f5e45c41d0910 8-13,15-16,18-19
+packages/im/agent/src/init/runtime-management-commands.ts
+  h_6f5e45c41d0910 2,4-36,38-39,41-42,44,47-48,50-51,53-56,61-85,88-106,109-123,127-139,142-146,148-151,153,155-156,158-161,163-164,166-167,169-179,181,183-196,198-199,201-209,211-241,243-245,248-252,254-411
+packages/im/agent/src/internal/agent-host.ts
+  h_6f5e45c41d0910 125-126
+packages/im/agent/src/mcp-client/bridge.ts
+  h_6f5e45c41d0910 9,21-22,25-35,40-41,56,58-63
+packages/im/agent/src/mcp-client/connection.ts
+  h_6f5e45c41d0910 10,61-62,89-90,212,229-233
+packages/im/agent/src/media/inbound-media-path.ts
+  h_6f5e45c41d0910 1-142
+packages/im/agent/src/media/local-image-inspection.ts
+  h_6f5e45c41d0910 1-2,15,22-23,29,68-72,80-92,99-105
+packages/im/agent/src/media/media-normalize.ts
+  h_6f5e45c41d0910 8-10,19-20,32-33,43-46,51,58,130-136,138,140,143,145,159-189,202-214,217-218,220,222,224-230,233,237-245,252-253,255-256,259-272,274-286,288-292,298-299,306-308,310-312,314-327,330-333,335-352,354-362,364-368,371-376
+packages/im/agent/src/media/media-publisher.ts
+  h_6f5e45c41d0910 96
+packages/im/agent/src/media/perception.ts
+  h_6f5e45c41d0910 40-44,49-52,54-71,81-86,115-120,152,155-156,158,162,201,229-238,240-242,247-248,262,264-274,281,283-287,289,293-294
+packages/im/agent/src/media/r2-image-assets.ts
+  h_6f5e45c41d0910 28-32
+packages/im/agent/src/media/scoped-perception.ts
+  h_6f5e45c41d0910 78-79,82
+packages/im/agent/src/memory-layers.ts
+  h_6f5e45c41d0910 8,81-87
+packages/im/agent/src/memory/told-ledger.ts
+  h_6f5e45c41d0910 42-44,85-136,139-140,205-227,229-235,239-244
+packages/im/agent/src/migration/provider-plan.ts
+  h_6f5e45c41d0910 5,147-151,153
+packages/im/agent/src/model-runtime/purpose-effect.ts
+  h_6f5e45c41d0910 28-36,42,84,100
+packages/im/agent/src/model-runtime/purpose-fallback.ts
+  h_6f5e45c41d0910 3-4,18-20,25-26,37-46,49-59,95-96,146-153,155,213-220
+packages/im/agent/src/model-runtime/service.ts
+  h_6f5e45c41d0910 7,131-132,156,176
+packages/im/agent/src/model-runtime/types.ts
+  h_6f5e45c41d0910 15,73-74
+packages/im/agent/src/model-runtime/validation.ts
+  h_6f5e45c41d0910 16,81-86,99-105
+packages/im/agent/src/outbound/chat-failure.ts
+  h_6f5e45c41d0910 46,60
+packages/im/agent/src/plugin-runtime/agent-runtime.ts
+  h_6f5e45c41d0910 24,28-30,35,261-265,274-275,280-298,353,355,367-372,392-403,408,435-436,446,456-457,560-574,578,584-586,593-596,602-603,608-609,611-614,627,650
+packages/im/agent/src/plugin-runtime/capability-ingress.ts
+  h_6f5e45c41d0910 18,52-66,170-174,382,405,470,482
+packages/im/agent/src/plugin-runtime/full-agent-turn-engine.ts
+  h_6f5e45c41d0910 5-6,8,38,254-259,262,268-273,276-290,299,306-307,310,313-326,337-339,401-413,423-424,426-428,464-468,471,564-567,573,583,586-587,612-614,616-619,627,667,728-749
+packages/im/agent/src/plugin-runtime/host-mcp-projection.ts
+  h_6f5e45c41d0910 1,3,49-59,87-95
+packages/im/agent/src/plugin-runtime/host/assistant-runtime.ts
+  h_6f5e45c41d0910 47-49,139-140,161-165,171-172,198-200,223,294,301-302
+packages/im/agent/src/plugin-runtime/host/config.ts
+  h_6f5e45c41d0910 7,29-33,47,127,172,181,190
+packages/im/agent/src/plugin-runtime/host/persistence-coordinator.ts
+  h_6f5e45c41d0910 18,101
+packages/im/agent/src/plugin-runtime/host/publication-coordinator.ts
+  h_6f5e45c41d0910 63
+packages/im/agent/src/plugin-runtime/host/schedule-turn-profile.ts
+  h_6f5e45c41d0910 1-22
+packages/im/agent/src/plugin-runtime/host/tool-approval-im-channel.ts
+  h_6f5e45c41d0910 7-10,21,29-30,55-59,75-82,129-130,152,154-163,165,169,171,173,176-179,184,188-197,214-250,254-257,260-274,282-283,289-305,307-320,323,327,329,332,344,346-349,353-354,358,360-361,364,366-370,412,415,417,419,421,423,427-428
+packages/im/agent/src/plugin-runtime/host/tool-approval-im-messages.ts
+  h_6f5e45c41d0910 1-111
+packages/im/agent/src/plugin-runtime/index.ts
+  h_6f5e45c41d0910 45-46
+packages/im/agent/src/plugin-runtime/inference/account-runtime-helpers.ts
+  h_6f5e45c41d0910 10,474
+packages/im/agent/src/plugin-runtime/inference/ambient-judge-migration.ts
+  h_6f5e45c41d0910 1-473
+packages/im/agent/src/plugin-runtime/inference/credential-fingerprint-migration.ts
+  h_6f5e45c41d0910 3,20
+packages/im/agent/src/plugin-runtime/inference/credentials.ts
+  h_6f5e45c41d0910 35-36
+packages/im/agent/src/plugin-runtime/inference/dispatch-lease.ts
+  h_6f5e45c41d0910 1-93
+packages/im/agent/src/plugin-runtime/inference/host.ts
+  h_6f5e45c41d0910 3-5,7,10-13,40,78-82,102-148,396-400,403-406,460-471,487-488
+packages/im/agent/src/plugin-runtime/inference/index.ts
+  h_6f5e45c41d0910 4
+packages/im/agent/src/plugin-runtime/inference/management.ts
+  h_6f5e45c41d0910 24-29,33,39-47,91,94,134-170,182-187,262-265,288-307,345-350,416-419,449-455,459-460,547,550-594,616-620,623,635-639,1025-1028,1034,1036,1207-1220
+packages/im/agent/src/plugin-runtime/inference/oauth-refresh-policy.ts
+  h_6f5e45c41d0910 1,34
+packages/im/agent/src/plugin-runtime/inference/operation-resources.ts
+  h_6f5e45c41d0910 22,37-46,49-55,59-65,67,121-130,132-134,136-137,149-150,156-161
+packages/im/agent/src/plugin-runtime/inference/repository.ts
+  h_6f5e45c41d0910 24-25,166,241-295,320-321,398-406
+packages/im/agent/src/plugin-runtime/ingress/ambient-engagement.ts
+  h_6f5e45c41d0910 1-9,12-13,15-16,18-20,22,25,30-34,36,39-94,98,101-150,152-182,203-208,231-241,244-484,487-564,568-573,596-597,623-632,635-642,646-649,654,657-658,665,675-676,692-694,696,699,701,704,706-719,725-726,738-763,767-878,890,911-975,977-978,985-986,1036-1038,1058-1059,1094,1144-1145,1147-1152
+packages/im/agent/src/plugin-runtime/ingress/clear-command.ts
+  h_6f5e45c41d0910 1-223
+packages/im/agent/src/plugin-runtime/ingress/content.ts
+  h_6f5e45c41d0910 4-6,32-41,43-46,62-100,104-116,119-133,141,144-146,152,156,161-162,165
+packages/im/agent/src/plugin-runtime/ingress/group-rule-enforcer.ts
+  h_6f5e45c41d0910 31,67-69,71,76-107,182-186,224-227,254,256,261,264,268,272,436,504,530,644,647-650,742-745,747-748,754,764-765,793,822-831,845-852,857,860,862,864,866,872-885,888-912,950-951,953-963,967,976-977,989-993,996-1005,1007,1012-1014,1023,1025,1028,1031,1040-1041,1045-1049,1052
+packages/im/agent/src/plugin-runtime/ingress/group-rule-messages.ts
+  h_6f5e45c41d0910 1-81
+packages/im/agent/src/plugin-runtime/ingress/ingress-ambient-stage.ts
+  h_6f5e45c41d0910 2-6,10,13-15,17,19-24,26-27,41-42,62-115,127-131,134-141,143-148,150-158,160-187,189-190,236,266,285,291-314,327,331,334-344,349-401,404-410,413
+packages/im/agent/src/plugin-runtime/ingress/ingress-management-operation.ts
+  h_6f5e45c41d0910 1-73
+packages/im/agent/src/plugin-runtime/ingress/ingress-management-stage.ts
+  h_6f5e45c41d0910 1-2,4,6,13,26-27,30-43,56-65,67,79-81,84,94-96,99,107-108,112-113,118
+packages/im/agent/src/plugin-runtime/ingress/ingress-moderation-stage.ts
+  h_6f5e45c41d0910 13-14,34,45-46,50,52,58,65,68-77,104-105,107,152,167-168,170,187-222,345,367-369
+packages/im/agent/src/plugin-runtime/ingress/ingress-outbound.ts
+  h_6f5e45c41d0910 40,133,144,346-350,378-379,396-399,406,410
+packages/im/agent/src/plugin-runtime/ingress/ingress-turn-runner.ts
+  h_6f5e45c41d0910 26-27,202-205,270-273,337,350,375,419-423,430-431,462,467,484,502
+packages/im/agent/src/plugin-runtime/ingress/ingress-venue-helpers.ts
+  h_6f5e45c41d0910 203-208,286-289,413,416,426
+packages/im/agent/src/plugin-runtime/ingress/ports.ts
+  h_6f5e45c41d0910 2,16,50-61,88,90-91,93-94
+packages/im/agent/src/plugin-runtime/ingress/request-capabilities.ts
+  h_6f5e45c41d0910 5,96-100,102,499-500,504,535-551
+packages/im/agent/src/plugin-runtime/ingress/request-ports.ts
+  h_6f5e45c41d0910 5,382,385-386,430-451,460,463-464,486-488,602
+packages/im/agent/src/plugin-runtime/ingress/request.ts
+  h_6f5e45c41d0910 123-129,232-237,290-291
+packages/im/agent/src/plugin-runtime/ingress/unauthorized-reply.ts
+  h_6f5e45c41d0910 1-44
+packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts
+  h_6f5e45c41d0910 5,17,24,32-34,38,42-43,130-133,137-139,143-144,191-198,202-208,214-215,228,232-239,242-244,253,389,403-422,427-431,458-459,461,464-465,492-496,520-524,526,530,553-562,564,566-572,578,595-682,689,697,712,714,731,738-739,744,748-749,757,763-783,789,821-823,828,832-834,841,857-887,902,904-920,933-939,981-982,1024,1033
+packages/im/agent/src/plugin-runtime/ingress/user-reply-locale.ts
+  h_6f5e45c41d0910 1-26
+packages/im/agent/src/plugin-runtime/mcp-tool-access.ts
+  h_6f5e45c41d0910 1-52
+packages/im/agent/src/plugin-runtime/mcp-tool-permit.ts
+  h_6f5e45c41d0910 1-302
+packages/im/agent/src/plugin-runtime/native-bash-tool.ts
+  h_6f5e45c41d0910 37-38,269-275
+packages/im/agent/src/plugin-runtime/schedule-capability-plan.ts
+  h_6f5e45c41d0910 6,34-49,55-56,58-59
+packages/im/agent/src/plugin-runtime/turn-engine-helpers.ts
+  h_6f5e45c41d0910 103
+packages/im/agent/src/plugin-runtime/turn-intent-resolver.ts
+  h_6f5e45c41d0910 1,6-9,11
+packages/im/agent/src/prompt/assembly.ts
+  h_6f5e45c41d0910 197
+packages/im/agent/src/prompt/platform-guidance.ts
+  h_6f5e45c41d0910 12,22,53,118-119
+packages/im/agent/src/prompt/rules/reply-language.ts
+  h_6f5e45c41d0910 1-42
+packages/im/agent/src/reserved-tools.ts
+  h_6f5e45c41d0910 39
+packages/im/agent/src/resource-hub/types.ts
+  h_6f5e45c41d0910 72,166-174
+packages/im/agent/src/schedule-cron.ts
+  h_6f5e45c41d0910 17-25,34,55-73,78,82-85,87-89
+packages/im/agent/src/schedule-domain/execution-domain.ts
+  h_6f5e45c41d0910 3,7-9,45-55,58-59,80-81,118-126,158,174,206,230,232,241-252,255,257,303-305
+packages/im/agent/src/schedule-domain/model-failure.ts
+  h_6f5e45c41d0910 1-15
+packages/im/agent/src/schedule-manager.ts
+  h_6f5e45c41d0910 9,14,19-20,23-80,96-100,104,128,137-138,147-148,150-151,153-156,158-171,175-182,186,190-191,197,200,202,208-216,219,222-224,226-227,233-235,239-240,242,247-248,251,266-320,325,328-335,341,347-410
+packages/im/agent/src/security/approval-channel-conflicts.ts
+  h_6f5e45c41d0910 7-15,19-20,36-38,40-42
+packages/im/agent/src/security/approval-policy-fingerprint.ts
+  h_6f5e45c41d0910 12-13,20,55,61-68
+packages/im/agent/src/security/file-policy.ts
+  h_6f5e45c41d0910 257-259,277-278,430-432,509-522,540-542,564-565
+packages/im/agent/src/security/high-risk-confirmation-batch.ts
+  h_6f5e45c41d0910 1-188
+packages/im/agent/src/security/high-risk-explain.ts
+  h_6f5e45c41d0910 1-380
+packages/im/agent/src/security/index.ts
+  h_6f5e45c41d0910 17
+packages/im/agent/src/security/network-policy.ts
+  h_6f5e45c41d0910 33-37,40-48
+packages/im/agent/src/security/outbound-leak-guard.ts
+  h_6f5e45c41d0910 8-9
+packages/im/agent/src/security/owner-approval-messages.ts
+  h_6f5e45c41d0910 7-8
+packages/im/agent/src/security/owner-approval-runtime.ts
+  h_6f5e45c41d0910 5-6,20,23-27,29-39,96-99,148-149
+packages/im/agent/src/security/policy-facade.ts
+  h_6f5e45c41d0910 25,376-379
+packages/im/agent/src/security/provenance.ts
+  h_6f5e45c41d0910 17-20,22-23,25-26,28-29,31-83,85,87-92,97,102-131,133,142-152,160-183,185-209,213-277,281,284,287-334,338-359,361-366,368-376,378-379,381-384,389,392-394,396-404,408-428,433-447,452-466,470-472,476,480,483-508,512-516
+packages/im/agent/src/security/public-media-fetch.ts
+  h_6f5e45c41d0910 1-13
+packages/im/agent/src/security/sandbox-docker.ts
+  h_6f5e45c41d0910 292
+packages/im/agent/src/security/sandbox.ts
+  h_6f5e45c41d0910 224-228,478
+packages/im/agent/src/security/tool-approval-queue.ts
+  h_6f5e45c41d0910 15-16,61-69,82-85,119-120,182,355-356,360-374
+packages/im/agent/src/security/tool-hard-gate.ts
+  h_6f5e45c41d0910 27,44-45,269-273,360-362,537-541,563,718,745,944,947-949,951-952
+packages/im/agent/src/security/trust-level.ts
+  h_6f5e45c41d0910 78-82
+packages/im/agent/src/security/turn-network-client.ts
+  h_6f5e45c41d0910 1,7-11,13-29,78-91
+packages/im/agent/src/self-change/apply.ts
+  h_6f5e45c41d0910 24,687-688
+packages/im/agent/src/self-change/policy.ts
+  h_6f5e45c41d0910 228-230,261-262,291-300,309-334,339,341-343,352,374
+packages/im/agent/src/self-change/trial.ts
+  h_6f5e45c41d0910 9-10,139-170,174-175,189,194,249-251,253-254,475-599,601-602
+packages/im/agent/src/service.ts
+  h_6f5e45c41d0910 18,52,100-101
+packages/im/agent/src/session-events.ts
+  h_6f5e45c41d0910 16,243-244
+packages/im/agent/src/session-ops.ts
+  h_6f5e45c41d0910 17,187-192,231-233,237,240-242,244,258,261,264,275-289
+packages/im/agent/src/session/context-provenance.ts
+  h_6f5e45c41d0910 2,6,69-151
+packages/im/agent/src/session/session-tree-commands.ts
+  h_6f5e45c41d0910 16-20,28
+packages/im/agent/src/task-executor.ts
+  h_6f5e45c41d0910 8,29-30,60-71,180-182,227,243,263-307
+packages/im/agent/src/tool/approval-presentation.ts
+  h_6f5e45c41d0910 1-3,9-138
+packages/im/agent/src/tool/context-tools.ts
+  h_6f5e45c41d0910 29,33,80-84
+packages/im/agent/src/tool/index.ts
+  h_6f5e45c41d0910 16-17
+packages/im/agent/src/tool/mcp-permit-denial.ts
+  h_6f5e45c41d0910 1-18
+packages/im/agent/src/tool/prepare-turn-tools.ts
+  h_6f5e45c41d0910 13,78-80,109-118
+packages/im/agent/src/tool/sources.ts
+  h_6f5e45c41d0910 14-15,29-30,111-115,125-140
+packages/im/agent/src/tool/tool-approval-gate.ts
+  h_6f5e45c41d0910 10-11,29-53,105
+packages/im/agent/src/tool/tool-execution-authority.ts
+  h_6f5e45c41d0910 50
+packages/im/agent/src/tool/tool-system.ts
+  h_6f5e45c41d0910 83-86,89,94-98,100-103
+packages/im/agent/src/tool/turn-tool-runtime.ts
+  h_6f5e45c41d0910 3,22-25,27,34-37,39-41,43,45-52,64-70,78-80,96-97,124-125,137-139,153-154,173-180,246,248,250-260,270,275-330,339-346,377,410-412,415-416,434,437-443,471,501-506,517-524,531-545,575-591,622-630,636-639,641,643-648,650-654,656,659-660
+packages/im/agent/src/trace/index.ts
+  h_6f5e45c41d0910 3,5,18,51-54,60-61,64-65
+packages/im/agent/src/trace/trace-redaction.ts
+  h_6f5e45c41d0910 1,12-13,16
+packages/im/agent/src/trace/turn-origin-label.ts
+  h_6f5e45c41d0910 1-175
+packages/im/agent/src/trace/turn-trace-archive.ts
+  h_6f5e45c41d0910 18-19,37-63,70-118,331,337-391
+packages/im/agent/src/trace/turn-trace-format.ts
+  h_6f5e45c41d0910 3,33-37,113-116,121,123,134-152,161
+packages/im/agent/src/trace/turn-trace.ts
+  h_6f5e45c41d0910 18,29-35,66-82,93-97,99-100,137-140,222-223,240-247,278-279,300-305,328,347,354,360-361,500-503,530-541,575,578-582,585-587,598-601,633-636,696,708,754-778,802-816,818-821,846-850
+packages/im/agent/src/trace/turn-usage-log.ts
+  h_6f5e45c41d0910 69
+packages/im/agent/src/turn/agent-turn-context.ts
+  h_6f5e45c41d0910 11-16
+packages/im/agent/src/turn/cancel-intent.ts
+  h_6f5e45c41d0910 1-2,4-16
+packages/im/agent/src/turn/execute-agent-turn.ts
+  h_6f5e45c41d0910 161
+packages/im/agent/src/turn/inbound-media.ts
+  h_6f5e45c41d0910 13,17-19,21,26,41-59,68-69,86-107,121-164,194-195,197,217,223-228,237-238,240-241,249,251-257,259-265,303-311,313,315-326,339,345-348,367-384
+packages/im/agent/src/turn/merged-principal.ts
+  h_6f5e45c41d0910 16,31-32,35,71-104
+packages/im/agent/src/turn/trigger-cancelled-error.ts
+  h_6f5e45c41d0910 11-15,17-18,21-26,28
+packages/im/agent/src/turn/turn-ingress.ts
+  h_6f5e45c41d0910 11,160-170,254-260,270-274,431-435
+packages/im/agent/src/user-profile.ts
+  h_6f5e45c41d0910 247-248
+packages/im/agent/src/user-relation.ts
+  h_6f5e45c41d0910 20,140,142
+packages/im/agent/src/zhin-agent/index.ts
+  h_6f5e45c41d0910 32,218-222,511-514,517,561
+packages/im/agent/tests/agent-evals-vitest-discovery.test.ts
+  h_6f5e45c41d0910 1-131
+packages/im/agent/tests/ai/zhin-agent.test.ts
+  h_6f5e45c41d0910 315-326
+packages/im/agent/tests/assistant/job-engine-failure-notice.test.ts
+  h_6f5e45c41d0910 1-100
+packages/im/agent/tests/assistant/job-engine-model-retry.test.ts
+  h_6f5e45c41d0910 1-241
+packages/im/agent/tests/assistant/job-engine.test.ts
+  h_6f5e45c41d0910 78-79,98,133,175,197,214,244,260,275
+packages/im/agent/tests/assistant/profile-loader.test.ts
+  h_6f5e45c41d0910 1-8,18,143-184,261-290,298-347
+packages/im/agent/tests/assistant/schedule-every-bounds.test.ts
+  h_6f5e45c41d0910 1-100
+packages/im/agent/tests/assistant/schedule-job-service.test.ts
+  h_6f5e45c41d0910 34-49
+packages/im/agent/tests/assistant/schedule-update.test.ts
+  h_6f5e45c41d0910 1-568
+packages/im/agent/tests/collaboration/actor-turn.test.ts
+  h_6f5e45c41d0910 35-42,97-99,122,127-128,149,218-226,443-710
+packages/im/agent/tests/collaboration/background-delivery.test.ts
+  h_6f5e45c41d0910 14,54,75
+packages/im/agent/tests/collaboration/tools.test.ts
+  h_6f5e45c41d0910 25-27,61-77,81,165-166,171-208,312,325,379-380,386-497,513-514,559-645,653
+packages/im/agent/tests/collaboration/turn-collaboration.test.ts
+  h_6f5e45c41d0910 7-9,133-301
+packages/im/agent/tests/config/deprecated-agent-keys.test.ts
+  h_6f5e45c41d0910 21-27
+packages/im/agent/tests/config/validate-ai-config.test.ts
+  h_6f5e45c41d0910 24-40
+packages/im/agent/tests/core/exhausted-turn-reply.test.ts
+  h_6f5e45c41d0910 126-135
+packages/im/agent/tests/core/progress-budget.test.ts
+  h_6f5e45c41d0910 1,639-654,672-696
+packages/im/agent/tests/core/reply-fallback.test.ts
+  h_6f5e45c41d0910 16,26,44,51-84
+packages/im/agent/tests/core/structured-reply.test.ts
+  h_6f5e45c41d0910 147
+packages/im/agent/tests/core/unexecuted-tool-notice.test.ts
+  h_6f5e45c41d0910 62-67
+packages/im/agent/tests/core/voice-media-stream-history.test.ts
+  h_6f5e45c41d0910 43-44,52-56,177-204
+packages/im/agent/tests/decision/runtime-binding.test.ts
+  h_6f5e45c41d0910 50-53
+packages/im/agent/tests/file-policy.test.ts
+  h_6f5e45c41d0910 1,4,449-459
+packages/im/agent/tests/helpers/management-command.ts
+  h_6f5e45c41d0910 1-2,5-6,8-20,22-38
+packages/im/agent/tests/init/management-localization.test.ts
+  h_6f5e45c41d0910 2,9,13-17,19,23-25,27,29
+packages/im/agent/tests/init/runtime-management-commands.test.ts
+  h_6f5e45c41d0910 2-61,63-74,76-105,107-209,212-366,369-417
+packages/im/agent/tests/mcp-registry.test.ts
+  h_6f5e45c41d0910 7-8,201-202,207-230
+packages/im/agent/tests/media-normalize-local.test.ts
+  h_6f5e45c41d0910 16-17,28-41,70-71,79-90,92
+packages/im/agent/tests/media/inbound-media-path-read.test.ts
+  h_6f5e45c41d0910 1-83
+packages/im/agent/tests/media/inline-binary.test.ts
+  h_6f5e45c41d0910 46-50,57,64-65,67
+packages/im/agent/tests/media/local-image-inspection.test.ts
+  h_6f5e45c41d0910 8,81-145
+packages/im/agent/tests/media/media-fetch-dns.test.ts
+  h_6f5e45c41d0910 1-4,6-7,9,13-14,34-43,45,47-52,57-138,142-145
+packages/im/agent/tests/media/media-publisher-authority.test.ts
+  h_6f5e45c41d0910 8,24-26,34,36-37,48,74,84,89-90,100,102-106
+packages/im/agent/tests/media/media-publisher.test.ts
+  h_6f5e45c41d0910 108
+packages/im/agent/tests/media/perception.test.ts
+  h_6f5e45c41d0910 15,222,224,238,244,293-337
+packages/im/agent/tests/media/r2-image-assets.test.ts
+  h_6f5e45c41d0910 17-29
+packages/im/agent/tests/media/scoped-perception.test.ts
+  h_6f5e45c41d0910 56-70
+packages/im/agent/tests/memory-layers.test.ts
+  h_6f5e45c41d0910 12,27-41
+packages/im/agent/tests/memory/semantic-recall.test.ts
+  h_6f5e45c41d0910 5,69,74-75,77,83,85-87,90-92
+packages/im/agent/tests/memory/told-ledger.test.ts
+  h_6f5e45c41d0910 2,4,96-139
+packages/im/agent/tests/mini-agent-features.test.ts
+  h_6f5e45c41d0910 15-32,42,48,50-57,95-107
+packages/im/agent/tests/model-runtime/lazy-auxiliary-models.test.ts
+  h_6f5e45c41d0910 60
+packages/im/agent/tests/model-runtime/purpose-fallback.test.ts
+  h_6f5e45c41d0910 10,19,158,169-209
+packages/im/agent/tests/nightly-vitest-discovery.test.ts
+  h_6f5e45c41d0910 1-89
+packages/im/agent/tests/plugin-runtime/agent-runtime.test.ts
+  h_6f5e45c41d0910 18-19,21-23,25,83,636-637,640,655-688,1603-1751
+packages/im/agent/tests/plugin-runtime/ai-completion.test.ts
+  h_6f5e45c41d0910 186-187
+packages/im/agent/tests/plugin-runtime/ambient-judge-effects.test.ts
+  h_6f5e45c41d0910 1-68
+packages/im/agent/tests/plugin-runtime/ambient-judge-migration.test.ts
+  h_6f5e45c41d0910 1-416
+packages/im/agent/tests/plugin-runtime/ambient-judge-visibility.test.ts
+  h_6f5e45c41d0910 1-431
+packages/im/agent/tests/plugin-runtime/clear-command-ingress-gates.test.ts
+  h_6f5e45c41d0910 1-91
+packages/im/agent/tests/plugin-runtime/clear-command.test.ts
+  h_6f5e45c41d0910 1-209
+packages/im/agent/tests/plugin-runtime/command-like-prefix.test.ts
+  h_6f5e45c41d0910 1-75
+packages/im/agent/tests/plugin-runtime/full-agent-turn-engine.test.ts
+  h_6f5e45c41d0910 604,611,614-623
+packages/im/agent/tests/plugin-runtime/host-mcp-projection.test.ts
+  h_6f5e45c41d0910 20-51
+packages/im/agent/tests/plugin-runtime/host/assistant-runtime-agent.test.ts
+  h_6f5e45c41d0910 1-124
+packages/im/agent/tests/plugin-runtime/ingress-inbound-media-roots.test.ts
+  h_6f5e45c41d0910 1-58
+packages/im/agent/tests/plugin-runtime/ingress-speech-url-refusal.test.ts
+  h_6f5e45c41d0910 1-107
+packages/im/agent/tests/plugin-runtime/ingress-unauthorized-silence.test.ts
+  h_6f5e45c41d0910 1-117
+packages/im/agent/tests/plugin-runtime/mcp-tool-permit-runtime.test.ts
+  h_6f5e45c41d0910 1-360
+packages/im/agent/tests/plugin-runtime/mcp-tool-permit.test.ts
+  h_6f5e45c41d0910 1-245
+packages/im/agent/tests/plugin-runtime/native-bash-tool.test.ts
+  h_6f5e45c41d0910 70-86
+packages/im/agent/tests/plugin-runtime/native-semantic-memory-tools.test.ts
+  h_6f5e45c41d0910 4,72-73
+packages/im/agent/tests/plugin-runtime/own-private-message-background-provenance.test.ts
+  h_6f5e45c41d0910 1-292
+packages/im/agent/tests/plugin-runtime/own-reply-background-provenance.test.ts
+  h_6f5e45c41d0910 1-233
+packages/im/agent/tests/plugin-runtime/perception-turn-accounting.test.ts
+  h_6f5e45c41d0910 1-193
+packages/im/agent/tests/plugin-runtime/progressive-no-reply-marker.test.ts
+  h_6f5e45c41d0910 1-158
+packages/im/agent/tests/plugin-runtime/progressive-turn-projection.test.ts
+  h_6f5e45c41d0910 44,265
+packages/im/agent/tests/plugin-runtime/schedule-capability-plan.test.ts
+  h_6f5e45c41d0910 5,76-116
+packages/im/agent/tests/plugin-runtime/schedule-edit-confirmation-count.test.ts
+  h_6f5e45c41d0910 1-299
+packages/im/agent/tests/plugin-runtime/schedule-turn-profile.test.ts
+  h_6f5e45c41d0910 1-43
+packages/im/agent/tests/plugin-runtime/scheduled-delivery-background-provenance.test.ts
+  h_6f5e45c41d0910 1-353
+packages/im/agent/tests/plugin-runtime/user-reply-locale.test.ts
+  h_6f5e45c41d0910 1-33
+packages/im/agent/tests/prompt/platform-guidance.test.ts
+  h_6f5e45c41d0910 81-86
+packages/im/agent/tests/prompt/reply-language-setting.test.ts
+  h_6f5e45c41d0910 1-102
+packages/im/agent/tests/schedule-cron.test.ts
+  h_6f5e45c41d0910 6,23-36,40-56
+packages/im/agent/tests/schedule-delay-bounds.test.ts
+  h_6f5e45c41d0910 1-115
+packages/im/agent/tests/schedule-domain/execution-domain-degraded.test.ts
+  h_6f5e45c41d0910 47
+packages/im/agent/tests/schedule-domain/execution-domain-model-failure.test.ts
+  h_6f5e45c41d0910 1-71
+packages/im/agent/tests/schedule-manager.test.ts
+  h_6f5e45c41d0910 7,101-106,140-445
+packages/im/agent/tests/security/approval-markdown-literal.test.ts
+  h_6f5e45c41d0910 1-236
+packages/im/agent/tests/security/high-risk-confirmation-batch.test.ts
+  h_6f5e45c41d0910 1-515
+packages/im/agent/tests/security/high-risk-explain.test.ts
+  h_6f5e45c41d0910 1-455
+packages/im/agent/tests/security/high-risk-read-tools.test.ts
+  h_6f5e45c41d0910 1-174
+packages/im/agent/tests/security/provenance-tiers.test.ts
+  h_6f5e45c41d0910 1-345
+packages/im/agent/tests/security/provenance.test.ts
+  h_6f5e45c41d0910 56,60,64-78,101
+packages/im/agent/tests/security/public-media-fetch.test.ts
+  h_6f5e45c41d0910 1-208
+packages/im/agent/tests/security/runtime-owner-approve.test.ts
+  h_6f5e45c41d0910 1,6,35,41,63-90,139,144-154
+packages/im/agent/tests/security/sandbox-docker-stop.test.ts
+  h_6f5e45c41d0910 150-162
+packages/im/agent/tests/security/sandbox-media-store.test.ts
+  h_6f5e45c41d0910 1-52
+packages/im/agent/tests/security/sandbox-soft-fallback.test.ts
+  h_6f5e45c41d0910 43
+packages/im/agent/tests/security/schedule-provenance.test.ts
+  h_6f5e45c41d0910 1-11,13-307,309-391,394-400,402-404,406-423,425-428,430-440
+packages/im/agent/tests/security/tool-hard-gate.test.ts
+  h_6f5e45c41d0910 200-202,975-1006
+packages/im/agent/tests/security/turn-network-binary.test.ts
+  h_6f5e45c41d0910 3,12-20
+packages/im/agent/tests/security/turn-network-client.test.ts
+  h_6f5e45c41d0910 5-6,11,72-120
+packages/im/agent/tests/self-change/policy.test.ts
+  h_6f5e45c41d0910 14,159-180,236-239,244-247,249,276-293
+packages/im/agent/tests/self-change/trial.test.ts
+  h_6f5e45c41d0910 61,67-69,73,78-140
+packages/im/agent/tests/session-events.test.ts
+  h_6f5e45c41d0910 164
+packages/im/agent/tests/session-ops.test.ts
+  h_6f5e45c41d0910 2-4,17,64-69,82-99
+packages/im/agent/tests/stability-lifecycle.test.ts
+  h_6f5e45c41d0910 34-51
+packages/im/agent/tests/tool-selection.test.ts
+  h_6f5e45c41d0910 1,76-77,124-132
+packages/im/agent/tests/tool/tool-approval-gate.test.ts
+  h_6f5e45c41d0910 10,90-178
+packages/im/agent/tests/tool/turn-tool-runtime-admin-approval.test.ts
+  h_6f5e45c41d0910 126,128-133
+packages/im/agent/tests/tool/turn-tool-runtime.test.ts
+  h_6f5e45c41d0910 115,130,155,576
+packages/im/agent/tests/trace/media-perception-trace.test.ts
+  h_6f5e45c41d0910 1-110
+packages/im/agent/tests/trace/turn-origin-label.test.ts
+  h_6f5e45c41d0910 1-183
+packages/im/agent/tests/trace/turn-trace.test.ts
+  h_6f5e45c41d0910 76-97,145-152,251-256
+packages/im/agent/tests/trace/turn-usage-log.test.ts
+  h_6f5e45c41d0910 85-100
+packages/im/agent/tests/turn/inbound-media.test.ts
+  h_6f5e45c41d0910 4,12,16-33,36-37,47,55,70,74,76,83,86-91,93-274,279,297,316-373,378,390,436,444,446-523,531,533,535,542,548,557,565,572,580,593
+packages/im/agent/tests/turn/merged-principal.test.ts
+  h_6f5e45c41d0910 9,67-94
+packages/im/agent/tests/user-relation.test.ts
+  h_6f5e45c41d0910 11,24-25,31-44
+packages/im/agent/tests/zhin-agent/tool-calls-user-format.test.ts
+  h_6f5e45c41d0910 11
+packages/im/ai/CHANGELOG.md
+  h_6f5e45c41d0910 3-138
+packages/im/ai/package.json
+  h_6f5e45c41d0910 3
+packages/im/ai/provider-plan.schema.json
+  h_6f5e45c41d0910 320,687-689,811-868
+packages/im/ai/src/index.ts
+  h_6f5e45c41d0910 135
+packages/im/ai/src/llm/index.ts
+  h_6f5e45c41d0910 129
+packages/im/ai/src/llm/llm-api-runtime.ts
+  h_6f5e45c41d0910 52-57
+packages/im/ai/src/llm/model-fallback.ts
+  h_6f5e45c41d0910 26-34,69-74,87-88,104-112,189,212,232,284-293,295-296,298,300,316,352-370,455-457,478-481,548-554,556-557,604-605,613-617,619-622,627-630,633,636-639,646-649,658-682
+packages/im/ai/src/llm/provider-resilience.ts
+  h_6f5e45c41d0910 11,42-47,169,494-496,742-753,757,811
+packages/im/ai/src/llm/tiered-tool-buckets.ts
+  h_6f5e45c41d0910 20-22
+packages/im/ai/src/llm/types/tool.ts
+  h_6f5e45c41d0910 15
+packages/im/ai/src/memory/agent-db-models.ts
+  h_6f5e45c41d0910 5,176-179,186
+packages/im/ai/src/output.ts
+  h_6f5e45c41d0910 14
+packages/im/ai/src/provider/ambient-judge.ts
+  h_6f5e45c41d0910 1-193
+packages/im/ai/src/provider/environment-source.ts
+  h_6f5e45c41d0910 1-2,6,10-14,16-18
+packages/im/ai/src/provider/graph.ts
+  h_6f5e45c41d0910 6,8-9,12-14,108,169-198,201,203,216,254-265
+packages/im/ai/src/provider/index.ts
+  h_6f5e45c41d0910 8
+packages/im/ai/src/provider/plan.ts
+  h_6f5e45c41d0910 3-6,9,44-63,73-74,255,324-418,429-430,474,486,508-510
+packages/im/ai/src/provider/selection.ts
+  h_6f5e45c41d0910 5,24-26,29-34
+packages/im/ai/src/provider/types.ts
+  h_6f5e45c41d0910 10-11,86-104,109-118
+packages/im/ai/src/providers/discovery.ts
+  h_6f5e45c41d0910 2
+packages/im/ai/src/providers/oauth.ts
+  h_6f5e45c41d0910 5
+packages/im/ai/src/types.ts
+  h_6f5e45c41d0910 123,286-289,291-294
+packages/im/ai/tests/llm/agent-loop-tiered.test.ts
+  h_6f5e45c41d0910 13,139-144
+packages/im/ai/tests/llm/decision-driver-errors.test.ts
+  h_6f5e45c41d0910 1-25
+packages/im/ai/tests/llm/model-fallback.test.ts
+  h_6f5e45c41d0910 100,108-115,552-756
+packages/im/ai/tests/memory/user-message-presentation.test.ts
+  h_6f5e45c41d0910 36-44
+packages/im/ai/tests/provider/ambient-judge.test.ts
+  h_6f5e45c41d0910 1-237
+packages/im/ai/tests/provider/environment-source.test.ts
+  h_6f5e45c41d0910 7-8
+packages/im/ai/tests/provider/plan.test.ts
+  h_6f5e45c41d0910 104,106-107,109-112
+packages/im/ai/tests/provider/purpose-fallbacks.test.ts
+  h_6f5e45c41d0910 53-55
+packages/im/command/CHANGELOG.md
+  h_6f5e45c41d0910 3-109
+packages/im/command/package.json
+  h_6f5e45c41d0910 3
+packages/im/command/src/command-index.ts
+  h_6f5e45c41d0910 7,9-12,20,23,31,115,117,119-123,192-193,244-255,258,260,272,427,515-543,562-566,578-592,598,626-657,659-661,682-685,702-704,709-713,723,733-736,744-817,853-864,1099-1115,1137-1144,1147,1533-1537,1539-1540,1633
+packages/im/command/src/command-suggestion.ts
+  h_6f5e45c41d0910 183-227
+packages/im/command/src/index.ts
+  h_6f5e45c41d0910 15
+packages/im/command/src/messages.ts
+  h_6f5e45c41d0910 35-36
+packages/im/command/src/permit.ts
+  h_6f5e45c41d0910 31-32
+packages/im/command/tests/command-suggestion.test.ts
+  h_6f5e45c41d0910 156-195
+packages/im/command/tests/command.test.ts
+  h_6f5e45c41d0910 19,261-276,1760-1781,2039-2053,2234-2304
+packages/im/command/tests/execution.test.ts
+  h_6f5e45c41d0910 163-184
+packages/im/command/tests/localization.test.ts
+  h_6f5e45c41d0910 2,59-77
+packages/im/component/CHANGELOG.md
+  h_6f5e45c41d0910 3-23
+packages/im/component/package.json
+  h_6f5e45c41d0910 3
+packages/im/core/CHANGELOG.md
+  h_6f5e45c41d0910 3-379
+packages/im/core/CONTEXT.md
+  h_6f5e45c41d0910 64
+packages/im/core/README.md
+  h_6f5e45c41d0910 88
+packages/im/core/package.json
+  h_6f5e45c41d0910 3
+packages/im/core/src/ai-completion-contract.ts
+  h_6f5e45c41d0910 9,159
+packages/im/core/src/built/ai-trigger.ts
+  h_6f5e45c41d0910 59
+packages/im/core/src/built/common-adapter-tools.ts
+  h_6f5e45c41d0910 52
+packages/im/core/src/built/confirm-words.ts
+  h_6f5e45c41d0910 1-83
+packages/im/core/src/built/generic-segment-mapper.ts
+  h_6f5e45c41d0910 45-47,52
+packages/im/core/src/built/interaction-cancel.ts
+  h_6f5e45c41d0910 1-41
+packages/im/core/src/built/interaction-messages.ts
+  h_6f5e45c41d0910 24-37,39
+packages/im/core/src/built/outbound-media-fetch.ts
+  h_6f5e45c41d0910 1-273
+packages/im/core/src/built/outbound-media-trust.ts
+  h_6f5e45c41d0910 13-16,27,174-196,199
+packages/im/core/src/built/segment-contract/assert.ts
+  h_6f5e45c41d0910 4,14,16-17
+packages/im/core/src/built/segment-contract/catalog.ts
+  h_6f5e45c41d0910 1-99
+packages/im/core/src/built/segment-contract/delivery.ts
+  h_6f5e45c41d0910 3,5-9
+packages/im/core/src/built/segment-contract/index.ts
+  h_6f5e45c41d0910 51-58
+packages/im/core/src/built/user-interaction.ts
+  h_6f5e45c41d0910 3,23-29,89,129,133,143,179-184,188,212,229-231,240,256-260,263-264,266-281,290-293,321-322
+packages/im/core/src/index.ts
+  h_6f5e45c41d0910 17-29,63,77-79
+packages/im/core/src/plugin-runtime/im/command-feedback.ts
+  h_6f5e45c41d0910 1,6,10,58,66,70-74,85-88,93-94,98-100,129-138,204-206
+packages/im/core/src/plugin-runtime/im/contracts.ts
+  h_6f5e45c41d0910 5,83-92,221-226,418,420-426,435-449,549,553-555,559,570-586,597,599,602,618-625
+packages/im/core/src/plugin-runtime/im/conversation-runtime.ts
+  h_6f5e45c41d0910 1,19-20,36,38-48,52,56-73,79,81,83,125,127,135,139,144-171,186-189,191-193,198-208,218,222-229,238-239,242-243,279,454,472,484-487,489,543,559-562,582-647
+packages/im/core/src/plugin-runtime/im/host/conversation-migration.ts
+  h_6f5e45c41d0910 3-4,6-36,42,50-56,61-65
+packages/im/core/src/plugin-runtime/im/im-runtime.ts
+  h_6f5e45c41d0910 69-70,192-197,209,317-334,377-378,462-484
+packages/im/core/src/plugin-runtime/im/inbound-origin.ts
+  h_6f5e45c41d0910 136-147
+packages/im/core/src/plugin-runtime/im/inbound-outcome-ledger.ts
+  h_6f5e45c41d0910 42-46,105,127,150,258-262
+packages/im/core/src/plugin-runtime/im/inbound-runtime.ts
+  h_6f5e45c41d0910 6,34-35,52,59-60,77-82,107,148-158,249-251,256,371,426-429,443-451,473,493,513,521,544,593,663-668,670-688,857-863
+packages/im/core/src/plugin-runtime/im/inbound-spine.ts
+  h_6f5e45c41d0910 14,16-17,24,48-51,96-127,129-134,289-293,348,406-414,416-417,420-422,429-438,440,455,609-615,682-688,847-853,865-867,874-875
+packages/im/core/src/plugin-runtime/im/index.ts
+  h_6f5e45c41d0910 19
+packages/im/core/src/plugin-runtime/im/interaction-end.ts
+  h_6f5e45c41d0910 1-76
+packages/im/core/src/plugin-runtime/im/interaction-refusal.ts
+  h_6f5e45c41d0910 1-45
+packages/im/core/src/plugin-runtime/im/interaction-runtime.ts
+  h_6f5e45c41d0910 1,23-25,65-70,84-85,93-94,111-112,124-158,176-189,192,211-213,224-237,277-283,318-320,323-329,352-354,356,359-370,378-410,447-467,510-512,514-520,522-581,583-599,602-603,656,677,682,703,718,749-793,799-810
+packages/im/core/src/plugin-runtime/im/interactive-router.ts
+  h_6f5e45c41d0910 12-13,154-157,244-245,301-302,304,331-357
+packages/im/core/src/plugin-runtime/im/message-dispatcher.ts
+  h_6f5e45c41d0910 9-10,14,100-123,158-161,174-175
+packages/im/core/src/plugin-runtime/im/message-outcome.ts
+  h_6f5e45c41d0910 7,9,18-19,106,159,175,184-185,207-265,275-291
+packages/im/core/src/plugin-runtime/im/outbound-command-environment.ts
+  h_6f5e45c41d0910 1-91
+packages/im/core/src/plugin-runtime/im/outbound-delivery-runtime.ts
+  h_6f5e45c41d0910 2,4,16,97,103,168,174
+packages/im/core/src/plugin-runtime/im/outbound-render-locale.ts
+  h_6f5e45c41d0910 1-23
+packages/im/core/src/plugin-runtime/im/outbound-renderer.ts
+  h_6f5e45c41d0910 1,23-28,33-34,133,137-138,143,147-150,155,195-196,231-233,303,325,328-399,404-406,408-416,418-432
+packages/im/core/src/plugin-runtime/im/outbound-segments.ts
+  h_6f5e45c41d0910 6-7,72,90,92,96-141,154,156,159-161,183,185,191-197,210-231,241-245,247-249,251-252,256,259,293,295,313-315,319-371,445,451-461
+packages/im/core/src/types.ts
+  h_6f5e45c41d0910 275-276
+packages/im/core/src/utils.ts
+  h_6f5e45c41d0910 9,12,29
+packages/im/core/src/venue/floor-controller.ts
+  h_6f5e45c41d0910 1-2,25
+packages/im/core/src/venue/send-limiter.ts
+  h_6f5e45c41d0910 1-2,39
+packages/im/core/tests/built/chat-role-reader.test.ts
+  h_6f5e45c41d0910 1,4-5,128-129,134-143,145,149-176
+packages/im/core/tests/confirm-words.test.ts
+  h_6f5e45c41d0910 1-180
+packages/im/core/tests/plugin-runtime/behavior-customization.test.ts
+  h_6f5e45c41d0910 77-79,81,84
+packages/im/core/tests/plugin-runtime/button-permit.test.ts
+  h_6f5e45c41d0910 2-3,6,21,23-26,30,44-45,52-86
+packages/im/core/tests/plugin-runtime/conversation-context-hygiene.test.ts
+  h_6f5e45c41d0910 1,116-158,179-218,262-396
+packages/im/core/tests/plugin-runtime/endpoint-handoff.test.ts
+  h_6f5e45c41d0910 1-8,10-13,16-84,86-102
+packages/im/core/tests/plugin-runtime/feature-gate.test.ts
+  h_6f5e45c41d0910 190-206
+packages/im/core/tests/plugin-runtime/im-runtime.test.ts
+  h_6f5e45c41d0910 1,69,177-190,228-254,888-889,1574-1603,3464,3474,3487,3493,5070-5102,5555-5556,5559,5561-5574,5610-5640,5724-6023
+packages/im/core/tests/plugin-runtime/inbound-spine.test.ts
+  h_6f5e45c41d0910 5-8,132-174
+packages/im/core/tests/plugin-runtime/ingress-route-facade.test.ts
+  h_6f5e45c41d0910 1-101
+packages/im/core/tests/plugin-runtime/interaction-bystander.test.ts
+  h_6f5e45c41d0910 1-145
+packages/im/core/tests/plugin-runtime/interaction-escape.test.ts
+  h_6f5e45c41d0910 1-239
+packages/im/core/tests/plugin-runtime/interaction-pending.test.ts
+  h_6f5e45c41d0910 109-128
+packages/im/core/tests/plugin-runtime/interaction-runtime.test.ts
+  h_6f5e45c41d0910 134-323,423,426,428-429,519-548
+packages/im/core/tests/plugin-runtime/interactive-router.test.ts
+  h_6f5e45c41d0910 90-136
+packages/im/core/tests/plugin-runtime/jsx-outbound-delivery.test.ts
+  h_6f5e45c41d0910 559,634,663-664,748
+packages/im/core/tests/plugin-runtime/message-outcomes.test.ts
+  h_6f5e45c41d0910 47-48,109-153,284,296-298
+packages/im/core/tests/plugin-runtime/middleware-command-dispatch.test.ts
+  h_6f5e45c41d0910 1-256
+packages/im/core/tests/plugin-runtime/outbound-media-fetch.test.ts
+  h_6f5e45c41d0910 1-319
+packages/im/core/tests/plugin-runtime/outbound-media-trust.test.ts
+  h_6f5e45c41d0910 133-135
+packages/im/core/tests/plugin-runtime/outbound-renderer.test.ts
+  h_6f5e45c41d0910 81,102,118,186,217-218,224,228,250,260,270,280,290,299-311,313,318
+packages/im/core/tests/plugin-runtime/outbound-sandbox-parity.test.ts
+  h_6f5e45c41d0910 1-67
+packages/im/core/tests/plugin-runtime/outbound-scene-segments.test.ts
+  h_6f5e45c41d0910 1-166
+packages/im/core/tests/plugin-runtime/outbound-segments.test.ts
+  h_6f5e45c41d0910 3,7-8,212,222,225-229,557-595
+packages/im/core/tests/plugin-runtime/outbound-template-command-environment.test.ts
+  h_6f5e45c41d0910 1-239
+packages/im/core/tests/segment-contract.test.ts
+  h_6f5e45c41d0910 226-241
+packages/im/core/tests/user-interaction.test.ts
+  h_6f5e45c41d0910 128-168,170
+packages/im/feature-kit/CHANGELOG.md
+  h_6f5e45c41d0910 3-34
+packages/im/feature-kit/package.json
+  h_6f5e45c41d0910 3
+packages/im/feature-kit/src/operation-input.ts
+  h_6f5e45c41d0910 25-43,62-87
+packages/im/handler/CHANGELOG.md
+  h_6f5e45c41d0910 3-34
+packages/im/handler/package.json
+  h_6f5e45c41d0910 3
+packages/im/harness/CHANGELOG.md
+  h_6f5e45c41d0910 3-25
+packages/im/harness/package.json
+  h_6f5e45c41d0910 3
+packages/im/harness/src/contracts.ts
+  h_6f5e45c41d0910 238-247,408-412
+packages/im/harness/src/harness.ts
+  h_6f5e45c41d0910 127-128,467-478,626,628-629
+packages/im/harness/tests/harness.test.ts
+  h_6f5e45c41d0910 34,95-137
+packages/im/im-contract/CHANGELOG.md
+  h_6f5e45c41d0910 3-46
+packages/im/im-contract/package.json
+  h_6f5e45c41d0910 3
+packages/im/im-contract/src/conversation-store.ts
+  h_6f5e45c41d0910 16-20,43,58,63,83,98-101,152-155,223-252,254-257,261-283,320,324,331-348,394-395,464-466,479,481,485,488,491-525,585,587,616-672
+packages/im/im-contract/src/conversation.ts
+  h_6f5e45c41d0910 14-20,46-52,83-99
+packages/im/jsx/CHANGELOG.md
+  h_6f5e45c41d0910 3-26
+packages/im/jsx/package.json
+  h_6f5e45c41d0910 3
+packages/im/jsx/src/render.ts
+  h_6f5e45c41d0910 42-45
+packages/im/kernel/CHANGELOG.md
+  h_6f5e45c41d0910 3-90
+packages/im/kernel/README.md
+  h_6f5e45c41d0910 47,55,66
+packages/im/kernel/package.json
+  h_6f5e45c41d0910 3,24
+packages/im/kernel/src/index.ts
+  h_6f5e45c41d0910 48,55,61,68-92
+packages/im/kernel/src/network/pinned-transport.ts
+  h_6f5e45c41d0910 1-234
+packages/im/kernel/src/network/public-media-fetch.ts
+  h_6f5e45c41d0910 2-4,6-20,22-74,76-92,94-103,105-169
+packages/im/kernel/src/network/ssrf.ts
+  h_6f5e45c41d0910 1-162
+packages/im/kernel/src/redaction.ts
+  h_6f5e45c41d0910 7,49-54,231-293,296-297,301-304,313
+packages/im/kernel/src/schedule-engine.ts
+  h_6f5e45c41d0910 126-131,281-282
+packages/im/kernel/tests/fixtures/README.md
+  h_6f5e45c41d0910 1,3-6,8-11
+packages/im/kernel/tests/fixtures/media-test-cert.pem
+  h_6f5e45c41d0910 1-20
+packages/im/kernel/tests/fixtures/media-test-key.pem
+  h_6f5e45c41d0910 1-28
+packages/im/kernel/tests/network-pinned-transport.test.ts
+  h_6f5e45c41d0910 1-293
+packages/im/kernel/tests/public-media-fetch-port.test.ts
+  h_6f5e45c41d0910 1-214
+packages/im/kernel/tests/redaction.test.ts
+  h_6f5e45c41d0910 2,25-34,150-223
+packages/im/kernel/tests/utils.test.ts
+  h_6f5e45c41d0910 2
+packages/im/mcp-feature/CHANGELOG.md
+  h_6f5e45c41d0910 3-39
+packages/im/mcp-feature/package.json
+  h_6f5e45c41d0910 3
+packages/im/mcp-feature/src/definition.ts
+  h_6f5e45c41d0910 5-16,21-58
+packages/im/mcp-feature/src/mcp-index.ts
+  h_6f5e45c41d0910 14,108-110
+packages/im/mcp-feature/tests/mcp.test.ts
+  h_6f5e45c41d0910 16-17,92-143
+packages/im/middleware/CHANGELOG.md
+  h_6f5e45c41d0910 3-40
+packages/im/middleware/package.json
+  h_6f5e45c41d0910 3
+packages/im/permission/CHANGELOG.md
+  h_6f5e45c41d0910 3-54
+packages/im/permission/package.json
+  h_6f5e45c41d0910 3
+packages/im/permission/src/explain.ts
+  h_6f5e45c41d0910 48-90,92-96,98,104,115-155
+packages/im/permission/src/messages.ts
+  h_6f5e45c41d0910 19-51
+packages/im/permission/tests/explain.test.ts
+  h_6f5e45c41d0910 1-4,51-121
+packages/im/plugin-runtime/CHANGELOG.md
+  h_6f5e45c41d0910 3-68
+packages/im/plugin-runtime/package.json
+  h_6f5e45c41d0910 3
+packages/im/plugin-runtime/src/component-host.ts
+  h_6f5e45c41d0910 4-5,7-14,17-29,35-67,69-83
+packages/im/plugin-runtime/src/environment-expansion.ts
+  h_6f5e45c41d0910 52-84,86,88,90-110,118-122,126,128,133-238
+packages/im/plugin-runtime/src/escape-html.ts
+  h_6f5e45c41d0910 1-10
+packages/im/plugin-runtime/src/host-credential-storage.ts
+  h_6f5e45c41d0910 5,23-24
+packages/im/plugin-runtime/src/i18n.ts
+  h_6f5e45c41d0910 3,19-28,32-40,75-97
+packages/im/plugin-runtime/src/index.ts
+  h_6f5e45c41d0910 65-66
+packages/im/plugin-runtime/src/layered-config.ts
+  h_6f5e45c41d0910 171-175
+packages/im/plugin-runtime/src/marketplace-metadata.ts
+  h_6f5e45c41d0910 113-117
+packages/im/plugin-runtime/src/plugin.ts
+  h_6f5e45c41d0910 5,44
+packages/im/plugin-runtime/src/retry.ts
+  h_6f5e45c41d0910 1-5,7-8,11-28,30,32,34-52,54-64,66-77
+packages/im/plugin-runtime/tests/environment-reference.test.ts
+  h_6f5e45c41d0910 1-143
+packages/im/plugin-runtime/tests/i18n.test.ts
+  h_6f5e45c41d0910 1-2,44-92
+packages/im/plugin-runtime/tests/marketplace-metadata.test.ts
+  h_6f5e45c41d0910 37-39
+packages/im/plugin-runtime/tests/retry.test.ts
+  h_6f5e45c41d0910 1-95
+packages/im/prompt-section/CHANGELOG.md
+  h_6f5e45c41d0910 3-23
+packages/im/prompt-section/package.json
+  h_6f5e45c41d0910 3
+packages/im/runtime/CHANGELOG.md
+  h_6f5e45c41d0910 3-147
+packages/im/runtime/package.json
+  h_6f5e45c41d0910 3
+packages/im/runtime/src/config-secrets.ts
+  h_6f5e45c41d0910 9,91-95,97
+packages/im/runtime/src/hmr-coordinator.ts
+  h_6f5e45c41d0910 222-223
+packages/im/runtime/src/host-config-schema.json
+  h_6f5e45c41d0910 1390-1463,1465-1466,2270-2358,2878-2943,2947,3047,3116-3117,3125-3126
+packages/im/runtime/src/manifest.ts
+  h_6f5e45c41d0910 1,28,30,379,381
+packages/im/runtime/src/module-dependency-index.ts
+  h_6f5e45c41d0910 98-102
+packages/im/runtime/src/module-runtime.ts
+  h_6f5e45c41d0910 15-20
+packages/im/runtime/src/native-development-runtime.ts
+  h_6f5e45c41d0910 11-12,14,28-40,126-136,163-164,176-180,202,205,211-280,282-283,286-287,302,304-305,310,331-333,337,389,394,402-404,459,480,483,705-727
+packages/im/runtime/tests/config-secrets.test.ts
+  h_6f5e45c41d0910 87-89
+packages/im/runtime/tests/esm-cache-evictor.test.ts
+  h_6f5e45c41d0910 119
+packages/im/runtime/tests/host-config-schema-coverage.test.ts
+  h_6f5e45c41d0910 140-156
+packages/im/runtime/tests/native-development-eager-dependencies.test.ts
+  h_6f5e45c41d0910 1-58
+packages/im/runtime/tests/native-development-lazy-dependencies.test.ts
+  h_6f5e45c41d0910 1-273
+packages/im/runtime/tests/native-development-runtime.test.ts
+  h_6f5e45c41d0910 110,133,158,175-177,180,186,204-205,207-208,210,220,257,324,345,368,400,463
+packages/im/schedule-feature/CHANGELOG.md
+  h_6f5e45c41d0910 3-23
+packages/im/schedule-feature/package.json
+  h_6f5e45c41d0910 3
+packages/im/skill/CHANGELOG.md
+  h_6f5e45c41d0910 3-23
+packages/im/skill/package.json
+  h_6f5e45c41d0910 3
+packages/im/tool/CHANGELOG.md
+  h_6f5e45c41d0910 3-46
+packages/im/tool/package.json
+  h_6f5e45c41d0910 3
+packages/im/zhin/CHANGELOG.md
+  h_6f5e45c41d0910 3-506
+packages/im/zhin/README.md
+  h_6f5e45c41d0910 3
+packages/im/zhin/package.json
+  h_6f5e45c41d0910 3
+packages/im/zhin/src/i18n.ts
+  h_6f5e45c41d0910 2-3
+packages/im/zhin/src/instance/agent/conversation-presentation.ts
+  h_6f5e45c41d0910 1-76
+packages/im/zhin/src/instance/agent/host-installer.ts
+  h_6f5e45c41d0910 6,13,18,24,36,40,68,70,77,120-123,139,171-172,251,255-256,297-298,303,330-338,343,438-440,444-467,511-512,515,520,539-555,613-631,637-638,686
+packages/im/zhin/src/instance/chat-identity-bind.ts
+  h_6f5e45c41d0910 5,21-32,39,54-66,118,160-183,214-216,242-244,274-278,283,315,327-329,334-410
+packages/im/zhin/src/instance/chat-owner-claim.ts
+  h_6f5e45c41d0910 39,123-128,131-144,156-158,168-173,181,185-192,202-209,211-222,228,243,300,363-366
+packages/im/zhin/src/instance/chat-people.ts
+  h_6f5e45c41d0910 18-20,442-443,473
+packages/im/zhin/src/instance/chat-role-migration.ts
+  h_6f5e45c41d0910 38,295-314,324
+packages/im/zhin/src/instance/chat-roles.ts
+  h_6f5e45c41d0910 28,41-79,303,305
+packages/im/zhin/src/instance/command-conflict-log.ts
+  h_6f5e45c41d0910 33-67,87-91
+packages/im/zhin/src/instance/configuration-host-installer.ts
+  h_6f5e45c41d0910 1,5,10,84-94,104-110,116,118-128
+packages/im/zhin/src/instance/console/agent-console.ts
+  h_6f5e45c41d0910 191-196
+packages/im/zhin/src/instance/console/agent-routes.ts
+  h_6f5e45c41d0910 9,82-83,227-230
+packages/im/zhin/src/instance/console/agent-runtime-resolver.ts
+  h_6f5e45c41d0910 111-150,156-157,165,179
+packages/im/zhin/src/instance/console/assistant-job-routes.ts
+  h_6f5e45c41d0910 10-47,60-65,81-125,146-156,161-166,171-177,179-184,190,192-257,259-263,269-270,290-304,322-325,347,352-356,363,384,389-404,411-515
+packages/im/zhin/src/instance/console/assistant-status.ts
+  h_6f5e45c41d0910 4-5,24,52-59,76-151,154,158,160-163,165-168,170-171,175-186,231-232,235-236,241,243-244,258-259,267-290,298,303,378-393,416,427-479,494-505,513-521,524-525,527-529,532-543,547-554
+packages/im/zhin/src/instance/console/attention-sources.ts
+  h_6f5e45c41d0910 5,21-22,108-111,172-173,219-225,227,229
+packages/im/zhin/src/instance/console/attention.ts
+  h_6f5e45c41d0910 16,45,56,187-191,282-283,613-614,670-675,714-715,721-724,770,901-902,971,1086,1241-1246,1264-1276,1408-1412,1414-1415
+packages/im/zhin/src/instance/console/chat-principals-rpc.ts
+  h_6f5e45c41d0910 32,83-89,95-96,145-146,174,319-327,352,358
+packages/im/zhin/src/instance/console/chat-role-imports-rpc.ts
+  h_6f5e45c41d0910 18,26-27,69
+packages/im/zhin/src/instance/console/chat-roles-rpc.ts
+  h_6f5e45c41d0910 14-18,26,51-59,156-159,176-177
+packages/im/zhin/src/instance/console/conversation-history-routes.ts
+  h_6f5e45c41d0910 2,4,7-8,12-13,24,45-53,72-74,97,109-110,134-135
+packages/im/zhin/src/instance/console/conversation-outcome-routes.ts
+  h_6f5e45c41d0910 10,12,14,31,54,58-59,68,88-89
+packages/im/zhin/src/instance/console/conversation-result-routes.ts
+  h_6f5e45c41d0910 5,25,43,75-76
+packages/im/zhin/src/instance/console/conversation-session.ts
+  h_6f5e45c41d0910 1
+packages/im/zhin/src/instance/console/entry-projection.ts
+  h_6f5e45c41d0910 1,12,15,41,60-70,74,76-77,84,237
+packages/im/zhin/src/instance/console/entry-routes.ts
+  h_6f5e45c41d0910 1,3,15-16
+packages/im/zhin/src/instance/console/feature-override-store.ts
+  h_6f5e45c41d0910 283-284
+packages/im/zhin/src/instance/console/host.ts
+  h_6f5e45c41d0910 10,22,28,80-81,89-90,113-114,153
+packages/im/zhin/src/instance/console/interaction-routes.ts
+  h_6f5e45c41d0910 5,8-56,61,64,74,82-86,89-90
+packages/im/zhin/src/instance/console/module.ts
+  h_6f5e45c41d0910 18,22-26,38,41
+packages/im/zhin/src/instance/console/permission-explanation-routes.ts
+  h_6f5e45c41d0910 5,201
+packages/im/zhin/src/instance/console/plugin-projection.ts
+  h_6f5e45c41d0910 3,34
+packages/im/zhin/src/instance/console/plugin-task-routes.ts
+  h_6f5e45c41d0910 5,40,52,104-108
+packages/im/zhin/src/instance/console/rpc-extended-context.ts
+  h_6f5e45c41d0910 43-44
+packages/im/zhin/src/instance/console/rpc-route.ts
+  h_6f5e45c41d0910 29,94,139-144,154-159,168,196,211
+packages/im/zhin/src/instance/console/sandbox-workspace-scope.ts
+  h_6f5e45c41d0910 3-4,18-59,62-63,65,78-80,84-89,91
+packages/im/zhin/src/instance/console/schedule-job-labels.ts
+  h_6f5e45c41d0910 1-2,4-25
+packages/im/zhin/src/instance/console/tool-approvals.ts
+  h_6f5e45c41d0910 76-115,204-208
+packages/im/zhin/src/instance/console/trace-archive-routes.ts
+  h_6f5e45c41d0910 19-20,67-69,74-79
+packages/im/zhin/src/instance/console/usage-stats-rpc.ts
+  h_6f5e45c41d0910 2-5,10-13,26-32,51-65,83-90,96,104-109,139-150
+packages/im/zhin/src/instance/console/workspace-conversation-routes.ts
+  h_6f5e45c41d0910 1-3,22,28,36,43-44,46,52,60,69-70
+packages/im/zhin/src/instance/feature-host-installer.ts
+  h_6f5e45c41d0910 8-10,12,16,24,55-130,221-227,229,241-245,248,253-275,283,286,289,295-309
+packages/im/zhin/src/instance/feature-self-service.ts
+  h_6f5e45c41d0910 24,27-29,160,177-185,199-201,203-204,207-208,225-226,241-242,372-381,385-395,459-463,481-482,486,489-492,508,541,578,582,590,599,609-613,633,659,667,733,739-744,766,780-783,881-887,903-905,907-920,924-925,929-930
+packages/im/zhin/src/instance/inference/provider-display.ts
+  h_6f5e45c41d0910 7-17,24,44-47,51-57,80
+packages/im/zhin/src/instance/inference/routes.ts
+  h_6f5e45c41d0910 418,653-678
+packages/im/zhin/src/instance/protocol-host-installer.ts
+  h_6f5e45c41d0910 12,202-203,208-209
+packages/im/zhin/src/instance/restart-host-installer.ts
+  h_6f5e45c41d0910 3-4,6,11,17,20,28-29,33-34,36-46,127,162-174,179-182,192,195,204-223,226-255,257,266,269-270,272-281,286
+packages/im/zhin/src/instance/runtime-endpoints/config-source.ts
+  h_6f5e45c41d0910 7-8,83-87,89-92,94,99-103
+packages/im/zhin/src/instance/speech-host-installer.ts
+  h_6f5e45c41d0910 6-7,9,61-126,293-294,302-306,309,320,339,356,360-373,422-426,435,449-460
+packages/im/zhin/src/instance/start-command.ts
+  h_6f5e45c41d0910 1,44,71,79,156-157,245,269,272,297-298,317-321,370,493,510-511,537,542,645-649,922,941,957-958,1012-1013,1032-1047,1067-1068,1169-1188,1196,1202,1204-1206,1317-1321,1325,1345
+packages/im/zhin/src/instance/unauthorized-command-reply.ts
+  h_6f5e45c41d0910 1-11,13-29,31-45
+packages/im/zhin/tests/instance/agent/card-text.ts
+  h_6f5e45c41d0910 1-18
+packages/im/zhin/tests/instance/agent/config.test.ts
+  h_6f5e45c41d0910 72-90
+packages/im/zhin/tests/instance/agent/conversation-presentation.test.ts
+  h_6f5e45c41d0910 1-131
+packages/im/zhin/tests/instance/agent/forwarded-management-command.test.ts
+  h_6f5e45c41d0910 1-167
+packages/im/zhin/tests/instance/agent/host-installer.test.ts
+  h_6f5e45c41d0910 2-3,7,9,13,169-231,636-679
+packages/im/zhin/tests/instance/agent/mcp-ready-log.test.ts
+  h_6f5e45c41d0910 4,21-35
+packages/im/zhin/tests/instance/agent/model-consumers-configuration.test.ts
+  h_6f5e45c41d0910 1,98
+packages/im/zhin/tests/instance/agent/self-change-configuration-application.test.ts
+  h_6f5e45c41d0910 3,25,52,73,96,178,221
+packages/im/zhin/tests/instance/agent/tool-approval-im-channel.test.ts
+  h_6f5e45c41d0910 2,17-20,22,36-40,43-44,47,214-244,347,377,383,434,449-451,462,472-473,475,485,498,508,515-711
+packages/im/zhin/tests/instance/agent/turn/ambient-engagement.test.ts
+  h_6f5e45c41d0910 5,187-189,193,198-231,236-237,257-277,318-319,334-341,371,378,397,401,422,452-504
+packages/im/zhin/tests/instance/agent/turn/ambient-judge-chain.test.ts
+  h_6f5e45c41d0910 1-287
+packages/im/zhin/tests/instance/agent/turn/ambient-profile-model.test.ts
+  h_6f5e45c41d0910 27-28
+packages/im/zhin/tests/instance/agent/turn/approval-localization.test.ts
+  h_6f5e45c41d0910 61-62,67-69,72-75
+packages/im/zhin/tests/instance/agent/turn/boundaries.test.ts
+  h_6f5e45c41d0910 25,27,219,244,270,276,292,366,373,405,449,483,486,493,502,529,624-625,653-655,853-867,871-876,902-903,905,907-910,915,994
+packages/im/zhin/tests/instance/agent/turn/content.test.ts
+  h_6f5e45c41d0910 9,24-26,28,47-87
+packages/im/zhin/tests/instance/agent/turn/control-gate.test.ts
+  h_6f5e45c41d0910 8,76-77,80,97
+packages/im/zhin/tests/instance/agent/turn/endpoint-cancellation.test.ts
+  h_6f5e45c41d0910 6,33-35
+packages/im/zhin/tests/instance/agent/turn/group-rule-enforcer.test.ts
+  h_6f5e45c41d0910 2,6,8,36-37,77,203-257
+packages/im/zhin/tests/instance/agent/turn/group-rule-im.test.ts
+  h_6f5e45c41d0910 2,5-9,14-16,20-21,27,32,51-52,56,73-82,87-119,168,187,192-194,200-281
+packages/im/zhin/tests/instance/agent/turn/im-approval-channel.test.ts
+  h_6f5e45c41d0910 140-177,240-243,245,247,302-329
+packages/im/zhin/tests/instance/agent/turn/ingress-route.test.ts
+  h_6f5e45c41d0910 3,13,16-18,20-64,99,196-197,201,214,313-314,317,331,464-468,470-477,480-489,501-504,510,526-528,537-539,542-548,550,553-555,557-560,593-631,701-702,876-909,1041,1114-1578
+packages/im/zhin/tests/instance/agent/turn/member-lifecycle.test.ts
+  h_6f5e45c41d0910 110-117
+packages/im/zhin/tests/instance/agent/turn/personal-session-request.test.ts
+  h_6f5e45c41d0910 8
+packages/im/zhin/tests/instance/agent/turn/self-profile-ambient.test.ts
+  h_6f5e45c41d0910 6,22-24
+packages/im/zhin/tests/instance/agent/turn/tool-approval-im-ingress.test.ts
+  h_6f5e45c41d0910 5,30-31,34,71
+packages/im/zhin/tests/instance/chat-identity-bind-ingress.test.ts
+  h_6f5e45c41d0910 1-194
+packages/im/zhin/tests/instance/chat-owner-claim-ingress.test.ts
+  h_6f5e45c41d0910 17,19
+packages/im/zhin/tests/instance/chat-owner-claim.test.ts
+  h_6f5e45c41d0910 6,8,200-252
+packages/im/zhin/tests/instance/chat-principals.test.ts
+  h_6f5e45c41d0910 8-12,14,529,531,563-741
+packages/im/zhin/tests/instance/configuration-host-installer.test.ts
+  h_6f5e45c41d0910 12-14,33-34,78-81,99,229,231-234,236-238,293,301,317-381,386,487-488
+packages/im/zhin/tests/instance/console/agent-insights.test.ts
+  h_6f5e45c41d0910 27-29,34
+packages/im/zhin/tests/instance/console/assistant-job-routes.test.ts
+  h_6f5e45c41d0910 2-5,11-12,31,131-165,241-242,266-503,506-590
+packages/im/zhin/tests/instance/console/assistant-status.test.ts
+  h_6f5e45c41d0910 21,64-171,218-262
+packages/im/zhin/tests/instance/console/attention-command-conflicts.test.ts
+  h_6f5e45c41d0910 195-209
+packages/im/zhin/tests/instance/console/attention-endpoint-drift.test.ts
+  h_6f5e45c41d0910 26-33
+packages/im/zhin/tests/instance/console/attention-failure-reasons.test.ts
+  h_6f5e45c41d0910 172-175
+packages/im/zhin/tests/instance/console/attention-sources.test.ts
+  h_6f5e45c41d0910 5-6,219-246
+packages/im/zhin/tests/instance/console/attention.test.ts
+  h_6f5e45c41d0910 671-707
+packages/im/zhin/tests/instance/console/chat-role-attention.test.ts
+  h_6f5e45c41d0910 6,47-76
+packages/im/zhin/tests/instance/console/conversation-history-routes.test.ts
+  h_6f5e45c41d0910 76-86,283-351
+packages/im/zhin/tests/instance/console/conversation-outcome-routes.test.ts
+  h_6f5e45c41d0910 92-105
+packages/im/zhin/tests/instance/console/conversation-result-routes.test.ts
+  h_6f5e45c41d0910 80-89
+packages/im/zhin/tests/instance/console/host.test.ts
+  h_6f5e45c41d0910 12,147,171,234-290
+packages/im/zhin/tests/instance/console/iam/setup.test.ts
+  h_6f5e45c41d0910 11,149-198
+packages/im/zhin/tests/instance/console/interaction-routes.test.ts
+  h_6f5e45c41d0910 13,15-17,20-21,33,41,47,51,56-59,61,66,69-70,75,102,108-150
+packages/im/zhin/tests/instance/console/mcp-server-status.test.ts
+  h_6f5e45c41d0910 11,14-17,39-82,84-88
+packages/im/zhin/tests/instance/console/session-origin-label-parity.test.ts
+  h_6f5e45c41d0910 1-48
+packages/im/zhin/tests/instance/console/tool-approvals.test.ts
+  h_6f5e45c41d0910 91-129
+packages/im/zhin/tests/instance/console/trace-archive-routes.test.ts
+  h_6f5e45c41d0910 112-139
+packages/im/zhin/tests/instance/console/usage-stats-dimensions.test.ts
+  h_6f5e45c41d0910 1-172
+packages/im/zhin/tests/instance/console/usage-stats-rpc.test.ts
+  h_6f5e45c41d0910 8,87-92,120-122,157,175
+packages/im/zhin/tests/instance/console/workspace-conversation-routes.test.ts
+  h_6f5e45c41d0910 226-237
+packages/im/zhin/tests/instance/conversation-history-index.test.ts
+  h_6f5e45c41d0910 23-97
+packages/im/zhin/tests/instance/conversation-store-projection.test.ts
+  h_6f5e45c41d0910 220-262
+packages/im/zhin/tests/instance/feature-host-installer.test.ts
+  h_6f5e45c41d0910 1,3-4,61-88
+packages/im/zhin/tests/instance/feature-self-service.test.ts
+  h_6f5e45c41d0910 1,4-5,7,18,22,435,442-447,453-469,492-493,675-678,698-854
+packages/im/zhin/tests/instance/host-config-single-expansion.test.ts
+  h_6f5e45c41d0910 1-33
+packages/im/zhin/tests/instance/inference/ambient-status.test.ts
+  h_6f5e45c41d0910 72,81-82,95-97
+packages/im/zhin/tests/instance/inference/environment-authority.test.ts
+  h_6f5e45c41d0910 32-33,38,151-174
+packages/im/zhin/tests/instance/inference/operation-resources.test.ts
+  h_6f5e45c41d0910 4-5,20-21,23,40-44,84-280
+packages/im/zhin/tests/instance/inference/repository.test.ts
+  h_6f5e45c41d0910 298-326
+packages/im/zhin/tests/instance/plugin-management.test.ts
+  h_6f5e45c41d0910 9,88,256-257,415-416,624-657
+packages/im/zhin/tests/instance/restart-host-installer.test.ts
+  h_6f5e45c41d0910 29,64-65,67-68,79-81,133,167-168,197,199,211-212,217-220,223-229,232-297,308-310,318,321-460,462-465,477-478
+packages/im/zhin/tests/instance/root-host.test.ts
+  h_6f5e45c41d0910 118-189
+packages/im/zhin/tests/instance/runtime-endpoints/config-source.test.ts
+  h_6f5e45c41d0910 49-65
+packages/im/zhin/tests/instance/speech-url-ssrf.test.ts
+  h_6f5e45c41d0910 1-217
+packages/im/zhin/tests/instance/start-command.test.ts
+  h_6f5e45c41d0910 72-81,88-116
+packages/im/zhin/tests/instance/static-import-graph.test.ts
+  h_6f5e45c41d0910 1-184
+packages/im/zhin/tests/instance/workroom-candidate-endpoints.test.ts
+  h_6f5e45c41d0910 41-49
+packages/toolkit/components/CHANGELOG.md
+  h_6f5e45c41d0910 3-25
+packages/toolkit/components/README.md
+  h_6f5e45c41d0910 117,144
+packages/toolkit/components/examples/gallery.mjs
+  h_6f5e45c41d0910 16,146-147
+packages/toolkit/components/package.json
+  h_6f5e45c41d0910 3
+packages/toolkit/components/src/markdown-props.ts
+  h_6f5e45c41d0910 4
+packages/toolkit/components/src/markdown.ts
+  h_6f5e45c41d0910 10,301-305,308,324
+packages/toolkit/components/src/theme.ts
+  h_6f5e45c41d0910 69
+packages/toolkit/components/tests/markdown-props.tsx
+  h_6f5e45c41d0910 1,4-5,8-9,11
+packages/toolkit/components/tests/markdown.test.ts
+  h_6f5e45c41d0910 4,7,102,104,121
+packages/toolkit/components/tests/suggestions.test.ts
+  h_6f5e45c41d0910 6,77-78
+packages/toolkit/create-zhin/CHANGELOG.md
+  h_6f5e45c41d0910 3-68
+packages/toolkit/create-zhin/package.json
+  h_6f5e45c41d0910 3,20
+packages/toolkit/create-zhin/src/args.ts
+  h_6f5e45c41d0910 2-3,36,48
+packages/toolkit/create-zhin/src/flow.ts
+  h_6f5e45c41d0910 16-17,30-32,64,80,160
+packages/toolkit/create-zhin/src/install.ts
+  h_6f5e45c41d0910 1,8,62,105
+packages/toolkit/create-zhin/src/messages.ts
+  h_6f5e45c41d0910 1,60,65,67
+packages/toolkit/create-zhin/src/scripts.ts
+  h_6f5e45c41d0910 1-13
+packages/toolkit/create-zhin/src/utils.ts
+  h_6f5e45c41d0910 1,13,24,29,46
+packages/toolkit/create-zhin/src/workspace.ts
+  h_6f5e45c41d0910 1,28,56,142
+packages/toolkit/create-zhin/template/skills/plugin-develop/SKILL.md
+  h_6f5e45c41d0910 55
+packages/toolkit/create-zhin/template/skills/plugin-quality/SKILL.md
+  h_6f5e45c41d0910 64
+packages/toolkit/create-zhin/tests/workspace.test.ts
+  h_6f5e45c41d0910 7,284-285
+packages/toolkit/scaffold-wizard/CHANGELOG.md
+  h_6f5e45c41d0910 3-117
+packages/toolkit/scaffold-wizard/package.json
+  h_6f5e45c41d0910 3
+packages/toolkit/scaffold-wizard/src/adapter-configurers.ts
+  h_6f5e45c41d0910 1,3,20
+packages/toolkit/scaffold-wizard/src/adapter.ts
+  h_6f5e45c41d0910 1,3,348,554,589,639
+packages/toolkit/scaffold-wizard/src/ai.ts
+  h_6f5e45c41d0910 1,3,274-277,279,326,611
+packages/toolkit/scaffold-wizard/src/apply.ts
+  h_6f5e45c41d0910 5,32,77,157,259
+packages/toolkit/scaffold-wizard/src/database-definitions.ts
+  h_6f5e45c41d0910 1,165,172,178,180-188,197,273
+packages/toolkit/scaffold-wizard/src/database.ts
+  h_6f5e45c41d0910 1,3,22,33,78,111,163,215,250
+packages/toolkit/scaffold-wizard/src/decisions.ts
+  h_6f5e45c41d0910 1,3,7,30,42,100,105-106,108-113
+packages/toolkit/scaffold-wizard/src/env.ts
+  h_6f5e45c41d0910 1,68,123
+packages/toolkit/scaffold-wizard/src/inquirer.ts
+  h_6f5e45c41d0910 1-24
+packages/toolkit/scaffold-wizard/src/locale.ts
+  h_6f5e45c41d0910 1
+packages/toolkit/scaffold-wizard/src/message-templates.ts
+  h_6f5e45c41d0910 76-77
+packages/toolkit/scaffold-wizard/src/messages.ts
+  h_6f5e45c41d0910 1866-1869
+packages/toolkit/scaffold-wizard/src/optional-peers.ts
+  h_6f5e45c41d0910 4,88,140
+packages/toolkit/scaffold-wizard/src/project-config-plan.ts
+  h_6f5e45c41d0910 21,116,212,273,331,366
+packages/toolkit/scaffold-wizard/src/project-deps.ts
+  h_6f5e45c41d0910 1,196,342
+packages/toolkit/scaffold-wizard/src/upgrade-l4.ts
+  h_6f5e45c41d0910 1,39,96
+packages/toolkit/scaffold-wizard/src/weixin-ilink-login.ts
+  h_6f5e45c41d0910 1,75
+packages/toolkit/scaffold-wizard/src/zhin-stack-deps.ts
+  h_6f5e45c41d0910 1,221,275
+packages/toolkit/scaffold-wizard/tests/decisions.test.ts
+  h_6f5e45c41d0910 133-141
+packages/toolkit/scaffold-wizard/tests/knowledge-faq.test.ts
+  h_6f5e45c41d0910 18-28
+packages/toolkit/testing/CHANGELOG.md
+  h_6f5e45c41d0910 3-31
+packages/toolkit/testing/package.json
+  h_6f5e45c41d0910 3
+packages/toolkit/testing/src/index.ts
+  h_6f5e45c41d0910 5,8,156-157
+packages/toolkit/testing/src/test-module-runtime.ts
+  h_6f5e45c41d0910 44,46-47
+packages/toolkit/testing/tests/run-kit.mjs
+  h_6f5e45c41d0910 18,43,91-99,109-110,131,133
+packages/toolkit/testing/tests/run-scenario.mjs
+  h_6f5e45c41d0910 60-61,67-68
+packages/toolkit/testing/tests/test-module-runtime.test.ts
+  h_6f5e45c41d0910 1-48
+plugins/adapters/README.md
+  h_6f5e45c41d0910 13
+plugins/adapters/bilibili-live/CHANGELOG.md
+  h_6f5e45c41d0910 3-102
+plugins/adapters/bilibili-live/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/bilibili-live/src/endpoint.ts
+  h_6f5e45c41d0910 19,270
+plugins/adapters/bilibili/CHANGELOG.md
+  h_6f5e45c41d0910 3-134
+plugins/adapters/bilibili/README.md
+  h_6f5e45c41d0910 12,27,110,149,202
+plugins/adapters/bilibili/adapters/bilibili/index.ts
+  h_6f5e45c41d0910 3
+plugins/adapters/bilibili/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/bilibili/schema.json
+  h_6f5e45c41d0910 28,31,303,306
+plugins/adapters/bilibili/src/console.ts
+  h_6f5e45c41d0910 9,134,138,147,151,159,162
+plugins/adapters/bilibili/src/endpoint.ts
+  h_6f5e45c41d0910 614-616,650-652,717-724,747,805
+plugins/adapters/bilibili/src/login-text.ts
+  h_6f5e45c41d0910 2,40
+plugins/adapters/bilibili/tests/bilibili-endpoint.test.ts
+  h_6f5e45c41d0910 149-150
+plugins/adapters/bilibili/tests/bilibili-inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-46
+plugins/adapters/bilibili/tests/bilibili-login-text-date.test.ts
+  h_6f5e45c41d0910 1-22
+plugins/adapters/dingtalk/CHANGELOG.md
+  h_6f5e45c41d0910 3-135
+plugins/adapters/dingtalk/README.md
+  h_6f5e45c41d0910 108,133-135
+plugins/adapters/dingtalk/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/dingtalk/src/adapter.ts
+  h_6f5e45c41d0910 1,4,9-12,16-38,42-43
+plugins/adapters/dingtalk/src/admission-dedup.ts
+  h_6f5e45c41d0910 1-48
+plugins/adapters/dingtalk/src/client.ts
+  h_6f5e45c41d0910 10,28-32,89,165,274-279,281-284,288-289,322-329,525-565,568-577
+plugins/adapters/dingtalk/src/endpoint.ts
+  h_6f5e45c41d0910 21-24,26,31,33-35
+plugins/adapters/dingtalk/src/webhook.ts
+  h_6f5e45c41d0910 2,56-69
+plugins/adapters/dingtalk/tests/dingtalk-runtime.test.ts
+  h_6f5e45c41d0910 358-359
+plugins/adapters/dingtalk/tests/identity.test.ts
+  h_6f5e45c41d0910 1-165
+plugins/adapters/dingtalk/tests/inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-261
+plugins/adapters/dingtalk/tests/sender-identity.test.ts
+  h_6f5e45c41d0910 21
+plugins/adapters/discord/CHANGELOG.md
+  h_6f5e45c41d0910 3-156
+plugins/adapters/discord/adapters/discord/index.ts
+  h_6f5e45c41d0910 33-34,38-40
+plugins/adapters/discord/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/discord/src/endpoint.ts
+  h_6f5e45c41d0910 38,80-81,327
+plugins/adapters/discord/src/gateway.ts
+  h_6f5e45c41d0910 23,127-141,143,176-182,193
+plugins/adapters/discord/src/webhook.ts
+  h_6f5e45c41d0910 76-79
+plugins/adapters/discord/tests/discord-runtime.test.ts
+  h_6f5e45c41d0910 36,911-945
+plugins/adapters/discord/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-33
+plugins/adapters/discord/tests/webhook-handoff.test.ts
+  h_6f5e45c41d0910 1-41
+plugins/adapters/douyin-live/CHANGELOG.md
+  h_6f5e45c41d0910 3-87
+plugins/adapters/douyin-live/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/email/CHANGELOG.md
+  h_6f5e45c41d0910 3-124
+plugins/adapters/email/README.md
+  h_6f5e45c41d0910 77
+plugins/adapters/email/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/email/src/client.ts
+  h_6f5e45c41d0910 6,10,17,38-39,63-70,90,92-98,201,204,239-241,270-272,276,279-285,298-299
+plugins/adapters/email/src/endpoint.ts
+  h_6f5e45c41d0910 15,22,24,30-32
+plugins/adapters/email/src/protocol.ts
+  h_6f5e45c41d0910 8-14,276,422-470
+plugins/adapters/email/tests/email-runtime.test.ts
+  h_6f5e45c41d0910 356,360-361,363-364,415-427,429,436,443-458,465-482,536-539
+plugins/adapters/email/tests/inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-67
+plugins/adapters/email/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-46
+plugins/adapters/github/CHANGELOG.md
+  h_6f5e45c41d0910 3-148
+plugins/adapters/github/README.md
+  h_6f5e45c41d0910 9
+plugins/adapters/github/adapters/github/index.ts
+  h_6f5e45c41d0910 17-18,25
+plugins/adapters/github/agents/github/skills/github-account/handlers.ts
+  h_6f5e45c41d0910 4,163
+plugins/adapters/github/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/github/src/adapter.ts
+  h_6f5e45c41d0910 18-19
+plugins/adapters/github/src/gh-client.ts
+  h_6f5e45c41d0910 15,252-253,255,275,491-501,804-835
+plugins/adapters/github/src/protocol.ts
+  h_6f5e45c41d0910 171-187,189-192,194-216
+plugins/adapters/github/tests/account-localization.test.ts
+  h_6f5e45c41d0910 37-50
+plugins/adapters/github/tests/github-runtime.test.ts
+  h_6f5e45c41d0910 6-7,109-158,324-345
+plugins/adapters/github/tests/identity-failure-reason.test.ts
+  h_6f5e45c41d0910 1-51
+plugins/adapters/icqq/CHANGELOG.md
+  h_6f5e45c41d0910 3-155
+plugins/adapters/icqq/commands/icqq/login/definition.ts
+  h_6f5e45c41d0910 9,52,55
+plugins/adapters/icqq/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/icqq/src/cq-message.ts
+  h_6f5e45c41d0910 9-11
+plugins/adapters/icqq/src/endpoint.ts
+  h_6f5e45c41d0910 37,70,99-100,658-662
+plugins/adapters/icqq/src/icqq-login-descriptors.ts
+  h_6f5e45c41d0910 8,172
+plugins/adapters/icqq/src/outbound-media.ts
+  h_6f5e45c41d0910 6,111-159
+plugins/adapters/icqq/tests/cq-message.test.ts
+  h_6f5e45c41d0910 20-29
+plugins/adapters/icqq/tests/icqq-runtime.test.ts
+  h_6f5e45c41d0910 32-34,59-60
+plugins/adapters/icqq/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-34
+plugins/adapters/icqq/tests/uni-channel.test.ts
+  h_6f5e45c41d0910 14-16,40-41,310
+plugins/adapters/ipad-wechat/CHANGELOG.md
+  h_6f5e45c41d0910 1-120
+plugins/adapters/ipad-wechat/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/ipad-wechat/src/client.ts
+  h_6f5e45c41d0910 9-10,32-39,73-74,134-138,150,152-157,453-461,550-559,566-567
+plugins/adapters/ipad-wechat/src/endpoint.ts
+  h_6f5e45c41d0910 19,25,27,31-33
+plugins/adapters/ipad-wechat/tests/endpoint.test.ts
+  h_6f5e45c41d0910 3,98-101
+plugins/adapters/ipad-wechat/tests/inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-39
+plugins/adapters/ipad-wechat/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-59
+plugins/adapters/ipad-wechat/tests/protocol.test.ts
+  h_6f5e45c41d0910 71-74
+plugins/adapters/juejin/CHANGELOG.md
+  h_6f5e45c41d0910 3-125
+plugins/adapters/juejin/README.md
+  h_6f5e45c41d0910 12,28,82
+plugins/adapters/juejin/adapters/juejin/index.ts
+  h_6f5e45c41d0910 3
+plugins/adapters/juejin/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/juejin/schema.json
+  h_6f5e45c41d0910 28,31,202,205
+plugins/adapters/juejin/src/console.ts
+  h_6f5e45c41d0910 9,112,116,125,129,137,140
+plugins/adapters/juejin/src/endpoint.ts
+  h_6f5e45c41d0910 286-288,336-343,361,426
+plugins/adapters/juejin/tests/juejin-endpoint.test.ts
+  h_6f5e45c41d0910 127-128
+plugins/adapters/juejin/tests/juejin-inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-35
+plugins/adapters/kook/CHANGELOG.md
+  h_6f5e45c41d0910 3-137
+plugins/adapters/kook/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/kook/src/endpoint.ts
+  h_6f5e45c41d0910 340,342,346-353
+plugins/adapters/kook/src/outbound.ts
+  h_6f5e45c41d0910 4,10-24,73-80
+plugins/adapters/kook/src/webhook.ts
+  h_6f5e45c41d0910 77-79
+plugins/adapters/kook/src/ws.ts
+  h_6f5e45c41d0910 7,140-147
+plugins/adapters/kook/tests/fixture.ts
+  h_6f5e45c41d0910 2,7-8,22
+plugins/adapters/kook/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-61
+plugins/adapters/kook/tests/webhook-handoff.test.ts
+  h_6f5e45c41d0910 1-39
+plugins/adapters/lark/CHANGELOG.md
+  h_6f5e45c41d0910 3-167
+plugins/adapters/lark/README.md
+  h_6f5e45c41d0910 46,115,125
+plugins/adapters/lark/adapters/lark/index.ts
+  h_6f5e45c41d0910 29-30
+plugins/adapters/lark/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/lark/src/adapter.ts
+  h_6f5e45c41d0910 1-2,6-8,12-16,20-32,34-38
+plugins/adapters/lark/src/client.ts
+  h_6f5e45c41d0910 28,39,54-56,81-82,164-165,176-178,201,225-227,280,282-286,291,295,297,300-301,303,305-308,364,375-381,394-397,414-435,453,781-810
+plugins/adapters/lark/src/failure-reason.ts
+  h_6f5e45c41d0910 1-80
+plugins/adapters/lark/src/media-upload.ts
+  h_6f5e45c41d0910 8,25-29,31-37,43,58
+plugins/adapters/lark/src/protocol.ts
+  h_6f5e45c41d0910 210-214,216,220-224,299-316
+plugins/adapters/lark/src/sdk-http.ts
+  h_6f5e45c41d0910 5,7-12,44-50
+plugins/adapters/lark/src/webhook.ts
+  h_6f5e45c41d0910 25-31,49,51,104-115,118,124-132
+plugins/adapters/lark/tests/identity-failure-reason.test.ts
+  h_6f5e45c41d0910 1-46
+plugins/adapters/lark/tests/identity.test.ts
+  h_6f5e45c41d0910 1-66
+plugins/adapters/lark/tests/offline-contracts.test.ts
+  h_6f5e45c41d0910 1-381
+plugins/adapters/lark/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-83
+plugins/adapters/lark/tests/sdk-http.test.ts
+  h_6f5e45c41d0910 50-75
+plugins/adapters/lark/tests/sender-identity.test.ts
+  h_6f5e45c41d0910 21-61
+plugins/adapters/lark/tests/webhook-encrypt.test.ts
+  h_6f5e45c41d0910 57-69
+plugins/adapters/line/CHANGELOG.md
+  h_6f5e45c41d0910 3-123
+plugins/adapters/line/README.md
+  h_6f5e45c41d0910 125-126
+plugins/adapters/line/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/line/src/client.ts
+  h_6f5e45c41d0910 78-84
+plugins/adapters/line/src/endpoint.ts
+  h_6f5e45c41d0910 25-28,30,35,37-39
+plugins/adapters/line/src/webhook.ts
+  h_6f5e45c41d0910 2-3
+plugins/adapters/line/tests/webhook-admission.test.ts
+  h_6f5e45c41d0910 12
+plugins/adapters/line/tests/webhook-handoff.test.ts
+  h_6f5e45c41d0910 1-60
+plugins/adapters/milky/CHANGELOG.md
+  h_6f5e45c41d0910 3-114
+plugins/adapters/milky/package.json
+  h_6f5e45c41d0910 3,52,61
+plugins/adapters/milky/src/index.ts
+  h_6f5e45c41d0910 56
+plugins/adapters/milky/src/sse-endpoint.ts
+  h_6f5e45c41d0910 81-82
+plugins/adapters/milky/src/webhook-endpoint.ts
+  h_6f5e45c41d0910 70-71
+plugins/adapters/milky/src/ws-endpoint.ts
+  h_6f5e45c41d0910 85-86
+plugins/adapters/milky/tests/milky-runtime.test.ts
+  h_6f5e45c41d0910 1069-1083
+plugins/adapters/napcat/CHANGELOG.md
+  h_6f5e45c41d0910 3-142
+plugins/adapters/napcat/adapters/napcat/index.ts
+  h_6f5e45c41d0910 34-36
+plugins/adapters/napcat/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/napcat/src/http-endpoint.ts
+  h_6f5e45c41d0910 28,75-76,172-173,195
+plugins/adapters/napcat/src/protocol.ts
+  h_6f5e45c41d0910 272-333,359,368-370
+plugins/adapters/napcat/src/ws-endpoint.ts
+  h_6f5e45c41d0910 31,80-81,191-192,215
+plugins/adapters/napcat/src/wss-endpoint.ts
+  h_6f5e45c41d0910 29,202-203,225
+plugins/adapters/napcat/tests/content-port.test.ts
+  h_6f5e45c41d0910 19-33
+plugins/adapters/napcat/tests/napcat-runtime.test.ts
+  h_6f5e45c41d0910 27,753-863
+plugins/adapters/napcat/tests/offline-contracts.test.ts
+  h_6f5e45c41d0910 1-452
+plugins/adapters/onebot11/CHANGELOG.md
+  h_6f5e45c41d0910 3-151
+plugins/adapters/onebot11/adapters/onebot11/index.ts
+  h_6f5e45c41d0910 27-29
+plugins/adapters/onebot11/package.json
+  h_6f5e45c41d0910 3,54,68
+plugins/adapters/onebot11/src/client.ts
+  h_6f5e45c41d0910 28-41,50
+plugins/adapters/onebot11/src/identity.ts
+  h_6f5e45c41d0910 2,24,32-44
+plugins/adapters/onebot11/src/index.ts
+  h_6f5e45c41d0910 59
+plugins/adapters/onebot11/src/protocol.ts
+  h_6f5e45c41d0910 188-190,207-270,302,311-313,343-344,371
+plugins/adapters/onebot11/src/ws-endpoint.ts
+  h_6f5e45c41d0910 90-91,213
+plugins/adapters/onebot11/src/wss-endpoint.ts
+  h_6f5e45c41d0910 211
+plugins/adapters/onebot11/tests/client-delivery-evidence.test.ts
+  h_6f5e45c41d0910 3,6-16
+plugins/adapters/onebot11/tests/content-port.test.ts
+  h_6f5e45c41d0910 25-39
+plugins/adapters/onebot11/tests/identity-failure-reason.test.ts
+  h_6f5e45c41d0910 1-16
+plugins/adapters/onebot11/tests/native-endpoint-lifecycle.test.ts
+  h_6f5e45c41d0910 65,68
+plugins/adapters/onebot11/tests/offline-contracts.test.ts
+  h_6f5e45c41d0910 1-190
+plugins/adapters/onebot11/tests/onebot11-runtime.test.ts
+  h_6f5e45c41d0910 12,792-900
+plugins/adapters/onebot12/CHANGELOG.md
+  h_6f5e45c41d0910 3-120
+plugins/adapters/onebot12/package.json
+  h_6f5e45c41d0910 3,51,61
+plugins/adapters/onebot12/src/identity.ts
+  h_6f5e45c41d0910 2,21,29,36-37,39,42,52,56-68
+plugins/adapters/onebot12/src/index.ts
+  h_6f5e45c41d0910 62
+plugins/adapters/onebot12/tests/identity-failure-reason.test.ts
+  h_6f5e45c41d0910 1-16
+plugins/adapters/onebot12/tests/protocol-identity.test.ts
+  h_6f5e45c41d0910 27-28,48-55
+plugins/adapters/qq/CHANGELOG.md
+  h_6f5e45c41d0910 3-186
+plugins/adapters/qq/README.md
+  h_6f5e45c41d0910 136,249,259,262
+plugins/adapters/qq/adapters/qq/index.ts
+  h_6f5e45c41d0910 34-35,55-56,77-78
+plugins/adapters/qq/agents/qq/skills/qq-conversation/tools/conversation_info/index.ts
+  h_6f5e45c41d0910 19-20
+plugins/adapters/qq/agents/qq/skills/qq-group-directory/tools/group_info/index.ts
+  h_6f5e45c41d0910 11-12
+plugins/adapters/qq/agents/qq/skills/qq-group-directory/tools/group_member_info/index.ts
+  h_6f5e45c41d0910 12-13
+plugins/adapters/qq/agents/qq/skills/qq-group-directory/tools/group_members/index.ts
+  h_6f5e45c41d0910 12-13
+plugins/adapters/qq/agents/qq/skills/qq-group-state/tools/group_blacklist/index.ts
+  h_6f5e45c41d0910 12-13
+plugins/adapters/qq/agents/qq/skills/qq-group-state/tools/list_join_requests/index.ts
+  h_6f5e45c41d0910 12-13
+plugins/adapters/qq/agents/qq/skills/qq-group-state/tools/list_muted/index.ts
+  h_6f5e45c41d0910 11-12
+plugins/adapters/qq/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/qq/src/endpoint.ts
+  h_6f5e45c41d0910 50,91-92,224,339,398-399,523,637
+plugins/adapters/qq/src/image-size.ts
+  h_6f5e45c41d0910 4,6-7,142,144,146-147,153,156,158-163,165
+plugins/adapters/qq/src/outbound.ts
+  h_6f5e45c41d0910 25,463-468,480
+plugins/adapters/qq/src/qq-bind-flow.ts
+  h_6f5e45c41d0910 1,36-40,54,69
+plugins/adapters/qq/tests/menu-pagination.test.ts
+  h_6f5e45c41d0910 94-96,190-191,196,202-203
+plugins/adapters/qq/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-45
+plugins/adapters/qq/tests/qq-runtime.test.ts
+  h_6f5e45c41d0910 668-703,770
+plugins/adapters/qq/tests/qq-webhook.test.ts
+  h_6f5e45c41d0910 139-197
+plugins/adapters/qq/tests/scene-segments.test.ts
+  h_6f5e45c41d0910 1-44
+plugins/adapters/sandbox/CHANGELOG.md
+  h_6f5e45c41d0910 3-260
+plugins/adapters/sandbox/README.md
+  h_6f5e45c41d0910 103,111-139,150,165-172,200,295-302
+plugins/adapters/sandbox/adapters/sandbox/index.ts
+  h_6f5e45c41d0910 20-21,28-42
+plugins/adapters/sandbox/package.json
+  h_6f5e45c41d0910 3,53,60-61,64
+plugins/adapters/sandbox/pages/index/ConversationRecoveryPanel.tsx
+  h_6f5e45c41d0910 2,4,7,12,18-20,119,123
+plugins/adapters/sandbox/pages/index/HtmlMessage.tsx
+  h_6f5e45c41d0910 1-2,27
+plugins/adapters/sandbox/pages/index/RichTextEditor.tsx
+  h_6f5e45c41d0910 1-2,4-11,19,24-25,39-40,47,76-87,90,94,98,102,107,177-202,457-463,489-501,522,539-540
+plugins/adapters/sandbox/pages/index/SandboxChat.tsx
+  h_6f5e45c41d0910 1,6,8-10,14-15,23,35,58-62,68-69,86-87,101-106,113-114,126-131,156-160,183-185,190-192,314-316,328,330,339-342,349-350,352-356,376-379,383-400,422-426,428-437,446-452,454-456,458,461-466,480-489,491-492,494-500,502-504,506-508,514-516,521-548,555-562,588-599,612,623-645,660-661,690,701,719-727,777,779-780,792-803,811-827,850-853,863,875-877,925-955,1182-1190,1269-1272,1282,1284-1288,1298-1302,1384-1390,1479-1480,1528-1538,1572-1585,1676-1694,1697-1699,1705,1747-1755,1911,1926,1932
+plugins/adapters/sandbox/pages/index/agentTrace.ts
+  h_6f5e45c41d0910 1-3,102,104,230,284,376,423,449,465,491,506,539,557
+plugins/adapters/sandbox/pages/index/chatIdentity.ts
+  h_6f5e45c41d0910 10,21-22,29-31,40,44-63
+plugins/adapters/sandbox/pages/index/conversationRecovery.ts
+  h_6f5e45c41d0910 1,4-17,23-52,91-97,135,153,158-173
+plugins/adapters/sandbox/pages/index/messages.ts
+  h_6f5e45c41d0910 1,14-16,53-65,108,178-184,207,283-294,297
+plugins/adapters/sandbox/pages/index/playgroundState.ts
+  h_6f5e45c41d0910 43-58,203,207-244,309-343
+plugins/adapters/sandbox/pages/index/sandboxMedia.ts
+  h_6f5e45c41d0910 1-165
+plugins/adapters/sandbox/pages/index/sandboxTransport.ts
+  h_6f5e45c41d0910 43-117,121-122,124,127-131
+plugins/adapters/sandbox/pages/index/segments/basic.tsx
+  h_6f5e45c41d0910 1-39
+plugins/adapters/sandbox/pages/index/segments/cards.tsx
+  h_6f5e45c41d0910 1-147
+plugins/adapters/sandbox/pages/index/segments/context.ts
+  h_6f5e45c41d0910 1-2,4-31,34-35,37-42,44-47,49-50,52-60
+plugins/adapters/sandbox/pages/index/segments/html.tsx
+  h_6f5e45c41d0910 1-15
+plugins/adapters/sandbox/pages/index/segments/index.tsx
+  h_6f5e45c41d0910 1-93
+plugins/adapters/sandbox/pages/index/segments/keyboard.tsx
+  h_6f5e45c41d0910 1-5,7-78
+plugins/adapters/sandbox/pages/index/segments/media.tsx
+  h_6f5e45c41d0910 1-145
+plugins/adapters/sandbox/pages/index/segments/qrcode.tsx
+  h_6f5e45c41d0910 1-48
+plugins/adapters/sandbox/pages/index/segments/tts.tsx
+  h_6f5e45c41d0910 1-89
+plugins/adapters/sandbox/pages/index/styles.ts
+  h_6f5e45c41d0910 184-189,316-326,478-514
+plugins/adapters/sandbox/pages/index/useSandboxHistory.ts
+  h_6f5e45c41d0910 2,5,31,105
+plugins/adapters/sandbox/pages/index/workspaceStyles.ts
+  h_6f5e45c41d0910 788-794
+plugins/adapters/sandbox/schema.json
+  h_6f5e45c41d0910 64-72,115-123,190-301
+plugins/adapters/sandbox/src/adapter.ts
+  h_6f5e45c41d0910 19-21
+plugins/adapters/sandbox/src/bind-redaction.ts
+  h_6f5e45c41d0910 1-89
+plugins/adapters/sandbox/src/client.ts
+  h_6f5e45c41d0910 9-22,39
+plugins/adapters/sandbox/src/endpoint.ts
+  h_6f5e45c41d0910 3-4,12-13,26-31,34-49,52-57,59-62,65-71,73-95,97-98,100-118,120-171,173-175,177-191,197-225,235-243,246-249,291-297,300-345,354-365,385-402,409-410,417-419,435-439,448-450,457,465-469,478-501,504-506,510-514,535-539,586-627,667-668,702-703,709-720,723-737,761-764,772-775,777-791,796-798,813,820,835,854,858,860-869,871-883,886,922-924,942-979,982-992,997-999,1002-1003,1005,1009-1058,1067
+plugins/adapters/sandbox/src/inbound-syntax.ts
+  h_6f5e45c41d0910 1-271
+plugins/adapters/sandbox/src/media-config.ts
+  h_6f5e45c41d0910 1-86
+plugins/adapters/sandbox/src/media-routes.ts
+  h_6f5e45c41d0910 1-218
+plugins/adapters/sandbox/src/media-store.ts
+  h_6f5e45c41d0910 1-483
+plugins/adapters/sandbox/src/media-url.ts
+  h_6f5e45c41d0910 1-76
+plugins/adapters/sandbox/src/protocol.ts
+  h_6f5e45c41d0910 7-8,82-83,92-93,114,223-227,252-257,261,263-264,267-269,271,273,284-285,332-333
+plugins/adapters/sandbox/tests/conversation-recovery.test.ts
+  h_6f5e45c41d0910 72,284-316
+plugins/adapters/sandbox/tests/localization.test.ts
+  h_6f5e45c41d0910 3,8,59
+plugins/adapters/sandbox/tests/playground-control.test.ts
+  h_6f5e45c41d0910 1-45
+plugins/adapters/sandbox/tests/sandbox-action-feedback.test.ts
+  h_6f5e45c41d0910 1-148
+plugins/adapters/sandbox/tests/sandbox-bind-code-redaction.test.ts
+  h_6f5e45c41d0910 1-152
+plugins/adapters/sandbox/tests/sandbox-capability-parity.test.ts
+  h_6f5e45c41d0910 1-121
+plugins/adapters/sandbox/tests/sandbox-console-identity.test.ts
+  h_6f5e45c41d0910 10,30-32,37,43,50-52,77-79,85-86,96,99-102,105-123,179-281,288,305-318
+plugins/adapters/sandbox/tests/sandbox-console.test.ts
+  h_6f5e45c41d0910 3,158-161,167,169-172
+plugins/adapters/sandbox/tests/sandbox-html-scale.browser.test.ts
+  h_6f5e45c41d0910 1-116
+plugins/adapters/sandbox/tests/sandbox-inbox-stall.test.ts
+  h_6f5e45c41d0910 1-133
+plugins/adapters/sandbox/tests/sandbox-media-page.test.ts
+  h_6f5e45c41d0910 1-61
+plugins/adapters/sandbox/tests/sandbox-media-routes.test.ts
+  h_6f5e45c41d0910 1-252
+plugins/adapters/sandbox/tests/sandbox-media-store.test.ts
+  h_6f5e45c41d0910 1-308
+plugins/adapters/sandbox/tests/sandbox-multi-account.test.ts
+  h_6f5e45c41d0910 1-258
+plugins/adapters/sandbox/tests/sandbox-multi-connection.test.ts
+  h_6f5e45c41d0910 12,44,58,60,141-200
+plugins/adapters/sandbox/tests/sandbox-operations.ts
+  h_6f5e45c41d0910 1-8
+plugins/adapters/sandbox/tests/sandbox-page-transport.test.ts
+  h_6f5e45c41d0910 3,8,13,25,27,82,451,457,565,570-649,716-801,881-923
+plugins/adapters/sandbox/tests/sandbox-profile-ceiling.test.ts
+  h_6f5e45c41d0910 1-81
+plugins/adapters/sandbox/tests/sandbox-readiness-deadline.test.ts
+  h_6f5e45c41d0910 8,30
+plugins/adapters/sandbox/tests/sandbox-runtime.test.ts
+  h_6f5e45c41d0910 21,51,75,85,87-88,147,212,328,354,359,545,588,654
+plugins/adapters/sandbox/tests/sandbox-segment-renderers.test.ts
+  h_6f5e45c41d0910 1-126
+plugins/adapters/sandbox/tests/sandbox-segment-xss.test.ts
+  h_6f5e45c41d0910 1-112
+plugins/adapters/sandbox/tests/sandbox-tts-playback.test.ts
+  h_6f5e45c41d0910 1-62
+plugins/adapters/sandbox/tests/sandbox-typed-syntax.test.ts
+  h_6f5e45c41d0910 1-201
+plugins/adapters/sandbox/tests/sandbox-ws-url.test.ts
+  h_6f5e45c41d0910 2,37-58
+plugins/adapters/satori/CHANGELOG.md
+  h_6f5e45c41d0910 3-114
+plugins/adapters/satori/package.json
+  h_6f5e45c41d0910 3,51,60
+plugins/adapters/satori/src/endpoint.ts
+  h_6f5e45c41d0910 107-108,400-401
+plugins/adapters/satori/src/index.ts
+  h_6f5e45c41d0910 73,78-79
+plugins/adapters/satori/tests/satori-runtime.test.ts
+  h_6f5e45c41d0910 885-898
+plugins/adapters/slack/CHANGELOG.md
+  h_6f5e45c41d0910 3-153
+plugins/adapters/slack/README.md
+  h_6f5e45c41d0910 123-129
+plugins/adapters/slack/adapters/slack/index.ts
+  h_6f5e45c41d0910 24-25,31-32
+plugins/adapters/slack/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/slack/src/slack-outbound.ts
+  h_6f5e45c41d0910 6,10,32-33,43,50,54,56-60,65,73,84-88,93,99-118,165-170,173-174,177,181,187-232,242,247,259-260
+plugins/adapters/slack/tests/fixture.ts
+  h_6f5e45c41d0910 24-25,31,36
+plugins/adapters/slack/tests/markdown-to-mrkdwn.test.ts
+  h_6f5e45c41d0910 57-83
+plugins/adapters/slack/tests/offline-contracts.test.ts
+  h_6f5e45c41d0910 1-323
+plugins/adapters/slack/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-39
+plugins/adapters/slack/tests/slack-outbound.test.ts
+  h_6f5e45c41d0910 2,52-90,351-423
+plugins/adapters/telegram/CHANGELOG.md
+  h_6f5e45c41d0910 3-170
+plugins/adapters/telegram/adapters/telegram/index.ts
+  h_6f5e45c41d0910 23-24,28-30,42-43
+plugins/adapters/telegram/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/telegram/src/endpoint.ts
+  h_6f5e45c41d0910 6,31,418-421,427,442-443,449-450,452-462,558,571,574-578,580
+plugins/adapters/telegram/src/index.ts
+  h_6f5e45c41d0910 12
+plugins/adapters/telegram/src/polling.ts
+  h_6f5e45c41d0910 5,60,64
+plugins/adapters/telegram/src/protocol.ts
+  h_6f5e45c41d0910 132-166
+plugins/adapters/telegram/tests/inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-57
+plugins/adapters/telegram/tests/telegram-runtime.test.ts
+  h_6f5e45c41d0910 22,242-254,460-497,518-519
+plugins/adapters/telegram/tests/telegram-webhook.test.ts
+  h_6f5e45c41d0910 1-129
+plugins/adapters/test-utils/inbound-evidence.ts
+  h_6f5e45c41d0910 1-20
+plugins/adapters/test-utils/outbound-media.ts
+  h_6f5e45c41d0910 1-70
+plugins/adapters/wechat-mp/CHANGELOG.md
+  h_6f5e45c41d0910 3-127
+plugins/adapters/wechat-mp/README.md
+  h_6f5e45c41d0910 85
+plugins/adapters/wechat-mp/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/wechat-mp/src/adapter.ts
+  h_6f5e45c41d0910 1,13-20
+plugins/adapters/wechat-mp/src/client.ts
+  h_6f5e45c41d0910 15,55-56,303-304,321
+plugins/adapters/wechat-mp/src/media-upload.ts
+  h_6f5e45c41d0910 9,34-38,40-46,52,71
+plugins/adapters/wechat-mp/src/webhook.ts
+  h_6f5e45c41d0910 166-173
+plugins/adapters/wechat-mp/tests/identity.test.ts
+  h_6f5e45c41d0910 1-45
+plugins/adapters/wechat-mp/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-72
+plugins/adapters/wecom/CHANGELOG.md
+  h_6f5e45c41d0910 3-133
+plugins/adapters/wecom/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/wecom/src/client.ts
+  h_6f5e45c41d0910 13-14,56-57,215-216,232,294-297,385,414,425-458,460
+plugins/adapters/wecom/src/media-upload.ts
+  h_6f5e45c41d0910 8,33-37,39-45,51,67
+plugins/adapters/wecom/tests/identity-failure-reason.test.ts
+  h_6f5e45c41d0910 1-49
+plugins/adapters/wecom/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-74
+plugins/adapters/wecom/tests/request-timeout.test.ts
+  h_6f5e45c41d0910 45
+plugins/adapters/weixin-ilink/CHANGELOG.md
+  h_6f5e45c41d0910 3-133
+plugins/adapters/weixin-ilink/package.json
+  h_6f5e45c41d0910 3
+plugins/adapters/weixin-ilink/src/client.ts
+  h_6f5e45c41d0910 19-20,55-59,84-85,137-141,162,164-170,400,498,531,537,539,545-546,566,568
+plugins/adapters/weixin-ilink/src/endpoint.ts
+  h_6f5e45c41d0910 18,24,26,32-34
+plugins/adapters/weixin-ilink/src/login.ts
+  h_6f5e45c41d0910 5,96-97
+plugins/adapters/weixin-ilink/src/outbound-media.ts
+  h_6f5e45c41d0910 4-5,16,77-78,91,95,148,151
+plugins/adapters/weixin-ilink/src/upload.test.ts
+  h_6f5e45c41d0910 7,59,64-67,78,80
+plugins/adapters/weixin-ilink/src/upload.ts
+  h_6f5e45c41d0910 5-6,31-34,36-43,45-52,54,56,59,67-70
+plugins/adapters/weixin-ilink/tests/inbound-handoff.test.ts
+  h_6f5e45c41d0910 1-45
+plugins/adapters/weixin-ilink/tests/operation-cancellation.test.ts
+  h_6f5e45c41d0910 11,15,23,53-57,63,65-66,68-69
+plugins/adapters/weixin-ilink/tests/outbound-media-ssrf.test.ts
+  h_6f5e45c41d0910 1-40
+plugins/adapters/weixin-ilink/tests/outbound-media.test.ts
+  h_6f5e45c41d0910 6,54-55,59-60,68,78-79
+plugins/adapters/weixin-ilink/tests/weixin-ilink-runtime.test.ts
+  h_6f5e45c41d0910 369-370
+plugins/features/process-monitor/CHANGELOG.md
+  h_6f5e45c41d0910 3-57
+plugins/features/process-monitor/package.json
+  h_6f5e45c41d0910 3
+plugins/features/process-monitor/src/monitor.ts
+  h_6f5e45c41d0910 6,111,123,148,150
+plugins/features/process-monitor/tests/cumulative-counters.test.ts
+  h_6f5e45c41d0910 76-90
+plugins/games/blackjack/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/blackjack/README.md
+  h_6f5e45c41d0910 7-9,11
+plugins/games/blackjack/commands/bj/[[action]]/index.ts
+  h_6f5e45c41d0910 1,9-10,13-15,19-21
+plugins/games/blackjack/package.json
+  h_6f5e45c41d0910 3
+plugins/games/blackjack/src/bj-command.ts
+  h_6f5e45c41d0910 1,17-21,27
+plugins/games/blackjack/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/blackjack/tests/blackjack-runtime.test.ts
+  h_6f5e45c41d0910 55-65
+plugins/games/dice-duel/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/dice-duel/README.md
+  h_6f5e45c41d0910 25-27
+plugins/games/dice-duel/commands/dice/[[action]]/index.ts
+  h_6f5e45c41d0910 1,11-12,16-17
+plugins/games/dice-duel/package.json
+  h_6f5e45c41d0910 3
+plugins/games/dice-duel/plugin.ts
+  h_6f5e45c41d0910 28
+plugins/games/dice-duel/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/dungeon-expedition/CHANGELOG.md
+  h_6f5e45c41d0910 3-111
+plugins/games/dungeon-expedition/README.md
+  h_6f5e45c41d0910 12
+plugins/games/dungeon-expedition/commands/dungeon/[[action]]/index.ts
+  h_6f5e45c41d0910 13
+plugins/games/dungeon-expedition/middlewares/dungeon-choice/index.ts
+  h_6f5e45c41d0910 16,19,56-62,64-66
+plugins/games/dungeon-expedition/package.json
+  h_6f5e45c41d0910 3
+plugins/games/dungeon-expedition/plugin.ts
+  h_6f5e45c41d0910 26
+plugins/games/dungeon-expedition/src/dungeon-command.ts
+  h_6f5e45c41d0910 84-91
+plugins/games/dungeon-expedition/src/engine.ts
+  h_6f5e45c41d0910 44-49
+plugins/games/dungeon-expedition/src/game-flow.ts
+  h_6f5e45c41d0910 19,21,69-98,123,129-136,161,166-167
+plugins/games/dungeon-expedition/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/dungeon-expedition/src/session-service.ts
+  h_6f5e45c41d0910 87-107,137-138,140
+plugins/games/dungeon-expedition/src/view.ts
+  h_6f5e45c41d0910 24-29,31-70,136,139,165-169
+plugins/games/dungeon-expedition/tests/dungeon-choice.test.ts
+  h_6f5e45c41d0910 3,10,13-14,20,23,109-212
+plugins/games/guess-number/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/guess-number/README.md
+  h_6f5e45c41d0910 24-26
+plugins/games/guess-number/commands/guess/[[action]]/index.ts
+  h_6f5e45c41d0910 1,11-12,16-17
+plugins/games/guess-number/package.json
+  h_6f5e45c41d0910 3
+plugins/games/guess-number/plugin.ts
+  h_6f5e45c41d0910 28
+plugins/games/guess-number/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/hub/CHANGELOG.md
+  h_6f5e45c41d0910 3-81
+plugins/games/hub/commands/排行/[[query]]/index.ts
+  h_6f5e45c41d0910 1,43
+plugins/games/hub/package.json
+  h_6f5e45c41d0910 3
+plugins/games/hub/skills/game-hub/tools/game_catalog/index.ts
+  h_6f5e45c41d0910 3-5,17,25-30,44-57
+plugins/games/hub/src/catalog.ts
+  h_6f5e45c41d0910 5,9,125-136,138-142,152
+plugins/games/hub/tests/game-hub-runtime.test.ts
+  h_6f5e45c41d0910 2,64,131-132,135-152
+plugins/games/hub/tests/short-entries.test.ts
+  h_6f5e45c41d0910 1-140
+plugins/games/idiom-chain/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/idiom-chain/README.md
+  h_6f5e45c41d0910 25-27
+plugins/games/idiom-chain/commands/chain/[[action]]/index.ts
+  h_6f5e45c41d0910 1,3,12-13,17-18
+plugins/games/idiom-chain/middlewares/chain-text/index.ts
+  h_6f5e45c41d0910 8,13,25-27
+plugins/games/idiom-chain/package.json
+  h_6f5e45c41d0910 3
+plugins/games/idiom-chain/plugin.ts
+  h_6f5e45c41d0910 30
+plugins/games/idiom-chain/src/chain-command.ts
+  h_6f5e45c41d0910 2,23-24
+plugins/games/idiom-chain/src/command-entry.ts
+  h_6f5e45c41d0910 1-11
+plugins/games/idiom-chain/src/models.ts
+  h_6f5e45c41d0910 1,11
+plugins/games/idiom-chain/tests/chain-text.test.ts
+  h_6f5e45c41d0910 5,7,12-15,21-22,76-108
+plugins/games/roulette/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/roulette/README.md
+  h_6f5e45c41d0910 34
+plugins/games/roulette/commands/roulette/[[action]]/index.ts
+  h_6f5e45c41d0910 1,4,11-12,17
+plugins/games/roulette/package.json
+  h_6f5e45c41d0910 3
+plugins/games/roulette/plugin.ts
+  h_6f5e45c41d0910 13,31
+plugins/games/roulette/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/roulette/src/roulette-actions.ts
+  h_6f5e45c41d0910 47-49
+plugins/games/roulette/src/roulette-command.ts
+  h_6f5e45c41d0910 7-9
+plugins/games/roulette/src/view.ts
+  h_6f5e45c41d0910 1,94
+plugins/games/roulette/tests/roulette-runtime.test.ts
+  h_6f5e45c41d0910 473-479
+plugins/games/rps/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/rps/README.md
+  h_6f5e45c41d0910 25-26
+plugins/games/rps/commands/rps/[[action]]/index.ts
+  h_6f5e45c41d0910 1,5,13-14,18-19
+plugins/games/rps/package.json
+  h_6f5e45c41d0910 3
+plugins/games/rps/plugin.ts
+  h_6f5e45c41d0910 28
+plugins/games/rps/src/engine.ts
+  h_6f5e45c41d0910 31-42,44,47-49
+plugins/games/rps/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/text-adventure/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/text-adventure/README.md
+  h_6f5e45c41d0910 18
+plugins/games/text-adventure/commands/adv/[[action]]/index.ts
+  h_6f5e45c41d0910 1,11-12,16-17
+plugins/games/text-adventure/package.json
+  h_6f5e45c41d0910 3
+plugins/games/text-adventure/plugin.ts
+  h_6f5e45c41d0910 28
+plugins/games/text-adventure/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/text-adventure/src/story.ts
+  h_6f5e45c41d0910 1,58
+plugins/games/tic-tac-toe/CHANGELOG.md
+  h_6f5e45c41d0910 3-103
+plugins/games/tic-tac-toe/README.md
+  h_6f5e45c41d0910 27-28
+plugins/games/tic-tac-toe/package.json
+  h_6f5e45c41d0910 3
+plugins/games/tic-tac-toe/plugin.ts
+  h_6f5e45c41d0910 40
+plugins/games/tic-tac-toe/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/word-riddle/CHANGELOG.md
+  h_6f5e45c41d0910 3-111
+plugins/games/word-riddle/README.md
+  h_6f5e45c41d0910 20-21
+plugins/games/word-riddle/commands/riddle/[[action]]/index.ts
+  h_6f5e45c41d0910 1,3,12-13,17-18
+plugins/games/word-riddle/middlewares/riddle-text/index.ts
+  h_6f5e45c41d0910 8,13,25-27,58-66
+plugins/games/word-riddle/package.json
+  h_6f5e45c41d0910 3
+plugins/games/word-riddle/plugin.ts
+  h_6f5e45c41d0910 28
+plugins/games/word-riddle/src/command-entry.ts
+  h_6f5e45c41d0910 1-11
+plugins/games/word-riddle/src/game-flow.ts
+  h_6f5e45c41d0910 1,13,166-177,181-182,194,200-216,219-223,225-231
+plugins/games/word-riddle/src/models.ts
+  h_6f5e45c41d0910 1,10
+plugins/games/word-riddle/src/riddle-command.ts
+  h_6f5e45c41d0910 3,16,70
+plugins/games/word-riddle/src/riddle-provider.ts
+  h_6f5e45c41d0910 42-50,66,94-113
+plugins/games/word-riddle/src/view.ts
+  h_6f5e45c41d0910 80
+plugins/games/word-riddle/tests/game-flow.test.ts
+  h_6f5e45c41d0910 7-8,60-116
+plugins/games/word-riddle/tests/riddle-text.test.ts
+  h_6f5e45c41d0910 4,6-9,12,16-17,22,58-64,80-112
+plugins/services/activity-feedback/CHANGELOG.md
+  h_6f5e45c41d0910 3-104
+plugins/services/activity-feedback/package.json
+  h_6f5e45c41d0910 3
+plugins/services/typesafe/CHANGELOG.md
+  h_6f5e45c41d0910 3-76
+plugins/services/typesafe/package.json
+  h_6f5e45c41d0910 3
+plugins/services/typesafe/src/decision-provider.ts
+  h_6f5e45c41d0910 1,131-134
+plugins/services/typesafe/src/response-validator.ts
+  h_6f5e45c41d0910 4-14,16-22,24-28,31-39
+plugins/services/typesafe/tests/decision-provider.test.ts
+  h_6f5e45c41d0910 6,45-46,206-232
+plugins/utils/60s/CHANGELOG.md
+  h_6f5e45c41d0910 3-60
+plugins/utils/60s/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/60s/skills/60s-life/tools/moyu/index.ts
+  h_6f5e45c41d0910 9-11
+plugins/utils/60s/skills/60s-life/tools/weather/index.ts
+  h_6f5e45c41d0910 9
+plugins/utils/60s/skills/60s-market/tools/exchange_rate/index.ts
+  h_6f5e45c41d0910 9
+plugins/utils/60s/skills/60s-market/tools/fuel_price/index.ts
+  h_6f5e45c41d0910 9-11
+plugins/utils/60s/skills/60s-market/tools/gold_price/index.ts
+  h_6f5e45c41d0910 9-11
+plugins/utils/60s/src/handlers/gold-price.ts
+  h_6f5e45c41d0910 18,25-35
+plugins/utils/60s/tests/sixty-s-runtime.test.ts
+  h_6f5e45c41d0910 8-11,28-39,217-233
+plugins/utils/answers/CHANGELOG.md
+  h_6f5e45c41d0910 3-79
+plugins/utils/answers/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/answers/src/book.ts
+  h_6f5e45c41d0910 1,31,33
+plugins/utils/answers/tests/answers-logic.test.ts
+  h_6f5e45c41d0910 55
+plugins/utils/bilibili/CHANGELOG.md
+  h_6f5e45c41d0910 3-41
+plugins/utils/bilibili/commands/bili/sub/index.ts
+  h_6f5e45c41d0910 3,30
+plugins/utils/bilibili/commands/bili/unsub/index.ts
+  h_6f5e45c41d0910 3,22
+plugins/utils/bilibili/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/bilibili/tests/commands.test.ts
+  h_6f5e45c41d0910 14,18-19
+plugins/utils/calendar/CHANGELOG.md
+  h_6f5e45c41d0910 3-92
+plugins/utils/calendar/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/calendar/src/caldav.ts
+  h_6f5e45c41d0910 12,170,178,180,183,240
+plugins/utils/calendar/src/http-callback.ts
+  h_6f5e45c41d0910 4
+plugins/utils/calendar/src/oauth.ts
+  h_6f5e45c41d0910 11,164,167,265-271
+plugins/utils/calendar/src/secrets.ts
+  h_6f5e45c41d0910 1-3,6
+plugins/utils/calendar/src/time.ts
+  h_6f5e45c41d0910 120-128
+plugins/utils/calendar/tests/all-day-date.test.ts
+  h_6f5e45c41d0910 1-65
+plugins/utils/calendar/tests/calendar-core.test.ts
+  h_6f5e45c41d0910 71-73
+plugins/utils/code-runner/CHANGELOG.md
+  h_6f5e45c41d0910 3-41
+plugins/utils/code-runner/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/code-runner/src/config.ts
+  h_6f5e45c41d0910 1,39-41
+plugins/utils/code-runner/tests/code-runner-runtime.test.ts
+  h_6f5e45c41d0910 70-72
+plugins/utils/content-moderation/CHANGELOG.md
+  h_6f5e45c41d0910 3-134
+plugins/utils/content-moderation/README.md
+  h_6f5e45c41d0910 178
+plugins/utils/content-moderation/middlewares/inbound/index.ts
+  h_6f5e45c41d0910 18,55-56,60-64,120-129
+plugins/utils/content-moderation/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/content-moderation/skills/content-moderation/tools/moderation_check/index.ts
+  h_6f5e45c41d0910 14-15
+plugins/utils/content-moderation/src/console.ts
+  h_6f5e45c41d0910 1,47-49,54,59,66,75,167-168
+plugins/utils/content-moderation/src/extract.ts
+  h_6f5e45c41d0910 109-110
+plugins/utils/content-moderation/src/inbound-media-path.ts
+  h_6f5e45c41d0910 1-15,17-25,27-67
+plugins/utils/content-moderation/src/providers/http.ts
+  h_6f5e45c41d0910 11,31,121,143,152-159,162,164-168,170-171
+plugins/utils/content-moderation/src/public-fetch.ts
+  h_6f5e45c41d0910 1-281
+plugins/utils/content-moderation/tests/image-download-ssrf.test.ts
+  h_6f5e45c41d0910 1-93
+plugins/utils/content-moderation/tests/inbound-media-path.test.ts
+  h_6f5e45c41d0910 1-99
+plugins/utils/content-moderation/tests/public-fetch.test.ts
+  h_6f5e45c41d0910 1-200
+plugins/utils/earthquake/CHANGELOG.md
+  h_6f5e45c41d0910 3-69
+plugins/utils/earthquake/commands/地震/订阅/index.ts
+  h_6f5e45c41d0910 2-3,20,38
+plugins/utils/earthquake/commands/地震/订阅状态/index.ts
+  h_6f5e45c41d0910 3,21
+plugins/utils/earthquake/commands/地震/退订/index.ts
+  h_6f5e45c41d0910 2,15
+plugins/utils/earthquake/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/earthquake/src/format.ts
+  h_6f5e45c41d0910 1-2,17,19,51
+plugins/utils/earthquake/src/http.ts
+  h_6f5e45c41d0910 12-14,16,67,159
+plugins/utils/earthquake/tests/format.test.ts
+  h_6f5e45c41d0910 1-12
+plugins/utils/earthquake/tests/http.test.ts
+  h_6f5e45c41d0910 2,105-109
+plugins/utils/earthquake/tests/plugin.test.ts
+  h_6f5e45c41d0910 15,18-19
+plugins/utils/group-suite/CHANGELOG.md
+  h_6f5e45c41d0910 3-104
+plugins/utils/group-suite/README.md
+  h_6f5e45c41d0910 31,74,87,96-129,136,159
+plugins/utils/group-suite/commands/forget/index.ts
+  h_6f5e45c41d0910 2,7
+plugins/utils/group-suite/commands/keyword-add/[keyword]/index.ts
+  h_6f5e45c41d0910 3,6,8,21-22
+plugins/utils/group-suite/commands/keyword-list/index.ts
+  h_6f5e45c41d0910 3,6,8,19-22
+plugins/utils/group-suite/commands/keyword-remove/[keyword]/index.ts
+  h_6f5e45c41d0910 3,6,8,19,21
+plugins/utils/group-suite/commands/mypoints/index.ts
+  h_6f5e45c41d0910 2,7
+plugins/utils/group-suite/commands/mystats/index.ts
+  h_6f5e45c41d0910 2,7
+plugins/utils/group-suite/commands/rank/index.ts
+  h_6f5e45c41d0910 2,7,9
+plugins/utils/group-suite/commands/stats-rank/index.ts
+  h_6f5e45c41d0910 3,8
+plugins/utils/group-suite/commands/stats-week/index.ts
+  h_6f5e45c41d0910 3,8
+plugins/utils/group-suite/commands/stats/index.ts
+  h_6f5e45c41d0910 3,9
+plugins/utils/group-suite/commands/teach-list/[[page]]/index.ts
+  h_6f5e45c41d0910 2,7
+plugins/utils/group-suite/commands/teach-regex/index.ts
+  h_6f5e45c41d0910 2,7
+plugins/utils/group-suite/commands/teach/index.ts
+  h_6f5e45c41d0910 2,7
+plugins/utils/group-suite/handlers/welcome/index.ts
+  h_6f5e45c41d0910 2,4-5,17-23,27-32
+plugins/utils/group-suite/middlewares/stats-count/index.ts
+  h_6f5e45c41d0910 3-5,18-28
+plugins/utils/group-suite/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/group-suite/schema.json
+  h_6f5e45c41d0910 185,189
+plugins/utils/group-suite/src/checkin-lib.ts
+  h_6f5e45c41d0910 2-3,123,136-138,144,151,162,165,172
+plugins/utils/group-suite/src/config.ts
+  h_6f5e45c41d0910 8
+plugins/utils/group-suite/src/echo.ts
+  h_6f5e45c41d0910 1-51
+plugins/utils/group-suite/src/stats-data.ts
+  h_6f5e45c41d0910 3-4,82-83,86,89,95,98-100,106
+plugins/utils/group-suite/src/stats-lib.ts
+  h_6f5e45c41d0910 2,163,172
+plugins/utils/group-suite/src/teach-lib.ts
+  h_6f5e45c41d0910 11-13,112-121,124,126-143,146-149,202,219-220,245,254-255,258,272-273,281,295,298-299,302,309,320,329,332-335,340,372-376
+plugins/utils/group-suite/src/welcome-scope.ts
+  h_6f5e45c41d0910 1-4,23-42
+plugins/utils/group-suite/src/welcome-template.ts
+  h_6f5e45c41d0910 1-92
+plugins/utils/group-suite/tests/command-aliases.test.ts
+  h_6f5e45c41d0910 76,100-105,118
+plugins/utils/group-suite/tests/feature-levels.test.ts
+  h_6f5e45c41d0910 35,37,40,44,46-48
+plugins/utils/group-suite/tests/group-suite-runtime.test.ts
+  h_6f5e45c41d0910 2,107-108,113,125,137,147,153,162,169-170,177,184,194-195,201-202,212
+plugins/utils/group-suite/tests/plain-text.ts
+  h_6f5e45c41d0910 1-10
+plugins/utils/group-suite/tests/review-regressions.test.ts
+  h_6f5e45c41d0910 2,44-46,88,107-111,113-114
+plugins/utils/group-suite/tests/teach-regex-safety.test.ts
+  h_6f5e45c41d0910 2,10,63-64,66-67,85,88-90
+plugins/utils/group-suite/tests/teach-template.test.ts
+  h_6f5e45c41d0910 1-182
+plugins/utils/group-suite/tests/welcome-native.mjs
+  h_6f5e45c41d0910 32-35,48,61,70
+plugins/utils/group-suite/tests/welcome.test.ts
+  h_6f5e45c41d0910 16-17,77-79,106-107,112-116,119-123,133,139,148-154,230-262
+plugins/utils/ledger/CHANGELOG.md
+  h_6f5e45c41d0910 3-71
+plugins/utils/ledger/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/ledger/skills/ledger/tools/ledger_list/index.ts
+  h_6f5e45c41d0910 12-13
+plugins/utils/ledger/skills/ledger/tools/ledger_summary/index.ts
+  h_6f5e45c41d0910 12-13
+plugins/utils/ledger/src/period.ts
+  h_6f5e45c41d0910 1,44
+plugins/utils/ledger/tests/ledger.test.ts
+  h_6f5e45c41d0910 348
+plugins/utils/ledger/tests/tools-and-console.test.ts
+  h_6f5e45c41d0910 54-56
+plugins/utils/link-poster/CHANGELOG.md
+  h_6f5e45c41d0910 3-93
+plugins/utils/link-poster/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/link-poster/src/public-fetch.ts
+  h_6f5e45c41d0910 6-9,15-16,18-19,69-76,78-80,90,95,109,112-139,144-145,151-152,161-162,167-170,173,175-176,180-182,187-258
+plugins/utils/link-poster/src/render.ts
+  h_6f5e45c41d0910 1
+plugins/utils/link-poster/tests/link-poster-runtime.test.ts
+  h_6f5e45c41d0910 3-16
+plugins/utils/link-poster/tests/public-fetch.test.ts
+  h_6f5e45c41d0910 1-14,57-62,66,68-70,74-86,88,91,94-96,100-118,120-121,123-124,129-132,135-191
+plugins/utils/lottery/CHANGELOG.md
+  h_6f5e45c41d0910 3-46
+plugins/utils/lottery/README.md
+  h_6f5e45c41d0910 121-126
+plugins/utils/lottery/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/lottery/src/date-key.ts
+  h_6f5e45c41d0910 1-10
+plugins/utils/lottery/src/evaluate/review-pending.ts
+  h_6f5e45c41d0910 3,53,109
+plugins/utils/lottery/src/evaluate/tracker.ts
+  h_6f5e45c41d0910 6,127,140,225
+plugins/utils/lottery/src/lottery-tool-handlers.ts
+  h_6f5e45c41d0910 7,41
+plugins/utils/lottery/src/recommend/report.ts
+  h_6f5e45c41d0910 3,28,116,140,174
+plugins/utils/lottery/tests/date-key.test.ts
+  h_6f5e45c41d0910 1-68
+plugins/utils/lottery/tests/evaluate/review-pending.test.ts
+  h_6f5e45c41d0910 74-75
+plugins/utils/lottery/tests/recommend.test.ts
+  h_6f5e45c41d0910 54
+plugins/utils/music/CHANGELOG.md
+  h_6f5e45c41d0910 3-88
+plugins/utils/music/middlewares/music-selection/index.ts
+  h_6f5e45c41d0910 1,34-35
+plugins/utils/music/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/music/tests/music-runtime.test.ts
+  h_6f5e45c41d0910 59-60,63-64
+plugins/utils/music/tests/session-boundaries.test.ts
+  h_6f5e45c41d0910 54,56,59-60
+plugins/utils/nettools/CHANGELOG.md
+  h_6f5e45c41d0910 3-49
+plugins/utils/nettools/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/nettools/src/http.ts
+  h_6f5e45c41d0910 1,183,207,277-279
+plugins/utils/nettools/src/messages.ts
+  h_6f5e45c41d0910 1,338
+plugins/utils/nettools/tests/http.test.ts
+  h_6f5e45c41d0910 3,157,160-164
+plugins/utils/qrcode/CHANGELOG.md
+  h_6f5e45c41d0910 3-83
+plugins/utils/qrcode/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/reminder/CHANGELOG.md
+  h_6f5e45c41d0910 3-71
+plugins/utils/reminder/README.md
+  h_6f5e45c41d0910 57
+plugins/utils/reminder/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/reminder/src/create-reminder.ts
+  h_6f5e45c41d0910 1,42,44,46,52-55,64-65,90-102,114,118,122-140
+plugins/utils/reminder/src/i18n.ts
+  h_6f5e45c41d0910 157-158,177-178,181-182
+plugins/utils/reminder/src/service.ts
+  h_6f5e45c41d0910 4,174-175
+plugins/utils/reminder/tests/reminder-create-runtime.test.ts
+  h_6f5e45c41d0910 19,44,85,92,95-96,109-160,165,168-181,186-199,229-230,278-280,282,393,401-406,408-412,415-416,419-422,426,429-433,435-436
+plugins/utils/repeater/CHANGELOG.md
+  h_6f5e45c41d0910 3-70
+plugins/utils/repeater/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/rss/CHANGELOG.md
+  h_6f5e45c41d0910 3-72
+plugins/utils/rss/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/rss/src/admin-tasks.ts
+  h_6f5e45c41d0910 3,261,263
+plugins/utils/rss/src/feed.ts
+  h_6f5e45c41d0910 1,134-138
+plugins/utils/rss/src/public-fetch.ts
+  h_6f5e45c41d0910 6-9,15-16,18-19,69-76,78-80,90,95,109,112-139,144-145,151-152,161-162,167-170,173,175-176,180-182,187-258
+plugins/utils/rss/tests/feed-fetch.test.ts
+  h_6f5e45c41d0910 2-15
+plugins/utils/rss/tests/public-fetch.test.ts
+  h_6f5e45c41d0910 1-14,57-62,66,68-70,74-86,88,91,94-96,100-118,120-121,123-124,129-132,135-191
+plugins/utils/rss/tests/rss-channel.test.ts
+  h_6f5e45c41d0910 5-18
+plugins/utils/rss/tests/rss-runtime.test.ts
+  h_6f5e45c41d0910 63-75
+plugins/utils/short-url/CHANGELOG.md
+  h_6f5e45c41d0910 3-46
+plugins/utils/short-url/package.json
+  h_6f5e45c41d0910 3
+plugins/utils/short-url/src/public-fetch.ts
+  h_6f5e45c41d0910 6-9,15-16,18-19,69-76,78-80,90,95,109,112-139,144-145,151-152,161-162,167-170,173,175-176,180-182,187-258
+plugins/utils/short-url/tests/public-fetch.test.ts
+  h_6f5e45c41d0910 1-14,57-62,66,68-70,74-86,88,91,94-96,100-118,120-121,123-124,129-132,135-191
+plugins/utils/short-url/tests/short-url-runtime.test.ts
+  h_6f5e45c41d0910 2-15
+pnpm-lock.yaml
+  h_6f5e45c41d0910 11,17,40,44,67-69,135-136,177-178,1101-1103,1140-1142,1173-1174,1194-1195,1614-1616,1934-1935,1976-1978,2208-2209,2259-2260,2351-2352,2375-2376,2711-2712,2803-2804,2870-2871,2900-2901,2903-2904,2970-2971,2995-2996,3040-3041,3043-3044,3068-3069,3101-3102,3104-3105,3172,3187-3188,3204-3206,3228-3230,3232-3234,3263-3264,3272-3273,3302-3303,3305-3306,3391-3392,5318,5359-5360,5362,5364-5365,5367,5369-5370,5372,5374-5375,5377,7389-7390,7680-7681,8028-8029,8095-8096,8177-8178,8356-8357,8567-8568,8983-8984,9728-9729,10279,10479,10527,10529,10569,10583,10585-10586,10591,10593-10594,10599,10601-10602,10607,10609-10610,10770,10810,10815,10820,11852,12223,12736,13037,13195,13211,13469,13471,13550,13639,13642,13789,13813,13984,13986,14028,14385,14391,14578,14775,14999,15252
+scripts/adapter-preview/README.md
+  h_6f5e45c41d0910 12
+scripts/adapter-preview/index.html
+  h_6f5e45c41d0910 23
+scripts/adapter-preview/main.tsx
+  h_6f5e45c41d0910 6,12,153
+scripts/agent-send-bypass-allowlist.json
+  h_6f5e45c41d0910 31-36
+scripts/check-all-harness.mjs
+  h_6f5e45c41d0910 84
+scripts/check-api-docs-surface.mjs
+  h_6f5e45c41d0910 11,60,134
+scripts/check-architecture-layers.mjs
+  h_6f5e45c41d0910 171-184,187-188,191-193,195-212,214-216,218-238,248-249,251-277,279-288,290-295,422-494,656-658
+scripts/check-architecture-layers.test.ts
+  h_6f5e45c41d0910 3,13,16,18-19,22-23,393-461,487-541
+scripts/check-ci-preflight.mjs
+  h_6f5e45c41d0910 7,148-152,184
+scripts/check-im-send-bypass.mjs
+  h_6f5e45c41d0910 3-4,6-18,23,28-29,33-46,48-51,61,65-66,68-69,71-80,83-105,107,110-131,133,139-145,147,149,152,154-155,158-160
+scripts/check-im-send-bypass.test.ts
+  h_6f5e45c41d0910 1-189
+scripts/check-install-tiers-ssot.mjs
+  h_6f5e45c41d0910 36
+scripts/check-no-platform-branches.mjs
+  h_6f5e45c41d0910 8-17,22,35-82,86-90,92,105,107,125-135,139,141,157,171
+scripts/check-no-platform-branches.test.ts
+  h_6f5e45c41d0910 3-49,71-123,126
+scripts/check-no-removed-plugin-api.mjs
+  h_6f5e45c41d0910 2-13,17,20-22,24-26,28-48,62-73,82-110,115-116,118-121,125,132-133,135-139,144-145,147-157,159-167,169-170,173-175
+scripts/check-no-removed-plugin-api.test.ts
+  h_6f5e45c41d0910 1-84
+scripts/check-platform-auth.mjs
+  h_6f5e45c41d0910 18-21
+scripts/check-release-plan.mjs
+  h_6f5e45c41d0910 9-10,12-14,17,134,155-176,242-247,263,267-268,271,273,283-297,301-303,334-341,343-347,349-359,365-422
+scripts/check-release-plan.test.ts
+  h_6f5e45c41d0910 254-257,271,290-291,293-301,338-560
+scripts/lib/instance-memory-probe.mjs
+  h_6f5e45c41d0910 1-86
+scripts/lib/instance-memory.mjs
+  h_6f5e45c41d0910 1-584
+scripts/lib/pnpm-override-match.mjs
+  h_6f5e45c41d0910 1-25
+scripts/lib/send-bypass-rules.mjs
+  h_6f5e45c41d0910 1-103
+scripts/lib/strip-comments.mjs
+  h_6f5e45c41d0910 1-155
+scripts/measure-instance-memory.mjs
+  h_6f5e45c41d0910 1-620
+scripts/measure-instance-memory.test.ts
+  h_6f5e45c41d0910 1-351
+scripts/no-platform-branches-allowlist.json
+  h_6f5e45c41d0910 5,11-30
+scripts/release-version-coverage.mjs
+  h_6f5e45c41d0910 5-171,174-175,202,220-221
+scripts/release-version-coverage.test.ts
+  h_6f5e45c41d0910 4-6,8-10,12,100-242
+tests/contracts/conversation-session-key.test.ts
+  h_6f5e45c41d0910 1,3-5,7-23,25-33
+tests/contracts/escape-html.test.ts
+  h_6f5e45c41d0910 1-21
+tests/contracts/feature-conversation-key.test.ts
+  h_6f5e45c41d0910 1-87
+tests/contracts/locale-types.test.ts
+  h_6f5e45c41d0910 1-16
+tests/contracts/official-plugin-command-routes.test.ts
+  h_6f5e45c41d0910 1-131
+tests/contracts/pnpm-override-match.test.ts
+  h_6f5e45c41d0910 1-34
+tests/contracts/segment-policy.test.ts
+  h_6f5e45c41d0910 3,32,34,69,81-82,118-123
+tests/docs/login-assist-captcha-page.test.ts
+  h_6f5e45c41d0910 84-91
+tests/e2e-gateway/gateway-lifecycle.slow.test.ts
+  h_6f5e45c41d0910 163
+tests/e2e-smoke/scenarios/admission-and-welcome.mjs
+  h_6f5e45c41d0910 89
+tests/e2e-smoke/scenarios/install-migrate-boot-diagnose.mjs
+  h_6f5e45c41d0910 20,82
+tests/e2e-smoke/scenarios/reminders-task-center.mjs
+  h_6f5e45c41d0910 62-64,66-68,74
+tests/e2e-smoke/scenarios/scenario-lab-export.mjs
+  h_6f5e45c41d0910 81-83
+tests/localization/game-aliases.test.ts
+  h_6f5e45c41d0910 1-8,10-11,13-21,23-24,26,28,33
+tests/snapshots/api-surface.json
+  h_6f5e45c41d0910 31,44,56-57,61,107,128-129,206,208-209,220
+tests/snapshots/plugin-runtime-api.json
+  h_6f5e45c41d0910 16,25,66-67,121,195,235,264,313,316,336-337,411,431
+tsconfig.typecheck.json
+  h_6f5e45c41d0910 441,483-484,488-489
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6f0f2a3548db6607842f0c713babe81eb9ed7091",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
