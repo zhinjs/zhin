@@ -1,0 +1,44 @@
+basic/cli/src/commands/build.ts
+  h_6f5e45c41d0910 45-52
+basic/cli/src/libs/aot-build.ts
+  h_6f5e45c41d0910 3-5,7,10-11,14,22-27,31-33,35,38-40,44-49,73-74,78-95,98-105
+packages/console/pagemanager/src/client-build/typescript-builder.ts
+  h_6f5e45c41d0910 542,545
+packages/console/pagemanager/src/node/esmForBrowser.ts
+  h_6f5e45c41d0910 533
+packages/im/agent/tests/collaboration/tools.test.ts
+  h_6f5e45c41d0910 27-28
+packages/im/ai/src/llm/http-transport.ts
+  h_6f5e45c41d0910 35-36
+packages/im/ai/src/llm/json-schema-validate.ts
+  h_6f5e45c41d0910 10,192,199
+packages/im/ai/src/llm/native/native-stream.ts
+  h_6f5e45c41d0910 211,213,217,219-226,234,236,240,447,463,712,717
+packages/im/ai/src/llm/native/protocols.ts
+  h_6f5e45c41d0910 143-150,194,539-540,721
+packages/im/ai/src/llm/native/sse.ts
+  h_6f5e45c41d0910 10-16,27,37,41-59,62,64,67-69,76-77,85-86
+packages/im/ai/src/memory/memory-entry-repository.ts
+  h_6f5e45c41d0910 215,220,224-229,258,265,271-278
+packages/im/feature-kit/src/discovery.ts
+  h_6f5e45c41d0910 77,79,88-102
+packages/im/runtime/src/lite-config-validator.ts
+  h_6f5e45c41d0910 10-21,33,111-113,135-138,141
+packages/im/tool/src/provider.ts
+  h_6f5e45c41d0910 4,53-54,65-68,74
+packages/im/zhin/src/instance/console/api-routes.ts
+  h_6f5e45c41d0910 40-45
+packages/im/zhin/src/instance/html-renderer-host-installer.ts
+  h_6f5e45c41d0910 52-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3f0be48d56f3f85e5836bfe8fdbb599279a08218",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
