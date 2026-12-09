@@ -1,5 +1,5 @@
 import { wizardText } from './messages.js';
-import inquirer from 'inquirer';
+import { lazyInquirer as inquirer } from './prompt-runtime.js';
 import { DatabaseConfig } from './types.js';
 import {
   DATABASE_DIALECT_DEFINITIONS,

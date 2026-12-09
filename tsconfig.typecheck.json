@@ -305,6 +305,9 @@
       "@zhin.js/runtime": [
         "./packages/im/runtime/src/index.ts"
       ],
+      "@zhin.js/runtime/config": [
+        "./packages/im/runtime/src/config-entry.ts"
+      ],
       "@zhin.js/runtime/config-file": [
         "./packages/im/runtime/src/config-file/index.ts"
       ],

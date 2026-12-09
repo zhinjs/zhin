@@ -9,7 +9,6 @@ import {
 } from '@zhin.js/plugin-runtime';
 import type { ConsolePluginTask, ConsolePluginTaskProvider } from '@zhin.js/console-protocol';
 import { noStore } from './no-store.js';
-import { listPluginUseCases } from '@zhin.js/gateway/plugin-management';
 
 const taskMessages = createMessages({
   auth: { 'zh-CN': "请以 Console 账号或 API 令牌登录后管理管理员任务", en: "Sign in with a Console account or API token to manage administrator tasks." },
@@ -31,12 +30,15 @@ const states = new Set(['scheduled', 'paused', 'running', 'unknown', 'succeeded'
 /** Administrator task commands use the exact current owner service, never a parallel scheduler or transaction store. */
 export function registerPluginTaskRoutes(options: Readonly<{ http: HttpHost; base: string; snapshots?: SnapshotReader }>): void {
   const { http, base, snapshots } = options;
-  http.route('GET', `${base}/tasks/use-cases`, noStore((request, context) => {
+  http.route('GET', `${base}/tasks/use-cases`, noStore(async (request, context) => {
     const { url } = context;
     const displayLocale = resolveLocale(url.searchParams.get('locale'));
     const denied = authorize(request, context, http, displayLocale);
     if (denied) return denied;
-    try { return send(listPluginUseCases(queryLocale(url))); }
+    try {
+      const { listPluginUseCases } = await import('@zhin.js/gateway/plugin-management');
+      return send(listPluginUseCases(queryLocale(url)));
+    }
     catch (error) { return failure(error, displayLocale); }
   }), { summary: 'List practical plugin use cases', tags: ['tasks'], description: 'Static metadata only; no plugin execution, configuration changes or message delivery.' });
   http.route('GET', `${base}/tasks/providers`, noStore(async (request, context) => {

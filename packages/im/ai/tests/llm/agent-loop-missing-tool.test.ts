@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { SyntheticCompletionRuntime } from '../helpers/synthetic-completion-runtime.js';
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -5,7 +6,6 @@ import {
   createAssistantMessageEventStream,
   createUserMessage,
   EMPTY_TOKEN_USAGE,
-  z,
   type AgentMessage,
   type AssistantMessage,
   type Context,

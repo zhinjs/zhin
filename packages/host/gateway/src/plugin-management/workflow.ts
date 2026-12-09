@@ -4,7 +4,7 @@ import { mkdir, open, readFile, unlink, access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify, isDeepStrictEqual } from 'node:util';
 import { loadProjectConfig, packageToInstanceKey } from '@zhin.js/scaffold-wizard';
-import { createConfigDocument, HOST_CONFIG_KEYS, JsonConfigDocument, NodePackageResolver, PackageResolutionError, ProjectGraphService, primaryConfigToken, parsePluginConfigSchema, envStoreToken, runtimeEnvironmentToken, type ConfigFileDocument, type EnvStore, type RuntimeEnvironment, type ResolvedPackage, readApplicationPluginDeclaration } from '@zhin.js/runtime';
+import { createConfigDocument, HOST_CONFIG_KEYS, JsonConfigDocument, NodePackageResolver, PackageResolutionError, ProjectGraphService, primaryConfigToken, parsePluginConfigSchema, envStoreToken, runtimeEnvironmentToken, type ConfigFileDocument, type EnvStore, type RuntimeEnvironment, type ResolvedPackage, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import {
   featureId, pluginVerificationToken, rootPluginId, readPluginConfigurationMap,
   type SnapshotReader, type PluginNodeSnapshot, type RuntimeSnapshot, type RuntimeConfigDocument,
@@ -22,7 +22,7 @@ import { dependenciesInPlace, parseIgnoredBuilds } from '../onboarding/ignored-b
 import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-candidates.js';
 import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
 import { installSavesExact } from './exact-pins.js';
-import { inferConventionFeatureReferences, readPluginLifecycleState, resolvePluginLifecycleFile } from '@zhin.js/runtime';
+import { inferConventionFeatureReferences, readPluginLifecycleState, resolvePluginLifecycleFile } from '@zhin.js/runtime/config';
 
 const execute = promisify(execFile);
 type HotTogglePackageJson = Readonly<Record<string, unknown>> & { readonly zhin?: unknown };
@@ -307,7 +307,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       node = snapshot && [...snapshot.tree.values()].find(item => item.parent === rootPluginId() && item.instanceKey === target.instanceKey && item.packageName === (installed.pkg?.name ?? target.packageName));
       if (node && snapshot) {
         const owner = node.id;
-        const primary = snapshot.resources.get(rootPluginId())?.get(primaryConfigToken.id) as import('@zhin.js/runtime').PrimaryConfig | undefined;
+        const primary = snapshot.resources.get(rootPluginId())?.get(primaryConfigToken.id) as import('@zhin.js/runtime/config').PrimaryConfig | undefined;
         const applied = primary ? readPluginConfigurationMap(primary.document) : undefined;
         const candidate = node.configSchema ? parsePluginConfigSchema(node.configSchema, config[target.instanceKey]).value : config[target.instanceKey] ?? {};
         published = Boolean(installed.version && node.packageVersion === installed.version && applied && isDeepStrictEqual(applied[target.instanceKey] ?? {}, candidate));
@@ -376,7 +376,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (!entry || !node || declaration.disabled.includes(instanceKey)) result = unsupported('instance-unavailable');
       else {
         const installed = await this.#installed(entry.package);
-        const primary = snapshot?.resources.get(snapshot.root)?.get(primaryConfigToken.id) as import('@zhin.js/runtime').PrimaryConfig | undefined;
+        const primary = snapshot?.resources.get(snapshot.root)?.get(primaryConfigToken.id) as import('@zhin.js/runtime/config').PrimaryConfig | undefined;
         if (!installed.plugin || !installed.pkg || installed.pkg.root !== node.packageRoot || installed.pkg.name !== node.packageName
           || !installed.version || installed.version !== node.packageVersion) result = unsupported('schema-drift');
         else if (!node.configSchema) result = unsupported('schema-unavailable');

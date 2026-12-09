@@ -25,8 +25,10 @@ import {
 import type { AgentConsolePort } from './agent-console.js';
 import type { ConsoleRpcComposition } from './rpc-composition.js';
 import { dispatchPluginConsoleRpcRequest } from './plugin-console-rpc.js';
-import { dispatchIamRpc, isIamRpc } from '@zhin.js/gateway/iam';
+import { IAM_RPC } from '@zhin.js/console-protocol';
 import { createFeatureRpcContext, dispatchFeatureConsoleRpc } from './console-feature-rpc.js';
+
+const IAM_RPC_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
 import { dispatchChatRolesConsoleRpc } from './chat-roles-rpc.js';
 import { dispatchChatRoleImportsConsoleRpc } from './chat-role-imports-rpc.js';
 import { chatGrantorName, dispatchChatPrincipalsConsoleRpc } from './chat-principals-rpc.js';
@@ -131,8 +133,9 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         return jsonResponse(403, { success: false, code: decision.code, error: decision.error, requestId: message.requestId });
       }
       const access = http.tokenRegistry?.accessFor(principal) ?? unrestrictedConsoleAccess;
-      if (isIamRpc(message.type)) {
-        const result = await dispatchIamRpc(message, options.consoleIam?.(), principal);
+      if (typeof message.type === 'string' && IAM_RPC_TYPES.has(message.type)) {
+        const { dispatchIamRpc } = await import('@zhin.js/gateway/iam');
+        const result = await dispatchIamRpc(message as Parameters<typeof dispatchIamRpc>[0], options.consoleIam?.(), principal);
         return reply(result.status, result.body, noStore);
       }
       const authorizedPrincipal = principal;

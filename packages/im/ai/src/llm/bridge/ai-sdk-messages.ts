@@ -3,6 +3,7 @@
  */
 
 import { type AssistantContent, type JSONSchema7, type ModelMessage, type ToolSet, type UserModelMessage, jsonSchema, tool } from 'ai';
+import { validateJsonSchema } from '../json-schema-validate.js';
 import type { Context } from '../types/context.js';
 import { isLlmAgentMessage, type AgentMessage, type AssistantMessage, type ToolResultMessage, type UserMessage } from '../types/agent-message.js';
 import type { AnthropicThinkingProviderOptions, ThinkingContentBlock, ThinkingProviderOptions, ToolCallProviderOptions } from '../types/content-block.js';
@@ -353,14 +354,21 @@ export function shouldEnsureToolCallReasoning(model: {
  * and validated with its zod `parameters`; a zod-only tool is converted by the AI SDK.
  */
 function toolInputSchema(llmTool: LlmTool, sdk: string | undefined) {
-  if (!llmTool.inputJsonSchema) return llmTool.parameters;
-  const wire = sdk === 'google' ? geminiCompatibleSchema(llmTool.inputJsonSchema) : llmTool.inputJsonSchema;
+  if (!llmTool.inputJsonSchema && llmTool.parameters) return llmTool.parameters;
+  const raw = llmTool.inputJsonSchema ?? { type: 'object', properties: {} };
+  const wire = sdk === 'google' ? geminiCompatibleSchema(raw) : raw;
   return jsonSchema<Record<string, unknown>>(wire as JSONSchema7, {
     validate: (value) => {
-      const parsed = llmTool.parameters.safeParse(value);
-      return parsed.success
+      if (llmTool.parameters && typeof llmTool.parameters.safeParse === 'function') {
+        const parsed = llmTool.parameters.safeParse(value);
+        return parsed.success
+          ? { success: true, value: value as Record<string, unknown> }
+          : { success: false, error: parsed.error };
+      }
+      const checked = validateJsonSchema(raw, value);
+      return checked.success
         ? { success: true, value: value as Record<string, unknown> }
-        : { success: false, error: parsed.error };
+        : { success: false, error: new Error(checked.issues[0]?.message ?? 'validation failed') };
     },
   });
 }

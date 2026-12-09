@@ -1,5 +1,5 @@
 import { wizardText } from './messages.js';
-import inquirer from 'inquirer';
+import { lazyInquirer as inquirer } from './prompt-runtime.js';
 import chalk from 'chalk';
 import yaml from 'yaml';
 import { formatEnvValue } from './env.js';

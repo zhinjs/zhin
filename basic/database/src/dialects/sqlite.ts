@@ -167,6 +167,8 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
   /** Node 内置 SQLite 连接（node:sqlite），在 connect() 中动态加载 */
   /** The `node:sqlite` connection: a true private field, so no handle on the dialect object reaches it. */
   #db: { prepare(sql: string): any; exec(sql: string): void; close(): void; readonly isTransaction?: boolean } | null = null;
+  readonly #stmtCache = new Map<string, any>();
+  static readonly #MAX_STMT_CACHE = 256;
   /** Own transaction flag; `DatabaseSync#isTransaction` is preferred where Node provides it. */
   private transactionOpen = false;
   /** The transaction in progress; `poisoned` once a statement in it attached a database (denyAttach). */
@@ -209,7 +211,12 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
         // WAL lets readers run beside one writer and never blocks readers on a writer.
         const busy = this.config.busyTimeoutMs;
         if (busy !== undefined && Number.isSafeInteger(busy) && busy > 0) db.exec(`PRAGMA busy_timeout = ${busy}`);
-        if (!isInMemoryFilename(this.config.filename)) db.exec('PRAGMA journal_mode = WAL');
+        if (!isInMemoryFilename(this.config.filename)) {
+          db.exec('PRAGMA journal_mode = WAL');
+          db.exec('PRAGMA synchronous = NORMAL');
+          db.exec('PRAGMA temp_store = MEMORY');
+          db.exec('PRAGMA cache_size = -8000');
+        }
       } catch (error) {
         db.close();
         throw error;
@@ -318,6 +325,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
   }
 
   async disconnect(): Promise<void> {
+    this.#stmtCache.clear();
     if (this.isolatedReader) {
       this.isolatedReader.killed = true;
       try { this.isolatedReader.child.kill('SIGKILL'); } catch { /* already gone */ }
@@ -388,7 +396,10 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
    * locks); then every extra schema is detached.
    */
   private assertNotAttached(): void {
-    if (!this.#denyAttach || !this.#db) return;
+    // When SQLite's C-level authorizer is active (Node 24+), SQLITE_ATTACH is rejected
+    // synchronously inside prepare/exec before any database can attach, so per-query
+    // `PRAGMA database_list` polling is unnecessary.
+    if (!this.#denyAttach || !this.#db || this.#authorizer) return;
     const extra = attachedSchemas(this.#db);
     if (!extra.length) return;
     this.refuseAttach(extra);
@@ -442,7 +453,16 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
     const hasReturning = /\breturning\b/.test(sqlWithoutLiterals);
     const args = this.prepareBindParams(params ?? []);
 
-    const stmt = this.#db.prepare(sql);
+    const normalizedLeading = sql
+      .replace(/^\s*(?:(?:--[^\r\n]*\r?\n|\/\*[\s\S]*?\*\/)\s*)*/u, '')
+      .toLowerCase();
+    const firstWord = normalizedLeading.match(/^[a-z]+/u)?.[0] ?? '';
+    const isSchemaOrAdmin = firstWord === 'create' || firstWord === 'alter' || firstWord === 'drop'
+      || firstWord === 'attach' || firstWord === 'detach' || firstWord === 'vacuum'
+      || firstWord === 'reindex' || firstWord === 'pragma';
+    if (isSchemaOrAdmin && this.#stmtCache.size > 0) this.#stmtCache.clear();
+    const cacheable = !isSchemaOrAdmin && (firstWord === 'insert' || firstWord === 'update' || firstWord === 'delete' || firstWord === 'select' || firstWord === 'with');
+    const stmt = this.#prepareStatement(sql, cacheable);
     if (isInsert && !hasReturning) {
       const result = stmt.run(...args) as { changes: number | bigint; lastInsertRowid: number | bigint };
       return {
@@ -458,6 +478,23 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
     // node:sqlite 的 all() 对无结果集语句返回空数组，不会抛错。
     const rows = stmt.all(...args) as any[];
     return this.processQueryResults(rows, stmt.columns()) as U;
+  }
+
+  #prepareStatement(sql: string, cacheable: boolean): any {
+    if (!cacheable) return this.#db!.prepare(sql);
+    const cached = this.#stmtCache.get(sql);
+    if (cached) {
+      this.#stmtCache.delete(sql);
+      this.#stmtCache.set(sql, cached);
+      return cached;
+    }
+    const stmt = this.#db!.prepare(sql);
+    this.#stmtCache.set(sql, stmt);
+    if (this.#stmtCache.size > SQLiteDialect.#MAX_STMT_CACHE) {
+      const oldest = this.#stmtCache.keys().next().value;
+      if (oldest !== undefined) this.#stmtCache.delete(oldest);
+    }
+    return stmt;
   }
 
   /** Column declarations are scoped to the table in this database, never the result alias. */

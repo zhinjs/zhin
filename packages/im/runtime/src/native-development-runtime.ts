@@ -5,7 +5,7 @@ import {
   watch as watchDirectory,
   type FSWatcher,
 } from 'node:fs';
-import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Dispose } from '@zhin.js/plugin-runtime';
 import {
@@ -33,6 +33,12 @@ export interface NativeDevelopmentModuleRuntimeOptions {
    * Defaults to on; `ZHIN_HMR_EVICT=0` turns it off. Pass an evictor to test.
    */
   readonly evictRetiredModules?: boolean | EsmCacheEvictor;
+  /**
+   * Whether to parse each loaded entry's static import graph with `es-module-lexer`
+   * for HMR invalidation. Defaults to `true`; pass `false` in `--no-watch` production
+   * mode to avoid initializing the 16 MB `es-module-lexer` WASM runtime.
+   */
+  readonly trackDependencies?: boolean;
 }
 
 /** Counters describing retired module eviction, for diagnostics and tests. */
@@ -57,6 +63,43 @@ const capabilityRoots = new Set([
   'adapters', 'agents', 'commands', 'components', 'handlers', 'hooks', 'mcps', 'middlewares', 'pages', 'prompt-sections', 'schedules', 'skills', 'tools',
 ]);
 
+const AOT_OUT_DIR = join('.zhin', 'dist');
+
+function compiledExtensionFor(ext: string): string | undefined {
+  switch (ext) {
+    case '.ts':
+    case '.tsx':
+      return '.js';
+    case '.mts':
+      return '.mjs';
+    case '.cts':
+      return '.cjs';
+    default:
+      return undefined;
+  }
+}
+
+function resolveAotCompiledSource(projectRoot: string, source: string): string | undefined {
+  const rel = relative(projectRoot, source);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return undefined;
+  const firstSegment = rel.split(sep)[0];
+  if (firstSegment === 'node_modules' || firstSegment === '.zhin') return undefined;
+  const ext = extname(source);
+  const outExt = compiledExtensionFor(ext);
+  if (!outExt) return undefined;
+  const candidate = join(projectRoot, AOT_OUT_DIR, `${rel.slice(0, -ext.length)}${outExt}`);
+  try {
+    const srcStat = statSync(source);
+    const outStat = statSync(candidate);
+    if (outStat.isFile() && outStat.mtimeMs >= srcStat.mtimeMs) {
+      return candidate;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 /**
  * Uses Node's native ESM/TypeScript loader with dependency-aware cache busting
  * and portable filesystem watch support.
@@ -64,6 +107,7 @@ const capabilityRoots = new Set([
 export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
   readonly #projectRoot: string;
   readonly #watchEnabled: boolean;
+  readonly #trackDependencies: boolean;
   readonly #tsxLoader: TsxModuleLoader | undefined;
   // Package-name imports are followed only into watched roots: nothing else reports a change.
   readonly #dependencies = new ModuleDependencyIndex({
@@ -93,28 +137,35 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
   readonly #isRevisionable = (source: string): boolean => this.#revisionableRoots.some((root) => isWithinRoot(root, source));
 
   constructor(options: NativeDevelopmentModuleRuntimeOptions) {
-    ensureTypeScriptSpecifierRemap();
     this.#projectRoot = normalizeSourcePath(options.projectRoot);
     this.#watchEnabled = options.watch ?? true;
+    this.#trackDependencies = options.trackDependencies ?? true;
     this.#tsxLoader = options.tsxLoader;
     this.#watchRoots = normalizeWatchRoots([this.#projectRoot]);
     this.#evictionOption = options.evictRetiredModules ?? process.env.ZHIN_HMR_EVICT !== '0';
+    ensureTypeScriptSpecifierRemap();
   }
 
   async load<T = unknown>(source: string): Promise<T> {
     this.#assertOpen();
     const normalized = normalizeSourcePath(source);
-    if (isNativeTypeScriptSource(normalized)) assertNativeTypeScriptSupport();
-    const analysis = this.#pendingDependencies?.get(normalized)
-      ?? await this.#dependencies.analyze(normalized);
-    const url = pathToFileURL(normalized);
+    const aotCompiled = !this.#watchEnabled ? resolveAotCompiledSource(this.#projectRoot, normalized) : undefined;
+    const loadPath = aotCompiled ?? normalized;
+    if (!aotCompiled && isNativeTypeScriptSource(normalized)) {
+      assertNativeTypeScriptSupport();
+      ensureTypeScriptSpecifierRemap();
+    }
+    const analysis: ModuleDependencyAnalysis = !this.#trackDependencies
+      ? { dependencies: new Set([normalized]), commonJsSources: new Set() }
+      : (this.#pendingDependencies?.get(normalized) ?? await this.#dependencies.analyze(normalized));
+    const url = pathToFileURL(loadPath);
     if (!this.#entryRevisions.has(normalized)) this.#entryRevisions.set(normalized, this.#revision);
     url.searchParams.set('zhin-generation', String(this.#entryRevisions.get(normalized)));
     let loaded: T;
     try {
       loaded = await import(url.href) as T;
     } catch (error) {
-      if (!normalized.endsWith('.tsx') || !isUnsupportedTsxError(error) || !this.#tsxLoader) {
+      if (!loadPath.endsWith('.tsx') || !isUnsupportedTsxError(error) || !this.#tsxLoader) {
         throw withToolPackageInstallHint(error);
       }
       try {
@@ -210,7 +261,7 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
       const local = parts.slice(capability + 1);
       if (!isExecutableSource(normalized)) return extname(normalized) === '.json';
       return local.length < 2
-        || !local.slice(0, -1).every(isCommandDirectorySegment);
+        || !isCommandDirectorySegment(local[0] ?? '');
     }
     if (root === 'adapters' || root === 'components' || root === 'handlers'
       || root === 'hooks' || root === 'mcps' || root === 'middlewares'

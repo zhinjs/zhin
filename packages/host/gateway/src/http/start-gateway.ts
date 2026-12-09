@@ -6,7 +6,7 @@ import { isLoopbackHost, resolveHttpConfig, type ResolvedHttpConfig, type TokenR
 import type { InstanceTransport } from '@zhin.js/host-http/bridge';
 import { join } from 'node:path';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { createConfigDocument } from '@zhin.js/runtime/config';
 import { findConfigFile } from '../project/config-file.js';
 import { personalPrincipalKeyHints, personalPrincipalKeysOf } from '../iam/personal-principal-keys.js';
 import { projectIdentity } from '../project/identity.js';

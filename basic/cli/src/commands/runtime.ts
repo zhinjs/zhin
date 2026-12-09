@@ -1,11 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { Command } from 'commander';
-import { FilePublishJournalStore } from '../plugin-runtime/publish-journal.js';
-import { NodeProcessRunner, ProjectCommands } from '../plugin-runtime/project-commands.js';
 import { isSupervisedInstanceProcess } from '@zhin.js/gateway/supervisor';
-import { runGateway } from '@zhin.js/gateway/server';
-import { formatStartOptionHelp, generatePluginCapabilityCodegen, parseStartOptions } from '@zhin.js/runtime';
+import { formatStartOptionHelp, parseStartOptions } from '@zhin.js/runtime/config';
 import { importProjectInstance } from '../utils/project-instance.js';
 
 export const runtimeCommand = new Command('runtime')
@@ -13,6 +10,7 @@ export const runtimeCommand = new Command('runtime')
 
 runtimeCommand.command('inspect')
   .action(async () => {
+    const { ProjectCommands } = await import('../plugin-runtime/project-commands.js');
     const commands = new ProjectCommands();
     process.stdout.write(`${JSON.stringify(commands.describe(
       await commands.inspect(process.cwd()),
@@ -24,6 +22,7 @@ runtimeCommand.command('codegen [dir]')
   .option('--write', '将生成的类型声明写入目标目录下的 plugin.capabilities.d.ts', false)
   .option('--json', '以 JSON 格式输出扫描结果', false)
   .action(async (dir = '.', options: { write?: boolean; json?: boolean }) => {
+    const { generatePluginCapabilityCodegen } = await import('@zhin.js/runtime');
     const targetDir = resolve(process.cwd(), dir);
     const result = await generatePluginCapabilityCodegen(targetDir);
     if (options.write) {
@@ -51,6 +50,7 @@ runtimeCommand.command('start')
       // Parent: the long-lived gateway (HTTP server on `http.port`, local control socket,
       // supervisor) spawns this command again as the instance and forwards HTTP to it over the
       // control channel (ADR 0054 §1 / §3). `--daemon` only marks a background run.
+      const { runGateway } = await import('@zhin.js/gateway/server');
       const instanceArgs = command.args.filter((argument: string) => argument !== '--daemon' && argument !== '-d');
       process.exitCode = await runGateway({ root, options: parsed, args: ['runtime', 'start', ...instanceArgs] });
       return;
@@ -126,6 +126,7 @@ runtimeCommand.command('migrate [phase]')
 
 runtimeCommand.command('build')
   .action(async () => {
+    const { NodeProcessRunner, ProjectCommands } = await import('../plugin-runtime/project-commands.js');
     const commands = new ProjectCommands();
     await commands.execute(commands.buildPlan(await commands.inspect(process.cwd())), new NodeProcessRunner());
   });
@@ -135,6 +136,10 @@ runtimeCommand.command('publish')
   .option('--resume', '恢复未完成的发布事务')
   .option('--tag <tag>', '目标 dist-tag', 'latest')
   .action(async (options) => {
+    const [{ FilePublishJournalStore }, { NodeProcessRunner, ProjectCommands }] = await Promise.all([
+      import('../plugin-runtime/publish-journal.js'),
+      import('../plugin-runtime/project-commands.js'),
+    ]);
     const root = resolve(process.cwd());
     const commands = new ProjectCommands();
     const plan = commands.publishPlan(await commands.inspect(root), {

@@ -41,6 +41,7 @@ export function createConsoleHostModules(projectRoot: string, watch: boolean): C
   const server = new NativeDevelopmentModuleRuntime({
     projectRoot,
     watch,
+    trackDependencies: watch,
     tsxLoader: createTsxModuleLoader(projectRoot),
   });
   const client = new TypeScriptClientBuilder({

@@ -7,7 +7,7 @@
 import {
   UNRESOLVED_CONFIG_SCHEMA, configSchemaChildren, expandConfigSchema, isConfigEnvironmentReference, isSecretConfigKey,
   isSecretConfigSchema,
-} from '@zhin.js/runtime';
+} from '@zhin.js/runtime/config';
 
 type Schema = Readonly<Record<string, unknown>>;
 

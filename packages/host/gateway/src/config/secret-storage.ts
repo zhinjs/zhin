@@ -14,7 +14,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse as parseDotenv } from 'dotenv';
-import { updateDotenvFile } from '@zhin.js/runtime';
+import { updateDotenvFile } from '@zhin.js/runtime/config';
 import type { ConfigPatch, RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
 import { dotenvLine, findProjectLiteralSecrets, literalSecretEnvironmentName, readDocumentPath as readPath } from './literal-secrets.js';
 

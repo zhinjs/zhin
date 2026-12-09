@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { isSecretConfigSchema, parsePluginConfigSchema } from '@zhin.js/runtime';
+import { isSecretConfigSchema, parsePluginConfigSchema } from '@zhin.js/runtime/config';
 import type { ConsoleConfigExplanation, ConsoleConfigFieldEvidence } from '@zhin.js/console-protocol';
 import { readStringLiteralOptions } from '../config/console-schema.js';
 

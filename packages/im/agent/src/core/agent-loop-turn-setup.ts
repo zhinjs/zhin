@@ -1,5 +1,4 @@
 import { providerModelSupports } from '@zhin.js/ai/provider';
-import { z } from 'zod';
 import { formatCompact, truncatePreview, getLogger } from '@zhin.js/logger';
 import { approvalPolicySnapshot, findStaleDenials, formatPolicyChangedNote } from '../security/approval-policy-fingerprint.js';
 import {
@@ -191,7 +190,7 @@ export async function prepareAgentLoopTurnSetup(
   const withReplyTransition = (tools: LlmToolsList): LlmToolsList => prepareReply ? [...tools, {
     name: 'prepare_reply',
     description: 'When all work and tools are finished, call this alone to enter the final public answer. No tools are available afterwards.',
-    parameters: z.object({}).strict(),
+    inputJsonSchema: { type: 'object', properties: {}, additionalProperties: false },
   }] : tools;
   const chatFailure: ChatFailureOptions | undefined = input.turnContext.origin.kind === 'im'
     ? { master: input.turnContext.principal.roles.includes('owner'), locale: input.turnContext.input?.locale }

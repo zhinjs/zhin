@@ -7,21 +7,33 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { INSTANCE_CHILD_ENV } from '@zhin.js/host-http/bridge';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import type { StartOptions } from '@zhin.js/runtime';
+import type { StartOptions } from '@zhin.js/runtime/config';
 import { isNodeVersionSupported, NODE_ENGINES_HINT } from '../project/node-requirements.js';
 import { InstanceSupervisor, type InstanceStatus } from './instance-supervisor.js';
 import type { InstanceLogOptions } from './instance-logs.js';
 
 const DISABLE_EXPERIMENTAL_WARNING_FLAG = '--disable-warning=ExperimentalWarning';
+const COMPACT_SEMI_SPACE_FLAG = '--max-semi-space-size=2';
 const NODE_LOADER_OPTIONS = new Set([
   '--conditions',
   '--experimental-loader',
   '--import',
   '--loader',
+  '--max-semi-space-size',
   '--require',
   '-C',
   '-r',
 ]);
+
+function hasExplicitSemiSpaceOption(
+  execArguments: readonly string[],
+  nodeOptions: string | undefined,
+): boolean {
+  if (execArguments.some((arg) => arg === '--max-semi-space-size' || arg.startsWith('--max-semi-space-size='))) {
+    return true;
+  }
+  return typeof nodeOptions === 'string' && /(?:^|\s)--max-semi-space-size(?:=|\s|$)/u.test(nodeOptions);
+}
 
 /** Default daemon log file (ADR 0054 §3). */
 export function defaultInstanceLogFile(root: string): string {
@@ -53,8 +65,12 @@ export function supervisedNodeArguments(
       }
     }
   }
+  const compactSemiSpace = hasExplicitSemiSpaceOption(execArguments, process.env.NODE_OPTIONS)
+    ? []
+    : [COMPACT_SEMI_SPACE_FLAG];
   return Object.freeze([
     ...inherited,
+    ...compactSemiSpace,
     '--experimental-strip-types',
     DISABLE_EXPERIMENTAL_WARNING_FLAG,
   ]);

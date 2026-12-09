@@ -2,8 +2,9 @@ import { normalizeSourcePath } from './source-path.js';
 import { access, readFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { init, parse } from 'es-module-lexer';
 import { moduleResolve, resolve as resolveImport } from 'import-meta-resolve';
+
+type EsModuleLexerParse = typeof import('es-module-lexer').parse;
 
 const executableExtensions = Object.freeze([
   '.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx',
@@ -42,6 +43,7 @@ export interface ModuleDependencyIndexOptions {
 /** Tracks the local import closure of every module entry loaded by the runtime. */
 export class ModuleDependencyIndex {
   readonly #followPackageImport?: (source: string) => boolean;
+  #lexerParse?: EsModuleLexerParse;
 
   constructor(options: ModuleDependencyIndexOptions = {}) {
     this.#followPackageImport = options.followPackageImport;
@@ -63,7 +65,11 @@ export class ModuleDependencyIndex {
         this.#crossingsByEntry.get(normalized) ?? new Map());
     }
 
-    await init;
+    if (!this.#lexerParse) {
+      const lexer = await import('es-module-lexer');
+      await lexer.init;
+      this.#lexerParse = lexer.parse;
+    }
     const dependencies = new Set<string>();
     const commonJsSources = new Set<string>();
     const crossings = new Map<string, readonly string[]>();
@@ -233,7 +239,7 @@ export class ModuleDependencyIndex {
     if (commonJs) commonJsSources.add(source);
     const specifiers = commonJs ? commonJsSpecifiers(text) : [];
     try {
-      const [imports] = parse(text, source);
+      const [imports] = this.#lexerParse!(text, source);
       specifiers.push(...imports.flatMap((imported) => imported.n ? [imported.n] : []));
     } catch {
       // Import analysis is an HMR optimization. Module loading remains the

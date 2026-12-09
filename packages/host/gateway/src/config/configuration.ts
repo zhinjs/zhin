@@ -9,7 +9,7 @@ import {
   rootPluginId,
   type RuntimeConfigDocument,
 } from '@zhin.js/plugin-runtime';
-import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore } from '@zhin.js/runtime';
+import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore } from '@zhin.js/runtime/config';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 import { readPluginPackageMap } from './plugin-package-map.js';
 import { assertUnambiguousConfigKey, configKeyPatch, configKeyRemovePatch, flattenConfigDocument } from './configuration-projection.js';
@@ -28,7 +28,7 @@ import {
   planSecretExternalization, SECRET_ENVIRONMENT_WRITE_REQUIRED, SecretEnvironmentWriteRequiredError, secretEnvironmentWriteRequiredMessage,
   writeSecretAssignments,
 } from './secret-storage.js';
-import type { LiteralConfigSecret } from '@zhin.js/runtime';
+import type { LiteralConfigSecret } from '@zhin.js/runtime/config';
 import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import {
   assertChatConfigurationAccess, assertChatConfigurationScope, assertChatValueHasNoEnvironmentReference, assertChatOptionalLeaf, chatConfigurationLeaves, chatHostRoots, chatLeafTypes,

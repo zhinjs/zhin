@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
-import { build as esbuild, stop as stopEsbuild, type BuildOptions, type BuildResult, type Plugin as EsbuildPlugin } from 'esbuild';
+import type { BuildOptions, BuildResult, Plugin as EsbuildPlugin } from 'esbuild';
 import type ts from 'typescript';
 import {
   assertPageLocalName,
@@ -289,7 +289,8 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
     const text = await readFile(absSource, 'utf8');
     const metadata = metadataFor(text, absSource, request);
     const hash = contentHash(text);
-    const fileName = `${safe(request.owner)}-${safe(request.localName)}-${hash}.js`;
+    const assetPrefix = `${safe(request.owner)}-${safe(request.localName)}-`;
+    const fileName = `${assetPrefix}${hash}.js`;
     const output = join(this.#outDir, fileName);
 
     // Prebuilt static client asset (`<name>.bundle.js`) — zero runtime esbuild,
@@ -299,6 +300,7 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
       if (prebuilt !== undefined) {
         const code = rewriteBareImportsForBrowser(prebuilt, this.#consoleBasePath, '', sharedModuleRequests(prebuilt, absSource, this.#projectRoot));
         await atomicWrite(output, code);
+        void pruneStaleClientAssets(this.#outDir, assetPrefix, fileName);
         return Object.freeze({
           module: `${this.#publicBase}/${fileName}`,
           hash,
@@ -320,6 +322,7 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
       : await bundlePageEntry(absSource, this.#projectRoot, request, metadata);
     const code = rewriteBareImportsForBrowser(bundled, this.#consoleBasePath, '', sharedModuleRequests(bundled, absSource, this.#projectRoot));
     await atomicWrite(output, code);
+    void pruneStaleClientAssets(this.#outDir, assetPrefix, fileName);
     return Object.freeze({
       module: `${this.#publicBase}/${fileName}`,
       hash,
@@ -549,8 +552,27 @@ async function tryLoadPrebuiltBundle(absSource: string): Promise<string | undefi
 
 let activeEsbuildCalls = 0;
 let stopEsbuildTimer: ReturnType<typeof setTimeout> | undefined;
+let esbuildModulePromise: Promise<typeof import('esbuild')> | undefined;
+
+function loadEsbuild(): Promise<typeof import('esbuild')> {
+  return (esbuildModulePromise ??= import('esbuild'));
+}
+
+async function pruneStaleClientAssets(outDir: string, prefix: string, keepFileName: string): Promise<void> {
+  try {
+    const entries = await readdir(outDir);
+    await Promise.all(
+      entries
+        .filter((name) => name.startsWith(prefix) && name.endsWith('.js') && name !== keepFileName)
+        .map((name) => unlink(join(outDir, name)).catch(() => undefined)),
+    );
+  } catch {
+    // Best-effort cleanup of superseded hashed artifacts.
+  }
+}
 
 async function runEsbuild(options: BuildOptions & { write: false }): Promise<BuildResult<{ write: false }>> {
+  const { build: esbuild, stop: stopEsbuild } = await loadEsbuild();
   activeEsbuildCalls += 1;
   if (stopEsbuildTimer) {
     clearTimeout(stopEsbuildTimer);

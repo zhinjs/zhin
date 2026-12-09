@@ -1,9 +1,9 @@
 import { wizardText } from './messages.js';
-import inquirer from 'inquirer';
+import { lazyInquirer as inquirer } from './prompt-runtime.js';
 import chalk from 'chalk';
 import fs from 'fs-extra';
 import path from 'node:path';
-import { updateDotenvFile } from '@zhin.js/runtime';
+import { updateDotenvFile } from '@zhin.js/runtime/config';
 import { formatEnvValue, mergeEnvText } from './env.js';
 import { clonePluginConfigurationMap, mergeDependenciesIntoPackageJson, setPluginInstanceConfig } from './apply.js';
 import { isAiEnabledInConfig } from './project-deps.js';

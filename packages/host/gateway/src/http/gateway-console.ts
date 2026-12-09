@@ -28,7 +28,7 @@ import {
 import { CONSOLE_DENIAL_REASONS, IAM_RPC, ONBOARDING_RPC, type ConsoleDenialReason, type ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
 import type { BridgeRouteTable } from '@zhin.js/host-http/bridge';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/plugin-runtime';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { createConfigDocument } from '@zhin.js/runtime/config';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { ConsoleConfigurationStore } from '../config/configuration.js';
 import { readEnvFile, writeEnvFile } from '../config/environment-files.js';

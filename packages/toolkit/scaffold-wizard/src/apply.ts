@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import yaml from 'yaml';
 import { isLocale, readPluginConfigurationMap } from '@zhin.js/plugin-runtime';
-import { readApplicationPluginDeclaration, updateDotenvFile } from '@zhin.js/runtime';
+import { readApplicationPluginDeclaration, updateDotenvFile } from '@zhin.js/runtime/config';
 import type { AdapterSetupResult, AISetupConfig, DatabaseConfig, InitOptions } from './types.js';
 import {
   collectAdapterPluginManifest,

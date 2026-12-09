@@ -1,11 +1,9 @@
-import { asSchema } from 'ai';
 import type { Context } from '../llm/types/context.js';
 import type { Model } from '../llm/types/model.js';
-import { llmToolsToAiSdk } from '../llm/bridge/ai-sdk-messages.js';
 import { structuredOutputMode, withStructuredOutputInstruction } from '../llm/bridge/prompt-structured-output.js';
 import { estimateTextTokens } from './token-counter.js';
 
-/** 请求的固定文本预算；工具 Schema 与发送桥共用转换，不估算 Zod 实例本身。 */
+/** 请求的固定文本预算；优先使用工具自带的 JSON Schema，避免静态加载 Vercel AI SDK。 */
 export async function estimateContextFixedTokens(input: Pick<Context, 'systemPrompt' | 'tools'> & {
   model?: Pick<Model, 'sdk' | 'compat'>;
   outputSchema?: Record<string, unknown>;
@@ -20,10 +18,13 @@ export async function estimateContextFixedTokens(input: Pick<Context, 'systemPro
   const loadedTools = input.model?.sdk === 'anthropic'
     ? input.tools?.filter(tool => !tool.deferLoading)
     : input.tools;
-  const tools = llmToolsToAiSdk(loadedTools, { sdk: input.model?.sdk });
-  for (const [name, tool] of Object.entries(tools ?? {})) {
-    const parameters = await asSchema(tool.inputSchema).jsonSchema;
-    tokens += estimateTextTokens(JSON.stringify({ name, description: tool.description, parameters }));
+  for (const tool of loadedTools ?? []) {
+    let parameters: unknown = tool.inputJsonSchema;
+    if (!parameters && tool.parameters) {
+      const { asSchema } = await import('ai');
+      parameters = await asSchema(tool.parameters).jsonSchema;
+    }
+    tokens += estimateTextTokens(JSON.stringify({ name: tool.name, description: tool.description, parameters: parameters ?? { type: 'object', properties: {} } }));
   }
   return tokens;
 }

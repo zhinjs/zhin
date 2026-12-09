@@ -90,7 +90,6 @@ export {
   toolCallFromContentBlock,
   stringParamTool,
   ToolCallValidationError,
-  z,
 } from './validate-tool-call.js';
 
 export { agentLoop, agentContextFrom } from './agent-loop.js';

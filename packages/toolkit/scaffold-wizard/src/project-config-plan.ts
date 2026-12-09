@@ -8,7 +8,7 @@ import {
   readApplicationPluginDeclaration,
   readSourcePluginOrder,
   YamlConfigDocument,
-} from '@zhin.js/runtime';
+} from '@zhin.js/runtime/config';
 import { unifiedLineDiff } from './unified-diff.js';
 import { isDeepStrictEqual } from 'node:util';
 import {

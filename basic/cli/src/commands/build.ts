@@ -15,6 +15,7 @@ export const buildCommand = new Command("build")
   .description("构建插件：按目录自动编译 src（tsc）与 client（esbuild）；也可在 zhin workspace 下批量构建 plugins/*")
   .argument("[plugin]", "插件路径（相对 plugins/，如 adapters/icqq）；省略时在智能目录下构建当前包，或在 workspace 根构建全部插件")
   .option("--clean", "清理 lib/ 与 dist/ 后再构建", false)
+  .option("--aot", "预编译当前应用目录的 .ts/.tsx 到 .zhin/dist/（生产低内存模式，免 SWC/tsx 运行时开销）", false)
   .option("--production", "生产构建（client 压缩，默认开启）", true)
   .option("--no-production", "开发构建（不压缩 client）")
   .option(
@@ -27,12 +28,20 @@ export const buildCommand = new Command("build")
       pluginName: string | undefined,
       options: {
         clean: boolean;
+        aot: boolean;
         production: boolean;
         watch: boolean;
       },
     ) => {
       try {
         const cwd = process.cwd();
+
+        if (options.aot) {
+          const { buildProjectAot } = await import('../libs/aot-build.js');
+          const result = await buildProjectAot(cwd, { clean: options.clean });
+          logger.success(`AOT 预编译完成：${result.filesCompiled} 个文件 → ${path.relative(cwd, result.outDir)}（${result.durationMs}ms）`);
+          return;
+        }
 
         if (options.watch) {
           if (pluginName) {

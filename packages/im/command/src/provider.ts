@@ -50,22 +50,58 @@ async function* discoverCommandDirectory(
     .split(sep)
     .includes('node_modules');
   const index = preferredCommandIndex(entries, preferJavaScript);
+  const childCommands: DiscoveredSource[] = [];
+  const helperSubdirFiles: string[] = [];
+  for (const entry of entries) {
+    if (entry.kind !== 'directory') continue;
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const subDir = join(directory, entry.name);
+    const segment = parseCommandDirectory(entry.name);
+    if (segment) {
+      const discovered: DiscoveredSource[] = [];
+      for await (const item of discoverCommandDirectory(context, subDir, [...ancestors, segment])) {
+        discovered.push(item);
+      }
+      if (discovered.length > 0) {
+        childCommands.push(...discovered);
+        continue;
+      }
+    }
+    if (index) {
+      helperSubdirFiles.push(...await collectCommandHelperFiles(context, subDir));
+    }
+  }
   if (index) {
     yield {
       localName: ancestors.map((segment) => segment.localSegment).join('/'),
       source: join(directory, index),
-      relatedSources: Object.freeze(entries
-        .filter((entry) => entry.kind === 'file' && entry.name !== index)
-        .map((entry) => join(directory, entry.name))),
+      relatedSources: Object.freeze([
+        ...entries
+          .filter((entry) => entry.kind === 'file' && entry.name !== index)
+          .map((entry) => join(directory, entry.name)),
+        ...helperSubdirFiles,
+      ]),
       target: 'server',
     };
   }
+  yield* childCommands;
+}
+
+async function collectCommandHelperFiles(
+  context: DiscoveryContext,
+  directory: string,
+): Promise<string[]> {
+  const entries = [...await context.host.list(directory)]
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const files: string[] = [];
   for (const entry of entries) {
-    if (entry.kind !== 'directory') continue;
-    const segment = parseCommandDirectory(entry.name);
-    if (!segment) continue;
-    yield* discoverCommandDirectory(context, join(directory, entry.name), [...ancestors, segment]);
+    if (entry.kind === 'file') {
+      files.push(join(directory, entry.name));
+    } else if (entry.kind === 'directory' && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
+      files.push(...await collectCommandHelperFiles(context, join(directory, entry.name)));
+    }
   }
+  return files;
 }
 
 interface ParsedCommandFile {

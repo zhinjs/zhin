@@ -14,7 +14,7 @@ import {
   type ConsoleEnvRevealResult,
   type ConsoleEnvVariable,
 } from '@zhin.js/console-protocol';
-import { readDotenvFile, updateDotenvFile, writeDotenvFile } from '@zhin.js/runtime';
+import { readDotenvFile, updateDotenvFile, writeDotenvFile } from '@zhin.js/runtime/config';
 
 const ENV_FILES: ReadonlySet<string> = new Set(ENV_FILE_NAMES);
 

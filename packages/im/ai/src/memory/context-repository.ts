@@ -231,6 +231,17 @@ function contextRevision(path: AgentMessageRow[], summaries: AgentSummaryRecord[
   return JSON.stringify([path.map(row => row.id), summaries.map(row => [row.id, row.anchor_message_id, row.branch_anchor_message_id])]);
 }
 
+const MAX_HOT_CONTEXT_SESSIONS = 64;
+
+interface CachedSessionTail {
+  readonly latestRowId: number | undefined;
+  readonly activeLeafId: number | null | undefined;
+  readonly summarySig: string;
+  readonly revision: string;
+  readonly messages: readonly AgentMessage[];
+  readonly anchors: readonly (number | undefined)[];
+}
+
 export class DatabaseContextRepository implements ContextRepository {
   private readonly messageModel: MessageDbModel;
   private readonly summaryModel: SummaryDbModel;
@@ -239,6 +250,7 @@ export class DatabaseContextRepository implements ContextRepository {
   private readonly checkpoints = new CompactionCheckpoints();
   private readonly config: Required<Pick<ContextRepositoryConfig, 'tailMessageLimit'>>;
   private readonly deferredToolSnapshots = new DeferredToolSnapshotCache();
+  private readonly hotContextCache = new Map<string, CachedSessionTail>();
 
   constructor(
     messageModel: MessageDbModel,
@@ -260,9 +272,22 @@ export class DatabaseContextRepository implements ContextRepository {
 
   async loadContext(sessionId: string): Promise<Context> {
     const summaryRows = await this.loadAllSummaryRows(sessionId);
+    const session = await this.sessionStore.getBySessionId(sessionId);
+    const summarySig = JSON.stringify(summaryRows.map(row => [row.id, row.anchor_message_id, row.branch_anchor_message_id]));
+    const cached = this.hotContextCache.get(sessionId);
+    if (cached && cached.summarySig === summarySig && cached.activeLeafId === session?.active_leaf_message_id) {
+      const latest = await this.probeLatestMessageRowId(sessionId);
+      if (latest.supported && latest.latestRowId === cached.latestRowId) {
+        this.hotContextCache.delete(sessionId);
+        this.hotContextCache.set(sessionId, cached);
+        const clonedMessages = structuredClone(cached.messages) as AgentMessage[];
+        this.checkpoints.register(sessionId, cached.revision, clonedMessages, [...cached.anchors]);
+        return createContext('', clonedMessages);
+      }
+    }
+
     const summary = summaryRows.filter(row => row.branch_anchor_message_id == null).at(-1);
     const allRows = await this.loadAllMessageRows(sessionId);
-    const session = await this.sessionStore.getBySessionId(sessionId);
     const pathRows = buildActivePathRows(allRows, session?.active_leaf_message_id);
     const filtered = summary?.anchor_message_id
       ? pathRows.filter(row => (row.id ?? 0) > summary.anchor_message_id!)
@@ -296,8 +321,42 @@ export class DatabaseContextRepository implements ContextRepository {
         }
       }
     }
-    this.checkpoints.register(sessionId, contextRevision(pathRows, summaryRows), messages, anchors);
+    const revision = contextRevision(pathRows, summaryRows);
+    let latestRowId: number | undefined;
+    for (const row of allRows) {
+      if (row.id !== undefined && (latestRowId === undefined || row.id > latestRowId)) {
+        latestRowId = row.id;
+      }
+    }
+    this.hotContextCache.delete(sessionId);
+    this.hotContextCache.set(sessionId, {
+      latestRowId,
+      activeLeafId: session?.active_leaf_message_id,
+      summarySig,
+      revision,
+      messages: structuredClone(messages),
+      anchors: [...anchors],
+    });
+    while (this.hotContextCache.size > MAX_HOT_CONTEXT_SESSIONS) {
+      const oldest = this.hotContextCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.hotContextCache.delete(oldest);
+    }
+    this.checkpoints.register(sessionId, revision, messages, anchors);
     return createContext('', messages);
+  }
+
+  private async probeLatestMessageRowId(sessionId: string): Promise<{ supported: boolean; latestRowId: number | undefined }> {
+    try {
+      const probe = this.messageModel.select('id').where({ session_id: sessionId });
+      if (isMessageQueryChain(probe)) {
+        const rows = (await probe.orderBy('id', 'DESC').limit(1)) as Array<{ id?: number }>;
+        return { supported: true, latestRowId: rows[0]?.id };
+      }
+      return { supported: false, latestRowId: undefined };
+    } catch {
+      return { supported: false, latestRowId: undefined };
+    }
   }
 
   async appendMessages(
@@ -329,6 +388,7 @@ export class DatabaseContextRepository implements ContextRepository {
         await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
       }
       await this.sessionStore.touch(sessionId);
+      this.hotContextCache.delete(sessionId);
     });
   }
 
@@ -336,7 +396,10 @@ export class DatabaseContextRepository implements ContextRepository {
     // The snapshot is keyed by the epoch id, which stops being reachable once archived.
     const active = await this.sessionStore.findActive(sessionKey);
     const archived = await this.sessionStore.archiveByKey(sessionKey);
-    if (active) this.deferredToolSnapshots.delete(active.session_id);
+    if (active) {
+      this.deferredToolSnapshots.delete(active.session_id);
+      this.hotContextCache.delete(active.session_id);
+    }
     return archived;
   }
 
@@ -375,6 +438,7 @@ export class DatabaseContextRepository implements ContextRepository {
       branch_anchor_message_id: opts.branchAnchorMessageId ?? null,
       created_at: Date.now(),
     });
+    this.hotContextCache.delete(sessionId);
   }
 
   async hasBranchSummary(sessionId: string, branchAnchorMessageId: number): Promise<boolean> {
@@ -392,6 +456,7 @@ export class DatabaseContextRepository implements ContextRepository {
     if (!exists) return false;
     await this.writeLock.run(sessionId, async () => {
       await this.sessionStore.setActiveLeafMessageId(sessionId, messageId);
+      this.hotContextCache.delete(sessionId);
     });
     return true;
   }
@@ -546,6 +611,8 @@ export class DatabaseContextRepository implements ContextRepository {
   }
 }
 
+const MAX_MEMORY_CONTEXT_SESSIONS = 512;
+
 export class MemoryContextRepository implements ContextRepository {
   private readonly messages = new Map<string, AgentMessageRow[]>();
   private readonly summaries = new Map<string, AgentSummaryRecord[]>();
@@ -554,6 +621,15 @@ export class MemoryContextRepository implements ContextRepository {
   private readonly checkpoints = new CompactionCheckpoints();
   private readonly config: Required<Pick<ContextRepositoryConfig, 'tailMessageLimit'>>;
   private readonly deferredToolSnapshots = new DeferredToolSnapshotCache();
+
+  private evictOldestSessionIfNeeded(): void {
+    while (this.messages.size > MAX_MEMORY_CONTEXT_SESSIONS) {
+      const oldest = this.messages.keys().next().value;
+      if (oldest === undefined) break;
+      this.messages.delete(oldest);
+      this.summaries.delete(oldest);
+    }
+  }
 
   constructor(
     sessionStore: AgentSessionRepository,
@@ -639,7 +715,9 @@ export class MemoryContextRepository implements ContextRepository {
         lastId = row.id;
         list.push(row);
       }
+      this.messages.delete(sessionId);
       this.messages.set(sessionId, list);
+      this.evictOldestSessionIfNeeded();
       if (lastId != null) {
         await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
       }
