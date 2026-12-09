@@ -74,12 +74,11 @@ async function* discoverLayout(
       extensions,
     );
     if (!source) return;
+    const relatedSources = await collectRelatedSources(context, directory, entries, source);
     yield Object.freeze({
       localName: layout.localName(captures),
       source: join(directory, source),
-      relatedSources: Object.freeze(entries
-        .filter((entry) => entry.kind === 'file' && entry.name !== source)
-        .map((entry) => join(directory, entry.name))),
+      relatedSources: Object.freeze(relatedSources),
       target: 'server' as const,
     });
     return;
@@ -98,6 +97,29 @@ async function* discoverLayout(
       [segment.capture]: entry.name,
     }, extensions);
   }
+}
+
+const NESTED_CONVENTION_DIRS = new Set(['node_modules', 'tools', 'skills', 'hooks']);
+
+async function collectRelatedSources(
+  context: DiscoveryContext,
+  directory: string,
+  entries: readonly DirectoryEntry[],
+  excludeFile?: string,
+): Promise<string[]> {
+  const result: string[] = [];
+  for (const entry of entries) {
+    if (entry.kind === 'file') {
+      if (entry.name !== excludeFile) result.push(join(directory, entry.name));
+      continue;
+    }
+    if (entry.kind !== 'directory') continue;
+    if (entry.name.startsWith('.') || NESTED_CONVENTION_DIRS.has(entry.name)) continue;
+    const subDir = join(directory, entry.name);
+    const subEntries = await context.host.list(subDir);
+    result.push(...await collectRelatedSources(context, subDir, subEntries));
+  }
+  return result;
 }
 
 function preferredIndex(

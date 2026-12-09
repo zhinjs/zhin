@@ -1,5 +1,3 @@
-import QRCode from 'qrcode';
-
 export interface GenerateQrCodeOptions {
   width?: number;
   margin?: number;
@@ -21,6 +19,7 @@ export class GeneratedQrCode {
   }
 
   static async generate(text: string, options: GenerateQrCodeOptions = {}): Promise<GeneratedQrCode> {
+    const { default: QRCode } = await import('qrcode');
     const dataUrl = await QRCode.toDataURL(text, {
       width: options.width ?? 280,
       margin: options.margin ?? 2,
@@ -50,6 +49,7 @@ export class GeneratedQrCode {
 
   /** 输出 ASCII 二维码到 process.stdout */
   async printToTerminal(options: PrintQrCodeTerminalOptions = {}): Promise<void> {
+    const { default: QRCode } = await import('qrcode');
     const terminalText = await QRCode.toString(this.#text, {
       type: 'terminal',
       small: options.small ?? true,

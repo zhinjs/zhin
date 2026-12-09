@@ -1,7 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import { isDeepStrictEqual } from 'node:util';
-import { ConfigDocumentConflictError, createConfigDocument, readApplicationPluginDeclaration } from '@zhin.js/runtime';
+import { ConfigDocumentConflictError, createConfigDocument, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import {
   ROOT_CONFIG_FILE_NAMES,
   selectRootConfigFile,

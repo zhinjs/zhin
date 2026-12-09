@@ -6,7 +6,7 @@
  */
 import { join } from 'node:path';
 import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { createConfigDocument } from '@zhin.js/runtime/config';
 import { findConfigFile } from '@zhin.js/gateway/project';
 
 export async function projectDisplayLocale(projectRoot: string, override?: string): Promise<Locale> {

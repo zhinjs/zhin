@@ -150,6 +150,9 @@
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    },
     "@modelcontextprotocol/sdk": {
       "optional": true
     }

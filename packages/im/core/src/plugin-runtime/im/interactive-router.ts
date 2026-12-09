@@ -15,6 +15,7 @@ import { assertPermitSyntax, describeDeniedPermit, permissionHostToken, toPermis
 
 const JSX_BUTTON_PREFIX = 'zhin:jsx:';
 const JSX_BUTTON_TTL_MS = 60 * 60 * 1000;
+const MAX_JSX_BUTTON_BINDINGS = 4096;
 
 export function isJsxButtonPayload(payload: string | undefined): boolean {
   return payload?.startsWith(JSX_BUTTON_PREFIX) === true;
@@ -121,6 +122,11 @@ export class JsxButtonRegistry {
           this.#bindings.set(payload, { ...binding, expiresAt: Date.now() + JSX_BUTTON_TTL_MS });
           activated.push(payload);
         }
+        while (this.#bindings.size > MAX_JSX_BUTTON_BINDINGS) {
+          const oldest = this.#bindings.keys().next().value;
+          if (oldest === undefined) break;
+          this.#bindings.delete(oldest);
+        }
         pending.clear();
         return () => { for (const payload of activated) this.#bindings.delete(payload); };
       },
@@ -223,6 +229,8 @@ interface ExpiredFallbackEntry {
 }
 
 const MAX_EXPIRED_BATCHES = 1000;
+const MAX_FALLBACK_CONVERSATIONS = 2000;
+const MAX_FALLBACK_ENTRIES_PER_CONVERSATION = 16;
 
 /**
  * One ImRuntime-owned authority for interactive routing and keyboard fallback state.
@@ -306,7 +314,17 @@ export class RuntimeInteractiveRouter<Admission = never> {
       map: Object.freeze({ ...allocated }),
       expiresAt: Date.now() + ttlMs,
     }));
+    if (entries.length > MAX_FALLBACK_ENTRIES_PER_CONVERSATION) {
+      entries.splice(0, entries.length - MAX_FALLBACK_ENTRIES_PER_CONVERSATION);
+    }
+    // Refresh insertion order for FIFO/LRU conversation bounding.
+    this.#fallbacks.delete(key);
     this.#fallbacks.set(key, entries);
+    while (this.#fallbacks.size > MAX_FALLBACK_CONVERSATIONS) {
+      const oldestKey = this.#fallbacks.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.#fallbacks.delete(oldestKey);
+    }
     return allocated;
   }
 
@@ -477,9 +495,38 @@ export class RuntimeInteractiveRouter<Admission = never> {
     snapshot?: RuntimeSnapshot,
   ): Readonly<Record<string, string>> | undefined {
     const key = conversationRefKey(conversation);
-    this.#pruneFallbacks();
+    this.#pruneConversationFallbacks(key);
     const entries = this.#fallbacks.get(key)?.filter(entry => this.#isEntryLive(entry, generation, snapshot));
     return entries?.length ? Object.assign({}, ...entries.map(entry => entry.map)) : undefined;
+  }
+
+  #pruneConversationFallbacks(key: string): void {
+    const now = Date.now();
+    const entries = this.#fallbacks.get(key);
+    if (entries) {
+      const active: InteractiveFallbackEntry[] = [];
+      for (const entry of entries) {
+        if (entry.expiresAt > now) {
+          active.push(entry);
+          continue;
+        }
+        if (entry.expiresAt + this.#fallbackTtlMs > now) {
+          this.#expired.push({
+            conversationKey: key,
+            map: Object.freeze(Object.fromEntries(Object.keys(entry.map).map(label => [label, 'expired']))),
+            expiresAt: entry.expiresAt + this.#fallbackTtlMs,
+          });
+        }
+      }
+      if (active.length) this.#fallbacks.set(key, active);
+      else this.#fallbacks.delete(key);
+    }
+    for (let i = this.#expired.length - 1; i >= 0; i--) {
+      if (this.#expired[i]!.expiresAt <= now) this.#expired.splice(i, 1);
+    }
+    if (this.#expired.length > MAX_EXPIRED_BATCHES) {
+      this.#expired.splice(0, this.#expired.length - MAX_EXPIRED_BATCHES);
+    }
   }
 
   #pruneFallbacks(): void {

@@ -11,6 +11,11 @@
       "development": "./src/index.ts",
       "import": "./lib/index.js"
     },
+    "./config": {
+      "types": "./lib/config-entry.d.ts",
+      "development": "./src/config-entry.ts",
+      "import": "./lib/config-entry.js"
+    },
     "./config-file": {
       "types": "./lib/config-file/index.d.ts",
       "development": "./src/config-file/index.ts",
@@ -69,6 +74,10 @@
       ".": {
         "types": "./lib/index.d.ts",
         "import": "./lib/index.js"
+      },
+      "./config": {
+        "types": "./lib/config-entry.d.ts",
+        "import": "./lib/config-entry.js"
       },
       "./config-file": {
         "types": "./lib/config-file/index.d.ts",

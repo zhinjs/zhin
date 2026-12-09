@@ -41,7 +41,7 @@ import {
   type GatewayPackageTransactionResult,
 } from '@zhin.js/console-protocol';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME, FEATURE_OVERRIDES_KEY, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
-import { collectFeatureOverrideWarnings, createConfigDocument } from '@zhin.js/runtime';
+import { collectFeatureOverrideWarnings, createConfigDocument } from '@zhin.js/runtime/config';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { GatewayError } from '../packages/errors.js';
 import type { GatewayPackageService } from '../packages/service.js';

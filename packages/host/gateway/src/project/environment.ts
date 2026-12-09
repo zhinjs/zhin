@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parse as parseDotenv } from 'dotenv';
-import type { EnvironmentLayers, EnvironmentLayersPort } from '@zhin.js/runtime';
+import type { EnvironmentLayers, EnvironmentLayersPort } from '@zhin.js/runtime/config';
 
 function processEnvironmentSource(): Readonly<Record<string, string | undefined>> {
   const result: Record<string, string | undefined> = {};
