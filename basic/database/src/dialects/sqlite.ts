@@ -8,6 +8,38 @@ import { Column, Transaction, TransactionOptions, type StatementQueryOptions } f
 import { capRows, markTruncated } from '../base/statement-rows.js';
 import { RelatedDatabase } from '../type/related/database.js';
 
+/** Linear-time leading SQL keyword extractor (skips whitespace, `--` line comments, and `/* ... *\/` block comments). */
+function extractLeadingSqlKeyword(sql: string): string {
+  const len = sql.length;
+  let i = 0;
+  while (i < len) {
+    const ch = sql.charCodeAt(i);
+    if (ch <= 32) {
+      i += 1;
+      continue;
+    }
+    if (ch === 45 && i + 1 < len && sql.charCodeAt(i + 1) === 45) { // --
+      i += 2;
+      while (i < len && sql.charCodeAt(i) !== 10 && sql.charCodeAt(i) !== 13) i += 1;
+      continue;
+    }
+    if (ch === 47 && i + 1 < len && sql.charCodeAt(i + 1) === 42) { // /*
+      const close = sql.indexOf('*/', i + 2);
+      if (close < 0) return '';
+      i = close + 2;
+      continue;
+    }
+    break;
+  }
+  const start = i;
+  while (i < len) {
+    const c = sql.charCodeAt(i) | 32;
+    if (c >= 97 && c <= 122) i += 1;
+    else break;
+  }
+  return sql.slice(start, i).toLowerCase();
+}
+
 export interface SQLiteDialectConfig {
   filename: string;
   mode?: string;
@@ -453,10 +485,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
     const hasReturning = /\breturning\b/.test(sqlWithoutLiterals);
     const args = this.prepareBindParams(params ?? []);
 
-    const normalizedLeading = sql
-      .replace(/^\s*(?:(?:--[^\r\n]*\r?\n|\/\*[\s\S]*?\*\/)\s*)*/u, '')
-      .toLowerCase();
-    const firstWord = normalizedLeading.match(/^[a-z]+/u)?.[0] ?? '';
+    const firstWord = extractLeadingSqlKeyword(sql);
     const isSchemaOrAdmin = firstWord === 'create' || firstWord === 'alter' || firstWord === 'drop'
       || firstWord === 'attach' || firstWord === 'detach' || firstWord === 'vacuum'
       || firstWord === 'reindex' || firstWord === 'pragma';

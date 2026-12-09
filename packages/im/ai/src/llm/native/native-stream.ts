@@ -241,6 +241,9 @@ function finalizeAssistantMessage(
   promptStructured: boolean,
   toolNames: ToolNameCodec,
 ): AssistantMessage {
+  if (input.endpoint.family === 'openai' && acc.reported.input) {
+    acc.reported.cacheRead = true;
+  }
   const content: ContentBlock[] = [];
   const hasTools = acc.toolCalls.size > 0;
   if (acc.redactedThinkingData) {

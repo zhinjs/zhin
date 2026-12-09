@@ -183,15 +183,10 @@ function validateNode(
 
   if (isRecord(value)) {
     const props = isRecord(schema.properties) ? schema.properties : undefined;
-    if (props) {
+    if (props && applyDefaults) {
       for (const [key, propSchema] of Object.entries(props)) {
-        if (applyDefaults && (!Object.hasOwn(value, key) || value[key] === undefined)) {
-          if (isRecord(propSchema) && propSchema.default !== undefined) {
-            value[key] = structuredClone(propSchema.default);
-          }
-        }
-        if (Object.hasOwn(value, key) && value[key] !== undefined) {
-          validateNode(scope, propSchema, value[key], `${path}/${escapePointer(key)}`, errors, applyDefaults);
+        if ((!Object.hasOwn(value, key) || value[key] === undefined) && isRecord(propSchema) && propSchema.default !== undefined) {
+          value[key] = structuredClone(propSchema.default);
         }
       }
     }
@@ -199,6 +194,13 @@ function validateNode(
       for (const reqKey of schema.required) {
         if (typeof reqKey === 'string' && (!Object.hasOwn(value, reqKey) || value[reqKey] === undefined)) {
           errors.push(makeError(path, 'required', `must have required property '${reqKey}'`, { missingProperty: reqKey }));
+        }
+      }
+    }
+    if (props) {
+      for (const [key, propSchema] of Object.entries(props)) {
+        if (Object.hasOwn(value, key) && value[key] !== undefined) {
+          validateNode(scope, propSchema, value[key], `${path}/${escapePointer(key)}`, errors, applyDefaults);
         }
       }
     }
