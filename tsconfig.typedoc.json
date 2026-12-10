@@ -160,6 +160,9 @@
       ],
       "@zhin.js/agent/migration": [
         "./packages/im/agent/src/migration/index.ts"
+      ],
+      "@zhin.js/permission": [
+        "./packages/im/permission/src/index.ts"
       ]
     }
   },
