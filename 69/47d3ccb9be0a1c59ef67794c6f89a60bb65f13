@@ -1,0 +1,14 @@
+tsconfig.typedoc.json
+  h_6f5e45c41d0910 163-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6947d3ccb9be0a1c59ef67794c6f89a60bb65f13",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
