@@ -424,6 +424,57 @@
       ],
       "@zhin.js/database/dialects/redis": [
         "./basic/database/src/dialects/redis.ts"
+      ],
+      "@zhin.js/ai/journal-store": [
+        "./packages/im/ai/src/journal-store.ts"
+      ],
+      "@zhin.js/command/internal/execution": [
+        "./packages/im/command/src/execution-runtime.ts"
+      ],
+      "@zhin.js/console-contract": [
+        "./packages/console/plugin-contract/src/index.ts"
+      ],
+      "@zhin.js/console-protocol": [
+        "./packages/console/protocol/src/index.ts"
+      ],
+      "@zhin.js/contract": [
+        "./packages/console/contract/src/index.ts"
+      ],
+      "@zhin.js/core/feature/handler": [
+        "./packages/im/core/src/feature/handler.ts"
+      ],
+      "@zhin.js/gateway/local": [
+        "./packages/host/gateway/src/local.ts"
+      ],
+      "@zhin.js/handler": [
+        "./packages/im/handler/src/index.ts"
+      ],
+      "@zhin.js/jsx/jsx-dev-runtime": [
+        "./packages/im/jsx/src/jsx-dev-runtime.ts"
+      ],
+      "@zhin.js/page": [
+        "./packages/console/page/src/index.ts"
+      ],
+      "@zhin.js/pagemanager": [
+        "./packages/console/pagemanager/src/node/index.ts"
+      ],
+      "@zhin.js/pagemanager/client-build": [
+        "./packages/console/pagemanager/src/client-build/index.ts"
+      ],
+      "@zhin.js/pagemanager/node": [
+        "./packages/console/pagemanager/src/node/index.ts"
+      ],
+      "@zhin.js/pagemanager/plugin-runtime": [
+        "./packages/console/pagemanager/src/plugin-runtime/index.ts"
+      ],
+      "@zhin.js/prompt-section": [
+        "./packages/im/prompt-section/src/index.ts"
+      ],
+      "zhin.js/handler": [
+        "./packages/im/zhin/src/handler.ts"
+      ],
+      "zhin.js/middleware": [
+        "./packages/im/zhin/src/middleware.ts"
       ]
     },
     "types": [],
