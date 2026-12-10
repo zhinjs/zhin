@@ -1,0 +1,139 @@
+basic/cli/src/commands/watch.ts
+  s_13f14399ea6c10::t_80284d241aa85b 74
+basic/cli/tests/cli-consolidation.test.ts
+  s_13f14399ea6c10::t_3c2e87d0d8db8a 1-76
+docs/authoring/commands.md
+  s_13f14399ea6c10::t_4c8ca989e25842 34-53,322-346,348,663-667
+docs/cli/index.md
+  s_13f14399ea6c10::t_c0129e2a4f0948 276,282-283,600,604-606,610-611,619-624,626,628-631,633,635,639,641,643,645,648,653,659-660,672,674,677-686,735,737,740-743
+docs/console/features.md
+  s_13f14399ea6c10::t_e7d4d0adc2c43c 149-172
+docs/en/ai/agent.md
+  s_13f14399ea6c10::t_9648e71003039a 684-707,789,797
+docs/en/authoring/commands.md
+  s_13f14399ea6c10::t_36f5fb73396133 34-53,320-344,346,661-665
+docs/en/cli/index.md
+  s_13f14399ea6c10::t_0e8fcd73afd43b 276,282-283,613,617-619,623-624,632-637,639,641-644,646,648,652,654,656,658,661,666,670,672,675-684,733,735,738-741
+docs/en/console/features.md
+  s_13f14399ea6c10::t_4bde321a9103f4 149-172
+examples/single-file-bot/bot.ts
+  s_13f14399ea6c10::t_5a39c85ee01db9 1,3-23,25-26
+examples/single-file-bot/tests/single-file-bot.test.ts
+  s_13f14399ea6c10::t_42e96f66f3ecb3 3-4,27-37,39,51-57,61,81
+packages/console/pagemanager/src/client-build/module-runtime.ts
+  s_13f14399ea6c10::t_1881128e7ccd33 1,17-20
+packages/host/gateway/src/local/protocol.ts
+  s_13f14399ea6c10::t_2d03610d092bc3 62
+packages/host/gateway/tests/http/gateway-http-server.test.ts
+  s_13f14399ea6c10::t_9c23525329d049 674,676,720,725
+packages/host/http/src/console-rpc-extended/contracts.ts
+  s_13f14399ea6c10::t_fc513fd31f891c 115-135
+packages/host/http/src/console-rpc-types.ts
+  s_13f14399ea6c10::t_23e2bf5ce5f5b8 31
+packages/host/http/tests/console-rpc-extended.test.ts
+  s_13f14399ea6c10::t_6f84d330f28874 226,292,296,301,312,318-320,323,327,340,344,353,364,368,379,390,402,407-409,412-413,415,419,423,445-646
+packages/im/agent/src/assistant/deterministic-action.ts
+  s_13f14399ea6c10::t_8aad9d2b1dcc02 1-258
+packages/im/agent/src/assistant/index.ts
+  s_13f14399ea6c10::t_b11614b031a521 89,91-97
+packages/im/agent/src/assistant/job-storage.ts
+  s_13f14399ea6c10::t_25b87765857b65 16,27,48-62,103-116,119
+packages/im/agent/src/assistant/runtime-contract.ts
+  s_13f14399ea6c10::t_10054d7b9e077a 44-45,48-49
+packages/im/agent/src/assistant/schedule-job-service.ts
+  s_13f14399ea6c10::t_66e7e74f4fd268 326
+packages/im/agent/src/assistant/timer-scheduler.ts
+  s_13f14399ea6c10::t_c271bfbdab19b3 46-51,275-276,297,323,458-473,490,492,499,503-504,682-699,771-776,843,845-852,855-859,862-866,872-934
+packages/im/agent/src/assistant/types.ts
+  s_13f14399ea6c10::t_e9056eb51754cb 22-28,30-34,108-117
+packages/im/agent/src/plugin-runtime/agent-runtime.ts
+  s_13f14399ea6c10::t_ac5546155608b7 1,314-393
+packages/im/agent/src/plugin-runtime/host/assistant-runtime.ts
+  s_13f14399ea6c10::t_876f78d696d1b3 159-168,211
+packages/im/agent/src/schedule-domain/execution-domain.ts
+  s_13f14399ea6c10::t_fc93f30e1358bc 148
+packages/im/agent/src/schedule-domain/execution-history-store.ts
+  s_13f14399ea6c10::t_616ebe71d45e7a 101-109
+packages/im/agent/src/schedule-domain/execution-result.ts
+  s_13f14399ea6c10::t_1c8a06ed267dc3 21
+packages/im/agent/src/task-executor.ts
+  s_13f14399ea6c10::t_4a276553c755a6 144
+packages/im/command/src/command-index.ts
+  s_13f14399ea6c10::t_f8d304eab84e9d 335-336,341,343,348
+packages/im/component/tests/shorthand.test.ts
+  s_13f14399ea6c10::t_19a0a7571ca4de 1-54
+packages/im/core/src/plugin-runtime/im/outbound-renderer.ts
+  s_13f14399ea6c10::t_e04e0777e540b8 1-3,335-498,502-503,517-525,596-597
+packages/im/core/tests/plugin-runtime/outbound-renderer.test.ts
+  s_13f14399ea6c10::t_18160c678ca4a0 52,59,72,80,112,321-353
+packages/im/handler/tests/shorthand.test.ts
+  s_13f14399ea6c10::t_7005e14d4286e1 1-110
+packages/im/kernel/tests/template-paths.test.ts
+  s_13f14399ea6c10::t_42a92e6a7b34e8 40-58,76-79,88-94
+packages/im/middleware/tests/shorthand.test.ts
+  s_13f14399ea6c10::t_01e9a5097f154c 1-124
+packages/im/plugin-runtime/src/ambient-collector.ts
+  s_13f14399ea6c10::t_055ba3e3489678 1-44
+packages/im/plugin-runtime/src/component-host.ts
+  s_13f14399ea6c10::t_bad406d03b3f1b 56-135,159-162
+packages/im/plugin-runtime/src/index.ts
+  s_13f14399ea6c10::t_d02c98a2c61e10 71-72
+packages/im/runtime/src/module-runtime.ts
+  s_13f14399ea6c10::t_dc1d56d2235cea 2-6,16-17,51-52,54-64
+packages/im/runtime/src/native-development-runtime.ts
+  s_13f14399ea6c10::t_cbd88378679b87 10-14,162,189,191-193,199-203,205-206,211-213,225-228
+packages/im/runtime/src/plugin-scope-assembler.ts
+  s_13f14399ea6c10::t_ea8254ad6da760 10,15,28,103,137-141,143,254-266,302-304,306,440-504
+packages/im/runtime/src/root-runtime-diagnostics.ts
+  s_13f14399ea6c10::t_9d1a6f58c22261 39,387-391
+packages/im/runtime/src/setup-capabilities.ts
+  s_13f14399ea6c10::t_3d78131af188da 68-80
+packages/im/runtime/src/subtree-generation-preparer.ts
+  s_13f14399ea6c10::t_7815abe5cce7ea 33,87-91
+packages/im/runtime/src/topology-generation-preparer.ts
+  s_13f14399ea6c10::t_4fc60f8656cd4d 48,130-134
+packages/im/schedule-feature/src/index.ts
+  s_13f14399ea6c10::t_a52a13604815c8 2
+packages/im/schedule-feature/tests/shorthand.test.ts
+  s_13f14399ea6c10::t_ab957c897bafb4 1-80
+packages/im/tool/src/definition.ts
+  s_13f14399ea6c10::t_1df852da7f8744 289-366,373-382,384-385,451-497
+packages/im/tool/tests/shorthand.test.ts
+  s_13f14399ea6c10::t_970d919a6cb576 1-151
+packages/im/zhin/src/index.ts
+  s_13f14399ea6c10::t_a83413c3bc6f98 12
+packages/im/zhin/src/instance/console/agent-console.ts
+  s_13f14399ea6c10::t_7b520c8eea8211 195-211
+packages/im/zhin/src/instance/console/rpc-extended-context.ts
+  s_13f14399ea6c10::t_b9659f11e38786 45-85
+packages/im/zhin/src/instance/console/schedule-execution-routes.ts
+  s_13f14399ea6c10::t_6c57e97b03176d 48,55,60
+packages/im/zhin/src/instance/console/schedule-routes.ts
+  s_13f14399ea6c10::t_00bea3bfee1bde 90-185,292,344-383,399-400,435,455-467,488,495,526,533,555,578,599-600,617-676,686-709,735-760
+packages/im/zhin/src/instance/console/schedule-target.ts
+  s_13f14399ea6c10::t_4aef32f9784c65 6
+packages/toolkit/create-zhin/README.md
+  s_13f14399ea6c10::t_63c4cd946ece96 214
+packages/toolkit/create-zhin/template/skills/plugin-develop/SKILL.md
+  s_13f14399ea6c10::t_628809ff68763c 3,8-9,45,93,96-102,120
+packages/toolkit/create-zhin/template/skills/plugin-develop/test-prompts.json
+  s_13f14399ea6c10::t_e0594b9b6409f6 10
+packages/toolkit/scaffold-wizard/src/message-templates.ts
+  s_13f14399ea6c10::t_5c7b5ad8da4861 44-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6fdf09d3128112150db8ea4e03616d7ee99cdfc0",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
