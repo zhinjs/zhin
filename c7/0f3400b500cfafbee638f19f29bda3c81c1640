@@ -1,0 +1,18 @@
+packages/console/client/audit/fixtures.ts
+  h_6f5e45c41d0910 48
+packages/console/client/client/adapter-console/AdapterConsolePage.tsx
+  h_6f5e45c41d0910 1338-1341,1343
+plugins/adapters/sandbox/pages/index/styles.ts
+  h_6f5e45c41d0910 182,400,728,731,733,735-736
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c70f3400b500cfafbee638f19f29bda3c81c1640",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
