@@ -1335,11 +1335,12 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       title={addButtonLabel}
       onClick={toggleAdd}
       style={{
-        width: 36,
-        height: 36,
-        minWidth: 36,
+        width: 'max(2.25rem, var(--console-touch-min, 0rem))',
+        height: 'max(2.25rem, var(--console-touch-min, 0rem))',
+        minWidth: 'max(2.25rem, var(--console-touch-min, 0rem))',
+        minHeight: 'max(2.25rem, var(--console-touch-min, 0rem))',
         padding: 0,
-        borderRadius: 9999,
+        borderRadius: 'var(--console-pill-radius, 9999px)',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
