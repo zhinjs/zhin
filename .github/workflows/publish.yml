@@ -46,7 +46,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     uses: ./.github/workflows/full-validation.yml
     secrets:
       PERSONAL_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
