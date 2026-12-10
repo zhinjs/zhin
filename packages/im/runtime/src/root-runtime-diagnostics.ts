@@ -36,7 +36,7 @@ import {
   prepareRuntimeGeneration, type PreparedRuntimeGeneration,
   type RuntimeGenerationModel, type RuntimeGenerationState,
 } from './runtime-generation.js';
-import { addCapabilitySlot, featureSetupAliases, mergeSetupCapabilities } from './setup-capabilities.js';
+import { addCapabilitySlot, featureSetupAliases, featureSetupNormalizers, mergeSetupCapabilities } from './setup-capabilities.js';
 import { SlotGenerationPreparer } from './slot-generation-preparer.js';
 import { SourceOwnershipIndex } from './source-ownership.js';
 import { normalizeSourcePath } from './source-path.js';
@@ -384,7 +384,11 @@ export class GenerationAssembler {
     signal.throwIfAborted();
     try {
       await this.#loadProviders(this.graph.root, signal);
-      this.#plugins.installSetupFeatureAliases(featureSetupAliases(this.#catalog.values()), this.#rootsByFeature);
+      this.#plugins.installSetupFeatureAliases(
+        featureSetupAliases(this.#catalog.values()),
+        this.#rootsByFeature,
+        featureSetupNormalizers(this.#catalog.values()),
+      );
       await this.#plugins.setupTree(this.graph.root, signal);
       await this.#discover(signal);
       const projected = await new FeatureProjector(this.#catalog.values(), this.#plugins.scopes.get(this.graph.root.id))

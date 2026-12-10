@@ -86,7 +86,15 @@ export type {
   JobAction,
   JobNotify,
   JobSchedule,
+  WebhookActionConfig,
 } from './types.js';
+export {
+  executeDeterministicAction,
+  isDeterministicAction,
+  validateWebhookUrl,
+  type DeterministicJobAction,
+  type DirectToolInvoker,
+} from './deterministic-action.js';
 export {
   SCHEDULE_JOBS_FILENAME,
   SCHEDULE_JOBS_VERSION,

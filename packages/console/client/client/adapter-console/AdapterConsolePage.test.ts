@@ -57,6 +57,7 @@ function harness() {
       const props = nodes().filter(node => isComponent(node, 'ChoiceSelect'))[at]!.props as { value: string; options: { value: string; disabled?: boolean }[]; onValueChange: (value: string) => void };
       return { ...props, onChange: (e: { target: { value: string } }) => props.onValueChange(e.target.value) };
     },
+    load: env.load,
     text: () => text(env.tree()),
   };
 }
@@ -110,7 +111,7 @@ function fixture(initial = status(), tasks: AdapterConsoleLoginTask[] = [], star
   else h.mount(() => h.exports.AdapterConsoleSession!({ adapterKey: 'icqq', isCurrent: current, ...props }));
   return { h, calls, props, hosted, setMode(value: string) { mode = value; }, releaseStatus: () => releaseStatus?.(), failStatus(value: boolean) { statusFails = value; }, failEndpoints(value: boolean) { endpointsFail = value; }, setHostEndpoints(value: unknown[]) { hostEndpoints = value; }, finish: () => finish?.(), finishLogin: () => finishLogin?.(), replaceView(value: AdapterConsoleStatus) { view = value; }, writes: () => calls.filter(call => String(call.body.type).includes('.endpoint-')) };
 }
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { delete (globalThis as Record<string, unknown>).__ZHIN_STANDALONE_PAGE_SHELL__; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('shared runtime Adapter page production handlers', () => {
   it('uses exact instance, generation and revision for start/stop/remove without touching startup source', async () => {
@@ -732,7 +733,7 @@ describe('embedded in a host page', () => {
 describe('per-row slot and headless accounts (zhinjs/zhin#1250)', () => {
   it('labels the start / stop switch with the state and keeps no duplicate start / stop button', async () => {
     const f = fixture(); await f.h.settle();
-    const off = f.h.toggle('启动'); expect(off.label).toBe('已停止'); expect((off as Record<string, unknown>)['aria-label']).toBe('10001：已停止');
+    const off = f.h.toggle('启动'); expect(off.label).toBe('已停用'); expect((off as Record<string, unknown>)['aria-label']).toBe('10001：已停用');
     expect(f.h.nodes().some(node => isComponent(node, 'Button') && ['启动', '停止'].includes(text(node.props?.children)))).toBe(false);
     await off.onClick(); await f.h.settle();
     expect(f.writes()[0]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-start', data: { instanceId: 'instance-old', expectedRevision: 2 } });
@@ -840,6 +841,103 @@ describe('per-row slot and headless accounts (zhinjs/zhin#1250)', () => {
     const s = status(); s.runtime = { ...s.runtime!, needsMigration: true, canMigrate: true, canUpdate: false, revision: null };
     const f = fixture(s); await f.h.settle();
     expect(f.h.hasControl(['立即迁移'])).toBe(false); expect(f.h.text()).toContain('第一次编辑或启停账号时会请求确认迁移');
+    f.h.unmount();
+  });
+
+  it('renders a chat icon link to /:adapter/:endpointId on managed, running, and read-only account cards', async () => {
+    const f = fixture(status()); await f.h.settle();
+    const managedLink = f.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/10001');
+    expect(managedLink).toBeDefined();
+    expect(managedLink?.props?.title).toBe('查看会话');
+    expect(managedLink?.props?.['aria-label']).toBe('查看会话');
+    f.h.unmount();
+
+    const s = status();
+    delete s.runtime;
+    s.running = [{ id: 'bot-a' }];
+    const f2 = fixture(s); await f2.h.settle();
+    const runningLink = f2.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/bot-a');
+    const configuredLink = f2.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/10001');
+    expect(runningLink?.props?.['aria-label']).toBe('查看会话');
+    expect(configuredLink?.props?.['aria-label']).toBe('查看会话');
+    f2.h.unmount();
+  });
+
+  it('omits the /:adapter/:endpointId chat link inside standalone page shells and when a ConsoleApp lacks that route', async () => {
+    (globalThis as Record<string, unknown>).__ZHIN_STANDALONE_PAGE_SHELL__ = true;
+    const standalone = fixture(status()); await standalone.h.settle();
+    expect(standalone.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/10001')).toBeUndefined();
+    standalone.h.unmount();
+    delete (globalThis as Record<string, unknown>).__ZHIN_STANDALONE_PAGE_SHELL__;
+
+    const env = createHookEnv();
+    const page = env.load(file('./AdapterConsolePage.tsx'), ['captureAdapterConsoleContext', 'AdapterConsoleSession']);
+    const ctxMod = env.load(file('../console-client-context.ts'));
+    const appMod = env.load(file('../app.ts'));
+    const app = (appMod.createConsoleApp as () => { addRoute: (r: unknown) => void; getRoutes: () => unknown[]; subscribe: (l: () => void) => () => void })();
+    const providerEl = (ctxMod.ConsoleClientProvider as (p: unknown) => { type: { _currentValue?: unknown } })({ client: { app }, children: null });
+    providerEl.type._currentValue = { app };
+
+    vi.stubGlobal('localStorage', storage()); vi.stubGlobal('sessionStorage', storage());
+    vi.stubGlobal('location', { pathname: '/icqq', origin: 'https://host-a.test' });
+    vi.stubGlobal('navigator', { languages: ['zh-CN'] });
+    const pushState = vi.fn();
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('PopStateEvent', class PopStateEvent { constructor(public type: string) {} });
+    vi.stubGlobal('window', { location, history: { pushState }, confirm: vi.fn(() => true), dispatchEvent });
+    localStorage.setItem('zhin_api_base', 'https://host-a.test');
+    localStorage.setItem('zhin_api_token', 'synthetic-token');
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      if (url.endsWith('/console/api/pages')) return Response.json({ pages: [{ owner: 'plugin-a', localName: 'index', source: 'adapters/icqq/pages/index/index.ts', route: '/icqq' }] });
+      if (body.type === 'plugin.plugin-a.status') return Response.json({ success: true, data: status() });
+      if (body.type === 'endpoint.list') return Response.json({ success: true, data: { endpoints: [] } });
+      if (body.type === 'login.list') return Response.json({ success: true, data: { tasks: [] } });
+      return Response.json({ success: true, data: {} });
+    }));
+    const current = (page.captureAdapterConsoleContext as () => () => boolean)();
+    env.mount(() => (page.AdapterConsoleSession as (p: unknown) => unknown)({ adapterKey: 'icqq', isCurrent: current }));
+    await env.settle();
+    expect(all(env.tree()).find(node => node.type === 'a' && node.props?.href === '/icqq/10001')).toBeUndefined();
+
+    app.addRoute({ path: '/:adapter/:endpointId', name: '账号会话', element: null });
+    await env.settle();
+    const link = all(env.tree()).find(node => node.type === 'a' && node.props?.href === '/icqq/10001');
+    expect(link).toBeDefined();
+    const preventDefault = vi.fn();
+    (link!.props!.onClick as (e: unknown) => void)({ defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(pushState).toHaveBeenCalledWith(null, '', '/icqq/10001');
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
+    env.unmount();
+  });
+
+  it('refreshes online duration periodically when an account is online without active login tasks', async () => {
+    const s = status();
+    s.runtime = {
+      ...s.runtime!,
+      endpoints: s.runtime!.endpoints.map(ep => ({ ...ep, desiredEnabled: true, started: true, admitted: true })),
+    };
+    const f = fixture(s);
+    const baseNow = Date.now();
+    f.setHostEndpoints([{
+      adapter: 'icqq',
+      name: '10001',
+      endpoint: { adapter: 'icqq', id: 'canonical-old' },
+      connected: true,
+      status: 'online',
+      connectedAt: baseNow - 65_000,
+    }]);
+    await f.h.button('刷新').onClick();
+    await f.h.settle();
+    const durationText = () => {
+      const chip = f.h.nodes().find(node => node.props?.['data-online-duration'] !== undefined);
+      return chip ? text(chip) : '';
+    };
+    expect(durationText()).toBe('在线 1 分钟');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await f.h.settle();
+    expect(durationText()).toBe('在线 2 分钟');
     f.h.unmount();
   });
 });

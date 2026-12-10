@@ -1,11 +1,12 @@
 ---
 name: plugin-develop
-description: "Implement Zhin.js plugin features with Plugin Runtime: defineCommand, defineAgentTool, middleware, pages. Use when asked to add a command, register a tool, wire cron, extend middleware, or build a console page. Triggers: 插件开发, add command, 加命令, 写插件功能, defineCommand."
+description: "Implement Zhin.js plugin features with Plugin Runtime: defineCommand, defineAgentTool, defineSchedule, middleware, pages. Use when asked to add a command, register a tool, wire schedules, extend middleware, or build a console page. Triggers: 插件开发, add command, 加命令, 写插件功能, defineCommand."
 keywords:
   - plugin
   - command
   - tool
-  - cron
+  - schedule
+  - 定时任务
   - console page
   - 插件开发
   - 加命令
@@ -41,7 +42,7 @@ tags:
 | AI 工具 | `defineAgentTool()` | `tools/<name>/index.ts` |
 | 中间件 | `defineMiddleware()` | `middlewares/*/index.ts` |
 | 组件 | `defineComponent()` | `components/*/index.tsx` |
-| 定时任务 | `scheduleHostToken.register(...)` + `lifecycle` | `plugin.ts` setup |
+| 定时任务 | `defineSchedule()`（或 `scheduleHostToken.register(...)`） | `schedules/<name>/index.ts` |
 | 控制台页 | `definePage()` | `pages/*/index.tsx` |
 | 单文件 demo | `setup({ addCommand })` | 仅 `examples/single-file-bot` 风格 |
 
@@ -89,23 +90,16 @@ export default defineAgentTool({
 });
 ```
 
-**定时任务**（在 `plugin.ts` setup；完整骨架见仓库 skill `assets/cron-template.ts`）：
+**定时任务** `schedules/hourly/index.ts`（需要动态注册时，须先检查 `if (!context.resources.has(scheduleHostToken)) return;` 再通过 `context.resources.use(scheduleHostToken).register(...)` 配合 `context.lifecycle.add(...)` 注册）：
 
 ```typescript
-import { definePlugin, scheduleHostToken } from 'zhin.js';
+import { defineSchedule } from 'zhin.js/schedule';
 
-export default definePlugin({
-  name: 'my-plugin',
-  setup(context) {
-    if (!context.resources.has(scheduleHostToken)) return;
-    const schedule = context.resources.use(scheduleHostToken);
-    context.lifecycle.add(
-      schedule.register({
-        id: 'my-plugin/hourly',
-        cron: '0 * * * *',
-        async execute() { /* ... */ },
-      }),
-    );
+export default defineSchedule({
+  title: '每小时巡检',
+  cron: '0 * * * *',
+  async execute() {
+    /* ... */
   },
 });
 ```
@@ -123,7 +117,7 @@ pnpm --filter <plugin-package> test
 ```markdown
 ## 改动摘要
 - 插件：`<package-name>`
-- 类型：命令 | 工具 | cron | 中间件 | 控制台页
+- 类型：命令 | 工具 | 定时任务 | 中间件 | 控制台页
 
 ## 修改文件
 - `commands/...` — 作用

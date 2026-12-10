@@ -63,17 +63,18 @@ describe('Sandbox page on @zhin.js/console-ui (ADR 0063 D13 step 2)', () => {
     expect(html).not.toMatch(/<select\b/u);
   });
 
-  it('without a shell draws the pane toggles itself; inside a shell it hands them to the header', () => {
+  it('without a shell draws the run log toggle itself; inside a shell it hands it to the header', () => {
     const markup = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/gu, '');
     const standalone = markup(renderToStaticMarkup(createElement(SandboxPage)));
-    expect(standalone).toContain('agent-playground-mobilebar');
-    expect(standalone).toContain('agent-playground-brand');
+    expect(standalone).toContain('aria-label="运行记录"');
+    expect(standalone).not.toContain('agent-playground-mobilebar');
+    expect(standalone).not.toContain('agent-playground-brand');
 
     const store = createPageChromeStore();
     store.set({ actions: 'placeholder' });
     const hosted = markup(renderToStaticMarkup(createElement(PageChromeProvider, { store }, createElement(SandboxPage))));
+    expect(hosted).not.toContain('aria-label="运行记录"');
     expect(hosted).not.toContain('agent-playground-mobilebar');
-    // The shell header already says 「会话」: the workbench does not repeat the page title.
     expect(hosted).not.toContain('agent-playground-brand');
     expect(hosted).toContain('is-hosted');
   });

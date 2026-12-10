@@ -7,10 +7,12 @@ import {
   createGenerationAdmissionGate,
   createToken,
   createPluginEventChannel,
+  definePlugin,
   freezePluginConfigUpdate,
   mergePluginCapabilityGraph,
   projectLocaleToken,
   resolveLocale,
+  runWithPluginCollector,
   PluginDatabaseHost,
   PluginOutboundHost,
   PluginScheduleHost,
@@ -23,6 +25,7 @@ import {
   scheduleHostToken,
   scheduleRootHostToken,
   type CapabilityId,
+  type CollectedCapabilityEntry,
   type ConfigView,
   type FeatureTarget,
   type Dispose,
@@ -97,6 +100,7 @@ export class PluginScopeAssembler {
   #candidateSnapshot?: RuntimeSnapshot;
   readonly #primaryConfig: PrimaryConfig;
   #setupFeatureAliases: ReadonlyMap<string, FeatureId> = new Map();
+  #setupFeatureNormalizers: ReadonlyMap<string, (...args: unknown[]) => unknown> = new Map();
   #setupFeatureRoots: ReadonlyMap<FeatureId, readonly CapabilityRoot[]> = new Map();
 
   constructor(
@@ -130,8 +134,13 @@ export class PluginScopeAssembler {
     }
   }
 
-  installSetupFeatureAliases(aliases: ReadonlyMap<string, FeatureId>, roots: ReadonlyMap<FeatureId, readonly CapabilityRoot[]>): void {
+  installSetupFeatureAliases(
+    aliases: ReadonlyMap<string, FeatureId>,
+    roots: ReadonlyMap<FeatureId, readonly CapabilityRoot[]>,
+    normalizers?: ReadonlyMap<string, (...args: unknown[]) => unknown>,
+  ): void {
     this.#setupFeatureAliases = new Map(aliases);
+    this.#setupFeatureNormalizers = normalizers ? new Map(normalizers) : new Map();
     this.#setupFeatureRoots = new Map(roots);
   }
 
@@ -242,10 +251,19 @@ export class PluginScopeAssembler {
     } else {
       // An entry-less Plugin behaves as `definePlugin({ name: <unscoped package name> })`:
       // no setup; its capabilities come from convention directories under the package root.
-      const definition = manifest.entry === undefined
-        ? entrylessPluginDefinition(node.package.name)
-        : (await this.modules.load<ModuleNamespace>(resolve(node.package.root, manifest.entry))).default as
-          PluginDefinition | undefined;
+      let definition: PluginDefinition | undefined;
+      if (manifest.entry === undefined) {
+        definition = entrylessPluginDefinition(node.package.name);
+      } else {
+        const entryPath = resolve(node.package.root, manifest.entry);
+        const { result: mod, entries: directEntries } = await runWithPluginCollector(() =>
+          this.modules.load<ModuleNamespace>(entryPath),
+        );
+        const ambientEntries = directEntries.length > 0
+          ? directEntries
+          : (mod && typeof mod === 'object' ? this.modules.getAmbientCapabilities?.(mod) : undefined) ?? [];
+        definition = resolvePluginModuleDefinition(mod, ambientEntries, node.package.name);
+      }
       signal.throwIfAborted();
       if (!definition || typeof definition.name !== 'string') {
         throw new TypeError(`${node.package.name} does not default-export a Plugin definition`);
@@ -281,8 +299,11 @@ export class PluginScopeAssembler {
         addFeature: register,
       };
       for (const [method, feature] of this.#setupFeatureAliases) {
-        setupContext[method] = (name: string, value: unknown) =>
+        const normalize = this.#setupFeatureNormalizers.get(method);
+        setupContext[method] = (name: string, ...args: unknown[]) => {
+          const value = normalize ? normalize(...args) : args[0];
           register(feature, name, value);
+        };
       }
       const returned = await definition.setup?.(
         Object.freeze(setupContext) as unknown as PluginSetupContext,
@@ -416,6 +437,71 @@ const rootGenerationAdmissionToken = createToken<GenerationAdmissionGate>(
 
 interface ModuleNamespace {
   readonly default?: unknown;
+  readonly [key: string]: unknown;
+}
+
+const BRAND_TO_FEATURE_ID: Readonly<Record<string, string>> = Object.freeze({
+  'zhin.command/1': 'zhin.command',
+  'zhin.handler/1': 'zhin.handler',
+  'zhin.middleware/1': 'zhin.middleware',
+  'zhin.component/1': 'zhin.component',
+  'zhin.schedule/1': 'zhin.schedule',
+});
+
+function resolvePluginModuleDefinition(
+  mod: ModuleNamespace | undefined,
+  ambientEntries: readonly CollectedCapabilityEntry[],
+  packageName: string,
+): PluginDefinition | undefined {
+  if (mod && typeof mod === 'object') {
+    const defaultExport = mod.default as PluginDefinition | undefined;
+    if (defaultExport && typeof defaultExport === 'object' && typeof defaultExport.name === 'string') {
+      return defaultExport;
+    }
+  }
+  const collected: CollectedCapabilityEntry[] = [];
+  const recordedDefs = new Set<unknown>();
+  const recordedKeys = new Set<string>();
+  for (const entry of ambientEntries) {
+    const key = `${entry.featureId}\0${entry.name}`;
+    if (recordedKeys.has(key)) continue;
+    recordedKeys.add(key);
+    recordedDefs.add(entry.definition);
+    collected.push(entry);
+  }
+  if (mod && typeof mod === 'object') {
+    for (const [exportName, value] of Object.entries(mod)) {
+      if (exportName === 'default') continue;
+      if (!value || typeof value !== 'object' || !('$feature' in value)) continue;
+      const brand = (value as { readonly $feature?: unknown }).$feature;
+      if (typeof brand !== 'string') continue;
+      const feature = BRAND_TO_FEATURE_ID[brand];
+      if (!feature) continue;
+      if (recordedDefs.has(value)) continue;
+      const localName = normalizeExportCapabilityName(exportName);
+      const key = `${feature}\0${localName}`;
+      if (recordedKeys.has(key)) continue;
+      recordedKeys.add(key);
+      recordedDefs.add(value);
+      collected.push(Object.freeze({ featureId: feature, name: localName, definition: value }));
+    }
+  }
+  if (collected.length === 0) return undefined;
+  return definePlugin({
+    name: deriveEntrylessPluginName(packageName),
+    setup(ctx) {
+      for (const entry of collected) {
+        ctx.addFeature(entry.featureId, entry.name, entry.definition);
+      }
+    },
+  });
+}
+
+function normalizeExportCapabilityName(exportName: string): string {
+  return exportName
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/_/g, '-')
+    .toLowerCase();
 }
 
 function entrylessPluginDefinition(packageName: string): PluginDefinition {

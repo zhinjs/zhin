@@ -19,9 +19,19 @@ export type JobSchedule =
   | { kind: 'at'; atMs: number; deleteAfterRun?: boolean }
   | { kind: 'event'; eventId?: string; source?: string; eventType?: string };
 
+export type WebhookActionConfig = {
+  url: string;
+  method?: 'GET' | 'POST' | 'PUT';
+  headers?: Record<string, string>;
+  body?: string;
+};
+
 export type JobAction =
-  | { kind: 'agent'; prompt: string; agent?: string }
-  | { kind: 'heartbeat'; prompt: string };
+  | { kind: 'agent'; prompt: string; agent?: string; tools?: string[] }
+  | { kind: 'heartbeat'; prompt: string }
+  | { kind: 'template'; template: string }
+  | { kind: 'tool'; tool: string; args?: Record<string, unknown> }
+  | { kind: 'webhook'; url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
 
 export type JobNotify =
   | { channel: 'im'; target: IMDeliveryTarget }
@@ -95,6 +105,16 @@ export interface ScheduleJobUpdate {
   /** `null`: remove the label. */
   readonly label?: string | null;
   readonly enabled?: boolean;
+  readonly actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
+  readonly prompt?: string;
+  /** `null`: clear agent (back to default). */
+  readonly agent?: string | null;
+  readonly tools?: readonly string[];
+  readonly template?: string;
+  readonly tool?: string;
+  readonly toolArgs?: Record<string, unknown>;
+  readonly webhook?: WebhookActionConfig;
+  readonly notify?: JobNotify;
 }
 
 /** ADR 0067 D2.1: what the creating turn had read when the job was created. */

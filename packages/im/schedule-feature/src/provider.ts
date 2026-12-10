@@ -1,6 +1,6 @@
 import { featureId } from '@zhin.js/plugin-runtime';
 import { capture, captured, defineFeatureProvider, directoryModules } from '@zhin.js/feature-kit';
-import { parseScheduleDefinition } from './definition.js';
+import { defineSchedule, parseScheduleDefinition } from './definition.js';
 import { ScheduleIndex } from './schedule-index.js';
 
 export const scheduleFeatureId = featureId('zhin.schedule');
@@ -10,6 +10,12 @@ const scheduleFeature = defineFeatureProvider({
   id: scheduleFeatureId,
   authoring: {
     setupMethod: 'addSchedule',
+    normalizeSetupArgs: (...args: unknown[]) => {
+      if (typeof args[0] === 'string') {
+        return defineSchedule(args[0], args[1] as never, args[2] as never);
+      }
+      return args[0];
+    },
     conventions: [directoryModules({
       id: 'schedules-index',
       layouts: [{ segments: ['schedules', capture('name')], localName: (values) => captured(values, 'name') }],

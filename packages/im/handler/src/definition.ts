@@ -68,6 +68,50 @@ export interface HandlerDefiner<TConfig> {
   ): Readonly<HandlerDefinition<string, TConfig>>;
 }
 
+export function defineHandler<TConfig = unknown>(
+  handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
+): Readonly<HandlerDefinition<string, TConfig>>;
+
+export function defineHandler<
+  K extends keyof HandlerEventMap & string,
+  TAdapter extends RegisteredAdapterName,
+  TConfig = unknown,
+>(
+  event: K,
+  handle: (
+    this: HandlerContext<TConfig, TAdapter>,
+    ...args: HandlerEventMap[K] extends unknown[] ? HandlerEventMap[K] : unknown[]
+  ) => void | Promise<void>,
+  options: { readonly adapter: TAdapter },
+): Readonly<HandlerDefinition<K, TConfig>>;
+
+export function defineHandler<
+  K extends keyof HandlerEventMap & string,
+  TConfig = unknown,
+>(
+  event: K,
+  handle: (
+    this: HandlerContext<TConfig>,
+    ...args: HandlerEventMap[K] extends unknown[] ? HandlerEventMap[K] : unknown[]
+  ) => void | Promise<void>,
+  options?: { readonly adapter?: undefined },
+): Readonly<HandlerDefinition<K, TConfig>>;
+
+export function defineHandler<
+  TAdapter extends RegisteredAdapterName,
+  TConfig = unknown,
+>(
+  event: string,
+  handle: (this: HandlerContext<TConfig, TAdapter>, ...args: unknown[]) => void | Promise<void>,
+  options: { readonly adapter: TAdapter },
+): Readonly<HandlerDefinition<string, TConfig>>;
+
+export function defineHandler<TConfig = unknown>(
+  event: string,
+  handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
+  options?: { readonly adapter?: undefined },
+): Readonly<HandlerDefinition<string, TConfig>>;
+
 export function defineHandler<K extends keyof HandlerEventMap & string, TConfig = unknown>(
   options: BoundHandlerAuthoring<K, TConfig>,
 ): Readonly<HandlerDefinition<K, TConfig>>;
@@ -90,12 +134,11 @@ export function defineHandler<TConfig = unknown>(
 ): Readonly<HandlerDefinition<string, TConfig>>;
 
 export function defineHandler(
-  options: {
-    readonly event?: string;
-    readonly adapter?: string;
-    handle(this: never, ...args: never[]): unknown;
-  },
+  first: unknown,
+  second?: unknown,
+  third?: unknown,
 ): Readonly<HandlerDefinition> {
+  const options = normalizeDefineHandlerArgs(first, second, third);
   if (options.adapter !== undefined && (typeof options.adapter !== 'string' || !options.adapter.trim())) throw new TypeError('Handler adapter must be a non-empty string');
   if (typeof options.handle !== 'function') {
     throw new TypeError('Handler handle must be a function');
@@ -115,6 +158,49 @@ export function defineHandler(
   });
 }
 
+function normalizeDefineHandlerArgs(
+  first: unknown,
+  second: unknown,
+  third: unknown,
+): {
+  readonly event?: unknown;
+  readonly adapter?: unknown;
+  readonly handle?: unknown;
+} {
+  if (typeof first === 'function') {
+    return { handle: first };
+  }
+  if (typeof first === 'string') {
+    if (typeof second !== 'function') {
+      throw new TypeError('Handler handle must be a function');
+    }
+    if (third !== undefined && (!third || typeof third !== 'object' || Array.isArray(third))) {
+      throw new TypeError('Handler options must be an object');
+    }
+    const opts = (third ?? {}) as {
+      readonly event?: unknown;
+      readonly adapter?: unknown;
+      readonly handle?: unknown;
+    };
+    if (opts.event !== undefined || opts.handle !== undefined) {
+      throw new TypeError('Handler shorthand options must not declare event or handle');
+    }
+    return {
+      ...opts,
+      event: first,
+      handle: second,
+    };
+  }
+  if (!first || typeof first !== 'object' || Array.isArray(first)) {
+    throw new TypeError('Handler definition must be an object, function, or (event, handle, options?)');
+  }
+  return first as {
+    readonly event?: unknown;
+    readonly adapter?: unknown;
+    readonly handle?: unknown;
+  };
+}
+
 /**
  * Fix the plugin config type first, then define the handler.
  */
@@ -128,6 +214,40 @@ declare module '@zhin.js/plugin-runtime' {
     addHandler<K extends string = string>(
       localName: string,
       definition: HandlerDefinition<K, TConfig>,
+    ): void;
+    addHandler(
+      localName: string,
+      handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
+    ): void;
+    addHandler<K extends keyof HandlerEventMap & string, TAdapter extends RegisteredAdapterName>(
+      localName: string,
+      event: K,
+      handle: (
+        this: HandlerContext<TConfig, TAdapter>,
+        ...args: HandlerEventMap[K] extends unknown[] ? HandlerEventMap[K] : unknown[]
+      ) => void | Promise<void>,
+      options: { readonly adapter: TAdapter },
+    ): void;
+    addHandler<K extends keyof HandlerEventMap & string>(
+      localName: string,
+      event: K,
+      handle: (
+        this: HandlerContext<TConfig>,
+        ...args: HandlerEventMap[K] extends unknown[] ? HandlerEventMap[K] : unknown[]
+      ) => void | Promise<void>,
+      options?: { readonly adapter?: undefined },
+    ): void;
+    addHandler<TAdapter extends RegisteredAdapterName>(
+      localName: string,
+      event: string,
+      handle: (this: HandlerContext<TConfig, TAdapter>, ...args: unknown[]) => void | Promise<void>,
+      options: { readonly adapter: TAdapter },
+    ): void;
+    addHandler(
+      localName: string,
+      event: string,
+      handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
+      options?: { readonly adapter?: undefined },
     ): void;
   }
 }

@@ -238,6 +238,14 @@ describe('Console permission catalog (ADR 0049 §3)', () => {
     // Gateway-owned (ADR 0054 §4, ADR 0053 §4).
     expect(resolveConsoleHttpPermission('GET', '/gateway/packages/progress')?.permission).toBe('plugin.manage');
     expect(CONSOLE_RPC_PERMISSIONS[ONBOARDING_RPC.UPDATE]).toBe('plugin.manage');
+    // Schedule & /assistant/* backward-compatibility alias routes.
+    expect(resolveConsoleHttpPermission('GET', '/schedules')?.permission).toBe('ops.schedule.read');
+    expect(resolveConsoleHttpPermission('GET', '/assistant/jobs')?.permission).toBe('ops.schedule.read');
+    expect(resolveConsoleHttpPermission('POST', '/assistant/jobs')?.permission).toBe('ops.schedule.write');
+    expect(resolveConsoleHttpPermission('POST', '/assistant/jobs/update')?.permission).toBe('ops.schedule.write');
+    expect(resolveConsoleHttpPermission('GET', '/assistant/executions')?.permission).toBe('ops.schedule.read');
+    expect(resolveConsoleHttpPermission('GET', '/assistant/execution')?.permission).toBe('ops.schedule.read');
+    expect(resolveConsoleHttpPermission('POST', '/assistant/executions/cleanup')?.permission).toBe('ops.schedule.write');
   });
 
   it('maps the Sandbox hosted-media routes (ADR 0064 I1): upload / delete operate, download view', () => {

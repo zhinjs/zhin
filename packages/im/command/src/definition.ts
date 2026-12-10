@@ -268,18 +268,34 @@ export interface CommandSession {
   readonly sender?: CommandSender;
 }
 
+/** Options for `context.confirm()` and `context.choose()`. */
+export interface CommandInteractionOptions {
+  /** Timeout in seconds (default: 60). Ignored when `timeoutMs` is set. */
+  readonly timeout?: number;
+  /** Timeout in milliseconds. Takes precedence over `timeout`. */
+  readonly timeoutMs?: number;
+}
+
+/** Options for `context.prompt()`. */
+export interface CommandPromptOptions extends CommandInteractionOptions {
+  /** Optional hint/placeholder shown with the prompt. */
+  readonly placeholder?: string;
+}
+
+/** Choice item accepted by `context.choose()`. */
+export type CommandChoice<T extends string = string> =
+  | T
+  | Readonly<{ readonly label: string; readonly value: T }>;
+
 /**
  * 命令内对话式交互输入。
  *
  * IM 派发时自动注入（`context.interaction`）；Host / CLI 无消息来源时为 `undefined`。
  *
  * ```ts
- * defineCommand({
- *   execute: async (context) => {
- *     const name = await context.interaction!.ask({ type: 'text', title: '请输入你的名字' });
- *     const age = await context.interaction!.ask({ type: 'number', title: '请输入你的年龄' });
- *     return `你好 ${name}，你 ${age} 岁了`;
- *   },
+ * defineCommand(async ({ prompt }) => {
+ *   const name = await prompt('新昵称是什么？', { timeout: 30 });
+ *   return name ? `以后叫你 ${name}` : '超时了，昵称没改';
  * });
  * ```
  */
@@ -317,6 +333,30 @@ export interface CommandContext<
    */
   /** Canonical user-facing input/confirmation/selection module. */
   readonly interaction?: UserInteraction;
+  /**
+   * Ask the user for text input. Returns the trimmed string, or `undefined` on
+   * timeout, cancellation, or when no interaction host is available.
+   */
+  prompt(question: string, options?: CommandPromptOptions): Promise<string | undefined>;
+  /**
+   * Ask the user for a yes/no confirmation. Returns `true`/`false`, or `undefined`
+   * on timeout, cancellation, or when no interaction host is available.
+   */
+  confirm(question: string, options?: CommandInteractionOptions): Promise<boolean | undefined>;
+  /**
+   * Ask the user to select one choice. Returns the selected value, or `undefined`
+   * on timeout, cancellation, or when no interaction host is available.
+   */
+  choose<T extends string = string>(
+    question: string,
+    choices: readonly CommandChoice<T>[],
+    options?: CommandInteractionOptions,
+  ): Promise<T | undefined>;
+  /**
+   * Send a reply on the current message (`input.$replyFrom(owner, content)` or `input.$reply(content)`).
+   * Returns `undefined` when invoked without an inbound message.
+   */
+  reply(content: unknown): Promise<unknown>;
   /**
    * 由 `match` 正则触发时的匹配结果（捕获组、具名组 `match.groups`）。
    * 走指令名路由且正文同样符合 `match` 时也会填入；其余情况为 `undefined`。
@@ -387,6 +427,24 @@ declare module '@zhin.js/plugin-runtime' {
       localName: string,
       definition: CommandDefinition<TConfig, TResult, TInput, TAdapter>,
     ): void;
+    addCommand<
+      const TResult = unknown,
+      TInput extends CommandMessage = CommandMessage,
+    >(
+      localName: string,
+      execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
+    ): void;
+    addCommand<
+      const TResult = unknown,
+      TInput extends CommandMessage = CommandMessage,
+      const P extends CommandParams = {},
+      const O extends CommandOptions = {},
+      const D extends CommandShorthandOptions<TConfig, TResult, TInput, P, O> = CommandShorthandOptions<TConfig, TResult, TInput, P, O>,
+    >(
+      localName: string,
+      execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
+      options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
+    ): void;
   }
 }
 
@@ -414,14 +472,14 @@ type CommandBody<TConfig, TResult, TInput extends CommandMessage, TAdapter exten
   | { execute(context: TypedCommandContext<TConfig, TInput, TAdapter, P, O>): TResult | Promise<TResult> }
   | { readonly reply: TResult; readonly execute?: undefined };
 
-type TypedCommandContext<TConfig, TInput extends CommandMessage, TAdapter extends string | undefined, P extends CommandParams, O extends CommandOptions> =
+export type TypedCommandContext<TConfig, TInput extends CommandMessage, TAdapter extends string | undefined, P extends CommandParams, O extends CommandOptions> =
   Omit<CommandContext<TConfig, TInput, TAdapter>, 'params' | 'options'> & {
     readonly params: keyof P extends never ? Readonly<Record<string, CommandParameterValue>> : InferCommandParams<P>;
     readonly options: InferCommandOptions<O>;
   };
 
 /** The returned declaration retains its platform, parameter schemas and callback result. */
-type DeclaredCommandAdapter<D> = D extends { readonly adapter: infer A extends string } ? A
+export type DeclaredCommandAdapter<D> = D extends { readonly adapter: infer A extends string } ? A
   : D extends { readonly adapter?: infer A extends string | undefined } ? A : undefined;
 export type TypedCommandDefinition<TConfig, TResult, TInput extends CommandMessage, TAdapter extends string | undefined, P extends CommandParams, O extends CommandOptions> =
   Omit<CommandDefinition<TConfig, TResult, TInput, TAdapter>, 'params' | 'options' | 'execute'> & {
@@ -444,6 +502,63 @@ export type CommandDefiner<TConfig, TInput extends CommandMessage = CommandMessa
   definition: CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> & D,
 ) => Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
 
+/** Options accepted by the `defineCommand(pattern, execute, options)` shorthand. */
+export type CommandShorthandOptions<
+  TConfig = unknown,
+  TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+  P extends CommandParams = {},
+  O extends CommandOptions = {},
+> =
+  | (Omit<
+      CommandDefinition<TConfig, TResult, TInput, undefined>,
+      '$feature' | '$parameter' | 'params' | 'options' | 'execute' | 'reply'
+    > & { readonly params?: P; readonly options?: O })
+  | {
+      [TAdapter in RegisteredAdapterName]: Omit<
+        CommandDefinition<TConfig, TResult, TInput, TAdapter>,
+        '$feature' | '$parameter' | 'params' | 'options' | 'execute' | 'reply'
+      > & { readonly adapter: TAdapter; readonly params?: P; readonly options?: O };
+    }[RegisteredAdapterName];
+
+type DefaultCommandAuthoringDefinition<
+  TConfig,
+  TResult,
+  TInput extends CommandMessage,
+  P extends CommandParams,
+  O extends CommandOptions,
+> = Omit<
+  CommandDefinition<TConfig, TResult, TInput, undefined>,
+  '$feature' | '$parameter' | 'params' | 'options' | 'execute' | 'reply'
+> & { readonly params?: P; readonly options?: O } & CommandBody<TConfig, TResult, TInput, undefined, P, O>;
+
+export function defineCommand<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+>(
+  execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
+export function defineCommand<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+>(
+  pattern: string,
+  execute: (context: CommandContext<TConfig, TInput, undefined>) => TResult | Promise<TResult>,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
+export function defineCommand<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+  const P extends CommandParams = {},
+  const O extends CommandOptions = {},
+  const D extends CommandShorthandOptions<TConfig, TResult, TInput, P, O> = CommandShorthandOptions<TConfig, TResult, TInput, P, O>,
+>(
+  pattern: string,
+  execute: (context: TypedCommandContext<TConfig, TInput, DeclaredCommandAdapter<D>, P, O>) => TResult | Promise<TResult>,
+  options: CommandShorthandOptions<TConfig, TResult, TInput, P, O> & D,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
 export function defineCommand<
   TConfig = unknown,
   const TResult = unknown,
@@ -453,7 +568,20 @@ export function defineCommand<
   const D extends CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> = CommandAuthoringDefinition<TConfig, TResult, TInput, P, O>,
 >(
   definition: CommandAuthoringDefinition<TConfig, TResult, TInput, P, O> & D,
-): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>> {
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>>;
+export function defineCommand<
+  TConfig = unknown,
+  const TResult = unknown,
+  TInput extends CommandMessage = CommandMessage,
+>(
+  definition: DefaultCommandAuthoringDefinition<TConfig, TResult, TInput, {}, {}>,
+): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
+export function defineCommand(
+  first: unknown,
+  second?: unknown,
+  third?: unknown,
+): Readonly<CommandDefinition> {
+  const definition = normalizeDefineCommandArgs(first, second, third);
   const body = normalizeCommandBody(definition as { readonly execute?: unknown; readonly reply?: unknown });
   validateAdapterName(definition.adapter);
   if (definition.params !== undefined) {
@@ -475,9 +603,52 @@ export function defineCommand<
   validateCommandShortcutShape(definition.shortcut);
   validateCommandMatch(definition.match);
   const execution = normalizeExecutionPolicy(definition.execution);
-  return Object.freeze({ $feature: commandBrand, ...definition, ...body, ...(execution ? { execution } : {}) }) as Readonly<
-    TypedCommandDefinition<TConfig, TResult, TInput, DeclaredCommandAdapter<D>, P, O> & Pick<D, keyof D & 'adapter'>
-  >;
+  return Object.freeze({ $feature: commandBrand, ...definition, ...body, ...(execution ? { execution } : {}) }) as Readonly<CommandDefinition>;
+}
+
+function normalizeDefineCommandArgs(
+  first: unknown,
+  second: unknown,
+  third: unknown,
+): Partial<CommandDefinition> {
+  if (typeof first === 'function') {
+    return { execute: first as CommandDefinition['execute'] };
+  }
+  if (typeof first === 'string') {
+    if (typeof second !== 'function') {
+      throw new TypeError('Command execute must be a function');
+    }
+    if (third !== undefined && (!third || typeof third !== 'object' || Array.isArray(third))) {
+      throw new TypeError('Command options must be an object');
+    }
+    const normalizedPattern = first.trim().split(/\s+/u).filter(Boolean).join(' ');
+    if (!normalizedPattern) {
+      throw new TypeError('Command pattern must contain at least one token');
+    }
+    const opts = (third ?? {}) as Partial<CommandDefinition>;
+    if (opts.execute !== undefined || (Object.hasOwn(opts, 'reply') && opts.reply !== undefined)) {
+      throw new TypeError('Command shorthand options must not declare execute or reply');
+    }
+    validateCommandAlias(opts.alias);
+    const seen = new Set<string>([normalizedPattern]);
+    const mergedAlias: string[] = [normalizedPattern];
+    for (const entry of opts.alias ?? []) {
+      const normalized = entry.trim().split(/\s+/u).filter(Boolean).join(' ');
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        mergedAlias.push(entry);
+      }
+    }
+    return {
+      ...opts,
+      alias: Object.freeze(mergedAlias),
+      execute: second as CommandDefinition['execute'],
+    };
+  }
+  if (!first || typeof first !== 'object' || Array.isArray(first)) {
+    throw new TypeError('Command definition must be an object, function, or (pattern, execute, options?)');
+  }
+  return first as Partial<CommandDefinition>;
 }
 
 /** @internal Validate display-only translations without changing their fallback text. */
@@ -668,6 +839,22 @@ export interface CommandInvocationOperation {
   }>;
 }
 
+const DEFAULT_INTERACTION_TIMEOUT_MS = 60_000;
+
+function resolveInteractionTimeoutMs(options?: CommandInteractionOptions): number {
+  if (options?.timeoutMs !== undefined) return options.timeoutMs;
+  if (options?.timeout !== undefined) return options.timeout * 1000;
+  return DEFAULT_INTERACTION_TIMEOUT_MS;
+}
+
+function isInteractionEndError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === 'UserInteractionTimeoutError'
+    || error.name === 'UserInteractionCancelledError'
+    || error.name === 'UserInteractionSupersededError'
+    || error.name === 'AbortError';
+}
+
 /** @internal Command dispatcher assembly helper; each value has one owner. */
 export function createCommandContext(operation: CommandInvocationOperation, invocation: CommandInvocationArguments): CommandContext {
   const { snapshot, ownerId, input, interaction, adapter, presentation } = operation;
@@ -676,6 +863,74 @@ export function createCommandContext(operation: CommandInvocationOperation, invo
   const session = resolveCommandSession(input);
   const parameterValues: Record<string, CommandParameterValue> = { __proto__: null, ...params };
   const optionValues: Record<string, CommandParameterValue> = { __proto__: null, ...options };
+  const message = input as CommandMessage | undefined;
+
+  const prompt: CommandContext['prompt'] = async (question, promptOptions) => {
+    if (!interaction) return undefined;
+    try {
+      const answer = await interaction.ask({
+        type: 'text',
+        title: question,
+        timeout: resolveInteractionTimeoutMs(promptOptions),
+        ...(promptOptions?.placeholder !== undefined ? { tip: promptOptions.placeholder } : {}),
+      });
+      return typeof answer === 'string' ? answer.trim() : undefined;
+    } catch (error) {
+      if (isInteractionEndError(error)) return undefined;
+      throw error;
+    }
+  };
+
+  const confirm: CommandContext['confirm'] = async (question, confirmOptions) => {
+    if (!interaction) return undefined;
+    try {
+      const answer = await interaction.ask({
+        type: 'confirm',
+        title: question,
+        timeout: resolveInteractionTimeoutMs(confirmOptions),
+      });
+      return typeof answer === 'boolean' ? answer : undefined;
+    } catch (error) {
+      if (isInteractionEndError(error)) return undefined;
+      throw error;
+    }
+  };
+
+  const choose: CommandContext['choose'] = async <T extends string = string>(
+    question: string,
+    choices: readonly CommandChoice<T>[],
+    chooseOptions?: CommandInteractionOptions,
+  ): Promise<T | undefined> => {
+    if (!interaction || choices.length === 0) return undefined;
+    const normalized = choices.map((choice) =>
+      typeof choice === 'string'
+        ? { label: choice, value: choice }
+        : { label: choice.label, value: choice.value },
+    );
+    try {
+      const answer = await interaction.ask({
+        type: 'select',
+        title: question,
+        options: normalized,
+        timeout: resolveInteractionTimeoutMs(chooseOptions),
+      });
+      return typeof answer === 'string' ? (answer as T) : undefined;
+    } catch (error) {
+      if (isInteractionEndError(error)) return undefined;
+      throw error;
+    }
+  };
+
+  const reply: CommandContext['reply'] = async (content) => {
+    if (typeof message?.$replyFrom === 'function') {
+      return await message.$replyFrom(ownerId, content);
+    }
+    if (typeof message?.$reply === 'function') {
+      return await message.$reply(content);
+    }
+    return undefined;
+  };
+
   const result = {
     ...context,
     ...session,
@@ -685,6 +940,10 @@ export function createCommandContext(operation: CommandInvocationOperation, invo
     params: Object.freeze(parameterValues),
     options: Object.freeze(optionValues),
     segments: freezeSegments(segments),
+    prompt,
+    confirm,
+    choose,
+    reply,
     ...(input !== undefined ? { input: input as CommandMessage } : {}),
     ...(interaction !== undefined ? { interaction } : {}),
     ...(match !== undefined ? { match: Object.freeze(match) } : {}),

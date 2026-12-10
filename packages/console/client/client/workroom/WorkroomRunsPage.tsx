@@ -145,13 +145,13 @@ export default function WorkroomRunsPage() {
   const loading = listLoading || detailLoading;
 
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-7xl mx-auto">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-foreground/[0.07] pb-4">
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Agent Collaboration Harness
           </span>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">Engagement 协作图谱</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Engagement 协作图谱</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             查看多 Agent 协作会话（Engagement）的 Actor 跳转链路、预算消耗、共享黑板（Board）与 Venue 房间声明（ADR 0048）。
           </p>
@@ -159,29 +159,36 @@ export default function WorkroomRunsPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+            className="console-glass-pill rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground transition-opacity hover:opacity-85 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             disabled={loading}
             onClick={() => void reloadList()}
           >
             {loading ? '刷新中…' : '刷新列表'}
           </button>
-          <span className="rounded-full border px-2.5 py-1 text-xs text-muted-foreground">只读事实投影</span>
+          <span className="console-glass-pill rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground">
+            只读事实投影
+          </span>
         </div>
       </header>
 
       {venues.length > 0 ? (
-        <section className="rounded-xl border p-3 space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            已声明 Venues ({venues.length})
-          </h2>
+        <section className="console-glass-card space-y-3 rounded-[20px] p-4 sm:p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              已声明 Venues
+            </h2>
+            <span className="console-glass-pill rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+              共 {venues.length} 个
+            </span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {venues.map((venue) => (
-              <div key={venue.key} className="rounded-lg border bg-muted/20 px-3 py-1.5 text-xs">
-                <span className="font-mono font-medium">{venue.key}</span>
-                <span className="ml-2 text-muted-foreground">
+              <div key={venue.key} className="console-glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs">
+                <span className="font-mono font-semibold text-foreground">{venue.key}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
                   {venue.channel.endpoint.adapter}:{venue.channel.endpoint.id}/{venue.channel.kind}:{venue.channel.id}
                 </span>
-                <span className="ml-2 rounded border px-1.5 py-0.5 text-[10px]">
+                <span className="rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300">
                   {venue.floor ?? 'open'}
                 </span>
               </div>
@@ -190,39 +197,47 @@ export default function WorkroomRunsPage() {
         </section>
       ) : null}
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div role="alert" className="console-glass-card rounded-[20px] border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          {error}
+        </div>
+      ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.5fr)]">
-        <section className="rounded-xl border p-3 space-y-2">
-          <h2 className="text-sm font-medium">Engagements ({engagements.length})</h2>
+      <div className="grid gap-4 lg:grid-cols-[minmax(16rem,0.85fr)_minmax(0,1.5fr)]">
+        <section className="console-glass-card overflow-hidden rounded-[20px]">
+          <div className="flex items-center justify-between border-b border-foreground/[0.07] bg-background/55 px-4 py-3 backdrop-blur-md">
+            <h2 className="text-sm font-semibold tracking-tight">Engagements</h2>
+            <span className="console-glass-pill rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+              共 {engagements.length} 条
+            </span>
+          </div>
           {engagements.length === 0 ? (
-            <p className="text-sm text-muted-foreground">暂无协作记录</p>
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">暂无协作记录</p>
           ) : (
-            <ul className="space-y-2 text-sm">
+            <ul className="divide-y divide-foreground/[0.06] text-sm">
               {engagements.map((item) => (
-                <li
-                  key={item.engagementId}
-                  className={`rounded-lg border p-2.5 transition-colors ${
-                    selectedId === item.engagementId ? 'border-primary/40 bg-primary/5' : 'hover:bg-muted/30'
-                  }`}
-                >
+                <li key={item.engagementId}>
                   <button
                     type="button"
-                    className="text-left w-full"
+                    className={`w-full px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 ${
+                      selectedId === item.engagementId
+                        ? 'bg-primary/[0.07]'
+                        : 'hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]'
+                    }`}
                     onClick={() => setSelectedId(item.engagementId)}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs truncate">{item.engagementId}</span>
-                      <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusTone(item.status)}`}>
+                      <span className="truncate font-mono text-xs font-medium">{item.engagementId}</span>
+                      <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusTone(item.status)}`}>
                         {item.status}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
+                    <div className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                       {item.venue ? `venue: ${item.venue} · ` : ''}
                       {item.hops} hops · {item.turns} turns · {item.tokensUsed} tokens · {item.wallClockMs}ms
                     </div>
                     {item.participants.length > 0 ? (
-                      <div className="mt-1 text-[11px] font-mono text-muted-foreground truncate">
+                      <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
                         participants: {item.participants.join(', ')}
                       </div>
                     ) : null}
@@ -233,54 +248,60 @@ export default function WorkroomRunsPage() {
           )}
         </section>
 
-        <section className="rounded-xl border p-3 space-y-3">
-          <h2 className="text-sm font-medium">Engagement 协作详情</h2>
+        <section className="console-glass-card space-y-4 overflow-hidden rounded-[20px] p-5">
+          <div className="flex items-center justify-between border-b border-foreground/[0.07] pb-3">
+            <h2 className="text-sm font-semibold tracking-tight">Engagement 协作详情</h2>
+            {detail ? (
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusTone(detail.summary.status)}`}>
+                {detail.summary.status}
+              </span>
+            ) : null}
+          </div>
           {!detail ? (
-            <p className="text-sm text-muted-foreground">选择左侧 Engagement 查看 Actor 拓扑、预算与共享黑板</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">选择左侧 Engagement 查看 Actor 拓扑、预算与共享黑板</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-muted/25 p-3 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-foreground/[0.07] bg-background/45 p-3.5 text-sm">
                 <div>
-                  <code className="font-mono text-xs">{detail.summary.engagementId}</code>
+                  <code className="font-mono text-xs font-semibold">{detail.summary.engagementId}</code>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {detail.summary.venue ? `Venue: ${detail.summary.venue} · ` : 'DM / Ephemeral · '}
                     参与方: {detail.summary.participants.join(', ') || '—'}
                     {detail.summary.stopReason ? ` · 终止原因: ${detail.summary.stopReason}` : ''}
                   </div>
                 </div>
-                <span className={`rounded-full border px-2 py-0.5 text-xs ${statusTone(detail.summary.status)}`}>
-                  {detail.summary.status}
-                </span>
               </div>
 
-              <dl className="grid grid-cols-2 overflow-hidden rounded-lg border text-sm sm:grid-cols-4">
-                <div className="p-2.5">
+              <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-foreground/[0.07] bg-background/40 text-sm sm:grid-cols-4">
+                <div className="p-3">
                   <dt className="text-xs text-muted-foreground">Hops</dt>
-                  <dd className="mt-0.5 font-medium tabular-nums">{detail.summary.hops}</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.hops}</dd>
                 </div>
-                <div className="border-l p-2.5">
+                <div className="border-l border-foreground/[0.07] p-3">
                   <dt className="text-xs text-muted-foreground">Turns</dt>
-                  <dd className="mt-0.5 font-medium tabular-nums">{detail.summary.turns}</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.turns}</dd>
                 </div>
-                <div className="border-t p-2.5 sm:border-l sm:border-t-0">
+                <div className="border-t border-foreground/[0.07] p-3 sm:border-l sm:border-t-0">
                   <dt className="text-xs text-muted-foreground">Tokens</dt>
-                  <dd className="mt-0.5 font-medium tabular-nums">{detail.summary.tokensUsed}</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.tokensUsed}</dd>
                 </div>
-                <div className="border-l border-t p-2.5 sm:border-t-0">
+                <div className="border-l border-t border-foreground/[0.07] p-3 sm:border-t-0">
                   <dt className="text-xs text-muted-foreground">Wall clock</dt>
-                  <dd className="mt-0.5 font-medium tabular-nums">{detail.summary.wallClockMs}ms</dd>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">{detail.summary.wallClockMs}ms</dd>
                 </div>
               </dl>
 
-              <div className="flex gap-1 rounded-lg bg-muted/35 p-1" role="tablist" aria-label="Engagement 详情视图">
+              <div className="console-glass-pill flex w-full gap-1 rounded-full p-1" role="tablist" aria-label="Engagement 详情视图">
                 {(['graph', 'board', 'events'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     role="tab"
                     aria-selected={detailTab === tab}
-                    className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium ${
-                      detailTab === tab ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                    className={`flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                      detailTab === tab
+                        ? 'bg-foreground text-background shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                     onClick={() => setDetailTab(tab)}
                   >
@@ -294,30 +315,42 @@ export default function WorkroomRunsPage() {
               </div>
 
               {detailTab === 'graph' && (
-                <ul className="space-y-2 text-xs font-mono">
-                  {detail.events.map((event, idx) => (
-                    <li key={idx} className="rounded-lg border p-2.5">
-                      <span className="font-semibold text-foreground">{String(event.kind ?? 'event')}</span>
-                      <span className="ml-2 text-muted-foreground">{formatCollaborationEvent(event)}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="overflow-hidden rounded-2xl border border-foreground/[0.07] bg-background/40">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-foreground/[0.07] bg-background/55 backdrop-blur-md">
+                      <tr>
+                        <th className="px-3.5 py-2.5 font-medium text-muted-foreground">#</th>
+                        <th className="px-3.5 py-2.5 font-medium text-muted-foreground">事件类型</th>
+                        <th className="px-3.5 py-2.5 font-medium text-muted-foreground">详情</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-foreground/[0.06] font-mono">
+                      {detail.events.map((event, idx) => (
+                        <tr key={idx} className="transition-colors hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]">
+                          <td className="px-3.5 py-2.5 tabular-nums text-muted-foreground">{idx + 1}</td>
+                          <td className="whitespace-nowrap px-3.5 py-2.5 font-semibold text-foreground">{String(event.kind ?? 'event')}</td>
+                          <td className="px-3.5 py-2.5 text-muted-foreground">{formatCollaborationEvent(event)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               {detailTab === 'board' && (
-                <ul className="space-y-2 text-sm">
+                <ul className="space-y-2.5 text-sm">
                   {detail.board.length === 0 ? (
-                    <li className="py-6 text-center text-muted-foreground">黑板暂无键值</li>
+                    <li className="py-8 text-center text-muted-foreground">黑板暂无键值</li>
                   ) : (
                     detail.board.map((entry) => (
-                      <li key={entry.key} className="rounded-lg border p-3 space-y-1">
+                      <li key={entry.key} className="space-y-2 rounded-2xl border border-foreground/[0.07] bg-background/45 p-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <code className="font-mono text-xs font-semibold">{entry.key}</code>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="console-glass-pill rounded-full px-2.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
                             v{entry.version} · {formatActorRef(entry.updatedBy)}
                           </span>
                         </div>
-                        <pre className="overflow-auto rounded bg-muted/35 p-2 text-xs font-mono">
+                        <pre className="overflow-auto rounded-xl border border-foreground/[0.06] bg-background/60 p-2.5 font-mono text-xs">
                           {typeof entry.value === 'string' ? entry.value : JSON.stringify(entry.value, null, 2)}
                         </pre>
                       </li>
@@ -327,7 +360,7 @@ export default function WorkroomRunsPage() {
               )}
 
               {detailTab === 'events' && (
-                <pre className="overflow-auto max-h-96 rounded-lg border bg-muted/25 p-3 text-xs font-mono">
+                <pre className="max-h-96 overflow-auto rounded-2xl border border-foreground/[0.07] bg-background/50 p-4 font-mono text-xs">
                   {JSON.stringify(detail.events, null, 2)}
                 </pre>
               )}
@@ -375,10 +408,13 @@ function formatCollaborationEvent(event: Record<string, unknown>): string {
 
 function statusTone(status: string): string {
   if (/completed|accepted|approved|passed/u.test(status)) {
-    return 'border-emerald-500/25 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300';
+    return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
   }
   if (/failed|lost|rejected|expired/u.test(status)) {
-    return 'border-red-500/25 bg-red-500/5 text-red-700 dark:text-red-300';
+    return 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
   }
-  return 'border-sky-500/25 bg-sky-500/5 text-sky-700 dark:text-sky-300';
+  if (/pending|waiting|paused/u.test(status)) {
+    return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+  }
+  return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
 }

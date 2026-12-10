@@ -12,7 +12,7 @@ import {
   MAX_SCHEDULE_EVERY_MS,
   parseAssistantJobInput,
   registerAssistantJobRoutes,
-} from '../../../src/instance/console/assistant-job-routes.js';
+} from '../../../src/instance/console/schedule-routes.js';
 
 const state = vi.hoisted(() => ({ assistant: undefined as unknown, generation: true, reason: 'agent-not-installed' as string | undefined }));
 vi.mock('../../../src/instance/console/agent-console.js', () => ({
@@ -39,7 +39,7 @@ async function start() {
   cleanups.push(() => http.close());
   registerAssistantJobRoutes({ http, base: '/api' });
   const { port } = await http.listen();
-  return (path: string, body: unknown, token = 'operator') => fetch(`http://127.0.0.1:${port}/api/assistant/jobs${path}`, {
+  return (path: string, body: unknown, token = 'operator') => fetch(`http://127.0.0.1:${port}/api/schedules${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
@@ -177,7 +177,7 @@ describe('IM delivery target (#1250)', () => {
     registerAssistantJobRoutes({ http, base: '/api', ...(endpoints ? { endpoints } : {}) });
     const { port } = await http.listen();
     return async (body: unknown) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/assistant/jobs`, {
+      const response = await fetch(`http://127.0.0.1:${port}/api/schedules`, {
         method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer operator' }, body: JSON.stringify(body),
       });
       return { status: response.status, body: await response.json() as { code?: string; error?: string } };
@@ -239,7 +239,7 @@ describe('schedule delivery target permission (#1250)', () => {
     registerAssistantJobRoutes({ http, base: '/api', endpoints: known });
     const { port } = await http.listen();
     return async (token: string, body: unknown, path = '') => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/assistant/jobs${path}`, {
+      const response = await fetch(`http://127.0.0.1:${port}/api/schedules${path}`, {
         method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body),
       });
       return { status: response.status, body: await response.json() as { code?: string } };
@@ -368,7 +368,7 @@ describe('job Agent (#1250 b52)', () => {
   };
   beforeEach(() => { state.assistant = { jobs: agentJobs }; });
 
-  it('POST /assistant/jobs stores a configured Agent and leaves it out when absent', async () => {
+  it('POST /schedules stores a configured Agent and leaves it out when absent', async () => {
     const post = await start();
     expect((await post('', { prompt: 'x', schedule: { kind: 'every', everyMs: 60_000 }, agent: ' news ' })).status).toBe(201);
     expect(agentJobs.add.mock.calls[0]![0]).toMatchObject({ action: { kind: 'agent', prompt: 'x', agent: 'news' } });
@@ -376,7 +376,7 @@ describe('job Agent (#1250 b52)', () => {
     expect(agentJobs.add.mock.calls[1]![0].action).toEqual({ kind: 'agent', prompt: 'y' });
   });
 
-  it('POST /assistant/jobs rejects an unknown Agent and lists the available ones', async () => {
+  it('POST /schedules rejects an unknown Agent and lists the available ones', async () => {
     const post = await start();
     const response = await post('', { prompt: 'x', schedule: { kind: 'every', everyMs: 60_000 }, agent: 'ghost' });
     expect(response.status).toBe(400);
@@ -394,7 +394,7 @@ describe('job Agent (#1250 b52)', () => {
     expect((await post('/set-agent', { id: 'known', agent: 'zhin' })).status).toBe(404);
   });
 
-  it('POST /assistant/jobs/set-agent sets, clears and validates the Agent', async () => {
+  it('POST /schedules/set-agent sets, clears and validates the Agent', async () => {
     const post = await start();
     let response = await post('/set-agent', { id: 'known', agent: 'news' });
     expect(response.status).toBe(200);
@@ -449,7 +449,7 @@ describe('job Agent (#1250 b52)', () => {
   });
 });
 
-describe('POST /assistant/jobs/update (#1250 b90)', () => {
+describe('POST /schedules/update (#1250 b90)', () => {
   const target = { channel: 'im', scene: { platform: 'sandbox', endpointKey: 'sandbox-bot', sceneId: 'g1', kind: 'group' } };
   const stored = () => [
     { id: 'brief', enabled: true, label: '早报', schedule: { kind: 'solar', cron: '0 0 9 * * *', tz: 'Asia/Tokyo' },
@@ -503,7 +503,7 @@ describe('POST /assistant/jobs/update (#1250 b90)', () => {
   });
 });
 
-describe('POST /assistant/jobs[/update] build schedules like schedule_update (#1250 b90 review)', () => {
+describe('POST /schedules[/update] build schedules like schedule_update (#1250 b90 review)', () => {
   let dataDir: string;
   let engine: TimerScheduler;
   beforeEach(async () => {
@@ -586,5 +586,234 @@ describe('POST /assistant/jobs[/update] build schedules like schedule_update (#1
     expect(engine.listUnschedulable().map(job => job.jobId)).not.toContain(added.body.data.job.id);
     expect(await answer(post, '', { prompt: '节日', schedule: { kind: 'holiday', cron: '0 0 9 * * *' }, notify: { channel: 'silent' } }))
       .toMatchObject({ status: 201, body: { data: { job: { schedule: { kind: 'holiday', cron: '0 0 9 * * *' } } } } });
+  });
+});
+
+describe('assistant job routes: 4 action modes and POST /schedules/run', () => {
+  it('adds agent+tools, template, tool, and webhook jobs and rejects invalid inputs', async () => {
+    const post = await start();
+
+    const agentRes = await post('', {
+      prompt: '查天气',
+      tools: ['weather', 'search', 'weather'],
+      schedule: { kind: 'every', everyMs: 60_000 },
+      notify: { channel: 'silent' },
+    });
+    expect(agentRes.status).toBe(201);
+    expect(jobs.add.mock.calls[0]![0]).toMatchObject({
+      action: { kind: 'agent', prompt: '查天气', tools: ['weather', 'search'] },
+      executionPlan: { prompt: '查天气', tools: ['weather', 'search'], confirmed: true },
+    });
+
+    const templateRes = await post('', {
+      actionKind: 'template',
+      template: '早安！',
+      schedule: { kind: 'solar', cron: '0 0 9 * * *' },
+      notify: { channel: 'log' },
+    });
+    expect(templateRes.status).toBe(201);
+    expect(jobs.add.mock.calls[1]![0]).toMatchObject({
+      action: { kind: 'template', template: '早安！' },
+    });
+
+    const toolRes = await post('', {
+      actionKind: 'tool',
+      tool: 'weather',
+      toolArgs: { city: '北京' },
+      schedule: { kind: 'every', everyMs: 60_000 },
+      notify: { channel: 'silent' },
+    });
+    expect(toolRes.status).toBe(201);
+    expect(jobs.add.mock.calls[2]![0]).toMatchObject({
+      action: { kind: 'tool', tool: 'weather', args: { city: '北京' } },
+    });
+
+    const webhookRes = await post('', {
+      actionKind: 'webhook',
+      webhook: {
+        url: 'https://example.com/hook',
+        method: 'put',
+        headers: { 'X-Token': 'abc' },
+        body: '{"ok":true}',
+      },
+      schedule: { kind: 'every', everyMs: 60_000 },
+      notify: { channel: 'silent' },
+    });
+    expect(webhookRes.status).toBe(201);
+    expect(jobs.add.mock.calls[3]![0]).toMatchObject({
+      action: {
+        kind: 'webhook',
+        url: 'https://example.com/hook',
+        method: 'PUT',
+        headers: { 'X-Token': 'abc' },
+        body: '{"ok":true}',
+      },
+    });
+
+    for (const invalid of [
+      { actionKind: 'unknown', prompt: 'x', schedule: { kind: 'every', everyMs: 60_000 } },
+      { actionKind: 'template', schedule: { kind: 'every', everyMs: 60_000 } },
+      { actionKind: 'tool', schedule: { kind: 'every', everyMs: 60_000 } },
+      { actionKind: 'tool', tool: 'weather', toolArgs: ['not-object'], schedule: { kind: 'every', everyMs: 60_000 } },
+      { actionKind: 'webhook', webhook: { url: 'ftp://example.com/hook' }, schedule: { kind: 'every', everyMs: 60_000 } },
+      { actionKind: 'webhook', webhook: { url: 'https://example.com', method: 'DELETE' }, schedule: { kind: 'every', everyMs: 60_000 } },
+      { actionKind: 'webhook', webhook: { url: 'https://example.com', headers: { a: 1 } }, schedule: { kind: 'every', everyMs: 60_000 } },
+    ]) {
+      expect((await post('', invalid)).status, JSON.stringify(invalid)).toBe(400);
+    }
+  });
+
+  it('updates action fields and switches actionKind via POST /schedules/update', async () => {
+    const updateMock = vi.fn(async (id: string, patch: Record<string, unknown>) => ({
+      id,
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      action: patch.actionKind === 'webhook'
+        ? { kind: 'webhook', ...(patch.webhook as Record<string, unknown>) }
+        : { kind: patch.actionKind ?? 'agent', prompt: patch.prompt ?? 'p' },
+      state: { nextRunAtMs: Date.now() + 60_000 },
+    }));
+    const listMock = vi.fn(async () => [
+      { id: 'j1', enabled: true, schedule: { kind: 'every', everyMs: 60_000 }, action: { kind: 'agent', prompt: 'p' }, notify: { channel: 'silent' } },
+      { id: 'wh1', enabled: true, schedule: { kind: 'every', everyMs: 60_000 }, action: { kind: 'webhook', url: 'https://example.com/hook', method: 'POST' }, notify: { channel: 'silent' } },
+    ]);
+    state.assistant = { jobs: { ...jobs, list: listMock, update: updateMock } };
+    const post = await start();
+
+    // Update prompt + tools on agent job
+    const res1 = await post('/update', { id: 'j1', prompt: '新提示词', tools: ['weather'] });
+    expect(res1.status).toBe(200);
+    expect(updateMock).toHaveBeenCalledWith('j1', { prompt: '新提示词', tools: ['weather'] });
+
+    // Switch mode without required primary field -> 400
+    const badSwitch = await post('/update', { id: 'j1', actionKind: 'template' });
+    expect(badSwitch.status).toBe(400);
+
+    // Switch mode with required primary field -> 200
+    const res2 = await post('/update', { id: 'j1', actionKind: 'template', template: '固定回复' });
+    expect(res2.status).toBe(200);
+    expect(updateMock).toHaveBeenCalledWith('j1', { actionKind: 'template', template: '固定回复' });
+
+    // Partial webhook update merges existing url
+    const res3 = await post('/update', { id: 'wh1', webhook: { method: 'PUT', body: '{"v":2}' } });
+    expect(res3.status).toBe(200);
+    expect(updateMock).toHaveBeenCalledWith('wh1', {
+      webhook: { url: 'https://example.com/hook', method: 'PUT', body: '{"v":2}' },
+    });
+  });
+
+  it('triggers immediate execution via POST /schedules/run and enforces endpoint.operate', async () => {
+    const runNow = vi.fn(async (id: string) => ({ ok: true, runId: `run_${id}` }));
+    const imTarget = { channel: 'im', scene: { platform: 'icqq', endpointKey: 'bot-1', kind: 'group', sceneId: 'g1' } };
+    const listMock = vi.fn(async () => [
+      { id: 'silent-job', enabled: true, action: { kind: 'template', template: 'hi' }, notify: { channel: 'silent' } },
+      { id: 'im-job', enabled: true, action: { kind: 'agent', prompt: 'hi' }, notify: { channel: 'im', target: imTarget } },
+    ]);
+    state.assistant = { jobs: { ...jobs, list: listMock, runNow } };
+
+    const schedulerOnly: ConsoleUserPrincipal = Object.freeze({
+      ...testUser('viewer', { kind: 'global' }, 'sched'),
+      grants: Object.freeze([
+        { role: 'scheduler', scope: { kind: 'global' as const }, permissions: ['ops.schedule.write'] as ConsolePermission[] },
+      ]),
+      roles: Object.freeze(['scheduler']),
+    });
+    const http = withTestUsers(createHttpHost({ host: '127.0.0.1', port: 0 }), {
+      owner: 'owner',
+      sched: schedulerOnly,
+    });
+    cleanups.push(() => http.close());
+    registerAssistantJobRoutes({ http, base: '/api' });
+    const { port } = await http.listen();
+    const post = (path: string, body: unknown, token = 'owner') => fetch(`http://127.0.0.1:${port}/api/schedules${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+
+    // Missing id -> 400
+    expect((await post('/run', {})).status).toBe(400);
+    // Unknown id -> 404
+    expect((await post('/run', { id: 'ghost' })).status).toBe(404);
+    // Silent job allowed for scheduler-only user -> 200
+    const okSilent = await post('/run', { id: 'silent-job' }, 'sched');
+    expect(okSilent.status).toBe(200);
+    expect(await okSilent.json()).toEqual({ success: true, data: { id: 'silent-job', runId: 'run_silent-job' } });
+    // IM job denied for user without endpoint.operate -> 403 schedule_target_forbidden
+    const forbidden = await post('/run', { id: 'im-job' }, 'sched');
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toMatchObject({ success: false, code: 'schedule_target_forbidden' });
+    expect(runNow).toHaveBeenCalledTimes(1);
+    // IM job allowed for owner -> 200
+    const okIm = await post('/run', { id: 'im-job' }, 'owner');
+    expect(okIm.status).toBe(200);
+    expect(runNow).toHaveBeenCalledWith('im-job');
+  });
+
+  it('exposes /api/assistant/jobs* compatibility alias routes', async () => {
+    const addMock = vi.fn(async (job: Record<string, unknown>) => ({ ...job, id: 'compat-1', createdAt: 1, updatedAt: 1, state: {} }));
+    const updateMock = vi.fn(async (id: string, patch: Record<string, unknown>) => ({
+      id,
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      action: { kind: 'template', template: patch.template ?? 'hi' },
+      notify: { channel: 'silent' },
+      createdAt: 1,
+      updatedAt: 2,
+      state: {},
+    }));
+    const removeMock = vi.fn(async () => true);
+    const pauseMock = vi.fn(async () => ({ id: 'compat-1', enabled: false }));
+    const resumeMock = vi.fn(async () => ({ id: 'compat-1', enabled: true }));
+    const setAgentMock = vi.fn(async () => ({ id: 'compat-1', action: { kind: 'agent', prompt: 'p', agent: 'news' } }));
+    const runNowMock = vi.fn(async (id: string) => ({ ok: true, runId: `run-${id}` }));
+    const existingJob = {
+      id: 'compat-1',
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      action: { kind: 'agent', prompt: 'p' },
+      notify: { channel: 'silent' },
+      createdAt: 1,
+      updatedAt: 1,
+      state: {},
+    };
+    state.assistant = {
+      jobs: {
+        ...jobs,
+        list: vi.fn(async () => [existingJob]),
+        add: addMock,
+        update: updateMock,
+        remove: removeMock,
+        pause: pauseMock,
+        resume: resumeMock,
+        agents: () => ['zhin', 'news'],
+        setAgent: setAgentMock,
+        runNow: runNowMock,
+      },
+    };
+    const http = withTestUsers(createHttpHost({ host: '127.0.0.1', port: 0 }), { owner: 'owner' });
+    cleanups.push(() => http.close());
+    registerAssistantJobRoutes({ http, base: '/api' });
+    const { port } = await http.listen();
+    const call = (path: string, body: unknown) => fetch(`http://127.0.0.1:${port}/api/assistant/jobs${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+      body: JSON.stringify(body),
+    });
+
+    expect((await call('', { schedule: { kind: 'every', everyMs: 60_000 }, actionKind: 'template', template: 'hi' })).status).toBe(201);
+    expect((await call('/update', { id: 'compat-1', actionKind: 'template', template: 'updated' })).status).toBe(200);
+    expect((await call('/pause', { id: 'compat-1' })).status).toBe(200);
+    expect((await call('/resume', { id: 'compat-1' })).status).toBe(200);
+    expect((await call('/set-agent', { id: 'compat-1', agent: 'news' })).status).toBe(200);
+    expect((await call('/run', { id: 'compat-1' })).status).toBe(200);
+    expect((await call('/remove', { id: 'compat-1' })).status).toBe(200);
+    expect(addMock).toHaveBeenCalledTimes(1);
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    expect(pauseMock).toHaveBeenCalledWith('compat-1');
+    expect(resumeMock).toHaveBeenCalledWith('compat-1');
+    expect(setAgentMock).toHaveBeenCalledWith('compat-1', 'news');
+    expect(runNowMock).toHaveBeenCalledWith('compat-1');
+    expect(removeMock).toHaveBeenCalledWith('compat-1');
   });
 });

@@ -323,7 +323,7 @@ export type CronJobScheduleErrorCode = 'invalid_argument' | 'schedule_invalid';
 
 /**
  * A calendar (cron) schedule built and checked the way `schedule_update` does it (#1250 b90), for
- * the tool and the `POST /assistant/jobs[/update]` routes alike. `kind` is matched case-insensitively
+ * the tool and the `POST /schedules[/update]` routes alike. `kind` is matched case-insensitively
  * (`solar | lunar | workday | freeDay | holiday`); with `current` (an update), a missing `cron` keeps
  * the job's cron, a missing `kind` keeps its calendar kind (and time zone, holiday settings). An
  * explicit or kept kind is taken as is (a solar job given `1-5` stays solar); only without one is a

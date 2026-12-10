@@ -145,7 +145,7 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
     const startedAt = this.now();
     const executionId = options.attempt?.identity.attemptId ?? randomUUID();
     const evidence = options.attempt?.evidence ?? new AttemptReplayEvidence();
-    const prompt = job.executionPlan?.prompt?.trim() || job.action.prompt.trim();
+    const prompt = job.executionPlan?.prompt?.trim() || ('prompt' in job.action ? job.action.prompt.trim() : '');
     const security = createScheduleSecurityContext(
       this.deps.config.schedule?.security?.execPreset ?? 'readonly',
       this.deps.config.schedule?.security?.allowedDomains ?? [],

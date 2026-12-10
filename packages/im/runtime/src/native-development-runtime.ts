@@ -7,13 +7,21 @@ import {
 } from 'node:fs';
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Dispose } from '@zhin.js/plugin-runtime';
+import {
+  runWithPluginCollector,
+  type CollectedCapabilityEntry,
+  type Dispose,
+} from '@zhin.js/plugin-runtime';
 // Type-only: the index (and es-module-lexer's WebAssembly memory) loads on first use (#1250).
 import type {
   ModuleDependencyIndex,
   ModuleDependencyAnalysis,
 } from './module-dependency-index.js';
 import type { ModuleRuntime, ModuleWatchRoot } from './module-runtime.js';
+import {
+  readModuleAmbientCapabilities,
+  rememberModuleAmbientCapabilities,
+} from './module-ambient-cache.js';
 import { withToolPackageInstallHint } from './missing-tool-package.js';
 import { isEditorTempFile } from './editor-temp-file.js';
 import {
@@ -181,21 +189,29 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
     if (!this.#entryRevisions.has(normalized)) this.#entryRevisions.set(normalized, this.#revision);
     url.searchParams.set('zhin-generation', String(this.#entryRevisions.get(normalized)));
     let loaded: T;
+    let ambientEntries: readonly CollectedCapabilityEntry[] = [];
     try {
-      loaded = await import(url.href) as T;
+      const collected = await runWithPluginCollector(() => import(url.href) as Promise<T>);
+      loaded = collected.result;
+      ambientEntries = collected.entries;
     } catch (error) {
       if (!loadPath.endsWith('.tsx') || !isUnsupportedTsxError(error) || !this.#tsxLoader) {
         throw withToolPackageInstallHint(error);
       }
       try {
-        loaded = await this.#tsxLoader.load<T>(
-          url.href,
-          pathToFileURL(`${this.#projectRoot}${sep}`).href,
+        const collected = await runWithPluginCollector(() =>
+          this.#tsxLoader!.load<T>(
+            url.href,
+            pathToFileURL(`${this.#projectRoot}${sep}`).href,
+          ),
         );
+        loaded = collected.result;
+        ambientEntries = collected.entries;
       } catch (tsxError) {
         throw withToolPackageInstallHint(tsxError);
       }
     }
+    rememberModuleAmbientCapabilities(loaded, ambientEntries);
     const revision = this.#entryRevisions.get(normalized) ?? this.#revision;
     if (this.#pendingDependencies) {
       if (analysis) this.#pendingDependencies.set(normalized, analysis);
@@ -205,6 +221,10 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
       this.#committedRevisions.set(normalized, revision);
     }
     return loaded;
+  }
+
+  getAmbientCapabilities(moduleNamespace: object): readonly CollectedCapabilityEntry[] | undefined {
+    return readModuleAmbientCapabilities(moduleNamespace);
   }
 
   /**

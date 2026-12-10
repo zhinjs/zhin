@@ -15,6 +15,11 @@ it('labels the conversation workspace and its existing details entry in both loc
     ['会话列表', 'Conversation list'],
     ['新建会话', 'New conversation'],
     ['对话与轨迹', 'Conversation and trace'],
+    ['运行检查', 'Inspect'],
+    ['发送身份', 'Identity'],
+    ['运行环境', 'Environment'],
+    ['运行记录', 'Run log'],
+    ['运行检查与配置', 'Inspector & settings'],
   ]) {
     expect(sandboxText('zh-CN', source!)).toBe(source);
     expect(sandboxText('en', source!)).toBe(english);
@@ -66,9 +71,9 @@ it('uses ready.locale without remounting or replacing stored conversations and d
     useRef:(initial:any)=>{const index=cursor++;return slots[index]??(slots[index]={current:initial});},
     useMemo:(fn:()=>unknown)=>fn(),useCallback:(fn:unknown)=>fn,useEffect:()=>{},
     // ADR 0063 决策 2: header actions go to the Console shell; JSX is only described, never rendered here.
-    React:{createElement:()=>null,Fragment:'fragment'},Button:'button',MessageSquare:'icon',PanelRight:'icon',
-    usePageChrome:()=>false,useMediaQuery:()=>false,DRAWER_LAYOUT_QUERY:'',COMPACT_RUNBAR_QUERY:'',
-    cn:(...names:unknown[])=>names.filter(Boolean).join(' '),Wifi:'icon',WifiOff:'icon',
+    React:{createElement:()=>null,Fragment:'fragment'},Button:'button',ListChecks:'icon',ExternalLink:'icon',MessageSquare:'icon',PanelRight:'icon',
+    usePageChrome:()=>false,useMediaQuery:()=>false,DRAWER_LAYOUT_QUERY:'',
+    cn:(...names:unknown[])=>names.filter(Boolean).join(' '),
   };
   const render=Function(...Object.keys(bindings),code+'; return Sandbox;')(...Object.values(bindings));
   const run=()=>{cursor=0;return render();}; let view=run();
@@ -85,15 +90,22 @@ it('uses ready.locale without remounting or replacing stored conversations and d
   expect(view.channels[0].name).toBe('用户保留的会话');expect(view.inputText).toBe('未发送草稿');
 });
 
-it('quick commands stay keyboard-reachable, pre-fill the composer without keeping mouse focus, and history loading keeps the empty-state height', async () => {
+it('command palette stays keyboard-reachable, fills the composer without keeping mouse focus, and history loading keeps the empty-state height', async () => {
   const source = await readFile(new URL('../pages/index/SandboxChat.tsx', import.meta.url), 'utf8');
-  const chips = source.slice(source.indexOf('className="sandbox-quick-commands"'), source.indexOf('className="sandbox-command-chip is-clear"'));
-  expect(chips).not.toMatch(/tabIndex=\{-1\}/u);
-  expect(chips).toContain('onMouseDown={(event) => event.preventDefault()}');
-  expect(chips).toContain('editorRef.current?.setText(cmd)');
-  expect(chips).not.toContain('runPrompt(cmd)');
+  const paletteStart = source.indexOf('className="sandbox-command-popover"');
+  const paletteEnd = source.indexOf('<RichTextEditor', paletteStart);
+  const palette = source.slice(paletteStart, paletteEnd);
+  expect(palette).not.toMatch(/tabIndex=\{-1\}/u);
+  expect(palette).toContain('onMouseDown={(event) => event.preventDefault()}');
+  expect(palette).toContain('selectCommand(item)');
+  expect(source).toContain('editorRef.current?.replaceCommandTrigger(item.text)');
+  expect(palette).not.toContain('runPrompt(');
+  expect(source).not.toContain('className="sandbox-quick-commands"');
+  expect(source).not.toContain('className="sandbox-live-preview"');
   expect(source).toMatch(/channelMessages\.length === 0 && history\.loading \? \(\s*\/\/[^\n]*\n\s*<div className="agent-playground-empty" role="status">/u);
   expect(sandboxText('en', '正在加载会话记录…')).toBe('Loading conversation history…');
+  expect(sandboxText('en', '可用指令')).toBe('Commands');
+  expect(sandboxText('en', '未找到匹配的指令')).toBe('No matching commands');
 });
 
 it('quick-command prefill never overwrites a non-empty draft and keeps undo', async () => {

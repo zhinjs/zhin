@@ -1,4 +1,4 @@
-import { definePage, createDeclarativePage } from '@zhin.js/console-contract';
+import { definePage, createDeclarativePage, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
 import type {
   ModerationConsoleStatus,
   ModerationProviderStatusRow,
@@ -19,6 +19,51 @@ export default createDeclarativePage<ModerationConsoleStatus>({
     zh: '多源内容安全扫描引擎状态、提供方列表与在线干跑检测',
     en: 'Multi-source content moderation engine status, providers, and dry-run check',
   },
+  badges: [
+    {
+      key: 'enabled',
+      label: {
+        $map: {
+          path: 'enabled',
+          cases: {
+            true: { zh: '已启用', en: 'Enabled' },
+            false: { zh: '已禁用', en: 'Disabled' },
+          },
+          default: { zh: '已禁用', en: 'Disabled' },
+        },
+      },
+      tone: {
+        $map: {
+          path: 'enabled',
+          cases: {
+            true: 'success',
+            false: 'warning',
+          },
+          default: 'warning',
+        },
+      },
+    },
+    {
+      key: 'sensitivity',
+      label: {
+        $format: { zh: '敏感度：{0}', en: 'Sensitivity: {0}' },
+        args: ['sensitivity'],
+      },
+      tone: {
+        $map: {
+          path: 'sensitivity',
+          cases: {
+            low: 'neutral',
+            medium: 'info',
+            high: 'warning',
+            strict: 'danger',
+            critical: 'danger',
+          },
+          default: 'info',
+        },
+      },
+    },
+  ],
   stats: [
     {
       key: 'enabled',
@@ -67,6 +112,9 @@ export default createDeclarativePage<ModerationConsoleStatus>({
         {
           key: 'text',
           label: { zh: '测试文本', en: 'Sample text' },
+          type: 'textarea',
+          rows: 3,
+          placeholder: '输入待检测的文本内容 / Enter sample text to check...',
           required: true,
         },
       ],
@@ -92,6 +140,8 @@ export default createDeclarativePage<ModerationConsoleStatus>({
     {
       id: 'overview',
       title: { zh: '配置概览', en: 'Configuration Overview' },
+      collapsible: true,
+      defaultCollapsed: true,
       entries: [
         {
           label: { zh: '已启用', en: 'Enabled' },
@@ -112,14 +162,26 @@ export default createDeclarativePage<ModerationConsoleStatus>({
     {
       id: 'providers',
       title: { zh: '审核提供方', en: 'Moderation Providers' },
+      layout: 'table',
+      rowKey: 'id',
       emptyText: { zh: '未配置额外审核源', en: 'No moderation providers configured' },
       items: 'providers',
       columns: [
-        { key: 'id', label: { zh: '源 ID', en: 'Source ID' } },
-        { key: 'type', label: { zh: '类型', en: 'Type' } },
-        { key: 'enabled', label: { zh: '启用', en: 'Enabled' } },
-        { key: 'onError', label: { zh: '故障策略', en: 'On Error' } },
-      ] satisfies readonly { key: keyof ModerationProviderStatusRow & string; label: { zh: string; en: string } }[],
+        { key: 'id', label: { zh: '源 ID', en: 'Source ID' }, type: 'code', copyable: true },
+        {
+          key: 'type',
+          label: { zh: '类型', en: 'Type' },
+          type: 'badge',
+          toneMap: { local: 'info', remote: 'warning', http: 'warning', ai: 'info', custom: 'neutral' },
+        },
+        { key: 'enabled', label: { zh: '启用', en: 'Enabled' }, type: 'boolean' },
+        {
+          key: 'onError',
+          label: { zh: '故障策略', en: 'On Error' },
+          type: 'badge',
+          toneMap: { open: 'warning', closed: 'danger', ignore: 'neutral' },
+        },
+      ] satisfies readonly DeclarativeColumnSpec<ModerationProviderStatusRow, ModerationConsoleStatus>[],
     },
   ],
 });
