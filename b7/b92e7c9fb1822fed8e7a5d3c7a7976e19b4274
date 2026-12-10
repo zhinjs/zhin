@@ -1,0 +1,14 @@
+tests/snapshots/plugin-runtime-api.json
+  h_6f5e45c41d0910 404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b7b92e7c9fb1822fed8e7a5d3c7a7976e19b4274",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
