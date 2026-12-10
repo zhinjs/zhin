@@ -21,13 +21,13 @@ export const workspaceStyles = `
   --playground-line: 201 32% 91%;
   display: grid;
   grid-template-columns: minmax(13.5rem, 15.5rem) minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--console-space-3);
   width: 100%;
   height: calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block) - 1rem);
   min-height: 36rem;
   overflow: hidden;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--console-radius-3);
   background: transparent;
   box-shadow: none;
   isolation: isolate;
@@ -114,9 +114,9 @@ export const workspaceStyles = `
   overflow: hidden;
   transform: none;
   border: 1px solid var(--sb-hairline, #E2EBF0);
-  border-radius: 12px;
+  border-radius: var(--console-radius-3);
   background: var(--sb-surface-rail, #FFFFFF);
-  box-shadow: var(--sb-shadow-crisp, 0 1px 2px rgba(15, 23, 42, 0.045));
+  box-shadow: var(--console-elevation-1);
 }
 
 :where(.zhin-sandbox) .agent-playground-brand {
@@ -214,7 +214,7 @@ export const workspaceStyles = `
   margin: 0 0;
   padding: var(--console-space-2) var(--console-space-3);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--console-radius-2);
   background: transparent;
   color: hsl(var(--foreground));
   text-align: left;
@@ -229,7 +229,7 @@ export const workspaceStyles = `
 :where(.zhin-sandbox) .agent-playground-session.active {
   background: var(--sb-surface-active, #F1F6F9);
   border-color: var(--sb-hairline, #E2EBF0);
-  box-shadow: var(--sb-shadow-crisp, 0 1px 2px rgba(15, 23, 42, 0.045));
+  box-shadow: var(--console-elevation-1);
 }
 
 :where(.zhin-sandbox) .agent-playground-session-icon,
@@ -355,9 +355,9 @@ export const workspaceStyles = `
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--sb-hairline, #E2EBF0);
-  border-radius: 12px;
+  border-radius: var(--console-radius-3);
   background: var(--sb-surface-stage, #F6F9FB);
-  box-shadow: var(--sb-shadow-crisp, 0 1px 2px rgba(15, 23, 42, 0.045));
+  box-shadow: var(--console-elevation-1);
 }
 
 :where(.zhin-sandbox) .agent-playground-runbar {
@@ -770,7 +770,7 @@ export const workspaceStyles = `
   border-radius: var(--console-radius-3);
   background: var(--sb-user-bubble, #0891B2);
   color: var(--sb-user-fg, #FFFFFF);
-  box-shadow: var(--sb-user-shadow, 0 1px 2px rgba(8, 145, 178, 0.18));
+  box-shadow: var(--console-elevation-1);
 }
 
 :where(.zhin-sandbox) .agent-playground-message.is-approval .agent-playground-message-avatar {
@@ -1106,16 +1106,16 @@ export const workspaceStyles = `
   margin: 0 var(--console-space-4) var(--console-space-4);
   padding: var(--console-space-3) var(--console-space-4);
   border: 1px solid var(--sb-hairline, #E2EBF0);
-  border-radius: 10px;
+  border-radius: var(--console-radius-2);
   background: var(--sb-surface-composer, #FFFFFF);
-  box-shadow: var(--sb-shadow-crisp, 0 1px 2px rgba(15, 23, 42, 0.045));
+  box-shadow: var(--console-elevation-1);
 }
 
 :where(.zhin-sandbox) .agent-playground-composer .rich-text-editor,
 :where(.zhin-sandbox) .agent-playground-composer .sandbox-markdown-preview {
   min-height: 3rem !important;
   border-color: var(--sb-hairline-subtle, #E2EBF0) !important;
-  border-radius: 8px !important;
+  border-radius: var(--console-radius-2) !important;
   background-color: var(--sb-surface-input, #FFFFFF);
 }
 
@@ -1125,8 +1125,9 @@ export const workspaceStyles = `
 
 :where(.zhin-sandbox) .agent-playground-composer .rich-text-editor:focus {
   border-color: var(--sb-primary-line, hsl(var(--playground-accent) / 0.52)) !important;
-  outline: none;
-  box-shadow: 0 0 0 3px var(--sb-primary-soft, hsl(var(--playground-accent) / 0.12));
+  outline: 3px solid var(--sb-primary-soft, hsl(var(--playground-accent) / 0.12));
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 :where(.zhin-sandbox) .agent-playground-inspector {
@@ -1136,9 +1137,9 @@ export const workspaceStyles = `
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--sb-hairline, #E2EBF0);
-  border-radius: 12px;
+  border-radius: var(--console-radius-3);
   background: var(--sb-surface-rail, #FFFFFF);
-  box-shadow: var(--sb-shadow-crisp, 0 1px 2px rgba(15, 23, 42, 0.045));
+  box-shadow: var(--console-elevation-1);
 }
 
 :where(.zhin-sandbox) .agent-playground-inspector > [data-orientation],
@@ -1668,7 +1669,7 @@ export const workspaceStyles = `
     align-items: center;
     justify-content: space-between;
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: var(--console-space-2);
   }
 
   :where(.zhin-sandbox) .agent-playground-run-actions a:where(:not(.console-control, [data-state])) { display: none; }
@@ -1685,8 +1686,8 @@ export const workspaceStyles = `
 
   :where(.zhin-sandbox) .agent-playground-runbar {
     min-height: 50px;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: var(--console-space-2);
+    padding: var(--console-space-2) var(--console-space-3);
   }
 
   :where(.zhin-sandbox) .agent-playground-run-icon { width: 2.05rem; height: 2.05rem; }
@@ -1749,7 +1750,7 @@ export const workspaceStyles = `
   }
 }
 .console-route-view .zhin-sandbox.agent-playground-shell {
-  border-radius: 12px;
+  border-radius: var(--console-radius-3);
   background: transparent;
   box-shadow: none;
   font-size: var(--console-text-body);
@@ -1782,7 +1783,7 @@ export const workspaceStyles = `
 :where(.zhin-sandbox) .im-markdown-list { margin: 0; padding-left: var(--console-space-5); }
 :where(.zhin-sandbox) .im-markdown-list li + li { margin-top: var(--console-space-1); }
 :where(.zhin-sandbox) .rich-text-editor { font-family: inherit; line-height: 1.6; }
-:where(.zhin-sandbox) .rich-text-editor:focus { border-color: var(--sb-primary-line, hsl(var(--ring))) !important; outline: none; box-shadow: 0 0 0 3px var(--sb-primary-soft, hsl(var(--ring) / 0.12)); }
+:where(.zhin-sandbox) .rich-text-editor:focus { border-color: var(--sb-primary-line, hsl(var(--ring))) !important; outline: 3px solid var(--sb-primary-soft, hsl(var(--ring) / 0.12)); outline-offset: 0; box-shadow: none; }
 :where(.zhin-sandbox) .rich-text-editor:empty::before { content: attr(data-placeholder); color: hsl(var(--muted-foreground)); pointer-events: none; }
 :where(.zhin-sandbox) .rich-text-editor .editor-face { display: inline-block; width: 24px; height: 24px; margin: 0 var(--console-space-1); vertical-align: middle; }
 :where(.zhin-sandbox) .rich-text-editor .editor-image { display: block; max-width: min(200px,100%); border-radius: var(--console-radius-2); margin: var(--console-space-1) 0; }
