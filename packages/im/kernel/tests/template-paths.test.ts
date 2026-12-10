@@ -37,15 +37,27 @@ describe('renderTemplatePaths', () => {
     expect(renderTemplatePaths('${ sender.name }', context)).toBe('Alice');
   });
 
+  it('evaluates safe bounded JS expressions, whitelisted globals, and read-only methods', () => {
+    expect(renderTemplatePaths('1+1=${1+1}', context)).toBe('1+1=2');
+    expect(renderTemplatePaths('${timestamp + 1}', context)).toBe('1723370000001');
+    expect(renderTemplatePaths('${sender.name.toUpperCase()}', context)).toBe('ALICE');
+    expect(renderTemplatePaths('${sender.name.length}', context)).toBe('5');
+    expect(renderTemplatePaths('${sender.roles.length}', context)).toBe('2');
+    expect(renderTemplatePaths('${sender["name"]}/${sender[\'id\']}', context)).toBe('Alice/user-42');
+    expect(renderTemplatePaths('${mentioned ? "yes" : "no"}|${!mentioned ? "ok" : "no"}', context)).toBe('no|ok');
+    expect(renderTemplatePaths('${zero || 42}|${zero ?? 42}|${nothing ?? "fallback"}', context)).toBe('42|0|fallback');
+    expect(renderTemplatePaths('${sender.roles.join(" / ")}', context)).toBe('admin / member');
+    expect(renderTemplatePaths('${(10 + 5) * 2 - 4 / 2}', context)).toBe('28');
+    expect(renderTemplatePaths('${Math.floor(3.9)}|${Math.max(1, 5, 3)}|${(3.14159).toFixed(2)}', context)).toBe('3|5|3.14');
+    const rand = Number(renderTemplatePaths('${Math.random()}', context));
+    expect(rand).toBeGreaterThanOrEqual(0);
+    expect(rand).toBeLessThan(1);
+    const now = Number(renderTemplatePaths('${Date.now()}', context));
+    expect(now).toBeGreaterThan(1_700_000_000_000);
+  });
+
   it.each([
     'price is ${amount} USD',
-    '1+1=${1+1}',
-    '${timestamp + 1}',
-    '${sender.name.toUpperCase()}',
-    '${sender.name.length}',
-    '${sender.roles.length}',
-    '${sender["name"]}',
-    "${sender['name']}",
     '${sender.roles[-1]}',
     '${sender.roles[9]}',
     '${sender.roles.0}',
@@ -61,12 +73,23 @@ describe('renderTemplatePaths', () => {
     '${process.env.HOME}',
     '${globalThis}',
     '${require("fs")}',
+    '${Math}',
+    '${Date}',
+    '${Math.constructor("return process")()}',
+    '${"".constructor.constructor("return 1")()}',
     'echo ${HOME:-/root}; echo "${arr[@]}"',
     'const s = `${a}${b ? 1 : 2}`;',
     'unterminated ${adapter',
     '$adapter {adapter} $ {adapter}',
   ])('leaves %s exactly as written', (text) => {
     expect(renderTemplatePaths(text, context)).toBe(text);
+  });
+
+  it('rejects overly long or deeply nested expressions to prevent DoS', () => {
+    const longExpr = `\${${'1+'.repeat(300)}1}`;
+    expect(renderTemplatePaths(longExpr, context)).toBe(longExpr);
+    const deepExpr = `\${${'('.repeat(30)}1${')'.repeat(30)}}`;
+    expect(renderTemplatePaths(deepExpr, context)).toBe(deepExpr);
   });
 
   it('never walks the prototype chain', () => {

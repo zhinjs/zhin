@@ -71,7 +71,7 @@ export async function fetchWatchSnapshot(http: { baseUrl: string; token: string 
     hostGet<StatsApiData>(http, '/stats'),
     hostGet<SystemStatusApiData>(http, '/system/status'),
     listHostEndpoints(http),
-    hostGet<AssistantJobsApiData>(http, '/assistant/jobs'),
+    hostGet<AssistantJobsApiData>(http, '/schedules'),
     options.gatewayStatus?.().catch(() => undefined),
   ]);
 

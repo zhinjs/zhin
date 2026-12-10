@@ -1,4 +1,4 @@
-import { definePage, createDeclarativePage } from '@zhin.js/console-contract';
+import { definePage, createDeclarativePage, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
 import type { GameHubConsoleGameRow, GameHubConsoleStatus } from '../../src/console.js';
 
 export const meta = definePage({
@@ -27,33 +27,40 @@ export default createDeclarativePage<GameHubConsoleStatus>({
     {
       id: 'games',
       title: { zh: '已加载游戏', en: 'Registered Games' },
+      layout: 'table',
+      rowKey: 'id',
       emptyText: { zh: '暂无已注册的游戏插件', en: 'No game plugins registered' },
       items: 'games',
       columns: [
         {
           key: 'name',
           label: { zh: '游戏名称', en: 'Name' },
+          sortable: true,
         },
         {
           key: 'aliases',
           label: { zh: '别名', en: 'Aliases' },
+          type: 'tags',
         },
         {
           key: 'minPlayers',
           label: { zh: '最少人数', en: 'Min Players' },
+          type: 'number',
+          align: 'right',
+          sortable: true,
         },
         {
           key: 'maxPlayers',
           label: { zh: '最多人数', en: 'Max Players' },
+          type: 'number',
+          align: 'right',
+          sortable: true,
         },
         {
           key: 'description',
           label: { zh: '简介', en: 'Description' },
         },
-      ] satisfies readonly {
-        readonly key: keyof GameHubConsoleGameRow & string;
-        readonly label: { readonly zh: string; readonly en: string };
-      }[],
+      ] satisfies readonly DeclarativeColumnSpec<GameHubConsoleGameRow, GameHubConsoleStatus>[],
     },
   ],
 });

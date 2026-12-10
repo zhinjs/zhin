@@ -8,7 +8,7 @@ import { parseBoundedInteger } from '@zhin.js/gateway/http';
 import { registerTraceArchiveRoutes } from './trace-archive-routes.js';
 import { readScheduleJobLabels } from './schedule-job-labels.js';
 import { registerScheduleExecutionRoutes } from './schedule-execution-routes.js';
-import { registerAssistantJobRoutes } from './assistant-job-routes.js';
+import { registerAssistantJobRoutes } from './schedule-routes.js';
 import { internalErrorResponse } from './internal-error.js';
 import { scheduleEndpointLookup, withScheduleTargets } from './schedule-target.js';
 import type { ImRuntime } from '@zhin.js/core/runtime';
@@ -71,7 +71,7 @@ export function registerAgentConsoleRoutes(
   // the reason and an empty job list.
   const disabledJobs = (reason: ConsoleFeatureDisabledReason) =>
     jsonResponse(200, { success: true, data: { ...consoleFeatureDisabled(reason), jobs: [], eventsActive: false } });
-  http.route('GET', `${base}/assistant/jobs`, async () => {
+  http.route('GET', `${base}/schedules`, async () => {
     const handled = await withGenerationAgentConsole(snapshots, async ({ assistant: runtime }) => {
       if (!runtime) return disabledJobs('assistant-disabled');
       try {

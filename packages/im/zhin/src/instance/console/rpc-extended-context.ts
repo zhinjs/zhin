@@ -42,5 +42,46 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
     resumeJob: id => jobs.resume(id),
     ...(jobs.agents ? { listAgents: () => jobs.agents!() } : {}),
     ...(jobs.setAgent ? { setJobAgent: (id: string, agent: string | undefined) => jobs.setAgent!(id, agent) } : {}),
+    ...(jobs.update ? {
+      updateJob: async (id, patch) => {
+        const update: {
+          schedule?: Record<string, unknown>;
+          label?: string | null;
+          actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
+          prompt?: string;
+          agent?: string | null;
+          tools?: readonly string[];
+          template?: string;
+          tool?: string;
+          toolArgs?: Record<string, unknown>;
+          webhook?: { url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
+          notify?: unknown;
+        } = {};
+        if (patch.cronExpression !== undefined) {
+          const existing = (await jobs.list()).find(job => job.id === id);
+          const prevSchedule = existing?.schedule as Record<string, unknown> | undefined;
+          const kind = typeof prevSchedule?.kind === 'string'
+            && ['solar', 'lunar', 'workday', 'freeDay', 'holiday'].includes(prevSchedule.kind)
+            ? prevSchedule.kind
+            : 'solar';
+          update.schedule = {
+            ...(prevSchedule && prevSchedule.kind === kind ? prevSchedule : { kind }),
+            cron: patch.cronExpression,
+          };
+        }
+        if (patch.label !== undefined) update.label = patch.label.trim() ? patch.label.trim() : null;
+        if (patch.actionKind !== undefined) update.actionKind = patch.actionKind;
+        if (patch.prompt !== undefined) update.prompt = patch.prompt;
+        if (patch.agent !== undefined) update.agent = patch.agent;
+        if (patch.tools !== undefined) update.tools = patch.tools;
+        if (patch.template !== undefined) update.template = patch.template;
+        if (patch.tool !== undefined) update.tool = patch.tool;
+        if (patch.toolArgs !== undefined) update.toolArgs = patch.toolArgs;
+        if (patch.webhook !== undefined) update.webhook = patch.webhook;
+        if (patch.notify !== undefined) update.notify = patch.notify;
+        return jobs.update!(id, update);
+      },
+    } : {}),
+    ...(jobs.runNow ? { runJob: (id: string) => jobs.runNow!(id) } : {}),
   };
 }

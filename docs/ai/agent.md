@@ -766,6 +766,30 @@ assistant:
     notifyOnFailure: false
 ```
 
+### 持久化定时任务的 4 种执行模式 {#schedule-execution-modes}
+
+持久化定时任务的 `action`（`JobAction`）提供 4 种执行模式：只有 `agent` 模式会调用 LLM，其余 3 种（`template`、`tool`、`webhook`）均为确定性、零模型开销的直接执行。
+
+| 模式（`action.kind`） | 调用 LLM | 典型场景 | 执行行为与边界 |
+| --- | --- | --- | --- |
+| `agent` | 是 | 早报汇总、跨工具分析、开放式问答 | 按 `prompt` 运行完整 Agent 回合，可选指定 `agent`（默认 `zhin`）与允许的 `tools` 列表；受下文工具与无人值守审批策略约束 |
+| `template` | 否（零 LLM） | 固定话术提醒、实例状态卡片、带组件的定时播报 | 将 `template` 经原生 `OutboundRenderer` 渲染（支持[消息模板占位符](../reference/message-templates.md)与 `<component />` 组件）后直发目标会话 |
+| `tool` | 否（零 LLM） | 定时拉取固定接口、触发确定性插件动作 | 按已注册工具名（`tool`）与 JSON 参数对象（`args`）直接执行，不经过模型推理；配置 IM 投递目标且输出非空时直接发往 IM |
+| `webhook` | 否（零 LLM） | 触发外部 CI / 自动化回调、定时健康探测 | 向 `http://` 或 `https://` 地址发起 `GET` / `POST` / `PUT`（默认 `POST`，可选 `headers` 与 `body`），单次超时 **15 秒**、响应体上限 **4 KB（4000 字符）**；返回 `2xx` 且正文非空时可投递至 IM |
+
+例如，无需调用模型即可定时推送实时状态卡片（`template` 模式）：
+
+```text
+📊 每日巡检（${time.datetime}）· Node ${runtime.node} · RSS ${process.rssMB} MB · 宿主机内存 ${memory.usedGB}/${memory.totalGB} GB（${Math.round(memory.usagePercent)}%）
+```
+
+在 [Console 定时任务中心](../console/features.md#console-ops-enhancements)（`/schedules`）或经 Console RPC 均可创建与维护这 4 种任务：
+
+| RPC | 作用 | 权限要求 |
+| --- | --- | --- |
+| `schedule:update` | 原地编辑调度计划、执行模式（`actionKind`）、`prompt` / `template` / `tool` / `webhook` 参数、投递目标与 `tools` 列表 | `ops.schedule.write`；投递到具体 IM 账号时另需该账号的 `endpoint.operate`（否则返回 403 `schedule_target_forbidden`） |
+| `schedule:run` | 立即触发一次单次执行，不影响原有调度计划与下次运行时间 | 同上 |
+
 ### 定时任务里的工具与审批（#1250）
 
 - **选工具**：任务有执行计划（`schedule_preview` 预演后保存，或 `schedule_add` 传 `tools` / `skills`）时按计划给工具；没有计划，或计划里工具和技能都为空时，按提示词自动挑选（trace 里 `capability_resolution` 的 `resolvedBy: affinity`，空计划另带 `warnings: ["empty_execution_plan"]`）。一个工具都没选到时带 `no_tools` 警告。`schedule_add` 收到空计划不会拒绝，但会在结果里提示先预演。
@@ -845,7 +869,7 @@ routines:
 
 - 内置 routine 有 `heartbeat`（间隔执行，`everyMs` 最多 365 天，与一次性任务的上限相同；更长或不是数字时启动日志给出警告「配置超限，已停用 heartbeat」、不同步该任务，以前按合法配置同步过的 heartbeat 任务被停用（不会按旧间隔继续运行），记录原因，改回合法间隔后重新启用；插件经 `addJob` / `updateJob` 保存 `every` 任务时同样拒绝超过 365 天的间隔）、`morningBrief`（默认 08:00）、`bedtimeCheck`（默认 22:00）、`weatherReport`，也可以自定义键名。
 - 中国大陆的"工作日"请用 `workday`（会考虑调休），不要用 solar 的 `1-5`。
-- 用户也可以在聊天里让 AI 用 `schedule_add` / `schedule_list` / `schedule_preview` 等工具管理任务；外部系统可通过 `POST /api/assistant/events` 注入事件，用 `GET /api/assistant/jobs` 查询任务。命令行管理见 [CLI · schedule](../cli/index.md#schedule-持久化调度任务)。
+- 用户也可以在聊天里让 AI 用 `schedule_add` / `schedule_list` / `schedule_preview` 等工具管理任务；外部系统可通过 `POST /api/assistant/events` 注入事件，用 `GET /api/schedules` 查询任务。命令行管理见 [CLI · schedule](../cli/index.md#schedule-持久化调度任务)。
 - **预演只试运行任务内容**：`schedule_preview` 与 `schedule_add` 的 `prompt` 是到点要执行的内容（例如「提醒我喝水」），不是建任务的请求，不含时间安排（时间放在 `cron` / `delay_minutes`）。预演回合不提供任何 `schedule_*` 工具，即使模型把「明天 8 点提醒我喝水」整句传进预演，预演也不会自己去建任务（以前会在无人值守下被拒，用户点了允许却收到「任务没建成」）。
 - **聊天里能看到、能管理哪些任务**：所有者（`owner` 角色）的 `schedule_list` 列出全部持久化任务，`schedule_update` / `schedule_remove` / `schedule_pause` / `schedule_resume` 可以管理任何任务。其他人（群管理员也一样）的 `schedule_list` 只列出**自己在聊天里创建的任务**（同一用户、同一平台账号与 endpoint）和**投递到当前会话的任务**——投递到当前会话的他人任务，会话成员都能看到它的提示词（prompt）和标签（label），不要在这类任务里写不想让会话成员看到的内容；修改、删除、暂停、恢复只能针对自己创建的任务，任务不存在和不是自己的任务得到同一句`未找到你能管理的任务：<id>`，不会透露任务是否存在（所有者仍得到「未找到」）。在 Console、CLI 或 Profile 创建的任务没有聊天创建者，非 IM 来源（A2A、MCP、到点运行、远程 Mail 等）创建的任务也不认创建者（这些来源的身份是共用的 `a2a-client` / `mcp-client` / `schedule` 或对端自报的 id），都只有所有者能在聊天里看到和管理。Profile 例程在聊天里不能修改、删除、暂停或恢复（重启时会按 Profile 还原），所有者也会被提示去 Profile 文件（`assistant.profile.file`，默认 `assistant.profile.yml`）修改。列表里任务指定的 Agent 若不在你当前会话能用的 Agent（`@名称` 可见范围加默认 `zhin`）之内，只显示「其他 Agent」（`agent_hidden: true`），不显示名称；任务指定的 Agent 已从配置删除时带 `agent_missing: true`，只有所有者能看到它的名称，其他人看到「其他 Agent」。插件注册的内存任务只有插件名与 cron 表达式，不含提示词和投递目标，照常列出。
 - **修改已有任务**：改时间、标签或启用状态用 `schedule_update`（按 `id`，可给 `cron`、`schedule_kind`、`delay_minutes`、`label`、`enabled`），不要用 `schedule_add` 新建再 `schedule_remove` 删除旧任务：重建的任务不会带上原任务的 Agent（列表里可能显示为「其他 Agent」、`agent_hidden: true`）、投递目标、创建者和执行计划。只给 `cron` 时沿用原来的 `schedule_kind`，只给 `schedule_kind` 时沿用原来的 cron；其余字段一律保持不变。沿用或显式给出的 `solar` 不会因 cron 的周字段是 `1-5` 被改成 `workday`（只有原任务不是 cron 计划且没给 `schedule_kind` 时，才与 `schedule_add` 一样推断）。`schedule_kind` 不区分大小写；`delay_minutes` 必须大于 0，且不能与 `cron` 或其他 `schedule_kind` 同时给；`at_ms`、`tz` 等工具说明里没有的参数会被拒绝。无效的 cron 直接报错，任务与原来的计时都不变；保存后任务仍启用却算不出下次运行时间时，结果带 `warning`。`workday`、`freeDay`、`holiday` 只取 cron 的时分秒（日、月、周三段写成 `*`，给 `0 0 9 * * 1-5` 会存成 `0 0 9 * * *`），因此**从 `workday` 改回 `solar` 时必须同时给出完整的 cron**（如 `schedule_kind: solar` 加 `cron: 0 0 9 * * 1-5`）：只给 `schedule_kind: solar` 会沿用 `0 0 9 * * *`，变成每天执行，原来的 `1-5` 不会恢复。任务正在执行时被修改，本次执行结束后按修改后的任务计算下次运行时间：改了计划的一次性任务不会在执行结束后被删除，也不会按旧计划自动重试；修改与执行结束后的状态写入按任务逐个串行，不会互相覆盖（执行本身不阻塞修改）。一次性任务若已执行完并被删除，之后到达的修改得到「未找到」。只改标签不会重置 `every` 等间隔任务的计时。谁能修改与 `schedule_remove` 相同，按写操作确认（与 `schedule_add` 同属定时类高危操作）；与 `schedule_add` 一样声明了 `admin_approvable`，开启 `ai.agent.approval.adminSelfApprove` 时，端点层或以上的管理员可以在自己的私聊里本人批准一次，否则只有主人能批。CLI 对应 `zhin schedule update`。
@@ -853,7 +877,7 @@ routines:
   - 聊天里的可见性**只在创建任务时检查**。之后即使撤销了你对该 Agent 的权限（改了 Agent 包的 `platforms` / `scopes` / `permissions` 或你的角色），已有任务仍由原 Agent 执行；要收回，用 `zhin schedule set-agent` / Console 修改或删除该任务。
   - `set-agent` 修改的是投递到原目标的任务，因此和创建时一样，要求对任务投递目标账号有 `endpoint.operate`，否则返回 403。
   - Profile 例程（`assistant.profile.yml` 的 `routines`）每次启动都按 Profile 重新声明，`set-agent` / Console 会拒绝修改它们（错误码 `schedule_agent_profile`），请改 routine 的 `agent` 字段。routine 写的 Agent 不在配置里（`zhin` 与 `ai.agents`）时，启动同步会记一条警告日志（`profile_routine_agent_missing`），任务照常同步，但每次运行都会失败。心跳任务始终由默认 Agent 执行。
-  - 名称不存在时，CLI / HTTP 返回 400 `schedule_agent_not_found`，Console 的 `cron:add` / `cron:set-agent` 返回同样的错误文本；两者都带 `data: { code: 'schedule_agent_not_found', agent, available }`（请求的名称与可用的 Agent 列表），前端可以据此给出选择。
+  - 名称不存在时，CLI / HTTP 返回 400 `schedule_agent_not_found`，Console 的 `schedule:add` / `schedule:set-agent` 返回同样的错误文本；两者都带 `data: { code: 'schedule_agent_not_found', agent, available }`（请求的名称与可用的 Agent 列表），前端可以据此给出选择。
   - 任务指定的 Agent 之后从 `ai.agents` 删除时，任务保留，但每次运行都会失败并记录错误；`zhin schedule list` 在该任务的 Agent 后标出「⚠ Agent 不存在」，Console 的 `schedule:list` 给它带上 `agentMissing: true`，用 `set-agent` 改成现有 Agent 或 `--clear` 即可恢复。
 
 ## 按模型调整参数

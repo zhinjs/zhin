@@ -43,18 +43,18 @@ async function start() {
   return (path: string) => fetch(`http://127.0.0.1:${port}/api${path}`, { headers: { authorization: 'Bearer full' } });
 }
 
-it('GET /assistant/jobs reports a missing Agent package, a stopped Agent and a disabled assistant as states', async () => {
+it('GET /schedules reports a missing Agent package, a stopped Agent and a disabled assistant as states', async () => {
   const get = await start();
   state.generation = false;
-  let response = await get('/assistant/jobs');
+  let response = await get('/schedules');
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ success: true, data: {
     status: 'disabled', reason: 'agent-not-installed', message: expect.stringContaining('@zhin.js/agent'), jobs: [], eventsActive: false } });
   state.reason = undefined;
-  expect((await (await get('/assistant/jobs')).json()).data).toMatchObject({ status: 'disabled', reason: 'agent-disabled' });
+  expect((await (await get('/schedules')).json()).data).toMatchObject({ status: 'disabled', reason: 'agent-disabled' });
   state.generation = true;
   state.assistant = null;
-  response = await get('/assistant/jobs');
+  response = await get('/schedules');
   expect(response.status).toBe(200);
   expect((await response.json()).data).toMatchObject({ status: 'disabled', reason: 'assistant-disabled', jobs: [] });
 });

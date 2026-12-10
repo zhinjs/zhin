@@ -13,7 +13,7 @@ export const SCHEDULE_JOB_MODEL = {
   created_at: time, updated_at: time, source: text, creator_id: text, creator_name: text, creator_roles_json: text,
   schedule_kind: text, cron: text, timezone: text, every_ms: time, at_ms: time, delete_after_run: flag,
   event_id: text, event_source: text, event_type: text, schedule_options_json: text,
-  action_kind: text, prompt: text, agent: text,
+  action_kind: text, prompt: text, agent: text, action_payload_json: text,
   notify_channel: text, platform: text, endpoint_id: text, conversation_kind: text, conversation_id: text, sender_id: text,
   parent_kind: text, parent_id: text, thread_id: text, quote_id: text, ha_service: text, ha_target: text, ha_data_json: text,
   notify_on_failure: flag, activity_feedback: flag,
@@ -24,7 +24,7 @@ export const SCHEDULE_JOB_MODEL = {
   provenance_json: text,
 };
 /** Columns added after the table was first created (`database.define(..., { addColumns })`). */
-export const SCHEDULE_JOB_ADDED_COLUMNS = ['locale', 'provenance_json'] as const;
+export const SCHEDULE_JOB_ADDED_COLUMNS = ['locale', 'provenance_json', 'action_payload_json'] as const;
 export const SCHEDULE_JOB_MIGRATION_MODEL = { id: { type: 'integer', primary: true }, version: { type: 'integer', nullable: false } };
 const jobKey = (id: string) => createHash('sha256').update(id).digest('hex');
 const json = (value: unknown) => value === undefined ? null : JSON.stringify(value);
@@ -45,7 +45,21 @@ export function encodeScheduleJob(job: ScheduleJob, position: number): Record<st
     event_id: schedule.kind === 'event' ? encode(schedule.eventId) : null,
     event_source: schedule.kind === 'event' ? encode(schedule.source) : null, event_type: schedule.kind === 'event' ? encode(schedule.eventType) : null,
     schedule_options_json: schedule.kind === 'scatter' ? json(schedule.input) : schedule.kind === 'holiday' ? json({ festivals: schedule.festivals, everyDayOfHoliday: schedule.everyDayOfHoliday }) : null,
-    action_kind: job.action.kind, prompt: encode(job.action.prompt), agent: job.action.kind === 'agent' ? encode(job.action.agent) : null,
+    action_kind: job.action.kind,
+    prompt: job.action.kind === 'agent' || job.action.kind === 'heartbeat' ? encode(job.action.prompt) : null,
+    agent: job.action.kind === 'agent' ? encode(job.action.agent) : null,
+    action_payload_json: job.action.kind === 'template'
+      ? json({ template: job.action.template })
+      : job.action.kind === 'tool'
+        ? json({ tool: job.action.tool, ...(job.action.args ? { args: job.action.args } : {}) })
+        : job.action.kind === 'webhook'
+          ? json({
+              url: job.action.url,
+              ...(job.action.method ? { method: job.action.method } : {}),
+              ...(job.action.headers ? { headers: job.action.headers } : {}),
+              ...(job.action.body !== undefined ? { body: job.action.body } : {}),
+            })
+          : null,
     notify_channel: job.notify.channel, platform: encode(scene?.platform), endpoint_id: encode(scene?.endpointKey), conversation_kind: scene?.kind ?? null,
     conversation_id: encode(scene?.sceneId), sender_id: encode(scene?.senderId), parent_kind: scene?.parent?.kind ?? null, parent_id: encode(scene?.parent?.sceneId),
     thread_id: encode(target?.threadId), quote_id: encode(target?.quoteId),
@@ -86,9 +100,23 @@ export function decodeScheduleJob(row: Record<string, unknown>): ScheduleJob {
   }, ...optional('threadId', decode(row.thread_id)), ...optional('quoteId', decode(row.quote_id)) } }
     : row.notify_channel === 'ha' ? { channel: 'ha', service: decode(row.ha_service), ...optional('target', decode(row.ha_target)), ...optional('data', parse(row.ha_data_json)) }
       : { channel: row.notify_channel };
+  const actionPayload = parse(row.action_payload_json) as Record<string, unknown> | undefined;
+  const action = row.action_kind === 'template'
+    ? { kind: 'template', template: typeof actionPayload?.template === 'string' ? actionPayload.template : '' }
+    : row.action_kind === 'tool'
+      ? { kind: 'tool', tool: typeof actionPayload?.tool === 'string' ? actionPayload.tool : '', ...optional('args', actionPayload?.args) }
+      : row.action_kind === 'webhook'
+        ? {
+            kind: 'webhook',
+            url: typeof actionPayload?.url === 'string' ? actionPayload.url : '',
+            ...optional('method', actionPayload?.method),
+            ...optional('headers', actionPayload?.headers),
+            ...optional('body', actionPayload?.body),
+          }
+        : { kind: row.action_kind, prompt: decode(row.prompt), ...optional('agent', decode(row.agent)) };
   return { locale: resolveLocale(row.locale), id: decodeStorageIdentity(row.job_id), ...optional('label', decode(row.label)), enabled: Boolean(row.enabled),
     createdAt: Number(row.created_at), updatedAt: Number(row.updated_at), ...optional('source', row.source), schedule,
-    action: { kind: row.action_kind, prompt: decode(row.prompt), ...optional('agent', decode(row.agent)) }, notify,
+    action, notify,
     ...optional('notifyOnFailure', boolean(row.notify_on_failure)), ...optional('activityFeedback', boolean(row.activity_feedback)),
     ...(row.creator_id == null ? {} : { createdBy: { userId: decode(row.creator_id), roles: parse(row.creator_roles_json), ...optional('name', decode(row.creator_name)) } }),
     state: { ...optional('lastExecutedAt', number(row.last_executed_at)), ...optional('lastStatus', row.last_status), ...optional('lastError', decode(row.last_error)),

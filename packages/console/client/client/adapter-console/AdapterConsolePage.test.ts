@@ -842,4 +842,23 @@ describe('per-row slot and headless accounts (zhinjs/zhin#1250)', () => {
     expect(f.h.hasControl(['立即迁移'])).toBe(false); expect(f.h.text()).toContain('第一次编辑或启停账号时会请求确认迁移');
     f.h.unmount();
   });
+
+  it('renders a chat icon link to /:adapter/:endpointId on managed, running, and read-only account cards', async () => {
+    const f = fixture(status()); await f.h.settle();
+    const managedLink = f.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/10001');
+    expect(managedLink).toBeDefined();
+    expect(managedLink?.props?.title).toBe('查看会话');
+    expect(managedLink?.props?.['aria-label']).toBe('查看会话');
+    f.h.unmount();
+
+    const s = status();
+    delete s.runtime;
+    s.running = [{ id: 'bot-a' }];
+    const f2 = fixture(s); await f2.h.settle();
+    const runningLink = f2.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/bot-a');
+    const configuredLink = f2.h.nodes().find(node => node.type === 'a' && node.props?.href === '/icqq/10001');
+    expect(runningLink?.props?.['aria-label']).toBe('查看会话');
+    expect(configuredLink?.props?.['aria-label']).toBe('查看会话');
+    f2.h.unmount();
+  });
 });

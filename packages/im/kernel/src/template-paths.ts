@@ -1,9 +1,10 @@
 /**
- * Whitelist `${path}` substitution. No expression evaluation: a placeholder is
- * replaced only when it is a plain property path that resolves, through own
- * enumerable properties, to a defined non-function value. Everything else is
- * left in the output exactly as written.
+ * Safe `${...}` template substitution: resolves own enumerable property paths
+ * and bounded, whitelist-only JS expressions (no `eval`, no `new Function`,
+ * no prototype-chain traversal, no arbitrary function calls). Anything
+ * unresolved or disallowed is left in the output exactly as written.
  */
+import { EXPR_UNRESOLVED, evaluateSafeExpression } from './safe-expression.js';
 
 const PLACEHOLDER = /\$\{([^{}]*)\}/g;
 const PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\[\d+\])*$/;
@@ -15,8 +16,13 @@ export function renderTemplatePaths(template: string, context: Readonly<Record<s
   if (!template.includes('${')) return template;
   // A single pass: substituted values are never rescanned for placeholders.
   return template.replace(PLACEHOLDER, (placeholder, body: string) => {
-    const value = resolveTemplatePath(body.trim(), context);
-    return value === UNRESOLVED ? placeholder : value;
+    const trimmed = body.trim();
+    const fast = resolveTemplatePath(trimmed, context);
+    if (fast !== UNRESOLVED) return fast;
+    const evaluated = evaluateSafeExpression(trimmed, context);
+    if (evaluated === EXPR_UNRESOLVED) return placeholder;
+    const formatted = formatTemplateValue(evaluated);
+    return formatted === UNRESOLVED ? placeholder : formatted;
   });
 }
 

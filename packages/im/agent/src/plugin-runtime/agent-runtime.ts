@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { agentOperationResourcesToken, createAgentOperationFactory } from './operation-resources.js';
 import type { TurnEvent } from '../event/turn-event.js';
 import { hostProtectedPathsToken, type HostProtectedPaths } from '../security/host-config-paths.js';
@@ -305,6 +306,86 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     const lease = this.requireSnapshots().acquire();
     try {
       return await this.executeLeased(lease, owner, request, selection, observe);
+    } finally {
+      lease.release();
+    }
+  }
+
+  /**
+   * Invokes a registered tool directly without invoking an LLM (used by deterministic `tool`
+   * schedule actions). Runs under a fixed generation lease and respects TurnToolRuntime safety.
+   */
+  async invokeToolDirect(
+    owner: PluginId,
+    toolName: string,
+    args: Record<string, unknown>,
+    options: Readonly<{
+      jobId: string;
+      locale?: import('@zhin.js/plugin-runtime').Locale;
+      signal?: AbortSignal;
+      workspaceRoot: string;
+      createdBy?: Readonly<{ userId: string; name?: string; roles: readonly string[] }>;
+    }>,
+  ): Promise<{ ok: boolean; output?: unknown; error?: string }> {
+    const snapshots = this.requireSnapshots();
+    const lease = snapshots.acquire();
+    try {
+      const turnId = randomUUID();
+      const signal = options.signal ?? new AbortController().signal;
+      const request: TurnRequest = {
+        identity: { traceId: turnId, turnId },
+        origin: { kind: 'schedule', jobId: options.jobId },
+        intent: { kind: 'new' },
+        principal: {
+          subjectId: options.createdBy?.userId ?? 'schedule',
+          ...(options.createdBy?.name ? { displayName: options.createdBy.name } : {}),
+          roles: [...(options.createdBy?.roles ?? [])],
+        },
+        input: { text: '', locale: options.locale },
+        session: { key: `schedule:${options.jobId}` },
+        policy: {
+          permissions: [],
+          unattended: true,
+          network: { enabled: true, httpsOnly: true, allowedDomains: [] },
+          shell: { preset: 'readonly' },
+          filesystem: { workspaceRoot: options.workspaceRoot },
+        },
+        signal,
+        ports: {},
+      };
+      const discovered = await this.#ingress.read({
+        snapshot: lease.value,
+        owner,
+        isActive: () => lease.active,
+        turn: request,
+        operation: createAgentOperationFactory({
+          lease,
+          snapshots,
+          request,
+          signal,
+          port: readLeasedRootResource(snapshots, lease, agentOperationResourcesToken),
+          isActive: () => lease.active,
+        }),
+      });
+      const target = discovered.tools.find(tool => tool.name === toolName);
+      if (!target) {
+        return { ok: false, error: `工具不存在或当前不可用: ${toolName}` };
+      }
+      const turn = createIngressTurn(lease.value, request, discovered, undefined, undefined, []);
+      const runtime = new TurnToolRuntime(turn, discovered.tools);
+      const outcome = await runtime.execute(toolName, args, randomUUID());
+      if (outcome.status === 'completed') {
+        return { ok: true, output: outcome.output };
+      }
+      if (outcome.status === 'denied') {
+        return { ok: false, error: `工具调用被策略拒绝 (${outcome.policy}): ${outcome.reason}` };
+      }
+      if (outcome.status === 'cancelled') {
+        return { ok: false, error: `工具调用已取消: ${outcome.reason}` };
+      }
+      return { ok: false, error: outcome.error };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
     } finally {
       lease.release();
     }

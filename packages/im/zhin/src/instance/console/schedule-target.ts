@@ -3,7 +3,7 @@
  * display name and the conversation, or why the target cannot receive anything.
  */
 
-/** Optional `target` field of `zhin schedule list` / `GET /assistant/jobs` rows and `schedule:list` persistent rows. */
+/** Optional `target` field of `zhin schedule list` / `GET /schedules` rows and `schedule:list` persistent rows. */
 export interface ScheduleTargetView {
   /** `false`: the job's results cannot be delivered (no target, or its account does not exist). */
   readonly resolved: boolean;

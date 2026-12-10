@@ -1,4 +1,6 @@
-import { componentHostToken, createToken, htmlRendererToken, projectLocale, type CapabilityId, type ComponentHost, type HtmlRendererHost, type Locale, type TemplateContext, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import { componentHostToken, createToken, htmlRendererToken, projectLocale, type CapabilityId, type ComponentHost, type HtmlRendererHost, type Locale, type TemplateContext, type TemplateCpu, type TemplateMemory, type TemplateOs, type TemplateProcess, type TemplateRuntime, type TemplateTime, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { isJsxElement, type JSXElement, type JSXRenderable } from '@zhin.js/jsx';
@@ -330,10 +332,175 @@ function compileText(
 
 /** `${command…}` with optional spaces, as the template PATH rule allows after trimming. */
 const COMMAND_PLACEHOLDER = /\$\{\s*command[.\s}[]/u;
+/** Lazily snapshot host/process/time metrics only when referenced in a template. */
+const SYSTEM_PLACEHOLDER = /\$\{[^}]*\b(?:process|cpu|memory|os|runtime|time)\b/u;
+
+const WEEKDAY_ZH: readonly string[] = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+interface StaticSystemInfo {
+  readonly cpu: TemplateCpu;
+  readonly osBase: Omit<TemplateOs, 'uptime' | 'uptimeText' | 'load1' | 'load5' | 'load15'>;
+  readonly runtime: TemplateRuntime;
+}
+
+let cachedStaticSystemInfo: StaticSystemInfo | undefined;
+
+function detectCliVersion(bin: 'npm' | 'pnpm'): string | undefined {
+  const ua = process.env.npm_config_user_agent;
+  if (typeof ua === 'string') {
+    const match = new RegExp(`(?:^|\\s)${bin}/([^\\s]+)`).exec(ua);
+    if (match?.[1]) return match[1];
+  }
+  try {
+    const out = execFileSync(bin, ['-v'], {
+      encoding: 'utf8',
+      timeout: 1500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return out || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getStaticSystemInfo(): StaticSystemInfo {
+  if (cachedStaticSystemInfo) return cachedStaticSystemInfo;
+  const cpus = os.cpus();
+  const npm = detectCliVersion('npm');
+  const pnpm = detectCliVersion('pnpm');
+  cachedStaticSystemInfo = {
+    cpu: {
+      model: cpus[0]?.model?.trim() || 'unknown',
+      cores: cpus.length,
+      speed: cpus[0]?.speed ?? 0,
+    },
+    osBase: {
+      platform: os.platform(),
+      type: os.type(),
+      release: os.release(),
+      version: typeof os.version === 'function' ? os.version() : os.release(),
+      arch: os.arch(),
+    },
+    runtime: {
+      node: process.version,
+      v8: process.versions.v8 ?? '',
+      ...(npm ? { npm } : {}),
+      ...(pnpm ? { pnpm } : {}),
+    },
+  };
+  return cachedStaticSystemInfo;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function formatDurationZh(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(s / 86400);
+  const hours = Math.floor((s % 86400) / 3600);
+  const minutes = Math.floor((s % 3600) / 60);
+  const seconds = s % 60;
+  if (days > 0) return `${days}天${hours}小时${minutes}分`;
+  if (hours > 0) return `${hours}小时${minutes}分`;
+  if (minutes > 0) return `${minutes}分${seconds}秒`;
+  return `${seconds}秒`;
+}
+
+function buildTimeSnapshot(now: Date = new Date()): TemplateTime {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const hour = now.getHours();
+  const minute = now.getMinutes();
+  const second = now.getSeconds();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${year}-${pad(month)}-${pad(day)}`;
+  const time = `${pad(hour)}:${pad(minute)}:${pad(second)}`;
+  const weekdayNum = now.getDay();
+  return {
+    timestamp: now.getTime(),
+    iso: now.toISOString(),
+    date,
+    time,
+    datetime: `${date} ${time}`,
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second,
+    weekday: WEEKDAY_ZH[weekdayNum] ?? '',
+    weekdayNum,
+    timezone: tz,
+  };
+}
+
+function buildSystemFields(): Readonly<{
+  process: TemplateProcess;
+  cpu: TemplateCpu;
+  memory: TemplateMemory;
+  os: TemplateOs;
+  runtime: TemplateRuntime;
+  time: TemplateTime;
+}> {
+  const stat = getStaticSystemInfo();
+  const mem = process.memoryUsage();
+  const procUptime = Math.floor(process.uptime());
+  const osUptime = Math.floor(os.uptime());
+  const [load1 = 0, load5 = 0, load15 = 0] = os.loadavg();
+  const total = os.totalmem();
+  const free = os.freemem();
+  const used = Math.max(0, total - free);
+  const MB = 1024 * 1024;
+  const GB = 1024 * 1024 * 1024;
+  return {
+    process: {
+      pid: process.pid,
+      uptime: procUptime,
+      uptimeText: formatDurationZh(procUptime),
+      rss: mem.rss,
+      rssMB: round1(mem.rss / MB),
+      heapUsed: mem.heapUsed,
+      heapUsedMB: round1(mem.heapUsed / MB),
+      heapTotal: mem.heapTotal,
+      heapTotalMB: round1(mem.heapTotal / MB),
+      heapPercent: mem.heapTotal > 0 ? round1((mem.heapUsed / mem.heapTotal) * 100) : 0,
+      external: mem.external,
+      arrayBuffers: mem.arrayBuffers,
+    },
+    cpu: stat.cpu,
+    memory: {
+      total,
+      free,
+      used,
+      totalGB: round1(total / GB),
+      usedGB: round1(used / GB),
+      freeGB: round1(free / GB),
+      usagePercent: total > 0 ? round1((used / total) * 100) : 0,
+    },
+    os: {
+      ...stat.osBase,
+      uptime: osUptime,
+      uptimeText: formatDurationZh(osUptime),
+      load1: round2(load1),
+      load5: round2(load5),
+      load15: round2(load15),
+    },
+    runtime: stat.runtime,
+    time: buildTimeSnapshot(),
+  };
+}
 
 /**
  * Nothing is computed until a text needs it: the base context (prefix and menu included) on the
- * first placeholder, the requester's command paths only for a text that names `command`.
+ * first placeholder, the requester's command paths only for a text that names `command`, and
+ * host/process metrics only for a text that names `process`/`cpu`/`memory`/`os`/`runtime`.
  */
 function lazyTemplateContext(
   conversation: ConversationRef,
@@ -347,9 +514,15 @@ function lazyTemplateContext(
   return (text) => {
     base ??= buildTemplateContext(conversation, incoming, snapshot, locale);
     warnMenuOff(text, base, snapshot);
-    if (!COMMAND_PLACEHOLDER.test(text) || base.bot.prefix === undefined) return base;
-    withCommands ??= withCommandPaths(base, conversation, incoming, requester, snapshot, locale);
-    return withCommands;
+    let ctx = base;
+    if (COMMAND_PLACEHOLDER.test(text) && base.bot.prefix !== undefined) {
+      withCommands ??= withCommandPaths(base, conversation, incoming, requester, snapshot, locale);
+      ctx = withCommands;
+    }
+    if (SYSTEM_PLACEHOLDER.test(text)) {
+      ctx = { ...ctx, ...buildSystemFields() };
+    }
+    return ctx;
   };
 }
 
@@ -420,6 +593,8 @@ function buildTemplateContext(
       endpoint: conversation.endpoint.id,
       ...(incoming?.endpointId !== undefined ? { endpointId: incoming.endpointId } : {}),
       ...(environment ? { prefix: environment.prefix, ...(environment.menu !== undefined ? { menu: environment.menu } : {}) } : {}),
+      generation: typeof snapshot.generation === 'number' ? snapshot.generation : 0,
+      pluginCount: snapshot.tree?.size ?? 0,
     },
     conversation: { kind: conversation.kind, id: conversation.id },
     ...(incoming?.sender ? { sender: incoming.sender } : {}),

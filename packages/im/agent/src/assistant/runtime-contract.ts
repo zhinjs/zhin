@@ -41,9 +41,11 @@ export interface AssistantRuntimeHandle {
      */
     setAgent?(id: string, agent: string | undefined): Promise<ScheduleJob | null>;
     /**
-     * Changes a job's schedule, label or enabled state in place (#1250 b90), keeping everything
-     * else; `null` = no such job. Callers refuse profile routines and check delivery permission.
+     * Changes a job's schedule, label, enabled state, prompt, agent, tools or notify in place (#1250 b90);
+     * `null` = no such job. Callers refuse profile routines and check delivery permission.
      */
     update?(id: string, update: ScheduleJobUpdate): Promise<ScheduleJob | null>;
+    /** Triggers an immediate one-off run of a job without disturbing its recurring schedule. */
+    runNow?(id: string): Promise<{ ok: boolean; runId?: string; error?: string }>;
   };
 }

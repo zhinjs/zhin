@@ -280,10 +280,7 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
     const absSource = resolve(source);
     const text = await readFile(absSource, 'utf8');
     const metadata = await metadataFor(text, absSource, request);
-    const hash = contentHash(text);
     const assetPrefix = `${safe(request.owner)}-${safe(request.localName)}-`;
-    const fileName = `${assetPrefix}${hash}.js`;
-    const output = join(this.#outDir, fileName);
 
     // Prebuilt static client asset (`<name>.bundle.js`) — zero runtime esbuild,
     // zero Node import() of browser code for heavy interactive plugins (e.g. sandbox).
@@ -291,6 +288,9 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
       const prebuilt = await tryLoadPrebuiltBundle(absSource);
       if (prebuilt !== undefined) {
         const code = rewriteBareImportsForBrowser(prebuilt, this.#consoleBasePath, '', sharedModuleRequests(prebuilt, absSource, this.#projectRoot));
+        const hash = contentHash(code);
+        const fileName = `${assetPrefix}${hash}.js`;
+        const output = join(this.#outDir, fileName);
         await atomicWrite(output, code);
         void pruneStaleClientAssets(this.#outDir, assetPrefix, fileName);
         return Object.freeze({
@@ -314,6 +314,9 @@ export class TypeScriptClientBuilder implements ClientModuleLoader {
       ? synthesizePureBlueprintModule(absSource, extracted.modules, request, metadata)
       : await bundlePageEntry(absSource, this.#projectRoot, request, metadata);
     const code = rewriteBareImportsForBrowser(bundled, this.#consoleBasePath, '', sharedModuleRequests(bundled, absSource, this.#projectRoot));
+    const hash = contentHash(code);
+    const fileName = `${assetPrefix}${hash}.js`;
+    const output = join(this.#outDir, fileName);
     await atomicWrite(output, code);
     void pruneStaleClientAssets(this.#outDir, assetPrefix, fileName);
     return Object.freeze({

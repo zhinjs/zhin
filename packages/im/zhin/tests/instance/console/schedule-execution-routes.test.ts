@@ -60,22 +60,22 @@ async function seed() {
 it('requires a Console permission before querying or cleaning, independently of assistant.enabled', async () => {
   // The Host checks the permission map before dispatch; a signed-in user without grants is refused.
   const nobody = { kind: 'user', userId: 'nobody', username: 'nobody', displayName: 'nobody', credentialId: 'nobody', grants: [], roles: [] } as const;
-  expect(authorizeConsoleHttp(nobody, 'GET', '/assistant/executions')).toMatchObject({ allowed: false, status: 403 });
-  expect(authorizeConsoleHttp(nobody, 'POST', '/assistant/executions/cleanup')).toMatchObject({ allowed: false, status: 403 });
-  expect((await request('GET', '/api/assistant/executions')).status).toBe(200);
+  expect(authorizeConsoleHttp(nobody, 'GET', '/schedules/executions')).toMatchObject({ allowed: false, status: 403 });
+  expect(authorizeConsoleHttp(nobody, 'POST', '/schedules/executions/cleanup')).toMatchObject({ allowed: false, status: 403 });
+  expect((await request('GET', '/api/schedules/executions')).status).toBe(200);
 });
 
 it('reads retained snapshots globally after task deletion, with exact job/run association and a no-store wire response', async () => {
   await seed();
-  const page = await request('GET', '/api/assistant/executions?limit=1');
-  const detail = await request('GET', '/api/assistant/execution?jobId=deleted-job&runId=retained-run');
+  const page = await request('GET', '/api/schedules/executions?limit=1');
+  const detail = await request('GET', '/api/schedules/execution?jobId=deleted-job&runId=retained-run');
   expect(page.headers['cache-control']).toBe('no-store');
   expect(page.body.data.runs[0]).toMatchObject({ label: 'Captured job title', deliveryStatus: 'partial' });
   expect(page.body.data.runs[0]).not.toHaveProperty('result');
   expect(detail.body.data.job.label).toBe('Captured job title');
   expect(detail.body.data.attempts[0].retry).toEqual({ decision: 'stop', reason: 'unknown' });
   expect(detail.body.data.result.delivery).toMatchObject({ status: 'partial', deliveryUnknown: true });
-  expect((await request('GET', '/api/assistant/execution?jobId=reused-name&runId=retained-run')).status).toBe(404);
+  expect((await request('GET', '/api/schedules/execution?jobId=reused-name&runId=retained-run')).status).toBe(404);
   if (process.env.ZHIN_SCHEDULE_WIRE_CAPTURE) {
     const failed = context('wire-recording-gap');
     const write = vi.spyOn(repository, 'save').mockRejectedValue(new Error('synthetic recording gap'));
@@ -85,17 +85,17 @@ it('reads retained snapshots globally after task deletion, with exact job/run as
       result: { success: true, output: 'Unpersisted synthetic result', durationMs: 1, tokenUsage: { input: 0, output: 0 } } });
     await history.drain();
     write.mockRestore();
-    const withGap = await request('GET', '/api/assistant/executions?limit=1');
+    const withGap = await request('GET', '/api/schedules/executions?limit=1');
     await writeFile(process.env.ZHIN_SCHEDULE_WIRE_CAPTURE, JSON.stringify({ pageResponse: withGap.body, detailResponse: detail.body }, null, 2));
   }
 });
 
 it('rejects malformed cursors and keeps storage failure distinct from missing or empty history', async () => {
-  expect((await request('GET', '/api/assistant/executions?cursor=bad')).status).toBe(400);
-  expect((await request('GET', '/api/assistant/execution')).status).toBe(400);
-  expect((await request('GET', '/api/assistant/execution?runId=missing')).status).toBe(404);
+  expect((await request('GET', '/api/schedules/executions?cursor=bad')).status).toBe(400);
+  expect((await request('GET', '/api/schedules/execution')).status).toBe(400);
+  expect((await request('GET', '/api/schedules/execution?runId=missing')).status).toBe(404);
   vi.spyOn(repository, 'page').mockRejectedValue(new Error('PRIVATE_STORAGE_CONTENT'));
-  const failed = await request('GET', '/api/assistant/executions');
+  const failed = await request('GET', '/api/schedules/executions');
   expect(failed.status).toBe(503);
   expect(JSON.stringify(failed.body)).not.toContain('PRIVATE_STORAGE_CONTENT');
   expect(failed.body).not.toHaveProperty('data.runs');
@@ -109,10 +109,10 @@ it('exposes terminal recording health without retaining failed output or present
   history.observe({ type: 'run_finished', runId: run.runId, jobId: run.jobId, finishedAt: NOW + 1,
     result: { success: true, output: 'FAILED_BODY', durationMs: 1, tokenUsage: { input: 0, output: 0 } } });
   await history.drain();
-  const page = await request('GET', '/api/assistant/executions');
+  const page = await request('GET', '/api/schedules/executions');
   expect(page.body.data.recordingHealth).toMatchObject({ activeWriteFailures: 0, incompleteCompletedRuns: 1, lastRun: { runId: 'missing-run' } });
   expect(page.body.data.runs).toEqual([]);
-  const detail = await request('GET', '/api/assistant/execution?runId=missing-run');
+  const detail = await request('GET', '/api/schedules/execution?runId=missing-run');
   expect(detail.status).toBe(503);
   expect(detail.body.code).toBe('schedule_history_incomplete');
   expect(JSON.stringify(detail.body)).not.toContain('FAILED_BODY');
@@ -120,10 +120,10 @@ it('exposes terminal recording health without retaining failed output or present
 
 it('cleans only expired inactive executions and returns the actual calendar cutoff', async () => {
   await seed();
-  const response = await request('POST', '/api/assistant/executions/cleanup');
+  const response = await request('POST', '/api/schedules/executions/cleanup');
   expect(response.status).toBe(200);
   expect(response.body.data).toEqual({ deleted: 0, cutoff: Date.UTC(2026, 9, 2, 12) });
-  expect((await request('GET', '/api/assistant/execution?runId=retained-run')).status).toBe(200);
+  expect((await request('GET', '/api/schedules/execution?runId=retained-run')).status).toBe(200);
 });
 
 it('exports repository-derived multi-attempt, committed-stop, pagination and cleanup wire scenarios', async () => {
@@ -165,22 +165,22 @@ it('exports repository-derived multi-attempt, committed-stop, pagination and cle
     const pages: Array<{ cursor: string | null; response: unknown }> = [];
     let cursor: string | null = null;
     do {
-      const page = await request('GET', `/api/assistant/executions?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+      const page = await request('GET', `/api/schedules/executions?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
       pages.push({ cursor, response: page.body }); cursor = page.body.data.nextCursor;
     } while (cursor);
     return pages;
   };
   const pages = await pagesFor(2);
   const browserPages = await pagesFor(50);
-  const partial = await request('GET', '/api/assistant/execution?runId=retained-run');
-  const twoAttempts = await request('GET', '/api/assistant/execution?runId=two-attempts');
-  const committed = await request('GET', '/api/assistant/execution?runId=committed-stop');
+  const partial = await request('GET', '/api/schedules/execution?runId=retained-run');
+  const twoAttempts = await request('GET', '/api/schedules/execution?runId=two-attempts');
+  const committed = await request('GET', '/api/schedules/execution?runId=committed-stop');
   expect(twoAttempts.body.data.attempts).toHaveLength(2);
   expect(committed.body.data.attempts[0].retry).toEqual({ decision: 'stop', reason: 'committed' });
-  const cleanup = await request('POST', '/api/assistant/executions/cleanup');
+  const cleanup = await request('POST', '/api/schedules/executions/cleanup');
   expect(cleanup.body.data.deleted).toBe(1);
-  expect((await request('GET', '/api/assistant/execution?runId=expired-run')).status).toBe(404);
-  const afterCleanup = await request('GET', '/api/assistant/executions?limit=2');
+  expect((await request('GET', '/api/schedules/execution?runId=expired-run')).status).toBe(404);
+  const afterCleanup = await request('GET', '/api/schedules/executions?limit=2');
   const afterCleanupPages = await pagesFor(50);
   const capture = process.env.ZHIN_SCHEDULE_WIRE_CAPTURE;
   if (capture) {
@@ -204,12 +204,12 @@ it('captures actual Worker, Executor, Domain and TurnToolRuntime producers throu
     expect(writeResult.success).toBe(false);
     expect(committed.turns()).toBe(1);
     expect(await readFile(join(directory, 'result.txt'), 'utf8')).toBe('Confirmed filesystem mutation');
-    const readPage = await request('GET', '/api/assistant/executions?jobId=actual-read-only');
-    const committedPage = await request('GET', '/api/assistant/executions?jobId=actual-committed');
+    const readPage = await request('GET', '/api/schedules/executions?jobId=actual-read-only');
+    const committedPage = await request('GET', '/api/schedules/executions?jobId=actual-committed');
     const readRunId = readPage.body.data.runs[0].runId;
     const writeRunId = committedPage.body.data.runs[0].runId;
-    const readDetail = await request('GET', `/api/assistant/execution?jobId=actual-read-only&runId=${encodeURIComponent(readRunId)}`);
-    const writeDetail = await request('GET', `/api/assistant/execution?jobId=actual-committed&runId=${encodeURIComponent(writeRunId)}`);
+    const readDetail = await request('GET', `/api/schedules/execution?jobId=actual-read-only&runId=${encodeURIComponent(readRunId)}`);
+    const writeDetail = await request('GET', `/api/schedules/execution?jobId=actual-committed&runId=${encodeURIComponent(writeRunId)}`);
     expect(readDetail.body.data.attempts).toHaveLength(2);
     expect(readDetail.body.data.attempts[0].retry).toEqual({ decision: 'retry', reason: 'read_only' });
     expect(writeDetail.body.data.attempts).toHaveLength(1);

@@ -43,6 +43,12 @@ import { ScheduleJobAgentError, profileJobAgentMessage } from './schedule-agent.
 import { type DeliverResult, type NotificationRouter, parseJobNotify, resolveEffectiveNotify } from './notification-router.js';
 import { type AssistantQueueConfig, resolveAssistantQueueConfig } from './config.js';
 import { SCHEDULE_MODEL_RETRY_DELAYS_MS, scheduleModelFailureNotice } from './schedule-model-failure.js';
+import {
+  executeDeterministicAction,
+  isDeterministicAction,
+  validateWebhookUrl,
+  type DirectToolInvoker,
+} from './deterministic-action.js';
 
 const logger = getLogger('timer-scheduler');
 const messages = createMessages({
@@ -266,6 +272,8 @@ export interface TimerSchedulerOptions {
   defaultNotify?: import('./types.js').JobNotify;
   /** Workspace holding HEARTBEAT.md; a default-prompt heartbeat is skipped while that file has no task. */
   workspaceDir?: string;
+  /** Optional direct tool invoker for zero-LLM `tool` schedule actions. */
+  invokeTool?: DirectToolInvoker;
 }
 
 /** An enabled job whose next run cannot be computed: it will never fire until fixed. */
@@ -286,6 +294,7 @@ export class TimerScheduler {
   private router: NotificationRouter;
   private defaultNotify?: import('./types.js').JobNotify;
   private workspaceDir?: string;
+  private invokeTool?: DirectToolInvoker;
   private readonly queueCfg: ReturnType<typeof resolveAssistantQueueConfig>;
   private readonly queue: ScheduleExecutionQueue;
   readonly #history?: ScheduleHistoryObserver;
@@ -311,6 +320,7 @@ export class TimerScheduler {
     this.router = options.router;
     this.defaultNotify = options.defaultNotify;
     this.workspaceDir = options.workspaceDir;
+    this.invokeTool = options.invokeTool;
     this.#history = options.history;
     this.#observations = options.observations;
     this.queueCfg = resolveAssistantQueueConfig(options.queue);
@@ -445,6 +455,22 @@ export class TimerScheduler {
     await this.runJob(jobId, options.source ?? 'manual');
   }
 
+  /**
+   * Triggers an immediate one-off run of a job asynchronously without disturbing its recurring
+   * schedule or enabled state. Works for paused jobs too (`force: true`).
+   */
+  async triggerJob(jobId: string): Promise<{ ok: boolean; runId?: string; error?: string }> {
+    const job = await this.store.getJob(jobId);
+    if (!job) return { ok: false, error: `任务不存在: ${jobId}` };
+    if (job.action.kind !== 'agent' && job.action.kind !== 'heartbeat' && !isDeterministicAction(job.action)) {
+      return { ok: false, error: `任务类型不支持立即执行: ${jobId}` };
+    }
+    void this.runJob(jobId, 'manual', 0, true).catch((error) => {
+      logger.warn(`Manual schedule run failed for ${jobId}: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    return { ok: true };
+  }
+
   /** Jobs with an automatic retry pending after a transient model failure (#1250 b40). */
   pendingModelRetries(): readonly string[] {
     return Object.freeze([...this.#modelRetries.keys()]);
@@ -461,21 +487,21 @@ export class TimerScheduler {
    * @param retried automatic retries already made for this fire after transient model failures
    *   (#1250 b40); 0 for a regular fire.
    */
-  private runJob(jobId: string, source: 'scheduled' | 'manual' | 'event' = 'scheduled', retried = 0): Promise<void> {
+  private runJob(jobId: string, source: 'scheduled' | 'manual' | 'event' = 'scheduled', retried = 0, force = false): Promise<void> {
     // Tracked so `stop()` can wait for the state, delivery and history writes that follow the run.
-    const run = this.#runJob(jobId, source, retried);
+    const run = this.#runJob(jobId, source, retried, force);
     this.#inFlight.add(run);
     const forget = () => { this.#inFlight.delete(run); };
     run.then(forget, forget);
     return run;
   }
 
-  async #runJob(jobId: string, source: 'scheduled' | 'manual' | 'event', retried: number): Promise<void> {
+  async #runJob(jobId: string, source: 'scheduled' | 'manual' | 'event', retried: number, force: boolean): Promise<void> {
     const job = await this.store.getJob(jobId);
     // A new fire (or a manual run) replaces a pending retry of the previous one.
     this.#cancelModelRetry(jobId);
-    if (!job || !job.enabled) return;
-    if (job.action.kind !== 'agent' && job.action.kind !== 'heartbeat') return;
+    if (!job || (!force && !job.enabled)) return;
+    if (job.action.kind !== 'agent' && job.action.kind !== 'heartbeat' && !isDeterministicAction(job.action)) return;
     if (await this.isIdleHeartbeat(job)) {
       logger.debug(formatCompact({ op: 'heartbeat_skipped', job: jobId, reason: 'no_heartbeat_tasks' }));
       return;
@@ -653,12 +679,24 @@ export class TimerScheduler {
           let result: TaskExecutionResult;
           let failure: unknown;
           try {
-            result = await this.due.run(job, {
-              source: options.source,
-              signal,
-              attempt,
-              ...(options.scheduledAt === undefined ? {} : { scheduledAt: options.scheduledAt }),
-            });
+            result = isDeterministicAction(job.action)
+              ? await executeDeterministicAction({
+                  job,
+                  action: job.action,
+                  source: options.source,
+                  signal,
+                  attempt,
+                  runId: run.runId,
+                  router: this.router,
+                  defaultNotify: this.defaultNotify,
+                  invokeTool: this.invokeTool,
+                })
+              : await this.due.run(job, {
+                  source: options.source,
+                  signal,
+                  attempt,
+                  ...(options.scheduledAt === undefined ? {} : { scheduledAt: options.scheduledAt }),
+                });
           } catch (cause) {
             failure = cause;
             result = cause instanceof ScheduleAttemptFailure && cause.result ? cause.result
@@ -730,6 +768,12 @@ export class TimerScheduler {
     // An `im` job must carry a complete target: storing one without would fail later (and in SQL
     // storage while encoding it), long after the caller got its answer.
     full.notify = parseJobNotify(resolveEffectiveNotify(full.notify, this.defaultNotify));
+    if (full.action.kind === 'agent' && Array.isArray(full.action.tools) && !full.executionPlan) {
+      const tools = full.action.tools.map(t => t.trim()).filter(Boolean);
+      if (tools.length > 0) {
+        full.executionPlan = { prompt: full.action.prompt, tools, confirmed: true };
+      }
+    }
     await this.store.upsertJob(full);
     if (isRuntimeSchedulable(full)) this.registerOne(full);
     const next = await this.#syncNextRun(full);
@@ -796,19 +840,98 @@ export class TimerScheduler {
    * `pauseJob`. Callers refuse profile routines (re-declared from the Profile on every start).
    */
   async updateJob(id: string, update: ScheduleJobUpdate): Promise<ScheduleJob | null> {
-    // An invalid cron is refused before anything changes: the job keeps its timer and timing.
+    // An invalid cron, webhook url or notify is refused before anything changes: the job keeps its timer and timing.
     if (update.schedule) assertEvaluableSchedule(update.schedule);
-    return this.#withJobLock(id, () => this.#updateJob(id, update));
+    if (update.webhook) {
+      const urlErr = validateWebhookUrl(update.webhook.url);
+      if (urlErr) throw Object.assign(new Error(urlErr), { code: 'schedule_invalid' as const });
+    }
+    const parsedNotify = update.notify !== undefined
+      ? parseJobNotify(resolveEffectiveNotify(update.notify, this.defaultNotify))
+      : undefined;
+    return this.#withJobLock(id, () => this.#updateJob(id, update, parsedNotify));
   }
 
-  async #updateJob(id: string, update: ScheduleJobUpdate): Promise<ScheduleJob | null> {
+  async #updateJob(
+    id: string,
+    update: ScheduleJobUpdate,
+    parsedNotify?: ScheduleJob['notify'],
+  ): Promise<ScheduleJob | null> {
     const job = await this.store.getJob(id);
     if (!job) return null;
+    const targetKind = update.actionKind ?? job.action.kind;
+    if (update.agent !== undefined) {
+      if (targetKind !== 'agent') throw new ScheduleJobAgentError('schedule_agent_heartbeat', `非 Agent 任务不能指定 Agent: ${id}`);
+      if (job.source === 'profile') throw new ScheduleJobAgentError('schedule_agent_profile', profileJobAgentMessage(id));
+    }
     const wasEnabled = job.enabled;
     if (update.schedule) job.schedule = update.schedule;
     if (update.label === null) delete job.label;
     else if (update.label !== undefined) job.label = update.label;
     if (update.enabled !== undefined) job.enabled = update.enabled;
+
+    // Action updates (supports switching actionKind or updating fields in place)
+    if (targetKind === 'template') {
+      const prevTemplate = job.action.kind === 'template' ? job.action.template : '';
+      job.action = { kind: 'template', template: update.template ?? prevTemplate };
+      delete job.executionPlan;
+    } else if (targetKind === 'tool') {
+      const prevTool = job.action.kind === 'tool' ? job.action.tool : '';
+      const prevArgs = job.action.kind === 'tool' ? job.action.args : undefined;
+      const nextArgs = update.toolArgs !== undefined ? update.toolArgs : prevArgs;
+      job.action = {
+        kind: 'tool',
+        tool: update.tool ?? prevTool,
+        ...(nextArgs ? { args: nextArgs } : {}),
+      };
+      delete job.executionPlan;
+    } else if (targetKind === 'webhook') {
+      const prevWebhook = job.action.kind === 'webhook' ? job.action : undefined;
+      const nextWebhook = update.webhook ?? prevWebhook;
+      if (nextWebhook) {
+        job.action = {
+          kind: 'webhook',
+          url: nextWebhook.url,
+          ...(nextWebhook.method ? { method: nextWebhook.method } : {}),
+          ...(nextWebhook.headers ? { headers: nextWebhook.headers } : {}),
+          ...(nextWebhook.body !== undefined ? { body: nextWebhook.body } : {}),
+        };
+      }
+      delete job.executionPlan;
+    } else if (targetKind === 'agent') {
+      if (job.action.kind !== 'agent') {
+        job.action = { kind: 'agent', prompt: update.prompt ?? '' };
+      }
+      if (update.prompt !== undefined) {
+        job.action = { ...job.action, prompt: update.prompt };
+        if (job.executionPlan) {
+          job.executionPlan = { ...job.executionPlan, prompt: update.prompt };
+        }
+      }
+      if (update.agent !== undefined) {
+        const { agent: _previous, ...action } = job.action;
+        job.action = update.agent ? { ...action, agent: update.agent } : action;
+      }
+      if (update.tools !== undefined) {
+        const tools = update.tools.map(t => t.trim()).filter(Boolean);
+        const { tools: _prevTools, ...restAction } = job.action;
+        job.action = tools.length > 0 ? { ...restAction, tools } : restAction;
+        if (tools.length > 0) {
+          job.executionPlan = {
+            ...(job.executionPlan ?? { prompt: job.action.prompt, confirmed: true }),
+            tools,
+          };
+        } else if (job.executionPlan) {
+          const { tools: _prevPlanTools, ...restPlan } = job.executionPlan;
+          job.executionPlan = restPlan;
+        }
+      }
+    } else if (update.prompt !== undefined && job.action.kind === 'heartbeat') {
+      job.action = { ...job.action, prompt: update.prompt };
+    }
+    if (parsedNotify !== undefined) {
+      job.notify = parsedNotify;
+    }
     job.updatedAt = Date.now();
     // Only a new timing or a changed enabled state re-registers the timer: a label change alone keeps
     // an `every` / `scatter` interval where it is.

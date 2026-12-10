@@ -1,4 +1,4 @@
-import { definePage, definePageBlueprint } from '@zhin.js/console-contract';
+import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
 import type { ShortUrlConsoleStatus, ShortUrlRecord } from '../../plugin.js';
 
 export const meta = definePage({
@@ -28,27 +28,24 @@ export default definePageBlueprint<ShortUrlConsoleStatus>({
       name: 'create',
       label: { zh: '创建短链', en: 'Create Short URL' },
       variant: 'primary',
+      successMessage: { zh: '短链接已创建', en: 'Short URL created' },
       fields: [
         {
           key: 'url',
           label: { zh: '原始链接 URL', en: 'Target URL' },
           type: 'text',
+          placeholder: 'https://example.com/very/long/path',
           required: true,
         },
       ],
-    },
-    {
-      name: 'remove',
-      label: { zh: '从列表移除', en: 'Remove From List' },
-      variant: 'danger',
-      fields: [
-        {
-          key: 'code',
-          label: { zh: '短链编码', en: 'Short Code' },
-          type: 'text',
-          required: true,
-        },
-      ],
+      result: {
+        title: { zh: '创建结果', en: 'Created Short URL' },
+        tone: 'success',
+        entries: [
+          { label: { zh: '短链接', en: 'Short URL' }, value: 'shortUrl' },
+          { label: { zh: '短码', en: 'Code' }, value: 'code' },
+        ],
+      },
     },
   ],
   sections: [
@@ -59,15 +56,23 @@ export default definePageBlueprint<ShortUrlConsoleStatus>({
       title: { zh: '近期短链记录', en: 'Recent Short Links' },
       emptyText: { zh: '暂无短链记录', en: 'No short link records yet' },
       items: 'items',
+      rowActions: [
+        {
+          name: 'remove',
+          label: { zh: '删除', en: 'Delete' },
+          idParamKey: 'code',
+          variant: 'danger',
+          confirm: { zh: '确定删除此短链？', en: 'Delete this short URL?' },
+          confirmLabel: { zh: '删除', en: 'Delete' },
+          successMessage: { zh: '短链已删除', en: 'Short URL deleted' },
+        },
+      ],
       columns: [
-        { key: 'code', label: { zh: '短码', en: 'Code' } },
-        { key: 'shortUrl', label: { zh: '短链接', en: 'Short URL' } },
-        { key: 'url', label: { zh: '原始链接', en: 'URL' } },
-        { key: 'createdAt', label: { zh: '创建时间', en: 'Created At' } },
-      ] satisfies readonly {
-        readonly key: keyof ShortUrlRecord & string;
-        readonly label: { readonly zh: string; readonly en: string };
-      }[],
+        { key: 'code', label: { zh: '短码', en: 'Code' }, type: 'code', copyable: true },
+        { key: 'shortUrl', label: { zh: '短链接', en: 'Short URL' }, type: 'link', copyable: true },
+        { key: 'url', label: { zh: '原始链接', en: 'URL' }, type: 'link' },
+        { key: 'createdAt', label: { zh: '创建时间', en: 'Created At' }, type: 'datetime', sortable: true },
+      ] satisfies readonly DeclarativeColumnSpec<ShortUrlRecord, ShortUrlConsoleStatus>[],
     },
   ],
 });

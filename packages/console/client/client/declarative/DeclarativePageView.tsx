@@ -98,6 +98,15 @@ type Tone = 'info' | 'success' | 'warning' | 'danger';
 const contentTone = (tone: BadgeTone | 'primary' | 'default' | undefined): ContentTone =>
   tone === 'danger' || tone === 'warning' || tone === 'success' || tone === 'primary' ? tone : 'neutral';
 
+const GLASS_CARD_CLASS = 'console-glass-card rounded-[20px] overflow-hidden';
+const GLASS_PANEL_CLASS = 'console-glass-card rounded-[20px] p-4 sm:p-5 overflow-hidden';
+const GLASS_TABLE_CONTAINER_CLASS =
+  'console-glass-card rounded-[20px] p-4 sm:p-5 overflow-hidden [&_table]:w-full [&_thead]:bg-background/55 [&_thead]:backdrop-blur-md [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tr]:border-foreground/[0.07] [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-foreground/[0.03] dark:[&_tbody_tr:hover]:bg-white/[0.03] [&_td]:tabular-nums';
+const GLASS_RECORD_WRAPPER_CLASS =
+  'console-glass-card rounded-[20px] overflow-hidden transition-all duration-200 hover:-translate-y-[1px] [&>[data-slot=record-card]]:border-0 [&>[data-slot=record-card]]:bg-transparent [&>[data-slot=record-card]]:shadow-none';
+const GLASS_STAT_WRAPPER_CLASS =
+  '[&_[data-slot=stat-card]]:rounded-[20px] [&_[data-slot=stat-card]]:backdrop-blur-xl [&_[data-slot=stat-card]]:transition-all [&_[data-slot=stat-card]]:duration-200 [&_.console-stat-value]:tabular-nums';
+
 function useCopyState(): CopyState {
   const [copiedKey, setCopiedKey] = useState('');
   const onCopy = useCallback((key: string, text: string) => {
@@ -529,46 +538,50 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       : undefined;
 
     const renderEntries = (list: readonly EntryRow[]) => (
-      <KeyValueList
-        columns={section.columnsCount ?? 2}
-        items={list.map((entry, entryIdx) => {
-          const fieldKey = entry.key ?? (typeof entry.label === 'string' ? entry.label : undefined);
-          const copyId = `${secKey}-entry-${entryIdx}`;
-          const raw = entry.value;
-          const copyText = typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean' ? String(raw).trim() : '';
-          const alreadyCopyable = (typeof raw === 'string' && /^https?:\/\/\S+$/iu.test(raw.trim())) || Boolean(fieldKey && CODE_KEY_PATTERN.test(fieldKey));
-          const quickCopy = Boolean(copyText && copyText !== '-' && copyText !== '—' && !alreadyCopyable && typeof raw !== 'boolean');
-          return {
-            key: copyId,
-            label: entry.label,
-            hint: entry.hint,
-            muted: entry.muted,
-            value: (
-              <>
-                {renderSmartValue(raw, fieldKey, copyId, copy, t)}
-                {entry.badge ? <ToneBadge tone={entry.badge.tone}>{entry.badge.label}</ToneBadge> : null}
-                {quickCopy ? <CopyValueButton copyKey={copyId} text={copyText} copy={copy} t={t} /> : null}
-              </>
-            ),
-          };
-        })}
-      />
+      <div className={GLASS_PANEL_CLASS}>
+        <KeyValueList
+          columns={section.columnsCount ?? 2}
+          items={list.map((entry, entryIdx) => {
+            const fieldKey = entry.key ?? (typeof entry.label === 'string' ? entry.label : undefined);
+            const copyId = `${secKey}-entry-${entryIdx}`;
+            const raw = entry.value;
+            const copyText = typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean' ? String(raw).trim() : '';
+            const alreadyCopyable = (typeof raw === 'string' && /^https?:\/\/\S+$/iu.test(raw.trim())) || Boolean(fieldKey && CODE_KEY_PATTERN.test(fieldKey));
+            const quickCopy = Boolean(copyText && copyText !== '-' && copyText !== '—' && !alreadyCopyable && typeof raw !== 'boolean');
+            return {
+              key: copyId,
+              label: entry.label,
+              hint: entry.hint,
+              muted: entry.muted,
+              value: (
+                <>
+                  {renderSmartValue(raw, fieldKey, copyId, copy, t)}
+                  {entry.badge ? <ToneBadge tone={entry.badge.tone}>{entry.badge.label}</ToneBadge> : null}
+                  {quickCopy ? <CopyValueButton copyKey={copyId} text={copyText} copy={copy} t={t} /> : null}
+                </>
+              ),
+            };
+          })}
+        />
+      </div>
     );
 
     const renderRows = (list: readonly Record<string, unknown>[]) => {
       if (list.length === 0) return <EmptyBlock title={section.emptyText ? pickText(section.emptyText, locale, t) : t('暂无数据')} />;
       if (section.layout === 'timeline') {
         return (
-          <Timeline
-            items={list.map((row, rowIdx) => ({
-              id: String(row.id ?? row.key ?? rowIdx),
-              title: String(row.title ?? row.name ?? row.label ?? row.id ?? `#${rowIdx + 1}`),
-              description: row.description !== undefined ? String(row.description) : (row.summary !== undefined ? String(row.summary) : undefined),
-              time: row.time !== undefined ? String(row.time) : (row.createdAt !== undefined ? String(row.createdAt) : undefined),
-              tone: contentTone((typeof row.tone === 'string' ? row.tone : classifySemanticStatus(String(row.status ?? ''))) as BadgeTone | undefined),
-              badge: row.status !== undefined ? renderSmartValue(row.status, 'status', `${secKey}-tl-${rowIdx}`, copy, t) : undefined,
-            }))}
-          />
+          <div className={GLASS_PANEL_CLASS}>
+            <Timeline
+              items={list.map((row, rowIdx) => ({
+                id: String(row.id ?? row.key ?? rowIdx),
+                title: String(row.title ?? row.name ?? row.label ?? row.id ?? `#${rowIdx + 1}`),
+                description: row.description !== undefined ? String(row.description) : (row.summary !== undefined ? String(row.summary) : undefined),
+                time: row.time !== undefined ? String(row.time) : (row.createdAt !== undefined ? String(row.createdAt) : undefined),
+                tone: contentTone((typeof row.tone === 'string' ? row.tone : classifySemanticStatus(String(row.status ?? ''))) as BadgeTone | undefined),
+                badge: row.status !== undefined ? renderSmartValue(row.status, 'status', `${secKey}-tl-${rowIdx}`, copy, t) : undefined,
+              }))}
+            />
+          </div>
         );
       }
       if (section.columns && section.columns.length > 0 && section.layout !== 'cards') {
@@ -579,47 +592,49 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           render: col.render ? (value: unknown, row: Record<string, unknown>) => col.render!(value, row, ctx) : undefined,
         }));
         return (
-          <DataTable
-            columns={columns}
-            rows={list}
-            rowKey={section.rowKey}
-            dictionary={spec.dictionary}
-            emptyTitle={section.emptyText}
-            {...(section.selectable || (section.batchActions && section.batchActions.length > 0) ? {
-              selectable: true,
-              selectedKeys: sectionSelections[secKey] ?? [],
-              onSelectionChange: (keys: string[]) => setSectionSelections((prev) => ({ ...prev, [secKey]: keys })),
-            } : {})}
-            batchActions={section.batchActions?.map((ba) => ({
-              key: ba.name,
-              label: ba.label,
-              icon: ba.icon,
-              variant: ba.variant,
-              confirm: ba.confirm,
-              confirmLabel: ba.confirmLabel,
-              busy: busyAction === `batch:${secKey}:${ba.name}`,
-              onExecute: (selectedRows, selectedKeys) => runBatchAction(secKey, ba, selectedRows, selectedKeys),
-            }))}
-            rowActions={section.rowActions?.map((ra) => ({
-              key: ra.name,
-              label: ra.label,
-              icon: ra.icon,
-              variant: ra.variant,
-              confirm: ra.confirm,
-              confirmLabel: ra.confirmLabel,
-              disabled: typeof ra.disabled === 'function' ? ((row) => (ra.disabled as (row: Record<string, unknown>) => boolean)(row)) : ra.disabled,
-              busy: (row, index) => busyAction === `row:${secKey}:${ra.name}:${keyOf(row, index)}`,
-              onExecute: (row, index) => runRowAction(secKey, ra, row, keyOf(row, index)),
-            }))}
-            renderExpandedRow={section.renderExpandedRow ? (row, index) => section.renderExpandedRow!(row, index, ctx) : undefined}
-          />
+          <div className={GLASS_TABLE_CONTAINER_CLASS}>
+            <DataTable
+              columns={columns}
+              rows={list}
+              rowKey={section.rowKey}
+              dictionary={spec.dictionary}
+              emptyTitle={section.emptyText}
+              {...(section.selectable || (section.batchActions && section.batchActions.length > 0) ? {
+                selectable: true,
+                selectedKeys: sectionSelections[secKey] ?? [],
+                onSelectionChange: (keys: string[]) => setSectionSelections((prev) => ({ ...prev, [secKey]: keys })),
+              } : {})}
+              batchActions={section.batchActions?.map((ba) => ({
+                key: ba.name,
+                label: ba.label,
+                icon: ba.icon,
+                variant: ba.variant,
+                confirm: ba.confirm,
+                confirmLabel: ba.confirmLabel,
+                busy: busyAction === `batch:${secKey}:${ba.name}`,
+                onExecute: (selectedRows, selectedKeys) => runBatchAction(secKey, ba, selectedRows, selectedKeys),
+              }))}
+              rowActions={section.rowActions?.map((ra) => ({
+                key: ra.name,
+                label: ra.label,
+                icon: ra.icon,
+                variant: ra.variant,
+                confirm: ra.confirm,
+                confirmLabel: ra.confirmLabel,
+                disabled: typeof ra.disabled === 'function' ? ((row) => (ra.disabled as (row: Record<string, unknown>) => boolean)(row)) : ra.disabled,
+                busy: (row, index) => busyAction === `row:${secKey}:${ra.name}:${keyOf(row, index)}`,
+                onExecute: (row, index) => runRowAction(secKey, ra, row, keyOf(row, index)),
+              }))}
+              renderExpandedRow={section.renderExpandedRow ? (row, index) => section.renderExpandedRow!(row, index, ctx) : undefined}
+            />
+          </div>
         );
       }
       if (section.renderItem) {
         return (
           <ContentStack gap="tight">
             {list.map((row, rowIdx) => (
-              <Card key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)}>
+              <Card key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)} className={GLASS_CARD_CLASS}>
                 <CardContent>{section.renderItem?.(row, rowIdx, ctx)}</CardContent>
               </Card>
             ))}
@@ -632,16 +647,17 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           {list.map((row, rowIdx) => {
             const { shown, technical } = splitTechnicalFields(row);
             return (
-              <RecordCard
-                key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)}
-                fields={shown.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-card-${rowIdx}-${k}`, copy, t) }))}
-              >
-                {technical.length > 0 ? (
-                  <Disclosure summary={t('技术详情')}>
-                    <KeyValueList columns={1} items={technical.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-tech-${rowIdx}-${k}`, copy, t) }))} />
-                  </Disclosure>
-                ) : null}
-              </RecordCard>
+              <div key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)} className={GLASS_RECORD_WRAPPER_CLASS}>
+                <RecordCard
+                  fields={shown.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-card-${rowIdx}-${k}`, copy, t) }))}
+                >
+                  {technical.length > 0 ? (
+                    <Disclosure summary={t('技术详情')}>
+                      <KeyValueList columns={1} items={technical.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-tech-${rowIdx}-${k}`, copy, t) }))} />
+                    </Disclosure>
+                  ) : null}
+                </RecordCard>
+              </div>
             );
           })}
         </Grid>
@@ -662,6 +678,7 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       return (
         <Disclosure
           key={secKey}
+          className={GLASS_CARD_CLASS}
           summary={title ?? secKey}
           description={sectionDescription}
           defaultOpen={!section.defaultCollapsed}
@@ -679,7 +696,8 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
   };
 
   const renderStats = (statData: TData) => (
-    <StatGrid label={t('统计')} data-stats="">
+    <div className={GLASS_STAT_WRAPPER_CLASS}>
+      <StatGrid label={t('统计')} data-stats="">
       {stats.map((stat, idx) => {
         const val = typeof stat.value === 'function' ? stat.value(statData, ctx) : evaluateDeclarativeExpr(stat.value, statData, locale, t);
         const hint = typeof stat.hint === 'function'
@@ -722,7 +740,8 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           />
         );
       })}
-    </StatGrid>
+      </StatGrid>
+    </div>
   );
 
   const renderSections = (sectionData: TData) => {
@@ -734,8 +753,12 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       <>
         {tabLabels.length > 1 ? (
           <Tabs value={currentTab} onValueChange={setActiveTab}>
-            <TabsList>
-              {tabLabels.map((label) => <TabsTrigger key={label} value={label}>{label}</TabsTrigger>)}
+            <TabsList className="console-glass-pill inline-flex rounded-full p-1 gap-1">
+              {tabLabels.map((label) => (
+                <TabsTrigger key={label} value={label} className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-all">
+                  {label}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
         ) : null}
@@ -790,7 +813,7 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
               const isDisabled = typeof action.disabled === 'function' ? action.disabled(data) : Boolean(action.disabled);
               const fields = action.fields ?? [];
               return (
-                <Card key={action.name} id={`zhin-action-${action.name}`}>
+                <Card key={action.name} id={`zhin-action-${action.name}`} className={GLASS_CARD_CLASS}>
                   <CardHeader>
                     <CardTitle>{pickText(action.label, locale, t)}</CardTitle>
                     {action.description ? <span className="console-form-field-hint">{pickText(action.description, locale, t)}</span> : null}

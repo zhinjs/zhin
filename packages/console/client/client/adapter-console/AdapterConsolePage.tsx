@@ -14,6 +14,12 @@ import {
   CardTitle,
   CodeText,
   ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Grid,
   Section,
   ContentStack,
@@ -205,6 +211,203 @@ function isImageSource(value: string): boolean {
 
 function isLink(value: string): boolean {
   return /^https?:\/\//u.test(value);
+}
+
+interface AccountAvatarPalette {
+  readonly accent: string;
+  readonly tintLight: string;
+  readonly tintDark: string;
+  readonly gradient: string;
+}
+
+const ACCOUNT_AVATAR_PALETTES: readonly AccountAvatarPalette[] = [
+  { accent: '#0891B2', tintLight: '#ECFEFF', tintDark: 'rgba(8, 145, 178, 0.08)', gradient: 'linear-gradient(135deg, #22D3EE 0%, #0891B2 100%)' },
+  { accent: '#059669', tintLight: '#ECFDF5', tintDark: 'rgba(5, 150, 105, 0.08)', gradient: 'linear-gradient(135deg, #34D399 0%, #059669 100%)' },
+  { accent: '#0D9488', tintLight: '#F0FDFA', tintDark: 'rgba(13, 148, 136, 0.08)', gradient: 'linear-gradient(135deg, #2DD4BF 0%, #0D9488 100%)' },
+  { accent: '#D97706', tintLight: '#FFFBEB', tintDark: 'rgba(217, 119, 6, 0.08)', gradient: 'linear-gradient(135deg, #FBBF24 0%, #D97706 100%)' },
+  { accent: '#E11D48', tintLight: '#FFF1F4', tintDark: 'rgba(225, 29, 72, 0.08)', gradient: 'linear-gradient(135deg, #FB7185 0%, #E11D48 100%)' },
+];
+
+function hashPaletteIndex(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash) % ACCOUNT_AVATAR_PALETTES.length;
+}
+
+function accountAvatarPalette(seed: string): AccountAvatarPalette {
+  return ACCOUNT_AVATAR_PALETTES[hashPaletteIndex(seed)] ?? (ACCOUNT_AVATAR_PALETTES[0] as AccountAvatarPalette);
+}
+
+function sanitizeAvatarUrl(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('https://') || lower.startsWith('http://')) return trimmed;
+  if (lower.startsWith('data:image/') && !lower.startsWith('data:image/svg+xml')) return trimmed;
+  return null;
+}
+
+function monogramOf(label: string): string {
+  const trimmed = label.trim();
+  const first = trimmed ? Array.from(trimmed)[0] : '';
+  return first && /[\p{L}\p{N}]/u.test(first) ? first.toUpperCase() : '•';
+}
+
+function formatOnlineDuration(connectedAt: number | undefined, online: boolean, nowMs: number, locale: ConsoleLocale): string | null {
+  if (!online || typeof connectedAt !== 'number' || !Number.isFinite(connectedAt) || connectedAt <= 0) return null;
+  const totalSeconds = Math.floor(Math.max(0, nowMs - connectedAt) / 1000);
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  if (locale === 'en') {
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    return `${Math.max(minutes, 1)}m`;
+  }
+  if (days > 0) return `${days} 天 ${hours} 小时`;
+  if (hours > 0) return `${hours} 小时 ${minutes} 分钟`;
+  return `${Math.max(minutes, 1)} 分钟`;
+}
+
+function formatCompactCount(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0';
+  if (value >= 100_000) return `${(value / 1_000).toFixed(0)}k`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
+  return String(Math.round(value));
+}
+
+function statusGlowDotStyle(tone: BadgeTone, enabled: boolean): React.CSSProperties {
+  if (!enabled) {
+    return { backgroundColor: '#94A3B8', boxShadow: 'none' };
+  }
+  if (tone === 'success') {
+    return { backgroundColor: '#059669', boxShadow: 'none' };
+  }
+  if (tone === 'warning') {
+    return { backgroundColor: '#D97706', boxShadow: 'none' };
+  }
+  if (tone === 'danger') {
+    return { backgroundColor: '#E11D48', boxShadow: 'none' };
+  }
+  return { backgroundColor: '#94A3B8', boxShadow: 'none' };
+}
+
+const SOLID_CARD_CLASS = 'rounded-xl border border-border bg-card shadow-xs overflow-hidden';
+const SOLID_RECORD_WRAPPER_CLASS =
+  'group relative overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-colors duration-150 hover:border-foreground/20 [&>[data-slot=record-card]]:relative [&>[data-slot=record-card]]:z-10 [&>[data-slot=record-card]]:border-0 [&>[data-slot=record-card]]:bg-transparent [&>[data-slot=record-card]]:shadow-none';
+const TELEMETRY_CHIP_CLASS =
+  'inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground';
+
+function AccountAvatarBadge({
+  seed,
+  displayName,
+  avatarUrl,
+  tone,
+  enabled,
+  pendingLogin,
+}: {
+  readonly seed: string;
+  readonly displayName: string;
+  readonly avatarUrl?: string;
+  readonly tone: BadgeTone;
+  readonly enabled: boolean;
+  readonly pendingLogin: boolean;
+}) {
+  const safeAvatar = sanitizeAvatarUrl(avatarUrl);
+  const palette = accountAvatarPalette(seed);
+  return (
+    <span
+      aria-hidden="true"
+      className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center"
+      style={{ position: 'relative', display: 'inline-flex', width: 40, height: 40, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}
+    >
+      {safeAvatar ? (
+        <img
+          src={safeAvatar}
+          alt=""
+          loading="lazy"
+          className="h-10 w-10 rounded-lg border border-border object-cover"
+          style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }}
+        />
+      ) : (
+        <span
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-sm font-semibold text-white ring-1 ring-inset ring-black/10 dark:ring-white/10"
+          style={{
+            display: 'flex',
+            width: 40,
+            height: 40,
+            borderRadius: 8,
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontWeight: 600,
+            fontSize: '0.875rem',
+            color: '#FFFFFF',
+            background: pendingLogin
+              ? 'linear-gradient(135deg, #FBBF24 0%, #F59E0B 52%, #D97706 100%)'
+              : palette.gradient,
+          }}
+        >
+          {monogramOf(displayName)}
+        </span>
+      )}
+      <span
+        className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card"
+        style={{
+          position: 'absolute',
+          right: -2,
+          bottom: -2,
+          width: 10,
+          height: 10,
+          borderRadius: 9999,
+          ...statusGlowDotStyle(tone, enabled),
+        }}
+      />
+    </span>
+  );
+}
+
+function renderAccountChatButton(adapter: string, id: string, locale: ConsoleLocale) {
+  const href = `/${encodeURIComponent(adapter)}/${encodeURIComponent(id)}`;
+  const label = t(locale, '查看会话');
+  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented
+      || event.button !== 0
+      || event.metaKey
+      || event.ctrlKey
+      || event.shiftKey
+      || event.altKey
+      || typeof window === 'undefined'
+      || typeof window.history?.pushState !== 'function'
+      || typeof PopStateEvent !== 'function'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    window.history.pushState(null, '', href);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+  return (
+    <Button asChild variant="outline" size="icon-sm">
+      <a href={href} title={label} aria-label={label} onClick={handleClick}>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      </a>
+    </Button>
+  );
 }
 
 /** Page actions handed to a host that renders them with its own buttons (`toolbar`). */
@@ -1066,7 +1269,7 @@ function renderOnboardingGuide(m: AdapterConsoleModel) {
   const { platformProfile, locale } = m;
   if (!platformProfile) return null;
   return (
-    <Card aria-label={t(locale, '平台接入指南')}>
+    <Card className={SOLID_CARD_CLASS} aria-label={t(locale, '平台接入指南')}>
       <CardHeader>
         <ContentStack direction="row" gap="tight" justify="between" align="center">
           <CardTitle>{platformProfile.onboardingTitle || t(locale, '平台接入指南')}</CardTitle>
@@ -1096,9 +1299,43 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
   const docsLink = docsUrl ? (
     <Button asChild variant="outline" size="sm"><a href={docsUrl} target="_blank" rel="noreferrer">{t(locale, '文档')}</a></Button>
   ) : null;
+  const addButtonLabel = addOpen ? t(locale, '取消') : t(locale, '添加');
   const addButton = canAdd ? (
-    <Button type="button" variant={addOpen ? 'outline' : 'soft'} size="sm" disabled={addDisabled} aria-expanded={addOpen} aria-controls="adapter-add-account" onClick={toggleAdd}>
-      {addOpen ? t(locale, '取消') : t(locale, '添加')}
+    <Button
+      type="button"
+      variant={addOpen ? 'outline' : 'soft'}
+      size="sm"
+      disabled={addDisabled}
+      aria-expanded={addOpen}
+      aria-controls="adapter-add-account"
+      aria-label={addButtonLabel}
+      title={addButtonLabel}
+      onClick={toggleAdd}
+      style={{
+        width: 36,
+        height: 36,
+        minWidth: 36,
+        padding: 0,
+        borderRadius: 9999,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {addOpen ? (
+          <>
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </>
+        ) : (
+          <>
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </>
+        )}
+      </svg>
+      <span className="sr-only">{addButtonLabel}</span>
     </Button>
   ) : null;
   const toolbarControls: AdapterConsoleToolbarControls = {
@@ -1144,7 +1381,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
           const announcement = expired ? t(locale, '验证已过期，请刷新或重新启动账号。')
             : remaining !== undefined && remaining <= EXPIRY_WARNING_SECONDS ? t(locale, '验证即将过期') : '';
           return (
-            <Card key={task.id} data-login-task={task.id}>
+            <Card key={task.id} className={SOLID_CARD_CLASS} data-login-task={task.id}>
               <CardContent>
                 <ContentStack>
                   <ContentStack direction="row" gap="tight" align="center" justify="between">
@@ -1191,8 +1428,8 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                       </> : null}
                       <ContentStack direction="row" gap="tight">
                         {needsValue
-                          ? <Button type="button" variant="soft" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired || !currentLoginVal.trim()} onClick={() => submitLogin(task, currentLoginVal)}>{t(locale, '提交')}</Button>
-                          : <Button type="button" variant="soft" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired} onClick={() => submitLogin(task, 'ok')}>{task.type === 'qrcode' ? t(locale, '已扫码，继续') : t(locale, '完成')}</Button>}
+                          ? <Button type="button" variant="primary" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired || !currentLoginVal.trim()} onClick={() => submitLogin(task, currentLoginVal)}>{t(locale, '提交')}</Button>
+                          : <Button type="button" variant="primary" size="sm" aria-busy={submitBusy || undefined} disabled={submitBusy || expired} onClick={() => submitLogin(task, 'ok')}>{task.type === 'qrcode' ? t(locale, '已扫码，继续') : t(locale, '完成')}</Button>}
                         <Button type="button" variant="ghost" size="sm" aria-busy={isBusy(`login-cancel:${task.id}`) || undefined} disabled={isBusy(`login-cancel:${task.id}`)} onClick={() => cancelLogin(task)}>{t(locale, '取消')}</Button>
                       </ContentStack>
                     </ContentStack>
@@ -1226,7 +1463,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       <Section title={t(locale, 'QQ 官方机器人双轨接入工作台')} actions={<ToneBadge tone="neutral">QR + AppID</ToneBadge>} role="region" aria-label={t(locale, 'QQ 官方机器人双轨接入工作台')}>
         <ContentStack direction="row" gap="tight">
           {startAction && (
-            <Button type="button" variant="soft" size="sm" disabled={addDisabled} onClick={() => void runAction(startAction)}>
+            <Button type="button" variant="primary" size="sm" disabled={addDisabled} onClick={() => void runAction(startAction)}>
               {t(locale, '用手机 QQ 扫码一键创建/绑定官方机器人')}
             </Button>
           )}
@@ -1256,7 +1493,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
             />
             {selectedKind && (
               <ContentStack direction="row" gap="tight">
-                <Button type="button" variant="soft" size="sm" disabled={addDisabled} onClick={() => void runAction(kindAction)}>{t(locale, '确认创建并写入配置')}</Button>
+                <Button type="button" variant="primary" size="sm" disabled={addDisabled} onClick={() => void runAction(kindAction)}>{t(locale, '确认创建并写入配置')}</Button>
               </ContentStack>
             )}
           </ContentStack>
@@ -1265,81 +1502,122 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
     );
   })() : null;
 
-  const accountCards = runtime && showAccounts && !addOpen && !editor ? (
+  const accountCards = runtime && showAccounts && rows.length > 0 ? (
     <Grid data-adapter-accounts="">
       {rows.map(row => {
         if (renderRow) return <div key={row.key} data-adapter-account={row.endpointId}>{renderRow(row)}</div>;
         const protocolPills = inferAccountProtocolPills(effectiveAdapterKey, row.values, runningModes.get(row.endpointId));
+        const displayName = row.connection?.nickname?.trim() || row.endpointId;
+        const showSecondaryId = Boolean(row.connection?.nickname?.trim() && row.connection.nickname.trim() !== row.endpointId);
+        const seed = `${effectiveAdapterKey}:${row.endpointId}`;
+        const isOnline = Boolean(row.enabled && row.connection?.connected && row.connection?.status === 'online');
+        const accentColor = row.state.tone === 'danger'
+          ? '#E11D48'
+          : row.pendingLogin || row.state.tone === 'warning'
+            ? '#D97706'
+            : isOnline
+              ? '#059669'
+              : '#CBD5E1';
+        const switchLabel = row.enabled && row.state.tone === 'danger'
+          ? t(locale, '已启用（异常）')
+          : row.enabled
+            ? t(locale, '已启用')
+            : t(locale, '已停用');
+        const onlineDuration = formatOnlineDuration(row.connection?.connectedAt, isOnline, now, locale);
+        const messageStats = row.connection?.messageStats;
         return (
-          <RecordCard
+          <div
             key={row.key}
-            title={
-              <ContentStack direction="row" gap="tight" align="center" justify="between">
-                <ContentStack direction="row" gap="tight" align="center">
-                  <strong>{row.endpointId}</strong>
-                  {(row.enabled || row.retiring) && <ToneBadge tone={row.state.tone}>{row.state.label}</ToneBadge>}
-                  {row.execution && <ToneBadge tone={row.execution.tone}>{row.execution.label}</ToneBadge>}
-                  {row.pendingLogin && <ToneBadge tone="warning">{t(locale, '待验证')} · <a className="console-touch" href="#adapter-logins">{t(locale, '前往验证')}</a></ToneBadge>}
-                  {row.lastTest && row.lastTest.latencyMs !== undefined && (
-                    <ToneBadge tone={row.lastTest.connected ? 'success' : 'danger'}>{row.lastTest.latencyMs} ms</ToneBadge>
+            data-adapter-account={row.endpointId}
+            className={SOLID_RECORD_WRAPPER_CLASS}
+          >
+            <RecordCard
+              title={
+                <ContentStack direction="row" gap="tight" align="center" justify="between">
+                  <ContentStack direction="row" gap="tight" align="center">
+                    <AccountAvatarBadge
+                      seed={seed}
+                      displayName={displayName}
+                      avatarUrl={row.connection?.avatarUrl}
+                      tone={row.state.tone}
+                      enabled={row.enabled}
+                      pendingLogin={row.pendingLogin}
+                    />
+                    <ContentStack gap="tight">
+                      <ContentStack direction="row" gap="tight" align="center">
+                        <strong>{displayName}</strong>
+                        {showSecondaryId && <CodeText className="text-xs text-muted-foreground">{row.endpointId}</CodeText>}
+                        {(row.enabled || row.retiring) && <ToneBadge tone={row.state.tone}>{row.state.label}</ToneBadge>}
+                        {row.execution && <ToneBadge tone={row.execution.tone}>{row.execution.label}</ToneBadge>}
+                        {row.pendingLogin && <ToneBadge tone="warning">{t(locale, '待验证')} · <a className="console-touch" href="#adapter-logins">{t(locale, '前往验证')}</a></ToneBadge>}
+                        {row.lastTest && row.lastTest.latencyMs !== undefined && (
+                          <ToneBadge tone={row.lastTest.connected ? 'success' : 'danger'}><span className="tabular-nums">{row.lastTest.latencyMs} ms</span></ToneBadge>
+                        )}
+                      </ContentStack>
+                    </ContentStack>
+                  </ContentStack>
+                  {row.can.toggle && (
+                    // The switch is the only start / stop control; its visible label names the state.
+                    <div className="shrink-0 rounded-full border border-border bg-muted/60 py-1 pl-1.5 pr-3 text-foreground">
+                      <SwitchRow checked={row.enabled} disabled={row.disabled} label={switchLabel} aria-label={t(locale, '{0}：{1}', row.endpointId, switchLabel)} onCheckedChange={enabled => { void row.setEnabled(enabled); }} />
+                    </div>
                   )}
                 </ContentStack>
-                {row.can.toggle && (
-                  // The switch is the only start / stop control; its visible label names the state.
-                  <SwitchRow checked={row.enabled} disabled={row.disabled} label={row.enabledLabel} aria-label={t(locale, '{0}：{1}', row.endpointId, row.enabledLabel)} onCheckedChange={enabled => { void row.setEnabled(enabled); }} />
+              }
+              fields={[]}
+              actions={<>
+                {renderAccountChatButton(effectiveAdapterKey, row.endpointId, locale)}
+                {row.can.test && <Button type="button" variant="outline" size="sm" aria-busy={row.busy.test || undefined} disabled={row.busy.test} onClick={row.test}>{t(locale, '测试连接')}</Button>}
+                {row.can.edit && <Button type="button" variant="outline" size="sm" disabled={row.disabled} onClick={row.edit}>{t(locale, '编辑')}</Button>}
+                {row.can.remove && (
+                  <ActionButton
+                    label={t(locale, '删除')}
+                    variant="danger"
+                    locale={locale}
+                    disabled={row.disabled}
+                    busy={row.busy.remove}
+                    confirm={t(locale, '删除账号「{0}」？账号将关闭，历史保留。', row.endpointId)}
+                    confirmLabel={t(locale, '删除账号')}
+                    onRun={row.remove}
+                  />
+                )}
+              </>}
+            >
+              <ContentStack direction="row" gap="tight" align="center">
+                <span className="console-form-field-hint">
+                  {platformProfile ? (locale === 'en' ? (platformProfile.categoryBadgeEn ?? platformProfile.categoryBadge) : platformProfile.categoryBadge) : title}
+                </span>
+                {onlineDuration && (
+                  <span className={TELEMETRY_CHIP_CLASS} data-online-duration="">
+                    {locale === 'en' ? `Up ${onlineDuration}` : `在线 ${onlineDuration}`}
+                  </span>
+                )}
+                {messageStats && (
+                  <span className={TELEMETRY_CHIP_CLASS} data-message-stats="">
+                    ↑ {formatCompactCount(messageStats.sent)} · ↓ {formatCompactCount(messageStats.received)}
+                  </span>
                 )}
               </ContentStack>
-            }
-            fields={[]}
-            actions={row.can.test || row.can.edit || row.can.remove ? <>
-              {row.can.test && <Button type="button" variant="outline" size="sm" aria-busy={row.busy.test || undefined} disabled={row.busy.test} onClick={row.test}>{t(locale, '测试连接')}</Button>}
-              {row.can.edit && <Button type="button" variant="outline" size="sm" disabled={row.disabled} onClick={row.edit}>{t(locale, '编辑')}</Button>}
-              {row.can.remove && (
-                <ActionButton
-                  label={t(locale, '删除')}
-                  variant="danger"
-                  locale={locale}
-                  disabled={row.disabled}
-                  busy={row.busy.remove}
-                  confirm={t(locale, '删除账号「{0}」？账号将关闭，历史保留。', row.endpointId)}
-                  confirmLabel={t(locale, '删除账号')}
-                  onRun={row.remove}
-                />
+              {protocolPills.length > 0 && (
+                <ContentStack direction="row" gap="tight">
+                  {protocolPills.map((pill) => <ToneBadge key={pill.label} tone={pill.tone === 'info' || pill.tone === 'primary' ? pill.tone : 'neutral'}>{pill.label}</ToneBadge>)}
+                </ContentStack>
               )}
-            </> : undefined}
-          >
-            <span className="console-form-field-hint">
-              {platformProfile ? (locale === 'en' ? (platformProfile.categoryBadgeEn ?? platformProfile.categoryBadge) : platformProfile.categoryBadge) : title}
-            </span>
-            {protocolPills.length > 0 && (
-              <ContentStack direction="row" gap="tight">
-                {protocolPills.map((pill) => <ToneBadge key={pill.label} tone={pill.tone === 'info' || pill.tone === 'primary' ? pill.tone : 'neutral'}>{pill.label}</ToneBadge>)}
-              </ContentStack>
-            )}
-            {row.values && Object.keys(row.values).length > 0 && (
-              <Disclosure summary={t(locale, '连接配置')}>
-                <KeyValueList
-                  columns={1}
-                  items={Object.entries(row.values).map(([key, value]) => {
-                    const fDef = status?.fields.find(f => f.key === key);
-                    return { key, label: fDef ? resolveFieldDisplay(effectiveAdapterKey, fDef, locale).displayLabel : key, value };
-                  })}
-                />
-              </Disclosure>
-            )}
-          </RecordCard>
+              {row.values && Object.keys(row.values).length > 0 && (
+                <Disclosure summary={t(locale, '连接配置')}>
+                  <KeyValueList
+                    columns={1}
+                    items={Object.entries(row.values).map(([key, value]) => {
+                      const fDef = status?.fields.find(f => f.key === key);
+                      return { key, label: fDef ? resolveFieldDisplay(effectiveAdapterKey, fDef, locale).displayLabel : key, value };
+                    })}
+                  />
+                </Disclosure>
+              )}
+            </RecordCard>
+          </div>
         );
       })}
-      {status?.canAdd && runtime.canManage && (
-        <Card>
-          <CardContent>
-            <ContentStack gap="tight" align="start">
-              <Button type="button" variant="outline" size="sm" disabled={addDisabled} onClick={toggleAdd}>{t(locale, '新增平台账号')}</Button>
-              <span className="console-form-field-hint">{t(locale, '进入配置工作台')}</span>
-            </ContentStack>
-          </CardContent>
-        </Card>
-      )}
     </Grid>
   ) : null;
 
@@ -1350,7 +1628,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       {showAccounts && runtime.needsMigration && (
         <NoticeBlock
           tone="warning"
-          actions={canMigrateNow ? <Button type="button" variant="soft" size="sm" disabled={mutating || !!migration || runtimeBlocked} onClick={() => void migrateNow()}>{t(locale, '立即迁移')}</Button> : undefined}
+          actions={canMigrateNow ? <Button type="button" variant="outline" size="sm" disabled={mutating || !!migration || runtimeBlocked} onClick={() => void migrateNow()}>{t(locale, '立即迁移')}</Button> : undefined}
         >
           <ContentStack gap="tight">
             <strong>{t(locale, '首次修改前需迁移以下账号，保留身份和历史。')}</strong>
@@ -1376,7 +1654,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
         </ConfirmDialog>
       )}
       {showAccounts && !runtime.canManage && <p className="console-form-field-hint">{t(locale, '账号配置存储不可用：当前环境只能查看，不能新增或删除账号。')}</p>}
-      {showAccounts && !addOpen && !editor && !runtime.endpoints.length && (
+      {showAccounts && !runtime.endpoints.length && (
         <EmptyBlock title={t(locale, '还没有账号')} description={t(locale, status?.canAdd && runtime.canManage ? '添加平台账号后，即可在这里管理连接与登录。' : '配置的账号会显示在这里。')} />
       )}
       {accountCards}
@@ -1423,95 +1701,96 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       );
     })() : null;
     return (
-      <Section
-        id="adapter-add-account"
-        aria-label={t(locale, '添加账号')}
-        title={t(locale, '添加账号')}
-        description={t(locale, '保存后请手动启动账号。')}
-        actions={<>
-          <ToneBadge tone="neutral">{title}</ToneBadge>
-          <Button type="button" variant="ghost" size="sm" onClick={toggleAdd}>← {t(locale, '账号列表')}</Button>
-        </>}
-      >
-        <Grid min="24rem">
-          <Card>
-            <CardContent>
-              <ContentStack>
-                {platformProfile?.connectionModes && platformProfile.connectionModes.length > 0 && (
-                  <FormField label={t(locale, '连接模式')}>
-                    <RadioChoices
-                      aria-label={t(locale, '连接模式')}
-                      value={activeConnectionMode?.key ?? ''}
-                      onValueChange={(key) => {
-                        const mode = platformProfile.connectionModes!.find(item => item.key === key);
-                        setSelectedModeKey(key);
-                        if (mode?.presetValues) setAddValues((prev) => ({ ...prev, ...mode.presetValues }));
-                      }}
-                      options={platformProfile.connectionModes.map(mode => ({
-                        value: mode.key,
-                        label: locale === 'en' ? (mode.labelEn ?? mode.label) : mode.label,
-                        description: locale === 'en' ? (mode.descriptionEn ?? mode.description) : mode.description,
-                      }))}
-                    />
-                  </FormField>
-                )}
-                {callback}
-                {platformProfile?.presets && platformProfile.presets.length > 0 && (
-                  <FormField label={t(locale, '快速预设模板')}>
-                    <Grid min="14rem">
-                      {platformProfile.presets.map((preset) => (
-                        <ContentStack key={preset.key} gap="tight" align="start">
-                          <Button type="button" variant="outline" size="sm" onClick={() => setAddValues((prev) => ({ ...prev, ...preset.values }))}>
-                            {locale === 'en' ? (preset.labelEn ?? preset.label) : preset.label}
-                            {preset.badge ? ` · ${preset.badge}` : ''}
-                          </Button>
-                          {preset.description && <span className="console-form-field-hint">{preset.description}</span>}
-                        </ContentStack>
-                      ))}
-                    </Grid>
-                  </FormField>
-                )}
-                {(effectiveAdapterKey === 'email' || platformProfile?.supportsEmailSync) && (
-                  <ContentStack direction="row" gap="tight">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setAddValues((prev) => {
-                      const senderUser = prev['smtp.auth.user'] || prev.user || '';
-                      const senderPass = prev['smtp.auth.pass'] || prev.pass || '';
-                      return {
-                        ...prev,
-                        ...(senderUser ? { 'imap.user': senderUser } : {}),
-                        ...(senderPass && !prev['imap.password'] ? { 'imap.password': senderPass } : {}),
-                      };
-                    })}>
-                      {t(locale, '将发件账号同步至收件账号')}
-                    </Button>
-                  </ContentStack>
-                )}
-                <FormField
-                  label={t(locale, '账号 ID')}
-                  required
-                  htmlFor="adapter-add-id"
-                  hint={status.idHint ? pickI18n(locale, status.idHint, status.idHintI18n) : platformProfile?.idLabel}
-                >
-                  <Input id="adapter-add-id" disabled={fieldDisabled} value={addId} placeholder={platformProfile?.idPlaceholder} onChange={(event) => setAddId(event.target.value)} />
-                </FormField>
-                {renderFieldBlock(primaryFields, locale, effectiveAdapterKey, renderField)}
-                {collapsedFields.length > 0 && (
-                  <Disclosure summary={t(locale, '高级与底层连接参数（已按当前模式预设，点击展开）')}>
-                    {renderFieldBlock(collapsedFields, locale, effectiveAdapterKey, renderField)}
-                  </Disclosure>
-                )}
-                {formError && <NoticeBlock tone="danger">{formError}</NoticeBlock>}
-                <ContentStack direction="row" gap="tight">
-                  <Button type="button" variant="soft" size="sm" aria-busy={isBusy('mutate:add:') || undefined} disabled={addDisabled} onClick={addEndpoint}>{t(locale, '添加')}</Button>
-                  <Button type="button" variant="outline" size="sm" aria-busy={isBusy('mutate:add-start:') || undefined} disabled={addDisabled} onClick={addAndStartEndpoint}>{t(locale, '保存并立即启动')}</Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={toggleAdd}>{t(locale, '取消')}</Button>
-                </ContentStack>
+      <Dialog open={addOpen} onOpenChange={(open) => { if (!open && addOpen) toggleAdd(); }}>
+        <DialogContent
+          id="adapter-add-account"
+          aria-label={t(locale, '添加账号')}
+          className="adapter-account-dialog"
+          style={{ maxWidth: 'min(48rem, calc(100vw - 2rem))' }}
+        >
+          <DialogHeader className="adapter-account-dialog-header">
+            <ContentStack direction="row" gap="tight" align="center">
+              <DialogTitle>{t(locale, '添加账号')}</DialogTitle>
+              <ToneBadge tone="neutral">{title}</ToneBadge>
+            </ContentStack>
+            <DialogDescription>{t(locale, '保存后请手动启动账号。')}</DialogDescription>
+          </DialogHeader>
+          <div className="adapter-account-dialog-body">
+          <ContentStack>
+            {platformProfile?.connectionModes && platformProfile.connectionModes.length > 0 && (
+              <FormField label={t(locale, '连接模式')}>
+                <RadioChoices
+                  aria-label={t(locale, '连接模式')}
+                  value={activeConnectionMode?.key ?? ''}
+                  onValueChange={(key) => {
+                    const mode = platformProfile.connectionModes!.find(item => item.key === key);
+                    setSelectedModeKey(key);
+                    if (mode?.presetValues) setAddValues((prev) => ({ ...prev, ...mode.presetValues }));
+                  }}
+                  options={platformProfile.connectionModes.map(mode => ({
+                    value: mode.key,
+                    label: locale === 'en' ? (mode.labelEn ?? mode.label) : mode.label,
+                    description: locale === 'en' ? (mode.descriptionEn ?? mode.description) : mode.description,
+                  }))}
+                />
+              </FormField>
+            )}
+            {callback}
+            {platformProfile?.presets && platformProfile.presets.length > 0 && (
+              <FormField label={t(locale, '快速预设模板')}>
+                <Grid min="14rem">
+                  {platformProfile.presets.map((preset) => (
+                    <ContentStack key={preset.key} gap="tight" align="start">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setAddValues((prev) => ({ ...prev, ...preset.values }))}>
+                        {locale === 'en' ? (preset.labelEn ?? preset.label) : preset.label}
+                        {preset.badge ? ` · ${preset.badge}` : ''}
+                      </Button>
+                      {preset.description && <span className="console-form-field-hint">{preset.description}</span>}
+                    </ContentStack>
+                  ))}
+                </Grid>
+              </FormField>
+            )}
+            {(effectiveAdapterKey === 'email' || platformProfile?.supportsEmailSync) && (
+              <ContentStack direction="row" gap="tight">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAddValues((prev) => {
+                  const senderUser = prev['smtp.auth.user'] || prev.user || '';
+                  const senderPass = prev['smtp.auth.pass'] || prev.pass || '';
+                  return {
+                    ...prev,
+                    ...(senderUser ? { 'imap.user': senderUser } : {}),
+                    ...(senderPass && !prev['imap.password'] ? { 'imap.password': senderPass } : {}),
+                  };
+                })}>
+                  {t(locale, '将发件账号同步至收件账号')}
+                </Button>
               </ContentStack>
-            </CardContent>
-          </Card>
-          {renderOnboardingGuide(m)}
-        </Grid>
-      </Section>
+            )}
+            <FormField
+              label={t(locale, '账号 ID')}
+              required
+              htmlFor="adapter-add-id"
+              hint={status.idHint ? pickI18n(locale, status.idHint, status.idHintI18n) : platformProfile?.idLabel}
+            >
+              <Input id="adapter-add-id" disabled={fieldDisabled} value={addId} placeholder={platformProfile?.idPlaceholder} onChange={(event) => setAddId(event.target.value)} />
+            </FormField>
+            {renderFieldBlock(primaryFields, locale, effectiveAdapterKey, renderField)}
+            {collapsedFields.length > 0 && (
+              <Disclosure summary={t(locale, '高级与底层连接参数（已按当前模式预设，点击展开）')}>
+                {renderFieldBlock(collapsedFields, locale, effectiveAdapterKey, renderField)}
+              </Disclosure>
+            )}
+            {formError && <NoticeBlock tone="danger">{formError}</NoticeBlock>}
+            {renderOnboardingGuide(m)}
+          </ContentStack>
+          </div>
+          <DialogFooter className="adapter-account-dialog-footer">
+            <Button type="button" variant="ghost" size="sm" onClick={toggleAdd}>{t(locale, '取消')}</Button>
+            <Button type="button" variant="outline" size="sm" aria-busy={isBusy('mutate:add-start:') || undefined} disabled={addDisabled} onClick={addAndStartEndpoint}>{t(locale, '保存并立即启动')}</Button>
+            <Button type="button" variant="primary" size="sm" aria-busy={isBusy('mutate:add:') || undefined} disabled={addDisabled} onClick={addEndpoint}>{t(locale, '添加')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   })() : null;
 
@@ -1525,7 +1804,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
           const actionBusy = isBusy(action.accountMutation ? `mutate:action:${action.name}` : `action:${action.name}`);
           const actionDisabled = !!(action.accountMutation && (!runtime?.canManage || runtimeBlocked || migration || (runtime.needsMigration && !runtime.canMigrate) || (mutating && !actionBusy)));
           return (
-            <Card key={action.name} data-platform-action={action.name}>
+            <Card key={action.name} className={SOLID_CARD_CLASS} data-platform-action={action.name}>
               <CardHeader>
                 <CardTitle>{label}</CardTitle>
                 {action.description && <span className="console-form-field-hint">{pickI18n(locale, action.description, action.descriptionI18n)}</span>}
@@ -1599,7 +1878,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       {embeddedToolbar}
 
       {status && (accountsLinked || visibleLogins.length > 0 || sidebarActions.length > 0) && (
-        <nav aria-label={t(locale, '页面导航')}>
+        <nav aria-label={t(locale, '页面导航')} className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/60 p-1">
           <ContentStack direction="row" gap="tight">
             {accountsLinked && (
               <Button asChild variant="ghost" size="sm">
@@ -1659,17 +1938,55 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                 {runningIds.map((id) => {
                   const endpoint = endpointById.get(id);
                   const mode = runningModes.get(id);
+                  const tone = connectionTone(endpoint, connectionsKnown);
+                  const displayName = endpoint?.nickname?.trim() || id;
+                  const seed = `${effectiveAdapterKey}:${id}`;
+                  const palette = accountAvatarPalette(seed);
+                  const accentColor = endpoint?.pendingLogin ? '#D97706' : palette.accent;
+                  const onlineDuration = formatOnlineDuration(endpoint?.connectedAt, Boolean(endpoint?.connected && endpoint?.status === 'online'), now, locale);
+                  const messageStats = endpoint?.messageStats;
                   return (
-                    <RecordCard
+                    <div
                       key={id}
-                      title={<ContentStack direction="row" gap="tight" align="center">
-                        <ToneBadge tone={connectionTone(endpoint, connectionsKnown)}>{connectionLabel(endpoint, locale, connectionsKnown)}</ToneBadge>
-                        <strong>{id}</strong>
-                        {endpoint?.pendingLogin && <ToneBadge tone="warning">{t(locale, '等待登录')}</ToneBadge>}
-                      </ContentStack>}
-                      fields={mode ? [{ key: 'mode', label: t(locale, '模式'), value: mode }] : []}
-                      actions={<Button type="button" variant="outline" size="sm" aria-busy={isBusy(`test:${id}`) || undefined} disabled={isBusy(`test:${id}`)} onClick={() => testConnection(id)}>{t(locale, '测试连接')}</Button>}
-                    />
+                      className={SOLID_RECORD_WRAPPER_CLASS}
+                      style={{ borderTop: `3px solid ${accentColor}` }}
+                    >
+                      <RecordCard
+                        title={<ContentStack direction="row" gap="tight" align="center">
+                          <AccountAvatarBadge
+                            seed={seed}
+                            displayName={displayName}
+                            avatarUrl={endpoint?.avatarUrl}
+                            tone={tone}
+                            enabled={Boolean(endpoint)}
+                            pendingLogin={Boolean(endpoint?.pendingLogin)}
+                          />
+                          <strong>{displayName}</strong>
+                          <ToneBadge tone={tone}>{connectionLabel(endpoint, locale, connectionsKnown)}</ToneBadge>
+                          {endpoint?.pendingLogin && <ToneBadge tone="warning">{t(locale, '等待登录')}</ToneBadge>}
+                        </ContentStack>}
+                        fields={mode ? [{ key: 'mode', label: t(locale, '模式'), value: mode }] : []}
+                        actions={<>
+                          {renderAccountChatButton(effectiveAdapterKey, id, locale)}
+                          <Button type="button" variant="outline" size="sm" aria-busy={isBusy(`test:${id}`) || undefined} disabled={isBusy(`test:${id}`)} onClick={() => testConnection(id)}>{t(locale, '测试连接')}</Button>
+                        </>}
+                      >
+                        {(onlineDuration || messageStats) && (
+                          <ContentStack direction="row" gap="tight" align="center">
+                            {onlineDuration && (
+                              <span className={TELEMETRY_CHIP_CLASS} data-online-duration="">
+                                {locale === 'en' ? `Up ${onlineDuration}` : `在线 ${onlineDuration}`}
+                              </span>
+                            )}
+                            {messageStats && (
+                              <span className={TELEMETRY_CHIP_CLASS} data-message-stats="">
+                                ↑ {formatCompactCount(messageStats.sent)} · ↓ {formatCompactCount(messageStats.received)}
+                              </span>
+                            )}
+                          </ContentStack>
+                        )}
+                      </RecordCard>
+                    </div>
                   );
                 })}
               </Grid>
@@ -1693,12 +2010,19 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
               <Grid>
                 {status.configured.map((entry) => {
                   const running = runningIds.includes(entry.id);
+                  const palette = accountAvatarPalette(`${effectiveAdapterKey}:${entry.id}`);
                   return (
-                    <RecordCard
+                    <div
                       key={entry.id}
-                      title={<ContentStack direction="row" gap="tight" align="center"><strong>{entry.id}</strong><ToneBadge tone={running ? 'success' : 'neutral'}>{running ? t(locale, '运行中') : t(locale, '未运行')}</ToneBadge></ContentStack>}
-                      fields={Object.entries(entry.values).map(([key, value]) => ({ key, label: key, value }))}
-                    />
+                      className={SOLID_RECORD_WRAPPER_CLASS}
+                      style={{ borderTop: `3px solid ${palette.accent}` }}
+                    >
+                      <RecordCard
+                        title={<ContentStack direction="row" gap="tight" align="center"><strong>{entry.id}</strong><ToneBadge tone={running ? 'success' : 'neutral'}>{running ? t(locale, '运行中') : t(locale, '未运行')}</ToneBadge></ContentStack>}
+                        fields={Object.entries(entry.values).map(([key, value]) => ({ key, label: key, value }))}
+                        actions={renderAccountChatButton(effectiveAdapterKey, entry.id, locale)}
+                      />
+                    </div>
                   );
                 })}
               </Grid>
@@ -1735,53 +2059,53 @@ function renderAccountEditor(m: AdapterConsoleModel) {
   const fields = status?.fields.filter(field => field.key !== 'id' && (runtime.mutableFields.includes(field.key) || runtime.identityFields.includes(field.key) || editorReplacing)) ?? [];
   const saveBusy = isBusy('mutate:update:' + editor.instanceId);
   return (
-    <Section
-      role="region"
-      aria-label={t(locale, '编辑账号')}
-      title={`${t(locale, '编辑账号')} · ${editor.originalId}`}
-      actions={<>
-        <ToneBadge tone="neutral">{title}</ToneBadge>
-        <Button type="button" variant="ghost" size="sm" onClick={closeEdit}>← {t(locale, '账号列表')}</Button>
-      </>}
-    >
-      <Grid min="24rem">
-        <Card>
-          <CardContent>
-            <ContentStack>
-              {stale && <NoticeBlock tone="danger">{t(locale, '账号清单已变化，请取消编辑后重新打开。')}</NoticeBlock>}
-              <FormField label={t(locale, '账号 ID')} hint={platformProfile?.idLabel} htmlFor="adapter-edit-id">
-                <Input id="adapter-edit-id" disabled={mutating || !!migration || !runtime.canReplace || !runtime.identityFields.includes('id')} value={editor.id} onChange={event => setEditor({ ...editor, id: event.target.value })} />
-              </FormField>
-              <Grid min="14rem">
-                {fields.map(field => renderAccountField({
-                  field, locale, adapterKey: effectiveAdapterKey, allowDefault: !Object.hasOwn(editor.originalValues, field.key), disabled: mutating || !!migration,
-                  value: editor.values[field.key] ?? '', onValueChange: value => setEditor({ ...editor, values: { ...editor.values, [field.key]: value } }),
-                }))}
-              </Grid>
-              {formError && <NoticeBlock tone="danger">{formError}</NoticeBlock>}
-              <ContentStack direction="row" gap="tight">
-                {editorReplacing
-                  ? (
-                    <ActionButton
-                      label={t(locale, '保存')}
-                      fallbackVariant="soft"
-                      locale={locale}
-                      confirm={t(locale, '替换账号「{0}」？旧账号将关闭，历史保留；新账号不继承会话和设置，保存后需手动启动。', editor.originalId)}
-                      confirmLabel={t(locale, '替换账号')}
-                      disabled={runtimeBlocked || !!migration || mutating || stale}
-                      beforeConfirm={() => collectEdit() !== undefined}
-                      onRun={saveEdit}
-                    />
-                  )
-                  : <Button type="button" variant="soft" size="sm" aria-busy={saveBusy || undefined} disabled={runtimeBlocked || !!migration || (mutating && !saveBusy) || stale} onClick={saveEdit}>{t(locale, '保存')}</Button>}
-                <Button type="button" variant="ghost" size="sm" onClick={closeEdit}>{t(locale, '取消')}</Button>
-              </ContentStack>
-            </ContentStack>
-          </CardContent>
-        </Card>
-        {renderOnboardingGuide(m)}
-      </Grid>
-    </Section>
+    <Dialog open={editor !== undefined} onOpenChange={(open) => { if (!open) closeEdit(); }}>
+      <DialogContent
+        aria-label={t(locale, '编辑账号')}
+        className="adapter-account-dialog"
+        style={{ maxWidth: 'min(48rem, calc(100vw - 2rem))' }}
+      >
+        <DialogHeader className="adapter-account-dialog-header">
+          <ContentStack direction="row" gap="tight" align="center">
+            <DialogTitle>{`${t(locale, '编辑账号')} · ${editor.originalId}`}</DialogTitle>
+            <ToneBadge tone="neutral">{title}</ToneBadge>
+          </ContentStack>
+        </DialogHeader>
+        <div className="adapter-account-dialog-body">
+        <ContentStack>
+          {stale && <NoticeBlock tone="danger">{t(locale, '账号清单已变化，请取消编辑后重新打开。')}</NoticeBlock>}
+          <FormField label={t(locale, '账号 ID')} hint={platformProfile?.idLabel} htmlFor="adapter-edit-id">
+            <Input id="adapter-edit-id" disabled={mutating || !!migration || !runtime.canReplace || !runtime.identityFields.includes('id')} value={editor.id} onChange={event => setEditor({ ...editor, id: event.target.value })} />
+          </FormField>
+          <Grid min="14rem">
+            {fields.map(field => renderAccountField({
+              field, locale, adapterKey: effectiveAdapterKey, allowDefault: !Object.hasOwn(editor.originalValues, field.key), disabled: mutating || !!migration,
+              value: editor.values[field.key] ?? '', onValueChange: value => setEditor({ ...editor, values: { ...editor.values, [field.key]: value } }),
+            }))}
+          </Grid>
+          {formError && <NoticeBlock tone="danger">{formError}</NoticeBlock>}
+          {renderOnboardingGuide(m)}
+        </ContentStack>
+        </div>
+        <DialogFooter className="adapter-account-dialog-footer">
+          <Button type="button" variant="ghost" size="sm" onClick={closeEdit}>{t(locale, '取消')}</Button>
+          {editorReplacing
+            ? (
+              <ActionButton
+                label={t(locale, '保存')}
+                fallbackVariant="soft"
+                locale={locale}
+                confirm={t(locale, '替换账号「{0}」？旧账号将关闭，历史保留；新账号不继承会话和设置，保存后需手动启动。', editor.originalId)}
+                confirmLabel={t(locale, '替换账号')}
+                disabled={runtimeBlocked || !!migration || mutating || stale}
+                beforeConfirm={() => collectEdit() !== undefined}
+                onRun={saveEdit}
+              />
+            )
+            : <Button type="button" variant="primary" size="sm" aria-busy={saveBusy || undefined} disabled={runtimeBlocked || !!migration || (mutating && !saveBusy) || stale} onClick={saveEdit}>{t(locale, '保存')}</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

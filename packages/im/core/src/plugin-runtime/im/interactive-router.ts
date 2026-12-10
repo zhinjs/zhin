@@ -329,30 +329,38 @@ export class RuntimeInteractiveRouter<Admission = never> {
   }
 
   /**
-   * Marks the keyboards carrying any of `payloads` as no longer waiting for an answer (their prompt
-   * ended), #1250 b90. Their labels keep resolving until they expire (a late reply to an ended
-   * prompt is told it expired), but they no longer hold back per-conversation numbering: the next
-   * keyboard in a conversation with nothing pending starts at 1 again, and a newer keyboard's labels
-   * take precedence over a settled one's. `conversation` is where the keyboard was asked: it is
-   * searched first, and when nothing there carries the payloads (the card went out on another
-   * conversation key, e.g. a thread or an outbound route that differs from the question's source)
-   * every conversation is searched, so the keyboard is never left holding numbers.
+   * Removes keyboards carrying any of `payloads` once their prompt has ended (answered, cancelled,
+   * timed out, superseded). Text labels (`1`, `2`, …) are immediately released so later unrelated
+   * messages in the conversation are never hijacked with "interaction expired", and per-conversation
+   * numbering restarts at 1 once no other keyboard is still waiting. Native action button clicks
+   * still carry their payload directly on the action segment and report expiration as before.
    */
   settleFallback(payloads: Iterable<string>, conversation?: ConversationRef): void {
     const ended = new Set(payloads);
     if (ended.size === 0) return;
     let matched = false;
-    const settle = (entries: readonly InteractiveFallbackEntry[]) => {
-      for (const entry of entries) {
-        if (Object.values(entry.map).some(payload => ended.has(payload))) {
-          this.#settled.add(entry);
+    const settle = (key: string, entries: InteractiveFallbackEntry[]) => {
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (Object.values(entries[i]!.map).some(payload => ended.has(payload))) {
+          this.#settled.add(entries[i]!);
+          entries.splice(i, 1);
           matched = true;
         }
       }
+      if (entries.length === 0) {
+        this.#fallbacks.delete(key);
+        this.#conversationNumbers.delete(key);
+      }
     };
-    if (conversation) settle(this.#fallbacks.get(conversationRefKey(conversation)) ?? []);
+    if (conversation) {
+      const key = conversationRefKey(conversation);
+      const entries = this.#fallbacks.get(key);
+      if (entries) settle(key, entries);
+    }
     if (matched) return;
-    for (const entries of this.#fallbacks.values()) settle(entries);
+    for (const [key, entries] of [...this.#fallbacks.entries()]) {
+      settle(key, entries);
+    }
   }
 
   /**

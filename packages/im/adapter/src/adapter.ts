@@ -50,6 +50,7 @@ interface ChildEpoch<E extends AnyEndpoint> {
   closing?: Promise<void>;
   started: boolean;
   open: boolean;
+  connectedAt?: number;
   retired: boolean;
   startAttempted: boolean;
   leases: number;
@@ -734,6 +735,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       const epoch = child.current;
       if (!epoch?.endpoint || !epoch.open || epoch.retired) continue;
       epoch.open = false;
+      epoch.connectedAt = undefined;
       const endpoint = epoch.endpoint;
       stack.add(() => endpointRuntimeOf(endpoint).close());
     }
@@ -1099,6 +1101,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (!this.#admission || !epoch?.endpoint || !epoch.started || epoch.retired || epoch.open) return;
     endpointRuntimeOf(epoch.endpoint).open();
     epoch.open = true;
+    epoch.connectedAt = Date.now();
   }
   #stop(child: Child<E>): Promise<void> {
     this.#cancelSupervision(child);
@@ -1113,6 +1116,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     epoch.retired = true;
     const wasOpen = epoch.open;
     epoch.open = false;
+    epoch.connectedAt = undefined;
     if (epoch.endpoint) retireEndpoint(epoch.endpoint);
     // Publish the cleanup promise before abort callbacks can reenter stop().
     const cleanup = Promise.resolve().then(async () => {
@@ -1136,6 +1140,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     return Object.freeze({ desired: metadata(child.desired), endpoint: current?.endpoint, epoch: child.epoch,
       ...(current ? { incarnationId: current.incarnationId } : {}),
       operations: current?.operations ?? [], started: current?.started ?? false, open: current?.open ?? false,
+      ...(current?.connectedAt !== undefined ? { connectedAt: current.connectedAt } : {}),
       stopped: current?.retired ?? false, startAttempted: current?.startAttempted ?? false, ...startFacts(child) });
   }
 

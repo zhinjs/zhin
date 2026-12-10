@@ -302,17 +302,14 @@ export const CONSOLE_RPC_PERMISSIONS: Readonly<Record<string, ConsolePermission>
   'system:restart': P.OPS_RESTART,
   // Schedules
   'schedule:list': P.OPS_SCHEDULE_READ,
-  'cron:list': P.OPS_SCHEDULE_READ,
-  'cron:validate': P.OPS_SCHEDULE_READ,
+  'schedule:validate': P.OPS_SCHEDULE_READ,
   'schedule:add': P.OPS_SCHEDULE_WRITE,
-  'schedule:remove': P.OPS_SCHEDULE_WRITE,
+  'schedule:update': P.OPS_SCHEDULE_WRITE,
+  'schedule:set-agent': P.OPS_SCHEDULE_WRITE,
   'schedule:pause': P.OPS_SCHEDULE_WRITE,
   'schedule:resume': P.OPS_SCHEDULE_WRITE,
-  'cron:add': P.OPS_SCHEDULE_WRITE,
-  'cron:set-agent': P.OPS_SCHEDULE_WRITE,
-  'cron:remove': P.OPS_SCHEDULE_WRITE,
-  'cron:pause': P.OPS_SCHEDULE_WRITE,
-  'cron:resume': P.OPS_SCHEDULE_WRITE,
+  'schedule:remove': P.OPS_SCHEDULE_WRITE,
+  'schedule:run': P.OPS_SCHEDULE_WRITE,
   // Endpoints (ENDPOINT_RPC)
   'endpoint.list': P.ENDPOINT_VIEW,
   'endpoint.info': P.ENDPOINT_VIEW,
@@ -636,12 +633,12 @@ export const CONSOLE_HTTP_PERMISSIONS: readonly ConsoleHttpPermissionRule[] = Ob
   httpRule('POST', '/agent/tasks/cancel', P.AGENT_CONFIGURE),
   httpRule('GET', '/agent/inference', P.AGENT_VIEW, true),
   httpRule('*', '/agent/inference', P.AGENT_CONFIGURE, true),
-  httpRule('GET', '/assistant/jobs', P.OPS_SCHEDULE_READ),
-  httpRule('POST', '/assistant/jobs', P.OPS_SCHEDULE_WRITE, true),
+  httpRule('GET', '/schedules', P.OPS_SCHEDULE_READ),
+  httpRule('POST', '/schedules', P.OPS_SCHEDULE_WRITE, true),
+  httpRule('GET', '/schedules/execution', P.OPS_SCHEDULE_READ),
+  httpRule('GET', '/schedules/executions', P.OPS_SCHEDULE_READ),
+  httpRule('POST', '/schedules/executions/cleanup', P.OPS_SCHEDULE_WRITE),
   httpRule('POST', '/assistant/events', P.AGENT_CONFIGURE),
-  httpRule('GET', '/assistant/execution', P.OPS_SCHEDULE_READ),
-  httpRule('GET', '/assistant/executions', P.OPS_SCHEDULE_READ),
-  httpRule('POST', '/assistant/executions/cleanup', P.OPS_SCHEDULE_WRITE),
   // ADR 0051: the WebSocket `/console/terminal` authenticates with a one-time ticket.
   httpRule('GET', '/console/terminal/targets', P.OPS_TERMINAL),
   httpRule('POST', '/console/terminal/tickets', P.OPS_TERMINAL),
@@ -678,6 +675,7 @@ export function resolveConsoleHttpPermission(method: string, relativePath: strin
  * socket is denied to users; adapter reverse sockets authenticate themselves (`auth: 'protocol'`).
  */
 export const CONSOLE_WS_PERMISSIONS: Readonly<Record<string, ConsolePermission>> = Object.freeze({
+  '/chat': P.ENDPOINT_OPERATE,
   '/sandbox': P.ENDPOINT_OPERATE,
 });
 

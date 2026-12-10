@@ -11,6 +11,15 @@ import {
 } from '@zhin.js/plugin-runtime';
 import type { SandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 
+export interface SandboxCommandItem {
+  /** Local/display command name without prefix. */
+  readonly name: string;
+  /** Ready-to-type command text (prefix included). */
+  readonly text: string;
+  /** Localized command description, if declared. */
+  readonly description?: string;
+}
+
 export interface SandboxQuickCommands {
   /** The endpoint's effective command prefix (`''` = commands without a prefix). */
   readonly prefix: string;
@@ -18,6 +27,8 @@ export interface SandboxQuickCommands {
   readonly menu?: string;
   /** Ready-to-send command texts, menu first; only commands this conversation can run. */
   readonly quick: readonly string[];
+  /** Full list of available commands for the prefix-triggered command palette. */
+  readonly commands?: readonly SandboxCommandItem[];
 }
 
 /**
@@ -27,6 +38,7 @@ export interface SandboxQuickCommands {
  */
 const PREFERRED = ['ping', 'status'] as const;
 const MAX_QUICK = 4;
+const MAX_PALETTE_COMMANDS = 80;
 
 export function sandboxQuickCommands(
   scope: Pick<SandboxWorkspaceScope, 'endpoint' | 'endpointKey'>,
@@ -42,6 +54,19 @@ export function sandboxQuickCommands(
   } as unknown as Message;
   const environment = new MessageDispatcher().commandEnvironment(probe, snapshot);
   const quick: string[] = environment.menu ? [environment.menu] : [];
+  const palette: SandboxCommandItem[] = [];
+  const seenTexts = new Set<string>();
+  if (environment.menu) {
+    const menuName = environment.prefix && environment.menu.startsWith(environment.prefix)
+      ? environment.menu.slice(environment.prefix.length)
+      : environment.menu;
+    palette.push(Object.freeze({
+      name: menuName,
+      text: environment.menu,
+      description: locale === 'en' ? 'Show available commands menu' : '查看当前可用指令菜单',
+    }));
+    seenTexts.add(environment.menu);
+  }
   const index = snapshot.projections.get(commandFeatureId);
   if (isCommandIndex(index)) {
     const key = resolveEndpointFeatureKey(snapshot, scope.endpoint.id, scope.endpointKey, conversation);
@@ -56,6 +81,26 @@ export function sandboxQuickCommands(
       const text = `${environment.prefix}${command.name}`;
       if (!quick.includes(text)) quick.push(text);
     }
+    for (const command of commands) {
+      if (palette.length >= MAX_PALETTE_COMMANDS) break;
+      if (disabled.has(command.owner) || (command.adapter && command.adapter !== scope.endpoint.adapter)) continue;
+      const text = `${environment.prefix}${command.name}`;
+      if (seenTexts.has(text)) continue;
+      seenTexts.add(text);
+      const description = typeof command.description === 'string' && command.description.trim()
+        ? command.description.trim()
+        : undefined;
+      palette.push(Object.freeze({
+        name: command.name,
+        text,
+        ...(description ? { description } : {}),
+      }));
+    }
   }
-  return Object.freeze({ prefix: environment.prefix, ...(environment.menu ? { menu: environment.menu } : {}), quick: Object.freeze(quick) });
+  return Object.freeze({
+    prefix: environment.prefix,
+    ...(environment.menu ? { menu: environment.menu } : {}),
+    quick: Object.freeze(quick),
+    commands: Object.freeze(palette),
+  });
 }

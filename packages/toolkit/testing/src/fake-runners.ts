@@ -245,6 +245,39 @@ export function createCommandContext<TConfig, TInput extends CommandMessage = Fa
     get session() { return readOperationSession(input); },
     $client: input.$client as never,
     interaction: options.interaction,
+    async prompt(question, promptOptions) {
+      if (!options.interaction) return undefined;
+      const answer = await options.interaction.ask({
+        type: 'text',
+        title: question,
+        timeout: promptOptions?.timeout !== undefined ? promptOptions.timeout * 1000 : undefined,
+        ...(promptOptions?.placeholder !== undefined ? { tip: promptOptions.placeholder } : {}),
+      });
+      return typeof answer === 'string' ? answer.trim() : undefined;
+    },
+    async confirm(question, confirmOptions) {
+      if (!options.interaction) return undefined;
+      const answer = await options.interaction.ask({
+        type: 'confirm',
+        title: question,
+        timeout: confirmOptions?.timeout !== undefined ? confirmOptions.timeout * 1000 : undefined,
+      });
+      return typeof answer === 'boolean' ? answer : undefined;
+    },
+    async choose(question, choices, chooseOptions) {
+      if (!options.interaction || choices.length === 0) return undefined;
+      const normalized = choices.map((c) => (typeof c === 'string' ? { value: c, label: c } : { value: c.value, label: c.label }));
+      const answer = await options.interaction.ask({
+        type: 'select',
+        title: question,
+        options: normalized,
+        timeout: chooseOptions?.timeout !== undefined ? chooseOptions.timeout * 1000 : undefined,
+      });
+      return typeof answer === 'string' ? (answer as never) : undefined;
+    },
+    async reply(content) {
+      return typeof input.$reply === 'function' ? input.$reply(content as never) : undefined;
+    },
     adapter: conversation.endpoint.adapter,
     endpoint: conversation.endpoint.id,
     scene: input.scene ?? { id: conversation.id, type: conversation.kind },

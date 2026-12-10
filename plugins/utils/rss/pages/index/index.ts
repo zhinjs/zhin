@@ -60,17 +60,20 @@ export default definePageBlueprint<RssConsoleStatus>({
       name: 'addSubscription',
       label: { zh: '添加订阅', en: 'Add Subscription' },
       variant: 'primary',
+      successMessage: { zh: '已添加 RSS 订阅', en: 'RSS subscription added' },
       fields: [
         {
           key: 'url',
           label: { zh: 'RSS 订阅源 URL', en: 'RSS Feed URL' },
           type: 'text',
+          placeholder: 'https://example.com/feed.xml',
           required: true,
         },
         {
           key: 'title',
           label: { zh: '订阅名称', en: 'Feed Title' },
           type: 'text',
+          placeholder: '可选，留空自动使用域名 / Optional',
         },
         {
           // Accounts and recent conversations, with manual entry as an advanced option.
@@ -86,50 +89,62 @@ export default definePageBlueprint<RssConsoleStatus>({
       ],
     },
     {
-      name: 'removeSubscription',
-      label: { zh: '移除订阅', en: 'Remove Subscription' },
-      variant: 'danger',
-      fields: [
-        {
-          key: 'url',
-          label: { zh: 'RSS 订阅源 URL', en: 'RSS Feed URL' },
-          type: 'text',
-          required: true,
-        },
-      ],
-    },
-    {
       name: 'pollNow',
       label: { zh: '立即轮询', en: 'Poll Now' },
+      description: {
+        zh: '立即拉取所有已订阅的 RSS/Atom 源并推送新内容',
+        en: 'Fetch all subscribed RSS/Atom feeds immediately and push new items',
+      },
       variant: 'secondary',
+      successMessage: { zh: '轮询完成', en: 'Poll completed' },
     },
     {
       name: 'clean-seen',
       label: { zh: '清理已读缓存', en: 'Clean seen cache' },
       variant: 'ghost',
+      confirm: {
+        zh: '确定清理过期的已读缓存记录？',
+        en: 'Clean expired seen cache entries?',
+      },
+      confirmLabel: { zh: '清理', en: 'Clean' },
+      successMessage: { zh: '已读缓存已清理', en: 'Seen cache cleaned' },
     },
   ],
   sections: [
     {
       id: 'subscriptions',
       layout: 'table',
+      rowKey: 'id',
       title: { zh: '当前订阅列表', en: 'Active Subscriptions' },
       emptyText: { zh: '暂无 RSS 订阅', en: 'No RSS subscriptions' },
       items: 'subscriptions',
+      rowActions: [
+        {
+          name: 'removeSubscription',
+          label: { zh: '退订', en: 'Unsubscribe' },
+          idParamKey: 'id',
+          variant: 'danger',
+          confirm: { zh: '确定退订此 RSS 源？', en: 'Unsubscribe from this RSS feed?' },
+          confirmLabel: { zh: '退订', en: 'Unsubscribe' },
+          successMessage: { zh: '已退订', en: 'Unsubscribed' },
+        },
+      ],
       columns: [
-        { key: 'feedTitle', label: { zh: '标题', en: 'Feed Title' } },
-        { key: 'url', label: { zh: '订阅地址', en: 'URL' } },
+        { key: 'feedTitle', label: { zh: '标题', en: 'Feed Title' }, sortable: true },
+        { key: 'url', label: { zh: '订阅地址', en: 'URL' }, type: 'link' },
         { key: 'conversation', label: { zh: '推送会话', en: 'Delivers to' }, type: 'conversation' },
-        { key: 'createdAt', label: { zh: '创建时间', en: 'Created At' } },
+        { key: 'createdAt', label: { zh: '创建时间', en: 'Created At' }, type: 'datetime', sortable: true },
       ],
     },
     {
       id: 'config',
       title: { zh: '配置详情', en: 'Configuration Details' },
+      collapsible: true,
+      defaultCollapsed: true,
       entries: [
-        { label: 'pollCron', dataKey: 'pollCron' },
-        { label: 'maxItemsPerPoll', dataKey: 'maxItemsPerPoll' },
-        { label: 'fetchTimeoutMs', value: { $format: '{0} ms', args: ['fetchTimeoutMs'] } },
+        { label: { zh: '轮询 Cron', en: 'Poll Cron' }, dataKey: 'pollCron' },
+        { label: { zh: '单次最大推送', en: 'Max Items / Poll' }, dataKey: 'maxItemsPerPoll' },
+        { label: { zh: '抓取超时', en: 'Fetch Timeout' }, value: { $format: '{0} ms', args: ['fetchTimeoutMs'] } },
       ],
     },
   ],

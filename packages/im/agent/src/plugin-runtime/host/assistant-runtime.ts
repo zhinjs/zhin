@@ -156,6 +156,16 @@ export function createAssistantScheduleRuntime(
     router: notificationRouter,
     defaultNotify,
     workspaceDir: projectRoot,
+    invokeTool: (toolName, args, opts) => {
+      const creator = opts.job.createdBy ? demoteScheduleCreator(opts.job.createdBy) : undefined;
+      return runtime.invokeToolDirect(rootPluginId(), toolName, args, {
+        jobId: opts.job.id,
+        locale: opts.job.locale,
+        signal: opts.signal,
+        workspaceRoot: projectRoot,
+        ...(creator ? { createdBy: creator } : {}),
+      });
+    },
   });
 
   // `zhin` and the `ai.agents` bindings a scheduled job may run on.
@@ -198,6 +208,7 @@ export function createAssistantScheduleRuntime(
         agents: () => Object.freeze(service.getBindingRegistry().listAgentNames()),
         setAgent: (id, agent) => timerScheduler.setJobAgent(id, agent),
         update: (id, update) => timerScheduler.updateJob(id, update),
+        runNow: (id) => timerScheduler.triggerJob(id),
         defaultImNotify: () => {
           const fallback = defaultNotify?.channel === 'im' ? defaultNotify
             : profileDefaultNotify?.channel === 'im' ? profileDefaultNotify : undefined;

@@ -31,6 +31,26 @@ export default defineCommand({
 - **`execute` 的返回值就是回复。**
 - `description` 会出现在命令列表和帮助里，建议都写上。
 
+约定目录里的轻量命令也可以直接传函数，或者用 `defineCommand(pattern, execute, options?)` 同时声明触发名与元数据：
+
+```ts
+// commands/改昵称/index.ts
+import { defineCommand } from 'zhin.js/command';
+
+export default defineCommand(async ({ prompt }) => {
+  const name = await prompt('新昵称是什么？', { timeout: 30 });
+  return name ? `以后叫你 ${name}` : '超时了，昵称没改';
+});
+```
+
+```ts
+// 带触发别名与描述的简写
+export default defineCommand('改昵称', async ({ prompt }) => {
+  const name = await prompt('新昵称是什么？', { timeout: 30 });
+  return name ? `以后叫你 ${name}` : '超时了，昵称没改';
+}, { description: '修改昵称' });
+```
+
 ::: details 单文件写法
 不想建目录时，可以在 `plugin.ts` 里注册同一个定义，效果完全相同：
 
@@ -299,9 +319,33 @@ export default defineCommand({
 });
 ```
 
-### 多轮交互追问（`context.interaction`）
+### 多轮交互追问（`prompt` / `confirm` / `choose` 与 `context.interaction`）
 
-命令执行到一半需要向用户追问确认、文本、数字或单选/多选（`type: 'confirm' | 'select' | 'text' | 'number'`，单选也可搭配 `interaction.select()` / `pick` 风格选项）时，直接使用 `execute` 参数里的 `interaction`：
+日常最常见的追问（文本、确认、单选）可以直接使用 `context` 上的快捷方法 `prompt`、`confirm`、`choose` 与 `reply`——超时、取消或当前环境无交互宿主时自动返回 `undefined`，无需手写 `try/catch`：
+
+```ts
+// commands/改昵称/index.ts
+import { defineCommand } from 'zhin.js/command';
+
+export default defineCommand(async ({ prompt, confirm, choose, reply }) => {
+  const name = await prompt('新昵称是什么？', { timeout: 30 });
+  if (!name) return '超时了，昵称没改';
+
+  const style = await choose('选择展示风格：', ['简约', { label: '炫酷', value: 'fancy' }]);
+  if (!style) return '已取消';
+
+  const ok = await confirm(`确认改为 ${name}（${style}）？`, { timeout: 15 });
+  if (!ok) return '已取消修改';
+
+  await reply('正在保存…');
+  return `以后叫你 ${name}`;
+});
+```
+
+- `timeout` 单位为**秒**（默认 60 秒）；需要毫秒精度时可传 `timeoutMs`。
+- `prompt` 返回去除首尾空白的字符串；`confirm` 返回 `boolean`；`choose` 接受字符串或 `{ label, value }` 列表并返回选中的 `value`。
+
+需要更细的校验规则（如 `min`/`max`/`pattern`、`number`、`multiselect`、`list` 或 `sequence`）时，直接使用 `execute` 参数里的 `interaction`：
 
 ```ts
 // commands/deploy/index.ts
@@ -616,7 +660,11 @@ Session 是当前操作的只读视图。账号停止或重连会取消它的 `s
 | `input` | 触发命令的消息；由 Host 或程序调用时可能不存在 |
 | `session` | 绑定的单次平台操作视图（含 `adapter`、`endpoint`、`scene`、`sender`、`event`、`reply`） |
 | `$client` | 声明 `adapter` 后，对应平台的强类型原生 Endpoint 客户端 |
-| `interaction` | 多轮交互追问接口（`ask` / `sequence`），见[多轮交互追问](#多轮交互追问-context-interaction) |
+| `interaction` | 多轮交互追问接口（`ask` / `sequence`），见[多轮交互追问](#多轮交互追问-prompt-confirm-choose-与-context-interaction) |
+| `prompt(question, options?)` | 快捷文本追问（`timeout` 为秒，默认 60s），返回去空白字符串；超时 / 取消 / 无交互宿主时返回 `undefined` |
+| `confirm(question, options?)` | 快捷确认追问，返回 `boolean`；超时 / 取消 / 无交互宿主时返回 `undefined` |
+| `choose(question, choices, options?)` | 快捷单选追问，支持字符串或 `{ label, value }`；超时 / 取消 / 无交互宿主时返回 `undefined` |
+| `reply(content)` | 通过当前消息回复（优先 `$replyFrom`，回退 `$reply`），无入站消息时返回 `undefined` |
 | `adapter` | 适配器实例 id，如 `root/icqq` |
 | `endpoint` | 账号 / 连接名 |
 | `scene` | `{ id, type, name? }`：群、私聊或频道 |

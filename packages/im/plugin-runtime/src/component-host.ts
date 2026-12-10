@@ -53,6 +53,86 @@ export interface TemplateContext {
    * subcommands is reachable only through its subcommands. Unknown paths stay in the text as written.
    */
   readonly command?: TemplateCommandPaths;
+  /** Read-only process memory & uptime (`${process.rssMB}`, `${process.heapUsedMB}`); never exposes `env`. */
+  readonly process?: TemplateProcess;
+  /** Read-only CPU info (`${cpu.model}`, `${cpu.cores}`). */
+  readonly cpu?: TemplateCpu;
+  /** Read-only host memory info (`${memory.usedGB}`, `${memory.totalGB}`, `${memory.usagePercent}`). */
+  readonly memory?: TemplateMemory;
+  /** Read-only OS info (`${os.platform}`, `${os.release}`, `${os.version}`, `${os.arch}`, `${os.uptime}`). */
+  readonly os?: TemplateOs;
+  /** Read-only runtime versions (`${runtime.node}`, `${runtime.v8}`, `${runtime.npm}`, `${runtime.pnpm}`). */
+  readonly runtime?: TemplateRuntime;
+  /** Read-only current date/time snapshot (`${time.date}`, `${time.time}`, `${time.datetime}`, `${time.weekday}`). */
+  readonly time?: TemplateTime;
+}
+
+export interface TemplateProcess {
+  readonly pid: number;
+  readonly uptime: number;
+  readonly uptimeText: string;
+  readonly rss: number;
+  readonly rssMB: number;
+  readonly heapUsed: number;
+  readonly heapUsedMB: number;
+  readonly heapTotal: number;
+  readonly heapTotalMB: number;
+  readonly heapPercent: number;
+  readonly external: number;
+  readonly arrayBuffers: number;
+}
+
+export interface TemplateCpu {
+  readonly model: string;
+  readonly cores: number;
+  readonly speed: number;
+}
+
+export interface TemplateMemory {
+  readonly total: number;
+  readonly free: number;
+  readonly used: number;
+  readonly totalGB: number;
+  readonly usedGB: number;
+  readonly freeGB: number;
+  readonly usagePercent: number;
+}
+
+export interface TemplateOs {
+  readonly platform: string;
+  readonly type: string;
+  readonly release: string;
+  readonly version: string;
+  readonly arch: string;
+  readonly uptime: number;
+  readonly uptimeText: string;
+  readonly load1: number;
+  readonly load5: number;
+  readonly load15: number;
+}
+
+export interface TemplateRuntime {
+  readonly node: string;
+  readonly v8: string;
+  readonly npm?: string;
+  readonly pnpm?: string;
+}
+
+export interface TemplateTime {
+  readonly timestamp: number;
+  readonly iso: string;
+  readonly date: string;
+  readonly time: string;
+  readonly datetime: string;
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+  readonly second: number;
+  readonly weekday: string;
+  readonly weekdayNum: number;
+  readonly timezone: string;
 }
 
 /** `${bot.*}`: the account that sends the message. */
@@ -76,6 +156,10 @@ export interface TemplateBot {
    * (`menuKeyword`, or the default keyword). Absent when the menu is turned off.
    */
   readonly menu?: string;
+  /** Active runtime generation number (`${bot.generation}`). */
+  readonly generation?: number;
+  /** Number of loaded plugins in the current generation (`${bot.pluginCount}`). */
+  readonly pluginCount?: number;
 }
 
 /** Plain data: each key is a command path segment, each leaf the command as the user types it. */

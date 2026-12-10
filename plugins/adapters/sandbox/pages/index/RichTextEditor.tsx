@@ -18,9 +18,12 @@ export interface MessageSegment {
 export interface RichTextEditorProps {
     locale?: ConsoleLocale
     placeholder?: string
+    commandPrefix?: string
     onSend?: (text: string, segments: MessageSegment[]) => void
     onChange?: (text: string, segments: MessageSegment[]) => void
     onAtTrigger?: (show: boolean, searchQuery: string, position?: { top: number; left: number }) => void
+    onCommandTrigger?: (show: boolean, query: string) => void
+    onCommandKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => boolean
     /** Files pasted or dropped into the composer (ADR 0064 D13: uploaded, then inserted as hosted links). */
     onFiles?: (files: File[]) => void
     minHeight?: string
@@ -32,6 +35,7 @@ export interface RichTextEditorRef {
     clear: () => void
     /** Quick-command prefill: fills an empty draft, otherwise inserts at the caret without deleting the draft; never sends. */
     setText: (text: string) => void
+    replaceCommandTrigger: (commandText: string) => void
     insertFace: (faceId: number) => void
     insertImage: (url: string) => void
     insertVideo: (url: string) => void
@@ -44,9 +48,22 @@ export interface RichTextEditorRef {
 }
 
 const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
-    ({ locale = 'zh-CN', placeholder = sandboxText(locale, "输入消息..."), onSend, onChange, onAtTrigger, onFiles, minHeight = '44px', maxHeight = '200px' }, ref) => {
+    ({
+        locale = 'zh-CN',
+        placeholder = sandboxText(locale, "输入消息..."),
+        commandPrefix,
+        onSend,
+        onChange,
+        onAtTrigger,
+        onCommandTrigger,
+        onCommandKeyDown,
+        onFiles,
+        minHeight = '44px',
+        maxHeight = '200px',
+    }, ref) => {
         const editorRef = useRef<HTMLDivElement>(null)
         const atTriggerTextRef = useRef<Text | null>(null)
+        const isComposingRef = useRef(false)
 
         // 解析编辑器内容为文本和消息段
         const parseEditorContent = (): { text: string; segments: MessageSegment[] } => {
@@ -68,7 +85,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
             const visit = (node: Node) => {
                 if (node.nodeType === Node.TEXT_NODE) {
-                    const textContent = node.textContent || ''
+                    const textContent = (node.textContent || '').replace(/\u200B/gu, '')
                     appendText(textContent)
                 } else if (node.nodeType === Node.ELEMENT_NODE) {
                     const el = node as HTMLElement
@@ -105,6 +122,12 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                         const id = el.dataset.id
                         text += `[@${name}]`
                         segments.push(sandboxInboundMentionSegment(name ?? '', id) as MessageSegment)
+                    } else if (el.dataset.mdWrap) {
+                        const inner = (el.textContent || '').replace(/\u200B/gu, '')
+                        if (inner) appendText(`${el.dataset.mdWrap}${inner}${el.dataset.mdWrap}`)
+                    } else if (el.dataset.mdPrefix) {
+                        const inner = (el.textContent || '').replace(/\u200B/gu, '')
+                        appendText(`${el.dataset.mdPrefix}${inner}`)
                     } else if (el.tagName === 'BR') {
                         appendText('\n')
                     } else {
@@ -336,6 +359,169 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
             editorRef.current?.focus()
         }
 
+        // 将输入框内容替换为选中的指令 + 空格，并将光标置于末尾并聚焦
+        const replaceCommandTrigger = (commandText: string) => {
+            const editor = editorRef.current
+            if (!editor) return
+            const nextText = `${commandText.trimEnd()} `
+            editor.textContent = nextText
+            editor.focus()
+            const selection = window.getSelection()
+            if (selection && editor.firstChild) {
+                const range = document.createRange()
+                range.setStart(editor.firstChild, nextText.length)
+                range.collapse(true)
+                selection.removeAllRanges()
+                selection.addRange(range)
+            }
+            handleChange()
+        }
+
+        // 检查当前文本节点是否位于行首
+        const isAtLineStart = (textNode: Text): boolean => {
+            const editor = editorRef.current
+            if (!editor) return false
+            let current: Node | null = textNode
+            while (current && current !== editor) {
+                let prev = current.previousSibling
+                while (prev) {
+                    if (prev.nodeType === Node.ELEMENT_NODE && (prev as HTMLElement).tagName === 'BR') return true
+                    if (prev.nodeType === Node.TEXT_NODE) {
+                        const cleaned = (prev.textContent || '').replace(/\u200B/gu, '')
+                        if (cleaned.length > 0) return false
+                    } else {
+                        return false
+                    }
+                    prev = prev.previousSibling
+                }
+                const parent = current.parentNode
+                if (!parent || parent === editor) return true
+                if (parent.nodeType === Node.ELEMENT_NODE) {
+                    const tag = (parent as HTMLElement).tagName
+                    if (tag === 'DIV' || tag === 'P') return true
+                }
+                current = parent
+            }
+            return true
+        }
+
+        // 行内即时渲染 Markdown（Typora / Notion 风格）
+        const applyInlineMarkdown = () => {
+            const editor = editorRef.current
+            if (!editor || isComposingRef.current) return
+            const selection = window.getSelection()
+            if (!selection || selection.rangeCount === 0) return
+            const range = selection.getRangeAt(0)
+            if (!range.collapsed || !editor.contains(range.startContainer)) return
+            if (range.startContainer.nodeType !== Node.TEXT_NODE) return
+
+            const textNode = range.startContainer as Text
+            const formattedAncestor = textNode.parentElement?.closest('[data-md-wrap], [data-md-prefix]')
+            if (formattedAncestor && editor.contains(formattedAncestor)) return
+
+            const fullText = textNode.textContent || ''
+            const offset = range.startOffset
+            const before = fullText.slice(0, offset)
+            const after = fullText.slice(offset)
+
+            // 1. 行首块级前缀：# / ## / ### / >
+            const beforeClean = before.replace(/^\u200B+/u, '')
+            if (isAtLineStart(textNode)) {
+                const headingMatch = /^(#{1,3}) $/u.exec(beforeClean)
+                const quoteMatch = /^> $/u.exec(beforeClean)
+                if (headingMatch || quoteMatch) {
+                    const prefix = headingMatch ? `${headingMatch[1]} ` : '> '
+                    const span = document.createElement('span')
+                    span.className = headingMatch ? 'editor-md-heading' : 'editor-md-quote'
+                    span.dataset.mdPrefix = prefix
+                    const innerNode = document.createTextNode(after ? after : '\u200B')
+                    span.appendChild(innerNode)
+                    const parent = textNode.parentNode
+                    if (!parent) return
+                    parent.replaceChild(span, textNode)
+                    const nextRange = document.createRange()
+                    nextRange.setStart(innerNode, after ? 0 : 1)
+                    nextRange.collapse(true)
+                    selection.removeAllRanges()
+                    selection.addRange(nextRange)
+                    return
+                }
+            }
+
+            // 2. 行内包裹标记：**bold** / ~~strike~~ / `code` / *italic*
+            type InlineRule = {
+                readonly tag: 'strong' | 'del' | 'code' | 'em'
+                readonly className: string
+                readonly wrap: string
+                readonly match: (input: string) => { start: number; inner: string } | null
+            }
+            const rules: readonly InlineRule[] = [
+                {
+                    tag: 'strong',
+                    className: 'editor-md-bold',
+                    wrap: '**',
+                    match: (input) => {
+                        const m = /(\*\*([^*\n]+)\*\*)$/u.exec(input)
+                        return m && m[2] ? { start: input.length - m[1]!.length, inner: m[2] } : null
+                    },
+                },
+                {
+                    tag: 'del',
+                    className: 'editor-md-strike',
+                    wrap: '~~',
+                    match: (input) => {
+                        const m = /(~~([^~\n]+)~~)$/u.exec(input)
+                        return m && m[2] ? { start: input.length - m[1]!.length, inner: m[2] } : null
+                    },
+                },
+                {
+                    tag: 'code',
+                    className: 'editor-md-code',
+                    wrap: '`',
+                    match: (input) => {
+                        const m = /(`([^`\n]+)`)$/u.exec(input)
+                        return m && m[2] ? { start: input.length - m[1]!.length, inner: m[2] } : null
+                    },
+                },
+                {
+                    tag: 'em',
+                    className: 'editor-md-italic',
+                    wrap: '*',
+                    match: (input) => {
+                        const m = /(?:^|[^*])(\*([^*\n]+)\*)$/u.exec(input)
+                        return m && m[1] && m[2] ? { start: input.length - m[1].length, inner: m[2] } : null
+                    },
+                },
+            ]
+
+            for (const rule of rules) {
+                const hit = rule.match(before)
+                if (!hit) continue
+                const parent = textNode.parentNode
+                if (!parent) return
+                const prefixText = before.slice(0, hit.start)
+                const el = document.createElement(rule.tag)
+                el.className = rule.className
+                el.dataset.mdWrap = rule.wrap
+                el.textContent = hit.inner
+                const trailingNode = document.createTextNode(`\u200B${after}`)
+                if (prefixText) {
+                    textNode.textContent = prefixText
+                    parent.insertBefore(el, textNode.nextSibling)
+                    parent.insertBefore(trailingNode, el.nextSibling)
+                } else {
+                    parent.replaceChild(el, textNode)
+                    parent.insertBefore(trailingNode, el.nextSibling)
+                }
+                const nextRange = document.createRange()
+                nextRange.setStart(trailingNode, 1)
+                nextRange.collapse(true)
+                selection.removeAllRanges()
+                selection.addRange(nextRange)
+                return
+            }
+        }
+
         // 获取内容
         const getContent = () => {
             return parseEditorContent()
@@ -406,14 +592,43 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
             }
         }
 
+        // 检测指令前缀触发
+        const checkCommandTrigger = (plainText: string) => {
+            if (!editorRef.current || !onCommandTrigger) return
+            const effectivePrefix = commandPrefix && commandPrefix.length > 0 ? commandPrefix : '/'
+            if (plainText.startsWith(effectivePrefix) && !/[\s\n]/u.test(plainText)) {
+                onCommandTrigger(true, plainText.slice(effectivePrefix.length))
+            } else {
+                onCommandTrigger(false, '')
+            }
+        }
+
         // 处理内容变化
         const handleChange = () => {
             checkAtTrigger()
-            
+            const { text, segments } = parseEditorContent()
+            checkCommandTrigger(text)
             if (onChange) {
-                const { text, segments } = parseEditorContent()
                 onChange(text, segments)
             }
+        }
+
+        // 处理输入事件（非组合输入时应用行内 Markdown 渲染）
+        const handleInput = () => {
+            if (!isComposingRef.current) {
+                applyInlineMarkdown()
+            }
+            handleChange()
+        }
+
+        const handleCompositionStart = () => {
+            isComposingRef.current = true
+        }
+
+        const handleCompositionEnd = () => {
+            isComposingRef.current = false
+            applyInlineMarkdown()
+            handleChange()
         }
 
         // 删除触发的 @ 符号和搜索文本并插入用户
@@ -501,6 +716,11 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
         // 处理键盘事件
         const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+            if (e.nativeEvent.isComposing || isComposingRef.current) return
+            if (onCommandKeyDown?.(e)) {
+                e.preventDefault()
+                return
+            }
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
                 if (onSend) {
@@ -515,6 +735,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
             focus,
             clear,
             setText,
+            replaceCommandTrigger,
             insertFace,
             insertImage,
             insertVideo,
@@ -533,7 +754,9 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                 aria-label={placeholder}
                 aria-multiline="true"
                 suppressContentEditableWarning
-                onInput={handleChange}
+                onInput={handleInput}
+                onCompositionStart={handleCompositionStart}
+                onCompositionEnd={handleCompositionEnd}
                 onKeyDown={handleKeyDown}
                 onPaste={handlePaste}
                 onDragOver={handleDragOver}

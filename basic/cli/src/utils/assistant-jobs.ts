@@ -16,13 +16,20 @@ export type JobScheduleCli =
   | { kind: 'every'; everyMs: number }
   | { kind: 'at'; atMs: number; deleteAfterRun?: boolean };
 
+export type JobActionCli =
+  | { kind: 'agent'; prompt: string; agent?: string; tools?: string[] }
+  | { kind: 'heartbeat'; prompt: string }
+  | { kind: 'template'; template: string }
+  | { kind: 'tool'; tool: string; args?: Record<string, unknown> }
+  | { kind: 'webhook'; url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
+
 export interface ScheduleJobRecordCli {
   id: string;
   label?: string;
   enabled: boolean;
   schedule: JobScheduleCli;
   /** `agent` (#1250 b52): the Agent the job runs on; absent = the default `zhin`. */
-  action: { kind: 'agent' | 'heartbeat'; prompt: string; agent?: string };
+  action: JobActionCli;
   notify: JobNotifyCli;
   createdAt: number;
   updatedAt: number;
@@ -111,7 +118,7 @@ export function contentLines(prompt: string, label = '    内容:   '): string[]
 
 /**
  * `Agent:` of `zhin schedule list` (#1250 b52): the job's Agent, or the default. With the
- * instance's configured Agents (`agents` of `GET /assistant/jobs`), an Agent no longer among them
+ * instance's configured Agents (`agents` of `GET /schedules`), an Agent no longer among them
  * (removed from `ai.agents`) is flagged: the job's runs fail until `zhin schedule set-agent`.
  */
 export function agentSummary(job: Pick<ScheduleJobRecordCli, 'action'>, agents?: readonly string[]): string {
@@ -122,4 +129,96 @@ export function agentSummary(job: Pick<ScheduleJobRecordCli, 'action'>, agents?:
       : name;
   }
   return 'zhin（默认）';
+}
+
+const ACTION_MODE_LABELS: Readonly<Record<string, string>> = {
+  agent: 'AI 智能',
+  template: '模板回复',
+  tool: '直调工具',
+  webhook: 'Webhook',
+  heartbeat: '心跳',
+};
+
+/** Human-readable label for a scheduled job's execution mode (`模式:`). */
+export function actionModeLabel(action: ScheduleJobRecordCli['action']): string {
+  return ACTION_MODE_LABELS[action?.kind ?? 'agent'] ?? action?.kind ?? 'AI 智能';
+}
+
+/** Content summary shown under `内容:` in `zhin schedule list` for any execution mode. */
+export function actionContentText(action: ScheduleJobRecordCli['action']): string {
+  if (!action) return '';
+  if (action.kind === 'template') return action.template ?? '';
+  if (action.kind === 'tool') {
+    const argsText = action.args && Object.keys(action.args).length > 0 ? JSON.stringify(action.args) : '';
+    return `${action.tool}(${argsText})`;
+  }
+  if (action.kind === 'webhook') {
+    const method = (action.method ?? 'POST').toUpperCase();
+    return `${method} ${action.url}`;
+  }
+  return action.prompt ?? '';
+}
+
+/** Splits comma-separated tool names, trimming and deduplicating. */
+export function parseCommaTools(raw: string): string[] {
+  const result: string[] = [];
+  for (const part of raw.split(',')) {
+    const name = part.trim();
+    if (name && !result.includes(name)) result.push(name);
+  }
+  return result;
+}
+
+/** Parses a CLI JSON object option (e.g. `--tool-args`, `--webhook-headers`). */
+export function parseJsonObjectOption(raw: string, flagName: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`${flagName} 必须是合法的 JSON 对象: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`${flagName} 必须是 JSON 对象（不能是数组或基础类型）`);
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/** Parses `--webhook-headers` as a JSON object with string values only. */
+export function parseWebhookHeadersOption(raw: string): Record<string, string> {
+  const obj = parseJsonObjectOption(raw, '--webhook-headers');
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v !== 'string') {
+      throw new Error(`--webhook-headers["${k}"] 必须是字符串`);
+    }
+    headers[k] = v;
+  }
+  return headers;
+}
+
+/** Validates `--webhook-url` as an `http://` or `https://` URL and returns the trimmed string. */
+export function validateWebhookUrlCli(raw: string): string {
+  const url = raw.trim();
+  if (!url) throw new Error('--webhook-url 不能为空');
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`--webhook-url 不是合法的 URL: ${url}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('--webhook-url 必须以 http:// 或 https:// 开头');
+  }
+  return url;
+}
+
+const VALID_WEBHOOK_METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT']);
+
+/** Validates `--webhook-method` as `GET | POST | PUT` (case-insensitive). */
+export function validateWebhookMethodCli(raw: string): 'GET' | 'POST' | 'PUT' {
+  const method = raw.trim().toUpperCase();
+  if (!VALID_WEBHOOK_METHODS.has(method)) {
+    throw new Error(`--webhook-method 无效: ${raw}，可选 GET | POST | PUT`);
+  }
+  return method as 'GET' | 'POST' | 'PUT';
 }

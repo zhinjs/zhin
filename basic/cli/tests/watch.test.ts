@@ -168,14 +168,14 @@ describe('fetchWatchSnapshot', () => {
       await gate;
       const data = pathname.endsWith('/introspection/endpoints')
         ? { items: [{ name: 'bot', adapter: 'icqq', status: 'online' }], totalPages: 1 }
-        : pathname.endsWith('/assistant/jobs') ? { jobs: [], eventsActive: false } : {};
+        : pathname.endsWith('/schedules') ? { jobs: [], eventsActive: false } : {};
       return { ok: true, status: 200, json: async () => ({ success: true, data }) } as Response;
     }));
 
     const pending = fetchWatchSnapshot({ baseUrl: 'http://127.0.0.1:8086/api', token: '' });
     await new Promise((resolve) => setImmediate(resolve));
     expect(started.sort()).toEqual([
-      '/api/assistant/jobs', '/api/introspection/endpoints', '/api/stats', '/api/system/status',
+      '/api/introspection/endpoints', '/api/schedules', '/api/stats', '/api/system/status',
     ]);
     release();
     const snapshot = await pending;

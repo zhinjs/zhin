@@ -82,6 +82,10 @@ export default createDeclarativePage<ProcessMonitorStatusSnapshot>({
       label: { zh: '已用堆内存', en: 'Heap Used' },
       value: 'heapUsedMb',
       unit: 'MB',
+      hint: {
+        $format: { zh: '总量 {0} MB', en: 'Total {0} MB' },
+        args: ['heapTotalMb'],
+      },
     },
   ],
   sections: [
@@ -102,6 +106,30 @@ export default createDeclarativePage<ProcessMonitorStatusSnapshot>({
                 crash: { zh: '崩溃后重启', en: 'Restart after a crash' },
               },
               default: { zh: '未知', en: 'Unknown' },
+            },
+          },
+          badge: {
+            label: {
+              $map: {
+                path: 'startReason',
+                cases: {
+                  start: { zh: '正常', en: 'Normal' },
+                  restart: { zh: '重启', en: 'Restart' },
+                  crash: { zh: '异常', en: 'Crash' },
+                },
+                default: { zh: '未知', en: 'Unknown' },
+              },
+            },
+            tone: {
+              $map: {
+                path: 'startReason',
+                cases: {
+                  crash: 'danger',
+                  restart: 'info',
+                  start: 'success',
+                },
+                default: 'neutral',
+              },
             },
           },
         },
@@ -127,6 +155,7 @@ export default createDeclarativePage<ProcessMonitorStatusSnapshot>({
     {
       id: 'cumulative',
       title: { zh: '累计统计', en: 'Totals' },
+      collapsible: true,
       description: {
         zh: '来自 data/process-state.json，跨多次启动累计；旧状态文件的起点按文件创建时间估算。',
         en: 'From data/process-state.json, accumulated across starts; older state files estimate the start from the file’s creation time.',

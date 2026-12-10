@@ -46,6 +46,11 @@ declare module '@zhin.js/plugin-runtime' {
       localName: string,
       definition: ComponentDefinition<TProps, TResult, TConfig>,
     ): void;
+    addComponent<TProps = unknown, TResult = unknown>(
+      localName: string,
+      render: (props: TProps, context: ComponentContext<TConfig>) => TResult | Promise<TResult>,
+      options?: ComponentShorthandOptions<TProps, TResult, TConfig>,
+    ): void;
   }
 }
 
@@ -61,6 +66,13 @@ export type ComponentDefiner<TConfig> = <
 >(
   definition: Omit<ComponentDefinition<TProps, TResult, TConfig>, '$feature'>,
 ) => Readonly<ComponentDefinition<TProps, TResult, TConfig>>;
+
+/** Options accepted by the `defineComponent(render, options?)` shorthand. */
+export type ComponentShorthandOptions<
+  TProps = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+> = Omit<ComponentDefinition<TProps, TResult, TConfig>, '$feature' | 'render'>;
 
 /**
  * Define a renderable component for the `components/` convention directory.
@@ -81,8 +93,41 @@ export function defineComponent<
   TResult = unknown,
   TConfig = unknown,
 >(
+  render: (props: TProps, context: ComponentContext<TConfig>) => TResult | Promise<TResult>,
+  options?: ComponentShorthandOptions<TProps, TResult, TConfig>,
+): Readonly<ComponentDefinition<TProps, TResult, TConfig>>;
+export function defineComponent<
+  TProps = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+>(
   definition: Omit<ComponentDefinition<TProps, TResult, TConfig>, '$feature'>,
+): Readonly<ComponentDefinition<TProps, TResult, TConfig>>;
+export function defineComponent<
+  TProps = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+>(
+  first:
+    | ((props: TProps, context: ComponentContext<TConfig>) => TResult | Promise<TResult>)
+    | Omit<ComponentDefinition<TProps, TResult, TConfig>, '$feature'>,
+  second?: ComponentShorthandOptions<TProps, TResult, TConfig>,
 ): Readonly<ComponentDefinition<TProps, TResult, TConfig>> {
+  let definition: Omit<ComponentDefinition<TProps, TResult, TConfig>, '$feature'>;
+  if (typeof first === 'function') {
+    if (second !== undefined && (!second || typeof second !== 'object' || Array.isArray(second))) {
+      throw new TypeError('Component options must be an object');
+    }
+    if (second !== undefined && (second as { readonly render?: unknown }).render !== undefined) {
+      throw new TypeError('Component shorthand options must not declare render');
+    }
+    definition = { ...second, render: first };
+  } else {
+    if (!first || typeof first !== 'object' || Array.isArray(first)) {
+      throw new TypeError('Component definition must be an object or (render, options?)');
+    }
+    definition = first;
+  }
   if (typeof definition.render !== 'function') {
     throw new TypeError('Component render must be a function');
   }

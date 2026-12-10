@@ -9,6 +9,7 @@ import {
 import { CommandIndex, assertParameterSegment } from './command-index.js';
 import {
   bindCommandParameter,
+  defineCommand,
   parseCommandDefinition,
   type CommandDefinition,
   type CommandParameterDefinition,
@@ -337,6 +338,18 @@ const commandFeature = defineFeatureProvider({
   id: commandFeatureId,
   authoring: {
     setupMethod: 'addCommand',
+    normalizeSetupArgs: (...args: unknown[]) => {
+      if (typeof args[0] === 'function') {
+        if (args[1] !== undefined) {
+          if (!args[1] || typeof args[1] !== 'object' || Array.isArray(args[1])) {
+            throw new TypeError('Command options must be an object');
+          }
+          return defineCommand({ ...(args[1] as Record<string, unknown>), execute: args[0] } as never);
+        }
+        return defineCommand(args[0] as never);
+      }
+      return args[0];
+    },
     conventions: [commandFiles],
     validate: parseCommandDefinition,
   },
