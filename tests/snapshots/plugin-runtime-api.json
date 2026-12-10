@@ -401,6 +401,7 @@
     "export{type PermitKind,type PermitChatRole,type PermitChatRoleLevel,type ParsedPermit,parsePermitName,isBuiltinPermit,permitsNeedBotStanding,BOT_PERMIT_KINDS,removedPermitReplacement,assertPermitSyntax,checkBuiltinPermit,checkBuiltinPermitList,}from './builtin.js';"
   ],
   "plugin-runtime": [
+    "export * from './ambient-collector.js';",
     "export * from './capability.js';",
     "export * from './component-host.js';",
     "export * from './data-migration.js';",
