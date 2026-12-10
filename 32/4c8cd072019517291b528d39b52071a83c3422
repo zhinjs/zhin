@@ -1,0 +1,28 @@
+.github/workflows/ci.yml
+  h_6f5e45c41d0910 39-40,150-205,207,219-220,223-224,231-232
+.github/workflows/full-validation.yml
+  h_6f5e45c41d0910 488,493
+scripts/check-all-harness.mjs
+  h_6f5e45c41d0910 20,342,404-406
+scripts/ci/affected-scope.mjs
+  h_6f5e45c41d0910 44-46,82-89
+scripts/ci/run-pr-check.mjs
+  h_6f5e45c41d0910 24-37,41-43
+scripts/ci/scope-transport.test.ts
+  h_6f5e45c41d0910 83-88,97,107
+scripts/ci/validation-plan.test.ts
+  h_6f5e45c41d0910 158
+tests/docs/self-delivery-ci-credentials.test.ts
+  h_6f5e45c41d0910 11-12,30,40-41,53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "324c8cd072019517291b528d39b52071a83c3422",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
