@@ -163,6 +163,36 @@
       ],
       "@zhin.js/permission": [
         "./packages/im/permission/src/index.ts"
+      ],
+      "@zhin.js/ai/journal-store": [
+        "./packages/im/ai/src/journal-store.ts"
+      ],
+      "@zhin.js/command/internal/execution": [
+        "./packages/im/command/src/execution-runtime.ts"
+      ],
+      "@zhin.js/console-protocol": [
+        "./packages/console/protocol/src/index.ts"
+      ],
+      "@zhin.js/core/feature/command": [
+        "./packages/im/core/src/feature/command.ts"
+      ],
+      "@zhin.js/handler": [
+        "./packages/im/handler/src/index.ts"
+      ],
+      "@zhin.js/harness": [
+        "./packages/im/harness/src/index.ts"
+      ],
+      "@zhin.js/jsx": [
+        "./packages/im/jsx/src/index.ts"
+      ],
+      "@zhin.js/jsx/jsx-dev-runtime": [
+        "./packages/im/jsx/src/jsx-dev-runtime.ts"
+      ],
+      "@zhin.js/jsx/jsx-runtime": [
+        "./packages/im/jsx/src/jsx-runtime.ts"
+      ],
+      "@zhin.js/prompt-section": [
+        "./packages/im/prompt-section/src/index.ts"
       ]
     }
   },
