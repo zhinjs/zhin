@@ -1,0 +1,19 @@
+packages/im/agent/evals/framework/framework.test.ts
+  s_13f14399ea6c10::t_2a228ead0f3430 310-312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "16b7ccd3c6b9dcc96cc149016732a22cdde98ae6",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
