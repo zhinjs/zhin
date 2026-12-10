@@ -40,6 +40,7 @@ export function withTestEndpoints(
             ...(metadata !== undefined ? { metadata } : {}),
           }) as T;
         },
+    ...(delegate.getAmbientCapabilities ? { getAmbientCapabilities: delegate.getAmbientCapabilities.bind(delegate) } : {}),
     ...(delegate.invalidate ? { invalidate: delegate.invalidate.bind(delegate) } : {}),
     ...(delegate.prepareInvalidation ? { prepareInvalidation: delegate.prepareInvalidation.bind(delegate) } : {}),
     ...(delegate.affectedSources ? { affectedSources: delegate.affectedSources.bind(delegate) } : {}),
