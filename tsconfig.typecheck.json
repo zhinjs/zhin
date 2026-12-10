@@ -475,6 +475,126 @@
       ],
       "zhin.js/middleware": [
         "./packages/im/zhin/src/middleware.ts"
+      ],
+      "@zhin.js/client": [
+        "./packages/console/client/client/index.ts"
+      ],
+      "@zhin.js/layout": [
+        "./packages/console/layout/src/index.ts"
+      ],
+      "@zhin.js/pagemanager/shell": [
+        "./packages/console/pagemanager/src/shell/page-renderer.ts"
+      ],
+      "@zhin.js/console-ui": [
+        "./packages/console/ui/client/index.ts"
+      ],
+      "@zhin.js/console-ui/cn": [
+        "./packages/console/ui/client/cn.ts"
+      ],
+      "@zhin.js/tailwind": [
+        "./packages/toolkit/tailwind/src/index.ts"
+      ],
+      "@zhin.js/adapter-github/gh-client": [
+        "./plugins/adapters/github/src/gh-client.ts"
+      ],
+      "@zhin.js/adapter-ipad-wechat": [
+        "./plugins/adapters/ipad-wechat/src/index.ts"
+      ],
+      "@zhin.js/process-monitor": [
+        "./plugins/features/process-monitor/src/index.ts"
+      ],
+      "@zhin.js/plugin-60s": [
+        "./plugins/utils/60s/src/index.ts"
+      ],
+      "@zhin.js/plugin-answers": [
+        "./plugins/utils/answers/src/index.ts"
+      ],
+      "@zhin.js/plugin-bilibili": [
+        "./plugins/utils/bilibili/src/index.ts"
+      ],
+      "@zhin.js/plugin-calendar": [
+        "./plugins/utils/calendar/src/index.ts"
+      ],
+      "@zhin.js/plugin-code-runner": [
+        "./plugins/utils/code-runner/src/index.ts"
+      ],
+      "@zhin.js/plugin-content-moderation": [
+        "./plugins/utils/content-moderation/src/index.ts"
+      ],
+      "@zhin.js/plugin-earthquake": [
+        "./plugins/utils/earthquake/src/index.ts"
+      ],
+      "@zhin.js/plugin-group-suite": [
+        "./plugins/utils/group-suite/src/index.ts"
+      ],
+      "@zhin.js/plugin-ledger": [
+        "./plugins/utils/ledger/src/index.ts"
+      ],
+      "@zhin.js/plugin-link-poster": [
+        "./plugins/utils/link-poster/src/index.ts"
+      ],
+      "@zhin.js/plugin-lottery": [
+        "./plugins/utils/lottery/src/index.ts"
+      ],
+      "@zhin.js/plugin-music": [
+        "./plugins/utils/music/src/index.ts"
+      ],
+      "@zhin.js/plugin-nettools": [
+        "./plugins/utils/nettools/src/index.ts"
+      ],
+      "@zhin.js/plugin-qrcode": [
+        "./plugins/utils/qrcode/src/index.ts"
+      ],
+      "@zhin.js/plugin-reminder": [
+        "./plugins/utils/reminder/src/index.ts"
+      ],
+      "@zhin.js/plugin-repeater": [
+        "./plugins/utils/repeater/src/index.ts"
+      ],
+      "@zhin.js/plugin-rss": [
+        "./plugins/utils/rss/src/index.ts"
+      ],
+      "@zhin.js/plugin-short-url": [
+        "./plugins/utils/short-url/src/index.ts"
+      ],
+      "@zhin.js/plugin-blackjack": [
+        "./plugins/games/blackjack/src/index.ts"
+      ],
+      "@zhin.js/plugin-dice-duel": [
+        "./plugins/games/dice-duel/src/index.ts"
+      ],
+      "@zhin.js/plugin-dungeon-expedition": [
+        "./plugins/games/dungeon-expedition/src/index.ts"
+      ],
+      "@zhin.js/plugin-guess-number": [
+        "./plugins/games/guess-number/src/index.ts"
+      ],
+      "@zhin.js/plugin-game-hub": [
+        "./plugins/games/hub/src/index.ts"
+      ],
+      "@zhin.js/plugin-idiom-chain": [
+        "./plugins/games/idiom-chain/src/index.ts"
+      ],
+      "@zhin.js/plugin-roulette": [
+        "./plugins/games/roulette/src/index.ts"
+      ],
+      "@zhin.js/plugin-rps": [
+        "./plugins/games/rps/src/index.ts"
+      ],
+      "@zhin.js/plugin-text-adventure": [
+        "./plugins/games/text-adventure/src/index.ts"
+      ],
+      "@zhin.js/plugin-tic-tac-toe": [
+        "./plugins/games/tic-tac-toe/src/index.ts"
+      ],
+      "@zhin.js/plugin-word-riddle": [
+        "./plugins/games/word-riddle/src/index.ts"
+      ],
+      "@zhin.js/service-activity-feedback": [
+        "./plugins/services/activity-feedback/src/index.ts"
+      ],
+      "@zhin.js/service-typesafe": [
+        "./plugins/services/typesafe/src/index.ts"
       ]
     },
     "types": [],
