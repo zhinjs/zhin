@@ -179,7 +179,7 @@ export const sandboxStyles = `
 .zhin-sandbox .agent-playground-run-title h2 { min-width: 0; overflow: hidden; font-size: var(--console-text-section); font-weight: var(--console-weight-strong); letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
 .zhin-sandbox .agent-playground-run-title span { flex-shrink: 0; padding: var(--console-border-hairline) var(--console-space-2); border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-full); background: var(--sb-surface-hover); font-size: var(--console-text-xs); font-weight: var(--console-weight-strong); color: var(--sb-muted-fg); }
 .zhin-sandbox .agent-playground-run-actions { display: flex; flex-shrink: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--console-space-2); min-width: 0; margin-left: auto; }
-.zhin-sandbox .sandbox-runbar-icon-btn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; flex-shrink: 0; border-radius: var(--console-radius-2); }
+.zhin-sandbox .sandbox-runbar-icon-btn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; flex-shrink: 0; }
 .zhin-sandbox .sandbox-runbar-icon-btn.is-active { border-color: var(--sb-primary-line); background: var(--sb-primary-soft); color: var(--sb-primary); }
 .zhin-sandbox .agent-playground-run-actions > a:where(:not(.console-control, [data-state])) { display: inline-flex; align-items: center; justify-content: center; gap: var(--console-space-2); min-height: 34px; padding: var(--console-space-2) var(--console-space-3); border: 1px solid var(--sb-hairline-subtle); border-radius: var(--console-radius-2); background: var(--sb-surface-card); color: var(--sb-muted-fg); font-size: var(--console-text-label); text-decoration: none; transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
 .zhin-sandbox .agent-playground-run-actions > a:hover:where(:not(.console-control, [data-state])) { background: var(--sb-surface-hover); border-color: var(--sb-primary-line); color: var(--sb-fg); }
@@ -397,7 +397,7 @@ export const sandboxStyles = `
 .zhin-sandbox .sandbox-editor-row { display: flex; align-items: flex-start; gap: var(--console-space-2); }
 .zhin-sandbox .sandbox-editor-wrap { position: relative; flex: 1; min-width: 0; }
 .zhin-sandbox [contenteditable="true"] { min-height: 44px; padding: var(--console-space-3) var(--console-space-4) var(--console-space-2); background: transparent; border: 0; border-radius: var(--console-radius-3) var(--console-radius-3) 0 0; line-height: 1.6; overflow-y: auto; outline: none; }
-.zhin-sandbox [contenteditable="true"]:focus-visible { border-color: transparent; outline: none; box-shadow: none; }
+.zhin-sandbox [contenteditable="true"]:focus-visible { outline: 2px solid var(--sb-primary); outline-offset: -2px; }
 .zhin-sandbox [contenteditable="true"]:empty::before { content: attr(data-placeholder); color: var(--sb-muted-fg); pointer-events: none; }
 .zhin-sandbox .editor-face { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
 .zhin-sandbox .editor-image { max-width: 100%; max-height: 100px; display: inline-block; vertical-align: middle; border-radius: var(--console-radius-1); }
@@ -725,13 +725,15 @@ export const sandboxStyles = `
   .zhin-sandbox .agent-playground-scope-picker button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-section-label button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-inline-run-actions button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-inline-run footer button:where(:not(.console-control, [data-state])), .zhin-sandbox .zhin-code-actions button:where(:not(.console-control, [data-state])), .zhin-sandbox .zhin-code-expand, .zhin-sandbox .agent-playground-history-navigation button:where(:not(.console-control, [data-state])), .zhin-sandbox .agent-playground-inspector-head button:where(:not(.console-control, [data-state])) { min-height: 44px; min-width: 44px; }
 }
 @media (width < 40rem) {
+  .zhin-sandbox .sandbox-runbar-icon-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .zhin-sandbox .sandbox-toolbar { gap: var(--console-space-1); }
   .zhin-sandbox .sandbox-toolbar-tools { gap: var(--console-space-1); }
-  .zhin-sandbox .sandbox-toolbar-tools > .console-control { width: 32px; min-width: 32px; height: 34px; min-height: 34px; padding: 0; }
+  .zhin-sandbox .sandbox-toolbar-tools > .console-control { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .zhin-sandbox .sandbox-toolbar-tools .sandbox-quick-commands { gap: var(--console-space-1); margin-left: calc(var(--console-space-1) / 2); }
-  .zhin-sandbox .sandbox-toolbar-tools .sandbox-command-chip { min-height: 34px; padding: var(--console-border-hairline) var(--console-space-2); font-size: var(--console-text-xs); }
+  .zhin-sandbox .sandbox-toolbar-tools .sandbox-command-chip { min-height: 44px; padding: var(--console-border-hairline) var(--console-space-2); font-size: var(--console-text-xs); }
   .zhin-sandbox .sandbox-toolbar-mode [role="tab"] { height: 28px; min-height: 28px; padding: 0 var(--console-space-2); font-size: var(--console-text-xs); }
-  .zhin-sandbox .sandbox-toolbar-mode > .console-control:not(.sandbox-send-button) { width: 32px; min-width: 32px; height: 34px; min-height: 34px; padding: 0; }
+  .zhin-sandbox .sandbox-toolbar-mode > .console-control:not(.sandbox-send-button) { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
+  .zhin-sandbox .sandbox-send-button { height: 44px; min-height: 44px; }
 }
 @media (width < 30rem) {
   .zhin-sandbox .agent-playground-run-state { display: none; }
