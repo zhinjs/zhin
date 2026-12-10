@@ -1,0 +1,14 @@
+basic/cli/src/commands/schedule.ts
+  h_6f5e45c41d0910 522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3dc2285ef2df1eb1b45aeb53782890f50c63668",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
