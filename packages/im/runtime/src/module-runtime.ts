@@ -5,6 +5,10 @@ import {
   type Dispose,
 } from '@zhin.js/plugin-runtime';
 import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+import {
+  readModuleAmbientCapabilities,
+  rememberModuleAmbientCapabilities,
+} from './module-ambient-cache.js';
 
 export interface ModuleWatchRoot {
   readonly root: string;
@@ -48,20 +52,16 @@ export interface ModuleRuntime {
 }
 
 export class EsmModuleRuntime implements ModuleRuntime {
-  readonly #ambientCapabilities = new WeakMap<object, readonly CollectedCapabilityEntry[]>();
-
   async load<T>(source: string): Promise<T> {
     const { result, entries } = await runWithPluginCollector(
       () => import(pathToFileURL(source).href) as Promise<T>,
     );
-    if (entries.length > 0 && result && typeof result === 'object') {
-      this.#ambientCapabilities.set(result, entries);
-    }
+    rememberModuleAmbientCapabilities(result, entries);
     return result;
   }
 
   getAmbientCapabilities(moduleNamespace: object): readonly CollectedCapabilityEntry[] | undefined {
-    return this.#ambientCapabilities.get(moduleNamespace);
+    return readModuleAmbientCapabilities(moduleNamespace);
   }
 
   async close(): Promise<void> {}

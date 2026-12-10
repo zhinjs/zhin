@@ -18,6 +18,10 @@ import type {
   ModuleDependencyAnalysis,
 } from './module-dependency-index.js';
 import type { ModuleRuntime, ModuleWatchRoot } from './module-runtime.js';
+import {
+  readModuleAmbientCapabilities,
+  rememberModuleAmbientCapabilities,
+} from './module-ambient-cache.js';
 import { withToolPackageInstallHint } from './missing-tool-package.js';
 import { isEditorTempFile } from './editor-temp-file.js';
 import {
@@ -159,7 +163,6 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
   readonly #packageFileRevisions = new Map<string, number>();
   readonly #hookOwner = randomUUID();
   readonly #isRevisionable = (source: string): boolean => this.#revisionableRoots.some((root) => isWithinRoot(root, source));
-  readonly #ambientCapabilities = new WeakMap<object, readonly CollectedCapabilityEntry[]>();
 
   constructor(options: NativeDevelopmentModuleRuntimeOptions) {
     this.#projectRoot = normalizeSourcePath(options.projectRoot);
@@ -208,9 +211,7 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
         throw withToolPackageInstallHint(tsxError);
       }
     }
-    if (ambientEntries.length > 0 && loaded && typeof loaded === 'object') {
-      this.#ambientCapabilities.set(loaded, ambientEntries);
-    }
+    rememberModuleAmbientCapabilities(loaded, ambientEntries);
     const revision = this.#entryRevisions.get(normalized) ?? this.#revision;
     if (this.#pendingDependencies) {
       if (analysis) this.#pendingDependencies.set(normalized, analysis);
@@ -223,7 +224,7 @@ export class NativeDevelopmentModuleRuntime implements ModuleRuntime {
   }
 
   getAmbientCapabilities(moduleNamespace: object): readonly CollectedCapabilityEntry[] | undefined {
-    return this.#ambientCapabilities.get(moduleNamespace);
+    return readModuleAmbientCapabilities(moduleNamespace);
   }
 
   /**
