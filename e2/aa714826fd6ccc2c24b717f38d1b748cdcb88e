@@ -1,0 +1,18 @@
+packages/im/runtime/src/module-ambient-cache.ts
+  h_6f5e45c41d0910 1-26
+packages/im/runtime/src/module-runtime.ts
+  h_6f5e45c41d0910 8-11,59,64
+packages/im/runtime/src/native-development-runtime.ts
+  h_6f5e45c41d0910 21-24,214,227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2aa714826fd6ccc2c24b717f38d1b748cdcb88e",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
