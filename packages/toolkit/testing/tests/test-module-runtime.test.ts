@@ -6,7 +6,7 @@ import { withTestEndpoints } from '../src/test-module-runtime.js';
 // staleDependents / updateRevisionableRoots) silently disables that reload path in kit scenarios.
 describe('withTestEndpoints', () => {
   const ports = [
-    'loadClientModule', 'invalidate', 'prepareInvalidation', 'affectedSources', 'staleDependents',
+    'getAmbientCapabilities', 'loadClientModule', 'invalidate', 'prepareInvalidation', 'affectedSources', 'staleDependents',
     'updateRevisionableRoots', 'requiresProcessRestart', 'beginGeneration', 'commitGeneration',
     'rollbackGeneration', 'updateWatchRoots', 'watch',
   ] as const;

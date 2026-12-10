@@ -271,7 +271,7 @@ describe('Client build adapter', () => {
     // Every optional port the server may implement, besides the client loader this adapter owns.
     // Adding a port to ModuleRuntime fails the exhaustiveness check below until it is listed here.
     const ports = [
-      'invalidate', 'prepareInvalidation', 'affectedSources', 'staleDependents', 'updateRevisionableRoots',
+      'getAmbientCapabilities', 'invalidate', 'prepareInvalidation', 'affectedSources', 'staleDependents', 'updateRevisionableRoots',
       'requiresProcessRestart', 'beginGeneration', 'commitGeneration', 'rollbackGeneration',
       'updateWatchRoots', 'watch',
     ] as const;

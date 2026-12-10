@@ -574,7 +574,7 @@ export function defineCommand<
   const TResult = unknown,
   TInput extends CommandMessage = CommandMessage,
 >(
-  definition: DefaultCommandAuthoringDefinition<TConfig, TResult, TInput, {}, {}>,
+  definition: DefaultCommandAuthoringDefinition<TConfig, TResult, TInput, CommandParams, CommandOptions>,
 ): Readonly<TypedCommandDefinition<TConfig, TResult, TInput, undefined, {}, {}>>;
 export function defineCommand(
   first: unknown,
