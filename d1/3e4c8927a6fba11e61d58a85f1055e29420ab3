@@ -1,0 +1,22 @@
+packages/console/pagemanager/tests/client-build/client-build.test.ts
+  h_6f5e45c41d0910 274
+packages/im/command/src/definition.ts
+  h_6f5e45c41d0910 577
+packages/toolkit/testing/src/test-module-runtime.ts
+  h_6f5e45c41d0910 43
+packages/toolkit/testing/tests/test-module-runtime.test.ts
+  h_6f5e45c41d0910 9
+scripts/check-api-docs-surface.mjs
+  h_6f5e45c41d0910 23-24,87,149-150,187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d13e4c8927a6fba11e61d58a85f1055e29420ab3",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
