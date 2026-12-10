@@ -71,7 +71,7 @@ export function registerAgentConsoleRoutes(
   // the reason and an empty job list.
   const disabledJobs = (reason: ConsoleFeatureDisabledReason) =>
     jsonResponse(200, { success: true, data: { ...consoleFeatureDisabled(reason), jobs: [], eventsActive: false } });
-  http.route('GET', `${base}/schedules`, async () => {
+  const listJobsHandler: Parameters<HttpHost['route']>[2] = async () => {
     const handled = await withGenerationAgentConsole(snapshots, async ({ assistant: runtime }) => {
       if (!runtime) return disabledJobs('assistant-disabled');
       try {
@@ -88,10 +88,13 @@ export function registerAgentConsoleRoutes(
     });
     if (!handled) return disabledJobs(await agentConsoleDisabledReason(snapshots) ?? 'agent-disabled');
     return handled;
-  }, {
-    summary: 'List assistant jobs',
-    tags: ['assistant'],
-  });
+  };
+  for (const path of [`${base}/schedules`, `${base}/assistant/jobs`]) {
+    http.route('GET', path, listJobsHandler, {
+      summary: 'List assistant jobs',
+      tags: ['assistant'],
+    });
+  }
 
   // Agent Trace REST — bounded, redacted live projection from the request generation.
   http.route('GET', `${base}/agent/traces`, async (_request, { url }) => {

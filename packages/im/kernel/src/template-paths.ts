@@ -4,7 +4,7 @@
  * no prototype-chain traversal, no arbitrary function calls). Anything
  * unresolved or disallowed is left in the output exactly as written.
  */
-import { EXPR_UNRESOLVED, evaluateSafeExpression } from './safe-expression.js';
+import { EXPR_UNRESOLVED, evaluateSafeExpression, safeJsonStringify } from './safe-expression.js';
 
 const PLACEHOLDER = /\$\{([^{}]*)\}/g;
 const PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\[\d+\])*$/;
@@ -34,7 +34,7 @@ function resolveTemplatePath(path: string, context: Readonly<Record<string, unkn
     if (current === null || typeof current !== 'object') return UNRESOLVED;
     const descriptor = Object.getOwnPropertyDescriptor(current, segment);
     // Data properties only: an accessor would run author code during rendering.
-    if (!descriptor || !descriptor.enumerable || !('value' in descriptor)) return UNRESOLVED;
+    if (!descriptor || !descriptor.enumerable || descriptor.get || descriptor.set || !('value' in descriptor)) return UNRESOLVED;
     current = descriptor.value;
   }
   return formatTemplateValue(current);
@@ -46,19 +46,9 @@ function formatTemplateValue(value: unknown): string | typeof UNRESOLVED {
     case 'number':
     case 'boolean': return String(value);
     case 'object': {
-      if (value === null || !isPlainData(value)) return UNRESOLVED;
-      try {
-        return JSON.stringify(value, null, 2) ?? UNRESOLVED;
-      } catch {
-        return UNRESOLVED;
-      }
+      if (value === null) return UNRESOLVED;
+      return safeJsonStringify(value, 2) ?? UNRESOLVED;
     }
     default: return UNRESOLVED;
   }
-}
-
-function isPlainData(value: object): boolean {
-  if (Array.isArray(value)) return true;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }

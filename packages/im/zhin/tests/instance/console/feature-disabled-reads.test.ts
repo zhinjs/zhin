@@ -57,6 +57,10 @@ it('GET /schedules reports a missing Agent package, a stopped Agent and a disabl
   response = await get('/schedules');
   expect(response.status).toBe(200);
   expect((await response.json()).data).toMatchObject({ status: 'disabled', reason: 'assistant-disabled', jobs: [] });
+
+  const compatResponse = await get('/assistant/jobs');
+  expect(compatResponse.status).toBe(200);
+  expect((await compatResponse.json()).data).toMatchObject({ status: 'disabled', reason: 'assistant-disabled', jobs: [] });
 });
 
 it('GET /conversations/results without the Agent package is an empty, disabled result — not 503', async () => {

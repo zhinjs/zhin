@@ -1,4 +1,7 @@
+import { lookup as dnsLookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { resolveLocale } from '@zhin.js/plugin-runtime';
+import { isBlockedIpAddress, isBlockedSsrfHostname } from '../security/network-policy.js';
 import { createScheduleAuditRecord } from '../schedule-domain/audit-logger.js';
 import type { ScheduleAttemptContext } from '../schedule-domain/attempt-context.js';
 import type { ScheduleRunContext } from '../schedule-domain/execution-history.js';
@@ -14,8 +17,17 @@ export type DirectToolInvoker = (
   options: Readonly<{ job: ScheduleJob; signal?: AbortSignal }>,
 ) => Promise<{ ok: boolean; output?: unknown; error?: string }>;
 
+export type WebhookDnsLookup = (hostname: string) => Promise<ReadonlyArray<{ readonly address: string }>>;
+
 const WEBHOOK_TIMEOUT_MS = 15_000;
 const WEBHOOK_MAX_RESPONSE_CHARS = 4000;
+const WEBHOOK_MAX_RESPONSE_BYTES = 64 * 1024;
+const WEBHOOK_MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const SENSITIVE_REDIRECT_HEADERS = /^(?:authorization|proxy-authorization|cookie)$/iu;
+const BODY_REDIRECT_HEADERS = /^(?:content-encoding|content-language|content-location|content-type|content-length)$/iu;
+
+const defaultWebhookDnsLookup: WebhookDnsLookup = (hostname) => dnsLookup(hostname, { all: true });
 
 export function isDeterministicAction(action: JobAction): action is DeterministicJobAction {
   return action.kind === 'template' || action.kind === 'tool' || action.kind === 'webhook';
@@ -29,10 +41,100 @@ export function validateWebhookUrl(url: string): string | null {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return `Webhook URL 必须以 http:// 或 https:// 开头: ${trimmed}`;
     }
+    if (isBlockedSsrfHostname(parsed.hostname)) {
+      return `Webhook URL 目标属于内网/私有/保留地址，已被 SSRF 防护拦截: ${trimmed}`;
+    }
     return null;
   } catch {
     return `Webhook URL 无效: ${trimmed}`;
   }
+}
+
+async function assertSafeWebhookUrl(url: string, lookup: WebhookDnsLookup = defaultWebhookDnsLookup): Promise<URL> {
+  const urlError = validateWebhookUrl(url);
+  if (urlError) throw new Error(urlError);
+  const parsed = new URL(url.trim());
+  const bareHost = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(bareHost)) {
+    if (isBlockedIpAddress(bareHost)) {
+      throw new Error(`Webhook 目标 IP (${bareHost}) 属于私有或保留地址，已被 SSRF 防护拦截`);
+    }
+    return parsed;
+  }
+  const addresses = await lookup(bareHost);
+  if (!Array.isArray(addresses) || addresses.length === 0) {
+    throw new Error(`Webhook DNS 解析未返回有效地址: ${bareHost}`);
+  }
+  for (const entry of addresses) {
+    const addr = entry?.address;
+    if (!addr || !isIP(addr) || isBlockedIpAddress(addr)) {
+      throw new Error(`Webhook 目标解析到私有或保留 IP 地址 (${addr ?? 'unknown'})，已被 SSRF 防护拦截`);
+    }
+  }
+  return parsed;
+}
+
+async function readBoundedResponseText(
+  response: Response,
+  maxChars = WEBHOOK_MAX_RESPONSE_CHARS,
+  maxBytes = WEBHOOK_MAX_RESPONSE_BYTES,
+): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  let truncated = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const remainingBytes = maxBytes - totalBytes;
+      if (remainingBytes <= 0) {
+        truncated = true;
+        break;
+      }
+      const slice = value.byteLength > remainingBytes ? value.subarray(0, remainingBytes) : value;
+      totalBytes += slice.byteLength;
+      text += decoder.decode(slice, { stream: slice.byteLength === value.byteLength });
+      if (text.length >= maxChars) {
+        text = text.slice(0, maxChars);
+        truncated = true;
+        break;
+      }
+      if (totalBytes >= maxBytes) {
+        truncated = true;
+        break;
+      }
+    }
+    if (!truncated) {
+      text += decoder.decode();
+      if (text.length > maxChars) {
+        text = text.slice(0, maxChars);
+      }
+    } else {
+      await reader.cancel().catch(() => undefined);
+    }
+    return text;
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function filterHeaders(
+  headers: Record<string, string> | undefined,
+  excludePattern: RegExp,
+): Record<string, string> | undefined {
+  if (!headers) return undefined;
+  const next: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (!excludePattern.test(name)) next[name] = value;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 function stringifyToolOutput(output: unknown): string {
@@ -102,8 +204,9 @@ export async function executeDeterministicAction(params: {
   readonly router: NotificationRouter;
   readonly defaultNotify?: JobNotify;
   readonly invokeTool?: DirectToolInvoker;
+  readonly lookup?: WebhookDnsLookup;
 }): Promise<TaskExecutionResult> {
-  const { job, action, source, signal, attempt, runId, router, defaultNotify, invokeTool } = params;
+  const { job, action, source, signal, attempt, runId, router, defaultNotify, invokeTool, lookup } = params;
   const startedAt = attempt.identity.startedAt;
   const effectiveNotify = resolveEffectiveNotify(job.notify, defaultNotify);
   const deliverSource = source === 'event' ? 'event' : 'scheduled';
@@ -123,7 +226,7 @@ export async function executeDeterministicAction(params: {
       locale: resolveLocale(job.locale),
       source: deliverSource,
     });
-    if (res.delivered) {
+    if (res.delivered || (effectiveNotify.channel === 'log' && !res.receipt?.failure)) {
       return {
         ok: true,
         delivery: {
@@ -218,19 +321,68 @@ export async function executeDeterministicAction(params: {
       error: urlError,
     });
   }
-  const method = action.method ?? 'POST';
   const combinedSignal = AbortSignal.any([signal, AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)]);
   try {
-    const response = await fetch(action.url, {
-      method,
-      ...(action.headers ? { headers: action.headers } : {}),
-      ...(method !== 'GET' && action.body !== undefined ? { body: action.body } : {}),
-      signal: combinedSignal,
-    });
-    const rawText = await response.text();
-    const text = rawText.length > WEBHOOK_MAX_RESPONSE_CHARS
-      ? rawText.slice(0, WEBHOOK_MAX_RESPONSE_CHARS)
-      : rawText;
+    let currentUrl = action.url;
+    let method: string = action.method ?? 'POST';
+    let headers = action.headers ? { ...action.headers } : undefined;
+    let body = method !== 'GET' && action.body !== undefined ? action.body : undefined;
+    let response: Response | undefined;
+    for (let hop = 0; hop <= WEBHOOK_MAX_REDIRECTS; hop += 1) {
+      const safeUrl = await assertSafeWebhookUrl(currentUrl, lookup);
+      response = await fetch(safeUrl.href, {
+        method,
+        ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
+        ...(body !== undefined ? { body } : {}),
+        redirect: 'manual',
+        signal: combinedSignal,
+      });
+      const location = response.headers.get('location');
+      if (!REDIRECT_STATUSES.has(response.status) || !location) {
+        break;
+      }
+      await response.body?.cancel().catch(() => undefined);
+      if (hop >= WEBHOOK_MAX_REDIRECTS) {
+        return buildResult({
+          job, attempt, runId, startedAt,
+          success: false,
+          output: '',
+          error: `Webhook 重定向次数超过上限 (${WEBHOOK_MAX_REDIRECTS})`,
+        });
+      }
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, safeUrl);
+      } catch {
+        return buildResult({
+          job, attempt, runId, startedAt,
+          success: false,
+          output: '',
+          error: `Webhook 重定向目标无效: ${location}`,
+        });
+      }
+      if (nextUrl.origin !== safeUrl.origin) {
+        headers = filterHeaders(headers, SENSITIVE_REDIRECT_HEADERS);
+      }
+      if (
+        ((response.status === 301 || response.status === 302) && method === 'POST')
+        || (response.status === 303 && method !== 'GET' && method !== 'HEAD')
+      ) {
+        method = 'GET';
+        body = undefined;
+        headers = filterHeaders(headers, BODY_REDIRECT_HEADERS);
+      }
+      currentUrl = nextUrl.href;
+    }
+    if (!response) {
+      return buildResult({
+        job, attempt, runId, startedAt,
+        success: false,
+        output: '',
+        error: 'Webhook 未收到有效响应',
+      });
+    }
+    const text = await readBoundedResponseText(response);
     if (!response.ok) {
       return buildResult({
         job, attempt, runId, startedAt,

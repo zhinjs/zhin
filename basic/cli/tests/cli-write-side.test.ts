@@ -1431,6 +1431,10 @@ describe('schedule (running Host)', () => {
     vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
     const badCalls: string[][] = [
       ['add', '--every', '1h', '--prompt', 'a', '--template', 'b'],
+      ['add', '--every', '1h', '--template', 'b', '--tools', 'weather'],
+      ['add', '--every', '1h', '--prompt', 'a', '--tool-args', '{"city":"Beijing"}'],
+      ['add', '--every', '1h', '--tool', 'weather', '--webhook-method', 'POST'],
+      ['add', '--every', '1h', '--webhook-url', 'https://example.com/hook', '--agent', 'news'],
       ['add', '--every', '1h', '--tool', 'weather', '--tool-args', 'not-json'],
       ['add', '--every', '1h', '--tool', 'weather', '--tool-args', '[]'],
       ['add', '--every', '1h', '--webhook-url', 'ftp://example.com/hook'],
@@ -1442,6 +1446,21 @@ describe('schedule (running Host)', () => {
       await expect(scheduleCommand.parseAsync(['node', 'zhin', ...args])).rejects.toThrow('process.exit:1');
     }
     expect(requests).toHaveLength(beforeCount);
+  });
+
+  it('update 拒绝与目标执行模式冲突的选项组合', async () => {
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
+    const badUpdates: string[][] = [
+      ['update', 'j1', '--template', '固定回复', '--tools', 'weather'],
+      ['update', 'j1', '--prompt', '新提示', '--tool-args', '{"city":"北京"}'],
+      ['update', 'j1', '--tool', 'weather', '--webhook-headers', '{"X-Test":"1"}'],
+      ['update', 'j1', '--tools', 'weather', '--webhook-method', 'POST'],
+      ['update', 'j1', '--tools', 'weather', '--tool-args', '{}'],
+    ];
+    for (const args of badUpdates) {
+      await expect(scheduleCommand.parseAsync(['node', 'zhin', ...args])).rejects.toThrow('process.exit:1');
+    }
+    expect(requests).toHaveLength(0);
   });
 
   it('update 支持更新 prompt / tools / template / tool / tool-args / webhook-*', async () => {

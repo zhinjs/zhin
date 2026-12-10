@@ -41,6 +41,16 @@ export const workspaceStyles = `
   --playground-line: 210 18% 18%;
 }
 
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] .agent-playground-shell:where(.zhin-sandbox),
+  [data-theme="system"].agent-playground-shell:where(.zhin-sandbox) {
+    --playground-accent: 189 94% 43%;
+    --playground-accent-foreground: 0 0% 100%;
+    --playground-accent-soft: 192 52% 18%;
+    --playground-line: 210 18% 18%;
+  }
+}
+
 :where(.zhin-sandbox) .agent-playground-conversation[hidden],
 :where(.zhin-sandbox) .agent-playground-composer[hidden] {
   display: none;

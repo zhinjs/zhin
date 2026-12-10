@@ -95,6 +95,43 @@ describe('formatTableCsv', () => {
     );
     expect(csv).toBe('\uFEFFA,B');
   });
+
+  it('neutralizes CSV formula injection payloads starting with =, +, -, @, tab, or CR', () => {
+    const csv = formatTableCsv(
+      [
+        { key: 'eq', label: '=HEADER()' },
+        { key: 'plus', label: 'Plus' },
+        { key: 'minus', label: 'Minus' },
+        { key: 'at', label: 'At' },
+        { key: 'tab', label: 'Tab' },
+        { key: 'cr', label: 'CR' },
+      ],
+      [
+        {
+          eq: '=CMD("calc")',
+          plus: '+1+2,3',
+          minus: '-2+3',
+          at: '@SUM(A1:A2)',
+          tab: '\t=1+1',
+          cr: '\r=1+1',
+        },
+        {
+          eq: 'safe = value',
+          plus: 'a+b',
+          minus: 'a-b',
+          at: 'user@example.com',
+          tab: 'mid\ttab',
+          cr: 'mid\rcr',
+        },
+      ],
+    );
+    const lines = csv.slice(1).split('\r\n');
+    expect(lines[0]).toBe("'=HEADER(),Plus,Minus,At,Tab,CR");
+    expect(lines[1]).toBe(
+      `"'=CMD(""calc"")","'+1+2,3",'-2+3,'@SUM(A1:A2),'\t=1+1,"'\r=1+1"`,
+    );
+    expect(lines[2]).toBe('safe = value,a+b,a-b,user@example.com,mid\ttab,"mid\rcr"');
+  });
 });
 
 describe('formatTableJson', () => {

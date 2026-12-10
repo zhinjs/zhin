@@ -17,10 +17,10 @@ command(
 );
 
 command(
-  '改昵称',
+  '问候',
   async ({ prompt }) => {
-    const nickname = await prompt('你想改成什么昵称？');
-    return nickname ? `已把昵称设为「${nickname}」` : '已取消改昵称';
+    const name = await prompt('怎么称呼你？');
+    return name ? `你好，${name}！很高兴认识你（交互输入示例）` : '已取消输入';
   },
-  { description: '交互式修改昵称' },
+  { description: '交互式输入示例' },
 );

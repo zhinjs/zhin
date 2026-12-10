@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import { componentHostToken, createToken, htmlRendererToken, projectLocale, type CapabilityId, type ComponentHost, type HtmlRendererHost, type Locale, type TemplateContext, type TemplateCpu, type TemplateMemory, type TemplateOs, type TemplateProcess, type TemplateRuntime, type TemplateTime, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
@@ -340,34 +340,86 @@ const WEEKDAY_ZH: readonly string[] = ['星期日', '星期一', '星期二', '�
 interface StaticSystemInfo {
   readonly cpu: TemplateCpu;
   readonly osBase: Omit<TemplateOs, 'uptime' | 'uptimeText' | 'load1' | 'load5' | 'load15'>;
-  readonly runtime: TemplateRuntime;
 }
 
-let cachedStaticSystemInfo: StaticSystemInfo | undefined;
+type CliBinary = 'npm' | 'pnpm';
 
-function detectCliVersion(bin: 'npm' | 'pnpm'): string | undefined {
+interface CliVersionProbe {
+  version?: string;
+  probed: boolean;
+  inflight?: Promise<void>;
+}
+
+const NPM_USER_AGENT_RE = /(?:^|\s)npm\/([^\s]+)/;
+const PNPM_USER_AGENT_RE = /(?:^|\s)pnpm\/([^\s]+)/;
+
+let cachedStaticSystemInfo: StaticSystemInfo | undefined;
+const cliVersionCache: Record<CliBinary, CliVersionProbe> = {
+  npm: { probed: false },
+  pnpm: { probed: false },
+};
+
+function readCliVersionFromUserAgent(bin: CliBinary): string | undefined {
   const ua = process.env.npm_config_user_agent;
-  if (typeof ua === 'string') {
-    const match = new RegExp(`(?:^|\\s)${bin}/([^\\s]+)`).exec(ua);
-    if (match?.[1]) return match[1];
+  if (typeof ua !== 'string') return undefined;
+  const match = (bin === 'npm' ? NPM_USER_AGENT_RE : PNPM_USER_AGENT_RE).exec(ua);
+  const raw = match?.[1]?.trim();
+  // pnpm writes `npm/?` in npm_config_user_agent; ignore placeholder tokens.
+  if (!raw || raw === '?' || raw.startsWith('?')) return undefined;
+  return raw;
+}
+
+function warmCliVersion(bin: CliBinary): Promise<void> {
+  const entry = cliVersionCache[bin];
+  if (entry.probed) return Promise.resolve();
+  if (entry.inflight) return entry.inflight;
+  entry.inflight = new Promise<void>((resolve) => {
+    try {
+      execFile(
+        bin,
+        ['-v'],
+        { encoding: 'utf8', timeout: 1500 },
+        (error, stdout) => {
+          const out = error ? '' : String(stdout ?? '').trim();
+          entry.version = out || undefined;
+          entry.probed = true;
+          entry.inflight = undefined;
+          resolve();
+        },
+      );
+    } catch {
+      entry.probed = true;
+      entry.inflight = undefined;
+      resolve();
+    }
+  });
+  return entry.inflight;
+}
+
+function readCliVersionNonBlocking(bin: CliBinary): string | undefined {
+  const fromEnv = readCliVersionFromUserAgent(bin);
+  if (fromEnv) return fromEnv;
+  const entry = cliVersionCache[bin];
+  if (!entry.probed && !entry.inflight) {
+    void warmCliVersion(bin);
   }
-  try {
-    const out = execFileSync(bin, ['-v'], {
-      encoding: 'utf8',
-      timeout: 1500,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return out || undefined;
-  } catch {
-    return undefined;
-  }
+  return entry.version;
+}
+
+function buildRuntimeVersions(): TemplateRuntime {
+  const npm = readCliVersionNonBlocking('npm');
+  const pnpm = readCliVersionNonBlocking('pnpm');
+  return {
+    node: process.version,
+    v8: process.versions.v8 ?? '',
+    ...(npm ? { npm } : {}),
+    ...(pnpm ? { pnpm } : {}),
+  };
 }
 
 function getStaticSystemInfo(): StaticSystemInfo {
   if (cachedStaticSystemInfo) return cachedStaticSystemInfo;
   const cpus = os.cpus();
-  const npm = detectCliVersion('npm');
-  const pnpm = detectCliVersion('pnpm');
   cachedStaticSystemInfo = {
     cpu: {
       model: cpus[0]?.model?.trim() || 'unknown',
@@ -380,12 +432,6 @@ function getStaticSystemInfo(): StaticSystemInfo {
       release: os.release(),
       version: typeof os.version === 'function' ? os.version() : os.release(),
       arch: os.arch(),
-    },
-    runtime: {
-      node: process.version,
-      v8: process.versions.v8 ?? '',
-      ...(npm ? { npm } : {}),
-      ...(pnpm ? { pnpm } : {}),
     },
   };
   return cachedStaticSystemInfo;
@@ -492,7 +538,7 @@ function buildSystemFields(): Readonly<{
       load5: round2(load5),
       load15: round2(load15),
     },
-    runtime: stat.runtime,
+    runtime: buildRuntimeVersions(),
     time: buildTimeSnapshot(),
   };
 }

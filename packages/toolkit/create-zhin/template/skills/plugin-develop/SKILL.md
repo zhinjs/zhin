@@ -90,7 +90,7 @@ export default defineAgentTool({
 });
 ```
 
-**定时任务** `schedules/hourly/index.ts`（需要动态注册时也可在 `plugin.ts` 的 `setup` 中用 `scheduleHostToken.register(...)` + `context.lifecycle.add(...)`）：
+**定时任务** `schedules/hourly/index.ts`（需要动态注册时，须先检查 `if (!context.resources.has(scheduleHostToken)) return;` 再通过 `context.resources.use(scheduleHostToken).register(...)` 配合 `context.lifecycle.add(...)` 注册）：
 
 ```typescript
 import { defineSchedule } from 'zhin.js/schedule';

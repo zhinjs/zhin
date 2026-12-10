@@ -611,7 +611,7 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(listed.data.persistent[2]).toMatchObject({
         id: 'wh1',
         actionKind: 'webhook',
-        webhook: { url: 'https://example.com/hook', method: 'POST', headers: { 'X-Key': '1' }, body: '{"ok":true}' },
+        webhook: { url: 'https://example.com/hook', method: 'POST', headers: { 'X-Key': '***' }, body: '{"ok":true}' },
       });
 
       // schedule:add validation & creation for each deterministic kind
@@ -640,6 +640,55 @@ describe('dispatchExtendedConsoleRpc', () => {
       for (const id of ['t1', 'tl1', 'wh1']) {
         expect(await dispatchExtendedConsoleRpc('schedule:run', { id }, ctx)).toEqual({ data: { success: true, id, runId: `run-${id}` } });
       }
+    });
+
+    it('redacts sensitive webhook headers case-insensitively in schedule:list while preserving benign headers', async () => {
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue([
+          {
+            id: 'wh-redact',
+            schedule: { cron: '0 0 12 * * *' },
+            action: {
+              kind: 'webhook',
+              url: 'https://example.com/hook',
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer secret-jwt',
+                'proxy-authorization': 'Basic abc',
+                Cookie: 'sid=123',
+                'Set-Cookie': 'sid=456',
+                'X-Api-Key': 'key-1',
+                'API-KEY': 'key-2',
+                'x-auth-token': 'tok-1',
+                'X-Custom-Token': 'tok-2',
+                'X-Webhook-Secret': 'sec-1',
+                'X-User-Password': 'pwd-1',
+                'Content-Type': 'application/json',
+                'X-Source': 'zhin',
+              },
+            },
+            notify: { channel: 'silent' },
+          },
+        ]),
+      };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine as never });
+      const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { persistent: Array<{ webhook?: { headers?: Record<string, string> } }> };
+      };
+      expect(listed.data.persistent[0]?.webhook?.headers).toEqual({
+        Authorization: '***',
+        'proxy-authorization': '***',
+        Cookie: '***',
+        'Set-Cookie': '***',
+        'X-Api-Key': '***',
+        'API-KEY': '***',
+        'x-auth-token': '***',
+        'X-Custom-Token': '***',
+        'X-Webhook-Secret': '***',
+        'X-User-Password': '***',
+        'Content-Type': 'application/json',
+        'X-Source': 'zhin',
+      });
     });
 
     it('schedule write ops report 未接线 without a schedule engine', async () => {

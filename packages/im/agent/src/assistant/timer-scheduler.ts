@@ -465,10 +465,11 @@ export class TimerScheduler {
     if (job.action.kind !== 'agent' && job.action.kind !== 'heartbeat' && !isDeterministicAction(job.action)) {
       return { ok: false, error: `任务类型不支持立即执行: ${jobId}` };
     }
-    void this.runJob(jobId, 'manual', 0, true).catch((error) => {
+    const runId = randomUUID();
+    void this.runJob(jobId, 'manual', 0, true, runId).catch((error) => {
       logger.warn(`Manual schedule run failed for ${jobId}: ${error instanceof Error ? error.message : String(error)}`);
     });
-    return { ok: true };
+    return { ok: true, runId };
   }
 
   /** Jobs with an automatic retry pending after a transient model failure (#1250 b40). */
@@ -487,16 +488,28 @@ export class TimerScheduler {
    * @param retried automatic retries already made for this fire after transient model failures
    *   (#1250 b40); 0 for a regular fire.
    */
-  private runJob(jobId: string, source: 'scheduled' | 'manual' | 'event' = 'scheduled', retried = 0, force = false): Promise<void> {
+  private runJob(
+    jobId: string,
+    source: 'scheduled' | 'manual' | 'event' = 'scheduled',
+    retried = 0,
+    force = false,
+    runId?: string,
+  ): Promise<void> {
     // Tracked so `stop()` can wait for the state, delivery and history writes that follow the run.
-    const run = this.#runJob(jobId, source, retried, force);
+    const run = this.#runJob(jobId, source, retried, force, runId);
     this.#inFlight.add(run);
     const forget = () => { this.#inFlight.delete(run); };
     run.then(forget, forget);
     return run;
   }
 
-  async #runJob(jobId: string, source: 'scheduled' | 'manual' | 'event', retried: number, force: boolean): Promise<void> {
+  async #runJob(
+    jobId: string,
+    source: 'scheduled' | 'manual' | 'event',
+    retried: number,
+    force: boolean,
+    runId?: string,
+  ): Promise<void> {
     const job = await this.store.getJob(jobId);
     // A new fire (or a manual run) replaces a pending retry of the previous one.
     this.#cancelModelRetry(jobId);
@@ -510,6 +523,7 @@ export class TimerScheduler {
     const result = await this.#deliverWithRetries(job, {
       source,
       ...(job.schedule.kind === 'at' ? { scheduledAt: job.schedule.atMs } : {}),
+      ...(runId ? { runId } : {}),
     });
 
     const modelFailure = result.success ? undefined : result.modelFailure;
@@ -633,11 +647,11 @@ export class TimerScheduler {
 
   async #deliverWithRetries(
     job: ScheduleJob,
-    options: Readonly<{ source: ScheduleRunContext['source']; scheduledAt?: number }>,
+    options: Readonly<{ source: ScheduleRunContext['source']; scheduledAt?: number; runId?: string }>,
   ): Promise<TaskExecutionResult> {
     const label = job.label || job.id;
     const run: ScheduleRunContext = {
-      runId: randomUUID(),
+      runId: options.runId ?? randomUUID(),
       jobId: job.id,
       queuedAt: Date.now(),
       source: options.source,

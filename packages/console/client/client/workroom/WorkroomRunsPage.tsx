@@ -183,7 +183,7 @@ export default function WorkroomRunsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {venues.map((venue) => (
-              <div key={venue.key} className="console-glass-pill gap-2 rounded-full px-3 py-1.5 text-xs">
+              <div key={venue.key} className="console-glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs">
                 <span className="font-mono font-semibold text-foreground">{venue.key}</span>
                 <span className="font-mono text-[11px] text-muted-foreground">
                   {venue.channel.endpoint.adapter}:{venue.channel.endpoint.id}/{venue.channel.kind}:{venue.channel.id}

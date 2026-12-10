@@ -541,7 +541,7 @@ export function renderConsoleIndex(pages: readonly ConsoleIndexPage[]): string {
     <div class="zhin-nav-links">
       <a class="zhin-nav-link" href="/console">Console</a>
       <a class="zhin-nav-link" href="/pages">Pages</a>
-      <a class="zhin-nav-link" href="/chat">Chat</a>
+      <a class="zhin-nav-link" href="/sandbox">Sandbox</a>
     </div>
     <strong>Zhin Console</strong>
     <span class="status" id="ws-status">ready</span>
@@ -614,7 +614,7 @@ export function renderPageShell(
   <header class="zhin-topbar">
     <div class="zhin-nav-links">
       <a class="zhin-nav-link" href="/console">Console</a>
-      <a class="zhin-nav-link" href="/chat">Chat</a>
+      <a class="zhin-nav-link" href="/sandbox">Sandbox</a>
     </div>
     <strong>${escapeHtml(page.title)}</strong>
     <code class="route-badge">${escapeHtml(page.route)}</code>

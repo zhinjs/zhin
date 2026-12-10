@@ -31,6 +31,14 @@ export function createExtendedConsoleRpcContext(
   });
 }
 
+const CRON_SCHEDULE_KINDS: ReadonlySet<string> = new Set([
+  'solar',
+  'lunar',
+  'workday',
+  'freeDay',
+  'holiday',
+]);
+
 function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleEngine | null {
   const jobs = agent?.assistant?.jobs;
   if (!jobs) return null;
@@ -44,6 +52,14 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
     ...(jobs.setAgent ? { setJobAgent: (id: string, agent: string | undefined) => jobs.setAgent!(id, agent) } : {}),
     ...(jobs.update ? {
       updateJob: async (id, patch) => {
+        const existing = (await jobs.list()).find(job => job.id === id);
+        if (!existing) return null;
+        if (existing.source === 'profile') {
+          throw Object.assign(new Error(
+            `任务 ${id} 来自 Assistant Profile（routines），每次启动都会按 Profile 重新声明，在这里修改会被还原。`
+              + '请在 Profile 文件（assistant.profile.file，默认 assistant.profile.yml）中修改该 routine',
+          ), { code: 'schedule_update_profile' as const });
+        }
         const update: {
           schedule?: Record<string, unknown>;
           label?: string | null;
@@ -58,14 +74,17 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
           notify?: unknown;
         } = {};
         if (patch.cronExpression !== undefined) {
-          const existing = (await jobs.list()).find(job => job.id === id);
-          const prevSchedule = existing?.schedule as Record<string, unknown> | undefined;
-          const kind = typeof prevSchedule?.kind === 'string'
-            && ['solar', 'lunar', 'workday', 'freeDay', 'holiday'].includes(prevSchedule.kind)
-            ? prevSchedule.kind
-            : 'solar';
+          const prevSchedule = existing.schedule as Record<string, unknown> | undefined;
+          const prevKind = typeof prevSchedule?.kind === 'string' ? prevSchedule.kind : undefined;
+          if (!prevKind || !CRON_SCHEDULE_KINDS.has(prevKind)) {
+            throw Object.assign(
+              new Error(`任务 ${id} 当前计划类型（${prevKind ?? '未知'}）不是 cron 计划，不能修改 cronExpression`),
+              { code: 'schedule_invalid' as const },
+            );
+          }
           update.schedule = {
-            ...(prevSchedule && prevSchedule.kind === kind ? prevSchedule : { kind }),
+            ...prevSchedule,
+            kind: prevKind,
             cron: patch.cronExpression,
           };
         }

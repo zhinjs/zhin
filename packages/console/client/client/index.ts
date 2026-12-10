@@ -93,6 +93,7 @@ export {
 export {
   ConsoleClientProvider,
   useConsoleClient,
+  useOptionalConsoleClient,
   type ConsoleClientProviderProps,
 } from './console-client-context.js';
 

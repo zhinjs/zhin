@@ -321,7 +321,7 @@ export default defineCommand({
 
 ### 多轮交互追问（`prompt` / `confirm` / `choose` 与 `context.interaction`）
 
-日常最常见的追问（文本、确认、单选）可以直接使用 `context` 上的快捷方法 `prompt`、`confirm`、`choose` 与 `reply`——超时、取消或当前环境无交互宿主时自动返回 `undefined`，无需手写 `try/catch`：
+日常最常见的追问（文本、确认、单选）可以直接使用 `context` 上的交互快捷方法 `prompt`、`confirm`、`choose`——超时、取消或当前环境无交互宿主时自动返回 `undefined`，无需手写 `try/catch`；若需要在命令返回前先发送中间回复，可使用独立的 `reply(content)`（仅在无入站消息时返回 `undefined`，消息发送失败仍会抛错）：
 
 ```ts
 // commands/改昵称/index.ts
@@ -664,7 +664,7 @@ Session 是当前操作的只读视图。账号停止或重连会取消它的 `s
 | `prompt(question, options?)` | 快捷文本追问（`timeout` 为秒，默认 60s），返回去空白字符串；超时 / 取消 / 无交互宿主时返回 `undefined` |
 | `confirm(question, options?)` | 快捷确认追问，返回 `boolean`；超时 / 取消 / 无交互宿主时返回 `undefined` |
 | `choose(question, choices, options?)` | 快捷单选追问，支持字符串或 `{ label, value }`；超时 / 取消 / 无交互宿主时返回 `undefined` |
-| `reply(content)` | 通过当前消息回复（优先 `$replyFrom`，回退 `$reply`），无入站消息时返回 `undefined` |
+| `reply(content)` | 通过当前消息回复（优先 `$replyFrom`，回退 `$reply`），仅在无入站消息时返回 `undefined`，发送失败仍会抛错 |
 | `adapter` | 适配器实例 id，如 `root/icqq` |
 | `endpoint` | 账号 / 连接名 |
 | `scene` | `{ id, type, name? }`：群、私聊或频道 |

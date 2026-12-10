@@ -150,9 +150,9 @@ features:
 
 除对象树的分层功能与角色管理外，Console 还提供集中式的定时任务管理、宿主机资源遥测与数据库浏览能力：
 
-### 定时任务中心（`/schedules`）
+### 定时任务中心（`/ops/schedules`）
 
-`/schedules` 作为顶层导航入口，集中管理插件内存任务与持久化定时任务：
+`/ops/schedules`（顶层导航快捷入口 `/schedules`）集中管理插件内存任务与持久化定时任务：
 
 - **运行概览**：顶部 4 张 KPI 卡片汇总总任务数、运行 / 启用数、持久化任务数与最近执行状态。
 - **4 种执行模式**：创建与行内编辑均支持 `agent`、`template`、`tool`、`webhook`（详见[持久化定时任务的 4 种执行模式](../ai/agent.md#schedule-execution-modes)；`template` 模式支持[消息模板占位符](../reference/message-templates.md)）。

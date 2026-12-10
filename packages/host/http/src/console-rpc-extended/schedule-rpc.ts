@@ -106,7 +106,9 @@ async function listPersistentJobs(
           webhook: {
             url: typeof action.url === 'string' ? action.url : '',
             ...(typeof action.method === 'string' ? { method: action.method } : {}),
-            ...(action.headers && typeof action.headers === 'object' ? { headers: action.headers } : {}),
+            ...(action.headers && typeof action.headers === 'object' && !Array.isArray(action.headers)
+              ? { headers: redactWebhookHeaders(action.headers as Record<string, unknown>) }
+              : {}),
             ...(typeof action.body === 'string' ? { body: action.body } : {}),
           },
         } : {}),
@@ -138,6 +140,30 @@ function extractJobTools(job: Record<string, unknown>): string[] | undefined {
   return raw
     .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     .map(item => item.trim());
+}
+
+const SENSITIVE_WEBHOOK_HEADER_NAMES = new Set([
+  'authorization',
+  'proxy-authorization',
+  'cookie',
+  'set-cookie',
+  'x-api-key',
+  'api-key',
+  'x-auth-token',
+]);
+
+function isSensitiveWebhookHeader(name: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  return SENSITIVE_WEBHOOK_HEADER_NAMES.has(normalized)
+    || /(?:token|secret|key|password)/u.test(normalized);
+}
+
+function redactWebhookHeaders(headers: Record<string, unknown>): Record<string, unknown> {
+  const redacted: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    redacted[name] = isSensitiveWebhookHeader(name) ? '***' : value;
+  }
+  return redacted;
 }
 
 function parseToolsField(value: unknown): { tools?: string[] } | { error: string } {
@@ -494,6 +520,18 @@ export async function updateSchedule(
     }
     if ('agent' in d && effectiveKind !== 'agent') {
       return { error: `非 Agent 任务不能指定 Agent: ${id}`, data: { code: 'schedule_agent_heartbeat' } };
+    }
+    if (effectiveKind !== 'agent' && (patch.prompt !== undefined || patch.tools !== undefined)) {
+      return { error: `非 Agent 任务不能指定 prompt 或 tools: ${id}` };
+    }
+    if (effectiveKind !== 'template' && patch.template !== undefined) {
+      return { error: `非模板任务不能指定 template: ${id}` };
+    }
+    if (effectiveKind !== 'tool' && (patch.tool !== undefined || patch.toolArgs !== undefined)) {
+      return { error: `非直调工具任务不能指定 tool 或 toolArgs: ${id}` };
+    }
+    if (effectiveKind !== 'webhook' && patch.webhook !== undefined) {
+      return { error: `非 Webhook 任务不能指定 webhook: ${id}` };
     }
     // Enforce endpoint.operate on BOTH existing IM target and any new IM target.
     const existingNotify = existing.notify as { channel?: unknown; target?: unknown } | undefined;

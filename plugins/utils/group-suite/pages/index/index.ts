@@ -75,8 +75,9 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
         {
           key: 'kind',
           label: { zh: '类型', en: 'Type' },
-          type: 'badge',
-          toneMap: { teach: 'info', keyword: 'neutral' },
+          render: (value, _row, ctx) => (value === 'teach'
+            ? (ctx.locale === 'en' ? 'Q&A' : '问答')
+            : (ctx.locale === 'en' ? 'Keyword' : '关键词')),
         },
         { key: 'groupId', label: { zh: '会话', en: 'Conversation' }, type: 'conversation' },
         { key: 'keyword', label: { zh: '问题 / 关键词', en: 'Question / keyword' }, sortable: true },

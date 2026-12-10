@@ -485,7 +485,7 @@ export function registerAssistantJobRoutes(options: Readonly<{
     return handled ?? assistantDisabledWriteResponse(await agentConsoleDisabledReason(snapshots) ?? 'agent-disabled');
   };
 
-  http.route('POST', `${base}/schedules`, guarded(async (jobs, body, principal) => {
+  const addJobHandler = guarded(async (jobs, body, principal) => {
     const parsed = parseAssistantJobInput(body, Date.now(), await loadCronScheduleBuilder());
     if ('error' in parsed) {
       return { status: 400, body: { success: false, error: parsed.error, code: parsed.code } };
@@ -520,10 +520,13 @@ export function registerAssistantJobRoutes(options: Readonly<{
       job.notify = { channel: 'im', target: effective.target };
     }
     return { status: 201, body: { success: true, data: { job: await jobs.add(job) } } };
-  }), { summary: 'Add an assistant job', tags: ['assistant'] });
+  });
+  for (const path of [`${base}/schedules`, `${base}/assistant/jobs`]) {
+    http.route('POST', path, addJobHandler, { summary: 'Add an assistant job', tags: ['assistant'] });
+  }
 
   for (const action of ['remove', 'pause', 'resume'] as const) {
-    http.route('POST', `${base}/schedules/${action}`, guarded(async (jobs, body, principal) => {
+    const mutateHandler = guarded(async (jobs, body, principal) => {
       const id = record(body).id;
       if (typeof id !== 'string' || !id.trim()) {
         return { status: 400, body: { success: false, code: 'invalid_argument', error: '缺少任务 ID（id）' } };
@@ -548,11 +551,14 @@ export function registerAssistantJobRoutes(options: Readonly<{
       return found
         ? { status: 200, body: { success: true, data: { id: id.trim() } } }
         : { status: 404, body: { success: false, code: 'not_found', error: `任务不存在: ${id.trim()}` } };
-    }), { summary: `${action} an assistant job`, tags: ['assistant'] });
+    });
+    for (const path of [`${base}/schedules/${action}`, `${base}/assistant/jobs/${action}`]) {
+      http.route('POST', path, mutateHandler, { summary: `${action} an assistant job`, tags: ['assistant'] });
+    }
   }
 
   // #1250 b52: `zhin schedule set-agent` — which Agent a job runs on; `agent: null` clears it.
-  http.route('POST', `${base}/schedules/set-agent`, guarded(async (jobs, body, principal) => {
+  const setAgentHandler = guarded(async (jobs, body, principal) => {
     const data = record(body);
     const id = typeof data.id === 'string' ? data.id.trim() : '';
     if (!id) return { status: 400, body: { success: false, code: 'invalid_argument', error: '缺少任务 ID（id）' } };
@@ -594,10 +600,13 @@ export function registerAssistantJobRoutes(options: Readonly<{
     return job
       ? { status: 200, body: { success: true, data: { job } } }
       : { status: 404, body: { success: false, code: 'not_found', error: `任务不存在: ${id}` } };
-  }), { summary: 'Set the Agent of an assistant job', tags: ['assistant'] });
+  });
+  for (const path of [`${base}/schedules/set-agent`, `${base}/assistant/jobs/set-agent`]) {
+    http.route('POST', path, setAgentHandler, { summary: 'Set the Agent of an assistant job', tags: ['assistant'] });
+  }
 
   // #1250 b90: `zhin schedule update` — the schedule, label, enabled state and action fields of a job, in place.
-  http.route('POST', `${base}/schedules/update`, guarded(async (jobs, body, principal) => {
+  const updateJobHandler = guarded(async (jobs, body, principal) => {
     const data = record(body);
     const id = typeof data.id === 'string' ? data.id.trim() : '';
     if (!id) return { status: 400, body: { success: false, code: 'invalid_argument', error: '缺少任务 ID（id）' } };
@@ -685,6 +694,19 @@ export function registerAssistantJobRoutes(options: Readonly<{
     }
     const existingAction = record(existing.action);
     const existingKind = typeof existingAction.kind === 'string' ? existingAction.kind : 'agent';
+    const effectiveKind = update.actionKind ?? existingKind;
+    if (effectiveKind !== 'agent' && (update.prompt !== undefined || update.tools !== undefined)) {
+      return { status: 400, body: { success: false, code: 'invalid_argument', error: 'prompt 与 tools 仅适用于 agent 模式任务' } };
+    }
+    if (effectiveKind !== 'template' && update.template !== undefined) {
+      return { status: 400, body: { success: false, code: 'invalid_argument', error: 'template 仅适用于 template 模式任务' } };
+    }
+    if (effectiveKind !== 'tool' && (update.tool !== undefined || update.toolArgs !== undefined)) {
+      return { status: 400, body: { success: false, code: 'invalid_argument', error: 'tool 与 toolArgs 仅适用于 tool 模式任务' } };
+    }
+    if (effectiveKind !== 'webhook' && hasWebhook) {
+      return { status: 400, body: { success: false, code: 'invalid_argument', error: 'webhook 配置仅适用于 webhook 模式任务' } };
+    }
     if (hasWebhook) {
       const fallback = existingKind === 'webhook' && (!update.actionKind || update.actionKind === 'webhook')
         ? existingAction
@@ -732,10 +754,13 @@ export function registerAssistantJobRoutes(options: Readonly<{
     // Enabled but never firing (e.g. a cron date that does not exist): saved, but say so, like the tool.
     const stuck = job.enabled === true && typeof record(job.state).nextRunAtMs !== 'number' && record(job.schedule).kind !== 'event';
     return { status: 200, body: { success: true, data: { job, ...(stuck ? { warning: WARNING_NO_NEXT_RUN } : {}) } } };
-  }), { summary: 'Update the schedule, label, enabled state or action of an assistant job', tags: ['assistant'] });
+  });
+  for (const path of [`${base}/schedules/update`, `${base}/assistant/jobs/update`]) {
+    http.route('POST', path, updateJobHandler, { summary: 'Update the schedule, label, enabled state or action of an assistant job', tags: ['assistant'] });
+  }
 
   // `zhin schedule run`: trigger an immediate one-off run of a persistent job.
-  http.route('POST', `${base}/schedules/run`, guarded(async (jobs, body, principal) => {
+  const runJobHandler = guarded(async (jobs, body, principal) => {
     const id = typeof record(body).id === 'string' ? (record(body).id as string).trim() : '';
     if (!id) return { status: 400, body: { success: false, code: 'invalid_argument', error: '缺少任务 ID（id）' } };
     if (!jobs.runNow || (!jobs.list && principal)) {
@@ -757,5 +782,8 @@ export function registerAssistantJobRoutes(options: Readonly<{
       };
     }
     return { status: 200, body: { success: true, data: { id, ...(result.runId ? { runId: result.runId } : {}) } } };
-  }), { summary: 'Trigger an immediate run of an assistant job', tags: ['assistant'] });
+  });
+  for (const path of [`${base}/schedules/run`, `${base}/assistant/jobs/run`]) {
+    http.route('POST', path, runJobHandler, { summary: 'Trigger an immediate run of an assistant job', tags: ['assistant'] });
+  }
 }

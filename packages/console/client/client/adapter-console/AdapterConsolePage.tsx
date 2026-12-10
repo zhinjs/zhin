@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
+import { useOptionalConsoleClient } from '../console-client-context.js';
 import { consoleRpc, getApiBase, getToken, pluginRpc, PluginRpcError } from '../console-utils/remoteApi.js';
 import {
   adapterConsoleLocale,
@@ -74,6 +75,8 @@ type PageNotice = {
 };
 
 const PAGE_POLL_MS = 6_000;
+const ONLINE_DURATION_TICK_MS = 30_000;
+const NOOP_SUBSCRIBE = () => () => {};
 /** 登录验证剩余多少秒时，向读屏软件播报一次“即将过期”。 */
 const EXPIRY_WARNING_SECONDS = 10;
 
@@ -732,11 +735,18 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     if (element) setTimeout(() => { if (element.isConnected) element.focus(); }, 0);
   };
 
-  useEffect(() => {
-    if (loginTasks.length === 0) return;
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, [loginTasks.length]);
+  const consoleClient = useOptionalConsoleClient();
+  const canOpenAccountChat = useSyncExternalStore(
+    consoleClient ? consoleClient.app.subscribe : NOOP_SUBSCRIBE,
+    () => {
+      if (consoleClient) {
+        return consoleClient.app.getRoutes().some(route => route.path === '/:adapter/:endpointId');
+      }
+      const g = typeof globalThis !== 'undefined' ? (globalThis as Record<string, unknown>) : undefined;
+      return g?.__ZHIN_STANDALONE_PAGE_SHELL__ !== true;
+    },
+    () => true,
+  );
 
   // 成功提示 8 秒后消失；错误提示必须由用户处理或问题解决，不自动消失。
   useEffect(() => {
@@ -1167,6 +1177,19 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     } satisfies AdapterAccountRow;
   });
 
+  const hasOnlineAccount = runtime
+    ? rows.some(r => r.enabled && r.connection?.connected && r.connection?.status === 'online')
+    : runningIds.some(id => {
+        const ep = endpointById.get(id);
+        return Boolean(ep?.connected && ep?.status === 'online');
+      });
+  const nowTickMs = loginTasks.length > 0 ? 1_000 : hasOnlineAccount ? ONLINE_DURATION_TICK_MS : 0;
+  useEffect(() => {
+    if (nowTickMs <= 0) return;
+    const timer = setInterval(() => setNow(Date.now()), nowTickMs);
+    return () => clearInterval(timer);
+  }, [nowTickMs]);
+
   const accountsError = owner.state === 'error' ? owner.error : statusRead.state === 'error' ? statusError : undefined;
   const accounts: AdapterAccounts = {
     adapterKey,
@@ -1196,7 +1219,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     copiedCallback, setCopiedCallback, effectiveAdapterKey, testConnection, toggleAdd, addEndpoint, addAndStartEndpoint, submitLogin, cancelLogin,
     validateAction, runAction, visibleLogins, closeEdit, editorReplacing, collectEdit, saveEdit, title, docsUrl, mutationLocked, addDisabled, sidebarActions,
     sidebarExtraEntries, hasSidebar, statusError, canAdd, refreshPage, canMigrateNow, migrateNow, pluginId,
-    refreshAll, pollInterval, setPollInterval,
+    refreshAll, pollInterval, setPollInterval, canOpenAccountChat,
   };
 }
 
@@ -1294,7 +1317,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
     loginValues, setLoginValues, now, runtimeBlocked, migration, setMigration, editor, setSelectedModeKey, activeConnectionMode, platformProfile,
     copiedCallback, setCopiedCallback, effectiveAdapterKey, testConnection, toggleAdd, addEndpoint, addAndStartEndpoint, submitLogin, cancelLogin,
     validateAction, runAction, visibleLogins, closeEdit, title, docsUrl, addDisabled, sidebarActions,
-    sidebarExtraEntries, statusError, canAdd, refreshPage, canMigrateNow, migrateNow, pluginId, refreshAll, pollInterval, setPollInterval,
+    sidebarExtraEntries, statusError, canAdd, refreshPage, canMigrateNow, migrateNow, pluginId, refreshAll, pollInterval, setPollInterval, canOpenAccountChat,
   } = m;
   const docsLink = docsUrl ? (
     <Button asChild variant="outline" size="sm"><a href={docsUrl} target="_blank" rel="noreferrer">{t(locale, '文档')}</a></Button>
@@ -1559,7 +1582,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
               }
               fields={[]}
               actions={<>
-                {renderAccountChatButton(effectiveAdapterKey, row.endpointId, locale)}
+                {canOpenAccountChat && renderAccountChatButton(effectiveAdapterKey, row.endpointId, locale)}
                 {row.can.test && <Button type="button" variant="outline" size="sm" aria-busy={row.busy.test || undefined} disabled={row.busy.test} onClick={row.test}>{t(locale, '测试连接')}</Button>}
                 {row.can.edit && <Button type="button" variant="outline" size="sm" disabled={row.disabled} onClick={row.edit}>{t(locale, '编辑')}</Button>}
                 {row.can.remove && (
@@ -1960,7 +1983,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                         </ContentStack>}
                         fields={mode ? [{ key: 'mode', label: t(locale, '模式'), value: mode }] : []}
                         actions={<>
-                          {renderAccountChatButton(effectiveAdapterKey, id, locale)}
+                          {canOpenAccountChat && renderAccountChatButton(effectiveAdapterKey, id, locale)}
                           <Button type="button" variant="outline" size="sm" aria-busy={isBusy(`test:${id}`) || undefined} disabled={isBusy(`test:${id}`)} onClick={() => testConnection(id)}>{t(locale, '测试连接')}</Button>
                         </>}
                       >
@@ -2013,7 +2036,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                       <RecordCard
                         title={<ContentStack direction="row" gap="tight" align="center"><strong>{entry.id}</strong><ToneBadge tone={running ? 'success' : 'neutral'}>{running ? t(locale, '运行中') : t(locale, '未运行')}</ToneBadge></ContentStack>}
                         fields={Object.entries(entry.values).map(([key, value]) => ({ key, label: key, value }))}
-                        actions={renderAccountChatButton(effectiveAdapterKey, entry.id, locale)}
+                        actions={canOpenAccountChat ? renderAccountChatButton(effectiveAdapterKey, entry.id, locale) : undefined}
                       />
                     </div>
                   );

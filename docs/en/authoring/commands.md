@@ -319,7 +319,7 @@ export default defineCommand({
 
 ### Multi-turn interactive prompts (`prompt` / `confirm` / `choose` and `context.interaction`)
 
-For common follow-up prompts (text, yes/no confirmation, single choice), use the ergonomic shortcuts `prompt`, `confirm`, `choose`, and `reply` directly on the context — timeout, cancellation, or a headless environment cleanly resolve to `undefined` with no `try/catch` boilerplate:
+For common follow-up prompts (text, yes/no confirmation, single choice), use the interactive shorthand methods `prompt`, `confirm`, and `choose` directly on the context — timeout, cancellation, or a headless environment cleanly resolve to `undefined` with no `try/catch` boilerplate. When you need to send an intermediate reply before returning from a command, use `reply(content)` separately (it returns `undefined` only when invoked without an inbound message, and still throws if sending fails):
 
 ```ts
 // commands/rename/index.ts
@@ -662,7 +662,7 @@ Real examples: [QR code](https://github.com/zhinjs/zhin/tree/main/plugins/utils/
 | `prompt(question, options?)` | Shorthand text prompt (`timeout` in seconds, default 60s); returns trimmed string, or `undefined` on timeout/cancel/headless |
 | `confirm(question, options?)` | Shorthand yes/no prompt; returns `boolean`, or `undefined` on timeout/cancel/headless |
 | `choose(question, choices, options?)` | Shorthand single-choice prompt accepting strings or `{ label, value }`; returns chosen `value`, or `undefined` on timeout/cancel/headless |
-| `reply(content)` | Sends a reply on the current message (`$replyFrom`, falling back to `$reply`); returns `undefined` when headless |
+| `reply(content)` | Sends a reply on the current message (`$replyFrom`, falling back to `$reply`); returns `undefined` only when invoked without an inbound message, and still throws if sending fails |
 | `adapter` | Adapter instance id, e.g. `root/icqq` |
 | `endpoint` | Account / connection name |
 | `scene` | `{ id, type, name? }`: group, DM or channel |

@@ -638,6 +638,11 @@ export const CONSOLE_HTTP_PERMISSIONS: readonly ConsoleHttpPermissionRule[] = Ob
   httpRule('GET', '/schedules/execution', P.OPS_SCHEDULE_READ),
   httpRule('GET', '/schedules/executions', P.OPS_SCHEDULE_READ),
   httpRule('POST', '/schedules/executions/cleanup', P.OPS_SCHEDULE_WRITE),
+  httpRule('GET', '/assistant/jobs', P.OPS_SCHEDULE_READ),
+  httpRule('POST', '/assistant/jobs', P.OPS_SCHEDULE_WRITE, true),
+  httpRule('GET', '/assistant/execution', P.OPS_SCHEDULE_READ),
+  httpRule('GET', '/assistant/executions', P.OPS_SCHEDULE_READ),
+  httpRule('POST', '/assistant/executions/cleanup', P.OPS_SCHEDULE_WRITE),
   httpRule('POST', '/assistant/events', P.AGENT_CONFIGURE),
   // ADR 0051: the WebSocket `/console/terminal` authenticates with a one-time ticket.
   httpRule('GET', '/console/terminal/targets', P.OPS_TERMINAL),

@@ -46,14 +46,6 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
           defaultValue: '280',
         },
       ],
-      result: {
-        title: { zh: '生成结果', en: 'Generated QR Code' },
-        tone: 'success',
-        entries: [
-          { label: { zh: '内容', en: 'Content' }, value: 'text' },
-          { label: { zh: '图片 Data URL', en: 'Image Data URL' }, value: 'dataUrl' },
-        ],
-      },
     },
     {
       name: 'clear-history',

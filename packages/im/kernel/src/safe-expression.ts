@@ -54,8 +54,8 @@ const NUMBER_METHODS: Readonly<Record<string, (...args: unknown[]) => unknown>> 
   isFinite: (v) => Number.isFinite(v),
   isNaN: (v) => Number.isNaN(v),
   isInteger: (v) => Number.isInteger(v),
-  parseInt: (v, radix) => Number.parseInt(String(v), radix === undefined ? 10 : Number(radix)),
-  parseFloat: (v) => Number.parseFloat(String(v)),
+  parseInt: (v, radix) => Number.parseInt(safeString(v), radix === undefined ? 10 : safeNumber(radix)),
+  parseFloat: (v) => Number.parseFloat(safeString(v)),
 });
 
 const STRING_METHODS: Readonly<Record<string, (target: string, args: unknown[]) => unknown>> = Object.freeze({
@@ -64,27 +64,47 @@ const STRING_METHODS: Readonly<Record<string, (target: string, args: unknown[]) 
   trim: (s) => s.trim(),
   trimStart: (s) => s.trimStart(),
   trimEnd: (s) => s.trimEnd(),
-  slice: (s, args) => s.slice(args[0] === undefined ? undefined : Number(args[0]), args[1] === undefined ? undefined : Number(args[1])),
-  substring: (s, args) => s.substring(Number(args[0] ?? 0), args[1] === undefined ? undefined : Number(args[1])),
-  includes: (s, args) => s.includes(String(args[0] ?? '')),
-  startsWith: (s, args) => s.startsWith(String(args[0] ?? '')),
-  endsWith: (s, args) => s.endsWith(String(args[0] ?? '')),
-  padStart: (s, args) => s.padStart(Math.min(Math.max(0, Number(args[0] ?? 0)), 256), args[1] === undefined ? ' ' : String(args[1])),
-  padEnd: (s, args) => s.padEnd(Math.min(Math.max(0, Number(args[0] ?? 0)), 256), args[1] === undefined ? ' ' : String(args[1])),
-  replace: (s, args) => s.replace(String(args[0] ?? ''), String(args[1] ?? '')),
-  split: (s, args) => s.split(String(args[0] ?? ''), Math.min(Math.max(0, Number(args[1] ?? 64)), 64)),
+  slice: (s, args) => s.slice(args[0] === undefined ? undefined : safeNumber(args[0]), args[1] === undefined ? undefined : safeNumber(args[1])),
+  substring: (s, args) => s.substring(safeNumber(args[0] ?? 0), args[1] === undefined ? undefined : safeNumber(args[1])),
+  includes: (s, args) => s.includes(safeString(args[0] ?? '')),
+  startsWith: (s, args) => s.startsWith(safeString(args[0] ?? '')),
+  endsWith: (s, args) => s.endsWith(safeString(args[0] ?? '')),
+  padStart: (s, args) => s.padStart(Math.min(Math.max(0, safeNumber(args[0] ?? 0)), 256), args[1] === undefined ? ' ' : safeString(args[1])),
+  padEnd: (s, args) => s.padEnd(Math.min(Math.max(0, safeNumber(args[0] ?? 0)), 256), args[1] === undefined ? ' ' : safeString(args[1])),
+  replace: (s, args) => {
+    const out = s.replace(safeString(args[0] ?? ''), safeString(args[1] ?? ''));
+    if (out.length > MAX_RESULT_STRING_LENGTH) throw new EvalAbort('too-large');
+    return out;
+  },
+  split: (s, args) => s.split(safeString(args[0] ?? ''), Math.min(Math.max(0, safeNumber(args[1] ?? 64)), 64)),
 });
 
 const ARRAY_METHODS: Readonly<Record<string, (target: readonly unknown[], args: unknown[]) => unknown>> = Object.freeze({
-  join: (arr, args) => arr.map((item) => (item === null || item === undefined ? '' : String(item))).join(args[0] === undefined ? ',' : String(args[0])),
-  includes: (arr, args) => arr.includes(args[0]),
-  indexOf: (arr, args) => arr.indexOf(args[0]),
-  slice: (arr, args) => arr.slice(args[0] === undefined ? undefined : Number(args[0]), args[1] === undefined ? undefined : Number(args[1])),
+  join: (arr, args) => {
+    const sep = args[0] === undefined ? ',' : safeString(args[0]);
+    const items = readOwnArrayElements(arr);
+    const parts: string[] = [];
+    for (const item of items) {
+      if (item === null || item === undefined) {
+        parts.push('');
+      } else if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') {
+        parts.push(String(item));
+      } else {
+        throw new EvalAbort('non-primitive-join');
+      }
+    }
+    const out = parts.join(sep);
+    if (out.length > MAX_RESULT_STRING_LENGTH) throw new EvalAbort('too-large');
+    return out;
+  },
+  includes: (arr, args) => readOwnArrayElements(arr).includes(args[0]),
+  indexOf: (arr, args) => readOwnArrayElements(arr).indexOf(args[0]),
+  slice: (arr, args) => readOwnArrayElements(arr).slice(args[0] === undefined ? undefined : safeNumber(args[0]), args[1] === undefined ? undefined : safeNumber(args[1])),
 });
 
 const NUMBER_INSTANCE_METHODS: Readonly<Record<string, (target: number, args: unknown[]) => unknown>> = Object.freeze({
   toFixed: (n, args) => {
-    const digits = args[0] === undefined ? 0 : Math.min(Math.max(0, Math.trunc(Number(args[0]))), 20);
+    const digits = args[0] === undefined ? 0 : Math.min(Math.max(0, Math.trunc(safeNumber(args[0]))), 20);
     return Number.isFinite(n) ? n.toFixed(digits) : String(n);
   },
 });
@@ -231,13 +251,167 @@ function isPlainObjectOrArray(value: unknown): boolean {
 }
 
 function isNamespace(value: unknown): value is WhitelistedNamespace {
-  return typeof value === 'object' && value !== null && NAMESPACE_TAG in value;
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, NAMESPACE_TAG);
+}
+
+function assertPrimitiveOperand(value: unknown): string | number | boolean | null | undefined {
+  if (
+    typeof value === 'number'
+    || typeof value === 'string'
+    || typeof value === 'boolean'
+    || value == null
+  ) {
+    return value;
+  }
+  throw new EvalAbort('non-primitive-operand');
+}
+
+function safeNumber(value: unknown): number {
+  return Number(assertPrimitiveOperand(value));
+}
+
+function safeString(value: unknown): string {
+  return String(assertPrimitiveOperand(value));
+}
+
+function readOwnArrayElements(arr: readonly unknown[]): unknown[] {
+  const len = arr.length;
+  if (len > MAX_RESULT_STRING_LENGTH) throw new EvalAbort('too-large');
+  const items: unknown[] = [];
+  for (let i = 0; i < len; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(arr, String(i));
+    if (!desc) {
+      items.push(undefined);
+      continue;
+    }
+    if (desc.get || desc.set || !desc.enumerable || !('value' in desc)) {
+      throw new EvalAbort('accessor');
+    }
+    items.push(desc.value);
+  }
+  return items;
+}
+
+type SafeJsonPrimitive = string | number | boolean | null;
+type SafeJsonValue = SafeJsonPrimitive | SafeJsonValue[] | { [key: string]: SafeJsonValue };
+
+function sanitizePlainDataTree(
+  value: unknown,
+  seen: WeakSet<object>,
+  depth: number,
+): SafeJsonValue | undefined {
+  if (depth > MAX_DEPTH) throw new EvalAbort('depth');
+  if (value === null) return null;
+  switch (typeof value) {
+    case 'string':
+    case 'number':
+    case 'boolean':
+      return value;
+    case 'undefined':
+    case 'function':
+    case 'symbol':
+      return undefined;
+    case 'bigint':
+      throw new EvalAbort('bigint');
+    case 'object':
+      break;
+    default:
+      throw new EvalAbort('unsupported');
+  }
+  if (!isPlainObjectOrArray(value)) throw new EvalAbort('non-plain');
+  if (seen.has(value)) throw new EvalAbort('cyclic');
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (value.length > MAX_RESULT_STRING_LENGTH) throw new EvalAbort('too-large');
+      const out: SafeJsonValue[] = [];
+      for (let i = 0; i < value.length; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(value, String(i));
+        if (!desc) {
+          out.push(null);
+          continue;
+        }
+        if (desc.get || desc.set || !desc.enumerable || !('value' in desc)) {
+          throw new EvalAbort('accessor');
+        }
+        const child = sanitizePlainDataTree(desc.value, seen, depth + 1);
+        out.push(child === undefined ? null : child);
+      }
+      return out;
+    }
+    const out = Object.create(null) as Record<string, SafeJsonValue>;
+    for (const key of Object.getOwnPropertyNames(value)) {
+      if (BLOCKED_KEYS.has(key)) continue;
+      const desc = Object.getOwnPropertyDescriptor(value, key);
+      if (!desc || !desc.enumerable || desc.get || desc.set || !('value' in desc)) continue;
+      const child = sanitizePlainDataTree(desc.value, seen, depth + 1);
+      if (child !== undefined) {
+        Object.defineProperty(out, key, {
+          value: child,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+    }
+    return out;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+function serializeSanitizedJson(value: SafeJsonValue, indent: number, level = 0): string {
+  if (value === null) return 'null';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'null';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '[]';
+    const step = indent > 0 ? ' '.repeat(indent * (level + 1)) : '';
+    const closePad = indent > 0 ? ' '.repeat(indent * level) : '';
+    const parts: string[] = [];
+    for (const item of value) {
+      parts.push(serializeSanitizedJson(item, indent, level + 1));
+    }
+    if (indent > 0) {
+      return `[\n${step}${parts.join(`,\n${step}`)}\n${closePad}]`;
+    }
+    return `[${parts.join(',')}]`;
+  }
+  const keys = Object.keys(value);
+  if (keys.length === 0) return '{}';
+  const step = indent > 0 ? ' '.repeat(indent * (level + 1)) : '';
+  const closePad = indent > 0 ? ' '.repeat(indent * level) : '';
+  const parts: string[] = [];
+  for (const key of keys) {
+    parts.push(`${JSON.stringify(key)}:${indent > 0 ? ' ' : ''}${serializeSanitizedJson(value[key]!, indent, level + 1)}`);
+  }
+  if (indent > 0) {
+    return `{\n${step}${parts.join(`,\n${step}`)}\n${closePad}}`;
+  }
+  return `{${parts.join(',')}}`;
+}
+
+/**
+ * Recursively sanitize plain data into a null-prototype tree using own data
+ * properties only, then serialize without invoking any `toJSON` or getters.
+ */
+export function safeJsonStringify(value: unknown, indent = 0): string | undefined {
+  try {
+    const sanitized = sanitizePlainDataTree(value, new WeakSet(), 0);
+    if (sanitized === undefined) return undefined;
+    const out = serializeSanitizedJson(sanitized, indent);
+    if (out.length > MAX_RESULT_STRING_LENGTH) return undefined;
+    return out;
+  } catch {
+    return undefined;
+  }
 }
 
 function readOwnDataProperty(target: unknown, key: string): unknown {
   if (BLOCKED_KEYS.has(key)) throw new EvalAbort('blocked');
   if (isNamespace(target)) {
-    if (target[NAMESPACE_TAG] === 'Math' && key in MATH_CONSTANTS) {
+    if (target[NAMESPACE_TAG] === 'Math' && Object.hasOwn(MATH_CONSTANTS, key)) {
       return MATH_CONSTANTS[key];
     }
     throw new EvalAbort('namespace-prop');
@@ -246,7 +420,7 @@ function readOwnDataProperty(target: unknown, key: string): unknown {
   if (Array.isArray(target) && key === 'length') return target.length;
   if (target === null || typeof target !== 'object') throw new EvalAbort('not-object');
   const descriptor = Object.getOwnPropertyDescriptor(target, key);
-  if (!descriptor || !descriptor.enumerable || !('value' in descriptor)) {
+  if (!descriptor || !descriptor.enumerable || descriptor.get || descriptor.set || !('value' in descriptor)) {
     throw new EvalAbort('missing');
   }
   return descriptor.value;
@@ -256,33 +430,29 @@ function invokeWhitelistedMethod(target: unknown, method: string, args: unknown[
   if (BLOCKED_KEYS.has(method)) throw new EvalAbort('blocked');
   if (isNamespace(target)) {
     const ns = target[NAMESPACE_TAG];
-    if (ns === 'Math' && method in MATH_METHODS) {
-      return MATH_METHODS[method]!(...args.map(Number));
+    if (ns === 'Math' && Object.hasOwn(MATH_METHODS, method)) {
+      return MATH_METHODS[method]!(...args.map(safeNumber));
     }
-    if (ns === 'Date' && method in DATE_METHODS) {
+    if (ns === 'Date' && Object.hasOwn(DATE_METHODS, method)) {
       return DATE_METHODS[method]!();
     }
-    if (ns === 'Number' && method in NUMBER_METHODS) {
+    if (ns === 'Number' && Object.hasOwn(NUMBER_METHODS, method)) {
       return NUMBER_METHODS[method]!(...args);
     }
     if (ns === 'JSON' && method === 'stringify') {
-      const val = args[0];
-      if (typeof val === 'object' && val !== null && !isPlainObjectOrArray(val)) {
-        throw new EvalAbort('non-plain');
-      }
-      const out = JSON.stringify(val);
-      if (out === undefined || out.length > MAX_RESULT_STRING_LENGTH) throw new EvalAbort('too-large');
+      const out = safeJsonStringify(args[0], 0);
+      if (out === undefined) throw new EvalAbort('non-serializable');
       return out;
     }
     throw new EvalAbort('unknown-ns-method');
   }
-  if (typeof target === 'string' && method in STRING_METHODS) {
+  if (typeof target === 'string' && Object.hasOwn(STRING_METHODS, method)) {
     return STRING_METHODS[method]!(target, args);
   }
-  if (Array.isArray(target) && method in ARRAY_METHODS) {
+  if (Array.isArray(target) && Object.hasOwn(ARRAY_METHODS, method)) {
     return ARRAY_METHODS[method]!(target, args);
   }
-  if (typeof target === 'number' && method in NUMBER_INSTANCE_METHODS) {
+  if (typeof target === 'number' && Object.hasOwn(NUMBER_INSTANCE_METHODS, method)) {
     return NUMBER_INSTANCE_METHODS[method]!(target, args);
   }
   throw new EvalAbort('disallowed-call');
@@ -292,6 +462,7 @@ class SafeEvaluator {
   private pos = 0;
   private steps = 0;
   private depth = 0;
+  private evaluating = true;
 
   constructor(
     private readonly tokens: readonly Token[],
@@ -342,14 +513,20 @@ class SafeEvaluator {
     if (!this.match('punct', '?')) return cond;
     this.enter();
     try {
+      if (!this.evaluating) {
+        this.parseTernary();
+        if (!this.match('punct', ':')) throw new EvalAbort('ternary');
+        this.parseTernary();
+        return undefined;
+      }
       const truthy = Boolean(cond);
       if (truthy) {
         const result = this.parseTernary();
         if (!this.match('punct', ':')) throw new EvalAbort('ternary');
-        this.skipBranch();
+        this.skipParse(() => { this.parseTernary(); });
         return result;
       }
-      this.skipBranch();
+      this.skipParse(() => { this.parseTernary(); });
       if (!this.match('punct', ':')) throw new EvalAbort('ternary');
       return this.parseTernary();
     } finally {
@@ -358,43 +535,27 @@ class SafeEvaluator {
   }
 
   /** Parse and validate syntax of an untaken ternary/short-circuit branch without side effects. */
-  private skipBranch(): void {
+  private skipParse(fn: () => void): void {
+    const prevEvaluating = this.evaluating;
     const savedSteps = this.steps;
-    let parens = 0;
-    let brackets = 0;
-    let nestedTernary = 0;
-    while (this.peek().kind !== 'eof') {
-      this.tick();
-      const tok = this.peek();
-      if (tok.kind === 'punct') {
-        if (tok.value === '(') parens += 1;
-        else if (tok.value === ')') {
-          if (parens === 0) break;
-          parens -= 1;
-        } else if (tok.value === '[') brackets += 1;
-        else if (tok.value === ']') {
-          if (brackets === 0) break;
-          brackets -= 1;
-        } else if (tok.value === '?' && parens === 0 && brackets === 0) {
-          nestedTernary += 1;
-        } else if (tok.value === ':' && parens === 0 && brackets === 0) {
-          if (nestedTernary === 0) break;
-          nestedTernary -= 1;
-        } else if (tok.value === ',' && parens === 0 && brackets === 0) {
-          break;
-        }
-      }
-      this.consume();
+    this.evaluating = false;
+    try {
+      fn();
+    } finally {
+      this.evaluating = prevEvaluating;
+      this.steps = Math.max(this.steps, savedSteps + 1);
     }
-    this.steps = Math.max(this.steps, savedSteps + 1);
   }
 
   private parseNullish(): unknown {
     let left = this.parseOr();
     while (this.match('op', '??')) {
       this.tick();
-      const right = this.parseOr();
-      left = left !== null && left !== undefined ? left : right;
+      if (!this.evaluating || (left !== null && left !== undefined)) {
+        this.skipParse(() => { this.parseOr(); });
+      } else {
+        left = this.parseOr();
+      }
     }
     return left;
   }
@@ -403,8 +564,11 @@ class SafeEvaluator {
     let left = this.parseAnd();
     while (this.match('op', '||')) {
       this.tick();
-      const right = this.parseAnd();
-      left = left || right;
+      if (!this.evaluating || left) {
+        this.skipParse(() => { this.parseAnd(); });
+      } else {
+        left = this.parseAnd();
+      }
     }
     return left;
   }
@@ -413,8 +577,11 @@ class SafeEvaluator {
     let left = this.parseEquality();
     while (this.match('op', '&&')) {
       this.tick();
-      const right = this.parseEquality();
-      left = left && right;
+      if (!this.evaluating || !left) {
+        this.skipParse(() => { this.parseEquality(); });
+      } else {
+        left = this.parseEquality();
+      }
     }
     return left;
   }
@@ -427,10 +594,14 @@ class SafeEvaluator {
       this.consume();
       this.tick();
       const right = this.parseRelational();
+      if (!this.evaluating) continue;
       if (tok.value === '===') left = left === right;
       else if (tok.value === '!==') left = left !== right;
-      else if (tok.value === '==') left = left == right;
-      else left = left != right;
+      else {
+        assertPrimitiveOperand(left);
+        assertPrimitiveOperand(right);
+        left = tok.value === '==' ? left == right : left != right;
+      }
     }
     return left;
   }
@@ -443,6 +614,9 @@ class SafeEvaluator {
       this.consume();
       this.tick();
       const right = this.parseAdditive();
+      if (!this.evaluating) continue;
+      assertPrimitiveOperand(left);
+      assertPrimitiveOperand(right);
       if (tok.value === '<') left = (left as number) < (right as number);
       else if (tok.value === '<=') left = (left as number) <= (right as number);
       else if (tok.value === '>') left = (left as number) > (right as number);
@@ -459,6 +633,9 @@ class SafeEvaluator {
       this.consume();
       this.tick();
       const right = this.parseMultiplicative();
+      if (!this.evaluating) continue;
+      assertPrimitiveOperand(left);
+      assertPrimitiveOperand(right);
       if (tok.value === '+') {
         if (typeof left === 'string' || typeof right === 'string') {
           const out = `${String(left)}${String(right)}`;
@@ -482,6 +659,9 @@ class SafeEvaluator {
       this.consume();
       this.tick();
       const right = this.parseUnary();
+      if (!this.evaluating) continue;
+      assertPrimitiveOperand(left);
+      assertPrimitiveOperand(right);
       if (tok.value === '*') left = Number(left) * Number(right);
       else if (tok.value === '/') left = Number(left) / Number(right);
       else left = Number(left) % Number(right);
@@ -497,7 +677,9 @@ class SafeEvaluator {
       this.enter();
       try {
         const val = this.parseUnary();
+        if (!this.evaluating) return undefined;
         if (tok.value === '!') return !val;
+        assertPrimitiveOperand(val);
         if (tok.value === '-') return -Number(val);
         return +Number(val);
       } finally {
@@ -517,9 +699,13 @@ class SafeEvaluator {
         this.tick();
         if (this.match('punct', '(')) {
           const args = this.parseArgList();
-          current = invokeWhitelistedMethod(current, prop.value, args);
-        } else {
+          if (this.evaluating) {
+            current = invokeWhitelistedMethod(current, prop.value, args);
+          }
+        } else if (this.evaluating) {
           current = readOwnDataProperty(current, prop.value);
+        } else if (BLOCKED_KEYS.has(prop.value)) {
+          throw new EvalAbort('blocked');
         }
         continue;
       }
@@ -533,13 +719,14 @@ class SafeEvaluator {
           this.leave();
         }
         this.tick();
+        if (!this.evaluating) continue;
         if (typeof index !== 'string' && typeof index !== 'number') throw new EvalAbort('bad-index');
         const key = String(index);
         if (Array.isArray(current)) {
           if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= current.length) {
             throw new EvalAbort('oob');
           }
-          current = current[index];
+          current = readOwnDataProperty(current, key);
         } else {
           current = readOwnDataProperty(current, key);
         }
@@ -589,10 +776,11 @@ class SafeEvaluator {
       if (tok.value === 'false') return false;
       if (tok.value === 'null') return null;
       if (BLOCKED_KEYS.has(tok.value)) throw new EvalAbort('blocked');
-      if (Object.prototype.hasOwnProperty.call(this.context, tok.value)) {
+      if (!this.evaluating) return undefined;
+      if (Object.hasOwn(this.context, tok.value)) {
         return readOwnDataProperty(this.context, tok.value);
       }
-      if (tok.value in NAMESPACES) {
+      if (Object.hasOwn(NAMESPACES, tok.value)) {
         return NAMESPACES[tok.value];
       }
       throw new EvalAbort('unknown-ident');

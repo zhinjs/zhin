@@ -231,3 +231,34 @@ it('captures actual Worker, Executor, Domain and TurnToolRuntime producers throu
     await committed.dispose();
   }
 });
+
+it('serves /api/assistant/executions* compatibility alias routes', async () => {
+  await seed();
+  const expiredRun = { ...context('expired-compat-run'), queuedAt: Date.UTC(2026, 8, 1) };
+  await history.observe({ type: 'run_queued', run: expiredRun });
+  await history.observe({
+    type: 'run_finished',
+    runId: expiredRun.runId,
+    jobId: expiredRun.jobId,
+    finishedAt: Date.UTC(2026, 8, 1) + 10,
+    result: {
+      success: true,
+      output: 'old',
+      durationMs: 10,
+      tokenUsage: { input: 1, output: 1 },
+      replay: { disposition: 'safe', operations: [] },
+    },
+  });
+  await history.drain();
+  const page = await request('GET', '/api/assistant/executions?limit=10');
+  expect(page.status).toBe(200);
+  expect(page.body.data.runs.length).toBeGreaterThanOrEqual(1);
+
+  const detail = await request('GET', '/api/assistant/execution?runId=retained-run');
+  expect(detail.status).toBe(200);
+  expect(detail.body.data.runId).toBe('retained-run');
+
+  const cleanup = await request('POST', '/api/assistant/executions/cleanup');
+  expect(cleanup.status).toBe(200);
+  expect(cleanup.body.data.deleted).toBe(1);
+});

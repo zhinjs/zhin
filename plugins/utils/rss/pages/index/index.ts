@@ -89,6 +89,23 @@ export default definePageBlueprint<RssConsoleStatus>({
       ],
     },
     {
+      name: 'removeSubscription',
+      label: { zh: '按 URL 退订', en: 'Unsubscribe by URL' },
+      variant: 'danger',
+      confirm: { zh: '确定退订此 RSS 源？', en: 'Unsubscribe from this RSS feed?' },
+      confirmLabel: { zh: '退订', en: 'Unsubscribe' },
+      successMessage: { zh: '已退订', en: 'Unsubscribed' },
+      fields: [
+        {
+          key: 'url',
+          label: { zh: 'RSS 订阅源 URL', en: 'RSS Feed URL' },
+          type: 'text',
+          placeholder: 'https://example.com/feed.xml',
+          required: true,
+        },
+      ],
+    },
+    {
       name: 'pollNow',
       label: { zh: '立即轮询', en: 'Poll Now' },
       description: {

@@ -282,6 +282,61 @@ const listCommand = new Command('list')
     }
   });
 
+type ScheduleActionMode = 'agent' | 'template' | 'tool' | 'webhook';
+
+interface ActionModeFlags {
+  prompt?: string;
+  agent?: string;
+  tools?: string;
+  template?: string;
+  tool?: string;
+  toolArgs?: string;
+  webhookUrl?: string;
+  webhookMethod?: string;
+  webhookHeaders?: string;
+  webhookBody?: string;
+}
+
+const MODE_OPTION_GROUPS: ReadonlyArray<{ mode: ScheduleActionMode; options: ReadonlyArray<[keyof ActionModeFlags, string]> }> = [
+  { mode: 'agent', options: [['prompt', '--prompt'], ['agent', '--agent'], ['tools', '--tools']] },
+  { mode: 'template', options: [['template', '--template']] },
+  { mode: 'tool', options: [['tool', '--tool'], ['toolArgs', '--tool-args']] },
+  {
+    mode: 'webhook',
+    options: [
+      ['webhookUrl', '--webhook-url'],
+      ['webhookMethod', '--webhook-method'],
+      ['webhookHeaders', '--webhook-headers'],
+      ['webhookBody', '--webhook-body'],
+    ],
+  },
+];
+
+function assertNoConflictingActionOptions(opts: ActionModeFlags, selectedMode?: ScheduleActionMode): void {
+  const activeModes: Array<{ mode: ScheduleActionMode; flags: string[] }> = [];
+  for (const group of MODE_OPTION_GROUPS) {
+    const flags = group.options
+      .filter(([key]) => opts[key] !== undefined)
+      .map(([, flag]) => flag);
+    if (flags.length > 0) activeModes.push({ mode: group.mode, flags });
+  }
+  if (selectedMode) {
+    const conflicts = activeModes
+      .filter(entry => entry.mode !== selectedMode)
+      .flatMap(entry => entry.flags);
+    if (conflicts.length > 0) {
+      logger.error(`${selectedMode} 模式不能与以下参数同时使用：${conflicts.join('、')}`);
+      process.exit(1);
+    }
+    return;
+  }
+  if (activeModes.length > 1) {
+    const summary = activeModes.map(entry => `${entry.mode}（${entry.flags.join('、')}）`).join(' 与 ');
+    logger.error(`以下参数分属不同执行模式，不能同时使用：${summary}`);
+    process.exit(1);
+  }
+}
+
 const addCommand = new Command('add')
   .description('添加持久化调度任务（6 段 cron，或 --at / --every）；需要实例正在运行')
   .argument('[cronExpression]', 'Cron 表达式，如 "0 0 9 * * *"（与 --at/--every 二选一）')
@@ -335,6 +390,14 @@ const addCommand = new Command('add')
       logger.error('--prompt、--template、--tool 与 --webhook-url 只能四选一');
       process.exit(1);
     }
+    const selectedMode: ScheduleActionMode = opts.prompt !== undefined
+      ? 'agent'
+      : opts.template !== undefined
+        ? 'template'
+        : opts.tool !== undefined
+          ? 'tool'
+          : 'webhook';
+    assertNoConflictingActionOptions(opts, selectedMode);
 
     let actionBody: Record<string, unknown>;
     try {
@@ -503,6 +566,16 @@ const updateCommand = new Command('update')
       logger.error('--prompt、--template、--tool 与 --webhook-url 只能四选一');
       process.exit(1);
     }
+    const selectedMode: ScheduleActionMode | undefined = opts.prompt !== undefined
+      ? 'agent'
+      : opts.template !== undefined
+        ? 'template'
+        : opts.tool !== undefined
+          ? 'tool'
+          : opts.webhookUrl !== undefined
+            ? 'webhook'
+            : undefined;
+    assertNoConflictingActionOptions(opts, selectedMode);
 
     const kind = opts.kind === undefined ? undefined : CRON_KINDS.get(opts.kind.trim().toLowerCase());
     if (opts.kind !== undefined && !kind) {

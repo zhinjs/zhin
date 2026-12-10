@@ -3,6 +3,7 @@ import {
   defineMiddleware,
   parseMiddlewareDefinition,
   type MiddlewareContext,
+  type MiddlewareTarget,
 } from '../src/index.js';
 
 declare module '@zhin.js/feature-kit' {
@@ -120,5 +121,17 @@ describe('defineMiddleware shorthands', () => {
       },
     });
     expect(withCfg.target).toBe('inbound');
+
+    const dynamicTarget: MiddlewareTarget = 'outbound';
+    const shared = defineMiddleware(
+      dynamicTarget,
+      async (_ctx, next) => {
+        await next();
+      },
+      { order: 2, phase: 'after-dispatch' },
+    );
+    expect(shared.target).toBe('outbound');
+    expect(shared.order).toBe(2);
+    expect(shared.phase).toBe('after-dispatch');
   });
 });

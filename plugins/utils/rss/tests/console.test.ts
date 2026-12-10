@@ -163,12 +163,16 @@ describe('RSS Console RPC & Declarative Page', () => {
   it('the page picks the destination with the conversation picker, not free-typed platform / target ids', () => {
     const spec = (RssPage as unknown as { spec: {
       actions: readonly { name: string; fields?: readonly { key: string; type?: string; required?: boolean }[] }[];
-      sections: readonly { id?: string; columns?: readonly { key: string; type?: string }[] }[];
+      sections: readonly { id?: string; rowActions?: readonly { name: string; idParamKey?: string }[]; columns?: readonly { key: string; type?: string }[] }[];
     } }).spec;
     const fields = spec.actions.find(action => action.name === 'addSubscription')!.fields!;
     expect(fields.map(field => field.key)).toEqual(['url', 'title', 'conversation']);
     expect(fields.find(field => field.key === 'conversation')).toMatchObject({ type: 'conversation', required: true });
-    const columns = spec.sections.find(section => section.id === 'subscriptions')!.columns!;
+    const removeByUrl = spec.actions.find(action => action.name === 'removeSubscription');
+    expect(removeByUrl?.fields?.find(field => field.key === 'url')).toMatchObject({ type: 'text', required: true });
+    const subSection = spec.sections.find(section => section.id === 'subscriptions')!;
+    expect(subSection.rowActions?.find(action => action.name === 'removeSubscription')).toMatchObject({ idParamKey: 'id' });
+    const columns = subSection.columns!;
     expect(columns.find(column => column.key === 'conversation')?.type).toBe('conversation');
   });
 });

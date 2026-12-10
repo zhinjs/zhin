@@ -28,14 +28,16 @@
 ```text
 ${sender.name ? sender.name.toUpperCase() : '访客'}，今天是 ${time.date} ${time.weekday}
 随机点数：${Math.floor(Math.random() * 6) + 1}
-角色：${sender.roles.length > 0 ? sender.roles.join(' / ') : '普通成员'}
+角色：${sender.roles.join(' / ')}
 ```
+
+> 注：`sender.roles` 为可选字段（仅当入站上下文显式提供 `roles` 数组时存在）。若 `sender` 或 `sender.roles` 缺失，表达式不会进入三元回退分支，整段 `${...}` 会按原样保留；只有 `sender.roles` 为空数组 `[]` 时才会命中 `sender.roles.length > 0 ? ... : '普通成员'` 这类三元回退。
 
 ## 求值与安全规则 {#rules}
 
 - **有界白名单表达式求值**：占位符先按简单属性路径（`a.b.c`、`a[0].b`）快速查找，否则交由零依赖的有界白名单求值器（`renderTemplatePaths` + `evaluateSafeExpression`）计算：
   - **字面量与运算符**：数字、字符串、布尔、`null`；算术、比较、逻辑、空值合并与三元运算符（`+` `-` `*` `/` `%` `===` `!==` `==` `!=` `<` `<=` `>` `>=` `&&` `||` `??` `!` `? :`）及括号分组。
-  - **属性访问与纯方法**：安全的自有属性与下标访问（含字符串和数组的 `.length`），以及显式白名单内的纯全局工具与只读方法（`Math.*`、`Date.now()`、`Number.*`、`JSON.stringify`；字符串 / 数组 / 数字只读方法如 `toUpperCase`、`toLowerCase`、`trim`、`slice`、`includes`、`replace`、`split`、`join`、`toFixed` 等）。
+  - **属性访问与纯方法**：安全的自有属性与下标访问（含字符串和数组的 `.length`），以及显式白名单内的纯全局工具子集与只读方法（`Math` 白名单子集：`random`、`floor`、`ceil`、`round`、`trunc`、`abs`、`min`、`max`、`pow`、`sqrt`、`sign`、`PI`、`E`；`Date.now()`；`Number` 白名单子集：`isFinite`、`isNaN`、`isInteger`、`parseInt`、`parseFloat`；`JSON.stringify`；字符串 / 数组 / 数字只读方法如 `toUpperCase`、`toLowerCase`、`trim`、`slice`、`includes`、`replace`、`split`、`join`、`toFixed` 等）。
 
 ::: warning 安全边界与资源上限
 求值器不使用 `eval`、`new Function` 或 `vm`；严格禁止原型链与访问器键（`__proto__`、`constructor`、`prototype` 等）、禁止调用 getter 或读取不可枚举属性、禁止调用上下文或全局上的任意函数（如 `fn()`、`require("fs")`、`globalThis`、`process.env`）。单条表达式受硬上限保护（最长 **512 字符**、最大嵌套深度 **24**、最多 **200 求值步**）。
@@ -54,7 +56,7 @@ ${sender.name ? sender.name.toUpperCase() : '访客'}，今天是 ${time.date} $
   return ['已保存：「', untrustedContent(answer, trust), '」，发送 ${bot.menu} 查看'];
   ```
 
-- **按需计算**：文本里没有 `${` 时什么都不算；前缀和菜单在第一次遇到占位符时算一次；`${command.*}` 只在文本里写了 `command` 时才列命令；`time`、`process`、`cpu`、`memory`、`os`、`runtime` 只在模板引用到对应名称时才按需采集（普通消息零开销）。
+- **按需计算**：文本里没有 `${` 时什么都不算；前缀和菜单在第一次遇到占位符时算一次；`${command.*}` 只在文本里写了 `command` 时才列命令；`time`、`process`、`cpu`、`memory`、`os`、`runtime` 在模板引用到其中任一运行环境分组时统一采集（普通消息零开销）。
 
 ## 可用字段 {#fields}
 
@@ -82,7 +84,7 @@ ${sender.name ? sender.name.toUpperCase() : '访客'}，今天是 ${time.date} $
 
 ### 时间与运行环境（按需采集） {#runtime-fields}
 
-以下 6 组只读上下文仅在模板中引用到对应名称时才采集，普通消息零开销。
+以下 6 组只读上下文在模板引用到其中任一运行环境分组时统一采集，普通消息零开销。
 
 ::: tip 主机隐私边界
 出于安全考虑，运行环境上下文**绝不暴露** `process.env`、`hostname`、网络 IP、`cwd`、`userInfo` 等敏感主机信息。

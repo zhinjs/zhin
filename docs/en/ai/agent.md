@@ -683,7 +683,7 @@ assistant:
 
 ### Four execution modes for persistent scheduled tasks {#schedule-execution-modes}
 
-A persistent scheduled job's `action` (`JobAction`) supports four execution modes: only `agent` invokes an LLM, while `template`, `tool`, and `webhook` run deterministically with zero model cost.
+A persistent scheduled job's `action` (`JobAction`) supports four user-facing execution modes (`agent`, `template`, `tool`, and `webhook`), plus `heartbeat` (a dedicated LLM-backed `JobAction` kind for heartbeat checks). Among the four execution modes, only `agent` (and `heartbeat`) invoke an LLM, while `template`, `tool`, and `webhook` run deterministically with zero model cost.
 
 | Mode (`action.kind`) | LLM call | Typical use | Behavior & limits |
 | --- | --- | --- | --- |
@@ -698,7 +698,7 @@ For example, a zero-LLM `template` job can push a live status card on schedule:
 📊 Daily check (${time.datetime}) · Node ${runtime.node} · RSS ${process.rssMB} MB · Host memory ${memory.usedGB}/${memory.totalGB} GB (${Math.round(memory.usagePercent)}%)
 ```
 
-All four modes can be created and managed in the [Console Scheduled Tasks Hub](../console/features.md#console-ops-enhancements) (`/schedules`) or via Console RPC:
+All four modes can be created and managed in the [Console Scheduled Tasks Hub](../console/features.md#console-ops-enhancements) (`/ops/schedules`, shortcut `/schedules`) or via Console RPC:
 
 | RPC | Purpose | Permissions |
 | --- | --- | --- |

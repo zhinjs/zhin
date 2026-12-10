@@ -246,8 +246,12 @@ export function defineMiddleware<TInput = unknown, TConfig = unknown>(
     this: MiddlewareContext<TInput, TConfig, undefined>,
     context: MiddlewareContext<TInput, TConfig, undefined>,
     next: MiddlewareNext & OutboundMiddlewareNext,
-  ) => unknown,
-  options?: MiddlewareInboundShorthandOptions<undefined> & { readonly incremental?: true },
+  ) => void | Promise<void>,
+  options?: Omit<MiddlewareDefinitionBase<undefined>, '$feature' | 'phase' | 'order' | 'permit'> & {
+    readonly phase?: MiddlewarePhase;
+    readonly stage?: MiddlewarePhase;
+    readonly order?: number;
+  },
 ): Readonly<MiddlewareDefinition<TInput, TConfig, string | undefined>>;
 export function defineMiddleware<TInput = unknown, TConfig = unknown>(
   definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target: 'outbound' }>,

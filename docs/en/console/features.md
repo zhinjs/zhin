@@ -150,9 +150,9 @@ When granting in chat, the grantor needs at least the granted role at the target
 
 Alongside the object tree's layered features and chat roles, Console provides dedicated operations views for scheduled tasks, host telemetry, and database inspection:
 
-### Scheduled Tasks Hub (`/schedules`)
+### Scheduled Tasks Hub (`/ops/schedules`)
 
-Available as a top-level navigation entry, `/schedules` manages both plugin in-memory jobs and persistent scheduled tasks in one place:
+Available at `/ops/schedules` (and via the top-level `/schedules` navigation shortcut), it manages both plugin in-memory jobs and persistent scheduled tasks in one place:
 
 - **Health overview**: 4 top KPI cards summarize total jobs, active/enabled count, persistent jobs, and recent execution status.
 - **All four execution modes**: creation and inline editing support `agent`, `template`, `tool`, and `webhook` (see [Four execution modes for persistent scheduled tasks](../ai/agent.md#schedule-execution-modes); `template` mode supports [Message Template Placeholders](../reference/message-templates.md)).

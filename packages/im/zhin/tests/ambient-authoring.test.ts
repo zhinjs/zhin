@@ -201,7 +201,8 @@ describe('zero-boilerplate ambient authoring (Plan C)', () => {
             const card = component((props: { title: string }) => props.title);
             const nightly = schedule('0 0 2 * * *', () => {});
             const onMsg = handler('message.receive', () => {});
-            return { status, hello, logger, outMw, card, nightly, onMsg, unrelated: 42 };
+            const onMsgAudit = handler('message.receive', () => {});
+            return { status, hello, logger, outMw, card, nightly, onMsg, onMsgAudit, unrelated: 42 };
           },
         ],
       ]),
@@ -243,7 +244,12 @@ describe('zero-boilerplate ambient authoring (Plan C)', () => {
       ]);
 
       const handlers = snapshot.projections.get(handlerFeatureId) as HandlerIndex;
-      expect(handlers.list().map((h) => h.event)).toEqual(['message.receive']);
+      expect(handlers.list().map((h) => [h.name, h.event])).toEqual(
+        expect.arrayContaining([
+          ['on-msg', 'message.receive'],
+          ['on-msg-audit', 'message.receive'],
+        ]),
+      );
     } finally {
       await runtime.stop();
     }

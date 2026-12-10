@@ -768,7 +768,7 @@ assistant:
 
 ### 持久化定时任务的 4 种执行模式 {#schedule-execution-modes}
 
-持久化定时任务的 `action`（`JobAction`）提供 4 种执行模式：只有 `agent` 模式会调用 LLM，其余 3 种（`template`、`tool`、`webhook`）均为确定性、零模型开销的直接执行。
+持久化定时任务的 `action`（`JobAction`）提供 4 种常用执行模式（`agent`、`template`、`tool`、`webhook`），并额外支持用于心跳检查的 `heartbeat`（同样调用 LLM）；除 `agent`（与 `heartbeat`）外，其余 3 种（`template`、`tool`、`webhook`）均为确定性、零模型开销的直接执行。
 
 | 模式（`action.kind`） | 调用 LLM | 典型场景 | 执行行为与边界 |
 | --- | --- | --- | --- |
@@ -783,7 +783,7 @@ assistant:
 📊 每日巡检（${time.datetime}）· Node ${runtime.node} · RSS ${process.rssMB} MB · 宿主机内存 ${memory.usedGB}/${memory.totalGB} GB（${Math.round(memory.usagePercent)}%）
 ```
 
-在 [Console 定时任务中心](../console/features.md#console-ops-enhancements)（`/schedules`）或经 Console RPC 均可创建与维护这 4 种任务：
+在 [Console 定时任务中心](../console/features.md#console-ops-enhancements)（`/ops/schedules`，快捷入口 `/schedules`）或经 Console RPC 均可创建与维护这 4 种任务：
 
 | RPC | 作用 | 权限要求 |
 | --- | --- | --- |

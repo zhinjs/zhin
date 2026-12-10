@@ -28,14 +28,16 @@ Combine the lazy runtime contexts with safe expressions to build a live status c
 ```text
 ${sender.name ? sender.name.toUpperCase() : 'GUEST'}, today is ${time.date} ${time.weekday}
 Dice roll: ${Math.floor(Math.random() * 6) + 1}
-Roles: ${sender.roles.length > 0 ? sender.roles.join(' / ') : 'member'}
+Roles: ${sender.roles.join(' / ')}
 ```
+
+> Note: `sender.roles` is optional (only present when the inbound context supplies a `roles` array). If `sender` or `sender.roles` is omitted, a ternary such as `sender.roles.length > 0 ? ... : 'member'` will **not** fall back—the placeholder stays in the text as written; the fallback runs only when `sender.roles` is an empty array `[]`.
 
 ## Evaluation and safety rules {#rules}
 
 - **Bounded whitelist expression evaluation**: a placeholder first takes a fast path for simple property paths (`a.b.c`, `a[0].b`); otherwise it is evaluated by a zero-dependency, bounded, whitelist-only evaluator (`renderTemplatePaths` + `evaluateSafeExpression`):
   - **Literals & operators**: numbers, strings, booleans, `null`; arithmetic, comparison, logical, nullish-coalescing, and ternary operators (`+` `-` `*` `/` `%` `===` `!==` `==` `!=` `<` `<=` `>` `>=` `&&` `||` `??` `!` `? :`), plus parenthesized grouping.
-  - **Property access & pure methods**: safe own-property and index access (including `.length` on strings and arrays), plus explicitly whitelisted pure globals and read-only methods (`Math.*`, `Date.now()`, `Number.*`, `JSON.stringify`; read-only string / array / number methods such as `toUpperCase`, `toLowerCase`, `trim`, `slice`, `includes`, `replace`, `split`, `join`, `toFixed`, etc.).
+  - **Property access & pure methods**: safe own-property and index access (including `.length` on strings and arrays), plus explicitly whitelisted pure global subsets and read-only methods (whitelisted `Math` subset: `random`, `floor`, `ceil`, `round`, `trunc`, `abs`, `min`, `max`, `pow`, `sqrt`, `sign`, `PI`, `E`; `Date.now()`; whitelisted `Number` subset: `isFinite`, `isNaN`, `isInteger`, `parseInt`, `parseFloat`; `JSON.stringify`; read-only string / array / number methods such as `toUpperCase`, `toLowerCase`, `trim`, `slice`, `includes`, `replace`, `split`, `join`, `toFixed`, etc.).
 
 ::: warning Security boundary & resource limits
 The evaluator never uses `eval`, `new Function`, or `vm`. Prototype-chain and accessor keys (`__proto__`, `constructor`, `prototype`, etc.) are blocked; getters and non-enumerable properties are never read; arbitrary context or global function calls (`fn()`, `require("fs")`, `globalThis`, `process.env`) are rejected. Each expression is bounded by hard limits (**512 chars** max, nesting depth **24** max, **200 evaluation steps** max).
@@ -54,7 +56,7 @@ Unsupported syntax, unknown/missing paths, or results that evaluate to `null` / 
   return ['Saved: “', untrustedContent(answer, trust), '”. Send ${bot.menu} to see more'];
   ```
 
-- **Computed on demand**: text without `${` costs nothing; the prefix and menu are resolved once at the first placeholder; `${command.*}` lists commands only for a text that names `command`; `time`, `process`, `cpu`, `memory`, `os`, and `runtime` are lazily computed only when referenced in a template (zero overhead on normal messages).
+- **Computed on demand**: text without `${` costs nothing; the prefix and menu are resolved once at the first placeholder; `${command.*}` lists commands only for a text that names `command`; `time`, `process`, `cpu`, `memory`, `os`, and `runtime` are collected together only when a template references any of those runtime environment groups (zero overhead on normal messages).
 
 ## Fields {#fields}
 
@@ -82,7 +84,7 @@ Fields are grouped by top-level read-only context.
 
 ### Time and runtime environment (computed lazily) {#runtime-fields}
 
-The 6 read-only contexts below are collected only when a template references them, adding zero overhead to normal messages.
+The 6 read-only contexts below are collected together whenever a template references any of these runtime environment groups, adding zero overhead to normal messages.
 
 ::: tip Host privacy boundary
 For security, runtime contexts **never** expose sensitive host details such as `process.env`, `hostname`, network IPs, `cwd`, or `userInfo`.

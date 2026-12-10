@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe('single-file-bot runtime contract', () => {
-  it('registers hello, status, and 改昵称 via top-level command() without definePlugin', async () => {
+  it('registers hello, status, and 问候 via top-level command() without definePlugin', async () => {
     const entryUrl = pathToFileURL(path.join(botRoot, 'bot.ts')).href;
     const { entries } = await runWithPluginCollector(
       () => import(`${entryUrl}?test-collector=${Date.now()}`),
@@ -36,7 +36,7 @@ describe('single-file-bot runtime contract', () => {
         .map((entry) => [entry.name, entry.definition as CommandDefinition]),
     );
 
-    expect([...commands.keys()]).toEqual(['hello', 'status', '改昵称']);
+    expect([...commands.keys()]).toEqual(['hello', 'status', '问候']);
     const hello = commands.get('hello')!;
     expect(hello.description).toBe('打招呼');
     const helloReply = await hello.execute({} as Parameters<CommandDefinition['execute']>[0]);
@@ -49,16 +49,16 @@ describe('single-file-bot runtime contract', () => {
       /^single-file-bot 运行中 \| RSS \d+MB \| Uptime \d+s$/,
     );
 
-    const rename = commands.get('改昵称')!;
-    expect(rename.description).toBe('交互式修改昵称');
-    const renameReply = await rename.execute({
+    const greet = commands.get('问候')!;
+    expect(greet.description).toBe('交互式输入示例');
+    const greetReply = await greet.execute({
       prompt: async () => '小知',
     } as unknown as Parameters<CommandDefinition['execute']>[0]);
-    expect(renameReply).toBe('已把昵称设为「小知」');
+    expect(greetReply).toBe('你好，小知！很高兴认识你（交互输入示例）');
   });
 
   it.skipIf(!supportsNativeTypeScript())(
-    'starts RootRuntime + ImRuntime on bot.ts and projects hello, status, and 改昵称 into CommandIndex',
+    'starts RootRuntime + ImRuntime on bot.ts and projects hello, status, and 问候 into CommandIndex',
     async () => {
       const im = new ImRuntime();
       const runtime = new RootRuntime({
@@ -78,7 +78,7 @@ describe('single-file-bot runtime contract', () => {
         const commandNames = (commands as CommandIndex).list().map((entry) => entry.name);
         expect(commandNames).toContain('hello');
         expect(commandNames).toContain('status');
-        expect(commandNames).toContain('改昵称');
+        expect(commandNames).toContain('问候');
 
         const helloResult = await (commands as CommandIndex).execute('hello');
         expect(helloResult).toBe(

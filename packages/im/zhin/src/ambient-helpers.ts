@@ -32,7 +32,6 @@ import {
 } from '@zhin.js/core/feature/component';
 import {
   defineMiddleware as defineFeatureMiddleware,
-  middlewareFeatureId,
   type MiddlewareContext as FeatureMiddlewareContext,
   type MiddlewareDefinition as FeatureMiddlewareDefinition,
   type MiddlewareDefinitionBase,
@@ -41,6 +40,7 @@ import {
   type MiddlewareTarget,
   type OutboundMiddlewareNext,
 } from '@zhin.js/core/feature/middleware';
+import { middlewareFeatureId } from '@zhin.js/middleware';
 import {
   defineSchedule,
   parseScheduleDefinition,
@@ -181,7 +181,7 @@ export function handler<
   K extends keyof HandlerEventMap & string,
   TConfig = unknown,
 >(
-  nameOrEvent: K,
+  event: K,
   handle: (
     this: HandlerContext<TConfig>,
     ...args: HandlerEventMap[K] extends unknown[] ? HandlerEventMap[K] : unknown[]
@@ -189,7 +189,7 @@ export function handler<
   options?: { readonly adapter?: string },
 ): Readonly<HandlerDefinition<K, TConfig>>;
 export function handler<TConfig = unknown>(
-  nameOrEvent: string,
+  event: string,
   handle: (this: HandlerContext<TConfig>, ...args: unknown[]) => void | Promise<void>,
   options?: { readonly adapter?: string },
 ): Readonly<HandlerDefinition<string, TConfig>>;
@@ -220,9 +220,7 @@ export function handler(
     }
     if (typeof second === 'function') {
       const opts = (third && typeof third === 'object' ? third : {}) as Record<string, unknown>;
-      const def = defineCoreHandler({ ...opts, event: first, handle: second } as never);
-      recordAmbientCapability(String(handlerFeatureId), first.replaceAll('.', '/'), def);
-      return def;
+      return defineCoreHandler({ ...opts, event: first, handle: second } as never);
     }
     const def = hasFeatureBrand(second, 'zhin.handler/1')
       ? (second as Readonly<HandlerDefinition>)

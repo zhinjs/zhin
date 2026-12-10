@@ -749,4 +749,71 @@ describe('assistant job routes: 4 action modes and POST /schedules/run', () => {
     expect(okIm.status).toBe(200);
     expect(runNow).toHaveBeenCalledWith('im-job');
   });
+
+  it('exposes /api/assistant/jobs* compatibility alias routes', async () => {
+    const addMock = vi.fn(async (job: Record<string, unknown>) => ({ ...job, id: 'compat-1', createdAt: 1, updatedAt: 1, state: {} }));
+    const updateMock = vi.fn(async (id: string, patch: Record<string, unknown>) => ({
+      id,
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      action: { kind: 'template', template: patch.template ?? 'hi' },
+      notify: { channel: 'silent' },
+      createdAt: 1,
+      updatedAt: 2,
+      state: {},
+    }));
+    const removeMock = vi.fn(async () => true);
+    const pauseMock = vi.fn(async () => ({ id: 'compat-1', enabled: false }));
+    const resumeMock = vi.fn(async () => ({ id: 'compat-1', enabled: true }));
+    const setAgentMock = vi.fn(async () => ({ id: 'compat-1', action: { kind: 'agent', prompt: 'p', agent: 'news' } }));
+    const runNowMock = vi.fn(async (id: string) => ({ ok: true, runId: `run-${id}` }));
+    const existingJob = {
+      id: 'compat-1',
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      action: { kind: 'agent', prompt: 'p' },
+      notify: { channel: 'silent' },
+      createdAt: 1,
+      updatedAt: 1,
+      state: {},
+    };
+    state.assistant = {
+      jobs: {
+        ...jobs,
+        list: vi.fn(async () => [existingJob]),
+        add: addMock,
+        update: updateMock,
+        remove: removeMock,
+        pause: pauseMock,
+        resume: resumeMock,
+        agents: () => ['zhin', 'news'],
+        setAgent: setAgentMock,
+        runNow: runNowMock,
+      },
+    };
+    const http = withTestUsers(createHttpHost({ host: '127.0.0.1', port: 0 }), { owner: 'owner' });
+    cleanups.push(() => http.close());
+    registerAssistantJobRoutes({ http, base: '/api' });
+    const { port } = await http.listen();
+    const call = (path: string, body: unknown) => fetch(`http://127.0.0.1:${port}/api/assistant/jobs${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+      body: JSON.stringify(body),
+    });
+
+    expect((await call('', { schedule: { kind: 'every', everyMs: 60_000 }, actionKind: 'template', template: 'hi' })).status).toBe(201);
+    expect((await call('/update', { id: 'compat-1', actionKind: 'template', template: 'updated' })).status).toBe(200);
+    expect((await call('/pause', { id: 'compat-1' })).status).toBe(200);
+    expect((await call('/resume', { id: 'compat-1' })).status).toBe(200);
+    expect((await call('/set-agent', { id: 'compat-1', agent: 'news' })).status).toBe(200);
+    expect((await call('/run', { id: 'compat-1' })).status).toBe(200);
+    expect((await call('/remove', { id: 'compat-1' })).status).toBe(200);
+    expect(addMock).toHaveBeenCalledTimes(1);
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    expect(pauseMock).toHaveBeenCalledWith('compat-1');
+    expect(resumeMock).toHaveBeenCalledWith('compat-1');
+    expect(setAgentMock).toHaveBeenCalledWith('compat-1', 'news');
+    expect(runNowMock).toHaveBeenCalledWith('compat-1');
+    expect(removeMock).toHaveBeenCalledWith('compat-1');
+  });
 });
