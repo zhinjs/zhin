@@ -519,7 +519,7 @@ const updateCommand = new Command('update')
       atMs = at.atMs;
     }
     let schedule: Record<string, unknown> | undefined;
-    let actionPatch: Record<string, unknown> = {};
+    const actionPatch: Record<string, unknown> = {};
     let invalid: string | undefined;
     try {
       if (atMs !== undefined) schedule = { kind: 'at', atMs };

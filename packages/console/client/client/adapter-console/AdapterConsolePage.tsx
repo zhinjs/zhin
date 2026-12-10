@@ -1511,13 +1511,6 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
         const showSecondaryId = Boolean(row.connection?.nickname?.trim() && row.connection.nickname.trim() !== row.endpointId);
         const seed = `${effectiveAdapterKey}:${row.endpointId}`;
         const isOnline = Boolean(row.enabled && row.connection?.connected && row.connection?.status === 'online');
-        const accentColor = row.state.tone === 'danger'
-          ? '#E11D48'
-          : row.pendingLogin || row.state.tone === 'warning'
-            ? '#D97706'
-            : isOnline
-              ? '#059669'
-              : '#CBD5E1';
         const switchLabel = row.enabled && row.state.tone === 'danger'
           ? t(locale, '已启用（异常）')
           : row.enabled
