@@ -155,7 +155,7 @@ describe('workflow routing contracts', () => {
     expect(ci.on).toHaveProperty('merge_group');
     expect(workflow('plugin-runtime-size').on).toHaveProperty('merge_group');
     expect(ci.jobs.checks.if).toContain('always()');
-    expect(ci.jobs.checks.needs).toEqual(['plan', 'contracts', 'build', 'test']);
+    expect(ci.jobs.checks.needs).toEqual(['plan', 'contracts', 'build', 'test', 'agent-eval', 'plugin-ui-audit']);
     const aggregate = ci.jobs.checks.steps[0];
     expect(aggregate.env.PLAN).toBe('${{ needs.plan.result }}');
     for (const variable of ['PLAN', 'CONTRACTS', 'BUILD', 'TEST']) expect(aggregate.run).toContain(`test "$${variable}" = success`);

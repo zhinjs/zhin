@@ -25,7 +25,6 @@ jobs:
   platform-installed:
     permissions:
       contents: read
-      actions: write
       packages: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -57,14 +56,6 @@ jobs:
         run: pnpm rebuild
       - name: verify candidate packages through installed platform
         run: pnpm check:created-project:${{ matrix.platform }}
-
-      # Fail fast across jobs: `fail-fast` only stops one matrix, so a failing job
-      # cancels the whole run instead of letting the other jobs finish for nothing.
-      - name: cancel the rest of this run
-        if: failure()
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
   # Deliberately credential-free (see tests/docs/self-delivery-ci-credentials.test.ts).
   # Not a required check and already run on the pull request; in the merge queue it
   # cannot fetch the private @icqqjs packages without credentials, so it is skipped there.
@@ -353,7 +344,6 @@ jobs:
   test:
     permissions:
       contents: read
-      actions: write
       packages: read
     timeout-minutes: 25
     runs-on: ${{ matrix.os }}
@@ -459,21 +449,12 @@ jobs:
         with:
           fail_ci_if_error: false
 
-      # Fail fast across jobs: `fail-fast` only stops one matrix, so a failing job
-      # cancels the whole run instead of letting the other jobs finish for nothing.
-      - name: cancel the rest of this run
-        if: failure()
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   # The extra gates that only run once (Node 24, Linux) are split out of the
   # `test` matrix so they run in parallel instead of serially after the tests.
   checks:
     permissions:
       contents: read
       packages: read
-      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -504,15 +485,12 @@ jobs:
       - name: agent evals (scripted model)
         run: pnpm eval:agent
 
-      # check:plugin-ui-audit (in check:all) audits official plugin pages with Playwright's Chromium (ADR 0063).
-      - name: install plugin UI audit browser
-        run: pnpm exec playwright install --with-deps chromium
-
-      # type-check / lint 在 check:all；unit tests 由下方 coverage 覆盖（HARNESS_SKIP_TEST 避免双跑）
+      # type-check / lint 在 check:all；unit tests 由 test 矩阵覆盖，plugin-ui-audit 由 docs job 覆盖
       - name: harness checks (incl. type-check, lint)
         run: pnpm check:all
         env:
           HARNESS_SKIP_TEST: '1'
+          HARNESS_SKIP_UI_AUDIT: '1'
           HARNESS_SEQUENTIAL: '1'
 
       # check:all only runs the deterministic L4 subset (check:l4-ci); the full matrix runs here.
@@ -521,19 +499,10 @@ jobs:
         env:
           L4_SKIP_PLATFORM: '1'
 
-      # Fail fast across jobs: `fail-fast` only stops one matrix, so a failing job
-      # cancels the whole run instead of letting the other jobs finish for nothing.
-      - name: cancel the rest of this run
-        if: failure()
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   package-verify:
     permissions:
       contents: read
       packages: read
-      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -572,19 +541,10 @@ jobs:
       - name: verify scaffolded plugin against candidate packages
         run: node scripts/check-plugin-scaffold.mjs --no-build
 
-      # Fail fast across jobs: `fail-fast` only stops one matrix, so a failing job
-      # cancels the whole run instead of letting the other jobs finish for nothing.
-      - name: cancel the rest of this run
-        if: failure()
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   docs:
     permissions:
       contents: read
       packages: read
-      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -623,11 +583,3 @@ jobs:
         run: pnpm --filter @zhin.js/console-ui build && pnpm check:plugin-ui-audit --require-audit
         env:
           ZHIN_UI_AUDIT_MOUNT_MODULE: packages/console/client/audit/mount-plugin-page.tsx
-
-      # Fail fast across jobs: `fail-fast` only stops one matrix, so a failing job
-      # cancels the whole run instead of letting the other jobs finish for nothing.
-      - name: cancel the rest of this run
-        if: failure()
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}

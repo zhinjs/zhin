@@ -41,7 +41,9 @@ export function affectedScope({ changed, packages, tests, testSources = {} }) {
   const buildRoots = new Set([...affected, ...selected.flatMap(file => [...testRoots.get(file)])]);
   const builds = packages.filter(pkg => buildRoots.has(pkg.name) && pkg.dir !== 'docs').map(pkg => pkg.name).sort();
   const lint = changed.filter(file => /\.[cm]?[jt]sx?$/.test(file));
-  return { all, builds, tests: selected.sort(), lint };
+  const agentEval = all || changed.some(file => /^packages\/im\/(?:agent|ai|tool|harness|zhin)\//.test(file));
+  const pluginUiAudit = all || changed.some(file => /^(?:packages\/console\/|plugins\/[^/]+\/[^/]+\/pages\/)/.test(file));
+  return { all, builds, tests: selected.sort(), lint, agentEval, pluginUiAudit };
 }
 
 export function readScope(root, base, head) {
@@ -77,7 +79,14 @@ export function readScope(root, base, head) {
 
 /** Cross-job transport is bounded: file lists are recomputed from these immutable commits. */
 export function scopeOutputs(scope) {
-  return { base: scope.base, head: scope.head, builds: scope.builds.length > 0, tests: scope.tests.length > 0 };
+  return {
+    base: scope.base,
+    head: scope.head,
+    builds: scope.builds.length > 0,
+    tests: scope.tests.length > 0,
+    agent_eval: Boolean(scope.agentEval),
+    plugin_ui_audit: Boolean(scope.pluginUiAudit),
+  };
 }
 
 export function readPlannedScope(root, env = process.env) {
