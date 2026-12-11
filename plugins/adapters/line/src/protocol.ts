@@ -17,6 +17,7 @@ export interface LineEndpointConfig extends EndpointProfileConfiguration {
   readonly channelAccessToken: string;
   readonly webhookPath?: string;
   readonly apiBaseUrl?: string;
+  readonly commandPrefix?: string;
 }
 
 export interface ResolvedLineConfig {
@@ -169,7 +170,8 @@ export function resolveLineConfig(config: LineEndpointConfig): ResolvedLineConfi
     'channelAccessToken',
   );
   const webhookPath = normalizeWebhookPath(config.webhookPath ?? '/line/webhook');
-  const apiBaseUrl = (config.apiBaseUrl ?? 'https://api.line.me').replace(/\/$/, '');
+  const rawApiBaseUrl = typeof config.apiBaseUrl === 'string' ? config.apiBaseUrl.trim() : '';
+  const apiBaseUrl = normalizeLineApiBaseUrl(rawApiBaseUrl || 'https://api.line.me');
   return {
     context: 'line',
     id,
@@ -188,6 +190,21 @@ function requiredEndpointField(
     throw new TypeError(`LINE endpoint requires a non-empty ${field}`);
   }
   return value.trim();
+}
+
+export function normalizeLineApiBaseUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return 'https://api.line.me';
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new TypeError(`LINE endpoint apiBaseUrl must be a valid http(s) URL: ${trimmed}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new TypeError(`LINE endpoint apiBaseUrl must use http or https protocol: ${trimmed}`);
+  }
+  return trimmed;
 }
 
 export function normalizeWebhookPath(path: string): string {

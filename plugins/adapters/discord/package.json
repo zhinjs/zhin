@@ -41,7 +41,9 @@
     "@discordjs/ws": "1.2.3",
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
@@ -52,17 +54,26 @@
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
     "discord.js": "^14.27.0",
+    "lucide-react": "^1.16.0",
     "undici": "6.29.1",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@zhin.js/command": {
+      "optional": true
+    },
+    "@zhin.js/console-ui": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     },
     "zhin.js": {
@@ -71,8 +82,12 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
     "ajv": "8.18.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "ws": "^8.21.1",

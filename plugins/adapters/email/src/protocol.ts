@@ -61,6 +61,7 @@ export interface EmailEndpointConfig extends EndpointProfileConfiguration {
   readonly attachments?: EmailAttachmentsConfig;
   /** Level of SMTP/IMAP protocol transport logs (`off` / `error` / `warn` / `info` / `debug`, default `off`). */
   readonly logLevel?: EmailSdkLogLevel;
+  readonly commandPrefix?: string;
 }
 
 export interface ResolvedEmailConfig {

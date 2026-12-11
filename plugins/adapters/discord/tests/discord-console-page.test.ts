@@ -1,0 +1,424 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rootPluginId } from 'zhin.js';
+import { OwnedAdapterDirectory } from 'zhin.js/adapter';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
+import { extractPageMetadata } from '../../../../packages/console/pagemanager/src/client-build/static-metadata.js';
+import { createAdapterHarness } from '../../test-utils/endpoint.js';
+import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js';
+import definition from '../adapters/discord/index.js';
+import { createDiscordConsoleRpc } from '../src/console.js';
+import { parseDiscordIntentsInput, resolveDiscordConfig } from '../src/protocol.js';
+import { DISCORD_SDK_LOG_LEVELS } from '../src/sdk-logger.js';
+
+const testDir = path.dirname(fileURLToPath(import.meta.url));
+const pluginRoot = path.resolve(testDir, '..');
+const repoRoot = path.resolve(pluginRoot, '../../..');
+const consoleUiDir = path.join(repoRoot, 'packages/console/ui');
+const pagesDir = path.join(pluginRoot, 'pages/index');
+const require = createRequire(import.meta.url);
+
+function resolveFirst(id: string): string {
+  return require.resolve(id, {
+    paths: [pluginRoot, repoRoot, consoleUiDir],
+  });
+}
+
+async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
+  const esbuildPath = resolveFirst('esbuild');
+  const esbuild = require(esbuildPath) as typeof import('esbuild');
+  const reactDir = path.dirname(resolveFirst('react/package.json'));
+  const reactDomDir = path.dirname(resolveFirst('react-dom/package.json'));
+
+  const built = await esbuild.build({
+    stdin: {
+      contents: `
+        import React from 'react';
+        import { renderToStaticMarkup } from 'react-dom/server';
+        import { PageChromeProvider } from '@zhin.js/console-ui';
+        import Page from ${JSON.stringify(pageEntry)};
+        export function renderEmpty(): string {
+          return renderToStaticMarkup(
+            React.createElement(PageChromeProvider, null, React.createElement(Page)),
+          );
+        }
+      `,
+      resolveDir: path.dirname(pageEntry),
+      loader: 'tsx',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    target: 'es2022',
+    jsx: 'automatic',
+    conditions: ['development'],
+    define: { 'process.env.NODE_ENV': '"production"' },
+    nodePaths: [
+      path.join(pluginRoot, 'node_modules'),
+      path.join(repoRoot, 'node_modules'),
+      path.join(consoleUiDir, 'node_modules'),
+    ],
+    alias: {
+      react: reactDir,
+      'react-dom': reactDomDir,
+    },
+    logLevel: 'silent',
+  });
+
+  const code = built.outputFiles?.[0]?.text ?? '';
+  const mod: { exports: { renderEmpty?: () => string } } = { exports: {} };
+  const contextRequire = createRequire(pageEntry);
+  const fn = vm.runInThisContext(
+    `(function(exports, require, module, __filename, __dirname) { ${code} \n})`,
+    { filename: `${pageEntry}.render.cjs` },
+  ) as (
+    exports: unknown,
+    require: NodeRequire,
+    module: { exports: unknown },
+    filename: string,
+    dirname: string,
+  ) => void;
+  fn(mod.exports, contextRequire, mod, pageEntry, path.dirname(pageEntry));
+  return mod.exports.renderEmpty ? mod.exports.renderEmpty() : '';
+}
+
+async function bundleAndLoadModule<T = Record<string, unknown>>(entryFile: string): Promise<T> {
+  const esbuildPath = resolveFirst('esbuild');
+  const esbuild = require(esbuildPath) as typeof import('esbuild');
+  const reactDir = path.dirname(resolveFirst('react/package.json'));
+  const reactDomDir = path.dirname(resolveFirst('react-dom/package.json'));
+
+  const built = await esbuild.build({
+    entryPoints: [entryFile],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    target: 'es2022',
+    jsx: 'automatic',
+    conditions: ['development'],
+    define: { 'process.env.NODE_ENV': '"production"' },
+    nodePaths: [
+      path.join(pluginRoot, 'node_modules'),
+      path.join(repoRoot, 'node_modules'),
+      path.join(consoleUiDir, 'node_modules'),
+    ],
+    alias: {
+      react: reactDir,
+      'react-dom': reactDomDir,
+    },
+    logLevel: 'silent',
+  });
+
+  const code = built.outputFiles?.[0]?.text ?? '';
+  const mod: { exports: unknown } = { exports: {} };
+  const contextRequire = createRequire(entryFile);
+  const fn = vm.runInThisContext(
+    `(function(exports, require, module, __filename, __dirname) { ${code} \n})`,
+    { filename: entryFile },
+  ) as (
+    exports: unknown,
+    require: NodeRequire,
+    module: { exports: unknown },
+    filename: string,
+    dirname: string,
+  ) => void;
+  fn(mod.exports, contextRequire, mod, entryFile, path.dirname(entryFile));
+  return mod.exports as T;
+}
+
+const fixtures: Awaited<ReturnType<typeof createAdapterHarness>>[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all(fixtures.splice(0).map((item) => item.stop()));
+});
+
+describe('Discord custom TSX console workbench', () => {
+  it('replaces legacy index.ts with standalone TSX page meeting keywords and UI rules', async () => {
+    const files = await readdir(pagesDir);
+    expect(files).not.toContain('index.ts');
+    expect(files).toContain('index.tsx');
+
+    const indexSource = await readFile(path.join(pagesDir, 'index.tsx'), 'utf8');
+    expect(indexSource).not.toContain('createAdapterConsolePage');
+    expect(indexSource).not.toContain('AdapterConsolePage');
+
+    const meta = extractPageMetadata(indexSource, path.join(pagesDir, 'index.tsx'));
+    expect(meta).toMatchObject({
+      title: 'Discord',
+      titleI18n: { en: 'Discord' },
+      requiredPermissions: ['discord:read'],
+    });
+    expect(meta?.section).toBeUndefined();
+    const keywords = meta?.keywords as Record<string, string[]>;
+    expect(keywords['zh-CN']?.length).toBeGreaterThan(0);
+    expect(keywords.en?.length).toBeGreaterThan(0);
+    expect(keywords['zh-CN']).not.toContain('Discord');
+    expect(keywords.en).not.toContain('Discord');
+
+    const combined = (
+      await Promise.all(
+        files
+          .filter((name) => /\.(ts|tsx)$/u.test(name))
+          .map((name) => readFile(path.join(pagesDir, name), 'utf8')),
+      )
+    ).join('\n');
+
+    expect(combined).not.toContain('Math.random');
+    expect(combined).toContain('res.text()');
+    expect(combined).toContain('JSON.parse');
+    expect(combined).toContain('handleUnauthorized');
+    expect(combined).toContain('resolvePluginId');
+    expect(combined).toContain('useLocale');
+    expect(combined).toContain('/scope/discord/');
+    expect(combined).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
+
+    const uiAudit = checkPluginPageUi(pluginRoot);
+    expect(uiAudit.findings).toEqual([]);
+    expect(uiAudit.directiveProblems).toEqual([]);
+  });
+
+  it('mounts and renders cleanly when status RPC returns empty {}', async () => {
+    const html = await renderPageInSingleBundle(path.join(pagesDir, 'index.tsx'));
+    expect(html).toContain('Discord');
+    expect(html).toContain('MESSAGE CONTENT INTENT');
+    expect(html).toContain('OAuth2');
+  });
+
+  it('normalizes {} status, builds OAuth2 invite URLs, parses intents, and handles 401/non-JSON responses', async () => {
+    const api = await bundleAndLoadModule<{
+      normalizeDiscordStatus: (raw: unknown) => {
+        adapterKey: string;
+        fields: unknown[];
+        running: unknown[];
+        configured: unknown[];
+        actions: unknown[];
+      };
+      buildDiscordInviteUrl: (opts: {
+        applicationId: string;
+        preset: 'standard' | 'minimal' | 'admin';
+        includeSlashCommands: boolean;
+      }) => { url: string; hasValidClientId: boolean };
+      parseIntentBitsText: (raw?: string) => number[];
+      discordScopeHref: (id: string) => string;
+      prepareDiscordSubmission: (input: {
+        isEdit: boolean;
+        isReplace: boolean;
+        id: string;
+        values: Record<string, string>;
+        originalValues?: Record<string, string>;
+        disablePrefix: boolean;
+        t: (zh: string) => string;
+      }) => { ok: boolean; values?: Record<string, string>; error?: string };
+      callDiscordPluginRpc: <T>(pluginId: string, method: string, data?: Record<string, unknown>) => Promise<T>;
+    }>(path.join(pagesDir, 'discordApi.ts'));
+
+    expect(api.normalizeDiscordStatus({})).toMatchObject({
+      adapterKey: 'discord',
+      fields: [],
+      running: [],
+      configured: [],
+      actions: [],
+    });
+
+    const invalidInvite = api.buildDiscordInviteUrl({
+      applicationId: 'bad-id',
+      preset: 'standard',
+      includeSlashCommands: true,
+    });
+    expect(invalidInvite.hasValidClientId).toBe(false);
+    expect(invalidInvite.url).toContain('client_id=YOUR_APPLICATION_ID');
+
+    const validInvite = api.buildDiscordInviteUrl({
+      applicationId: '123456789012345678',
+      preset: 'admin',
+      includeSlashCommands: true,
+    });
+    expect(validInvite.hasValidClientId).toBe(true);
+    expect(validInvite.url).toBe(
+      'https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=8&scope=bot%20applications.commands',
+    );
+
+    expect(api.parseIntentBitsText('[1, 512, 32768]')).toEqual([1, 512, 32768]);
+    expect(api.parseIntentBitsText('1,512,32768,512')).toEqual([1, 512, 32768]);
+    expect(api.discordScopeHref('dc-bot')).toBe('/scope/discord/dc-bot');
+
+    const t = (zh: string) => zh;
+    // Interactions requires valid publicKey and rejects restApiProxy
+    expect(api.prepareDiscordSubmission({
+      isEdit: false,
+      isReplace: false,
+      id: 'dc-1',
+      values: { connection: 'interactions', token: 'tok', applicationId: '123456789012345678', publicKey: 'short' },
+      disablePrefix: false,
+      t,
+    })).toEqual({ ok: false, error: 'Public Key 应为 64 位十六进制字符串。' });
+
+    expect(api.prepareDiscordSubmission({
+      isEdit: false,
+      isReplace: false,
+      id: 'dc-1',
+      values: {
+        connection: 'gateway',
+        token: 'tok',
+        intents: '1, 512, 32768',
+        logLevel: 'debug',
+        commandPrefix: '/',
+        'restApiProxy.port': '7890',
+        gatewayFaultProxyUrl: 'ws://127.0.0.1:7891',
+      },
+      disablePrefix: false,
+      t,
+    })).toEqual({
+      ok: true,
+      values: {
+        connection: 'gateway',
+        token: 'tok',
+        intents: '1,512,32768',
+        logLevel: 'debug',
+        commandPrefix: '/',
+        'restApiProxy.port': '7890',
+        gatewayFaultProxyUrl: 'ws://127.0.0.1:7891',
+      },
+    });
+
+    // Edit clears custom intents and disables prefix cleanly
+    expect(api.prepareDiscordSubmission({
+      isEdit: true,
+      isReplace: false,
+      id: 'dc-1',
+      values: {
+        connection: 'gateway',
+        intents: '',
+        logLevel: 'error',
+        token: '',
+      },
+      originalValues: {
+        connection: 'gateway',
+        intents: '[1,512,32768]',
+        logLevel: 'warn',
+        commandPrefix: '/',
+        token: '••••••',
+      },
+      disablePrefix: true,
+      t,
+    })).toEqual({
+      ok: true,
+      values: {
+        intents: '',
+        logLevel: 'error',
+        commandPrefix: '',
+      },
+    });
+
+    const authEvents: string[] = [];
+    const origFetch = globalThis.fetch;
+    const origWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      location: { origin: 'http://127.0.0.1:8086' },
+      dispatchEvent: (evt: Event) => {
+        authEvents.push(evt.type);
+        return true;
+      },
+    };
+    try {
+      globalThis.fetch = vi.fn(async () => new Response('Gateway Timeout', { status: 504 })) as typeof fetch;
+      await expect(api.callDiscordPluginRpc('discord', 'status')).rejects.toThrow('HTTP 504');
+
+      globalThis.fetch = vi.fn(async () => new Response('Unauthorized', { status: 401 })) as typeof fetch;
+      await expect(api.callDiscordPluginRpc('discord', 'status')).rejects.toThrow('Unauthorized');
+      expect(authEvents).toContain('zhin:auth-required');
+    } finally {
+      globalThis.fetch = origFetch;
+      (globalThis as { window?: unknown }).window = origWindow;
+    }
+  });
+
+  it('normalizes intents strings from Console RPC cleanly while preserving YAML number[] compatibility', async () => {
+    expect(parseDiscordIntentsInput('1, 512, 32768')).toEqual([1, 512, 32768]);
+    expect(parseDiscordIntentsInput('[1, 512, 32768]')).toEqual([1, 512, 32768]);
+    expect(parseDiscordIntentsInput('')).toBeUndefined();
+    expect(resolveDiscordConfig({ id: 'dc-1', token: 'tok', intents: '1,512' as never }).connection).toBe('gateway');
+    expect(() => parseDiscordIntentsInput('not-an-int')).toThrow(/intent/iu);
+
+    const repository = new MemoryDesiredRepository();
+    const runtime = await createAdapterHarness(definition, {}, { name: 'discord', repository });
+    fixtures.push(runtime);
+    await runtime.start();
+    runtime.open();
+
+    const rpc = createDiscordConsoleRpc(() => ({}));
+    const callCtx = {
+      runtime: {
+        owner: rootPluginId(),
+        generation: 1,
+        operator: true,
+        project: () => new OwnedAdapterDirectory(runtime.index, rootPluginId()),
+      },
+      signal: new AbortController().signal,
+    } as never;
+
+    const statusBefore = await rpc.methods.get('status')!.handler({}, callCtx) as {
+      fields: Array<{ key: string; options?: Array<{ value: string }> }>;
+      runtime: { generation: number; revision: number | null };
+    };
+    const logField = statusBefore.fields.find((f) => f.key === 'logLevel');
+    expect(logField?.options?.map((o) => o.value)).toEqual([...DISCORD_SDK_LOG_LEVELS]);
+    expect(statusBefore.fields.some((f) => f.key === 'commandPrefix')).toBe(true);
+    expect(statusBefore.fields.some((f) => f.key === 'intents')).toBe(true);
+
+    const added = await rpc.methods.get('endpoint-add')!.handler({
+      id: 'dc-main',
+      values: { token: 'bot-tok', connection: 'gateway', intents: '1,512,32768', logLevel: 'debug', commandPrefix: '/' },
+      expectedGeneration: statusBefore.runtime.generation,
+      expectedRevision: statusBefore.runtime.revision,
+    }, callCtx) as { saved: boolean; runtime: { generation: number; revision: number; endpoints: Array<{ instanceId: string }> } };
+    expect(added.saved).toBe(true);
+    expect(repository.snapshot?.endpoints[0]?.config).toMatchObject({
+      id: 'dc-main',
+      intents: [1, 512, 32768],
+      logLevel: 'debug',
+      commandPrefix: '/',
+    });
+
+    const instanceId = added.runtime.endpoints[0]!.instanceId;
+    const statusMid = await rpc.methods.get('status')!.handler({}, callCtx) as {
+      configured: Array<{ id: string; values: Record<string, string> }>;
+      runtime: { generation: number; revision: number };
+    };
+    expect(statusMid.configured[0]?.values).toMatchObject({
+      token: '••••••',
+      intents: '[1,512,32768]',
+      logLevel: 'debug',
+      commandPrefix: '/',
+    });
+
+    // Clear intents via partial update -> resets to default (omitted)
+    await rpc.methods.get('endpoint-update')!.handler({
+      instanceId,
+      values: { intents: '', commandPrefix: '' },
+      expectedGeneration: statusMid.runtime.generation,
+      expectedRevision: statusMid.runtime.revision,
+    }, callCtx);
+    expect(repository.snapshot?.endpoints[0]?.config.intents).toBeUndefined();
+    expect(repository.snapshot?.endpoints[0]?.config.commandPrefix).toBe('');
+
+    // Invalid intents returns invalid_input via AdapterManagementError
+    const statusAfterClear = await rpc.methods.get('status')!.handler({}, callCtx) as {
+      runtime: { generation: number; revision: number };
+    };
+    await expect(
+      rpc.methods.get('endpoint-update')!.handler({
+        instanceId,
+        values: { intents: 'invalid_bit' },
+        expectedGeneration: statusAfterClear.runtime.generation,
+        expectedRevision: statusAfterClear.runtime.revision,
+      }, callCtx),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+});
