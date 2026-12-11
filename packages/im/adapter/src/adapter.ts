@@ -585,7 +585,11 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (this.#uncertain) throw unknownCommit();
     if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
     const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
+    const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
+    const previousVerifiedIdentity = target.desired.platformUserId?.trim()
+      || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
     return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
+      ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
       secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),
     }).then(same => {
       signal.throwIfAborted();
@@ -828,15 +832,16 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       }
     };
     const streaming = runtime.streaming;
+    const supports = streaming?.supports;
     const scopedStreaming: EndpointStreaming | undefined = streaming && {
       mode: streaming.mode,
       minIntervalMs: streaming.minIntervalMs,
-      ...(streaming.supports ? { supports: (request: Pick<EndpointStreamRequest, 'conversation' | 'source'>) => {
+      ...(supports ? { supports: (request: Pick<EndpointStreamRequest, 'conversation' | 'source'>) => {
         assertOutbound();
         if (request.conversation.endpoint.id !== canonicalId || request.conversation.endpoint.adapter !== this.descriptor.name) {
           throw new EndpointDeliveryError('endpoint_identity_mismatch', 'Stream belongs to another account', 'not_sent');
         }
-        return streaming.supports!(request);
+        return supports.call(streaming, request);
       } } : {}),
       open: (request: EndpointStreamRequest): EndpointMessageStream | undefined => {
         assertOutbound();

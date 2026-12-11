@@ -3,14 +3,14 @@ import { agentOperationResourcesToken, createAgentOperationFactory } from './ope
 import type { TurnEvent } from '../event/turn-event.js';
 import { hostProtectedPathsToken, type HostProtectedPaths } from '../security/host-config-paths.js';
 import { AgentUsageCollector, agentUsageStoreToken, type AgentUsageStore } from '../security/usage-store.js';
-import { formatCompact, getLogger } from '@zhin.js/logger';
+import { escapeLogText, formatCompact, getLogger } from '@zhin.js/logger';
 import { logTurnUsage, type UsageLogContext } from '../trace/turn-usage-log.js';
 import { readLeasedRootResource, createToken, type PluginId, type SnapshotLease, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import { applyTurnTrust } from '../security/trust-level.js';
 import type { JournalStore } from '@zhin.js/ai/journal-store';
 import { PersistentTurnJournal } from '../journal/persistent-turn-journal.js';
 import { recordFinalReply, type TurnDeliveryStore } from '../journal/turn-delivery.js';
-import { TurnTraceCollector } from '../trace/turn-trace.js';
+import { TurnTraceCollector, type TurnTrace } from '../trace/turn-trace.js';
 import { createTracingJournal, registerTurnTrace } from '../trace/turn-trace-registry.js';
 import { createJournalFeed } from '../turn/journal-feed.js';
 import type { TurnTraceStore } from '../trace/turn-trace-store.js';
@@ -278,6 +278,7 @@ export interface AgentCapabilitySelection {
 
 export class AgentRuntime extends SnapshotAttachedRuntime {
   readonly #ingress = new CapabilityIngress();
+  readonly #logger = getLogger('AgentRuntime');
   readonly #usageLogger = getLogger('ai.usage');
 
   #usageStoreMissingWarned = false;
@@ -567,7 +568,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
         : undefined;
       releaseTrace = trace ? registerTurnTrace(trace, {
         // Background sub-agent turns can finish after this trace was saved (#1250).
-        save: snapshot => { void this.options.turnTraceStore?.save(snapshot).catch(() => undefined); },
+        save: snapshot => { this.#persistTrace(snapshot); },
       }) : undefined;
       activeTrace = trace;
       if (trace && models) trace.note({ kind: 'model_selection', selection: traceModelSelection(models, specialist) });
@@ -658,8 +659,29 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     trace.finalize();
     const snapshot = trace.snapshot();
     logTurnUsage(this.#usageLogger, snapshot, context);
+    this.#persistTrace(snapshot);
+  }
+
+  #persistTrace(snapshot: TurnTrace): void {
+    const store = this.options.turnTraceStore;
+    if (!store) return;
+    const logFailure = (error: unknown): void => {
+      try {
+        this.#logger.warn(formatCompact({
+          op: 'turn_trace_persist',
+          status: 'failed',
+          turnId: snapshot.turn_id,
+          sessionKey: snapshot.session_key,
+          error: escapeLogText(error instanceof Error ? (error.message || error.name) : String(error)),
+        }));
+      } catch { /* Transport failure cannot change delivery. */ }
+    };
     // Fire-and-forget: a slow or failing trace write must not delay the reply.
-    void this.options.turnTraceStore?.save(snapshot).catch(() => undefined);
+    try {
+      void Promise.resolve(store.save(snapshot)).catch(logFailure);
+    } catch (error) {
+      logFailure(error);
+    }
   }
 }
 

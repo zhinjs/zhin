@@ -46,6 +46,7 @@ async function fetchQRCode(
   apiBaseUrl: string,
   botType: string,
   metadata: IlinkClientMetadata,
+  signal?: AbortSignal,
 ): Promise<QRCodeResponse> {
   const rawText = await apiPostFetch({
     baseUrl: apiBaseUrl,
@@ -56,6 +57,7 @@ async function fetchQRCode(
       base_info: metadata.buildBaseInfo(),
     }),
     label: 'fetchQRCode',
+    abortSignal: signal,
   });
   return JSON.parse(rawText) as QRCodeResponse;
 }
@@ -133,7 +135,7 @@ export async function loginWithQr(
   signal?: AbortSignal,
 ): Promise<WeixinIlinkCredentials> {
   const apiBaseUrl = config.baseUrl;
-  const qr = await fetchQRCode(apiBaseUrl, DEFAULT_ILINK_BOT_TYPE, metadata);
+  const qr = await fetchQRCode(apiBaseUrl, DEFAULT_ILINK_BOT_TYPE, metadata, signal);
   const qrcodeUrl = qr.qrcode_img_content || qr.qrcode;
 
   logger.info(
@@ -148,21 +150,22 @@ export async function loginWithQr(
     if (signal?.aborted) throw abortError();
     const status = await pollQRStatus(currentBaseUrl, qr.qrcode, metadata, signal);
 
-    if (status.status === 'scaned_but_redirect' && status.redirect_host) {
-      currentBaseUrl = status.redirect_host.startsWith('http')
-        ? status.redirect_host
-        : `https://${status.redirect_host}`;
+    const redirectHost = status.redirect_host?.trim();
+    if (status.status === 'scaned_but_redirect' && redirectHost) {
+      currentBaseUrl = redirectHost.startsWith('http')
+        ? redirectHost
+        : `https://${redirectHost}`;
     }
 
     if (status.status === 'confirmed' || status.status === 'binded_redirect') {
-      if (!status.bot_token && status.status !== 'binded_redirect') {
+      if (!status.bot_token?.trim() && status.status !== 'binded_redirect') {
         throw new Error('扫码成功但未返回 bot_token');
       }
       const creds: WeixinIlinkCredentials = {
-        botToken: status.bot_token ?? state.loadCredentials()?.botToken ?? '',
+        botToken: status.bot_token?.trim() || state.loadCredentials()?.botToken || '',
         ilinkUserId: status.ilink_user_id,
         ilinkBotId: status.ilink_endpoint_id,
-        baseUrl: status.baseurl ?? currentBaseUrl,
+        baseUrl: status.baseurl?.trim() || currentBaseUrl,
       };
       if (!creds.botToken) {
         throw new Error('binded_redirect 但本地无有效 bot_token');

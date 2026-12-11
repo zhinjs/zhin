@@ -1,4 +1,4 @@
-import { formatCompact, getLogger } from '@zhin.js/logger';
+import { escapeLogText, formatCompact, getLogger } from '@zhin.js/logger';
 import type { AIEventPayload } from '../ai-event-contract.js';
 import type { AIEventTarget } from '../ai-event-subscriber.js';
 
@@ -38,10 +38,20 @@ export class AgentEventBus implements AIEventTarget {
     // Capture generation admission at publication time. A retiring listener and
     // its replacement must never observe the same in-flight event.
     const snapshot = [...listeners];
+    const logListenerError = (error: unknown): void => {
+      try {
+        logger.warn(formatCompact({
+          op: 'agent_event_listener_failed',
+          event,
+          error: escapeLogText(error instanceof Error ? (error.message || error.name) : String(error)),
+        }));
+      } catch { /* Listener isolation: transport failure cannot propagate. */ }
+    };
     const pending = snapshot.map((listener) => {
       try {
-        return Promise.resolve(listener(payload)).catch(() => undefined);
-      } catch {
+        return Promise.resolve(listener(payload)).catch(logListenerError);
+      } catch (error) {
+        logListenerError(error);
         return Promise.resolve();
       }
     });
