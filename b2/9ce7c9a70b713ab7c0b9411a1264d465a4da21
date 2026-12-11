@@ -1,0 +1,14 @@
+.changeset/security-bump-mongodb-protobufjs.md
+  h_6f5e45c41d0910 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b29ce7c9a70b713ab7c0b9411a1264d465a4da21",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
