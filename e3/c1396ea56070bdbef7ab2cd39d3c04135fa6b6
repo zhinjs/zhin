@@ -1,0 +1,28 @@
+packages/im/agent/src/assistant/schedule-job-service.ts
+  h_6f5e45c41d0910 449-450,505-520,550,553-561,566,614,618,620-622,649-651,669-671,678,684-693,703,706,711
+packages/im/agent/src/event/turn-event.ts
+  h_6f5e45c41d0910 199
+packages/im/agent/src/schedule-domain/execution-domain.ts
+  h_6f5e45c41d0910 4,109-117,120,212,215-216,277-286,325-329,333-347,363-367,371,373,376,381,384
+packages/im/agent/src/schedule-domain/model-failure.ts
+  h_6f5e45c41d0910 24-26
+packages/im/agent/src/schedule-manager.ts
+  h_6f5e45c41d0910 12,16,103,172
+packages/im/agent/tests/assistant/schedule-job-service.test.ts
+  h_6f5e45c41d0910 190,192-194,197,205-216,268-319
+packages/im/agent/tests/schedule-domain/execution-domain-model-failure.test.ts
+  h_6f5e45c41d0910 68,70-88,210-330
+packages/im/agent/tests/schedule-manager.test.ts
+  h_6f5e45c41d0910 211-268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e3c1396ea56070bdbef7ab2cd39d3c04135fa6b6",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
