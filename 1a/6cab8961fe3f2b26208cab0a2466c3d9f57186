@@ -1,0 +1,18 @@
+.changeset/fix-schedule-rpc-im-target.md
+  h_6f5e45c41d0910 1-5
+packages/host/http/src/console-rpc-extended/schedule-rpc.ts
+  h_6f5e45c41d0910 190-356,361-363,366-369,371-373,520-523,525-533,668,675-679
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 6,695-956
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1a6cab8961fe3f2b26208cab0a2466c3d9f57186",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
