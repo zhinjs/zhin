@@ -1,0 +1,32 @@
+plugins/adapters/github/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 118,120-121,146-147,184,188,324,335-336
+plugins/adapters/github/pages/index/GithubWorkbench.tsx
+  h_6f5e45c41d0910 89-91,171-176,181-191,193,273-300,308,326-339,367-370,390,393,434,448,462,467-468,656-659,697,707-708,716-719,725-726,732,745-746,749-752,754-755,904,983,985-986,997-998,1001-1002,1041-1042,1164-1166,1205,1231,1236-1237,1430,1432,1437,1443-1445,1584,1619,1626,1671,1694,1773-1774,1778,1783-1784,1925,1947,1976
+plugins/adapters/github/pages/index/SubscriptionDialog.tsx
+  h_6f5e45c41d0910 67-72,162-163,249
+plugins/adapters/github/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 5,8,10,53-60,1048-1077
+plugins/features/process-monitor/pages/index/index.tsx
+  h_6f5e45c41d0910 83-84,91,181-183,213-222,224-226,230-244,247-249,254,260,265,280-281,289-290,293,299-300,303,309-310,313,351,357,362-363,369,375-376,379-380,387,390-391,397,416-417,469,471
+plugins/features/process-monitor/tests/process-monitor-runtime.test.ts
+  h_6f5e45c41d0910 337-357
+plugins/utils/content-moderation/pages/index/index.tsx
+  h_6f5e45c41d0910 102-103,109,124-125,130,305,313-323,328-333,369,399,401,425,437,443,451,455,549,724,735,746,827-829
+plugins/utils/content-moderation/tests/skills-console-page.test.ts
+  h_6f5e45c41d0910 385-398
+plugins/utils/lottery/pages/index/index.tsx
+  h_6f5e45c41d0910 127,129-134,152,175-178,266-267,269,271-285,288-289,294-296,305-306,313-314,347,349,355,357,364,370,372-373,376,402-411,484,496,508,532,538,576-579,586,597,610-611,620-621
+plugins/utils/lottery/tests/console-page.test.ts
+  h_6f5e45c41d0910 159-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c0307fc3bb38f4feb3567ba940d39631bbd77ad",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
