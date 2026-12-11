@@ -187,20 +187,190 @@ function agentMissing(job: Record<string, unknown>, agents: readonly string[] | 
   return typeof agent === 'string' && !!agent && !!agents && !agents.includes(agent);
 }
 
+export interface NormalizedImSceneParentRef {
+  kind: 'group' | 'guild';
+  sceneId: string;
+}
+
+export interface NormalizedImSceneRef {
+  platform: string;
+  endpointKey: string;
+  sceneId: string;
+  kind: string;
+  senderId?: string;
+  parent?: NormalizedImSceneParentRef;
+}
+
+export interface NormalizedImDeliveryTarget {
+  channel: 'im';
+  scene: NormalizedImSceneRef;
+  threadId?: string;
+  quoteId?: string;
+}
+
+function nonEmptyText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function nonEmptyId(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
+function normalizeImSceneParent(value: unknown): NormalizedImSceneParentRef | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const rec = value as Record<string, unknown>;
+  const rawKind = nonEmptyText(rec.kind ?? rec.type);
+  const kind = rawKind === 'channel' ? 'guild' : (rawKind === 'group' || rawKind === 'guild' ? rawKind : undefined);
+  const sceneId = nonEmptyId(rec.sceneId ?? rec.id);
+  return kind && sceneId ? { kind, sceneId } : undefined;
+}
+
+function extractPlatform(
+  sceneObj: Record<string, unknown> | undefined,
+  obj: Record<string, unknown>,
+): string | undefined {
+  return nonEmptyText(sceneObj?.platform) ?? nonEmptyText(obj.platform);
+}
+
+function extractEndpointKey(
+  sceneObj: Record<string, unknown> | undefined,
+  obj: Record<string, unknown>,
+): string | undefined {
+  return nonEmptyId(sceneObj?.endpointKey)
+    ?? nonEmptyId(sceneObj?.endpointId)
+    ?? nonEmptyId(sceneObj?.botId)
+    ?? nonEmptyId(sceneObj?.selfId)
+    ?? nonEmptyId(sceneObj?.accountId)
+    ?? nonEmptyId(obj.endpointKey)
+    ?? nonEmptyId(obj.endpointId)
+    ?? nonEmptyId(obj.botId)
+    ?? nonEmptyId(obj.selfId)
+    ?? nonEmptyId(obj.accountId);
+}
+
+function collectMissingSceneFields(fields: {
+  platform?: string;
+  endpointKey?: string;
+  sceneId?: string;
+  kind?: string;
+}): string[] {
+  const missing: string[] = [];
+  if (!fields.platform) missing.push('scene.platform');
+  if (!fields.endpointKey) missing.push('scene.endpointKey');
+  if (!fields.sceneId) missing.push('scene.sceneId');
+  if (!fields.kind) missing.push('scene.kind');
+  return missing;
+}
+
+/**
+ * Normalizes canonical `IMDeliveryTarget`, Console form targets (`sceneType`/`botId`/`endpointId`),
+ * flat top-level objects, and `<platform>:<endpointKey>:<kind>:<sceneId>` strings into canonical
+ * `IMDeliveryTarget`.
+ */
+export function normalizeImDeliveryTarget(
+  raw: unknown,
+): { target: NormalizedImDeliveryTarget } | { error: string } {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return { error: '投递目标（IMDeliveryTarget）不能为空' };
+    }
+    const parts = trimmed.split(':').map(part => part.trim());
+    if (parts.length < 4) {
+      return {
+        error: '投递目标格式应为 <platform>:<endpointKey>:<kind>:<sceneId>（需要 scene.platform、scene.endpointKey、scene.sceneId、scene.kind）',
+      };
+    }
+    const [platform, endpointKey, kind, ...rest] = parts;
+    const sceneId = rest.join(':').trim();
+    if (!platform || !endpointKey || !sceneId || !kind) {
+      const missing = collectMissingSceneFields({ platform, endpointKey, sceneId, kind });
+      return { error: `投递目标（IMDeliveryTarget）缺少必要字段：${missing.join('、')}` };
+    }
+    return {
+      target: {
+        channel: 'im',
+        scene: { platform, endpointKey, sceneId, kind },
+      },
+    };
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      error: '投递目标（IMDeliveryTarget）必须是对象（需要 scene.platform、scene.endpointKey、scene.sceneId、scene.kind）或 <platform>:<endpointKey>:<kind>:<sceneId> 字符串',
+    };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  if ('channel' in obj && obj.channel !== undefined && obj.channel !== null && obj.channel !== '') {
+    const channel = nonEmptyText(obj.channel);
+    if (channel !== 'im') {
+      return { error: `IM 投递目标的 channel 必须为 "im"，收到: ${String(obj.channel)}` };
+    }
+  }
+
+  if ('scene' in obj && obj.scene !== undefined && obj.scene !== null
+    && (typeof obj.scene !== 'object' || Array.isArray(obj.scene))) {
+    return { error: '投递目标的 scene 必须是对象' };
+  }
+  const sceneObj = obj.scene && typeof obj.scene === 'object' && !Array.isArray(obj.scene)
+    ? obj.scene as Record<string, unknown>
+    : undefined;
+
+  const platform = extractPlatform(sceneObj, obj);
+  const endpointKey = extractEndpointKey(sceneObj, obj);
+  const sceneId = nonEmptyId(sceneObj?.sceneId) ?? nonEmptyId(obj.sceneId);
+  const kind = nonEmptyText(sceneObj?.kind)
+    ?? nonEmptyText(sceneObj?.sceneType)
+    ?? nonEmptyText(obj.kind)
+    ?? nonEmptyText(obj.sceneType);
+
+  if (!platform || !endpointKey || !sceneId || !kind) {
+    const missing = collectMissingSceneFields({ platform, endpointKey, sceneId, kind });
+    return { error: `投递目标（IMDeliveryTarget）缺少必要字段：${missing.join('、')}` };
+  }
+
+  const senderId = nonEmptyId(sceneObj?.senderId) ?? nonEmptyId(obj.senderId);
+  const parent = normalizeImSceneParent(sceneObj?.parent ?? obj.parent);
+  const threadId = nonEmptyId(obj.threadId) ?? nonEmptyId(sceneObj?.threadId);
+  const quoteId = nonEmptyId(obj.quoteId) ?? nonEmptyId(sceneObj?.quoteId);
+
+  return {
+    target: {
+      channel: 'im',
+      scene: {
+        platform,
+        endpointKey,
+        sceneId,
+        kind,
+        ...(senderId ? { senderId } : {}),
+        ...(parent ? { parent } : {}),
+      },
+      ...(threadId ? { threadId } : {}),
+      ...(quoteId ? { quoteId } : {}),
+    },
+  };
+}
+
 /** The account (`adapter` / `endpoint`) a schedule delivery target sends from, if it names one. */
 function deliveryAccount(target: unknown): { adapter: string; endpoint: string } | undefined {
   if (typeof target === 'string') {
     // `<adapter>:<endpoint>:<kind>:<id>`
-    const [adapter, endpoint] = target.split(':');
+    const [rawAdapter, rawEndpoint] = target.split(':');
+    const adapter = rawAdapter?.trim();
+    const endpoint = rawEndpoint?.trim();
     return adapter && endpoint ? { adapter, endpoint } : undefined;
   }
-  if (!target || typeof target !== 'object') return undefined;
-  const scene = (target as { scene?: unknown }).scene;
-  if (!scene || typeof scene !== 'object') return undefined;
-  const { platform, endpointKey } = scene as { platform?: unknown; endpointKey?: unknown };
-  return typeof platform === 'string' && platform && typeof endpointKey === 'string' && endpointKey
-    ? { adapter: platform, endpoint: endpointKey }
+  if (!target || typeof target !== 'object' || Array.isArray(target)) return undefined;
+  const obj = target as Record<string, unknown>;
+  const scene = obj.scene && typeof obj.scene === 'object' && !Array.isArray(obj.scene)
+    ? obj.scene as Record<string, unknown>
     : undefined;
+  const adapter = extractPlatform(scene, obj);
+  const endpoint = extractEndpointKey(scene, obj);
+  return adapter && endpoint ? { adapter, endpoint } : undefined;
 }
 
 /**
@@ -347,10 +517,20 @@ export async function addSchedule(
     return { error: `Cron 表达式无效: ${errorMessage(error)}` };
   }
   const label = typeof d.label === 'string' && d.label.trim() ? d.label.trim() : undefined;
+  if ('context' in d && d.context !== undefined && d.context !== null
+    && (typeof d.context !== 'object' || Array.isArray(d.context))) {
+    return { error: 'context 必须是对象' };
+  }
   const context = (d.context ?? {}) as Record<string, unknown>;
-  const target = context.target ?? context.channel;
-  const forbidden = deliveryForbidden(target, ctx);
-  if (forbidden) return forbidden;
+  const rawTarget = context.target ?? context.channel;
+  let target: NormalizedImDeliveryTarget | undefined;
+  if (rawTarget !== undefined && rawTarget !== null && rawTarget !== '') {
+    const normalized = normalizeImDeliveryTarget(rawTarget);
+    if ('error' in normalized) return normalized;
+    target = normalized.target;
+    const forbidden = deliveryForbidden(target, ctx);
+    if (forbidden) return forbidden;
+  }
   const job = {
     id: `console-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     ...(label ? { label } : {}),
@@ -485,15 +665,18 @@ export async function updateSchedule(
     patch.tools = toolsRes.tools ?? [];
   }
 
-  let newTarget: unknown;
+  let newTarget: NormalizedImDeliveryTarget | undefined;
   if ('context' in d && d.context !== undefined) {
     if (d.context !== null && (typeof d.context !== 'object' || Array.isArray(d.context))) {
       return { error: 'context 必须是对象' };
     }
     const context = (d.context ?? {}) as Record<string, unknown>;
     if ('target' in context || 'channel' in context) {
-      newTarget = context.target ?? context.channel;
-      if (newTarget) {
+      const rawTarget = context.target ?? context.channel;
+      if (rawTarget !== undefined && rawTarget !== null && rawTarget !== '') {
+        const normalized = normalizeImDeliveryTarget(rawTarget);
+        if ('error' in normalized) return normalized;
+        newTarget = normalized.target;
         const newTargetForbidden = deliveryForbidden(newTarget, ctx);
         if (newTargetForbidden) return newTargetForbidden;
         patch.notify = { channel: 'im', target: newTarget };

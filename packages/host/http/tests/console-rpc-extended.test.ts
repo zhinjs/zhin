@@ -3,6 +3,7 @@ import {
   dispatchExtendedConsoleRpc,
   type ConsoleRpcExtendedCtx,
 } from '../src/console-rpc-extended/index.js';
+import { normalizeImDeliveryTarget } from '../src/console-rpc-extended/schedule-rpc.js';
 import { authorizeConsoleRpc } from '../src/access-control.js';
 import { isConsoleEndpointCapabilityUnsupported } from '@zhin.js/console-protocol';
 import { VIEWER } from './fixtures/principals.js';
@@ -689,6 +690,268 @@ describe('dispatchExtendedConsoleRpc', () => {
         'Content-Type': 'application/json',
         'X-Source': 'zhin',
       });
+    });
+
+    it('normalizes canonical, Console, flat and string IM delivery targets and rejects incomplete ones', () => {
+      const canonical = {
+        channel: 'im',
+        scene: {
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          senderId: 'user1',
+          parent: { kind: 'guild' as const, sceneId: 'guild1' },
+        },
+        threadId: 'thread-1',
+        quoteId: 'quote-1',
+      };
+      expect(normalizeImDeliveryTarget(canonical)).toEqual({ target: canonical });
+
+      // Real Console payload: missing channel, scene.sceneType instead of kind, plus redundant flat keys
+      const consoleTarget = {
+        platform: 'icqq',
+        botId: '8596238',
+        endpointId: '8596238',
+        sceneType: 'group',
+        sceneId: '742600824',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '8596238',
+          sceneType: 'group',
+          sceneId: '742600824',
+        },
+      };
+      expect(normalizeImDeliveryTarget(consoleTarget)).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'icqq',
+            endpointKey: '8596238',
+            sceneId: '742600824',
+            kind: 'group',
+          },
+        },
+      });
+
+      // Top-level flat payload without nested scene (botId / endpointId + sceneType + optional fields)
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        botId: '8596238',
+        sceneType: 'private',
+        sceneId: '10001',
+        threadId: 't-2',
+        quoteId: 'q-2',
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'icqq',
+            endpointKey: '8596238',
+            sceneId: '10001',
+            kind: 'private',
+          },
+          threadId: 't-2',
+          quoteId: 'q-2',
+        },
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'sandbox',
+        endpointId: 'bot-a',
+        kind: 'group',
+        sceneId: 'g1',
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'sandbox',
+            endpointKey: 'bot-a',
+            sceneId: 'g1',
+            kind: 'group',
+          },
+        },
+      });
+
+      // Colon-delimited spec string (sceneId may itself contain ':')
+      expect(normalizeImDeliveryTarget('qq:bot1:channel:guild:sub')).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'guild:sub',
+            kind: 'channel',
+          },
+        },
+      });
+
+      // Incomplete or invalid payloads
+      expect(normalizeImDeliveryTarget({ channel: 'im' })).toMatchObject({
+        error: expect.stringContaining('scene.endpointKey'),
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        sceneType: 'group',
+        sceneId: '742600824',
+      })).toMatchObject({
+        error: expect.stringContaining('scene.endpointKey'),
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        botId: '8596238',
+        sceneType: 'group',
+        sceneId: '',
+      })).toMatchObject({
+        error: expect.stringContaining('scene.sceneId'),
+      });
+      expect(normalizeImDeliveryTarget({ channel: 'webhook', scene: { platform: 'icqq', endpointKey: '1', sceneId: '2', kind: 'group' } })).toMatchObject({
+        error: expect.stringContaining('channel'),
+      });
+      expect(normalizeImDeliveryTarget('sandbox:bot-a')).toMatchObject({
+        error: expect.stringContaining('endpointKey'),
+      });
+    });
+
+    it('normalizes real Console context.target in schedule:add and schedule:update and enforces endpoint.operate', async () => {
+      const consoleTarget = {
+        platform: 'icqq',
+        botId: '8596238',
+        endpointId: '8596238',
+        sceneType: 'group',
+        sceneId: '742600824',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '8596238',
+          sceneType: 'group',
+          sceneId: '742600824',
+        },
+      };
+      const expectedCanonicalTarget = {
+        channel: 'im',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '8596238',
+          sceneId: '742600824',
+          kind: 'group',
+        },
+      };
+      const flatAllowedTarget = {
+        platform: 'icqq',
+        botId: '8596238',
+        sceneType: 'group',
+        sceneId: '742600824',
+      };
+      const flatForbiddenTarget = {
+        platform: 'icqq',
+        endpointId: '9999999',
+        sceneType: 'group',
+        sceneId: '742600824',
+      };
+
+      const rows = [
+        {
+          id: 'job-1',
+          schedule: { cron: '0 0 9 * * *' },
+          action: { kind: 'agent', prompt: 'old' },
+          notify: { channel: 'im', target: expectedCanonicalTarget },
+        },
+        {
+          id: 'legacy-forbidden',
+          schedule: { cron: '0 0 9 * * *' },
+          action: { kind: 'agent', prompt: 'old' },
+          notify: { channel: 'im', target: flatForbiddenTarget },
+        },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(async (job: unknown) => job),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+        updateJob: vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, ...patch })),
+      };
+      const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'icqq' && endpoint === '8596238');
+      const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
+
+      // schedule:add with real Console target
+      const added = await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: consoleTarget },
+      }, ctx);
+      expect(added).toMatchObject({
+        data: {
+          success: true,
+          job: {
+            notify: { channel: 'im', target: expectedCanonicalTarget },
+          },
+        },
+      });
+      expect(canOperateEndpoint).toHaveBeenCalledWith('icqq', '8596238');
+
+      // schedule:update with real Console target
+      const updated = await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        cronExpression: '0 30 9 * * *',
+        prompt: '早报',
+        context: { target: consoleTarget },
+      }, ctx);
+      expect(updated).toMatchObject({
+        data: {
+          success: true,
+          job: {
+            id: 'job-1',
+            notify: { channel: 'im', target: expectedCanonicalTarget },
+          },
+        },
+      });
+      expect(engine.updateJob).toHaveBeenLastCalledWith('job-1', expect.objectContaining({
+        notify: { channel: 'im', target: expectedCanonicalTarget },
+      }));
+
+      // schedule:add & schedule:update with flat Console target (allowed vs forbidden)
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: flatAllowedTarget },
+      }, ctx)).toMatchObject({
+        data: {
+          success: true,
+          job: { notify: { channel: 'im', target: expectedCanonicalTarget } },
+        },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: flatForbiddenTarget },
+      }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 icqq / 9999999 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: { target: flatForbiddenTarget },
+      }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 icqq / 9999999 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'legacy-forbidden',
+        label: 'rename',
+      }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 icqq / 9999999 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+
+      // Incomplete target is rejected before mutating
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: { target: { platform: 'icqq', sceneType: 'group', sceneId: '742600824' } },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.endpointKey'),
+      });
+      expect(engine.addJob).toHaveBeenCalledTimes(2);
+      expect(engine.updateJob).toHaveBeenCalledTimes(1);
     });
 
     it('schedule write ops report 未接线 without a schedule engine', async () => {
