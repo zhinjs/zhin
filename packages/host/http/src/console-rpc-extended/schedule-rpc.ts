@@ -187,6 +187,8 @@ function agentMissing(job: Record<string, unknown>, agents: readonly string[] | 
   return typeof agent === 'string' && !!agent && !!agents && !agents.includes(agent);
 }
 
+export type NormalizedImSceneKind = 'private' | 'group' | 'channel';
+
 export interface NormalizedImSceneParentRef {
   kind: 'group' | 'guild';
   sceneId: string;
@@ -196,7 +198,7 @@ export interface NormalizedImSceneRef {
   platform: string;
   endpointKey: string;
   sceneId: string;
-  kind: string;
+  kind: NormalizedImSceneKind;
   senderId?: string;
   parent?: NormalizedImSceneParentRef;
 }
@@ -206,6 +208,16 @@ export interface NormalizedImDeliveryTarget {
   scene: NormalizedImSceneRef;
   threadId?: string;
   quoteId?: string;
+}
+
+const VALID_IM_SCENE_KINDS: ReadonlySet<string> = new Set<NormalizedImSceneKind>([
+  'private',
+  'group',
+  'channel',
+]);
+
+function isValidImSceneKind(value: string): value is NormalizedImSceneKind {
+  return VALID_IM_SCENE_KINDS.has(value);
 }
 
 function nonEmptyText(value: unknown): string | undefined {
@@ -218,13 +230,51 @@ function nonEmptyId(value: unknown): string | undefined {
   return undefined;
 }
 
-function normalizeImSceneParent(value: unknown): NormalizedImSceneParentRef | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+function pickPresentField(...values: unknown[]): unknown {
+  for (const value of values) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === 'string' && !value.trim()) continue;
+    return value;
+  }
+  return undefined;
+}
+
+function normalizeImSceneParent(
+  value: unknown,
+): { parent?: NormalizedImSceneParentRef } | { error: string } {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { error: '投递目标的 scene.parent 必须是对象' };
+  }
   const rec = value as Record<string, unknown>;
-  const rawKind = nonEmptyText(rec.kind ?? rec.type);
-  const kind = rawKind === 'channel' ? 'guild' : (rawKind === 'group' || rawKind === 'guild' ? rawKind : undefined);
-  const sceneId = nonEmptyId(rec.sceneId ?? rec.id);
-  return kind && sceneId ? { kind, sceneId } : undefined;
+  const rawKindValue = pickPresentField(rec.kind, rec.type);
+  const rawKind = typeof rawKindValue === 'string' ? rawKindValue.trim() : undefined;
+  if (rawKindValue !== undefined && !rawKind) {
+    return {
+      error: `投递目标的 scene.parent.kind 无效：${String(rawKindValue)}（必须为 group、guild 或 channel）`,
+    };
+  }
+  if (!rawKind) {
+    return { error: '投递目标的 scene.parent 缺少必要字段：kind' };
+  }
+  const kind = rawKind === 'channel'
+    ? 'guild'
+    : (rawKind === 'group' || rawKind === 'guild' ? rawKind : undefined);
+  if (!kind) {
+    return {
+      error: `投递目标的 scene.parent.kind 无效：${rawKind}（必须为 group、guild 或 channel）`,
+    };
+  }
+  const rawParentSceneId = pickPresentField(rec.sceneId, rec.id);
+  const sceneId = nonEmptyId(rawParentSceneId);
+  if (!sceneId) {
+    return {
+      error: rawParentSceneId !== undefined
+        ? `投递目标的 scene.parent.sceneId 无效：${String(rawParentSceneId)}`
+        : '投递目标的 scene.parent 缺少必要字段：sceneId',
+    };
+  }
+  return { parent: { kind, sceneId } };
 }
 
 function extractPlatform(
@@ -289,6 +339,11 @@ export function normalizeImDeliveryTarget(
       const missing = collectMissingSceneFields({ platform, endpointKey, sceneId, kind });
       return { error: `投递目标（IMDeliveryTarget）缺少必要字段：${missing.join('、')}` };
     }
+    if (!isValidImSceneKind(kind)) {
+      return {
+        error: `投递目标的 scene.kind 无效：${kind}（必须为 private、group 或 channel）`,
+      };
+    }
     return {
       target: {
         channel: 'im',
@@ -322,10 +377,16 @@ export function normalizeImDeliveryTarget(
   const platform = extractPlatform(sceneObj, obj);
   const endpointKey = extractEndpointKey(sceneObj, obj);
   const sceneId = nonEmptyId(sceneObj?.sceneId) ?? nonEmptyId(obj.sceneId);
-  const kind = nonEmptyText(sceneObj?.kind)
-    ?? nonEmptyText(sceneObj?.sceneType)
-    ?? nonEmptyText(obj.kind)
-    ?? nonEmptyText(obj.sceneType);
+  const rawKind = pickPresentField(sceneObj?.kind, sceneObj?.sceneType, obj.kind, obj.sceneType);
+  const trimmedKind = typeof rawKind === 'string' ? rawKind.trim() : undefined;
+
+  if (rawKind !== undefined && (!trimmedKind || !isValidImSceneKind(trimmedKind))) {
+    return {
+      error: `投递目标的 scene.kind 无效：${String(rawKind)}（必须为 private、group 或 channel）`,
+    };
+  }
+
+  const kind = trimmedKind && isValidImSceneKind(trimmedKind) ? trimmedKind : undefined;
 
   if (!platform || !endpointKey || !sceneId || !kind) {
     const missing = collectMissingSceneFields({ platform, endpointKey, sceneId, kind });
@@ -333,7 +394,11 @@ export function normalizeImDeliveryTarget(
   }
 
   const senderId = nonEmptyId(sceneObj?.senderId) ?? nonEmptyId(obj.senderId);
-  const parent = normalizeImSceneParent(sceneObj?.parent ?? obj.parent);
+  const topParentRes = normalizeImSceneParent(obj.parent);
+  if ('error' in topParentRes) return topParentRes;
+  const sceneParentRes = normalizeImSceneParent(sceneObj?.parent);
+  if ('error' in sceneParentRes) return sceneParentRes;
+  const parent = sceneParentRes.parent ?? topParentRes.parent;
   const threadId = nonEmptyId(obj.threadId) ?? nonEmptyId(sceneObj?.threadId);
   const quoteId = nonEmptyId(obj.quoteId) ?? nonEmptyId(sceneObj?.quoteId);
 

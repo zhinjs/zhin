@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   dispatchExtendedConsoleRpc,
+  normalizeImDeliveryTarget,
   type ConsoleRpcExtendedCtx,
 } from '../src/console-rpc-extended/index.js';
-import { normalizeImDeliveryTarget } from '../src/console-rpc-extended/schedule-rpc.js';
 import { authorizeConsoleRpc } from '../src/access-control.js';
 import { isConsoleEndpointCapabilityUnsupported } from '@zhin.js/console-protocol';
 import { VIEWER } from './fixtures/principals.js';
@@ -810,6 +810,126 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(normalizeImDeliveryTarget('sandbox:bot-a')).toMatchObject({
         error: expect.stringContaining('endpointKey'),
       });
+
+      // Unsupported scene.kind (both string spec and object shapes)
+      for (const badKind of ['guild', 'room', 'dm', 'GROUP']) {
+        expect(normalizeImDeliveryTarget(`qq:bot1:${badKind}:ch1`)).toMatchObject({
+          error: expect.stringContaining('scene.kind'),
+        });
+        expect(normalizeImDeliveryTarget({
+          channel: 'im',
+          scene: { platform: 'qq', endpointKey: 'bot1', sceneId: 'ch1', kind: badKind },
+        })).toMatchObject({
+          error: expect.stringContaining('scene.kind'),
+        });
+        expect(normalizeImDeliveryTarget({
+          platform: 'icqq',
+          botId: '8596238',
+          sceneType: badKind,
+          sceneId: '742600824',
+        })).toMatchObject({
+          error: expect.stringContaining('scene.kind'),
+        });
+      }
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        botId: '8596238',
+        kind: 123,
+        sceneId: '742600824',
+      })).toMatchObject({
+        error: expect.stringContaining('scene.kind'),
+      });
+
+      // Valid optional/null parent and legacy channel -> guild normalization
+      expect(normalizeImDeliveryTarget({
+        channel: 'im',
+        scene: {
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          parent: null,
+        },
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'ch1',
+            kind: 'channel',
+          },
+        },
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'qq',
+        endpointKey: 'bot1',
+        sceneId: 'ch1',
+        kind: 'channel',
+        parent: { type: 'channel', id: 'guild-2' },
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'ch1',
+            kind: 'channel',
+            parent: { kind: 'guild', sceneId: 'guild-2' },
+          },
+        },
+      });
+
+      // Invalid parent objects (both top-level and nested inside scene) must be rejected explicitly
+      const invalidParents: unknown[] = [
+        'guild-1',
+        123,
+        ['guild', 'g1'],
+        {},
+        { sceneId: 'g1' },
+        { kind: 'private', sceneId: 'u1' },
+        { kind: 'room', sceneId: 'r1' },
+        { kind: 123, sceneId: 'g1' },
+        { kind: 'guild' },
+        { kind: 'guild', sceneId: '' },
+        { type: 'channel', id: '   ' },
+      ];
+      for (const badParent of invalidParents) {
+        expect(normalizeImDeliveryTarget({
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'ch1',
+            kind: 'channel',
+            parent: badParent,
+          },
+        })).toMatchObject({
+          error: expect.stringContaining('scene.parent'),
+        });
+        expect(normalizeImDeliveryTarget({
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          parent: badParent,
+        })).toMatchObject({
+          error: expect.stringContaining('scene.parent'),
+        });
+      }
+      expect(normalizeImDeliveryTarget({
+        channel: 'im',
+        scene: {
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          parent: { kind: 'guild', sceneId: 'g1' },
+        },
+        parent: { kind: 'private', sceneId: 'u1' },
+      })).toMatchObject({
+        error: expect.stringContaining('scene.parent'),
+      });
     });
 
     it('normalizes real Console context.target in schedule:add and schedule:update and enforces endpoint.operate', async () => {
@@ -949,6 +1069,52 @@ describe('dispatchExtendedConsoleRpc', () => {
         context: { target: { platform: 'icqq', sceneType: 'group', sceneId: '742600824' } },
       }, ctx)).toMatchObject({
         error: expect.stringContaining('scene.endpointKey'),
+      });
+      // Unsupported kind and invalid nested/flat parent are rejected in schedule:add and schedule:update
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: 'icqq:8596238:room:742600824' },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.kind'),
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: { target: { platform: 'icqq', botId: '8596238', kind: 'guild', sceneId: '742600824' } },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.kind'),
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: {
+          target: {
+            channel: 'im',
+            scene: {
+              platform: 'icqq',
+              endpointKey: '8596238',
+              sceneId: '742600824',
+              kind: 'channel',
+              parent: { kind: 'private', sceneId: '10001' },
+            },
+          },
+        },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.parent'),
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: {
+          target: {
+            platform: 'icqq',
+            endpointKey: '8596238',
+            sceneId: '742600824',
+            kind: 'channel',
+            parent: { kind: 'guild' },
+          },
+        },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.parent'),
       });
       expect(engine.addJob).toHaveBeenCalledTimes(2);
       expect(engine.updateJob).toHaveBeenCalledTimes(1);
