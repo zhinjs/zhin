@@ -163,6 +163,7 @@ export function resolveDiscordConfig(config: DiscordEndpointConfig): ResolvedDis
     throw new TypeError(`Discord logLevel must be one of ${DISCORD_SDK_LOG_LEVELS.join(', ')}`);
   }
   const logLevel = config.logLevel ?? DEFAULT_DISCORD_SDK_LOG_LEVEL;
+  const intents = parseDiscordIntentsInput(config.intents);
 
   if (connection === 'interactions') {
     const applicationId = requiredEndpointField(config.applicationId, 'applicationId');
@@ -186,13 +187,62 @@ export function resolveDiscordConfig(config: DiscordEndpointConfig): ResolvedDis
     token,
     ...(config.restApiProxy ? { restApiProxy: config.restApiProxy } : {}),
     gatewayFaultProxyUrl: config.gatewayFaultProxyUrl ? validateDiscordGatewayFaultProxy(config.gatewayFaultProxyUrl) : undefined,
-    intents: config.intents,
+    intents,
     enableSlashCommands: config.enableSlashCommands === true,
     globalCommands: config.globalCommands === true,
     defaultActivity: config.defaultActivity,
     slashCommands: config.slashCommands,
     logLevel,
   };
+}
+
+/**
+ * Normalizes Discord Gateway Intents from either YAML/JSON `number[]` or a Console RPC string
+ * (comma-separated integers or JSON integer array; blank string clears back to default intents).
+ */
+export function parseDiscordIntentsInput(raw: unknown): readonly number[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (Array.isArray(raw)) {
+    const out: number[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'number' || !Number.isSafeInteger(item) || item < 0) {
+        throw new TypeError('Discord intents must be non-negative safe integers');
+      }
+      if (!out.includes(item)) out.push(item);
+    }
+    return out;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    if (trimmed.startsWith('[')) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        throw new TypeError('Discord intents JSON array is invalid');
+      }
+      if (!Array.isArray(parsed)) {
+        throw new TypeError('Discord intents JSON must be an array of integers');
+      }
+      const normalized = parseDiscordIntentsInput(parsed);
+      return normalized && normalized.length > 0 ? normalized : undefined;
+    }
+    const parts = trimmed.split(/[\s,]+/u).filter(Boolean);
+    const out: number[] = [];
+    for (const part of parts) {
+      if (!/^\d+$/u.test(part)) {
+        throw new TypeError(`Invalid Discord intent bit: ${part}`);
+      }
+      const num = Number(part);
+      if (!Number.isSafeInteger(num) || num < 0) {
+        throw new TypeError(`Invalid Discord intent bit: ${part}`);
+      }
+      if (!out.includes(num)) out.push(num);
+    }
+    return out.length > 0 ? out : undefined;
+  }
+  throw new TypeError('Discord intents must be an array of non-negative integers');
 }
 
 function requiredEndpointField(
