@@ -1,5 +1,16 @@
 # @zhin.js/adapter-douyin-live
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/im-contract@1.3.3
+
 ## 0.1.18
 
 ### Patch Changes

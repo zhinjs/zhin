@@ -1,5 +1,22 @@
 # @zhin.js/adapter-lark
 
+## 1.1.40
+
+### Patch Changes
+
+- 24cd989: 飞书 / Lark Webhook 在路由已经挂上、输入尚未 open 时收到的消息会先排队，generation 准入后连同平台事件只发布一次；回滚或停机则丢弃。启动队列超过 100 条，或请求跨越 open、close、重启时，返回 503，不把没保住的消息当成已接收。关闭之后才到的消息不再留到下次 open。加密、签名和 verification token 的拒绝行为不变。
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/host-http@1.8.3
+  - @zhin.js/tool@1.1.28
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/skill@1.1.23
+  - @zhin.js/page@1.3.2
+  - @zhin.js/agent-feature@1.1.23
+
 ## 1.1.39
 
 ### Patch Changes
