@@ -45,7 +45,7 @@ function sampleCell(column: Json, row: number): unknown {
     case 'number':
     case 'progress': return 20 + row * 25;
     case 'boolean': return row !== 1;
-    case 'link': return `https://example.com/item/${row + 1}`;
+    case 'link': return `https://example.com/${key || 'item'}/${row + 1}`;
     case 'tags': return ['示例', `标签 ${row + 1}`];
     case 'badge': return ['running', 'failed', 'stopped'][row % 3];
     case 'json': return { id: row + 1, note: '示例' };

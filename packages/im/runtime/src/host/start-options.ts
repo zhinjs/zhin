@@ -38,7 +38,7 @@ export const START_OPTION_HELP: readonly StartOptionHelp[] = Object.freeze([
   { flags: '--open', description: '在终端（TTY）启动成功后用浏览器打开 Remote Console；也可设置 ZHIN_OPEN=1' },
   { flags: '-d, --daemon', description: '后台网关模式（zhin start 默认）：不回显实例输出、忽略 SIGHUP；实例日志写入 --log-file' },
   { flags: '--log-file <path>', description: '实例日志文件，默认 <项目根>/.zhin/logs/instance.log（按大小轮转；zhin logs 读取）' },
-  { flags: '--standalone', description: '仅开发 / 测试：不经网关，实例在本进程内自带 HTTP 服务器（无受管重启）' },
+  { flags: '--standalone, --single-process', description: '单进程模式：不经网关，实例在本进程内自带 HTTP 服务器（适合低内存容器 / systemd / launchd 托管或开发测试）' },
 ]);
 
 /** Which command prints the start options: their examples differ (ADR 0054 §6). */
@@ -105,7 +105,7 @@ export function parseStartOptions(args: readonly string[]): StartOptions {
     }
     else if (argument === '--open') openConsole = true;
     else if (argument === '--daemon' || argument === '-d') daemon = true;
-    else if (argument === '--standalone') standalone = true;
+    else if (argument === '--standalone' || argument === '--single-process') standalone = true;
     else if (argument === '--log-file') {
       logFile = args[index + 1] ?? '';
       index += 1;

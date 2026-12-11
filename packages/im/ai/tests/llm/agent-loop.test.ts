@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { SyntheticCompletionRuntime } from '../helpers/synthetic-completion-runtime.js';
 import { describe, it, expect, beforeEach } from "vitest";
 import {
@@ -6,7 +7,6 @@ import {
   createAssistantMessageEventStream,
   createUserMessage,
   EMPTY_TOKEN_USAGE,
-  z,
   type AssistantMessage,
   type LlmTool,
 } from "../../src/llm/index.js";

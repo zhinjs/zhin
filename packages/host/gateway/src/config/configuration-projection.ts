@@ -1,5 +1,5 @@
 import { readPluginConfigurationMap, type ConfigPatch, type RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
-import { HOST_CONFIG_KEYS, readApplicationPluginDeclaration } from '@zhin.js/runtime';
+import { HOST_CONFIG_KEYS, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 const HOST_KEYS = new Set<string>([...HOST_CONFIG_KEYS, 'plugin']);
 const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
 

@@ -57,6 +57,11 @@ export default definePageBlueprint<CalendarConsoleStatus>({
   ],
   stats: [
     {
+      key: 'eventCount',
+      label: { zh: '日程数量', en: 'Events' },
+      value: { $path: 'eventCount', fallback: 0 },
+    },
+    {
       key: 'provider',
       label: { zh: '日历后端', en: 'Provider' },
       value: 'provider',
@@ -77,11 +82,13 @@ export default definePageBlueprint<CalendarConsoleStatus>({
       name: 'create',
       label: { zh: '新建日程', en: 'Create Event' },
       variant: 'primary',
+      successMessage: { zh: '日程已创建', en: 'Event created' },
       fields: [
         {
           key: 'title',
           label: { zh: '日程标题', en: 'Event Title' },
           type: 'text',
+          placeholder: '例如：团队周会 / e.g. Weekly standup',
           required: true,
         },
         {
@@ -110,6 +117,15 @@ export default definePageBlueprint<CalendarConsoleStatus>({
           ],
         },
       ],
+      result: {
+        title: { zh: '日程已创建', en: 'Event Created' },
+        tone: 'success',
+        entries: [
+          { label: { zh: '日程 ID', en: 'Event ID' }, value: 'id' },
+          { label: { zh: '标题', en: 'Title' }, value: 'title' },
+          { label: { zh: '时间', en: 'When' }, value: { $format: '{0} {1}', args: ['date', 'time'] } },
+        ],
+      },
     },
   ],
   sections: [
@@ -133,22 +149,47 @@ export default definePageBlueprint<CalendarConsoleStatus>({
         },
       ],
       columns: [
-        { key: 'id', label: { zh: 'ID', en: 'ID' } },
+        { key: 'id', label: { zh: 'ID', en: 'ID' }, type: 'code', copyable: true },
         { key: 'title', label: { zh: '日程标题', en: 'Title' } },
-        { key: 'date', label: { zh: '日期', en: 'Date' } },
+        { key: 'date', label: { zh: '日期', en: 'Date' }, sortable: true },
         { key: 'time', label: { zh: '时间', en: 'Time' } },
-        { key: 'repeat', label: { zh: '重复', en: 'Repeat' } },
+        {
+          key: 'repeat',
+          label: { zh: '重复', en: 'Repeat' },
+          type: 'badge',
+          toneMap: {
+            none: 'neutral',
+            daily: 'info',
+            weekly: 'info',
+            monthly: 'info',
+            yearly: 'info',
+          },
+        },
       ],
     },
     {
       id: 'overview',
       title: { zh: '配置概览', en: 'Configuration Overview' },
+      collapsible: true,
+      defaultCollapsed: true,
       entries: [
-        { label: 'provider', dataKey: 'provider' },
-        { label: 'timezone', dataKey: 'timezone' },
-        { label: 'ready', dataKey: 'ready' },
-        { label: 'oauthCallbackPath', dataKey: 'oauthCallbackPath' },
-        { label: 'workingHours', dataKey: 'workingHours' },
+        { label: { zh: '日历后端', en: 'Provider' }, dataKey: 'provider' },
+        { label: { zh: '时区', en: 'Timezone' }, dataKey: 'timezone' },
+        {
+          label: { zh: '连接状态', en: 'Connection Status' },
+          value: {
+            $map: {
+              path: 'ready',
+              cases: {
+                true: { zh: '已就绪', en: 'Ready' },
+                false: { zh: '未就绪', en: 'Not ready' },
+              },
+              default: { zh: '未就绪', en: 'Not ready' },
+            },
+          },
+        },
+        { label: { zh: 'OAuth 回调路径', en: 'OAuth Callback Path' }, dataKey: 'oauthCallbackPath' },
+        { label: { zh: '工作时段', en: 'Working Hours' }, dataKey: 'workingHours' },
       ],
     },
   ],

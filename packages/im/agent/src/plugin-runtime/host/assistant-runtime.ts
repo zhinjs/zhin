@@ -46,6 +46,8 @@ import { createRuntimeProactiveOutbound } from './runtime-factory.js';
 import type { ApprovalPort } from '../../session/approval-port.js';
 import type { SchedulePreviewOptions } from '../../task-executor.js';
 import { DEFAULT_ZHIN_AGENT_NAME } from '../../config/types.js';
+import { currentScheduleCreator } from '../../assistant/job-creator.js';
+import { createScheduleSecurityContext } from '../../schedule-domain/security-harness.js';
 import { scheduleTurnExecutionProfile } from './schedule-turn-profile.js';
 
 const logger = getLogger('agent');
@@ -156,6 +158,30 @@ export function createAssistantScheduleRuntime(
     router: notificationRouter,
     defaultNotify,
     workspaceDir: projectRoot,
+    invokeTool: (toolName, args, opts) => {
+      const currentCreator = currentScheduleCreator(
+        opts.job.createdBy,
+        source => im.permissionHost.currentSenderRoles(source),
+      );
+      const creator = currentCreator ? demoteScheduleCreator(currentCreator) : undefined;
+      const security = createScheduleSecurityContext(
+        agent.config?.schedule?.security?.execPreset ?? 'readonly',
+        agent.config?.schedule?.security?.allowedDomains ?? [],
+      );
+      return runtime.invokeToolDirect(rootPluginId(), toolName, args, {
+        jobId: opts.job.id,
+        locale: opts.job.locale,
+        signal: opts.signal,
+        workspaceRoot: projectRoot,
+        ...(creator ? { createdBy: creator } : {}),
+        ...(opts.job.provenance ? { provenance: opts.job.provenance } : {}),
+        security,
+        ...(unattendedReview ? { unattendedReview } : {}),
+        injectionGuard: agent.config?.injectionGuard,
+        hardGate: agent.config?.toolHardGate,
+        ...(opts.job.executionPlan?.tools?.length ? { allowedTools: opts.job.executionPlan.tools } : {}),
+      });
+    },
   });
 
   // `zhin` and the `ai.agents` bindings a scheduled job may run on.
@@ -198,6 +224,7 @@ export function createAssistantScheduleRuntime(
         agents: () => Object.freeze(service.getBindingRegistry().listAgentNames()),
         setAgent: (id, agent) => timerScheduler.setJobAgent(id, agent),
         update: (id, update) => timerScheduler.updateJob(id, update),
+        runNow: (id) => timerScheduler.triggerJob(id),
         defaultImNotify: () => {
           const fallback = defaultNotify?.channel === 'im' ? defaultNotify
             : profileDefaultNotify?.channel === 'im' ? profileDefaultNotify : undefined;

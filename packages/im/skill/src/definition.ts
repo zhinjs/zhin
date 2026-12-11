@@ -2,8 +2,27 @@
  * Skill Markdown parsing API consumed from `@zhin.js/skill`.
  * @module @zhin.js/skill
  */
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { ValidationContext } from '@zhin.js/feature-kit';
 import { load as loadYaml } from 'js-yaml';
+
+/**
+ * Reads the Markdown body for a disk-backed Skill on demand (per-instance, no module-level singleton).
+ * Re-parses the frontmatter boundary if the file changed on disk, and falls back to `fallback` if removed.
+ */
+function readSkillBodyOnDemand(sourceFile: string, expectedMtimeMs: number, bodyOffset: number, fallback: string): string {
+  try {
+    const stat = statSync(sourceFile);
+    const raw = readFileSync(sourceFile, 'utf8');
+    if (stat.mtimeMs === expectedMtimeMs) {
+      return bodyOffset > 0 ? raw.slice(bodyOffset).trim() : raw;
+    }
+    const match = FRONTMATTER.exec(raw);
+    return match ? raw.slice(match[0].length).trim() : raw;
+  } catch {
+    return fallback;
+  }
+}
 
 const skillBrand = 'zhin.skill/1' as const;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
@@ -32,6 +51,7 @@ export interface SkillDefinition {
 interface SkillPackageSource {
   readonly markdown: string;
   readonly privateToolNames?: readonly string[];
+  readonly sourceFile?: string;
 }
 
 declare module '@zhin.js/plugin-runtime' {
@@ -60,12 +80,12 @@ export function parseSkillMarkdown(value: unknown, context: ValidationContext): 
   const name = context.localName.split('/').at(-1)!;
   const declaredTools = optionalStringList(parsed.metadata.tools, 'tools') ?? [];
   const toolNames = unique([...declaredTools, ...(source.privateToolNames ?? [])]);
-  return Object.freeze({
+  const description = optionalText(parsed.metadata.description, 'description')
+    ?? markdownSummary(parsed.instructions, name);
+  const base: Omit<SkillDefinition, 'instructions'> & { instructions?: string } = {
     $feature: skillBrand,
     name,
-    description: optionalText(parsed.metadata.description, 'description')
-      ?? markdownSummary(parsed.instructions, name),
-    instructions: parsed.instructions,
+    description,
     toolNames: toolNames.length ? Object.freeze(toolNames) : undefined,
     platforms: optionalStringList(parsed.metadata.platforms, 'platforms'),
     requiresCapabilities: optionalStringList(parsed.metadata.requiresCapabilities, 'requiresCapabilities'),
@@ -75,7 +95,28 @@ export function parseSkillMarkdown(value: unknown, context: ValidationContext): 
     tags: optionalStringList(parsed.metadata.tags, 'tags'),
     always: optionalBoolean(parsed.metadata.always, 'always'),
     ...(agentName(context.localName) ? { agentName: agentName(context.localName) } : {}),
-  });
+  };
+  if (source.sourceFile && existsSync(source.sourceFile)) {
+    const sourceFile = source.sourceFile;
+    const bodyOffset = parsed.bodyOffset;
+    const initialMtimeMs = statSync(sourceFile).mtimeMs;
+    const fallbackSummary = description;
+    let weakCached: WeakRef<Record<'text', string>> | undefined;
+    Object.defineProperty(base, 'instructions', {
+      enumerable: true,
+      configurable: false,
+      get: () => {
+        const hit = weakCached?.deref();
+        if (hit) return hit.text;
+        const text = readSkillBodyOnDemand(sourceFile, initialMtimeMs, bodyOffset, fallbackSummary);
+        weakCached = new WeakRef({ text });
+        return text;
+      },
+    });
+  } else {
+    base.instructions = parsed.instructions;
+  }
+  return Object.freeze(base as SkillDefinition);
 }
 
 function agentName(localName: string): string | undefined {
@@ -86,9 +127,10 @@ function agentName(localName: string): string | undefined {
 function parseFrontmatter(markdown: string, context: ValidationContext): {
   metadata: Record<string, unknown>;
   instructions: string;
+  bodyOffset: number;
 } {
   const match = FRONTMATTER.exec(markdown);
-  if (!match) return { metadata: {}, instructions: markdown };
+  if (!match) return { metadata: {}, instructions: markdown, bodyOffset: 0 };
   const loaded = loadYaml(match[1] ?? '');
   if (loaded !== undefined && (!loaded || typeof loaded !== 'object' || Array.isArray(loaded))) {
     throw new TypeError(`Skill ${context.source} frontmatter must be an object`);
@@ -101,9 +143,10 @@ function parseFrontmatter(markdown: string, context: ValidationContext): {
       `Skill ${context.source} name ${declaredName} must match directory ${directoryName}`,
     );
   }
-  const instructions = markdown.slice(match[0].length).trim();
+  const bodyOffset = match[0].length;
+  const instructions = markdown.slice(bodyOffset).trim();
   if (!instructions) throw new TypeError(`Skill ${context.source} must contain Markdown instructions`);
-  return { metadata, instructions };
+  return { metadata, instructions, bodyOffset };
 }
 
 function isSkillPackageSource(value: unknown): value is SkillPackageSource {

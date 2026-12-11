@@ -71,6 +71,15 @@ interface SandboxWsHostClaims {
 }
 
 export const SANDBOX_DEFAULT_WS_PATH = '/sandbox';
+export const SANDBOX_CHAT_WS_PATH = '/chat';
+
+function sandboxChatAliasPath(path: string): string | undefined {
+  if (path === SANDBOX_DEFAULT_WS_PATH) return SANDBOX_CHAT_WS_PATH;
+  if (path.startsWith(`${SANDBOX_DEFAULT_WS_PATH}/`)) {
+    return `${SANDBOX_CHAT_WS_PATH}${path.slice(SANDBOX_DEFAULT_WS_PATH.length)}`;
+  }
+  return undefined;
+}
 
 type SandboxWsPathRegistry = WeakMap<object, SandboxWsHostClaims>;
 const SANDBOX_WS_PATH_REGISTRY = Symbol.for('zhin.adapter-sandbox.ws-path-claims.v2');
@@ -489,6 +498,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
         if (!this.#started) return;
         try {
           mount(SANDBOX_DEFAULT_WS_PATH);
+          mount(SANDBOX_CHAT_WS_PATH);
         } catch (error) {
           this.#logger.warn(formatCompact({ op: 'sandbox_default_path_mount_failed',
             error: error instanceof Error ? error.message : String(error) }));
@@ -502,7 +512,11 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
     this.#wsPathRelease = claim.release;
     this.wsPathValue = claim.path;
     this.#wsPaths = claim.paths;
-    for (const path of claim.paths) mount(path);
+    for (const path of claim.paths) {
+      mount(path);
+      const chatAlias = sandboxChatAliasPath(path);
+      if (chatAlias) mount(chatAlias);
+    }
     this.#wsHandleRelease = () => { for (const release of releases.splice(0).reverse()) release(); };
     if (!this.#options.defaults.randomNamePerConnection) {
       this.#ensurePlaceholder(this.#options.defaults.id, this.#options.defaults.owner);

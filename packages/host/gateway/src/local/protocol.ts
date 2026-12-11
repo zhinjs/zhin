@@ -59,7 +59,7 @@ export type LocalGatewayHttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export interface LocalGatewayHttpRequest {
   readonly method: LocalGatewayHttpMethod;
-  /** Path and query under the API base, e.g. `/api/assistant/jobs` (the gateway's `http.base`). */
+  /** Path and query under the API base, e.g. `/api/schedules` (the gateway's `http.base`). */
   readonly path: string;
   /** Request body (JSON text); sent as `application/json`. Not allowed with `GET`. */
   readonly body?: string;

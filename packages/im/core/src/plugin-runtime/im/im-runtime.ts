@@ -154,6 +154,7 @@ export class ImRuntime implements OutboundMessageService {
   readonly #conversations: ConversationRuntime;
   readonly #outbound: OutboundDeliveryRuntime;
   readonly #inbound: InboundRuntime;
+  readonly #endpointMessageStats = new Map<string, { sent: number; received: number }>();
   readonly endpoints: EndpointRuntime;
   readonly #operationSnapshot = new AsyncLocalStorage<SnapshotLease>();
   #snapshots?: SnapshotReader;
@@ -210,7 +211,12 @@ export class ImRuntime implements OutboundMessageService {
       recordNotice: async (notice) => this.#publishSceneEvent(notice, await this.#conversations.recordNotice(notice)),
       recordRequest: async (request) => this.#publishSceneEvent(request, await this.#conversations.recordRequest(request)),
       markInteractionAnswer: (message) => this.#conversations.markInteractionAnswer(message),
-      publish: (event) => this.#messageEventStream.publish(event),
+      publish: (event) => {
+        if (event.direction === 'inbound') {
+          this.#incrementMessageStat(event.conversation.endpoint.id, 'received');
+        }
+        this.#messageEventStream.publish(event);
+      },
     }, options.commandPrefix);
     this.endpoints = new EndpointRuntime({
       acquire: () => this.#acquire(),
@@ -218,6 +224,7 @@ export class ImRuntime implements OutboundMessageService {
       release: (lease) => this.#release(lease),
       send: (request, snapshot, execution) => this.#deliver(request, snapshot, execution),
       loginFlows: () => this.loginAssist.listFlows(),
+      messageStats: (endpointId) => this.#readMessageStats(endpointId),
     });
     // ADR 0056 §1: `bot:*` permits read the Bot's own standing through the Adapter index cache;
     // the Bot's role events drop the cached answer of that conversation.
@@ -538,9 +545,29 @@ export class ImRuntime implements OutboundMessageService {
 
   /** All unified outbound entry points observe the actual delivery, never their own caller/drain promise. */
   #deliver(request: SendRequest, snapshot: RuntimeSnapshot, execution?: OutboundDeliveryExecution): Promise<DeliveryReceipt> {
-    const delivery = this.#outbound.deliver(request, snapshot, execution);
+    const delivery = this.#outbound.deliver(request, snapshot, execution).then((receipt) => {
+      if (receipt.status === 'sent') {
+        this.#incrementMessageStat(request.conversation.endpoint.id, 'sent');
+      }
+      return receipt;
+    });
     this.#commandOperation.getStore()?.trackSend(delivery);
     return delivery;
+  }
+
+  #incrementMessageStat(endpointId: string, field: 'sent' | 'received'): void {
+    if (!endpointId) return;
+    let entry = this.#endpointMessageStats.get(endpointId);
+    if (!entry) {
+      entry = { sent: 0, received: 0 };
+      this.#endpointMessageStats.set(endpointId, entry);
+    }
+    entry[field] += 1;
+  }
+
+  #readMessageStats(endpointId: string): Readonly<{ readonly sent: number; readonly received: number }> {
+    const entry = this.#endpointMessageStats.get(endpointId);
+    return Object.freeze({ sent: entry?.sent ?? 0, received: entry?.received ?? 0 });
   }
 
   #publishSceneEvent(

@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
-import { APICallError, RetryError, generateImage, type JSONValue } from 'ai';
+import type { JSONValue } from 'ai';
 import type { CredentialGrant, ProviderCreateExecutionOptions, ProviderExecution } from '../provider/driver.js';
 import type { LanguageRequest } from '../provider/types.js';
 import type { Model } from '../llm/types/model.js';
 import { resolveEffectiveOutputTokens } from '../llm/llm-api-runtime.js';
-import { generateTextViaAiSdk, streamViaAiSdk } from '../llm/bridge/ai-sdk-stream.js';
 import { createGeminiCachingFetch, createGeminiContextCacheState, type GeminiContextCacheState } from '../llm/gemini-context-cache.js';
 import { createProviderResourceKey } from '../provider/resources.js';
 import { withResponseHeaderTimeout } from '../llm/response-header-timeout.js';
@@ -17,6 +16,7 @@ import { modelParameterShape, type StandardModelParameters, type StandardService
 import { ProviderResponseError } from '../llm/provider-error-facts.js';
 import { classifyProviderError } from '../llm/provider-resilience.js';
 import { ProviderStreamError } from '../llm/bridge/stream-error.js';
+import { generateViaNativeLlm, streamViaNativeLlm } from '../llm/native/native-stream.js';
 
 
 export function providerSessionId(input: ProviderCreateExecutionOptions<unknown, unknown>): string {
@@ -97,8 +97,17 @@ function nonJsonResponse(response: Response): ProviderResponseError {
 
 const authenticationHeaders = ['authorization', 'proxy-authorization', 'x-api-key', 'x-goog-api-key', 'api-key'];
 const explicitGeminiCache = createProviderResourceKey<GeminiContextCacheState>('google.explicit-cache-directory');
+function isAiSdkError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { readonly name?: unknown; readonly isRetryable?: unknown; readonly statusCode?: unknown; readonly errors?: unknown };
+  return candidate.name === 'AI_APICallError'
+    || candidate.name === 'AI_RetryError'
+    || typeof candidate.statusCode === 'number' && typeof candidate.isRetryable === 'boolean'
+    || Array.isArray(candidate.errors) && candidate.name === 'RetryError';
+}
+
 function safeSdkError(error: unknown): unknown {
-  return APICallError.isInstance(error) || RetryError.isInstance(error) || error instanceof ProviderStreamError
+  return isAiSdkError(error) || error instanceof ProviderStreamError
     ? new ProviderResponseError(classifyProviderError(error)) : error;
 }
 
@@ -231,17 +240,68 @@ export function sdkExecution(
       baseUrl, token, fetch, bearer: configuration.bearer, compat: service.compat,
     });
     const options = {
-      ...(parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}),
-      ...(parameters.thinkingLevel ? { thinkingLevel: parameters.thinkingLevel } : {}),
-      ...(parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),
-      ...request.options, signal: combined,
+      ...request.options,
+      ...(request.options?.temperature === undefined && parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}),
+      ...(request.options?.thinkingLevel === undefined && parameters.thinkingLevel ? { thinkingLevel: parameters.thinkingLevel } : {}),
+      ...(request.options?.maxRetries === undefined && parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),
+      signal: combined,
     };
     return { model, metadata: modelMetadata(), options };
   }
 
+  function useNativeEngine(request: LanguageRequest): boolean {
+    const mode = process.env.ZHIN_AI_ENGINE?.trim().toLowerCase();
+    if (mode === 'sdk') return false;
+    if (mode === 'native') return true;
+    // Default to the zero-dependency native 4-protocol engine unless the request requires
+    // SDK-specific structured-output tool synthesis or custom driver request/response hooks.
+    if (request.options?.outputSchema && configuration.family !== 'openai' && configuration.family !== 'openai-compatible' && configuration.family !== 'deepseek') {
+      return false;
+    }
+    if (configuration.prepareRequest || configuration.prepareResponse || service.contextCache?.mode === 'explicit') {
+      return false;
+    }
+    return true;
+  }
+
+  async function callNative(request: LanguageRequest, signal: AbortSignal) {
+    configuration.validateRequest?.(request);
+    if (parameters.imageGeneration !== undefined) throw new ProviderProtocolError('unsupported-parameter');
+    if (parameters.safetySettings && configuration.family !== 'google') throw new ProviderProtocolError('unsupported-parameter');
+    const { combined, token, fetch } = await prepare(signal, request.options?.requestTimeoutMs, request.options?.onResponseStart);
+    const options = {
+      ...request.options,
+      ...(request.options?.temperature === undefined && parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}),
+      ...(request.options?.thinkingLevel === undefined && parameters.thinkingLevel ? { thinkingLevel: parameters.thinkingLevel } : {}),
+      ...(request.options?.maxRetries === undefined && parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),
+      signal: combined,
+    };
+    return {
+      endpoint: {
+        family: configuration.family,
+        api: configuration.api,
+        modelId: input.binding.model.id,
+        baseUrl,
+        token,
+        bearer: configuration.bearer,
+        compat: service.compat,
+        fetch,
+        providerOptions: configuration.providerOptions,
+      },
+      model: modelMetadata(),
+      context: request.context,
+      options,
+    };
+  }
+
   async function* stream(request: LanguageRequest, signal: AbortSignal) {
     try {
+      if (useNativeEngine(request)) {
+        yield* streamViaNativeLlm(await callNative(request, signal));
+        return;
+      }
       const prepared = await call(request, signal);
+      const { streamViaAiSdk } = await import('../llm/bridge/ai-sdk-stream.js');
       yield* streamViaAiSdk(prepared.model, prepared.metadata, request.context, prepared.options);
     } catch (error) { throw safeSdkError(error); }
   }
@@ -253,7 +313,11 @@ export function sdkExecution(
       async generate({ request, signal }) {
         try {
           if (!configuration.forceStreamingGeneration) {
+            if (useNativeEngine(request)) {
+              return await generateViaNativeLlm(await callNative(request, signal));
+            }
             const prepared = await call(request, signal);
+            const { generateTextViaAiSdk } = await import('../llm/bridge/ai-sdk-stream.js');
             return await generateTextViaAiSdk(prepared.model, prepared.metadata, request.context, prepared.options);
           }
           for await (const event of await stream(request, signal)) {
@@ -300,7 +364,9 @@ export function sdkExecution(
           } } : {}),
         };
         let result;
-        try { result = await generateImage({
+        try {
+          const { generateImage } = await import('ai');
+          result = await generateImage({
           model, prompt: defaults?.promptSuffix ? `${request.prompt}\n${defaults.promptSuffix}` : request.prompt,
           abortSignal: combined, providerOptions,
           ...(parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),

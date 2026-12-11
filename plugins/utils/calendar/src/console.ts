@@ -133,7 +133,6 @@ export function createCalendarConsoleRpc(defaultRuntime?: CalendarRuntime): Plug
             date,
             time,
             repeat,
-            message: `已添加日程：${title} (${date} ${time})`,
           };
         },
       },

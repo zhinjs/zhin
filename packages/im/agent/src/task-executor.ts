@@ -141,7 +141,7 @@ export function createTaskExecutor(deps: TaskExecutorDeps) {
       }
       const executionPlan = previewSource
         ? {
-            prompt: job.action.prompt,
+            prompt: 'prompt' in job.action ? job.action.prompt : '',
             tools: result.audit.toolsResolved.length ? result.audit.toolsResolved : undefined,
             skills: result.audit.skillsResolved?.length ? result.audit.skillsResolved : undefined,
             previewSample: result.output || undefined,

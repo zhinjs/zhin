@@ -37,12 +37,15 @@ export class SkillIndex {
 }
 
 function toDescriptor(entry: OwnerCapabilityEntry<SkillDefinition>): SkillDescriptor {
-  return Object.freeze({
-    ...entry.slot.definition,
-    owner: entry.owner,
-    qualifiedName: entry.qualifiedName,
-    source: entry.source,
-  });
+  const definition = entry.slot.definition;
+  const descriptors = Object.getOwnPropertyDescriptors(definition);
+  const target = Object.defineProperties({}, {
+    ...descriptors,
+    owner: { value: entry.owner, enumerable: true },
+    qualifiedName: { value: entry.qualifiedName, enumerable: true },
+    source: { value: entry.source, enumerable: true },
+  }) as SkillDescriptor;
+  return Object.freeze(target);
 }
 
 /** Recognize the versioned projection across generation module identities. */

@@ -5,9 +5,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const generateMock = vi.hoisted(() => vi.fn());
-vi.mock('../src/llm/bridge/ai-sdk-stream.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/llm/bridge/ai-sdk-stream.js')>()),
-  generateTextViaAiSdk: generateMock,
+vi.mock('../src/llm/native/native-stream.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/llm/native/native-stream.js')>()),
+  generateViaNativeLlm: (input: { endpoint: unknown; model: unknown; context: unknown; options?: unknown }) =>
+    generateMock(input.endpoint, input.model, input.context, input.options),
 }));
 
 import { fixedProfileClient } from './helpers/fixed-profile-client.js';

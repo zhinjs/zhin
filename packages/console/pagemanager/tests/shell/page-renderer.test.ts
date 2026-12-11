@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PAGE_SHELL_CDN_VERSIONS, renderPageShell } from '../../src/shell/page-renderer.js';
+import { PAGE_SHELL_CDN_VERSIONS, renderConsoleIndex, renderPageShell } from '../../src/shell/page-renderer.js';
 
 const repoFile = (path: string) => readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
 
@@ -52,5 +52,14 @@ describe('page shell importmap', () => {
     expect(minimum).toBeDefined();
     expect(PAGE_SHELL_CDN_VERSIONS.react.split('.')[0]).toBe(minimum!.split('.')[0]);
     expect(compareVersions(PAGE_SHELL_CDN_VERSIONS.react, minimum!)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('links standalone shell navigation to the local /sandbox page route instead of /chat', () => {
+    const indexHtml = renderConsoleIndex([]);
+    expect(indexHtml).toContain('href="/sandbox"');
+    expect(indexHtml).not.toContain('href="/chat"');
+    expect(html).toContain('href="/sandbox"');
+    expect(html).not.toContain('href="/chat"');
+    expect(html).toContain('__ZHIN_STANDALONE_PAGE_SHELL__');
   });
 });

@@ -65,3 +65,16 @@ export function featureSetupAliases(
   }
   return aliases;
 }
+
+export function featureSetupNormalizers(
+  providers: Iterable<FeatureProvider>,
+): ReadonlyMap<string, (...args: unknown[]) => unknown> {
+  const normalizers = new Map<string, (...args: unknown[]) => unknown>();
+  for (const provider of providers) {
+    const method = provider.authoring.setupMethod;
+    const normalize = provider.authoring.normalizeSetupArgs;
+    if (!method || !normalize) continue;
+    normalizers.set(method, normalize);
+  }
+  return normalizers;
+}

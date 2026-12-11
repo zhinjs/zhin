@@ -273,11 +273,13 @@ zhin dev unlink <实例名> [--project <dir>]
 
 传 zhin 源码路径时，在外部插件项目里把 `zhin.js` / `@zhin.js/*` 整体切换到本地源码（打包完整依赖闭包并写入 `pnpm.overrides`，保证每个包只有一份实例），`unlink` 原样恢复。`doctor` 的「Zhin 包单实例」检查会发现多份实例并提示该命令。详见[本地联调指南](/authoring/local-dev)。
 
-### onboard：项目引导
+### onboard：项目引导（兼容别名）
 
 ```bash
 zhin onboard [--quick] [--flow quickstart|full]
 ```
+
+> 兼容别名（已从 `zhin --help` 隐藏）；交互式配置请统一使用 [`zhin setup`](#setup-交互式配置向导)。
 
 在已有项目里复用现有配置、环境变量和数据，选择保留或重新配置。`--quick`（`-q`）只显示快速开始提示，不进入向导；`--flow` 默认 `full`，`quickstart` 问得更少。
 
@@ -595,14 +597,18 @@ zhin watch [-i 3] [--once] [--json] [--no-clear] [--host <url>]
 
 ```bash
 zhin schedule list [--json] [--host <url>]
-zhin schedule add "0 0 9 * * *" --prompt "早上好，汇报今日日程" [--kind solar|lunar|workday|freeDay]
+zhin schedule add "0 0 9 * * *" --prompt "早上好，汇报今日日程" [--kind solar|lunar|workday|freeDay] [--tools weather,calendar]
 zhin schedule add --every 30m --prompt "检查一下 RSS"
 zhin schedule add --at <iso8601> --prompt "一次性提醒"   # 未来 365 天以内，如明天 09:00 的 ISO8601 时间
 zhin schedule add "0 0 8 * * *" --prompt "整理今日早报" --agent news
+zhin schedule add "0 0 9 * * *" --template "早安，记得打卡！" --target sandbox:sandbox-bot:group:g1
+zhin schedule add --every 1h --tool weather --tool-args '{"city":"北京"}' --target sandbox:sandbox-bot:private:u1
+zhin schedule add --every 15m --webhook-url https://example.com/hook --webhook-method POST --webhook-body '{"ping":1}'
 zhin schedule set-agent <id> <agent>     # 修改任务由哪个 Agent 执行
 zhin schedule set-agent <id> --clear     # 恢复默认 Agent（zhin）
 zhin schedule update <id> --cron "0 0 8 * * *"   # 改时间，其余设置不变
-zhin schedule update <id> [--kind <kind>] [--at <iso8601> | --every <interval>] [--label <label>] [--enable | --disable]
+zhin schedule update <id> [--kind <kind>] [--at <iso8601> | --every <interval>] [--label <label>] [--enable | --disable] [--prompt <prompt> | --template <template> | --tool <name> | --webhook-url <url>] [--tools <names>] [--tool-args <json>] [--webhook-method <method>] [--webhook-headers <json>] [--webhook-body <body>]
+zhin schedule run <id>                   # 立即执行一次（不影响原有周期计划）
 zhin schedule remove <id>
 zhin schedule pause <id>
 zhin schedule resume <id>
@@ -610,39 +616,47 @@ zhin schedule resume <id>
 
 | `add` 选项 | 说明 |
 | --- | --- |
-| `--prompt` | 必填，到时间后发给 AI 的提示词 |
+| `--prompt` | `agent` 模式：到时间后发给 AI 的提示词（与 `--template`、`--tool`、`--webhook-url` 四选一） |
+| `--agent` | 仅 `agent` 模式：到点由哪个 Agent 执行，填 `ai.agents` 中的名称（如 `ai.agents.news`）；省略时用默认 Agent `zhin`，与以前相同。名称不存在时实例拒绝添加（400 `schedule_agent_not_found`），并列出可用的 Agent |
+| `--tools` | 仅 `agent` 模式：逗号分隔的允许工具列表（如 `weather,search`） |
+| `--template` | `template` 模式（零 LLM 消耗）：到点直接发送模板文本 |
+| `--tool` / `--tool-args` | `tool` 模式（零 LLM 消耗）：到点直接调用指定工具，`--tool-args` 为 JSON 对象参数 |
+| `--webhook-url` / `--webhook-method` / `--webhook-headers` / `--webhook-body` | `webhook` 模式（零 LLM 消耗）：到点发起 HTTP 请求；URL 须以 `http://` 或 `https://` 开头，方法可选 `GET` / `POST` / `PUT`（默认 `POST`），请求头为 JSON 对象（键值均为字符串） |
 | `-l, --label` | 任务名称 |
-| `--kind` | `solar`（默认，公历）/ `lunar`（农历）/ `workday`（工作日）/ `freeDay`（休息日） |
+| `--kind` | `solar`（默认，公历）/ `lunar`（农历）/ `workday`（工作日）/ `freeDay`（休息日）/ `holiday`（节假日） |
 | `--notify-channel` | `im` / `silent`（默认；给了 `--target` 时为 `im`）/ `log` |
-| `--target` | `im` 投递目标 `<adapter>:<endpoint>:<kind>:<id>`（`kind` 为 `private` / `group` / `channel`），如 `sandbox:sandbox-bot:private:u1`；省略时沿用 `assistant.defaults.notify` 或 profile 的 `defaults.notify`。没有可用目标或目标账号不存在时，实例拒绝添加并说明原因。显式给出的目标还要求调用者在该账号上有 `endpoint.operate`（与 `zhin send` / `/message/send` 相同；Console 的 `cron:add` 同样），否则返回 403 `schedule_target_forbidden` |
-| `--agent` | 到点由哪个 Agent 执行，填 `ai.agents` 中的名称（如 `ai.agents.news`）；省略时用默认 Agent `zhin`，与以前相同。名称不存在时实例拒绝添加（400 `schedule_agent_not_found`），并列出可用的 Agent |
-| cron 表达式、`--at`、`--every` | 三选一：六段 cron（秒 分 时 日 月 周）、单次 ISO8601 时间、或间隔（如 `30m`、`1h`、`1d`）。`--at` 须是未来 365 天以内的时间（与 Agent schedule 工具的上限相同），更远的时间 CLI 在本地报错、不发请求；直接调用 `POST /api/assistant/jobs` / `jobs/update` 时实例返回 400 `invalid_argument`。`--every` 的间隔为 1 秒到 365 天（与 `--at` 上限相同），更长的间隔同样在本地报错「执行间隔（--every）最多 365 天」，直接调用接口时实例返回 400 `invalid_argument`（`执行间隔（schedule.everyMs）最多 365 天`） |
+| `--target` | `im` 投递目标 `<adapter>:<endpoint>:<kind>:<id>`（`kind` 为 `private` / `group` / `channel`），如 `sandbox:sandbox-bot:private:u1`；省略时沿用 `assistant.defaults.notify` 或 profile 的 `defaults.notify`。没有可用目标或目标账号不存在时，实例拒绝添加并说明原因。显式给出的目标还要求调用者在该账号上有 `endpoint.operate`（与 `zhin send` / `/message/send` 相同；Console 的 `schedule:add` 同样），否则返回 403 `schedule_target_forbidden` |
+| cron 表达式、`--at`、`--every` | 三选一：六段 cron（秒 分 时 日 月 周）、单次 ISO8601 时间、或间隔（如 `30m`、`1h`、`1d`）。`--at` 须是未来 365 天以内的时间（与 Agent schedule 工具的上限相同），更远的时间 CLI 在本地报错、不发请求；直接调用 `POST /api/schedules` / `schedules/update` 时实例返回 400 `invalid_argument`。`--every` 的间隔为 1 秒到 365 天（与 `--at` 上限相同），更长的间隔同样在本地报错「执行间隔（--every）最多 365 天」，直接调用接口时实例返回 400 `invalid_argument`（`执行间隔（schedule.everyMs）最多 365 天`） |
 
-已有任务改用别的 Agent 用 `zhin schedule set-agent <id> <agent>`，`--clear` 恢复默认 Agent；不必停服改数据库。名称同样按 `ai.agents` 校验，心跳任务始终由默认 Agent 执行、不能修改；Profile 例程会被拒绝（每次启动按 Profile 重新声明，请改 `assistant.profile.yml` 中该 routine 的 `agent` 字段）；任务有投递目标时需要该账号上的 `endpoint.operate`，否则 403。`zhin schedule list` 对 Agent 已从 `ai.agents` 删除的任务标出「⚠ Agent 不存在」。修改在下次运行时生效。两条命令都需要 `ops.schedule.write`（经 `POST /api/assistant/jobs`、`POST /api/assistant/jobs/set-agent`；Console 对应 `cron:add` 的 `agent` 字段与 `cron:set-agent`）。
+已有任务改用别的 Agent 用 `zhin schedule set-agent <id> <agent>`，`--clear` 恢复默认 Agent；不必停服改数据库。名称同样按 `ai.agents` 校验，心跳任务始终由默认 Agent 执行、不能修改；Profile 例程会被拒绝（每次启动按 Profile 重新声明，请改 `assistant.profile.yml` 中该 routine 的 `agent` 字段）；任务有投递目标时需要该账号上的 `endpoint.operate`，否则 403。`zhin schedule list` 对 Agent 已从 `ai.agents` 删除的任务标出「⚠ Agent 不存在」。修改在下次运行时生效。两条命令都需要 `ops.schedule.write`（经 `POST /api/schedules`、`POST /api/schedules/set-agent`；Console 对应 `schedule:add` 的 `agent` 字段与 `schedule:set-agent`）。
 
-修改已有任务的时间、标签或启用状态用 `zhin schedule update <id>`，不要删除后重建（重建会丢掉任务的 Agent、投递目标、创建者和执行计划）。`--cron`（或位置参数）给新的 cron，省略 `--kind` 时沿用任务原来的计划类型；只给 `--kind` 时沿用原来的 cron；`--at` / `--every` 改为单次或固定间隔（三类只能选一种）；`--label` 改标签，`--label ""` 清除；`--enable` / `--disable` 启用或停用。Agent、提示词、投递目标与创建者保持不变，修改后按新计划重新计算下次运行时间。至少要给一项修改，否则不发请求并以非零状态退出。经 `POST /api/assistant/jobs/update`，需要 `ops.schedule.write`；任务修改后仍会运行且有 IM 投递目标时，与 `resume` / `set-agent` 一样要求该账号上的 `endpoint.operate`：改时间、改标签或启用都需要，只有 `--disable` 不需要，被拒绝时 CLI 的提示也会这样说明。Profile 例程会被拒绝（400 `schedule_update_profile`，请改 `assistant.profile.yml`）。聊天里对应的工具是 `schedule_update`。
+修改已有任务的时间、标签、启用状态或执行内容用 `zhin schedule update <id>`，不要删除后重建（重建会丢掉任务的 Agent、投递目标、创建者和执行计划）。`--cron`（或位置参数）给新的 cron，省略 `--kind` 时沿用任务原来的计划类型；只给 `--kind` 时沿用原来的 cron；`--at` / `--every` 改为单次或固定间隔（三类只能选一种）；`--label` 改标签，`--label ""` 清除；`--enable` / `--disable` 启用或停用；也可通过 `--prompt` / `--tools` / `--template` / `--tool` / `--tool-args` / `--webhook-*` 更新或切换执行模式与内容。未指定执行内容变更时，Agent、提示词、投递目标与创建者保持不变，修改后按新计划重新计算下次运行时间。至少要给一项修改，否则不发请求并以非零状态退出。经 `POST /api/schedules/update`，需要 `ops.schedule.write`；任务修改后仍会运行且有 IM 投递目标时，与 `resume` / `set-agent` 一样要求该账号上的 `endpoint.operate`：改时间、改标签或启用都需要，只有 `--disable` 不需要，被拒绝时 CLI 的提示也会这样说明。Profile 例程会被拒绝（400 `schedule_update_profile`，请改 `assistant.profile.yml`）。聊天里对应的工具是 `schedule_update`。
+
+立即触发一次执行用 `zhin schedule run <id>`（经 `POST /api/schedules/run`，需要 `ops.schedule.write`；任务有 IM 投递目标时同样需要该账号上的 `endpoint.operate`，否则 403 `schedule_target_forbidden`），不会改变任务原有的周期计划。
 
 `--kind` 可选 `solar`、`lunar`、`workday`、`freeDay`、`holiday`，不区分大小写。实例按与 `schedule_update` 相同的规则构造并校验计划：`workday`、`freeDay`、`holiday` 只取 cron 的时分秒（日、月、周写成 `*`，`--cron "0 0 9 * * 1-5"` 会存成 `0 0 9 * * *`）；cron 本身写错（字段数不对、取值越界，例如 `0 0 9 32 * *`）时返回 400 `schedule_invalid`，任务不变，CLI 说明原因并以非零状态退出。cron 语法正确但按该计划类型算不出运行时间（例如 `0 0 9 30 2 *`）时不算错误：`update` 照常保存并在响应里带 `warning`，`add` 照常保存。**从 `workday` 改回 `solar` 时请同时给出完整的 cron**，例如 `zhin schedule update <id> --kind solar --cron "0 0 9 * * 1-5"`：只给 `--kind solar` 会沿用 `0 0 9 * * *`、变成每天执行，原来的周一至周五不会恢复。保存后任务仍启用却算不出下次运行时间时，实例在响应里带 `warning`，CLI 会打印出来。`zhin schedule add` 的 `--kind` 同样不区分大小写、支持 `holiday`，并按同一规则校验。
 
-`zhin schedule resume`（`POST /api/assistant/jobs/resume`，Console 的 `cron:resume`）恢复后任务会再次向投递目标发送，因此与 `add` / `set-agent` 一样，任务有 IM 投递目标时要求该账号上的 `endpoint.operate`，否则 403 `schedule_target_forbidden`（Console RPC 在 `data.code` / `data.status` 中给出）；`pause` / `remove` 只停止投递，仍只需要 `ops.schedule.write`。被拒绝时 CLI 以非零状态退出并说明原因，例如「无法恢复任务 `<id>`：你没有权限向它的投递目标发消息（需要 `<adapter>` / `<endpoint>` 上的 endpoint.operate）」，并提示请管理员授权，或删除后以自己有权限的目标重新创建。`add` / `set-agent` 遇到 `schedule_agent_not_found` 时列出实例返回的可用 Agent（`data.available`），并提示用 `--agent` 或 `zhin schedule set-agent <id> <名称>` 改选；没有可用 Agent 时提示先在 `ai.agents` 中添加。
+`zhin schedule resume`（`POST /api/schedules/resume`，Console 的 `schedule:resume`）恢复后任务会再次向投递目标发送，因此与 `add` / `set-agent` 一样，任务有 IM 投递目标时要求该账号上的 `endpoint.operate`，否则 403 `schedule_target_forbidden`（Console RPC 在 `data.code` / `data.status` 中给出）；`pause` / `remove` 只停止投递，仍只需要 `ops.schedule.write`。被拒绝时 CLI 以非零状态退出并说明原因，例如「无法恢复任务 `<id>`：你没有权限向它的投递目标发消息（需要 `<adapter>` / `<endpoint>` 上的 endpoint.operate）」，并提示请管理员授权，或删除后以自己有权限的目标重新创建。`add` / `set-agent` 遇到 `schedule_agent_not_found` 时列出实例返回的可用 Agent（`data.available`），并提示用 `--agent` 或 `zhin schedule set-agent <id> <名称>` 改选；没有可用 Agent 时提示先在 `ai.agents` 中添加。
 
-`zhin schedule list` 显示每个任务用的 Agent（未指定时为「zhin（默认）」）、实际解析出的投递目标（账号名 + 会话）和已启用任务的下次运行时间；目标账号已不存在或缺少目标时标为「⚠ 无效」，算不出下次运行时间的已启用任务标为「⚠ 无（不会触发）」，它也会出现在 Console「需要你处理」里。多行内容逐行缩进，超过 2 行时截断；`--json` 输出完整的任务数据。
+`zhin schedule list` 显示每个任务的执行模式（`AI 智能` / `模板回复` / `直调工具` / `Webhook` / `心跳`）、`agent` 任务的 Agent（未指定时为「zhin（默认）」）与工具列表、实际解析出的投递目标（账号名 + 会话）和已启用任务的下次运行时间；目标账号已不存在或缺少目标时标为「⚠ 无效」，算不出下次运行时间的已启用任务标为「⚠ 无（不会触发）」，它也会出现在 Console「需要你处理」里。多行内容逐行缩进，超过 2 行时截断；`--json` 输出完整的任务数据。
 
-### agent：Agent 诊断
+### ai agent：Agent 诊断
 
-需要安装 AI 栈（`@zhin.js/agent` + `zod` + `ai`）。
+需要安装 AI 栈（`@zhin.js/agent` + `zod` + `ai`）。原顶层命令 `zhin agent info` 保留为隐藏兼容别名。
 
 ```bash
-zhin agent info [--json] [--locale zh-CN|en]
+zhin ai agent info [--json] [--locale zh-CN|en]
 ```
 
 | 命令 | 作用 |
 | --- | --- |
-| `info` | 按来源列出 Agent 能力与命名 Agent（工具、技能、Hook 等）：**项目根目录**的约定目录（`tools/`、`skills/`、`agents/*/tools` …，即应用插件本身）、**本地插件**（`plugins/`）与**已安装的插件**（`node_modules` 中带 `package.json#zhin` 清单的包）。合计行之下给出每个来源的包数、工具数与技能数；`--json` 的 `bySource` 是同样的分组。框架内置工具与 MCP 工具不是项目文件，不在统计内，运行时实际可用的工具数看 `zhin trace` |
+| `info` | 按来源列出 Agent 能力与命名 Agent（工具、技能、Hook 等）：**项目根目录**的约定目录（`tools/`、`skills/`、`agents/*/tools` …，即应用插件本身）、**本地插件**（`plugins/`）与**已安装的插件**（`node_modules` 中带 `package.json#zhin` 清单的包）。合计行之下给出每个来源的包数、工具数与技能数；`--json` 的 `bySource` 是同样的分组。框架内置工具与 MCP 工具不是项目文件，不在统计内，运行时实际可用的工具数看 `zhin ai trace` |
 
 输出语言取项目的 `locale`（`zhin.config.yml` 根级，默认中文），`--locale` 可临时指定；帮助文字为中英双语。
 
 ### ai account：引用 Host 环境变量的模型账号 {#ai-account}
+
+`zhin ai` 汇总了 `account`、`purposes`、`usage`、`trace` 与 `agent` 子命令。
 
 ```bash
 zhin ai account list [--json]
@@ -655,21 +669,21 @@ zhin ai account test <账号 id>
 
 `list` 列出 Host 模型账号的 id、名称、所属服务、引用的环境变量名（不含值）和状态，`--json` 输出同样的字段；`test`、`rename-env` 需要的是账号 id，不是服务 id（传错时会提示）。
 
-### trace：查看 Agent 回合
+### ai trace：查看 Agent 回合
 
-需要安装 AI 栈。机器人每处理完一次 AI 对话，就把这一回合的 trace 追加到 `data/agent-traces/<UTC 日期>.jsonl`（一天一个文件）。排查问题时不用再翻 `bot.db` 和 journal：
+需要安装 AI 栈。原顶层命令 `zhin trace` 保留为隐藏兼容别名。机器人每处理完一次 AI 对话，就把这一回合的 trace 追加到 `data/agent-traces/<UTC 日期>.jsonl`（一天一个文件）。排查问题时不用再翻 `bot.db` 和 journal：
 
 ```bash
-zhin trace                       # 等同于 zhin trace last，打印最近一次回合
-zhin trace <turnId>              # 指定回合，可以只写 id 前缀
-zhin trace --list                # 列出最近的回合（默认 50 条）
-zhin trace --sessions            # 列出有 trace 的会话
-zhin trace --session qq:bot:private:12345 --since 2h   # 某个会话最近 2 小时的回合
-zhin trace --list --since 2026-10-14 --until 2026-10-15 -n 200
-zhin trace last --json
-zhin trace --engagements --list   # 列出最近的多 Agent 协作（Engagement）
-zhin trace --engagements          # 最近一次协作的协作图
-zhin trace <engagementId>         # 指定协作，可以只写 id 前缀
+zhin ai trace                       # 等同于 zhin ai trace last，打印最近一次回合
+zhin ai trace <turnId>              # 指定回合，可以只写 id 前缀
+zhin ai trace --list                # 列出最近的回合（默认 50 条）
+zhin ai trace --sessions            # 列出有 trace 的会话
+zhin ai trace --session qq:bot:private:12345 --since 2h   # 某个会话最近 2 小时的回合
+zhin ai trace --list --since 2026-10-14 --until 2026-10-15 -n 200
+zhin ai trace last --json
+zhin ai trace --engagements --list   # 列出最近的多 Agent 协作（Engagement）
+zhin ai trace --engagements          # 最近一次协作的协作图
+zhin ai trace <engagementId>         # 指定协作，可以只写 id 前缀
 ```
 
 | 选项 | 作用 |
@@ -718,15 +732,15 @@ export default TraceArchivePage;
 
 **评测联动。** `pnpm eval:agent` 里失败的用例会把它的回合 trace 写进 `ZHIN_EVAL_TRACE_DIR`（默认系统临时目录下的 `zhin-eval-traces`），报告里每个回合一行 `↪ zhin trace <turnId> --dir …`，复制运行即可查看。
 
-### usage report：真实用量账本
+### ai usage report：真实用量账本
 
-只读。读取 `data/agent-traces/*.jsonl`，按天（本地日期）汇总真实模型用量，用来判断上下文优化是否真的省了 token（ADR 0043 §6）。逐行流式读取，不写任何文件；损坏的行会计数并在末尾报告。
+只读。原顶层命令 `zhin usage report` 保留为隐藏兼容别名。读取 `data/agent-traces/*.jsonl`，按天（本地日期）汇总真实模型用量，用来判断上下文优化是否真的省了 token（ADR 0043 §6）。逐行流式读取，不写任何文件；损坏的行会计数并在末尾报告。
 
 ```bash
-zhin usage report                                  # 今天
-zhin usage report --days 7                         # 最近 7 天（含今天）
-zhin usage report --since 2026-10-28 --until 2026-10-29
-zhin usage report --session 'icqq:*:group:*' --json
+zhin ai usage report                                  # 今天
+zhin ai usage report --days 7                         # 最近 7 天（含今天）
+zhin ai usage report --since 2026-10-28 --until 2026-10-29
+zhin ai usage report --session 'icqq:*:group:*' --json
 ```
 
 | 选项 | 作用 |

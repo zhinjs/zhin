@@ -147,9 +147,9 @@ describe('loadHostHttpConfig', () => {
       expect(http?.fetch).toBeTypeOf('function');
       const fetchSpy = vi.fn();
       vi.stubGlobal('fetch', fetchSpy);
-      expect(await hostGet(http!, '/assistant/jobs')).toEqual({ ok: true, status: 200, data: { jobs: [] } });
+      expect(await hostGet(http!, '/schedules')).toEqual({ ok: true, status: 200, data: { jobs: [] } });
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(seen).toEqual([expect.objectContaining({ type: LOCAL_GATEWAY_RPC.HTTP_REQUEST, data: { method: 'GET', path: '/api/assistant/jobs' } })]);
+      expect(seen).toEqual([expect.objectContaining({ type: LOCAL_GATEWAY_RPC.HTTP_REQUEST, data: { method: 'GET', path: '/api/schedules' } })]);
     } finally {
       await control.close();
     }

@@ -12,7 +12,7 @@ import type { GatewayInstanceLogs, GatewayInstanceStatus } from '@zhin.js/consol
 import { GATEWAY_RPC } from '@zhin.js/console-protocol';
 import { LOCAL_GATEWAY_RPC, type LocalGatewayInfoResult } from '@zhin.js/gateway/local';
 import { defaultInstanceLogFile, isSupervisedInstanceProcess } from '@zhin.js/gateway/supervisor';
-import { formatStartOptionHelp, parseStartOptions } from '@zhin.js/runtime';
+import { formatStartOptionHelp, parseStartOptions } from '@zhin.js/runtime/config';
 import { readChatOwnerClaim, renderChatOwnerClaim } from '../utils/chat-owner-claim.js';
 import {
   consoleSetupToken,
@@ -83,8 +83,8 @@ export function splitStartArguments(args: readonly string[]): { readonly foregro
     else if (argument === '--daemon' || argument === '-d') continue;
     else rest.push(argument);
   }
-  // `--once` (CI check) and `--standalone` (no gateway) always run attached.
-  if (rest.includes('--once') || rest.includes('--standalone')) foreground = true;
+  // `--once` (CI check) and `--standalone` / `--single-process` (no gateway) always run attached.
+  if (rest.includes('--once') || rest.includes('--standalone') || rest.includes('--single-process')) foreground = true;
   return { foreground, rest };
 }
 

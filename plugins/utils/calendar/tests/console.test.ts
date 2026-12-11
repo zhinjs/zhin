@@ -122,6 +122,7 @@ describe('Calendar Console RPC & Declarative Page', () => {
     const create = createCalendarConsoleRpc().methods.get('create')!;
     const created = await create.handler({ title: 'Standup', date: '2026-11-20', time: '10:30:00' }, createCall(runtime)) as Record<string, unknown>;
     expect(created.time).toBe('10:30');
+    expect(created.message).toBeUndefined();
     await expect(Promise.resolve().then(() => create.handler({ title: 'x', date: '2026-11-20', time: '25:00' }, createCall(runtime))))
       .rejects.toBeInstanceOf(PluginConsoleRpcError);
   });

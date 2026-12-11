@@ -40,8 +40,8 @@ export {
 export { HostSelfChanges, type SelfChangeCard } from './self-changes.js';
 export { readScheduleJobLabels } from './schedule-job-labels.js';
 export { defineWorkspaceConversationTable, readWorkspaceConversationNames } from './workspace-conversations.js';
-export { installConsoleIam, type ConsoleIamInstallation, type InstallConsoleIamOptions } from '@zhin.js/gateway/iam';
-export { installHostConsoleTerminal, type InstallHostConsoleTerminalOptions } from '@zhin.js/gateway/terminal';
+export type { ConsoleIamInstallation, InstallConsoleIamOptions } from '@zhin.js/gateway/iam';
+export type { InstallHostConsoleTerminalOptions } from '@zhin.js/gateway/terminal';
 export {
   containsEnvironmentReference, dispatchFeatureConsoleRpc, type FeatureRecentConversation, type FeatureRpcContext, type FeatureRpcReply, type FeatureStores,
 } from './console-feature-rpc.js';

@@ -281,35 +281,39 @@ export async function loadProviderResolver(root: string): Promise<UsageProviderR
   }
 }
 
-const reportCommand = new Command('report')
-  .description('按天汇总真实模型用量（读取 data/agent-traces/*.jsonl，只读）')
-  .option('--days <n>', '最近 n 天（含今天，按本地日期）', '1')
-  .option('--since <time>', '起始：2h、7d、YYYY-MM-DD（本地）、ISO 时间或毫秒时间戳（优先于 --days）')
-  .option('--until <time>', '截止（不含），格式同 --since')
-  .option('-s, --session <pattern>', '只看匹配的会话（子串，或带 * 的通配）')
-  .option('--json', '输出 JSON')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .option('--dir <dir>', 'trace 目录（默认 <cwd>/data/agent-traces）')
-  .option('--tz <zone>', '按此 IANA 时区划分日期（默认实例时区：TZ 环境变量，否则系统时区）')
-  .action(async (options: UsageReportCommandOptions) => {
-    let window: { since: number | undefined; until: number | undefined };
-    try {
-      if (options.tz !== undefined && !isUsageTimeZone(options.tz)) throw new Error(`--tz 需要 IANA 时区名（如 Asia/Shanghai）：${options.tz}`);
-      window = resolveUsageWindow(options);
-    } catch (error) {
-      console.error((error as Error).message);
-      process.exitCode = 1;
-      return;
-    }
-    const root = options.cwd ?? process.cwd();
-    const dir = options.dir ?? join(root, 'data', 'agent-traces');
-    const resolveProvider = await loadProviderResolver(root);
-    const report = await buildUsageReport(dir, {
-      ...window, session: options.session, ...(options.tz ? { timeZone: options.tz } : {}), ...(resolveProvider ? { resolveProvider } : {}),
+export function createUsageCommand(): Command {
+  const reportCommand = new Command('report')
+    .description('按天汇总真实模型用量（读取 data/agent-traces/*.jsonl，只读）')
+    .option('--days <n>', '最近 n 天（含今天，按本地日期）', '1')
+    .option('--since <time>', '起始：2h、7d、YYYY-MM-DD（本地）、ISO 时间或毫秒时间戳（优先于 --days）')
+    .option('--until <time>', '截止（不含），格式同 --since')
+    .option('-s, --session <pattern>', '只看匹配的会话（子串，或带 * 的通配）')
+    .option('--json', '输出 JSON')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .option('--dir <dir>', 'trace 目录（默认 <cwd>/data/agent-traces）')
+    .option('--tz <zone>', '按此 IANA 时区划分日期（默认实例时区：TZ 环境变量，否则系统时区）')
+    .action(async (options: UsageReportCommandOptions) => {
+      let window: { since: number | undefined; until: number | undefined };
+      try {
+        if (options.tz !== undefined && !isUsageTimeZone(options.tz)) throw new Error(`--tz 需要 IANA 时区名（如 Asia/Shanghai）：${options.tz}`);
+        window = resolveUsageWindow(options);
+      } catch (error) {
+        console.error((error as Error).message);
+        process.exitCode = 1;
+        return;
+      }
+      const root = options.cwd ?? process.cwd();
+      const dir = options.dir ?? join(root, 'data', 'agent-traces');
+      const resolveProvider = await loadProviderResolver(root);
+      const report = await buildUsageReport(dir, {
+        ...window, session: options.session, ...(options.tz ? { timeZone: options.tz } : {}), ...(resolveProvider ? { resolveProvider } : {}),
+      });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatUsageReport(report));
     });
-    console.log(options.json ? JSON.stringify(report, null, 2) : formatUsageReport(report));
-  });
 
-export const usageCommand = new Command('usage')
-  .description('模型用量账本')
-  .addCommand(reportCommand);
+  return new Command('usage')
+    .description('模型用量账本')
+    .addCommand(reportCommand);
+}
+
+export const usageCommand = createUsageCommand();

@@ -6,11 +6,14 @@ import {
   FEATURE_OVERRIDES_SCHEMA, assertFeatureLevelDeclarations, collectFeatureOverrideWarnings, validateFeatureOverrides,
   type FeatureOverrideWarning,
 } from './layered-config.js';
-import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
+import { createRequire } from 'node:module';
+import type Ajv2020 from 'ajv/dist/2020.js';
+import type { ErrorObject } from 'ajv/dist/2020.js';
 import type { PluginGraphNode, ProjectGraph } from './project-graph.js';
 import hostConfigSchema from './host-config-schema.json' with { type: 'json' };
 import { readPluginConfigSchema } from './plugin-config-schema.js';
 import { CONFIG_SECRET_KEYWORD } from './config-secrets.js';
+import { canValidateNatively, validateConfigNatively } from './lite-config-validator.js';
 import type { ModuleRuntime } from './module-runtime.js';
 import { readApplicationPluginDeclaration } from './application-plugin-declaration.js';
 
@@ -121,10 +124,17 @@ export class ConfigComposer {
     });
 
     const document = structuredClone(input) as Record<string, unknown>;
-    const ajv = configurationValidator();
-    const validate = ajv.compile(effectiveSchema);
-    if (!validate(document)) {
-      throw new ConfigValidationError(formatErrors(validate.errors ?? []), source);
+    if (canValidateNatively(effectiveSchema)) {
+      const errors = validateConfigNatively(effectiveSchema, document);
+      if (errors.length > 0) {
+        throw new ConfigValidationError(formatErrors(errors), source);
+      }
+    } else {
+      const ajv = configurationValidator();
+      const validate = ajv.compile(effectiveSchema);
+      if (!validate(document)) {
+        throw new ConfigValidationError(formatErrors(validate.errors ?? []), source);
+      }
     }
     const overrideIssues: string[] = [];
     const warnings: FeatureOverrideWarning[] = [];
@@ -401,12 +411,17 @@ export function parsePluginConfigSchema(schema: JsonSchema, input: unknown): Rea
   value: unknown;
   errors: readonly ErrorObject[];
 }> {
-  const validate = configurationValidator().compile({
+  const wrapper: JsonSchema = {
     type: 'object',
     ...(schema.$defs ? { $defs: schema.$defs } : {}),
     properties: { candidate: schema },
-  });
+  };
   const candidate = { candidate: structuredClone(input === undefined ? schema.default ?? {} : input) };
+  if (canValidateNatively(wrapper)) {
+    const errors = validateConfigNatively(wrapper, candidate);
+    return Object.freeze({ value: candidate.candidate, errors });
+  }
+  const validate = configurationValidator().compile(wrapper);
   const valid = validate(candidate);
   return Object.freeze({ value: candidate.candidate, errors: valid ? [] : structuredClone(validate.errors ?? []) });
 }
@@ -417,7 +432,10 @@ export function validatePluginConfigSchema(schema: JsonSchema, input: unknown): 
 
 /** @internal Shared Ajv configuration for Plugin config and ADR 0050 override validation. */
 export function configurationValidator(): Ajv2020 {
-  const ajv = new Ajv2020({
+  const req = createRequire(import.meta.url);
+  const mod = req('ajv/dist/2020.js') as { default?: typeof Ajv2020 } | typeof Ajv2020;
+  const AjvCtor = (typeof mod === 'function' ? mod : mod.default) as typeof Ajv2020;
+  const ajv = new AjvCtor({
     allErrors: true,
     useDefaults: true,
     strict: true,

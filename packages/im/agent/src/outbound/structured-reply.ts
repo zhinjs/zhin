@@ -10,8 +10,12 @@ import { registerStructuredOutputPromptText } from '@zhin.js/ai';
 import type { Segment } from '@zhin.js/im-contract';
 import type { AgentOutputElement } from './agent-output.js';
 
-const ajv = new Ajv();
+let ajvInstance: Ajv | undefined;
+function getAjv(): Ajv {
+  return (ajvInstance ??= new Ajv());
+}
 // Compiled, stateless contract validators keyed by segment set; no generation-owned data.
+const MAX_CACHED_PROFILES = 64;
 const validators = new Map<string, ValidateFunction<StructuredReply>>();
 
 interface StructuredReply {
@@ -154,7 +158,14 @@ export function decodeStructuredReply(
   }
   const id = key(profile);
   let validateReply = validators.get(id);
-  if (!validateReply) validators.set(id, validateReply = ajv.compile<StructuredReply>(structuredReplySchema(profile)));
+  if (!validateReply) {
+    validateReply = getAjv().compile<StructuredReply>(structuredReplySchema(profile));
+    validators.set(id, validateReply);
+    if (validators.size > MAX_CACHED_PROFILES) {
+      const oldest = validators.keys().next().value;
+      if (oldest !== undefined) validators.delete(oldest);
+    }
+  }
   // Models often write IDs (mention targets, reply ids) as JSON numbers; a number where the schema
   // wants a string is the same ID, not a format error worth a correction call.
   if (!validateReply(value)) stringifyNumbersWhereStringsExpected(value, validateReply.errors ?? []);

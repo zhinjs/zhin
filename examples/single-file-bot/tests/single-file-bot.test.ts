@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runWithPluginCollector } from 'zhin.js';
 import { runStartCommand } from 'zhin.js/instance';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -15,7 +16,6 @@ import {
   RootRuntime,
   supportsNativeTypeScript,
 } from 'zhin.js/runtime';
-import botPlugin from '../bot.js';
 
 const botRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,16 +24,19 @@ afterEach(() => {
 });
 
 describe('single-file-bot runtime contract', () => {
-  it('registers hello and status commands via definePlugin setup({ addCommand })', async () => {
-    expect(botPlugin.name).toBe('single-file-bot');
-    const commands = new Map<string, CommandDefinition>();
-    await botPlugin.setup?.({
-      addCommand: (name: string, definition: unknown) => {
-        commands.set(name, definition as CommandDefinition);
-      },
-    } as Parameters<NonNullable<typeof botPlugin.setup>>[0]);
+  it('registers hello, status, and 问候 via top-level command() without definePlugin', async () => {
+    const entryUrl = pathToFileURL(path.join(botRoot, 'bot.ts')).href;
+    const { entries } = await runWithPluginCollector(
+      () => import(`${entryUrl}?test-collector=${Date.now()}`),
+    );
 
-    expect([...commands.keys()]).toEqual(['hello', 'status']);
+    const commands = new Map<string, CommandDefinition>(
+      entries
+        .filter((entry) => entry.featureId === String(commandFeatureId))
+        .map((entry) => [entry.name, entry.definition as CommandDefinition]),
+    );
+
+    expect([...commands.keys()]).toEqual(['hello', 'status', '问候']);
     const hello = commands.get('hello')!;
     expect(hello.description).toBe('打招呼');
     const helloReply = await hello.execute({} as Parameters<CommandDefinition['execute']>[0]);
@@ -45,10 +48,17 @@ describe('single-file-bot runtime contract', () => {
     expect(String(statusReply)).toMatch(
       /^single-file-bot 运行中 \| RSS \d+MB \| Uptime \d+s$/,
     );
+
+    const greet = commands.get('问候')!;
+    expect(greet.description).toBe('交互式输入示例');
+    const greetReply = await greet.execute({
+      prompt: async () => '小知',
+    } as unknown as Parameters<CommandDefinition['execute']>[0]);
+    expect(greetReply).toBe('你好，小知！很高兴认识你（交互输入示例）');
   });
 
   it.skipIf(!supportsNativeTypeScript())(
-    'starts RootRuntime + ImRuntime on bot.ts and projects hello and status into CommandIndex',
+    'starts RootRuntime + ImRuntime on bot.ts and projects hello, status, and 问候 into CommandIndex',
     async () => {
       const im = new ImRuntime();
       const runtime = new RootRuntime({
@@ -68,6 +78,7 @@ describe('single-file-bot runtime contract', () => {
         const commandNames = (commands as CommandIndex).list().map((entry) => entry.name);
         expect(commandNames).toContain('hello');
         expect(commandNames).toContain('status');
+        expect(commandNames).toContain('问候');
 
         const helloResult = await (commands as CommandIndex).execute('hello');
         expect(helloResult).toBe(

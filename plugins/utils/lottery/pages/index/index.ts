@@ -16,11 +16,43 @@ export default definePageBlueprint<LotteryConsoleStatus>({
     zh: '查看多彩种推荐配置与每日流水线计划',
     en: 'Review the lottery game configuration and the daily recommendation schedule',
   },
+  badges: [
+    {
+      key: 'scheduleEnabled',
+      label: {
+        $map: {
+          path: 'scheduleEnabled',
+          cases: {
+            true: { zh: '定时推荐运行中', en: 'Schedule On' },
+            false: { zh: '定时推荐已关闭', en: 'Schedule Off' },
+          },
+          default: { zh: '定时推荐已关闭', en: 'Schedule Off' },
+        },
+      },
+      tone: {
+        $map: {
+          path: 'scheduleEnabled',
+          cases: {
+            true: 'success',
+            false: 'neutral',
+          },
+          default: 'neutral',
+        },
+      },
+    },
+  ],
   stats: [
     {
       key: 'enabledGamesCount',
       label: { zh: '启用彩种数', en: 'Enabled Games' },
       value: 'enabledGamesCount',
+      hint: {
+        $join: {
+          path: 'enabledGames',
+          sep: ' · ',
+          empty: { zh: '无', en: 'None' },
+        },
+      },
     },
     {
       key: 'pickCount',
@@ -79,6 +111,16 @@ export default definePageBlueprint<LotteryConsoleStatus>({
         },
         { label: { zh: '历史期数', en: 'History limit' }, dataKey: 'historyLimit' },
         { label: { zh: '单次推荐注数', en: 'Pick count' }, dataKey: 'pickCount' },
+        {
+          label: { zh: '启用彩种', en: 'Enabled games' },
+          value: {
+            $join: {
+              path: 'enabledGames',
+              sep: ' · ',
+              empty: { zh: '无', en: 'None' },
+            },
+          },
+        },
       ],
     },
   ],

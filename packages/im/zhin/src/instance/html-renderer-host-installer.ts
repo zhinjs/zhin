@@ -23,29 +23,48 @@ interface HtmlRendererModule {
 }
 
 /**
- * Optional HtmlRenderer Host：动态加载 `@zhin.js/html-renderer`，
+ * Optional HtmlRenderer Host：启动时仅探测 `@zhin.js/html-renderer` 入口是否可用，
+ * 延迟到首次 `render()` 时才动态加载模块与底层 `@pixel.js/shotium`，降低冷启动与空载 RSS；
  * 未安装时返回 undefined（core 出站规范化降级为纯文本，不报错）。
  */
 export async function prepareHtmlRendererHost(config?: unknown): Promise<HtmlRendererHost | undefined> {
-  try {
-    const mod = await importHtmlRendererModule();
-    const host = mod.createHtmlRenderer(
-      config && typeof config === 'object' ? config as Record<string, unknown> : {},
-      {
-      debug: (...args) => logger.debug(args.map(String).join(' ')),
-      warn: (...args) => logger.warn(args.map(String).join(' ')),
-      },
-    );
-    logger.debug(formatCompact({ op: 'html_renderer_ready' }));
-    return host;
-  } catch (error) {
+  const entryUrl = resolveHtmlRendererEntryUrl();
+  if (!entryUrl) {
     logger.debug(formatCompact({
       op: 'html_renderer_skip',
       reason: 'package_unavailable',
-      error: error instanceof Error ? error.message : String(error),
     }));
     return undefined;
   }
+  const normalizedConfig = config && typeof config === 'object' ? config as Record<string, unknown> : {};
+  let loadedHost: Promise<HtmlRendererHost> | undefined;
+  const loadHost = (): Promise<HtmlRendererHost> => {
+    if (!loadedHost) {
+      loadedHost = (async () => {
+        const mod = await import(entryUrl) as HtmlRendererModule;
+        const host = mod.createHtmlRenderer(normalizedConfig, {
+          debug: (...args) => logger.debug(args.map(String).join(' ')),
+          warn: (...args) => logger.warn(args.map(String).join(' ')),
+        });
+        logger.debug(formatCompact({ op: 'html_renderer_ready' }));
+        return host;
+      })();
+      loadedHost.catch((error) => {
+        logger.warn(formatCompact({
+          op: 'html_renderer_load_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }));
+        loadedHost = undefined;
+      });
+    }
+    return loadedHost;
+  };
+  return {
+    async render(html, options) {
+      const host = await loadHost();
+      return host.render(html, options);
+    },
+  };
 }
 
 export function installHtmlRendererHost(host: HtmlRendererHost | undefined): RootResourceInstaller {
@@ -55,8 +74,8 @@ export function installHtmlRendererHost(host: HtmlRendererHost | undefined): Roo
   };
 }
 
-/** 优先从应用根（ZHIN_PROJECT_ROOT / cwd）解析 optional peer，回退裸 specifier。 */
-async function importHtmlRendererModule(): Promise<HtmlRendererModule> {
+/** 优先从应用根（ZHIN_PROJECT_ROOT / cwd）解析 optional peer 入口 URL，不触发模块加载。 */
+function resolveHtmlRendererEntryUrl(): string | undefined {
   const roots = new Set<string>();
   const envRoot = process.env.ZHIN_PROJECT_ROOT?.trim();
   if (envRoot) roots.add(envRoot);
@@ -81,12 +100,15 @@ async function importHtmlRendererModule(): Promise<HtmlRendererModule> {
         if (!entry) continue;
         const absEntry = join(manifestDir, entry);
         if (!existsSync(absEntry)) continue;
-        const entryUrl = pathToFileURL(absEntry).href;
-        return await import(entryUrl) as HtmlRendererModule;
+        return pathToFileURL(absEntry).href;
       }
     } catch {
       // try next root
     }
   }
-  return await import(HTML_RENDERER_PACKAGE) as HtmlRendererModule;
+  try {
+    return import.meta.resolve(HTML_RENDERER_PACKAGE);
+  } catch {
+    return undefined;
+  }
 }

@@ -168,14 +168,14 @@ describe('fetchWatchSnapshot', () => {
       await gate;
       const data = pathname.endsWith('/introspection/endpoints')
         ? { items: [{ name: 'bot', adapter: 'icqq', status: 'online' }], totalPages: 1 }
-        : pathname.endsWith('/assistant/jobs') ? { jobs: [], eventsActive: false } : {};
+        : pathname.endsWith('/schedules') ? { jobs: [], eventsActive: false } : {};
       return { ok: true, status: 200, json: async () => ({ success: true, data }) } as Response;
     }));
 
     const pending = fetchWatchSnapshot({ baseUrl: 'http://127.0.0.1:8086/api', token: '' });
     await new Promise((resolve) => setImmediate(resolve));
     expect(started.sort()).toEqual([
-      '/api/assistant/jobs', '/api/introspection/endpoints', '/api/stats', '/api/system/status',
+      '/api/introspection/endpoints', '/api/schedules', '/api/stats', '/api/system/status',
     ]);
     release();
     const snapshot = await pending;
@@ -199,6 +199,33 @@ describe('fetchWatchSnapshot', () => {
       { role: 'instance', pid: 7, sampledAt: 5, memory: expect.objectContaining({ rss: 3, heapUsed: 2 }) },
       { role: 'gateway', pid: 3, sampledAt: 6, memory: expect.objectContaining({ rss: 9, heapUsed: 8 }) },
     ]);
+  });
+
+  it('falls back to /api/assistant/jobs when /api/schedules returns 404', async () => {
+    const requested: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const pathname = new URL(url).pathname;
+      requested.push(pathname);
+      if (pathname === '/api/schedules') {
+        return { ok: false, status: 404, json: async () => ({ success: false, error: 'Not found' }) } as Response;
+      }
+      const data = pathname === '/api/assistant/jobs'
+        ? { jobs: [{ id: 'legacy-1', label: '老实例任务', enabled: true, schedule: { kind: 'every', everyMs: 60_000 }, notify: { channel: 'silent' }, state: {} }], eventsActive: true }
+        : pathname.endsWith('/introspection/endpoints')
+          ? { items: [], totalPages: 1 }
+          : {};
+      return { ok: true, status: 200, json: async () => ({ success: true, data }) } as Response;
+    }));
+
+    const snapshot = await fetchWatchSnapshot({ baseUrl: 'http://127.0.0.1:8086/api', token: '' });
+    expect(requested).toContain('/api/schedules');
+    expect(requested).toContain('/api/assistant/jobs');
+    expect(snapshot.ok).toBe(true);
+    expect(snapshot.assistant).toEqual({
+      enabled: true,
+      eventsActive: true,
+      jobs: [expect.objectContaining({ id: 'legacy-1', label: '老实例任务' })],
+    });
   });
 });
 

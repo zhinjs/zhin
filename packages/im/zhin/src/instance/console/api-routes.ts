@@ -25,7 +25,7 @@ import { registerConsoleEntryRoutes } from './entry-routes.js';
 import { registerConsoleEventRoutes } from './events.js';
 import { normalizeBase } from '@zhin.js/gateway/http';
 import { registerConsolePluginRoutes } from './plugin-routes.js';
-import { PluginManagementWorkflow, type PluginManagementOptions } from '@zhin.js/gateway/plugin-management';
+import type { PluginManagementOptions, PluginManagementWorkflow } from '@zhin.js/gateway/plugin-management';
 import { registerConsoleRpcRoute } from './rpc-route.js';
 import { registerConsoleSystemRoutes } from './system-routes.js';
 import { registerMessageDiagnosticRoutes } from './message-diagnostic-routes.js';
@@ -33,9 +33,29 @@ import { registerMessageSendRoutes } from './message-send-routes.js';
 import { registerPluginTaskRoutes } from './plugin-task-routes.js';
 import { registerPermissionExplanationRoutes } from './permission-explanation-routes.js';
 
-/** Console uses the same installation authority as CLI; it does not implement a transaction. */
-export function createPluginManagementPort(projectRoot: string, options: PluginManagementOptions = {}) {
-  return new PluginManagementWorkflow(projectRoot, options);
+/** Console uses the same installation authority as CLI; lazy-loads the workflow on first call. */
+export function createPluginManagementPort(projectRoot: string, options: PluginManagementOptions = {}): PluginManagementWorkflow {
+  let workflowPromise: Promise<PluginManagementWorkflow> | undefined;
+  const load = (): Promise<PluginManagementWorkflow> => {
+    workflowPromise ??= import('@zhin.js/gateway/plugin-management')
+      .then(({ PluginManagementWorkflow: Workflow }) => new Workflow(projectRoot, options))
+      .catch((error) => {
+        workflowPromise = undefined;
+        throw error;
+      });
+    return workflowPromise;
+  };
+  return new Proxy({} as PluginManagementWorkflow, {
+    get(_target, prop) {
+      if (prop === 'then') return undefined;
+      return async (...args: unknown[]) => {
+        const workflow = await load();
+        const member = (workflow as unknown as Record<PropertyKey, unknown>)[prop];
+        if (typeof member !== 'function') return member;
+        return (member as (...a: unknown[]) => unknown).apply(workflow, args);
+      };
+    },
+  });
 }
 
 export interface RegisterConsoleRoutesOptions {
