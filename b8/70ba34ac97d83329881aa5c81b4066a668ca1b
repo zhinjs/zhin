@@ -1,0 +1,14 @@
+packages/console/pagemanager/tests/client-build/blueprint-transpile.test.ts
+  h_6f5e45c41d0910 160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b870ba34ac97d83329881aa5c81b4066a668ca1b",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
