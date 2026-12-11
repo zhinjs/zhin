@@ -29,7 +29,6 @@ overrides:
   deepmerge-ts@<8.0.0: 8.0.2
   mermaid@>=11.0.0-alpha.1 <11.16.1: 11.16.1
   protobufjs@<7.6.6: 7.6.6
-  mongodb@<7.9.0: ^7.9.0
   nanoid@<3.3.18: 3.3.18
   undici@<6.29.1: ^6.29.1
   undici@>=7.0.0 <7.30.1: ^7.30.1
