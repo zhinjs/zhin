@@ -1,0 +1,226 @@
+.changeset/plugin-workbenches-and-adapter-consoles.md
+  h_6f5e45c41d0910 1-18
+docs/configuration/generated.md
+  h_6f5e45c41d0910 854,864
+docs/en/configuration/generated.md
+  h_6f5e45c41d0910 854,864
+packages/console/client/client/declarative/DataTable.tsx
+  h_6f5e45c41d0910 30,67,220-222,406
+packages/console/client/client/declarative/DeclarativePageView.tsx
+  h_6f5e45c41d0910 10,12,18-23,32,43,45,48,68-69,98-106,122-123,125,127,129,198-212,216-379,388-389,391,393,396-397,400-408,412-413,421-448,474,479-481,485,513-515,517-519,521-533,538-540,606-608,619-627,653-655,676-696,707,765,874-880,915-918,1061-1141,1212-1213,1215-1226
+packages/console/client/client/declarative/declarative.test.ts
+  h_6f5e45c41d0910 41-51,73-76,342-607
+packages/console/client/client/declarative/index.ts
+  h_6f5e45c41d0910 31
+packages/console/client/client/declarative/model.ts
+  h_6f5e45c41d0910 5,249-250,272,286,401-407,414-416,480,525-526,573-574,730
+packages/console/client/client/declarative/values.tsx
+  h_6f5e45c41d0910 5,11-15,18,22-23,29,65-249,259,293-299
+packages/console/plugin-contract/src/page.ts
+  h_6f5e45c41d0910 595-597,630,647,828-833,858-859,1040-1041,1104-1105
+plugins/adapters/github/package.json
+  h_6f5e45c41d0910 49,66-67,70,72,82-90,94-96
+plugins/adapters/github/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-821
+plugins/adapters/github/pages/index/GithubWorkbench.tsx
+  h_6f5e45c41d0910 1-2044
+plugins/adapters/github/pages/index/SubscriptionDialog.tsx
+  h_6f5e45c41d0910 1-418
+plugins/adapters/github/pages/index/i18n.ts
+  h_6f5e45c41d0910 1-19
+plugins/adapters/github/pages/index/icons.tsx
+  h_6f5e45c41d0910 1-218
+plugins/adapters/github/pages/index/index.tsx
+  h_6f5e45c41d0910 1-2,10-14,18-19,21-23
+plugins/adapters/github/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-239
+plugins/adapters/github/pages/index/styles.ts
+  h_6f5e45c41d0910 1-118
+plugins/adapters/github/pages/index/types.ts
+  h_6f5e45c41d0910 1-170
+plugins/adapters/github/schema.json
+  h_6f5e45c41d0910 15-18,69-72
+plugins/adapters/github/src/console-spec.ts
+  h_6f5e45c41d0910 12,16,18,20,22,26,30,32,34,36-48,52,55,57,59-109
+plugins/adapters/github/src/console.ts
+  h_6f5e45c41d0910 2-9,11-32,34-361,364,367,371-762
+plugins/adapters/github/src/endpoint.ts
+  h_6f5e45c41d0910 19,54-59,137-143,147,194-230
+plugins/adapters/github/src/gh-client.ts
+  h_6f5e45c41d0910 40-67,109-112,117-120,129-148,150-152,623-659,661,664-670,672-677,680-685,695-859
+plugins/adapters/github/src/index.ts
+  h_6f5e45c41d0910 23-33,35-41,67-68,71-78
+plugins/adapters/github/src/protocol.ts
+  h_6f5e45c41d0910 46,96-130,142-147,149-154
+plugins/adapters/github/src/webhook.ts
+  h_6f5e45c41d0910 22-42,46-52,74-86,88-96,109-117,125-133,137,139-147,152-160,169,173,175-176,178,182,185-188,190-193,195-197,199-210
+plugins/adapters/github/src/workspace-manager.ts
+  h_6f5e45c41d0910 57-120,127-134
+plugins/adapters/github/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-66,68-79,82-134,136-137,139-148,150-161,163-171,173-174,176-177,179-188,190-193,195-418,420-423,425-430,432-435,437-441,443-446,449-497,499-679,681-686,689-740,742-746,748-753,755-759,761-1077
+plugins/adapters/icqq/package.json
+  h_6f5e45c41d0910 60,63,76-78,82-84,93
+plugins/adapters/icqq/pages/index/AccountFormDialog.tsx
+  h_6f5e45c41d0910 1-369
+plugins/adapters/icqq/pages/index/AssetsPanel.tsx
+  h_6f5e45c41d0910 1-270
+plugins/adapters/icqq/pages/index/DiagnosticsPanel.tsx
+  h_6f5e45c41d0910 1-371
+plugins/adapters/icqq/pages/index/LoginChallengeWorkbench.tsx
+  h_6f5e45c41d0910 1-718
+plugins/adapters/icqq/pages/index/icons.tsx
+  h_6f5e45c41d0910 1-148
+plugins/adapters/icqq/pages/index/index.tsx
+  h_6f5e45c41d0910 1-1205
+plugins/adapters/icqq/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-384
+plugins/adapters/icqq/pages/index/styles.ts
+  h_6f5e45c41d0910 1-234
+plugins/adapters/icqq/pages/index/types.ts
+  h_6f5e45c41d0910 1-124
+plugins/adapters/icqq/src/assets-overview.ts
+  h_6f5e45c41d0910 1-378
+plugins/adapters/icqq/src/console.ts
+  h_6f5e45c41d0910 2,4,6-21,23-153,157,159,163-520
+plugins/adapters/icqq/src/endpoint.ts
+  h_6f5e45c41d0910 13,90-96,177-178,343-498,560-562,570,574-579,1231-1238,1242-1264,1705-1728
+plugins/adapters/icqq/src/ops-types.ts
+  h_6f5e45c41d0910 1-151
+plugins/adapters/icqq/src/qsign-diagnostics.ts
+  h_6f5e45c41d0910 1-647
+plugins/adapters/icqq/src/session-cache.ts
+  h_6f5e45c41d0910 1-53
+plugins/adapters/icqq/tests/icqq-console-workbench.test.ts
+  h_6f5e45c41d0910 1-864
+plugins/adapters/ipad-wechat/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 78,80,93
+plugins/adapters/ipad-wechat/pages/index/QrLoginPanel.tsx
+  h_6f5e45c41d0910 24,98-107
+plugins/adapters/ipad-wechat/pages/index/workbench.ts
+  h_6f5e45c41d0910 41,43-45
+plugins/adapters/ipad-wechat/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 362-381
+plugins/features/process-monitor/package.json
+  h_6f5e45c41d0910 53,57-58,62-66,125,127,136-138
+plugins/features/process-monitor/pages/index/index.tsx
+  h_6f5e45c41d0910 1-56,64-67,70-250,252-255,258-260,263-265,268-271,273-275,277-283,286-293,296-303,306-313,315-540
+plugins/features/process-monitor/src/console.ts
+  h_6f5e45c41d0910 9-10,15,33-42,47-49,55-73
+plugins/features/process-monitor/src/index.ts
+  h_6f5e45c41d0910 6,14-18,30
+plugins/features/process-monitor/src/monitor.ts
+  h_6f5e45c41d0910 138-264,290,385-524
+plugins/features/process-monitor/tests/cumulative-counters.test.ts
+  h_6f5e45c41d0910 4-5,7,10-11,117-146
+plugins/features/process-monitor/tests/process-monitor-runtime.test.ts
+  h_6f5e45c41d0910 4-6,9-10,14,19,25-26,191-238,241-283,292-356
+plugins/games/hub/commands/战绩/index.ts
+  h_6f5e45c41d0910 10,26,29-35
+plugins/games/hub/commands/排行/[[query]]/index.ts
+  h_6f5e45c41d0910 10,29,50-56
+plugins/games/hub/pages/index/index.ts
+  h_6f5e45c41d0910 2-7,21-22,30-112,117,154-200
+plugins/games/hub/plugin.ts
+  h_6f5e45c41d0910 2,7,10,19-20,29-46,48
+plugins/games/hub/src/console.ts
+  h_6f5e45c41d0910 2,4-6,9-11,13-18,23-27,41-67,71-413,418,420,424,426,439-462,465-469,473-549,551-563
+plugins/games/hub/src/index.ts
+  h_6f5e45c41d0910 13-14,16,18-23
+plugins/games/hub/src/scope-tracker.ts
+  h_6f5e45c41d0910 1-171
+plugins/games/hub/tests/game-hub-runtime.test.ts
+  h_6f5e45c41d0910 6,20-25,169-221,228-246,260-374,378,387-395
+plugins/utils/calendar/package.json
+  h_6f5e45c41d0910 53,59,63,65-68,75,79,85-87
+plugins/utils/calendar/pages/index/index.tsx
+  h_6f5e45c41d0910 1-614
+plugins/utils/calendar/src/console.ts
+  h_6f5e45c41d0910 13-14,16-22,27,29-32,34-66,77-82,91-218,221-271,275,277-278,281,285-326,328-329,352-354,357,359,361-364,367-374,378,391-394,409-412,418-437,440-443,445,447
+plugins/utils/calendar/src/index.ts
+  h_6f5e45c41d0910 32-34,36-37,39-41
+plugins/utils/calendar/tests/console.test.ts
+  h_6f5e45c41d0910 1-6,8,13,15-16,22-26,42-72,74,76,78,98-99,106-113,122-131,133-239,242-273,285-344
+plugins/utils/calendar/tsconfig.check.json
+  h_6f5e45c41d0910 6-8,11-12,15
+plugins/utils/content-moderation/middlewares/inbound/index.ts
+  h_6f5e45c41d0910 40-51
+plugins/utils/content-moderation/package.json
+  h_6f5e45c41d0910 46,54,58-62,125,130,145-147
+plugins/utils/content-moderation/pages/index/index.tsx
+  h_6f5e45c41d0910 1-71,73,76,84-87,90-335,337-339,342-344,347-353,356-364,367-369,372-374,376-924
+plugins/utils/content-moderation/src/bypass.ts
+  h_6f5e45c41d0910 14-20,24,30-33,38-41
+plugins/utils/content-moderation/src/console.ts
+  h_6f5e45c41d0910 12-17,22,24,29,31-42,49-56,218-265,277-279,285,290-367
+plugins/utils/content-moderation/src/engine.ts
+  h_6f5e45c41d0910 3,41-71,81-87,117-286,437-460
+plugins/utils/content-moderation/src/group-review-queue.ts
+  h_6f5e45c41d0910 8-21,60-128,177-178
+plugins/utils/content-moderation/src/index.ts
+  h_6f5e45c41d0910 23-41
+plugins/utils/content-moderation/tests/skills-console-page.test.ts
+  h_6f5e45c41d0910 1-6,8-10,12,15,18,24-29,154-164,166-397
+plugins/utils/group-suite/pages/index/index.ts
+  h_6f5e45c41d0910 5,21-22,42,44-95,121,123-124,128-142,157-173
+plugins/utils/group-suite/plugin.ts
+  h_6f5e45c41d0910 84-85
+plugins/utils/group-suite/src/console.ts
+  h_6f5e45c41d0910 3,5,7,11,22-28,30-31,35,50,61-71,80,83,163-175,180-182,184,186-187,194-251,258,287,299-335,344-353,359-360,380-386,393-394,396-397,401-604,606-618
+plugins/utils/group-suite/src/index.ts
+  h_6f5e45c41d0910 45,50
+plugins/utils/group-suite/tests/console-and-page.test.ts
+  h_6f5e45c41d0910 2,8,10,13,18,22-37,63-65,92-94,103-194,266
+plugins/utils/group-suite/tests/console-keyword-index.test.ts
+  h_6f5e45c41d0910 45-56,59-67,71-73,80-82
+plugins/utils/lottery/package.json
+  h_6f5e45c41d0910 49,52,54-55,58,60-63,71,73,82-84
+plugins/utils/lottery/pages/index/index.tsx
+  h_6f5e45c41d0910 1-646
+plugins/utils/lottery/plugin.ts
+  h_6f5e45c41d0910 16-19,25,107,114-116
+plugins/utils/lottery/src/console.ts
+  h_6f5e45c41d0910 1-417
+plugins/utils/lottery/src/index.ts
+  h_6f5e45c41d0910 7-23
+plugins/utils/lottery/tests/console-page.test.ts
+  h_6f5e45c41d0910 1-5,7-92,95-157,160-169
+plugins/utils/lottery/tests/lottery-runtime.test.ts
+  h_6f5e45c41d0910 94,97,107,110-112,114-115
+plugins/utils/qrcode/pages/index/index.ts
+  h_6f5e45c41d0910 31-32,70,73
+plugins/utils/qrcode/tests/qrcode-runtime.test.ts
+  h_6f5e45c41d0910 69-72,76-81
+plugins/utils/reminder/pages/index/index.ts
+  h_6f5e45c41d0910 16-17,22,25-29,46-47,65-72,103-104,107-116,129-130,143,147
+plugins/utils/reminder/src/console.ts
+  h_6f5e45c41d0910 5,25-40,73-96,98,110-126
+plugins/utils/reminder/src/service.ts
+  h_6f5e45c41d0910 34-36,42-43,189-211,215-217,222-238
+plugins/utils/reminder/tests/console-and-page.test.ts
+  h_6f5e45c41d0910 83-84,92-101,120-171,176,185-190
+plugins/utils/rss/pages/index/index.ts
+  h_6f5e45c41d0910 63-64,93-102,107-108
+plugins/utils/rss/tests/console.test.ts
+  h_6f5e45c41d0910 163,165,168-171,175-176
+plugins/utils/short-url/pages/index/index.ts
+  h_6f5e45c41d0910 16-17,31-32,52-76
+plugins/utils/short-url/plugin.ts
+  h_6f5e45c41d0910 9,100-119
+plugins/utils/short-url/tests/short-url-runtime.test.ts
+  h_6f5e45c41d0910 178-182,186,188-208
+pnpm-lock.yaml
+  h_6f5e45c41d0910 2475-2477,2484-2486,2514-2516,2581-2583,2597-2599,3748-3750,3766-3768,3773-3787,4218-4220,4236-4238,4243-4245,4249-4260,4298-4300,4325-4327,4332-4346,4492-4494,4510-4512,4517-4519,4523-4534
+tests/docs/adapter-console-pages.test.ts
+  h_6f5e45c41d0910 12-34,84,99-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3e88e25bedbbe6ffebfee951fba2625ae1daeed1",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
