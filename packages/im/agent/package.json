@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/agent",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "Zhin AI Agent — session, ZhinAgent, init; composes @zhin.js/core providers and tools",
   "type": "module",
   "main": "./lib/index.js",
@@ -150,6 +150,9 @@
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    },
     "@modelcontextprotocol/sdk": {
       "optional": true
     }

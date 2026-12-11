@@ -64,9 +64,13 @@ describe('@zhin.js/plugin-qrcode', () => {
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(1);
       await rpc!.methods.get('clear-history')!.handler({}, {});
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(0);
-      const page = (await import('../pages/index/index.ts')).default as unknown as () => unknown;
+      const page = (await import('../pages/index/index.ts')).default as unknown as {
+        (): unknown;
+        spec?: { actions?: readonly { name: string; result?: unknown }[] };
+      };
       expect(JSON.stringify(page())).toContain('clear-history');
       expect(JSON.stringify(page())).not.toContain('clearHistory');
+      expect(page.spec?.actions?.find(action => action.name === 'generate')?.result).toBeUndefined();
 
       expect(fetchMock).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }

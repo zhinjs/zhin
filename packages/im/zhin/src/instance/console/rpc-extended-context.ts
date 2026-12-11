@@ -31,6 +31,14 @@ export function createExtendedConsoleRpcContext(
   });
 }
 
+const CRON_SCHEDULE_KINDS: ReadonlySet<string> = new Set([
+  'solar',
+  'lunar',
+  'workday',
+  'freeDay',
+  'holiday',
+]);
+
 function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleEngine | null {
   const jobs = agent?.assistant?.jobs;
   if (!jobs) return null;
@@ -42,5 +50,57 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
     resumeJob: id => jobs.resume(id),
     ...(jobs.agents ? { listAgents: () => jobs.agents!() } : {}),
     ...(jobs.setAgent ? { setJobAgent: (id: string, agent: string | undefined) => jobs.setAgent!(id, agent) } : {}),
+    ...(jobs.update ? {
+      updateJob: async (id, patch) => {
+        const existing = (await jobs.list()).find(job => job.id === id);
+        if (!existing) return null;
+        if (existing.source === 'profile') {
+          throw Object.assign(new Error(
+            `任务 ${id} 来自 Assistant Profile（routines），每次启动都会按 Profile 重新声明，在这里修改会被还原。`
+              + '请在 Profile 文件（assistant.profile.file，默认 assistant.profile.yml）中修改该 routine',
+          ), { code: 'schedule_update_profile' as const });
+        }
+        const update: {
+          schedule?: Record<string, unknown>;
+          label?: string | null;
+          actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
+          prompt?: string;
+          agent?: string | null;
+          tools?: readonly string[];
+          template?: string;
+          tool?: string;
+          toolArgs?: Record<string, unknown>;
+          webhook?: { url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
+          notify?: unknown;
+        } = {};
+        if (patch.cronExpression !== undefined) {
+          const prevSchedule = existing.schedule as Record<string, unknown> | undefined;
+          const prevKind = typeof prevSchedule?.kind === 'string' ? prevSchedule.kind : undefined;
+          if (!prevKind || !CRON_SCHEDULE_KINDS.has(prevKind)) {
+            throw Object.assign(
+              new Error(`任务 ${id} 当前计划类型（${prevKind ?? '未知'}）不是 cron 计划，不能修改 cronExpression`),
+              { code: 'schedule_invalid' as const },
+            );
+          }
+          update.schedule = {
+            ...prevSchedule,
+            kind: prevKind,
+            cron: patch.cronExpression,
+          };
+        }
+        if (patch.label !== undefined) update.label = patch.label.trim() ? patch.label.trim() : null;
+        if (patch.actionKind !== undefined) update.actionKind = patch.actionKind;
+        if (patch.prompt !== undefined) update.prompt = patch.prompt;
+        if (patch.agent !== undefined) update.agent = patch.agent;
+        if (patch.tools !== undefined) update.tools = patch.tools;
+        if (patch.template !== undefined) update.template = patch.template;
+        if (patch.tool !== undefined) update.tool = patch.tool;
+        if (patch.toolArgs !== undefined) update.toolArgs = patch.toolArgs;
+        if (patch.webhook !== undefined) update.webhook = patch.webhook;
+        if (patch.notify !== undefined) update.notify = patch.notify;
+        return jobs.update!(id, update);
+      },
+    } : {}),
+    ...(jobs.runNow ? { runJob: (id: string) => jobs.runNow!(id) } : {}),
   };
 }

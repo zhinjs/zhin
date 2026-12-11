@@ -140,7 +140,17 @@ function applyControlMessage(message: ControlMessage): void {
       revisionableRootsByOwner.delete(message.owner);
       fileRevisionsByOwner.delete(message.owner);
     } else {
-      revisionableRootsByOwner.set(message.owner, Object.freeze([...message.roots]));
+      const nextRoots = Object.freeze([...message.roots]);
+      revisionableRootsByOwner.set(message.owner, nextRoots);
+      const existingRevisions = fileRevisionsByOwner.get(message.owner);
+      if (existingRevisions) {
+        for (const filePath of existingRevisions.keys()) {
+          if (!nextRoots.some((root) => isWithin(root, filePath))) {
+            existingRevisions.delete(filePath);
+          }
+        }
+        if (existingRevisions.size === 0) fileRevisionsByOwner.delete(message.owner);
+      }
     }
   }
   if (Array.isArray(message.revisions)) {

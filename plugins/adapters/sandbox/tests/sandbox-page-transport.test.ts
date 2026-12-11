@@ -823,10 +823,37 @@ describe('Sandbox composer quick commands and approval label (#1250)', () => {
     vi.stubGlobal('localStorage', { getItem: () => null });
     const context = { apiBase: 'http://host', headers: { Authorization: 'Bearer t' } };
     respond(200, { success: true, data: { prefix: '', menu: '菜单', quick: ['菜单', 3, ''] } });
-    expect(await composer.readSandboxCommandHints('c1', { type: 'group', id: 'room' }, 'zh-CN', undefined, context)).toEqual({ prefix: '', menu: '菜单', quick: ['菜单'] });
+    expect(await composer.readSandboxCommandHints('c1', { type: 'group', id: 'room' }, 'zh-CN', undefined, context)).toEqual({
+      prefix: '',
+      menu: '菜单',
+      quick: ['菜单'],
+      commands: [{ name: '菜单', text: '菜单' }],
+    });
     const url = new URL(String((fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]![0]));
     expect(url.pathname).toBe('/api/conversations/workspaces/commands');
     expect(Object.fromEntries(url.searchParams)).toEqual({ connectionId: 'c1', type: 'group', id: 'room', locale: 'zh-CN' });
+    respond(200, {
+      success: true,
+      data: {
+        prefix: '#',
+        menu: '#菜单',
+        quick: ['#菜单'],
+        commands: [
+          { name: '菜单', text: '#菜单', description: '查看菜单' },
+          { name: 'ping', text: '#ping' },
+          { name: '', text: '#bad' },
+        ],
+      },
+    });
+    expect(await composer.readSandboxCommandHints('c1', { type: 'group', id: 'room' }, 'zh-CN', undefined, context)).toEqual({
+      prefix: '#',
+      menu: '#菜单',
+      quick: ['#菜单'],
+      commands: [
+        { name: '菜单', text: '#菜单', description: '查看菜单' },
+        { name: 'ping', text: '#ping' },
+      ],
+    });
     for (const [status, body] of [[404, {}], [503, { success: false }], [200, { success: true, data: { quick: [] } }]] as const) {
       respond(status, body);
       expect(await composer.readSandboxCommandHints('c1', { type: 'group', id: 'room' }, 'en', undefined, context)).toBeNull();

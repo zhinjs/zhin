@@ -10,7 +10,7 @@ import {
   PackageResolutionError,
   type ChildPluginReference,
   type ResolvedPackage,
-} from '@zhin.js/runtime';
+} from '@zhin.js/runtime/config';
 import type { RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
 import { findConfigFile } from '../project/config-file.js';
 import { isConsoleSchemaJson, jsonSchemaToConsoleSchema } from './console-schema.js';

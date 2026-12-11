@@ -24,7 +24,8 @@ import { MAX_AGENT_REPLY_CHARS, MIN_DELEGATION_BUDGET, applyDelegationBudgetFloo
 import { recordActorAttachments, resolveAttachmentRefs } from '../../src/media/agent-attachments.js';
 import { recordDelegatedMediaSkips } from '../../src/collaboration/delegated-media-notice.js';
 import { createDelegatedReads, noteResultAdmitted, takeConsumedResult } from '../../src/collaboration/delegation-waiters.js';
-import { agentLoop, createUserMessage, EMPTY_TOKEN_USAGE, z, type AgentMessage, type AssistantMessage, type LlmCompletionPort, type LlmTool } from '@zhin.js/ai';
+import { z } from 'zod';
+import { agentLoop, createUserMessage, EMPTY_TOKEN_USAGE, type AgentMessage, type AssistantMessage, type LlmCompletionPort, type LlmTool } from '@zhin.js/ai';
 import { mergeToolOutboundElements } from '../../src/media/media-tool-bridge.js';
 
 type Behaviour = (mail: Mail, signal: AbortSignal, harness: Harness) => Promise<ActorTurnResult>;

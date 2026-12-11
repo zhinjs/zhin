@@ -1,5 +1,14 @@
 # @zhin.js/prompt-section
 
+## 1.1.22
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/plugin-runtime@1.5.1
+
 ## 1.1.21
 
 ### Patch Changes

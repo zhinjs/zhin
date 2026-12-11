@@ -85,7 +85,7 @@ const segments = projectBlueprintToImCard(blueprint, statusData, {
   commandPrefix: '/my-plugin ',
 });
 
-// 2. 投影为终端 CLI TUI 面板（带 ANSI 色彩的 बॉक्स 表格与统计卡）
+// 2. 投影为终端 CLI TUI 面板（带 ANSI 色彩的框线表格与统计卡）
 const ansiPanel = projectBlueprintToCliPanel(blueprint, statusData, {
   title: meta.title,
   width: 72,
@@ -616,7 +616,7 @@ export default function Feeds() {
 页面里自己写 `<h1>`、`PageHeader` 或 `PluginPage` 属于违规（`zhin plugin check` 会提示）。组件的完整清单见 [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md)，布局组件与内容区块都按**所在容器**的宽度切换布局（容器查询，不看视口）：
 
 - **页面与分区**：`PageShell` 的 `width` 区分阅读 / 表单页（`reading`，60rem）、数据页（`data`，80rem 即 1280px，默认）与占满（`full`，即 `definePage({ fullWidth: true })`）；页内分区用 `Section`（`<h2>` 标题、一句说明、分区操作），卡片网格用 `Grid`（`auto-fit`，`min` 指定最窄列宽），统计卡片用 `StatGrid` + `StatCard`（窄容器里两列；`StatCard` 支持单位、徽标、底部进度），列表 + 详情用 `ListDetail`（90rem 以上并排，以下详情在侧边抽屉里）。
-- **表格**：`Table` 在自身宽度小于 40rem 时把每行变成一张卡片，单元格自动带列名；`priority="secondary"` 的列在卡片里隐藏，不出现横向滚动。
+- **表格与导出**：`Table` 在自身宽度小于 40rem 时把每行变成一张卡片，单元格自动带列名；`priority="secondary"` 的列在卡片里隐藏，不出现横向滚动。`@zhin.js/client` 的 `DataTable` 默认内置一键导出 **CSV**（带 UTF-8 BOM、符合 RFC 4180）与 **JSON**（2 空格缩进），可通过 `exportable` 控制开关、`exportFilename` 指定文件名，并导出纯函数 `formatTableCsv` 与 `formatTableJson` 供自定义场景复用。
 - **操作**：页头操作用 `usePageChrome({ menuActions, moreActions })` 或 `PageActions`（窄于 40rem 时收进「更多」），行操作用 `RowActions`（一个带文字的主操作，其余在 `MoreMenu`「更多」里）；所有操作都带可见文字，危险操作是描边按钮加确认对话框。
 - **浮层与触控**：下拉、弹出层与对话框在手机宽度下是底部抽屉；手机宽度下可点控件不小于 44px（复选框、单选、开关和行内链接用 `.console-touch` 扩大点击区）。
 - **状态**：`StatusBadge`（别名 `StatusDot`）是「点 + 文字」，五种 `ok` / `warn` / `danger` / `neutral` / `progress`；`Badge` 是浅底胶囊（版本号、计数、已启用）。
@@ -738,7 +738,7 @@ export default defineAdapterPage('telegram');
 
 - 查看 Host `endpoint.list` 里该适配器的运行中连接，点「测试连接」调用 `endpoint.test`；
 - 读取 `plugin.<pluginId>.status` 的所属 Adapter 账号清单与运行状态；敏感配置一律遮蔽；
-- 调 `endpoint-add` / `endpoint-update` / `endpoint-start` / `endpoint-stop` / `endpoint-remove` / `endpoint-replace` 管理账号；经 Host 持久化 CAS 保存，不改启动文件或 `.env`；
+- `AdapterConsolePage` 提供统一的模态框（Modal / Dialog）用于新增、编辑与删除确认账号，调用 `endpoint-add` / `endpoint-update` / `endpoint-start` / `endpoint-stop` / `endpoint-remove` / `endpoint-replace` 管理账号；经 Host 持久化 CAS 保存，不改启动文件或 `.env`；
 - 显示 LoginAssist 的 `login.list` 待办，并用 `login.submit` / `login.cancel` 完成扫码、滑块、短信或设备确认；
 - 渲染适配器自定义动作（`status.actions`），例如 QQ 的扫码绑定、公域 / 私域选择。
 
@@ -814,10 +814,11 @@ flowchart LR
 ```
 
 - **Pure Blueprint（`.ts`）**：Node 端只解析纯数据蓝图描述，**彻底跳过 `esbuild` 打包与 `.bundle.js` 产物**。`GET /console/api/pages` 在页面清单中直接携带 `blueprint` JSON，`@zhin.js/pagemanager` 的 `renderConsoleShell` 使用 `@zhin.js/client` 的 `createBlueprintPage` 在浏览器端直接渲染统计卡片、过滤表单、动作栏与表格。蓝图模块逐个用 esbuild `transform` 去掉类型（不打包）；页面 `meta` 在短时 worker 线程里用 TypeScript 解析，空闲约 2 秒后 worker 结束，长期运行的实例不常驻 TypeScript 编译器。
-- **重交互静态资产（`.tsx`）**：仅对 `pages/*/index.tsx`（如 `plugins/adapters/sandbox`）启用静态 `.bundle.js` 挂载或 `TypeScriptClientBuilder` 打包，Node 进程绝不在运行时 `import()` 浏览器 React 代码。浏览器裸导入 `ALLOWED_ESM_CANONICAL`（`react`、`react-dom` 等）会被改写为 `/esm/<enc>.mjs` 代理，保证整个 Console 只有一份 React。
+- **重交互静态资产（`.tsx`）**：仅对 `pages/*/index.tsx`（如 `plugins/adapters/sandbox`）启用静态 `.bundle.js` 挂载或 `TypeScriptClientBuilder` 打包，Node 进程绝不在运行时 `import()` 浏览器 React 代码。浏览器裸导入 `ALLOWED_ESM_CANONICAL`（`react`、`react-dom` 等）会被改写为 `/esm/<enc>.mjs` 代理，保证整个 Console 只有一份 React。改写完成后，`@zhin.js/pagemanager` 按最终产物内容计算哈希并输出 `<owner>-<name>-<hash>.js`（同时清理旧文件），配合 `/assets/client/*` 的 `immutable` 缓存头实现自动缓存破坏（cache busting）。
 - **路由与外壳**：Console 外壳渲染器位于 `@zhin.js/pagemanager`（`packages/console/pagemanager/src/shell/page-renderer.ts`），由 `packages/im/zhin/src/instance/console/host.ts` 装配路由。`GET /console` 是页面索引，`GET /console/api/pages` 返回页面清单，其余路径按地址匹配页面并返回页面外壳；未匹配返回 404，权限不足返回 403。
 
 ## 下一步
 
 - [约定目录](./conventions.md)：其他能力放在哪里。
-- [Console](../console/index.md)：Console 本身能做什么。
+- [Console 总览](../console/index.md)：Console 本身能做什么。
+- [功能与分层配置](../console/features.md)：分层配置、定时任务中心与数据库工作室。

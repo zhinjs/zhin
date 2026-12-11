@@ -1,5 +1,5 @@
 /**
- * 持久化调度任务 CLI — 通过运行中 Host 的 `/assistant/jobs` 操作。
+ * 持久化调度任务 CLI — 通过运行中 Host 的 `/schedules` 操作。
  * 调度器在首次启动后以数据库为准，离线改 data/schedule-jobs.json 不会生效，因此不再直接改文件。
  */
 import { formatDateTime } from '@zhin.js/plugin-runtime';
@@ -18,6 +18,13 @@ import {
   nextRunSummary,
   contentLines,
   agentSummary,
+  actionModeLabel,
+  actionContentText,
+  parseCommaTools,
+  parseJsonObjectOption,
+  parseWebhookHeadersOption,
+  validateWebhookUrlCli,
+  validateWebhookMethodCli,
   normalizeCronExpression,
 } from '../utils/assistant-jobs.js';
 import {
@@ -38,11 +45,11 @@ async function requireHost(): Promise<HostHttpConfig> {
 /** Which write a refusal answers, for {@link describeScheduleRefusal}. */
 export type ScheduleWriteAction =
   | { readonly kind: 'add' }
-  | { readonly kind: 'resume' | 'set-agent' | 'update'; readonly id: string };
+  | { readonly kind: 'resume' | 'set-agent' | 'update' | 'run'; readonly id: string };
 
 /**
  * Longest delay of a one-shot `--at` job: 365 days. Mirrors `MAX_SCHEDULE_AT_DELAY_MS` in
- * `packages/im/zhin/src/instance/console/assistant-job-routes.ts` (the instance refuses
+ * `packages/im/zhin/src/instance/console/schedule-routes.ts` (the instance refuses
  * `atMs - now > 365 days` with 400 `invalid_argument`), which is also the bound of the Agent's
  * schedule tools. Defined here because `@zhin.js/cli` must not import `zhin.js`; keep both in step.
  */
@@ -111,6 +118,12 @@ export function describeScheduleRefusal(result: HostFetchResult<unknown>, action
           + '只有停用任务（--disable）不需要',
       ];
     }
+    if (action.kind === 'run') {
+      return [
+        `无法立即执行任务 ${action.id}：你没有权限向它的投递目标发消息${need}`,
+        '请让管理员授予你投递账号的 endpoint.operate 权限',
+      ];
+    }
     return [
       `无法创建任务：你没有权限向投递目标发消息${need}`,
       '请让管理员授予你该账号的 endpoint.operate 权限，或用 --target 改投你有权限的账号',
@@ -168,12 +181,12 @@ async function requireOk<T>(result: HostFetchResult<T>, action?: ScheduleWriteAc
 }
 
 async function mutateJob(action: 'remove' | 'pause' | 'resume', id: string): Promise<void> {
-  await requireOk(await hostPost(await requireHost(), `/assistant/jobs/${action}`, { id }), action === 'resume' ? { kind: 'resume', id } : undefined);
+  await requireOk(await hostPost(await requireHost(), `/schedules/${action}`, { id }), action === 'resume' ? { kind: 'resume', id } : undefined);
 }
 
 /**
  * Longest `--every` interval: 365 days (#1250 b113). Mirrors `MAX_SCHEDULE_EVERY_MS` in
- * `packages/im/zhin/src/instance/console/assistant-job-routes.ts` (400 `invalid_argument` there) and
+ * `packages/im/zhin/src/instance/console/schedule-routes.ts` (400 `invalid_argument` there) and
  * the Agent scheduler's bound, with the same text; defined here because `@zhin.js/cli` must not import
  * `zhin.js`. Keep them in step.
  */
@@ -228,7 +241,7 @@ const listCommand = new Command('list')
   .option('--json', '以 JSON 输出（含完整的任务内容）')
   .action(async (opts: { json?: boolean }) => {
     const data = await requireOk(
-      await hostGet<{ jobs?: ScheduleJobRecordCli[]; agents?: string[] }>(await requireHost(), '/assistant/jobs'),
+      await hostGet<{ jobs?: ScheduleJobRecordCli[]; agents?: string[] }>(await requireHost(), '/schedules'),
     );
     if (isConsoleFeatureDisabled(data)) {
       logger.error(`${data.message}；无法列出调度任务`);
@@ -250,50 +263,181 @@ const listCommand = new Command('list')
       const status = j.enabled ? '启用' : '暂停';
       const label = j.label ? ` (${j.label})` : '';
       output.line(`  ${j.id}${label}  [${status}]`);
+      output.line(`    模式:   ${actionModeLabel(j.action)}`);
       output.line(`    计划:   ${scheduleSummary(j.schedule)}`);
       output.line(`    投递:   ${notifySummary(j.notify)}`);
-      output.line(`    Agent:  ${agentSummary(j, agents)}`);
+      if (j.action.kind === 'agent') {
+        output.line(`    Agent:  ${agentSummary(j, agents)}`);
+        if (Array.isArray(j.action.tools) && j.action.tools.length > 0) {
+          output.line(`    工具:   ${j.action.tools.join(', ')}`);
+        }
+      }
       const target = targetSummary(j);
       if (target) output.line(`    目标:   ${target}`);
       const next = nextRunSummary(j);
       if (next) output.line(`    下次:   ${next}`);
       const last = lastRunSummary(j);
       if (last) output.line(`    上次:   ${last}`);
-      for (const line of contentLines(j.action.prompt)) output.line(line);
+      for (const line of contentLines(actionContentText(j.action))) output.line(line);
     }
   });
+
+type ScheduleActionMode = 'agent' | 'template' | 'tool' | 'webhook';
+
+interface ActionModeFlags {
+  prompt?: string;
+  agent?: string;
+  tools?: string;
+  template?: string;
+  tool?: string;
+  toolArgs?: string;
+  webhookUrl?: string;
+  webhookMethod?: string;
+  webhookHeaders?: string;
+  webhookBody?: string;
+}
+
+const MODE_OPTION_GROUPS: ReadonlyArray<{ mode: ScheduleActionMode; options: ReadonlyArray<[keyof ActionModeFlags, string]> }> = [
+  { mode: 'agent', options: [['prompt', '--prompt'], ['agent', '--agent'], ['tools', '--tools']] },
+  { mode: 'template', options: [['template', '--template']] },
+  { mode: 'tool', options: [['tool', '--tool'], ['toolArgs', '--tool-args']] },
+  {
+    mode: 'webhook',
+    options: [
+      ['webhookUrl', '--webhook-url'],
+      ['webhookMethod', '--webhook-method'],
+      ['webhookHeaders', '--webhook-headers'],
+      ['webhookBody', '--webhook-body'],
+    ],
+  },
+];
+
+function assertNoConflictingActionOptions(opts: ActionModeFlags, selectedMode?: ScheduleActionMode): void {
+  const activeModes: Array<{ mode: ScheduleActionMode; flags: string[] }> = [];
+  for (const group of MODE_OPTION_GROUPS) {
+    const flags = group.options
+      .filter(([key]) => opts[key] !== undefined)
+      .map(([, flag]) => flag);
+    if (flags.length > 0) activeModes.push({ mode: group.mode, flags });
+  }
+  if (selectedMode) {
+    const conflicts = activeModes
+      .filter(entry => entry.mode !== selectedMode)
+      .flatMap(entry => entry.flags);
+    if (conflicts.length > 0) {
+      logger.error(`${selectedMode} 模式不能与以下参数同时使用：${conflicts.join('、')}`);
+      process.exit(1);
+    }
+    return;
+  }
+  if (activeModes.length > 1) {
+    const summary = activeModes.map(entry => `${entry.mode}（${entry.flags.join('、')}）`).join(' 与 ');
+    logger.error(`以下参数分属不同执行模式，不能同时使用：${summary}`);
+    process.exit(1);
+  }
+}
 
 const addCommand = new Command('add')
   .description('添加持久化调度任务（6 段 cron，或 --at / --every）；需要实例正在运行')
   .argument('[cronExpression]', 'Cron 表达式，如 "0 0 9 * * *"（与 --at/--every 二选一）')
-  .option('--prompt <prompt>', '到点触发时发给 AI 的提示词（必填）')
+  .option('--prompt <prompt>', '到点触发时发给 AI 的提示词（agent 模式，与 --template / --tool / --webhook-url 四选一）')
+  .option('--agent <name>', '到点由哪个 Agent 执行（ai.agents 中的名称，仅 agent 模式）；省略时用默认 Agent zhin')
+  .option('--tools <names>', '允许使用的工具名称，逗号分隔（仅 agent 模式）')
+  .option('--template <template>', '模板回复内容（template 模式，零 LLM 消耗）')
+  .option('--tool <name>', '直接调用的工具名称（tool 模式，零 LLM 消耗）')
+  .option('--tool-args <json>', '传递给 --tool 的 JSON 参数对象（仅 tool 模式）')
+  .option('--webhook-url <url>', '目标 Webhook URL，须为 http:// 或 https://（webhook 模式，零 LLM 消耗）')
+  .option('--webhook-method <method>', 'Webhook HTTP 方法：GET | POST | PUT（仅 webhook 模式，默认 POST）')
+  .option('--webhook-headers <json>', 'Webhook 请求头 JSON 对象（仅 webhook 模式）')
+  .option('--webhook-body <body>', 'Webhook 请求体字符串（仅 webhook 模式）')
   .option('-l, --label <label>', '可选标签')
   .option('--kind <kind>', 'solar|lunar|workday|freeDay|holiday（不区分大小写，默认 solar）', 'solar')
   .option('--notify-channel <channel>', '结果投递：im | silent | log（默认 silent；指定 --target 时为 im）')
   .option('--target <target>', 'im 投递目标 <adapter>:<endpoint>:<kind>:<id>，kind 为 private | group | channel；省略时沿用 assistant / profile 的 defaults.notify')
   .option('--at <iso8601>', '单次执行时间，ISO8601')
   .option('--every <interval>', '固定间隔，如 30m, 1h, 1d')
-  .option('--agent <name>', '到点由哪个 Agent 执行（ai.agents 中的名称）；省略时用默认 Agent zhin。不存在时实例拒绝添加并列出可用的 Agent')
   .action(async (cronExpression: string | undefined, opts: {
     prompt?: string;
+    agent?: string;
+    tools?: string;
+    template?: string;
+    tool?: string;
+    toolArgs?: string;
+    webhookUrl?: string;
+    webhookMethod?: string;
+    webhookHeaders?: string;
+    webhookBody?: string;
     label?: string;
     kind?: string;
     notifyChannel?: string;
     target?: string;
     at?: string;
     every?: string;
-    agent?: string;
   }) => {
     const now = Date.now();
 
-    const prompt = opts.prompt?.trim();
-    if (!prompt) {
-      logger.error('请通过 --prompt 提供提示词');
+    const modeCount = [
+      opts.prompt !== undefined,
+      opts.template !== undefined,
+      opts.tool !== undefined,
+      opts.webhookUrl !== undefined,
+    ].filter(Boolean).length;
+    if (modeCount === 0) {
+      logger.error('请指定执行内容：--prompt（AI 智能）、--template（模板回复）、--tool（直调工具）或 --webhook-url（Webhook）四选一');
       process.exit(1);
     }
-    const agent = opts.agent?.trim();
-    if (opts.agent !== undefined && !agent) {
-      logger.error('--agent 需要 Agent 名称');
+    if (modeCount > 1) {
+      logger.error('--prompt、--template、--tool 与 --webhook-url 只能四选一');
+      process.exit(1);
+    }
+    const selectedMode: ScheduleActionMode = opts.prompt !== undefined
+      ? 'agent'
+      : opts.template !== undefined
+        ? 'template'
+        : opts.tool !== undefined
+          ? 'tool'
+          : 'webhook';
+    assertNoConflictingActionOptions(opts, selectedMode);
+
+    let actionBody: Record<string, unknown>;
+    try {
+      if (opts.prompt !== undefined) {
+        const prompt = opts.prompt.trim();
+        if (!prompt) throw new Error('请通过 --prompt 提供提示词');
+        const agent = opts.agent?.trim();
+        if (opts.agent !== undefined && !agent) throw new Error('--agent 需要 Agent 名称');
+        const tools = opts.tools !== undefined ? parseCommaTools(opts.tools) : undefined;
+        actionBody = {
+          prompt,
+          ...(agent ? { agent } : {}),
+          ...(tools && tools.length > 0 ? { tools } : {}),
+        };
+      } else if (opts.template !== undefined) {
+        const template = opts.template.trim();
+        if (!template) throw new Error('--template 不能为空');
+        actionBody = { actionKind: 'template', template };
+      } else if (opts.tool !== undefined) {
+        const tool = opts.tool.trim();
+        if (!tool) throw new Error('--tool 不能为空');
+        const toolArgs = opts.toolArgs !== undefined ? parseJsonObjectOption(opts.toolArgs, '--tool-args') : undefined;
+        actionBody = { actionKind: 'tool', tool, ...(toolArgs ? { toolArgs } : {}) };
+      } else {
+        const url = validateWebhookUrlCli(opts.webhookUrl!);
+        const method = opts.webhookMethod !== undefined ? validateWebhookMethodCli(opts.webhookMethod) : undefined;
+        const headers = opts.webhookHeaders !== undefined ? parseWebhookHeadersOption(opts.webhookHeaders) : undefined;
+        const body = opts.webhookBody;
+        actionBody = {
+          actionKind: 'webhook',
+          webhook: {
+            url,
+            ...(method ? { method } : {}),
+            ...(headers ? { headers } : {}),
+            ...(body !== undefined ? { body } : {}),
+          },
+        };
+      }
+    } catch (e) {
+      logger.error((e as Error).message);
       process.exit(1);
     }
 
@@ -336,8 +480,8 @@ const addCommand = new Command('add')
 
     const data = await requireOk(await hostPost<{ job?: { id?: string } }>(
       await requireHost(),
-      '/assistant/jobs',
-      { label: opts.label, schedule, prompt, notify, ...(agent ? { agent } : {}) },
+      '/schedules',
+      { label: opts.label, schedule, ...actionBody, notify },
     ), { kind: 'add' });
     output.line(`已添加调度任务: ${data?.job?.id ?? ''}`);
   });
@@ -353,12 +497,12 @@ const setAgentCommand = new Command('set-agent')
       logger.error(opts.clear ? '--clear 与 Agent 名称只能二选一' : '请提供 Agent 名称，或用 --clear 恢复默认 Agent');
       process.exit(1);
     }
-    await requireOk(await hostPost(await requireHost(), '/assistant/jobs/set-agent', { id, agent: opts.clear ? null : agent }), { kind: 'set-agent', id });
+    await requireOk(await hostPost(await requireHost(), '/schedules/set-agent', { id, agent: opts.clear ? null : agent }), { kind: 'set-agent', id });
     output.line(opts.clear ? `已恢复默认 Agent: ${id}` : `已将任务 ${id} 的 Agent 设为: ${agent}`);
   });
 
 const updateCommand = new Command('update')
-  .description('按 ID 修改任务的计划时间、标签或启用状态；Agent、提示词与投递目标保持不变（不要删除后重建）')
+  .description('按 ID 修改任务的计划时间、标签、启用状态或执行内容（不要删除后重建）')
   .argument('<id>', '任务 ID')
   .argument('[cronExpression]', '新的 Cron 表达式（与 --cron 相同）')
   .option('--cron <expression>', '新的 Cron 表达式，如 "0 0 8 * * *"；省略 --kind 时沿用任务原来的计划类型')
@@ -369,6 +513,15 @@ const updateCommand = new Command('update')
   .option('-l, --label <label>', '新标签；传空字符串清除标签')
   .option('--enable', '启用任务')
   .option('--disable', '停用任务')
+  .option('--prompt <prompt>', '新的提示词（切换或更新为 agent 模式）')
+  .option('--tools <names>', '新的允许工具列表，逗号分隔；传空字符串清除工具限制（agent 模式）')
+  .option('--template <template>', '新的模板回复内容（切换或更新为 template 模式）')
+  .option('--tool <name>', '新的直接调用工具名称（切换或更新为 tool 模式）')
+  .option('--tool-args <json>', '新的工具 JSON 参数对象（tool 模式）')
+  .option('--webhook-url <url>', '新的 Webhook URL（切换或更新为 webhook 模式）')
+  .option('--webhook-method <method>', '新的 Webhook HTTP 方法：GET | POST | PUT（webhook 模式）')
+  .option('--webhook-headers <json>', '新的 Webhook 请求头 JSON 对象（webhook 模式）')
+  .option('--webhook-body <body>', '新的 Webhook 请求体字符串（webhook 模式）')
   .action(async (id: string, cronExpression: string | undefined, opts: {
     cron?: string;
     kind?: string;
@@ -377,6 +530,15 @@ const updateCommand = new Command('update')
     label?: string;
     enable?: boolean;
     disable?: boolean;
+    prompt?: string;
+    tools?: string;
+    template?: string;
+    tool?: string;
+    toolArgs?: string;
+    webhookUrl?: string;
+    webhookMethod?: string;
+    webhookHeaders?: string;
+    webhookBody?: string;
   }) => {
     if (cronExpression !== undefined && opts.cron !== undefined) {
       logger.error('Cron 表达式只能给一次（位置参数或 --cron）');
@@ -394,6 +556,27 @@ const updateCommand = new Command('update')
       process.exit(1);
     }
 
+    const modeSwitchCount = [
+      opts.prompt !== undefined,
+      opts.template !== undefined,
+      opts.tool !== undefined,
+      opts.webhookUrl !== undefined,
+    ].filter(Boolean).length;
+    if (modeSwitchCount > 1) {
+      logger.error('--prompt、--template、--tool 与 --webhook-url 只能四选一');
+      process.exit(1);
+    }
+    const selectedMode: ScheduleActionMode | undefined = opts.prompt !== undefined
+      ? 'agent'
+      : opts.template !== undefined
+        ? 'template'
+        : opts.tool !== undefined
+          ? 'tool'
+          : opts.webhookUrl !== undefined
+            ? 'webhook'
+            : undefined;
+    assertNoConflictingActionOptions(opts, selectedMode);
+
     const kind = opts.kind === undefined ? undefined : CRON_KINDS.get(opts.kind.trim().toLowerCase());
     if (opts.kind !== undefined && !kind) {
       logger.error(`--kind 无效，可选 ${CRON_KIND_LIST}`);
@@ -409,6 +592,7 @@ const updateCommand = new Command('update')
       atMs = at.atMs;
     }
     let schedule: Record<string, unknown> | undefined;
+    const actionPatch: Record<string, unknown> = {};
     let invalid: string | undefined;
     try {
       if (atMs !== undefined) schedule = { kind: 'at', atMs };
@@ -418,6 +602,52 @@ const updateCommand = new Command('update')
           ...(kind ? { kind } : {}),
           ...(cronInput !== undefined ? { cron: normalizeCronExpression(cronInput) } : {}),
         };
+      }
+
+      if (opts.prompt !== undefined) {
+        const prompt = opts.prompt.trim();
+        if (!prompt) throw new Error('--prompt 不能为空');
+        actionPatch.actionKind = 'agent';
+        actionPatch.prompt = prompt;
+      }
+      if (opts.tools !== undefined) {
+        actionPatch.tools = parseCommaTools(opts.tools);
+      }
+      if (opts.template !== undefined) {
+        const template = opts.template.trim();
+        if (!template) throw new Error('--template 不能为空');
+        actionPatch.actionKind = 'template';
+        actionPatch.template = template;
+      }
+      if (opts.tool !== undefined) {
+        const tool = opts.tool.trim();
+        if (!tool) throw new Error('--tool 不能为空');
+        actionPatch.actionKind = 'tool';
+        actionPatch.tool = tool;
+      }
+      if (opts.toolArgs !== undefined) {
+        actionPatch.toolArgs = parseJsonObjectOption(opts.toolArgs, '--tool-args');
+      }
+      const hasWebhookOpt = opts.webhookUrl !== undefined
+        || opts.webhookMethod !== undefined
+        || opts.webhookHeaders !== undefined
+        || opts.webhookBody !== undefined;
+      if (hasWebhookOpt) {
+        const webhook: Record<string, unknown> = {};
+        if (opts.webhookUrl !== undefined) {
+          webhook.url = validateWebhookUrlCli(opts.webhookUrl);
+          actionPatch.actionKind = 'webhook';
+        }
+        if (opts.webhookMethod !== undefined) {
+          webhook.method = validateWebhookMethodCli(opts.webhookMethod);
+        }
+        if (opts.webhookHeaders !== undefined) {
+          webhook.headers = parseWebhookHeadersOption(opts.webhookHeaders);
+        }
+        if (opts.webhookBody !== undefined) {
+          webhook.body = opts.webhookBody;
+        }
+        actionPatch.webhook = webhook;
       }
     } catch (e) {
       invalid = (e as Error).message;
@@ -429,18 +659,26 @@ const updateCommand = new Command('update')
 
     const label = opts.label === undefined ? undefined : opts.label.trim() || null;
     const enabled = opts.enable ? true : opts.disable ? false : undefined;
-    if (!schedule && label === undefined && enabled === undefined) {
-      logger.error('请至少指定一项修改：--cron / --kind / --at / --every / --label / --enable / --disable');
+    const hasActionPatch = Object.keys(actionPatch).length > 0;
+    if (!schedule && label === undefined && enabled === undefined && !hasActionPatch) {
+      logger.error('请至少指定一项修改：--cron / --kind / --at / --every / --label / --enable / --disable / --prompt / --tools / --template / --tool / --tool-args / --webhook-*');
       process.exit(1);
     }
 
     const data = await requireOk(await hostPost<{ job?: ScheduleJobRecordCli; warning?: string }>(
       await requireHost(),
-      '/assistant/jobs/update',
-      { id, ...(schedule ? { schedule } : {}), ...(label !== undefined ? { label } : {}), ...(enabled !== undefined ? { enabled } : {}) },
+      '/schedules/update',
+      {
+        id,
+        ...(schedule ? { schedule } : {}),
+        ...(label !== undefined ? { label } : {}),
+        ...(enabled !== undefined ? { enabled } : {}),
+        ...actionPatch,
+      },
     ), { kind: 'update', id });
-    output.line(`已更新任务: ${id}（Agent、提示词与投递目标保持不变）`);
+    output.line(hasActionPatch ? `已更新任务: ${id}` : `已更新任务: ${id}（Agent、提示词与投递目标保持不变）`);
     const job = data?.job;
+    if (hasActionPatch && job?.action) output.line(`  模式:   ${actionModeLabel(job.action)}`);
     if (job?.schedule) output.line(`  计划:   ${scheduleSummary(job.schedule)}`);
     if (job && typeof job.enabled === 'boolean') output.line(`  状态:   ${job.enabled ? '启用' : '暂停'}`);
     if (job?.label) output.line(`  标签:   ${job.label}`);
@@ -448,6 +686,17 @@ const updateCommand = new Command('update')
     if (next) output.line(`  下次:   ${next}`);
     // Saved, but enabled without a next run: it will not fire until changed (#1250 b90 review).
     if (typeof data?.warning === 'string' && data.warning) logger.warn(data.warning);
+  });
+
+const runCommand = new Command('run')
+  .description('立即执行一次指定任务（不影响原有周期计划）；任务有 IM 投递目标时需要该账号的 endpoint.operate 权限')
+  .argument('<id>', '任务 ID')
+  .action(async (id: string) => {
+    await requireOk(
+      await hostPost(await requireHost(), '/schedules/run', { id }),
+      { kind: 'run', id },
+    );
+    output.line(`已触发立即执行: ${id}`);
   });
 
 const removeCommand = new Command('remove')
@@ -482,6 +731,7 @@ export const scheduleCommand = new Command('schedule')
   .addCommand(addCommand)
   .addCommand(setAgentCommand)
   .addCommand(updateCommand)
+  .addCommand(runCommand)
   .addCommand(removeCommand)
   .addCommand(pauseCommand)
   .addCommand(resumeCommand);

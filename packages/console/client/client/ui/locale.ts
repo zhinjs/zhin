@@ -83,6 +83,8 @@ const KIT_EN: Readonly<Record<string, string>> = {
   '第 {0} / {1} 页（共 {2} 条）': 'Page {0} of {1} ({2} items)',
   '无匹配记录': 'No matching rows',
   '清除过滤': 'Clear filter',
+  '导出 CSV': 'Export CSV',
+  '导出 JSON': 'Export JSON',
 };
 
 /**

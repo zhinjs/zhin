@@ -21,12 +21,26 @@ if (mode === 'build') {
   if (existsSync('pr-build.tgz')) run('tar', ['-xzf', 'pr-build.tgz']);
   const selected = scope.tests;
   if (selected.length) pnpm(['exec', 'vitest', 'run', ...selected, `--shard=${process.env.PR_SHARD}/4`, '--maxWorkers=2', '--passWithNoTests']);
+} else if (mode === 'agent-eval') {
+  if (existsSync('pr-build.tgz')) run('tar', ['-xzf', 'pr-build.tgz']);
+  pnpm(['eval:agent']);
+} else if (mode === 'plugin-ui-audit') {
+  if (existsSync('pr-build.tgz')) run('tar', ['-xzf', 'pr-build.tgz']);
+  pnpm(['--filter', '@zhin.js/console-ui', 'build']);
+  execFileSync('pnpm', ['check:plugin-ui-audit', '--require-audit'], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      NPM_TOKEN: '',
+      ZHIN_UI_AUDIT_MOUNT_MODULE: 'packages/console/client/audit/mount-plugin-page.tsx',
+    },
+  });
 } else if (mode === 'contracts') {
   const lint = scope.lint.filter(file => existsSync(file));
   if (lint.length) pnpm(['exec', 'eslint', '--no-warn-ignored', ...lint]);
-  // Source contracts stay on every PR; browser, packed consumers and the full
-  // matrix run in Full validation and the explicit release batch.
-  const checks = ['check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
+  // Source contracts + whole-repo type-check & API docs surface stay on every PR so
+  // release validation never surprises after merge.
+  const checks = ['type-check', 'check:api-docs', 'check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
     'check:no-removed-plugin-api', 'check:api-surface', 'check:plugin-runtime-api', 'check:feature-peers', 'check:doc-links',
     'check:runtime-config-boundaries', 'check:plugin-runtime-migration-readiness', 'check:publishing-manifest',
     'check:console-ui-styles', 'check:plugin'];

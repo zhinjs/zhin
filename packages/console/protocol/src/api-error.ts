@@ -1,5 +1,5 @@
 /**
- * Error body of an instance HTTP API call (`/api/message/send`, `/api/assistant/jobs`, …) — #1250.
+ * Error body of an instance HTTP API call (`/api/message/send`, `/api/schedules`, …) — #1250.
  *
  * Two kinds of failure are told apart:
  *

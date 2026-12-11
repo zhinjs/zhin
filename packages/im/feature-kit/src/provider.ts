@@ -65,6 +65,8 @@ export interface FeatureAuthoring<TDefinition> {
   readonly conventions: readonly SourceConvention[];
   /** Optional setup-context shortcut, for example `addCommand`. */
   readonly setupMethod?: string;
+  /** Optional normalizer for setup-context shorthand arguments (e.g. bare functions). */
+  readonly normalizeSetupArgs?: (...args: unknown[]) => unknown;
   validate(value: unknown, context: ValidationContext): TDefinition;
 }
 

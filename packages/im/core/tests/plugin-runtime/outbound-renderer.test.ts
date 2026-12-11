@@ -49,14 +49,14 @@ const incoming: IncomingContext = {
 describe('OutboundRenderer template compilation', () => {
   const renderer = new OutboundRenderer();
 
-  it('never evaluates ${expr} in plain string content', async () => {
+  it('evaluates safe bounded ${expr} in plain string content', async () => {
     const result = await renderer.render('1+1=${1+1}', {
       requester: requester,
       snapshot: snapshotWithHost(),
       conversation: conversation,
       incoming: incoming,
     });
-    expect(result).toBe('1+1=${1+1}');
+    expect(result).toBe('1+1=2');
   });
 
   it('leaves plain strings without ${} unchanged', async () => {
@@ -69,7 +69,7 @@ describe('OutboundRenderer template compilation', () => {
     expect(result).toBe('hello world');
   });
 
-  it('leaves expressions in text segment data unchanged and substitutes context paths', async () => {
+  it('evaluates safe expressions in text segment data and substitutes context paths', async () => {
     const seg = { type: 'text', data: { text: '结果=${2*3}' } };
     const result = await renderer.render(seg, {
       requester: requester,
@@ -77,7 +77,7 @@ describe('OutboundRenderer template compilation', () => {
       conversation: conversation,
       incoming: incoming,
     });
-    expect(result).toEqual({ type: 'text', data: { text: '结果=${2*3}' } });
+    expect(result).toEqual({ type: 'text', data: { text: '结果=6' } });
     expect(await renderer.render({ type: 'text', data: { text: '平台=${bot.adapter}' } }, {
       requester: requester,
       snapshot: snapshotWithHost(),
@@ -109,7 +109,7 @@ describe('OutboundRenderer template compilation', () => {
       incoming: incoming,
     });
     expect(result).toEqual([
-      { type: 'text', data: { text: '${1+1} group' } },
+      { type: 'text', data: { text: '2 group' } },
       { type: 'image', data: { url: 'a.png' } },
     ]);
   });
@@ -316,6 +316,39 @@ describe('OutboundRenderer template compilation', () => {
         conversation: conversation,
       });
       expect(result).toBe('${sender} ${sender.name} ${message.content}');
+    });
+  });
+
+  describe('top-level host/process context (process/cpu/memory/os/runtime)', () => {
+    it('exposes process memory, CPU, OS, and runtime versions lazily without exposing process.env', async () => {
+      const result = await renderer.render(
+        'node=${runtime.node}|os=${os.platform}/${os.arch}/${os.release}|cpu=${cpu.cores}|rss=${process.rssMB}|heap=${process.heapUsedMB}|ok=${cpu.cores > 0 && process.rss > 0}|env=${process.env.HOME}',
+        { requester, snapshot: snapshotWithHost(), conversation },
+      );
+      expect(result).toContain(`node=${process.version}`);
+      expect(result).toContain(`os=${process.platform}/${process.arch}/`);
+      expect(result).toContain('ok=true');
+      expect(result).toContain('env=${process.env.HOME}');
+    });
+
+    it('exposes CPU model, memory totals, OS load/uptime, time snapshot, and bot stats', async () => {
+      const model = await renderer.render('${cpu.model}|${cpu.speed}', {
+        requester, snapshot: snapshotWithHost(), conversation,
+      });
+      expect(model).not.toContain('${');
+
+      const mem = await renderer.render(
+        '${memory.usedGB}/${memory.totalGB} free=${memory.freeGB} (${memory.usagePercent}%) up=${os.uptimeText} load=${os.load1}/${os.load5}/${os.load15}',
+        { requester, snapshot: snapshotWithHost(), conversation },
+      );
+      expect(mem).not.toContain('${');
+
+      const timeAndBot = await renderer.render(
+        '${time.date} ${time.time} ${time.weekday} tz=${time.timezone} v8=${runtime.v8} gen=${bot.generation} plugins=${bot.pluginCount} heap=${process.heapPercent}% up=${process.uptimeText}',
+        { requester, snapshot: snapshotWithHost(), conversation },
+      );
+      expect(timeAndBot).not.toContain('${');
+      expect(timeAndBot).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} 星期/);
     });
   });
 });

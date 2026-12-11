@@ -49,6 +49,15 @@ function ago(at: number, t: PluginUiText['t']): string {
   return hours < 24 ? t('{0} 小时前', hours) : t('{0} 天前', Math.floor(hours / 24));
 }
 
+const GLASS_CARD_CLASS = 'console-glass-card rounded-[20px] overflow-hidden';
+const GLASS_PANEL_CLASS = 'console-glass-card rounded-[20px] p-4 sm:p-5';
+
+function loginDotStyle(state: ReviewEndpointBase['login']['state']): React.CSSProperties {
+  if (state === 'ok') return { backgroundColor: '#10B981', boxShadow: '0 0 8px rgba(16, 185, 129, 0.6)' };
+  if (state === 'expired') return { backgroundColor: '#F59E0B', boxShadow: '0 0 8px rgba(245, 158, 11, 0.6)' };
+  return { backgroundColor: '#94A3B8' };
+}
+
 /** 管理的资源（视频 / 文章…）链接列表，供 `renderResources` 使用。 */
 export function ReviewResourceList({ title, items, empty, footnote }: {
   readonly title: string;
@@ -61,16 +70,18 @@ export function ReviewResourceList({ title, items, empty, footnote }: {
       {items.length === 0
         ? (empty ? <p className="console-form-field-hint">{empty}</p> : null)
         : (
-          <ContentStack direction="row" gap="tight" data-review-resources="">
-            {items.map(item => (
-              <ContentStack key={item.key} direction="row" gap="tight" align="center">
-                <Button asChild variant="outline" size="sm">
-                  <a href={item.url} target="_blank" rel="noreferrer">{item.label}</a>
-                </Button>
-                {item.note && <ToneBadge tone="warning">{item.note}</ToneBadge>}
-              </ContentStack>
-            ))}
-          </ContentStack>
+          <div className={GLASS_PANEL_CLASS}>
+            <ContentStack direction="row" gap="tight" data-review-resources="">
+              {items.map(item => (
+                <ContentStack key={item.key} direction="row" gap="tight" align="center">
+                  <Button asChild variant="outline" size="sm" className="console-glass-pill rounded-full">
+                    <a href={item.url} target="_blank" rel="noreferrer">{item.label}</a>
+                  </Button>
+                  {item.note && <ToneBadge tone="warning">{item.note}</ToneBadge>}
+                </ContentStack>
+              ))}
+            </ContentStack>
+          </div>
         )}
     </Section>
   );
@@ -116,10 +127,10 @@ export function DraftCard({ draft, endpoint, session }: { draft: ReviewDraftBase
   };
 
   return (
-    <Card data-review-draft={draft.id}>
+    <Card data-review-draft={draft.id} className={`${GLASS_CARD_CLASS} transition-all duration-200 hover:-translate-y-[1px]`}>
       <CardContent>
         <ContentStack>
-          <ContentStack direction="row" gap="tight" align="baseline" className="console-form-field-hint">
+          <ContentStack direction="row" gap="tight" align="baseline" className="console-form-field-hint tabular-nums">
             <span>{spec.draftResource(draft, t)}</span>
             <span aria-hidden="true">·</span>
             <span>{ago(draft.createdAt, t)}</span>
@@ -133,7 +144,12 @@ export function DraftCard({ draft, endpoint, session }: { draft: ReviewDraftBase
           )}
           {draft.original !== undefined && (
             <FormField label={`${t('原评论')}${draft.author ? ` · ${draft.author}` : ''}`}>
-              <blockquote data-review-quote="">{draft.original}</blockquote>
+              <blockquote
+                data-review-quote=""
+                className="rounded-xl border border-foreground/[0.08] bg-foreground/[0.025] px-3.5 py-2.5 text-sm leading-relaxed"
+              >
+                {draft.original}
+              </blockquote>
             </FormField>
           )}
           {editing ? (
@@ -340,18 +356,25 @@ export function EndpointSection({ endpoint, showTitle, session }: { endpoint: Re
   );
   return (
     <Section title={showTitle ? t('账号 {0}', endpoint.id) : undefined} data-review-endpoint={endpoint.id}>
-      <ContentStack gap="tight">
-        <ContentStack direction="row" gap="tight" align="center">
-          <ToneBadge tone={state === 'ok' ? 'success' : state === 'expired' ? 'warning' : 'neutral'}>
-            {state === 'ok' ? t('已登录') : state === 'expired' ? t('登录已失效') : t('未登录')}
-          </ToneBadge>
-          {identity && <span>{identity}</span>}
+      <div className={GLASS_PANEL_CLASS}>
+        <ContentStack gap="tight">
+          <ContentStack direction="row" gap="tight" align="center">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 9999, flexShrink: 0, ...loginDotStyle(state) }}
+            />
+            <ToneBadge tone={state === 'ok' ? 'success' : state === 'expired' ? 'warning' : 'neutral'}>
+              {state === 'ok' ? t('已登录') : state === 'expired' ? t('登录已失效') : t('未登录')}
+            </ToneBadge>
+            {identity && <span className="font-mono text-xs text-muted-foreground">{identity}</span>}
+          </ContentStack>
+          {hint && <p className="console-form-field-hint">{hint}</p>}
+          {spec.renderLoginExtras
+            ? spec.renderLoginExtras(endpoint, context)
+            : <DeclarativeLoginExtras endpoint={endpoint as ReviewEndpointBase & Record<string, any>} context={context} loginMode={spec.loginMode} />}
         </ContentStack>
-        {hint && <p className="console-form-field-hint">{hint}</p>}
-        {spec.renderLoginExtras
-          ? spec.renderLoginExtras(endpoint, context)
-          : <DeclarativeLoginExtras endpoint={endpoint as ReviewEndpointBase & Record<string, any>} context={context} loginMode={spec.loginMode} />}
-      </ContentStack>
+      </div>
       {endpoint.circuit && <NoticeBlock tone="danger">{t('触发了{0}风控或账号异常（错误码 {1}），已暂停轮询和发送。请到网页端确认账号状态，处理后重启。', platform, endpoint.circuit.code)}</NoticeBlock>}
       {endpoint.sendMode === 'off' && <p className="console-form-field-hint">{t('出站已关闭（sendMode: off），草稿无法发送。')}</p>}
       {drafts}

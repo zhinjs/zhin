@@ -99,7 +99,8 @@ export function formatTraceSessionRow(row: TraceSessionRow): string[] {
   return lines;
 }
 
-export const traceCommand = new Command('trace')
+export function createTraceCommand(): Command {
+  return new Command('trace')
   .description('查看 Agent 回合的 trace 或多 Agent 协作 Engagement 拓扑图')
   .argument('[turn]', '回合 id / engagement id（可只写前缀），或 last 表示最近一次', 'last')
   .option('-l, --list', '列出记录的回合（可配合 --session / --since / --until / --engagements）')
@@ -271,3 +272,6 @@ export const traceCommand = new Command('trace')
       ...(display ? { providerLabel: (provider: string) => display.resolveProvider(provider)?.label } : {}),
     }));
   });
+}
+
+export const traceCommand = createTraceCommand();

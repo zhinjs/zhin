@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { TsxModuleLoader } from '@zhin.js/runtime';
+import type { TsxModuleLoader } from '@zhin.js/runtime/config';
 
 interface ScopedTsxRegistration {
   import(specifier: string, parentURL: string): Promise<unknown>;

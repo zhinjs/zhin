@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   AUTH_FALLBACK_COOLDOWN_MS, CONSECUTIVE_TIMEOUTS_TO_SWITCH, MODEL_FALLBACK_NOTICE, TIMEOUT_FALLBACK_COOLDOWN_MS,
   TIMEOUT_GLOBAL_OPERATIONS, TIMEOUT_GLOBAL_WINDOW_MS, fallbackTranscriptFit, ModelAvailabilityRegistry, QUOTA_FALLBACK_COOLDOWN_MS,
@@ -10,7 +11,7 @@ import type { LlmCompletionPort } from '../../src/llm/llm-api-runtime.js';
 import type { Model } from '../../src/llm/types/model.js';
 import type { Context } from '../../src/llm/types/context.js';
 import { agentLoop } from '../../src/llm/agent-loop.js';
-import { agentContextFrom, createUserMessage, z, type LlmTool } from '../../src/llm/index.js';
+import { agentContextFrom, createUserMessage, type LlmTool } from '../../src/llm/index.js';
 
 /** #1250 chat-purpose-no-fallback. */
 const geminiDaily = Object.assign(new Error('quota'), {

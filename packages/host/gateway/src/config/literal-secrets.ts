@@ -9,7 +9,7 @@ import { parse as parseDotenv } from 'dotenv';
 import {
   HOST_CONFIG_SCHEMA, createConfigDocument, findLiteralConfigSecrets, readApplicationPluginDeclaration,
   updateDotenvFile, type ConfigSchemaNode, type LiteralConfigSecret,
-} from '@zhin.js/runtime';
+} from '@zhin.js/runtime/config';
 import type { ConfigPatch, RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
 import { PluginSchemaCatalog } from './plugin-schema-catalog.js';
 

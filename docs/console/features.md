@@ -146,4 +146,27 @@ features:
 
 聊天中授予角色时，授予者必须在目标作用范围拥有不低于被授予角色的角色；`owner` 只能由更高层的 `owner` 授予或撤销。`角色 列表` 显示本会话生效的角色与来源。
 
-插件作者如何声明层级与会话层字段、读取有效配置（`context.configFor` / `context.isEnabledFor`）见 [definePlugin](../authoring/define-plugin.md#layered-config)、[ADR 0050](../adr/0050-layered-feature-config.md) 与 [ADR 0055](../adr/0055-conversation-feature-config.md)。
+## 定时任务中心、仪表盘与数据库工作室 {#console-ops-enhancements}
+
+除对象树的分层功能与角色管理外，Console 还提供集中式的定时任务管理、宿主机资源遥测与数据库浏览能力：
+
+### 定时任务中心（`/ops/schedules`）
+
+`/ops/schedules`（顶层导航快捷入口 `/schedules`）集中管理插件内存任务与持久化定时任务：
+
+- **运行概览**：顶部 4 张 KPI 卡片汇总总任务数、运行 / 启用数、持久化任务数与最近执行状态。
+- **4 种执行模式**：创建与行内编辑均支持 `agent`、`template`、`tool`、`webhook`（详见[持久化定时任务的 4 种执行模式](../ai/agent.md#schedule-execution-modes)；`template` 模式支持[消息模板占位符](../reference/message-templates.md)）。
+- **调度与投递编排**：提供可视化 Cron 预设与原始表达式编辑；投递目标按平台分组支持三级联动选择（平台 → 账号 / Endpoint → 会话）；`agent` 模式提供多选工具下拉菜单。
+- **行内编辑与立即试跑**：支持原地修改任务（`schedule:update`）与立即触发一次单次运行（`schedule:run`，不改变原有排期）。
+
+### 仪表盘磁盘与主机遥测
+
+系统状态接口（`system:status`）返回当前工作目录所在文件系统的真实磁盘统计 `disk`（`totalBytes`、`freeBytes`、`usedBytes`、`mount`，基于 `fs.statfsSync` 采集），并与主机名、CPU 及负载信息一同展示在仪表盘中。
+
+### 数据库工作室（Database Studio）
+
+支持在浏览器中查看项目数据库表结构与记录，提供一键导出 CSV / JSON（复用 `DataTable` 导出能力，见[页面外壳与组件](../authoring/console-pages.md#page-shell)）以及侧边抽屉（Drawer）形式的记录详情查看与编辑。
+
+::: tip 插件作者参考
+关于如何声明插件支持的配置层级与会话层字段、在运行时读取有效配置（`context.configFor` / `context.isEnabledFor`），见 [definePlugin](../authoring/define-plugin.md#layered-config)、[ADR 0050](../adr/0050-layered-feature-config.md) 与 [ADR 0055](../adr/0055-conversation-feature-config.md)。
+:::

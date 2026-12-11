@@ -5,7 +5,7 @@
  * only probes the account (and refreshes PostgreSQL grants).
  */
 import { join } from 'node:path';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { createConfigDocument } from '@zhin.js/runtime/config';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/plugin-runtime';
 import {
   consoleRoleName,

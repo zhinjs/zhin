@@ -78,4 +78,14 @@ describe('Sandbox page styles (ADR 0063 D13)', () => {
     expect(injected).toBeGreaterThan(-1);
     expect(source.indexOf('${sandboxStyles}')).toBeGreaterThan(injected);
   });
+
+  it('includes [data-theme="system"] dark variable overrides inside @media (prefers-color-scheme: dark)', () => {
+    const rules = styleRules(workspaceStyles);
+    const systemDarkRule = rules.find(
+      (rule) =>
+        rule.selector.includes('[data-theme="system"]') &&
+        rule.atRules.some((at) => at.includes('prefers-color-scheme: dark')),
+    );
+    expect(systemDarkRule).toBeDefined();
+  });
 });

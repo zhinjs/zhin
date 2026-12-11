@@ -7,11 +7,11 @@
  * `GET {base}/console/capabilities`.
  */
 import { isRuntimeConsoleRpcType } from '@zhin.js/host-http';
-import { isIamRpc } from '@zhin.js/gateway/iam';
 import {
   AGENT_COLLABORATION_RPC,
   CONSOLE_FEATURES,
   CONSOLE_RPC_PERMISSIONS,
+  IAM_RPC,
   PLUGIN_CONSOLE_RPC_PREFIX,
   createConsoleCapabilities,
   isConsoleAttentionRpcType,
@@ -21,12 +21,13 @@ import {
   type ConsoleCapabilities,
 } from '@zhin.js/console-protocol';
 
+const IAM_RPC_TYPES: ReadonlySet<string> = new Set(Object.values(IAM_RPC));
 const AGENT_COLLABORATION_TYPES: ReadonlySet<string> = new Set(Object.values(AGENT_COLLABORATION_RPC));
 
 /** Built-in RPC types the instance handles (plugin RPC is a namespace, see below). */
 function isBuiltinInstanceRpcType(type: string): boolean {
   return isRuntimeConsoleRpcType(type)
-    || isIamRpc(type)
+    || IAM_RPC_TYPES.has(type)
     || isConsoleFeatureRpcType(type)
     || isConsoleChatRolesRpcType(type)
     || isConsoleChatPrincipalsRpcType(type)

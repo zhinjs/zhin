@@ -6,6 +6,9 @@ export {
 } from './DeclarativePageView.js';
 export {
   DataTable,
+  formatTableCsv,
+  formatTableJson,
+  type ExportCsvColumn,
   type DataTableBatchAction,
   type DataTableColumn,
   type DataTableProps,

@@ -6,7 +6,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { createEnvironmentLookup, expandEnvironmentValue } from '@zhin.js/plugin-runtime';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { createConfigDocument } from '@zhin.js/runtime/config';
 import { findConfigFile } from '../project/config-file.js';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 

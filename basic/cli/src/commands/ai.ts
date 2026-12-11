@@ -13,6 +13,8 @@ import { createConfigDocument } from '@zhin.js/runtime';
 import { findConfigFile } from '@zhin.js/gateway/project';
 import { hostGet, hostPost, loadHostHttpConfig, type HostFetchResult, type HostHttpConfig } from '../utils/host-http.js';
 import { normalizedTrigger, pendingAmbientTriggerKeys, retiredAmbientTriggerValues, type AmbientJudgeView } from '../utils/ambient-judge-check.js';
+import { createUsageCommand } from './usage.js';
+import { createTraceCommand } from './trace.js';
 
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
@@ -423,66 +425,84 @@ async function requireLocal(root: string): Promise<HostHttpConfig | undefined> {
   return client;
 }
 
-const accountCommand = new Command('account').description('管理引用 Host 环境变量的模型账号（仅本机）');
+function createAccountCommand(): Command {
+  const accountCommand = new Command('account').description('管理引用 Host 环境变量的模型账号（仅本机）');
 
-accountCommand.command('list')
-  .description('列出 Host 模型账号：id、名称、服务、引用的环境变量名（不含值）与状态')
-  .option('--json', '以 JSON 输出')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (options: { json?: boolean; cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runAccountList({ client, json: options.json });
-  });
+  accountCommand.command('list')
+    .description('列出 Host 模型账号：id、名称、服务、引用的环境变量名（不含值）与状态')
+    .option('--json', '以 JSON 输出')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { json?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runAccountList({ client, json: options.json });
+    });
 
-accountCommand.command('add')
-  .description('新增 Host API Key 账号，从 Host 环境变量读取密钥（不回显值）')
-  .requiredOption('--service <service>', '已有服务的 id 或名称，或内置服务类型（如 openai、deepseek，使用官方地址）')
-  .requiredOption('--env <NAME>', '环境变量名（如 OPENAI_API_KEY）')
-  .option('--name <label>', '名称：用于账号；新建服务时也用作服务名称（不写时服务名用驱动名，如 Anthropic）')
-  .option('--test', '添加后立即做一次连接测试')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (options: { service: string; env: string; name?: string; test?: boolean; cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runAccountAdd({ client, service: options.service, env: options.env, name: options.name, test: options.test });
-  });
+  accountCommand.command('add')
+    .description('新增 Host API Key 账号，从 Host 环境变量读取密钥（不回显值）')
+    .requiredOption('--service <service>', '已有服务的 id 或名称，或内置服务类型（如 openai、deepseek，使用官方地址）')
+    .requiredOption('--env <NAME>', '环境变量名（如 OPENAI_API_KEY）')
+    .option('--name <label>', '名称：用于账号；新建服务时也用作服务名称（不写时服务名用驱动名，如 Anthropic）')
+    .option('--test', '添加后立即做一次连接测试')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { service: string; env: string; name?: string; test?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runAccountAdd({ client, service: options.service, env: options.env, name: options.name, test: options.test });
+    });
 
-accountCommand.command('rename-env')
-  .description('修改 Host 账号引用的环境变量名（账号身份不变，只换取值来源）')
-  .argument('<account>', '账号 id 或名称')
-  .argument('<OLD>', '当前引用的变量名')
-  .argument('<NEW>', '新的变量名')
-  .option('--reauthorize', '新变量的值与原凭据不同时，确认清除旧凭据并按新变量重新授权')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (account: string, from: string, to: string, options: { reauthorize?: boolean; cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runRenameEnv({ client, account, from, to, reauthorize: options.reauthorize });
-  });
+  accountCommand.command('rename-env')
+    .description('修改 Host 账号引用的环境变量名（账号身份不变，只换取值来源）')
+    .argument('<account>', '账号 id 或名称')
+    .argument('<OLD>', '当前引用的变量名')
+    .argument('<NEW>', '新的变量名')
+    .option('--reauthorize', '新变量的值与原凭据不同时，确认清除旧凭据并按新变量重新授权')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (account: string, from: string, to: string, options: { reauthorize?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runRenameEnv({ client, account, from, to, reauthorize: options.reauthorize });
+    });
 
-accountCommand.command('test')
-  .description('对账号做一次带工具的最小对话请求，成功时顺带激活凭据')
-  .argument('<account>', '账号 id')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (account: string, options: { cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runAccountTest({ client, account });
-  });
+  accountCommand.command('test')
+    .description('对账号做一次带工具的最小对话请求，成功时顺带激活凭据')
+    .argument('<account>', '账号 id')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (account: string, options: { cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runAccountTest({ client, account });
+    });
 
-const purposesCommand = new Command('purposes').description('模型用途（本机）');
+  return accountCommand;
+}
 
-purposesCommand.command('revert')
-  .description('回退一次配置迁移：ambient-judge 把插话判断恢复为迁移前的旧写法（降级到旧版本前运行）')
-  .argument('<migration>', '迁移名：ambient-judge')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (migration: string, options: { cwd?: string }) => {
-    if (migration !== 'ambient-judge') {
-      console.error(`未知的迁移：${migration}（可回退：ambient-judge）`);
-      process.exitCode = 1;
-      return;
-    }
-    const root = options.cwd ?? process.cwd();
-    const client = await requireLocal(root);
-    const configFile = findConfigFile(root);
-    if (client) await runRevertAmbientJudge({ client, ...(configFile ? { configPath: join(root, configFile) } : {}) });
-  });
+function createPurposesCommand(): Command {
+  const purposesCommand = new Command('purposes').description('模型用途（本机）');
 
-export const aiCommand = new Command('ai').description('模型服务管理（本机）').addCommand(accountCommand).addCommand(purposesCommand);
+  purposesCommand.command('revert')
+    .description('回退一次配置迁移：ambient-judge 把插话判断恢复为迁移前的旧写法（降级到旧版本前运行）')
+    .argument('<migration>', '迁移名：ambient-judge')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (migration: string, options: { cwd?: string }) => {
+      if (migration !== 'ambient-judge') {
+        console.error(`未知的迁移：${migration}（可回退：ambient-judge）`);
+        process.exitCode = 1;
+        return;
+      }
+      const root = options.cwd ?? process.cwd();
+      const client = await requireLocal(root);
+      const configFile = findConfigFile(root);
+      if (client) await runRevertAmbientJudge({ client, ...(configFile ? { configPath: join(root, configFile) } : {}) });
+    });
+
+  return purposesCommand;
+}
+
+export function createAiCommand(options?: Readonly<{ agentCommand?: Command }>): Command {
+  return new Command('ai')
+    .description('AI 管理：模型服务、用量、追踪与 Agent 能力')
+    .addCommand(createAccountCommand())
+    .addCommand(createPurposesCommand())
+    .addCommand(createUsageCommand())
+    .addCommand(createTraceCommand())
+    .addCommand(options?.agentCommand ?? new Command('agent').description('查看 Agent 能力 / Inspect Agent capabilities'));
+}
+
+export const aiCommand = createAiCommand();

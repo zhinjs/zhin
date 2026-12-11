@@ -19,11 +19,54 @@ export function isApprovalPrompt(message: Pick<PlaygroundMessage, 'type' | 'inte
     });
 }
 
+/** One command entry for the prefix-triggered command palette. */
+export interface SandboxCommandItem {
+  readonly name: string;
+  readonly text: string;
+  readonly description?: string;
+}
+
 /** What `GET /api/conversations/workspaces/commands` returns for the live Sandbox binding. */
 export interface SandboxCommandHints {
   readonly prefix: string;
   readonly menu?: string;
   readonly quick: readonly string[];
+  readonly commands?: readonly SandboxCommandItem[];
+}
+
+const MAX_PALETTE_COMMANDS = 80;
+
+function parseCommandItems(
+  raw: unknown,
+  prefix: string,
+  quick: readonly string[],
+): readonly SandboxCommandItem[] {
+  if (Array.isArray(raw)) {
+    const items: SandboxCommandItem[] = [];
+    const seen = new Set<string>();
+    for (const entry of raw) {
+      if (items.length >= MAX_PALETTE_COMMANDS) break;
+      if (!entry || typeof entry !== 'object') continue;
+      const record = entry as Record<string, unknown>;
+      const name = typeof record.name === 'string' ? record.name.trim() : '';
+      const text = typeof record.text === 'string' ? record.text.trim() : '';
+      if (!name || !text || seen.has(text)) continue;
+      seen.add(text);
+      const description = typeof record.description === 'string' && record.description.trim()
+        ? record.description.trim()
+        : undefined;
+      items.push(Object.freeze({
+        name,
+        text,
+        ...(description ? { description } : {}),
+      }));
+    }
+    return Object.freeze(items);
+  }
+  return Object.freeze(quick.map((cmd) => {
+    const name = prefix && cmd.startsWith(prefix) ? cmd.slice(prefix.length) : cmd;
+    return Object.freeze({ name: name || cmd, text: cmd });
+  }));
 }
 
 /** Quick commands of the Host's command index; null when the Host cannot tell (older Host, no binding). */
@@ -45,10 +88,13 @@ export async function readSandboxCommandHints(
     const body = await response.json() as { success?: boolean; data?: Partial<SandboxCommandHints> };
     const data = body?.data;
     if (!body?.success || !data || typeof data.prefix !== 'string' || !Array.isArray(data.quick)) return null;
+    const quick = Object.freeze(data.quick.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 6));
+    const commands = parseCommandItems(data.commands, data.prefix, quick);
     return Object.freeze({
       prefix: data.prefix,
       ...(typeof data.menu === 'string' ? { menu: data.menu } : {}),
-      quick: Object.freeze(data.quick.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 6)),
+      quick,
+      commands,
     });
   } catch {
     return null;

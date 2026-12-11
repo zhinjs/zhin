@@ -13,7 +13,12 @@ async function getJson<T>(path: string): Promise<T> {
   return body.data as T;
 }
 
-const statusClass = (status: string) => (status === 'completed' ? 'text-emerald-600' : status === 'running' ? 'text-sky-600' : 'text-rose-600');
+const statusBadgeClass = (status: string) =>
+  status === 'completed'
+    ? 'inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300'
+    : status === 'running'
+      ? 'inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300'
+      : 'inline-flex items-center rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-300';
 
 /** Persisted Agent turn traces & multi-agent Engagement Collaboration Graph (#728 / ADR 0048). */
 export default function TraceArchivePage() {
@@ -63,18 +68,46 @@ export default function TraceArchivePage() {
 
   const bars = useMemo(() => (detail ? buildWaterfall(detail) : []), [detail]);
 
+  const modeSwitcher = (
+    <div
+      className="console-glass-pill inline-flex items-center gap-1 rounded-full p-1 text-xs"
+      role="tablist"
+      aria-label="Trace 视图模式"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'turns'}
+        className={`rounded-full px-3 py-1.5 font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+          viewMode === 'turns'
+            ? 'bg-foreground text-background shadow-sm'
+            : 'text-muted-foreground hover:text-foreground'
+        }`}
+        onClick={() => setViewMode('turns')}
+      >
+        单回合轨迹 (Turns)
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'engagements'}
+        className={`rounded-full px-3 py-1.5 font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+          viewMode === 'engagements'
+            ? 'bg-foreground text-background shadow-sm'
+            : 'text-muted-foreground hover:text-foreground'
+        }`}
+        onClick={() => setViewMode('engagements')}
+      >
+        多 Agent 协作图谱 (Engagements)
+      </button>
+    </div>
+  );
+
   if (viewMode === 'engagements') {
     return (
-      <div className="space-y-2">
-        <div className="px-4 pt-4 md:px-6 max-w-7xl mx-auto flex justify-end">
-          <div className="inline-flex rounded-lg border p-1 text-xs">
-            <button type="button" className="rounded px-2.5 py-1 text-muted-foreground hover:text-foreground" onClick={() => setViewMode('turns')}>
-              单回合轨迹 (Turns)
-            </button>
-            <button type="button" className="rounded bg-muted px-2.5 py-1 font-medium" onClick={() => setViewMode('engagements')}>
-              多 Agent 协作图谱 (Engagements)
-            </button>
-          </div>
+      <div className="space-y-3">
+        <div className="mx-auto flex max-w-7xl justify-end px-4 pt-4 md:px-6">
+          {modeSwitcher}
         </div>
         <WorkroomRunsPage />
       </div>
@@ -82,81 +115,202 @@ export default function TraceArchivePage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-7xl mx-auto">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-foreground/[0.07] pb-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Agent Trace</h1>
-          <p className="mt-1 text-sm text-muted-foreground">已落盘的回合记录与多 Agent 协作图谱：会话 → 回合 → 详情。命令行同样可用 <code>zhin trace --sessions</code> 或 <code>zhin trace --engagements</code>。</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Agent Trace</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            已落盘的回合记录与多 Agent 协作图谱：会话 → 回合 → 详情。命令行同样可用{' '}
+            <code className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-xs">zhin trace --sessions</code> 或{' '}
+            <code className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-xs">zhin trace --engagements</code>。
+          </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2 text-sm">
-          <div className="inline-flex rounded-lg border p-1 text-xs mr-2">
-            <button type="button" className="rounded bg-muted px-2.5 py-1 font-medium" onClick={() => setViewMode('turns')}>
-              单回合轨迹 (Turns)
-            </button>
-            <button type="button" className="rounded px-2.5 py-1 text-muted-foreground hover:text-foreground" onClick={() => setViewMode('engagements')}>
-              多 Agent 协作图谱 (Engagements)
+        <div className="flex flex-wrap items-center gap-2.5 text-sm">
+          {modeSwitcher}
+          <div className="console-glass-pill flex flex-wrap items-center gap-2 rounded-full px-3 py-1.5 text-xs">
+            <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <span>起</span>
+              <input
+                type="datetime-local"
+                className="rounded-full border border-foreground/[0.1] bg-background/60 px-2.5 py-1 text-xs text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                value={since}
+                onChange={(e) => setSince(e.target.value)}
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <span>止</span>
+              <input
+                type="datetime-local"
+                className="rounded-full border border-foreground/[0.1] bg-background/60 px-2.5 py-1 text-xs text-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                value={until}
+                onChange={(e) => setUntil(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="rounded-full bg-foreground px-3 py-1 text-xs font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              onClick={() => void loadSessions()}
+            >
+              刷新
             </button>
           </div>
-          <label className="flex flex-col">起<input type="datetime-local" className="border rounded px-2 py-1" value={since} onChange={(e) => setSince(e.target.value)} /></label>
-          <label className="flex flex-col">止<input type="datetime-local" className="border rounded px-2 py-1" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
-          <button type="button" className="border rounded px-3 py-1" onClick={() => void loadSessions()}>刷新</button>
         </div>
       </header>
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && (
+        <div role="alert" className="console-glass-card rounded-[20px] border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          {error}
+        </div>
+      )}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section>
-          <h2 className="font-medium mb-2">会话（{sessions.length}）</h2>
-          <ul className="divide-y border rounded text-sm">
+        <section className="console-glass-card overflow-hidden rounded-[20px]">
+          <div className="flex items-center justify-between border-b border-foreground/[0.07] bg-background/55 px-4 py-3 backdrop-blur-md">
+            <h2 className="text-sm font-semibold tracking-tight">会话</h2>
+            <span className="console-glass-pill rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+              共 {sessions.length} 条
+            </span>
+          </div>
+          <ul className="divide-y divide-foreground/[0.06] text-sm">
             {sessions.map((s) => (
               <li key={s.session_key}>
-                <button type="button" className={`w-full text-left px-3 py-2 ${s.session_key === session ? 'bg-muted' : ''}`} onClick={() => void openSession(s.session_key)}>
-                  <div className="font-mono truncate">{s.session_key}</div>
-                  <div className="text-xs text-muted-foreground">{s.turns} 回合 · {formatTime(s.last_started_at)} · <span className={statusClass(s.last_status)}>{s.last_status}</span> · {s.total_tokens} tokens</div>
+                <button
+                  type="button"
+                  className={`w-full px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 ${
+                    s.session_key === session
+                      ? 'bg-primary/[0.07]'
+                      : 'hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]'
+                  }`}
+                  onClick={() => void openSession(s.session_key)}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs font-medium">{s.session_key}</span>
+                    <span className={statusBadgeClass(s.last_status)}>{s.last_status}</span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
+                    <span>{s.turns} 回合</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatTime(s.last_started_at)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{s.total_tokens} tokens</span>
+                  </div>
                 </button>
               </li>
             ))}
-            {sessions.length === 0 && <li className="px-3 py-2 text-muted-foreground">没有记录</li>}
+            {sessions.length === 0 && (
+              <li className="px-4 py-8 text-center text-sm text-muted-foreground">没有记录</li>
+            )}
           </ul>
         </section>
-        <section>
-          <h2 className="font-medium mb-2">回合{session ? `（${turns.length}）` : ''}</h2>
-          <ul className="divide-y border rounded text-sm">
+        <section className="console-glass-card overflow-hidden rounded-[20px]">
+          <div className="flex items-center justify-between border-b border-foreground/[0.07] bg-background/55 px-4 py-3 backdrop-blur-md">
+            <h2 className="text-sm font-semibold tracking-tight">回合</h2>
+            {session ? (
+              <span className="console-glass-pill rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                共 {turns.length} 条
+              </span>
+            ) : null}
+          </div>
+          <ul className="divide-y divide-foreground/[0.06] text-sm">
             {turns.map((t) => (
               <li key={t.turn_id}>
-                <button type="button" className={`w-full text-left px-3 py-2 ${detail?.turn_id === t.turn_id ? 'bg-muted' : ''}`} onClick={() => void openTurn(t.turn_id)}>
-                  <div className="font-mono truncate">{t.turn_id}</div>
-                  <div className="text-xs text-muted-foreground">{formatTime(t.started_at)} · {t.duration_ms ?? '—'}ms · 模型 {t.model_calls} · 工具 {t.tool_calls} · {t.total_tokens} tokens · <span className={statusClass(t.termination.status)}>{t.termination.status}{t.termination.code ? ` (${t.termination.code})` : ''}</span></div>
+                <button
+                  type="button"
+                  className={`w-full px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 ${
+                    detail?.turn_id === t.turn_id
+                      ? 'bg-primary/[0.07]'
+                      : 'hover:bg-foreground/[0.03] dark:hover:bg-white/[0.03]'
+                  }`}
+                  onClick={() => void openTurn(t.turn_id)}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs font-medium">{t.turn_id}</span>
+                    <span className={statusBadgeClass(t.termination.status)}>
+                      {t.termination.status}{t.termination.code ? ` (${t.termination.code})` : ''}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
+                    <span>{formatTime(t.started_at)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{t.duration_ms ?? '—'}ms</span>
+                    <span aria-hidden="true">·</span>
+                    <span>模型 {t.model_calls}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>工具 {t.tool_calls}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{t.total_tokens} tokens</span>
+                  </div>
                 </button>
               </li>
             ))}
-            {session && turns.length === 0 && <li className="px-3 py-2 text-muted-foreground">没有回合</li>}
+            {session && turns.length === 0 && (
+              <li className="px-4 py-8 text-center text-sm text-muted-foreground">没有回合</li>
+            )}
+            {!session && (
+              <li className="px-4 py-8 text-center text-sm text-muted-foreground">选择左侧会话查看回合记录</li>
+            )}
           </ul>
         </section>
       </div>
       {detail && (
-        <section className="space-y-3 border rounded p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-medium font-mono">{detail.turn_id}</h2>
-            <button type="button" className="border rounded px-3 py-1 text-sm" onClick={() => setShowRaw((v) => !v)}>{showRaw ? '隐藏原始记录' : '原始记录'}</button>
+        <section className="console-glass-card space-y-4 overflow-hidden rounded-[20px] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-foreground/[0.07] pb-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-mono text-sm font-semibold">{detail.turn_id}</h2>
+              <span className={statusBadgeClass(detail.termination.status)}>
+                {[detail.termination.status, detail.termination.code, detail.termination.reason].filter(Boolean).join(' ')}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="console-glass-pill rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              onClick={() => setShowRaw((v) => !v)}
+            >
+              {showRaw ? '隐藏原始记录' : '原始记录'}
+            </button>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {detail.session_key} · {detail.principal ? `${detail.principal.display_name ?? detail.principal.subject_id}（${detail.principal.trust_level ?? detail.principal.roles.join(',')}）` : '—'} · {formatTime(detail.started_at)} · {detail.duration_ms ?? '—'}ms ·{' '}
-            <span className={statusClass(detail.termination.status)}>{[detail.termination.status, detail.termination.code, detail.termination.reason].filter(Boolean).join(' ')}</span>
+          <p className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
+            <span className="font-mono text-foreground/80">{detail.session_key}</span>
+            <span aria-hidden="true">·</span>
+            <span>{detail.principal ? `${detail.principal.display_name ?? detail.principal.subject_id}（${detail.principal.trust_level ?? detail.principal.roles.join(',')}）` : '—'}</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatTime(detail.started_at)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{detail.duration_ms ?? '—'}ms</span>
           </p>
-          <div className="space-y-1" aria-label="waterfall">
+          <div className="space-y-1.5" aria-label="waterfall">
             {bars.map((bar) => (
-              <div key={bar.key} className="flex items-center gap-2 text-xs" title={bar.title}>
-                <span className="w-40 shrink-0 truncate font-mono">{bar.label}</span>
-                <div className="relative h-3 flex-1 bg-muted rounded">
-                  <div className={`absolute h-3 rounded ${bar.failed ? 'bg-rose-500' : bar.kind === 'model' ? 'bg-sky-500' : 'bg-emerald-500'}`} style={{ left: `${bar.left}%`, width: `${bar.width}%` }} />
+              <div key={bar.key} className="flex items-center gap-3 text-xs" title={bar.title}>
+                <span className="w-40 shrink-0 truncate font-mono text-foreground/85">{bar.label}</span>
+                <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+                  <div
+                    className={`absolute h-2.5 rounded-full bg-gradient-to-r ${
+                      bar.failed
+                        ? 'from-rose-400 to-rose-500'
+                        : bar.kind === 'model'
+                          ? 'from-sky-400 to-indigo-500'
+                          : 'from-emerald-400 to-teal-500'
+                    }`}
+                    style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
+                  />
                 </div>
               </div>
             ))}
           </div>
-          <ol className="text-xs font-mono space-y-0.5 max-h-72 overflow-auto">
-            {detail.timeline.map((entry, index) => <li key={index}>+{entry.at_ms}ms {entry.kind} {entry.detail}</li>)}
-          </ol>
-          {showRaw && <pre className="text-xs overflow-auto max-h-96 bg-muted p-2 rounded">{JSON.stringify(detail, null, 2)}</pre>}
+          <div className="overflow-hidden rounded-2xl border border-foreground/[0.07] bg-background/40">
+            <ol className="max-h-72 divide-y divide-foreground/[0.05] overflow-auto font-mono text-xs tabular-nums">
+              {detail.timeline.map((entry, index) => (
+                <li key={index} className="px-3.5 py-2 hover:bg-foreground/[0.025]">
+                  <span className="text-muted-foreground">+{entry.at_ms}ms</span>{' '}
+                  <span className="font-semibold text-foreground">{entry.kind}</span>{' '}
+                  <span className="text-foreground/80">{entry.detail}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          {showRaw && (
+            <pre className="max-h-96 overflow-auto rounded-2xl border border-foreground/[0.07] bg-background/50 p-4 font-mono text-xs">
+              {JSON.stringify(detail, null, 2)}
+            </pre>
+          )}
         </section>
       )}
     </div>

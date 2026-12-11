@@ -93,7 +93,7 @@ export const layers = {
   // packages/host/gateway edge is temporary (IAM / terminal installers and shared
   // project-file services) until the gateway process owns them (B1.4).
   'packages/im/zhin/src/instance': { level: 6, allowedImports: ['basic', 'packages/im', 'packages/host', 'packages/console', 'packages/toolkit'] },
-  'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/plugin-runtime', 'packages/im/permission', 'packages/im/schedule-feature'] },
+  'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/plugin-runtime', 'packages/im/permission', 'packages/im/middleware', 'packages/im/schedule-feature'] },
   // Protocol Hosts consume only the narrow HTTP route contract; they must not
   // depend on the concrete HTTP Host implementation.
   'packages/host/mcp': { level: 7, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/tool', 'packages/host/http-contract'] },

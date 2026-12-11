@@ -4,7 +4,7 @@
  * - config 命令：JSON 配置 set 真正落盘
  * - doctor createDefaultConfig：新 Plugin Runtime map 形态
  * - migrate：engines.node、中文模板多命中判定、覆盖前 .bak 备份
- * - schedule：经运行中 Host 的 /assistant/jobs 读写、非法输入统一报错
+ * - schedule：经运行中 Host 的 /schedules 读写、非法输入统一报错
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
@@ -966,7 +966,7 @@ describe('schedule (running Host)', () => {
   it('--every + --prompt 通过 Host 添加，且不写 data/schedule-jobs.json', async () => {
     await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '30m', '--prompt', '检查待办']);
     expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ url: 'http://127.0.0.1:9321/api/assistant/jobs', method: 'POST' });
+    expect(requests[0]).toMatchObject({ url: 'http://127.0.0.1:9321/api/schedules', method: 'POST' });
     expect(requests[0].body.schedule).toEqual({ kind: 'every', everyMs: 30 * 60 * 1000 });
     expect(requests[0].body.prompt).toBe('检查待办');
     expect(requests[0].body.notify).toEqual({ channel: 'silent' });
@@ -1014,9 +1014,9 @@ describe('schedule (running Host)', () => {
       await scheduleCommand.parseAsync(['node', 'zhin', action, 'j1']);
     }
     expect(requests.map((request) => [new URL(request.url).pathname, request.body])).toEqual([
-      ['/api/assistant/jobs/remove', { id: 'j1' }],
-      ['/api/assistant/jobs/pause', { id: 'j1' }],
-      ['/api/assistant/jobs/resume', { id: 'j1' }],
+      ['/api/schedules/remove', { id: 'j1' }],
+      ['/api/schedules/pause', { id: 'j1' }],
+      ['/api/schedules/resume', { id: 'j1' }],
     ]);
   });
 
@@ -1135,7 +1135,7 @@ describe('schedule (running Host)', () => {
     stubHost(() => ({ status: 200, body: { success: true, data: { job: { id: 'j1' } } } }));
     await scheduleCommand.parseAsync(['node', 'zhin', 'set-agent', 'j1', 'news']);
     expect(requests.map(request => [new URL(request.url).pathname, request.body])).toEqual([
-      ['/api/assistant/jobs/set-agent', { id: 'j1', agent: 'news' }],
+      ['/api/schedules/set-agent', { id: 'j1', agent: 'news' }],
     ]);
     vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
     await expect(scheduleCommand.parseAsync(['node', 'zhin', 'set-agent', 'j1'])).rejects.toThrow('process.exit:1');
@@ -1156,10 +1156,10 @@ describe('schedule (running Host)', () => {
     await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'brief', '0 0 7 * * *', '--enable', '--label', '']);
     await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'brief', '--every', '1h']);
     expect(requests.map(request => [new URL(request.url).pathname, request.body])).toEqual([
-      ['/api/assistant/jobs/update', { id: 'brief', schedule: { cron: '0 0 8 * * *' } }],
-      ['/api/assistant/jobs/update', { id: 'brief', schedule: { kind: 'workday' }, label: '每日早报', enabled: false }],
-      ['/api/assistant/jobs/update', { id: 'brief', schedule: { cron: '0 0 7 * * *' }, label: null, enabled: true }],
-      ['/api/assistant/jobs/update', { id: 'brief', schedule: { kind: 'every', everyMs: 60 * 60 * 1000 } }],
+      ['/api/schedules/update', { id: 'brief', schedule: { cron: '0 0 8 * * *' } }],
+      ['/api/schedules/update', { id: 'brief', schedule: { kind: 'workday' }, label: '每日早报', enabled: false }],
+      ['/api/schedules/update', { id: 'brief', schedule: { cron: '0 0 7 * * *' }, label: null, enabled: true }],
+      ['/api/schedules/update', { id: 'brief', schedule: { kind: 'every', everyMs: 60 * 60 * 1000 } }],
     ]);
     const output = lines.join('\n');
     expect(output).toContain('已更新任务: brief（Agent、提示词与投递目标保持不变）');
@@ -1187,7 +1187,7 @@ describe('schedule (running Host)', () => {
     expect(requests).toHaveLength(0);
     stubHost(() => ({ status: 404, body: { success: false, code: 'not_found', error: '任务不存在: ghost' } }));
     await expect(scheduleCommand.parseAsync(['node', 'zhin', 'update', 'ghost', '--disable'])).rejects.toThrow('process.exit:1');
-    expect(requests.map(request => new URL(request.url).pathname)).toEqual(['/api/assistant/jobs/update']);
+    expect(requests.map(request => new URL(request.url).pathname)).toEqual(['/api/schedules/update']);
     stubHost(() => ({ status: 403, body: { success: false, code: 'schedule_target_forbidden',
       error: '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate' } }));
     await expect(scheduleCommand.parseAsync(['node', 'zhin', 'update', 'brief', '--cron', '0 8 * * *'])).rejects.toThrow('process.exit:1');
@@ -1243,7 +1243,7 @@ describe('schedule (running Host)', () => {
     stubHost(() => ({ status: 403, body: { success: false, code: 'schedule_target_forbidden',
       error: '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate' } }));
     await expect(scheduleCommand.parseAsync(['node', 'zhin', 'resume', 'j1'])).rejects.toThrow('process.exit:1');
-    expect(requests.map(request => new URL(request.url).pathname)).toEqual(['/api/assistant/jobs/resume']);
+    expect(requests.map(request => new URL(request.url).pathname)).toEqual(['/api/schedules/resume']);
     expect(error).toHaveBeenLastCalledWith('无法恢复任务 j1：你没有权限向它的投递目标发消息（需要 icqq / bot-1 上的 endpoint.operate）');
     expect(info.mock.calls.map(call => String(call[0])).join('\n')).toContain('zhin schedule remove j1');
     expect(error.mock.calls.flat().join('\n')).not.toContain('schedule_target_forbidden');
@@ -1311,7 +1311,7 @@ describe('schedule (running Host)', () => {
       error: '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate' } }));
     await expect(scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '1h', '--prompt', '早报', '--target', 'icqq:bot-1:group:g1']))
       .rejects.toThrow('process.exit:1');
-    expect(requests.map(request => new URL(request.url).pathname)).toEqual(['/api/assistant/jobs']);
+    expect(requests.map(request => new URL(request.url).pathname)).toEqual(['/api/schedules']);
     expect(error).toHaveBeenLastCalledWith('无法创建任务：你没有权限向投递目标发消息（需要 icqq / bot-1 上的 endpoint.operate）');
     expect(info.mock.calls.map(call => String(call[0])).join('\n')).toContain('--target');
     info.mockClear();
@@ -1374,6 +1374,130 @@ describe('schedule (running Host)', () => {
       '    Agent:  news',
       '    Agent:  zhin（默认）',
     ]);
+  });
+
+  it('list 显示 4 种执行模式 + 心跳、tools 与对应内容，仅 agent 任务显示 Agent 行', async () => {
+    stubHost(() => ({ status: 200, body: { success: true, data: { jobs: [
+      { id: 'j-agent', enabled: true, schedule: { kind: 'solar', cron: '0 0 8 * * *' },
+        action: { kind: 'agent', prompt: '汇报天气', agent: 'news', tools: ['weather', 'search'] }, notify: { channel: 'log' }, createdAt: 1, updatedAt: 1, state: {} },
+      { id: 'j-tpl', enabled: true, schedule: { kind: 'solar', cron: '0 0 9 * * *' },
+        action: { kind: 'template', template: '早安打卡' }, notify: { channel: 'log' }, createdAt: 1, updatedAt: 1, state: {} },
+      { id: 'j-tool', enabled: true, schedule: { kind: 'every', everyMs: 60_000 },
+        action: { kind: 'tool', tool: 'weather', args: { city: '北京' } }, notify: { channel: 'silent' }, createdAt: 1, updatedAt: 1, state: {} },
+      { id: 'j-wh', enabled: true, schedule: { kind: 'every', everyMs: 60_000 },
+        action: { kind: 'webhook', url: 'https://example.com/hook', method: 'PUT' }, notify: { channel: 'silent' }, createdAt: 1, updatedAt: 1, state: {} },
+      { id: 'j-hb', enabled: true, schedule: { kind: 'every', everyMs: 60_000 },
+        action: { kind: 'heartbeat', prompt: '巡检' }, notify: { channel: 'silent' }, createdAt: 1, updatedAt: 1, state: {} },
+    ] } } }));
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => { lines.push(args.join(' ')); });
+    await scheduleCommand.parseAsync(['node', 'zhin', 'list']);
+    const text = lines.join('\n');
+    expect(text).toContain('    模式:   AI 智能');
+    expect(text).toContain('    工具:   weather, search');
+    expect(text).toContain('    模式:   模板回复');
+    expect(text).toContain('    内容:   早安打卡');
+    expect(text).toContain('    模式:   直调工具');
+    expect(text).toContain('    内容:   weather({"city":"北京"})');
+    expect(text).toContain('    模式:   Webhook');
+    expect(text).toContain('    内容:   PUT https://example.com/hook');
+    expect(text).toContain('    模式:   心跳');
+    // Only the agent job prints an Agent: line
+    const agentLines = text.split('\n').filter(line => line.includes('Agent:'));
+    expect(agentLines).toEqual(['    Agent:  news']);
+  });
+
+  it('add 支持 --tools / --template / --tool + --tool-args / --webhook-* 并校验互斥与格式', async () => {
+    await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '30m', '--prompt', '查天气', '--tools', 'weather, search, weather']);
+    await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '1h', '--template', '记得喝水']);
+    await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '1h', '--tool', 'weather', '--tool-args', '{"city":"北京"}']);
+    await scheduleCommand.parseAsync([
+      'node', 'zhin', 'add', '--every', '15m',
+      '--webhook-url', 'https://example.com/hook',
+      '--webhook-method', 'put',
+      '--webhook-headers', '{"Authorization":"Bearer tok"}',
+      '--webhook-body', '{"ok":true}',
+    ]);
+    expect(requests.map(r => r.body)).toEqual([
+      expect.objectContaining({ prompt: '查天气', tools: ['weather', 'search'] }),
+      expect.objectContaining({ actionKind: 'template', template: '记得喝水' }),
+      expect.objectContaining({ actionKind: 'tool', tool: 'weather', toolArgs: { city: '北京' } }),
+      expect.objectContaining({
+        actionKind: 'webhook',
+        webhook: { url: 'https://example.com/hook', method: 'PUT', headers: { Authorization: 'Bearer tok' }, body: '{"ok":true}' },
+      }),
+    ]);
+
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
+    const badCalls: string[][] = [
+      ['add', '--every', '1h', '--prompt', 'a', '--template', 'b'],
+      ['add', '--every', '1h', '--template', 'b', '--tools', 'weather'],
+      ['add', '--every', '1h', '--prompt', 'a', '--tool-args', '{"city":"Beijing"}'],
+      ['add', '--every', '1h', '--tool', 'weather', '--webhook-method', 'POST'],
+      ['add', '--every', '1h', '--webhook-url', 'https://example.com/hook', '--agent', 'news'],
+      ['add', '--every', '1h', '--tool', 'weather', '--tool-args', 'not-json'],
+      ['add', '--every', '1h', '--tool', 'weather', '--tool-args', '[]'],
+      ['add', '--every', '1h', '--webhook-url', 'ftp://example.com/hook'],
+      ['add', '--every', '1h', '--webhook-url', 'https://example.com/hook', '--webhook-method', 'DELETE'],
+      ['add', '--every', '1h', '--webhook-url', 'https://example.com/hook', '--webhook-headers', '{"a":1}'],
+    ];
+    const beforeCount = requests.length;
+    for (const args of badCalls) {
+      await expect(scheduleCommand.parseAsync(['node', 'zhin', ...args])).rejects.toThrow('process.exit:1');
+    }
+    expect(requests).toHaveLength(beforeCount);
+  });
+
+  it('update 拒绝与目标执行模式冲突的选项组合', async () => {
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
+    const badUpdates: string[][] = [
+      ['update', 'j1', '--template', '固定回复', '--tools', 'weather'],
+      ['update', 'j1', '--prompt', '新提示', '--tool-args', '{"city":"北京"}'],
+      ['update', 'j1', '--tool', 'weather', '--webhook-headers', '{"X-Test":"1"}'],
+      ['update', 'j1', '--tools', 'weather', '--webhook-method', 'POST'],
+      ['update', 'j1', '--tools', 'weather', '--tool-args', '{}'],
+    ];
+    for (const args of badUpdates) {
+      await expect(scheduleCommand.parseAsync(['node', 'zhin', ...args])).rejects.toThrow('process.exit:1');
+    }
+    expect(requests).toHaveLength(0);
+  });
+
+  it('update 支持更新 prompt / tools / template / tool / tool-args / webhook-*', async () => {
+    stubHost(() => ({ status: 200, body: { success: true, data: { job: {
+      id: 'j1', enabled: true, schedule: { kind: 'every', everyMs: 60_000 },
+      action: { kind: 'template', template: '新模板' }, notify: { channel: 'silent' }, createdAt: 1, updatedAt: 2, state: {},
+    } } } }));
+    await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'j1', '--prompt', '新提示', '--tools', 'weather,calc']);
+    await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'j1', '--template', '新模板']);
+    await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'j1', '--tool', 'weather', '--tool-args', '{"city":"上海"}']);
+    await scheduleCommand.parseAsync(['node', 'zhin', 'update', 'j1', '--webhook-url', 'https://example.com/v2', '--webhook-method', 'GET']);
+    expect(requests.map(r => r.body)).toEqual([
+      { id: 'j1', actionKind: 'agent', prompt: '新提示', tools: ['weather', 'calc'] },
+      { id: 'j1', actionKind: 'template', template: '新模板' },
+      { id: 'j1', actionKind: 'tool', tool: 'weather', toolArgs: { city: '上海' } },
+      { id: 'j1', actionKind: 'webhook', webhook: { url: 'https://example.com/v2', method: 'GET' } },
+    ]);
+  });
+
+  it('run 触发 POST /schedules/run，403 schedule_target_forbidden 时给出清晰提示', async () => {
+    stubHost(() => ({ status: 200, body: { success: true, data: { id: 'j1' } } }));
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => { lines.push(args.join(' ')); });
+    await scheduleCommand.parseAsync(['node', 'zhin', 'run', 'j1']);
+    expect(requests.map(r => [new URL(r.url).pathname, r.body])).toEqual([
+      ['/api/schedules/run', { id: 'j1' }],
+    ]);
+    expect(lines.join('\n')).toContain('已触发立即执行: j1');
+
+    const { logger } = await import('../src/utils/logger.js');
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
+    stubHost(() => ({ status: 403, body: { success: false, code: 'schedule_target_forbidden',
+      error: '没有向该账号投递的权限：需要 icqq / bot-1 上的 endpoint.operate' } }));
+    await expect(scheduleCommand.parseAsync(['node', 'zhin', 'run', 'j1'])).rejects.toThrow('process.exit:1');
+    expect(error.mock.calls.map(c => String(c[0])).join('\n')).toContain('无法立即执行任务 j1');
+    expect(error.mock.calls.map(c => String(c[0])).join('\n')).toContain('icqq / bot-1');
   });
 });
 

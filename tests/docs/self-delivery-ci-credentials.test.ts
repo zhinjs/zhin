@@ -8,18 +8,8 @@ const read = (name: string) => {
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown> };
 
-/**
- * The only step allowed to see `github.token`: the last step of a credentialed CI job,
- * run only after a failure, cancelling the rest of the run (fail fast across jobs).
- */
-const CANCEL_STEP = {
-  name: 'cancel the rest of this run',
-  if: 'failure()',
-  run: 'gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}',
-  env: { GH_TOKEN: '${{ github.token }}' },
-};
-/** CI jobs that receive the package credential; each may also cancel the run on failure. */
-const CI_CREDENTIAL_PERMISSIONS = { contents: 'read', packages: 'read', actions: 'write' };
+/** CI jobs that receive the package credential (read-only; no actions: write / github.token). */
+const CI_CREDENTIAL_PERMISSIONS = { contents: 'read', packages: 'read' };
 /** Jobs that install through `prepare-workspace` instead of an inline install step. */
 const PREPARED_JOBS = ['checks', 'package-verify', 'docs'];
 const PREPARE_WORKSPACE = './.github/actions/prepare-workspace';
@@ -32,18 +22,12 @@ function expectNoCredentialOutside(steps: Step[], allowed: readonly Step[]) {
   }
 }
 
-function expectCancelOnlyAsLastStep(steps: Step[]) {
-  const cancels = steps.filter(step => step.name === CANCEL_STEP.name || /gh run cancel|github\.token/.test(JSON.stringify(step)));
-  expect(cancels).toEqual([steps.at(-1)]);
-  expect(steps.at(-1)).toEqual(CANCEL_STEP);
-}
-
 describe('untrusted candidate CI credential isolation', () => {
   it.each([['full-validation', 'test'], ['full-validation', 'platform-installed'], ['plugin-runtime-size', 'production-install']])('%s exposes the dedicated package secret only during script-free install', (file, jobName) => {
     const { config, source } = read(file);
     const job = config.jobs[jobName];
     expect(config.permissions).toEqual({ contents: 'read' });
-    expect(job.permissions).toEqual(file === 'full-validation' ? CI_CREDENTIAL_PERMISSIONS : { contents: 'read', packages: 'read' });
+    expect(job.permissions).toEqual(CI_CREDENTIAL_PERMISSIONS);
     expect(source).not.toMatch(/secrets\.(?!PERSONAL_TOKEN\b)|secrets\[['"]|CODECOV_TOKEN/);
     // ci: the inline installs of `test` and `platform-installed`, plus one `prepare-workspace` input per prepared job.
     expect(source.match(/secrets\.PERSONAL_TOKEN/g)).toHaveLength(file === 'full-validation' ? 2 + PREPARED_JOBS.length : 2);
@@ -53,12 +37,8 @@ describe('untrusted candidate CI credential isolation', () => {
     expect(install.env).toEqual({ NPM_TOKEN: '${{ secrets.PERSONAL_TOKEN }}' });
     const installIndex = job.steps.indexOf(install);
     expect(job.steps[installIndex + 1].run).toBe('pnpm rebuild');
-    if (file === 'full-validation') {
-      expectCancelOnlyAsLastStep(job.steps);
-      expectNoCredentialOutside(job.steps, [install, job.steps.at(-1)]);
-    } else {
-      expectNoCredentialOutside(job.steps, [install]);
-    }
+    expect(JSON.stringify(job.steps)).not.toMatch(/gh run cancel|github\.token/);
+    expectNoCredentialOutside(job.steps, [install]);
   });
 
   it.each(PREPARED_JOBS)('ci %s receives the package secret only as the prepare-workspace input', (jobName) => {
@@ -70,8 +50,8 @@ describe('untrusted candidate CI credential isolation', () => {
     expect(prepares).toHaveLength(1);
     expect(prepares[0].with).toEqual({ 'npm-token': '${{ secrets.PERSONAL_TOKEN }}' });
     expect(job.steps.filter((step: Step) => step !== prepares[0] && /secrets\./.test(JSON.stringify(step)))).toEqual([]);
-    expectCancelOnlyAsLastStep(job.steps);
-    expectNoCredentialOutside(job.steps, [job.steps.at(-1)]);
+    expect(JSON.stringify(job.steps)).not.toMatch(/gh run cancel|github\.token/);
+    expectNoCredentialOutside(job.steps, []);
   });
 
   it('prepare-workspace hands the package secret only to the script-free install', () => {

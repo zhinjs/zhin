@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import type { LlmTool, ParsedToolCall } from './types/tool.js';
+import { validateJsonSchema } from './json-schema-validate.js';
 
 export class ToolCallValidationError extends Error {
   constructor(
@@ -46,13 +46,26 @@ export function validateToolCall(tools: LlmTool[], toolCall: ParsedToolCall): Pa
     );
   }
 
-  const parsed = tool.parameters.safeParse(toolCall.arguments);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
+  if (tool.parameters && typeof tool.parameters.safeParse === 'function') {
+    const parsed = tool.parameters.safeParse(toolCall.arguments);
+    if (!parsed.success) {
+      const first = parsed.error.issues[0];
+      throw new ToolCallValidationError(
+        `Invalid arguments for tool ${toolCall.name}: ${first?.message ?? 'validation failed'}`,
+        toolCall.name,
+        parsed.error.issues,
+      );
+    }
+    return toolCall;
+  }
+
+  const checked = validateJsonSchema(tool.inputJsonSchema, toolCall.arguments);
+  if (!checked.success) {
+    const first = checked.issues[0];
     throw new ToolCallValidationError(
       `Invalid arguments for tool ${toolCall.name}: ${first?.message ?? 'validation failed'}`,
       toolCall.name,
-      parsed.error.issues,
+      checked.issues,
     );
   }
 
@@ -68,15 +81,17 @@ export function toolCallFromContentBlock(
 }
 
 export function stringParamTool(name: string, description: string, required: string[] = []): LlmTool {
-  const shape: Record<string, z.ZodTypeAny> = {};
+  const properties: Record<string, { type: 'string' }> = {};
   for (const key of required) {
-    shape[key] = z.string();
+    properties[key] = { type: 'string' };
   }
   return {
     name,
     description,
-    parameters: z.object(shape),
+    inputJsonSchema: {
+      type: 'object',
+      properties,
+      ...(required.length > 0 ? { required: [...required] } : {}),
+    },
   };
 }
-
-export { z };

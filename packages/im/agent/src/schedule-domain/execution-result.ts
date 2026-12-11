@@ -18,7 +18,7 @@ export function failedScheduleResult({ job, cause, attempt, runId, startedAt, ca
   return { success: false, status: cancelled ? 'cancelled' : 'failed', error, responseText: '', output: '', durationMs,
     toolsUsed, tokenUsage: { input: 0, output: 0 }, replay: attempt?.evidence.snapshot(),
     audit: createScheduleAuditRecord({ jobId: job.id, executionId: attempt?.identity.attemptId ?? `queued-${runId}`,
-      timestamp: startedAt, createdBy: job.createdBy, prompt: job.action.prompt, toolsResolved: [],
+      timestamp: startedAt, createdBy: job.createdBy, prompt: 'prompt' in job.action ? job.action.prompt : '', toolsResolved: [],
       toolsResolvedBy: job.executionPlan ? 'execution-plan' : 'affinity', skillsResolved: [], missingTools: [], missingSkills: [],
       toolsUsed, tokenUsage: { input: 0, output: 0 }, durationMs, securityDenials: [], success: false,
       outputLength: 0, outputStripped: [], error }),

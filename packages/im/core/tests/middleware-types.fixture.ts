@@ -61,6 +61,12 @@ defineFeatureMiddleware<undefined>({
     return next();
   },
 });
+// @ts-expect-error Outbound shorthand middleware cannot accept inbound-only permit.
+defineFeatureMiddleware('outbound', async (_ctx, next) => { await next(); }, { permit: ['owner'] });
+// @ts-expect-error Inbound shorthand middleware cannot accept outbound-only incremental.
+defineFeatureMiddleware('inbound', async (_ctx, next) => next(), { incremental: true });
+// @ts-expect-error zhin.js/middleware must not publicly re-export internal middlewareFeatureId.
+export { middlewareFeatureId as leakedFeatureId } from '../src/feature/middleware.js';
 function hostHandler(context: HandlerContext) {
   // @ts-expect-error Non-IM handler calls have no guaranteed interaction.
   context.interaction.ask({ type: 'text', title: 'Reply' });

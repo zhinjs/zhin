@@ -1,6 +1,14 @@
 import { pathToFileURL } from 'node:url';
-import type { Dispose } from '@zhin.js/plugin-runtime';
+import {
+  runWithPluginCollector,
+  type CollectedCapabilityEntry,
+  type Dispose,
+} from '@zhin.js/plugin-runtime';
 import type { ClientModuleRequest } from '@zhin.js/feature-kit';
+import {
+  readModuleAmbientCapabilities,
+  rememberModuleAmbientCapabilities,
+} from './module-ambient-cache.js';
 
 export interface ModuleWatchRoot {
   readonly root: string;
@@ -9,6 +17,8 @@ export interface ModuleWatchRoot {
 
 export interface ModuleRuntime {
   load<T = unknown>(source: string): Promise<T>;
+  /** Returns ambient capabilities captured when `moduleNamespace` was evaluated, if any. */
+  getAmbientCapabilities?(moduleNamespace: object): readonly CollectedCapabilityEntry[] | undefined;
   /** Optional compiler/manifest adapter for browser modules such as Page and Layout. */
   loadClientModule?<T = unknown>(source: string, request: ClientModuleRequest): Promise<T>;
   invalidate?(source: string): Promise<void> | void;
@@ -43,7 +53,15 @@ export interface ModuleRuntime {
 
 export class EsmModuleRuntime implements ModuleRuntime {
   async load<T>(source: string): Promise<T> {
-    return import(pathToFileURL(source).href) as Promise<T>;
+    const { result, entries } = await runWithPluginCollector(
+      () => import(pathToFileURL(source).href) as Promise<T>,
+    );
+    rememberModuleAmbientCapabilities(result, entries);
+    return result;
+  }
+
+  getAmbientCapabilities(moduleNamespace: object): readonly CollectedCapabilityEntry[] | undefined {
+    return readModuleAmbientCapabilities(moduleNamespace);
   }
 
   async close(): Promise<void> {}

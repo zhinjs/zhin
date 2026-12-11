@@ -192,8 +192,23 @@ type AssistantRuntime = {
     agents?(): readonly string[];
     /** #1250 b52: sets or clears a job's Agent; `null` = no such job. */
     setAgent?(id: string, agent: string | undefined): Promise<Record<string, unknown> | null>;
-    /** #1250 b90: changes a job's schedule, label or enabled state; `null` = no such job. */
-    update?(id: string, update: { schedule?: Record<string, unknown>; label?: string | null; enabled?: boolean }): Promise<Record<string, unknown> | null>;
+    /** #1250 b90: changes a job's schedule, label, enabled state, action or notify; `null` = no such job. */
+    update?(id: string, update: {
+      schedule?: Record<string, unknown>;
+      label?: string | null;
+      enabled?: boolean;
+      actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
+      prompt?: string;
+      agent?: string | null;
+      tools?: readonly string[];
+      template?: string;
+      tool?: string;
+      toolArgs?: Record<string, unknown>;
+      webhook?: { url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
+      notify?: unknown;
+    }): Promise<Record<string, unknown> | null>;
+    /** Triggers an immediate one-off run of a job without disturbing its recurring schedule. */
+    runNow?(id: string): Promise<{ ok: boolean; runId?: string; error?: string }>;
   };
 };
 

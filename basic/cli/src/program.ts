@@ -21,9 +21,9 @@ import { sendCommand } from './commands/send.js';
 import { watchCommand } from './commands/watch.js';
 import { packagesCommand } from './commands/packages.js';
 import { runtimeCommand } from './commands/runtime.js';
-import { traceCommand } from './commands/trace.js';
-import { aiCommand } from './commands/ai.js';
-import { usageCommand } from './commands/usage.js';
+import { createTraceCommand } from './commands/trace.js';
+import { createAiCommand } from './commands/ai.js';
+import { createUsageCommand } from './commands/usage.js';
 import { devCommand } from './commands/dev.js';
 import { useCasesCommand } from './commands/use-cases.js';
 import { pluginCommand } from './commands/plugin.js';
@@ -49,9 +49,17 @@ program
     setCliFlags({ verbose: !!verbose, debug: !!debug });
   });
 
+// Agent command handlers use optional AI contracts; IM-only commands must not load them.
+const cliArgs = process.argv.slice(2).filter(arg => arg !== '--verbose' && arg !== '--debug');
+const needsAgentCommand = cliArgs[0] === 'agent'
+  || (cliArgs[0] === 'help' && cliArgs[1] === 'agent')
+  || (cliArgs[0] === 'ai' && (cliArgs[1] === 'agent' || (cliArgs[1] === 'help' && cliArgs[2] === 'agent')))
+  || (cliArgs[0] === 'help' && cliArgs[1] === 'ai' && cliArgs[2] === 'agent');
+const agentModule = needsAgentCommand ? await import('./commands/agent.js') : undefined;
+
 // 注册命令
 program.addCommand(startCommand);
-program.addCommand(aiCommand);
+program.addCommand(createAiCommand({ agentCommand: agentModule?.createAgentCommand() }));
 program.addCommand(stopCommand);
 program.addCommand(restartCommand);
 program.addCommand(statusCommand);
@@ -73,22 +81,22 @@ program.addCommand(serviceCommand);
 program.addCommand(doctorCommand);
 program.addCommand(setupCommand);
 program.addCommand(configCommand);
-program.addCommand(onboardCommand);
+program.addCommand(onboardCommand, { hidden: true });
 program.addCommand(scheduleCommand);
 program.addCommand(chatRolesCommand);
 program.addCommand(migrateCommand);
 program.addCommand(sendCommand);
 program.addCommand(watchCommand);
 program.addCommand(packagesCommand);
-// Agent command handlers use optional AI contracts; IM-only commands must not load them.
-const needsAgentCommand = process.argv[2] === 'agent'
-  || (process.argv[2] === 'help' && process.argv[3] === 'agent');
-program.addCommand(needsAgentCommand
-  ? (await import('./commands/agent.js')).agentCommand
-  : new Command('agent').description('查看 Agent 能力 / Inspect Agent capabilities'));
+program.addCommand(
+  agentModule
+    ? agentModule.createAgentCommand()
+    : new Command('agent').description('查看 Agent 能力 / Inspect Agent capabilities'),
+  { hidden: true },
+);
 program.addCommand(runtimeCommand);
-program.addCommand(traceCommand);
-program.addCommand(usageCommand);
+program.addCommand(createTraceCommand(), { hidden: true });
+program.addCommand(createUsageCommand(), { hidden: true });
 program.addCommand(devCommand);
 program.addCommand(useCasesCommand);
 program.addCommand(previewCommand);

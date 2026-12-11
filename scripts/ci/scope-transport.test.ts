@@ -80,8 +80,12 @@ describe('bounded PR scope transport', () => {
     const output = readFileSync(f.env.GITHUB_OUTPUT, 'utf8');
     expect(Buffer.byteLength(output)).toBeLessThan(256);
     const outputs = Object.fromEntries(output.trim().split('\n').map(line => line.split('=')));
-    expect(outputs).toEqual({ base: f.base, head: f.head, builds: 'true', tests: 'true' });
-    expect(scopeOutputs(expanded)).toEqual({ base: f.base, head: f.head, builds: true, tests: true });
+    expect(outputs).toEqual({
+      base: f.base, head: f.head, builds: 'true', tests: 'true', agent_eval: 'true', plugin_ui_audit: 'true',
+    });
+    expect(scopeOutputs(expanded)).toEqual({
+      base: f.base, head: f.head, builds: true, tests: true, agent_eval: true, plugin_ui_audit: true,
+    });
     const env = { ...f.env, PR_SCOPE_BASE: outputs.base, PR_SCOPE_HEAD: outputs.head };
     for (const mode of ['build', 'test', 'contracts']) {
       execFileSync(process.execPath, ['--import', pathToFileURL(join(f.root, 'capture-commands.mjs')).href,
@@ -90,7 +94,7 @@ describe('bounded PR scope transport', () => {
     const commands = readFileSync(f.env.CI_SCOPE_CAPTURE, 'utf8').trim().split('\n').map(line => JSON.parse(line)) as {
       args: string[]; base: string; head: string; expandedScope: boolean;
     }[];
-    expect(commands).toHaveLength(17);
+    expect(commands).toHaveLength(19);
     expect(commands.every(command => command.base === f.base && command.head === f.head && !command.expandedScope)).toBe(true);
     expect(commands.find(command => command.args.includes('turbo'))?.args).toEqual([
       'exec', 'turbo', 'run', 'build', '--cache-dir=.turbo/cache', '--filter=@fixture/app...', '--filter=@fixture/other...',
@@ -100,7 +104,7 @@ describe('bounded PR scope transport', () => {
     ]);
     expect(commands.find(command => command.args.includes('eslint'))?.args).toEqual(['exec', 'eslint', '--no-warn-ignored', ...f.tests]);
     expect(commands.filter(command => command.args.length === 1).map(command => command.args[0]).sort()).toEqual([
-      'check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
+      'type-check', 'check:api-docs', 'check:architecture', 'check:dependency-policy', 'check:release-plan', 'check:harness-paths',
       'check:no-removed-plugin-api', 'check:api-surface', 'check:plugin-runtime-api', 'check:feature-peers', 'check:doc-links',
       'check:runtime-config-boundaries', 'check:plugin-runtime-migration-readiness', 'check:publishing-manifest', 'check:plugin',
       'check:console-ui-styles',

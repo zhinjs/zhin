@@ -1,5 +1,5 @@
 import { resolveEffectiveOutputTokens } from '../llm/llm-api-runtime.js';
-import { z } from 'zod';
+import { ls, LiteSchemaError, type LiteSchema } from './lite-schema.js';
 import type { ProviderSchema } from '../provider/driver.js';
 import type { OpenAiCompatFlags } from '../llm/types/model.js';
 import type { ImageGenerationDefaults } from '../image-generation.js';
@@ -49,32 +49,32 @@ export function endpoint(value: unknown, fallback?: string): string {
 }
 
 /** One declaration generates both runtime parsing and the Console's input description. */
-export function providerSchema<S extends z.ZodType>(shape: S): ProviderSchema<z.output<S>> {
-  const inputSchema = Object.freeze(z.toJSONSchema(shape, { io: 'input', target: 'draft-7' }));
+export function providerSchema<Out>(shape: LiteSchema<Out>): ProviderSchema<Out> {
+  const inputSchema = Object.freeze({ $schema: 'http://json-schema.org/draft-07/schema#', ...shape.toJsonSchema() });
   return { inputSchema, parse(input) {
     try { return shape.parse(input === undefined ? {} : input); }
     catch (error) {
-      if (error instanceof z.ZodError) throw new Error('Invalid Provider configuration');
+      if (error instanceof LiteSchemaError) throw new Error('Invalid Provider configuration');
       throw error;
     }
   } };
 }
 
-const protocolShape = z.strictObject({
-  supportsDeveloperRole: z.boolean().optional(), includeUsage: z.boolean().optional(), appendV1: z.boolean().optional(),
-  structuredOutput: z.enum(['native', 'prompt']).optional(), promptCacheKey: z.boolean().optional(),
-  midConversationSystem: z.enum(['system', 'developer', 'none']).optional(),
+const protocolShape = ls.strictObject({
+  supportsDeveloperRole: ls.boolean().optional(), includeUsage: ls.boolean().optional(), appendV1: ls.boolean().optional(),
+  structuredOutput: ls.enum(['native', 'prompt']).optional(), promptCacheKey: ls.boolean().optional(),
+  midConversationSystem: ls.enum(['system', 'developer', 'none']).optional(),
 });
-const cacheShape = z.strictObject({ mode: z.enum(['implicit', 'explicit']).optional(),
-  ttlSeconds: z.number().nonnegative().optional(), minPrefixChars: z.number().nonnegative().optional() });
-const headersShape = z.record(z.string(), z.string()).transform(headers => {
+const cacheShape = ls.strictObject({ mode: ls.enum(['implicit', 'explicit']).optional(),
+  ttlSeconds: ls.number().nonnegative().optional(), minPrefixChars: ls.number().nonnegative().optional() });
+const headersShape = ls.record(ls.string()).transform(headers => {
   for (const name of Object.keys(headers)) {
     if (authenticationField(name)) throw new Error('Authentication headers belong in the account');
   }
   return headers;
 });
 export const serviceFields = {
-  headers: headersShape.optional(), authScheme: z.string().regex(/^[^\r\n]*$/).transform(value => value.trim()).optional(),
+  headers: headersShape.optional(), authScheme: ls.string().regex(/^[^\r\n]*$/).transform(value => value.trim()).optional(),
 };
 const compatibilityShapes = {
   openai: protocolShape.pick({ supportsDeveloperRole: true, appendV1: true, structuredOutput: true, midConversationSystem: true }),
@@ -98,17 +98,17 @@ export interface StandardServiceOptions {
 export interface FixedServiceOptions { readonly baseUrl: string }
 
 export function serviceSchema(baseUrl?: string, family: SdkFamily = 'openai-compatible') {
-  const address = baseUrl ? z.string().default(baseUrl) : z.string();
-  return providerSchema(z.strictObject({ baseUrl: address.transform(value => endpoint(value)), ...serviceFields,
+  const address = baseUrl ? ls.string().default(baseUrl) : ls.string();
+  return providerSchema(ls.strictObject({ baseUrl: address.transform(value => endpoint(value)), ...serviceFields,
     compat: compatibilityShapes[family].optional() }));
 }
 export function googleServiceSchema(baseUrl: string) {
-  return providerSchema(z.strictObject({ baseUrl: z.string().default(baseUrl).transform(value => endpoint(value)), ...serviceFields,
+  return providerSchema(ls.strictObject({ baseUrl: ls.string().default(baseUrl).transform(value => endpoint(value)), ...serviceFields,
     compat: compatibilityShapes.google.optional(),
     contextCache: cacheShape.optional() }));
 }
 export function fixedServiceSchema(baseUrl: string): ProviderSchema<FixedServiceOptions> {
-  return providerSchema(z.strictObject({ baseUrl: z.literal(baseUrl).default(baseUrl) }));
+  return providerSchema(ls.strictObject({ baseUrl: ls.literal(baseUrl).default(baseUrl) }));
 }
 
 /** Codex CLI release whose `client_version` the ChatGPT Codex backend is known to answer with a model catalogue
@@ -120,8 +120,8 @@ export interface CodexServiceOptions extends FixedServiceOptions {
   readonly codexClientVersion?: string;
 }
 export function codexServiceSchema(baseUrl: string): ProviderSchema<CodexServiceOptions> {
-  return providerSchema(z.strictObject({ baseUrl: z.literal(baseUrl).default(baseUrl),
-    codexClientVersion: z.string().trim().regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,64})?$/u).optional()
+  return providerSchema(ls.strictObject({ baseUrl: ls.literal(baseUrl).default(baseUrl),
+    codexClientVersion: ls.string().trim().regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,64})?$/u).optional()
       .describe('Codex CLI version reported to model discovery (default 0.167.0)') }));
 }
 /** Google Cloud project ID (string form, e.g. `my-project-123`; optionally `domain:project`), never the numeric project number. */
@@ -132,24 +132,25 @@ export interface AntigravityServiceOptions extends FixedServiceOptions {
   readonly projectId?: string;
 }
 export function antigravityServiceSchema(baseUrl: string): ProviderSchema<AntigravityServiceOptions> {
-  return providerSchema(z.strictObject({ baseUrl: z.literal(baseUrl).default(baseUrl),
-    projectId: z.string().trim().regex(googleCloudProjectId).optional()
+  return providerSchema(ls.strictObject({ baseUrl: ls.literal(baseUrl).default(baseUrl),
+    projectId: ls.string().trim().regex(googleCloudProjectId).optional()
       .describe('Google Cloud project ID (e.g. my-project-123, not the numeric project number); only needed when preparation reports project-required') }));
 }
 
-const budget = z.number().int().nonnegative().max(2_147_483_647);
-export const modelParameterShape = z.strictObject({
-  temperature: z.number().optional(), maxOutputTokens: z.number().int().positive().optional(),
-  thinkingLevel: z.enum(['off', 'low', 'medium', 'high']).optional(),
-  requestTimeoutMs: budget.optional(), maxRetries: z.number().int().nonnegative().optional(),
+const budget = ls.number().int().nonnegative().max(2_147_483_647);
+const imageGenerationShape = ls.strictObject({
+  watermarkEnabled: ls.boolean().optional(), defaultSize: ls.string().optional(),
+  numSteps: ls.number().int().positive().optional(), quality: ls.string().optional(),
+  aspectRatio: ls.string().optional(), imageSize: ls.string().optional(), promptSuffix: ls.string().optional(),
+  background: ls.enum(['auto', 'transparent', 'opaque']).optional(),
+});
+export const modelParameterShape = ls.strictObject({
+  temperature: ls.number().optional(), maxOutputTokens: ls.number().int().positive().optional(),
+  thinkingLevel: ls.enum(['off', 'low', 'medium', 'high']).optional(),
+  requestTimeoutMs: budget.optional(), maxRetries: ls.number().int().nonnegative().optional(),
   firstChunkTimeoutMs: budget.optional(), chunkTimeoutMs: budget.optional(),
-  safetySettings: z.array(z.strictObject({ category: z.string(), threshold: z.string() })).optional(),
-  imageGeneration: z.strictObject({
-    watermarkEnabled: z.boolean().optional(), defaultSize: z.string().optional(),
-    numSteps: z.number().int().positive().optional(), quality: z.string().optional(),
-    aspectRatio: z.string().optional(), imageSize: z.string().optional(), promptSuffix: z.string().optional(),
-    background: z.enum(['auto', 'transparent', 'opaque']).optional(),
-  }).optional(),
+  safetySettings: ls.array(ls.strictObject({ category: ls.string(), threshold: ls.string() })).optional(),
+  imageGeneration: imageGenerationShape.optional(),
 });
 export interface StandardModelParameters {
   readonly temperature?: number;
@@ -176,18 +177,18 @@ export function sdkProfileSchema(input: Readonly<SdkProfileInput>): ProviderSche
       : family === 'google' ? modelParameterShape.omit({ imageGeneration: true }) : modelParameterShape.omit({ imageGeneration: true, safetySettings: true });
     const described = input.codex ? base : base.extend({ maxOutputTokens: modelParameterShape.shape.maxOutputTokens.describe(
       `Optional output budget. When omitted, the current declared model maximum or the existing framework budget is used (${resolveEffectiveOutputTokens({ declared: model.maxOutputTokens })}). Explicit request options take precedence.`) });
-    return providerSchema(described.extend({ thinkingLevel: model.thinking === true ? modelParameterShape.shape.thinkingLevel : z.literal('off').optional() }));
+    return providerSchema(described.extend({ thinkingLevel: model.thinking === true ? modelParameterShape.shape.thinkingLevel : ls.literal('off').optional() }));
   }
   if (model.kinds[0] !== 'image') throw new Error('Unsupported model kind');
-  const image = modelParameterShape.shape.imageGeneration.unwrap();
+  const image = imageGenerationShape;
   const imageParameters = input.restImage === 'cloudflare' ? image.pick({ promptSuffix: true, numSteps: true })
     : input.restImage === 'minimax' ? image.pick({ promptSuffix: true, aspectRatio: true, ...(model.id === 'image-01' ? { defaultSize: true } : {}) })
       : family === 'google' ? image.pick({ promptSuffix: true, aspectRatio: true, imageSize: true })
         : family === 'openai-compatible' ? image.pick({ promptSuffix: true, defaultSize: true, quality: true, background: true, watermarkEnabled: true })
           : family === 'openai' ? image.pick({ promptSuffix: true, defaultSize: true, quality: true, background: true }) : undefined;
   if (!imageParameters) throw new Error('Unsupported image protocol');
-  return providerSchema(z.strictObject({ requestTimeoutMs: modelParameterShape.shape.requestTimeoutMs,
+  return providerSchema(ls.strictObject({ requestTimeoutMs: modelParameterShape.shape.requestTimeoutMs,
     firstChunkTimeoutMs: modelParameterShape.shape.firstChunkTimeoutMs,
-    maxRetries: input.restImage ? z.literal(0).optional() : modelParameterShape.shape.maxRetries,
+    maxRetries: input.restImage ? ls.literal(0).optional() : modelParameterShape.shape.maxRetries,
     imageGeneration: imageParameters.optional() }));
 }

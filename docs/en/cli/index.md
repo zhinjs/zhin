@@ -273,11 +273,13 @@ When `<plugin-dir>/package.json` has a `zhin` field, connects the standalone plu
 
 Given a zhin checkout, in an external plugin project it switches `zhin.js` / `@zhin.js/*` to a local checkout as a whole (packs the full dependency closure and writes `pnpm.overrides`, so each package has exactly one instance); `unlink` restores the original files. The "Zhin 包单实例" check in `doctor` detects duplicate instances and suggests this command. See the [local development guide](/en/authoring/local-dev).
 
-### onboard: Project Onboarding
+### onboard: Project Onboarding (Compatibility Alias)
 
 ```bash
 zhin onboard [--quick] [--flow quickstart|full]
 ```
+
+> Compatibility alias (hidden from `zhin --help`); use [`zhin setup`](#setup-interactive-configuration-wizard) for the interactive configuration wizard.
 
 Reuses existing config, environment variables and data in a project, letting you keep or reconfigure them. `--quick` (`-q`) only shows the quick-start hints without the wizard; `--flow` defaults to `full`, and `quickstart` asks fewer questions.
 
@@ -608,14 +610,18 @@ Have the AI run a prompt at given times. The command talks to the running instan
 
 ```bash
 zhin schedule list [--json] [--host <url>]
-zhin schedule add "0 0 9 * * *" --prompt "Good morning, summarize today's schedule" [--kind solar|lunar|workday|freeDay]
+zhin schedule add "0 0 9 * * *" --prompt "Good morning, summarize today's schedule" [--kind solar|lunar|workday|freeDay] [--tools weather,calendar]
 zhin schedule add --every 30m --prompt "Check RSS"
 zhin schedule add --at <iso8601> --prompt "One-off reminder"   # within the next 365 days, e.g. tomorrow 09:00 as ISO8601
 zhin schedule add "0 0 8 * * *" --prompt "Compile today's briefing" --agent news
+zhin schedule add "0 0 9 * * *" --template "Good morning!" --target sandbox:sandbox-bot:group:g1
+zhin schedule add --every 1h --tool weather --tool-args '{"city":"Beijing"}' --target sandbox:sandbox-bot:private:u1
+zhin schedule add --every 15m --webhook-url https://example.com/hook --webhook-method POST --webhook-body '{"ping":1}'
 zhin schedule set-agent <id> <agent>     # change the Agent a job runs on
 zhin schedule set-agent <id> --clear     # back to the default Agent (zhin)
 zhin schedule update <id> --cron "0 0 8 * * *"   # change the time, keep everything else
-zhin schedule update <id> [--kind <kind>] [--at <iso8601> | --every <interval>] [--label <label>] [--enable | --disable]
+zhin schedule update <id> [--kind <kind>] [--at <iso8601> | --every <interval>] [--label <label>] [--enable | --disable] [--prompt <prompt> | --template <template> | --tool <name> | --webhook-url <url>] [--tools <names>] [--tool-args <json>] [--webhook-method <method>] [--webhook-headers <json>] [--webhook-body <body>]
+zhin schedule run <id>                   # trigger an immediate one-off run without altering the recurring schedule
 zhin schedule remove <id>
 zhin schedule pause <id>
 zhin schedule resume <id>
@@ -623,53 +629,59 @@ zhin schedule resume <id>
 
 | `add` option | Description |
 | --- | --- |
-| `--prompt` | Required: the prompt sent to the AI when due |
+| `--prompt` | `agent` mode: the prompt sent to the AI when due (pick exactly one of `--prompt`, `--template`, `--tool`, `--webhook-url`) |
+| `--agent` | `agent` mode only: the Agent that runs the job, by its `ai.agents` name (e.g. `ai.agents.news`); without it the job runs on the default Agent `zhin`, as before. An unknown name is refused (400 `schedule_agent_not_found`) with the list of available Agents |
+| `--tools` | `agent` mode only: comma-separated list of allowed tool names (e.g. `weather,search`) |
+| `--template` | `template` mode (zero LLM): send a static template message directly when due |
+| `--tool` / `--tool-args` | `tool` mode (zero LLM): invoke a tool directly when due; `--tool-args` takes a JSON object |
+| `--webhook-url` / `--webhook-method` / `--webhook-headers` / `--webhook-body` | `webhook` mode (zero LLM): send an HTTP request when due; URL must start with `http://` or `https://`, method is `GET` / `POST` / `PUT` (default `POST`), headers is a JSON object of string values |
 | `-l, --label` | Job name |
-| `--kind` | `solar` (default, Gregorian) / `lunar` / `workday` / `freeDay` |
+| `--kind` | `solar` (default, Gregorian) / `lunar` / `workday` / `freeDay` / `holiday` |
 | `--notify-channel` | `im` / `silent` (default; `im` when `--target` is given) / `log` |
-| `--target` | IM delivery target `<adapter>:<endpoint>:<kind>:<id>` (`kind`: `private` / `group` / `channel`), e.g. `sandbox:sandbox-bot:private:u1`; defaults to `assistant.defaults.notify` or the profile's `defaults.notify`. Without a usable target, or when its account does not exist, the instance refuses the job and says why. An explicit target also needs `endpoint.operate` on that account (as `zhin send` / `/message/send` does; the Console `cron:add` RPC too), otherwise 403 `schedule_target_forbidden` |
-| `--agent` | The Agent that runs the job, by its `ai.agents` name (e.g. `ai.agents.news`); without it the job runs on the default Agent `zhin`, as before. An unknown name is refused (400 `schedule_agent_not_found`) with the list of available Agents |
-| cron expression, `--at`, `--every` | Pick one: a six-field cron (sec min hour day month weekday), a one-off ISO8601 time, or an interval (e.g. `30m`, `1h`, `1d`). `--at` must be in the future and at most 365 days ahead (the same bound as the Agent's schedule tools); a later time is refused locally by the CLI without a request, and a direct `POST /api/assistant/jobs` / `jobs/update` gets 400 `invalid_argument` from the instance. An `--every` interval runs from 1 second to 365 days (the same bound as `--at`); a longer one is refused locally the same way, and the instance answers a direct request with 400 `invalid_argument` |
+| `--target` | IM delivery target `<adapter>:<endpoint>:<kind>:<id>` (`kind`: `private` / `group` / `channel`), e.g. `sandbox:sandbox-bot:private:u1`; defaults to `assistant.defaults.notify` or the profile's `defaults.notify`. Without a usable target, or when its account does not exist, the instance refuses the job and says why. An explicit target also needs `endpoint.operate` on that account (as `zhin send` / `/message/send` does; the Console `schedule:add` RPC too), otherwise 403 `schedule_target_forbidden` |
+| cron expression, `--at`, `--every` | Pick one: a six-field cron (sec min hour day month weekday), a one-off ISO8601 time, or an interval (e.g. `30m`, `1h`, `1d`). `--at` must be in the future and at most 365 days ahead (the same bound as the Agent's schedule tools); a later time is refused locally by the CLI without a request, and a direct `POST /api/schedules` / `schedules/update` gets 400 `invalid_argument` from the instance. An `--every` interval runs from 1 second to 365 days (the same bound as `--at`); a longer one is refused locally the same way, and the instance answers a direct request with 400 `invalid_argument` |
 
-To move an existing job to another Agent, run `zhin schedule set-agent <id> <agent>`; `--clear` restores the default Agent. No need to stop the bot and edit the database. The name is checked against `ai.agents` the same way; heartbeat jobs always run on the default Agent and cannot be changed; profile routines are refused (they are re-declared from the profile on every start: set the routine's `agent` field in `assistant.profile.yml`); a job with a delivery target needs `endpoint.operate` on that account, else 403. `zhin schedule list` flags a job whose Agent was removed from `ai.agents` with "⚠ Agent 不存在". The change applies from the next run. Both commands need `ops.schedule.write` (through `POST /api/assistant/jobs` and `POST /api/assistant/jobs/set-agent`; in the Console, the `agent` field of `cron:add` and `cron:set-agent`).
+To move an existing job to another Agent, run `zhin schedule set-agent <id> <agent>`; `--clear` restores the default Agent. No need to stop the bot and edit the database. The name is checked against `ai.agents` the same way; heartbeat jobs always run on the default Agent and cannot be changed; profile routines are refused (they are re-declared from the profile on every start: set the routine's `agent` field in `assistant.profile.yml`); a job with a delivery target needs `endpoint.operate` on that account, else 403. `zhin schedule list` flags a job whose Agent was removed from `ai.agents` with "⚠ Agent 不存在". The change applies from the next run. Both commands need `ops.schedule.write` (through `POST /api/schedules` and `POST /api/schedules/set-agent`; in the Console, the `agent` field of `schedule:add` and `schedule:set-agent`).
 
-To change the time, label or enabled state of an existing job, use `zhin schedule update <id>` instead of removing and re-creating it (re-creating loses the job's Agent, delivery target, creator and execution plan). `--cron` (or the positional argument) sets a new cron and keeps the job's schedule kind unless `--kind` is given; `--kind` alone keeps the cron; `--at` / `--every` turn it into a one-off or interval job (pick one of the three); `--label` sets the label, `--label ""` clears it; `--enable` / `--disable` switch it on or off. The Agent, prompt, delivery target and creator stay as they are, and the next run is recomputed from the new schedule. At least one change is required, otherwise nothing is sent and the CLI exits non-zero. It goes through `POST /api/assistant/jobs/update` and needs `ops.schedule.write`; when the job keeps running and has an IM delivery target it also needs `endpoint.operate` on that account, as `resume` / `set-agent` do: changing the time, the label or enabling it all need it, only `--disable` does not, and the CLI's refusal hint says so. Profile routines are refused (400 `schedule_update_profile`; change `assistant.profile.yml`). The matching chat tool is `schedule_update`.
+To change the time, label, enabled state or action of an existing job, use `zhin schedule update <id>` instead of removing and re-creating it (re-creating loses the job's Agent, delivery target, creator and execution plan). `--cron` (or the positional argument) sets a new cron and keeps the job's schedule kind unless `--kind` is given; `--kind` alone keeps the cron; `--at` / `--every` turn it into a one-off or interval job (pick one of the three); `--label` sets the label, `--label ""` clears it; `--enable` / `--disable` switch it on or off; `--prompt` / `--tools` / `--template` / `--tool` / `--tool-args` / `--webhook-*` update or switch the execution action. When no action flags are passed, the Agent, prompt, delivery target and creator stay as they are, and the next run is recomputed from the new schedule. At least one change is required, otherwise nothing is sent and the CLI exits non-zero. It goes through `POST /api/schedules/update` and needs `ops.schedule.write`; when the job keeps running and has an IM delivery target it also needs `endpoint.operate` on that account, as `resume` / `set-agent` do: changing the time, the label or enabling it all need it, only `--disable` does not, and the CLI's refusal hint says so. Profile routines are refused (400 `schedule_update_profile`; change `assistant.profile.yml`). The matching chat tool is `schedule_update`.
+
+To trigger an immediate one-off run without altering the recurring schedule, run `zhin schedule run <id>` (`POST /api/schedules/run`; requires `ops.schedule.write`, plus `endpoint.operate` on the delivery account when the job delivers to an IM target, else 403 `schedule_target_forbidden`).
 
 `--kind` takes `solar`, `lunar`, `workday`, `freeDay` or `holiday`, case-insensitively. The instance builds and checks the schedule with the same rules as `schedule_update`: `workday`, `freeDay` and `holiday` take only the time of day from the cron (the day, month and weekday fields become `*`; `--cron "0 0 9 * * 1-5"` is stored as `0 0 9 * * *`). A malformed cron (wrong field count or an out-of-range value, such as `0 0 9 32 * *`) is a 400 `schedule_invalid`: the job is unchanged, and the CLI says why and exits non-zero. A well-formed cron that never comes due for the kind (such as `0 0 9 30 2 *`) is not an error: `update` saves it and adds a `warning` to the response, `add` saves it as is. **To change a `workday` job back to `solar`, give the full cron as well**, e.g. `zhin schedule update <id> --kind solar --cron "0 0 9 * * 1-5"`: `--kind solar` alone keeps `0 0 9 * * *` and runs every day; the original Monday to Friday is not restored. When the saved job is enabled but has no computable next run, the response carries a `warning`, which the CLI prints. The `--kind` of `zhin schedule add` is case-insensitive too, accepts `holiday`, and is checked by the same rules.
 
-`zhin schedule resume` (`POST /api/assistant/jobs/resume`, the Console's `cron:resume`) makes the job deliver to its target again, so, as for `add` / `set-agent`, a job with an IM delivery target requires `endpoint.operate` on that account, else 403 `schedule_target_forbidden` (Console RPC: in `data.code` / `data.status`); `pause` / `remove` only stop deliveries and still need just `ops.schedule.write`. When refused, the CLI exits non-zero and says why, e.g. "无法恢复任务 `<id>`：你没有权限向它的投递目标发消息（需要 `<adapter>` / `<endpoint>` 上的 endpoint.operate）" (you may not send to the job's delivery target), and suggests asking an administrator for the grant, or removing the job and re-creating it with a target you may send to. On `schedule_agent_not_found`, `add` / `set-agent` list the available Agents the instance returned (`data.available`) and suggest picking one with `--agent` or `zhin schedule set-agent <id> <name>`; when there are none they point to adding one under `ai.agents`.
+`zhin schedule resume` (`POST /api/schedules/resume`, the Console's `schedule:resume`) makes the job deliver to its target again, so, as for `add` / `set-agent`, a job with an IM delivery target requires `endpoint.operate` on that account, else 403 `schedule_target_forbidden` (Console RPC: in `data.code` / `data.status`); `pause` / `remove` only stop deliveries and still need just `ops.schedule.write`. When refused, the CLI exits non-zero and says why, e.g. "无法恢复任务 `<id>`：你没有权限向它的投递目标发消息（需要 `<adapter>` / `<endpoint>` 上的 endpoint.operate）" (you may not send to the job's delivery target), and suggests asking an administrator for the grant, or removing the job and re-creating it with a target you may send to. On `schedule_agent_not_found`, `add` / `set-agent` list the available Agents the instance returned (`data.available`) and suggest picking one with `--agent` or `zhin schedule set-agent <id> <name>`; when there are none they point to adding one under `ai.agents`.
 
-`zhin schedule list` shows the Agent of each job ("zhin（默认）" when none is set), each job's resolved delivery target (account name + conversation) and the next run of enabled jobs; a target whose account no longer exists, or a missing target, is flagged "⚠ 无效" (invalid), and an enabled job without a next run is flagged "⚠ 无（不会触发）" (it also appears under the Console's attention list). Multi-line content is indented line by line and cut after 2 lines; `--json` prints the full job data.
+`zhin schedule list` shows each job's execution mode (`AI 智能` / `模板回复` / `直调工具` / `Webhook` / `心跳`), the Agent ("zhin（默认）" when none is set) and allowed tools for `agent` jobs, each job's resolved delivery target (account name + conversation) and the next run of enabled jobs; a target whose account no longer exists, or a missing target, is flagged "⚠ 无效" (invalid), and an enabled job without a next run is flagged "⚠ 无（不会触发）" (it also appears under the Console's attention list). Multi-line content is indented line by line and cut after 2 lines; `--json` prints the full job data.
 
-### agent: Agent Diagnostics
+### ai agent: Agent Diagnostics
 
-Requires the AI stack (`@zhin.js/agent` + `zod` + `ai`).
+Requires the AI stack (`@zhin.js/agent` + `zod` + `ai`). The top-level `zhin agent info` remains available as a hidden compatibility alias.
 
 ```bash
-zhin agent info [--json] [--locale zh-CN|en]
+zhin ai agent info [--json] [--locale zh-CN|en]
 ```
 
 | Command | Purpose |
 | --- | --- |
-| `info` | Lists Agent capabilities and named Agents (tools, skills, hooks…) by source: the **project root**'s convention directories (`tools/`, `skills/`, `agents/*/tools` …, i.e. the application plugin itself), **local plugins** (`plugins/`) and **installed plugins** (`node_modules` packages with a `package.json#zhin` manifest). Below the totals line it gives the packages, tools and skills of each source; `--json` has the same grouping as `bySource`. Framework built-in tools and MCP tools are not project files and are not counted — `zhin trace` shows the tools available at run time |
+| `info` | Lists Agent capabilities and named Agents (tools, skills, hooks…) by source: the **project root**'s convention directories (`tools/`, `skills/`, `agents/*/tools` …, i.e. the application plugin itself), **local plugins** (`plugins/`) and **installed plugins** (`node_modules` packages with a `package.json#zhin` manifest). Below the totals line it gives the packages, tools and skills of each source; `--json` has the same grouping as `bySource`. Framework built-in tools and MCP tools are not project files and are not counted — `zhin ai trace` shows the tools available at run time |
 
 The output language is the project's `locale` (top level of `zhin.config.yml`, Chinese by default); `--locale` overrides it once. Help texts are bilingual.
 
-### trace: Inspect Agent Turns
+### ai trace: Inspect Agent Turns
 
-Requires the AI stack. After the bot finishes each AI conversation turn, it appends that turn's trace to `data/agent-traces/<UTC date>.jsonl` (one file per day). You no longer need to dig through `bot.db` and the journal to diagnose a problem:
+Requires the AI stack. The top-level `zhin trace` remains available as a hidden compatibility alias. After the bot finishes each AI conversation turn, it appends that turn's trace to `data/agent-traces/<UTC date>.jsonl` (one file per day). You no longer need to dig through `bot.db` and the journal to diagnose a problem:
 
 ```bash
-zhin trace                       # same as zhin trace last: print the most recent turn
-zhin trace <turnId>              # a specific turn; an id prefix is enough
-zhin trace --list                # list recent turns (50 by default)
-zhin trace --sessions            # list sessions that have traces
-zhin trace --session qq:bot:private:12345 --since 2h   # one session's turns in the last 2 hours
-zhin trace --list --since 2026-10-14 --until 2026-10-15 -n 200
-zhin trace last --json
-zhin trace --engagements --list   # list recent multi-Agent collaborations (Engagements)
-zhin trace --engagements          # collaboration graph of the latest collaboration
-zhin trace <engagementId>         # a specific collaboration; an id prefix is enough
+zhin ai trace                       # same as zhin ai trace last: print the most recent turn
+zhin ai trace <turnId>              # a specific turn; an id prefix is enough
+zhin ai trace --list                # list recent turns (50 by default)
+zhin ai trace --sessions            # list sessions that have traces
+zhin ai trace --session qq:bot:private:12345 --since 2h   # one session's turns in the last 2 hours
+zhin ai trace --list --since 2026-10-14 --until 2026-10-15 -n 200
+zhin ai trace last --json
+zhin ai trace --engagements --list   # list recent multi-Agent collaborations (Engagements)
+zhin ai trace --engagements          # collaboration graph of the latest collaboration
+zhin ai trace <engagementId>         # a specific collaboration; an id prefix is enough
 ```
 
 | Option | Purpose |
@@ -718,15 +730,15 @@ Group names are recorded in traces from this release on (`origin.conversation.na
 
 **Eval integration.** A failing case in `pnpm eval:agent` writes its turn trace to `ZHIN_EVAL_TRACE_DIR` (by default `zhin-eval-traces` under the system temp directory), and the report prints one `↪ zhin trace <turnId> --dir …` line per turn that you can copy and run.
 
-### usage report: Real Usage Ledger
+### ai usage report: Real Usage Ledger
 
-Read-only. Reads `data/agent-traces/*.jsonl` and summarises real model usage per local day, so you can tell whether context optimisations actually saved tokens (ADR 0043 §6). Files are streamed line by line, nothing is written, and malformed lines are counted and reported at the end.
+Read-only. The top-level `zhin usage report` remains available as a hidden compatibility alias. Reads `data/agent-traces/*.jsonl` and summarises real model usage per local day, so you can tell whether context optimisations actually saved tokens (ADR 0043 §6). Files are streamed line by line, nothing is written, and malformed lines are counted and reported at the end.
 
 ```bash
-zhin usage report                                  # today
-zhin usage report --days 7                         # last 7 days, including today
-zhin usage report --since 2026-10-28 --until 2026-10-29
-zhin usage report --session 'icqq:*:group:*' --json
+zhin ai usage report                                  # today
+zhin ai usage report --days 7                         # last 7 days, including today
+zhin ai usage report --since 2026-10-28 --until 2026-10-29
+zhin ai usage report --session 'icqq:*:group:*' --json
 ```
 
 | Option | Purpose |

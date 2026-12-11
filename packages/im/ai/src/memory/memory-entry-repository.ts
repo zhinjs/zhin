@@ -139,6 +139,10 @@ function newRecord(input: MemoryEntryUpsertInput, now: number): MemoryEntryRecor
   };
 }
 
+const MAX_IN_MEMORY_ENTRIES = 4096;
+const MAX_SCOPE_CACHE_BUCKETS = 64;
+const SCOPE_CACHE_TTL_MS = 30_000;
+
 export class InMemoryMemoryEntryRepository implements MemoryEntryRepository {
   private entries = new Map<string, MemoryEntryRecord>();
 
@@ -147,12 +151,27 @@ export class InMemoryMemoryEntryRepository implements MemoryEntryRepository {
     const now = Date.now();
     if (existing) {
       const updated: MemoryEntryRecord = { ...existing, ...updatePatch(existing, input, now) };
+      this.entries.delete(existing.id);
       this.entries.set(existing.id, updated);
       return updated;
     }
     const record = newRecord(input, now);
     this.entries.set(record.id, record);
+    if (this.entries.size > MAX_IN_MEMORY_ENTRIES) {
+      this.#evictOverflow(now);
+    }
     return record;
+  }
+
+  #evictOverflow(now: number): void {
+    for (const [id, entry] of this.entries) {
+      if (isMemoryEntryExpired(entry, now)) this.entries.delete(id);
+    }
+    while (this.entries.size > MAX_IN_MEMORY_ENTRIES) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest === undefined) break;
+      this.entries.delete(oldest);
+    }
   }
 
   async get(id: string): Promise<MemoryEntryRecord | null> {
@@ -192,7 +211,21 @@ export class InMemoryMemoryEntryRepository implements MemoryEntryRepository {
 }
 
 export class DatabaseMemoryEntryRepository implements MemoryEntryRepository {
+  readonly #scopeCache = new Map<string, { readonly records: readonly MemoryEntryRecord[]; readonly cachedAt: number }>();
+  #scopeCacheGen = 0;
+
   constructor(private readonly model: DbModel) {}
+
+  #invalidateScopeCache(): void {
+    this.#scopeCacheGen += 1;
+    if (this.#scopeCache.size > 0) this.#scopeCache.clear();
+  }
+
+  #pruneExpiredScopes(now: number): void {
+    for (const [k, v] of this.#scopeCache) {
+      if (now - v.cachedAt >= SCOPE_CACHE_TTL_MS) this.#scopeCache.delete(k);
+    }
+  }
 
   async upsert(input: MemoryEntryUpsertInput): Promise<MemoryEntryRecord> {
     const existing = await this.#locate(input);
@@ -200,10 +233,12 @@ export class DatabaseMemoryEntryRepository implements MemoryEntryRepository {
     if (existing) {
       const patch = updatePatch(existing, input, now);
       await this.model.update(patch).where({ id: existing.id });
+      this.#invalidateScopeCache();
       return { ...existing, ...patch };
     }
     const record = newRecord(input, now);
     await this.model.create(record as unknown as Record<string, unknown>);
+    this.#invalidateScopeCache();
     return record;
   }
 
@@ -218,11 +253,30 @@ export class DatabaseMemoryEntryRepository implements MemoryEntryRepository {
   }
 
   async search(input: MemoryEntrySearchInput): Promise<MemoryEntryRecord[]> {
+    const cacheKey = `${input.scope ?? '*'}::${input.scope_key ?? '*'}`;
+    const now = Date.now();
+    this.#pruneExpiredScopes(now);
+    const cached = this.#scopeCache.get(cacheKey);
+    if (cached && now - cached.cachedAt < SCOPE_CACHE_TTL_MS) {
+      this.#scopeCache.delete(cacheKey);
+      this.#scopeCache.set(cacheKey, cached);
+      return filterAndRank([...cached.records], input);
+    }
+    const gen = this.#scopeCacheGen;
     const where: Record<string, unknown> = {};
     if (input.scope) where.scope = input.scope;
     if (input.scope_key) where.scope_key = input.scope_key;
     const rows = await this.model.select().where(where);
     const records = rows.map(rowToRecord);
+    if (gen === this.#scopeCacheGen) {
+      this.#scopeCache.delete(cacheKey);
+      this.#scopeCache.set(cacheKey, { records, cachedAt: Date.now() });
+      while (this.#scopeCache.size > MAX_SCOPE_CACHE_BUCKETS) {
+        const oldest = this.#scopeCache.keys().next().value;
+        if (oldest === undefined) break;
+        this.#scopeCache.delete(oldest);
+      }
+    }
     return filterAndRank(records, input);
   }
 
@@ -232,11 +286,22 @@ export class DatabaseMemoryEntryRepository implements MemoryEntryRepository {
   }
 
   async markUsed(ids: readonly string[], at = Date.now()): Promise<void> {
+    if (ids.length === 0) return;
     for (const id of ids) await this.model.update({ last_used_at: at }).where({ id });
+    if (this.#scopeCache.size === 0) return;
+    const idSet = new Set(ids);
+    for (const [key, bucket] of this.#scopeCache) {
+      if (!bucket.records.some((record) => idSet.has(record.id))) continue;
+      this.#scopeCache.set(key, {
+        cachedAt: bucket.cachedAt,
+        records: bucket.records.map((record) => (idSet.has(record.id) ? { ...record, last_used_at: at } : record)),
+      });
+    }
   }
 
   async delete(id: string): Promise<boolean> {
     await this.model.update({ expires_at: 1 }).where({ id });
+    this.#invalidateScopeCache();
     return true;
   }
 

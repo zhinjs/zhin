@@ -82,11 +82,11 @@ describe('sandbox plugin runtime adapter', () => {
 
     const other = await createEndpoint('other-bot');
     await other.start();
-    // Each account serves its own `/sandbox/<id>`; the first one also `/sandbox` (#1250).
+    // Each account serves its own `/sandbox/<id>` & `/chat/<id>`; the first one also `/sandbox` & `/chat` (#1250).
     expect(ws.mock.calls.map(([path]) => path)).toEqual([
-      '/sandbox', '/sandbox/demo-bot',
-      '/sandbox', '/sandbox/demo-bot',
-      '/sandbox/other-bot',
+      '/sandbox', '/chat', '/sandbox/demo-bot', '/chat/demo-bot',
+      '/sandbox', '/chat', '/sandbox/demo-bot', '/chat/demo-bot',
+      '/sandbox/other-bot', '/chat/other-bot',
     ]);
 
     await replacement.stop();
