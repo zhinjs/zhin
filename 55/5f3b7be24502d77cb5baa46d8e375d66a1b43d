@@ -1,0 +1,18 @@
+packages/host/http/src/console-rpc-extended/index.ts
+  h_6f5e45c41d0910 13-19
+packages/host/http/src/console-rpc-extended/schedule-rpc.ts
+  h_6f5e45c41d0910 190-191,201,213-222,233-248,250-277,342-346,380-389,397-401
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 4,813-932,1073-1118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "555f3b7be24502d77cb5baa46d8e375d66a1b43d",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
