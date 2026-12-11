@@ -21,6 +21,9 @@ const PROVIDER_AUTH_MODEL_FAILURES: ReadonlySet<string> = new Set([
   'provider_error',
   'bad_request',
   'rate_limit',
+  'invalid_response',
+  'empty_response',
+  'malformed_tool_call',
 ]);
 
 /** A model failure that a later retry may fix: the service was temporarily unavailable. */

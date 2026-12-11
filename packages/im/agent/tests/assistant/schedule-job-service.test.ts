@@ -187,12 +187,14 @@ describe('describeScheduleDeliveryTarget & formatScheduleJobSummary', () => {
     const lookupThrows = describeScheduleDeliveryTarget(imNotify, () => { throw new Error('lookup boom'); });
     expect(lookupThrows).toMatchObject({
       resolved: false,
-      endpointAvailable: false,
-      reason: 'endpoint_not_found',
+      reason: 'lookup_failed',
     });
+    expect(lookupThrows.endpointAvailable).toBeUndefined();
+    expect(lookupThrows.reason).not.toBe('endpoint_not_found');
+    expect(lookupThrows.display).toContain('⚠');
   });
 
-  it('flags missing or incomplete IM targets and supports silent/log/ha channels', () => {
+  it('flags missing or incomplete IM/HA targets and supports silent/log/ha channels', () => {
     expect(describeScheduleDeliveryTarget({ channel: 'silent' })).toMatchObject({ channel: 'silent', resolved: true });
     expect(describeScheduleDeliveryTarget({ channel: 'log' })).toMatchObject({ channel: 'log', resolved: true });
     expect(describeScheduleDeliveryTarget({ channel: 'ha', service: 'notify.mobile', target: 'phone_1' })).toMatchObject({
@@ -200,6 +202,18 @@ describe('describeScheduleDeliveryTarget & formatScheduleJobSummary', () => {
       resolved: true,
       targetId: 'phone_1',
     });
+    expect(describeScheduleDeliveryTarget({ channel: 'ha', target: 'phone_1' })).toMatchObject({
+      channel: 'ha',
+      resolved: false,
+      reason: 'incomplete_target',
+      targetId: 'phone_1',
+    });
+    expect(describeScheduleDeliveryTarget({ channel: 'ha', service: '   ' })).toMatchObject({
+      channel: 'ha',
+      resolved: false,
+      reason: 'incomplete_target',
+    });
+    expect(describeScheduleDeliveryTarget({ channel: 'ha' }).display).toContain('⚠');
     expect(describeScheduleDeliveryTarget({ channel: 'im' })).toMatchObject({
       channel: 'im',
       resolved: false,
@@ -250,5 +264,57 @@ describe('describeScheduleDeliveryTarget & formatScheduleJobSummary', () => {
     expect(summary.summaryLine).toContain('早报 (sched_morning)');
     expect(summary.summaryLine).toContain('icqq/bot-8596/group:group-42');
     expect(summary.summaryLine).toContain('目标账号不存在');
+  });
+
+  it('includes schedule timezone and eventId/source/type in timing summary and clones/freezes nested schedule fields', () => {
+    const holidaySchedule: ScheduleJob['schedule'] = {
+      kind: 'holiday',
+      cron: '0 0 9 * * *',
+      tz: 'Asia/Shanghai',
+      festivals: ['春节'],
+    };
+    const holidayJob: ScheduleJob = {
+      id: 'sched_holiday',
+      enabled: true,
+      schedule: holidaySchedule,
+      action: { kind: 'agent', prompt: 'hi' },
+      notify: { channel: 'silent' },
+      createdAt: 1,
+      updatedAt: 1,
+      state: {},
+    };
+
+    const holidaySummary = formatScheduleJobSummary(holidayJob);
+    expect(holidaySummary.summaryLine).toContain('holiday:0 0 9 * * * (Asia/Shanghai)');
+    holidaySchedule.festivals = ['国庆节'];
+    expect(holidaySummary.schedule).toEqual({
+      kind: 'holiday',
+      cron: '0 0 9 * * *',
+      tz: 'Asia/Shanghai',
+      festivals: ['春节'],
+    });
+    expect(Object.isFrozen(holidaySummary.schedule)).toBe(true);
+    if (holidaySummary.schedule.kind === 'holiday' && Array.isArray(holidaySummary.schedule.festivals)) {
+      expect(Object.isFrozen(holidaySummary.schedule.festivals)).toBe(true);
+    }
+
+    const eventJob: ScheduleJob = {
+      id: 'sched_event',
+      enabled: true,
+      schedule: { kind: 'event', eventId: 'evt-42', source: 'mail', eventType: 'mail.received' },
+      action: { kind: 'agent', prompt: 'check mail' },
+      notify: { channel: 'log' },
+      createdAt: 1,
+      updatedAt: 1,
+      state: {},
+    };
+    const eventSummary = formatScheduleJobSummary(eventJob);
+    expect(eventSummary.summaryLine).toContain('event:mail/mail.received#evt-42');
+
+    const eventOnlyId = formatScheduleJobSummary({
+      ...eventJob,
+      schedule: { kind: 'event', eventId: 'evt-only' },
+    });
+    expect(eventOnlyId.summaryLine).toContain('event:*#evt-only');
   });
 });

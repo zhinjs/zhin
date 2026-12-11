@@ -65,10 +65,27 @@ describe('ScheduleExecutionDomain model failures (#1250 b40)', () => {
     expect(result.modelFailure).toBeUndefined();
   });
 
-  it('treats network, 5xx and timeouts as temporary', () => {
+  it('treats network, 5xx and timeouts as temporary and classifies provider/auth failures including invalid_response/empty_response/malformed_tool_call', () => {
     expect(['network', 'server', 'timeout', 'no_response'].every(isTransientModelFailure)).toBe(true);
-    expect(['auth', 'forbidden', 'billing', 'quota_exhausted', 'bad_request', 'provider_error', 'unknown'].some(isTransientModelFailure)).toBe(false);
-    expect(['auth', 'forbidden', 'provider_error', 'billing'].every(isProviderOrAuthFailureKind)).toBe(true);
+    expect([
+      'auth', 'forbidden', 'billing', 'quota_exhausted', 'bad_request', 'provider_error',
+      'invalid_response', 'empty_response', 'malformed_tool_call', 'unknown',
+    ].some(isTransientModelFailure)).toBe(false);
+    expect([
+      'auth', 'forbidden', 'provider_error', 'billing', 'quota_exhausted',
+      'non_json_response', 'bad_request', 'rate_limit', 'invalid_response',
+      'empty_response', 'malformed_tool_call',
+    ].every(isProviderOrAuthFailureKind)).toBe(true);
+    expect(['network', 'server', 'timeout', 'no_response'].some(isProviderOrAuthFailureKind)).toBe(false);
+  });
+
+  it('keeps non-preview server failure error strings backward-compatible without context label', async () => {
+    const result = await domain([], {
+      status: 'failed',
+      usage: legacyUsage,
+      error: { code: 'turn_error', message: '模型服务暂时不可用，请稍后再试', retryable: true },
+    }).execute(job);
+    expect(result.error).toBe(`模型调用失败（server）：模型服务暂时不可用，请稍后再试；排查：zhin trace ${result.audit.executionId}`);
   });
 });
 
@@ -189,5 +206,126 @@ describe('ScheduleExecutionDomain preview provider/auth failures (#1250)', () =>
     expect(result.error).toContain('provider=unknown');
     expect(result.error).toContain('model=unknown');
     expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('re-classifies modelFailure.kind=unknown using modelFailure.message so forbidden/auth errors are not missed', async () => {
+    const warn = vi.spyOn(getLogger('schedule-execution-domain'), 'warn');
+    const result = await domain(
+      [
+        {
+          type: 'turn_end',
+          output: [],
+          usage,
+          modelFailure: {
+            kind: 'unknown',
+            message: 'AI provider: forbidden',
+            provider: 'cnb2api',
+            model: 'deepseek-v4',
+          },
+        },
+      ],
+      { status: 'completed', output: [], usage: legacyUsage },
+    ).execute({ ...job, id: 'sched-unknown-forbidden' });
+
+    expect(result.success).toBe(false);
+    expect(result.modelFailure).toMatchObject({
+      kind: 'forbidden',
+      transient: false,
+      provider: 'cnb2api',
+      model: 'deepseek-v4',
+    });
+    expect(result.error).toContain('模型调用失败（forbidden）[jobId=sched-unknown-forbidden, provider=cnb2api, model=deepseek-v4]');
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('prefers failing request provider/model over earlier and media_perception usage events', async () => {
+    const instance = new ScheduleExecutionDomainImpl({
+      config: DEFAULT_CONFIG,
+      auditLogger: { write: async () => {} },
+      turn: {
+        execute: async (request) => {
+          request.onTurnEvent({
+            type: 'usage',
+            purpose: 'media_perception',
+            provider: 'gemini-vision',
+            model: 'gemini-2.5-flash',
+            usage: { promptTokens: 5, completionTokens: 2, totalTokens: 7 },
+          });
+          request.onTurnEvent({
+            type: 'usage',
+            provider: 'prior-provider',
+            model: 'prior-model',
+            usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 },
+          });
+          throw Object.assign(
+            new Error('401 Unauthorized'),
+            { name: 'ProviderError', code: 'auth', provider: 'failing-provider', model: 'failing-model' },
+          );
+        },
+      },
+    });
+
+    const result = await instance.execute({ ...job, id: 'sched-prefer-failing' });
+    expect(result.modelFailure).toMatchObject({
+      kind: 'auth',
+      provider: 'failing-provider',
+      model: 'failing-model',
+    });
+
+    const perceptionOnly = new ScheduleExecutionDomainImpl({
+      config: DEFAULT_CONFIG,
+      auditLogger: { write: async () => {} },
+      turn: {
+        execute: async (request) => {
+          request.onTurnEvent({
+            type: 'usage',
+            purpose: 'media_perception',
+            provider: 'gemini-vision',
+            model: 'gemini-2.5-flash',
+            usage: { promptTokens: 5, completionTokens: 2, totalTokens: 7 },
+          });
+          throw Object.assign(
+            new Error('AI provider: forbidden'),
+            { name: 'ProviderError', code: 'forbidden' },
+          );
+        },
+      },
+    });
+    const perceptionResult = await perceptionOnly.execute({ ...job, id: 'sched-perception-ignore' });
+    expect(perceptionResult.modelFailure).toMatchObject({ kind: 'forbidden' });
+    expect(perceptionResult.modelFailure?.provider).toBeUndefined();
+    expect(perceptionResult.modelFailure?.model).toBeUndefined();
+    expect(perceptionResult.error).toContain('provider=unknown, model=unknown');
+  });
+
+  it('escapes newlines and control characters in jobId, provider, and model in warnings and error strings', async () => {
+    const warn = vi.spyOn(getLogger('schedule-execution-domain'), 'warn');
+    const result = await domain(
+      [
+        {
+          type: 'turn_end',
+          output: [],
+          usage,
+          modelFailure: {
+            kind: 'auth',
+            message: '401 Unauthorized',
+            provider: 'evil-provider\nfake_op: injected',
+            model: 'evil-model\r\n\u001b[31mred',
+          },
+        },
+      ],
+      { status: 'completed', output: [], usage: legacyUsage },
+    ).execute({ ...job, id: 'job\nid\u0007' });
+
+    const logged = String(warn.mock.calls[0]?.[0] ?? '');
+    expect(logged).not.toMatch(/[\r\n\u001b\u0007]/);
+    expect(logged).toContain('jobId: job⏎id\\u0007');
+    expect(logged).toContain('provider: evil-provider⏎fake_op: injected');
+    expect(logged).toContain('model: evil-model⏎\\u001b[31mred');
+
+    expect(result.error).not.toMatch(/[\r\n\u001b\u0007]/);
+    expect(result.error).toContain('jobId=job⏎id\\u0007');
+    expect(result.error).toContain('provider=evil-provider⏎fake_op: injected');
+    expect(result.error).toContain('model=evil-model⏎\\u001b[31mred');
   });
 });

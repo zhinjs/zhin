@@ -1,7 +1,7 @@
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { randomUUID } from 'node:crypto';
 import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
-import { formatCompact, getLogger, redactSecretText } from '@zhin.js/logger';
+import { escapeLogText, formatCompact, getLogger, redactSecretText } from '@zhin.js/logger';
 
 import type { ReplyFallback, TurnEvent } from '../event/turn-event.js';
 import { formatReplyFallback, inlineToolName } from '../core/tool-calls-user-format.js';
@@ -106,9 +106,18 @@ function readStringField(value: unknown, key: string): string | undefined {
   return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
 }
 
+function readErrorStringField(value: unknown, key: string): string | undefined {
+  const direct = readStringField(value, key);
+  if (direct) return direct;
+  if (value && typeof value === 'object' && 'cause' in value) {
+    return readStringField((value as { cause?: unknown }).cause, key);
+  }
+  return undefined;
+}
+
 function sanitizeFailureMessage(text: string | undefined): string {
   if (!text) return '';
-  const redacted = redactSecretText(text.replace(/\s+/g, ' ').trim());
+  const redacted = escapeLogText(redactSecretText(text.replace(/\s+/g, ' ').trim()));
   return redacted.length > 300 ? `${redacted.slice(0, 300)}…` : redacted;
 }
 
@@ -200,9 +209,11 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
       tools: [], skills: [], resolvedBy: 'affinity', missingTools: [], missingSkills: [], warnings: [],
     };
     let fallback: ReplyFallback | undefined;
-    let modelError: Readonly<{ kind: string; message: string; service?: string }> | undefined;
+    let modelError: Readonly<{ kind: string; message: string; service?: string; provider?: string; model?: string }> | undefined;
     let observedProvider: string | undefined;
     let observedModel: string | undefined;
+    let failingUsageProvider: string | undefined;
+    let failingUsageModel: string | undefined;
     let turnError: Error | undefined;
     let turnErrorCode: string | undefined;
     let toolResults = 0;
@@ -263,8 +274,16 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
             securityDenials.push({ tool: event.toolName, policy: event.policy, reason: event.reason });
           }
           if (event.type === 'usage') {
-            if (event.provider?.trim()) observedProvider = event.provider.trim();
-            if (event.model?.trim()) observedModel = event.model.trim();
+            if (event.purpose !== 'media_perception') {
+              if (event.provider?.trim()) {
+                observedProvider = event.provider.trim();
+                if (event.stopReason === 'error') failingUsageProvider = observedProvider;
+              }
+              if (event.model?.trim()) {
+                observedModel = event.model.trim();
+                if (event.stopReason === 'error') failingUsageModel = observedModel;
+              }
+            }
             usageSeen = true;
             cumulativeUsage = {
               input: cumulativeUsage.input + event.usage.promptTokens,
@@ -303,22 +322,29 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
     const turnEventKind = turnError
       ? classifyProviderFailureKind(turnError.message, turnErrorCode, turnError)
       : undefined;
+    const modelErrorKind = modelError
+      ? (modelError.kind && modelError.kind !== 'unknown'
+          ? modelError.kind
+          : classifyProviderFailureKind(modelError.message, readStringField(modelError, 'code'), modelError) ?? 'unknown')
+      : undefined;
     const classifiedKind = options.signal?.aborted
       ? undefined
       : outcome?.status === 'completed' && modelError
-        ? modelError.kind
-        : outcomeKind ?? guardedKind ?? turnEventKind;
-    const resolvedProvider = observedProvider
-      ?? readStringField(modelError, 'provider')
-      ?? readStringField(guarded.error, 'provider')
-      ?? (outcome?.status === 'failed' ? readStringField(outcome.error, 'provider') : undefined)
-      ?? readStringField(turnError, 'provider')
-      ?? modelError?.service;
-    const resolvedModel = observedModel
-      ?? readStringField(modelError, 'model')
-      ?? readStringField(guarded.error, 'model')
-      ?? (outcome?.status === 'failed' ? readStringField(outcome.error, 'model') : undefined)
-      ?? readStringField(turnError, 'model');
+        ? (modelErrorKind !== 'unknown' ? modelErrorKind : guardedKind ?? turnEventKind ?? modelErrorKind)
+        : outcomeKind ?? guardedKind ?? turnEventKind ?? modelErrorKind;
+    const resolvedProvider = readErrorStringField(modelError, 'provider')
+      ?? readErrorStringField(guarded.error, 'provider')
+      ?? (outcome?.status === 'failed' ? readErrorStringField(outcome.error, 'provider') : undefined)
+      ?? readErrorStringField(turnError, 'provider')
+      ?? failingUsageProvider
+      ?? modelError?.service
+      ?? observedProvider;
+    const resolvedModel = readErrorStringField(modelError, 'model')
+      ?? readErrorStringField(guarded.error, 'model')
+      ?? (outcome?.status === 'failed' ? readErrorStringField(outcome.error, 'model') : undefined)
+      ?? readErrorStringField(turnError, 'model')
+      ?? failingUsageModel
+      ?? observedModel;
     const modelFailure: ScheduleModelFailure | undefined = classifiedKind
       ? Object.freeze({
           kind: classifiedKind,
@@ -334,25 +360,28 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
     const includeContext = Boolean(
       modelFailure && (isPreview || isProviderOrAuthFailureKind(modelFailure.kind)),
     );
-    const providerLabel = resolvedProvider ?? 'unknown';
-    const modelLabel = resolvedModel ?? 'unknown';
+    const safeJobId = escapeLogText(job.id);
+    const providerLabel = escapeLogText(resolvedProvider ?? 'unknown');
+    const modelLabel = escapeLogText(resolvedModel ?? 'unknown');
+    const safeKind = modelFailure ? escapeLogText(modelFailure.kind) : '';
+    const safeExecutionId = escapeLogText(executionId);
     if (!acceptedPartial && modelFailure && (isPreview || isProviderOrAuthFailureKind(modelFailure.kind))) {
       logger.warn(formatCompact({
         op: isPreview ? 'schedule_preview_provider_failed' : 'schedule_provider_failed',
-        jobId: job.id,
+        jobId: safeJobId,
         purpose: isPreview ? 'preview' : 'scheduled',
-        kind: modelFailure.kind,
+        kind: safeKind,
         provider: providerLabel,
         model: modelLabel,
-        executionId,
+        executionId: safeExecutionId,
         error: safeFailureDetail || 'unknown error',
       }));
     }
     const contextLabel = includeContext
-      ? `[jobId=${job.id}, provider=${providerLabel}, model=${modelLabel}]`
+      ? `[jobId=${safeJobId}, provider=${providerLabel}, model=${modelLabel}]`
       : '';
     const modelFailureError = modelFailure
-      ? `模型调用失败（${modelFailure.kind}）${contextLabel}：${safeFailureDetail}；排查：zhin trace ${executionId}`
+      ? `模型调用失败（${safeKind}）${contextLabel}：${safeFailureDetail}；排查：zhin trace ${safeExecutionId}`
       : undefined;
     const rawFallbackFailure = guarded.error?.message ?? outcomeError;
     const sanitizedFallbackFailure = rawFallbackFailure ? sanitizeFailureMessage(rawFallbackFailure) : undefined;

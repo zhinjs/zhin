@@ -446,7 +446,8 @@ export type ScheduleTargetIssue =
   | 'missing_target'
   | 'incomplete_target'
   | 'endpoint_not_found'
-  | 'endpoint_unavailable';
+  | 'endpoint_unavailable'
+  | 'lookup_failed';
 
 /** Availability metadata returned by an endpoint lookup for schedule listing/inspection. */
 export type ScheduleEndpointLookupResult =
@@ -501,6 +502,22 @@ function asTargetRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const entry of Object.values(value as Record<string, unknown>)) {
+      deepFreeze(entry);
+    }
+    if (!Object.isFrozen(value)) {
+      Object.freeze(value);
+    }
+  }
+  return value;
+}
+
+function cloneAndFreezeSchedule(schedule: JobSchedule): JobSchedule {
+  return deepFreeze(structuredClone(schedule));
+}
+
 /**
  * Resolves a job's delivery target into a clear display representation (`platform`, `endpointKey`,
  * `kind`, `targetId` / `threadId`) and flags missing, incomplete, or unavailable endpoints when
@@ -530,14 +547,23 @@ export function describeScheduleDeliveryTarget(
   if (channel === 'ha') {
     const service = nonEmptyTargetString(record.service);
     const targetId = nonEmptyTargetString(record.target);
-    const display = service
+    const base = service
       ? (targetId ? `ha:${service} → ${targetId}` : `ha:${service}`)
       : (targetId ? `ha → ${targetId}` : 'ha');
+    if (!service) {
+      return Object.freeze({
+        channel: 'ha',
+        resolved: false,
+        reason: 'incomplete_target',
+        ...(targetId ? { targetId } : {}),
+        display: `${base} [⚠ 投递目标不完整]`,
+      });
+    }
     return Object.freeze({
       channel: 'ha',
       resolved: true,
       ...(targetId ? { targetId } : {}),
-      display,
+      display: base,
     });
   }
   if (channel !== 'im') {
@@ -585,12 +611,15 @@ export function describeScheduleDeliveryTarget(
   let reason: ScheduleTargetIssue | undefined;
   if (endpointLookup) {
     let lookupResult: ScheduleEndpointLookupResult;
+    let lookupThrew = false;
     try {
       lookupResult = endpointLookup(platform, endpointKey);
     } catch {
-      lookupResult = null;
+      lookupThrew = true;
     }
-    if (lookupResult === null || lookupResult === undefined) {
+    if (lookupThrew) {
+      reason = 'lookup_failed';
+    } else if (lookupResult === null || lookupResult === undefined) {
       endpointAvailable = false;
       reason = 'endpoint_not_found';
     } else if (lookupResult === false) {
@@ -617,7 +646,9 @@ export function describeScheduleDeliveryTarget(
     ? ' [⚠ 目标账号不存在]'
     : reason === 'endpoint_unavailable'
       ? ' [⚠ 目标账号不可用]'
-      : '';
+      : reason === 'lookup_failed'
+        ? ' [⚠ 目标账号状态检查失败]'
+        : '';
 
   return Object.freeze({
     channel: 'im',
@@ -635,21 +666,31 @@ export function describeScheduleDeliveryTarget(
 }
 
 function describeScheduleTiming(schedule: JobSchedule): string {
+  const tz = nonEmptyTargetString('tz' in schedule ? schedule.tz : undefined)
+    ?? nonEmptyTargetString((schedule as unknown as Record<string, unknown>).timezone);
+  const tzSuffix = tz ? ` (${tz})` : '';
   switch (schedule.kind) {
     case 'solar':
     case 'lunar':
     case 'workday':
     case 'freeDay':
     case 'holiday':
-      return `${schedule.kind}:${schedule.cron}`;
+      return `${schedule.kind}:${schedule.cron}${tzSuffix}`;
     case 'every':
       return `every:${schedule.everyMs}ms`;
     case 'at':
       return `at:${schedule.atMs}`;
     case 'scatter':
-      return 'scatter';
-    case 'event':
-      return `event:${schedule.source ?? '*'}`;
+      return `scatter${tzSuffix}`;
+    case 'event': {
+      const source = nonEmptyTargetString(schedule.source);
+      const eventType = nonEmptyTargetString(schedule.eventType);
+      const eventId = nonEmptyTargetString(schedule.eventId);
+      const base = eventType
+        ? `event:${source ?? '*'}/${eventType}`
+        : `event:${source ?? '*'}`;
+      return eventId ? `${base}#${eventId}` : base;
+    }
   }
 }
 
@@ -659,14 +700,15 @@ export function formatScheduleJobSummary(
   options?: Readonly<{ endpointLookup?: ScheduleEndpointLookup | null }>,
 ): ScheduleJobSummaryView {
   const target = describeScheduleDeliveryTarget(job.notify, options?.endpointLookup);
+  const schedule = cloneAndFreezeSchedule(job.schedule);
   const title = job.label?.trim() ? `${job.label.trim()} (${job.id})` : job.id;
   const agent = job.action.kind === 'agent' ? job.action.agent : undefined;
-  const summaryLine = `[${job.enabled ? '启用' : '停用'}] ${title} | ${describeScheduleTiming(job.schedule)} | 投递: ${target.display}`;
+  const summaryLine = `[${job.enabled ? '启用' : '停用'}] ${title} | ${describeScheduleTiming(schedule)} | 投递: ${target.display}`;
   return Object.freeze({
     id: job.id,
     ...(job.label ? { label: job.label } : {}),
     enabled: job.enabled,
-    schedule: job.schedule,
+    schedule,
     actionKind: job.action.kind,
     ...(agent ? { agent } : {}),
     target,
