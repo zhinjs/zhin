@@ -1,0 +1,152 @@
+.changeset/account-prefix-and-protocol-logger.md
+  h_6f5e45c41d0910 1-14
+docs/configuration/generated.md
+  h_6f5e45c41d0910 708,723,824,835,1082,1093,1130,1149,1382,1393,1543,1551,1723,1732
+docs/en/configuration/generated.md
+  h_6f5e45c41d0910 708,723,824,835,1082,1093,1130,1149,1382,1393,1543,1551,1723,1732
+packages/im/adapter/src/adapter-console-fields.ts
+  h_6f5e45c41d0910 1-61
+packages/im/adapter/src/adapter-console-rpc.ts
+  h_6f5e45c41d0910 41-44,46-50,240-241,272,279,285,289,294,312,317,322
+packages/im/adapter/src/adapter-index.ts
+  h_6f5e45c41d0910 480-487
+packages/im/adapter/src/adapter-runtime-console.ts
+  h_6f5e45c41d0910 7-8,47-52,283-284
+packages/im/adapter/src/adapter.ts
+  h_6f5e45c41d0910 28-35,654,661-666,671-677,686-691,857,861,866
+packages/im/adapter/src/endpoint-profile.ts
+  h_6f5e45c41d0910 69-70,76-87
+packages/im/adapter/tests/adapter-console-rpc.test.ts
+  h_6f5e45c41d0910 2-4,188-194,198-305
+packages/im/adapter/tests/configuration-live-update.test.ts
+  h_6f5e45c41d0910 160-203
+packages/im/core/src/plugin-runtime/im/message-dispatcher.ts
+  h_6f5e45c41d0910 47-48,53-65,71
+packages/im/core/tests/plugin-runtime/command-prefix-resolution.test.ts
+  h_6f5e45c41d0910 1-279
+plugins/adapters/discord/schema.json
+  h_6f5e45c41d0910 74-89,162-176
+plugins/adapters/discord/src/adapter.ts
+  h_6f5e45c41d0910 14
+plugins/adapters/discord/src/console-spec.ts
+  h_6f5e45c41d0910 125-140
+plugins/adapters/discord/src/endpoint.ts
+  h_6f5e45c41d0910 114,117,119-121,145,147
+plugins/adapters/discord/src/gateway.ts
+  h_6f5e45c41d0910 22,24-29,272,286-290,423,431-441,449
+plugins/adapters/discord/src/protocol.ts
+  h_6f5e45c41d0910 10,38-39,55,66,162-165,178,194
+plugins/adapters/discord/src/sdk-logger.ts
+  h_6f5e45c41d0910 1-95
+plugins/adapters/discord/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-131
+plugins/adapters/email/schema.json
+  h_6f5e45c41d0910 146-161,206-222
+plugins/adapters/email/src/adapter.ts
+  h_6f5e45c41d0910 9
+plugins/adapters/email/src/client.ts
+  h_6f5e45c41d0910 32,134-142,147-149
+plugins/adapters/email/src/console-spec.ts
+  h_6f5e45c41d0910 229-245
+plugins/adapters/email/src/identity.ts
+  h_6f5e45c41d0910 3,20-27,29-31
+plugins/adapters/email/src/protocol.ts
+  h_6f5e45c41d0910 19,62-63,77,122-125,139
+plugins/adapters/email/src/sdk-logger.ts
+  h_6f5e45c41d0910 1-159
+plugins/adapters/email/src/transport.ts
+  h_6f5e45c41d0910 6,8-22,68-74,81-86,91-97,105-107
+plugins/adapters/email/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-131
+plugins/adapters/icqq/src/console-spec.ts
+  h_6f5e45c41d0910 113-132
+plugins/adapters/icqq/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 7,9-10,82-94
+plugins/adapters/kook/schema.json
+  h_6f5e45c41d0910 51-57,116-122
+plugins/adapters/kook/src/console-spec.ts
+  h_6f5e45c41d0910 123-134
+plugins/adapters/kook/src/endpoint.ts
+  h_6f5e45c41d0910 98,101,104,107-109,263
+plugins/adapters/kook/src/protocol.ts
+  h_6f5e45c41d0910 11,15,138-141,158,173
+plugins/adapters/kook/src/sdk-logger.ts
+  h_6f5e45c41d0910 1-99
+plugins/adapters/kook/src/ws.ts
+  h_6f5e45c41d0910 12-13,83-90
+plugins/adapters/kook/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-108
+plugins/adapters/lark/schema.json
+  h_6f5e45c41d0910 17-34,138-154
+plugins/adapters/lark/src/adapter.ts
+  h_6f5e45c41d0910 18
+plugins/adapters/lark/src/client.ts
+  h_6f5e45c41d0910 1-2,200-202,204-207,210
+plugins/adapters/lark/src/console-spec.ts
+  h_6f5e45c41d0910 80-97
+plugins/adapters/lark/src/long-connection.ts
+  h_6f5e45c41d0910 3,6,34-39,46-47
+plugins/adapters/lark/src/protocol.ts
+  h_6f5e45c41d0910 14,34-35,53,149-152,170
+plugins/adapters/lark/src/sdk-logger.ts
+  h_6f5e45c41d0910 1-95
+plugins/adapters/lark/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-117
+plugins/adapters/qq/schema.json
+  h_6f5e45c41d0910 57-76,138-156
+plugins/adapters/qq/src/adapter.ts
+  h_6f5e45c41d0910 13
+plugins/adapters/qq/src/endpoint.ts
+  h_6f5e45c41d0910 9,119-124,128,131,134-136,155,432-437,440,446-448,466,490
+plugins/adapters/qq/src/protocol.ts
+  h_6f5e45c41d0910 1-6,12,35-36,54,68,112-115,131,153
+plugins/adapters/qq/src/qq-console-spec.ts
+  h_6f5e45c41d0910 150-169
+plugins/adapters/qq/src/sdk-logger.ts
+  h_6f5e45c41d0910 1-96
+plugins/adapters/qq/src/webhook.ts
+  h_6f5e45c41d0910 10,86
+plugins/adapters/qq/src/ws.ts
+  h_6f5e45c41d0910 22,253
+plugins/adapters/qq/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-97
+plugins/adapters/slack/schema.json
+  h_6f5e45c41d0910 20-35,65-79
+plugins/adapters/slack/src/adapter.ts
+  h_6f5e45c41d0910 4,9,18,25-30
+plugins/adapters/slack/src/console-spec.ts
+  h_6f5e45c41d0910 129-144
+plugins/adapters/slack/src/endpoint.ts
+  h_6f5e45c41d0910 4,11,76,121-133,136,139,148-150,455-461,463
+plugins/adapters/slack/src/protocol.ts
+  h_6f5e45c41d0910 10,37-38,54,154-157,174
+plugins/adapters/slack/src/sdk-logger.ts
+  h_6f5e45c41d0910 1-102
+plugins/adapters/slack/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-120
+plugins/adapters/weixin-ilink/schema.json
+  h_6f5e45c41d0910 27-43,78-93
+plugins/adapters/weixin-ilink/src/adapter.ts
+  h_6f5e45c41d0910 9
+plugins/adapters/weixin-ilink/src/client.ts
+  h_6f5e45c41d0910 22,105,178-183,247-248,252-254,258-271,279-295,299,301-326,332,356,394-398,639-640
+plugins/adapters/weixin-ilink/src/console-spec.ts
+  h_6f5e45c41d0910 22-38
+plugins/adapters/weixin-ilink/src/ilink-logger.ts
+  h_6f5e45c41d0910 1-25,34-82,84-101,106-123
+plugins/adapters/weixin-ilink/src/protocol.ts
+  h_6f5e45c41d0910 11-16,27-28,40,72-75,87
+plugins/adapters/weixin-ilink/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 1-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5794033fec814ec4df6a5ccabe08a44afb002515",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
