@@ -1,0 +1,27 @@
+packages/host/a2a/src/a2a-http-transport.ts
+  s_13f14399ea6c10::t_350eacd63f88e9 1-831
+packages/host/a2a/src/a2a-parts.ts
+  s_13f14399ea6c10::t_3e8cdbd45f031d 43,51
+packages/host/a2a/src/agent-executor.ts
+  s_13f14399ea6c10::t_e185380879b6d5 3-7,10,18,20,27-31,34-37,55-62,72-77,81-193,227-281,286,288-317,402,404-413,419-422,424-428,430
+packages/host/a2a/src/mailbox-remote-transport.ts
+  s_13f14399ea6c10::t_63e22a58da45c6 12,14,17,38,284-295
+packages/host/a2a/tests/a2a-bidirectional.test.ts
+  s_13f14399ea6c10::t_dec726a8f1ccd6 1-751
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3c37a26add976462e75e0abdad7142a614685bc0",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
