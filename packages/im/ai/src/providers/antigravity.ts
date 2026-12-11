@@ -21,6 +21,34 @@ function unwrap(value: unknown): unknown {
   return value.response;
 }
 
+function unwrapNativePayload(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ProviderProtocolError('invalid-response');
+  if ('response' in value) return value.response;
+  if ('error' in value && value.error !== undefined) return value;
+  return undefined;
+}
+
+function applyAntigravityRequest(input: {
+  readonly modelId: string;
+  readonly stream: boolean;
+  readonly body: Record<string, unknown>;
+  readonly sessionId?: string;
+  readonly projectId: unknown;
+}): { url: string; body: Record<string, unknown> } {
+  if (typeof input.projectId !== 'string' || !input.projectId) throw new ProviderProtocolError('invalid-credential');
+  const action = input.stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
+  return {
+    url: `${baseUrl}/v1internal:${action}`,
+    body: {
+      project: input.projectId,
+      model: input.modelId,
+      requestId: randomUUID(),
+      userAgent: 'zhin',
+      request: { ...input.body, sessionId: input.sessionId },
+    },
+  };
+}
+
 function unwrapResponse(response: Response): Response {
   if (!response.ok) return response;
   const headers = new Headers(response.headers);
@@ -42,7 +70,9 @@ function unwrapResponse(response: Response): Response {
     const lines = value.split('\n');
     const data = lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
     if (!data || data === '[DONE]') return `${value}\n\n`;
-    return `data: ${JSON.stringify(unwrap(JSON.parse(data)))}\n\n`;
+    const unwrapped = unwrapNativePayload(JSON.parse(data));
+    if (unwrapped === undefined) return '';
+    return `data: ${JSON.stringify(unwrapped)}\n\n`;
   }
   return new Response(response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
@@ -86,14 +116,28 @@ export const antigravityProvider = defineProvider({
     return sdkExecution(input, {
       family: 'google', bearer: true, image: input.binding.model.kinds.includes('image'),
       credentialTarget: `${baseUrl}/v1internal:generateContent`,
+      wireHook: {
+        transformRequest(ctx) {
+          const applied = applyAntigravityRequest({
+            modelId: input.binding.model.id,
+            stream: ctx.stream,
+            body: ctx.body,
+            sessionId: ctx.sessionId,
+            projectId: ctx.grant?.metadata?.projectId,
+          });
+          ctx.url = applied.url;
+          ctx.body = applied.body;
+        },
+        unwrapPayload: unwrapNativePayload,
+      },
       prepareRequest({ request, body, sessionId, grant }) {
-        const projectId = grant.metadata?.projectId;
-        if (typeof projectId !== 'string' || !projectId) throw new ProviderProtocolError('invalid-credential');
-        const action = new URL(request.url).pathname.endsWith(':streamGenerateContent') ? 'streamGenerateContent?alt=sse' : 'generateContent';
-        return { url: `${baseUrl}/v1internal:${action}`, body: {
-          project: projectId, model: input.binding.model.id,
-          requestId: randomUUID(), userAgent: 'zhin', request: { ...body, sessionId },
-        } };
+        return applyAntigravityRequest({
+          modelId: input.binding.model.id,
+          stream: new URL(request.url).pathname.endsWith(':streamGenerateContent'),
+          body,
+          sessionId,
+          projectId: grant.metadata?.projectId,
+        });
       },
       prepareResponse: unwrapResponse,
     });

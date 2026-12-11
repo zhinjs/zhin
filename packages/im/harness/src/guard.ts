@@ -17,8 +17,11 @@
  */
 
 import {
+  TRUST_LEVELS,
   scopeHas,
+  scopeWithin,
   type ActorId,
+  type AgentCeiling,
   type Authority,
   type Engagement,
   type EngagementGraphView,
@@ -90,6 +93,17 @@ function isAskOrDelegate(mail: Mail): boolean {
 
 function isHop(mail: Mail): boolean {
   return mail.from.kind === 'actor' && isAskOrDelegate(mail);
+}
+
+function withinTargetCeiling(authority: Authority, ceiling: AgentCeiling): boolean {
+  const trustRank = TRUST_LEVELS.indexOf(authority.trust);
+  const ceilingRank = TRUST_LEVELS.indexOf(ceiling.maxTrust);
+  if (trustRank < 0 || ceilingRank < 0 || trustRank > ceilingRank) return false;
+  if (!scopeWithin(authority.tools, ceiling.tools)) return false;
+  if (!scopeWithin(authority.contacts, ceiling.contacts)) return false;
+  if (authority.egress.network && !ceiling.egress.network) return false;
+  if (authority.egress.network && !scopeWithin(authority.egress.hosts, ceiling.egress.hosts)) return false;
+  return true;
 }
 
 function normalize(text: string): string {
@@ -202,12 +216,13 @@ export function createGuardKernel(options: GuardKernelOptions): GuardKernel {
       } else if (
         !senderAuthority
         || !isAttenuationOf(mail.authority, senderAuthority)
+        || !withinTargetCeiling(mail.authority, targetCeiling)
         || mail.authority.chain.at(-1) !== sender
       ) {
         return deny(
           'authority_not_attenuated',
           senderAuthority
-            ? `Mail ${mail.id} from actor ${sender} to ${mail.to} carries authority wider than the sender's own`
+            ? `Mail ${mail.id} from actor ${sender} to ${mail.to} carries authority wider than allowed by sender or target ceiling`
             : `Mail ${mail.id} from actor ${sender} to ${mail.to} has no sender authority to attenuate from`,
         );
       }

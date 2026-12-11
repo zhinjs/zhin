@@ -43,12 +43,16 @@ import {
   handleIngressTurnFailure,
 } from './ingress-outbound.js';
 import {
+  WORKING_MODE_METADATA_KEY,
   anonymousMemberAccess,
   mergedMemberAccess,
   mergedTurnSenders,
   readTurnCapabilities,
+  resolveIngressTurnTimeoutMs,
+  resolveIngressWorkingMode,
   selectDecisionAgentRoute,
 } from './ingress-turn-execution-stage.js';
+import type { WorkingModeSpec } from '../../pipeline/working-mode.js';
 import {
   observeAgentTurnTrace,
   type AgentAssistantStatusPort,
@@ -153,6 +157,8 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
   readonly routed: ReturnType<typeof routeSpecialistAgent>;
   /** Tool calls the turn itself made (sub-agent turns excluded), for the model-run audit. */
   readonly toolCalls: number;
+  /** Mode-driven runtime specification resolved for this turn. */
+  readonly workingMode: WorkingModeSpec;
 }> {
   const {
     message,
@@ -199,7 +205,14 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
   const binding = service.getBindingRegistry().requireZhinBinding();
   let toolCalls = 0;
 
-  const timeoutMs = resolveTriggerTimeoutMs(trigger);
+  const baseWorkingMode = resolveIngressWorkingMode({
+    ambient,
+    liveRoom,
+  });
+  let finalWorkingMode: WorkingModeSpec = baseWorkingMode;
+  const timeoutMs = typeof trigger?.timeout === 'number' && Number.isFinite(trigger.timeout) && trigger.timeout > 0
+    ? resolveTriggerTimeoutMs(trigger)
+    : resolveIngressTurnTimeoutMs(trigger?.timeout, baseWorkingMode);
   // #1250: in-turn waits (a waiting `delegate`) stay inside the turn's timeout.
   const deadline = Date.now() + timeoutMs;
   return runInMailTurn({ mailbox, mail: admission.mail, batch: admission.batch, deadline }, () =>
@@ -279,7 +292,7 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
         binding.name,
         turnAccess.origin.kind === 'im' ? turnAccess.origin.platform : undefined,
       );
-      if (trigger?.thinkingMessage && !ambient && !liveDanmaku && !hooks.outboundBlocked('thinking')) {
+      if (trigger?.thinkingMessage && baseWorkingMode.streaming !== 'none' && !hooks.outboundBlocked('thinking')) {
         message.$reply(trigger.thinkingMessage).catch((error: unknown) => {
           logger.debug(formatCompact({
             op: 'agent_host_thinking_reply_failed',
@@ -321,6 +334,13 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
             workroomTurn: venueRoute != null,
             signal,
           });
+          const workingMode = resolveIngressWorkingMode({
+            ambient,
+            liveRoom,
+            capabilities,
+            entryAgentName: routed.agent?.name ?? binding.name,
+          });
+          finalWorkingMode = workingMode;
           const approvalPolicy = decisionRuntime?.config.approval;
           const approvalJudgment = decisionRuntime && approvalPolicy && approvalPolicy.mode !== 'off'
             ? new DecisionApprovalJudgment({
@@ -396,6 +416,9 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
             reply,
             hooks,
           });
+          const effectiveReplyPort = workingMode.streaming === 'none' && replyPort.port.openStream
+            ? Object.freeze({ ...replyPort.port, openStream: undefined })
+            : replyPort.port;
           const request = createRuntimeTurnRequest({ message, text: routed.userText, roles: senderRoles }, {
             ...(members || liveAccess ? { access: turnAccessForTurn } : {}),
             traceId,
@@ -416,10 +439,11 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
             ...(sceneEvents.length ? { sceneEvents } : {}),
             ...(mergedSenders ? { mergedSenders } : {}),
             ...(liveDanmaku ? { liveDanmaku } : {}),
-            // Always written so adapter metadata cannot claim a user-set locale.
+            // Always written so adapter metadata cannot claim a user-set locale or working mode.
             trustedMetadata: Object.freeze({
               [USER_REPLY_LOCALE_METADATA_KEY]: userReplyLocale ?? false,
               ...(ambient ? { [AMBIENT_ENGAGEMENT_METADATA_KEY]: 'ambient' } : {}),
+              [WORKING_MODE_METADATA_KEY]: workingMode,
             }),
             intent: gate ? Object.freeze({ kind: 'new' as const }) : await resolveProductTurnIntent(
               message,
@@ -455,21 +479,25 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
             }),
             ports: {
               ...(profileOperation?.profile ? { selfProfile: profileOperation.profile } : {}),
-              approval: liveDanmaku ? NO_APPROVAL_PORT : approvalPort ?? resolveApprovalPort({
-                mode: turnPolicy.shell?.approvalMode
-                  ?? service.getAgentConfig()?.execApprovalMode
-                  ?? 'auto',
-                masterInitiator: senderRoles.hostRole === 'owner',
-                auto: createAutoApprovalPort(
-                  agent.approvalReviewer,
-                  escalatedApprovalPort,
-                  approvalJudgment,
-                  { escalateRejections: senderRoles.hostRole === 'owner' && turnAccess.origin.kind === 'im' && turnAccess.origin.scope === 'private' },
-                ),
-                ask: askApprovalPort,
-              }),
+              approval: liveDanmaku
+                ? NO_APPROVAL_PORT
+                : approvalPort ?? (workingMode.approvalPolicy === 'fail_closed'
+                  ? NO_APPROVAL_PORT
+                  : resolveApprovalPort({
+                      mode: turnPolicy.shell?.approvalMode
+                        ?? service.getAgentConfig()?.execApprovalMode
+                        ?? 'auto',
+                      masterInitiator: senderRoles.hostRole === 'owner',
+                      auto: createAutoApprovalPort(
+                        agent.approvalReviewer,
+                        escalatedApprovalPort,
+                        approvalJudgment,
+                        { escalateRejections: senderRoles.hostRole === 'owner' && turnAccess.origin.kind === 'im' && turnAccess.origin.scope === 'private' },
+                      ),
+                      ask: askApprovalPort,
+                    })),
               question: createRuntimeQuestionPort(im, message),
-              reply: replyPort.port,
+              reply: effectiveReplyPort,
               delivery: replyPort.delivery,
             },
           });
@@ -498,7 +526,7 @@ export async function executeAdmittedMailTurn(input: ExecuteAdmittedMailTurnInpu
           }
         }),
       );
-      return { outcome, capabilities, routed, toolCalls };
+      return { outcome, capabilities, routed, toolCalls, workingMode: finalWorkingMode };
     }, timeoutMs),
   );
 }

@@ -7,17 +7,18 @@ const outputSchema = {
   required: ['answer'], additionalProperties: false,
 };
 
-// Only HTTP is mocked. These tests exercise the installed MiniMax/Anthropic
-// SDK's synthetic JSON tool, including its suppression of ordinary text.
+// Only HTTP is mocked. Anthropic uses the native `zhin_structured_output` synthetic tool,
+// while MiniMax uses the installed SDK's `json` synthetic tool and JSON text fallback.
 describe.each(['minimax', 'anthropic'] as const)('%s structured response transport', sdk => {
   it.each([true, false])('decodes the response tool without dispatching it (stream=%s)', async stream => {
+    const responseToolName = sdk === 'anthropic' ? 'zhin_structured_output' : 'json';
     const h = createProviderHarness({ sdk, model: sdk === 'minimax' ? 'minimax-m3' : 'claude-3-7-sonnet-20250219' })
-      .reply(anthropicMessages.reply({ toolCalls: [{ name: 'json', arguments: { answer: '完成' } }] }));
+      .reply(anthropicMessages.reply({ toolCalls: [{ name: responseToolName, arguments: { answer: '完成' } }] }));
     const input = { system: 'Return an object.', user: 'hello' };
     const message = stream ? await h.complete(input, { outputSchema })
       : await h.runtime.generate(h.model, h.context(input), { outputSchema });
     expect(message.content).toEqual([{ type: 'text', text: '{"answer":"完成"}' }]);
-    expect(h.lastRequest().body.tools).toContainEqual(expect.objectContaining({ name: 'json', input_schema: outputSchema }));
+    expect(h.lastRequest().body.tools).toContainEqual(expect.objectContaining({ name: responseToolName, input_schema: outputSchema }));
   });
 
   it('limits JSON text compatibility to MiniMax', async () => {

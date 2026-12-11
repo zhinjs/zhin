@@ -76,6 +76,7 @@ export {
 export type {
   LlmRequestInput,
   LlmRequestObservation,
+  LlmToolChoice,
   StreamOptions,
   StreamFn,
   StreamSimpleFn,
@@ -144,7 +145,7 @@ export type {
 } from './model-fallback.js';
 export { finishFailureKind, resolveFinish } from './bridge/finish-reason.js';
 export type { FinishFailureKind, FinishInput, FinishOutcome } from './bridge/finish-reason.js';
-export { isTieredParallelTool, TIERED_PARALLEL_TOOL_NAMES } from './tiered-tool-buckets.js';
+export { isTieredParallelTool, mergeToolsAppendOnly, TIERED_PARALLEL_TOOL_NAMES } from './tiered-tool-buckets.js';
 export type {
   AgentLoopConfig,
   AgentContext,
@@ -184,5 +185,19 @@ export {
   buildPromptCacheKey,
   supportsPromptCacheSdk,
   isStreamPromptCacheEnabled,
+  splitSystemPrompt,
+  emitCachePlan,
+  resolveCachePlanProtocol,
   type PromptCacheRetention,
+  type SystemPromptSplit,
+  type CachePlanProtocol,
+  type CachePlanMessageDescriptor,
+  type CachePlanSystem,
+  type CachePlanInput,
+  type AnthropicCacheBreakpoints,
+  type AnthropicCachePlan,
+  type OpenAiCachePlan,
+  type GoogleCachePlan,
+  type DeepSeekCachePlan,
+  type CachePlan,
 } from './prompt-cache.js';

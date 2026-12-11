@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { codexProvider, claudeSubscriptionProvider, openCodeGoProvider, openCodeZenProvider } from '../../src/providers/subscriptions.js';
 import { antigravityProvider } from '../../src/providers/antigravity.js';
+import { googleProvider } from '../../src/providers/api-key.js';
 import { antigravityOAuth } from '../../src/providers/oauth.js';
 import { parseAgentMessageRow, serializeAgentMessage } from '../../src/memory/agent-db-models.js';
 import { callContext, chatReply, driverFixture, prompt, sse } from './fixtures.js';
@@ -279,4 +280,108 @@ it.each([{ promptCacheKey: 'caller-route' }, { promptCacheRetention: '24h' as co
   const client = await fixture.runtime.openOperation({ context: callContext });
   try { await expect(client.generate({ request: { context: prompt, options } })).rejects.toMatchObject({ code: 'unsupported-parameter' });
     expect(fetch).not.toHaveBeenCalled(); expect(fixture.authorize).not.toHaveBeenCalled(); } finally { await client.close(); }
+});
+
+it('keeps prepareRequest, prepareResponse, and explicit Gemini contextCache on the SDK pipeline even when ZHIN_AI_ENGINE=native', async () => {
+  const prevEngine = process.env.ZHIN_AI_ENGINE;
+  process.env.ZHIN_AI_ENGINE = 'native';
+  try {
+    const codexRequests: Request[] = [];
+    const codexFixture = driverFixture({
+      definition: codexProvider,
+      model: { id: 'codex-local', kinds: ['language'], protocol: 'codex-responses', streaming: true },
+      parameters: { maxRetries: 0 },
+      grant: { token: 'synthetic-oauth', headers: {}, revision: '1', metadata: { chatgptAccountId: 'acct-1' } },
+      fetch: async (url, init) => { codexRequests.push(new Request(url, init)); return codexReply(); },
+    });
+    const codexClient = await codexFixture.runtime.openOperation({ context: callContext });
+    await codexClient.generate({ request: { context: prompt } });
+    const codexBody = await codexRequests[0].json();
+    expect(codexBody).toMatchObject({ model: 'codex-local', store: false, stream: true, include: ['reasoning.encrypted_content'] });
+    expect(codexBody.prompt_cache_key).toMatch(/^[a-f0-9]{64}$/);
+    await codexClient.close();
+
+    const agRequests: Request[] = [];
+    const agFixture = driverFixture({
+      definition: antigravityProvider,
+      model: { id: 'gemini-local', kinds: ['language'], protocol: 'antigravity-generate-content' },
+      parameters: { maxRetries: 0 },
+      grant: { token: 'synthetic-oauth', headers: {}, revision: '1', metadata: { projectId: 'ag-proj' } },
+      fetch: async (url, init) => {
+        agRequests.push(new Request(url, init));
+        return Response.json({ response: { candidates: [{ content: { role: 'model', parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] } });
+      },
+    });
+    const agClient = await agFixture.runtime.openOperation({ context: callContext });
+    const agResult = await agClient.generate({ request: { context: prompt } });
+    expect(agResult.content).toEqual([{ type: 'text', text: 'ok' }]);
+    expect(agRequests[0].url).toBe('https://daily-cloudcode-pa.googleapis.com/v1internal:generateContent');
+    expect(await agRequests[0].json()).toMatchObject({ project: 'ag-proj', model: 'gemini-local' });
+    await agClient.close();
+
+    const cacheRequests: { url: string; body?: unknown }[] = [];
+    const cacheFixture = driverFixture({
+      definition: googleProvider,
+      options: { contextCache: { mode: 'explicit', minPrefixChars: 1, ttlSeconds: 3600 } },
+      model: { id: 'gemini-local', kinds: ['language'], protocol: 'google-generate-content' },
+      parameters: { maxRetries: 0 },
+      fetch: async (url, init) => {
+        const req = new Request(url, init);
+        cacheRequests.push({ url: req.url, body: req.method === 'POST' ? await req.json() : undefined });
+        if (req.url.endsWith('/cachedContents')) return Response.json({ name: 'cachedContents/forced-native', expireTime: new Date(Date.now() + 3600_000).toISOString() });
+        return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'cached' }] }, finishReason: 'STOP' }] });
+      },
+    });
+    const cacheClient = await cacheFixture.runtime.openOperation({ context: callContext });
+    const cacheResult = await cacheClient.generate({ request: { context: prompt } });
+    expect(cacheResult.content).toEqual([{ type: 'text', text: 'cached' }]);
+    expect(cacheRequests.some((r) => r.url.endsWith('/cachedContents'))).toBe(true);
+    expect(cacheRequests.find((r) => r.url.includes(':generateContent'))?.body).toMatchObject({ cachedContent: 'cachedContents/forced-native' });
+    await cacheClient.close();
+  } finally {
+    if (prevEngine === undefined) delete process.env.ZHIN_AI_ENGINE;
+    else process.env.ZHIN_AI_ENGINE = prevEngine;
+  }
+});
+
+it('merges and deduplicates anthropic-beta headers across native deferred tools and Claude subscription OAuth headers', async () => {
+  const requests: Request[] = [];
+  const fixture = driverFixture({
+    definition: claudeSubscriptionProvider,
+    model: { id: 'claude-local', kinds: ['language'], protocol: 'anthropic-messages', toolCalling: true },
+    parameters: { maxRetries: 0 },
+    grant: { token: 'synthetic-oauth', headers: { 'Anthropic-Beta': 'oauth-2025-04-20,custom-beta-1' }, revision: '1' },
+    fetch: async (url, init) => {
+      requests.push(new Request(url, init));
+      return Response.json({
+        id: 'msg_beta',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-local',
+        content: [{ type: 'text', text: 'ok' }],
+        stop_reason: 'end_turn',
+        stop_sequence: null,
+        usage: { input_tokens: 4, output_tokens: 1 },
+      });
+    },
+  });
+  const client = await fixture.runtime.openOperation({ context: callContext });
+  try {
+    await client.generate({
+      request: {
+        context: {
+          ...prompt,
+          tools: [{ name: 'deferred_lookup', description: 'deferred', deferLoading: true, parameters: z.object({ q: z.string() }) }],
+        },
+      },
+    });
+    const betaHeader = requests[0].headers.get('anthropic-beta') ?? '';
+    const tokens = betaHeader.split(',').map((t) => t.trim()).filter(Boolean);
+    expect(tokens).toContain('oauth-2025-04-20');
+    expect(tokens).toContain('advanced-tool-use-2025-11-20');
+    expect(tokens).toContain('custom-beta-1');
+    expect(new Set(tokens).size).toBe(tokens.length);
+  } finally {
+    await client.close();
+  }
 });

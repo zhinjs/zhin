@@ -250,3 +250,42 @@ it('excludes a persona file at existing wrapper boundaries while preserving fenc
   expect(filtered.text).toContain('Keep the original task boundaries.');
   expect(filtered.skipped).toEqual(['SOUL.md', 'Private operations']);
 });
+
+it('excludes BOT.md wrapper boundaries and evaluates legacy bootstrapContext SOUL.md after scoping', () => {
+  const docWithBot = [
+    '## SOUL.md',
+    '# Private soul',
+    '<!-- scope: master-private -->',
+    'Secret owner soul.',
+    '## BOT.md',
+    'Follow public bot instructions.',
+  ].join('\n');
+  const filtered = scopeBootstrapText(docWithBot, GROUP, { excludeFiles: ['BOT.md'] });
+  expect(filtered.text).not.toContain('Follow public bot instructions.');
+  expect(filtered.text).not.toContain('Secret owner soul.');
+  expect(filtered.skipped).toContain('Private soul');
+  expect(filtered.skipped).toContain('BOT.md');
+
+  // When legacy string bootstrapContext has SOUL.md scoped out for group, persona falls back to config.persona
+  const groupTurn: TurnContextView = {
+    origin: { kind: 'im', platform: 'icqq', endpoint: 'bot', scope: 'group', sceneId: 'g1' },
+    principal: { subjectId: 'user-1', roles: ['user'] },
+  } as never;
+  const promptScopedOut = buildRichSystemPrompt({
+    config: { ...DEFAULT_CONFIG, persona: 'FallbackPersona' } as never,
+    bootstrapContext: docWithBot,
+    turn: groupTurn,
+    tools: [],
+  });
+  expect(promptScopedOut).toContain('FallbackPersona');
+  expect(promptScopedOut).not.toContain('Follow the personality and tone in SOUL.md.');
+
+  // Leading "# Soul" heading at byte 0 still counts as Soul
+  const promptWithRootSoul = buildRichSystemPrompt({
+    config: { ...DEFAULT_CONFIG, persona: 'FallbackPersona' } as never,
+    bootstrapContext: '# Soul\nPlayful helper tone.',
+    turn: groupTurn,
+    tools: [],
+  });
+  expect(promptWithRootSoul).toContain('Follow the personality and tone in SOUL.md.');
+});

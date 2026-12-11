@@ -67,7 +67,11 @@ export function findKeepRecentStartIndex(
     ? Math.max(minKeepCount, Math.floor(keepRecentMessages))
     : undefined;
   for (let i = messages.length - 1; i >= 0; i--) {
-    tokens += estimateAgentMessageTokens(messages[i]);
+    const msgTokens = estimateAgentMessageTokens(messages[i]);
+    if (i === 0 && kept >= minKeepCount && tokens > 0 && tokens + msgTokens > keepRecentTokens) {
+      return snapCompactionStartIndex(messages, 1);
+    }
+    tokens += msgTokens;
     kept += 1;
     const hitTokenLimit = tokens >= keepRecentTokens && kept >= minKeepCount;
     const hitMessageLimit = maxMsgs !== undefined && kept >= maxMsgs;

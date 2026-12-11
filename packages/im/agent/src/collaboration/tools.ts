@@ -139,8 +139,13 @@ interface ToolSpec {
   readonly name: CollaborationToolName;
   readonly description: string;
   readonly inputSchema: ToolCapability['inputSchema'];
+  readonly keywords?: readonly string[];
   readonly execute: Execute;
 }
+
+const COLLABORATION_TOOL_KEYWORDS: readonly string[] = Object.freeze([
+  'delegate', 'subagent', 'agent', 'collaboration', '委派', '协作', '子代理', '分工',
+]);
 
 const AUTHORITY_NOTE = 'The other agent gets at most your own permissions (never more).';
 
@@ -619,6 +624,7 @@ export const createCollaborationTools: CreateCollaborationTools = (binding, opti
         qualifiedName: spec.name,
         description: spec.description,
         inputSchema: spec.inputSchema,
+        keywords: spec.keywords ?? COLLABORATION_TOOL_KEYWORDS,
         requiresApproval: 'never' as const,
         source: COLLABORATION_TOOL_SOURCE,
         execute: execute as ToolCapability['execute'],

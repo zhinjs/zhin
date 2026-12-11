@@ -479,7 +479,7 @@ export async function* streamViaAiSdk(
       } catch { /* Diagnostic failure cannot change the inference outcome. */ }
     },
     tools,
-    toolChoice: tools ? 'auto' : undefined,
+    toolChoice: tools ? (options?.toolChoice ?? 'auto') : undefined,
     temperature: options?.temperature,
     maxOutputTokens: options?.maxTokens ?? model.maxTokens,
     abortSignal: options?.signal,
@@ -644,7 +644,7 @@ export async function generateTextViaAiSdk(
       messages: applyPromptCacheToMessages(messages, cacheCtx),
       onLanguageModelCallStart: options?.onRequest ? event => observeModelRequest(options.onRequest, event, options.outputSchema) : undefined,
       tools,
-      toolChoice: tools ? 'auto' : undefined,
+      toolChoice: tools ? (options?.toolChoice ?? 'auto') : undefined,
       temperature: options?.temperature,
       maxOutputTokens: options?.maxTokens ?? model.maxTokens,
       abortSignal: options?.signal,

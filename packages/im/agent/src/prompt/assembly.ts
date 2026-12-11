@@ -3,6 +3,7 @@ import {
   buildLiteSystemPrompt,
   describePromptSectionsForDebug,
   buildStableRuntimeLines,
+  splitScopedBootstrapParts,
   type PromptSectionDebugInfo,
   type RichSystemPromptContext,
 } from './system-prompt.js';
@@ -18,7 +19,7 @@ import { DEFAULT_CONFIG } from '../config/index.js';
 import { CRITICAL_RULES } from './rules/critical-rules.js';
 import { REQUEST_SECURITY_BOUNDARY } from './rules/security.js';
 import { ModelAwarePromptBuilder } from './model-aware-builder.js';
-import { bootstrapSceneFromTurn, scopeBootstrapDocument, scopeBootstrapText } from '../bootstrap-scope.js';
+import { bootstrapSceneFromTurn } from '../bootstrap-scope.js';
 import type { ContextFile } from '../bootstrap.js';
 
 /**
@@ -59,24 +60,35 @@ function scheduleSystemPrompt(
   const { runtime, turn } = options;
   const scene = bootstrapSceneFromTurn(turn);
   const bootstrap = runtime?.bootstrapContext ?? (runtime?.contextFiles === undefined ? agent.bootstrapContext : '');
-  const scopedBootstrap = runtime?.contextFiles === undefined
-    ? scopeBootstrapText([agent.globalContext, bootstrap].filter(Boolean).join('\n\n'), scene).text
-    : [scopeBootstrapDocument(agent.globalContext, scene).text,
-        scopeBootstrapText(bootstrap, scene, { contextFiles: runtime.contextFiles }).text].filter(Boolean).join('\n\n');
-  const base = assembleSchedulePrompt({
+  const globalParts = agent.globalContext?.trim()
+    ? splitScopedBootstrapParts({ bootstrapContext: agent.globalContext, scene })
+    : { stable: null, scene: null };
+  const bootstrapParts = splitScopedBootstrapParts({
+    bootstrapContext: bootstrap,
+    contextFiles: runtime?.contextFiles,
+    scene,
+  });
+  const stableBootstrap = [globalParts.stable, bootstrapParts.stable].filter(Boolean).join('\n\n');
+  const sceneBootstrap = [globalParts.scene, bootstrapParts.scene].filter(Boolean).join('\n\n');
+  const assembled = assembleSchedulePrompt({
     jobId: profile.jobId,
     prompt: profile.prompt,
     createdBy: profile.createdBy,
     security: profile.security,
+    timeZone: runtime?.timeZone,
     runtimeContext: buildStableRuntimeLines(runtime ?? {}).join('\n'),
     skillContext: agent.getTurnActiveSkills(),
-    bootstrapContext: scopedBootstrap,
-  }).systemPrompt;
+    bootstrapContext: stableBootstrap,
+  });
+  const extraSegments: PromptSegment[] = [...(runtime?.segments ?? [])];
+  if (sceneBootstrap) {
+    extraSegments.push({ id: '§11_bootstrap_scene', kind: 'scene', weight: 80, retention: 'preferred', inject: () => sceneBootstrap });
+  }
   return mergeRequiredBasePrompt(
-    base,
+    assembled.systemPrompt,
     'Schedule Runtime',
     agent.config?.systemPromptMaxChars ?? DEFAULT_CONFIG.systemPromptMaxChars,
-    runtime,
+    { ...runtime, segments: extraSegments },
   );
 }
 
@@ -205,6 +217,7 @@ export interface PromptRuntimeOverrides {
   readonly modelId?: string;
   readonly providerAlias?: string;
   readonly modelSdk?: string;
+  readonly timeZone?: string;
   /** @deprecated Use `segments`. */
   readonly registry?: import('./prompt-assembly-registry.js').PromptAssemblyRegistry;
   /** ADR 0041 plugin segments (text kinds). */

@@ -8,7 +8,7 @@ import {
   type ExecutionBinding, type InferenceOperationScope, type LanguagePurpose, type ProviderSelectionSource,
 } from '@zhin.js/ai/provider';
 import { formatCompact, getLogger } from '@zhin.js/logger';
-import { createInvocationCompletion, invocationModel } from './completion.js';
+import { createExecutionBundle } from './completion.js';
 import type { ModelExecutionBundle, ModelExecutionScope, SubAgentModelKey } from './types.js';
 
 const logger = getLogger('ai.model-runtime');
@@ -71,12 +71,6 @@ function endpoint(binding: ExecutionBinding): ModelFallbackEndpoint {
   return Object.freeze({ profileId: binding.profile.id, accountId: binding.account.id, model: binding.model.id });
 }
 
-async function bundle(scope: InferenceOperationScope, binding: ExecutionBinding, purpose: FallbackPurpose): Promise<ModelExecutionBundle> {
-  return Object.freeze({ binding, model: invocationModel(binding, await scope.describeModel({ purpose,
-    profile: createProfileReference({ binding, kind: 'language' }) })),
-    completion: createInvocationCompletion({ binding, client: scope.client, purpose }) });
-}
-
 /**
  * The model of one language purpose with its configured fallbacks (#1250 chat-purpose-no-fallback).
  *
@@ -114,7 +108,7 @@ export async function resolvePurposeExecution(input: Readonly<{
       scope.signal.throwIfAborted();
       const binding = await scope.resolve({ kind: 'language', purpose,
         profile: createProfileReference({ binding: declaration, kind: 'language' }) });
-      return bundle(scope, { ...binding, ...(source ? { source } : {}) }, purpose);
+      return createExecutionBundle({ scope, binding: { ...binding, ...(source ? { source } : {}) }, purpose });
     })();
     candidates.push(Object.freeze({ endpoint: endpoint(declaration),
       resolve: async () => { const resolved = await resolve(); return { model: resolved.model, completion: resolved.completion }; },
@@ -142,7 +136,7 @@ export async function resolvePurposeExecution(input: Readonly<{
     }
     // Every candidate is skipped or unusable: try the primary anyway (its quota may be back early).
   }
-  chosen ??= await bundle(scope, primary, purpose);
+  chosen ??= await createExecutionBundle({ scope, binding: primary, purpose });
   if (!rest.length) {
     if (!input.onFallbackSkipped) return chosen;
     return Object.freeze({ ...chosen, completion: createFallbackCompletionPort({

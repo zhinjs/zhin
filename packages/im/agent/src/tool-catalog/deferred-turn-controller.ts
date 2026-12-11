@@ -11,7 +11,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { SkillRegistry } from '../resource-hub/skill-registry.js';
 import type { SkillInstructionSource } from '../skill/skill-instruction-reader.js';
 import { catalogToolByName, discoverInCatalog, type DiscoverKind } from './tool-catalog.js';
-import type { ToolCatalogItem } from './types.js';
+import { DISCOVER_SCHEMA_LIMIT, type ToolCatalogItem } from './types.js';
 
 export const TOOLS_MUTATED_MARKER = '__zhin_tools_mutated__';
 
@@ -91,6 +91,20 @@ export function createDeferredTurnController(
     return item;
   };
 
+  const loadSkillData = async (snapshot: DeferredToolSessionSnapshot, name: string) => {
+    const result = await options.skillInstructions.read(name);
+    if (result.status === 'missing') return undefined;
+    const { instructions } = result;
+    const toolNames = options.skillRegistry?.getByName(name)?.tools?.map(tool => tool.name) ?? [];
+    let next = addSkillToSnapshot(snapshot, name);
+    next = touchToolsInSnapshot(
+      next,
+      toolNames.filter(toolName => !isPinned(toolName)),
+      options.maxLoadedPerSession,
+    );
+    return { next, instructions, toolNames };
+  };
+
   const tools: Tool[] = [
     {
       name: 'discover',
@@ -147,20 +161,154 @@ export function createDeferredTurnController(
       source: 'builtin:agent',
       execute: async (args): Promise<ToolResult> => {
         const name = String((args as Record<string, unknown>).name);
-        const result = await options.skillInstructions.read(name);
-        if (result.status === 'missing') return `Skill '${result.name}' not found. Check skills/ directory.`;
-        const { instructions } = result;
-        let next = addSkillToSnapshot(currentSnapshot, name);
-        const toolNames = options.skillRegistry?.getByName(name)?.tools?.map(tool => tool.name) ?? [];
-        next = touchToolsInSnapshot(
-          next,
-          toolNames.filter(toolName => !isPinned(toolName)),
-          options.maxLoadedPerSession,
-        );
-        await persist(next);
-        options.onSkillLoaded?.(name, instructions, toolNames);
-        const unlock = toolNames.length > 0 ? `\nUnlocked tools: ${toolNames.join(', ')}` : '';
-        return `${instructions}${unlock}\n${TOOLS_MUTATED_MARKER}`;
+        const loaded = await loadSkillData(currentSnapshot, name);
+        if (!loaded) return `Skill '${name}' not found. Check skills/ directory.`;
+        await persist(loaded.next);
+        options.onSkillLoaded?.(name, loaded.instructions, loaded.toolNames);
+        const unlock = loaded.toolNames.length > 0 ? `\nUnlocked tools: ${loaded.toolNames.join(', ')}` : '';
+        return `${loaded.instructions}${unlock}\n${TOOLS_MUTATED_MARKER}`;
+      },
+    },
+    {
+      name: 'use_capability',
+      description: 'Search and/or load deferred tools and skills in one step.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Search query (optional)' },
+          ids: { type: 'array', items: { type: 'string' }, description: 'Tool or skill names to load directly' },
+          kind: { type: 'string', enum: ['tool', 'skill', 'all'], description: 'What to search or load (default all)' },
+        },
+      },
+      source: 'builtin:agent',
+      execute: async (args): Promise<ToolResult> => {
+        const input = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>;
+        const kind = (input.kind === 'tool' || input.kind === 'skill' ? input.kind : 'all') as DiscoverKind;
+        const query = typeof input.query === 'string' ? input.query.trim() : '';
+        const ids = Array.isArray(input.ids)
+          ? [...new Set(input.ids.map(item => String(item ?? '').trim()).filter(Boolean))]
+          : [];
+        let nextSnapshot = structuredClone(currentSnapshot);
+        const loadedNow = new Set(getLoadedToolNamesInLoadOrder(nextSnapshot));
+        const skillsNow = new Set(nextSnapshot.loadedSkills);
+        const toTouch: string[] = [];
+        const readyTools: string[] = [];
+        const skillOutputs: { name: string; instructions: string; toolNames: string[] }[] = [];
+        const missingIds: string[] = [];
+        let mutated = false;
+
+        const stageTool = (name: string): void => {
+          if (!byName.has(name)) return;
+          if (isPinned(name)) {
+            readyTools.push(name);
+            return;
+          }
+          if (!toTouch.includes(name)) toTouch.push(name);
+          if (!loadedNow.has(name)) {
+            loadedNow.add(name);
+            mutated = true;
+          } else if (!readyTools.includes(name)) {
+            readyTools.push(name);
+          }
+        };
+
+        for (const id of ids) {
+          if (kind !== 'skill' && byName.has(id)) {
+            stageTool(id);
+            continue;
+          }
+          if (kind !== 'tool') {
+            const loaded = await loadSkillData(nextSnapshot, id);
+            if (loaded) {
+              nextSnapshot = loaded.next;
+              if (!skillsNow.has(id)) {
+                skillsNow.add(id);
+                mutated = true;
+              }
+              for (const toolName of loaded.toolNames) {
+                if (!isPinned(toolName) && !loadedNow.has(toolName)) {
+                  loadedNow.add(toolName);
+                  mutated = true;
+                }
+              }
+              skillOutputs.push({ name: id, instructions: loaded.instructions, toolNames: loaded.toolNames });
+              continue;
+            }
+          }
+          missingIds.push(id);
+        }
+
+        let listing = '';
+        if (query || ids.length === 0) {
+          const matches = discoverInCatalog({
+            query,
+            kind,
+            topK: options.discoverTopK,
+            platform: options.platform,
+            skillRegistry: options.skillRegistry,
+            catalog,
+          });
+          if (matches.length > 0) {
+            listing = formatDiscoverResults(matches, query);
+            const toolMatches = matches.filter(item => item.kind === 'tool');
+            const skillMatches = matches.filter(item => item.kind === 'skill');
+            for (const item of toolMatches.slice(0, DISCOVER_SCHEMA_LIMIT)) {
+              stageTool(item.name);
+            }
+            if (ids.length === 0 && skillMatches.length > 0 && (kind === 'skill' || (toolMatches.length === 0 && skillMatches.length === 1))) {
+              const targetSkill = skillMatches[0]!.name;
+              if (!skillsNow.has(targetSkill)) {
+                const loaded = await loadSkillData(nextSnapshot, targetSkill);
+                if (loaded) {
+                  nextSnapshot = loaded.next;
+                  skillsNow.add(targetSkill);
+                  mutated = true;
+                  for (const toolName of loaded.toolNames) {
+                    if (!isPinned(toolName) && !loadedNow.has(toolName)) {
+                      loadedNow.add(toolName);
+                      mutated = true;
+                    }
+                  }
+                  skillOutputs.push({ name: targetSkill, instructions: loaded.instructions, toolNames: loaded.toolNames });
+                }
+              }
+            }
+          } else if (query && ids.length === 0) {
+            listing = formatDiscoverResults([], query);
+          }
+        }
+
+        if (toTouch.length > 0) {
+          const prevLoaded = new Set(getLoadedToolNamesInLoadOrder(nextSnapshot));
+          nextSnapshot = touchToolsInSnapshot(nextSnapshot, toTouch, options.maxLoadedPerSession);
+          if (toTouch.some(name => !prevLoaded.has(name))) mutated = true;
+        }
+
+        if (mutated) {
+          await persist(nextSnapshot);
+          for (const skill of skillOutputs) {
+            options.onSkillLoaded?.(skill.name, skill.instructions, skill.toolNames);
+          }
+        }
+
+        const newlyLoadedTools = toTouch.filter(name => !readyTools.includes(name));
+        const sections: string[] = [];
+        if (listing) sections.push(listing);
+        for (const skill of skillOutputs) {
+          const unlock = skill.toolNames.length > 0 ? `\nUnlocked tools: ${skill.toolNames.join(', ')}` : '';
+          sections.push(`${skill.instructions}${unlock}`);
+        }
+        if (newlyLoadedTools.length > 0) {
+          sections.push(`Loaded: ${newlyLoadedTools.join(', ')}. Use their tool definitions for arguments.`);
+        }
+        if (readyTools.length > 0) {
+          sections.push(`Ready: ${readyTools.join(', ')}.`);
+        }
+        if (missingIds.length > 0) {
+          sections.push(`Not found: ${missingIds.join(', ')}.`);
+        }
+        if (sections.length === 0) return 'No matches.';
+        return mutated ? `${sections.join('\n\n')}\n${TOOLS_MUTATED_MARKER}` : sections.join('\n\n');
       },
     },
   ];

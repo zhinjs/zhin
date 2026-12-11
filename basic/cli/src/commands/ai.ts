@@ -7,12 +7,14 @@
  * values, and does not import any IM layer (ADR 0054): it calls the running instance's routes.
  */
 import { Command } from 'commander';
-import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { environmentReferencesIn, parseEnvUri } from '@zhin.js/plugin-runtime';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { atomicWriteFile, createConfigDocument } from '@zhin.js/runtime';
 import { findConfigFile } from '@zhin.js/gateway/project';
 import { hostGet, hostPost, loadHostHttpConfig, type HostFetchResult, type HostHttpConfig } from '../utils/host-http.js';
 import { normalizedTrigger, pendingAmbientTriggerKeys, retiredAmbientTriggerValues, type AmbientJudgeView } from '../utils/ambient-judge-check.js';
+import { migrateProjectAiConfig } from '../libs/ai-config-migrate.js';
 import { createUsageCommand } from './usage.js';
 import { createTraceCommand } from './trace.js';
 
@@ -495,11 +497,109 @@ function createPurposesCommand(): Command {
   return purposesCommand;
 }
 
+export interface RunMigrateConfigOptions {
+  readonly cwd?: string;
+  readonly write?: boolean;
+  readonly json?: boolean;
+  readonly outputFile?: string;
+  readonly output?: AiOutput;
+}
+
+/** `zhin ai migrate-config`: preview (dry-run) or write Layer 1/2 orthogonal AI config migration. */
+export async function runMigrateConfig(options: RunMigrateConfigOptions = {}): Promise<boolean> {
+  const output = options.output ?? processOutput;
+  const root = resolve(options.cwd ?? process.cwd());
+  try {
+    const result = await migrateProjectAiConfig(root, { write: Boolean(options.write) });
+    let outputPath: string | undefined;
+    if (options.outputFile) {
+      outputPath = resolve(root, options.outputFile);
+      await mkdir(dirname(outputPath), { recursive: true });
+      await atomicWriteFile(outputPath, result.migratedYaml, { mode: 0o600 });
+    }
+
+    if (options.json) {
+      output.log(JSON.stringify({
+        mode: options.write ? 'write' : 'dry-run',
+        ...(outputPath ? { outputPath } : {}),
+        migratedYaml: result.migratedYaml,
+        summary: result.summary,
+        ...(result.backupPath ? { backupPath: result.backupPath } : {}),
+      }, null, 2));
+      return true;
+    }
+
+    if (!result.hasConfig) {
+      output.log('未找到 zhin.config.yml 或 ai.plan.yml，无需迁移。');
+      if (outputPath) output.log(`已写入空配置预览到：${outputPath}`);
+      return true;
+    }
+
+    const { beforeLeafCount, afterLeafCount, deprecations, movedFiles } = result.summary;
+    const delta = beforeLeafCount - afterLeafCount;
+    const pct = beforeLeafCount > 0 && delta > 0
+      ? `（精简 ${((delta / beforeLeafCount) * 100).toFixed(1)}%）`
+      : '';
+
+    output.log(options.write ? '✓ AI 配置迁移已完成' : '[dry-run] AI 配置迁移预览（未修改原文件）');
+    output.log(`配置叶子数：${beforeLeafCount} -> ${afterLeafCount}${pct}`);
+    if (result.backupPath) output.log(`已备份原配置：${result.backupPath}`);
+    if (result.configPath && options.write) output.log(`已更新配置文件：${result.configPath}`);
+    if (outputPath) output.log(`已写入预览 YAML：${outputPath}`);
+    if (movedFiles.length > 0) {
+      output.log('已归档文件：');
+      for (const moved of movedFiles) output.log(`  · ${moved}`);
+    }
+    if (deprecations.length > 0) {
+      output.log(`迁移与废弃项（${deprecations.length}）：`);
+      for (const item of deprecations) output.log(`  · ${item}`);
+    } else {
+      output.log('未检测到需要迁移的旧版 AI 配置项。');
+    }
+
+    if (!options.write && !outputPath) {
+      output.log('');
+      output.log('--- 迁移后 YAML 预览 ---');
+      output.log(result.migratedYaml.trimEnd());
+      output.log('--- 预览结束 ---');
+      output.log('运行 zhin ai migrate-config --write 确认写入并备份原文件。');
+    }
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (options.json) {
+      output.error(JSON.stringify({ error: message }));
+    } else {
+      output.error(`AI 配置迁移失败：${message}`);
+    }
+    process.exitCode = 1;
+    return false;
+  }
+}
+
+function createMigrateConfigCommand(): Command {
+  return new Command('migrate-config')
+    .description('将分散的旧版 AI 配置（zhin.config.yml / ai.plan.yml）迁移为正交的 Layer 1/2 结构（默认 dry-run 预览）')
+    .option('--write', '写入迁移后的配置并备份原配置到 .zhin/backups/')
+    .option('--json', '以机器可读 JSON 输出迁移报告')
+    .option('--output <file>', '将预览 YAML 写入指定文件')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { write?: boolean; json?: boolean; output?: string; cwd?: string }) => {
+      await runMigrateConfig({
+        write: options.write,
+        json: options.json,
+        outputFile: options.output,
+        cwd: options.cwd,
+      });
+    });
+}
+
 export function createAiCommand(options?: Readonly<{ agentCommand?: Command }>): Command {
   return new Command('ai')
     .description('AI 管理：模型服务、用量、追踪与 Agent 能力')
     .addCommand(createAccountCommand())
     .addCommand(createPurposesCommand())
+    .addCommand(createMigrateConfigCommand())
     .addCommand(createUsageCommand())
     .addCommand(createTraceCommand())
     .addCommand(options?.agentCommand ?? new Command('agent').description('查看 Agent 能力 / Inspect Agent capabilities'));

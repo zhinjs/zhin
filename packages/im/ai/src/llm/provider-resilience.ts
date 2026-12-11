@@ -10,6 +10,7 @@ import {
 } from "./bridge/finish-reason.js";
 import { computeBackoffDelay, parseRetryAfterMs, sleep } from "@zhin.js/plugin-runtime";
 import { isContextOverflowError } from "./context-overflow.js";
+import { ProviderProtocolError } from "../providers/errors.js";
 import { ProviderResponseError } from "./provider-error-facts.js";
 import type { Context } from "./types/context.js";
 import type { Model } from "./types/model.js";
@@ -454,10 +455,20 @@ export function classifyProviderError(
   if (inner instanceof ProviderFinishError) {
     return { kind: "server", retryable: true };
   }
+  if (inner instanceof ProviderProtocolError) {
+    if (inner.code === "invalid-credential") {
+      return { kind: "auth", retryable: false, credential: true };
+    }
+    if (inner.code === "invalid-response") {
+      return { kind: "invalid_response", retryable: false };
+    }
+  }
   const rec = record(inner) ?? {};
   const name = typeof rec.name === "string" ? rec.name : "";
   const message =
     typeof rec.message === "string" ? rec.message : String(inner ?? "");
+  const responseBody =
+    typeof rec.responseBody === "string" ? rec.responseBody : "";
   const status = statusOf(rec);
   const google = parseGoogleRpcError(rec);
   const retryAfterMs =
@@ -480,7 +491,11 @@ export function classifyProviderError(
   // day (RPD): Limit 1000, Used 1000, Requested 1. Please try again in 1m26s". A daily
   // window does not reopen within any sensible retry; Groq limits are per model, so
   // another candidate may still answer. Per-minute windows (RPM / TPM) stay rate limits.
-  if (status === 429 && PER_DAY_LIMIT_PATTERN.test(message)) {
+  if (
+    status === 429 &&
+    (PER_DAY_LIMIT_PATTERN.test(message) ||
+      (responseBody !== "" && PER_DAY_LIMIT_PATTERN.test(responseBody)))
+  ) {
     return {
       kind: "quota_exhausted",
       retryable: false,
@@ -491,6 +506,9 @@ export function classifyProviderError(
   }
 
   if (name === "AbortError") return { kind: "aborted", retryable: false };
+  if (rec.code === "invalid-credential") {
+    return { kind: "auth", retryable: false, credential: true };
+  }
   // ADR 0066: a decision driver reports an answer it could not use (`invalid-response`).
   if (rec.code === "invalid-response" || rec.code === "invalid_response")
     return { kind: "invalid_response", retryable: false, ...(status !== undefined ? { status } : {}) };
@@ -531,8 +549,16 @@ export function classifyProviderError(
   if (rpcStatus === "UNAUTHENTICATED") return { kind: "auth", retryable: false, credential: true };
   if (rpcStatus === "PERMISSION_DENIED") return { kind: "auth", retryable: false };
 
+  const causeRec = record(rec.cause);
+  const causeErrors = Array.isArray(causeRec?.errors) ? causeRec.errors : [];
   const code =
-    typeof rec.code === "string" ? rec.code : record(rec.cause)?.code;
+    typeof rec.code === "string"
+      ? rec.code
+      : typeof causeRec?.code === "string"
+        ? causeRec.code
+        : causeErrors
+            .map((item) => record(item)?.code)
+            .find((c): c is string => typeof c === "string" && NETWORK_CODES.has(c));
   if (typeof code === "string" && NETWORK_CODES.has(code)) {
     return { kind: "network", retryable: true };
   }

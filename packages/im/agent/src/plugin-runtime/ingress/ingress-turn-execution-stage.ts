@@ -10,7 +10,74 @@ import {
   type TurnAccessContext,
   type TurnMergedSender,
 } from '../../turn/index.js';
+import {
+  resolveWorkingModeSpec,
+  type WorkingModeOverrides,
+  type WorkingModeSpec,
+} from '../../pipeline/working-mode.js';
 import type { routeSpecialistAgent } from './unified-mailbox-spine.js';
+
+export const WORKING_MODE_METADATA_KEY = 'zhinWorkingMode';
+
+export interface ResolveIngressWorkingModeInput {
+  readonly ambient: boolean;
+  readonly liveRoom?: boolean;
+  readonly sceneWake?: boolean;
+  readonly task?: boolean;
+  readonly collaborationActive?: boolean;
+  readonly capabilities?: Pick<AgentCapabilities, 'agents'>;
+  readonly entryAgentName?: string;
+}
+
+function hasIngressCollaboration(
+  agents: AgentCapabilities['agents'] | undefined,
+  entryAgentName: string | undefined,
+): boolean {
+  if (!agents?.length) return false;
+  if (entryAgentName === undefined) {
+    return agents.length > 1
+      || agents.some((agent) => agent.collaboration?.contacts?.includes('self'));
+  }
+  return agents.some(
+    (agent) =>
+      agent.name !== entryAgentName
+      || agent.collaboration?.contacts?.includes('self')
+      || agent.collaboration?.contacts?.includes(entryAgentName),
+  );
+}
+
+/** Resolves the immutable `WorkingModeSpec` for an IM ingress turn from trusted ingress facts. */
+export function resolveIngressWorkingMode(
+  input: ResolveIngressWorkingModeInput,
+): WorkingModeSpec {
+  const sceneWake = input.sceneWake === true;
+  const collaborationActive = input.collaborationActive
+    ?? hasIngressCollaboration(input.capabilities?.agents, input.entryAgentName);
+  const overrides: WorkingModeOverrides | undefined = !input.ambient && input.liveRoom
+    ? { streaming: 'none', approvalPolicy: 'fail_closed' }
+    : undefined;
+  return resolveWorkingModeSpec(
+    {
+      triggerKind: sceneWake ? 'scene_event' : 'im',
+      ambient: input.ambient,
+      sceneWake,
+      liveDanmaku: input.liveRoom,
+      task: input.task,
+      collaborationActive,
+    },
+    overrides,
+  );
+}
+
+/** Uses explicit `ai.trigger.timeout` when configured, falling back to `WorkingModeSpec.budget.wallMs`. */
+export function resolveIngressTurnTimeoutMs(
+  triggerTimeoutMs: number | undefined,
+  mode: Pick<WorkingModeSpec, 'budget'>,
+): number {
+  return typeof triggerTimeoutMs === 'number' && Number.isFinite(triggerTimeoutMs) && triggerTimeoutMs > 0
+    ? triggerTimeoutMs
+    : mode.budget.wallMs;
+}
 
 /** Semantic selection only fills the gap left by explicit and platform routing. */
 export async function selectDecisionAgentRoute(input: Readonly<{

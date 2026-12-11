@@ -72,7 +72,7 @@ describe('file-memory context projection', () => {
     expect(projected.slice(0, 3).every(item => !text(item).includes('Memory snapshot') && !text(item).includes('Updated fact'))).toBe(true);
     expect(text(projected[3]!)).toContain(snapshot);
     expect(text(changed)).toContain('Updated fact');
-    expect(text(empty)).toContain('Memory snapshot: not supplied for this turn.');
+    expect(text(empty)).not.toContain('Memory snapshot');
     expect(projected.every(item => !text(item).includes('[Unchanged context: file-memory:'))).toBe(true);
   });
 
@@ -126,14 +126,14 @@ describe('file-memory context projection', () => {
     expect(memoryLayers.getFileMemoryContext).not.toHaveBeenCalled();
   });
 
-  it('represents a snapshot not supplied for this turn on the current message only', () => {
+  it('omits the memory snapshot block when no file memory snapshot is present', () => {
     vi.mocked(memoryLayers.getFileMemoryContext).mockReturnValue('');
     const raw = [message(), message()];
     const projected = projectPromptContext(raw);
     expect(text(projected[0]!)).not.toContain('Memory snapshot');
-    expect(text(projected[1]!)).toContain('Memory snapshot: not supplied for this turn.');
-    expect(text(raw[0]!)).toContain('Memory snapshot: not supplied for this turn.');
-    expect(text(raw[1]!)).toContain('Memory snapshot: not supplied for this turn.');
+    expect(text(projected[1]!)).not.toContain('Memory snapshot');
+    expect(text(raw[0]!)).not.toContain('Memory snapshot');
+    expect(text(raw[1]!)).not.toContain('Memory snapshot');
   });
 
   it('reduces estimated repeated-snapshot tokens without mutating the stored input', () => {
@@ -160,7 +160,7 @@ it('does not assert empty memory after an actual file read failure and emits res
     expect(() => fs.readFileSync(memoryFile, 'utf-8')).toThrow(expect.objectContaining({ code: 'EISDIR' }));
     expect(memoryLayers.getFileMemoryContext()).toBe('');
     const failedRead = message();
-    expect(text(failedRead)).toContain('Memory snapshot: not supplied for this turn.');
+    expect(text(failedRead)).not.toContain('Memory snapshot');
     expect(text(failedRead)).not.toContain('(empty)');
 
     fs.rmdirSync(memoryFile);
