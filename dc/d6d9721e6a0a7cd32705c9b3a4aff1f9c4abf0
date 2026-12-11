@@ -1,0 +1,19 @@
+packages/im/ai/src/llm/protocols/openai-responses/index.ts
+  s_13f14399ea6c10::t_cbecf4b392175d 1-415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dcd6d9721e6a0a7cd32705c9b3a4aff1f9c4abf0",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
