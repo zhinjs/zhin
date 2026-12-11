@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
@@ -39,12 +40,28 @@
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/console-contract": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/host-http": "workspace:^",
+    "@zhin.js/page": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@zhin.js/command": {
+      "optional": true
+    },
+    "@zhin.js/console-contract": {
+      "optional": true
+    },
+    "@zhin.js/console-ui": {
+      "optional": true
+    },
+    "@zhin.js/page": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     },
     "zhin.js": {
@@ -53,7 +70,11 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
     "@types/xml2js": "^0.4.14",
+    "@zhin.js/console-ui": "workspace:*",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"

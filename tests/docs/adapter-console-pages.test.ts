@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const adaptersRoot = path.join(repoRoot, 'plugins/adapters');
-/** Experimental adapters whose Console page is explicitly deferred (douyin-live: #1135 Accept, Console UI later). */
-const consoleDeferred = new Set(['douyin-live']);
+/** Experimental adapters whose Console page is explicitly deferred (none left; all official adapters ship Console UI). */
+const consoleDeferred = new Set<string>();
 /** ADR 0035 comment-reply adapters ship a custom review page (drafts / approve) instead of the shared endpoint page. */
 const customCommentReviewPages = new Set(['bilibili', 'juejin']);
 /** Dedicated custom TSX workbenches (not pure .ts blueprint pages). */
@@ -26,6 +26,14 @@ const customTsxWorkbenches = new Set([
   'slack',
   'line',
   'email',
+  'napcat',
+  'onebot11',
+  'onebot12',
+  'satori',
+  'milky',
+  'wechat-mp',
+  'bilibili-live',
+  'douyin-live',
 ]);
 /** Custom TSX workbenches that must enforce `<adapter>:read` permission gating. */
 const permissionGatedCustomWorkbenches = new Set([
@@ -43,6 +51,14 @@ const permissionGatedCustomWorkbenches = new Set([
   'slack',
   'line',
   'email',
+  'napcat',
+  'onebot11',
+  'onebot12',
+  'satori',
+  'milky',
+  'wechat-mp',
+  'bilibili-live',
+  'douyin-live',
 ]);
 
 function adapterDirectories(): string[] {
