@@ -1,0 +1,16 @@
+packages/im/ai/src/compaction/agent-message-tokens.ts
+  h_6f5e45c41d0910 70-74
+packages/im/ai/tests/compaction/agent-message-repair.test.ts
+  h_6f5e45c41d0910 79-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df9af26ac41f8548786178877b8bfe4a252875cb",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
