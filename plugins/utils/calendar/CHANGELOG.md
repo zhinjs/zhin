@@ -1,5 +1,17 @@
 # @zhin.js/plugin-calendar
 
+## 0.1.32
+
+### Patch Changes
+
+- 69ce81c: Upgrade `<DeclarativePageView>` with dialog-triggered form actions, inline image/QR preview & download, unified 14px hairline card tokens, and single-shell embedding; upgrade 6 lightweight tool plugins (`reminder`, `rss`, `group-suite`, `qrcode`, `short-url`, `game-hub`), rewrite 4 heavy plugins (`process-monitor`, `lottery`, `content-moderation`, `calendar`) as dedicated TSX workbenches, and deliver native custom Bot management & login workbenches for `icqq` and `github`.
+- Updated dependencies [1a6cab8]
+- Updated dependencies [69ce81c]
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/client@1.5.4
+  - @zhin.js/page@1.3.3
+
 ## 0.1.31
 
 ### Patch Changes

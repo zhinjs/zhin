@@ -1,5 +1,31 @@
 # @zhin.js/cli
 
+## 1.10.4
+
+### Patch Changes
+
+- 211a3ed: Improve schedule observability and CLI validation (#1250 Batch 1):
+  - Add `describeScheduleDeliveryTarget` and `formatScheduleJobSummary` in `@zhin.js/agent` assistant services to surface resolved targets and missing/unavailable endpoints.
+  - Include redacted `jobId`, `provider`, and `model` context in `schedule_preview` and schedule execution provider/auth failure warnings and results.
+  - Clean up stale `schedule-jobs.json` comments/errors in assistant schedule storage modules.
+  - Reject empty `--target ""` with a direct validation error in `zhin schedule add`.
+- 76d47ab: Resolve remaining #1250 items:
+  - Log non-fatal warnings when turn trace persistence or `AgentEventBus` listeners fail (`agent-silent-trace-and-event-failures`).
+  - Fix `MemoryDialect` query/update/aggregate edge cases and add full `memory-dialect.test.ts` coverage (`memory-dialect-untested`).
+  - Clarify `zhin packages remove/update` as skill-pack commands with non-zero exit and `zhin uninstall`/`zhin update` hints (`packages-remove-update-skillpack-only`).
+  - Detect `createRequire` / `require.resolve` calls in `scripts/lib/parse-imports.mjs` so `check:architecture` cannot be bypassed (`arch-check-create-require-bypass`).
+  - Align `scaffold-wizard` and `adapter-weixin-ilink` QR login headers and protocol handling (`weixin-ilink-login-duplicated`).
+  - Fall back to persisted `platformUserId` / active `selfUserId` in `sameConfigurationIdentity` when rotating revoked credentials across adapters (`revoked-credential-rotation-other-adapters`).
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [1a6cab8]
+  - @zhin.js/scaffold-wizard@1.4.9
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/gateway@1.9.4
+  - @zhin.js/runtime@1.8.1
+  - @zhin.js/pagemanager@1.3.5
+
 ## 1.10.3
 
 ### Patch Changes

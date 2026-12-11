@@ -1,5 +1,18 @@
 # @zhin.js/gateway
 
+## 1.9.4
+
+### Patch Changes
+
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [1a6cab8]
+  - @zhin.js/database@1.2.7
+  - @zhin.js/scaffold-wizard@1.4.9
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/runtime@1.8.1
+
 ## 1.9.3
 
 ### Patch Changes

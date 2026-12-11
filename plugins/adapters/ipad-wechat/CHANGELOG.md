@@ -1,5 +1,20 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.10
+
+### Patch Changes
+
+- 9e4df6e: Replace the generic 16-line adapter console stub with native custom TSX Bot management & onboarding workbenches (`pages/index/index.tsx`) for all 6 domestic IM & enterprise adapters (`qq`, `weixin-ilink`, `ipad-wechat`, `dingtalk`, `wecom`, `lark`), owning platform-native QR/bind/Stream/Webhook login & configuration flows directly inside each adapter.
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [69ce81c]
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/client@1.5.4
+  - @zhin.js/page@1.3.3
+
 ## 0.0.9
 
 ### Patch Changes

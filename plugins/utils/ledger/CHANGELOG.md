@@ -1,5 +1,13 @@
 # @zhin.js/plugin-ledger
 
+## 1.0.17
+
+### Patch Changes
+
+- Updated dependencies [69ce81c]
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/page@1.3.3
+
 ## 1.0.16
 
 ### Patch Changes

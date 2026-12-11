@@ -1,5 +1,20 @@
 # zhin.js
 
+## 1.11.4
+
+### Patch Changes
+
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [1a6cab8]
+  - @zhin.js/database@1.2.7
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/harness@1.1.3
+  - @zhin.js/kernel@1.7.3
+
 ## 1.11.3
 
 ### Patch Changes

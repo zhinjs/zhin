@@ -1,5 +1,12 @@
 # @zhin.js/kernel
 
+## 1.7.3
+
+### Patch Changes
+
+- Updated dependencies [48d337a]
+  - @zhin.js/logger@1.3.2
+
 ## 1.7.2
 
 ### Patch Changes

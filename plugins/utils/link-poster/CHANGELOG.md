@@ -1,5 +1,13 @@
 # @zhin.js/plugin-link-poster
 
+## 1.1.41
+
+### Patch Changes
+
+- Updated dependencies [48d337a]
+  - @zhin.js/core@1.15.4
+  - @zhin.js/html-renderer@1.1.5
+
 ## 1.1.40
 
 ### Patch Changes
