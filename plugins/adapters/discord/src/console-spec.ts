@@ -65,6 +65,16 @@ export const discordConsoleSpec = {
       descriptionI18n: { en: 'Local Interactions route' },
     },
     {
+      key: 'intents',
+      label: 'Gateway Intents (权限意图)',
+      labelI18n: { en: 'Gateway Intents' },
+      group: '连接与回调',
+      groupI18n: { en: 'Connection & Webhook' },
+      placeholder: '1,512,32768,4096,2,1024',
+      description: '逗号分隔或 JSON 整数数组；留空使用默认 Intents（含 Guilds、Messages、MessageContent、DMs）',
+      descriptionI18n: { en: 'Comma-separated or JSON integer bits; leave blank for default intents (includes MessageContent)' },
+    },
+    {
       key: 'defaultActivity.name',
       label: '状态活动名称',
       labelI18n: { en: 'Activity Name' },

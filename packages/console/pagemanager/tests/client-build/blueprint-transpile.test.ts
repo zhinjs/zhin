@@ -157,7 +157,7 @@ describe('pure Blueprint transpilation (esbuild vs ts.transpileModule)', () => {
   const pages = pureBlueprintPages();
 
   it('finds the repository pure Blueprint pages', () => {
-    expect(pages.length).toBeGreaterThan(10);
+    expect(pages.length).toBeGreaterThanOrEqual(2);
   });
 
   it.each(pages.map((page) => [page.slice(repoRoot.length + 1), page]))(

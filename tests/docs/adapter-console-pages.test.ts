@@ -20,6 +20,12 @@ const customTsxWorkbenches = new Set([
   'dingtalk',
   'wecom',
   'lark',
+  'kook',
+  'discord',
+  'telegram',
+  'slack',
+  'line',
+  'email',
 ]);
 /** Custom TSX workbenches that must enforce `<adapter>:read` permission gating. */
 const permissionGatedCustomWorkbenches = new Set([
@@ -31,6 +37,12 @@ const permissionGatedCustomWorkbenches = new Set([
   'dingtalk',
   'wecom',
   'lark',
+  'kook',
+  'discord',
+  'telegram',
+  'slack',
+  'line',
+  'email',
 ]);
 
 function adapterDirectories(): string[] {

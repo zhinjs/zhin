@@ -10,24 +10,28 @@ import {
 
 const temporary: string[] = [];
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const pageSource = join(packageRoot, 'pages/index/index.ts');
+const pageSource = join(packageRoot, 'pages/index/index.tsx');
 
 afterEach(async () => {
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true })));
 });
 
 describe('telegram console page', () => {
-  it('exposes static definePage metadata', async () => {
+  it('exposes static definePage metadata with non-colliding keywords', async () => {
     const source = await readFile(pageSource, 'utf8');
-    expect(extractPageMetadata(source, pageSource)).toMatchObject({
-      title: 'Telegram',
-      titleI18n: { en: 'Telegram' },
+    const metadata = extractPageMetadata(source, pageSource);
+    expect(metadata).toMatchObject({
+      title: 'Telegram 机器人',
+      titleI18n: { en: 'Telegram Bot' },
       icon: 'Send',
       requiredPermissions: ['telegram:read'],
     });
+    expect(metadata.section).toBeUndefined();
+    expect(metadata.keywords?.['zh-CN']).not.toContain(metadata.title);
+    expect(metadata.keywords?.en).not.toContain(metadata.titleI18n?.en);
   });
 
-  it('compiles into a client module artifact with the shared page bundle', async () => {
+  it('compiles standalone TSX workbench without wrapping AdapterConsolePage', async () => {
     const project = await mkdtemp(join(tmpdir(), 'zhin-telegram-page-build-'));
     temporary.push(project);
     const builder = new TypeScriptClientBuilder({
@@ -44,12 +48,16 @@ describe('telegram console page', () => {
       localName: 'index',
     });
     expect(artifact.module).toMatch(/^\/assets\/client\//u);
-    expect(artifact.metadata.title).toBe('Telegram');
+    expect(artifact.metadata.title).toBe('Telegram 机器人');
+    const source = await readFile(pageSource, 'utf8');
     const contents = await readFile(
       join(project, 'dist/client', artifact.module.split('/').pop() ?? ''),
       'utf8',
     );
-    // The page imports the shared client page; bare React imports stay external.
-    expect(contents).toContain('createAdapterConsolePage');
+    expect(source).not.toContain('createAdapterConsolePage');
+    expect(source).not.toContain('AdapterConsolePage');
+    expect(contents).not.toContain('createAdapterConsolePage');
+    expect(contents).toContain('TelegramWorkbenchPage');
+    expect(contents).toContain('/scope/');
   });
 });
