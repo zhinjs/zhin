@@ -18,8 +18,71 @@ const TRANSIENT_PATTERNS = [
   /\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|socket hang up)\b/i,
 ];
 
-export function isRetryablePublishError(output) {
+const FATAL_PATTERNS = [
+  /\bnpm error code E(?:400|401|403|404|409|422)\b/i,
+  /cannot publish over the previously published versions/i,
+];
+
+// Strip ANSI escape codes before classifying error blocks.
+function stripAnsi(text) {
+  return text.replace(/\u001b\[[0-9;]*m/g, '');
+}
+
+/**
+ * Splits `changeset publish` output into per-package error blocks when present.
+ * Returns `true` only when no fatal auth/conflict error is present and every
+ * failing package error block (or the whole output when unstructured) matches
+ * a known transient pattern.
+ */
+export function isRetryablePublishError(rawOutput) {
+  const output = stripAnsi(rawOutput);
+  if (FATAL_PATTERNS.some((pattern) => pattern.test(output))) {
+    return false;
+  }
+
+  const blockMarker = /an error occurred while publishing [^\n]+/gi;
+  const matches = [...output.matchAll(blockMarker)];
+  if (matches.length > 0) {
+    const blocks = matches.map((match, idx) => {
+      const start = match.index ?? 0;
+      const end = idx + 1 < matches.length ? (matches[idx + 1].index ?? output.length) : output.length;
+      return output.slice(start, end);
+    });
+    return blocks.every((block) => TRANSIENT_PATTERNS.some((pattern) => pattern.test(block)));
+  }
+
   return TRANSIENT_PATTERNS.some((pattern) => pattern.test(output));
+}
+
+/**
+ * Extracts `name@version` entries from the `packages failed to publish:` summary
+ * emitted by `changeset publish`.
+ */
+export function extractFailedPackages(rawOutput) {
+  const output = stripAnsi(rawOutput);
+  const failed = new Set();
+  const sectionIdx = output.lastIndexOf('packages failed to publish:');
+  if (sectionIdx === -1) return failed;
+  const tail = output.slice(sectionIdx);
+  for (const line of tail.split(/\r?\n/)) {
+    const match = line.match(/(@?[a-z0-9._-]+(?:\/[a-z0-9._-]+)?@\d+\.\d+\.\d+[^\s]*)/i);
+    if (match) failed.add(match[1]);
+  }
+  return failed;
+}
+
+/**
+ * Extracts `name@version` entries skipped on a retry because npm already has
+ * that exact version (e.g. npm committed the tarball before returning a 5xx).
+ */
+export function extractAlreadyPublishedPackages(rawOutput) {
+  const output = stripAnsi(rawOutput);
+  const skipped = new Set();
+  const re = /(@?[a-z0-9._-]+(?:\/[a-z0-9._-]+)?)\s+is not being published because version\s+([^\s]+)\s+is already published on npm/gi;
+  for (const match of output.matchAll(re)) {
+    skipped.add(`${match[1]}@${match[2]}`);
+  }
+  return skipped;
 }
 
 function defaultRunAttempt() {
@@ -58,23 +121,49 @@ export async function runPublishWithRetry({
   maxAttempts = 4,
   baseDelayMs = 15_000,
   log = (msg) => process.stderr.write(`${msg}\n`),
+  emitStdout = (msg) => process.stdout.write(`${msg}\n`),
 } = {}) {
+  const totalAttempts = Number.isInteger(maxAttempts) && maxAttempts >= 1 ? maxAttempts : 4;
+  const previouslyFailed = new Set();
+  const recoveredTags = new Set();
   let lastCode = 1;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+
+  for (let attempt = 1; attempt <= totalAttempts; attempt += 1) {
     const { code, output } = await runAttempt(attempt);
+
+    // If a package failed with a 5xx on an earlier attempt but npm actually
+    // committed it, changeset publish skips it on retry without emitting a
+    // `New tag:` line. Emit the recovered tag line so changesets/action still
+    // includes it in PUBLISHED_PACKAGES for GitHub release creation.
+    if (previouslyFailed.size > 0) {
+      const skipped = extractAlreadyPublishedPackages(output);
+      for (const spec of skipped) {
+        if (previouslyFailed.has(spec) && !recoveredTags.has(spec)) {
+          recoveredTags.add(spec);
+          previouslyFailed.delete(spec);
+          emitStdout(`🦋  New tag:  ${spec}`);
+        }
+      }
+    }
+
     if (code === 0) return 0;
+
+    for (const spec of extractFailedPackages(output)) {
+      if (!recoveredTags.has(spec)) previouslyFailed.add(spec);
+    }
+
     lastCode = code;
     const retryable = isRetryablePublishError(output);
-    if (!retryable || attempt === maxAttempts) {
+    if (!retryable || attempt >= totalAttempts) {
       if (!retryable) {
-        log(`[publish-with-retry] Non-transient publish failure on attempt ${attempt}/${maxAttempts}; aborting without retry.`);
+        log(`[publish-with-retry] Non-transient publish failure on attempt ${attempt}/${totalAttempts}; aborting without retry.`);
       } else {
-        log(`[publish-with-retry] Transient publish failure persisted after ${maxAttempts} attempts.`);
+        log(`[publish-with-retry] Transient publish failure persisted after ${totalAttempts} attempts.`);
       }
       return lastCode;
     }
     const delayMs = baseDelayMs * attempt;
-    log(`[publish-with-retry] Transient publish error on attempt ${attempt}/${maxAttempts}; retrying remaining packages in ${Math.round(delayMs / 1000)}s...`);
+    log(`[publish-with-retry] Transient publish error on attempt ${attempt}/${totalAttempts}; retrying remaining packages in ${Math.round(delayMs / 1000)}s...`);
     await sleep(delayMs);
   }
   return lastCode;
@@ -85,7 +174,7 @@ if (isMain) {
   const maxAttempts = Number(process.env.PUBLISH_MAX_ATTEMPTS || 4);
   const baseDelayMs = Number(process.env.PUBLISH_RETRY_DELAY_MS || 15_000);
   const exitCode = await runPublishWithRetry({
-    maxAttempts: Number.isFinite(maxAttempts) && maxAttempts >= 1 ? maxAttempts : 4,
+    maxAttempts: Number.isInteger(maxAttempts) && maxAttempts >= 1 ? maxAttempts : 4,
     baseDelayMs: Number.isFinite(baseDelayMs) && baseDelayMs >= 0 ? baseDelayMs : 15_000,
   });
   process.exit(exitCode);
