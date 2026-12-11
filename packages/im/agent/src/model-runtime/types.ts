@@ -1,12 +1,45 @@
 import type { AgentStartupConfig } from '../config/agent-startup.js';
-import type { LlmCompletionPort, Model, ModelAvailabilityRegistry, ModelFallbackEvent } from '@zhin.js/ai';
+import type { LlmCompletionPort, Model, ModelAvailabilityRegistry, ModelFallbackEvent, ModelInputModality } from '@zhin.js/ai';
 import type {
-  ExecutionBinding, InferenceClient, InferenceGraphSnapshot, InferenceOperationScope, InferenceRuntime, ProviderCallContext, ProviderGraph,
+  ExecutionBinding, InferenceClient, InferenceGraphSnapshot, InferenceOperationScope, InferenceRuntime, ProviderCallContext,
+  ProviderExecutionTraits, ProviderGraph,
 } from '@zhin.js/ai/provider';
 import type { SnapshotLease, SnapshotReader } from '@zhin.js/plugin-runtime';
 import type { TurnRequest } from '../turn/turn-ingress.js';
 import type { PerceptionSettingsInput } from '../config/perception-config.js';
 import type { ResolvedAgentBinding } from '../config/types.js';
+
+/**
+ * Optional traits accepted by {@link resolveModelDescriptor}; extends {@link ProviderExecutionTraits}
+ * with protocol/capability metadata when supplied directly by drivers or tests.
+ */
+export interface ModelDescriptorTraits extends ProviderExecutionTraits {
+  readonly sdk?: Model['sdk'];
+  readonly compat?: Model['compat'];
+  readonly baseUrl?: Model['baseUrl'];
+  readonly contextWindow?: number;
+  readonly maxTokens?: number;
+  readonly reasoning?: boolean;
+  readonly input?: readonly ModelInputModality[];
+  readonly thinkingLevel?: Model['thinkingLevel'];
+  readonly toolCallReasoning?: Model['toolCallReasoning'];
+  readonly streamTimeout?: Model['streamTimeout'];
+  readonly providerOptions?: Model['providerOptions'];
+}
+
+/**
+ * Authoritative resolved model descriptor combining {@link ExecutionBinding},
+ * {@link ProviderExecutionTraits}, service compatibility flags, and catalog metadata.
+ * Preserves full structural compatibility with {@link Model}.
+ */
+export interface ResolvedModelDescriptor extends Readonly<Model> {
+  readonly id: string;
+  readonly provider: string;
+  readonly api: Model['api'];
+  readonly input: ModelInputModality[];
+  readonly contextWindow: number;
+  readonly maxTokens: number;
+}
 
 /** Startup Agent behavior only. Model/account selection is persisted in the inference graph. */
 export type ModelRuntimeConfig = Omit<AgentStartupConfig, 'agents' | 'multimodal'> & {
@@ -18,7 +51,7 @@ export type ModelRuntimeConfig = Omit<AgentStartupConfig, 'agents' | 'multimodal
 };
 export interface ModelExecutionBundle {
   readonly binding: ExecutionBinding;
-  readonly model: Model;
+  readonly model: ResolvedModelDescriptor;
   readonly completion: LlmCompletionPort;
 }
 /** A declaration in the captured graph; Driver validation occurs only when consumed. */
