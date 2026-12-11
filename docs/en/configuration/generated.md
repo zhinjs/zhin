@@ -705,6 +705,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `discord.applicationId` | string | no | — | Required when connection is interactions. |
 | `discord.publicKey` | string | no | — | Required when connection is interactions (hex Ed25519 public key). |
 | `discord.interactionsPath` | string | no | `"/discord/interactions"` | POST path on httpHostToken when connection is interactions. |
+| `discord.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | no | `"warn"` | Level of Discord SDK client diagnostic logs (default warn). |
 | `discord.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry defines an endpoint. id and token are required; other fields override instance defaults. |
 | `discord.endpoints[].token` | string | yes | — | Discord bot token |
 | `discord.endpoints[].connection` | string: `"gateway"`, `"interactions"` | no | — | — |
@@ -719,6 +720,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `discord.endpoints[].applicationId` | string | no | — | — |
 | `discord.endpoints[].publicKey` | string | no | — | — |
 | `discord.endpoints[].interactionsPath` | string | no | — | — |
+| `discord.endpoints[].logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | no | — | Level of Discord SDK client diagnostic logs. |
 | `discord.endpoints[].commandPrefix` | string | no | — | — |
 | `discord.endpoints[].id` | string | yes | — | Discord bot name |
 | `discord.endpoints[].gatewayFaultProxyUrl` | string | no | — | Isolated acceptance only: loopback Gateway fault proxy; REST unchanged. |
@@ -819,6 +821,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `email.endpoints[].attachments.allowedTypes` | array&lt;string&gt; | no | — | — |
 | `email.endpoints[].commandPrefix` | string | no | — | — |
 | `email.endpoints[].id` | string | yes | — | Email bot name |
+| `email.endpoints[].logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | — | Level of SMTP (Nodemailer) / IMAP transport log lines. |
 | `email.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `email.endpoints[].profile` | object | no | — | Fallback account profile |
 | `email.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -829,6 +832,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `email.endpoints[].profile.interests` | array \| null | no | — | — |
 | `email.endpoints[].profile.bio` | string \| null | no | — | — |
 | `email.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `email.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"off"` | Level of SMTP (Nodemailer) / IMAP transport log lines (default off). |
 | `email.nickname` | string \| null | no | — | Fallback account nickname |
 | `email.profile` | object | no | — | Fallback account profile |
 | `email.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1075,7 +1079,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `kook.timeout` | number | no | `10000` | — |
 | `kook.max_retry` | number | no | `3` | — |
 | `kook.ignore` | string: `"bot"`, `"self"` | no | `"bot"` | — |
-| `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"info"` | — |
+| `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"info"` | Level of the KOOK SDK's own log lines (default info); per-message dumps appear only at debug or below. |
 | `kook.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry defines an endpoint. id and token are required; other fields override instance defaults. |
 | `kook.endpoints[].token` | string | yes | — | KOOK bot token |
 | `kook.endpoints[].connection` | string: `"websocket"`, `"webhook"` | no | — | — |
@@ -1086,7 +1090,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `kook.endpoints[].timeout` | number | no | — | — |
 | `kook.endpoints[].max_retry` | number | no | — | — |
 | `kook.endpoints[].ignore` | string: `"bot"`, `"self"` | no | — | — |
-| `kook.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | — | — |
+| `kook.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | — | Level of the KOOK SDK's own log lines. |
 | `kook.endpoints[].commandPrefix` | string | no | — | — |
 | `kook.endpoints[].id` | string | yes | — | KOOK bot name |
 | `kook.endpoints[].streamProxy` | object | no | — | Pin WSS fault-injection tests to loopback while preserving the actual TLS identity. |
@@ -1123,6 +1127,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.webhookPath` | string | no | `"/lark/webhook"` | — |
 | `lark.apiBaseUrl` | string | no | — | — |
 | `lark.isFeishu` | boolean | no | `true` | — |
+| `lark.logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | no | `"error"` | Level of the Lark/Feishu SDK's own log lines (default error). |
 | `lark.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
 | `lark.endpoints[].appId` | string | yes | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | yes | — | Lark app secret |
@@ -1141,6 +1146,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.endpoints[].webApiProxy.port` | integer | yes | — | — |
 | `lark.endpoints[].streaming` | boolean | no | — | Use native streaming cards for progressive replies. |
 | `lark.endpoints[].streamingIntervalMs` | integer | no | — | Reply stream update interval in milliseconds. |
+| `lark.endpoints[].logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | no | — | Level of the Lark/Feishu SDK's own log lines. |
 | `lark.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `lark.endpoints[].profile` | object | no | — | Fallback account profile |
 | `lark.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1373,6 +1379,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.accessTokenUrl` | string | no | — | — |
 | `qq.gatewayUrl` | string | no | — | — |
 | `qq.webhookPath` | string | no | `"/qq/webhook"` | POST path on httpHostToken for webhook/middleware modes. |
+| `qq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"off"` | Level of the QQ official SDK's own log lines (default off). |
 | `qq.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry defines an endpoint. id, appid and secret are required; other fields override instance defaults. |
 | `qq.endpoints[].appid` | string | yes | — | QQ official bot app ID |
 | `qq.endpoints[].secret` | string | yes | — | QQ official bot secret |
@@ -1383,6 +1390,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.endpoints[].accessTokenUrl` | string | no | — | — |
 | `qq.endpoints[].gatewayUrl` | string | no | — | — |
 | `qq.endpoints[].webhookPath` | string | no | — | — |
+| `qq.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | — | Level of the QQ official SDK's own log lines. |
 | `qq.endpoints[].commandPrefix` | string | no | — | — |
 | `qq.endpoints[].id` | string | yes | — | QQ bot name |
 | `qq.endpoints[].streamProxy` | object | no | — | Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName. |
@@ -1532,6 +1540,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `slack.socketMode` | boolean | no | `true` | Prefer Socket Mode (default). Set false for HTTP Events via httpHostToken. |
 | `slack.webhookPath` | string | no | `"/slack/events"` | — |
 | `slack.clientPingTimeout` | number | no | `15000` | Socket Mode client ping timeout (ms) |
+| `slack.logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"warn"` | Level of Slack SDK (WebClient / SocketModeClient) log lines (default warn). |
 | `slack.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
 | `slack.endpoints[].token` | string | yes | — | Bot User OAuth Token (xoxb-...) |
 | `slack.endpoints[].signingSecret` | string | no | — | Required for HTTP Events API (socketMode: false) |
@@ -1539,6 +1548,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `slack.endpoints[].socketMode` | boolean | no | — | — |
 | `slack.endpoints[].webhookPath` | string | no | — | — |
 | `slack.endpoints[].clientPingTimeout` | number | no | — | — |
+| `slack.endpoints[].logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | no | — | Level of Slack SDK (WebClient / SocketModeClient) log lines. |
 | `slack.endpoints[].commandPrefix` | string | no | — | — |
 | `slack.endpoints[].id` | string | yes | — | Slack bot name |
 | `slack.endpoints[].streamProxy` | object | no | — | Socket fault-injection tests: pin WSS TCP to loopback while API requests retain direct standard TLS. |
@@ -1710,6 +1720,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `weixin-ilink.cdnBaseUrl` | string | no | `"https://novac2c.cdn.weixin.qq.com/c2c"` | — |
 | `weixin-ilink.longPollTimeoutMs` | number | no | `35000` | — |
 | `weixin-ilink.dataDir` | string | no | `"data/weixin-ilink"` | Endpoint state root for credentials, cursors, context tokens, and media |
+| `weixin-ilink.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"warn"` | Level of Weixin iLink protocol log lines (default warn). |
 | `weixin-ilink.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
 | `weixin-ilink.endpoints[].botToken` | string | no | — | iLink bot token; omit to load endpoint state or start QR login |
 | `weixin-ilink.endpoints[].id` | string | yes | — | Weixin iLink bot name |
@@ -1718,6 +1729,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `weixin-ilink.endpoints[].cdnBaseUrl` | string | no | — | — |
 | `weixin-ilink.endpoints[].longPollTimeoutMs` | number | no | — | — |
 | `weixin-ilink.endpoints[].dataDir` | string | no | — | Endpoint state root |
+| `weixin-ilink.endpoints[].logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | — | Level of Weixin iLink protocol log lines. |
 | `weixin-ilink.endpoints[].commandPrefix` | string | no | — | Command prefix for this endpoint. |
 | `weixin-ilink.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `weixin-ilink.endpoints[].profile` | object | no | — | Fallback account profile |

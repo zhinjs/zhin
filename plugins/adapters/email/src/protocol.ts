@@ -16,6 +16,7 @@ import { EndpointDeliveryError, isMediaRef, type MediaRef, type ConversationRef 
 import { randomUUID } from 'node:crypto';
 import { escapeMailHtml, renderMailMarkdown } from './rich-mail.js';
 import type { Segment } from '@zhin.js/core/runtime';
+import { DEFAULT_EMAIL_SDK_LOG_LEVEL, EMAIL_SDK_LOG_LEVELS, isEmailSdkLogLevel, type EmailSdkLogLevel } from './sdk-logger.js';
 
 
 export interface SmtpConfig {
@@ -58,6 +59,8 @@ export interface EmailEndpointConfig extends EndpointProfileConfiguration {
   readonly smtp: SmtpConfig;
   readonly imap: ImapConfig;
   readonly attachments?: EmailAttachmentsConfig;
+  /** Level of SMTP/IMAP protocol transport logs (`off` / `error` / `warn` / `info` / `debug`, default `off`). */
+  readonly logLevel?: EmailSdkLogLevel;
 }
 
 export interface ResolvedEmailConfig {
@@ -71,6 +74,7 @@ export interface ResolvedEmailConfig {
     readonly maxFileSize: number;
     readonly allowedTypes?: readonly string[];
   };
+  readonly logLevel?: EmailSdkLogLevel;
 }
 
 export interface EmailMessage {
@@ -115,6 +119,10 @@ export function resolveEmailConfig(config: EmailEndpointConfig): ResolvedEmailCo
       allowedTypes: attachmentsSource.allowedTypes,
     }
     : undefined;
+  if (config.logLevel !== undefined && !isEmailSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`Email logLevel must be one of ${EMAIL_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_EMAIL_SDK_LOG_LEVEL;
   return {
     context: 'email',
     id,
@@ -128,6 +136,7 @@ export function resolveEmailConfig(config: EmailEndpointConfig): ResolvedEmailCo
       markSeen: imap.markSeen !== false,
     },
     attachments,
+    logLevel,
   };
 }
 

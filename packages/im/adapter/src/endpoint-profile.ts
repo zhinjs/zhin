@@ -66,14 +66,25 @@ export function endpointCreationConfiguration(
 }
 
 /** @internal No connection-relevant difference, including identical configurations.
- * An unchanged update must not reconnect; persistence still follows the normal CAS contract.
+ * Profile fields and `commandPrefix` take effect live without reconnecting transport;
+ * persistence still follows the normal CAS contract.
  */
 export function isEndpointProfileConfigurationChange(
   previous: Readonly<Record<string, unknown>>,
   next: Readonly<Record<string, unknown>>,
 ): boolean {
-  const { nickname: _previousNickname, profile: _previousProfile, ...previousConnection } = previous;
-  const { nickname: _nextNickname, profile: _nextProfile, ...nextConnection } = next;
+  const {
+    nickname: _previousNickname,
+    profile: _previousProfile,
+    commandPrefix: _previousCommandPrefix,
+    ...previousConnection
+  } = previous;
+  const {
+    nickname: _nextNickname,
+    profile: _nextProfile,
+    commandPrefix: _nextCommandPrefix,
+    ...nextConnection
+  } = next;
   return isDeepStrictEqual(previousConnection, nextConnection);
 }
 

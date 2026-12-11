@@ -1,4 +1,5 @@
-import { Client as SdkClient, LoggerLevel, DefaultCache } from '@larksuiteoapi/node-sdk';
+import { Client as SdkClient, DefaultCache } from '@larksuiteoapi/node-sdk';
+import { bridgeLarkSdkLogger, DEFAULT_LARK_SDK_LOG_LEVEL, toLarkLoggerLevel } from './sdk-logger.js';
 import { createLarkSdkHttpInstance } from './sdk-http.js';
 import { createLarkWebApiTransport } from './web-api-proxy.js';
 import type { LarkCardAction } from './cards.js';
@@ -196,12 +197,17 @@ export class LarkClient extends SdkClient {
       executionSignal?.throwIfAborted();
       return fetch(url, { ...init, ...(executionSignal ? { signal: init?.signal ? AbortSignal.any([executionSignal, init.signal]) : executionSignal } : {}) });
     };
+    const targetLogger = getAdapterLogger('lark', options.config.id);
+    const sdkLogLevel = options.config.logLevel ?? DEFAULT_LARK_SDK_LOG_LEVEL;
+    const sdkSecrets = [options.config.appSecret, options.config.encryptKey, options.config.verificationToken];
     super({ appId: options.config.appId, appSecret: options.config.appSecret,
-      domain: options.config.apiBaseUrl.replace(/\/open-apis$/, ''), loggerLevel: LoggerLevel.error,
-      httpInstance: createLarkSdkHttpInstance(wire, [options.config.appSecret, options.config.encryptKey, options.config.verificationToken]), cache: new DefaultCache() });
+      domain: options.config.apiBaseUrl.replace(/\/open-apis$/, ''),
+      loggerLevel: toLarkLoggerLevel(sdkLogLevel),
+      logger: bridgeLarkSdkLogger(targetLogger, sdkLogLevel, sdkSecrets),
+      httpInstance: createLarkSdkHttpInstance(wire, sdkSecrets), cache: new DefaultCache() });
     this.#bindSignal = signal => { executionSignal = signal; };
     this.#webApiTransport = transport;
-    this.#logger = getAdapterLogger('lark', options.config.id);
+    this.#logger = targetLogger;
     this.#options = options;
     this.#fetch = wire;
     this.#lifecycle = createEndpointLifecycle({ name: options.config.id });

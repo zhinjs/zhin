@@ -19,6 +19,7 @@ export interface QqSendOptions {
   readonly msgSeq?: number;
 }
 import type { QqChannelKind, QqInboundMessage, ResolvedQqWebsocketConfig } from './protocol.js';
+import { DEFAULT_QQ_SDK_LOG_LEVEL } from './sdk-logger.js';
 
 /** SDK business surface exposed to plugins without bypassing Endpoint lifecycle ownership. */
 export type QqOfficialApi = Pick<Bot,
@@ -249,7 +250,7 @@ function extractTextContent(message: unknown): string {
 export function qqWebsocketBotOptions(config: ResolvedQqWebsocketConfig): ConstructorParameters<typeof Bot<ReceiverMode.WEBSOCKET>>[0] {
   return { handleProcessErrors: false, appid: config.appid, secret: config.secret,
     mode: ReceiverMode.WEBSOCKET, sandbox: config.sandbox,
-    dataDir: path.join(process.cwd(), 'data', 'qq'), logLevel: 'off',
+    dataDir: path.join(process.cwd(), 'data', 'qq'), logLevel: config.logLevel ?? DEFAULT_QQ_SDK_LOG_LEVEL,
     ...(config.intents ? { intents: config.intents as never } : {}),
     ...(config.accessTokenUrl ? { accessTokenUrl: config.accessTokenUrl } : {}),
     ...(config.gatewayUrl ? { gatewayUrl: config.gatewayUrl } : {}),

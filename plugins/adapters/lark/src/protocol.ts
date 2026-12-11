@@ -11,6 +11,7 @@ import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.j
 import { formatCompact, getLogger } from '@zhin.js/logger';
 
 import { formatLarkCard } from './cards.js';
+import { DEFAULT_LARK_SDK_LOG_LEVEL, isLarkSdkLogLevel, LARK_SDK_LOG_LEVELS, type LarkSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('lark');
 
@@ -30,6 +31,8 @@ export interface LarkEndpointConfig extends EndpointProfileConfiguration {
   readonly webhookPath?: string;
   readonly apiBaseUrl?: string;
   readonly isFeishu?: boolean;
+  /** Level of the Lark/Feishu SDK's own log lines (default `error`). */
+  readonly logLevel?: LarkSdkLogLevel;
 }
 
 export interface ResolvedLarkConfig {
@@ -47,6 +50,7 @@ export interface ResolvedLarkConfig {
   readonly webhookPath: string;
   readonly apiBaseUrl: string;
   readonly isFeishu: boolean;
+  readonly logLevel?: LarkSdkLogLevel;
 }
 
 export interface LarkMessage {
@@ -142,6 +146,10 @@ export function resolveLarkConfig(config: LarkEndpointConfig): ResolvedLarkConfi
     config.apiBaseUrl ?? defaultBase
   ).replace(/\/$/, '');
   if (config.webApiProxy && (!isFeishu || apiBaseUrl !== 'https://open.feishu.cn/open-apis')) throw new TypeError('Lark webApiProxy requires the official Feishu API origin');
+  if (config.logLevel !== undefined && !isLarkSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`Lark logLevel must be one of ${LARK_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_LARK_SDK_LOG_LEVEL;
   const encryptKey = config.encryptKey;
   const verificationToken = config.verificationToken;
   return {
@@ -159,6 +167,7 @@ export function resolveLarkConfig(config: LarkEndpointConfig): ResolvedLarkConfi
     webhookPath,
     apiBaseUrl,
     isFeishu,
+    logLevel,
   };
 }
 

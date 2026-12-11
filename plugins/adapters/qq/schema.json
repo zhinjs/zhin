@@ -54,6 +54,26 @@
       "default": "/qq/webhook",
       "description": "POST path on httpHostToken for webhook/middleware modes."
     },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "trace",
+        "debug",
+        "info",
+        "warn",
+        "error",
+        "fatal",
+        "mark",
+        "off"
+      ],
+      "default": "off",
+      "description": "QQ 官方 SDK 自身日志的级别（默认 off）",
+      "x-i18n": {
+        "en": {
+          "description": "Level of the QQ official SDK's own log lines (default off)."
+        }
+      }
+    },
     "endpoints": {
       "type": "array",
       "minItems": 1,
@@ -114,6 +134,25 @@
           },
           "webhookPath": {
             "type": "string"
+          },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "trace",
+              "debug",
+              "info",
+              "warn",
+              "error",
+              "fatal",
+              "mark",
+              "off"
+            ],
+            "description": "QQ 官方 SDK 自身日志的级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of the QQ official SDK's own log lines."
+              }
+            }
           },
           "commandPrefix": {
             "type": "string"

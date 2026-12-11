@@ -6,6 +6,7 @@ import { qqDeliveryFailure } from './delivery-error.js';
 import { normalizeQqInteraction } from './interaction.js';
 import { awaitQqStartup } from './start-deadline.js';
 import { createQqStreaming } from './streaming.js';
+import { bridgeQqSdkLogger, DEFAULT_QQ_SDK_LOG_LEVEL } from './sdk-logger.js';
 import { EndpointDeliveryError, standingFromMemberRole, type MessageRef, type PlatformStanding, type SelfStandingRequest } from '@zhin.js/im-contract';
 import {
   addQqGroupBlacklist,
@@ -115,17 +116,24 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
   constructor(options: QqEndpointOptions) {
     super(qqWebsocketBotOptions(options.config));
     this.#logger = getAdapterLogger('qq', options.config.id);
+    Object.defineProperty(this, 'logger', {
+      value: bridgeQqSdkLogger(this.#logger, options.config.logLevel ?? DEFAULT_QQ_SDK_LOG_LEVEL, [options.config.secret]),
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
     this.#lifecycle = createEndpointLifecycle({ name: options.config.id });
     this.#options = options;
     this.#receiverResources = configureQqWebsocketReceiver(this, options.config);
-    const endpoint = this;
-    this[endpointSpec] = createEndpointSpecification(this, {
+    const wsHooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request), name: options.config.id,
-      get transportState() { return endpoint.#transportState; }, management: this.#management, control: this.#control,
+      management: this.#management, control: this.#control,
       streaming: options.config.streaming !== false ? createQqStreaming(() => this.#requireBot(), this.#passiveReplies, options.config.streamingIntervalMs) : undefined,
       profile: createQqSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
-    });
+    };
+    Object.defineProperty(wsHooks, 'transportState', { get: () => this.#transportState });
+    this[endpointSpec] = createEndpointSpecification(this, wsHooks);
     this.#bindBot(this);
   }
 
@@ -142,10 +150,9 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
   async #startFramework(executionSignal: AbortSignal): Promise<void> {
     this.#executionSignal = executionSignal;
     await this.#lifecycle.start(async (handle) => {
-      const bot = this;
       const previousCleanup = this.#cleanup;
       await previousCleanup?.();
-      const releaseUploadDiagnostics = installQqUploadDiagnostics(bot, metadata => this.#logger.debug(formatCompact(metadata)));
+      const releaseUploadDiagnostics = installQqUploadDiagnostics(this, metadata => this.#logger.debug(formatCompact(metadata)));
       let cancelled = false;
       const startupAbort = new AbortController();
       this.#connection = startupAbort;
@@ -422,17 +429,23 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
   constructor(options: QqHttpEndpointOptions) {
     super(qqHttpBotOptions(options.config));
     this.#logger = getAdapterLogger('qq', options.config.id);
+    Object.defineProperty(this, 'logger', {
+      value: bridgeQqSdkLogger(this.#logger, options.config.logLevel ?? DEFAULT_QQ_SDK_LOG_LEVEL, [options.config.secret]),
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
     this.#lifecycle = createEndpointLifecycle({ name: options.config.id, reconnect: false });
     this.#options = options;
-    const endpoint = this;
-    this[endpointSpec] = createEndpointSpecification(this, {
+    const httpHooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request), name: options.config.id,
-      get transportState() { return endpoint.#transportState; },
       management: this.#management, control: this.#control,
       streaming: options.config.streaming !== false ? createQqStreaming(() => this.#requireBot(), this.#passiveReplies, options.config.streamingIntervalMs) : undefined,
       profile: createQqSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
-    });
+    };
+    Object.defineProperty(httpHooks, 'transportState', { get: () => this.#transportState });
+    this[endpointSpec] = createEndpointSpecification(this, httpHooks);
     this.#bindBot(this);
   }
 
@@ -448,10 +461,9 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
   async #startFramework(executionSignal: AbortSignal): Promise<void> {
     this.#executionSignal = executionSignal;
     await this.#lifecycle.start(async (handle) => {
-      const bot = this;
       const previousCleanup = this.#cleanup;
       await previousCleanup?.();
-      const releaseUploadDiagnostics = installQqUploadDiagnostics(bot, metadata => this.#logger.debug(formatCompact(metadata)));
+      const releaseUploadDiagnostics = installQqUploadDiagnostics(this, metadata => this.#logger.debug(formatCompact(metadata)));
       let cancelled = false;
       const startupAbort = new AbortController();
       this.#connection = startupAbort;
@@ -475,7 +487,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
       try {
         routes.push(...registerQqWebhookRoutes(this.#options.http, {
           config: this.#options.config,
-          getBot: () => cancelled ? null : bot,
+          getBot: () => cancelled ? null : this,
         }));
         nativeStart = super.start();
         await awaitQqStartup(nativeStart.then(() => undefined), startupAbort.signal);

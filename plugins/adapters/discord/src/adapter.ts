@@ -11,7 +11,7 @@ export class DiscordAdapter extends Adapter<DiscordGatewayEndpoint | DiscordInte
   override get configurationIdentityFields(): readonly string[] { return ['id', 'applicationId']; }
   override get configurationIdentityProbeFields(): readonly string[] { return ['token', 'publicKey']; }
   override get configurationUpdateFields(): readonly string[] { return ['token', 'connection', 'restApiProxy', 'restApiProxy.port',
-    'gatewayFaultProxyUrl', 'intents', 'defaultActivity', 'defaultActivity.name', 'defaultActivity.type', 'defaultActivity.url', 'publicKey', 'interactionsPath']; }
+    'gatewayFaultProxyUrl', 'intents', 'defaultActivity', 'defaultActivity.name', 'defaultActivity.type', 'defaultActivity.url', 'publicKey', 'interactionsPath', 'logLevel']; }
   protected override validateConfiguration(input: DiscordEndpointConfig): void { resolveDiscordConfig(input); }
   protected override async identifyConfiguration(input: DiscordEndpointConfig, signal: AbortSignal): Promise<string> {
     const config = resolveDiscordConfig(input);

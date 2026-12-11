@@ -596,10 +596,29 @@ export class Logger {
   }
 
   /**
+   * 返回与当前 Logger 共享 category 名称、formatter 与实时 transports 的轻量视图，
+   * 使用独立阈值 `level`。适用于按账号配置 `logLevel: 'debug' | 'trace'` 的 SDK 桥接，
+   * 避免被全局默认 `info` 阈值二次吞掉，也不会在 `off`/`error` 时压制适配器自身日志。
+   */
+  withLevel(level: LogLevelInput): Pick<Logger, 'debug' | 'info' | 'warn' | 'error'> {
+    const threshold = parseLogLevel(level)
+    return {
+      debug: (...args: any[]) => this.writeWithThreshold(threshold, LogLevel.DEBUG, ...args),
+      info: (...args: any[]) => this.writeWithThreshold(threshold, LogLevel.INFO, ...args),
+      warn: (...args: any[]) => this.writeWithThreshold(threshold, LogLevel.WARN, ...args),
+      error: (...args: any[]) => this.writeWithThreshold(threshold, LogLevel.ERROR, ...args),
+    }
+  }
+
+  /**
    * 记录日志的通用方法
    */
   private log(level: LogLevelType, ...args: any[]): void {
-    if (!this.isLevelEnabled(level)) {
+    this.writeWithThreshold(this.level, level, ...args)
+  }
+
+  private writeWithThreshold(threshold: LogLevelType, level: LogLevelType, ...args: any[]): void {
+    if (!isLogLevelEnabled(level, threshold)) {
       return
     }
 

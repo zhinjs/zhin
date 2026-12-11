@@ -29,6 +29,7 @@ import {
   type EmailSmtpTransport,
 } from './transport.js';
 import { requireSmtpAcceptance, smtpDeliveryError } from './delivery.js';
+import { collectEmailSecrets } from './sdk-logger.js';
 
 export interface EmailEndpointOptions {
   readonly id: CapabilityId;
@@ -130,12 +131,22 @@ export class EmailClient extends EventEmitter {
       };
       handle.onForceClose(cleanup);
       try {
-        smtp = await (this.#options.createSmtp?.(this.#options.config.smtp) ?? defaultCreateSmtp(this.#options.config.smtp));
+        const transportLogOptions = {
+          logLevel: this.#options.config.logLevel,
+          endpointId: this.#options.config.id,
+          logger: this.#logger,
+          secrets: collectEmailSecrets(this.#options.config.smtp, this.#options.config.imap),
+        };
+        smtp = await (this.#options.createSmtp
+          ? this.#options.createSmtp(this.#options.config.smtp)
+          : defaultCreateSmtp(this.#options.config.smtp, transportLogOptions));
         if (cancelled) { smtp.close(); return; }
         this.#smtp = smtp;
         await smtp.verify();
         if (cancelled) { smtp.close(); return; }
-        imap = this.#options.createImap?.(this.#options.config.imap) ?? defaultCreateImap(this.#options.config.imap);
+        imap = this.#options.createImap
+          ? this.#options.createImap(this.#options.config.imap)
+          : defaultCreateImap(this.#options.config.imap, transportLogOptions);
         this.#imap = imap; this.#imapOwner = connectionOwner;
         const ownedImap = imap;
         let ready = false;

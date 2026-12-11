@@ -157,4 +157,48 @@ describe('configuration-owned account profile projections', () => {
     expect(fixture.index.profile(record.canonicalId)!.peek().values).toEqual({ nickname: 'Inherited', signature: 'Inherited signature' });
     expect(fixture.adapter.created).toHaveLength(1);
   });
+
+  it('updates commandPrefix via patchConfiguration without restarting transport and reports configuredCommandPrefix', async () => {
+    const fixture = await accountRuntimeFixture({ migration: true, config: { commandPrefix: '/', endpoints: [{ id: 'one' }] } });
+    const record = fixture.adapter.list()[0];
+    const endpoint = fixture.adapter.getEndpoint(record.instanceId)!;
+    const lease = fixture.index.acquire(record.canonicalId);
+    try {
+      // Unmigrated (revision === null): index defers to YAML until persisted snapshot exists.
+      expect(fixture.adapter.configuredCommandPrefix(record.instanceId)).toBe('/');
+      expect(fixture.index.configuredCommandPrefix(record.canonicalId)).toBeUndefined();
+
+      const updated = await fixture.adapter.patchConfiguration(record.instanceId, fixture.adapter.revision, { commandPrefix: '/ ' }, { waitForExecution: false });
+      expect(updated.execution.status).toBe('applied');
+      expect(fixture.adapter.getEndpoint(record.instanceId)).toBe(endpoint);
+      expect(endpoint.connect).toHaveBeenCalledTimes(1);
+      expect(endpoint.disconnect).not.toHaveBeenCalled();
+      expect(lease.signal.aborted).toBe(false);
+      expect(fixture.adapter.configuredCommandPrefix(record.instanceId)).toBe('/ ');
+      expect(fixture.index.configuredCommandPrefix(record.canonicalId)).toBe('/ ');
+
+      // Explicit empty string overrides YAML defaults instead of reading as unset.
+      await fixture.adapter.patchConfiguration(record.instanceId, fixture.adapter.revision, { commandPrefix: '' }, { waitForExecution: false });
+      expect(fixture.adapter.configuredCommandPrefix(record.instanceId)).toBe('');
+      expect(fixture.index.configuredCommandPrefix(record.canonicalId)).toBe('');
+
+      // Null or undefined clears the per-account override back to undefined.
+      await fixture.adapter.patchConfiguration(record.instanceId, fixture.adapter.revision, { commandPrefix: null }, { waitForExecution: false });
+      expect(fixture.adapter.configuredCommandPrefix(record.instanceId)).toBeUndefined();
+      expect(fixture.index.configuredCommandPrefix(record.canonicalId)).toBeUndefined();
+
+      expect(() => fixture.adapter.patchConfiguration(record.instanceId, fixture.adapter.revision, { commandPrefix: 123 }))
+        .toThrow(expect.objectContaining({ code: 'invalid_configuration' }));
+    } finally { lease.release(); }
+  });
+
+  it('accepts YAML commandPrefix-only edits in prepareConfigUpdate without restarting transport', async () => {
+    const fixture = await accountRuntimeFixture({ noDatabase: true, config: { commandPrefix: '/', endpoints: [{ id: 'one' }] } });
+    const record = fixture.adapter.list()[0];
+    const endpoint = fixture.adapter.getEndpoint(record.instanceId)!;
+    const next = fixture.index.prepareConfigUpdate(candidate(fixture, { commandPrefix: '!', endpoints: [{ id: 'one' }] }), [fixture.owner]);
+    expect(next).toBeDefined();
+    expect(next!.clientById(record.canonicalId)).toBe(endpoint);
+    expect(endpoint.disconnect).not.toHaveBeenCalled();
+  });
 });

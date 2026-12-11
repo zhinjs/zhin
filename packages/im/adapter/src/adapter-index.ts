@@ -477,6 +477,14 @@ export class AdapterIndex {
     return this.adapterForEndpoint(id)?.startFailureReason(id);
   }
 
+  /** @internal Explicit command prefix from persisted account configuration, or `undefined` to fall back to YAML. */
+  configuredCommandPrefix(id: CapabilityId): string | undefined {
+    const adapter = this.adapterForEndpoint(id);
+    const child = adapter?.find(id);
+    if (!adapter || !child || adapter.revision === null) return undefined;
+    return adapter.configuredCommandPrefix(child.desired.instanceId);
+  }
+
   /** One snapshot-owned selector contract for Core, Console and plugin callers. */
   resolve(adapter: string, endpointKey: string): CapabilityId | undefined {
     const matches = (record: AdapterRecord) => matchesEndpoint(record, {

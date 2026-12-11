@@ -25,6 +25,14 @@ import {
   type EndpointConfigDrift, type EndpointConfigSource, type EndpointWritebackPlaceholder,
 } from './endpoint-config-drift.js';
 
+/** @internal Common safe account configuration fields updateable in-place across all Adapters. */
+export const COMMON_CONFIGURATION_UPDATE_FIELDS: readonly string[] = Object.freeze([
+  'commandPrefix',
+  'nickname',
+  'profile',
+  ...SELF_PROFILE_FIELDS.filter(field => field !== 'nickname').map(field => `profile.${field}`),
+]);
+
 const logger = getLogger('adapter');
 /** How long activation waits for account starts before the generation commits without them. */
 export const DEFAULT_ENDPOINT_START_GRACE_MS = 3_000;
@@ -647,24 +655,42 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
 
   patchConfiguration(instanceId: string, expectedRevision: number | null, patch: Readonly<Record<string, unknown>>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
     const allowed = this.configurationUpdateFields;
-    const common = ['nickname', 'profile', ...SELF_PROFILE_FIELDS.filter(field => field !== 'nickname').map(field => `profile.${field}`)];
+    const common = COMMON_CONFIGURATION_UPDATE_FIELDS;
     if (!allowed && (!Object.keys(patch).length || Object.keys(patch).some(key => !common.includes(key)))) {
       throw new AdapterManagementError('unsupported', 'This Adapter does not declare safe configuration updates');
     }
     for (const key of Object.keys(patch)) if (!common.includes(key) && !allowed?.includes(key)) {
       throw new AdapterManagementError('invalid_configuration', 'The field is not updateable; identity changes require explicit replacement');
     }
+    if (Object.hasOwn(patch, 'commandPrefix')) {
+      const prefix = patch.commandPrefix;
+      if (prefix !== undefined && prefix !== null && typeof prefix !== 'string') {
+        throw new AdapterManagementError('invalid_configuration', 'commandPrefix must be a string');
+      }
+    }
     const previous = this.#require(instanceId).desired;
     const secretRefs = { ...previous.secretRefs };
     for (const key of Object.keys(patch)) delete secretRefs[key];
     const config = structuredClone(previous.config) as Record<string, unknown>;
-    for (const [field, value] of Object.entries(patch)) writeConfigurationPath(config, field, value);
+    for (const [field, value] of Object.entries(patch)) {
+      if (field === 'commandPrefix' && (value === undefined || value === null)) {
+        delete config.commandPrefix;
+      } else {
+        writeConfigurationPath(config, field, value);
+      }
+    }
     return this.update(instanceId, expectedRevision, { config, secretRefs }, options);
   }
 
   /** @internal Public profile fields only; connection data and credentials never leave their owner. */
   configuredProfile(instanceId: string): Readonly<SelfProfile> {
     return configuredSelfProfile(this.#require(instanceId).desired.config);
+  }
+
+  /** @internal Explicit command prefix configured for this account (`""` disables prefix), or `undefined` when unset. */
+  configuredCommandPrefix(instanceId: string): string | undefined {
+    const value = this.#require(instanceId).desired.config.commandPrefix;
+    return typeof value === 'string' ? value : undefined;
   }
 
   /**

@@ -4,8 +4,11 @@
  * even off a terminal. The bridge routes the SDK through the Zhin logger.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { bridgeIcqqSdkLogger, DEFAULT_ICQQ_SDK_LOG_LEVEL } from '../src/sdk-logger.js';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
+import { bridgeIcqqSdkLogger, DEFAULT_ICQQ_SDK_LOG_LEVEL, ICQQ_SDK_LOG_LEVELS } from '../src/sdk-logger.js';
 import { resolveIcqqConfig } from '../src/protocol.js';
+import { icqqConsoleSpec } from '../src/console-spec.js';
+import { IcqqAdapter } from '../src/adapter.js';
 
 function target() {
   return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -69,6 +72,30 @@ describe('ICQQ SDK logger bridge', () => {
     sdk.level = 'nonsense';
     expect(sdk.level).toBe('info');
   });
+
+  it('emits debug and trace SDK logs through Zhin transport when root logger is at default info threshold', () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const adapterLogger = getAdapterLogger('icqq', '10001-zhin-trace');
+      const sdk = bridgeIcqqSdkLogger(adapterLogger, 'trace');
+      sdk.trace('icqq trace visible');
+      sdk.info('recv from: [Group: g(1), Member: m(2)] hello');
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual([
+        expect.objectContaining({ level: 'debug', category: 'icqq:10001-zhin-trace', message: 'icqq trace visible' }),
+        expect.objectContaining({ level: 'debug', category: 'icqq:10001-zhin-trace', message: 'recv from: [Group: g(1), Member: m(2)] hello' }),
+      ]);
+      expect(adapterLogger.getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
+  });
 });
 
 describe('logLevel configuration', () => {
@@ -76,5 +103,18 @@ describe('logLevel configuration', () => {
     expect(resolveIcqqConfig({ id: '10001' }).logLevel).toBe('warn');
     expect(resolveIcqqConfig({ id: '10001', logLevel: 'debug' }).logLevel).toBe('debug');
     expect(() => resolveIcqqConfig({ id: '10001', logLevel: 'verbose' as never })).toThrow(/logLevel/u);
+  });
+
+  it('exposes logLevel in console-spec with ICQQ_SDK_LOG_LEVELS options and i18n, and marks it updatable', () => {
+    const field = icqqConsoleSpec.fields.find((item) => item.key === 'logLevel');
+    expect(field).toBeDefined();
+    expect(field?.labelI18n?.en).toBeTruthy();
+    expect(field?.descriptionI18n?.en).toBeTruthy();
+    expect(field?.options?.map((opt) => opt.value)).toEqual([...ICQQ_SDK_LOG_LEVELS]);
+    for (const option of field?.options ?? []) {
+      expect(option.labelI18n?.en).toBeTruthy();
+    }
+    const adapter = new IcqqAdapter({} as never);
+    expect(adapter.configurationUpdateFields).toContain('logLevel');
   });
 });

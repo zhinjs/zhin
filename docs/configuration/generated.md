@@ -705,6 +705,7 @@ outline: [2, 3]
 | `discord.applicationId` | string | 否 | — | Required when connection is interactions. |
 | `discord.publicKey` | string | 否 | — | Required when connection is interactions (hex Ed25519 public key). |
 | `discord.interactionsPath` | string | 否 | `"/discord/interactions"` | POST path on httpHostToken when connection is interactions. |
+| `discord.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | 否 | `"warn"` | Discord SDK 客户端诊断日志级别（默认 warn） |
 | `discord.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项定义一个 endpoint，id/token 必填，其余字段覆盖实例默认值 |
 | `discord.endpoints[].token` | string | 是 | — | Discord bot token |
 | `discord.endpoints[].connection` | string: `"gateway"`, `"interactions"` | 否 | — | — |
@@ -719,6 +720,7 @@ outline: [2, 3]
 | `discord.endpoints[].applicationId` | string | 否 | — | — |
 | `discord.endpoints[].publicKey` | string | 否 | — | — |
 | `discord.endpoints[].interactionsPath` | string | 否 | — | — |
+| `discord.endpoints[].logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | 否 | — | Discord SDK 客户端诊断日志级别 |
 | `discord.endpoints[].commandPrefix` | string | 否 | — | — |
 | `discord.endpoints[].id` | string | 是 | — | Discord bot name |
 | `discord.endpoints[].gatewayFaultProxyUrl` | string | 否 | — | Isolated acceptance only: loopback Gateway fault proxy; REST unchanged. |
@@ -819,6 +821,7 @@ outline: [2, 3]
 | `email.endpoints[].attachments.allowedTypes` | array&lt;string&gt; | 否 | — | — |
 | `email.endpoints[].commandPrefix` | string | 否 | — | — |
 | `email.endpoints[].id` | string | 是 | — | Email bot name |
+| `email.endpoints[].logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | — | SMTP（Nodemailer）/ IMAP 传输日志级别 |
 | `email.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `email.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `email.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -829,6 +832,7 @@ outline: [2, 3]
 | `email.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `email.endpoints[].profile.bio` | string \| null | 否 | — | — |
 | `email.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `email.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"off"` | SMTP（Nodemailer）/ IMAP 传输日志级别（默认 off） |
 | `email.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `email.profile` | object | 否 | — | 账号资料兜底 |
 | `email.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1075,7 +1079,7 @@ outline: [2, 3]
 | `kook.timeout` | number | 否 | `10000` | — |
 | `kook.max_retry` | number | 否 | `3` | — |
 | `kook.ignore` | string: `"bot"`, `"self"` | 否 | `"bot"` | — |
-| `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"info"` | — |
+| `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"info"` | KOOK SDK 自身日志的级别（默认 info）；收发消息原文仅在 debug 及以下输出 |
 | `kook.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项定义一个 endpoint，id/token 必填，其余字段覆盖实例默认值 |
 | `kook.endpoints[].token` | string | 是 | — | KOOK bot token |
 | `kook.endpoints[].connection` | string: `"websocket"`, `"webhook"` | 否 | — | — |
@@ -1086,7 +1090,7 @@ outline: [2, 3]
 | `kook.endpoints[].timeout` | number | 否 | — | — |
 | `kook.endpoints[].max_retry` | number | 否 | — | — |
 | `kook.endpoints[].ignore` | string: `"bot"`, `"self"` | 否 | — | — |
-| `kook.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | — | — |
+| `kook.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | — | KOOK SDK 自身日志的级别 |
 | `kook.endpoints[].commandPrefix` | string | 否 | — | — |
 | `kook.endpoints[].id` | string | 是 | — | KOOK bot name |
 | `kook.endpoints[].streamProxy` | object | 否 | — | WSS故障验收固定loopback，保持真实TLS身份 |
@@ -1123,6 +1127,7 @@ outline: [2, 3]
 | `lark.webhookPath` | string | 否 | `"/lark/webhook"` | — |
 | `lark.apiBaseUrl` | string | 否 | — | — |
 | `lark.isFeishu` | boolean | 否 | `true` | — |
+| `lark.logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | 否 | `"error"` | 飞书 / Lark SDK 自身日志的级别（默认 error） |
 | `lark.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
 | `lark.endpoints[].appId` | string | 是 | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | 是 | — | Lark app secret |
@@ -1141,6 +1146,7 @@ outline: [2, 3]
 | `lark.endpoints[].webApiProxy.port` | integer | 是 | — | — |
 | `lark.endpoints[].streaming` | boolean | 否 | — | Use native streaming cards for progressive replies. |
 | `lark.endpoints[].streamingIntervalMs` | integer | 否 | — | Reply stream update interval in milliseconds. |
+| `lark.endpoints[].logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | 否 | — | 飞书 / Lark SDK 自身日志的级别 |
 | `lark.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `lark.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `lark.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1373,6 +1379,7 @@ outline: [2, 3]
 | `qq.accessTokenUrl` | string | 否 | — | — |
 | `qq.gatewayUrl` | string | 否 | — | — |
 | `qq.webhookPath` | string | 否 | `"/qq/webhook"` | POST path on httpHostToken for webhook/middleware modes. |
+| `qq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"off"` | QQ 官方 SDK 自身日志的级别（默认 off） |
 | `qq.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项定义一个 endpoint，id/appid/secret 必填，其余字段覆盖实例默认值 |
 | `qq.endpoints[].appid` | string | 是 | — | QQ official bot app ID |
 | `qq.endpoints[].secret` | string | 是 | — | QQ official bot secret |
@@ -1383,6 +1390,7 @@ outline: [2, 3]
 | `qq.endpoints[].accessTokenUrl` | string | 否 | — | — |
 | `qq.endpoints[].gatewayUrl` | string | 否 | — | — |
 | `qq.endpoints[].webhookPath` | string | 否 | — | — |
+| `qq.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | — | QQ 官方 SDK 自身日志的级别 |
 | `qq.endpoints[].commandPrefix` | string | 否 | — | — |
 | `qq.endpoints[].id` | string | 是 | — | QQ bot name |
 | `qq.endpoints[].streamProxy` | object | 否 | — | Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName. |
@@ -1532,6 +1540,7 @@ outline: [2, 3]
 | `slack.socketMode` | boolean | 否 | `true` | Prefer Socket Mode (default). Set false for HTTP Events via httpHostToken. |
 | `slack.webhookPath` | string | 否 | `"/slack/events"` | — |
 | `slack.clientPingTimeout` | number | 否 | `15000` | Socket Mode client ping timeout (ms) |
+| `slack.logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"warn"` | Slack SDK（WebClient / SocketModeClient）日志的级别（默认 warn） |
 | `slack.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
 | `slack.endpoints[].token` | string | 是 | — | Bot User OAuth Token (xoxb-...) |
 | `slack.endpoints[].signingSecret` | string | 否 | — | Required for HTTP Events API (socketMode: false) |
@@ -1539,6 +1548,7 @@ outline: [2, 3]
 | `slack.endpoints[].socketMode` | boolean | 否 | — | — |
 | `slack.endpoints[].webhookPath` | string | 否 | — | — |
 | `slack.endpoints[].clientPingTimeout` | number | 否 | — | — |
+| `slack.endpoints[].logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | — | Slack SDK（WebClient / SocketModeClient）日志的级别 |
 | `slack.endpoints[].commandPrefix` | string | 否 | — | — |
 | `slack.endpoints[].id` | string | 是 | — | Slack bot name |
 | `slack.endpoints[].streamProxy` | object | 否 | — | Socket故障验收：WSS固定loopback TCP，API仍标准TLS直连 |
@@ -1710,6 +1720,7 @@ outline: [2, 3]
 | `weixin-ilink.cdnBaseUrl` | string | 否 | `"https://novac2c.cdn.weixin.qq.com/c2c"` | — |
 | `weixin-ilink.longPollTimeoutMs` | number | 否 | `35000` | — |
 | `weixin-ilink.dataDir` | string | 否 | `"data/weixin-ilink"` | Endpoint state root for credentials, cursors, context tokens, and media |
+| `weixin-ilink.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"warn"` | 微信 iLink 协议日志输出级别（默认 warn） |
 | `weixin-ilink.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
 | `weixin-ilink.endpoints[].botToken` | string | 否 | — | iLink bot token; omit to load endpoint state or start QR login |
 | `weixin-ilink.endpoints[].id` | string | 是 | — | Weixin iLink bot name |
@@ -1718,6 +1729,7 @@ outline: [2, 3]
 | `weixin-ilink.endpoints[].cdnBaseUrl` | string | 否 | — | — |
 | `weixin-ilink.endpoints[].longPollTimeoutMs` | number | 否 | — | — |
 | `weixin-ilink.endpoints[].dataDir` | string | 否 | — | Endpoint state root |
+| `weixin-ilink.endpoints[].logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | — | 微信 iLink 协议日志输出级别 |
 | `weixin-ilink.endpoints[].commandPrefix` | string | 否 | — | 本 endpoint 的命令前缀 |
 | `weixin-ilink.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `weixin-ilink.endpoints[].profile` | object | 否 | — | 账号资料兜底 |

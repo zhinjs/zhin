@@ -1,10 +1,12 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
 import { httpHostToken } from '@zhin.js/host-http';
 import { WebClient, type WebClientOptions } from '@slack/web-api';
+import { getAdapterLogger } from '@zhin.js/logger';
 import { SlackEndpoint } from './endpoint.js';
 import { slackWebClientOptions } from './web-client.js';
 import { createSlackWebApiAgent } from './web-api-proxy.js';
 import { resolveSlackConfig, type SlackEndpointConfig } from './protocol.js';
+import { bridgeSlackSdkLogger, DEFAULT_SLACK_SDK_LOG_LEVEL } from './sdk-logger.js';
 import type { SlackClientEventMap } from './client.js';
 
 export class SlackAdapter extends Adapter<SlackEndpoint, SlackEndpointConfig, SlackClientEventMap> {
@@ -13,14 +15,19 @@ export class SlackAdapter extends Adapter<SlackEndpoint, SlackEndpointConfig, Sl
   override get configurationIdentityProbeFields(): readonly string[] { return ['token', 'appToken', 'signingSecret']; }
   override get configurationUpdateFields(): readonly string[] { return ['token', 'appToken', 'signingSecret', 'socketMode',
     'streaming', 'streamingIntervalMs',
-    'webhookPath', 'clientPingTimeout', 'webApiProxy', 'webApiProxy.port', 'streamProxy', 'streamProxy.port', 'streamProxy.serverName']; }
+    'webhookPath', 'clientPingTimeout', 'logLevel', 'webApiProxy', 'webApiProxy.port', 'streamProxy', 'streamProxy.port', 'streamProxy.serverName']; }
   protected override validateConfiguration(config: SlackEndpointConfig): void { resolveSlackConfig(config); }
   protected override async identifyConfiguration(input: SlackEndpointConfig, signal: AbortSignal, changedFields: readonly string[]): Promise<string | undefined> {
     // Neither the app-level token nor the callback signing secret has a readonly identity API.
     if (changedFields.some(field => field !== 'token')) return undefined;
     const config = resolveSlackConfig(input);
     const agent = config.webApiProxy ? createSlackWebApiAgent(config.webApiProxy) : undefined;
-    const client = new WebClient(config.token, slackWebClientOptions({ ...this.webOptions, ...(agent ? { agent } : {}),
+    const logger = this.webOptions.logger ?? bridgeSlackSdkLogger(
+      getAdapterLogger('slack', config.id),
+      config.logLevel ?? DEFAULT_SLACK_SDK_LOG_LEVEL,
+      [config.token, config.appToken, config.signingSecret],
+    );
+    const client = new WebClient(config.token, slackWebClientOptions({ ...this.webOptions, logger, ...(agent ? { agent } : {}),
       requestInterceptor: request => { request.signal = signal; return request; } }));
     try {
       const me = await client.auth.test();

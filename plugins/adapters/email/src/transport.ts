@@ -3,7 +3,23 @@
  */
 import nodemailer from 'nodemailer';
 import Imap from 'imap';
+import { getAdapterLogger, truncatePreview } from '@zhin.js/logger';
 import type { ResolvedEmailConfig } from './protocol.js';
+import {
+  bridgeEmailSdkLogger,
+  collectEmailSecrets,
+  DEFAULT_EMAIL_SDK_LOG_LEVEL,
+  redactEmailLogText,
+  type EmailSdkLogLevel,
+  type EmailSdkLogTarget,
+} from './sdk-logger.js';
+
+export interface EmailTransportLogOptions {
+  readonly logLevel?: EmailSdkLogLevel;
+  readonly endpointId?: string;
+  readonly logger?: EmailSdkLogTarget;
+  readonly secrets?: readonly (string | undefined)[];
+}
 
 export interface EmailSmtpResult {
   readonly messageId?: string;
@@ -49,18 +65,37 @@ export interface EmailImapFetchMessage {
   once(event: 'end', listener: () => void): void;
 }
 
-export function defaultCreateSmtp(config: ResolvedEmailConfig['smtp']): EmailSmtpTransport {
+export function defaultCreateSmtp(
+  config: ResolvedEmailConfig['smtp'],
+  options: EmailTransportLogOptions = {},
+): EmailSmtpTransport {
+  const logLevel = options.logLevel ?? DEFAULT_EMAIL_SDK_LOG_LEVEL;
+  const secrets = [...collectEmailSecrets(config), ...(options.secrets ?? [])];
+  const target = options.logger ?? getAdapterLogger('email', options.endpointId ?? '');
   const transporter = nodemailer.createTransport({
     host: config.host,
     port: config.port,
     secure: config.secure,
     ...(config.serverName ? { tls: { servername: config.serverName } } : {}),
     auth: { user: config.auth.user, pass: config.auth.pass },
+    ...(logLevel !== 'off'
+      ? {
+          logger: bridgeEmailSdkLogger(target, logLevel, secrets),
+          debug: logLevel === 'debug',
+        }
+      : {}),
   });
   return transporter;
 }
 
-export function defaultCreateImap(config: ResolvedEmailConfig['imap']): EmailImapTransport {
+export function defaultCreateImap(
+  config: ResolvedEmailConfig['imap'],
+  options: EmailTransportLogOptions = {},
+): EmailImapTransport {
+  const logLevel = options.logLevel ?? DEFAULT_EMAIL_SDK_LOG_LEVEL;
+  const secrets = [...collectEmailSecrets(undefined, config), ...(options.secrets ?? [])];
+  const target = options.logger ?? getAdapterLogger('email', options.endpointId ?? '');
+  const debugTarget = logLevel === 'debug' && target.withLevel ? target.withLevel('debug') : target;
   return new Imap({
     user: config.user,
     password: config.password,
@@ -68,5 +103,8 @@ export function defaultCreateImap(config: ResolvedEmailConfig['imap']): EmailIma
     port: config.port,
     tls: config.tls,
     ...(config.serverName ? { tlsOptions: { servername: config.serverName } } : {}),
+    ...(logLevel === 'debug'
+      ? { debug: (msg: string) => debugTarget.debug(truncatePreview(redactEmailLogText(msg, secrets), 2000)) }
+      : {}),
   }) as unknown as EmailImapTransport;
 }

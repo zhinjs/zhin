@@ -19,8 +19,14 @@ import {
   type MessageCreateOptions,
   type Message as DiscordMessage,
 } from 'discord.js';
-import { formatCompact, getLogger } from '@zhin.js/logger';
+import { formatCompact, getAdapterLogger, getLogger } from '@zhin.js/logger';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
+import {
+  createDiscordSdkLogBridge,
+  DEFAULT_DISCORD_SDK_LOG_LEVEL,
+  redactDiscordLogText,
+  type DiscordSdkLogTarget,
+} from './sdk-logger.js';
 import {
   activityTypeCode,
   resolveChannelKind,
@@ -263,6 +269,7 @@ function decodeBase64(value: string): Buffer {
 
 export interface DiscordGatewayConnectHandlers {
   readonly receive: EndpointEventSink['run'];
+  readonly logger?: DiscordSdkLogTarget;
   onPlatformEvent(name: string, event: unknown): void;
   onMessage(msg: DiscordInboundMessage): void;
   onButton(interaction: DiscordButtonInbound): void;
@@ -276,6 +283,11 @@ export async function connectDiscordGatewayClient(
   handlers: DiscordGatewayConnectHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
+  const sdkBridge = createDiscordSdkLogBridge(
+    handlers.logger ?? getAdapterLogger('discord', config.id),
+    config.logLevel ?? DEFAULT_DISCORD_SDK_LOG_LEVEL,
+    [config.token],
+  );
   return new Promise((resolve, reject) => {
     let settled = false;
     const onAbort = () => { if (!settled) { settled = true; reject(new Error('Discord startup stopped')); } };
@@ -408,7 +420,7 @@ export async function connectDiscordGatewayClient(
     });
 
     client.on('error', (error) => {
-      logger.error('Discord client error:', error);
+      sdkBridge.error(error);
       if (!settled) {
         settled = true;
         releaseAbort();
@@ -416,9 +428,17 @@ export async function connectDiscordGatewayClient(
       }
     });
 
-    client.on('warn', (info) => {
-      logger.warn('Discord client warning:', info);
-    });
+    if (sdkBridge.warnEnabled) {
+      client.on('warn', (info) => {
+        sdkBridge.warn(info);
+      });
+    }
+
+    if (sdkBridge.debugEnabled) {
+      client.on('debug', (info) => {
+        sdkBridge.debug(info);
+      });
+    }
 
     client.login(config.token).then(() => {
       if (signal?.aborted) void Promise.resolve(client.destroy()).catch(() => {});
@@ -426,7 +446,7 @@ export async function connectDiscordGatewayClient(
       if (!settled) {
         settled = true;
         releaseAbort();
-        const raw = error instanceof Error ? error.message : String(error);
+        const raw = redactDiscordLogText(error instanceof Error ? error.message : String(error), [config.token]);
         const tokenShapeHint = config.token.split('.').length === 3
           ? ''
           : '；当前 token 不是标准三段式 Bot Token 格式，请到 Discord Developer Portal → Bot → Reset Token 重新获取（勿用 Client Secret）';
