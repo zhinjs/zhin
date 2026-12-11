@@ -169,6 +169,8 @@ ai:
       url: https://api.getfloo.com/mcp
       headers:
         Authorization: Bearer ${FLOO_KEY}
+      permit:
+        readOnly: owner@global
     - name: filesystem
       transport: stdio
       command: npx
