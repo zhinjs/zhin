@@ -41,6 +41,7 @@ interface StreamAccumulator {
   refusal: string;
   thinking: string;
   thinkingOptions?: ThinkingProviderOptions;
+  thinkingBlocks?: ThinkingContentBlock[];
   redactedThinkingData?: string;
   textSignature?: string;
   blockReason?: string;
@@ -81,7 +82,7 @@ function snapshotValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(snapshotValue);
   if (!value || typeof value !== 'object') return value;
   const item = value as Record<string, unknown>;
-  if (item.type === 'file' || item.type === 'image' || item.type === 'reasoning-file' || item.type === 'image_url' || item.type === 'input_image') {
+  if (item.type === 'file' || item.type === 'image' || item.type === 'document' || item.type === 'reasoning-file' || item.type === 'image_url' || item.type === 'input_image') {
     const mediaType = typeof item.mediaType === 'string'
       ? item.mediaType
       : (item.source && typeof item.source === 'object' && typeof (item.source as Record<string, unknown>).media_type === 'string'
@@ -126,11 +127,66 @@ function observeNativeRequest(
   }
 }
 
-function validateNonStreamingPayload(protocol: NativeProtocol, payload: unknown): void {
+const EXTRA_ERROR_STATUS_MAP: Readonly<Record<string, number>> = {
+  invalid_api_key: 401,
+  unauthorized: 401,
+  forbidden: 403,
+  too_many_requests: 429,
+  rate_limit: 429,
+  bad_gateway: 502,
+  gateway_timeout: 504,
+  overloaded: 529,
+};
+
+function extractErrorStatusFromPayload(errorField: unknown): number {
+  const err = streamPartError(errorField) as { statusCode?: number };
+  if (typeof err.statusCode === 'number') return err.statusCode;
+  if (errorField && typeof errorField === 'object' && !Array.isArray(errorField)) {
+    const rec = errorField as Record<string, unknown>;
+    const inner = rec.error && typeof rec.error === 'object' && !Array.isArray(rec.error)
+      ? rec.error as Record<string, unknown>
+      : rec;
+    for (const candidate of [inner.statusCode, inner.status, inner.code]) {
+      if (typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 400 && candidate < 600) {
+        return candidate;
+      }
+      if (typeof candidate === 'string') {
+        const trimmed = candidate.trim();
+        const asNum = Number(trimmed);
+        if (Number.isInteger(asNum) && asNum >= 400 && asNum < 600) return asNum;
+        const mapped = EXTRA_ERROR_STATUS_MAP[trimmed.toLowerCase()];
+        if (mapped !== undefined) return mapped;
+      }
+    }
+    if (typeof inner.type === 'string') {
+      const mapped = EXTRA_ERROR_STATUS_MAP[inner.type.trim().toLowerCase()];
+      if (mapped !== undefined) return mapped;
+    }
+  }
+  return 502;
+}
+
+function validateNonStreamingPayload(protocol: NativeProtocol, payload: unknown, headers?: Headers): void {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new ProviderProtocolError('invalid-response');
   }
   const rec = payload as Record<string, unknown>;
+  const hasValidPayload = (
+    (protocol === 'openai-chat' && Array.isArray(rec.choices) && rec.choices.length > 0)
+    || (protocol === 'openai-responses' && Array.isArray(rec.output) && rec.output.length > 0)
+    || (protocol === 'anthropic' && Array.isArray(rec.content) && rec.content.length > 0)
+    || (protocol === 'google' && ((Array.isArray(rec.candidates) && rec.candidates.length > 0) || Boolean(rec.promptFeedback)))
+  );
+  if (rec.error !== undefined && rec.error !== null && !hasValidPayload) {
+    const status = extractErrorStatusFromPayload(rec.error);
+    let bodyText: string;
+    try {
+      bodyText = JSON.stringify(payload);
+    } catch {
+      bodyText = String(rec.error);
+    }
+    throw new NativeLlmHttpError(status, bodyText, headers ?? new Headers());
+  }
   if (protocol === 'openai-chat' && !Array.isArray(rec.choices)) {
     throw new ProviderProtocolError('invalid-response');
   }
@@ -181,8 +237,30 @@ function normalizeFinishReason(raw: string | undefined, hasTools: boolean): stri
   }
 }
 
-function parseToolArgs(raw: string): { args: Record<string, unknown>; inputError?: ToolCallContentBlock['inputError'] } {
-  const trimmed = raw.trim();
+function serializeRawToolArgs(raw: unknown): string {
+  if (typeof raw === 'string') return raw;
+  if (raw == null) return '{}';
+  if (typeof raw === 'object') {
+    try {
+      return JSON.stringify(raw);
+    } catch {
+      return '{}';
+    }
+  }
+  return String(raw);
+}
+
+function parseToolArgs(raw: unknown): { args: Record<string, unknown>; inputError?: ToolCallContentBlock['inputError'] } {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return { args: raw as Record<string, unknown> };
+  }
+  if (Array.isArray(raw)) {
+    return {
+      args: {},
+      inputError: { message: 'Tool arguments must be a JSON object', raw: JSON.stringify(raw) },
+    };
+  }
+  const trimmed = typeof raw === 'string' ? raw.trim() : String(raw ?? '').trim();
   if (!trimmed) return { args: {} };
   try {
     const parsed = JSON.parse(trimmed);
@@ -257,25 +335,33 @@ function finalizeAssistantMessage(
   }
   const content: ContentBlock[] = [];
   const hasTools = acc.toolCalls.size > 0;
-  if (acc.redactedThinkingData) {
-    content.push({
-      type: 'thinking',
-      thinking: '',
-      providerOptions: { anthropic: { redactedData: acc.redactedThinkingData } },
-    });
-  }
-  if (acc.thinking || acc.thinkingOptions) {
-    const block: ThinkingContentBlock = {
-      type: 'thinking',
-      thinking: acc.thinking,
-      ...(acc.thinkingOptions ? { providerOptions: acc.thinkingOptions } : {}),
-    };
-    content.push(block);
-  } else if (protocol === 'openai-chat' && hasTools && shouldEnsureNativeToolCallReasoning(input.model)) {
-    content.push({
-      type: 'thinking',
-      thinking: NATIVE_TOOL_CALL_REASONING_PLACEHOLDER,
-    });
+  if (acc.thinkingBlocks && acc.thinkingBlocks.length > 0) {
+    for (const block of acc.thinkingBlocks) {
+      if (block.thinking || block.providerOptions?.anthropic?.redactedData || block.providerOptions?.anthropic?.signature) {
+        content.push(block);
+      }
+    }
+  } else {
+    if (acc.redactedThinkingData) {
+      content.push({
+        type: 'thinking',
+        thinking: '',
+        providerOptions: { anthropic: { redactedData: acc.redactedThinkingData } },
+      });
+    }
+    if (acc.thinking || acc.thinkingOptions) {
+      const block: ThinkingContentBlock = {
+        type: 'thinking',
+        thinking: acc.thinking,
+        ...(acc.thinkingOptions ? { providerOptions: acc.thinkingOptions } : {}),
+      };
+      content.push(block);
+    } else if (protocol === 'openai-chat' && hasTools && shouldEnsureNativeToolCallReasoning(input.model)) {
+      content.push({
+        type: 'thinking',
+        thinking: NATIVE_TOOL_CALL_REASONING_PLACEHOLDER,
+      });
+    }
   }
   let resolvedText = promptStructured && !hasTools ? normalizePromptStructuredText(acc.text) : acc.text;
   if (input.options?.outputSchema && !hasTools && resolvedText.trim()) {
@@ -340,6 +426,7 @@ async function* consumeOpenAiChatSse(
   acc: StreamAccumulator,
   toolNames: ToolNameCodec,
 ): AsyncGenerator<AssistantStreamEvent> {
+  let lastToolIndex = 0;
   for await (const sse of events) {
     const data = sse.data.trim();
     if (!data || data === '[DONE]') continue;
@@ -382,16 +469,39 @@ async function* consumeOpenAiChatSse(
     }
     if (Array.isArray(delta.tool_calls)) {
       for (const tc of delta.tool_calls) {
-        const idx = typeof tc.index === 'number' ? tc.index : 0;
-        const existingId = acc.toolCallsByIndex.get(idx);
-        const callId = existingId ?? (typeof tc.id === 'string' && tc.id ? tc.id : `call_${randomUUID()}`);
-        if (!existingId) {
+        const hasIndex = typeof tc.index === 'number';
+        const hasId = typeof tc.id === 'string' && tc.id.length > 0;
+        let idx: number;
+        let callId: string;
+        if (hasIndex) {
+          idx = tc.index;
+          const existingId = acc.toolCallsByIndex.get(idx);
+          callId = existingId ?? (hasId ? tc.id : `call_${randomUUID()}`);
+        } else if (hasId && acc.toolCalls.has(tc.id)) {
+          callId = tc.id;
+          idx = [...acc.toolCallsByIndex.entries()].find(([, id]) => id === callId)?.[0] ?? lastToolIndex;
+        } else if (hasId) {
+          let nextIdx = 0;
+          while (acc.toolCallsByIndex.has(nextIdx)) nextIdx += 1;
+          idx = nextIdx;
+          callId = tc.id;
+        } else {
+          idx = acc.toolCallsByIndex.size > 0 ? lastToolIndex : 0;
+          callId = acc.toolCallsByIndex.get(idx) ?? `call_${randomUUID()}`;
+        }
+        lastToolIndex = idx;
+        if (!acc.toolCalls.has(callId)) {
           acc.toolCallsByIndex.set(idx, callId);
           acc.toolCalls.set(callId, { id: callId, name: tc.function?.name ?? '', rawArgs: '' });
         }
         const entry = acc.toolCalls.get(callId)!;
         if (typeof tc.function?.name === 'string' && tc.function.name) entry.name = tc.function.name;
-        if (typeof tc.function?.arguments === 'string') entry.rawArgs += tc.function.arguments;
+        const rawArgChunk = tc.function?.arguments;
+        if (typeof rawArgChunk === 'string') {
+          entry.rawArgs += rawArgChunk;
+        } else if (rawArgChunk && typeof rawArgChunk === 'object' && !Array.isArray(rawArgChunk)) {
+          entry.rawArgs = serializeRawToolArgs(rawArgChunk);
+        }
       }
     }
     if (choice.finish_reason) {
@@ -410,6 +520,7 @@ async function* consumeOpenAiResponsesSse(
   toolNames: ToolNameCodec,
 ): AsyncGenerator<AssistantStreamEvent> {
   const callByItemId = new Map<string, string>();
+  const sawArgDelta = new Set<string>();
   for await (const sse of events) {
     const data = sse.data.trim();
     if (!data || data === '[DONE]') continue;
@@ -439,11 +550,45 @@ async function* consumeOpenAiResponsesSse(
     } else if (type === 'response.output_item.added' && payload.item?.type === 'function_call') {
       const id = payload.item.call_id || payload.item.id || `call_${randomUUID()}`;
       if (payload.item.id) callByItemId.set(payload.item.id, id);
-      acc.toolCalls.set(id, { id, name: payload.item.name ?? '', rawArgs: payload.item.arguments ?? '' });
+      acc.toolCalls.set(id, { id, name: payload.item.name ?? '', rawArgs: serializeRawToolArgs(payload.item.arguments ?? '') });
     } else if (type === 'response.function_call_arguments.delta') {
       const id = callByItemId.get(payload.item_id) ?? payload.call_id ?? payload.item_id;
       const entry = id ? acc.toolCalls.get(id) : undefined;
-      if (entry && typeof payload.delta === 'string') entry.rawArgs += payload.delta;
+      if (entry && typeof payload.delta === 'string') {
+        sawArgDelta.add(id);
+        entry.rawArgs += payload.delta;
+      }
+    } else if (type === 'response.function_call_arguments.done') {
+      const id = callByItemId.get(payload.item_id) ?? payload.call_id ?? payload.item_id;
+      if (id) {
+        let entry = acc.toolCalls.get(id);
+        if (!entry) {
+          entry = { id, name: typeof payload.name === 'string' ? payload.name : '', rawArgs: '' };
+          acc.toolCalls.set(id, entry);
+        }
+        if (typeof payload.name === 'string' && payload.name && !entry.name) {
+          entry.name = payload.name;
+        }
+        if ((!sawArgDelta.has(id) || !entry.rawArgs.trim()) && payload.arguments !== undefined) {
+          const doneArgs = serializeRawToolArgs(payload.arguments);
+          if (doneArgs.trim()) entry.rawArgs = doneArgs;
+        }
+      }
+    } else if (type === 'response.output_item.done' && payload.item?.type === 'function_call') {
+      const id = callByItemId.get(payload.item.id) ?? payload.item.call_id ?? payload.item.id ?? `call_${randomUUID()}`;
+      if (payload.item.id && !callByItemId.has(payload.item.id)) callByItemId.set(payload.item.id, id);
+      let entry = acc.toolCalls.get(id);
+      if (!entry) {
+        entry = { id, name: payload.item.name ?? '', rawArgs: '' };
+        acc.toolCalls.set(id, entry);
+      }
+      if (typeof payload.item.name === 'string' && payload.item.name && !entry.name) {
+        entry.name = payload.item.name;
+      }
+      if ((!sawArgDelta.has(id) || !entry.rawArgs.trim()) && payload.item.arguments !== undefined) {
+        const doneArgs = serializeRawToolArgs(payload.item.arguments);
+        if (doneArgs.trim()) entry.rawArgs = doneArgs;
+      }
     } else if ((type === 'response.completed' || type === 'response.incomplete') && payload.response) {
       const u = payload.response.usage;
       if (u) {
@@ -460,8 +605,13 @@ async function* consumeOpenAiResponsesSse(
           totalTokens: u.total_tokens ?? ((u.input_tokens ?? 0) + (u.output_tokens ?? 0)),
         };
       }
-      if (type === 'response.incomplete' || payload.response.status === 'incomplete') acc.rawFinishReason = 'incomplete';
-      else if (payload.response.status) acc.rawFinishReason = payload.response.status;
+      if (type === 'response.incomplete' || payload.response.status === 'incomplete') {
+        acc.rawFinishReason = payload.response.incomplete_details?.reason === 'content_filter'
+          ? 'content_filter'
+          : 'incomplete';
+      } else if (payload.response.status) {
+        acc.rawFinishReason = payload.response.status;
+      }
     }
   }
   for (const call of acc.toolCalls.values()) {
@@ -475,8 +625,27 @@ async function* consumeAnthropicSse(
   acc: StreamAccumulator,
   toolNames: ToolNameCodec,
 ): AsyncGenerator<AssistantStreamEvent> {
-  const blockByIndex = new Map<number, { kind: 'text' | 'thinking' | 'redacted_thinking' | 'tool_use'; id?: string }>();
-  let anthropicSig = '';
+  const blockByIndex = new Map<number, {
+    kind: 'text' | 'thinking' | 'redacted_thinking' | 'tool_use';
+    id?: string;
+    thinkingBlock?: ThinkingContentBlock;
+    signature?: string;
+  }>();
+  let baseInputTokens = 0;
+  const ensureThinkingBlock = (idx: number, initialThinking = '', initialSig = '') => {
+    const existing = blockByIndex.get(idx);
+    if (existing?.thinkingBlock) return existing;
+    const thinkingBlock: ThinkingContentBlock = {
+      type: 'thinking',
+      thinking: initialThinking,
+      ...(initialSig ? { providerOptions: { anthropic: { signature: initialSig } } } : {}),
+    };
+    acc.thinkingBlocks ??= [];
+    acc.thinkingBlocks.push(thinkingBlock);
+    const info = { kind: 'thinking' as const, thinkingBlock, signature: initialSig };
+    blockByIndex.set(idx, info);
+    return info;
+  };
   for await (const sse of events) {
     const data = sse.data.trim();
     if (!data) continue;
@@ -488,9 +657,10 @@ async function* consumeAnthropicSse(
     }
     if (type === 'message_start' && payload.message?.usage) {
       const u = payload.message.usage;
+      baseInputTokens = u.input_tokens ?? 0;
       const cacheRead = u.cache_read_input_tokens ?? 0;
       const cacheWrite = u.cache_creation_input_tokens ?? 0;
-      const totalInput = (u.input_tokens ?? 0) + cacheRead + cacheWrite;
+      const totalInput = baseInputTokens + cacheRead + cacheWrite;
       if (u.input_tokens !== undefined) acc.reported.input = true;
       if (u.output_tokens !== undefined) acc.reported.output = true;
       if (u.cache_read_input_tokens !== undefined) acc.reported.cacheRead = true;
@@ -511,10 +681,31 @@ async function* consumeAnthropicSse(
         blockByIndex.set(idx, { kind: 'tool_use', id });
         acc.toolCalls.set(id, { id, name: cb.name ?? '', rawArgs: '' });
       } else if (cb?.type === 'redacted_thinking') {
-        blockByIndex.set(idx, { kind: 'redacted_thinking' });
-        if (typeof cb.data === 'string') acc.redactedThinkingData = cb.data;
+        const redacted = typeof cb.data === 'string' ? cb.data : '';
+        if (redacted) {
+          acc.redactedThinkingData = redacted;
+          acc.thinkingBlocks ??= [];
+          const thinkingBlock: ThinkingContentBlock = {
+            type: 'thinking',
+            thinking: '',
+            providerOptions: { anthropic: { redactedData: redacted } },
+          };
+          acc.thinkingBlocks.push(thinkingBlock);
+          blockByIndex.set(idx, { kind: 'redacted_thinking', thinkingBlock });
+        } else {
+          blockByIndex.set(idx, { kind: 'redacted_thinking' });
+        }
       } else if (cb?.type === 'thinking') {
-        blockByIndex.set(idx, { kind: 'thinking' });
+        const initialThinking = typeof cb.thinking === 'string' ? cb.thinking : '';
+        const initialSig = typeof cb.signature === 'string' ? cb.signature : '';
+        ensureThinkingBlock(idx, initialThinking, initialSig);
+        if (initialThinking) {
+          acc.thinking += initialThinking;
+          yield { type: 'thinking_delta', thinking: initialThinking };
+        }
+        if (initialSig) {
+          acc.thinkingOptions = { anthropic: { signature: initialSig } };
+        }
       } else {
         blockByIndex.set(idx, { kind: 'text' });
       }
@@ -525,11 +716,15 @@ async function* consumeAnthropicSse(
         acc.text += d.text;
         yield { type: 'text_delta', text: d.text };
       } else if (d?.type === 'thinking_delta' && typeof d.thinking === 'string') {
+        const info = ensureThinkingBlock(idx);
+        info.thinkingBlock!.thinking += d.thinking;
         acc.thinking += d.thinking;
         yield { type: 'thinking_delta', thinking: d.thinking };
       } else if (d?.type === 'signature_delta' && typeof d.signature === 'string') {
-        anthropicSig += d.signature;
-        acc.thinkingOptions = { anthropic: { signature: anthropicSig } };
+        const info = ensureThinkingBlock(idx);
+        info.signature = (info.signature ?? '') + d.signature;
+        info.thinkingBlock!.providerOptions = { anthropic: { signature: info.signature } };
+        acc.thinkingOptions = { anthropic: { signature: info.signature } };
       } else if (d?.type === 'input_json_delta' && typeof d.partial_json === 'string') {
         const info = blockByIndex.get(idx);
         const entry = info?.id ? acc.toolCalls.get(info.id) : undefined;
@@ -539,12 +734,29 @@ async function* consumeAnthropicSse(
       if (payload.delta?.stop_reason) {
         acc.rawFinishReason = payload.delta.stop_reason;
       }
-      if (payload.usage?.output_tokens !== undefined) {
-        acc.reported.output = true;
+      if (payload.usage && typeof payload.usage === 'object') {
+        const u = payload.usage;
+        const hasInputFields = u.input_tokens !== undefined
+          || u.cache_read_input_tokens !== undefined
+          || u.cache_creation_input_tokens !== undefined;
+        if (u.input_tokens !== undefined) {
+          acc.reported.input = true;
+          baseInputTokens = u.input_tokens;
+        }
+        if (u.output_tokens !== undefined) acc.reported.output = true;
+        if (u.cache_read_input_tokens !== undefined) acc.reported.cacheRead = true;
+        if (u.cache_creation_input_tokens !== undefined) acc.reported.cacheWrite = true;
+        const cacheRead = u.cache_read_input_tokens ?? acc.usage.cacheRead;
+        const cacheWrite = u.cache_creation_input_tokens ?? acc.usage.cacheWrite;
+        const totalInput = hasInputFields ? (baseInputTokens + cacheRead + cacheWrite) : acc.usage.input;
+        const output = u.output_tokens ?? acc.usage.output;
         acc.usage = {
           ...acc.usage,
-          output: payload.usage.output_tokens,
-          totalTokens: acc.usage.input + payload.usage.output_tokens,
+          input: totalInput,
+          output,
+          cacheRead,
+          cacheWrite,
+          totalTokens: totalInput + output,
         };
       }
     }
@@ -590,16 +802,22 @@ async function* consumeGoogleSse(
     const candidate = payload.candidates?.[0];
     if (!candidate) continue;
     for (const part of candidate.content?.parts ?? []) {
-      if (part.thought && typeof part.text === 'string') {
-        acc.thinking += part.text;
-        if (typeof part.thoughtSignature === 'string') {
+      if (part.thought && (typeof part.text === 'string' || typeof part.thoughtSignature === 'string')) {
+        if (typeof part.thoughtSignature === 'string' && part.thoughtSignature) {
           acc.thinkingOptions = { google: { thoughtSignature: part.thoughtSignature } };
         }
-        yield { type: 'thinking_delta', thinking: part.text };
-      } else if (typeof part.text === 'string' && part.text) {
-        acc.text += part.text;
-        if (typeof part.thoughtSignature === 'string') acc.textSignature = part.thoughtSignature;
-        yield { type: 'text_delta', text: part.text };
+        if (typeof part.text === 'string' && part.text) {
+          acc.thinking += part.text;
+          yield { type: 'thinking_delta', thinking: part.text };
+        }
+      } else if (typeof part.text === 'string') {
+        if (typeof part.thoughtSignature === 'string' && part.thoughtSignature) {
+          acc.textSignature = part.thoughtSignature;
+        }
+        if (part.text) {
+          acc.text += part.text;
+          yield { type: 'text_delta', text: part.text };
+        }
       } else if (part.functionCall) {
         const id = part.functionCall.id || `call_${randomUUID()}`;
         const wireName = part.functionCall.name ?? '';
@@ -608,7 +826,7 @@ async function* consumeGoogleSse(
           id,
           name: wireName,
           rawArgs,
-          ...(typeof part.thoughtSignature === 'string'
+          ...(typeof part.thoughtSignature === 'string' && part.thoughtSignature
             ? { providerOptions: { google: { thoughtSignature: part.thoughtSignature } } }
             : {}),
         });
@@ -616,6 +834,8 @@ async function* consumeGoogleSse(
           type: 'toolcall_delta',
           toolCall: { id, name: toolNames.fromWire(wireName), arguments: part.functionCall.args ?? {} },
         };
+      } else if (typeof part.thoughtSignature === 'string' && part.thoughtSignature) {
+        acc.textSignature = part.thoughtSignature;
       }
     }
     if (candidate.finishReason) {
@@ -642,6 +862,23 @@ function consumeSseForProtocol(
   }
 }
 
+async function waitRetryDelay(
+  headers: Headers,
+  attempt: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  const retryAfterSec = Number(headers.get('retry-after'));
+  const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+    ? Math.min(retryAfterSec * 1000, 10_000)
+    : Math.min(500 * (2 ** (attempt - 1)), 4_000);
+  await new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) { reject(signal.reason ?? new DOMException('Aborted', 'AbortError')); return; }
+    const onAbort = () => { clearTimeout(timer); reject(signal?.reason ?? new DOMException('Aborted', 'AbortError')); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, waitMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function fetchWithRetry(
   fetchFn: typeof globalThis.fetch,
   url: string,
@@ -659,16 +896,7 @@ async function fetchWithRetry(
     const err = new NativeLlmHttpError(response.status, bodyText, response.headers);
     if (!err.isRetryable || attempt >= maxRetries || signal?.aborted) throw err;
     attempt += 1;
-    const retryAfterSec = Number(response.headers.get('retry-after'));
-    const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
-      ? Math.min(retryAfterSec * 1000, 10_000)
-      : Math.min(500 * (2 ** (attempt - 1)), 4_000);
-    await new Promise<void>((resolve, reject) => {
-      if (signal?.aborted) { reject(signal.reason ?? new DOMException('Aborted', 'AbortError')); return; }
-      const onAbort = () => { clearTimeout(timer); reject(signal?.reason ?? new DOMException('Aborted', 'AbortError')); };
-      const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, waitMs);
-      signal?.addEventListener('abort', onAbort, { once: true });
-    });
+    await waitRetryDelay(response.headers, attempt, signal);
   }
 }
 
@@ -770,7 +998,7 @@ function consumeNonStreamingJson(
     if (Array.isArray(msg.tool_calls)) {
       for (const tc of msg.tool_calls) {
         const id = tc.id || `call_${randomUUID()}`;
-        acc.toolCalls.set(id, { id, name: tc.function?.name ?? '', rawArgs: tc.function?.arguments ?? '{}' });
+        acc.toolCalls.set(id, { id, name: tc.function?.name ?? '', rawArgs: serializeRawToolArgs(tc.function?.arguments) });
       }
     }
     if (choice?.finish_reason) acc.rawFinishReason = choice.finish_reason;
@@ -806,10 +1034,14 @@ function consumeNonStreamingJson(
         }
       } else if (item.type === 'function_call') {
         const id = item.call_id || item.id || `call_${randomUUID()}`;
-        acc.toolCalls.set(id, { id, name: item.name ?? '', rawArgs: item.arguments ?? '{}' });
+        acc.toolCalls.set(id, { id, name: item.name ?? '', rawArgs: serializeRawToolArgs(item.arguments) });
       }
     }
-    if (payload.status) acc.rawFinishReason = payload.status;
+    if (payload.status === 'incomplete') {
+      acc.rawFinishReason = payload.incomplete_details?.reason === 'content_filter' ? 'content_filter' : 'incomplete';
+    } else if (payload.status) {
+      acc.rawFinishReason = payload.status;
+    }
     return;
   }
   if (protocol === 'anthropic') {
@@ -833,10 +1065,23 @@ function consumeNonStreamingJson(
     }
     for (const block of payload.content ?? []) {
       if (block.type === 'thinking' && typeof block.thinking === 'string') {
+        const sig = typeof block.signature === 'string' && block.signature ? block.signature : undefined;
         acc.thinking += block.thinking;
-        if (typeof block.signature === 'string') acc.thinkingOptions = { anthropic: { signature: block.signature } };
+        if (sig) acc.thinkingOptions = { anthropic: { signature: sig } };
+        acc.thinkingBlocks ??= [];
+        acc.thinkingBlocks.push({
+          type: 'thinking',
+          thinking: block.thinking,
+          ...(sig ? { providerOptions: { anthropic: { signature: sig } } } : {}),
+        });
       } else if (block.type === 'redacted_thinking' && typeof block.data === 'string') {
         acc.redactedThinkingData = block.data;
+        acc.thinkingBlocks ??= [];
+        acc.thinkingBlocks.push({
+          type: 'thinking',
+          thinking: '',
+          providerOptions: { anthropic: { redactedData: block.data } },
+        });
       } else if (block.type === 'text' && typeof block.text === 'string') {
         acc.text += block.text;
       } else if (block.type === 'tool_use') {
@@ -867,20 +1112,22 @@ function consumeNonStreamingJson(
     }
     const candidate = payload.candidates?.[0];
     for (const part of candidate?.content?.parts ?? []) {
-      if (part.thought && typeof part.text === 'string') {
-        acc.thinking += part.text;
-        if (typeof part.thoughtSignature === 'string') acc.thinkingOptions = { google: { thoughtSignature: part.thoughtSignature } };
+      if (part.thought && (typeof part.text === 'string' || typeof part.thoughtSignature === 'string')) {
+        if (typeof part.text === 'string') acc.thinking += part.text;
+        if (typeof part.thoughtSignature === 'string' && part.thoughtSignature) acc.thinkingOptions = { google: { thoughtSignature: part.thoughtSignature } };
       } else if (typeof part.text === 'string') {
         acc.text += part.text;
-        if (typeof part.thoughtSignature === 'string') acc.textSignature = part.thoughtSignature;
+        if (typeof part.thoughtSignature === 'string' && part.thoughtSignature) acc.textSignature = part.thoughtSignature;
       } else if (part.functionCall) {
         const id = part.functionCall.id || `call_${randomUUID()}`;
         acc.toolCalls.set(id, {
           id,
           name: part.functionCall.name ?? '',
           rawArgs: JSON.stringify(part.functionCall.args ?? {}),
-          ...(typeof part.thoughtSignature === 'string' ? { providerOptions: { google: { thoughtSignature: part.thoughtSignature } } } : {}),
+          ...(typeof part.thoughtSignature === 'string' && part.thoughtSignature ? { providerOptions: { google: { thoughtSignature: part.thoughtSignature } } } : {}),
         });
+      } else if (typeof part.thoughtSignature === 'string' && part.thoughtSignature) {
+        acc.textSignature = part.thoughtSignature;
       }
     }
     if (candidate?.finishReason) acc.rawFinishReason = candidate.finishReason;
@@ -894,52 +1141,63 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
   input.options?.onPayload?.(encoded.body);
   observeNativeRequest(input.options?.onRequest, encoded.observation);
   const maxRetries = input.options?.maxRetries ?? 0;
+  const signal = input.options?.signal;
+  let attempt = 0;
   let response: Response;
-  try {
-    response = await fetchWithRetry(
-      input.endpoint.fetch,
-      encoded.url,
-      {
-        method: 'POST',
-        headers: encoded.headers,
-        body: JSON.stringify(encoded.body),
-        signal: input.options?.signal,
-      },
-      maxRetries,
-      input.options?.signal,
-    );
-  } catch (error) {
-    const facts = classifyProviderError(error);
-    logger.warn(formatCompact({
-      op: 'native_llm_stream_error',
-      provider: input.model.provider,
-      model: input.model.id,
-      kind: facts.kind,
-      ...(facts.status ? { status: facts.status } : {}),
-    }));
-    throw error;
-  }
-  const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-  const acc = createAccumulator();
-  if (contentType.includes('text/event-stream') && response.body) {
-    const sseStream = withChunkTimeout(
-      parseSseStream(response.body, input.options?.signal),
-      input.model.streamTimeout?.chunkMs,
-      () => { void response.body?.cancel().catch(() => undefined); },
-    );
-    for await (const event of consumeSseForProtocol(protocol, sseStream, acc, encoded.toolNames)) {
-      if (event.type === 'text_delta' && event.text) input.options?.onTextDelta?.(event.text);
-    }
-  } else {
-    let payload: unknown;
+  let acc: StreamAccumulator;
+  while (true) {
+    acc = createAccumulator();
     try {
-      payload = await response.json();
-    } catch {
-      throw new ProviderProtocolError('invalid-response');
+      response = await fetchWithRetry(
+        input.endpoint.fetch,
+        encoded.url,
+        {
+          method: 'POST',
+          headers: encoded.headers,
+          body: JSON.stringify(encoded.body),
+          signal,
+        },
+        0,
+        signal,
+      );
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      if (contentType.includes('text/event-stream') && response.body) {
+        const sseStream = withChunkTimeout(
+          parseSseStream(response.body, signal),
+          input.model.streamTimeout?.chunkMs,
+          () => { void response.body?.cancel().catch(() => undefined); },
+        );
+        for await (const event of consumeSseForProtocol(protocol, sseStream, acc, encoded.toolNames)) {
+          if (event.type === 'text_delta' && event.text) input.options?.onTextDelta?.(event.text);
+        }
+        break;
+      }
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new ProviderProtocolError('invalid-response');
+      }
+      validateNonStreamingPayload(protocol, payload, response.headers);
+      consumeNonStreamingJson(protocol, payload, acc);
+      if (acc.text) input.options?.onTextDelta?.(acc.text);
+      break;
+    } catch (error) {
+      if (error instanceof NativeLlmHttpError && error.isRetryable && attempt < maxRetries && !signal?.aborted) {
+        attempt += 1;
+        await waitRetryDelay(new Headers(error.responseHeaders), attempt, signal);
+        continue;
+      }
+      const facts = classifyProviderError(error);
+      logger.warn(formatCompact({
+        op: 'native_llm_stream_error',
+        provider: input.model.provider,
+        model: input.model.id,
+        kind: facts.kind,
+        ...(facts.status ? { status: facts.status } : {}),
+      }));
+      throw error;
     }
-    validateNonStreamingPayload(protocol, payload);
-    consumeNonStreamingJson(protocol, payload, acc);
-    if (acc.text) input.options?.onTextDelta?.(acc.text);
   }
   input.options?.onResponse?.({
     id: response.headers.get('x-request-id') ?? '',

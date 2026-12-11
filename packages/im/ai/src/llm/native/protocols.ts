@@ -7,7 +7,7 @@
  */
 import type { Context } from '../types/context.js';
 import { isLlmAgentMessage, type ToolResultMessage, type UserMessage } from '../types/agent-message.js';
-import type { TextContentBlock } from '../types/content-block.js';
+import { isMediaContentBlock, type TextContentBlock } from '../types/content-block.js';
 import type { LlmTool } from '../types/tool.js';
 import type { Model } from '../types/model.js';
 import { resolveEffectiveOutputTokens, type StreamOptions } from '../llm-api-runtime.js';
@@ -18,7 +18,7 @@ import { isStreamPromptCacheEnabled } from '../bridge/ai-sdk-prompt-cache.js';
 import { createToolNameCodec, type ToolNameCodec } from '../bridge/tool-name-wire.js';
 import {
   DEFAULT_PROVIDER_MEDIA,
-  filterMediaBlocksForProvider,
+  mediaBlockPlaceholder,
   mediaRefToInline,
   type ProviderMediaKind,
 } from '../convert/media-blocks.js';
@@ -47,7 +47,19 @@ export interface EncodedNativeRequest {
 
 const ANTHROPIC_VERSION = '2023-06-01';
 const ANTHROPIC_DEFER_BETA = 'advanced-tool-use-2025-11-20';
+const GS_URI_RE = /^gs:\/\//iu;
+const DATA_URI_MIME_RE = /^data:([^;,]+);base64,/iu;
+const GOOGLE_FILES_URI_RE = /^https:\/\/generativelanguage\.googleapis\.com\/[^?#]*\/files\/[^?#]+/iu;
+const OPENAI_REASONING_MODEL_RE = /^(?:gpt-[56]|o[134])(?=$|[^0-9])/iu;
 export const NATIVE_TOOL_CALL_REASONING_PLACEHOLDER = '\u200b';
+
+function isOpenAiReasoningModel(endpoint: NativeLlmEndpointConfig, model: Model): boolean {
+  return endpoint.family === 'openai' && (model.reasoning === true || OPENAI_REASONING_MODEL_RE.test(endpoint.modelId));
+}
+
+function isResponsesReasoningModel(model: Model, modelId: string): boolean {
+  return model.reasoning === true || OPENAI_REASONING_MODEL_RE.test(modelId);
+}
 
 export function shouldEnsureNativeToolCallReasoning(model: {
   reasoning?: boolean;
@@ -62,7 +74,20 @@ export function shouldEnsureNativeToolCallReasoning(model: {
 
 type NormalizedUserPart =
   | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'file'; readonly data: string; readonly mediaType: string; readonly isImage: boolean; readonly isUrl: boolean };
+  | {
+      readonly type: 'file';
+      readonly data: string;
+      readonly mediaType: string;
+      readonly isImage: boolean;
+      readonly isUrl: boolean;
+      readonly fileName?: string;
+      readonly kind: ProviderMediaKind;
+    };
+
+function unsupportedMediaPlaceholder(part: Extract<NormalizedUserPart, { type: 'file' }>): string {
+  const detail = part.fileName ?? (part.isUrl ? part.data : undefined);
+  return `[附件: ${part.mediaType}${detail ? ` ${detail}` : ''}]`;
+}
 
 function normalizeUserParts(
   msg: UserMessage,
@@ -81,18 +106,44 @@ function normalizeUserParts(
       parts.push({ type: 'text', text: block.text });
     }
   }
-  const { accepted, placeholders } = filterMediaBlocksForProvider(msg.media, mediaCapabilities);
-  for (const block of accepted) {
-    const inline = mediaRefToInline(block.data.media);
-    if (!inline) continue;
-    const isUrl = block.data.media.kind === 'url';
+  for (const block of msg.media ?? []) {
+    if (!mediaCapabilities.includes(block.type) || !isMediaContentBlock(block)) {
+      parts.push({ type: 'text', text: mediaBlockPlaceholder(block) });
+      continue;
+    }
+    const ref = block.data.media;
+    if (ref.kind === 'url' && GS_URI_RE.test(ref.value)) {
+      parts.push({
+        type: 'file',
+        data: ref.value,
+        mediaType: ref.mime_type ?? 'application/octet-stream',
+        isImage: block.type === 'image',
+        isUrl: true,
+        ...(ref.file_name ? { fileName: ref.file_name } : {}),
+        kind: block.type,
+      });
+      continue;
+    }
+    const inline = mediaRefToInline(ref);
+    if (!inline) {
+      parts.push({ type: 'text', text: mediaBlockPlaceholder(block) });
+      continue;
+    }
+    const dataMime = inline.isDataUri ? DATA_URI_MIME_RE.exec(inline.value)?.[1] : undefined;
+    const rawMime = ref.mime_type ?? dataMime ?? inline.mimeType;
+    const isUrl = !inline.isDataUri;
     const mediaType = block.type === 'image'
-      ? (inline.mimeType?.startsWith('image/') ? inline.mimeType : 'image/png')
-      : inline.mimeType;
-    parts.push({ type: 'file', data: inline.value, mediaType, isImage: block.type === 'image', isUrl });
-  }
-  for (const text of placeholders) {
-    parts.push({ type: 'text', text });
+      ? (rawMime?.startsWith('image/') ? rawMime : 'image/png')
+      : rawMime;
+    parts.push({
+      type: 'file',
+      data: inline.value,
+      mediaType,
+      isImage: block.type === 'image',
+      isUrl,
+      ...(ref.file_name ? { fileName: ref.file_name } : {}),
+      kind: block.type,
+    });
   }
   if (marker >= 0) {
     for (const block of blocks.slice(marker)) {
@@ -133,26 +184,102 @@ function splitSystemPrompt(systemPrompt: string, breakpoint: number | undefined)
   return stable && scene ? { stable, scene } : undefined;
 }
 
-function sanitizeSchemaForGemini(schema: unknown): unknown {
+const GEMINI_STRIPPED_SCHEMA_KEYS = new Set([
+  '$schema',
+  '$defs',
+  'definitions',
+  '$ref',
+  'additionalProperties',
+  'title',
+  'default',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'allOf',
+  'examples',
+  '$id',
+  '$comment',
+  'propertyNames',
+  'const',
+]);
+
+function resolveLocalSchemaRef(root: unknown, ref: string): Record<string, unknown> | undefined {
+  if (ref === '#' && root && typeof root === 'object' && !Array.isArray(root)) {
+    return root as Record<string, unknown>;
+  }
+  if (!ref.startsWith('#/') || !root || typeof root !== 'object') return undefined;
+  const segments = ref.slice(2).split('/').map((seg) => {
+    const unescaped = seg.replace(/~1/g, '/').replace(/~0/g, '~');
+    try {
+      return decodeURIComponent(unescaped);
+    } catch {
+      return unescaped;
+    }
+  });
+  let current: unknown = root;
+  for (const segment of segments) {
+    if (!current || typeof current !== 'object' || Array.isArray(current)) return undefined;
+    if (!Object.hasOwn(current, segment)) return undefined;
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current && typeof current === 'object' && !Array.isArray(current)
+    ? current as Record<string, unknown>
+    : undefined;
+}
+
+function sanitizeSchemaNodeForGemini(
+  schema: unknown,
+  root: unknown,
+  visitedRefs: ReadonlySet<string>,
+): unknown {
   if (!schema || typeof schema !== 'object') return schema;
-  if (Array.isArray(schema)) return schema.map(sanitizeSchemaForGemini);
-  const src = schema as Record<string, unknown>;
+  if (Array.isArray(schema)) return schema.map((item) => sanitizeSchemaNodeForGemini(item, root, visitedRefs));
+
+  let src = schema as Record<string, unknown>;
+  let activeVisited = visitedRefs;
+
+  if (typeof src.$ref === 'string') {
+    const ref = src.$ref;
+    const target = resolveLocalSchemaRef(root, ref);
+    if (!visitedRefs.has(ref) && target) {
+      const nextVisited = new Set(visitedRefs);
+      nextVisited.add(ref);
+      const { $ref: _ignoredRef, ...siblings } = src;
+      return sanitizeSchemaNodeForGemini({ ...target, ...siblings }, root, nextVisited);
+    }
+    // Circular or unresolved $ref: drop $ref and keep a safe fallback type on the node.
+    const { $ref: _droppedRef, ...rest } = src;
+    if (visitedRefs.has(ref) && target && typeof target.type === 'string' && target.type !== 'array') {
+      src = { type: target.type, ...rest };
+    } else {
+      src = rest;
+    }
+    activeVisited = visitedRefs;
+  }
+
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(src)) {
-    if (k === '$schema' || k === 'additionalProperties' || k === 'const') continue;
+    if (GEMINI_STRIPPED_SCHEMA_KEYS.has(k)) continue;
     if (k === 'properties' && v && typeof v === 'object' && !Array.isArray(v)) {
       const props: Record<string, unknown> = {};
       for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
-        props[pk] = sanitizeSchemaForGemini(pv);
+        props[pk] = sanitizeSchemaNodeForGemini(pv, root, activeVisited);
       }
       out.properties = props;
       continue;
     }
-    out[k] = sanitizeSchemaForGemini(v);
+    out[k] = sanitizeSchemaNodeForGemini(v, root, activeVisited);
   }
   if (src.const !== undefined) {
     out.enum = [src.const];
-    if (!out.type && typeof src.const === 'string') out.type = 'string';
+    if (!out.type) {
+      const constType = typeof src.const;
+      if (constType === 'string' || constType === 'number' || constType === 'boolean') {
+        out.type = constType;
+      } else if (src.const === null) {
+        out.type = 'string';
+        out.nullable = true;
+      }
+    }
   }
   // Collapse nullable `anyOf`/`oneOf` like `[{ type: 'string' }, { type: 'null' }]` into `{ type: 'string', nullable: true }`.
   for (const key of ['anyOf', 'oneOf'] as const) {
@@ -167,9 +294,23 @@ function sanitizeSchemaForGemini(schema: unknown): unknown {
     }
   }
   if (Array.isArray(out.type)) {
+    const originalLength = out.type.length;
     const nonNull = out.type.filter((t) => t !== 'null');
     out.type = nonNull[0] ?? 'string';
-    if (nonNull.length < (src.type as unknown[]).length) out.nullable = true;
+    if (nonNull.length < originalLength) out.nullable = true;
+  }
+  if (
+    (out.type === 'object' || out.type === 'OBJECT')
+    && out.properties
+    && typeof out.properties === 'object'
+    && !Array.isArray(out.properties)
+    && Object.keys(out.properties).length === 0
+  ) {
+    delete out.properties;
+    delete out.required;
+  }
+  if (Array.isArray(out.required) && out.required.length === 0) {
+    delete out.required;
   }
   if (!out.type && !out.anyOf && !out.oneOf && !out.enum && !out.properties) {
     out.type = 'string';
@@ -177,15 +318,36 @@ function sanitizeSchemaForGemini(schema: unknown): unknown {
   return out;
 }
 
+export function sanitizeSchemaForGemini(schema: unknown): unknown {
+  return sanitizeSchemaNodeForGemini(schema, schema, new Set());
+}
+
 /**
  * Zero-dependency structural Zod (v4 `_zod.def` & v3 `_def`) → JSON Schema converter
  * used when a tool only passes `parameters: z.object(...)` without `inputJsonSchema`.
  */
-function zodLikeToJsonSchema(schema: unknown): Record<string, unknown> {
+export function zodLikeToJsonSchema(schema: unknown): Record<string, unknown> {
   if (!schema || typeof schema !== 'object') return {};
   const obj = schema as Record<string, any>;
+  if (typeof obj.toJSONSchema === 'function') {
+    try {
+      return obj._zod
+        ? (obj.toJSONSchema({ io: 'input', unrepresentable: 'any' }) as Record<string, unknown>)
+        : (obj.toJSONSchema() as Record<string, unknown>);
+    } catch {
+      try {
+        return obj.toJSONSchema({ unrepresentable: 'any' }) as Record<string, unknown>;
+      } catch {
+        // Fall through to structural traversal for custom or unrepresentable nodes.
+      }
+    }
+  }
   if (typeof obj.toJsonSchema === 'function') {
-    return obj.toJsonSchema() as Record<string, unknown>;
+    try {
+      return obj.toJsonSchema() as Record<string, unknown>;
+    } catch {
+      // Fall through to structural traversal.
+    }
   }
   const def = obj._zod?.def ?? obj._def;
   if (!def || typeof def !== 'object') return {};
@@ -296,7 +458,9 @@ function encodeOpenAiChat(
   options: StreamOptions | undefined,
   stream: boolean,
 ): EncodedNativeRequest {
-  const promptStructured = Boolean(options?.outputSchema) && structuredOutputMode(model) === 'prompt';
+  const hasTools = Boolean(context.tools && context.tools.length > 0);
+  const hasNativeOutputSchema = Boolean(options?.outputSchema && structuredOutputMode(model) !== 'prompt' && !hasTools);
+  const promptStructured = Boolean(options?.outputSchema) && !hasNativeOutputSchema;
   const effective = promptStructured && options?.outputSchema
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
@@ -308,12 +472,11 @@ function encodeOpenAiChat(
   const ensureReasoning = shouldEnsureNativeToolCallReasoning(model);
   const mediaCaps = modelMediaCapabilities(model);
   const trimmedSystem = effective.systemPrompt.trim() || undefined;
-  const isGemini3 = /gemini-3/iu.test(endpoint.modelId);
+  const isReasoning = isOpenAiReasoningModel(endpoint, model);
 
   const messages: Record<string, unknown>[] = [];
   if (trimmedSystem) {
-    const isOpenAiReasoningModel = endpoint.family === 'openai' && (model.reasoning || /^(?:gpt-5|o1|o3|o4)/iu.test(endpoint.modelId));
-    const sysRole = model.compat?.supportsDeveloperRole ?? isOpenAiReasoningModel ? 'developer' : 'system';
+    const sysRole = (model.compat?.supportsDeveloperRole ?? isReasoning) ? 'developer' : 'system';
     messages.push({ role: sysRole, content: trimmedSystem });
   }
   for (const rawMsg of repaired) {
@@ -333,8 +496,10 @@ function encodeOpenAiChat(
         for (const p of parts) {
           if (p.type === 'text') {
             content.push({ type: 'text', text: p.text });
-          } else if (p.isImage) {
+          } else if (p.isImage && !(p.isUrl && GS_URI_RE.test(p.data))) {
             content.push({ type: 'image_url', image_url: { url: toDataUrl(p) } });
+          } else {
+            content.push({ type: 'text', text: unsupportedMediaPlaceholder(p) });
           }
         }
         messages.push({ role: 'user', content });
@@ -382,13 +547,16 @@ function encodeOpenAiChat(
   }
 
   const maxTokens = options?.maxTokens ?? resolveEffectiveOutputTokens({ declared: model.maxTokens });
+  const includeTemp = options?.temperature !== undefined && (!isReasoning || options.temperature === 1);
   const body: Record<string, unknown> = {
     model: endpoint.modelId,
     messages,
     stream,
     ...(stream && model.compat?.includeUsage !== false ? { stream_options: { include_usage: true } } : {}),
-    ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
-    ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
+    ...(includeTemp ? { temperature: options.temperature } : {}),
+    ...(maxTokens !== undefined
+      ? (isReasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens })
+      : {}),
   };
 
   const obsTools: NativeObservationTool[] = [];
@@ -409,7 +577,6 @@ function encodeOpenAiChat(
     });
   }
 
-  const hasNativeOutputSchema = Boolean(options?.outputSchema && !promptStructured && (!effective.tools || effective.tools.length === 0));
   if (hasNativeOutputSchema && options?.outputSchema) {
     body.response_format = {
       type: 'json_schema',
@@ -417,10 +584,11 @@ function encodeOpenAiChat(
     };
   }
 
+  const thinkingLevel = options?.thinkingLevel ?? model.thinkingLevel;
   if (isGroq && /gpt-oss/iu.test(endpoint.modelId)) {
-    body.reasoning_effort = options?.thinkingLevel && options.thinkingLevel !== 'off' ? options.thinkingLevel : 'low';
-  } else if (options?.thinkingLevel && options.thinkingLevel !== 'off' && endpoint.family === 'openai') {
-    body.reasoning_effort = options.thinkingLevel;
+    body.reasoning_effort = thinkingLevel && thinkingLevel !== 'off' ? thinkingLevel : 'low';
+  } else if (thinkingLevel && thinkingLevel !== 'off' && endpoint.family === 'openai') {
+    body.reasoning_effort = thinkingLevel;
   }
 
   if (isStreamPromptCacheEnabled(options?.promptCache) && options?.promptCacheKey && (endpoint.family === 'openai' || model.compat?.promptCacheKey === true)) {
@@ -452,7 +620,9 @@ function encodeOpenAiResponses(
   options: StreamOptions | undefined,
   stream: boolean,
 ): EncodedNativeRequest {
-  const promptStructured = Boolean(options?.outputSchema) && structuredOutputMode(model) === 'prompt';
+  const hasTools = Boolean(context.tools && context.tools.length > 0);
+  const hasNativeOutputSchema = Boolean(options?.outputSchema && structuredOutputMode(model) !== 'prompt' && !hasTools);
+  const promptStructured = Boolean(options?.outputSchema) && !hasNativeOutputSchema;
   const effective = promptStructured && options?.outputSchema
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
@@ -460,8 +630,12 @@ function encodeOpenAiResponses(
   const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk);
   const midSystemRole = model.compat?.midConversationSystem ?? 'developer';
   const mediaCaps = modelMediaCapabilities(model);
-  const openaiProviderOpts = (endpoint.providerOptions?.openai ?? model.providerOptions?.openai) as Record<string, unknown> | undefined;
-  const storeEnabled = openaiProviderOpts?.store !== false;
+  const openaiProviderOpts = {
+    ...(model.providerOptions?.openai as Record<string, unknown> | undefined),
+    ...(endpoint.providerOptions?.openai as Record<string, unknown> | undefined),
+  };
+  const storeEnabled = openaiProviderOpts.store !== false;
+  const isReasoning = isResponsesReasoningModel(model, endpoint.modelId);
   const trimmedSystem = effective.systemPrompt.trim() || undefined;
 
   const input: Record<string, unknown>[] = [];
@@ -480,8 +654,10 @@ function encodeOpenAiResponses(
       for (const p of parts) {
         if (p.type === 'text') {
           content.push({ type: 'input_text', text: p.text });
-        } else if (p.isImage) {
+        } else if (p.isImage && !(p.isUrl && GS_URI_RE.test(p.data))) {
           content.push({ type: 'input_image', image_url: toDataUrl(p) });
+        } else {
+          content.push({ type: 'input_text', text: unsupportedMediaPlaceholder(p) });
         }
       }
       input.push({ role: 'user', content: content.length ? content : [{ type: 'input_text', text: '' }] });
@@ -528,15 +704,24 @@ function encodeOpenAiResponses(
   }
 
   const maxTokens = options?.maxTokens ?? resolveEffectiveOutputTokens({ declared: model.maxTokens });
+  const includeTemp = options?.temperature !== undefined && (!isReasoning || options.temperature === 1);
+  const thinkingLevel = options?.thinkingLevel ?? model.thinkingLevel;
+  const baseInclude = Array.isArray(openaiProviderOpts.include)
+    ? openaiProviderOpts.include.filter((item): item is string => typeof item === 'string')
+    : [];
+  const include = !storeEnabled && isReasoning
+    ? [...new Set([...baseInclude, 'reasoning.encrypted_content'])]
+    : baseInclude;
   const body: Record<string, unknown> = {
     model: endpoint.modelId,
     ...(trimmedSystem ? { instructions: trimmedSystem } : {}),
     input,
     stream,
     ...(maxTokens !== undefined ? { max_output_tokens: maxTokens } : {}),
-    ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
-    ...(options?.thinkingLevel && options.thinkingLevel !== 'off' ? { reasoning: { effort: options.thinkingLevel } } : {}),
+    ...(includeTemp ? { temperature: options.temperature } : {}),
+    ...(thinkingLevel && thinkingLevel !== 'off' ? { reasoning: { effort: thinkingLevel } } : {}),
     ...(!storeEnabled ? { store: false } : {}),
+    ...(include.length > 0 ? { include } : {}),
     ...(isStreamPromptCacheEnabled(options?.promptCache) && options?.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
   };
 
@@ -556,7 +741,6 @@ function encodeOpenAiResponses(
     });
   }
 
-  const hasNativeOutputSchema = Boolean(options?.outputSchema && !promptStructured && (!effective.tools || effective.tools.length === 0));
   if (hasNativeOutputSchema && options?.outputSchema) {
     body.text = {
       format: { type: 'json_schema', name: 'structured_reply', strict: false, schema: options.outputSchema },
@@ -645,7 +829,7 @@ function encodeAnthropic(
       for (const p of parts) {
         if (p.type === 'text') {
           blocks.push({ type: 'text', text: p.text });
-        } else if (p.isImage) {
+        } else if (p.isImage && !(p.isUrl && GS_URI_RE.test(p.data))) {
           if (p.isUrl) {
             blocks.push({ type: 'image', source: { type: 'url', url: p.data } });
           } else {
@@ -654,10 +838,33 @@ function encodeAnthropic(
               source: {
                 type: 'base64',
                 media_type: p.mediaType,
-                data: p.data.replace(/^data:[^;]+;base64,/, ''),
+                data: p.data.replace(/^data:[^;]+;base64,/i, ''),
               },
             });
           }
+        } else if (p.mediaType.toLowerCase() === 'application/pdf') {
+          if (!p.isUrl) {
+            blocks.push({
+              type: 'document',
+              source: {
+                type: 'base64',
+                media_type: 'application/pdf',
+                data: p.data.replace(/^data:[^;]+;base64,/i, ''),
+              },
+            });
+          } else if (/^https?:\/\//iu.test(p.data)) {
+            blocks.push({
+              type: 'document',
+              source: {
+                type: 'url',
+                url: p.data,
+              },
+            });
+          } else {
+            blocks.push({ type: 'text', text: unsupportedMediaPlaceholder(p) });
+          }
+        } else {
+          blocks.push({ type: 'text', text: unsupportedMediaPlaceholder(p) });
         }
       }
       if (blocks.length === 0) blocks.push({ type: 'text', text: '' });
@@ -859,7 +1066,9 @@ function encodeGoogle(
   options: StreamOptions | undefined,
   stream: boolean,
 ): EncodedNativeRequest {
-  const promptStructured = Boolean(options?.outputSchema) && structuredOutputMode(model) === 'prompt';
+  const hasTools = Boolean(context.tools && context.tools.length > 0);
+  const hasNativeOutputSchema = Boolean(options?.outputSchema && structuredOutputMode(model) !== 'prompt' && !hasTools);
+  const promptStructured = Boolean(options?.outputSchema) && !hasNativeOutputSchema;
   const effective = promptStructured && options?.outputSchema
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
@@ -868,6 +1077,7 @@ function encodeGoogle(
   const mediaCaps = modelMediaCapabilities(model);
   const trimmedSystem = effective.systemPrompt.trim() || undefined;
   const isGemini3 = /gemini-3/iu.test(endpoint.modelId);
+  const isGemini25Pro = /gemini-2\.5-pro/iu.test(endpoint.modelId);
 
   const rawContents: Record<string, unknown>[] = [];
   for (const rawMsg of repaired) {
@@ -882,17 +1092,25 @@ function encodeGoogle(
       for (const p of parts) {
         if (p.type === 'text') {
           wireParts.push({ text: p.text });
-        } else if (p.isImage) {
-          if (p.isUrl) {
-            wireParts.push({ fileData: { mimeType: p.mediaType, fileUri: p.data } });
-          } else {
+        } else if (!p.isUrl) {
+          if (p.isImage || /^(?:image|audio|video|text)\//iu.test(p.mediaType) || p.mediaType.toLowerCase() === 'application/pdf') {
             wireParts.push({
               inlineData: {
                 mimeType: p.mediaType,
-                data: p.data.replace(/^data:[^;]+;base64,/, ''),
+                data: p.data.replace(/^data:[^;]+;base64,/i, ''),
               },
             });
+          } else {
+            wireParts.push({ text: unsupportedMediaPlaceholder(p) });
           }
+        } else if (GS_URI_RE.test(p.data) || GOOGLE_FILES_URI_RE.test(p.data)) {
+          wireParts.push({ fileData: { mimeType: p.mediaType, fileUri: p.data } });
+        } else if (p.isImage) {
+          // Gemini native REST API restricts `fileData` to `gs://` and Google Files API URIs;
+          // ordinary HTTP(S) image URLs remain here for gateways/proxies that support external image fetches.
+          wireParts.push({ fileData: { mimeType: p.mediaType, fileUri: p.data } });
+        } else {
+          wireParts.push({ text: unsupportedMediaPlaceholder(p) });
         }
       }
       if (wireParts.length === 0) wireParts.push({ text: '' });
@@ -927,6 +1145,7 @@ function encodeGoogle(
       const wireName = toolNames.toWire(msg.toolName);
       const part = {
         functionResponse: {
+          ...(msg.toolCallId ? { id: msg.toolCallId } : {}),
           name: wireName,
           response: { name: wireName, content: extractToolResultText(msg) },
         },
@@ -942,23 +1161,32 @@ function encodeGoogle(
   const contents = orderGeminiContents(rawContents);
 
   const maxTokens = options?.maxTokens ?? resolveEffectiveOutputTokens({ declared: model.maxTokens });
-  const googleOpts = (endpoint.providerOptions?.google ?? model.providerOptions?.google) as Record<string, unknown> | undefined;
-  const thinkingBudget = options?.thinkingLevel === 'off' ? 0
-    : options?.thinkingLevel === 'low' ? 1024
-      : options?.thinkingLevel === 'medium' ? 4096
-        : options?.thinkingLevel === 'high' ? 8192 : undefined;
-  const googleThinkingConfig = options?.thinkingLevel
-    ? (isGemini3
-        ? { thinkingLevel: options.thinkingLevel === 'off' ? 'minimal' : options.thinkingLevel }
-        : { includeThoughts: (thinkingBudget ?? 0) > 0, thinkingBudget: thinkingBudget ?? 0 })
-    : undefined;
+  const googleOpts: Record<string, unknown> = {
+    ...(model.providerOptions?.google as Record<string, unknown> | undefined),
+    ...(endpoint.providerOptions?.google as Record<string, unknown> | undefined),
+  };
+  const explicitThinkingConfig = (endpoint.providerOptions?.google as Record<string, unknown> | undefined)?.thinkingConfig
+    ?? (model.providerOptions?.google as Record<string, unknown> | undefined)?.thinkingConfig;
+  const thinkingLevel = options?.thinkingLevel ?? model.thinkingLevel;
+  const thinkingBudget = thinkingLevel === 'off' ? 0
+    : thinkingLevel === 'low' ? 1024
+      : thinkingLevel === 'medium' ? 4096
+        : thinkingLevel === 'high' ? 8192 : undefined;
+  const googleThinkingConfig = explicitThinkingConfig !== undefined
+    ? explicitThinkingConfig
+    : thinkingLevel
+      ? (isGemini3
+          ? { thinkingLevel: thinkingLevel === 'off' ? 'minimal' : thinkingLevel }
+          : thinkingLevel === 'off' && isGemini25Pro
+            ? { includeThoughts: false }
+            : { includeThoughts: (thinkingBudget ?? 0) > 0, thinkingBudget: thinkingBudget ?? 0 })
+      : undefined;
 
   const generationConfig: Record<string, unknown> = {
     ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
     ...(maxTokens !== undefined ? { maxOutputTokens: maxTokens } : {}),
     ...(googleThinkingConfig ? { thinkingConfig: googleThinkingConfig } : {}),
   };
-  const hasNativeOutputSchema = Boolean(options?.outputSchema && !promptStructured && (!effective.tools || effective.tools.length === 0));
   if (hasNativeOutputSchema && options?.outputSchema) {
     generationConfig.responseMimeType = 'application/json';
     generationConfig.responseSchema = sanitizeSchemaForGemini(options.outputSchema);

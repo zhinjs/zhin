@@ -95,6 +95,20 @@ function nonJsonResponse(response: Response): ProviderResponseError {
   return new ProviderResponseError({ kind: 'non_json_response', retryable: false, status: response.status });
 }
 
+function setRequestHeader(headers: Headers, name: string, value: string): void {
+  if (name.toLowerCase() === 'anthropic-beta') {
+    const existing = headers.get('anthropic-beta');
+    if (existing) {
+      const merged = [...new Set([...existing.split(','), ...value.split(',')].map((v) => v.trim()).filter(Boolean))];
+      if (merged.length > 0) {
+        headers.set(name, merged.join(','));
+        return;
+      }
+    }
+  }
+  headers.set(name, value);
+}
+
 const authenticationHeaders = ['authorization', 'proxy-authorization', 'x-api-key', 'x-goog-api-key', 'api-key'];
 const explicitGeminiCache = createProviderResourceKey<GeminiContextCacheState>('google.explicit-cache-directory');
 function isAiSdkError(error: unknown): boolean {
@@ -185,8 +199,8 @@ export function sdkExecution(
       target = targetUrl.href;
       const grant = await input.credentials.authorize({ target: targetUrl, signal: requestSignal });
       const headers = new Headers(original.headers);
-      for (const [name, value] of Object.entries(service.headers ?? {})) headers.set(name, value);
-      for (const [name, value] of Object.entries(grant.headers)) headers.set(name, value);
+      for (const [name, value] of Object.entries(service.headers ?? {})) setRequestHeader(headers, name, value);
+      for (const [name, value] of Object.entries(grant.headers)) setRequestHeader(headers, name, value);
       for (const name of authenticationHeaders) headers.delete(name);
       if (!configuration.noAuthentication) {
         if (!grant.token) throw new ProviderProtocolError('invalid-credential');
@@ -197,7 +211,7 @@ export function sdkExecution(
           : service.authScheme !== undefined ? [service.authScheme, grant.token].filter(Boolean).join(' ') : `Bearer ${grant.token}`);
       }
       if (configuration.sessionHeader && sessionId) headers.set(configuration.sessionHeader, sessionId);
-      for (const [name, value] of Object.entries(configuration.headers?.(grant) ?? {})) headers.set(name, value);
+      for (const [name, value] of Object.entries(configuration.headers?.(grant) ?? {})) setRequestHeader(headers, name, value);
       const request = new Request(target, {
         method: original.method, headers, signal: requestSignal,
         ...(original.method === 'GET' || original.method === 'HEAD' ? {} : { body: body ?? await original.arrayBuffer() }),
@@ -252,13 +266,15 @@ export function sdkExecution(
   function useNativeEngine(request: LanguageRequest): boolean {
     const mode = process.env.ZHIN_AI_ENGINE?.trim().toLowerCase();
     if (mode === 'sdk') return false;
-    if (mode === 'native') return true;
-    // Default to the zero-dependency native 4-protocol engine unless the request requires
-    // SDK-specific structured-output tool synthesis or custom driver request/response hooks.
-    if (request.options?.outputSchema && configuration.family !== 'openai' && configuration.family !== 'openai-compatible' && configuration.family !== 'deepseek') {
+    // Drivers with custom wire hooks (e.g. Codex OAuth, Antigravity) or explicit Gemini context
+    // caching must always run through the SDK wrapper fetch pipeline, even when ZHIN_AI_ENGINE=native.
+    if (configuration.prepareRequest || configuration.prepareResponse || service.contextCache?.mode === 'explicit') {
       return false;
     }
-    if (configuration.prepareRequest || configuration.prepareResponse || service.contextCache?.mode === 'explicit') {
+    if (mode === 'native') return true;
+    // Default to the zero-dependency native 4-protocol engine unless the request requires
+    // SDK-specific structured-output tool synthesis.
+    if (request.options?.outputSchema && configuration.family !== 'openai' && configuration.family !== 'openai-compatible' && configuration.family !== 'deepseek') {
       return false;
     }
     return true;

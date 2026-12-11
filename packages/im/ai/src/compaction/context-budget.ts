@@ -1,6 +1,7 @@
 import type { Context } from '../llm/types/context.js';
 import type { Model } from '../llm/types/model.js';
 import { structuredOutputMode, withStructuredOutputInstruction } from '../llm/bridge/prompt-structured-output.js';
+import { zodLikeToJsonSchema } from '../llm/native/protocols.js';
 import { estimateTextTokens } from './token-counter.js';
 
 /** 请求的固定文本预算；优先使用工具自带的 JSON Schema，避免静态加载 Vercel AI SDK。 */
@@ -21,8 +22,13 @@ export async function estimateContextFixedTokens(input: Pick<Context, 'systemPro
   for (const tool of loadedTools ?? []) {
     let parameters: unknown = tool.inputJsonSchema;
     if (!parameters && tool.parameters) {
-      const { asSchema } = await import('ai');
-      parameters = await asSchema(tool.parameters).jsonSchema;
+      try {
+        const { asSchema } = await import('ai');
+        parameters = await asSchema(tool.parameters).jsonSchema;
+      } catch {
+        const converted = zodLikeToJsonSchema(tool.parameters);
+        parameters = Object.keys(converted).length > 0 ? converted : undefined;
+      }
     }
     tokens += estimateTextTokens(JSON.stringify({ name: tool.name, description: tool.description, parameters: parameters ?? { type: 'object', properties: {} } }));
   }
