@@ -126,6 +126,20 @@ export interface AuthorityNarrowing {
   readonly egress?: Partial<EgressScope>;
 }
 
+/**
+ * Explicit capability ceiling for a remote actor (ADR 0048 §3.4, §3.6).
+ * Omitted fields always fail closed to least privilege (`NONE` / `'stranger'` / no egress).
+ */
+export interface RemoteAuthorityCeiling {
+  readonly agent?: AgentName;
+  readonly tools?: NameScope;
+  readonly contacts?: NameScope;
+  readonly maxTrust?: TrustLevel;
+  readonly egress?: Partial<EgressScope>;
+  readonly acceptsFrom?: NameScope;
+  readonly defaultBudget?: Partial<BudgetAmounts>;
+}
+
 /** An agent definition's fixed capability ceiling (from agent.json). */
 export interface AgentCeiling {
   readonly agent: AgentName;
@@ -403,6 +417,12 @@ export interface RemoteMailResult {
   readonly status: 'completed' | 'cancelled' | 'rejected';
   readonly content: string;
   readonly consumed?: Partial<BudgetAmounts>;
+  /** Populated when a remote A2A peer pauses in `input-required` state. */
+  readonly inputRequired?: {
+    readonly taskId?: string;
+    readonly prompt: string;
+    readonly metadata?: Readonly<Record<string, unknown>>;
+  };
 }
 
 /**
@@ -412,6 +432,11 @@ export interface RemoteMailResult {
  */
 export interface RemoteMailTransport {
   canRoute(target: ActorId): boolean;
+  /**
+   * Optional explicit capability ceiling declared for `target`.
+   * Implementations should never synthesize `ALL`; omitted fields fail closed to least privilege.
+   */
+  ceilingOf?(target: ActorId, engagementId?: EngagementId): AgentCeiling | RemoteAuthorityCeiling | undefined;
   send(mail: Mail, grantedBudget: BudgetAmounts): Promise<RemoteMailResult>;
 }
 

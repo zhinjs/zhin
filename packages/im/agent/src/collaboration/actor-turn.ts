@@ -92,6 +92,12 @@ export interface ActorTurnRunnerOptions {
    * while the root turn is running.
    */
   readonly models?: ActorModelSource;
+  /**
+   * Engagement-level lifecycle signal (distinct from the foreground `rootTurn.signal`),
+   * so background delegated actor turns can outlive the foreground root turn while
+   * still respecting engagement-wide shutdown or cancellation.
+   */
+  readonly engagementSignal?: AbortSignal;
   /** Sub-turn tracing; captured from the root turn's trace when omitted. */
   readonly tracing?: SubTurnTracing;
   readonly loopHooks?: PluginAILoopHookRegistry;
@@ -128,6 +134,37 @@ const TRUST_RANK: Readonly<Record<InitiatorTrustLevel, number>> = Object.freeze(
   owner: 2,
 });
 
+/** Extended options passed to an actor turn running as a durable or background task. */
+export interface BackgroundActorTurnRunOptions extends ActorTurnRunOptions {
+  /** Decouples this turn from the foreground `rootTurn.signal`. */
+  readonly background?: boolean;
+  /** Independent task lifecycle signal (e.g. owned by `TaskSupervisor`). */
+  readonly taskSignal?: AbortSignal;
+}
+
+function combineAbortSignals(signals: readonly (AbortSignal | undefined)[]): AbortSignal {
+  const active = signals.filter((item): item is AbortSignal => item !== undefined);
+  if (active.length === 0) return new AbortController().signal;
+  if (active.length === 1) return active[0]!;
+  return AbortSignal.any(active);
+}
+
+function isBackgroundActorTurn(
+  batch: readonly Mail[],
+  runOptions?: BackgroundActorTurnRunOptions,
+): boolean {
+  if (runOptions?.background !== undefined) return runOptions.background;
+  if (runOptions?.taskSignal !== undefined) return true;
+  return batch.every(
+    (item) =>
+      item.kind === 'delegate'
+      || item.kind === 'result'
+      || item.kind === 'timer'
+      || item.kind === 'event'
+      || Boolean(item.lane?.startsWith('task:')),
+  );
+}
+
 export function createActorTurnRunner(options: ActorTurnRunnerOptions): AgentActorTurnRunner {
   // Captured while the root turn runs: background actor turns still get a trace after it ended.
   const tracing = options.tracing ?? captureSubTurnTracing(options.rootTurn.identity.turnId);
@@ -141,7 +178,7 @@ async function runActorTurn(
   actor: ActorId,
   batch: readonly Mail[],
   signal: AbortSignal,
-  runOptions?: ActorTurnRunOptions,
+  runOptions?: BackgroundActorTurnRunOptions,
 ): Promise<ActorTurnOutcome> {
   const { rootTurn } = options;
   const agent = options.directory.get(agentOf(actor));
@@ -150,8 +187,21 @@ async function runActorTurn(
   if (!mail) return { status: 'failed', content: 'empty mail batch' };
   const harness = options.harness();
 
-  const remainingCalls = harness.remaining(mail)?.modelCalls ?? Infinity;
-  if (remainingCalls <= 0) return { status: 'budget_exceeded', content: 'no budget left' };
+  const initialAllowance = harness.remaining(mail);
+  const remainingCalls = initialAllowance?.modelCalls ?? Infinity;
+  const remainingWallMs = initialAllowance?.wallMs ?? Infinity;
+  if (remainingCalls <= 0 || remainingWallMs <= 0) {
+    return { status: 'budget_exceeded', content: 'no budget left' };
+  }
+  const background = isBackgroundActorTurn(batch, runOptions);
+  // Background delegated turns outlive the foreground root turn (which completes or hits its
+  // 60s TriggerTimeoutError); only synchronous foreground `ask` turns track `rootTurn.signal`.
+  const lifecycleSignal = combineAbortSignals([
+    signal,
+    ...(background ? [] : [rootTurn.signal]),
+    runOptions?.taskSignal,
+    options.engagementSignal,
+  ]);
   const turnId = `${rootTurn.identity.turnId}:actor:${actor}:${mail.id}`;
   const rootSessionKey = rootTurn.session.key.replace(/#actor:[^#]+$/u, '');
   const sessionKey = `${rootSessionKey}#actor:${actor}`;
@@ -174,7 +224,7 @@ async function runActorTurn(
         ...(modelKey ? { agent: modelKey } : {}),
         operationId: turnId,
         sessionKey,
-        signal: AbortSignal.any([signal, rootTurn.signal]),
+        signal: lifecycleSignal,
       });
     } catch (error) {
       const content = `no model available for this turn: ${error instanceof Error ? error.message : String(error)}`;
@@ -185,7 +235,7 @@ async function runActorTurn(
   }
   try {
     return await runActorTurnWithModel(options, {
-      actor, batch, signal, agent, mail, harness, remainingCalls, turnId, sessionKey, trace, models,
+      actor, batch, signal: lifecycleSignal, background, agent, mail, harness, remainingCalls, turnId, sessionKey, trace, models,
       ...(runOptions?.preface ? { preface: runOptions.preface } : {}),
       ...(runOptions?.delegatedReads ? { delegatedReads: runOptions.delegatedReads } : {}),
     });
@@ -200,6 +250,7 @@ interface ActorTurnRun {
   readonly actor: ActorId;
   readonly batch: readonly Mail[];
   readonly signal: AbortSignal;
+  readonly background: boolean;
   readonly agent: NonNullable<ReturnType<CollaborationDirectory['get']>>;
   readonly mail: Mail;
   readonly harness: Harness;
@@ -284,9 +335,18 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
   const rendered = renderMailBatch(batch, harness);
   const text = run.preface ? `${run.preface}\n\n${rendered}` : rendered;
   const persona = actorPersona(agent.displayName || agent.name, agent.instructions, agent.name === options.directory.entry.name);
-  // Budget is enforced per model request, not only by the iteration cap (invariant 2).
+  // Budget is enforced per model request and wallMs, not only by the iteration cap (invariant 2).
   const budgetStop = new AbortController();
-  const turnSignal = AbortSignal.any([signal, rootTurn.signal, budgetStop.signal]);
+  const allowance = harness.remaining(mail);
+  let wallTimer: ReturnType<typeof setTimeout> | undefined;
+  if (allowance && Number.isFinite(allowance.wallMs) && allowance.wallMs > 0) {
+    const boundedMs = Math.min(Math.max(1, Math.trunc(allowance.wallMs)), 2_147_483_647);
+    wallTimer = setTimeout(() => {
+      if (!budgetStop.signal.aborted) budgetStop.abort(BUDGET_EXHAUSTED);
+    }, boundedMs);
+    wallTimer.unref?.();
+  }
+  const turnSignal = combineAbortSignals([signal, budgetStop.signal]);
   const turn = createTurnIngress({
     identity: Object.freeze({ ...rootTurn.identity, turnId }),
     origin: rootTurn.origin,
@@ -340,7 +400,6 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
 
   let modelRequests = 0;
   let usageTokens = 0;
-  const allowance = harness.remaining(mail);
   const exhausted = (): boolean => Boolean(allowance && (
     modelRequests >= allowance.modelCalls || (allowance.tokens > 0 && usageTokens >= allowance.tokens)
   ));
@@ -457,6 +516,8 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       : turnSignal.aborted
       ? { status: 'cancelled', content: abortReason(turnSignal) }
       : { status: 'failed', content: error instanceof Error ? error.message : String(error) };
+  } finally {
+    if (wallTimer !== undefined) clearTimeout(wallTimer);
   }
   // #1250: a failed or cancelled turn did not use the attached media; a retry to this agent attaches it again.
   if (outcome.status === 'failed' || outcome.status === 'cancelled') rootMedia?.release();
@@ -562,12 +623,18 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function sharedResolution(state: DelegatedMediaState, rootTurn: TurnIngress, item: TurnMedia, index: number): Promise<MediaContentBlock | undefined> {
+function sharedResolution(
+  state: DelegatedMediaState,
+  rootTurn: TurnIngress,
+  item: TurnMedia,
+  index: number,
+  signal: AbortSignal,
+): Promise<MediaContentBlock | undefined> {
   const cached = state.resolved.get(index);
   if (cached) return cached;
   const pending = resolveTurnMediaInjection([item], {
     ...(rootTurn.ports.references ? { references: rootTurn.ports.references } : {}),
-    signal: rootTurn.signal,
+    signal,
     providerInput: [item.kind],
     ...(rootTurn.input.inboundMediaRoots ? { inboundMediaRoots: rootTurn.input.inboundMediaRoots } : {}),
     ...(rootTurn.input.inboundMediaOrigins ? { inboundMediaOrigins: rootTurn.input.inboundMediaOrigins } : {}),
@@ -644,12 +711,15 @@ async function delegatedRootMedia(
     state.items -= items;
     state.bytes -= bytes;
   };
+  const resolutionSignal = run.background
+    ? (options.engagementSignal ?? new AbortController().signal)
+    : rootTurn.signal;
   try {
     for (const { item, index } of wanted) {
       if (state.items >= DELEGATED_MEDIA_MAX_ITEMS) { skipped.add('limit'); break; }
       const known = knownBytes(item);
       if (known !== undefined && state.bytes + known > DELEGATED_MEDIA_MAX_BYTES) { skipped.add('limit'); continue; }
-      const block = await untilAborted(sharedResolution(state, rootTurn, item, index), signal);
+      const block = await untilAborted(sharedResolution(state, rootTurn, item, index, resolutionSignal), signal);
       signal.throwIfAborted();
       if (!block) { skipped.add('unavailable'); continue; }
       const size = blockBytes(block);

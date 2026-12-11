@@ -9,9 +9,12 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   BUDGET_KEYS,
   TRUST_LEVELS,
+  resolveRemoteAuthorityCeiling,
   type ActorId,
+  type AgentCeiling,
   type BudgetAmounts,
   type Mail,
+  type RemoteAuthorityCeiling,
   type RemoteMailResult,
   type RemoteMailTransport,
   type TrustLevel,
@@ -32,6 +35,7 @@ export interface A2AMailboxPeerConfig {
   readonly token?: string;
   readonly secret?: string;
   readonly timeoutMs?: number;
+  readonly authorityCeiling?: AgentCeiling | RemoteAuthorityCeiling;
 }
 
 export interface RuntimeA2aMailboxConfig {
@@ -275,6 +279,18 @@ export class A2AMailboxTransport implements RemoteMailTransport {
 
   canRoute(target: ActorId): boolean {
     return this.#resolvePeer(target) !== undefined;
+  }
+
+  ceilingOf(target: ActorId): RemoteAuthorityCeiling | undefined {
+    const peer = this.#resolvePeer(target);
+    if (!peer) return undefined;
+    const base = peer.actor ?? peer.name ?? target;
+    const resolved = resolveRemoteAuthorityCeiling(base, peer.authorityCeiling);
+    if (peer.authorityCeiling?.acceptsFrom !== undefined) {
+      return resolved;
+    }
+    const { acceptsFrom: _omitted, ...withoutAcceptsFrom } = resolved;
+    return Object.freeze(withoutAcceptsFrom);
   }
 
   hasPeer(target: ActorId): boolean {

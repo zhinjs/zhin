@@ -1,4 +1,4 @@
-import { DefaultRequestHandler, type A2ARequestHandler } from '@a2a-js/sdk/server';
+import { DefaultRequestHandler, type A2ARequestHandler, type TaskStore } from '@a2a-js/sdk/server';
 import { AGENT_CARD_PATH, type AgentCard } from '@a2a-js/sdk';
 import { jsonResponse, type HttpRouteHost } from '@zhin.js/host-http-contract';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
@@ -7,6 +7,8 @@ import { ZhinA2AExecutor } from './agent-executor.js';
 import { handleAgentCard, handleJsonRpc, handleRest } from './http-handlers.js';
 import { extractBearerToken, isLocalhost, verifyA2aBearer } from './auth.js';
 import { BoundedTaskStore } from './bounded-task-store.js';
+import { PersistentA2aTaskStore, type A2aTaskPersistenceAdapter } from './persistent-task-store.js';
+import type { A2aPeerConfig } from './peer-directory.js';
 import type { RuntimeA2aMailboxConfig } from './mailbox-remote-transport.js';
 
 export interface RuntimeA2aConfig {
@@ -14,6 +16,8 @@ export interface RuntimeA2aConfig {
   readonly path?: string;
   readonly token?: string;
   readonly publicUrl?: string;
+  readonly instanceId?: string;
+  readonly peers?: readonly A2aPeerConfig[];
   readonly mailbox?: RuntimeA2aMailboxConfig;
 }
 
@@ -30,6 +34,8 @@ export interface InstallRuntimeA2aOptions {
   readonly authenticateBearer?: (token: string, request: Request, remoteAddress?: string, principal?: unknown) => Promise<boolean>;
   readonly fallbackPublicUrl: string;
   readonly production?: boolean;
+  readonly taskStore?: TaskStore;
+  readonly taskPersistenceAdapter?: A2aTaskPersistenceAdapter;
 }
 
 interface AgentStack {
@@ -42,11 +48,16 @@ export function installRuntimeA2a(options: InstallRuntimeA2aOptions): () => void
   if (options.config?.enabled === false) return () => undefined;
   const basePath = normalizePath(options.config?.path ?? '/a2a');
   const publicBaseUrl = trimTrailingSlashes(options.config?.publicUrl ?? options.fallbackPublicUrl);
+  const instanceId = options.config?.instanceId?.trim() || undefined;
   const token = options.config?.token ?? options.fallbackToken ?? '';
   if (options.production === true && !token && !options.authenticateBearer) {
     throw new Error('A2A requires a2a.token or Host API tokens in production');
   }
   const stacks = new Map<string, AgentStack>();
+  const sharedTaskStore: TaskStore = options.taskStore
+    ?? (options.taskPersistenceAdapter
+      ? new PersistentA2aTaskStore({ adapter: options.taskPersistenceAdapter })
+      : new BoundedTaskStore());
 
   for (const binding of options.agentHost.protocol.listBindings()) {
     const agentName = binding.name;
@@ -57,7 +68,7 @@ export function installRuntimeA2a(options: InstallRuntimeA2aOptions): () => void
     });
     stacks.set(agentName, {
       card,
-      handler: new DefaultRequestHandler(card, new BoundedTaskStore(), executor),
+      handler: new DefaultRequestHandler(card, sharedTaskStore, executor),
     });
   }
 
@@ -81,9 +92,13 @@ export function installRuntimeA2a(options: InstallRuntimeA2aOptions): () => void
     if (!stack) {
       return jsonResponse(404, { error: `A2A agent "${route.agentName}" not found` });
     }
+    const httpOptions = {
+      ...(instanceId ? { instanceId } : {}),
+      agentName: route.agentName,
+    };
     if (route.kind === 'card') return handleAgentCard(request, stack.handler);
-    if (route.kind === 'jsonrpc') return handleJsonRpc(request, stack.handler);
-    return handleRest(request, stack.handler, route.restPath);
+    if (route.kind === 'jsonrpc') return handleJsonRpc(request, stack.handler, undefined, httpOptions);
+    return handleRest(request, stack.handler, route.restPath, undefined, httpOptions);
   }, { summary: 'Agent-to-Agent protocol', tags: ['a2a'] });
 
   return () => {
@@ -110,7 +125,11 @@ function parseRoute(pathname: string, basePath: string): ParsedRoute | null {
   }
   if (!agentName) return null;
   const tail = pathname.slice(slash + 1).replace(/^\/+|\/+$/gu, '');
-  if (tail === `.well-known/${AGENT_CARD_PATH}` || tail === '.well-known/agent-card.json') {
+  if (
+    tail === `.well-known/${AGENT_CARD_PATH}`
+    || tail === '.well-known/agent-card.json'
+    || tail === '.well-known/agent.json'
+  ) {
     return { agentName, kind: 'card' };
   }
   if (tail === 'jsonrpc' || tail.startsWith('jsonrpc/')) {
@@ -154,3 +173,28 @@ export {
   type RuntimeA2aMailboxInstallation,
   type VerifyMailboxEnvelopeResult,
 } from './mailbox-remote-transport.js';
+export {
+  PeerDirectory,
+  type A2aPeerAuthConfig,
+  type A2aPeerConfig,
+  type PeerDirectoryOptions,
+  type PeerLocation,
+  type RegisteredA2aPeer,
+} from './peer-directory.js';
+export {
+  A2aHttpTransport,
+  A2aRpcError,
+  type A2aHttpTransportOptions,
+  type A2aInputRequiredInfo,
+  type A2aStreamEvent,
+  type A2aTaskSnapshot,
+} from './a2a-http-transport.js';
+export {
+  PersistentA2aTaskStore,
+  createInMemoryTaskPersistenceAdapter,
+  createKvTaskPersistenceAdapter,
+  type A2aKvStoreLike,
+  type A2aTaskPersistenceAdapter,
+  type PersistedA2aTaskRecord,
+  type PersistentA2aTaskStoreOptions,
+} from './persistent-task-store.js';

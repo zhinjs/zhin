@@ -36,8 +36,8 @@
  *   instead of running beside it.
  */
 import {
-  ALL,
   DEFAULT_GUARD_LIMITS,
+  only,
   type ActorId,
   type ActorTurnResult,
   type ActorTurnRunner,
@@ -75,12 +75,18 @@ import {
   type MailboxOptions,
   type PostResult,
   type Principal,
+  type RemoteAuthorityCeiling,
   type RemoteMailResult,
   type RemoteMailTransport,
   type SendAck,
   type VenueRef,
 } from './contracts.js';
-import { agentOf } from './authority.js';
+import {
+  agentOf,
+  intersectCeilings,
+  leastPrivilegeCeiling,
+  resolveRemoteAuthorityCeiling,
+} from './authority.js';
 import { reconstructBoardFromEvents } from './journal.js';
 import { createRunScopedIdFactory } from './ids.js';
 
@@ -175,6 +181,10 @@ export interface EscalationNotice {
   readonly reason: string;
 }
 
+export type RemoteAuthorityCeilingResolver =
+  | RemoteAuthorityCeiling
+  | ((target: ActorId, engagementId: EngagementId) => AgentCeiling | RemoteAuthorityCeiling | undefined);
+
 export interface HarnessOptions {
   readonly guard: GuardKernel;
   readonly ledger: BudgetLedger;
@@ -186,6 +196,12 @@ export interface HarnessOptions {
    * engagement (the directory of the turn that opened it).
    */
   readonly ceilingOf: (agent: AgentName, engagementId: EngagementId) => AgentCeiling | undefined;
+  /**
+   * Explicit capability ceiling for remote actors routed via `remoteTransport` (ADR 0048 §3.6).
+   * Never defaults to `ALL`: omitted fields or omitted resolver default to least-privilege
+   * empty read-only capabilities (`tools: NONE`, `contacts: NONE`, `maxTrust: 'stranger'`, no egress).
+   */
+  readonly remoteAuthorityCeiling?: RemoteAuthorityCeilingResolver;
   readonly rootAuthority: (principal: Principal, ceiling: AgentCeiling, options?: { approvers?: readonly string[] }) => Authority;
   readonly attenuate: (parent: Authority, narrowing: AuthorityNarrowing, target: AgentCeiling, via: ActorId) => Authority;
   /** Runs one actor turn; the agent layer calls `harness.send` / `harness.charge` from inside it. */
@@ -605,19 +621,31 @@ export function createHarness(options: HarnessOptions): Harness {
     if (current.to !== from || !state.byId.has(current.id)) {
       return deny('authority_not_attenuated', `${from} is not processing mail ${current.id}`);
     }
+    const targetAgent = agentOf(request.to);
     const isRemote = Boolean(options.remoteTransport?.canRoute(request.to));
-    const ceiling = options.ceilingOf(agentOf(request.to), state.engagement.id)
-      ?? (isRemote
-        ? {
-            agent: agentOf(request.to),
-            tools: ALL,
-            contacts: ALL,
-            maxTrust: 'master' as const,
-            egress: { network: true, hosts: ALL },
-            acceptsFrom: ALL,
-          }
-        : undefined);
-    if (!ceiling) return deny('unknown_agent', `unknown agent ${agentOf(request.to)}`);
+    const localCeiling = options.ceilingOf(targetAgent, state.engagement.id);
+    let ceiling: AgentCeiling | undefined;
+    if (isRemote) {
+      const fallbackAcceptsFrom = only([agentOf(from)]);
+      const configuredRemote = typeof options.remoteAuthorityCeiling === 'function'
+        ? options.remoteAuthorityCeiling(request.to, state.engagement.id)
+        : options.remoteAuthorityCeiling;
+      const transportRemote = options.remoteTransport?.ceilingOf?.(request.to, state.engagement.id);
+      const candidates: AgentCeiling[] = [];
+      if (localCeiling) candidates.push(localCeiling);
+      if (configuredRemote) {
+        candidates.push(resolveRemoteAuthorityCeiling(targetAgent, configuredRemote, fallbackAcceptsFrom));
+      }
+      if (transportRemote) {
+        candidates.push(resolveRemoteAuthorityCeiling(targetAgent, transportRemote, fallbackAcceptsFrom));
+      }
+      ceiling = candidates.length > 0
+        ? candidates.reduce((acc, next) => intersectCeilings(acc, next))
+        : leastPrivilegeCeiling(targetAgent, fallbackAcceptsFrom);
+    } else {
+      ceiling = localCeiling;
+    }
+    if (!ceiling) return deny('unknown_agent', `unknown agent ${targetAgent}`);
 
     const budgetRequest = request.budget ?? ceiling.defaultBudget ?? {};
     const granted = options.ledger.grant(current.grantId, budgetRequest);

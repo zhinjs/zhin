@@ -26,8 +26,23 @@ import {
   VersionNotSupportedError,
   type A2ARequestHandler,
 } from '@a2a-js/sdk/server';
+import { isLegacyJsonRpcMethod } from '@a2a-js/sdk/compat/v0_3';
+import { LegacyJsonRpcTransportHandler } from '@a2a-js/sdk/compat/v0_3/server';
 import { HttpBodyError, readJsonBody } from '@zhin.js/host-http-contract';
+import {
+  A2aCallLoopError,
+  ZhinServerCallContext,
+  assertInboundCallStackAcyclic,
+  parseInboundPropagation,
+  type A2aInboundPropagationContext,
+} from './propagation.js';
 import { RestTransportHandler } from './rest-transport-handler.js';
+
+export interface HandleA2aHttpOptions {
+  readonly instanceId?: string;
+  readonly agentName?: string;
+  readonly maxCallStackDepth?: number;
+}
 
 const SSE_HEADERS: Record<string, string> = {
   'Content-Type': 'text/event-stream',
@@ -91,13 +106,23 @@ async function readA2aJsonBody(req: Request): Promise<unknown> {
   return (await readJsonBody(req)) ?? {};
 }
 
-function buildServerContext(req: Request): ServerCallContext {
-  return new ServerCallContext({
+function buildServerContext(
+  req: Request,
+  zhinPropagation?: A2aInboundPropagationContext,
+): ZhinServerCallContext {
+  const hasPropagation = Boolean(
+    zhinPropagation
+    && (zhinPropagation.callStack.length > 0
+      || zhinPropagation.authorityCeiling
+      || zhinPropagation.remainingBudget),
+  );
+  return new ZhinServerCallContext({
     requestedExtensions: Extensions.parseServiceParameter(
       req.headers.get(HTTP_EXTENSION_HEADER) ?? undefined,
     ),
     user: new UnauthenticatedUser(),
     requestedVersion: req.headers.get(A2A_VERSION_HEADER) ?? undefined,
+    ...(hasPropagation ? { zhinPropagation } : {}),
   });
 }
 
@@ -138,23 +163,63 @@ export async function handleJsonRpc(
   req: Request,
   requestHandler: A2ARequestHandler,
   preParsedBody?: unknown,
+  options?: HandleA2aHttpOptions,
 ): Promise<Response> {
   if (req.method !== 'POST') {
     return sendJson(405, { error: 'Method not allowed' }, { Allow: 'POST' });
   }
   const headers = new Headers();
 
-  const transport = new JsonRpcTransportHandler(requestHandler);
   try {
     const body = preParsedBody !== undefined ? preParsedBody : await readA2aJsonBody(req);
-    const context = buildServerContext(req);
-    const agentCard = await requestHandler.getAgentCard();
-    validateVersion(context.requestedVersion, agentCard, 'JSONRPC');
+    const requestId = (body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as { id?: unknown }).id
+      : null) ?? null;
 
-    const rpcResponseOrStream = await transport.handle(
-      body as string | Record<string, unknown>,
-      context,
-    );
+    const propagation = parseInboundPropagation(req.headers, body);
+    try {
+      assertInboundCallStackAcyclic(propagation.callStack, {
+        selfInstanceId: options?.instanceId,
+        maxDepth: options?.maxCallStackDepth,
+      });
+    } catch (loopErr) {
+      if (loopErr instanceof A2aCallLoopError) {
+        return sendJson(200, {
+          jsonrpc: '2.0',
+          id: requestId,
+          error: {
+            code: loopErr.code,
+            message: loopErr.message,
+            data: {
+              reason: 'CALL_STACK_LOOP',
+              callStack: loopErr.callStack,
+            },
+          },
+        }, headers);
+      }
+      throw loopErr;
+    }
+
+    const context = buildServerContext(req, propagation);
+    const rpcMethod = body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as { method?: unknown }).method
+      : undefined;
+    const isLegacy = isLegacyJsonRpcMethod(rpcMethod);
+
+    if (!isLegacy) {
+      const agentCard = await requestHandler.getAgentCard();
+      validateVersion(context.requestedVersion, agentCard, 'JSONRPC');
+    }
+
+    const rpcResponseOrStream = isLegacy
+      ? await new LegacyJsonRpcTransportHandler(requestHandler).handle(
+          body as string | Record<string, unknown>,
+          context,
+        )
+      : await new JsonRpcTransportHandler(requestHandler).handle(
+          body as string | Record<string, unknown>,
+          context,
+        );
 
     if (context.activatedExtensions) {
       headers.set(HTTP_EXTENSION_HEADER, Array.from(context.activatedExtensions).join(', '));
@@ -162,11 +227,12 @@ export async function handleJsonRpc(
 
     if (rpcResponseOrStream && typeof (rpcResponseOrStream as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function') {
       const stream = rpcResponseOrStream as AsyncGenerator<unknown, void, undefined>;
-      const requestId = (body as { id?: unknown } | null)?.id ?? null;
       return await sseResponse(stream[Symbol.asyncIterator](), (value) => value, (err) => ({
         jsonrpc: '2.0',
         id: requestId,
-        error: JsonRpcTransportHandler.mapToJSONRPCError(err),
+        error: isLegacy
+          ? LegacyJsonRpcTransportHandler.mapToLegacyJSONRPCError(err)
+          : JsonRpcTransportHandler.mapToJSONRPCError(err),
       }), headers);
     }
 
@@ -193,15 +259,37 @@ export async function handleRest(
   requestHandler: A2ARequestHandler,
   subPath: string,
   preParsedBody?: unknown,
+  options?: HandleA2aHttpOptions,
 ): Promise<Response> {
   const transport = new RestTransportHandler(requestHandler);
-  const context = buildServerContext(req);
   const method = req.method;
   const url = new URL(req.url);
   // v1.0 uses unprefixed relative paths; retain the existing /v1 aliases.
   const path = subPath.replace(/^\//, '').replace(/^v1\//, '');
 
   try {
+    const parsedBody = method === 'POST' && (path === 'message:send' || path === 'message:stream')
+      ? (preParsedBody !== undefined ? preParsedBody : await readA2aJsonBody(req))
+      : undefined;
+
+    const propagation = parseInboundPropagation(req.headers, parsedBody);
+    try {
+      assertInboundCallStackAcyclic(propagation.callStack, {
+        selfInstanceId: options?.instanceId,
+        maxDepth: options?.maxCallStackDepth,
+      });
+    } catch (loopErr) {
+      if (loopErr instanceof A2aCallLoopError) {
+        return sendJson(409, {
+          error: loopErr.message,
+          code: 'CALL_STACK_LOOP',
+          callStack: loopErr.callStack,
+        });
+      }
+      throw loopErr;
+    }
+
+    const context = buildServerContext(req, propagation);
     const agentCard = await requestHandler.getAgentCard();
     validateVersion(context.requestedVersion, agentCard, 'HTTP+JSON');
 
@@ -210,16 +298,14 @@ export async function handleRest(
     }
 
     if (method === 'POST' && path === 'message:send') {
-      const params = preParsedBody !== undefined ? preParsedBody : await readA2aJsonBody(req);
-      const result = await transport.sendMessage(SendMessageRequest.fromJSON(params), context);
+      const result = await transport.sendMessage(SendMessageRequest.fromJSON(parsedBody), context);
       return sendJson(200, 'messageId' in result
         ? { message: Message.toJSON(result) }
         : { task: Task.toJSON(result) }, { 'Content-Type': A2A_CONTENT_TYPE });
     }
 
     if (method === 'POST' && path === 'message:stream') {
-      const params = preParsedBody !== undefined ? preParsedBody : await readA2aJsonBody(req);
-      const stream = await transport.sendMessageStream(SendMessageRequest.fromJSON(params), context);
+      const stream = await transport.sendMessageStream(SendMessageRequest.fromJSON(parsedBody), context);
       return await sseResponse(
         stream[Symbol.asyncIterator](),
         (event) => StreamResponse.toJSON(event),
