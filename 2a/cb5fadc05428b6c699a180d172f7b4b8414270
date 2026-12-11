@@ -1,0 +1,37 @@
+packages/im/agent/src/pipeline/index.ts
+  s_13f14399ea6c10::t_aef4c74bf90f34 1-4
+packages/im/agent/src/pipeline/turn-planner.ts
+  s_13f14399ea6c10::t_5b501576447ce9 1-296
+packages/im/agent/src/pipeline/turn-runner.ts
+  s_13f14399ea6c10::t_58a4cbcae416dd 1-525
+packages/im/agent/src/pipeline/turn-trigger.ts
+  s_13f14399ea6c10::t_0ca4d234e7c4ee 1-464
+packages/im/agent/src/pipeline/working-mode.ts
+  s_13f14399ea6c10::t_c9216aadc21840 1-304
+packages/im/agent/src/plugin-runtime/ingress/ingress-turn-execution-stage.ts
+  s_13f14399ea6c10::t_06d5f2c5c7f21d 13-17,20-81
+packages/im/agent/src/plugin-runtime/ingress/ingress-turn-runner.ts
+  s_13f14399ea6c10::t_a743f1f2a54a11 46,51-52,55,160-161,208-215,295,337-343,419-421,442,446,482-498,500,529
+packages/im/agent/src/suspension/suspension-router.ts
+  s_13f14399ea6c10::t_6c4427ffaaeab1 1-332
+packages/im/agent/src/suspension/types.ts
+  s_13f14399ea6c10::t_67fdf7826f6c71 1-228
+packages/im/agent/tests/suspension/continuation-store.test.ts
+  s_13f14399ea6c10::t_743b210500b090 1-790
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2acb5fadc05428b6c699a180d172f7b4b8414270",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
