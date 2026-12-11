@@ -1,0 +1,29 @@
+packages/im/agent/src/config/zhin-agent-runtime.ts
+  s_13f14399ea6c10::t_b7fe936ba143f8 54-61,67,82,93-99,102
+packages/im/agent/src/core/agent-core-settlement.ts
+  s_13f14399ea6c10::t_895b076ec9d443 1,30-31,38-39,55-56,74-75,79-110,119,124-125,127-136,144-145,150-156,164-165,171-172
+packages/im/agent/src/plugin-runtime/deferred-capability-plan.ts
+  s_13f14399ea6c10::t_aa71c8785b1bb5 11-12,25-31,331-337,556-636,651,699-820
+packages/im/agent/src/schedule-domain/prompt-assembler.ts
+  s_13f14399ea6c10::t_518cfef8840e23 23-24,88
+packages/im/agent/src/tool-catalog/deferred-turn-controller.ts
+  s_13f14399ea6c10::t_9256610489c427 14,94-107,164-311
+packages/im/ai/tests/llm/prompt-cache-plan.test.ts
+  s_13f14399ea6c10::t_592fd8517ac8ce 1-942
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "77ad2c4e0ed41be7fa68fd06eb03a1daedcd1c94",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
