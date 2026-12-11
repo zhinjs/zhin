@@ -5,7 +5,7 @@ import type { IpadWechatEndpointConfig } from '../../src/protocol.js';
 
 export default defineAdapter<IpadWechatEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
-  login: { mode: 'interactive', challenges: ['qrcode', 'link_verify'] },
+  login: { mode: 'interactive', challenges: ['qrcode', 'link_verify'], relogin: true, refreshQr: true },
   profile: {
     default: {
       messaging: {

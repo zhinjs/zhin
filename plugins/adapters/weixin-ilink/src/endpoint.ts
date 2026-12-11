@@ -1,6 +1,6 @@
 import { createEndpointSpecification, endpointSpec, type Endpoint } from 'zhin.js/adapter';
 import { WeixinIlinkClient, type WeixinIlinkEndpointOptions } from './client.js';
-export type { WeixinIlinkEndpointOptions } from './client.js';
+export type { WeixinIlinkEndpointOptions, WeixinIlinkHealthSnapshot } from './client.js';
 export type { WeixinIlinkGetUpdates, WeixinIlinkNotifyStart, WeixinIlinkNotifyStop, WeixinIlinkSendText } from './client.js';
 
 /** Actual protocol Client; framework lifecycle and admission stay in their symbol namespace. */
@@ -16,6 +16,7 @@ export class WeixinIlinkEndpoint extends WeixinIlinkClient implements Endpoint {
       management: this.endpointManagement,
       control: this.endpointControl,
       inboundMedia: this.endpointInboundMedia,
+      login: this.endpointLogin,
     };
     Object.defineProperty(hooks, 'transportState', { get: () => this.transportState });
     return createEndpointSpecification(this, hooks);

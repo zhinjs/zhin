@@ -126,8 +126,9 @@ export function resolveDingTalkConfig(config: DingTalkEndpointConfig): ResolvedD
   const appKey = requiredEndpointField(config.appKey, 'appKey');
   const appSecret = requiredEndpointField(config.appSecret, 'appSecret');
   const webhookPath = normalizeWebhookPath(config.webhookPath ?? '/dingtalk/webhook');
-  const apiBaseUrl = (config.apiBaseUrl ?? 'https://oapi.dingtalk.com').replace(/\/$/, '');
-  const robotCode = config.robotCode;
+  const apiBaseUrl = (config.apiBaseUrl?.trim() || 'https://oapi.dingtalk.com').replace(/\/$/, '');
+  const robotCode = config.robotCode?.trim() || undefined;
+  const cardTemplateId = config.cardTemplateId?.trim() || undefined;
   if (config.cardButtonCount !== undefined && (!Number.isInteger(config.cardButtonCount) || config.cardButtonCount < 1 || config.cardButtonCount > 5)) throw new TypeError('cardButtonCount must be 1..5');
   return {
     ...(config.streamProxy ? { streamProxy: config.streamProxy } : {}),
@@ -139,7 +140,7 @@ export function resolveDingTalkConfig(config: DingTalkEndpointConfig): ResolvedD
     webhookPath,
     ...(robotCode ? { robotCode } : {}),
     apiBaseUrl,
-    ...(config.cardTemplateId ? { cardTemplateId: config.cardTemplateId } : {}),
+    ...(cardTemplateId ? { cardTemplateId } : {}),
     cardButtonCount: config.cardButtonCount ?? 2,
   };
 }

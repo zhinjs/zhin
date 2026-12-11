@@ -100,6 +100,16 @@ function describe(error: unknown): string {
   return String(error);
 }
 
+function resolveQrExpiresAt(output: { expires_at?: number | null }, fallbackTimeoutMs: number): number {
+  const raw = output.expires_at;
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    if (raw >= 1e12) return raw;
+    if (raw >= 1e9) return raw * 1000;
+    return Date.now() + raw * 1000;
+  }
+  return Date.now() + fallbackTimeoutMs;
+}
+
 export class IpadWechatClient extends EventEmitter {
   readonly #options: IpadWechatEndpointOptions;
   readonly #logger: ReturnType<typeof getAdapterLogger>;
@@ -108,6 +118,8 @@ export class IpadWechatClient extends EventEmitter {
   #client?: IpadClient;
   #run?: Promise<void>;
   #runAbort?: AbortController;
+  #attemptAbort?: AbortController;
+  #reloginRequested = false;
   #ready?: Deferred;
   #state: EndpointTransportState = 'idle';
   #open = false;
@@ -226,23 +238,52 @@ export class IpadWechatClient extends EventEmitter {
 
   async #runLoop(client: IpadClient, signal: AbortSignal): Promise<void> {
     const { config } = this.#options;
+    let currentClient = client;
     try {
       for (;;) {
-        const result: RunResult = await client.run({
-          signal,
-          timeoutMillis: config.loginTimeoutMs,
-          pollIntervalMillis: config.qrPollIntervalMs,
-          reconnect: config.reconnect,
-          ...(config.heartbeatIntervalSeconds ? { heartbeatIntervalSeconds: config.heartbeatIntervalSeconds } : {}),
-          onLoginStep: step => this.#onLoginStep(step),
-          onInitPage: page => this.#onInitPage(page),
-          onDelivery: delivery => this.#onDelivery(delivery),
-          onLongLinkEvent: delivery => this.#onLongLinkEvent(delivery),
-        });
-        if (this.#stopping) return;
-        if (result.status === 'login_incomplete') {
+        const attemptAbort = new AbortController();
+        this.#attemptAbort = attemptAbort;
+        const onOuterAbort = () => attemptAbort.abort(signal.reason);
+        if (signal.aborted) attemptAbort.abort(signal.reason);
+        else signal.addEventListener('abort', onOuterAbort, { once: true });
+        let result: RunResult | undefined;
+        try {
+          result = await currentClient.run({
+            signal: attemptAbort.signal,
+            timeoutMillis: config.loginTimeoutMs,
+            pollIntervalMillis: config.qrPollIntervalMs,
+            reconnect: config.reconnect,
+            ...(config.heartbeatIntervalSeconds ? { heartbeatIntervalSeconds: config.heartbeatIntervalSeconds } : {}),
+            onLoginStep: step => this.#onLoginStep(step),
+            onInitPage: page => this.#onInitPage(page),
+            onDelivery: delivery => this.#onDelivery(delivery),
+            onLongLinkEvent: delivery => this.#onLongLinkEvent(delivery),
+          });
+        } catch (runError) {
+          if (!this.#reloginRequested || this.#stopping || signal.aborted) throw runError;
+        } finally {
+          signal.removeEventListener('abort', onOuterAbort);
+          if (this.#attemptAbort === attemptAbort) this.#attemptAbort = undefined;
+        }
+        if (this.#stopping || signal.aborted) return;
+        if (this.#reloginRequested) {
+          this.#reloginRequested = false;
+          this.#state = 'connecting';
+          this.#open = false;
+          for (const detach of this.#detach.splice(0)) detach();
+          try { await currentClient.close(); } catch { /* best-effort close before new login attempt */ }
+          if (this.#stopping || signal.aborted) return;
+          const sdk = this.#sdk ?? await this.#loadSdk();
+          this.#sdk = sdk;
+          currentClient = await sdk.createClient({ dataDir: config.dataDir, signConfig: { mode: 'local' } });
+          this.#client = currentClient;
+          this.#attach(currentClient);
+          this.#login.connecting();
+          continue;
+        }
+        if (result?.status === 'login_incomplete') {
           const status = result.login.status;
-          if (status === 'verification_required' && await this.#verify(client, signal)) continue;
+          if (status === 'verification_required' && await this.#verify(currentClient, signal)) continue;
           throw new IpadWechatLoginError(status, loginFailureMessage(status));
         }
         throw new Error('ipad-wechat: the SDK run ended without a stop request');
@@ -253,7 +294,7 @@ export class IpadWechatClient extends EventEmitter {
       this.#login.fail(error instanceof IpadWechatLoginError ? loginErrorCode(error.status) : 'network', describe(error));
       this.#logger.error(formatCompact({ op: 'run', ok: false, error: describe(error) }));
       this.#ready?.reject(error);
-      void this.#platform('system.offline', { account: client.account, error: describe(error) });
+      void this.#platform('system.offline', { account: currentClient.account, error: describe(error) });
     }
   }
 
@@ -302,14 +343,33 @@ export class IpadWechatClient extends EventEmitter {
     });
   }
 
+  protected async reloginTransport(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    this.#options.signal?.throwIfAborted();
+    if (this.#stopping) throw new Error('ipad-wechat endpoint stopped');
+    if (this.#run && this.#client) {
+      this.#reloginRequested = true;
+      this.#login.dispose();
+      this.#attemptAbort?.abort(new Error('relogin_requested'));
+      try { this.#client.stop(); } catch { /* not running */ }
+      return;
+    }
+    this.#ready = undefined;
+    void this.connectTransport(this.#options.signal).catch((error: unknown) => {
+      this.#logger.warn(formatCompact({ op: 'relogin', ok: false, error: describe(error) }));
+    });
+  }
+
   protected disconnectTransport(): Promise<void> { return this.#disconnecting ??= this.#disconnect(); }
 
   async #disconnect(): Promise<void> {
     this.#stopping = true;
+    this.#reloginRequested = false;
     this.#open = false;
     for (const wake of this.#openWaiters.splice(0)) wake();
     this.#ready?.reject(new Error('ipad-wechat endpoint stopped'));
     const client = this.#client;
+    this.#attemptAbort?.abort();
     this.#runAbort?.abort();
     try { client?.stop(); } catch { /* not running */ }
     await this.#run?.catch(() => undefined);
@@ -329,12 +389,19 @@ export class IpadWechatClient extends EventEmitter {
   // -------------------------------------------------------------------------
 
   async #onLoginStep(step: LoginStep): Promise<void> {
-    const output = step.output as { kind: string; accepted?: boolean; image?: number[] | null; phase?: string };
+    const output = step.output as {
+      kind: string;
+      accepted?: boolean;
+      image?: number[] | null;
+      phase?: string;
+      expires_at?: number | null;
+    };
     if (output.kind === 'qr_code' && output.accepted && output.image) {
       const png = Uint8Array.from(output.image);
       const file = path.join(this.#options.config.dataDir, 'login-qrcode.png');
       await writeFile(file, png, { mode: 0o600 });
-      this.#login.qrCode(png);
+      const expiresAt = resolveQrExpiresAt(output, this.#options.config.loginTimeoutMs);
+      this.#login.qrCode(png, expiresAt);
       this.#logger.info(formatCompact({ op: 'login_qrcode', file }));
     } else if (output.kind === 'qr_status' && output.phase) {
       this.#login.qrStatus(output.phase);

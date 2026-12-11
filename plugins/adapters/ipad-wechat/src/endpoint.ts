@@ -17,6 +17,10 @@ export class IpadWechatEndpoint extends IpadWechatClient implements Endpoint {
       name: this.configName(),
       management: this.endpointManagement,
       inboundMedia: this.endpointInboundMedia,
+      login: {
+        relogin: async ({ signal }: Readonly<{ signal?: AbortSignal }>) => { await this.reloginTransport(signal); },
+        refreshChallenge: async ({ signal }: Readonly<{ signal?: AbortSignal }>) => { await this.reloginTransport(signal); },
+      },
     };
     Object.defineProperty(hooks, 'transportState', { get: () => this.transportState, enumerable: true });
     return createEndpointSpecification(this, hooks);
