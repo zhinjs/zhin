@@ -1,0 +1,16 @@
+plugins/adapters/line/src/protocol.ts
+  h_6f5e45c41d0910 196-201
+plugins/adapters/line/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 24,222-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "19ee81dafdcdc5c88c351d27c1c21d4f422aa241",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
