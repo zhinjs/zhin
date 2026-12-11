@@ -1,0 +1,18 @@
+basic/database/package.json
+  h_6f5e45c41d0910 82
+package.json
+  h_6f5e45c41d0910 191-192
+pnpm-lock.yaml
+  h_6f5e45c41d0910 31-32,228-229,5573-5574,7225-7226,8586-8587,8960-8961,10567,10769,10831,12602,14045,14047-14048,14357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c1b875e421a7b0601f6219008059b09d439fc7a",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
