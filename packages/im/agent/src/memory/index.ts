@@ -22,9 +22,14 @@ export type {
   CompactionRuntimeOptions,
   UnifiedHistoryAndCompactionBudget,
   AgentCompactionRuntimeOptions,
+  ContextBudgetCoordinationInput,
+  CoordinatedContextBudget,
 } from './compaction-runtime.js';
 export {
   AgentCompactionRuntime,
+  ContextBudgetCoordinator,
+  HISTORY_COMPACTION_TRIGGER_RATIO,
+  HISTORY_COMPACTION_KEEP_RECENT_RATIO,
   resolveCompactionTriggerTokens,
   resolveUnifiedHistoryAndCompactionBudget,
 } from './compaction-runtime.js';

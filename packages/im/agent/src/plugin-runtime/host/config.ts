@@ -10,6 +10,83 @@ import {
   type ConfigDocumentPort,
   type RuntimeConfigDocument,
 } from '@zhin.js/plugin-runtime';
+import {
+  expandOrthogonalAiConfig,
+  isOrthogonalAiConfig,
+} from '../../config/orthogonal-config.js';
+
+const ORTHOGONAL_RUNTIME_STRIP_KEYS = new Set([
+  'providers',
+  'models',
+  'persona',
+  'triggers',
+  'security',
+  'mcp',
+  'imPeers',
+  'a2a',
+  'advanced',
+]);
+
+function mergeRecordSections(
+  base: unknown,
+  override: unknown,
+): Record<string, unknown> | undefined {
+  const b = base && typeof base === 'object' && !Array.isArray(base) ? (base as Record<string, unknown>) : undefined;
+  const o = override && typeof override === 'object' && !Array.isArray(override) ? (override as Record<string, unknown>) : undefined;
+  if (!b && !o) return undefined;
+  return { ...(b ?? {}), ...(o ?? {}) };
+}
+
+function mergePerAgentBindings(
+  base: unknown,
+  override: unknown,
+): Record<string, unknown> | undefined {
+  const b = base && typeof base === 'object' && !Array.isArray(base) ? (base as Record<string, unknown>) : undefined;
+  const o = override && typeof override === 'object' && !Array.isArray(override) ? (override as Record<string, unknown>) : undefined;
+  if (!b && !o) return undefined;
+  const out: Record<string, unknown> = { ...(b ?? {}) };
+  for (const [name, val] of Object.entries(o ?? {})) {
+    const merged = mergeRecordSections(out[name], val);
+    out[name] = merged ?? val;
+  }
+  return out;
+}
+
+function expandOrthogonalHostAiSection(rawAi: Record<string, unknown>): AgentHostAIConfig {
+  const expanded = expandOrthogonalAiConfig(rawAi as Parameters<typeof expandOrthogonalAiConfig>[0]).ai;
+  const passthrough: Record<string, unknown> = {};
+  const rawMemory = rawAi.memory;
+  const memoryIsOrthogonal = Boolean(
+    rawMemory && typeof rawMemory === 'object' && !Array.isArray(rawMemory) && typeof (rawMemory as Record<string, unknown>).mode === 'string',
+  );
+  for (const [key, value] of Object.entries(rawAi)) {
+    if (ORTHOGONAL_RUNTIME_STRIP_KEYS.has(key)) continue;
+    if (key === 'memory' && memoryIsOrthogonal) continue;
+    passthrough[key] = value;
+  }
+
+  const mergedAgent = mergeRecordSections(passthrough.agent, expanded.agent);
+  if (mergedAgent) {
+    // Model routing in runtime is owned by inference purposes/plan; drop model-shortcut keys so runtime validation passes.
+    delete mergedAgent.chatModel;
+    delete mergedAgent.visionModel;
+  }
+  const mergedAgents = mergePerAgentBindings(passthrough.agents, expanded.agents);
+
+  const merged: Record<string, unknown> = {
+    ...passthrough,
+    ...expanded,
+  };
+  if (mergedAgent && Object.keys(mergedAgent).length > 0) {
+    merged.agent = mergedAgent;
+  } else {
+    delete merged.agent;
+  }
+  if (mergedAgents && Object.keys(mergedAgents).length > 0) {
+    merged.agents = mergedAgents;
+  }
+  return merged as AgentHostAIConfig;
+}
 
 export type VenueConfig = VenueDefinition;
 
@@ -44,7 +121,9 @@ export async function resolveAiConfig(
       'Configuration key "ai.workroom" has been removed in ADR 0048. Declare shared rooms under "ai.venues" and agent collaboration ceilings under "agents/<name>/agent.json" ("collaboration").',
     );
   }
-  const expanded = ai as AgentHostAIConfig;
+  const expanded = (isOrthogonalAiConfig(rawAi)
+    ? expandOrthogonalHostAiSection(rawAi)
+    : ai) as AgentHostAIConfig;
   resolveAgentHostVenues(expanded);
   resolveAgentHostExternalPeers(expanded);
   return expanded;

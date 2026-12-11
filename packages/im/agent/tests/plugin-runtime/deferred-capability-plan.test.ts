@@ -3,6 +3,9 @@ import { rootPluginId } from '@zhin.js/plugin-runtime';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { AgentCapabilities, ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { residentToolNames, resolveDeferredApiTools } from '../../src/tool-catalog/tool-catalog.js';
+import { COLLABORATION_TOOL_SOURCE, createCollaborationTools } from '../../src/collaboration/tools.js';
+import { runInMailTurn } from '../../src/collaboration/mail-turn-context.js';
+import { HostMailbox } from '../../src/collaboration/host-mailbox.js';
 import {
   createDeferredCapabilityPlan,
   declaredResidentToolNames,
@@ -158,14 +161,14 @@ describe('DeferredCapabilityPlan', () => {
     const plan = createDeferredCapabilityPlan({
       capabilities,
       sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
-      config: { deferredTools: { alwaysLoadedTools: ['discover', 'load_tool', 'load_skill'] } },
+      config: { deferredTools: { alwaysLoadedTools: ['discover', 'load_tool', 'load_skill', 'use_capability'] } },
       platform: 'sandbox',
       persistSnapshot: async (snapshot) => { saved.push(snapshot); },
     });
 
     // Resident tools are sorted by name so the provider tool list is stable (prompt cache).
     expect(plan.resolvedTools.map((entry) => entry.name)).toEqual([
-      'discover', 'load_skill', 'load_tool',
+      'discover', 'load_skill', 'load_tool', 'use_capability',
     ]);
     await execute(plan.capabilities, 'load_tool', { name: 'weather' });
     expect(plan.controller.loadedToolNames()).toEqual(['weather']);
@@ -201,7 +204,7 @@ describe('DeferredCapabilityPlan', () => {
     expect(plan.controller.loadedToolNames()).toEqual(['read_public']);
   });
 
-  it('always loads platform-scoped plugin tools that already passed ingress', () => {
+  it('keeps platform-scoped plugin tools deferred unless explicitly pinned', async () => {
     const owner = rootPluginId();
     const plan = createDeferredCapabilityPlan({
       capabilities: Object.freeze({
@@ -217,19 +220,26 @@ describe('DeferredCapabilityPlan', () => {
         skills: Object.freeze([]),
         agents: Object.freeze([]),
         mcp: Object.freeze([]),
+        promptSections: Object.freeze([]),
       }),
       sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
-      config: { deferredTools: { alwaysLoadedTools: ['discover', 'load_tool', 'load_skill'] } },
+      config: { deferredTools: { alwaysLoadedTools: ['discover', 'load_tool', 'load_skill', 'use_capability'] } },
+      platform: 'icqq',
+      toolTier: 'chat',
       persistSnapshot: async () => undefined,
     });
 
     expect(plan.resolvedTools.map((entry) => entry.name)).toEqual([
-      'discover', 'icqq__send_user_like', 'load_skill', 'load_tool',
+      'discover', 'load_skill', 'load_tool', 'use_capability',
     ]);
+    expect(plan.catalog.find(item => item.name === 'icqq__send_user_like')?.deferDefault).toBe(true);
+    await expect(execute(plan.capabilities, 'use_capability', { ids: ['icqq__send_user_like'] }))
+      .resolves.toContain('__zhin_tools_mutated__');
+    expect(plan.controller.loadedToolNames()).toContain('icqq__send_user_like');
   });
 
   describe('author-declared resident plugin tools (#857 P1-10)', () => {
-    const META = ['discover', 'load_tool', 'load_skill'];
+    const META = ['discover', 'load_tool', 'load_skill', 'use_capability'];
     const residentTool = (owner: ReturnType<typeof rootPluginId>, name: string, extra: Partial<ToolCapability> = {}) =>
       Object.freeze({ ...tool(owner, name, name), alwaysLoaded: true, ...extra }) as ToolCapability;
     const planFor = (
@@ -294,7 +304,8 @@ describe('DeferredCapabilityPlan', () => {
       // Mirrors AgentCore's mid-turn rebuild: config names alone would drop the pinned tools.
       const resident = residentToolNames(plan.catalog, new Set(META));
       const rebuilt = resolveDeferredApiTools([...plan.catalog], resident, plan.controller.loadedToolNames());
-      expect(rebuilt.map(entry => entry.name)).toEqual(expect.arrayContaining(['translate', 'icqq__poke', 'weather']));
+      expect(rebuilt.map(entry => entry.name)).toEqual(expect.arrayContaining(['translate', 'weather']));
+      expect(rebuilt.map(entry => entry.name)).not.toContain('icqq__poke');
       expect(resolveDeferredApiTools([...plan.catalog], new Set(META), plan.controller.loadedToolNames())
         .map(entry => entry.name)).not.toContain('translate');
     });
@@ -642,5 +653,245 @@ describe('DeferredCapabilityPlan core workspace tools', () => {
 
     const nextTurn = planFor(['read_file', 'a', 'b', 'c'], { snapshot: saved.at(-1), maxLoadedPerSession: 2 });
     expect(nextTurn.resolvedTools.map(entry => entry.name)).toContain('read_file');
+  });
+
+  it('keeps collaboration tools deferred in casual chat and loads them in collaboration or full tier', async () => {
+    const owner = rootPluginId();
+    const collabNames = ['ask', 'delegate', 'post', 'read_inbox', 'reply_mail', 'await_task', 'cancel_task', 'tell_venue', 'escalate'];
+    const collabTools = collabNames.map(name => Object.freeze({
+      ...tool(owner, name, `Collaboration ${name}`),
+      source: COLLABORATION_TOOL_SOURCE,
+    }));
+    const capabilities: AgentCapabilities = Object.freeze({
+      generation: 1,
+      owner,
+      tools: Object.freeze(collabTools),
+      skills: Object.freeze([]),
+      agents: Object.freeze([{
+        $feature: 'zhin.agent/1',
+        owner,
+        name: 'ops',
+        qualifiedName: 'ops',
+        description: 'Operations specialist',
+        source: '/agents/ops/agent.json',
+      } as never]),
+      mcp: Object.freeze([]),
+      promptSections: Object.freeze([]),
+    });
+
+    const casual = createDeferredCapabilityPlan({
+      capabilities,
+      sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+      config: { deferredTools: {} },
+      toolTier: 'chat',
+      persistSnapshot: async () => undefined,
+    });
+    for (const name of collabNames) {
+      expect(casual.resolvedTools.map(t => t.name)).not.toContain(name);
+      expect(casual.catalog.some(item => item.name === name)).toBe(true);
+    }
+
+    await expect(execute(casual.capabilities, 'use_capability', { ids: ['delegate', 'ask'] }))
+      .resolves.toContain('__zhin_tools_mutated__');
+    expect(casual.controller.loadedToolNames()).toEqual(['delegate', 'ask']);
+
+    const full = createDeferredCapabilityPlan({
+      capabilities,
+      sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+      config: { deferredTools: {} },
+      toolTier: 'full',
+      persistSnapshot: async () => undefined,
+    });
+    expect(full.resolvedTools.map(t => t.name)).toEqual(expect.arrayContaining(collabNames));
+
+    const mailbox = new HostMailbox();
+    const casualAdmitted = await mailbox.admit({
+      sessionKey: 'g-casual',
+      senderId: 'alice',
+      text: '@bot 你好',
+      plainText: '@bot 你好',
+    });
+    expect(casualAdmitted.kind).toBe('run');
+    if (casualAdmitted.kind === 'run') {
+      try {
+        await runInMailTurn({ mailbox, mail: casualAdmitted.mail, batch: casualAdmitted.batch }, async () => {
+          const casualMailPlan = createDeferredCapabilityPlan({
+            capabilities,
+            sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+            config: { deferredTools: {} },
+            toolTier: 'chat',
+            persistSnapshot: async () => undefined,
+          });
+          for (const name of collabNames) {
+            expect(casualMailPlan.resolvedTools.map(t => t.name)).not.toContain(name);
+          }
+        });
+      } finally {
+        casualAdmitted.release();
+      }
+    }
+
+    const venueAdmitted = await mailbox.admit({
+      sessionKey: 'g-venue',
+      senderId: 'alice',
+      text: '@bot 讨论一下',
+      plainText: '@bot 讨论一下',
+      venue: { kind: 'group', id: 'room-1', platform: 'sandbox', sceneType: 'group', sceneId: 'g-venue' },
+    });
+    expect(venueAdmitted.kind).toBe('run');
+    if (venueAdmitted.kind === 'run') {
+      try {
+        await runInMailTurn({ mailbox, mail: venueAdmitted.mail, batch: venueAdmitted.batch }, async () => {
+          const venuePlan = createDeferredCapabilityPlan({
+            capabilities,
+            sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+            config: { deferredTools: {} },
+            toolTier: 'chat',
+            persistSnapshot: async () => undefined,
+          });
+          expect(venuePlan.resolvedTools.map(t => t.name)).toEqual(expect.arrayContaining(collabNames));
+        });
+      } finally {
+        venueAdmitted.release();
+      }
+    }
+
+    const admitted = await mailbox.admit({
+      sessionKey: 'g1',
+      senderId: 'alice',
+      text: '@bot 让 ops 查一下',
+      plainText: '@bot 让 ops 查一下',
+    });
+    expect(admitted.kind).toBe('run');
+    if (admitted.kind === 'run') {
+      try {
+        await runInMailTurn({ mailbox, mail: admitted.mail, batch: admitted.batch }, async () => {
+          const mentionedPeerPlan = createDeferredCapabilityPlan({
+            capabilities,
+            sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+            config: { deferredTools: {} },
+            toolTier: 'chat',
+            persistSnapshot: async () => undefined,
+          });
+          expect(mentionedPeerPlan.resolvedTools.map(t => t.name)).toEqual(expect.arrayContaining(collabNames));
+        });
+      } finally {
+        admitted.release();
+        await mailbox.close();
+      }
+    }
+  });
+
+  it('use_capability searches and loads tools and skills in one step and persists snapshot', async () => {
+    const owner = rootPluginId();
+    const saved: import('@zhin.js/ai').DeferredToolSessionSnapshot[] = [];
+    const weather = tool(owner, 'weather_now', 'Check current weather forecast');
+    const secret = Object.freeze({
+      ...tool(owner, 'deploy_push', 'Push deployment'),
+      hidden: true,
+      placement: Object.freeze({ kind: 'skill' as const, skill: 'deploy' }),
+    });
+    const deploySkill = Object.freeze({
+      ...skill(owner, 'deploy', 'Deploy safely step by step.'),
+      toolNames: Object.freeze(['deploy_push']),
+    });
+    const plan = createDeferredCapabilityPlan({
+      capabilities: Object.freeze({
+        generation: 1,
+        owner,
+        tools: Object.freeze([weather, secret]),
+        skills: Object.freeze([deploySkill]),
+        agents: Object.freeze([]),
+        mcp: Object.freeze([]),
+        promptSections: Object.freeze([]),
+      }),
+      sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+      config: { deferredTools: {} },
+      persistSnapshot: async (snapshot) => { saved.push(snapshot); },
+    });
+
+    const out = String(await execute(plan.capabilities, 'use_capability', {
+      ids: ['deploy', 'nonexistent_tool'],
+      query: 'weather',
+    }));
+    expect(out).toContain('Deploy safely step by step.');
+    expect(out).toContain('Unlocked tools: deploy_push');
+    expect(out).toContain('Loaded: weather_now');
+    expect(out).toContain('Not found: nonexistent_tool');
+    expect(out).toContain('__zhin_tools_mutated__');
+    expect(plan.controller.loadedToolNames()).toEqual(['deploy_push', 'weather_now']);
+    expect(plan.controller.loadedSkillInstructions()).toEqual(['Deploy safely step by step.']);
+    expect(saved.at(-1)?.loadedSkills).toEqual(['deploy']);
+    expect(Object.keys(saved.at(-1)?.loadedTools ?? {})).toEqual(expect.arrayContaining(['deploy_push', 'weather_now']));
+
+    const repeated = String(await execute(plan.capabilities, 'use_capability', {
+      ids: ['weather_now'],
+      kind: 'tool',
+    }));
+    expect(repeated).toContain('Ready: weather_now');
+  });
+
+  it('exposes bilingual keywords on collaboration tools and pins them on generic delegation intent in chat tier', async () => {
+    const owner = rootPluginId();
+    const mailbox = new HostMailbox();
+    const admitted = await mailbox.admit({
+      sessionKey: 'g-generic-delegate',
+      senderId: 'alice',
+      text: '@bot 请帮我委派给子代理协作分工处理',
+      plainText: '@bot 请帮我委派给子代理协作分工处理',
+    });
+    expect(admitted.kind).toBe('run');
+    if (admitted.kind === 'run') {
+      try {
+        const realCollabTools = createCollaborationTools(
+          {
+            harness: mailbox.harness,
+            directory: {
+              entry: { name: 'zhin', displayName: 'Zhin', description: 'entry', instructions: '', ceiling: {} as never },
+              get: () => undefined,
+              list: () => [],
+            },
+            actor: 'zhin',
+            mail: admitted.mail,
+          },
+          { owner },
+        );
+        expect(realCollabTools.some(t => t.keywords?.includes('委派') && t.keywords?.includes('delegate'))).toBe(true);
+
+        const caps: AgentCapabilities = Object.freeze({
+          generation: 1,
+          owner,
+          tools: Object.freeze(realCollabTools),
+          skills: Object.freeze([]),
+          agents: Object.freeze([{
+            $feature: 'zhin.agent/1',
+            owner,
+            name: 'ops',
+            qualifiedName: 'ops',
+            description: 'Operations specialist',
+            source: '/agents/ops/agent.json',
+          } as never]),
+          mcp: Object.freeze([]),
+          promptSections: Object.freeze([]),
+        });
+
+        await runInMailTurn({ mailbox, mail: admitted.mail, batch: admitted.batch }, async () => {
+          const plan = createDeferredCapabilityPlan({
+            capabilities: caps,
+            sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+            config: { deferredTools: {} },
+            toolTier: 'chat',
+            persistSnapshot: async () => undefined,
+          });
+          expect(plan.resolvedTools.map(t => t.name)).toEqual(expect.arrayContaining(['delegate', 'ask']));
+
+          const discoverOut = String(await execute(plan.capabilities, 'discover', { query: '协作' }));
+          expect(discoverOut).toContain('delegate');
+        });
+      } finally {
+        admitted.release();
+        await mailbox.close();
+      }
+    }
   });
 });

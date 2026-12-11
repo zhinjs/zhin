@@ -2,6 +2,7 @@
  * ADR 0030 — tiered tool execution bucket SSOT.
  * Parallel-safe tools may run concurrently within one assistant turn.
  */
+import type { LlmTool } from './types/tool.js';
 
 export const TIERED_PARALLEL_TOOL_NAMES = new Set([
   'read_file',
@@ -26,4 +27,37 @@ export function isTieredParallelTool(toolName: string): boolean {
   if (TIERED_PARALLEL_TOOL_NAMES.has(toolName)) return true;
   if (toolName.startsWith('mcp_') && toolName.includes('read')) return true;
   return false;
+}
+
+/**
+ * Merges a refreshed tool list in append-only order for KV cache stability:
+ * existing tools keep their exact prefix positions (refreshed in place), and
+ * newly loaded tools are appended to the end in incoming load order.
+ */
+export function mergeToolsAppendOnly(
+  existing: readonly LlmTool[],
+  incoming: readonly LlmTool[],
+): LlmTool[] {
+  const incomingByName = new Map<string, LlmTool>();
+  for (const tool of incoming) {
+    if (!incomingByName.has(tool.name)) {
+      incomingByName.set(tool.name, tool);
+    }
+  }
+  const merged: LlmTool[] = [];
+  const seen = new Set<string>();
+  for (const tool of existing) {
+    if (seen.has(tool.name)) continue;
+    const next = incomingByName.get(tool.name);
+    if (next) {
+      merged.push(next);
+      seen.add(tool.name);
+    }
+  }
+  for (const tool of incoming) {
+    if (seen.has(tool.name)) continue;
+    merged.push(tool);
+    seen.add(tool.name);
+  }
+  return merged;
 }

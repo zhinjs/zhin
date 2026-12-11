@@ -1,6 +1,14 @@
 import { assistantAnswerText, createUserMessage, parseLenientJsonObject, type AssistantMessage, type LlmCompletionPort, type Model } from '@zhin.js/ai';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
-import { decodeStructuredReply, structuredReplyInstruction, structuredReplySchema, TOOL_CALL_MARKUP } from '../outbound/structured-reply.js';
+import {
+  decodeStructuredReply,
+  isInteractiveKeyboardSupported,
+  pruneReplySegmentsProfile,
+  structuredReplyInstruction,
+  structuredReplySchema,
+  TOOL_CALL_MARKUP,
+  type StructuredReplySchemaOptions,
+} from '../outbound/structured-reply.js';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { omitInlineBinaryForModel } from '../media/inline-binary.js';
 
@@ -49,6 +57,8 @@ export async function recoverStructuredReply(input: {
   error: Error;
   signal?: AbortSignal;
   segments?: AiOutboundSegmentProfile;
+  platformCapabilities?: Readonly<{ get?(path: string): unknown; has?(path: string): boolean }>;
+  schemaOptions?: StructuredReplySchemaOptions;
   /** What to send when correction fails (default {@link STRUCTURED_REPLY_FAILURE}). */
   failureText?: string;
 }): Promise<{
@@ -65,6 +75,17 @@ export async function recoverStructuredReply(input: {
   // that never ran.
   // #1250 第 29 批：被拒回复里模型抄写 / 编造的内嵌媒体载荷不回送模型，只给占位。
   const rejected = omitInlineBinaryForModel(input.raw);
+  const interactiveOverride = input.schemaOptions?.interactiveSupported;
+  const effectiveSegments = input.platformCapabilities || interactiveOverride !== undefined
+    ? pruneReplySegmentsProfile(input.segments, input.platformCapabilities, interactiveOverride)
+    : input.segments;
+  const effectiveSchemaOptions: StructuredReplySchemaOptions | undefined = input.schemaOptions
+    ?? (input.platformCapabilities
+      ? {
+          compact: true,
+          interactiveSupported: isInteractiveKeyboardSupported(input.platformCapabilities),
+        }
+      : undefined);
   if (rejected.length <= 32_000 && !input.signal?.aborted && !TOOL_CALL_MARKUP.test(input.raw)) {
     try {
       const correction = createUserMessage([
@@ -75,11 +96,11 @@ export async function recoverStructuredReply(input: {
         `Rejected reply: ${rejected}`,
       ].join('\n'));
       const assistant = await input.transport.complete(input.model, {
-        systemPrompt: structuredReplyInstruction(input.segments),
+        systemPrompt: structuredReplyInstruction(effectiveSegments),
         messages: [correction],
         tools: undefined,
       }, {
-        outputSchema: structuredReplySchema(input.segments),
+        outputSchema: structuredReplySchema(effectiveSegments, effectiveSchemaOptions),
         maxRetries: 0,
         signal: input.signal
           ? AbortSignal.any([input.signal, AbortSignal.timeout(30_000)])
@@ -87,7 +108,7 @@ export async function recoverStructuredReply(input: {
       });
       const text = assistantAnswerText(assistant);
       if (TOOL_CALL_MARKUP.test(text)) throw new Error('Correction still contains tool-call markup');
-      const output = decodeStructuredReply(text, input.segments);
+      const output = decodeStructuredReply(text, effectiveSegments);
       return { output, assistant: { ...assistant, content: [{ type: 'text', text }] } };
     } catch {
       // Invalid or missing output stays private, including provider reasoning.

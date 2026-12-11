@@ -39,4 +39,28 @@ describe('assembleSchedulePrompt', () => {
     });
     expect(result.systemPrompt).toContain('Shell 仅允许 network preset');
   });
+
+  it('omits second-level timestamps from the stable systemPrompt and exposes current time in scenePrompt', () => {
+    const first = assembleSchedulePrompt({
+      jobId: 'sched_cache',
+      prompt: 'daily briefing',
+      createdBy: { userId: 'u1', name: 'Alice', roles: ['owner'] },
+      now: new Date('2026-08-12T01:00:00.000Z'),
+      timeZone: 'Asia/Shanghai',
+    });
+    const second = assembleSchedulePrompt({
+      jobId: 'sched_cache',
+      prompt: 'daily briefing',
+      createdBy: { userId: 'u1', name: 'Alice', roles: ['owner'] },
+      now: new Date('2026-08-12T01:00:45.000Z'),
+      timeZone: 'Asia/Shanghai',
+    });
+
+    expect(first.systemPrompt).toBe(second.systemPrompt);
+    expect(first.systemPrompt).not.toContain('当前时间');
+    expect(first.systemPrompt).not.toMatch(/\d{2}:\d{2}:\d{2}/);
+    expect(first.scenePrompt).toContain('当前时间:');
+    expect(first.scenePrompt).toContain('09:00:00');
+    expect(second.scenePrompt).toContain('09:00:45');
+  });
 });

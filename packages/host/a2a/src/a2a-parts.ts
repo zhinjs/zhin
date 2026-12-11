@@ -40,6 +40,7 @@ export function agentTextMessage(
   contextId: string,
   text: string,
   taskId = '',
+  metadata?: Record<string, unknown>,
 ): import('@a2a-js/sdk').Message {
   return {
     messageId,
@@ -47,7 +48,7 @@ export function agentTextMessage(
     taskId,
     role: Role.ROLE_AGENT,
     parts: [textPart(text)],
-    metadata: undefined,
+    metadata,
     extensions: [],
     referenceTaskIds: [],
   };

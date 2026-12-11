@@ -51,15 +51,20 @@ export function isPromptTraceVerbose(config: Required<ZhinAgentConfig>, env: Nod
   return envFlagEnabled(env, 'ZHIN_AGENT_PROMPT_TRACE_VERBOSE');
 }
 
+const PROMPT_CACHE_SUPPORTED_SDKS: ReadonlySet<string> = new Set([
+  'anthropic',
+  'openai',
+  'openai-compatible',
+  'google',
+  'deepseek',
+]);
+
 export function isPromptCacheEnabled(
   config: Pick<ZhinAgentConfig, 'promptCache'>,
   modelSdk: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  const supported = modelSdk === 'anthropic'
-    || modelSdk === 'openai'
-    || modelSdk === 'openai-compatible';
-  if (!supported) return false;
+  if (!modelSdk || !PROMPT_CACHE_SUPPORTED_SDKS.has(modelSdk)) return false;
   if (config.promptCache === false) return false;
   const raw = env.ZHIN_AGENT_PROMPT_CACHE?.trim().toLowerCase();
   if (raw && ['0', 'false', 'no', 'off'].includes(raw)) return false;
@@ -74,6 +79,7 @@ export function buildAgentPromptCacheStreamOptions(
     provider: string;
     modelId: string;
     label: string;
+    scenePrefixDigest?: string;
   },
   env: NodeJS.ProcessEnv = process.env,
 ): {
@@ -84,14 +90,16 @@ export function buildAgentPromptCacheStreamOptions(
   const promptCache = isPromptCacheEnabled(config, parts.modelSdk, env);
   if (!promptCache) return { promptCache: false };
   if (parts.promptCacheRouting === 'driver') return { promptCache: true };
+  const baseKey = buildPromptCacheKey({
+    prefix: config.promptCacheKeyPrefix ?? 'zhin',
+    label: parts.label,
+    provider: parts.provider,
+    modelId: parts.modelId,
+  });
+  const digest = parts.scenePrefixDigest?.trim().replace(/[^a-zA-Z0-9._-]/g, '_');
   return {
     promptCache: true,
-    promptCacheKey: buildPromptCacheKey({
-      prefix: config.promptCacheKeyPrefix ?? 'zhin',
-      label: parts.label,
-      provider: parts.provider,
-      modelId: parts.modelId,
-    }),
+    promptCacheKey: digest ? `${baseKey}:${digest}` : baseKey,
     promptCacheRetention: config.promptCacheRetention ?? 'in_memory',
   };
 }

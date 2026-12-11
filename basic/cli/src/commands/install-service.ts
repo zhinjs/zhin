@@ -48,7 +48,7 @@ function run(command: string, args: readonly string[], options: { quiet?: boolea
 }
 
 function describeCommand(command: ServiceCommand): void {
-  output.line(`  启动命令：${[command.node, command.cli, ...command.args].map(posixQuote).join(' ')}`);
+  output.line(`  启动命令：${[command.node, ...(command.nodeArgs ?? []), command.cli, ...command.args].map(posixQuote).join(' ')}`);
   if (!command.projectCli) {
     logger.warn('项目里没有安装 @zhin.js/cli，服务使用当前 CLI 的路径；建议先 pnpm add -D @zhin.js/cli 再重新安装服务');
   }
@@ -65,8 +65,8 @@ async function mentionLegacyFiles(cwd: string, projectName: string): Promise<voi
 }
 
 // --- Linux systemd ---
-async function installSystemd(cwd: string, projectName: string, userMode: boolean): Promise<void> {
-  const command = resolveServiceCommand(cwd);
+async function installSystemd(cwd: string, projectName: string, userMode: boolean, singleProcess: boolean): Promise<void> {
+  const command = resolveServiceCommand(cwd, { singleProcess });
   const unit = renderSystemdUnit(projectName, command, { user: userMode, username: os.userInfo().username });
   if (userMode) {
     const userDir = path.join(os.homedir(), '.config', 'systemd', 'user');
@@ -134,8 +134,8 @@ function launchdLoaded(projectName: string): boolean {
   return run('launchctl', ['print', `${launchdDomain()}/${launchdLabel(projectName)}`], { quiet: true });
 }
 
-async function installLaunchd(cwd: string, projectName: string): Promise<void> {
-  const command = resolveServiceCommand(cwd);
+async function installLaunchd(cwd: string, projectName: string, singleProcess: boolean): Promise<void> {
+  const command = resolveServiceCommand(cwd, { singleProcess });
   const targetPath = launchdPlistPath(projectName);
   await fs.ensureDir(path.dirname(targetPath));
   await fs.ensureDir(path.join(cwd, '.zhin', 'logs'));
@@ -164,8 +164,8 @@ async function uninstallLaunchd(projectName: string): Promise<void> {
 }
 
 // --- Windows ---
-async function installWindows(cwd: string, projectName: string): Promise<void> {
-  const command = resolveServiceCommand(cwd);
+async function installWindows(cwd: string, projectName: string, singleProcess: boolean): Promise<void> {
+  const command = resolveServiceCommand(cwd, { singleProcess });
   const taskXml = path.join(cwd, '.zhin', 'service', `${projectName}-task.xml`);
   await fs.ensureDir(path.dirname(taskXml));
   await writeServiceFile(taskXml, renderWindowsTask(projectName, command));
@@ -262,15 +262,17 @@ async function statusLaunchd(projectName: string): Promise<void> {
 const installCmd = new Command('install')
   .description('按当前系统生成并安装系统服务（开机自启）')
   .option('--user', 'Linux 下使用用户级 systemd', false)
-  .action(async (opts: { user?: boolean }) => {
+  .option('--single-process', '单进程低内存模式托管（自动附带 --max-semi-space-size=2 与 --single-process）', false)
+  .action(async (opts: { user?: boolean; singleProcess?: boolean }) => {
     const cwd = process.cwd();
     const projectName = await getProjectName();
     const platform = os.platform();
+    const singleProcess = opts.singleProcess ?? false;
 
     try {
-      if (platform === 'linux') await installSystemd(cwd, projectName, opts.user ?? false);
-      else if (platform === 'darwin') await installLaunchd(cwd, projectName);
-      else if (platform === 'win32') await installWindows(cwd, projectName);
+      if (platform === 'linux') await installSystemd(cwd, projectName, opts.user ?? false, singleProcess);
+      else if (platform === 'darwin') await installLaunchd(cwd, projectName, singleProcess);
+      else if (platform === 'win32') await installWindows(cwd, projectName, singleProcess);
     } catch (error) {
       if (!(error instanceof ServiceDefinitionError)) throw error;
       logger.error(error.message);

@@ -55,6 +55,7 @@ export const DEFAULT_ALWAYS_LOADED_TOOLS = [
   'discover',
   'load_tool',
   'load_skill',
+  'use_capability',
   ...CORE_WORKSPACE_TOOLS,
 ] as const;
 
@@ -71,6 +72,7 @@ export const CHAT_ESSENTIAL_TOOLS = [
   'discover',
   'load_tool',
   'load_skill',
+  'use_capability',
   'pick_sticker',
   'memory_search',
   'conversation_info',
@@ -99,8 +101,11 @@ export const DEFAULT_DEFERRED_TOOLS_CONFIG: Required<Pick<DeferredToolsConfig, '
   alwaysLoadedTools: [...DEFAULT_ALWAYS_LOADED_TOOLS],
 };
 
+export const DISCOVER_SCHEMA_LIMIT = 3;
+
 export const DEFERRED_META_TOOL_NAMES = new Set([
   'discover',
   'load_tool',
   'load_skill',
+  'use_capability',
 ]);

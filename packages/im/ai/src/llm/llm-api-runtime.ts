@@ -16,6 +16,8 @@ export type LlmRequestObservation =
   | Readonly<{ status: 'captured'; input: LlmRequestInput }>
   | Readonly<{ status: 'capture_failed' }>;
 
+export type LlmToolChoice = 'auto' | 'none' | 'required';
+
 export interface StreamOptions {
   /** Whole-request execution timeout, not a vendor sampling parameter. Zero disables.
    * A resilience wrapper consumes it and passes zero downstream with its own signal. */
@@ -25,6 +27,8 @@ export interface StreamOptions {
   maxTokens?: number;
   sessionId?: string;
   thinkingLevel?: ThinkingLevel;
+  /** Tool selection mode (`'none'` keeps `tools` in the prompt prefix while disallowing tool calls). */
+  toolChoice?: LlmToolChoice;
   /** Provider prompt cache（默认启用；仅显式 false 禁用） */
   promptCache?: boolean;
   /** OpenAI routing hint；同 key 提高前缀命中率 */

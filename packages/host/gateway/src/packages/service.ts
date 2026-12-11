@@ -68,6 +68,8 @@ export interface PackageWorkflowPort {
   setEnabled?(request: string, enabled: boolean): Promise<unknown>;
   /** Why toggling this instance in a running instance must restart it; `undefined` → in place. */
   hotToggleBlocker?(instanceKey: string, startedAt?: number): Promise<{ readonly reason: GatewayPluginRestartReason; readonly detail: string } | undefined>;
+  /** Clears cached configuration, manifest, and resolver state after external mutations. */
+  invalidateCaches?(): void;
 }
 
 /**
@@ -431,7 +433,15 @@ export class GatewayPackageService {
         ? readZhinOverrides(this.#root)
         : undefined;
       const syncing = overrides?.entries.some(entry => entry.class.kind === 'sync') === true;
-      const release = overrides && syncing ? await releaseZhinOverrides(this.#root, overrides) : undefined;
+      let release: Awaited<ReturnType<typeof releaseZhinOverrides>> | undefined;
+      if (overrides && syncing) {
+        ctx.workflow.invalidateCaches?.();
+        try {
+          release = await releaseZhinOverrides(this.#root, overrides);
+        } finally {
+          ctx.workflow.invalidateCaches?.();
+        }
+      }
       if (packages === 'all') await ctx.run(['update', ...recursive]);
       else {
         const ranged = authorized.filter(item => item.version === undefined).map(item => item.name);
@@ -447,7 +457,13 @@ export class GatewayPackageService {
       const say = (line: string, stream: 'stdout' | 'stderr' = 'stdout') => this.#relay.output(stream, `${line}\n`);
       // `name@x.y.z` the user asked for: an override must not pin it back (#1250).
       const requested = packages === 'all' ? [] : authorized.flatMap(item => item.version !== undefined && isZhinPackageName(item.name) ? [{ name: item.name, version: item.version }] : []);
-      const synced = await pinZhinOverrides(this.#root, overrides, { ...(release ? { release } : {}), requested });
+      ctx.workflow.invalidateCaches?.();
+      let synced: Awaited<ReturnType<typeof pinZhinOverrides>>;
+      try {
+        synced = await pinZhinOverrides(this.#root, overrides, { ...(release ? { release } : {}), requested });
+      } finally {
+        ctx.workflow.invalidateCaches?.();
+      }
       for (const line of formatOverrideChanges(synced.changes)) say(`同步 overrides：${line}`);
       for (const line of synced.manual) say(line, 'stderr');
       if (!syncing || !synced.written) return;
@@ -527,7 +543,14 @@ export class GatewayPackageService {
     const before = this.#instanceState();
     const wasRunning = instance !== undefined && RUNNING_STATES.has(instance.state);
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
-    const run = (args: readonly string[]) => this.#packageManager(args, this.#root, this.#relay.output);
+    const run = async (args: readonly string[]): Promise<void> => {
+      this.#workflow.invalidateCaches?.();
+      try {
+        await this.#packageManager(args, this.#root, this.#relay.output);
+      } finally {
+        this.#workflow.invalidateCaches?.();
+      }
+    };
     // Rollback log tails only show what this transaction's instances printed.
     const logMark = instance?.logs?.tail(1).at(-1)?.seq ?? -1;
     // A declaration only writes the configuration file: no package manager, no reinstall on rollback.
@@ -594,7 +617,12 @@ export class GatewayPackageService {
           if (!untouched && instance && instance.state !== 'stopped') await instance.stop({ reason: 'packages:rollback' });
           if (mutated && snapshot) {
             enter('restore-files');
-            await snapshot.restore();
+            this.#workflow.invalidateCaches?.();
+            try {
+              await snapshot.restore();
+            } finally {
+              this.#workflow.invalidateCaches?.();
+            }
             if (!configOnly) {
               enter('reinstall');
               await run(snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);

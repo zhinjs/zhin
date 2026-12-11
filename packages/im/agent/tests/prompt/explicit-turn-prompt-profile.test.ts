@@ -1,6 +1,6 @@
 import { executionBundle } from '../helpers/execution-bundle.js';
 import { describe, expect, it } from 'vitest';
-import { buildAgentPathSystemPrompt, buildChatPathSystemPrompt, buildMultimodalVisionSystemPrompt, describeAgentPathPromptSections } from '../../src/prompt/assembly.js';
+import { buildAgentPathSystemPrompt, buildChatPathSystemPrompt, buildChatPathSystemPromptParts, buildAgentPathSystemPromptParts, buildMultimodalVisionSystemPrompt, describeAgentPathPromptSections } from '../../src/prompt/assembly.js';
 import { PromptAssemblyRegistry } from '../../src/prompt/prompt-assembly-registry.js';
 import { DEFAULT_CONFIG, SECTION_SEP } from '../../src/config/index.js';
 import { estimatePromptTokens } from '../../src/prompt/estimate-tokens.js';
@@ -104,5 +104,33 @@ describe('explicit Turn prompt profile', () => {
       id: '§1_runtime', kind: 'environment', weight: 160, chars: runtimeText.length, trimmed: false,
       approxChars: runtimeText.length, approxTokens: estimatePromptTokens(runtimeText),
     });
+  });
+
+  it('keeps schedule prompt stable base free of second-level timestamps across runs', async () => {
+    const host = {
+      config: DEFAULT_CONFIG, getTurnActiveSkills: () => '', globalContext: '', bootstrapContext: 'Shared rule.',
+      skillRegistry: null, skillsSummaryXML: '', getTurnExecution: () => executionBundle({ model: { id: 'configured-model', api: 'fixture', provider: 'provider', promptFamily: 'openai', input: ['text'], contextWindow: 128_000, maxTokens: 8192 }, completion: { complete: async () => { throw new Error('No completion expected'); } } }),
+      completion: { model: () => ({ contextWindow: 128_000 }) },
+    } as never;
+    const schedule = {
+      kind: 'schedule', jobId: 'briefing', prompt: 'write report',
+      security: { execPreset: 'readonly', rejectOwnerApproval: true, allowedDomains: [] },
+    } as const;
+    const turn = {
+      origin: { kind: 'schedule', jobId: 'briefing' },
+      principal: { subjectId: 'creator', roles: ['trusted'] },
+      session: { key: 'schedule:briefing' },
+    } as const;
+
+    const chatParts = buildChatPathSystemPromptParts(host, 'unused', schedule, { timeZone: 'UTC' });
+    const agentParts = await buildAgentPathSystemPromptParts(host, {
+      profile: schedule, turn, content: 'write report', sessionId: 'schedule:briefing',
+      personaEnhanced: 'unused', runtime: { timeZone: 'UTC' },
+    });
+
+    expect(chatParts.stable).not.toContain('当前时间');
+    expect(chatParts.stable).not.toMatch(/\d{2}:\d{2}:\d{2}/);
+    expect(agentParts.stable).not.toContain('当前时间');
+    expect(agentParts.stable).not.toMatch(/\d{2}:\d{2}:\d{2}/);
   });
 });

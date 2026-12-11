@@ -72,6 +72,7 @@ describe('ai-sdk-prompt-cache', () => {
 });
 
 import { llmToolsToAiSdk } from '../src/llm/bridge/ai-sdk-messages.js';
+import { mergeToolsAppendOnly } from '../src/llm/tiered-tool-buckets.js';
 import type { ModelMessage } from 'ai';
 import { z } from 'zod';
 
@@ -131,11 +132,15 @@ describe('conversation cache prefix', () => {
     expect(out[2]).toBe(messages[2]);
   });
 
-  it('keeps tool definitions stable when the same set arrives in a different recency order', () => {
-    const tools = ['z', 'a'].map(name => ({ name, description: name, parameters: z.object({ value: z.string() }) }));
-    expect(Object.keys(llmToolsToAiSdk(tools)!)).toEqual(['a', 'z']);
-    expect(JSON.stringify(llmToolsToAiSdk(tools))).toBe(JSON.stringify(llmToolsToAiSdk([...tools].reverse())));
-    expect(tools.map(tool => tool.name)).toEqual(['z', 'a']);
+  it('preserves append-only tool order without alphabetically re-sorting newly loaded tools', () => {
+    const base = ['z', 'm'].map(name => ({ name, description: name, parameters: z.object({ value: z.string() }) }));
+    const expanded = mergeToolsAppendOnly(
+      base,
+      ['a', 'm', 'z'].map(name => ({ name, description: name, parameters: z.object({ value: z.string() }) })),
+    );
+    expect(Object.keys(llmToolsToAiSdk(base)!)).toEqual(['z', 'm']);
+    expect(Object.keys(llmToolsToAiSdk(expanded)!)).toEqual(['z', 'm', 'a']);
+    expect(base.map(tool => tool.name)).toEqual(['z', 'm']);
   });
 });
 

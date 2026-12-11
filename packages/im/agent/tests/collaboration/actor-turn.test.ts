@@ -24,10 +24,9 @@ import {
 import { rootPluginId } from '@zhin.js/plugin-runtime';
 import { actorModelSelection, createActorTurnRunner, renderMailBatch } from '../../src/collaboration/actor-turn.js';
 import type { ActorModelSelection, ActorModelSource, ActorTurnOutcome, CollaborationAgent, CollaborationDirectory, CreateCollaborationTools } from '../../src/collaboration/contracts.js';
-import type { SubTurnTracing } from '../../src/trace/turn-trace-registry.js';
+import { traceScopeTurnId, type SubTurnTracing } from '../../src/trace/turn-trace-registry.js';
 import type { ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { UsageQuota } from '../../src/security/usage-quota.js';
-import { traceScopeTurnId } from '../../src/trace/turn-trace-registry.js';
 import { takeActorAttachments } from '../../src/media/agent-attachments.js';
 import { createTurnIngress, type TurnPolicyContext } from '../../src/turn/turn-ingress.js';
 import { PromptController } from '../../src/turn/prompt-controller.js';
@@ -892,5 +891,87 @@ describe('#1250 actor turns own their model operation and trace', () => {
       await ctx.runner('researcher', [mailFrom(root, { kind: 'ask', body: { kind: 'ask', question: 'q' } })], new AbortController().signal);
       expect(rootTrace.snapshot().subagents[0]!.claim_without_tool_call).toEqual({ phrase: '查了一下' });
     } finally { release(); }
+  });
+
+  it('treats remaining.tokens <= 0 as exhausted immediately and enforces finite default iteration/wallMs caps', async () => {
+    const coreSpy = vi.fn(async function* (_input: CoreInput) {
+      yield* [];
+      return { reply: 'should not run', usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }, path: 'agent', iterations: 1, model: 'model', toolCalls: [] };
+    });
+    const ctx = setup({
+      agents: [agentDef('zhin', ALL), agentDef('researcher', ALL)],
+      tools: [],
+      budget: { modelCalls: 5, tokens: 0, wallMs: 60_000, sideEffects: 5 },
+      script: coreSpy,
+    });
+    const { root } = await ctx.attach();
+    const zeroTokenOutcome = await ctx.runner(
+      'researcher',
+      [mailFrom(root, { kind: 'ask', body: { kind: 'ask', question: 'q' } })],
+      new AbortController().signal,
+    );
+    expect(zeroTokenOutcome.status).toBe('budget_exceeded');
+    expect(coreSpy).not.toHaveBeenCalled();
+
+    // Unbounded agent/harness maxIterations falls back to finite cap (25), not Infinity
+    const capturedMaxIter: number[] = [];
+    const customCore = {
+      runText: async function* (input: CoreInput) {
+        capturedMaxIter.push(input.maxIterations);
+        yield { type: 'usage', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } };
+        return { reply: 'ok', usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }, path: 'agent', iterations: 1, model: 'model', toolCalls: [] };
+      },
+    };
+    const unboundedHarness: Pick<Harness, 'remaining' | 'charge'> = {
+      remaining: () => undefined,
+      charge: () => ({ ok: true, used: { modelCalls: 0, tokens: 0, wallMs: 0, sideEffects: 0 } }),
+    };
+    const dir: CollaborationDirectory = {
+      entry: agentDef('zhin', ALL),
+      get: (name) => name === 'researcher' ? agentDef('researcher', ALL) : undefined,
+      list: () => [agentDef('zhin', ALL), agentDef('researcher', ALL)],
+    };
+    const hostStub = {
+      config: { deferredTools: {} },
+      rateLimiter: { check: () => ({ allowed: true }) },
+      usageQuota: new UsageQuota(),
+      promptController: new PromptController('one-at-a-time', 'one-at-a-time'),
+      activeBinding: { nickname: 'bot' },
+      getTurnExecution: () => executionBundle({ model: { id: 'm1', provider: 'provider', api: 'fixture', input: ['text'], contextWindow: 128_000, maxTokens: 8192 } as never, completion: { complete: async () => { throw new Error('no completion expected'); } } }),
+    };
+    const runner = createActorTurnRunner({
+      host: hostStub as never,
+      core: customCore as never,
+      rootTurn: createTurnIngress({
+        identity: { rootId: 'r', generation: 1, traceId: 't', turnId: 'turn-cap' },
+        intent: { kind: 'new' },
+        origin: { kind: 'internal', source: 'test' },
+        principal: { subjectId: 'owner', roles: ['owner'] },
+        input: { text: 'hi' },
+        session: { key: 's' },
+        policy: SHELL_POLICY,
+        capabilities: { tools: [], skills: [] },
+        signal: new AbortController().signal,
+        ports: { journal: { append: async () => undefined } },
+      }),
+      capabilities: { generation: 1, owner: rootPluginId(), tools: [], skills: [], agents: [], mcp: [], promptSections: [] } as never,
+      directory: dir,
+      harness: () => unboundedHarness as never,
+      createTools: () => [],
+      resolveModel: () => ({ modelId: 'm1', modelCandidates: ['m1'] }),
+    });
+    const fakeMail = {
+      id: 'm_cap',
+      engagementId: 'e_cap',
+      kind: 'ask',
+      from: { kind: 'actor', actor: 'zhin' },
+      to: 'researcher',
+      authority: rootAuthority(master, ceiling('researcher', ALL), BUDGET),
+      body: { kind: 'ask', question: 'check caps' },
+    } as unknown as Mail;
+    const out = await runner('researcher', [fakeMail], new AbortController().signal);
+    expect(out.status).toBe('completed');
+    expect(Number.isFinite(capturedMaxIter[0])).toBe(true);
+    expect(capturedMaxIter[0]).toBe(25);
   });
 });

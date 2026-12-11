@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '../../src/config/index.js';
-import { buildRichSystemPromptParts, type RichSystemPromptContext } from '../../src/prompt/system-prompt.js';
+import { BOOTSTRAP_PROMPT_ORDER, buildRichSystemPromptParts, type RichSystemPromptContext } from '../../src/prompt/system-prompt.js';
 import { appendScene, appendStable, joinSystemPrompt } from '../../src/prompt/assembly.js';
 import { sceneLineForTurn } from '../../src/context/turn-envelope.js';
 import { structuredReplyInstruction } from '../../src/outbound/structured-reply.js';
 import { estimatePromptTokens } from '../../src/prompt/estimate-tokens.js';
 import { buildCapabilityContext } from '../../src/plugin-runtime/full-agent-turn-engine.js';
 import { PromptAssemblyRegistry } from '../../src/prompt/prompt-assembly-registry.js';
-import { BOOTSTRAP_PROMPT_ORDER } from '../../src/prompt/system-prompt.js';
 import { rootPluginId } from '@zhin.js/plugin-runtime';
 import { SKILL_DISCLOSURE_PROMPT_HINT } from '../../src/skill/progressive-disclosure.js';
 
@@ -195,5 +194,84 @@ describe('stable system prompt prefix (ADR 0042 §1)', () => {
     // Regression budget: the cached prefix stays compact (token estimate, not provider billing).
     expect(tokens).toBeGreaterThan(300);
     expect(tokens).toBeLessThanOrEqual(1500);
+  });
+
+  it('keeps stable prefix byte-identical between master and non-master speakers when §11_bootstrap has master-scoped content', () => {
+    const contextFiles = [
+      { path: 'SOUL.md', content: 'Friendly group member.\n### Owner Tone\n<!-- scope: master -->\nSpeak directly to owner.' },
+      { path: 'TOOLS.md', content: 'Shared tools.\n### Admin Ops\n<!-- scope: master-group -->\nSecret group ops.' },
+      { path: 'AGENTS.md', content: '### Private Only\n<!-- scope: master-private -->\nDeploy prod.' },
+    ];
+    const masterGroup = imTurn('group', 'group-a', 'icqq:group:a', ['owner'], '1');
+    const memberGroup = imTurn('group', 'group-a', 'icqq:group:a', ['user'], '2');
+
+    const masterParts = buildRichSystemPromptParts({
+      config: DEFAULT_CONFIG, skillRegistry: null, skillsSummaryXML: '', activeSkillsContext: '',
+      bootstrapContext: '', contextFiles, orchestratorSdk: 'openai-compatible',
+      modelId: 'm', providerAlias: 'p', modelSdk: 'openai-compatible', timeZone: 'UTC',
+      turn: masterGroup, sceneText: sceneLineForTurn(masterGroup),
+    });
+    const memberParts = buildRichSystemPromptParts({
+      config: DEFAULT_CONFIG, skillRegistry: null, skillsSummaryXML: '', activeSkillsContext: '',
+      bootstrapContext: '', contextFiles, orchestratorSdk: 'openai-compatible',
+      modelId: 'm', providerAlias: 'p', modelSdk: 'openai-compatible', timeZone: 'UTC',
+      turn: memberGroup, sceneText: sceneLineForTurn(memberGroup),
+    });
+
+    expect(masterParts.stable).toBe(memberParts.stable);
+    expect(masterParts.cacheBreakpoint).toBeGreaterThan(0);
+    expect(masterParts.stable).toContain('Friendly group member.');
+    expect(masterParts.stable).toContain('Shared tools.');
+    expect(masterParts.stable).not.toContain('Speak directly to owner.');
+    expect(masterParts.stable).not.toContain('Secret group ops.');
+    expect(masterParts.stable).not.toContain('Deploy prod.');
+    // Empty scoped file wrapper for AGENTS.md must be omitted rather than leaving an empty header.
+    expect(masterParts.stable).not.toContain('## AGENTS.md');
+    expect(memberParts.stable).not.toContain('## AGENTS.md');
+
+    expect(masterParts.scene).toContain('Speak directly to owner.');
+    expect(masterParts.scene).toContain('Secret group ops.');
+    expect(masterParts.scene).not.toContain('Deploy prod.');
+    expect(memberParts.scene).not.toContain('Speak directly to owner.');
+    expect(memberParts.scene).not.toContain('Secret group ops.');
+  });
+
+  it('also keeps stable prefix byte-identical for flattened bootstrapContext strings with master-scoped sections', () => {
+    const bootstrapContext = [
+      '# Workspace',
+      '',
+      '## SOUL.md',
+      'Shared persona.',
+      '### Master Only',
+      '<!-- scope: master -->',
+      'Owner secret guidance.',
+      '',
+      '## AGENTS.md',
+      '### Master Private',
+      '<!-- scope: master-private -->',
+      'Private secret.',
+    ].join('\n');
+    const masterTurn = imTurn('group', 'group-a', 'icqq:group:a', ['owner'], '1');
+    const memberTurn = imTurn('group', 'group-a', 'icqq:group:a', ['user'], '2');
+
+    const masterParts = buildRichSystemPromptParts({
+      config: DEFAULT_CONFIG, skillRegistry: null, skillsSummaryXML: '', activeSkillsContext: '',
+      bootstrapContext, orchestratorSdk: 'openai-compatible',
+      modelId: 'm', providerAlias: 'p', modelSdk: 'openai-compatible', timeZone: 'UTC',
+      turn: masterTurn,
+    });
+    const memberParts = buildRichSystemPromptParts({
+      config: DEFAULT_CONFIG, skillRegistry: null, skillsSummaryXML: '', activeSkillsContext: '',
+      bootstrapContext, orchestratorSdk: 'openai-compatible',
+      modelId: 'm', providerAlias: 'p', modelSdk: 'openai-compatible', timeZone: 'UTC',
+      turn: memberTurn,
+    });
+
+    expect(masterParts.stable).toBe(memberParts.stable);
+    expect(masterParts.stable).toContain('Shared persona.');
+    expect(masterParts.stable).not.toContain('Owner secret guidance.');
+    expect(masterParts.stable).not.toContain('## AGENTS.md');
+    expect(masterParts.scene).toContain('Owner secret guidance.');
+    expect(memberParts.scene).toBe('');
   });
 });
