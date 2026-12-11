@@ -149,7 +149,7 @@ type LogModelLike = {
 type LogSelectionLike = PromiseLike<LogRow[]> & {
   where(where: Record<string, unknown>): LogSelectionLike;
   orderBy(field: string, direction: 'ASC' | 'DESC'): LogSelectionLike;
-  limit(count: number): Promise<LogRow[]>;
+  limit(count: number): PromiseLike<LogRow[]>;
   offset?(count: number): LogSelectionLike;
 };
 
@@ -165,6 +165,7 @@ type LogRow = {
 const PLUGINS_CACHE_TTL = 5 * 60 * 1000;
 const PACKAGE_DETAIL_CACHE_TTL = 5 * 60 * 1000;
 const PACKAGE_DETAIL_CACHE_MAX_ENTRIES = 64;
+const LOG_SOURCES_CACHE_TTL_MS = 5_000;
 
 /**
  * 注册 Console 页面 REST 路由。返回注销函数（注销全部已注册路由）。
@@ -217,6 +218,84 @@ function registerLogsRoutes(
     }
   };
   const unavailableNote = 'SystemLog 模型不可用（Database 未启动或未注册 DatabaseLogTransport）';
+  type LogSourceCount = { readonly source: string; readonly count: number };
+  const sourcesCache = new Map<string, {
+    readonly model: LogModelLike;
+    readonly expiresAt: number;
+    readonly sources: readonly LogSourceCount[];
+  }>();
+  const sourcesInFlight = new Map<string, {
+    readonly model: LogModelLike;
+    readonly promise: Promise<readonly LogSourceCount[]>;
+  }>();
+  let sourcesCacheEpoch = 0;
+  const invalidateSourcesCache = (): void => {
+    sourcesCacheEpoch += 1;
+    sourcesCache.clear();
+    sourcesInFlight.clear();
+  };
+  const aggregateSources = (
+    rows: readonly LogRow[],
+    filter?: (row: LogRow) => boolean,
+  ): readonly LogSourceCount[] => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const name = row.source;
+      if (!name || (filter && !filter(row))) continue;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([sourceName, count]) => ({ source: sourceName, count }));
+  };
+  const readSources = async (
+    LogModel: LogModelLike,
+    level: string | null,
+    query: string | undefined,
+    baseWhere: Record<string, unknown>,
+    matchesQuery: (row: LogRow) => boolean,
+  ): Promise<readonly LogSourceCount[]> => {
+    if (query) {
+      const sourceRows = await LogModel.select('source', 'name', 'message').where(baseWhere);
+      return aggregateSources(sourceRows, matchesQuery);
+    }
+    const levelKey = level && level !== 'all' ? level : '*';
+    const cached = sourcesCache.get(levelKey);
+    if (cached && cached.model === LogModel && cached.expiresAt > Date.now()) {
+      return cached.sources;
+    }
+    const inFlight = sourcesInFlight.get(levelKey);
+    if (inFlight && inFlight.model === LogModel) {
+      return inFlight.promise;
+    }
+    const epoch = sourcesCacheEpoch;
+    const promise = (async () => {
+      const sourceRows = await LogModel.select('source').where(baseWhere);
+      return aggregateSources(sourceRows);
+    })().then(
+      (sources) => {
+        if (sourcesCacheEpoch === epoch) {
+          sourcesCache.set(levelKey, {
+            model: LogModel,
+            expiresAt: Date.now() + LOG_SOURCES_CACHE_TTL_MS,
+            sources,
+          });
+        }
+        if (sourcesInFlight.get(levelKey)?.promise === promise) {
+          sourcesInFlight.delete(levelKey);
+        }
+        return sources;
+      },
+      (error) => {
+        if (sourcesInFlight.get(levelKey)?.promise === promise) {
+          sourcesInFlight.delete(levelKey);
+        }
+        throw error;
+      },
+    );
+    sourcesInFlight.set(levelKey, { model: LogModel, promise });
+    return promise;
+  };
 
   route('GET', `${base}/logs`, async (_request, { url }) => {
     const pageSize = clampPositiveInt(parsePositiveInt(url.searchParams.get('pageSize') ?? url.searchParams.get('limit'), 100), 100, 1000);
@@ -246,17 +325,13 @@ function registerLogsRoutes(
     const offset = (page - 1) * pageSize;
     const logs = queriedRows
       ? queriedRows.slice(offset, offset + pageSize)
-      : selection.offset
+      : typeof selection.offset === 'function' && typeof selection.limit === 'function'
         ? await selection.offset(offset).limit(pageSize)
-        : (await selection).slice(offset, offset + pageSize);
+        : typeof selection.limit === 'function'
+          ? (await selection.limit(offset + pageSize)).slice(offset, offset + pageSize)
+          : (await selection).slice(offset, offset + pageSize);
     // Source counts match level/q, but exclude the selected source and page window.
-    const sourceRows = await LogModel.select('source', 'name', 'message').where(baseWhere);
-    const counts = new Map<string, number>();
-    for (const row of sourceRows) {
-      const name = row.source;
-      if (!name || !matchesQuery(row)) continue;
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
+    const sources = await readSources(LogModel, level, query, baseWhere, matchesQuery);
     return jsonResponse(200, {
       success: true,
       data: logs.map((log) => ({
@@ -268,7 +343,7 @@ function registerLogsRoutes(
         timestamp: log.timestamp instanceof Date ? log.timestamp.toISOString() : log.timestamp,
       })),
       total, page, pageSize, totalPages,
-      sources: [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([source, count]) => ({ source, count })),
+      sources,
     });
   }, { summary: 'List system logs', tags: ['console', 'logs'] });
 
@@ -278,6 +353,7 @@ function registerLogsRoutes(
     const LogModel = getModel();
     if (LogModel) {
       await LogModel.delete({});
+      invalidateSourcesCache();
     }
     return jsonResponse(200, { success: true, message: '日志已清空' });
   }, { summary: 'Clear system logs', tags: ['console', 'logs'] });
@@ -371,6 +447,9 @@ function registerLogsRoutes(
       }
     }
 
+    if (deletedCount > 0) {
+      invalidateSourcesCache();
+    }
     return jsonResponse(200, {
       success: true,
       message: `已清理 ${deletedCount} 条日志`,

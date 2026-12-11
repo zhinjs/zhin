@@ -1,12 +1,20 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, unlink, access } from 'node:fs/promises';
+import { mkdir, open, readFile, stat, unlink, access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify, isDeepStrictEqual } from 'node:util';
 import { loadScaffoldWizard } from '../scaffold-wizard-loader.js';
-import { createConfigDocument, HOST_CONFIG_KEYS, JsonConfigDocument, NodePackageResolver, PackageResolutionError, ProjectGraphService, primaryConfigToken, parsePluginConfigSchema, envStoreToken, runtimeEnvironmentToken, type ConfigFileDocument, type EnvStore, type RuntimeEnvironment, type ResolvedPackage, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
+import {
+  ConfigFileDocument, createConfigDocument, HOST_CONFIG_KEYS, JsonConfigDocument, NodePackageResolver,
+  PackageResolutionError, ProjectGraphService, primaryConfigToken, parsePluginConfigSchema, envStoreToken,
+  runtimeEnvironmentToken, readApplicationPluginDeclaration, inferConventionFeatureReferences,
+  readPluginLifecycleState, resolvePluginLifecycleFile,
+  type ConfigFileFormat, type ConfigFileSourceSnapshot, type EnvStore, type PreparedConfigFileSource,
+  type RuntimeEnvironment, type ResolvedPackage,
+} from '@zhin.js/runtime/config';
 import {
   featureId, pluginVerificationToken, rootPluginId, readPluginConfigurationMap,
+  type ConfigDocumentSnapshot, type ConfigPatch, type PreparedConfigDocument,
   type SnapshotReader, type PluginNodeSnapshot, type RuntimeSnapshot, type RuntimeConfigDocument,
   type Locale,
 } from '@zhin.js/plugin-runtime';
@@ -23,7 +31,7 @@ import { dependenciesInPlace, parseIgnoredBuilds } from '../onboarding/ignored-b
 import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-candidates.js';
 import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
 import { installSavesExact } from './exact-pins.js';
-import { inferConventionFeatureReferences, readPluginLifecycleState, resolvePluginLifecycleFile } from '@zhin.js/runtime/config';
+import { findConfigFile } from '../project/config-file.js';
 
 const execute = promisify(execFile);
 type HotTogglePackageJson = Readonly<Record<string, unknown>> & { readonly zhin?: unknown };
@@ -131,30 +139,392 @@ function restartAfterChange(state: PluginManagementState): boolean {
   return state.status === 'unknown' ? state.declared && !state.disabled : state.restartRequired;
 }
 
+const RESOLVER_CACHE_TTL_MS = 5_000;
+
+interface FileFingerprint {
+  readonly mtimeNs: bigint;
+  readonly ctimeNs: bigint;
+  readonly size: bigint;
+  readonly ino: bigint;
+}
+
+async function statFileFingerprint(file: string): Promise<FileFingerprint | undefined> {
+  try {
+    const info = await stat(file, { bigint: true });
+    return { mtimeNs: info.mtimeNs, ctimeNs: info.ctimeNs, size: info.size, ino: info.ino };
+  } catch (error) {
+    if (notFound(error)) return undefined;
+    throw error;
+  }
+}
+
+function sameFingerprint(left: FileFingerprint | undefined, right: FileFingerprint | undefined): boolean {
+  if (!left || !right) return false;
+  return left.mtimeNs === right.mtimeNs
+    && left.ctimeNs === right.ctimeNs
+    && left.size === right.size
+    && left.ino === right.ino;
+}
+
+function sameNullableFingerprint(left: FileFingerprint | undefined, right: FileFingerprint | undefined): boolean {
+  if (!left && !right) return true;
+  return sameFingerprint(left, right);
+}
+
+function wrapPreparedConfigDocument(
+  prepared: PreparedConfigDocument,
+  invalidate: () => void,
+): PreparedConfigDocument {
+  return {
+    get document() { return prepared.document; },
+    get pluginOrder() { return prepared.pluginOrder; },
+    async commit() {
+      invalidate();
+      try {
+        return await prepared.commit();
+      } finally {
+        invalidate();
+      }
+    },
+    async rollback() {
+      invalidate();
+      try {
+        await prepared.rollback();
+      } finally {
+        invalidate();
+      }
+    },
+  };
+}
+
+class CachedConfigFileDocument extends ConfigFileDocument {
+  readonly format: ConfigFileFormat;
+  readonly #inner: ConfigFileDocument;
+  readonly #readCached: () => Promise<ConfigFileSourceSnapshot>;
+  readonly #invalidate: () => void;
+
+  constructor(
+    inner: ConfigFileDocument,
+    readCached: () => Promise<ConfigFileSourceSnapshot>,
+    invalidate: () => void,
+  ) {
+    super(inner.file);
+    this.#inner = inner;
+    this.format = inner.format;
+    this.#readCached = readCached;
+    this.#invalidate = invalidate;
+  }
+
+  override async read(): Promise<ConfigDocumentSnapshot> {
+    return this.#readCached();
+  }
+
+  override async readSource(): Promise<ConfigFileSourceSnapshot> {
+    return this.#readCached();
+  }
+
+  override async prepare(
+    current: ConfigDocumentSnapshot,
+    patches: readonly ConfigPatch[],
+  ): Promise<PreparedConfigDocument> {
+    this.#invalidate();
+    const prepared = await this.#inner.prepare(current, patches);
+    return wrapPreparedConfigDocument(prepared, this.#invalidate);
+  }
+
+  override async prepareReplacement(
+    expectedRevision: string,
+    source: string,
+  ): Promise<PreparedConfigDocument> {
+    this.#invalidate();
+    const prepared = await this.#inner.prepareReplacement(expectedRevision, source);
+    return wrapPreparedConfigDocument(prepared, this.#invalidate);
+  }
+
+  protected override parseSource(): RuntimeConfigDocument {
+    throw new Error('CachedConfigFileDocument delegates via readSource/prepare');
+  }
+
+  protected override patchSource(): PreparedConfigFileSource {
+    throw new Error('CachedConfigFileDocument delegates via readSource/prepare');
+  }
+}
+
 /** One installation authority for CLI and Console. No generation or package parser of its own. */
 export class PluginManagementWorkflow implements PluginManagementPort {
   readonly #root: string;
   readonly #options: PluginManagementOptions;
   readonly #verificationIncarnation = randomUUID();
+  #configCacheEpoch = 0;
+  #cachedConfigPath?: string;
+  #configPathInFlight?: Promise<string | undefined>;
+  #cachedConfigDoc?: { readonly path: string; readonly wrapped: ConfigFileDocument };
+  #configReadCache?: { readonly path: string; readonly fingerprint: FileFingerprint; readonly snapshot: ConfigFileSourceSnapshot };
+  #configReadInFlight?: { readonly path: string; readonly fingerprint: FileFingerprint; readonly promise: Promise<ConfigFileSourceSnapshot> };
+  #projectCacheEpoch = 0;
+  #projectCache?: {
+    readonly fingerprint: FileFingerprint;
+    readonly value: { readonly document: JsonConfigDocument; readonly source: ConfigDocumentSnapshot; readonly project: Project };
+  };
+  #projectInFlight?: {
+    readonly fingerprint: FileFingerprint;
+    readonly promise: Promise<{ readonly document: JsonConfigDocument; readonly source: ConfigDocumentSnapshot; readonly project: Project }>;
+  };
+  #resolverCacheEpoch = 0;
+  #resolverCache?: {
+    readonly fingerprint: FileFingerprint | undefined;
+    readonly expiresAt: number;
+    readonly resolver: NodePackageResolver;
+    readonly packageStats: Map<string, FileFingerprint>;
+  };
+  #resolverInFlight?: {
+    readonly fingerprint: FileFingerprint | undefined;
+    readonly promise: Promise<NodePackageResolver>;
+  };
+  readonly #declarationsBySnapshot = new WeakMap<RuntimeSnapshot, {
+    readonly resolver: NodePackageResolver;
+    readonly promise: Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>;
+  }>();
+
   constructor(projectRoot: string, options: PluginManagementOptions = {}) {
     this.#root = resolve(projectRoot);
     this.#options = options;
   }
 
+  #invalidateConfigCache(): void {
+    this.#configCacheEpoch += 1;
+    this.#cachedConfigPath = undefined;
+    this.#configPathInFlight = undefined;
+    this.#cachedConfigDoc = undefined;
+    this.#configReadCache = undefined;
+    this.#configReadInFlight = undefined;
+  }
+
+  #invalidateProjectCache(): void {
+    this.#projectCacheEpoch += 1;
+    this.#projectCache = undefined;
+    this.#projectInFlight = undefined;
+  }
+
+  #invalidateResolverCache(): void {
+    this.#resolverCacheEpoch += 1;
+    this.#resolverCache = undefined;
+    this.#resolverInFlight = undefined;
+  }
+
+  #invalidateAllCaches(): void {
+    this.#invalidateConfigCache();
+    this.#invalidateProjectCache();
+    this.#invalidateResolverCache();
+  }
+
   async #project() {
-    const document = new JsonConfigDocument(join(this.#root, 'package.json'));
-    const source = await document.read();
-    return { document, source, project: source.document as Project };
+    const file = join(this.#root, 'package.json');
+    const fingerprint = await statFileFingerprint(file);
+    const cached = this.#projectCache;
+    if (fingerprint && cached && sameFingerprint(cached.fingerprint, fingerprint)) {
+      return cached.value;
+    }
+    const inFlight = this.#projectInFlight;
+    if (fingerprint && inFlight && sameFingerprint(inFlight.fingerprint, fingerprint)) {
+      return inFlight.promise;
+    }
+    const epoch = this.#projectCacheEpoch;
+    const promise = (async () => {
+      const document = new JsonConfigDocument(file);
+      const source = await document.read();
+      return { document, source, project: source.document as Project };
+    })().then(
+      (value) => {
+        if (fingerprint && this.#projectCacheEpoch === epoch) {
+          this.#projectCache = { fingerprint, value };
+        }
+        if (this.#projectInFlight?.promise === promise) {
+          this.#projectInFlight = undefined;
+        }
+        return value;
+      },
+      (error) => {
+        if (this.#projectInFlight?.promise === promise) {
+          this.#projectInFlight = undefined;
+        }
+        throw error;
+      },
+    );
+    if (fingerprint) {
+      this.#projectInFlight = { fingerprint, promise };
+    }
+    return promise;
+  }
+
+  async #resolveConfigPath(): Promise<string | undefined> {
+    if (this.#cachedConfigPath) {
+      const exists = await statFileFingerprint(this.#cachedConfigPath);
+      if (exists) return this.#cachedConfigPath;
+      this.#invalidateConfigCache();
+    }
+    if (this.#configPathInFlight) return this.#configPathInFlight;
+    const epoch = this.#configCacheEpoch;
+    const promise = Promise.resolve().then(() => {
+      const file = findConfigFile(this.#root);
+      const resolved = file ? join(this.#root, file) : undefined;
+      if (this.#configCacheEpoch === epoch) {
+        this.#cachedConfigPath = resolved;
+      }
+      return resolved;
+    }).finally(() => {
+      if (this.#configPathInFlight === promise) {
+        this.#configPathInFlight = undefined;
+      }
+    });
+    this.#configPathInFlight = promise;
+    return promise;
+  }
+
+  async #readCachedConfig(configPath: string, inner: ConfigFileDocument): Promise<ConfigFileSourceSnapshot> {
+    const fingerprint = await statFileFingerprint(configPath);
+    if (!fingerprint) {
+      this.#invalidateConfigCache();
+      return inner.readSource();
+    }
+    const cached = this.#configReadCache;
+    if (cached && cached.path === configPath && sameFingerprint(cached.fingerprint, fingerprint)) {
+      return cached.snapshot;
+    }
+    const inFlight = this.#configReadInFlight;
+    if (inFlight && inFlight.path === configPath && sameFingerprint(inFlight.fingerprint, fingerprint)) {
+      return inFlight.promise;
+    }
+    const epoch = this.#configCacheEpoch;
+    const promise = inner.readSource().then(
+      (snapshot) => {
+        if (this.#configCacheEpoch === epoch) {
+          this.#configReadCache = { path: configPath, fingerprint, snapshot };
+        }
+        if (this.#configReadInFlight?.promise === promise) {
+          this.#configReadInFlight = undefined;
+        }
+        return snapshot;
+      },
+      (error) => {
+        if (this.#configReadInFlight?.promise === promise) {
+          this.#configReadInFlight = undefined;
+        }
+        throw error;
+      },
+    );
+    this.#configReadInFlight = { path: configPath, fingerprint, promise };
+    return promise;
+  }
+
+  #cachedConfigDocument(configPath: string): ConfigFileDocument {
+    if (this.#cachedConfigDoc?.path === configPath) return this.#cachedConfigDoc.wrapped;
+    const inner = createConfigDocument(configPath);
+    const wrapped = new CachedConfigFileDocument(
+      inner,
+      () => this.#readCachedConfig(configPath, inner),
+      () => this.#invalidateConfigCache(),
+    );
+    this.#cachedConfigDoc = { path: configPath, wrapped };
+    return wrapped;
   }
 
   async #configuration(snapshot?: RuntimeSnapshot) {
-    // The scaffold wizard loads on first use: the supervised instance imports this module (#1250).
-    const { loadProjectConfig } = await loadScaffoldWizard();
-    const loaded = loadProjectConfig(this.#root);
-    if (loaded.status === 'missing') return undefined;
-    if (loaded.status !== 'loaded' || !loaded.configPath) throw new Error(loaded.message ?? 'Root configuration must use YAML or JSON');
-    const document = createConfigDocument(loaded.configPath);
+    const configPath = await this.#resolveConfigPath();
+    if (!configPath) return undefined;
+    const document = this.#cachedConfigDocument(configPath);
     return { document, store: this.#configurationStore(document, snapshot) };
+  }
+
+  async #getResolver(): Promise<NodePackageResolver> {
+    const fingerprint = await statFileFingerprint(join(this.#root, 'package.json'));
+    const cached = this.#resolverCache;
+    if (
+      cached
+      && sameNullableFingerprint(cached.fingerprint, fingerprint)
+      && Date.now() < cached.expiresAt
+    ) {
+      return cached.resolver;
+    }
+    const inFlight = this.#resolverInFlight;
+    if (inFlight && sameNullableFingerprint(inFlight.fingerprint, fingerprint)) {
+      return inFlight.promise;
+    }
+    const epoch = this.#resolverCacheEpoch;
+    const promise = (async () => {
+      const resolver = await NodePackageResolver.create(this.#root);
+      const packageStats = new Map<string, FileFingerprint>();
+      await Promise.all(resolver.workspacePackages().map(async (wp) => {
+        const wpFingerprint = await statFileFingerprint(join(wp.root, 'package.json'));
+        if (wpFingerprint) packageStats.set(wp.root, wpFingerprint);
+      }));
+      if (this.#resolverCacheEpoch === epoch) {
+        this.#resolverCache = {
+          fingerprint,
+          expiresAt: Date.now() + RESOLVER_CACHE_TTL_MS,
+          resolver,
+          packageStats,
+        };
+      }
+      return resolver;
+    })().finally(() => {
+      if (this.#resolverInFlight?.promise === promise) {
+        this.#resolverInFlight = undefined;
+      }
+    });
+    this.#resolverInFlight = { fingerprint, promise };
+    return promise;
+  }
+
+  async #resolveInstalledPackage(
+    packageName: string,
+    resolver: NodePackageResolver,
+  ): Promise<{ pkg: ResolvedPackage; resolver: NodePackageResolver }> {
+    const root = await resolver.root(this.#root);
+    let pkg = await resolver.resolve(packageName, root);
+    const current = await statFileFingerprint(join(pkg.root, 'package.json'));
+    const cache = this.#resolverCache;
+    if (cache && cache.resolver === resolver) {
+      const recorded = cache.packageStats.get(pkg.root);
+      if (recorded && !sameNullableFingerprint(recorded, current)) {
+        this.#invalidateResolverCache();
+        const freshResolver = await this.#getResolver();
+        const freshRoot = await freshResolver.root(this.#root);
+        pkg = await freshResolver.resolve(packageName, freshRoot);
+        const freshStat = await statFileFingerprint(join(pkg.root, 'package.json'));
+        if (this.#resolverCache?.resolver === freshResolver && freshStat) {
+          this.#resolverCache.packageStats.set(pkg.root, freshStat);
+        }
+        return { pkg, resolver: freshResolver };
+      }
+      if (!recorded && current) {
+        cache.packageStats.set(pkg.root, current);
+      }
+    }
+    return { pkg, resolver };
+  }
+
+  async #loadInstalledDirectory(directory: string, resolver: NodePackageResolver): Promise<ResolvedPackage> {
+    let installedPackage = await resolver.loadPackage(directory);
+    const current = await statFileFingerprint(join(installedPackage.root, 'package.json'));
+    const cache = this.#resolverCache;
+    if (cache && cache.resolver === resolver) {
+      const recorded = cache.packageStats.get(installedPackage.root);
+      if (recorded && !sameNullableFingerprint(recorded, current)) {
+        this.#invalidateResolverCache();
+        const freshResolver = await this.#getResolver();
+        installedPackage = await freshResolver.loadPackage(directory);
+        const freshStat = await statFileFingerprint(join(installedPackage.root, 'package.json'));
+        if (this.#resolverCache?.resolver === freshResolver && freshStat) {
+          this.#resolverCache.packageStats.set(installedPackage.root, freshStat);
+        }
+        return installedPackage;
+      }
+      if (!recorded && current) {
+        cache.packageStats.set(installedPackage.root, current);
+      }
+    }
+    return installedPackage;
   }
 
   #configurationStore(document: ConfigFileDocument, snapshot?: RuntimeSnapshot) {
@@ -162,6 +532,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     // generation per operation, without maintaining a parallel runtime view.
     const acquire = () => snapshot ? { value: snapshot, release() {} } : this.#options.snapshots?.acquire();
     return new ConsoleConfigurationStore({ projectRoot: this.#root, document,
+      packageResolver: () => this.#getResolver(),
       environmentName: () => {
         const lease = acquire();
         try { return (lease?.value.resources.get(rootPluginId())?.get(runtimeEnvironmentToken.id) as RuntimeEnvironment | undefined)?.name ?? (process.env.NODE_ENV === 'production' ? 'production' : 'development'); }
@@ -177,15 +548,34 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       configDeclarations: async () => {
         const lease = acquire();
         try {
-          const nodes = [...(lease?.value.tree.values() ?? [])].filter(node => node.configSchema && node.packageVersion);
+          const currentSnapshot = lease?.value;
+          if (!currentSnapshot) return new Map();
+          const nodes = [...currentSnapshot.tree.values()].filter(node => node.configSchema && node.packageVersion);
           if (!nodes.length) return new Map();
-          const resolver = await NodePackageResolver.create(this.#root);
-          const current = await Promise.all(nodes.map(async node => {
-            const installed = await resolver.loadPackage(node.packageRoot);
-            return installed.name === node.packageName && installed.packageJson.version === node.packageVersion
-              ? [[node.packageRoot, node.configSchema!] as const] : [];
-          }));
-          return new Map(current.flat());
+          const resolver = await this.#getResolver();
+          const cached = this.#declarationsBySnapshot.get(currentSnapshot);
+          if (cached && cached.resolver === resolver) return await cached.promise;
+          const promise = (async (): Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>> => {
+            const current = await Promise.all(nodes.map(async node => {
+              const installed = await resolver.loadPackage(node.packageRoot);
+              const nodeStat = await statFileFingerprint(join(node.packageRoot, 'package.json'));
+              if (this.#resolverCache?.resolver === resolver && nodeStat) {
+                this.#resolverCache.packageStats.set(node.packageRoot, nodeStat);
+              }
+              return installed.name === node.packageName && installed.packageJson.version === node.packageVersion && node.configSchema
+                ? [[node.packageRoot, node.configSchema] as const] : [];
+            }));
+            return new Map(current.flat());
+          })();
+          this.#declarationsBySnapshot.set(currentSnapshot, { resolver, promise });
+          try {
+            return await promise;
+          } catch (error) {
+            if (this.#declarationsBySnapshot.get(currentSnapshot)?.promise === promise) {
+              this.#declarationsBySnapshot.delete(currentSnapshot);
+            }
+            throw error;
+          }
         }
         finally { lease?.release(); }
       },
@@ -216,10 +606,10 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   async #installed(packageName: string) {
     let pkg: ResolvedPackage | undefined;
     let resolutionError: unknown;
+    let resolver: NodePackageResolver | undefined;
     try {
-      const resolver = await NodePackageResolver.create(this.#root);
-      const root = await resolver.root(this.#root);
-      pkg = await resolver.resolve(packageName, root);
+      resolver = await this.#getResolver();
+      ({ pkg, resolver } = await this.#resolveInstalledPackage(packageName, resolver));
     } catch (error) { resolutionError = error; }
     if (pkg) {
       try {
@@ -240,8 +630,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const version = typeof raw.version === 'string' ? raw.version : null;
     if (!raw.zhin) return { installed: true, plugin: false, version, error: undefined };
     try {
-      const resolver = await NodePackageResolver.create(this.#root);
-      const installedPackage = await resolver.loadPackage(directory);
+      const activeResolver = resolver ?? await this.#getResolver();
+      const installedPackage = await this.#loadInstalledDirectory(directory, activeResolver);
       if (installedPackage.packageJson.zhin.type !== 'plugin') throw new Error(`${packageName} is a Feature package, not a Plugin`);
       const entry = installedPackage.packageJson.zhin.entry;
       if (entry !== undefined) await access(join(installedPackage.root, entry));
@@ -251,7 +641,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   }
 
   async #checkDependencies(candidate?: { packageName: string; instanceKey: string }, capturedDocument?: RuntimeConfigDocument) {
-    const resolver = await NodePackageResolver.create(this.#root);
+    const resolver = await this.#getResolver();
     const root = await resolver.root(this.#root);
     if (root.packageJson.zhin.type !== 'plugin') throw new Error('Project root is not a Plugin');
     const configuration = capturedDocument ? undefined : await this.#configuration();
@@ -460,6 +850,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       await handle.writeFile(JSON.stringify({ pid: process.pid, nonce }));
       return await operation(completed);
     } catch (error) {
+      this.#invalidateAllCaches();
       const state = request ? await this.inspect(request).catch(() => undefined) : undefined;
       throw new PluginManagementOperationError(error, completed, state);
     } finally {
@@ -510,7 +901,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
         const source = options.source ?? spec.spec;
         // #1250: follow the project's own style when its Zhin packages are pinned to exact versions.
         const exact = installSavesExact(source, installedProject);
+        this.#invalidateAllCaches();
         await this.#pnpm(['add', ...(options.saveDev ? ['-D'] : []), ...(exact ? ['--save-exact'] : []), source]);
+        this.#invalidateAllCaches();
       }
       completed.push('dependency-install');
       const installed = await this.#installed(spec.name);
@@ -547,11 +940,16 @@ export class PluginManagementWorkflow implements PluginManagementPort {
           if (!Object.hasOwn(entries, target.instanceKey)) patches.push({op: 'set', path: ['plugins', target.instanceKey], value: target.packageName});
           // Defaults stay owned by the package schema (completed at load), not pinned in the file.
           if (!Object.hasOwn(currentConfig.document, target.instanceKey)) patches.push({op: 'set', path: [target.instanceKey], value: {}});
-          if (patches.length) await (await configuration.document.prepare(currentConfig, patches)).commit();
+          if (patches.length) {
+            this.#invalidateAllCaches();
+            await (await configuration.document.prepare(currentConfig, patches)).commit();
+            this.#invalidateAllCaches();
+          }
           completed.push('application-declaration', 'minimum-config');
         }
       }
 
+      this.#invalidateAllCaches();
       const state = await this.inspect(spec.name);
       const result: { readonly plan: PluginInstallPlan; readonly restartRequired: boolean; readonly state: PluginManagementState; readonly needsConfiguration?: GatewayPluginConfigurationNeed } = { plan, restartRequired: restartAfterChange(state), state, ...(needsConfiguration ? { needsConfiguration } : {}) };
       return Object.freeze(result);
@@ -606,10 +1004,12 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (!configuration) throw new PluginDeclarationError('Missing configVersion: 2 configuration; run zhin setup');
       const current = await configuration.document.read();
       if (current.revision !== plan.revision) throw new PluginDeclarationError('配置在校验期间变化，请刷新后重试');
+      this.#invalidateAllCaches();
       await (await configuration.document.prepare(current, [
         { op: 'set', path: ['plugins', plan.instanceKey], value: plan.packageName },
         { op: 'set', path: [plan.instanceKey], value: structuredClone(config) },
       ])).commit();
+      this.#invalidateAllCaches();
       completed.push('application-declaration', 'config');
       const state = await this.inspect(plan.instanceKey);
       return Object.freeze({ packageName: plan.packageName, instanceKey: plan.instanceKey, restartRequired: restartAfterChange(state), state });
@@ -679,7 +1079,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
         if (!configuration) throw new Error('Missing configVersion: 2 configuration; run zhin setup');
         const current = await configuration.document.read();
         if (current.revision !== plan.configurationRevision) throw new Error('配置在校验期间变化，请刷新后重试');
+        this.#invalidateAllCaches();
         revision = (await (await configuration.document.prepare(current, [{ op: 'set', path: ['disable_plugins'], value: [...plan.disabled] }])).commit()).revision;
+        this.#invalidateAllCaches();
         completed.push(enabled ? 'plugin-enable' : 'plugin-disable');
       }
       const state = await this.inspect(plan.instanceKey);
@@ -715,7 +1117,11 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       const plan = await this.planUninstall(request);
       const otherInstances = (await this.#declaredEntries()).filter(entry => entry.package === plan.packageName && entry.instanceKey !== plan.instanceKey);
       const keepDependency = options.removeDependency === false || otherInstances.length > 0 || await this.#hasOtherPackageReference(plan.packageName, plan.instanceKey);
-      if (plan.installed && !keepDependency && !plan.packageName.startsWith('./')) await this.#pnpm(['remove', plan.packageName]);
+      if (plan.installed && !keepDependency && !plan.packageName.startsWith('./')) {
+        this.#invalidateAllCaches();
+        await this.#pnpm(['remove', plan.packageName]);
+        this.#invalidateAllCaches();
+      }
       if (plan.installed && !keepDependency && !plan.packageName.startsWith('./')) completed.push('dependency-remove');
       if ((await this.#revisions()).revision !== previous.revision) throw new Error('Root config changed during uninstall');
       const configuration = await this.#configuration();
@@ -726,14 +1132,18 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (plan.declared) patches.push({op: 'remove', path: ['plugins', plan.instanceKey]});
       if (plan.hasConfig) patches.push({op: 'remove', path: [plan.instanceKey]});
       if (declaration.disabled.includes(plan.instanceKey)) patches.push({op: 'set', path: ['disable_plugins'], value: declaration.disabled.filter(key => key !== plan.instanceKey)});
-      if (patches.length) await (await configuration.document.prepare(config, patches)).commit();
+      if (patches.length) {
+        this.#invalidateAllCaches();
+        await (await configuration.document.prepare(config, patches)).commit();
+        this.#invalidateAllCaches();
+      }
       completed.push('application-unmount', 'config-remove');
       return {plan, restartRequired: plan.restartRequired};
     }, request);
   }
 
   async #hasOtherPackageReference(packageName: string, removedKey: string): Promise<boolean> {
-    const resolver = await NodePackageResolver.create(this.#root);
+    const resolver = await this.#getResolver();
     const root = await resolver.root(this.#root);
     const seen = new Set<string>();
     const visit = async (pkg: ResolvedPackage, isRoot = false): Promise<boolean> => {
@@ -768,7 +1178,11 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       const previous = await this.#assertRevision(expectedRevision, expectedProjectRevision);
       const plan = await this.planUpdate(request, targetVersion);
       if (!plan.installed || !plan.declared) throw new Error('插件必须先安装并声明才能更新');
-      if (!plan.alreadyCurrent) await this.#pnpm(['add', `${plan.packageName}@${plan.targetVersion}`]);
+      if (!plan.alreadyCurrent) {
+        this.#invalidateAllCaches();
+        await this.#pnpm(['add', `${plan.packageName}@${plan.targetVersion}`]);
+        this.#invalidateAllCaches();
+      }
       if (!plan.alreadyCurrent) completed.push('dependency-update');
       if ((await this.#revisions()).revision !== previous.revision) throw new Error('Root config changed during update');
       const state = await this.inspect(plan.instanceKey);
@@ -780,6 +1194,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
 
   async apply(request: string, expectedProjectRevision?: string) {
     return this.#mutate(async () => {
+      this.#invalidateAllCaches();
       await this.#assertRevision(undefined, expectedProjectRevision);
       const state = await this.inspect(request);
       if (!state.declared || !state.disabled && (!state.installed || !state.plugin || state.status === 'missing-config' || state.status === 'degraded')) throw new Error('插件未通过安装、依赖和配置检查，不能应用');
@@ -787,6 +1202,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       if (!restartAfterChange(state)) return { requested: false, state };
       // The caller receives pending-restart; only a subsequent generation can prove publication.
       await this.#options.requestRestart();
+      this.#invalidateAllCaches();
       return { requested: true, state };
     });
   }
