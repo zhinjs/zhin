@@ -1,5 +1,11 @@
 # @zhin.js/scaffold-wizard
 
+## 1.4.8
+
+### Patch Changes
+
+- b29ce7c: Raise optional `mongodb` peer/scaffold version floor to `>=7.9.0` / `^7.9.0` (resolving Dependabot security advisories #463, #464, and #467).
+
 ## 1.4.7
 
 ### Patch Changes

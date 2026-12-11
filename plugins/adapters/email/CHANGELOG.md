@@ -1,5 +1,11 @@
 # @zhin.js/adapter-email
 
+## 1.1.41
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+
 ## 1.1.40
 
 ### Patch Changes

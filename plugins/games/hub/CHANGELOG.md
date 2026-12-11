@@ -1,5 +1,11 @@
 # @zhin.js/plugin-game-hub
 
+## 1.1.40
+
+### Patch Changes
+
+- @zhin.js/game-kit@1.2.4
+
 ## 1.1.39
 
 ### Patch Changes

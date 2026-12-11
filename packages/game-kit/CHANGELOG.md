@@ -1,5 +1,11 @@
 # @zhin.js/game-shared
 
+## 1.2.4
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+
 ## 1.2.3
 
 ### Patch Changes

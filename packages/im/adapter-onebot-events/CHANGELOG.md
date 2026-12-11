@@ -1,5 +1,11 @@
 # @zhin.js/adapter-onebot-events
 
+## 0.0.20
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+
 ## 0.0.19
 
 ### Patch Changes

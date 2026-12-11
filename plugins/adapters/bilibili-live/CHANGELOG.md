@@ -1,5 +1,11 @@
 # @zhin.js/adapter-bilibili-live
 
+## 0.1.24
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+
 ## 0.1.23
 
 ### Patch Changes

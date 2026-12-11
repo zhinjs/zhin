@@ -1,5 +1,11 @@
 # @zhin.js/pagemanager
 
+## 1.3.4
+
+### Patch Changes
+
+- 0b8b205: 多个纯 Blueprint 模块一起转译失败时，`transpileBlueprintGraph` 抛出按发现顺序最早的那个错误。已经开始的转译仍会全部结束。
+
 ## 1.3.3
 
 ### Patch Changes
