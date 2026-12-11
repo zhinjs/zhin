@@ -245,6 +245,8 @@ export interface DeclarativeActionSpec<TData = Record<string, unknown>> {
   readonly variant?: ButtonVariant;
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
+  readonly modal?: boolean;
+  readonly display?: 'inline' | 'dialog';
   readonly fields?: readonly DeclarativeActionFieldSpec[];
   readonly params?: Readonly<Record<string, unknown>> | ((data: TData | undefined, values: Readonly<Record<string, string>>) => Readonly<Record<string, unknown>>);
   readonly disabled?: boolean | ((data: TData | undefined) => boolean);
@@ -266,6 +268,7 @@ export type DeclarativeColumnType =
   | 'badge'
   | 'boolean'
   | 'link'
+  | 'image'
   | 'datetime'
   | 'number'
   | 'progress'
@@ -279,6 +282,7 @@ export interface DeclarativeColumnSpec<TRow = Record<string, unknown>, TData = R
   readonly label: DeclarativeI18nText;
   readonly icon?: React.ReactNode;
   readonly type?: DeclarativeColumnType;
+  readonly kind?: DeclarativeColumnType;
   readonly align?: 'left' | 'center' | 'right';
   /** 固定列位置（水平滚动时粘性锁定在左侧或右侧并附带边缘阴影）。 */
   readonly fixed?: 'left' | 'right';
@@ -462,6 +466,7 @@ export function buildDeclarativeBlueprint<TData = Record<string, unknown>>(spec:
           key: c.key,
           label: resolveBlueprintText(c.label, 'en'),
           ...(c.type ? { type: c.type } : {}),
+          ...(c.kind ? { kind: c.kind } : {}),
           ...(c.align ? { align: c.align } : {}),
           ...(c.sortable !== undefined ? { sortable: c.sortable } : {}),
           ...(c.copyable !== undefined ? { copyable: c.copyable } : {}),
@@ -506,6 +511,8 @@ export function buildDeclarativeBlueprint<TData = Record<string, unknown>>(spec:
         ...(a.variant !== undefined ? { variant: a.variant } : {}),
         ...(a.confirm !== undefined ? { confirm: a.confirm } : {}),
         ...(a.confirmLabel !== undefined ? { confirmLabel: a.confirmLabel } : {}),
+        ...(a.modal !== undefined ? { modal: a.modal } : {}),
+        ...(a.display !== undefined ? { display: a.display } : {}),
         ...(a.fields !== undefined ? { fields: a.fields } : {}),
         ...(a.params !== undefined ? { params: a.params } : {}),
         ...(a.disabled !== undefined ? { disabled: a.disabled } : {}),
@@ -552,6 +559,8 @@ export function normalizeActionSpec<TData = Record<string, unknown>>(
     ...(act.variant !== undefined ? { variant: act.variant as ButtonVariant } : {}),
     ...(act.confirm !== undefined ? { confirm: act.confirm as DeclarativeI18nText } : {}),
     ...(act.confirmLabel !== undefined ? { confirmLabel: act.confirmLabel as DeclarativeI18nText } : {}),
+    ...(typeof act.modal === 'boolean' ? { modal: act.modal } : {}),
+    ...(act.display === 'inline' || act.display === 'dialog' ? { display: act.display } : {}),
     ...(fields !== undefined ? { fields } : {}),
     ...(act.params !== undefined ? { params: act.params as DeclarativeActionSpec<TData>['params'] } : {}),
     ...(act.disabled !== undefined ? { disabled: act.disabled as DeclarativeActionSpec<TData>['disabled'] } : {}),
@@ -707,6 +716,7 @@ export function coerceDeclarativeSpec<TData = Record<string, unknown>>(
           key: String(c.key ?? ''),
           label: (c.label as DeclarativeI18nText) ?? String(c.key ?? ''),
           ...(typeof c.type === 'string' ? { type: c.type as DeclarativeColumnType } : {}),
+          ...(typeof c.kind === 'string' ? { kind: c.kind as DeclarativeColumnType } : {}),
           ...(typeof c.align === 'string' ? { align: c.align as 'left' | 'center' | 'right' } : {}),
           ...(typeof c.sortable === 'boolean' ? { sortable: c.sortable } : {}),
           ...(typeof c.copyable === 'boolean' ? { copyable: c.copyable } : {}),

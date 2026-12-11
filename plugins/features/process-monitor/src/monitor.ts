@@ -135,6 +135,76 @@ export type ProcessMonitorStatusSnapshot = {
   readonly healthy: boolean;
 };
 
+export type ProcessMonitorEventEntry = {
+  readonly reason: 'restart' | 'crash';
+  readonly at: number;
+  readonly iso: string;
+};
+
+export type ProcessMonitorNotifyChannelStatus = {
+  readonly index: number;
+  readonly type: NotifyChannel['type'];
+  readonly target: string;
+  readonly configured: boolean;
+};
+
+export type ProcessMonitorNotifyChannelAttempt = {
+  readonly index: number;
+  readonly type: NotifyChannel['type'];
+  readonly target: string;
+  readonly ok: boolean;
+  readonly status?: number;
+  readonly error?: string;
+};
+
+export type ProcessMonitorNotifyTestResult = {
+  readonly testedAt: string;
+  readonly ok: boolean;
+  readonly sentCount: number;
+  readonly failedCount: number;
+  readonly message: string;
+  readonly results: readonly ProcessMonitorNotifyChannelAttempt[];
+};
+
+export type ProcessMonitorConsoleSnapshot = ProcessMonitorStatusSnapshot & {
+  readonly externalMb: number;
+  readonly arrayBuffersMb: number;
+  readonly cpuUserMs: number;
+  readonly cpuSystemMs: number;
+  readonly cpuLoadAvg: readonly [number, number, number];
+  readonly systemTotalMemMb: number;
+  readonly systemFreeMemMb: number;
+  readonly events: readonly ProcessMonitorEventEntry[];
+  readonly eventsTotal: number;
+  readonly eventsSince: string;
+  readonly notifyConfig: {
+    readonly enabled: boolean;
+    readonly notifyOnStart: boolean;
+    readonly notifyOnRestart: boolean;
+    readonly notifyOnCrash: boolean;
+    readonly channelsCount: number;
+    readonly channels: readonly ProcessMonitorNotifyChannelStatus[];
+  };
+  readonly lastTestNotify?: ProcessMonitorNotifyTestResult;
+};
+
+export function maskNotifyTarget(target: string): string {
+  const trimmed = target.trim();
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    const segments = url.pathname.split('/').filter(Boolean);
+    const safePath = segments.length > 1
+      ? `/${segments[0]}/***`
+      : segments.length === 1
+        ? `/${segments[0].length > 12 ? `${segments[0].slice(0, 6)}***` : segments[0]}`
+        : '';
+    return `${url.protocol}//${url.host}${safePath}${url.search ? '?***' : ''}`;
+  } catch {
+    return trimmed.length <= 8 ? '***' : `${trimmed.slice(0, 4)}***${trimmed.slice(-2)}`;
+  }
+}
+
 function finiteCount(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 }
@@ -160,6 +230,7 @@ export class ProcessMonitor {
   #state: ProcessState = { restartCount: 0, crashCount: 0, totalUptime: 0 };
   #started = false;
   #startReason: StartupReason | undefined;
+  #lastTestNotify: ProcessMonitorNotifyTestResult | undefined;
   #signalHandlers?: { readonly sigterm: () => void; readonly sigint: () => void };
 
   constructor(config: ProcessMonitorConfig = {}, options: ProcessMonitorOptions = {}) {
@@ -252,6 +323,146 @@ export class ProcessMonitor {
       nodeVersion: process.version,
       healthy: this.#config.enabled && (this.#started || this.#state.crashCount === 0),
     };
+  }
+
+  getConsoleSnapshot(locale?: Locale): ProcessMonitorConsoleSnapshot {
+    const base = this.getStatus(locale);
+    const memory = process.memoryUsage();
+    const cpu = process.cpuUsage();
+    const [load1, load5, load15] = os.loadavg();
+    const allEvents = this.#state.events ?? [];
+    const recentFirst = [...allEvents]
+      .reverse()
+      .slice(0, 50)
+      .map((event): ProcessMonitorEventEntry => ({
+        reason: event.reason,
+        at: event.at,
+        iso: new Date(event.at).toISOString(),
+      }));
+    return {
+      ...base,
+      externalMb: Math.round(memory.external / 1024 / 1024),
+      arrayBuffersMb: Math.round(memory.arrayBuffers / 1024 / 1024),
+      cpuUserMs: Math.round(cpu.user / 1000),
+      cpuSystemMs: Math.round(cpu.system / 1000),
+      cpuLoadAvg: [
+        Number(load1.toFixed(2)),
+        Number(load5.toFixed(2)),
+        Number(load15.toFixed(2)),
+      ],
+      systemTotalMemMb: Math.round(os.totalmem() / 1024 / 1024),
+      systemFreeMemMb: Math.round(os.freemem() / 1024 / 1024),
+      events: recentFirst,
+      eventsTotal: allEvents.length,
+      eventsSince: this.#state.eventsSince === undefined ? '' : formatDay(this.#state.eventsSince),
+      notifyConfig: {
+        enabled: this.#config.enabled,
+        notifyOnStart: this.#config.notifyOnStart,
+        notifyOnRestart: this.#config.notifyOnRestart,
+        notifyOnCrash: this.#config.notifyOnCrash,
+        channelsCount: this.#config.notifyChannels.length,
+        channels: this.#config.notifyChannels.map((channel, index) => ({
+          index,
+          type: channel.type,
+          target: maskNotifyTarget(channel.target),
+          configured: Boolean(channel.target?.trim()),
+        })),
+      },
+      ...(this.#lastTestNotify ? { lastTestNotify: this.#lastTestNotify } : {}),
+    };
+  }
+
+  async testNotify(): Promise<ProcessMonitorNotifyTestResult> {
+    const now = this.#now();
+    const testedAt = new Date(now).toISOString();
+    const channels = this.#config.notifyChannels;
+    if (channels.length === 0) {
+      const emptyResult: ProcessMonitorNotifyTestResult = {
+        testedAt,
+        ok: false,
+        sentCount: 0,
+        failedCount: 0,
+        message: 'No notify channels configured',
+        results: [],
+      };
+      this.#lastTestNotify = emptyResult;
+      return emptyResult;
+    }
+
+    const memory = process.memoryUsage();
+    const payload = {
+      event: 'process_monitor_test',
+      data: {
+        reason: 'test',
+        timestamp: testedAt,
+        hostname: os.hostname(),
+        pid: process.pid,
+        platform: `${os.platform()}-${os.arch()}`,
+        nodeVersion: process.version,
+        uptimeMs: Math.max(0, now - this.#startTime),
+        rssMb: Math.round(memory.rss / 1024 / 1024),
+        heapUsedMb: Math.round(memory.heapUsed / 1024 / 1024),
+      },
+    };
+
+    const results: Array<{
+      readonly index: number;
+      readonly type: NotifyChannel['type'];
+      readonly target: string;
+      readonly ok: boolean;
+      readonly status?: number;
+      readonly error?: string;
+    }> = [];
+    let sentCount = 0;
+    let failedCount = 0;
+
+    for (let index = 0; index < channels.length; index += 1) {
+      const channel = channels[index];
+      const masked = maskNotifyTarget(channel.target);
+      try {
+        const response = await this.#fetch(channel.target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (response.ok) {
+          sentCount += 1;
+          results.push({ index, type: channel.type, target: masked, ok: true, status: response.status });
+        } else {
+          failedCount += 1;
+          results.push({
+            index,
+            type: channel.type,
+            target: masked,
+            ok: false,
+            status: response.status,
+            error: `HTTP ${response.status}`,
+          });
+        }
+      } catch (caught) {
+        failedCount += 1;
+        results.push({
+          index,
+          type: channel.type,
+          target: masked,
+          ok: false,
+          error: caught instanceof Error ? caught.message : String(caught),
+        });
+      }
+    }
+
+    const result: ProcessMonitorNotifyTestResult = {
+      testedAt,
+      ok: failedCount === 0 && sentCount > 0,
+      sentCount,
+      failedCount,
+      message: failedCount === 0
+        ? `Sent to ${sentCount} channel(s)`
+        : `Sent ${sentCount}, failed ${failedCount}`,
+      results,
+    };
+    this.#lastTestNotify = result;
+    return result;
   }
 
   formatStatus(locale?: Locale): string {

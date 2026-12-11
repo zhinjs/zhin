@@ -1,21 +1,28 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import { parseCommandDefinition } from 'zhin.js/command';
 import { parseAgentToolDefinition } from '@zhin.js/tool';
+import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
 import plugin from '../plugin.ts';
 import statusCommand from '../commands/process-status/index.ts';
 import statusTool from '../skills/process-monitor/tools/process-status/index.ts';
-import pageComponent, { meta as pageMeta } from '../pages/index/index.ts';
+import pageComponent, { meta as pageMeta } from '../pages/index/index.js';
 import {
   classifyStartup,
   createProcessMonitorConsoleRpc,
   formatUptime,
+  maskNotifyTarget,
   ProcessMonitor,
   processMonitorToken,
   resolveProcessMonitorConfig,
 } from '../src/index.js';
+
+(globalThis as { React?: typeof React }).React = React;
 
 describe('@zhin.js/process-monitor runtime', () => {
   it('defines a valid Plugin Runtime entry', () => {
@@ -181,9 +188,57 @@ describe('@zhin.js/process-monitor runtime', () => {
     expect(typeof snapshot.rssMb).toBe('number');
     expect(typeof snapshot.heapUsedMb).toBe('number');
     expect(typeof snapshot.heapTotalMb).toBe('number');
+    expect(typeof snapshot.externalMb).toBe('number');
+    expect(typeof snapshot.cpuUserMs).toBe('number');
+    expect(Array.isArray(snapshot.cpuLoadAvg)).toBe(true);
+    expect(snapshot.notifyConfig).toMatchObject({ enabled: true, channelsCount: 0 });
   });
 
-  it('defines declarative Console page metadata and component', () => {
+  it('exposes refresh and test-notify RPCs with masked webhook targets', async () => {
+    const mockFetch = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    let now = 10_000;
+    const monitor = new ProcessMonitor(
+      {
+        notifyChannels: [
+          { type: 'webhook', target: 'https://hooks.example.com/services/secret-token-123?token=abc' },
+        ],
+      },
+      { now: () => now, fetch: mockFetch as typeof fetch },
+    );
+    const rpc = createProcessMonitorConsoleRpc();
+    const call = {
+      signal: new AbortController().signal,
+      runtime: {
+        owner: 'root/process-monitor' as never,
+        generation: 1,
+        operator: true,
+        project: () => undefined,
+        use: (token: unknown) => (token === processMonitorToken ? monitor : undefined),
+      } as never,
+    };
+
+    now = 25_000;
+    const refreshMethod = rpc.methods.get('refresh');
+    expect(refreshMethod).toBeDefined();
+    const refreshed = await refreshMethod?.handler({}, call) as Record<string, unknown>;
+    expect(refreshed.uptimeMs).toBe(15_000);
+    expect((refreshed.notifyConfig as { channels: Array<{ target: string }> }).channels[0]?.target).not.toContain('token=abc');
+    expect(maskNotifyTarget('https://hooks.example.com/hooks/abcd1234?secret=xyz')).toBe('https://hooks.example.com/hooks/***?***');
+
+    const notifyMethod = rpc.methods.get('test-notify');
+    expect(notifyMethod?.requiredPermissions).toContain('process-monitor:write');
+    const notifyResult = await notifyMethod?.handler({}, call) as Record<string, unknown>;
+    expect(notifyResult).toMatchObject({
+      ok: true,
+      sentCount: 1,
+      failedCount: 0,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ event: 'process_monitor_test' });
+  });
+
+  it('defines standalone TSX Console workbench metadata, renders UI components, and compiles cleanly', async () => {
     expect(pageMeta).toMatchObject({
       title: '进程监控',
       titleI18n: { en: 'Process Monitor' },
@@ -192,5 +247,49 @@ describe('@zhin.js/process-monitor runtime', () => {
       requiredPermissions: ['process-monitor:read'],
     });
     expect(typeof pageComponent).toBe('function');
+
+    const pagePath = path.join(import.meta.dirname, '../pages/index/index.tsx');
+    const source = fs.readFileSync(pagePath, 'utf8');
+    expect(extractPageMetadata(source, pagePath)).toMatchObject({
+      title: '进程监控',
+      icon: 'Activity',
+    });
+
+    const monitor = new ProcessMonitor({
+      notifyChannels: [{ type: 'webhook', target: 'https://hooks.example.com/notify?secret=1' }],
+    });
+    const snapshot = monitor.getConsoleSnapshot('zh-CN');
+    const html = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(pageComponent, { initialData: snapshot }),
+      ),
+    );
+    expect(html).toContain('console-stat-card');
+    expect(html).toContain('https://hooks.example.com/notify?***');
+    expect(html).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b(?![^>]*console-)/u);
+
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-pm-client-build-'));
+    try {
+      const builder = new TypeScriptClientBuilder({
+        outDir,
+        projectRoot: path.join(import.meta.dirname, '..'),
+      });
+      const loaded = await builder.load<{ module: string; hash: string; metadata: Record<string, unknown> }>(pagePath, {
+        owner: 'process-monitor',
+        localName: 'index',
+        feature: 'zhin.page',
+        generation: 1,
+      });
+      expect(loaded.hash).toMatch(/^[0-9a-f]+$/u);
+      expect(loaded.metadata).toMatchObject({ title: '进程监控', icon: 'Activity' });
+      const writtenFiles = fs.readdirSync(outDir).filter(file => file.endsWith('.js'));
+      expect(writtenFiles.length).toBe(1);
+      const compiled = fs.readFileSync(path.join(outDir, writtenFiles[0]!), 'utf8');
+      expect(compiled.length).toBeGreaterThan(100);
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });

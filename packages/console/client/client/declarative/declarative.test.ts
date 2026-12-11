@@ -325,3 +325,126 @@ describe('actions and forms', () => {
     }
   });
 });
+
+describe('DeclarativePageView upgrades (Fresh Airy, shell dedup, modal forms, image cells)', () => {
+  it('uses --console-radius-3 instead of hardcoded rounded-[20px]', () => {
+    const viewSource = readFileSync(VIEW, 'utf8');
+    expect(viewSource).not.toContain('rounded-[20px]');
+    expect(viewSource).toContain('var(--console-radius-3)');
+  });
+
+  it('avoids redundant nested RendererPage/PageShell when inside PageChromeProvider', async () => {
+    stubHost(() => ({ data: { count: 2 } }));
+    const uiEnv = createHookEnv();
+    const ui = uiEnv.load(UI_ENTRY);
+    const store = (ui.createPageChromeStore as () => { get(): Record<string, unknown> | undefined })();
+    const env = createHookEnv();
+    const uiModule = env.load(UI_ENTRY);
+    const element = (uiModule.PageChromeProvider as (p: unknown) => { type: { _currentValue?: unknown } })({ store, children: null });
+    element.type._currentValue = store;
+    const { DeclarativePageView } = env.load(VIEW);
+    env.mount(() => DeclarativePageView({
+      spec: {
+        title: '群管套件',
+        actions: [{ name: 'addRule', label: '新增问答', modal: true, fields: [{ key: 'keyword', label: '关键词', required: true }] }],
+        stats: [{ key: 'count', label: '总数', value: 'count' }],
+      },
+      pageProps: { pluginId: 'root/group-suite' },
+    }));
+    await env.settle();
+    const nodes = allNodes(env.tree());
+    expect(nodes.some(node => isComponent(node, 'RendererPage'))).toBe(false);
+    expect(nodes.some(node => isComponent(node, 'PageShell'))).toBe(false);
+    expect(nodes.some(node => node.props?.['data-page-chrome'] === 'shell')).toBe(true);
+    expect(store.get()?.title).toBe('群管套件');
+    expect(textOf(store.get()?.actions)).toContain('新增问答');
+    env.unmount();
+  });
+
+  it('opens modal form actions in a Dialog from header button instead of sprawling inline forms', async () => {
+    const view = await mountPage({
+      title: '短链',
+      actions: [
+        {
+          name: 'create',
+          label: '创建短链',
+          modal: true,
+          fields: [{ key: 'url', label: '原始链接', required: true }],
+        },
+        {
+          name: 'expand',
+          label: '还原短链',
+          display: 'dialog',
+          fields: [{ key: 'url', label: '短链接', required: true }],
+          result: { title: '还原结果', entries: [{ label: '目标地址', value: 'resolvedUrl' }] },
+        },
+      ],
+      sections: [{ id: 'items', items: 'items', columns: [{ key: 'url', label: '链接' }] }],
+    }, { items: [] });
+
+    // No inline actions section is rendered when all form actions are modal.
+    expect(view.find('Section', node => node.props?.id === 'zhin-actions-section')).toBeUndefined();
+    expect(view.nodes().some(node => isComponent(node, 'Dialog'))).toBe(false);
+
+    // Trigger button lives in chromeActions.
+    const createBtn = allNodes(view.page().actions).find(node => node.props?.['data-modal-trigger'] === 'create')!;
+    expect(createBtn).toBeDefined();
+    (createBtn.props!.onClick as () => void)();
+    view.env.rerender();
+
+    const dialog = view.find('DialogContent', node => node.props?.['data-action-dialog'] === 'create')!;
+    expect(dialog).toBeDefined();
+
+    // Missing required field keeps dialog open and shows error inside modal.
+    const footerSubmit = allNodes(dialog).find(node => isComponent(node, 'ActionButton'))!;
+    await (footerSubmit.props!.onRun as () => Promise<void>)();
+    await view.env.settle();
+    expect(view.find('DialogContent', node => node.props?.['data-action-dialog'] === 'create')).toBeDefined();
+    expect(textOf(view.find('DialogContent')!)).toContain('不能为空');
+
+    // Fill field and submit: non-result action auto-closes dialog.
+    const input = allNodes(view.find('DialogContent')!).find(node => isComponent(node, 'Input'))!;
+    (input.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'https://zhin.js.org' } });
+    view.env.rerender();
+    await (allNodes(view.find('DialogContent')!).find(node => isComponent(node, 'ActionButton'))!.props!.onRun as () => Promise<void>)();
+    await view.env.settle();
+    expect(view.calls.find(call => call.type === 'plugin.root/demo.create')?.data).toEqual({ url: 'https://zhin.js.org' });
+    expect(view.find('DialogContent')).toBeUndefined();
+    view.env.unmount();
+  });
+
+  it('renders image / data:image cells with thumbnail, preview modal and download button, and skips data URIs in table search', () => {
+    stubHost(() => ({ data: {} }));
+    const env = createHookEnv();
+    const values = env.load(VALUES);
+    const copy = { copiedKey: '', onCopy: () => undefined };
+    const t = (zh: string) => zh;
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+
+    const autoCell = values.renderSmartValue(dataUrl, 'dataUrl', 'k1', copy, t) as ElementNode;
+    expect(isComponent(autoCell, 'ImagePreviewValue')).toBe(true);
+    const typedCell = values.renderSmartValue('https://example.com/qr.png', 'qr', 'k2', copy, t, { type: 'image', kind: 'image' }) as ElementNode;
+    expect(isComponent(typedCell, 'ImagePreviewValue')).toBe(true);
+
+    const rendered = renderChild(VALUES, 'ImagePreviewValue', autoCell.props);
+    const parts = allNodes(rendered.tree());
+    expect(parts.find(node => node.type === 'img')?.props?.src).toBe(dataUrl);
+    expect(parts.find(node => node.props?.['data-download-image'] !== undefined)).toBeDefined();
+    const previewBtn = parts.find(node => isComponent(node, 'Button') && textOf(node) === '预览')!;
+    expect(parts.find(node => isComponent(node, 'Dialog'))!.props?.open).toBe(false);
+    (previewBtn.props!.onClick as () => void)();
+    rendered.rerender();
+    const dialog = allNodes(rendered.tree()).find(node => isComponent(node, 'Dialog'))!;
+    expect(dialog.props?.open).toBe(true);
+    expect(allNodes(dialog).find(node => isComponent(node, 'MediaPreview'))?.props?.src).toBe(dataUrl);
+
+    const tableMod = env.load(TABLE);
+    const rows = [
+      { id: '1', content: 'hello', dataUrl },
+      { id: '2', content: 'world', dataUrl: 'data:image/png;base64,BBBB' },
+    ];
+    // Searching 'png' must not match the base64 data URI prefix.
+    expect(tableMod.tableView(rows, [{ key: 'content' }, { key: 'dataUrl' }], { query: 'png' })).toMatchObject({ total: 0 });
+    expect(tableMod.tableView(rows, [{ key: 'content' }, { key: 'dataUrl' }], { query: 'hello' })).toMatchObject({ total: 1 });
+  });
+});

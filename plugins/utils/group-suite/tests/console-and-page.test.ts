@@ -4,9 +4,12 @@ import {
   createGroupSuiteConsoleRpc,
   createGroupSuiteRuntime,
   doCheckin,
+  flushStatsBuffer,
   GROUP_SUITE_READ_PERMISSION,
+  GROUP_SUITE_WRITE_PERMISSION,
   groupSuiteRuntimeToken,
   keywordStore,
+  recordMessage,
   resolveGroupSuiteConfig,
   teachAdd,
   type GroupSuiteConsoleStatus,
@@ -39,6 +42,9 @@ describe('@zhin.js/plugin-group-suite Console RPC & Declarative Page', () => {
     await doCheckin(groupInput, config, runtime);
     await teachAdd(groupInput, config, '早安 早上好！', false, runtime);
     addKeyword('你好', '欢迎光临', keywordStore(groupInput, runtime));
+    recordMessage(groupInput, runtime);
+    recordMessage(groupInput, runtime);
+    await flushStatsBuffer(runtime);
 
     const rpc = createGroupSuiteConsoleRpc();
     const statusMethod = rpc.methods.get('status');
@@ -65,6 +71,9 @@ describe('@zhin.js/plugin-group-suite Console RPC & Declarative Page', () => {
     expect(status.teachCount).toBe(1);
     expect(status.keywordCount).toBe(1);
     expect(status.qaCount).toBe(2);
+    expect(status.dailyStatsCount).toBe(1);
+    expect(status.totalMessages).toBe(2);
+    expect(status.dailyStats[0]).toMatchObject({ userId: 'u1', userName: 'Alice', count: 2 });
     expect(status.topCheckins[0]).toMatchObject({ userId: 'u1', userName: 'Alice', user: 'Alice' });
     expect(status.keywords.map((k) => k.kind).sort()).toEqual(['keyword', 'teach']);
     expect(status.topCheckins).toHaveLength(1);
@@ -73,6 +82,51 @@ describe('@zhin.js/plugin-group-suite Console RPC & Declarative Page', () => {
     expect(status.topCheckins[0]?.points).toBeGreaterThanOrEqual(10);
     expect(status.keywords).toHaveLength(2);
     expect(status.keywords.map((k) => k.keyword)).toEqual(expect.arrayContaining(['早安', '你好']));
+
+    // Add and remove rules via Console RPC
+    const addRule = rpc.methods.get('add-rule')!;
+    const removeRule = rpc.methods.get('remove-rule')!;
+    expect(addRule.requiredPermissions).toEqual([GROUP_SUITE_WRITE_PERMISSION]);
+    expect(removeRule.requiredPermissions).toEqual([GROUP_SUITE_WRITE_PERMISSION]);
+    const runtimeCall = {
+      signal: new AbortController().signal,
+      runtime: {
+        owner: 'root/group-suite' as never,
+        generation: 1,
+        operator: true,
+        project: () => undefined,
+        use: <T>(token: unknown): T => (token === groupSuiteRuntimeToken ? (runtime as T) : (undefined as T)),
+      } as never,
+    };
+    await addRule.handler(
+      {
+        kind: 'teach',
+        conversation: JSON.stringify(groupInput.conversation),
+        keyword: '晚安',
+        reply: '好梦！',
+      },
+      runtimeCall,
+    );
+    await addRule.handler(
+      {
+        kind: 'keyword',
+        conversation: JSON.stringify(groupInput.conversation),
+        keyword: '规则',
+        reply: '文明发言',
+      },
+      runtimeCall,
+    );
+    const afterAdd = (await statusMethod!.handler({}, runtimeCall)) as unknown as GroupSuiteConsoleStatus;
+    expect(afterAdd.teachCount).toBe(2);
+    expect(afterAdd.keywordCount).toBe(2);
+
+    const addedTeach = afterAdd.keywords.find(k => k.kind === 'teach' && k.keyword === '晚安')!;
+    const addedKeyword = afterAdd.keywords.find(k => k.kind === 'keyword' && k.keyword === '规则')!;
+    expect((await removeRule.handler({ kind: 'teach', groupId: addedTeach.groupId, keyword: '晚安' }, runtimeCall)) as { ok: boolean }).toMatchObject({ ok: true });
+    expect((await removeRule.handler({ kind: 'keyword', groupId: addedKeyword.groupId, keyword: '规则' }, runtimeCall)) as { ok: boolean }).toMatchObject({ ok: true });
+    const afterRemove = (await statusMethod!.handler({}, runtimeCall)) as unknown as GroupSuiteConsoleStatus;
+    expect(afterRemove.teachCount).toBe(1);
+    expect(afterRemove.keywordCount).toBe(1);
   });
 
   it('supports legacy table aliases (group_checkin / group_keywords) and handles query errors gracefully', async () => {

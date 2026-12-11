@@ -2,7 +2,6 @@ import { projectLocaleToken, resolveLocale, type Locale } from 'zhin.js/i18n';
 import {
   definePlugin,
   definePluginCapabilityGraph,
-  definePluginConsoleRpc,
   databaseHostToken,
   outboundHostToken,
   pluginConsoleRpcToken,
@@ -14,19 +13,16 @@ import {
   resolveLotteryConfig,
   type LotteryConfig,
 } from './src/config.js';
+import {
+  createLotteryConsoleRpc,
+  type LotteryConsoleStatus,
+} from './src/console.js';
 import { defineLotteryTables, type LotteryDb } from './src/db.js';
 import { createInMemoryLotteryDb } from './src/memory-db.js';
 import { lotteryRuntimeStore } from './src/runtime-state.js';
 import { runLotteryPipeline } from './src/pipeline.js';
 
-export interface LotteryConsoleStatus {
-  readonly enabledGames: readonly string[];
-  readonly enabledGamesCount: number;
-  readonly pickCount: number;
-  readonly historyLimit: number;
-  readonly scheduleEnabled: boolean;
-  readonly scheduleCron: string;
-}
+export type { LotteryConsoleStatus };
 
 /**
  * Plugin Runtime:
@@ -108,31 +104,16 @@ export default definePlugin<LotteryConfig>({
       };
     }
     const enabledGames = Object.freeze([...lotteryEnabledGames(config)]);
-    lotteryRuntimeStore.provide(context, Object.freeze({
+    const runtime = Object.freeze({
       locale,
       db,
       config: Object.freeze({ ...config }),
       enabledGames,
       outbound: outboundPush,
-    }));
-
-    const consoleRpc = definePluginConsoleRpc({
-      status: {
-        page: 'index',
-        demo: true,
-        requiredPermissions: ['lottery:read'],
-        handler() {
-          return {
-            enabledGames: [...enabledGames],
-            enabledGamesCount: enabledGames.length,
-            pickCount: config.pickCount,
-            historyLimit: config.historyLimit,
-            scheduleEnabled: Boolean(config.scheduleEnabled),
-            scheduleCron: config.scheduleCron || '0 0 18 * * *',
-          };
-        },
-      },
     });
+    lotteryRuntimeStore.provide(context, runtime);
+
+    const consoleRpc = createLotteryConsoleRpc(runtime);
 
     if (context.resources.has(scheduleHostToken) && config.scheduleEnabled) {
       const schedule = context.resources.use(scheduleHostToken);

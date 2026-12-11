@@ -60,6 +60,8 @@ export default definePageBlueprint<RssConsoleStatus>({
       name: 'addSubscription',
       label: { zh: '添加订阅', en: 'Add Subscription' },
       variant: 'primary',
+      modal: true,
+      display: 'dialog',
       successMessage: { zh: '已添加 RSS 订阅', en: 'RSS subscription added' },
       fields: [
         {
@@ -89,9 +91,21 @@ export default definePageBlueprint<RssConsoleStatus>({
       ],
     },
     {
+      name: 'pollNow',
+      label: { zh: '立即轮询', en: 'Poll Now' },
+      description: {
+        zh: '立即拉取所有已订阅的 RSS/Atom 源并推送新内容',
+        en: 'Fetch all subscribed RSS/Atom feeds immediately and push new items',
+      },
+      variant: 'secondary',
+      successMessage: { zh: '轮询完成', en: 'Poll completed' },
+    },
+    {
       name: 'removeSubscription',
       label: { zh: '按 URL 退订', en: 'Unsubscribe by URL' },
       variant: 'danger',
+      modal: true,
+      display: 'dialog',
       confirm: { zh: '确定退订此 RSS 源？', en: 'Unsubscribe from this RSS feed?' },
       confirmLabel: { zh: '退订', en: 'Unsubscribe' },
       successMessage: { zh: '已退订', en: 'Unsubscribed' },
@@ -104,16 +118,6 @@ export default definePageBlueprint<RssConsoleStatus>({
           required: true,
         },
       ],
-    },
-    {
-      name: 'pollNow',
-      label: { zh: '立即轮询', en: 'Poll Now' },
-      description: {
-        zh: '立即拉取所有已订阅的 RSS/Atom 源并推送新内容',
-        en: 'Fetch all subscribed RSS/Atom feeds immediately and push new items',
-      },
-      variant: 'secondary',
-      successMessage: { zh: '轮询完成', en: 'Poll completed' },
     },
     {
       name: 'clean-seen',

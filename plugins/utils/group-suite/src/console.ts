@@ -1,10 +1,13 @@
 import {
   createDeliveryTarget,
   definePluginConsoleRpc,
+  PluginConsoleRpcError,
   type DeliveryTarget,
+  type NormalizedPluginConsoleRpcMethod,
   type PluginStateStore,
   type PluginConsoleRpc,
   type PluginConsoleRpcCall,
+  type PluginConsoleRpcInput,
   type PluginConsoleRpcJson,
   type Token,
 } from 'zhin.js';
@@ -15,12 +18,16 @@ import {
   type GroupSuiteModel,
   type GroupSuiteRow,
 } from './memory-store.js';
+import { getTeachModel } from './db-store.js';
+import { addKeyword, keywordStore } from './keyword-store.js';
 import { groupSuiteRuntimeToken, type GroupSuiteRuntime } from './runtime-state.js';
 import { conversationKey } from './conversation-scope.js';
-import { KEYWORD_INDEX_KEY, readKeywordIndex } from './keywords.js';
+import { KEYWORD_INDEX_KEY, keywords, readKeywordIndex } from './keywords.js';
+import { resolveContextKey, ts } from './shared-runtime.js';
 
 export const GROUP_SUITE_CONSOLE_PAGE = 'index';
 export const GROUP_SUITE_READ_PERMISSION = 'group-suite:read';
+export const GROUP_SUITE_WRITE_PERMISSION = 'group-suite:write';
 
 export interface GroupSuiteCheckinLeaderboardRow {
   /** Nickname recorded at check-in, else the user id. */
@@ -45,6 +52,17 @@ export interface GroupSuiteKeywordRow {
   readonly creator: string;
 }
 
+export interface GroupSuiteDailyStatRow {
+  readonly id: string;
+  readonly user: string;
+  readonly userId: string;
+  readonly userName: string;
+  readonly groupId: string;
+  readonly date: string;
+  readonly count: number;
+  readonly updatedAt: string;
+}
+
 export interface GroupSuiteConsoleStatus {
   readonly checkinCount: number;
   /** Same scopes as `teach-list` (问答) and `keyword-list` (关键词), counted separately. */
@@ -53,8 +71,10 @@ export interface GroupSuiteConsoleStatus {
   /** teachCount + keywordCount. */
   readonly qaCount: number;
   readonly dailyStatsCount: number;
+  readonly totalMessages: number;
   readonly topCheckins: readonly GroupSuiteCheckinLeaderboardRow[];
   readonly keywords: readonly GroupSuiteKeywordRow[];
+  readonly dailyStats: readonly GroupSuiteDailyStatRow[];
 }
 
 type RuntimeWithUse = {
@@ -148,6 +168,64 @@ function mapKeywordRow(row: GroupSuiteRow, kind: GroupSuiteKeywordRow['kind']): 
   };
 }
 
+function mapDailyStatRow(row: GroupSuiteRow): GroupSuiteDailyStatRow {
+  const userId = String(row.userId ?? row.user_id ?? '');
+  const userName = String(row.userName ?? row.user_name ?? '');
+  const groupId = String(row.groupId ?? row.group_id ?? row.context_id ?? '');
+  const date = String(row.date ?? '');
+  return {
+    id: `${groupId}::${userId}::${date}`,
+    user: userName || userId,
+    userId,
+    userName,
+    groupId,
+    date,
+    count: Number(row.count ?? 0) || 0,
+    updatedAt: String(row.updatedAt ?? row.updated_at ?? ''),
+  };
+}
+
+function parseConsoleConversation(raw: unknown): DeliveryTarget {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value) as unknown;
+    } catch {
+      throw new PluginConsoleRpcError('invalid_input', '会话格式无效，请重新选择');
+    }
+  }
+  try {
+    return createDeliveryTarget({ conversation: value as DeliveryTarget });
+  } catch {
+    throw new PluginConsoleRpcError('invalid_input', '会话格式无效，请重新选择');
+  }
+}
+
+function parseConversationKeyTarget(key: string): DeliveryTarget | undefined {
+  if (!key.startsWith('[')) return undefined;
+  try {
+    const parsed = JSON.parse(key) as unknown;
+    if (!Array.isArray(parsed) || parsed[0] !== 'conversation-v1' || parsed.length < 5) return undefined;
+    const [, adapter, endpointId, kind, id, parentKind, parentId, threadId] = parsed;
+    if (typeof adapter !== 'string' || typeof endpointId !== 'string' || typeof kind !== 'string' || typeof id !== 'string') {
+      return undefined;
+    }
+    return createDeliveryTarget({
+      conversation: {
+        endpoint: { adapter, id: endpointId },
+        kind: kind as DeliveryTarget['kind'],
+        id,
+        ...(typeof parentKind === 'string' && typeof parentId === 'string'
+          ? { parent: { kind: parentKind as NonNullable<DeliveryTarget['parent']>['kind'], id: parentId } }
+          : {}),
+        ...(typeof threadId === 'string' ? { threadId } : {}),
+      },
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 function collectEphemeralKeywords(runtime: GroupSuiteRuntime | undefined): GroupSuiteKeywordRow[] {
   if (!runtime?.keywords) return [];
   const rows: GroupSuiteKeywordRow[] = [];
@@ -202,18 +280,22 @@ export function createGroupSuiteConsoleRpc(
   defaultRuntime?: GroupSuiteRuntime,
   options: GroupSuiteConsoleOptions = {},
 ): PluginConsoleRpc {
-  return definePluginConsoleRpc({
+  const resolveKeywordState = (): PluginStateStore | undefined => {
+    try {
+      return options.keywordState?.();
+    } catch {
+      return undefined;
+    }
+  };
+
+  const rpc = definePluginConsoleRpc({
+    permissions: [{ id: GROUP_SUITE_WRITE_PERMISSION, level: 'operate', description: '管理群问答与关键词' }],
     status: {
       page: GROUP_SUITE_CONSOLE_PAGE,
       requiredPermissions: [GROUP_SUITE_READ_PERMISSION],
       async handler(_input, call): Promise<PluginConsoleRpcJson> {
         const runtime = resolveRuntime(call, defaultRuntime);
-        let keywordState: PluginStateStore | undefined;
-        try {
-          keywordState = options.keywordState?.();
-        } catch {
-          keywordState = undefined;
-        }
+        const keywordState = resolveKeywordState();
         const [checkinRows, teachRows, legacyKeywordRows, statsRows, persistentKeywords] = await Promise.all([
           readTableRows(runtime, ['group_checkin', CHECKIN_TABLE]),
           readTableRows(runtime, [TEACH_TABLE]),
@@ -233,18 +315,198 @@ export function createGroupSuiteConsoleRpc(
           ...persistentKeywords,
           ...collectEphemeralKeywords(runtime),
         ];
-        const keywords = [...teach, ...keywordList].slice(0, 50);
+        const keywordsList = [...teach, ...keywordList].slice(0, 50);
+
+        const mappedStats = statsRows.map(mapDailyStatRow);
+        const totalMessages = mappedStats.reduce((sum, item) => sum + item.count, 0);
+        const dailyStats = [...mappedStats]
+          .sort((a, b) => b.date.localeCompare(a.date) || (b.count - a.count))
+          .slice(0, 100);
 
         return {
           checkinCount: mappedCheckins.length,
           teachCount: teach.length,
           keywordCount: keywordList.length,
           qaCount: teach.length + keywordList.length,
-          dailyStatsCount: statsRows.length,
+          dailyStatsCount: mappedStats.length,
+          totalMessages,
           topCheckins: topCheckins as unknown as PluginConsoleRpcJson,
-          keywords: keywords as unknown as PluginConsoleRpcJson,
+          keywords: keywordsList as unknown as PluginConsoleRpcJson,
+          dailyStats: dailyStats as unknown as PluginConsoleRpcJson,
         };
       },
     },
+    actions: {
+      'add-rule': {
+        page: GROUP_SUITE_CONSOLE_PAGE,
+        requiredPermissions: [GROUP_SUITE_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveRuntime(call, defaultRuntime);
+          if (!runtime) {
+            throw new PluginConsoleRpcError('unavailable', '群管运行时尚未就绪');
+          }
+          const kind = input.kind === 'keyword' ? 'keyword' : 'teach';
+          const keyword = typeof input.keyword === 'string' ? input.keyword.trim() : '';
+          const reply = typeof input.reply === 'string' ? input.reply.trim() : '';
+          if (!keyword) {
+            throw new PluginConsoleRpcError('invalid_input', '请输入问题或关键词');
+          }
+          if (!reply) {
+            throw new PluginConsoleRpcError('invalid_input', '请输入回复内容');
+          }
+          const target = parseConsoleConversation(input.conversation);
+          if (kind === 'keyword' && target.kind !== 'group') {
+            throw new PluginConsoleRpcError('invalid_input', '关键词回复仅支持群聊会话');
+          }
+
+          if (kind === 'teach') {
+            const QA = getTeachModel(runtime.db);
+            if (!QA) {
+              throw new PluginConsoleRpcError('unavailable', '问答数据表尚未初始化');
+            }
+            const { type: ctxType, id: ctxId } = resolveContextKey({ conversation: target });
+            const existing = (await QA.select().where({
+              question: keyword,
+              context_type: ctxType,
+              context_id: ctxId,
+            })) as GroupSuiteRow[];
+            if (existing.length > 0) {
+              await QA.update({ answer: reply, updated_at: ts() }).where({
+                question: keyword,
+                context_type: ctxType,
+                context_id: ctxId,
+                is_regex: existing[0]?.is_regex ? 1 : 0,
+              });
+              return {
+                ok: true,
+                kind,
+                keyword,
+                message: `已更新问答：${keyword}`,
+              };
+            }
+            await QA.insert({
+              question: keyword,
+              answer: reply,
+              is_regex: 0,
+              context_type: ctxType,
+              context_id: ctxId,
+              creator_id: 'console',
+              creator_name: 'Console',
+              hit_count: 0,
+              created_at: ts(),
+              updated_at: ts(),
+            });
+            return {
+              ok: true,
+              kind,
+              keyword,
+              message: `已新增问答：${keyword}`,
+            };
+          }
+
+          const keywordState = resolveKeywordState();
+          if (keywordState) {
+            await keywords(
+              { conversation: target },
+              {
+                config: {},
+                use: (() => ({ state: keywordState })) as never,
+              },
+            ).update((store) => {
+              store.set(keyword, reply);
+            });
+          } else {
+            addKeyword(keyword, reply, keywordStore({ conversation: target }, runtime));
+          }
+          return {
+            ok: true,
+            kind,
+            keyword,
+            message: `已新增关键词回复：${keyword}`,
+          };
+        },
+      },
+      'remove-rule': {
+        page: GROUP_SUITE_CONSOLE_PAGE,
+        requiredPermissions: [GROUP_SUITE_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveRuntime(call, defaultRuntime);
+          if (!runtime) {
+            throw new PluginConsoleRpcError('unavailable', '群管运行时尚未就绪');
+          }
+          const kind = input.kind === 'teach' ? 'teach' : 'keyword';
+          const groupId = typeof input.groupId === 'string' ? input.groupId.trim() : '';
+          const keyword = typeof input.keyword === 'string' ? input.keyword.trim() : '';
+          if (!keyword) {
+            throw new PluginConsoleRpcError('invalid_input', '请提供要删除的关键词或问题');
+          }
+
+          let deleted = false;
+          if (kind === 'teach') {
+            const QA = getTeachModel(runtime.db);
+            if (!QA) {
+              throw new PluginConsoleRpcError('unavailable', '问答数据表尚未初始化');
+            }
+            const where = groupId === 'global'
+              ? { question: keyword, context_type: 'global' }
+              : groupId
+                ? { question: keyword, context_id: groupId }
+                : { question: keyword };
+            const matched = (await QA.select().where(where)) as GroupSuiteRow[];
+            if (matched.length > 0) {
+              await QA.delete().where(where);
+              deleted = true;
+            }
+          } else {
+            const keywordState = resolveKeywordState();
+            const target = groupId ? parseConversationKeyTarget(groupId) : undefined;
+            if (keywordState && target) {
+              await keywords(
+                { conversation: target },
+                {
+                  config: {},
+                  use: (() => ({ state: keywordState })) as never,
+                },
+              ).update((store) => {
+                if (store.delete(keyword)) deleted = true;
+              });
+            }
+            const ephemeral = groupId ? runtime.keywords.get(groupId) : undefined;
+            if (ephemeral?.delete(keyword)) {
+              deleted = true;
+            }
+            const legacyModel = runtime.db?.models?.get?.('group_keywords');
+            if (legacyModel) {
+              const where = groupId ? { group_id: groupId, keyword } : { keyword };
+              const rows = (await legacyModel.select().where(where)) as GroupSuiteRow[];
+              if (rows.length > 0) {
+                await legacyModel.delete().where(where);
+                deleted = true;
+              }
+            }
+          }
+
+          return {
+            ok: deleted,
+            kind,
+            keyword,
+            message: deleted ? `已删除规则：${keyword}` : `未找到规则：${keyword}`,
+          };
+        },
+      },
+    },
   });
+
+  const methods = rpc.methods as Map<string, NormalizedPluginConsoleRpcMethod>;
+  const origGet = methods.get.bind(methods);
+  const origHas = methods.has.bind(methods);
+  const normalizeKey = (key: string) =>
+    key === 'addRule'
+      ? 'add-rule'
+      : key === 'removeRule'
+        ? 'remove-rule'
+        : key;
+  methods.get = (key: string) => origGet(normalizeKey(key));
+  methods.has = (key: string) => origHas(normalizeKey(key));
+  return rpc;
 }

@@ -2,23 +2,30 @@
  * Smart cell / entry values of the declarative renderer, on `@zhin.js/console-ui` (ADR 0063 P2).
  * Normal states render as muted badges (D15); raw JSON stays collapsed (D18 第 6 条).
  */
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Badge,
   Button,
   CodeText,
   ContentStack,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Disclosure,
   JsonBlock,
+  MediaPreview,
   ProgressMeter,
 } from '@zhin.js/console-ui';
 import { ConversationLabel } from '../ui/conversation-picker.js';
-import type { PluginUiText } from '../ui/locale.js';
+import { useLocale, type PluginUiText } from '../ui/locale.js';
 import { ToneBadge } from '../renderer/kit.js';
 import { CODE_KEY_PATTERN, classifySemanticStatus, type BadgeTone, type DeclarativeColumnType } from './model.js';
 
 export interface SmartValueOptions {
   readonly type?: DeclarativeColumnType;
+  readonly kind?: DeclarativeColumnType;
   readonly copyable?: boolean;
   readonly toneMap?: Readonly<Record<string, BadgeTone>>;
 }
@@ -54,6 +61,126 @@ export function JsonValue({ value, t }: { readonly value: unknown; readonly t: P
   );
 }
 
+export function isImageDataUri(value: string): boolean {
+  return /^data:image\/[a-z0-9.+-]+(?:;[a-z0-9.=+-]+)*,/iu.test(value.trim());
+}
+
+export function guessImageFilename(src: string, hint = 'image'): string {
+  const trimmed = src.trim();
+  const base = hint.replace(/[^a-z0-9._-]+/giu, '-').replace(/^-+|-+$/gu, '') || 'image';
+  const match = /^data:image\/([a-z0-9.+-]+)/iu.exec(trimmed);
+  let ext = 'png';
+  if (match?.[1]) {
+    const sub = match[1].toLowerCase();
+    if (sub.includes('svg')) ext = 'svg';
+    else if (sub === 'jpeg' || sub === 'jpg') ext = 'jpg';
+    else if (sub === 'webp') ext = 'webp';
+    else if (sub === 'gif') ext = 'gif';
+  } else {
+    const pathMatch = /\.(png|jpe?g|webp|gif|svg)(?:$|\?)/iu.exec(trimmed);
+    const rawExt = pathMatch?.[1]?.toLowerCase();
+    if (rawExt) ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+  }
+  return `${base}.${ext}`;
+}
+
+export function triggerImageDownload(src: string, filename: string): void {
+  try {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    const link = document.createElement('a');
+    link.href = src;
+    link.download = filename;
+    link.style.display = 'none';
+    document.body?.appendChild?.(link);
+    link.click?.();
+    link.remove?.();
+  } catch {
+    // download unavailable in restricted / test environments
+  }
+}
+
+export function ImagePreviewValue({
+  src,
+  alt,
+  copyKey,
+  copy,
+  t: parentT,
+}: {
+  readonly src: string;
+  readonly alt: string;
+  readonly copyKey?: string;
+  readonly copy?: CopyState;
+  readonly t?: PluginUiText['t'];
+}) {
+  const { locale, t: localT } = useLocale();
+  const t = parentT ?? localT;
+  const [open, setOpen] = useState(false);
+  const label = (zh: string, en: string) => {
+    const translated = t(zh);
+    if (translated !== zh) return translated;
+    return locale === 'en' ? en : zh;
+  };
+  const filename = guessImageFilename(src, alt);
+  return (
+    <ContentStack direction="row" gap="tight" align="center" data-image-preview="">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={label('预览图片', 'Preview image')}
+        title={label('点击放大预览', 'Click to enlarge')}
+        style={{
+          padding: 0,
+          border: 'none',
+          background: 'transparent',
+          cursor: 'zoom-in',
+          display: 'inline-flex',
+          alignItems: 'center',
+        }}
+      >
+        <img
+          src={src}
+          alt={alt}
+          className="console-media-preview"
+          style={{ width: '2.75rem', height: '2.75rem', padding: '0.125rem', objectFit: 'contain' }}
+        />
+      </button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        {label('预览', 'Preview')}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-download-image=""
+        onClick={() => triggerImageDownload(src, filename)}
+      >
+        {label('下载', 'Download')}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent style={{ maxWidth: 'min(26rem, calc(100vw - 2rem))' }}>
+          <DialogHeader>
+            <DialogTitle>{label('图片预览', 'Image Preview')}</DialogTitle>
+          </DialogHeader>
+          <div style={{ display: 'flex', justifyContent: 'center', paddingBlock: '0.5rem' }}>
+            <MediaPreview src={src} alt={alt} />
+          </div>
+          <DialogFooter>
+            {copy && copyKey ? (
+              <CopyValueButton copyKey={copyKey} text={src} copy={copy} t={t} label={label('复制图片数据', 'Copy data URL')} />
+            ) : null}
+            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+              {label('关闭', 'Close')}
+            </Button>
+            <Button type="button" variant="primary" size="sm" onClick={() => triggerImageDownload(src, filename)}>
+              {label('下载图片', 'Download Image')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </ContentStack>
+  );
+}
+
 export function renderSmartValue(
   raw: unknown,
   fieldKey: string | undefined,
@@ -63,7 +190,7 @@ export function renderSmartValue(
   spec?: SmartValueOptions,
 ): React.ReactNode {
   if (raw === null || raw === undefined || raw === '') return EMPTY;
-  const type = spec?.type ?? 'auto';
+  const type = spec?.type ?? spec?.kind ?? 'auto';
   if (type === 'conversation') return <ConversationLabel value={raw} />;
   if (type === 'progress') {
     const value = Number(raw);
@@ -97,6 +224,9 @@ export function renderSmartValue(
   if (typeof raw === 'string') {
     const text = raw.trim();
     if (!text || text === '-' || text === '—') return EMPTY;
+    if (type === 'image' || (type === 'auto' && isImageDataUri(text))) {
+      return <ImagePreviewValue src={text} alt={fieldKey ?? 'image'} copyKey={copyKey} copy={copy} t={t} />;
+    }
     if (type === 'link' || /^https?:\/\/\S+$/iu.test(text)) {
       return (
         <ContentStack direction="row" gap="tight">

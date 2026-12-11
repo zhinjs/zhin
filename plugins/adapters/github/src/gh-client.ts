@@ -37,6 +37,33 @@ export interface GitHubCommitAuthor {
   date?: string;
 }
 
+export interface GitHubInstallationRepoSummary {
+  fullName: string;
+  private: boolean;
+  defaultBranch?: string;
+}
+
+export type GitHubInstallationTokenStatus = 'valid' | 'expiring' | 'expired' | 'none';
+
+export interface GitHubInstallationSummary {
+  id: number;
+  accountLogin: string;
+  accountType: string;
+  targetType: string;
+  tokenStatus: GitHubInstallationTokenStatus;
+  tokenExpiresAt?: number;
+  repos: GitHubInstallationRepoSummary[];
+  repoCount: number;
+}
+
+export interface GitHubRateLimitSnapshot {
+  limit: number;
+  remaining: number;
+  resetAt: number;
+  resource?: string;
+  updatedAt: number;
+}
+
 export interface GhClientOptions {
   readonly signal?: AbortSignal;
   /** GitHub Enterprise 主机名（默认 github.com） */
@@ -78,10 +105,16 @@ export class GhClient {
   private _installationTokens = new Map<number, { token: string; expiresAt: number }>();
   /** repo(小写) → installationId */
   private _repoToInstallation = new Map<string, number>();
+  /** installationId → 授权仓库详情 */
+  private _installationRepos = new Map<number, GitHubInstallationRepoSummary[]>();
   /** 所有 Installation 信息 */
   private _allInstallations: Array<{ id: number; account: { login: string; type: string }; target_type: string }> = [];
   /** 上次 syncInstallations 时间 (ms) */
   private _lastSyncTime = 0;
+  /** 上次 syncInstallations 脱敏错误信息 */
+  private _lastSyncError: string | null = null;
+  /** 最近观测到的 GitHub API Rate Limit */
+  private _rateLimit: GitHubRateLimitSnapshot | null = null;
 
   constructor(options: GhClientOptions = {}) {
     this.apiHost = options.host;
@@ -90,9 +123,30 @@ export class GhClient {
     this._appAuth = options.appAuth;
   }
 
-  protected fetchNative(input: string, init?: RequestInit): Promise<Response> {
+  protected captureRateLimit(headers?: Headers | null): void {
+    if (!headers || typeof headers.get !== 'function') return;
+    const limitRaw = headers.get('x-ratelimit-limit');
+    const remainingRaw = headers.get('x-ratelimit-remaining');
+    const resetRaw = headers.get('x-ratelimit-reset');
+    if (limitRaw == null || remainingRaw == null || resetRaw == null) return;
+    const limit = Number(limitRaw);
+    const remaining = Number(remainingRaw);
+    const resetSec = Number(resetRaw);
+    if (!Number.isFinite(limit) || !Number.isFinite(remaining) || !Number.isFinite(resetSec)) return;
+    this._rateLimit = {
+      limit,
+      remaining,
+      resetAt: resetSec * 1000,
+      resource: headers.get('x-ratelimit-resource') || undefined,
+      updatedAt: Date.now(),
+    };
+  }
+
+  protected async fetchNative(input: string, init?: RequestInit): Promise<Response> {
     this.executionSignal?.throwIfAborted(); init?.signal?.throwIfAborted();
-    return fetch(input, { ...init, ...(this.executionSignal ? { signal: init?.signal ? AbortSignal.any([this.executionSignal, init.signal]) : this.executionSignal } : {}) });
+    const res = await fetch(input, { ...init, ...(this.executionSignal ? { signal: init?.signal ? AbortSignal.any([this.executionSignal, init.signal]) : this.executionSignal } : {}) });
+    this.captureRateLimit((res as { headers?: Headers | null } | undefined)?.headers);
+    return res;
   }
 
   /** 创建使用指定 token 的副本（共享 host 配置，不继承 App 认证） */
@@ -563,43 +617,62 @@ export class GhClient {
   async syncInstallations({ signal }: GhRequestLifetime = {}): Promise<void> {
     signal?.throwIfAborted();
     if (!this._appAuth) return;
-    const key = this.resolvePrivateKey();
-    const jwt = GhClient.createJWT(this._appAuth.appId, key);
-    const baseUrl = this.apiHost ? `https://${this.apiHost}/api/v3` : 'https://api.github.com';
-    const listRes = await this.fetchNative(`${baseUrl}/app/installations`, {
-      headers: { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json' }, signal,
-    });
-    if (!listRes.ok) {
-      const errBody = await listRes.text();
-      throw new Error(`列出安装失败: ${listRes.status} - ${errBody}`);
-    }
-    const installations = (await listRes.json()) as Array<{
-      id: number; account: { login: string; type: string }; target_type: string;
-    }>;
-    signal?.throwIfAborted();
-    this._allInstallations = installations;
-    this._repoToInstallation.clear();
-    for (const inst of installations) {
-      try {
-        await this.refreshInstallationToken(inst.id, { signal });
-        const cached = this._installationTokens.get(inst.id);
-        if (!cached) continue;
-        const repoRes = await this.fetchNative(`${baseUrl}/installation/repositories?per_page=100`, {
-          headers: { Authorization: `Bearer ${cached.token}`, Accept: 'application/vnd.github+json' }, signal,
-        });
-        if (repoRes.ok) {
-          const data = (await repoRes.json()) as { repositories: Array<{ full_name: string }> };
-          signal?.throwIfAborted();
-          for (const repo of data.repositories) {
-            this._repoToInstallation.set(repo.full_name.toLowerCase(), inst.id);
-          }
-        }
-      } catch {
-        signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
-        // 单个安装失败不影响其他
+    try {
+      const key = this.resolvePrivateKey();
+      const jwt = GhClient.createJWT(this._appAuth.appId, key);
+      const baseUrl = this.apiHost ? `https://${this.apiHost}/api/v3` : 'https://api.github.com';
+      const listRes = await this.fetchNative(`${baseUrl}/app/installations`, {
+        headers: { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json' }, signal,
+      });
+      if (!listRes.ok) {
+        const errBody = await listRes.text();
+        throw new Error(`列出安装失败: ${listRes.status} - ${errBody}`);
       }
+      const installations = (await listRes.json()) as Array<{
+        id: number; account: { login: string; type: string }; target_type: string;
+      }>;
+      signal?.throwIfAborted();
+      this._allInstallations = installations;
+      this._repoToInstallation.clear();
+      this._installationRepos.clear();
+      for (const inst of installations) {
+        try {
+          await this.refreshInstallationToken(inst.id, { signal });
+          const cached = this._installationTokens.get(inst.id);
+          if (!cached) continue;
+          const repoRes = await this.fetchNative(`${baseUrl}/installation/repositories?per_page=100`, {
+            headers: { Authorization: `Bearer ${cached.token}`, Accept: 'application/vnd.github+json' }, signal,
+          });
+          if (repoRes.ok) {
+            const data = (await repoRes.json()) as {
+              repositories: Array<{ full_name: string; private?: boolean; default_branch?: string }>;
+            };
+            signal?.throwIfAborted();
+            const repos: GitHubInstallationRepoSummary[] = [];
+            for (const repo of data.repositories) {
+              this._repoToInstallation.set(repo.full_name.toLowerCase(), inst.id);
+              repos.push({
+                fullName: repo.full_name,
+                private: Boolean(repo.private),
+                ...(typeof repo.default_branch === 'string' && repo.default_branch
+                  ? { defaultBranch: repo.default_branch }
+                  : {}),
+              });
+            }
+            this._installationRepos.set(inst.id, repos);
+          }
+        } catch {
+          signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
+          // 单个安装失败不影响其他
+        }
+      }
+      this._lastSyncTime = Date.now();
+      this._lastSyncError = null;
+    } catch (error) {
+      signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
+      this._lastSyncError = this.safeReason(error instanceof Error ? error.message : String(error));
+      throw error;
     }
-    this._lastSyncTime = Date.now();
   }
 
   /** 当前是否使用 App 认证 */
@@ -607,6 +680,164 @@ export class GhClient {
 
   /** 所有已发现的安装 */
   get installations() { return this._allInstallations; }
+
+  /** 上次同步安装的时间戳 (ms) */
+  get lastSyncTime(): number { return this._lastSyncTime; }
+
+  /** 上次同步安装的脱敏错误摘要 */
+  get lastSyncError(): string | null { return this._lastSyncError; }
+
+  /** 最近观测到的 API Rate Limit 快照 */
+  get rateLimit(): GitHubRateLimitSnapshot | null {
+    return this._rateLimit ? { ...this._rateLimit } : null;
+  }
+
+  /** 汇总已发现的安装、授权仓库与 Token 状态（不含明文 Token） */
+  getInstallationsSummary(now = Date.now()): GitHubInstallationSummary[] {
+    return this._allInstallations.map((inst) => {
+      const cached = this._installationTokens.get(inst.id);
+      let tokenStatus: GitHubInstallationTokenStatus = 'none';
+      if (cached) {
+        if (cached.expiresAt <= now) tokenStatus = 'expired';
+        else if (cached.expiresAt - now <= 10 * 60_000) tokenStatus = 'expiring';
+        else tokenStatus = 'valid';
+      }
+      const repos = (this._installationRepos.get(inst.id) ?? []).map((repo) => ({ ...repo }));
+      return {
+        id: inst.id,
+        accountLogin: inst.account?.login || `installation-${inst.id}`,
+        accountType: inst.account?.type || inst.target_type || 'Unknown',
+        targetType: inst.target_type || inst.account?.type || 'Unknown',
+        tokenStatus,
+        ...(cached ? { tokenExpiresAt: cached.expiresAt } : {}),
+        repos,
+        repoCount: repos.length,
+      };
+    });
+  }
+
+  /** 验证当前 App 凭据是否有效，并尽力同步 Installations 与 Rate Limit */
+  async verifyAppCredentials({ signal }: GhRequestLifetime = {}): Promise<{
+    ok: boolean;
+    appName?: string;
+    appSlug?: string;
+    botLogin?: string;
+    message: string;
+    installations: GitHubInstallationSummary[];
+    rateLimit: GitHubRateLimitSnapshot | null;
+  }> {
+    if (!this._appAuth) {
+      return {
+        ok: false,
+        message: '未配置 App 认证（缺少 App ID 或 Private Key）',
+        installations: [],
+        rateLimit: this.rateLimit,
+      };
+    }
+    try {
+      const key = this.resolvePrivateKey();
+      const jwt = GhClient.createJWT(this._appAuth.appId, key);
+      const baseUrl = this.apiHost ? `https://${this.apiHost}/api/v3` : 'https://api.github.com';
+      const appRes = await this.fetchNative(`${baseUrl}/app`, {
+        headers: { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json' },
+        signal,
+      });
+      if (!appRes.ok) {
+        const errBody = await appRes.text().catch(() => '');
+        return {
+          ok: false,
+          message: this.safeReason(`App 凭据验证失败 (${appRes.status}): ${githubErrorMessage(errBody)}`),
+          installations: [],
+          rateLimit: this.rateLimit,
+        };
+      }
+      const appData = (await appRes.json()) as { name?: string; slug?: string; client_id?: string };
+      const appSlug = appData.slug || undefined;
+      const appName = appData.name || appSlug || undefined;
+      const botLogin = appSlug || appName ? `${appSlug || appName}[bot]` : undefined;
+      if (botLogin) this._user = botLogin;
+      this._appSlug = appSlug ?? null;
+      if (appData.client_id) this._clientId = appData.client_id;
+
+      try {
+        await this.syncInstallations({ signal });
+      } catch {
+        // /app 已校验通过；安装同步失败时仍返回基础 App 信息和脱敏错误
+      }
+      await this.refreshRateLimit({ signal }).catch(() => null);
+      const installations = this.getInstallationsSummary();
+      const repoCount = installations.reduce((sum, item) => sum + item.repoCount, 0);
+      const baseMessage = botLogin
+        ? `GitHub App ${botLogin} 验证通过`
+        : 'GitHub App 凭据验证通过';
+      return {
+        ok: true,
+        ...(appName ? { appName } : {}),
+        ...(appSlug ? { appSlug } : {}),
+        ...(botLogin ? { botLogin } : {}),
+        message: `${baseMessage}（${installations.length} 个安装，${repoCount} 个仓库）`,
+        installations,
+        rateLimit: this.rateLimit,
+      };
+    } catch (error) {
+      signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
+      return {
+        ok: false,
+        message: this.safeReason((error instanceof Error ? error.message : String(error)) || 'App 认证失败'),
+        installations: [],
+        rateLimit: this.rateLimit,
+      };
+    }
+  }
+
+  /** 主动查询 GitHub API Rate Limit（需要有效 Token 时附带鉴权头） */
+  async refreshRateLimit({ signal }: GhRequestLifetime = {}): Promise<GitHubRateLimitSnapshot | null> {
+    signal?.throwIfAborted();
+    const now = Date.now();
+    let activeToken = this.token;
+    if (!activeToken) {
+      for (const cached of this._installationTokens.values()) {
+        if (cached.expiresAt > now) {
+          activeToken = cached.token;
+          break;
+        }
+      }
+    }
+    if (!activeToken && this._appAuth) {
+      // App 尚未持有任何可用的 Installation Token 时无法请求 /rate_limit
+      return this.rateLimit;
+    }
+    const baseUrl = this.apiHost ? `https://${this.apiHost}/api/v3` : 'https://api.github.com';
+    try {
+      const res = await this.fetchNative(`${baseUrl}/rate_limit`, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+        },
+        signal,
+      });
+      if (!res.ok) return this.rateLimit;
+      const body = (await res.json().catch(() => null)) as {
+        resources?: { core?: { limit?: number; remaining?: number; reset?: number } };
+        rate?: { limit?: number; remaining?: number; reset?: number };
+      } | null;
+      const core = body?.resources?.core ?? body?.rate;
+      if (core && typeof core.limit === 'number' && typeof core.remaining === 'number' && typeof core.reset === 'number') {
+        this._rateLimit = {
+          limit: core.limit,
+          remaining: core.remaining,
+          resetAt: core.reset * 1000,
+          resource: 'core',
+          updatedAt: Date.now(),
+        };
+      }
+      return this.rateLimit;
+    } catch (error) {
+      signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
+      void error;
+      return this.rateLimit;
+    }
+  }
 
   /** App 的 slug（verifyAuth 后可用） */
   private _appSlug: string | null = null;
