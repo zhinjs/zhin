@@ -1,0 +1,176 @@
+.changeset/adapter-workbenches-batch4-bridges.md
+  h_6f5e45c41d0910 1-12
+plugins/adapters/bilibili-live/package.json
+  h_6f5e45c41d0910 41,51-52,54-55,59-70,77,79-81
+plugins/adapters/bilibili-live/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-464
+plugins/adapters/bilibili-live/pages/index/icons.tsx
+  h_6f5e45c41d0910 1-132
+plugins/adapters/bilibili-live/pages/index/index.tsx
+  h_6f5e45c41d0910 1-974
+plugins/adapters/bilibili-live/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-147
+plugins/adapters/bilibili-live/pages/index/styles.ts
+  h_6f5e45c41d0910 1-63
+plugins/adapters/bilibili-live/pages/index/types.ts
+  h_6f5e45c41d0910 1-114
+plugins/adapters/bilibili-live/src/console-spec.ts
+  h_6f5e45c41d0910 12,15,17,19-24,28,32,34-44,48,52,54,56-61,65,69,71,73-166
+plugins/adapters/bilibili-live/src/console.ts
+  h_6f5e45c41d0910 2-3,7-31,34-154,159,163-256
+plugins/adapters/bilibili-live/src/endpoint.ts
+  h_6f5e45c41d0910 78,84
+plugins/adapters/bilibili-live/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-403
+plugins/adapters/douyin-live/package.json
+  h_6f5e45c41d0910 41-42,47,52-53,55-56,60-71,78,80-82,89,120-123
+plugins/adapters/douyin-live/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-370
+plugins/adapters/douyin-live/pages/index/icons.tsx
+  h_6f5e45c41d0910 1-124
+plugins/adapters/douyin-live/pages/index/index.tsx
+  h_6f5e45c41d0910 1-954
+plugins/adapters/douyin-live/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-121
+plugins/adapters/douyin-live/pages/index/styles.ts
+  h_6f5e45c41d0910 1-63
+plugins/adapters/douyin-live/pages/index/types.ts
+  h_6f5e45c41d0910 1-105
+plugins/adapters/douyin-live/plugin.ts
+  h_6f5e45c41d0910 1-2,8,12-18
+plugins/adapters/douyin-live/src/console-spec.ts
+  h_6f5e45c41d0910 1-128
+plugins/adapters/douyin-live/src/console.ts
+  h_6f5e45c41d0910 1-256
+plugins/adapters/douyin-live/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-418
+plugins/adapters/milky/package.json
+  h_6f5e45c41d0910 54,56,64,69-70,72,74-76,84-85,87-88,95-106
+plugins/adapters/milky/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-480
+plugins/adapters/milky/pages/index/index.tsx
+  h_6f5e45c41d0910 1-1100
+plugins/adapters/milky/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-554
+plugins/adapters/milky/pages/index/styles.ts
+  h_6f5e45c41d0910 1-49
+plugins/adapters/milky/pages/index/types.ts
+  h_6f5e45c41d0910 1-191
+plugins/adapters/milky/src/console-spec.ts
+  h_6f5e45c41d0910 10-40,62-83
+plugins/adapters/milky/src/console.ts
+  h_6f5e45c41d0910 10-30,38
+plugins/adapters/milky/tests/milky-console-workbench.test.ts
+  h_6f5e45c41d0910 1-316
+plugins/adapters/napcat/package.json
+  h_6f5e45c41d0910 56,58,69,75-76,78,80-82,90,92-93,100-108
+plugins/adapters/napcat/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-413
+plugins/adapters/napcat/pages/index/NapcatWorkbench.tsx
+  h_6f5e45c41d0910 1-1134
+plugins/adapters/napcat/pages/index/i18n.ts
+  h_6f5e45c41d0910 1-139
+plugins/adapters/napcat/pages/index/index.tsx
+  h_6f5e45c41d0910 1-3,11-14,17-18,20,22-24
+plugins/adapters/napcat/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-137
+plugins/adapters/napcat/pages/index/types.ts
+  h_6f5e45c41d0910 1-208
+plugins/adapters/napcat/src/console-spec.ts
+  h_6f5e45c41d0910 10-24,65-97
+plugins/adapters/napcat/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-306
+plugins/adapters/onebot11/package.json
+  h_6f5e45c41d0910 58,60,71,77-78,80,82-84,92,94-95,102-110
+plugins/adapters/onebot11/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-348
+plugins/adapters/onebot11/pages/index/Onebot11Workbench.tsx
+  h_6f5e45c41d0910 1-1077
+plugins/adapters/onebot11/pages/index/i18n.ts
+  h_6f5e45c41d0910 1-128
+plugins/adapters/onebot11/pages/index/index.tsx
+  h_6f5e45c41d0910 1-3,11-14,17-18,20,22-24
+plugins/adapters/onebot11/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-135
+plugins/adapters/onebot11/pages/index/types.ts
+  h_6f5e45c41d0910 1-190
+plugins/adapters/onebot11/src/console-spec.ts
+  h_6f5e45c41d0910 10-23,44-65
+plugins/adapters/onebot11/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-282
+plugins/adapters/onebot12/package.json
+  h_6f5e45c41d0910 54,56,64,69-70,72,74-76,84,86-87,94-102
+plugins/adapters/onebot12/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-486
+plugins/adapters/onebot12/pages/index/Onebot12Workbench.tsx
+  h_6f5e45c41d0910 1-1138
+plugins/adapters/onebot12/pages/index/i18n.ts
+  h_6f5e45c41d0910 1-142
+plugins/adapters/onebot12/pages/index/index.tsx
+  h_6f5e45c41d0910 1-3,11-14,17-18,20,22-24
+plugins/adapters/onebot12/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-137
+plugins/adapters/onebot12/pages/index/types.ts
+  h_6f5e45c41d0910 1-197
+plugins/adapters/onebot12/src/console-spec.ts
+  h_6f5e45c41d0910 10-24,77-98
+plugins/adapters/onebot12/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-296
+plugins/adapters/satori/package.json
+  h_6f5e45c41d0910 53,55,63,68-69,71,73-75,83-84,86-87,94-105
+plugins/adapters/satori/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-526
+plugins/adapters/satori/pages/index/index.tsx
+  h_6f5e45c41d0910 1-1059
+plugins/adapters/satori/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-535
+plugins/adapters/satori/pages/index/styles.ts
+  h_6f5e45c41d0910 1-2,4-9,11-57
+plugins/adapters/satori/pages/index/types.ts
+  h_6f5e45c41d0910 1-195
+plugins/adapters/satori/src/console-spec.ts
+  h_6f5e45c41d0910 32-52,74-84
+plugins/adapters/satori/src/console.ts
+  h_6f5e45c41d0910 10-24,32
+plugins/adapters/satori/tests/satori-console-workbench.test.ts
+  h_6f5e45c41d0910 1-307
+plugins/adapters/wechat-mp/package.json
+  h_6f5e45c41d0910 28,43-44,47-48,55-66,73,75-77
+plugins/adapters/wechat-mp/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 1-522
+plugins/adapters/wechat-mp/pages/index/icons.tsx
+  h_6f5e45c41d0910 1-135
+plugins/adapters/wechat-mp/pages/index/index.tsx
+  h_6f5e45c41d0910 1-1093
+plugins/adapters/wechat-mp/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-176
+plugins/adapters/wechat-mp/pages/index/styles.ts
+  h_6f5e45c41d0910 1-64
+plugins/adapters/wechat-mp/pages/index/types.ts
+  h_6f5e45c41d0910 1-128
+plugins/adapters/wechat-mp/src/console-spec.ts
+  h_6f5e45c41d0910 12,16,18,20-22,26,30,32,34-48,52,56,58-60,62-88,92,94-95,97-128
+plugins/adapters/wechat-mp/src/console.ts
+  h_6f5e45c41d0910 2-3,5-22,25-133,138,142-231
+plugins/adapters/wechat-mp/src/protocol.ts
+  h_6f5e45c41d0910 97
+plugins/adapters/wechat-mp/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-477
+pnpm-lock.yaml
+  h_6f5e45c41d0910 2176-2178,2201-2203,2207-2215,2395-2400,2413-2415,2423-2425,2429-2437,2983-2985,2992-2994,3016-3018,3026-3031,3035-3046,3068-3070,3077-3079,3110-3112,3123-3128,3132-3143,3168-3170,3177-3179,3210-3212,3223-3228,3232-3243,3265-3267,3274-3276,3298-3300,3308-3313,3317-3328,3508-3510,3517-3519,3541-3543,3551-3556,3560-3571,3727-3729,3767-3769,3773-3781
+scripts/plugin-ui-gate.json
+  h_6f5e45c41d0910 13
+tests/docs/adapter-console-pages.test.ts
+  h_6f5e45c41d0910 8-9,23-30,42-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9d7269c4e5d599b3f074e979f934fb31a0303f3b",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
