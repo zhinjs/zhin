@@ -106,4 +106,97 @@ describe('loginWithIlinkQr', () => {
     await expect(loginWithIlinkQr({ fetchImpl, sleep: noSleep, onQrCode: () => {} }))
       .rejects.toBeInstanceOf(IlinkQrLoginError);
   });
+
+  it('sends required iLink headers and base_info on QR fetch and status polling', async () => {
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const responses = [
+      { qrcode: 'qr-hdr', qrcode_img_content: 'https://qr.example/hdr' },
+      { status: 'wait' },
+      { status: 'confirmed', bot_token: 'tok-hdr', ilink_user_id: 'u-hdr', ilink_endpoint_id: 'b-hdr' },
+    ];
+    let index = 0;
+    const fetchImpl = vi.fn(async (input: unknown, init?: RequestInit) => {
+      calls.push({ url: String(input), init });
+      const body = responses[Math.min(index, responses.length - 1)]!;
+      index += 1;
+      return {
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify(body)),
+      } as Response;
+    }) as unknown as typeof fetch;
+
+    const result = await loginWithIlinkQr({
+      baseUrl: 'https://ilinkai.weixin.qq.com/',
+      version: '1.2.3',
+      fetchImpl,
+      sleep: noSleep,
+      onQrCode: () => {},
+    });
+
+    expect(result).toEqual({
+      botToken: 'tok-hdr',
+      ilinkUserId: 'u-hdr',
+      ilinkBotId: 'b-hdr',
+      baseUrl: 'https://ilinkai.weixin.qq.com/',
+    });
+
+    const [qrCall, pollCall] = calls;
+    expect(qrCall?.url).toBe('https://ilinkai.weixin.qq.com/ilink/bot/get_bot_qrcode?bot_type=3');
+    expect(qrCall?.init?.method).toBe('POST');
+    const qrHeaders = qrCall?.init?.headers as Record<string, string>;
+    expect(qrHeaders['Content-Type']).toBe('application/json');
+    expect(qrHeaders.AuthorizationType).toBe('ilink_bot_token');
+    expect(qrHeaders['iLink-App-Id']).toBe('bot');
+    expect(qrHeaders['iLink-App-ClientVersion']).toBe(String((1 << 16) | (2 << 8) | 3));
+    const decodedUin = Buffer.from(qrHeaders['X-WECHAT-UIN']!, 'base64').toString('utf-8');
+    expect(decodedUin).toMatch(/^\d+$/u);
+    expect(JSON.parse(String(qrCall?.init?.body))).toEqual({
+      local_token_list: [],
+      base_info: {
+        channel_version: '1.2.3',
+        bot_agent: 'Zhin.js/1.2.3',
+      },
+    });
+
+    expect(pollCall?.url).toBe('https://ilinkai.weixin.qq.com/ilink/bot/get_qrcode_status?qrcode=qr-hdr');
+    expect(pollCall?.init?.method).toBe('GET');
+    expect(pollCall?.init?.headers).toEqual({
+      'iLink-App-Id': 'bot',
+      'iLink-App-ClientVersion': String((1 << 16) | (2 << 8) | 3),
+    });
+  });
+
+  it('continues waiting on transient HTTP errors during status polling and falls back from empty baseurl', async () => {
+    let index = 0;
+    const fetchImpl = vi.fn(async () => {
+      index += 1;
+      if (index === 1) return jsonResponse({ qrcode: 'qr-retry', qrcode_img_content: 'https://qr.example/retry' });
+      if (index === 2) return jsonResponse({ error: 'gateway timeout' }, false, 504);
+      return jsonResponse({ status: 'binded_redirect', bot_token: 'tok-binded', baseurl: '   ' });
+    }) as unknown as typeof fetch;
+
+    const result = await loginWithIlinkQr({ fetchImpl, sleep: noSleep, onQrCode: () => {} });
+    expect(result).toEqual({
+      botToken: 'tok-binded',
+      baseUrl: 'https://ilinkai.weixin.qq.com',
+    });
+  });
+
+  it('aborts promptly when signal is aborted during polling', async () => {
+    const controller = new AbortController();
+    const fetchImpl = vi.fn(async (input: unknown) => {
+      if (String(input).includes('get_bot_qrcode')) {
+        return jsonResponse({ qrcode: 'qr-abort', qrcode_img_content: 'https://qr.example/abort' });
+      }
+      controller.abort();
+      return jsonResponse({ status: 'wait' });
+    }) as unknown as typeof fetch;
+
+    await expect(loginWithIlinkQr({
+      fetchImpl,
+      signal: controller.signal,
+      onQrCode: () => {},
+    })).rejects.toMatchObject({ name: 'AbortError' });
+  });
 });
