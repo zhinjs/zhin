@@ -258,6 +258,44 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
     expect(f.adapter.configuredCommandPrefix(row.instanceId)).toBe('');
   });
 
+  it('preserves explicit empty commandPrefix on endpoint-add and endpoint-replace to override YAML creationDefaults', async () => {
+    const f = await accountRuntimeFixture({ config: { commandPrefix: '/', endpoints: [] } });
+    const rpc = createAdapterConsoleRpc(spec);
+    const call = f.call();
+
+    // Explicit empty string and whitespace-only commandPrefix both store "" and override creationDefaults ("/").
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'clear-empty', values: { token: 'synthetic', label: '', commandPrefix: '' } }), call);
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'clear-spaces', values: { token: 'synthetic', commandPrefix: '   ' } }), call);
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'inherit-default', values: { token: 'synthetic' } }), call);
+
+    const byId = new Map(f.adapter.list().map(row => [row.endpointId, row]));
+    expect(f.adapter.configuredCommandPrefix(byId.get('clear-empty')!.instanceId)).toBe('');
+    expect(f.adapter.configuredCommandPrefix(byId.get('clear-spaces')!.instanceId)).toBe('');
+    expect(f.adapter.configuredCommandPrefix(byId.get('inherit-default')!.instanceId)).toBe('/');
+    // Other optional empty fields in non-patch mode stay omitted.
+    const saved = f.repository.state.get(f.adapter.descriptor.id)!.endpoints;
+    expect(saved.find(entry => entry.endpointId === 'clear-empty')!.config).not.toHaveProperty('label');
+    expect(saved.find(entry => entry.endpointId === 'clear-empty')!.config.commandPrefix).toBe('');
+
+    // endpoint-replace with explicit empty commandPrefix overrides YAML creationDefaults instead of inheriting "/".
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+      instanceId: byId.get('inherit-default')!.instanceId,
+      id: 'replaced-clear',
+      values: { token: 'rotated', commandPrefix: '' },
+    }), call);
+    const replacedClear = f.adapter.list().find(row => row.endpointId === 'replaced-clear')!;
+    expect(f.adapter.configuredCommandPrefix(replacedClear.instanceId)).toBe('');
+
+    // endpoint-replace omitting commandPrefix still inherits YAML creationDefaults ("/").
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+      instanceId: byId.get('clear-empty')!.instanceId,
+      id: 'replaced-inherit',
+      values: { token: 'rotated' },
+    }), call);
+    const replacedInherit = f.adapter.list().find(row => row.endpointId === 'replaced-inherit')!;
+    expect(f.adapter.configuredCommandPrefix(replacedInherit.instanceId)).toBe('/');
+  });
+
   it('unlocks canUpdate and commandPrefix in mutableFields even when Adapter declares no configurationUpdateFields', async () => {
     const root = rootPluginId();
     const connect = vi.fn(async () => undefined);

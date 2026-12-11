@@ -300,6 +300,42 @@ describe('getAdapterLogger', () => {
     const { getAdapterLogger } = await import('../src/logger.js')
     expect(getAdapterLogger('icqq', '  ').name).toBe('icqq')
   })
+
+  it('withLevel emits debug/trace logs at default info level without mutating the base adapter logger', async () => {
+    const { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } = await import('../src/logger.js')
+    const previousLevel = getLevel()
+    setLevel(LogLevel.INFO, undefined, true)
+    const lines: string[] = []
+    const transport = { write: (formatted: string) => { lines.push(formatted) } }
+    addTransport(transport)
+    try {
+      const base = getAdapterLogger('lark', 'acc-with-level')
+      expect(base.getLevel()).toBe(LogLevel.INFO)
+
+      base.debug('base debug suppressed')
+      expect(lines).toHaveLength(0)
+
+      const debugView = base.withLevel('debug')
+      const traceView = base.withLevel('trace')
+      debugView.debug('sdk debug visible')
+      traceView.debug('sdk trace visible')
+      expect(base.getLevel()).toBe(LogLevel.INFO)
+
+      const offView = base.withLevel('off')
+      offView.error('sdk off suppressed')
+      base.info('adapter info still visible')
+
+      const parsed = lines.map(line => parseLogLine(line))
+      expect(parsed).toEqual([
+        expect.objectContaining({ level: 'debug', category: 'lark:acc-with-level', message: 'sdk debug visible' }),
+        expect.objectContaining({ level: 'debug', category: 'lark:acc-with-level', message: 'sdk trace visible' }),
+        expect.objectContaining({ level: 'info', category: 'lark:acc-with-level', message: 'adapter info still visible' }),
+      ])
+    } finally {
+      removeTransport(transport)
+      setLevel(previousLevel, undefined, true)
+    }
+  })
 })
 
 describe('Logger 安全特性', () => {

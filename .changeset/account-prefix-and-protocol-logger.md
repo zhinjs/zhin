@@ -1,4 +1,5 @@
 ---
+"@zhin.js/logger": patch
 "@zhin.js/adapter": patch
 "@zhin.js/core": patch
 "@zhin.js/adapter-icqq": patch

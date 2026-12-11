@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { LogLevel } from '@slack/web-api';
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel as ZhinLogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   bridgeSlackSdkLogger,
   DEFAULT_SLACK_SDK_LOG_LEVEL,
@@ -44,11 +45,13 @@ describe('Slack SDK logger bridge', () => {
   it('redacts xoxb/xapp tokens, signingSecret, and URL credentials', () => {
     const zhin = target();
     const sdk = bridgeSlackSdkLogger(zhin, 'debug', ['synthetic-signing-secret-1234']);
-    sdk.debug('xoxb-1234567890-secret xapp-1-A123-secret-token sig=synthetic-signing-secret-1234');
+    sdk.debug('xoxb-1234567890-secret xapp-1-A123-secret-token sig=synthetic-signing-secret-1234 url=https://alice:pa55word@example.com/path');
     const line = String(zhin.debug.mock.calls[0]![0]);
     expect(line).not.toContain('1234567890-secret');
     expect(line).not.toContain('A123-secret-token');
     expect(line).not.toContain('synthetic-signing-secret-1234');
+    expect(line).not.toContain('pa55word');
+    expect(line).toContain('https://alice:[redacted]@example.com/path');
     expect(line).toContain('[redacted]');
   });
 
@@ -89,6 +92,34 @@ describe('Slack SDK logger bridge', () => {
       await harness.stop();
     }
   });
+
+  it('emits debug SDK logs through Zhin transport when root logger is at default info threshold', async () => {
+    const previousLevel = getLevel();
+    setLevel(ZhinLogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const config = resolveSlackConfig({
+        id: 'slack-zhin-debug',
+        token: 'xoxb-test-token-1234',
+        appToken: 'xapp-1-test-app-token-1234',
+        logLevel: 'debug',
+      });
+      const endpoint = new SlackEndpoint({ id: 'slack:slack-zhin-debug' as never, config });
+      const webLogger = (endpoint as unknown as { logger: { debug(msg: string): void } }).logger;
+      webLogger.debug('slack web debug visible');
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual(expect.arrayContaining([
+        expect.objectContaining({ level: 'debug', category: 'slack:slack-zhin-debug', message: 'slack web debug visible' }),
+      ]));
+      expect(getAdapterLogger('slack', 'slack-zhin-debug').getLevel()).toBe(ZhinLogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
+  });
 });
 
 describe('Slack logLevel config, schema, and console-spec', () => {
@@ -110,7 +141,7 @@ describe('Slack logLevel config, schema, and console-spec', () => {
     const adapter = new SlackAdapter({} as never);
     expect(adapter.configurationUpdateFields).toContain('logLevel');
 
-    const require = createRequire(new URL('../../../packages/im/runtime/package.json', import.meta.url));
+    const require = createRequire(new URL('../../../../packages/im/runtime/package.json', import.meta.url));
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);

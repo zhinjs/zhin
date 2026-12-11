@@ -32,6 +32,7 @@ export interface SlackSdkLogTarget {
   info(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<SlackSdkLogTarget, 'debug' | 'info' | 'warn' | 'error'>;
 }
 
 const SDK_LINE_MAX_LENGTH = 2000;
@@ -64,6 +65,7 @@ export function bridgeSlackSdkLogger(
   secrets: readonly (string | undefined)[] = [],
 ): SlackSdkLogger {
   let current: SlackSdkLogLevel = isSlackSdkLogLevel(level) ? level : DEFAULT_SLACK_SDK_LOG_LEVEL;
+  let emitTarget = target.withLevel ? target.withLevel(current) : target;
   let loggerName: string | undefined;
 
   const emit = (msgLevel: SlackSdkLogLevel, args: unknown[]) => {
@@ -73,10 +75,10 @@ export function bridgeSlackSdkLogger(
     const prefixed = loggerName ? `[${loggerName}] ${raw}` : raw;
     const text = redactSlackLogText(prefixed, secrets);
     const line = truncatePreview(text, SDK_LINE_MAX_LENGTH);
-    if (msgLevel === 'error') target.error(line);
-    else if (msgLevel === 'warn') target.warn(line);
-    else if (msgLevel === 'info') target.info(line);
-    else target.debug(line);
+    if (msgLevel === 'error') emitTarget.error(line);
+    else if (msgLevel === 'warn') emitTarget.warn(line);
+    else if (msgLevel === 'info') emitTarget.info(line);
+    else emitTarget.debug(line);
   };
 
   const bridge: SlackSdkLogger = {
@@ -86,7 +88,10 @@ export function bridgeSlackSdkLogger(
     error: (...msg: unknown[]) => emit('error', msg),
     setLevel: (next: LogLevel) => {
       const normalized = typeof next === 'string' ? next.toLowerCase() : next;
-      if (isSlackSdkLogLevel(normalized)) current = normalized;
+      if (isSlackSdkLogLevel(normalized)) {
+        current = normalized;
+        emitTarget = target.withLevel ? target.withLevel(current) : target;
+      }
     },
     getLevel: () => toSlackLogLevel(current),
     setName: (name: string) => {

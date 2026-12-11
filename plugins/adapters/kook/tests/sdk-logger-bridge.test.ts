@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   bridgeKookSdkLogger,
   DEFAULT_KOOK_SDK_LOG_LEVEL,
@@ -49,11 +50,13 @@ describe('KOOK SDK logger bridge', () => {
   it('redacts Bot tokens, explicit secrets, and URL credentials', () => {
     const zhin = target();
     const sdk = bridgeKookSdkLogger(zhin, 'debug', ['synthetic-kook-token-1234', 'synthetic-verify-key']);
-    sdk.warn('Authorization: Bot 1/MTIzNDU=/abcdefg token=synthetic-kook-token-1234 verify=synthetic-verify-key');
+    sdk.warn('Authorization: Bot 1/MTIzNDU=/abcdefg token=synthetic-kook-token-1234 verify=synthetic-verify-key url=https://kook-user:kook-url-pass@example.com');
     const line = String(zhin.warn.mock.calls[0]![0]);
     expect(line).not.toContain('MTIzNDU');
     expect(line).not.toContain('synthetic-kook-token-1234');
     expect(line).not.toContain('synthetic-verify-key');
+    expect(line).not.toContain('kook-url-pass');
+    expect(line).toContain('https://kook-user:[redacted]@example.com');
     expect(line).toContain('[redacted]');
     expect(redactKookLogText('Bot 1/secret/token')).toBe('Bot [redacted]');
   });
@@ -77,6 +80,32 @@ describe('KOOK SDK logger bridge', () => {
     expect(isBridgedKookSdkLogger(client.logger)).toBe(true);
     expect(client.logger.level).toBe('warn');
   });
+
+  it('emits debug and trace SDK logs through Zhin transport when root logger is at default info threshold', () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const client = new RuntimeKookClient(
+        { token: '1/synthetic/token', mode: 'websocket', logLevel: 'trace' },
+        { name: 'kook-zhin-trace' },
+      );
+      client.logger.trace('kook trace visible');
+      client.logger.debug('kook debug visible');
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual([
+        expect.objectContaining({ level: 'debug', category: 'kook:kook-zhin-trace', message: 'kook trace visible' }),
+        expect.objectContaining({ level: 'debug', category: 'kook:kook-zhin-trace', message: 'kook debug visible' }),
+      ]);
+      expect(getAdapterLogger('kook', 'kook-zhin-trace').getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
+  });
 });
 
 describe('KOOK logLevel config, schema, and console-spec', () => {
@@ -98,7 +127,7 @@ describe('KOOK logLevel config, schema, and console-spec', () => {
     const adapter = new KookAdapter({} as never);
     expect(adapter.configurationUpdateFields).toContain('logLevel');
 
-    const require = createRequire(new URL('../../../packages/im/runtime/package.json', import.meta.url));
+    const require = createRequire(new URL('../../../../packages/im/runtime/package.json', import.meta.url));
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);

@@ -21,6 +21,7 @@ export interface IlinkLogTarget {
   info(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<IlinkLogTarget, 'debug' | 'info' | 'warn' | 'error'>;
 }
 
 export type IlinkLogger = {
@@ -74,7 +75,11 @@ export function createIlinkLogger(options: CreateIlinkLoggerOptions = {}): Ilink
   const effectiveLevel = isWeixinIlinkSdkLogLevel(options.logLevel)
     ? options.logLevel
     : DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL;
-  const resolveTarget = (): IlinkLogTarget => options.target ?? getAdapterLogger('weixin-ilink', options.accountId ?? '');
+  const scope = (base: IlinkLogTarget): IlinkLogTarget =>
+    (base.withLevel ? base.withLevel(effectiveLevel) : base);
+  const fixedTarget = options.target ? scope(options.target) : undefined;
+  const resolveTarget = (): IlinkLogTarget =>
+    fixedTarget ?? scope(getAdapterLogger('weixin-ilink', options.accountId ?? ''));
   const formatLine = (msg: string): string => truncatePreview(
     redactIlinkLogText(String(msg ?? ''), resolveSecrets(options.secrets)),
     SDK_LINE_MAX_LENGTH,

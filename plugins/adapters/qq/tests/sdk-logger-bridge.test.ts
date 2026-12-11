@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   bridgeQqSdkLogger,
   DEFAULT_QQ_SDK_LOG_LEVEL,
@@ -44,13 +45,16 @@ describe('QQ SDK logger bridge', () => {
       op: 2,
       d: { token: 'QQBot synthetic-access-token-123456', intents: 1 },
     });
-    sdk.error('request failed secret=synthetic-app-secret-value auth: QQBot rawAccessTokenValue123');
+    sdk.error('request failed secret=synthetic-app-secret-value auth: QQBot rawAccessTokenValue123 https://user:synthetic-app-secret-value@example.com proxy=https://proxy:url-secret-pass@example.org');
     const debugLine = String(zhin.debug.mock.calls[0]![0]);
     const errorLine = String(zhin.error.mock.calls[0]![0]);
     expect(debugLine).not.toContain('synthetic-access-token-123456');
     expect(errorLine).not.toContain('synthetic-app-secret-value');
     expect(errorLine).not.toContain('rawAccessTokenValue123');
+    expect(errorLine).not.toContain('url-secret-pass');
     expect(errorLine).toContain('QQBot [redacted]');
+    expect(errorLine).toContain('https://user:[redacted]@example.com');
+    expect(errorLine).toContain('https://proxy:[redacted]@example.org');
   });
 
   it('forwards logLevel into websocket/http bot options and installs bridged logger on endpoints', () => {
@@ -65,6 +69,35 @@ describe('QQ SDK logger bridge', () => {
     expect(wsEndpoint.logger.level).toBe('debug');
     expect(isBridgedQqSdkLogger(httpEndpoint.logger)).toBe(true);
     expect(httpEndpoint.logger.level).toBe('warn');
+  });
+
+  it('emits debug and trace SDK logs through Zhin transport when root logger is at default info threshold', () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const traceConfig = resolveQqConfig({ id: 'qq-zhin-trace', appid: 'app1', secret: 'sec1234', logLevel: 'trace' }) as ResolvedQqWebsocketConfig;
+      const endpoint = new QqWebsocketEndpoint({ id: 'qq:qq-zhin-trace' as never, config: traceConfig });
+      endpoint.logger.trace('qq trace visible');
+      endpoint.logger.debug('qq debug visible');
+
+      const offConfig = resolveQqConfig({ id: 'qq-zhin-off', appid: 'app1', secret: 'sec1234', logLevel: 'off' }) as ResolvedQqWebsocketConfig;
+      new QqWebsocketEndpoint({ id: 'qq:qq-zhin-off' as never, config: offConfig }).logger.error('qq off suppressed');
+      getAdapterLogger('qq', 'qq-zhin-off').info('qq adapter info still visible');
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual([
+        expect.objectContaining({ level: 'debug', category: 'qq:qq-zhin-trace', message: 'qq trace visible' }),
+        expect.objectContaining({ level: 'debug', category: 'qq:qq-zhin-trace', message: 'qq debug visible' }),
+        expect.objectContaining({ level: 'info', category: 'qq:qq-zhin-off', message: 'qq adapter info still visible' }),
+      ]);
+      expect(getAdapterLogger('qq', 'qq-zhin-trace').getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
   });
 });
 
@@ -87,7 +120,7 @@ describe('QQ logLevel config, schema, and console-spec', () => {
     const adapter = new QqAdapter({} as never);
     expect(adapter.configurationUpdateFields).toContain('logLevel');
 
-    const require = createRequire(new URL('../../../packages/im/runtime/package.json', import.meta.url));
+    const require = createRequire(new URL('../../../../packages/im/runtime/package.json', import.meta.url));
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);

@@ -34,6 +34,7 @@ export interface LarkSdkLogTarget {
   info(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<LarkSdkLogTarget, 'debug' | 'info' | 'warn' | 'error'>;
 }
 
 const SDK_LINE_MAX_LENGTH = 2000;
@@ -67,16 +68,17 @@ export function bridgeLarkSdkLogger(
 ): LarkSdkLogger {
   const effectiveLevel = isLarkSdkLogLevel(level) ? level : DEFAULT_LARK_SDK_LOG_LEVEL;
   const maxRank = LARK_SDK_LOG_LEVELS.indexOf(effectiveLevel);
+  const emitTarget = target.withLevel ? target.withLevel(effectiveLevel) : target;
   const emit = (sdkLevel: 'error' | 'warn' | 'info' | 'debug' | 'trace', args: unknown[]) => {
     if (LARK_SDK_LOG_LEVELS.indexOf(sdkLevel) > maxRank) return;
     // LoggerProxy forwards `...msg` wrapped in a single outer array.
     const parts = args.length === 1 && Array.isArray(args[0]) ? args[0] : args;
     const text = redactLarkLogText(parts.map(sdkArgText).join(' '), secrets);
     const line = truncatePreview(text, SDK_LINE_MAX_LENGTH);
-    if (sdkLevel === 'error') target.error(line);
-    else if (sdkLevel === 'warn') target.warn(line);
-    else if (sdkLevel === 'info') target.info(line);
-    else target.debug(line);
+    if (sdkLevel === 'error') emitTarget.error(line);
+    else if (sdkLevel === 'warn') emitTarget.warn(line);
+    else if (sdkLevel === 'info') emitTarget.info(line);
+    else emitTarget.debug(line);
   };
 
   const bridge: LarkSdkLogger = {

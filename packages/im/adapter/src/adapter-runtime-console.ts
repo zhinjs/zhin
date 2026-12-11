@@ -286,7 +286,8 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, patch: boolean): 
       if (patch && (field.secret || field.env)) continue;
       throw new PluginConsoleRpcError('invalid_input', '请重新填写密钥，不能提交遮蔽值');
     }
-    if (!text && (field.secret || field.env || !patch)) continue;
+    // Preserve explicit empty commandPrefix on add/replace so callers can clear/override YAML creationDefaults.
+    if (!text && (field.secret || field.env || (!patch && key !== 'commandPrefix'))) continue;
     if (field.type === 'number') {
       const number = Number(text);
       if (!text || !Number.isFinite(number)) throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效数字`);

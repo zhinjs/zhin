@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   bridgeEmailSdkLogger,
   collectEmailSecrets,
@@ -10,7 +11,7 @@ import {
   redactEmailLogText,
 } from '../src/sdk-logger.js';
 import { resolveEmailConfig } from '../src/protocol.js';
-import { defaultCreateSmtp } from '../src/transport.js';
+import { defaultCreateImap, defaultCreateSmtp } from '../src/transport.js';
 import { emailConsoleSpec } from '../src/console-spec.js';
 import { EmailAdapter } from '../src/adapter.js';
 
@@ -94,6 +95,41 @@ describe('Email SDK logger bridge', () => {
     expect(isBridgedEmailSdkLogger(debugTransport.options.logger)).toBe(true);
     expect(debugTransport.options.debug).toBe(true);
   });
+
+  it('emits SMTP and IMAP debug logs through Zhin transport when root logger is at default info threshold', () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const smtp = defaultCreateSmtp(sampleSmtp, { logLevel: 'debug', endpointId: 'mail-zhin-debug' }) as unknown as {
+        options: { logger?: { debug(...params: unknown[]): void } };
+        close?: () => void;
+      };
+      smtp.options.logger?.debug({ tnx: 'client' }, 'smtp debug visible');
+      smtp.close?.();
+
+      const imap = defaultCreateImap(sampleImap, { logLevel: 'debug', endpointId: 'mail-zhin-debug' }) as unknown as {
+        _config?: { debug?: (msg: string) => void };
+        debug?: (msg: string) => void;
+        end?: () => void;
+      };
+      const imapDebug = imap._config?.debug ?? imap.debug;
+      imapDebug?.('imap debug visible');
+      imap.end?.();
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual(expect.arrayContaining([
+        expect.objectContaining({ level: 'debug', category: 'email:mail-zhin-debug', message: 'C: smtp debug visible' }),
+        expect.objectContaining({ level: 'debug', category: 'email:mail-zhin-debug', message: 'imap debug visible' }),
+      ]));
+      expect(getAdapterLogger('email', 'mail-zhin-debug').getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
+  });
 });
 
 describe('Email logLevel config, schema, and console-spec', () => {
@@ -116,7 +152,7 @@ describe('Email logLevel config, schema, and console-spec', () => {
     const adapter = new EmailAdapter();
     expect(adapter.configurationUpdateFields).toContain('logLevel');
 
-    const require = createRequire(new URL('../../../packages/im/runtime/package.json', import.meta.url));
+    const require = createRequire(new URL('../../../../packages/im/runtime/package.json', import.meta.url));
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);

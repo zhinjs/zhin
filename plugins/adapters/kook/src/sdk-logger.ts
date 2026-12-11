@@ -25,6 +25,7 @@ export interface KookSdkLogTarget {
   info(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<KookSdkLogTarget, 'debug' | 'info' | 'warn' | 'error'>;
 }
 
 export interface KookSdkLogger {
@@ -69,6 +70,7 @@ export function bridgeKookSdkLogger(
   secrets: readonly (string | undefined)[] = [],
 ): KookSdkLogger {
   let current: KookSdkLogLevel = isKookSdkLogLevel(level) ? level : DEFAULT_KOOK_SDK_LOG_LEVEL;
+  let emitTarget = target.withLevel ? target.withLevel(current) : target;
   const enabled = (at: number): boolean => current !== 'off' && at >= KOOK_SDK_LOG_LEVELS.indexOf(current);
   const bridge = Object.create(null) as Record<Level, (...args: unknown[]) => void>;
   for (const sdkLevel of LEVELS) {
@@ -77,16 +79,19 @@ export function bridgeKookSdkLogger(
       const dump = MESSAGE_DUMP.test(text);
       if (!enabled(dump ? KOOK_SDK_LOG_LEVELS.indexOf('debug') : KOOK_SDK_LOG_LEVELS.indexOf(sdkLevel))) return;
       const line = truncatePreview(text, dump ? LOG_CONTENT_MAX_LENGTH : SDK_LINE_MAX_LENGTH);
-      if (dump || sdkLevel === 'trace' || sdkLevel === 'debug') target.debug(line);
-      else if (sdkLevel === 'info' || sdkLevel === 'mark') target.info(line);
-      else if (sdkLevel === 'warn') target.warn(line);
-      else target.error(line);
+      if (dump || sdkLevel === 'trace' || sdkLevel === 'debug') emitTarget.debug(line);
+      else if (sdkLevel === 'info' || sdkLevel === 'mark') emitTarget.info(line);
+      else if (sdkLevel === 'warn') emitTarget.warn(line);
+      else emitTarget.error(line);
     };
   }
   Object.defineProperty(bridge, 'level', {
     get: () => current,
     set: (value: unknown) => {
-      if (isKookSdkLogLevel(value)) current = value;
+      if (isKookSdkLogLevel(value)) {
+        current = value;
+        emitTarget = target.withLevel ? target.withLevel(current) : target;
+      }
     },
     enumerable: true,
   });

@@ -95,6 +95,7 @@ export function defaultCreateImap(
   const logLevel = options.logLevel ?? DEFAULT_EMAIL_SDK_LOG_LEVEL;
   const secrets = [...collectEmailSecrets(undefined, config), ...(options.secrets ?? [])];
   const target = options.logger ?? getAdapterLogger('email', options.endpointId ?? '');
+  const debugTarget = logLevel === 'debug' && target.withLevel ? target.withLevel('debug') : target;
   return new Imap({
     user: config.user,
     password: config.password,
@@ -103,7 +104,7 @@ export function defaultCreateImap(
     tls: config.tls,
     ...(config.serverName ? { tlsOptions: { servername: config.serverName } } : {}),
     ...(logLevel === 'debug'
-      ? { debug: (msg: string) => target.debug(truncatePreview(redactEmailLogText(msg, secrets), 2000)) }
+      ? { debug: (msg: string) => debugTarget.debug(truncatePreview(redactEmailLogText(msg, secrets), 2000)) }
       : {}),
   }) as unknown as EmailImapTransport;
 }

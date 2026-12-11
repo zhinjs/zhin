@@ -4,6 +4,7 @@
  * even off a terminal. The bridge routes the SDK through the Zhin logger.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import { bridgeIcqqSdkLogger, DEFAULT_ICQQ_SDK_LOG_LEVEL, ICQQ_SDK_LOG_LEVELS } from '../src/sdk-logger.js';
 import { resolveIcqqConfig } from '../src/protocol.js';
 import { icqqConsoleSpec } from '../src/console-spec.js';
@@ -70,6 +71,30 @@ describe('ICQQ SDK logger bridge', () => {
     expect(zhin.info).toHaveBeenCalledWith('now visible');
     sdk.level = 'nonsense';
     expect(sdk.level).toBe('info');
+  });
+
+  it('emits debug and trace SDK logs through Zhin transport when root logger is at default info threshold', () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const adapterLogger = getAdapterLogger('icqq', '10001-zhin-trace');
+      const sdk = bridgeIcqqSdkLogger(adapterLogger, 'trace');
+      sdk.trace('icqq trace visible');
+      sdk.info('recv from: [Group: g(1), Member: m(2)] hello');
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual([
+        expect.objectContaining({ level: 'debug', category: 'icqq:10001-zhin-trace', message: 'icqq trace visible' }),
+        expect.objectContaining({ level: 'debug', category: 'icqq:10001-zhin-trace', message: 'recv from: [Group: g(1), Member: m(2)] hello' }),
+      ]);
+      expect(adapterLogger.getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
   });
 });
 

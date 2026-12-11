@@ -34,6 +34,7 @@ export interface EmailSdkLogTarget {
   info(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<EmailSdkLogTarget, 'debug' | 'info' | 'warn' | 'error'>;
 }
 
 const SDK_LINE_MAX_LENGTH = 2000;
@@ -126,15 +127,16 @@ export function bridgeEmailSdkLogger(
   secrets: readonly (string | undefined)[] = [],
 ): EmailNodemailerLogger {
   let current: EmailSdkLogLevel = isEmailSdkLogLevel(level) ? level : DEFAULT_EMAIL_SDK_LOG_LEVEL;
+  let emitTarget = target.withLevel ? target.withLevel(current) : target;
 
   const emit = (method: NodemailerLoggerLevel, params: unknown[]) => {
     if (!shouldEmit(current, method)) return;
     const formatted = formatNodemailerParams(params);
     const line = truncatePreview(redactEmailLogText(formatted, secrets), SDK_LINE_MAX_LENGTH);
-    if (method === 'error' || method === 'fatal') target.error(line);
-    else if (method === 'warn') target.warn(line);
-    else if (method === 'info') target.info(line);
-    else target.debug(line);
+    if (method === 'error' || method === 'fatal') emitTarget.error(line);
+    else if (method === 'warn') emitTarget.warn(line);
+    else if (method === 'info') emitTarget.info(line);
+    else emitTarget.debug(line);
   };
 
   const bridge: EmailNodemailerLogger = {
@@ -142,6 +144,7 @@ export function bridgeEmailSdkLogger(
       if (next === 'trace' || next === 'debug') current = 'debug';
       else if (next === 'info' || next === 'warn' || next === 'error') current = next;
       else if (next === 'fatal') current = 'error';
+      emitTarget = target.withLevel ? target.withLevel(current) : target;
     },
     trace: (...params: unknown[]) => emit('trace', params),
     debug: (...params: unknown[]) => emit('debug', params),

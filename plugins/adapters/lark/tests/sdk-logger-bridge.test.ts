@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as larkSdk from '@larksuiteoapi/node-sdk';
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   bridgeLarkSdkLogger,
   DEFAULT_LARK_SDK_LOG_LEVEL,
@@ -86,6 +87,55 @@ describe('Lark SDK logger bridge', () => {
       closeSpy.mockRestore();
     }
   });
+
+  it('emits debug and trace SDK logs through Zhin transport when root logger is at default info threshold', async () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    const startSpy = vi.spyOn(larkSdk.WSClient.prototype, 'start').mockResolvedValue(undefined as never);
+    const closeSpy = vi.spyOn(larkSdk.WSClient.prototype, 'close').mockImplementation(() => undefined as never);
+    try {
+      const traceConfig = resolveLarkConfig({
+        id: 'lark-zhin-trace',
+        appId: 'cli_0123456789abcdef',
+        appSecret: 'secret-value-1234',
+        logLevel: 'trace',
+      });
+      const client = new LarkClient({ id: 'lark:lark-zhin-trace' as never, config: traceConfig });
+      const clientProxy = (client as unknown as { logger: { trace(msg: string): void; debug(msg: string): void } }).logger;
+      clientProxy.trace('client trace visible');
+      clientProxy.debug('client debug visible');
+
+      const ws = createLarkLongConnection({
+        config: traceConfig,
+        receive: () => {},
+        disconnected: () => {},
+      });
+      const connecting = ws.connect().catch(() => {});
+      await vi.waitFor(() => expect(startSpy).toHaveBeenCalledTimes(1));
+      const wsInstance = startSpy.mock.contexts[0] as unknown as { logger?: { trace(msg: string): void; debug(msg: string): void } } | undefined;
+      wsInstance?.logger?.trace('ws trace visible');
+      wsInstance?.logger?.debug('ws debug visible');
+      ws.close();
+      await connecting;
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual(expect.arrayContaining([
+        expect.objectContaining({ level: 'debug', category: 'lark:lark-zhin-trace', message: 'client trace visible' }),
+        expect.objectContaining({ level: 'debug', category: 'lark:lark-zhin-trace', message: 'client debug visible' }),
+        expect.objectContaining({ level: 'debug', category: 'lark:lark-zhin-trace', message: 'ws trace visible' }),
+        expect.objectContaining({ level: 'debug', category: 'lark:lark-zhin-trace', message: 'ws debug visible' }),
+      ]));
+      expect(getAdapterLogger('lark', 'lark-zhin-trace').getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      startSpy.mockRestore();
+      closeSpy.mockRestore();
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
+  });
 });
 
 describe('Lark logLevel config, schema, and console-spec', () => {
@@ -107,7 +157,7 @@ describe('Lark logLevel config, schema, and console-spec', () => {
     const adapter = new LarkAdapter({} as never);
     expect(adapter.configurationUpdateFields).toContain('logLevel');
 
-    const require = createRequire(new URL('../../../packages/im/runtime/package.json', import.meta.url));
+    const require = createRequire(new URL('../../../../packages/im/runtime/package.json', import.meta.url));
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);

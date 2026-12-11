@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { addTransport, getAdapterLogger, getLevel, LogLevel, parseLogLine, removeTransport, setLevel } from '@zhin.js/logger';
 import {
   createIlinkLogger,
   DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL,
@@ -93,6 +94,27 @@ describe('weixin-ilink logger bridge', () => {
     expect(rightTarget.info).not.toHaveBeenCalled();
     expect(rightTarget.error).toHaveBeenCalledWith('right error');
   });
+
+  it('emits debug SDK logs through Zhin transport when root logger is at default info threshold', () => {
+    const previousLevel = getLevel();
+    setLevel(LogLevel.INFO, undefined, true);
+    const lines: string[] = [];
+    const transport = { write: (formatted: string) => { lines.push(formatted); } };
+    addTransport(transport);
+    try {
+      const scoped = createIlinkLogger({ accountId: 'wx-zhin-debug', logLevel: 'debug' });
+      scoped.debug('ilink debug visible');
+
+      const parsed = lines.map(line => parseLogLine(line));
+      expect(parsed).toEqual([
+        expect.objectContaining({ level: 'debug', category: 'weixin-ilink:wx-zhin-debug', message: 'ilink debug visible' }),
+      ]);
+      expect(getAdapterLogger('weixin-ilink', 'wx-zhin-debug').getLevel()).toBe(LogLevel.INFO);
+    } finally {
+      removeTransport(transport);
+      setLevel(previousLevel, undefined, true);
+    }
+  });
 });
 
 describe('weixin-ilink logLevel config, schema, and console-spec', () => {
@@ -115,7 +137,7 @@ describe('weixin-ilink logLevel config, schema, and console-spec', () => {
     const adapter = new WeixinIlinkAdapter();
     expect(adapter.configurationUpdateFields).toContain('logLevel');
 
-    const require = createRequire(new URL('../../../packages/im/runtime/package.json', import.meta.url));
+    const require = createRequire(new URL('../../../../packages/im/runtime/package.json', import.meta.url));
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);

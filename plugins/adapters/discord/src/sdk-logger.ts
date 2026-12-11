@@ -20,6 +20,7 @@ export interface DiscordSdkLogTarget {
   debug(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<DiscordSdkLogTarget, 'debug' | 'warn' | 'error'>;
 }
 
 export interface DiscordSdkLogBridge {
@@ -65,6 +66,7 @@ export function createDiscordSdkLogBridge(
   secrets: readonly (string | undefined)[] = [],
 ): DiscordSdkLogBridge {
   const effectiveLevel: DiscordSdkLogLevel = isDiscordSdkLogLevel(level) ? level : DEFAULT_DISCORD_SDK_LOG_LEVEL;
+  const emitTarget = target.withLevel ? target.withLevel(effectiveLevel) : target;
   const errorEnabled = effectiveLevel !== 'off';
   const warnEnabled = effectiveLevel === 'warn' || effectiveLevel === 'debug';
   const debugEnabled = effectiveLevel === 'debug';
@@ -81,15 +83,15 @@ export function createDiscordSdkLogBridge(
     debugEnabled,
     error(err: unknown) {
       if (!errorEnabled) return;
-      target.error(format('Discord client error:', err));
+      emitTarget.error(format('Discord client error:', err));
     },
     warn(info: unknown) {
       if (!warnEnabled) return;
-      target.warn(format('Discord client warning:', info));
+      emitTarget.warn(format('Discord client warning:', info));
     },
     debug(info: unknown) {
       if (!debugEnabled) return;
-      target.debug(format('Discord client debug:', info));
+      emitTarget.debug(format('Discord client debug:', info));
     },
   });
 }

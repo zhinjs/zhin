@@ -24,6 +24,7 @@ export interface QqSdkLogTarget {
   info(message: string): unknown;
   warn(message: string): unknown;
   error(message: string): unknown;
+  withLevel?(level: string): Pick<QqSdkLogTarget, 'debug' | 'info' | 'warn' | 'error'>;
 }
 
 export interface QqSdkLogger {
@@ -67,6 +68,7 @@ export function bridgeQqSdkLogger(
   secrets: readonly (string | undefined)[] = [],
 ): QqSdkLogger {
   let current: QqSdkLogLevel = isQqSdkLogLevel(level) ? level : DEFAULT_QQ_SDK_LOG_LEVEL;
+  let emitTarget = target.withLevel ? target.withLevel(current) : target;
   const enabled = (at: number): boolean => current !== 'off' && at >= QQ_SDK_LOG_LEVELS.indexOf(current);
   const bridge = Object.create(null) as Record<Level, (...args: unknown[]) => void>;
   for (const sdkLevel of LEVELS) {
@@ -74,16 +76,19 @@ export function bridgeQqSdkLogger(
       if (!enabled(QQ_SDK_LOG_LEVELS.indexOf(sdkLevel))) return;
       const text = redactQqLogText(args.map(sdkArgText).join(' '), secrets);
       const line = truncatePreview(text, SDK_LINE_MAX_LENGTH);
-      if (sdkLevel === 'trace' || sdkLevel === 'debug') target.debug(line);
-      else if (sdkLevel === 'info' || sdkLevel === 'mark') target.info(line);
-      else if (sdkLevel === 'warn') target.warn(line);
-      else target.error(line);
+      if (sdkLevel === 'trace' || sdkLevel === 'debug') emitTarget.debug(line);
+      else if (sdkLevel === 'info' || sdkLevel === 'mark') emitTarget.info(line);
+      else if (sdkLevel === 'warn') emitTarget.warn(line);
+      else emitTarget.error(line);
     };
   }
   Object.defineProperty(bridge, 'level', {
     get: () => current,
     set: (value: unknown) => {
-      if (isQqSdkLogLevel(value)) current = value;
+      if (isQqSdkLogLevel(value)) {
+        current = value;
+        emitTarget = target.withLevel ? target.withLevel(current) : target;
+      }
     },
     enumerable: true,
   });
