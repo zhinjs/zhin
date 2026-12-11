@@ -1,5 +1,14 @@
 # @zhin.js/plugin-60s
 
+## 1.1.29
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/tool@1.1.28
+  - @zhin.js/skill@1.1.23
+
 ## 1.1.28
 
 ### Patch Changes

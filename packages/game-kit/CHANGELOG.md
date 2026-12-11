@@ -1,5 +1,16 @@
 # @zhin.js/game-shared
 
+## 1.2.3
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/middleware@1.1.25
+  - @zhin.js/plugin-runtime@1.5.1
+
 ## 1.2.2
 
 ### Patch Changes

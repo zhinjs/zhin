@@ -1,5 +1,13 @@
 # @zhin.js/plugin-repeater
 
+## 1.1.39
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/core@1.15.2
+
 ## 1.1.38
 
 ### Patch Changes
