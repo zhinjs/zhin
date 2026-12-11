@@ -1,5 +1,19 @@
 # @zhin.js/adapter-onebot12
 
+## 1.1.40
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/host-http@1.8.3
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/adapter-onebot-events@0.0.19
+  - @zhin.js/page@1.3.2
+
 ## 1.1.39
 
 ### Patch Changes
