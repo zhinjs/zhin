@@ -253,4 +253,14 @@ describe('ScheduleJobStore', () => {
     expect(await readFile(`${filePath}.migrated`, 'utf-8')).toContain('legacy');
     expect(await readFile(`${filePath}.migrated.1`, 'utf-8')).toBe('{"version":1,"jobs":[]}');
   });
+
+  it('reports ScheduleJobStore / agent_schedule_jobs context when normalizing a malformed persisted job', async () => {
+    await writeFile(
+      join(dataDir, SCHEDULE_JOBS_FILENAME),
+      JSON.stringify({ version: 1, jobs: [{ id: 'broken-job' }] }),
+      'utf-8',
+    );
+    const store = new ScheduleJobStore({ dataDir });
+    await expect(store.listJobs()).rejects.toThrow(/ScheduleJobStore: job "broken-job" 缺少 schedule 或 action（agent_schedule_jobs/);
+  });
 });

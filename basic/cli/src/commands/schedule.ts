@@ -443,7 +443,7 @@ const addCommand = new Command('add')
 
     let notify;
     try {
-      notify = withNotifyTarget(parseNotifyChannel(opts.notifyChannel ?? (opts.target ? 'im' : 'silent')), opts.target);
+      notify = withNotifyTarget(parseNotifyChannel(opts.notifyChannel ?? (opts.target !== undefined ? 'im' : 'silent')), opts.target);
     } catch (e) {
       logger.error((e as Error).message);
       process.exit(1);
