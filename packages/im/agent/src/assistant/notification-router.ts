@@ -62,7 +62,7 @@ export function parseJobNotify(notify: unknown): JobNotify {
   return parsed;
 }
 
-/** 向后兼容：存量 schedule-jobs.json 中 scene.endpointId → scene.endpointKey */
+/** 向后兼容：存量持久化任务（含旧版 schedule-jobs.json 迁移数据）中 scene.endpointId → scene.endpointKey */
 function migrateImSceneEndpointKey(notify: ImJobNotify): void {
   const scene = notify.target?.scene as unknown as Record<string, unknown> | undefined;
   if (scene && !scene.endpointKey && scene.endpointId) {

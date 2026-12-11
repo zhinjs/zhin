@@ -1,11 +1,12 @@
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { randomUUID } from 'node:crypto';
 import { createMessages, resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
+import { formatCompact, getLogger, redactSecretText } from '@zhin.js/logger';
 
 import type { ReplyFallback, TurnEvent } from '../event/turn-event.js';
 import { formatReplyFallback, inlineToolName } from '../core/tool-calls-user-format.js';
 import { chatFailureKindOf } from '../outbound/chat-failure.js';
-import { isTransientModelFailure, type ScheduleModelFailure } from './model-failure.js';
+import { isProviderOrAuthFailureKind, isTransientModelFailure, type ScheduleModelFailure } from './model-failure.js';
 import type { ScheduleJob, ScheduleJobCreator, ScheduleJobExecutionPlan, ScheduleJobProvenance } from '../assistant/types.js';
 import type { ZhinAgentConfig } from '../config/zhin-agent-config.js';
 import { DEFAULT_CONFIG } from '../config/zhin-agent-defaults.js';
@@ -97,6 +98,50 @@ export interface ScheduleExecutionDomainDeps {
   observations?: ScheduleObservationOwner;
 }
 
+const logger = getLogger('schedule-execution-domain');
+
+function readStringField(value: unknown, key: string): string | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = (value as Record<string, unknown>)[key];
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
+}
+
+function sanitizeFailureMessage(text: string | undefined): string {
+  if (!text) return '';
+  const redacted = redactSecretText(text.replace(/\s+/g, ' ').trim());
+  return redacted.length > 300 ? `${redacted.slice(0, 300)}…` : redacted;
+}
+
+function classifyProviderFailureKind(message: string | undefined, code?: string, cause?: unknown): string | undefined {
+  const fromChat = chatFailureKindOf(message);
+  if (fromChat && fromChat !== 'unknown') return fromChat;
+  const normalizedCode = (readStringField(cause, 'code') ?? code ?? '').toLowerCase();
+  if (normalizedCode === 'forbidden') return 'forbidden';
+  if (normalizedCode === 'auth' || normalizedCode === 'unauthorized') return 'auth';
+  if (
+    normalizedCode === 'not-configured'
+    || normalizedCode === 'profile-not-found'
+    || normalizedCode === 'invalid-graph'
+    || normalizedCode === 'invalid-context'
+  ) {
+    return 'provider_error';
+  }
+  if (!message) return undefined;
+  if (/\bAI provider:\s*forbidden\b/iu.test(message) || /\b(?:403|forbidden)\b/iu.test(message)) {
+    return 'forbidden';
+  }
+  if (
+    /\bAI provider:\s*(?:unauthorized|auth)\b/iu.test(message)
+    || /\b(?:401|unauthorized|invalid[_ -]?api[_ -]?key|authentication)\b/iu.test(message)
+  ) {
+    return 'auth';
+  }
+  if (/^AI provider:/iu.test(message) || (cause instanceof Error && cause.name === 'ProviderError')) {
+    return 'provider_error';
+  }
+  return undefined;
+}
+
 function textFromElements(elements: AgentOutputElement[]): string {
   return elements.map(element => {
     if (element.type === 'message') return renderAgentOutput([element]);
@@ -156,6 +201,10 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
     };
     let fallback: ReplyFallback | undefined;
     let modelError: Readonly<{ kind: string; message: string; service?: string }> | undefined;
+    let observedProvider: string | undefined;
+    let observedModel: string | undefined;
+    let turnError: Error | undefined;
+    let turnErrorCode: string | undefined;
     let toolResults = 0;
     const guard = new BudgetGuard(resolveBudget(this.deps.config, job));
     let streamed = '';
@@ -202,6 +251,10 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
               ...(event.unattendedApproval ? { unattendedApproval: event.unattendedApproval } : {}),
             };
           }
+          if (event.type === 'error') {
+            turnError = event.error;
+            if (event.code?.trim()) turnErrorCode = event.code.trim();
+          }
           if (event.type === 'turn_end' && event.fallback) fallback = event.fallback;
           if (event.type === 'turn_end' && event.modelFailure) modelError = event.modelFailure;
           if (event.type === 'tool_result') toolResults += 1;
@@ -210,6 +263,8 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
             securityDenials.push({ tool: event.toolName, policy: event.policy, reason: event.reason });
           }
           if (event.type === 'usage') {
+            if (event.provider?.trim()) observedProvider = event.provider.trim();
+            if (event.model?.trim()) observedModel = event.model.trim();
             usageSeen = true;
             cumulativeUsage = {
               input: cumulativeUsage.input + event.usage.promptTokens,
@@ -239,20 +294,71 @@ export class ScheduleExecutionDomainImpl implements ScheduleExecutionDomain {
           : `budget exceeded: ${outcome.budget}`
       : undefined;
     // #1250 b40: a turn that ended on a failed model request (its reply is the failure text) failed.
-    const thrownKind = outcome?.status === 'failed' ? chatFailureKindOf(outcome.error.message) : undefined;
-    const modelFailure: ScheduleModelFailure | undefined = options.signal?.aborted ? undefined
-      : outcome?.status === 'completed' && modelError
-        ? Object.freeze({ kind: modelError.kind, transient: isTransientModelFailure(modelError.kind),
-          ...(modelError.service ? { service: modelError.service } : {}) })
-        : thrownKind && thrownKind !== 'unknown'
-          ? Object.freeze({ kind: thrownKind, transient: isTransientModelFailure(thrownKind) })
-          : undefined;
-    const modelFailureError = modelFailure
-      ? `模型调用失败（${modelFailure.kind}）：${modelError?.message ?? outcomeError ?? ''}；排查：zhin trace ${executionId}`
+    const outcomeKind = outcome?.status === 'failed'
+      ? classifyProviderFailureKind(outcome.error.message, outcome.error.code, outcome.error)
       : undefined;
+    const guardedKind = guarded.error
+      ? classifyProviderFailureKind(guarded.error.message, undefined, guarded.error)
+      : undefined;
+    const turnEventKind = turnError
+      ? classifyProviderFailureKind(turnError.message, turnErrorCode, turnError)
+      : undefined;
+    const classifiedKind = options.signal?.aborted
+      ? undefined
+      : outcome?.status === 'completed' && modelError
+        ? modelError.kind
+        : outcomeKind ?? guardedKind ?? turnEventKind;
+    const resolvedProvider = observedProvider
+      ?? readStringField(modelError, 'provider')
+      ?? readStringField(guarded.error, 'provider')
+      ?? (outcome?.status === 'failed' ? readStringField(outcome.error, 'provider') : undefined)
+      ?? readStringField(turnError, 'provider')
+      ?? modelError?.service;
+    const resolvedModel = observedModel
+      ?? readStringField(modelError, 'model')
+      ?? readStringField(guarded.error, 'model')
+      ?? (outcome?.status === 'failed' ? readStringField(outcome.error, 'model') : undefined)
+      ?? readStringField(turnError, 'model');
+    const modelFailure: ScheduleModelFailure | undefined = classifiedKind
+      ? Object.freeze({
+          kind: classifiedKind,
+          transient: isTransientModelFailure(classifiedKind),
+          ...(modelError?.service ? { service: modelError.service } : {}),
+          ...(resolvedProvider ? { provider: resolvedProvider } : {}),
+          ...(resolvedModel ? { model: resolvedModel } : {}),
+        })
+      : undefined;
+    const rawFailureDetail = modelError?.message ?? outcomeError ?? guarded.error?.message ?? turnError?.message ?? '';
+    const safeFailureDetail = sanitizeFailureMessage(rawFailureDetail);
+    const isPreview = options.preview === true;
+    const includeContext = Boolean(
+      modelFailure && (isPreview || isProviderOrAuthFailureKind(modelFailure.kind)),
+    );
+    const providerLabel = resolvedProvider ?? 'unknown';
+    const modelLabel = resolvedModel ?? 'unknown';
+    if (!acceptedPartial && modelFailure && (isPreview || isProviderOrAuthFailureKind(modelFailure.kind))) {
+      logger.warn(formatCompact({
+        op: isPreview ? 'schedule_preview_provider_failed' : 'schedule_provider_failed',
+        jobId: job.id,
+        purpose: isPreview ? 'preview' : 'scheduled',
+        kind: modelFailure.kind,
+        provider: providerLabel,
+        model: modelLabel,
+        executionId,
+        error: safeFailureDetail || 'unknown error',
+      }));
+    }
+    const contextLabel = includeContext
+      ? `[jobId=${job.id}, provider=${providerLabel}, model=${modelLabel}]`
+      : '';
+    const modelFailureError = modelFailure
+      ? `模型调用失败（${modelFailure.kind}）${contextLabel}：${safeFailureDetail}；排查：zhin trace ${executionId}`
+      : undefined;
+    const rawFallbackFailure = guarded.error?.message ?? outcomeError;
+    const sanitizedFallbackFailure = rawFallbackFailure ? sanitizeFailureMessage(rawFallbackFailure) : undefined;
     const failureError = acceptedPartial
       ? undefined
-      : modelFailureError ?? guarded.error?.message ?? outcomeError
+      : modelFailureError ?? sanitizedFallbackFailure
         ?? (validation.valid ? undefined : 'schedule output is empty after validation');
     const succeeded = Boolean(acceptedPartial || (!guarded.error && !modelFailure && outcome?.status === 'completed' && validation.valid));
     // #1250 b33: a finished run that used the fallback text, ran without any tool result and with an empty

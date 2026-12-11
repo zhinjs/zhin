@@ -1114,6 +1114,45 @@ describe('schedule (running Host)', () => {
     expect(requests[0].body.notify).toEqual({ channel: 'im', target: 'sandbox:sandbox-bot:private:u1' });
   });
 
+  it('--notify-channel im 缺省 --target 时交由 Host 处理：有默认目标则成功，缺省且无默认目标时输出清晰提示而非 Internal error', async () => {
+    await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '30m', '--prompt', 'hi', '--notify-channel', 'im']);
+    expect(requests[0].body.notify).toEqual({ channel: 'im' });
+
+    const { logger } = await import('../src/utils/logger.js');
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
+    stubHost(() => ({
+      status: 400,
+      body: {
+        success: false,
+        code: 'notify_target_missing',
+        error: '投递渠道为 im 时需要指定投递目标：zhin schedule add --target <adapter>:<endpoint>:<kind>:<id>',
+      },
+    }));
+    await expect(scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '30m', '--prompt', 'hi', '--notify-channel', 'im']))
+      .rejects.toThrow('process.exit:1');
+    const message = String(error.mock.calls.at(-1)?.[0]);
+    expect(message).toContain('--target');
+    expect(message).not.toContain('Internal error');
+  });
+
+  it('空 --target 或与非 im 渠道组合时在本地报错，不发请求', async () => {
+    const { logger } = await import('../src/utils/logger.js');
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => { throw new Error(`process.exit:${code}`); }) as never);
+
+    await expect(
+      scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '30m', '--prompt', 'hi', '--target', '']),
+    ).rejects.toThrow('process.exit:1');
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain('--target 格式无效');
+
+    await expect(
+      scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '30m', '--prompt', 'hi', '--notify-channel', 'silent', '--target', 'sandbox:sandbox-bot:private:u1']),
+    ).rejects.toThrow('process.exit:1');
+    expect(String(error.mock.calls.at(-1)?.[0])).toContain('--target 只能与 --notify-channel im 一起使用');
+    expect(requests).toHaveLength(0);
+  });
+
   it('add 不带 --agent 时请求体没有 agent 字段（行为与以前相同）(#1250 b52)', async () => {
     await scheduleCommand.parseAsync(['node', 'zhin', 'add', '--every', '1h', '--prompt', '早报']);
     expect(requests[0].body).not.toHaveProperty('agent');

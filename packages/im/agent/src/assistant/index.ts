@@ -115,12 +115,23 @@ export { rehydrateTurnActiveSkills } from './schedule-skills.js';
 export {
   addScheduleJob,
   buildCronJobSchedule,
+  describeScheduleDeliveryTarget,
+  formatScheduleJobSummary,
   generateScheduleJobId,
   parseScheduleAddFromToolArgs,
   parseScheduleAddFromRpcMessage,
   parseScheduleNotifyFromRpc,
 } from './schedule-job-service.js';
-export type { CronJobScheduleErrorCode, ScheduleAddInput, ScheduleInvocationContext } from './schedule-job-service.js';
+export type {
+  CronJobScheduleErrorCode,
+  ScheduleAddInput,
+  ScheduleDeliveryTargetView,
+  ScheduleEndpointLookup,
+  ScheduleEndpointLookupResult,
+  ScheduleInvocationContext,
+  ScheduleJobSummaryView,
+  ScheduleTargetIssue,
+} from './schedule-job-service.js';
 export {
   ScheduleJobAgentError,
   type ScheduleJobAgentErrorCode,

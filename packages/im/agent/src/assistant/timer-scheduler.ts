@@ -1,6 +1,7 @@
 /**
- * TimerScheduler — persists timer definitions (schedule-jobs.json) and fires
- * them as `timer` Mail on the Actor Mailbox when due (ADR 0048 H3 PR-3).
+ * TimerScheduler — persists timer definitions via ScheduleJobStore (SQL database table
+ * `agent_schedule_jobs`, with `schedule-jobs.json` only as legacy migration / non-SQL fallback)
+ * and fires them as `timer` Mail on the Actor Mailbox when due (ADR 0048 H3 PR-3).
  *
  * Replaces ScheduleJobEngine + JobWorker: the kernel ScheduleEngine remains
  * the clock; retries / dead-letter stay a projection over ScheduleExecutionQueue;

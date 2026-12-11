@@ -293,7 +293,7 @@ export async function syncProfileRoutinesToStore(
   return synced;
 }
 
-/** 移除 profile 中已删除的 cron routine 对应 Job（避免 schedule-jobs.json 残留旧条目） */
+/** 移除 profile 中已删除的 cron routine 对应 Job（避免持久化存储 agent_schedule_jobs 残留旧条目） */
 export async function pruneStaleProfileCronJobs(
   store: ScheduleJobStore,
   profile: AssistantProfile | null,

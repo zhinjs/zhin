@@ -1,5 +1,5 @@
 /**
- * Schedule JobStore — SQL persistence with the existing file mode as fallback
+ * Schedule JobStore — SQL persistence (`agent_schedule_jobs`) with legacy file mode as fallback
  */
 import { resolveLocale, type Locale } from '@zhin.js/plugin-runtime';
 import type { DatabaseScheduleJobStorage } from './job-storage.js';
@@ -258,7 +258,7 @@ function normalizeJob(raw: Record<string, unknown>, defaultNotify?: JobNotify): 
   const schedule = raw.schedule as ScheduleJob['schedule'];
   const action = raw.action as JobAction;
   if (!schedule || !action) {
-    throw new Error(`schedule-jobs.json: job "${String(raw.id)}" 缺少 schedule 或 action`);
+    throw new Error(`ScheduleJobStore: job "${String(raw.id)}" 缺少 schedule 或 action（agent_schedule_jobs 迁移或文件存储）`);
   }
   return {
     id: String(raw.id),

@@ -440,3 +440,239 @@ export function parseScheduleAddFromRpcMessage(
     budget,
   };
 }
+
+/** Reason an explicit delivery target cannot receive scheduled outputs. */
+export type ScheduleTargetIssue =
+  | 'missing_target'
+  | 'incomplete_target'
+  | 'endpoint_not_found'
+  | 'endpoint_unavailable';
+
+/** Availability metadata returned by an endpoint lookup for schedule listing/inspection. */
+export type ScheduleEndpointLookupResult =
+  | boolean
+  | Readonly<{ available?: boolean; enabled?: boolean; connected?: boolean; name?: string }>
+  | null
+  | undefined;
+
+/** Optional endpoint availability lookup `(platform, endpointKey) => availability`. */
+export type ScheduleEndpointLookup = (
+  platform: string,
+  endpointKey: string,
+) => ScheduleEndpointLookupResult;
+
+/** Structured, backward-compatible view of a job's resolved delivery target. */
+export interface ScheduleDeliveryTargetView {
+  readonly channel: JobNotify['channel'] | 'unknown';
+  readonly resolved: boolean;
+  readonly display: string;
+  readonly platform?: string;
+  readonly endpointKey?: string;
+  readonly endpointName?: string;
+  readonly kind?: string;
+  readonly targetId?: string;
+  readonly threadId?: string;
+  readonly endpointAvailable?: boolean;
+  readonly reason?: ScheduleTargetIssue;
+}
+
+/** Structured summary of a persistent schedule job for listing/inspection. */
+export interface ScheduleJobSummaryView {
+  readonly id: string;
+  readonly label?: string;
+  readonly enabled: boolean;
+  readonly schedule: JobSchedule;
+  readonly actionKind: ScheduleJob['action']['kind'];
+  readonly agent?: string;
+  readonly target: ScheduleDeliveryTargetView;
+  readonly nextRunAtMs?: number;
+  readonly lastStatus?: NonNullable<ScheduleJob['state']>['lastStatus'];
+  readonly lastError?: string;
+  readonly summaryLine: string;
+}
+
+function nonEmptyTargetString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function asTargetRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+/**
+ * Resolves a job's delivery target into a clear display representation (`platform`, `endpointKey`,
+ * `kind`, `targetId` / `threadId`) and flags missing, incomplete, or unavailable endpoints when
+ * an `endpointLookup` is supplied.
+ */
+export function describeScheduleDeliveryTarget(
+  notify: JobNotify | unknown,
+  endpointLookup?: ScheduleEndpointLookup | null,
+): ScheduleDeliveryTargetView {
+  const record = asTargetRecord(notify);
+  if (!record) {
+    return Object.freeze({
+      channel: 'unknown',
+      resolved: false,
+      reason: 'missing_target',
+      display: 'unknown [⚠ 未配置投递目标]',
+    });
+  }
+
+  const channel = record.channel;
+  if (channel === 'silent') {
+    return Object.freeze({ channel: 'silent', resolved: true, display: 'silent (不投递)' });
+  }
+  if (channel === 'log') {
+    return Object.freeze({ channel: 'log', resolved: true, display: 'log (仅记录日志)' });
+  }
+  if (channel === 'ha') {
+    const service = nonEmptyTargetString(record.service);
+    const targetId = nonEmptyTargetString(record.target);
+    const display = service
+      ? (targetId ? `ha:${service} → ${targetId}` : `ha:${service}`)
+      : (targetId ? `ha → ${targetId}` : 'ha');
+    return Object.freeze({
+      channel: 'ha',
+      resolved: true,
+      ...(targetId ? { targetId } : {}),
+      display,
+    });
+  }
+  if (channel !== 'im') {
+    return Object.freeze({
+      channel: 'unknown',
+      resolved: false,
+      reason: 'incomplete_target',
+      display: `${String(channel ?? 'unknown')} [⚠ 投递目标无效]`,
+    });
+  }
+
+  const target = asTargetRecord(record.target);
+  const scene = asTargetRecord(target?.scene);
+  const threadId = nonEmptyTargetString(target?.threadId);
+  if (!scene) {
+    return Object.freeze({
+      channel: 'im',
+      resolved: false,
+      reason: 'missing_target',
+      display: 'im [⚠ 未配置投递目标]',
+    });
+  }
+
+  const platform = nonEmptyTargetString(scene.platform);
+  const endpointKey = nonEmptyTargetString(scene.endpointKey) ?? nonEmptyTargetString(scene.endpointId);
+  const kind = nonEmptyTargetString(scene.kind);
+  const targetId = nonEmptyTargetString(scene.sceneId);
+
+  if (!platform || !endpointKey || !kind || !targetId) {
+    return Object.freeze({
+      channel: 'im',
+      resolved: false,
+      reason: 'incomplete_target',
+      ...(platform ? { platform } : {}),
+      ...(endpointKey ? { endpointKey } : {}),
+      ...(kind ? { kind } : {}),
+      ...(targetId ? { targetId } : {}),
+      ...(threadId ? { threadId } : {}),
+      display: `im:${platform ?? '-'}/${endpointKey ?? '-'}/${kind ?? '-'}:${targetId ?? '-'} [⚠ 投递目标不完整]`,
+    });
+  }
+
+  let endpointName: string | undefined;
+  let endpointAvailable: boolean | undefined;
+  let reason: ScheduleTargetIssue | undefined;
+  if (endpointLookup) {
+    let lookupResult: ScheduleEndpointLookupResult;
+    try {
+      lookupResult = endpointLookup(platform, endpointKey);
+    } catch {
+      lookupResult = null;
+    }
+    if (lookupResult === null || lookupResult === undefined) {
+      endpointAvailable = false;
+      reason = 'endpoint_not_found';
+    } else if (lookupResult === false) {
+      endpointAvailable = false;
+      reason = 'endpoint_unavailable';
+    } else if (typeof lookupResult === 'object') {
+      endpointName = nonEmptyTargetString(lookupResult.name);
+      if (lookupResult.available === false || lookupResult.enabled === false || lookupResult.connected === false) {
+        endpointAvailable = false;
+        reason = 'endpoint_unavailable';
+      } else {
+        endpointAvailable = true;
+      }
+    } else {
+      endpointAvailable = true;
+    }
+  }
+
+  const endpointLabel = endpointName && endpointName !== endpointKey
+    ? `${endpointName}(${endpointKey})`
+    : endpointKey;
+  const base = `im:${platform}/${endpointLabel}/${kind}:${targetId}${threadId ? `#thread:${threadId}` : ''}`;
+  const flag = reason === 'endpoint_not_found'
+    ? ' [⚠ 目标账号不存在]'
+    : reason === 'endpoint_unavailable'
+      ? ' [⚠ 目标账号不可用]'
+      : '';
+
+  return Object.freeze({
+    channel: 'im',
+    resolved: reason === undefined,
+    display: `${base}${flag}`,
+    platform,
+    endpointKey,
+    ...(endpointName ? { endpointName } : {}),
+    kind,
+    targetId,
+    ...(threadId ? { threadId } : {}),
+    ...(endpointAvailable !== undefined ? { endpointAvailable } : {}),
+    ...(reason ? { reason } : {}),
+  });
+}
+
+function describeScheduleTiming(schedule: JobSchedule): string {
+  switch (schedule.kind) {
+    case 'solar':
+    case 'lunar':
+    case 'workday':
+    case 'freeDay':
+    case 'holiday':
+      return `${schedule.kind}:${schedule.cron}`;
+    case 'every':
+      return `every:${schedule.everyMs}ms`;
+    case 'at':
+      return `at:${schedule.atMs}`;
+    case 'scatter':
+      return 'scatter';
+    case 'event':
+      return `event:${schedule.source ?? '*'}`;
+  }
+}
+
+/** Formats a schedule job summary with its resolved delivery target and endpoint availability flag. */
+export function formatScheduleJobSummary(
+  job: Pick<ScheduleJob, 'id' | 'label' | 'enabled' | 'schedule' | 'action' | 'notify' | 'state'>,
+  options?: Readonly<{ endpointLookup?: ScheduleEndpointLookup | null }>,
+): ScheduleJobSummaryView {
+  const target = describeScheduleDeliveryTarget(job.notify, options?.endpointLookup);
+  const title = job.label?.trim() ? `${job.label.trim()} (${job.id})` : job.id;
+  const agent = job.action.kind === 'agent' ? job.action.agent : undefined;
+  const summaryLine = `[${job.enabled ? '启用' : '停用'}] ${title} | ${describeScheduleTiming(job.schedule)} | 投递: ${target.display}`;
+  return Object.freeze({
+    id: job.id,
+    ...(job.label ? { label: job.label } : {}),
+    enabled: job.enabled,
+    schedule: job.schedule,
+    actionKind: job.action.kind,
+    ...(agent ? { agent } : {}),
+    target,
+    ...(job.state?.nextRunAtMs !== undefined ? { nextRunAtMs: job.state.nextRunAtMs } : {}),
+    ...(job.state?.lastStatus !== undefined ? { lastStatus: job.state.lastStatus } : {}),
+    ...(job.state?.lastError !== undefined ? { lastError: job.state.lastError } : {}),
+    summaryLine,
+  });
+}
