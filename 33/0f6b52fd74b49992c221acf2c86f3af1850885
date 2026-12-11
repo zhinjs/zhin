@@ -1,0 +1,56 @@
+.changeset/account-prefix-and-protocol-logger.md
+  h_6f5e45c41d0910 2
+basic/logger/src/logger.ts
+  h_6f5e45c41d0910 598-612,617-621
+basic/logger/tests/logger.test.ts
+  h_6f5e45c41d0910 303-338
+packages/im/adapter/src/adapter-runtime-console.ts
+  h_6f5e45c41d0910 289-290
+packages/im/adapter/tests/adapter-console-rpc.test.ts
+  h_6f5e45c41d0910 261-298
+plugins/adapters/discord/src/sdk-logger.ts
+  h_6f5e45c41d0910 23,69,86,90,94
+plugins/adapters/discord/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 5,105-143,165
+plugins/adapters/email/src/sdk-logger.ts
+  h_6f5e45c41d0910 37,130,136-139,147
+plugins/adapters/email/src/transport.ts
+  h_6f5e45c41d0910 98,107
+plugins/adapters/email/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 4,14,98-132,155
+plugins/adapters/icqq/src/sdk-logger.ts
+  h_6f5e45c41d0910 78,112,121-124,130-135
+plugins/adapters/icqq/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 7,75-98
+plugins/adapters/kook/src/sdk-logger.ts
+  h_6f5e45c41d0910 28,73,82-85,91-94
+plugins/adapters/kook/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 4,53,58-59,83-108,130
+plugins/adapters/lark/src/sdk-logger.ts
+  h_6f5e45c41d0910 37,71,78-81
+plugins/adapters/lark/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 5,90-138,160
+plugins/adapters/qq/src/sdk-logger.ts
+  h_6f5e45c41d0910 27,71,79-82,88-91
+plugins/adapters/qq/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 4,48,54,56-57,73-101,123
+plugins/adapters/slack/src/sdk-logger.ts
+  h_6f5e45c41d0910 35,68,78-81,91-94
+plugins/adapters/slack/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 5,48,53-54,95-122,144
+plugins/adapters/weixin-ilink/src/ilink-logger.ts
+  h_6f5e45c41d0910 24,78-82
+plugins/adapters/weixin-ilink/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 4,97-117,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "330f6b52fd74b49992c221acf2c86f3af1850885",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
