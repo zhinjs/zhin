@@ -1,0 +1,21 @@
+packages/host/gateway/tests/plugin-management/workflow-inspect-cache.test.ts
+  s_13f14399ea6c10::t_da6dc4602adbab 1-258
+packages/host/http/tests/logs-query-perf.test.ts
+  s_13f14399ea6c10::t_3d0793396c7622 1-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "897f383cbb3036b96694105536a77c57fa095e81",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
