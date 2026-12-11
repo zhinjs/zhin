@@ -9,8 +9,29 @@ const adaptersRoot = path.join(repoRoot, 'plugins/adapters');
 const consoleDeferred = new Set(['douyin-live']);
 /** ADR 0035 comment-reply adapters ship a custom review page (drafts / approve) instead of the shared endpoint page. */
 const customCommentReviewPages = new Set(['bilibili', 'juejin']);
-/** Adapters that own a dedicated native TSX workbench (`pages/index/index.tsx`) for platform-specific login & ops. */
-const customTsxWorkbenches = new Set(['qq', 'weixin-ilink', 'ipad-wechat', 'dingtalk', 'wecom', 'lark']);
+/** Dedicated custom TSX workbenches (not pure .ts blueprint pages). */
+const customTsxWorkbenches = new Set([
+  'sandbox',
+  'icqq',
+  'github',
+  'qq',
+  'weixin-ilink',
+  'ipad-wechat',
+  'dingtalk',
+  'wecom',
+  'lark',
+]);
+/** Custom TSX workbenches that must enforce `<adapter>:read` permission gating. */
+const permissionGatedCustomWorkbenches = new Set([
+  'icqq',
+  'github',
+  'qq',
+  'weixin-ilink',
+  'ipad-wechat',
+  'dingtalk',
+  'wecom',
+  'lark',
+]);
 
 function adapterDirectories(): string[] {
   return fs.readdirSync(adaptersRoot, { withFileTypes: true })
@@ -60,20 +81,7 @@ describe('adapter Console pages', () => {
 
   it('shared adapter pages are permission-gated and use the shared component', () => {
     for (const directory of adapterDirectories()) {
-      if (directory === 'sandbox') continue;
-      if (customTsxWorkbenches.has(directory)) {
-        expect(
-          fs.existsSync(path.join(adaptersRoot, directory, 'pages/index/index.tsx')),
-          `${directory} should ship a custom TSX workbench page (pages/index/index.tsx)`,
-        ).toBe(true);
-        expect(
-          fs.existsSync(path.join(adaptersRoot, directory, 'pages/index/index.ts')),
-          `${directory} should not keep a conflicting pages/index/index.ts`,
-        ).toBe(false);
-        const source = pageSource(directory) ?? '';
-        expect(source, directory).toMatch(/requiredPermissions:\s*\[\s*['"][a-z0-9-]+:read['"]\s*\]/u);
-        continue;
-      }
+      if (customTsxWorkbenches.has(directory)) continue;
       expect(
         fs.existsSync(path.join(adaptersRoot, directory, 'pages/index/index.ts')),
         `${directory} should use pure .ts blueprint page (zero .tsx)`,
@@ -85,6 +93,22 @@ describe('adapter Console pages', () => {
         expect(source, directory).toMatch(/\b(?:defineAdapterPage|createAdapterConsolePage)\b/u);
       }
       expect(source, directory).toMatch(/requiredPermissions:\s*\[\s*['"][a-z0-9-]+:read['"]\s*\]/u);
+    }
+  });
+
+  it('custom TSX workbench adapters ship pages/index/index.tsx with permission gating', () => {
+    for (const directory of permissionGatedCustomWorkbenches) {
+      const tsxPath = path.join(adaptersRoot, directory, 'pages/index/index.tsx');
+      expect(fs.existsSync(tsxPath), `${directory} should have pages/index/index.tsx`).toBe(true);
+      expect(
+        fs.existsSync(path.join(adaptersRoot, directory, 'pages/index/index.ts')),
+        `${directory} should not have a conflicting pages/index/index.ts`,
+      ).toBe(false);
+      const source = fs.readFileSync(tsxPath, 'utf8');
+      expect(source, directory).toContain('definePage');
+      expect(source, directory).toContain('@zhin.js/console-contract');
+      expect(source, directory).toMatch(/export\s+default\s+function\b/u);
+      expect(source, directory).toMatch(new RegExp(`requiredPermissions:\\s*\\[\\s*['"]${directory}:read['"]\\s*\\]`, 'u'));
     }
   });
 

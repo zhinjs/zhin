@@ -359,4 +359,24 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(combined).not.toContain('Math.random');
     expect(dialogsTsx).toContain('prefill');
   });
+
+  it('uses distinct EmptyState titles in zh-CN and en across QrLoginPanel and AccountList', () => {
+    const pagesDir = path.resolve(import.meta.dirname, '../pages/index');
+    const qrTsx = readFileSync(path.join(pagesDir, 'QrLoginPanel.tsx'), 'utf8');
+    const listTsx = readFileSync(path.join(pagesDir, 'AccountList.tsx'), 'utf8');
+    const workbenchTs = readFileSync(path.join(pagesDir, 'workbench.ts'), 'utf8');
+
+    const qrTitleMatch = qrTsx.match(/<EmptyState[\s\S]*?title=\{t\('([^']+)'\)\}/);
+    const listTitleMatch = listTsx.match(/<EmptyState[\s\S]*?title=\{t\('([^']+)'\)\}/);
+    expect(qrTitleMatch?.[1]).toBeTruthy();
+    expect(listTitleMatch?.[1]).toBeTruthy();
+    expect(qrTitleMatch![1]).not.toBe(listTitleMatch![1]);
+
+    const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const qrEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(qrTitleMatch![1])}':\\s*'([^']+)'`));
+    const listEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(listTitleMatch![1])}':\\s*'([^']+)'`));
+    expect(qrEnMatch?.[1]).toBeTruthy();
+    expect(listEnMatch?.[1]).toBeTruthy();
+    expect(qrEnMatch![1]).not.toBe(listEnMatch![1]);
+  });
 });

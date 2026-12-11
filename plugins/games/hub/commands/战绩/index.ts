@@ -7,6 +7,7 @@ import {
   type GameIndex,
   type UserGameStats,
 } from '@zhin.js/game-kit';
+import { gameHubScopeStore } from '../../src/scope-tracker.js';
 
 function formatStats(index: GameIndex, stats: UserGameStats[], locale: Locale, menu?: string): string {
   if (!stats.length) return messages(locale, 'empty') + (menu ? messages(locale, 'menu', { command: menu }) : '');
@@ -22,10 +23,16 @@ export default defineCommand({
   alias: ['game-stats', 'game stats'],
   preferredAliasI18n: { en: 'game stats' },
   description: '查看本人在本群的游戏战绩', descriptionI18n: { en: "View your game statistics in this group" },
-  async execute({ input, project, locale, formatCommand }) {
+  async execute({ input, project, has, use, locale, formatCommand }) {
     const index = project<GameIndex>(gameFeatureId);
     const message = gamePlayerFromInput(input, { locale, formatCommand });
-    const stats = await index.getUserStats(message.sender.id, channelKey(message));
+    const scope = channelKey(message);
+    if (has?.(gameHubScopeStore)) {
+      const tracker = use(gameHubScopeStore);
+      tracker.recordChannel(scope);
+      tracker.recordPlayer(message.sender.id, message.sender.name);
+    }
+    const stats = await index.getUserStats(message.sender.id, scope);
     return formatStats(index, stats, locale, formatCommand?.('games'));
   },
 });

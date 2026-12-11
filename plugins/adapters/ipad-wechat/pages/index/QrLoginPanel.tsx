@@ -21,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
   Chip,
-  ContentStack,
+  EmptyState,
   InlineCode,
   MediaPreview,
   Section,
@@ -95,21 +95,16 @@ export function QrLoginPanel({
         title={t('扫码登录工作台')}
         description={t('扫描二维码完成个人微信登录；二维码过期后可一键重新获取')}
       >
-        <Card>
-          <CardContent className="p-6">
-            <ContentStack gap="stack" align="center" className="text-center">
-              <QrCode className="size-8 text-muted-foreground" aria-hidden="true" />
-              <div className="space-y-1">
-                <p className="text-body font-medium">{t('当前暂无微信 iPad 账号，请先添加一个账号并扫码登录')}</p>
-              </div>
-              {canWrite ? (
-                <Button type="button" variant="primary" onClick={onOpenAdd}>
-                  {t('添加微信账号')}
-                </Button>
-              ) : null}
-            </ContentStack>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={QrCode}
+          title={t('暂无待扫码的微信账号')}
+          description={t('请先添加一个微信 iPad 账号并启动，随后可在此处扫码完成登录')}
+          action={
+            canWrite
+              ? { label: t('新增并扫码'), variant: 'soft', onSelect: onOpenAdd }
+              : undefined
+          }
+        />
       </Section>
     );
   }

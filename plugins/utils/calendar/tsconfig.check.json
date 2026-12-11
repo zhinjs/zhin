@@ -3,11 +3,15 @@
   "compilerOptions": {
     "noEmit": true,
     "rootDir": ".",
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
       "@zhin.js/client": ["../../../packages/console/client/dist/index.d.ts"],
-      "@zhin.js/console-contract": ["../../../packages/console/plugin-contract/lib/index.d.ts"]
+      "@zhin.js/console-contract": ["../../../packages/console/plugin-contract/lib/index.d.ts"],
+      "@zhin.js/console-ui": ["../../../packages/console/ui/dist/index.d.ts"]
     }
   },
-  "include": ["src/**/*.ts", "plugin.ts", "skills/**/*.ts", "commands/**/*.ts", "pages/**/*.ts"],
+  "include": ["src/**/*.ts", "plugin.ts", "skills/**/*.ts", "commands/**/*.ts", "pages/**/*.ts", "pages/**/*.tsx"],
   "exclude": ["lib", "node_modules", "tests"]
 }

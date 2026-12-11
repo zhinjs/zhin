@@ -851,7 +851,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `github.host` | string | 否 | — | GitHub Enterprise hostname (default github.com) |
 | `github.webhook_path` | string | 否 | `"/github/webhook"` | — |
-| `github.auto_reply_repos` | array&lt;string&gt; | 否 | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
+| `github.auto_reply_repos` | array \| string | 否 | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
 | `github.bot_login` | string | 否 | — | Override App bot login (default {slug}[bot]) |
 | `github.workspace_root` | string | 否 | — | Managed git workspace root |
 | `github.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint |
@@ -861,7 +861,7 @@ outline: [2, 3]
 | `github.endpoints[].id` | string | 是 | — | GitHub App bot name |
 | `github.endpoints[].host` | string | 否 | — | GitHub Enterprise hostname |
 | `github.endpoints[].webhook_path` | string | 否 | — | Webhook route path |
-| `github.endpoints[].auto_reply_repos` | array&lt;string&gt; | 否 | — | Repos whose comments auto-trigger AI |
+| `github.endpoints[].auto_reply_repos` | array \| string | 否 | — | Repos whose comments auto-trigger AI |
 | `github.endpoints[].bot_login` | string | 否 | — | Override App bot login |
 | `github.endpoints[].workspace_root` | string | 否 | — | Managed git workspace root |
 | `github.endpoints[].commandPrefix` | string | 否 | — | 本 endpoint 的命令前缀 |

@@ -28,6 +28,8 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
       name: 'generate',
       label: { zh: '生成二维码', en: 'Generate QR Code' },
       variant: 'primary',
+      modal: true,
+      display: 'dialog',
       successMessage: { zh: '二维码已生成', en: 'QR code generated' },
       fields: [
         {
@@ -65,9 +67,10 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
       emptyText: { zh: '暂无二维码生成记录', en: 'No QR code generation history' },
       items: 'history',
       columns: [
-        { key: 'createdAt', label: { zh: '生成时间', en: 'Created At' }, type: 'datetime', sortable: true },
+        { key: 'dataUrl', label: { zh: '二维码', en: 'QR Code' }, type: 'image', kind: 'image', sortable: false },
         { key: 'content', label: { zh: '内容', en: 'Content' }, copyable: true },
         { key: 'size', label: { zh: '尺寸', en: 'Size' }, type: 'number', align: 'right' },
+        { key: 'createdAt', label: { zh: '生成时间', en: 'Created At' }, type: 'datetime', sortable: true },
       ] satisfies readonly DeclarativeColumnSpec<QrCodeHistoryItem, QrCodeConsoleStatus>[],
     },
   ],

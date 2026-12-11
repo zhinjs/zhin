@@ -13,8 +13,8 @@ export const meta = definePage({
 export default definePageBlueprint<ShortUrlConsoleStatus>({
   title: { zh: '短链服务', en: 'Short URL' },
   description: {
-    zh: '通过 is.gd 创建短链接，并查看本次运行期间创建的记录',
-    en: 'Create short links through is.gd and review the ones created since this process started',
+    zh: '通过 is.gd 创建短链接、还原短链接真实地址，并查看本次运行期间创建的记录',
+    en: 'Create short links via is.gd, expand short URLs safely, and review links created in this session',
   },
   stats: [
     {
@@ -28,6 +28,8 @@ export default definePageBlueprint<ShortUrlConsoleStatus>({
       name: 'create',
       label: { zh: '创建短链', en: 'Create Short URL' },
       variant: 'primary',
+      modal: true,
+      display: 'dialog',
       successMessage: { zh: '短链接已创建', en: 'Short URL created' },
       fields: [
         {
@@ -44,6 +46,31 @@ export default definePageBlueprint<ShortUrlConsoleStatus>({
         entries: [
           { label: { zh: '短链接', en: 'Short URL' }, value: 'shortUrl' },
           { label: { zh: '短码', en: 'Code' }, value: 'code' },
+        ],
+      },
+    },
+    {
+      name: 'expand',
+      label: { zh: '还原短链', en: 'Expand Short URL' },
+      variant: 'secondary',
+      modal: true,
+      display: 'dialog',
+      successMessage: { zh: '短链接已还原', en: 'Short URL expanded' },
+      fields: [
+        {
+          key: 'url',
+          label: { zh: '短链接 URL', en: 'Short URL' },
+          type: 'text',
+          placeholder: 'https://is.gd/xxxxxx',
+          required: true,
+        },
+      ],
+      result: {
+        title: { zh: '还原结果', en: 'Expanded URL' },
+        tone: 'success',
+        entries: [
+          { label: { zh: '输入链接', en: 'Input URL' }, value: 'url' },
+          { label: { zh: '目标地址', en: 'Target URL' }, value: 'resolvedUrl' },
         ],
       },
     },

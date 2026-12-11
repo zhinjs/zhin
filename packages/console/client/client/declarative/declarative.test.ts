@@ -38,7 +38,17 @@ async function mountPage(spec: Record<string, unknown>, status: unknown = {}) {
   await env.settle();
   const nodes = () => allNodes(env.tree());
   const find = (name: string, where: (node: ElementNode) => boolean = () => true) => nodes().find(node => isComponent(node, name) && where(node));
-  return { env, calls, nodes, find, page: () => find('RendererPage')!.props as Record<string, unknown> };
+  return {
+    env,
+    calls,
+    nodes,
+    find,
+    page: () => {
+      const hosted = find('HostedDeclarativePage')!;
+      const props = hosted.props as Record<string, unknown>;
+      return { ...props, actions: props.chromeActions, refresh: props.refreshSpec };
+    },
+  };
 }
 
 describe('DeclarativePageView content mode (ADR 0063 P2)', () => {
@@ -60,6 +70,10 @@ describe('DeclarativePageView content mode (ADR 0063 P2)', () => {
     expect(typeof (page.refresh as { onRefresh: unknown }).onRefresh).toBe('function');
     expect(textOf(page.actions)).toContain('降级');
     expect(textOf(page.actions)).toContain('立即抓取');
+    // Without a shell PageChromeProvider, HostedDeclarativePage falls back to RendererPage.
+    const hosted = view.find('HostedDeclarativePage')!;
+    const fallback = renderChild(VIEW, 'HostedDeclarativePage', hosted.props);
+    expect(isComponent(fallback.tree() as ElementNode, 'RendererPage')).toBe(true);
     // No header, letter tile or refresh select in the content itself.
     expect(view.find('PageHeader')).toBeUndefined();
     expect(view.nodes().some(node => node.type === 'select' || node.type === 'h1')).toBe(false);
@@ -323,5 +337,271 @@ describe('actions and forms', () => {
       expect(text, source).not.toMatch(/<style>/u);
       expect(text, source).not.toMatch(/className=["'{`][^"'`}]*\bzk-/u);
     }
+  });
+});
+
+describe('DeclarativePageView upgrades (Fresh Airy, shell dedup, modal forms, image cells)', () => {
+  it('uses --console-radius-3 instead of hardcoded rounded-[20px]', () => {
+    const viewSource = readFileSync(VIEW, 'utf8');
+    expect(viewSource).not.toContain('rounded-[20px]');
+    expect(viewSource).toContain('var(--console-radius-3)');
+  });
+
+  it('avoids redundant nested RendererPage/PageShell when inside PageChromeProvider', async () => {
+    stubHost(() => ({ data: { count: 2 } }));
+    const uiEnv = createHookEnv();
+    const ui = uiEnv.load(UI_ENTRY);
+    const store = (ui.createPageChromeStore as () => { get(): Record<string, unknown> | undefined })();
+    const env = createHookEnv();
+    const { DeclarativePageView } = env.load(VIEW);
+    env.mount(() => DeclarativePageView({
+      spec: {
+        title: '群管套件',
+        actions: [{ name: 'addRule', label: '新增问答', modal: true, fields: [{ key: 'keyword', label: '关键词', required: true }] }],
+        stats: [{ key: 'count', label: '总数', value: 'count' }],
+      },
+      pageProps: { pluginId: 'root/group-suite' },
+    }));
+    await env.settle();
+    const hostedNode = allNodes(env.tree()).find(node => isComponent(node, 'HostedDeclarativePage'))!;
+    expect(hostedNode).toBeDefined();
+
+    const hostedEnv = renderChild(VIEW, 'HostedDeclarativePage', hostedNode.props, (target) => {
+      const uiModule = target.load(UI_ENTRY);
+      const element = (uiModule.PageChromeProvider as (p: unknown) => { type: { _currentValue?: unknown } })({ store, children: null });
+      element.type._currentValue = store;
+    });
+    await hostedEnv.settle();
+    const nodes = allNodes(hostedEnv.tree());
+    expect(nodes.some(node => isComponent(node, 'RendererPage'))).toBe(false);
+    expect(nodes.some(node => isComponent(node, 'PageShell'))).toBe(false);
+    expect(nodes.some(node => node.props?.['data-page-chrome'] === 'shell')).toBe(true);
+    expect(store.get()?.title).toBe('群管套件');
+    expect(textOf(store.get()?.actions)).toContain('新增问答');
+    hostedEnv.unmount();
+    env.unmount();
+  });
+
+  it('opens modal form actions in a Dialog from header button instead of sprawling inline forms', async () => {
+    const view = await mountPage({
+      title: '短链',
+      actions: [
+        {
+          name: 'create',
+          label: '创建短链',
+          modal: true,
+          fields: [{ key: 'url', label: '原始链接', required: true }],
+        },
+        {
+          name: 'expand',
+          label: '还原短链',
+          display: 'dialog',
+          fields: [{ key: 'url', label: '短链接', required: true }],
+          result: { title: '还原结果', entries: [{ label: '目标地址', value: 'resolvedUrl' }] },
+        },
+      ],
+      sections: [{ id: 'items', items: 'items', columns: [{ key: 'url', label: '链接' }] }],
+    }, { items: [] });
+
+    // No inline actions section is rendered when all form actions are modal.
+    expect(view.find('Section', node => node.props?.id === 'zhin-actions-section')).toBeUndefined();
+    expect(view.nodes().some(node => isComponent(node, 'Dialog'))).toBe(false);
+
+    // Trigger button lives in chromeActions.
+    const createBtn = allNodes(view.page().actions).find(node => node.props?.['data-modal-trigger'] === 'create')!;
+    expect(createBtn).toBeDefined();
+    (createBtn.props!.onClick as () => void)();
+    view.env.rerender();
+
+    const dialog = view.find('DialogContent', node => node.props?.['data-action-dialog'] === 'create')!;
+    expect(dialog).toBeDefined();
+
+    // Missing required field keeps dialog open and shows error inside modal.
+    const footerSubmit = allNodes(dialog).find(node => isComponent(node, 'ActionButton'))!;
+    await (footerSubmit.props!.onRun as () => Promise<void>)();
+    await view.env.settle();
+    expect(view.find('DialogContent', node => node.props?.['data-action-dialog'] === 'create')).toBeDefined();
+    expect(textOf(view.find('DialogContent')!)).toContain('不能为空');
+
+    // Fill field and submit: non-result action auto-closes dialog.
+    const input = allNodes(view.find('DialogContent')!).find(node => isComponent(node, 'Input'))!;
+    (input.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'https://zhin.js.org' } });
+    view.env.rerender();
+    await (allNodes(view.find('DialogContent')!).find(node => isComponent(node, 'ActionButton'))!.props!.onRun as () => Promise<void>)();
+    await view.env.settle();
+    expect(view.calls.find(call => call.type === 'plugin.root/demo.create')?.data).toEqual({ url: 'https://zhin.js.org' });
+    expect(view.find('DialogContent')).toBeUndefined();
+    view.env.unmount();
+  });
+
+  it('renders image / data:image cells with thumbnail, preview modal and download button, and skips data URIs in table search', () => {
+    stubHost(() => ({ data: {} }));
+    const env = createHookEnv();
+    const values = env.load(VALUES);
+    const copy = { copiedKey: '', onCopy: () => undefined };
+    const t = (zh: string) => zh;
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+
+    const autoCell = values.renderSmartValue(dataUrl, 'dataUrl', 'k1', copy, t) as ElementNode;
+    expect(isComponent(autoCell, 'ImagePreviewValue')).toBe(true);
+    const typedCell = values.renderSmartValue('https://example.com/qr.png', 'qr', 'k2', copy, t, { type: 'image', kind: 'image' }) as ElementNode;
+    expect(isComponent(typedCell, 'ImagePreviewValue')).toBe(true);
+
+    const rendered = renderChild(VALUES, 'ImagePreviewValue', autoCell.props);
+    const parts = allNodes(rendered.tree());
+    expect(parts.find(node => node.type === 'img')?.props?.src).toBe(dataUrl);
+    expect(parts.find(node => node.props?.['data-download-image'] !== undefined)).toBeDefined();
+    const previewBtn = parts.find(node => isComponent(node, 'Button') && textOf(node) === '预览')!;
+    expect(parts.find(node => isComponent(node, 'Dialog'))!.props?.open).toBe(false);
+    (previewBtn.props!.onClick as () => void)();
+    rendered.rerender();
+    const dialog = allNodes(rendered.tree()).find(node => isComponent(node, 'Dialog'))!;
+    expect(dialog.props?.open).toBe(true);
+    expect(allNodes(dialog).find(node => isComponent(node, 'MediaPreview'))?.props?.src).toBe(dataUrl);
+
+    const tableMod = env.load(TABLE);
+    const rows = [
+      { id: '1', content: 'hello', dataUrl },
+      { id: '2', content: 'world', dataUrl: 'data:image/png;base64,BBBB' },
+    ];
+    // Searching 'png' must not match the base64 data URI prefix.
+    expect(tableMod.tableView(rows, [{ key: 'content' }, { key: 'dataUrl' }], { query: 'png' })).toMatchObject({ total: 0 });
+    expect(tableMod.tableView(rows, [{ key: 'content' }, { key: 'dataUrl' }], { query: 'hello' })).toMatchObject({ total: 1 });
+  });
+
+  it('keeps embedded declarative refresh controls and polling intact, and switches between embedded and hosted safely', async () => {
+    vi.useFakeTimers();
+    let count = 1;
+    const calls = stubHost(() => ({ data: { count: count++ } }));
+    const env = createHookEnv();
+    const { DeclarativePageView } = env.load(VIEW);
+    let embedded = false;
+    let refreshKey: number | undefined = 1;
+    const spec = { title: '短链', pollMs: 5_000, stats: [{ key: 'count', label: '计数', value: 'count' }], actions: [{ name: 'ping', label: '探测' }] };
+    env.mount(() => DeclarativePageView({ spec, pageProps: { pluginId: 'root/demo', embedded, refreshKey } }));
+    await env.settle();
+    expect(isComponent(env.tree() as ElementNode, 'HostedDeclarativePage')).toBe(true);
+
+    // Toggle embedded on the same mounted fiber without hook-order mismatch.
+    embedded = true;
+    env.rerender();
+    await env.settle();
+    const embeddedEl = env.tree() as ElementNode;
+    expect(isComponent(embeddedEl, 'EmbeddedDeclarativePage')).toBe(true);
+
+    // EmbeddedDeclarativePage renders an inline RefreshControl alongside actions.
+    const embeddedRendered = renderChild(VIEW, 'EmbeddedDeclarativePage', embeddedEl.props);
+    const refreshCtrl = allNodes(embeddedRendered.tree()).find(node => isComponent(node, 'RefreshControl'))!;
+    expect(refreshCtrl).toBeDefined();
+    expect(refreshCtrl.props).toMatchObject({ intervalMs: 5_000 });
+    expect(textOf(embeddedRendered.tree())).toContain('探测');
+    const beforeRefreshCalls = calls.length;
+    await (refreshCtrl.props!.onRefresh as () => Promise<boolean>)();
+    await env.settle();
+    expect(calls.length).toBeGreaterThan(beforeRefreshCalls);
+
+    // refreshKey changes trigger a host-initiated refresh.
+    const beforeKeyCalls = calls.length;
+    refreshKey = 2;
+    env.rerender();
+    await env.settle();
+    expect(calls.length).toBeGreaterThan(beforeKeyCalls);
+
+    // Toggle back to hosted.
+    embedded = false;
+    env.rerender();
+    await env.settle();
+    expect(isComponent(env.tree() as ElementNode, 'HostedDeclarativePage')).toBe(true);
+    embeddedRendered.unmount();
+    env.unmount();
+  });
+
+  it('keeps modal open and shows preview for non-image results (shortUrl, url, text, output, result) without result spec', async () => {
+    const calls = stubHost((type) => (type.endsWith('.status')
+      ? { data: { items: [] } }
+      : { data: { message: '已创建', shortUrl: 'https://zhin.dev/s/xyz' } }));
+    const env = createHookEnv();
+    const { DeclarativePageView } = env.load(VIEW);
+    env.mount(() => DeclarativePageView({
+      spec: {
+        title: '短链',
+        actions: [{ name: 'create', label: '创建短链', modal: true, fields: [{ key: 'url', label: '原始链接', required: true }] }],
+      },
+      pageProps: { pluginId: 'root/demo' },
+    }));
+    await env.settle();
+    const trigger = allNodes(env.tree()).find(node => node.props?.['data-modal-trigger'] === 'create')!;
+    (trigger.props!.onClick as () => void)();
+    env.rerender();
+
+    const input = allNodes(env.tree()).find(node => isComponent(node, 'Input'))!;
+    (input.props!.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'https://zhin.js.org' } });
+    env.rerender();
+
+    const submit = allNodes(allNodes(env.tree()).find(node => node.props?.['data-action-dialog'] === 'create')!).find(node => isComponent(node, 'ActionButton'))!;
+    await (submit.props!.onRun as () => Promise<void>)();
+    await env.settle();
+    expect(calls.some(call => call.type === 'plugin.root/demo.create')).toBe(true);
+
+    // Modal stays open and displays the non-image preview inside the dialog.
+    const dialog = allNodes(env.tree()).find(node => node.props?.['data-action-dialog'] === 'create')!;
+    expect(dialog).toBeDefined();
+    const preview = allNodes(dialog).find(node => node.props?.['data-action-preview'] === 'create');
+    expect(preview).toBeDefined();
+    expect(textOf(preview)).toContain('https://zhin.dev/s/xyz');
+    env.unmount();
+  });
+
+  it('sanitizes image cells, extracts MIME extensions accurately, uses spacing scale padding, and opens cross-origin downloads safely', () => {
+    const env = createHookEnv();
+    const values = env.load(VALUES);
+    const copy = { copiedKey: '', onCopy: () => undefined };
+    const t = (zh: string) => zh;
+
+    // CodeQL ReDoS regression: long runs of hyphens resolve fast, and MIME subtypes preserve avif/bmp/ico.
+    expect(values.guessImageFilename('data:image/avif;base64,AAAA', `${'-'.repeat(2000)}!`)).toBe('image.avif');
+    expect(values.guessImageFilename('data:image/bmp;base64,AAAA', 'photo')).toBe('photo.bmp');
+    expect(values.guessImageFilename('data:image/x-icon;base64,AAAA', 'icon')).toBe('icon.ico');
+    expect(values.guessImageFilename('data:image/vnd.microsoft.icon;base64,AAAA', 'fav')).toBe('fav.ico');
+    expect(values.guessImageFilename('data:image/svg+xml;base64,AAAA', 'vec')).toBe('vec.svg');
+    expect(values.guessImageFilename('https://cdn.example.com/pic.avif?w=64', 'pic')).toBe('pic.avif');
+
+    // Explicit type='image' validates through resolveMediaSrc and falls back to plain text on javascript: / svg data URIs.
+    expect(values.renderSmartValue('javascript:alert(1)', 'avatar', 'k1', copy, t, { type: 'image' })).toBe('javascript:alert(1)');
+    expect(values.renderSmartValue('data:image/svg+xml;base64,PHN2Zz4=', 'avatar', 'k2', copy, t, { type: 'image' })).toBe('data:image/svg+xml;base64,PHN2Zz4=');
+
+    // Thumbnail padding stays on the 4px spacing scale (0.25rem / 4px, never 0.125rem / 2px).
+    const validCell = values.renderSmartValue('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB', 'qr', 'k3', copy, t, { type: 'image' }) as ElementNode;
+    const rendered = renderChild(VALUES, 'ImagePreviewValue', validCell.props);
+    const thumb = allNodes(rendered.tree()).find(node => node.type === 'img')!;
+    expect((thumb.props?.style as { padding?: string })?.padding).toBe('0.25rem');
+
+    // Cross-origin image download opens in new tab with noopener noreferrer; data URI uses link.download.
+    const createdLinks: Array<Record<string, unknown>> = [];
+    vi.stubGlobal('location', { href: 'https://console.test/p', origin: 'https://console.test' });
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const el: Record<string, unknown> = { style: {}, click: vi.fn(), remove: vi.fn() };
+        createdLinks.push(el);
+        return el;
+      },
+      body: { appendChild: vi.fn() },
+    });
+
+    values.triggerImageDownload('data:image/png;base64,AAAA', 'local.png');
+    expect(createdLinks[0]).toMatchObject({ href: 'data:image/png;base64,AAAA', download: 'local.png' });
+    expect(createdLinks[0]?.target).toBeUndefined();
+
+    values.triggerImageDownload('https://cdn.other.test/pic.png', 'remote.png');
+    expect(createdLinks[1]).toMatchObject({
+      href: 'https://cdn.other.test/pic.png',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+    expect(createdLinks[1]?.download).toBeUndefined();
+
+    // javascript: must be ignored completely.
+    values.triggerImageDownload('javascript:alert(1)', 'bad.png');
+    expect(createdLinks).toHaveLength(2);
   });
 });

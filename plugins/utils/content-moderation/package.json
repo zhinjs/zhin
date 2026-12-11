@@ -43,6 +43,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/logger": "workspace:*",
@@ -50,9 +51,15 @@
     "@zhin.js/permission": "workspace:*",
     "@zhin.js/skill": "workspace:*",
     "@zhin.js/tool": "workspace:*",
+    "lucide-react": "^0.525.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/react": "^19.2.18",
+    "@zhin.js/console-ui": "workspace:*",
+    "@zhin.js/pagemanager": "workspace:*",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"
@@ -115,10 +122,12 @@
     }
   },
   "peerDependencies": {
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/middleware": "workspace:^",
     "@zhin.js/page": "workspace:^",
     "@zhin.js/skill": "workspace:^",
     "@zhin.js/tool": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -132,6 +141,9 @@
       "optional": true
     },
     "@zhin.js/tool": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   }

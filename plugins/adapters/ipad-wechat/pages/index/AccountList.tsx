@@ -75,9 +75,9 @@ export function AccountList({
 
   return (
     <Section
-      title={t('已配置账号')}
+      title={t('账号列表')}
       actions={
-        canWrite ? (
+        canWrite && accounts.length > 0 ? (
           <Button type="button" variant="primary" size="sm" onClick={onOpenAdd}>
             {t('添加微信账号')}
           </Button>
@@ -90,7 +90,7 @@ export function AccountList({
           title={t('当前暂无微信 iPad 账号，请先添加一个账号并扫码登录')}
           action={
             canWrite
-              ? { label: t('添加微信账号'), variant: 'primary', onSelect: onOpenAdd }
+              ? { label: t('创建账号'), variant: 'soft', onSelect: onOpenAdd }
               : undefined
           }
         />
