@@ -10,9 +10,40 @@ const consoleDeferred = new Set(['douyin-live']);
 /** ADR 0035 comment-reply adapters ship a custom review page (drafts / approve) instead of the shared endpoint page. */
 const customCommentReviewPages = new Set(['bilibili', 'juejin']);
 /** Dedicated custom TSX workbenches (not pure .ts blueprint pages). */
-const customTsxWorkbenches = new Set(['sandbox', 'icqq', 'github', 'kook', 'discord', 'telegram', 'slack', 'line', 'email']);
+const customTsxWorkbenches = new Set([
+  'sandbox',
+  'icqq',
+  'github',
+  'qq',
+  'weixin-ilink',
+  'ipad-wechat',
+  'dingtalk',
+  'wecom',
+  'lark',
+  'kook',
+  'discord',
+  'telegram',
+  'slack',
+  'line',
+  'email',
+]);
 /** Custom TSX workbenches that must enforce `<adapter>:read` permission gating. */
-const permissionGatedCustomWorkbenches = new Set(['icqq', 'github', 'kook', 'discord', 'telegram', 'slack', 'line', 'email']);
+const permissionGatedCustomWorkbenches = new Set([
+  'icqq',
+  'github',
+  'qq',
+  'weixin-ilink',
+  'ipad-wechat',
+  'dingtalk',
+  'wecom',
+  'lark',
+  'kook',
+  'discord',
+  'telegram',
+  'slack',
+  'line',
+  'email',
+]);
 
 function adapterDirectories(): string[] {
   return fs.readdirSync(adaptersRoot, { withFileTypes: true })

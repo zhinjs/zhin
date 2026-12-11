@@ -23,8 +23,22 @@ export class IpadWechatAdapter extends Adapter<IpadWechatEndpoint, IpadWechatEnd
 
   override get configurationIdentityFields(): readonly string[] { return ['id']; }
   override get configurationUpdateFields(): readonly string[] {
-    return ['dataDir', 'loginTimeoutMs', 'qrPollIntervalMs', 'heartbeatIntervalSeconds', 'reconnect',
-      'ignoreSelfMessages', 'downloadImages', 'verification'];
+    return [
+      'dataDir',
+      'loginTimeoutMs',
+      'qrPollIntervalMs',
+      'heartbeatIntervalSeconds',
+      'reconnect',
+      'ignoreSelfMessages',
+      'downloadImages',
+      'verification',
+      'verification.publicOrigin',
+      'verification.host',
+      'verification.port',
+      'verification.key',
+      'verification.cert',
+      'verification.timeoutMs',
+    ];
   }
   override get configurationIdentityProbeFields(): readonly string[] { return ['dataDir']; }
 

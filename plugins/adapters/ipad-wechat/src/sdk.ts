@@ -33,7 +33,14 @@ export interface MessageContext {
 /** A finite login step; QR code and QR status are the ones the adapter reads. */
 export interface LoginStep extends ResultBase {
   readonly output:
-    | Readonly<{ kind: 'qr_code'; message: string; accepted: boolean; image: number[] | null }>
+    | Readonly<{
+      kind: 'qr_code';
+      message: string;
+      accepted: boolean;
+      image: number[] | null;
+      expires_at?: number | null;
+      check_time?: number | null;
+    }>
     | Readonly<{ kind: 'qr_status'; phase: string; verification_required: boolean; message: string }>
     | Readonly<{ kind: string }>;
 }
