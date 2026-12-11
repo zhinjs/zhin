@@ -1,5 +1,12 @@
 # @zhin.js/layout
 
+## 1.1.27
+
+### Patch Changes
+
+- Updated dependencies [69ce81c]
+  - @zhin.js/console-contract@1.5.2
+
 ## 1.1.26
 
 ### Patch Changes
