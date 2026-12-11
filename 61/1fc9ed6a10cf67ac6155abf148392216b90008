@@ -1,0 +1,27 @@
+basic/database/package.json
+  s_a712532dc0ce09::t_3277d7fa4fe7ff 61
+docs/configuration/index.md
+  s_a712532dc0ce09::t_cf88f4ad2f35d3 301
+docs/en/configuration/index.md
+  s_a712532dc0ce09::t_2ca730d3cb47c0 304
+packages/host/gateway/tests/onboarding/allowlist.test.ts
+  s_a712532dc0ce09::t_9a6fb2c20471cc 57
+packages/toolkit/scaffold-wizard/src/database-definitions.ts
+  s_a712532dc0ce09::t_b3d6c7b25c4096 107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "611fc9ed6a10cf67ac6155abf148392216b90008",
+  "prompts": {},
+  "sessions": {
+    "s_a712532dc0ce09": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25385-6e65-7e11-a3b2-26b02575b421",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
