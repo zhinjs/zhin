@@ -242,5 +242,7 @@ it('preserves Driver prompt-family and native deferred-tool behavior in the actu
     expect(body.tools.find((tool: { name: string }) => tool.name === 'lookup_fact').defer_loading).not.toBe(true);
     expect(JSON.stringify(body.system)).toContain('SDK (Anthropic)');
     expect(JSON.stringify(body.system)).toContain('Prefer structured tool_use');
+    expect(JSON.stringify(body.system)).toContain('batch independent calls in parallel');
+    expect(JSON.stringify(body.system)).not.toContain('one clear call per step');
   } finally { await agent.dispose(); await models.release(); lease.release(); modelsRuntime.dispose(); }
 });

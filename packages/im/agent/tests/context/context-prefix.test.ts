@@ -203,3 +203,21 @@ it('reassembles an owned message without rewriting its recorded identity from th
   expect((result.userMessages[0] as UserMessage).actor).toEqual(user.actor);
   expect(user).toEqual(original);
 });
+
+it('omits empty session-rules and file-memory placeholder stubs instead of emitting empty placeholders', () => {
+  const turn = turnContextViewFromMessage(mockCommMessage({ senderId: 'alice' }));
+  const blocks = buildTurnContextBlocks({ turn, observedAt: 1 });
+  const joined = blocks.map(block => block.text).join('\n');
+  expect(joined).not.toContain('Session rules:');
+  expect(joined).not.toContain('Memory snapshot:');
+  expect(blocks.some(block => block.contextRef?.key?.startsWith('session-rules:'))).toBe(false);
+  expect(blocks.some(block => block.contextRef?.key?.startsWith('file-memory:'))).toBe(false);
+
+  if (turn.origin.kind !== 'im') throw new Error('expected IM');
+  const withRules = buildTurnContextBlocks({
+    turn: { ...turn, input: { ...turn.input, contextState: { conversation: { rules: ['Be polite'] } } } },
+    observedAt: 1,
+  });
+  expect(withRules.map(b => b.text).join('\n')).toContain('Session rules (conversation data):');
+  expect(withRules.map(b => b.text).join('\n')).toContain('Be polite');
+});

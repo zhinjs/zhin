@@ -28,21 +28,125 @@ export const REACTION_SEGMENT_TYPE = 'reaction';
 const DEFAULT_PROFILE: AiOutboundSegmentProfile = { types: DEFAULT_AI_OUTBOUND_SEGMENT_TYPES };
 const schemas = new Map<string, Record<string, unknown>>();
 
-function key(profile: AiOutboundSegmentProfile): string {
-  return JSON.stringify([[...profile.types].sort(), profile.extensions ?? {}, profile.reaction?.values.map(item => item.value) ?? []]);
+export interface StructuredReplySchemaOptions {
+  /** Strip verbose schema metadata descriptions to trim token overhead while keeping exact structural validation. */
+  readonly compact?: boolean;
+  /** When false, omit interactive `keyboard` button branches from the schema. */
+  readonly interactiveSupported?: boolean;
+}
+
+function key(profile: AiOutboundSegmentProfile, compact = false): string {
+  return JSON.stringify([[...profile.types].sort(), profile.extensions ?? {}, profile.reaction?.values.map(item => item.value) ?? [], compact]);
+}
+
+function withoutKeyboard(profile: AiOutboundSegmentProfile): AiOutboundSegmentProfile {
+  if (!profile.types.includes('keyboard')) return profile;
+  const filtered = profile.types.filter(type => type !== 'keyboard');
+  const types = filtered.length > 0 ? filtered : (['text'] as const);
+  if (!profile.extensions || !('keyboard' in profile.extensions)) {
+    return { ...profile, types };
+  }
+  const { keyboard: _dropped, ...extensions } = profile.extensions;
+  return {
+    ...profile,
+    types,
+    ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
+  };
+}
+
+/** Whether the resolved turn capabilities indicate native interactive button/keyboard support. */
+export function isInteractiveKeyboardSupported(
+  platformCapabilities?: Readonly<{ get?(path: string): unknown; has?(path: string): boolean }>,
+): boolean {
+  const segments = platformCapabilities?.get?.('messaging.segments') as { interactive?: unknown } | undefined;
+  return !(segments && segments.interactive !== 'native');
+}
+
+/** Prunes unsupported segment types (e.g. `keyboard` on text-only platforms) from a reply segment profile. */
+export function pruneReplySegmentsProfile(
+  profile: AiOutboundSegmentProfile = DEFAULT_PROFILE,
+  platformCapabilities?: Readonly<{ get?(path: string): unknown; has?(path: string): boolean }>,
+): AiOutboundSegmentProfile {
+  return isInteractiveKeyboardSupported(platformCapabilities) ? profile : withoutKeyboard(profile);
+}
+
+function stripSchemaDescriptions(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(stripSchemaDescriptions);
+  if (!node || typeof node !== 'object') return node;
+  const record = node as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [propKey, value] of Object.entries(record)) {
+    if (propKey === 'description' && typeof value === 'string') continue;
+    if (propKey === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
+      out.properties = Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([name, child]) => [name, stripSchemaDescriptions(child)]),
+      );
+      continue;
+    }
+    out[propKey] = stripSchemaDescriptions(value);
+  }
+  return out;
+}
+
+function isKeyboardBranch(branch: unknown): boolean {
+  if (!branch || typeof branch !== 'object') return false;
+  const props = (branch as { properties?: Record<string, { const?: unknown }> }).properties;
+  return props?.type?.const === 'keyboard';
+}
+
+/**
+ * Compacts an outbound JSON Schema by removing redundant schema `description` prose
+ * (preserving property names like `share.data.properties.description`) and optionally
+ * pruning the `keyboard` branch when interactive buttons are unsupported.
+ */
+export function compactOutboundJsonSchema(
+  schema: Record<string, unknown>,
+  options: { readonly interactiveSupported?: boolean; readonly omitDescriptions?: boolean } = {},
+): Record<string, unknown> {
+  const pruned = options.interactiveSupported === false
+    ? pruneKeyboardFromSchema(schema)
+    : schema;
+  return options.omitDescriptions === false
+    ? structuredClone(pruned)
+    : stripSchemaDescriptions(pruned) as Record<string, unknown>;
+}
+
+function pruneKeyboardFromSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  const next = structuredClone(schema) as Record<string, unknown>;
+  const properties = next.properties as Record<string, unknown> | undefined;
+  const messages = properties?.messages as Record<string, unknown> | undefined;
+  const msgItems = messages?.items as Record<string, unknown> | undefined;
+  const msgProps = msgItems?.properties as Record<string, unknown> | undefined;
+  const segments = msgProps?.segments as Record<string, unknown> | undefined;
+  const segItems = segments?.items as Record<string, unknown> | undefined;
+  if (Array.isArray(segItems?.anyOf)) {
+    segItems.anyOf = segItems.anyOf.filter(branch => !isKeyboardBranch(branch));
+  }
+  return next;
 }
 
 /** Provider-facing schema for exactly this endpoint profile (cached, stable identity). */
-export function structuredReplySchema(profile: AiOutboundSegmentProfile = DEFAULT_PROFILE): Record<string, unknown> {
-  const id = key(profile);
+export function structuredReplySchema(
+  profile: AiOutboundSegmentProfile = DEFAULT_PROFILE,
+  options: StructuredReplySchemaOptions = {},
+): Record<string, unknown> {
+  const effectiveProfile = options.interactiveSupported === false ? withoutKeyboard(profile) : profile;
+  const compact = options.compact === true;
+  const id = key(effectiveProfile, compact);
   let schema = schemas.get(id);
   if (!schema) {
-    schema = id === key(DEFAULT_PROFILE)
+    const base = key(effectiveProfile) === key(DEFAULT_PROFILE)
       ? aiOutboundJsonSchema
-      : buildAiOutboundJsonSchema(profile.types, profile.extensions, profile.reaction);
+      : buildAiOutboundJsonSchema(effectiveProfile.types, effectiveProfile.extensions, effectiveProfile.reaction);
+    schema = compact
+      ? compactOutboundJsonSchema(base, {
+          interactiveSupported: options.interactiveSupported,
+          omitDescriptions: true,
+        })
+      : base;
     schemas.set(id, schema);
     // Prompt-mode providers show this instead of the JSON text (ADR 0042 §6); native providers get the schema.
-    registerStructuredOutputPromptText(schema, compactStructuredReplyPrompt(schema, profile));
+    registerStructuredOutputPromptText(schema, compactStructuredReplyPrompt(schema, effectiveProfile));
   }
   return schema;
 }
@@ -92,13 +196,13 @@ export function compactStructuredReplyPrompt(schema: SchemaNode, profile: AiOutb
 
 const SEGMENT_GUIDE: readonly (readonly [readonly AiOutboundSegmentType[], string])[] = [
   [['text'], 'plain text.'],
-  [['mention'], 'target must be a real platform user ID string ("123", not 123), from context or member lookup; never an endpoint ID, role or guessed nickname. Use Sender id for the sender; look up others by name, ask for clarification in text if missing/ambiguous. Plain @name does not notify. Reply is already in this conversation: mention only to call someone in.'],
-  [['markdown'], 'formatted text (lists, bold, code, tables); degrades to plain text where unsupported.'],
-  [['image', 'audio', 'video', 'file'], 'media.kind is url, path (workspace file) or base64. Use only media produced or given to you, as separate segments, never Markdown image syntax.'],
-  [['keyboard'], 'quick-reply buttons: at most 5 per row; tapping sends payload as the next user message. Use only for concrete next steps, after the related text.'],
-  [['share'], 'link card with url and title.'],
-  [['dice'], 'platform random dice.'],
-  [['rps'], 'platform random rock-paper-scissors.'],
+  [['mention'], 'target = real platform user ID string ("123") from context or lookup (Sender id for sender; never endpoint ID, role or guess; plain @name skips notify; ask for clarification if unclear). Mention only to call someone in.'],
+  [['markdown'], 'formatted text; degrades to text if unsupported.'],
+  [['image', 'audio', 'video', 'file'], 'media.kind: url, path, or base64; only use provided/produced media as segments, never Markdown image syntax.'],
+  [['keyboard'], '<=5 buttons/row (tap sends payload as user message); concrete next steps after text.'],
+  [['share'], 'link card (url, title).'],
+  [['dice'], 'random dice.'],
+  [['rps'], 'random rock-paper-scissors.'],
 ];
 
 /** The final-reply contract for this endpoint; lists only the segment types it can deliver. */
@@ -109,22 +213,21 @@ export function structuredReplyInstruction(profile: AiOutboundSegmentProfile = D
     return hint ? [`- ${type} on this platform: ${hint}`] : [];
   });
   return [
-    'Final reply follows the supplied schema. Each messages item is one chat message; preserve message and segment order. Usually one message; split into 2–3 only where natural.',
+    'Reply matches the supplied schema; each messages item is one chat message (usually 1, preserve message and segment order).',
     `Segment types available on this platform: ${types.join(', ')}.`,
     ...SEGMENT_GUIDE.flatMap(([covers, line]) => {
       const offered = covers.filter(type => types.includes(type));
       return offered.length ? [`- ${offered.join(' / ')}: ${line}`] : [];
     }),
     ...hints,
-    'Never invent IDs or references. Business calls use their own tool schemas; this schema is only for the final answer (including the json response tool). Use {"messages":[]} only when no reply is needed.',
+    'Never invent IDs/refs. Final reply only (tool calls use tool schemas). Use {"messages":[]} only when no reply is needed.',
     ...(profile.reaction ? reactionInstruction(profile.reaction.values) : []),
   ].join('\n');
 }
 
 function reactionInstruction(values: readonly { readonly value: string; readonly label: string }[]): string[] {
   return [
-    `"reaction" reacts to the message being answered: ${values.map(item => `${item.value} ${item.label}`).join(', ')}. Most replies have none ("", the default); react only occasionally, when a gesture fits better than words.`,
-    'Then {"messages":[],"reaction":"<value>"} may suffice. A short message may accompany it; avoid repeating its meaning.',
+    `"reaction": ${values.map(item => `${item.value} ${item.label}`).join(', ')}. Most replies have none (""); react only occasionally, when better than words (e.g. {"messages":[],"reaction":"<value>"}).`,
   ];
 }
 

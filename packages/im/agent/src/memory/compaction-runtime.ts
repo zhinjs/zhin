@@ -1,6 +1,6 @@
 import type { Locale } from '@zhin.js/plugin-runtime';
 import { managementMessages as t } from '../init/management-messages.js';
-import { projectPromptContext, AUTOCOMPACT_BUFFER_TOKENS, autoCompactAgentMessagesIfNeeded, createAgentCompactionState, estimateAgentMessagesTokens, type AgentCompactionConfig, type AgentCompactionState, type AgentCompactionExecution, type ContextRepository, type Model, type AgentMessage, type LlmCompletionPort } from '@zhin.js/ai';
+import { projectPromptContext, AUTOCOMPACT_BUFFER_TOKENS, autoCompactAgentMessagesIfNeeded, createAgentCompactionState, estimateAgentMessagesTokens, type AgentCompactionConfig, type AgentCompactionState, type AgentCompactionExecution, type Context, type ContextRepository, type Model, type AgentMessage, type LlmCompletionPort } from '@zhin.js/ai';
 import type { CompactionConfig } from '../config/zhin-agent-config.js';
 import type { PluginAILoopHookRegistry } from '../plugin-loop-hooks.js';
 import { resolveWorkspacePrompt } from '../prompt/workspace-prompt.js';
@@ -33,10 +33,88 @@ export interface CompactionRuntimeOptions {
   historyWindowTokens?: number;
   /** History window message budget to align compaction thresholds against. */
   historyWindowMessages?: number;
+  /** Explicit token trigger override (e.g. from ContextBudgetCoordinator). */
+  triggerTokens?: number;
+  /** Explicit recent-tokens target override (e.g. from ContextBudgetCoordinator). */
+  keepRecentTokens?: number;
   /** Explicit message-count trigger threshold override. */
   triggerMessages?: number;
   /** Explicit recent-messages count to retain during compaction. */
   keepRecentMessages?: number;
+  /** Prior rolling summary to preserve during incremental compaction. */
+  previousSummary?: string;
+}
+
+export interface ContextBudgetCoordinationInput {
+  readonly contextWindow: number;
+  readonly reservedTokens?: number;
+  readonly historyWindow?: {
+    readonly budget?: number;
+    readonly maxMessages?: number;
+  };
+  readonly compactionConfig?: CompactionConfig;
+}
+
+export interface CoordinatedContextBudget {
+  readonly l2Budget: number;
+  readonly compactTrigger: number;
+  readonly keepRecentTarget: number;
+  readonly historyWindowMessages?: number;
+  readonly triggerMessages?: number;
+  readonly keepRecentMessages?: number;
+}
+
+export const HISTORY_COMPACTION_TRIGGER_RATIO = 0.85;
+export const HISTORY_COMPACTION_KEEP_RECENT_RATIO = 0.40;
+
+/**
+ * Coordinates the L2 history window budget with auto-compaction thresholds so messages nearing
+ * window eviction are always folded into the rolling summary before being sliced out.
+ */
+export class ContextBudgetCoordinator {
+  coordinate(input: ContextBudgetCoordinationInput): CoordinatedContextBudget {
+    const modelTrigger = resolveCompactionTriggerTokens(
+      input.compactionConfig,
+      input.contextWindow,
+      input.reservedTokens ?? 0,
+    );
+    const rawBudget = input.historyWindow?.budget;
+    const hasActiveHistoryBudget = typeof rawBudget === 'number' && Number.isFinite(rawBudget) && rawBudget > 0;
+    const l2Budget = hasActiveHistoryBudget
+      ? (modelTrigger > 0 ? Math.min(rawBudget, modelTrigger) : 0)
+      : modelTrigger;
+    const compactTrigger = hasActiveHistoryBudget
+      ? Math.floor(HISTORY_COMPACTION_TRIGGER_RATIO * l2Budget)
+      : modelTrigger;
+    const defaultKeepRecent = hasActiveHistoryBudget
+      ? Math.floor(HISTORY_COMPACTION_KEEP_RECENT_RATIO * l2Budget)
+      : Math.min(input.compactionConfig?.keepRecentTokens ?? 20_000, Math.floor(modelTrigger / 1.25));
+    const keepRecentTarget = input.compactionConfig?.keepRecentTokens !== undefined
+      ? Math.min(input.compactionConfig.keepRecentTokens, defaultKeepRecent)
+      : defaultKeepRecent;
+
+    const rawMaxMessages = input.historyWindow?.maxMessages;
+    const historyWindowMessages = typeof rawMaxMessages === 'number'
+      && Number.isFinite(rawMaxMessages)
+      && rawMaxMessages > 0
+      ? Math.floor(rawMaxMessages)
+      : undefined;
+    const triggerMessages = historyWindowMessages !== undefined
+      ? Math.max(2, Math.floor(HISTORY_COMPACTION_TRIGGER_RATIO * historyWindowMessages))
+      : undefined;
+    const keepRecentMessages = historyWindowMessages !== undefined
+      ? Math.max(1, Math.floor(HISTORY_COMPACTION_KEEP_RECENT_RATIO * historyWindowMessages))
+      : undefined;
+
+    return Object.freeze({
+      l2Budget,
+      compactTrigger,
+      keepRecentTarget,
+      ...(historyWindowMessages !== undefined ? { historyWindowMessages } : {}),
+      ...(triggerMessages !== undefined ? { triggerMessages } : {}),
+      ...(keepRecentMessages !== undefined ? { keepRecentMessages } : {}),
+    });
+  }
 }
 
 export interface UnifiedHistoryAndCompactionBudget {
@@ -128,36 +206,54 @@ function resolveAgentCompactionConfig(
   alignment?: {
     historyWindowTokens?: number;
     historyWindowMessages?: number;
+    triggerTokens?: number;
+    keepRecentTokens?: number;
     triggerMessages?: number;
     keepRecentMessages?: number;
   },
 ): AgentCompactionConfig {
-  let triggerTokens = resolveCompactionTriggerTokens(compaction, contextWindow, reservedTokens);
+  const modelTrigger = resolveCompactionTriggerTokens(compaction, contextWindow, reservedTokens);
+  let triggerTokens = modelTrigger;
   // 沿用触发预算与保留预算的 1.25 倍余量；小窗口收紧保留量，不抬高触发线。
   let keepRecentTokens = Math.min(compaction?.keepRecentTokens ?? 20_000, Math.floor(triggerTokens / 1.25));
   let triggerMessages = alignment?.triggerMessages ?? (compaction as { triggerMessages?: number } | undefined)?.triggerMessages;
   let keepRecentMessages = alignment?.keepRecentMessages ?? (compaction as { keepRecentMessages?: number } | undefined)?.keepRecentMessages;
 
-  if (
-    alignment?.historyWindowTokens !== undefined
-    || alignment?.historyWindowMessages !== undefined
-    || triggerMessages !== undefined
-    || keepRecentMessages !== undefined
-  ) {
-    const unified = resolveUnifiedHistoryAndCompactionBudget({
-      windowTokens: alignment?.historyWindowTokens ?? contextWindow,
-      windowMessages: alignment?.historyWindowMessages,
-      triggerTokens,
-      keepRecentTokens,
-      triggerMessages,
-      keepRecentMessages,
+  const hasWindowTokens = alignment?.historyWindowTokens !== undefined && alignment.historyWindowTokens > 0;
+  const finiteWindowMessages = alignment?.historyWindowMessages !== undefined
+    && Number.isFinite(alignment.historyWindowMessages)
+    && alignment.historyWindowMessages > 0
+    ? Math.floor(alignment.historyWindowMessages)
+    : undefined;
+
+  if (hasWindowTokens || finiteWindowMessages !== undefined || alignment?.triggerTokens !== undefined || alignment?.keepRecentTokens !== undefined) {
+    const coordinated = new ContextBudgetCoordinator().coordinate({
+      contextWindow,
+      reservedTokens,
+      historyWindow: {
+        ...(hasWindowTokens ? { budget: alignment!.historyWindowTokens } : {}),
+        ...(finiteWindowMessages !== undefined ? { maxMessages: finiteWindowMessages } : {}),
+      },
+      compactionConfig: compaction,
     });
-    if (alignment?.historyWindowTokens !== undefined) {
-      triggerTokens = Math.min(triggerTokens, unified.effectiveTriggerTokens);
-      keepRecentTokens = Math.min(keepRecentTokens, unified.effectiveKeepRecentTokens);
+    if (hasWindowTokens) {
+      triggerTokens = Math.min(modelTrigger, coordinated.compactTrigger);
+      keepRecentTokens = Math.min(keepRecentTokens, coordinated.keepRecentTarget);
     }
-    triggerMessages = unified.effectiveTriggerMessages ?? triggerMessages;
-    keepRecentMessages = unified.effectiveKeepRecentMessages ?? keepRecentMessages;
+    if (alignment?.triggerTokens !== undefined) {
+      triggerTokens = Math.min(triggerTokens, alignment.triggerTokens);
+    }
+    if (alignment?.keepRecentTokens !== undefined) {
+      keepRecentTokens = Math.min(keepRecentTokens, alignment.keepRecentTokens);
+    }
+    if (finiteWindowMessages !== undefined) {
+      triggerMessages = triggerMessages !== undefined
+        ? Math.min(triggerMessages, finiteWindowMessages)
+        : coordinated.triggerMessages;
+      keepRecentMessages = keepRecentMessages !== undefined
+        ? Math.min(keepRecentMessages, Math.max(1, Math.floor(finiteWindowMessages * 0.75)))
+        : coordinated.keepRecentMessages;
+    }
   }
 
   return {
@@ -172,6 +268,50 @@ function resolveAgentCompactionConfig(
   };
 }
 
+const SUMMARY_HEAD_PREFIX = '[Previous conversation summary]\n';
+
+function extractSummaryHeadText(message: AgentMessage | undefined): string | undefined {
+  if (message?.role !== 'user' || !Array.isArray(message.content)) return undefined;
+  const first = message.content[0];
+  if (first?.type !== 'text' || typeof first.text !== 'string') return undefined;
+  if (!first.text.startsWith(SUMMARY_HEAD_PREFIX)) return undefined;
+  const body = first.text.slice(SUMMARY_HEAD_PREFIX.length).trim();
+  return body || undefined;
+}
+
+function injectPreviousSummaryInPromptText(promptText: string, previousSummary: string): string {
+  if (promptText.startsWith('Previous summary:\n')) return promptText;
+  const newConvMarker = 'New conversation:\n';
+  if (!promptText.startsWith(newConvMarker)) {
+    return `Previous summary:\n${previousSummary}\n\n${promptText}`;
+  }
+  let body = promptText.slice(newConvMarker.length);
+  const transcriptHead = `[User] ${SUMMARY_HEAD_PREFIX}${previousSummary}`;
+  if (body.startsWith(transcriptHead)) {
+    body = body.slice(transcriptHead.length).replace(/^\n+/, '');
+  }
+  return `Previous summary:\n${previousSummary}\n\n${newConvMarker}${body}`;
+}
+
+function withPreviousSummaryInCompaction(transport: LlmCompletionPort, previousSummary: string): LlmCompletionPort {
+  const rewrite = (context: Context): Context => ({
+    ...context,
+    messages: context.messages.map((message, index) => {
+      if (index !== 0 || message.role !== 'user' || !Array.isArray(message.content)) return message;
+      const content = message.content.map((block, blockIndex) => (
+        blockIndex === 0 && block.type === 'text' && typeof block.text === 'string'
+          ? { ...block, text: injectPreviousSummaryInPromptText(block.text, previousSummary) }
+          : block
+      ));
+      return { ...message, content };
+    }),
+  });
+  return {
+    complete: (model, context, options) => transport.complete(model, rewrite(context), options),
+    completeSimple: (model, context, options) => transport.completeSimple(model, rewrite(context), options),
+  };
+}
+
 const TOLD_LEDGER_SUMMARY_INSTRUCTION = 'The user has already been told the following. Keep every item in the summary '
   + '(under "Already told the user") so later turns neither repeat nor contradict them:';
 
@@ -180,6 +320,7 @@ const MAX_COMPACTION_SESSIONS = 5000;
 /** One Agent host's compaction state and operations. */
 export class AgentCompactionRuntime {
   readonly #states = new Map<string, AgentCompactionState>();
+  readonly #previousSummaries = new Map<string, string>();
   private readonly maxSessions: number;
   #alignment?: AgentCompactionRuntimeOptions;
 
@@ -233,6 +374,7 @@ export class AgentCompactionRuntime {
 
   clear(): void {
     this.#states.clear();
+    this.#previousSummaries.clear();
   }
 
   touch(sessionId: string): void {
@@ -249,6 +391,7 @@ export class AgentCompactionRuntime {
     for (const sessionId of this.#states.keys()) {
       if (this.#states.size <= targetSize) break;
       this.#states.delete(sessionId);
+      this.#previousSummaries.delete(sessionId);
       removed += 1;
     }
     return removed;
@@ -268,16 +411,23 @@ export class AgentCompactionRuntime {
       {
         historyWindowTokens: options.historyWindowTokens ?? this.#alignment?.historyWindowTokens,
         historyWindowMessages: options.historyWindowMessages ?? this.#alignment?.historyWindowMessages,
+        triggerTokens: options.triggerTokens ?? this.#alignment?.triggerTokens,
+        keepRecentTokens: options.keepRecentTokens ?? this.#alignment?.keepRecentTokens,
         triggerMessages: options.triggerMessages ?? this.#alignment?.triggerMessages,
         keepRecentMessages: options.keepRecentMessages ?? this.#alignment?.keepRecentMessages,
       },
     );
     if (cfg.enabled === false) return messages;
 
+    const priorSummary = options.previousSummary?.trim()
+      || extractSummaryHeadText(messages[0])
+      || this.#previousSummaries.get(options.sessionId);
+
     const state = this.#getState(options.sessionId);
+    const basePort = omitInlineBinaryInCompletions(options.transport);
     const result = await autoCompactAgentMessagesIfNeeded({
       // #1250 第 29 批：摘要请求把先前的助手原文写进转录，内嵌媒体载荷不交给摘要模型。
-      transport: omitInlineBinaryInCompletions(options.transport),
+      transport: priorSummary ? withPreviousSummaryInCompaction(basePort, priorSummary) : basePort,
       model: options.model,
       messages,
       config: cfg,
@@ -290,12 +440,20 @@ export class AgentCompactionRuntime {
           compactionPrompt?.trim(), options.customInstructions?.trim(),
           options.toldLedger?.trim() ? `${TOLD_LEDGER_SUMMARY_INSTRUCTION}\n${options.toldLedger.trim()}` : undefined,
         ].filter(Boolean).join('\n\n') || undefined;
-        return { model: execution.model, transport: omitInlineBinaryInCompletions(execution.transport), customInstructions };
+        const execBasePort = omitInlineBinaryInCompletions(execution.transport);
+        return {
+          model: execution.model,
+          transport: priorSummary ? withPreviousSummaryInCompaction(execBasePort, priorSummary) : execBasePort,
+          customInstructions,
+        };
       },
       signal,
     });
 
     if (signal?.aborted) return messages;
+    if (result.summary?.trim()) {
+      this.#previousSummaries.set(options.sessionId, result.summary.trim());
+    }
     if (options.persistSummary !== false && result.summary?.trim() && result.compactedCount) {
       // Use the actual summarized prefix before micro-compaction replaces objects.
       // Current-turn messages are persisted later; never infer their row boundary

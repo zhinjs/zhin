@@ -14,6 +14,24 @@ it('omits framework cache hints when the selected Driver owns routing, preservin
   expect(buildAgentPromptCacheStreamOptions({ promptCache: false }, parts, {})).toEqual({ promptCache: false });
 });
 
+it('enables promptCache by default for google and deepseek unless explicitly disabled', () => {
+  expect(buildAgentPromptCacheStreamOptions({}, {
+    modelSdk: 'google', provider: 'google', modelId: 'gemini-2.5-flash', label: 'chat',
+  }, {})).toMatchObject({
+    promptCache: true,
+    promptCacheKey: 'zhin:chat:google:gemini-2.5-flash',
+  });
+  expect(buildAgentPromptCacheStreamOptions({}, {
+    modelSdk: 'deepseek', provider: 'deepseek', modelId: 'deepseek-chat', label: 'orchestrator',
+  }, {})).toMatchObject({
+    promptCache: true,
+    promptCacheKey: 'zhin:orchestrator:deepseek:deepseek-chat',
+  });
+  expect(buildAgentPromptCacheStreamOptions({ promptCache: false }, {
+    modelSdk: 'google', provider: 'google', modelId: 'gemini-2.5-flash', label: 'chat',
+  }, {})).toEqual({ promptCache: false });
+});
+
 it('runs the main Agent through Codex without sending generic cache key or retention overrides', async () => {
   const original = graphFixture();
   const graph = normalizeProviderGraph({ ...original,

@@ -5,10 +5,10 @@ import type { Model } from './types/model.js';
 import type { LlmTool, ParsedToolCall } from './types/tool.js';
 import { isContextOverflowError } from '../compaction/agent-message-compaction.js';
 import { estimateAgentMessagesTokens } from '../compaction/agent-message-tokens.js';
-import type { LlmCompletionPort, StreamOptions } from './llm-api-runtime.js';
+import type { LlmCompletionPort, LlmToolChoice, StreamOptions } from './llm-api-runtime.js';
 import { createIncrementalRepair } from './repair-agent-messages.js';
 import { validateToolCall } from './validate-tool-call.js';
-import { isTieredParallelTool } from './tiered-tool-buckets.js';
+import { isTieredParallelTool, mergeToolsAppendOnly } from './tiered-tool-buckets.js';
 export interface BeforeToolCallContext {
   toolCall: ParsedToolCall;
   tools: LlmTool[];
@@ -69,6 +69,12 @@ export interface AgentLoopConfig {
   resolveMissingTool?: (name: string, signal?: AbortSignal) => Promise<LlmTool | undefined>;
   /** Detect tool result that expanded the session tool set. */
   shouldRecompleteAfterTool?: (result: AgentMessage) => boolean;
+  /**
+   * Returns true when the loop has transitioned to the final answering step where
+   * tool calls are disallowed. Retains the declared `tools` array and passes
+   * `toolChoice: 'none'` so the provider KV cache prefix stays intact.
+   */
+  isAnswering?: () => boolean;
   /** Max LLM re-complete calls per iteration after tool mutation (default 1). */
   maxRecompletePerIteration?: number;
   getSteeringMessages?: () => Promise<AgentMessage[]>;
@@ -164,7 +170,7 @@ async function executeToolCallsInTurn(options: ExecuteToolCallsOptions): Promise
 
   /** Auto-load a deferred tool the model called directly; mutates the turn's shared tool list. */
   const loadMissingTool = async (name: string): Promise<void> => {
-    if (!config.resolveMissingTool || tools.some((t) => t.name === name)) return;
+    if (config.isAnswering?.() || !config.resolveMissingTool || tools.some((t) => t.name === name)) return;
     const resolved = await config.resolveMissingTool(name, signal);
     if (resolved && !tools.some((t) => t.name === resolved.name)) {
       tools.push(resolved);
@@ -274,6 +280,32 @@ export async function* agentLoop(
   // next request must declare the loaded tools, or providers that only accept declared
   // function names cannot call them (#1250).
   let toolsStale = false;
+  let toolsDisabledForAnswering = false;
+
+  const isAnsweringStep = (): boolean =>
+    toolsDisabledForAnswering || config.isAnswering?.() === true;
+
+  const applyRefreshedTools = (refreshed: readonly LlmTool[]): void => {
+    if (refreshed.length === 0 && tools.length > 0) {
+      toolsDisabledForAnswering = true;
+      return;
+    }
+    toolsDisabledForAnswering = false;
+    tools = mergeToolsAppendOnly(tools, refreshed);
+  };
+
+  const buildStepStreamOptions = (): StreamOptions => {
+    const toolChoice: LlmToolChoice | undefined = isAnsweringStep() && tools.length > 0
+      ? 'none'
+      : config.streamOptions?.toolChoice;
+    return {
+      ...config.streamOptions,
+      ...(toolChoice !== undefined ? { toolChoice } : {}),
+      signal,
+      sessionId: config.sessionId,
+      thinkingLevel: config.reasoning,
+    };
+  };
 
   yield { type: 'agent_start' };
 
@@ -286,7 +318,7 @@ export async function* agentLoop(
     yield { type: 'turn_start' };
 
     if (toolsStale && config.refreshTools) {
-      tools = [...await config.refreshTools()];
+      applyRefreshedTools(await config.refreshTools());
       toolsStale = false;
     }
 
@@ -311,12 +343,7 @@ export async function* agentLoop(
     let requestContext: Context | undefined;
     try {
       requestContext = await buildLlmContext();
-      assistant = await config.transport.complete(config.model, requestContext, {
-        ...config.streamOptions,
-        signal,
-        sessionId: config.sessionId,
-        thinkingLevel: config.reasoning,
-      });
+      assistant = await config.transport.complete(config.model, requestContext, buildStepStreamOptions());
     } catch (error) {
       if (config.onContextOverflow && requestContext && !signal?.aborted && isContextOverflowError(error)) {
         // System and tools are unchanged in this path. Compare the repaired,
@@ -339,12 +366,7 @@ export async function* agentLoop(
         }
         if (retryContext && !signal?.aborted) {
           try {
-            assistant = await config.transport.complete(config.model, retryContext, {
-              ...config.streamOptions,
-              signal,
-              sessionId: config.sessionId,
-              thinkingLevel: config.reasoning,
-            });
+            assistant = await config.transport.complete(config.model, retryContext, buildStepStreamOptions());
           } catch (retryError) {
             error = retryError as Error; // eslint-disable-line no-ex-assign -- intentional re-assignment for retry
           }
@@ -398,10 +420,12 @@ export async function* agentLoop(
     // A re-completion that answers in text (no further tool calls) is the
     // final reply; asking the model again would cost a step and repeat it.
     let recompleteAnswered = false;
-    if (recompletePending && !(config.refreshTools && recompleteCount < maxRecomplete)) toolsStale = true;
-    if (recompletePending && config.refreshTools && recompleteCount < maxRecomplete) {
-      const refreshed = await config.refreshTools();
-      tools = [...refreshed];
+    const canRecomplete = Boolean(config.refreshTools || config.isAnswering);
+    if (recompletePending && !(canRecomplete && recompleteCount < maxRecomplete)) toolsStale = true;
+    if (recompletePending && canRecomplete && recompleteCount < maxRecomplete) {
+      if (config.refreshTools) {
+        applyRefreshedTools(await config.refreshTools());
+      }
       toolsStale = false;
       recompleteCount += 1;
       try {
@@ -409,9 +433,7 @@ export async function* agentLoop(
         const followContext = await buildLlmContext();
         let followUp: AssistantMessage;
         try {
-          followUp = await config.transport.complete(config.model, followContext, {
-            ...config.streamOptions, signal, sessionId: config.sessionId, thinkingLevel: config.reasoning,
-          });
+          followUp = await config.transport.complete(config.model, followContext, buildStepStreamOptions());
         } catch (error) {
           const failed = modelFailure({ model: config.model, error, signal });
           yield { type: 'message_start', message: failed };

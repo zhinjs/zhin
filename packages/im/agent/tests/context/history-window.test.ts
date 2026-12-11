@@ -1,7 +1,7 @@
 import { createUserMessage, estimateAgentMessagesTokens, projectPromptContext, type AgentMessage, type AssistantMessage, type ToolResultMessage } from '@zhin.js/ai';
 import {
   DEFAULT_HISTORY_TOKENS, HistoryWindowTracker, historySceneFromTurn, parseHistoryTokenCount,
-  resolveHistoryMaxMessages, resolveHistoryTokens,
+  projectAssistantHistoryPlainText, resolveHistoryMaxMessages, resolveHistoryTokens,
 } from '../../src/context/history-window.js';
 
 let clock = 1_000;
@@ -187,5 +187,57 @@ describe('HistoryWindowTracker', () => {
     const messages = [...chatTurn('a', 100), ...chatTurn('b', 100), user('now')];
     for (let i = 0; i < 2100; i++) tracker.select(`s${i}`, messages, opts(100));
     expect(tracker.size).toBeLessThanOrEqual(2000);
+  });
+});
+
+describe('projectAssistantHistoryPlainText', () => {
+  it('unwraps structured-reply JSON wrappers into readable plain text while preserving headers', () => {
+    const messages: AgentMessage[] = [
+      user('hi'),
+      assistant([{
+        type: 'text',
+        text: '[id:m1;user_id:bot;time:10:00;]\n{"messages":[{"segments":[{"type":"text","data":{"text":"你好，有什么可以帮你的？"}}]}]}',
+      }]),
+      assistant([{
+        type: 'text',
+        text: '{"segments":[{"type":"text","content":"旧格式正文"}]}',
+      }]),
+      assistant([{
+        type: 'text',
+        text: '{"messages":[{"segments":[{"type":"mention","data":{"target":"123"}},{"type":"text","data":{"text":" 请查收"}},{"type":"image","data":{"media":{"kind":"url","value":"https://example.test/pic.png"}}}]}],"reaction":"👍"}',
+      }]),
+      assistant([{
+        type: 'text',
+        text: '{"messages":[]}',
+      }]),
+      assistant([{
+        type: 'text',
+        text: '普通纯文本和业务JSON {"status":"ok","messages":["a","b"]}',
+      }]),
+    ];
+
+    const projected = projectAssistantHistoryPlainText(messages);
+    expect((projected[1] as AssistantMessage).content[0]).toMatchObject({
+      type: 'text',
+      text: '[id:m1;user_id:bot;time:10:00;]\n你好，有什么可以帮你的？',
+    });
+    expect((projected[2] as AssistantMessage).content[0]).toMatchObject({
+      type: 'text',
+      text: '旧格式正文',
+    });
+    expect((projected[3] as AssistantMessage).content[0]).toMatchObject({
+      type: 'text',
+      text: '[reaction 👍]\n@123 请查收[image: https://example.test/pic.png]',
+    });
+    expect((projected[4] as AssistantMessage).content[0]).toMatchObject({
+      type: 'text',
+      text: '[no reply]',
+    });
+    expect((projected[5] as AssistantMessage).content[0]).toMatchObject({
+      type: 'text',
+      text: '普通纯文本和业务JSON {"status":"ok","messages":["a","b"]}',
+    });
+    // Input messages are never mutated
+    expect(((messages[1] as AssistantMessage).content[0] as { text: string }).text).toContain('"messages"');
   });
 });

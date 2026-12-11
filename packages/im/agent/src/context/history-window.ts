@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { AgentStartupConfig } from '../config/agent-startup.js';
 /**
  * ADR 0043 §2: the history sent to the model is bounded by a token budget instead of a message
@@ -5,7 +6,7 @@ import type { AgentStartupConfig } from '../config/agent-startup.js';
  * are untouched), measured on what the model really gets (after projection), and always starts at
  * a turn boundary so a tool call and its results, or a merged turn, never get split.
  */
-import { estimateAgentMessagesTokens, lastTurnStart, projectPromptContext, type AgentMessage } from '@zhin.js/ai';
+import { estimateAgentMessagesTokens, lastTurnStart, projectPromptContext, type AgentMessage, type AssistantMessage } from '@zhin.js/ai';
 
 export type HistoryScene = 'group' | 'private' | 'masterPrivate';
 export type HistoryTokensConfig = NonNullable<NonNullable<AgentStartupConfig['context']>['historyTokens']>;
@@ -60,6 +61,14 @@ function isSummaryHead(message: AgentMessage | undefined): boolean {
   return first?.type === 'text' && typeof first.text === 'string' && first.text.startsWith('[Previous conversation summary]');
 }
 
+function summaryHeadDigest(message: AgentMessage | undefined): string | undefined {
+  if (!isSummaryHead(message)) return undefined;
+  const first = (message as { content: Array<{ type: string; text?: string }> }).content[0];
+  return typeof first?.text === 'string'
+    ? createHash('sha256').update(first.text).digest('hex')
+    : undefined;
+}
+
 function anchorKey(message: AgentMessage): string {
   const m = message as { role: string; timestamp?: number; toolCallId?: string; messageId?: string };
   return `${m.role}:${m.timestamp ?? ''}:${m.messageId ?? m.toolCallId ?? ''}`;
@@ -92,11 +101,18 @@ export interface HistoryWindowOptions {
  */
 export class HistoryWindowTracker {
   readonly #anchors = new Map<string, string>();
+  readonly #summaryDigests = new Map<string, string>();
 
   get size(): number { return this.#anchors.size; }
 
   select(sessionId: string, messages: AgentMessage[], options: HistoryWindowOptions): HistoryWindowResult {
     const pinned = isSummaryHead(messages[0]) ? 1 : 0;
+    const summaryDigest = pinned ? summaryHeadDigest(messages[0]) : undefined;
+    if (summaryDigest !== this.#summaryDigests.get(sessionId)) {
+      this.#anchors.delete(sessionId);
+      if (summaryDigest !== undefined) this.#summaryDigests.set(sessionId, summaryDigest);
+      else this.#summaryDigests.delete(sessionId);
+    }
     const current = Math.min(options.currentStart ?? lastTurnStart(messages), messages.length);
     if (current <= pinned) return { messages, start: pinned, dropped: 0 };
 
@@ -142,10 +158,170 @@ export class HistoryWindowTracker {
       const oldest = this.#anchors.keys().next().value;
       if (oldest === undefined) break;
       this.#anchors.delete(oldest);
+      this.#summaryDigests.delete(oldest);
     }
   }
 
-  clear(): void { this.#anchors.clear(); }
+  clear(): void {
+    this.#anchors.clear();
+    this.#summaryDigests.clear();
+  }
+}
+
+const PARTICIPANT_HEADER_PREFIX_RE = /^(\[[^\]\n]*;\](?:\n|$))/u;
+const INLINE_MEDIA_RE = /^(?:data:|base64:\/\/)/iu;
+const INLINE_BINARY_PLACEHOLDER_RE = /\[已(?:省略|截断) [^[\]\n]{0,80}数据（\d+ 字符）/u;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isValidSegmentRecord(seg: unknown): seg is Record<string, unknown> & { type: string } {
+  return isPlainRecord(seg) && typeof seg.type === 'string' && seg.type.length > 0;
+}
+
+function isStructuredReplyEnvelope(value: unknown): value is {
+  messages?: Array<{ segments: Array<Record<string, unknown> & { type: string }> }>;
+  segments?: Array<Record<string, unknown> & { type: string }>;
+  reaction?: string;
+} {
+  if (!isPlainRecord(value)) return false;
+  const keys = Object.keys(value);
+  if (Array.isArray(value.messages)) {
+    if (!keys.every(k => k === 'messages' || k === 'reaction')) return false;
+    return value.messages.every(item =>
+      isPlainRecord(item)
+      && Object.keys(item).every(k => k === 'segments')
+      && Array.isArray(item.segments)
+      && item.segments.every(isValidSegmentRecord));
+  }
+  if (Array.isArray(value.segments)) {
+    if (!keys.every(k => k === 'segments' || k === 'reaction')) return false;
+    return value.segments.every(isValidSegmentRecord);
+  }
+  return false;
+}
+
+function renderSegmentPlainText(segment: Record<string, unknown> & { type: string }): string {
+  const data = isPlainRecord(segment.data) ? segment.data : {};
+  switch (segment.type) {
+    case 'text': {
+      const text = data.text ?? segment.content ?? segment.text ?? data.content;
+      return typeof text === 'string' ? text : '';
+    }
+    case 'markdown': {
+      const content = data.content ?? segment.content ?? data.text ?? segment.text;
+      return typeof content === 'string' ? content : '';
+    }
+    case 'mention': {
+      const target = data.target ?? data.user_id ?? data.id ?? segment.target;
+      return target !== undefined && String(target).trim() ? `@${String(target).trim()}` : '[mention]';
+    }
+    case 'reply': {
+      const id = data.message_id ?? data.id;
+      return id !== undefined && String(id).trim() ? `[reply:${String(id).trim()}]` : '[reply]';
+    }
+    case 'face': {
+      const id = data.id;
+      return id !== undefined && String(id).trim() ? `[face:${String(id).trim()}]` : '[face]';
+    }
+    case 'reaction': {
+      const emoji = typeof data.emoji === 'string' ? data.emoji.trim() : '';
+      return emoji ? `[reaction ${emoji}]` : '[reaction]';
+    }
+    case 'image':
+    case 'audio':
+    case 'video':
+    case 'file': {
+      const media = isPlainRecord(data.media) ? data.media : undefined;
+      const name = typeof data.name === 'string' ? data.name.trim()
+        : typeof media?.name === 'string' ? media.name.trim() : '';
+      const rawValue = typeof media?.value === 'string' ? media.value.trim()
+        : typeof data.url === 'string' ? data.url.trim()
+          : typeof data.path === 'string' ? data.path.trim() : '';
+      if (rawValue && INLINE_BINARY_PLACEHOLDER_RE.test(rawValue)) {
+        return name ? `[${segment.type}: ${name} ${rawValue}]` : `[${segment.type}: ${rawValue}]`;
+      }
+      const isInline = media?.kind === 'base64' || INLINE_MEDIA_RE.test(rawValue);
+      if (isInline) return name ? `[${segment.type}: ${name} (inline)]` : `[${segment.type} (inline)]`;
+      if (rawValue) return name ? `[${segment.type}: ${name} (${rawValue})]` : `[${segment.type}: ${rawValue}]`;
+      return name ? `[${segment.type}: ${name}]` : `[${segment.type}]`;
+    }
+    case 'share': {
+      const title = typeof data.title === 'string' ? data.title.trim() : '';
+      const url = typeof data.url === 'string' ? data.url.trim() : '';
+      const info = [title, url].filter(Boolean).join(' ');
+      return info ? `[share: ${info}]` : '[share]';
+    }
+    case 'keyboard': {
+      if (Array.isArray(data.rows)) {
+        const labels = data.rows.flatMap(row =>
+          Array.isArray(row)
+            ? row.map(btn => (isPlainRecord(btn) && typeof btn.label === 'string' ? btn.label.trim() : '')).filter(Boolean)
+            : [],
+        );
+        if (labels.length) return `[keyboard: ${labels.join(' | ')}]`;
+      }
+      return '[keyboard]';
+    }
+    default:
+      return `[${segment.type}]`;
+  }
+}
+
+function projectAssistantTextBlock(text: string): string {
+  const headerMatch = PARTICIPANT_HEADER_PREFIX_RE.exec(text);
+  const prefix = headerMatch ? headerMatch[1]! : '';
+  const body = (headerMatch ? text.slice(prefix.length) : text).trim();
+  if (!body.startsWith('{') || !body.endsWith('}')) return text;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return text;
+  }
+  if (!isStructuredReplyEnvelope(parsed)) return text;
+
+  const messageItems = Array.isArray(parsed.messages)
+    ? parsed.messages
+    : [{ segments: parsed.segments ?? [] }];
+  const lines = messageItems
+    .map(item => item.segments.map(renderSegmentPlainText).join(''))
+    .filter(line => line.length > 0);
+  const reaction = typeof parsed.reaction === 'string' && parsed.reaction.trim()
+    ? `[reaction ${parsed.reaction.trim()}]`
+    : undefined;
+  const parts = [...(reaction ? [reaction] : []), ...lines];
+  const plain = parts.length ? parts.join('\n') : '[no reply]';
+  if (!prefix) return plain;
+  return prefix.endsWith('\n') ? `${prefix}${plain}` : `${prefix}\n${plain}`;
+}
+
+/**
+ * Project structured-JSON assistant replies in L2 history to clean, readable plain text at the LLM
+ * boundary, stripping redundant JSON envelope wrappers while keeping media/action summaries intact.
+ */
+export function projectAssistantHistoryPlainText<T extends AgentMessage>(messages: T[]): T[];
+export function projectAssistantHistoryPlainText<T extends AgentMessage>(messages: readonly T[]): readonly T[];
+export function projectAssistantHistoryPlainText<T extends AgentMessage>(messages: readonly T[]): readonly T[] {
+  let changed = false;
+  const out = messages.map(message => {
+    if (message.role !== 'assistant' || !Array.isArray((message as AssistantMessage).content)) return message;
+    const assistant = message as AssistantMessage;
+    let msgChanged = false;
+    const content = assistant.content.map(block => {
+      if (block.type !== 'text' || typeof block.text !== 'string') return block;
+      const next = projectAssistantTextBlock(block.text);
+      if (next === block.text) return block;
+      msgChanged = true;
+      return { ...block, text: next };
+    });
+    if (!msgChanged) return message;
+    changed = true;
+    return { ...assistant, content } as T;
+  });
+  return changed ? out : messages;
 }
 
 const trackers = new WeakMap<object, HistoryWindowTracker>();

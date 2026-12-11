@@ -5,10 +5,13 @@
 import {
   agentLoop,
   agentContextFrom,
+  createPromptContextBlock,
   createUserMessage,
   type AgentMessage,
   type AssistantMessage,
 } from '@zhin.js/ai';
+import { appendRuntimeContext } from '../context/turn-user-message.js';
+import { assembleSchedulePrompt } from '../schedule-domain/prompt-assembler.js';
 import type { ReplyPhaseFacts } from './reply-phase.js';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { tokenUsageToLegacy } from './agent-run-shared.js';
@@ -318,6 +321,8 @@ export async function* runAgentLoopTextTurnRun(
       summaryExecution,
       contextWindow,
       fixedPromptTokens,
+      systemPrompt,
+      systemPromptCacheBreakpoint,
       state,
     }),
     getSteeringMessages: promptHooks?.getSteeringMessages
@@ -341,9 +346,20 @@ export async function* runAgentLoopTextTurnRun(
     && !input.interactiveRun
     && input.autoContinuation !== false
     && autoContinueAllowed(toolBudget.autoContinue, input.turnContext);
-  let segmentPrompt = resumedCheckpoint
+  const basePromptMessages = resumedCheckpoint
     ? [...resumedCheckpoint.messages]
     : promptMessages;
+  const scheduleTimeScene = !resumedCheckpoint && input.promptProfile.kind === 'schedule'
+    ? assembleSchedulePrompt({
+        jobId: input.promptProfile.jobId,
+        prompt: input.promptProfile.prompt,
+        createdBy: input.promptProfile.createdBy,
+        security: input.promptProfile.security,
+      }).scenePrompt
+    : undefined;
+  let segmentPrompt = scheduleTimeScene
+    ? appendRuntimeContext(basePromptMessages, [createPromptContextBlock('schedule-time', scheduleTimeScene)])
+    : basePromptMessages;
   let segmentContext = loopContext;
 
   const saveCompletedCheckpointIfAny = async () => {

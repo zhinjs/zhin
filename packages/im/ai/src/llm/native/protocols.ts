@@ -14,7 +14,14 @@ import { resolveEffectiveOutputTokens, type StreamOptions } from '../llm-api-run
 import { appendEndpointPath } from '../sdk-endpoints.js';
 import { repairAgentMessagesForLlm } from '../repair-agent-messages.js';
 import { structuredOutputMode, withStructuredOutputInstruction } from '../bridge/prompt-structured-output.js';
-import { isStreamPromptCacheEnabled } from '../bridge/ai-sdk-prompt-cache.js';
+import {
+  emitCachePlan,
+  resolveCachePlanProtocol,
+  type AnthropicCachePlan,
+  type DeepSeekCachePlan,
+  type GoogleCachePlan,
+  type OpenAiCachePlan,
+} from '../prompt-cache.js';
 import { createToolNameCodec, type ToolNameCodec } from '../bridge/tool-name-wire.js';
 import {
   DEFAULT_PROVIDER_MEDIA,
@@ -175,13 +182,6 @@ function isMidConversationSystem(msg: unknown): msg is { readonly role: 'system'
   return !!msg && typeof msg === 'object'
     && ((msg as { role?: unknown }).role === 'system' || (msg as { role?: unknown }).role === 'developer')
     && typeof (msg as { content?: unknown }).content === 'string';
-}
-
-function splitSystemPrompt(systemPrompt: string, breakpoint: number | undefined): { stable: string; scene: string } | undefined {
-  if (breakpoint === undefined || !Number.isInteger(breakpoint) || breakpoint <= 0 || breakpoint >= systemPrompt.length) return undefined;
-  const stable = systemPrompt.slice(0, breakpoint).replace(/\s*\n-{3,}\s*$/, '').trim();
-  const scene = systemPrompt.slice(breakpoint).trim();
-  return stable && scene ? { stable, scene } : undefined;
 }
 
 const GEMINI_STRIPPED_SCHEMA_KEYS = new Set([
@@ -561,8 +561,7 @@ function encodeOpenAiChat(
 
   const obsTools: NativeObservationTool[] = [];
   if (effective.tools && effective.tools.length > 0) {
-    const sortedTools = [...effective.tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    body.tools = sortedTools.map((tool) => {
+    body.tools = effective.tools.map((tool) => {
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
       obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -575,6 +574,9 @@ function encodeOpenAiChat(
         },
       };
     });
+    if (options?.toolChoice !== undefined) {
+      body.tool_choice = options.toolChoice;
+    }
   }
 
   if (hasNativeOutputSchema && options?.outputSchema) {
@@ -591,10 +593,26 @@ function encodeOpenAiChat(
     body.reasoning_effort = thinkingLevel;
   }
 
-  if (isStreamPromptCacheEnabled(options?.promptCache) && options?.promptCacheKey && (endpoint.family === 'openai' || model.compat?.promptCacheKey === true)) {
-    body.prompt_cache_key = options.promptCacheKey;
-    if (options.promptCacheRetention) {
-      body.prompt_cache_retention = options.promptCacheRetention;
+  const cachePlan = emitCachePlan({
+    protocol: resolveCachePlanProtocol('openai-chat', endpoint.family),
+    family: endpoint.family,
+    provider: model.provider,
+    modelId: endpoint.modelId,
+    systemPrompt: effective.systemPrompt,
+    systemPromptCacheBreakpoint: effective.systemPromptCacheBreakpoint,
+    hasTools: Boolean(effective.tools && effective.tools.length > 0),
+    promptCache: options?.promptCache,
+    promptCacheKey: options?.promptCacheKey,
+    promptCacheRetention: options?.promptCacheRetention,
+    sessionId: options?.sessionId,
+    promptCacheRouting: model.promptCacheRouting,
+    compatPromptCacheKey: model.compat?.promptCacheKey ?? endpoint.compat?.promptCacheKey,
+  }) as OpenAiCachePlan | DeepSeekCachePlan;
+
+  if (cachePlan.promptCacheKey) {
+    body.prompt_cache_key = cachePlan.promptCacheKey;
+    if (cachePlan.promptCacheRetention) {
+      body.prompt_cache_retention = cachePlan.promptCacheRetention;
     }
   }
 
@@ -712,6 +730,21 @@ function encodeOpenAiResponses(
   const include = !storeEnabled && isReasoning
     ? [...new Set([...baseInclude, 'reasoning.encrypted_content'])]
     : baseInclude;
+  const cachePlan = emitCachePlan({
+    protocol: 'openai-responses',
+    family: endpoint.family,
+    provider: model.provider,
+    modelId: endpoint.modelId,
+    systemPrompt: effective.systemPrompt,
+    systemPromptCacheBreakpoint: effective.systemPromptCacheBreakpoint,
+    hasTools: Boolean(effective.tools && effective.tools.length > 0),
+    promptCache: options?.promptCache,
+    promptCacheKey: options?.promptCacheKey,
+    promptCacheRetention: options?.promptCacheRetention,
+    sessionId: options?.sessionId,
+    promptCacheRouting: model.promptCacheRouting,
+    compatPromptCacheKey: model.compat?.promptCacheKey ?? endpoint.compat?.promptCacheKey,
+  }) as OpenAiCachePlan;
   const body: Record<string, unknown> = {
     model: endpoint.modelId,
     ...(trimmedSystem ? { instructions: trimmedSystem } : {}),
@@ -722,13 +755,13 @@ function encodeOpenAiResponses(
     ...(thinkingLevel && thinkingLevel !== 'off' ? { reasoning: { effort: thinkingLevel } } : {}),
     ...(!storeEnabled ? { store: false } : {}),
     ...(include.length > 0 ? { include } : {}),
-    ...(isStreamPromptCacheEnabled(options?.promptCache) && options?.promptCacheKey ? { prompt_cache_key: options.promptCacheKey } : {}),
+    ...(cachePlan.promptCacheKey ? { prompt_cache_key: cachePlan.promptCacheKey } : {}),
+    ...(cachePlan.promptCacheKey && cachePlan.promptCacheRetention ? { prompt_cache_retention: cachePlan.promptCacheRetention } : {}),
   };
 
   const obsTools: NativeObservationTool[] = [];
   if (effective.tools && effective.tools.length > 0) {
-    const sortedTools = [...effective.tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    body.tools = sortedTools.map((tool) => {
+    body.tools = effective.tools.map((tool) => {
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
       obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -739,6 +772,9 @@ function encodeOpenAiResponses(
         parameters: schema,
       };
     });
+    if (options?.toolChoice !== undefined) {
+      body.tool_choice = options.toolChoice;
+    }
   }
 
   if (hasNativeOutputSchema && options?.outputSchema) {
@@ -772,13 +808,6 @@ function isAnthropicMessageCacheable(msg: Record<string, unknown>): boolean {
   return true;
 }
 
-function lastCacheableAnthropicIndex(messages: Record<string, unknown>[], end: number): number {
-  for (let i = end - 1; i >= 0; i -= 1) {
-    if (isAnthropicMessageCacheable(messages[i]!)) return i;
-  }
-  return -1;
-}
-
 function markAnthropicMessageCache(msg: Record<string, unknown>): void {
   const content = msg.content;
   if (!Array.isArray(content) || content.length === 0) return;
@@ -790,6 +819,11 @@ function markAnthropicMessageCache(msg: Record<string, unknown>): void {
       const anchor = content.findIndex((part: any) => part?.type === 'text' && typeof part.text === 'string' && part.text.trim().length > 0);
       if (anchor >= 0 && anchor < marker) {
         (content[anchor] as Record<string, unknown>).cache_control = { type: 'ephemeral' };
+        return;
+      }
+      const beforeMarker = content[marker - 1] as Record<string, unknown> | undefined;
+      if (beforeMarker && beforeMarker.type !== 'thinking' && beforeMarker.type !== 'redacted_thinking') {
+        beforeMarker.cache_control = { type: 'ephemeral' };
         return;
       }
     }
@@ -811,9 +845,7 @@ function encodeAnthropic(
     : context;
   const repaired = effective.preRepaired ? effective.messages : repairAgentMessagesForLlm(effective.messages);
   const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk);
-  const cacheEnabled = isStreamPromptCacheEnabled(options?.promptCache);
   const mediaCaps = modelMediaCapabilities(model);
-  const trimmedSystem = effective.systemPrompt.trim() || undefined;
   const isGemini3 = /gemini-3/iu.test(endpoint.modelId);
 
   const messages: Record<string, unknown>[] = [];
@@ -903,18 +935,24 @@ function encodeAnthropic(
     }
   }
 
+  const cachePlan = emitCachePlan({
+    protocol: 'anthropic',
+    family: endpoint.family,
+    provider: model.provider,
+    modelId: endpoint.modelId,
+    systemPrompt: effective.systemPrompt,
+    systemPromptCacheBreakpoint: effective.systemPromptCacheBreakpoint,
+    hasTools: Boolean(effective.tools && effective.tools.length > 0),
+    messages: messages.map((m) => ({ role: String(m.role), cacheable: isAnthropicMessageCacheable(m) })),
+    promptCache: options?.promptCache,
+  }) as AnthropicCachePlan;
+
   // Mark both current input and the input before the latest assistant response (up to 4 total breakpoints).
-  if (cacheEnabled && messages.length > 0) {
-    const current = lastCacheableAnthropicIndex(messages, messages.length);
-    if (current >= 0) {
-      let lastAssistant = -1;
-      for (let i = messages.length - 1; i >= 0; i -= 1) {
-        if (messages[i]?.role === 'assistant') { lastAssistant = i; break; }
-      }
-      const previous = lastAssistant >= 0 ? lastCacheableAnthropicIndex(messages, lastAssistant) : -1;
-      if (previous >= 0 && previous !== current) markAnthropicMessageCache(messages[previous]!);
-      markAnthropicMessageCache(messages[current]!);
-    }
+  if (cachePlan.breakpoints.historyTailIndex >= 0) {
+    markAnthropicMessageCache(messages[cachePlan.breakpoints.historyTailIndex]!);
+  }
+  if (cachePlan.breakpoints.cursorIndex >= 0) {
+    markAnthropicMessageCache(messages[cachePlan.breakpoints.cursorIndex]!);
   }
 
   const maxTokens = options?.maxTokens ?? resolveEffectiveOutputTokens({ declared: model.maxTokens }) ?? 4096;
@@ -931,23 +969,22 @@ function encodeAnthropic(
 
   let systemPayload: unknown;
   let obsSystem: unknown;
-  if (trimmedSystem) {
-    const split = splitSystemPrompt(effective.systemPrompt, effective.systemPromptCacheBreakpoint);
-    if (cacheEnabled && split) {
-      systemPayload = [
-        { type: 'text', text: split.stable, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: split.scene },
-      ];
-      obsSystem = [
-        { role: 'system', content: split.stable, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } },
-        { role: 'system', content: split.scene },
-      ];
-    } else if (cacheEnabled) {
-      systemPayload = [{ type: 'text', text: trimmedSystem, cache_control: { type: 'ephemeral' } }];
-      obsSystem = { role: 'system', content: trimmedSystem, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } };
+  if (cachePlan.system.stable && cachePlan.system.dynamic) {
+    systemPayload = [
+      { type: 'text', text: cachePlan.system.stable, ...(cachePlan.breakpoints.systemStable ? { cache_control: { type: 'ephemeral' } } : {}) },
+      { type: 'text', text: cachePlan.system.dynamic },
+    ];
+    obsSystem = [
+      { role: 'system', content: cachePlan.system.stable, ...(cachePlan.breakpoints.systemStable ? { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } } : {}) },
+      { role: 'system', content: cachePlan.system.dynamic },
+    ];
+  } else if (cachePlan.system.full) {
+    if (cachePlan.breakpoints.systemStable) {
+      systemPayload = [{ type: 'text', text: cachePlan.system.full, cache_control: { type: 'ephemeral' } }];
+      obsSystem = { role: 'system', content: cachePlan.system.full, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } };
     } else {
-      systemPayload = trimmedSystem;
-      obsSystem = trimmedSystem;
+      systemPayload = cachePlan.system.full;
+      obsSystem = cachePlan.system.full;
     }
   }
 
@@ -965,8 +1002,7 @@ function encodeAnthropic(
   let hasDeferredTools = false;
   const obsTools: NativeObservationTool[] = [];
   if (effective.tools && effective.tools.length > 0) {
-    const sortedTools = [...effective.tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const tools = sortedTools.map((tool, idx, arr) => {
+    const tools = effective.tools.map((tool, idx, arr) => {
       if (tool.deferLoading) hasDeferredTools = true;
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
@@ -976,10 +1012,19 @@ function encodeAnthropic(
         description: tool.description,
         input_schema: schema,
         ...(tool.deferLoading ? { defer_loading: true } : {}),
-        ...(cacheEnabled && idx === arr.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
+        ...(cachePlan.breakpoints.tools && idx === arr.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
       };
     });
     body.tools = tools;
+    if (options?.toolChoice !== undefined) {
+      if (options.toolChoice === 'none') {
+        body.tool_choice = { type: 'none' };
+      } else if (options.toolChoice === 'auto') {
+        body.tool_choice = { type: 'auto' };
+      } else if (options.toolChoice === 'required' && !thinkingConfig) {
+        body.tool_choice = { type: 'any' };
+      }
+    }
   }
   if (hasDeferredTools) {
     headers['anthropic-beta'] = ANTHROPIC_DEFER_BETA;
@@ -1075,7 +1120,16 @@ function encodeGoogle(
   const repaired = effective.preRepaired ? effective.messages : repairAgentMessagesForLlm(effective.messages);
   const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), 'google');
   const mediaCaps = modelMediaCapabilities(model);
-  const trimmedSystem = effective.systemPrompt.trim() || undefined;
+  const cachePlan = emitCachePlan({
+    protocol: 'google',
+    family: endpoint.family,
+    provider: model.provider,
+    modelId: endpoint.modelId,
+    systemPrompt: effective.systemPrompt,
+    systemPromptCacheBreakpoint: effective.systemPromptCacheBreakpoint,
+    hasTools: Boolean(effective.tools && effective.tools.length > 0),
+    promptCache: options?.promptCache,
+  }) as GoogleCachePlan;
   const isGemini3 = /gemini-3/iu.test(endpoint.modelId);
   const isGemini25Pro = /gemini-2\.5-pro/iu.test(endpoint.modelId);
 
@@ -1158,6 +1212,9 @@ function encodeGoogle(
       }
     }
   }
+  if (cachePlan.dynamicContentsText) {
+    rawContents.unshift({ role: 'user', parts: [{ text: cachePlan.dynamicContentsText }] });
+  }
   const contents = orderGeminiContents(rawContents);
 
   const maxTokens = options?.maxTokens ?? resolveEffectiveOutputTokens({ declared: model.maxTokens });
@@ -1193,16 +1250,15 @@ function encodeGoogle(
   }
   const body: Record<string, unknown> = {
     contents,
-    ...(trimmedSystem ? { systemInstruction: { parts: [{ text: trimmedSystem }] } } : {}),
+    ...(cachePlan.systemInstructionText ? { systemInstruction: { parts: [{ text: cachePlan.systemInstructionText }] } } : {}),
     ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
     ...(googleOpts?.safetySettings ? { safetySettings: googleOpts.safetySettings } : {}),
     ...(googleOpts?.cachedContent ? { cachedContent: googleOpts.cachedContent } : {}),
   };
   const obsTools: NativeObservationTool[] = [];
   if (effective.tools && effective.tools.length > 0) {
-    const sortedTools = [...effective.tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     body.tools = [{
-      functionDeclarations: sortedTools.map((tool) => {
+      functionDeclarations: effective.tools.map((tool) => {
         const wireName = toolNames.toWire(tool.name);
         const schema = sanitizeSchemaForGemini(toolJsonSchema(tool));
         obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -1213,6 +1269,14 @@ function encodeGoogle(
         };
       }),
     }];
+    if (options?.toolChoice !== undefined) {
+      const mode = options.toolChoice === 'none'
+        ? 'NONE'
+        : options.toolChoice === 'required'
+          ? 'ANY'
+          : 'AUTO';
+      body.toolConfig = { functionCallingConfig: { mode } };
+    }
   }
 
   const action = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
@@ -1224,7 +1288,7 @@ function encodeGoogle(
     promptStructured,
     toolNames,
     observation: {
-      ...(trimmedSystem ? { system: trimmedSystem } : {}),
+      ...(cachePlan.systemInstructionText ? { system: cachePlan.systemInstructionText } : {}),
       messages: contents,
       tools: obsTools,
       ...(hasNativeOutputSchema && options?.outputSchema ? { outputSchema: options.outputSchema } : {}),

@@ -5,7 +5,11 @@ import {
   resolveDeferredApiTools,
 } from '../../src/tool-catalog/tool-catalog.js';
 import { resolveDeferredToolsConfig } from '../../src/tool-catalog/resolve-config.js';
-import { DEFAULT_ALWAYS_LOADED_TOOLS } from '../../src/tool-catalog/types.js';
+import {
+  CHAT_ESSENTIAL_TOOLS,
+  DEFAULT_ALWAYS_LOADED_TOOLS,
+  DEFERRED_META_TOOL_NAMES,
+} from '../../src/tool-catalog/types.js';
 import type { AgentTool } from '@zhin.js/ai';
 
 function makeTool(name: string, desc = ''): AgentTool {
@@ -70,5 +74,8 @@ describe('tool-catalog', () => {
 
   it('no override keeps exactly the defaults', () => {
     expect(resolveDeferredToolsConfig({}).alwaysLoadedTools).toEqual([...DEFAULT_ALWAYS_LOADED_TOOLS]);
+    expect(DEFAULT_ALWAYS_LOADED_TOOLS).toContain('use_capability');
+    expect(CHAT_ESSENTIAL_TOOLS).toContain('use_capability');
+    expect(DEFERRED_META_TOOL_NAMES.has('use_capability')).toBe(true);
   });
 });

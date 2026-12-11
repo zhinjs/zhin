@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ReplyStreamSnapshot } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
@@ -26,12 +27,15 @@ import { chatFailureLine, type ChatFailureOptions } from '../outbound/chat-failu
 import { turnReplyMessages } from './turn-reply-messages.js';
 import { stampAssistantHeaders, stampDeliveredMessageId } from '../session/participant-header-stamp.js';
 import { buildAgentPromptCacheStreamOptions } from '../config/index.js';
-import type { AgentCompactionRuntime } from '../memory/compaction-runtime.js';
+import { ContextBudgetCoordinator, type AgentCompactionRuntime } from '../memory/compaction-runtime.js';
+import { projectAssistantHistoryPlainText } from '../context/history-window.js';
 import type { ZhinAgentPrivate } from '../internal/agent-host.js';
 import { traceTurnId, type AgentLoopTurnInput, type AgentLoopTurnResult } from './agent-core-ports.js';
 import { userSetReplyLocale } from '../prompt/rules/reply-language.js';
 
 type TurnLlmModel = ReturnType<ZhinAgentPrivate['getTurnExecution']>['model'];
+
+export { projectAssistantHistoryPlainText };
 
 export function createTurnContextCallbacks(params: {
   input: AgentLoopTurnInput;
@@ -48,6 +52,8 @@ export function createTurnContextCallbacks(params: {
   summaryExecution: () => Promise<{ transport: LlmCompletionPort; model: TurnLlmModel }>;
   contextWindow: number;
   fixedPromptTokens: () => Promise<number>;
+  systemPrompt?: string;
+  systemPromptCacheBreakpoint?: number;
   state: TurnReplyPhaseState;
 }) {
   const {
@@ -65,9 +71,43 @@ export function createTurnContextCallbacks(params: {
     summaryExecution,
     contextWindow,
     fixedPromptTokens,
+    systemPrompt,
+    systemPromptCacheBreakpoint,
     state,
   } = params;
   const { host, sessionId, loopHooks } = input;
+  const stableSystemPrefix = systemPrompt === undefined
+    ? undefined
+    : (systemPromptCacheBreakpoint !== undefined && systemPromptCacheBreakpoint > 0
+        ? systemPrompt.slice(0, systemPromptCacheBreakpoint)
+        : systemPrompt);
+  const scenePrefixDigest = stableSystemPrefix
+    ? createHash('sha256').update(stableSystemPrefix).digest('hex').slice(0, 12)
+    : undefined;
+  const budgetCoordinator = new ContextBudgetCoordinator();
+  const hasBoundedHistory = persistentConversation
+    && (historyWindow.budget > 0 || Number.isFinite(historyWindow.maxMessages));
+  const alignedCompactionOptions = (reservedTokens: number) => {
+    if (!hasBoundedHistory) return {};
+    const coordinated = budgetCoordinator.coordinate({
+      contextWindow,
+      reservedTokens,
+      historyWindow,
+      compactionConfig: host.config.compaction,
+    });
+    return {
+      ...(historyWindow.budget > 0 ? {
+        historyWindowTokens: coordinated.l2Budget,
+        triggerTokens: coordinated.compactTrigger,
+        keepRecentTokens: coordinated.keepRecentTarget,
+      } : {}),
+      ...(coordinated.historyWindowMessages !== undefined ? {
+        historyWindowMessages: coordinated.historyWindowMessages,
+        triggerMessages: coordinated.triggerMessages,
+        keepRecentMessages: coordinated.keepRecentMessages,
+      } : {}),
+    };
+  };
   return {
     streamOptions: {
       ...buildAgentPromptCacheStreamOptions(host.config, {
@@ -76,16 +116,24 @@ export function createTurnContextCallbacks(params: {
         provider: providerAlias,
         modelId,
         label: hasTools ? 'orchestrator' : 'chat',
+        ...(scenePrefixDigest ? { scenePrefixDigest } : {}),
       }),
       ...(outputSchema ? { outputSchema } : {}),
       ...(state.replyRun ? { retryAllowed: () => !state.replyRun?.offered } : {}),
     },
-    // #1250 第 29 批：本轮及历史里的助手原文（模型抄写或编造的内嵌媒体）再交给模型前统一省略载荷。
+    // #1250 第 29 批：本轮及历史里的助手原文（模型抄写或编造的内嵌媒体）再交给模型前统一省略载荷，
+    // 再把历史里的结构化回复 JSON 外壳投影为纯文本摘要。
     convertToLlm: ((base) => persistentConversation
-      ? (messages: AgentMessage[]) => base(omitInlineBinaryInAssistantMessages(historyTracker.select(sessionId, messages, historyWindow).messages))
-      : (messages: AgentMessage[]) => base(omitInlineBinaryInAssistantMessages(messages)))(createLlmMessageProjection(llmModel, input.messageAliases)),
-    transformContext: async (messages: AgentMessage[], ctxSignal?: AbortSignal) =>
-      persistentConversation || input.interactiveRun ? compactionRuntime.transformContext(messages, ctxSignal, {
+      ? (messages: AgentMessage[]) => projectAssistantHistoryPlainText(
+          base(omitInlineBinaryInAssistantMessages(historyTracker.select(sessionId, messages, historyWindow).messages)),
+        )
+      : (messages: AgentMessage[]) => projectAssistantHistoryPlainText(
+          base(omitInlineBinaryInAssistantMessages(messages)),
+        ))(createLlmMessageProjection(llmModel, input.messageAliases)),
+    transformContext: async (messages: AgentMessage[], ctxSignal?: AbortSignal) => {
+      if (!(persistentConversation || input.interactiveRun)) return messages;
+      const reservedTokens = await fixedPromptTokens();
+      return compactionRuntime.transformContext(messages, ctxSignal, {
         host,
         sessionId,
         transport: completionPort,
@@ -93,14 +141,19 @@ export function createTurnContextCallbacks(params: {
         resolveExecution: summaryExecution,
         compactionConfig: host.config.compaction,
         contextWindow,
-        reservedTokens: await fixedPromptTokens(),
+        reservedTokens,
+        ...alignedCompactionOptions(reservedTokens),
         toldLedger: host.toldLedger?.render(sessionId),
         mode: 'text',
         persistSummary: persistentConversation,
         loopHooks,
-      }) : messages,
-    onContextOverflow: async (messages: AgentMessage[], ctxSignal?: AbortSignal) =>
-      state.replyRun?.offered ? undefined : persistentConversation || input.interactiveRun ? compactionRuntime.transformContext(messages, ctxSignal, {
+      });
+    },
+    onContextOverflow: async (messages: AgentMessage[], ctxSignal?: AbortSignal) => {
+      if (state.replyRun?.offered) return undefined;
+      if (!(persistentConversation || input.interactiveRun)) return messages;
+      const reservedTokens = await fixedPromptTokens();
+      return compactionRuntime.transformContext(messages, ctxSignal, {
         host,
         sessionId,
         transport: completionPort,
@@ -108,13 +161,15 @@ export function createTurnContextCallbacks(params: {
         resolveExecution: summaryExecution,
         compactionConfig: host.config.compaction,
         contextWindow,
-        reservedTokens: await fixedPromptTokens(),
+        reservedTokens,
+        ...alignedCompactionOptions(reservedTokens),
         toldLedger: host.toldLedger?.render(sessionId),
         mode: 'text',
         force: true,
         persistSummary: persistentConversation,
         loopHooks,
-      }) : messages,
+      });
+    },
   };
 }
 

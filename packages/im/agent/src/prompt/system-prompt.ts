@@ -26,12 +26,18 @@ import {
 } from './rules/index.js';
 import { renderSkillCatalogLines } from '../skill/capability-catalog.js';
 import { ModelAwarePromptBuilder } from './model-aware-builder.js';
-import { scopeBootstrapText, scopeBootstrapDocument, bootstrapSceneFromTurn, type BootstrapScene } from '../bootstrap-scope.js';
+import {
+  scopeBootstrapText,
+  scopeBootstrapDocument,
+  bootstrapSceneFromTurn,
+  parseScopeList,
+  sceneMatches,
+  type BootstrapScene,
+} from '../bootstrap-scope.js';
 import { PromptAssemblyRegistry } from './prompt-assembly-registry.js';
 import { buildSceneDeliveryGuidance, buildStablePlatformGuidance } from './platform-guidance.js';
-import { PromptSegmentRegistry } from './segments/registry.js';
+import { PromptSegmentRegistry, type SystemPromptParts } from './segments/registry.js';
 import type { PromptSegment, SegmentInput, TextSegmentKind } from './segments/types.js';
-import type { SystemPromptParts } from './segments/registry.js';
 export { enforcePromptBudget } from './prompt-budget.js';
 import type { PromptLayer } from './prompt-builder.js';
 import type { AgentPromptProfile } from './turn-prompt-profile.js';
@@ -416,7 +422,234 @@ function taskOnly(content: string): (ctx: RichSystemPromptContext) => string | n
   return ctx => isChatTurn(ctx) ? null : content;
 }
 
-const DEFAULT_PROMPT_SECTION_DEFINITIONS: DefaultPromptSectionDefinition[] = [
+const STABLE_BOOTSTRAP_SCENE: BootstrapScene = Object.freeze({ kind: 'other', master: false });
+const BOOTSTRAP_FILE_WRAPPER_RE = /^##[ \t]+((?:SOUL|AGENTS|BOT|TOOLS)\.md)[ \t]*$/;
+
+const isBootstrapHeadingSpace = (ch: string | undefined): boolean => ch === ' ' || ch === '\t';
+
+function parseBootstrapHeading(line: string): { level: number } | null {
+  if (line.endsWith('\r')) line = line.slice(0, -1);
+  let level = 0;
+  while (line[level] === '#') level++;
+  if (level === 0 || level > 6 || !isBootstrapHeadingSpace(line[level])) return null;
+  if (/[\r\u2028\u2029]/u.test(line)) return null;
+  let start = level;
+  while (isBootstrapHeadingSpace(line[start])) start++;
+  if (start === line.length && start - level < 2) return null;
+  return { level };
+}
+
+function parseBootstrapScopeAnnotation(line: string): string | null {
+  const comment = line.trim();
+  if (!comment.startsWith('<!--') || !comment.endsWith('-->')) return null;
+  const body = comment.slice(4, -3).trimStart();
+  if (body.includes('>') || body.slice(0, 5).toLowerCase() !== 'scope') return null;
+  const suffix = body.slice(5).trimStart();
+  return suffix.startsWith(':') ? suffix.slice(1).trim() : null;
+}
+
+/** Extract only sections matching `actualScene` that are excluded from `STABLE_BOOTSTRAP_SCENE`. */
+function extractDeltaScopedSections(
+  text: string,
+  actualScene: BootstrapScene,
+  options: { excluded: ReadonlySet<string>; fileWrappers: boolean },
+): string {
+  if (!text || !/<!--\s*scope\s*:/i.test(text)) return '';
+  if (actualScene.kind === STABLE_BOOTSTRAP_SCENE.kind && actualScene.master === STABLE_BOOTSTRAP_SCENE.master) {
+    return '';
+  }
+  const lines = text.split('\n');
+  const out: string[] = [];
+  let fence: string | null = null;
+  let currentWrapper: { line: string; emitted: boolean } | null = null;
+  let skipLevel: number | null = null;
+  let includeLevel: number | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const fenceMark = /^\s*(```|~~~)/.exec(line)?.[1];
+    if (fenceMark) {
+      if (fence === null) fence = fenceMark;
+      else if (fence === fenceMark) fence = null;
+    }
+    const heading = fence === null && !fenceMark ? parseBootstrapHeading(line) : null;
+    if (!heading) {
+      if (includeLevel !== null && skipLevel === null) {
+        if (currentWrapper && !currentWrapper.emitted) {
+          if (out.length > 0 && out.at(-1) !== '') out.push('');
+          out.push(currentWrapper.line);
+          currentWrapper.emitted = true;
+        }
+        out.push(line);
+      }
+      continue;
+    }
+
+    const fileMatch = options.fileWrappers ? BOOTSTRAP_FILE_WRAPPER_RE.exec(line) : null;
+    if (fileMatch) {
+      includeLevel = null;
+      skipLevel = null;
+      if (options.excluded.has(fileMatch[1]!)) {
+        skipLevel = 0;
+        currentWrapper = null;
+      } else {
+        currentWrapper = { line, emitted: false };
+      }
+      continue;
+    }
+
+    const level = heading.level;
+    if (skipLevel !== null) {
+      if (level > skipLevel) continue;
+      skipLevel = null;
+    }
+
+    let j = i + 1;
+    while (j < lines.length && lines[j]!.trim() === '') j++;
+    const scopeValue = j < lines.length ? parseBootstrapScopeAnnotation(lines[j]!) : null;
+    const parsed = scopeValue !== null ? parseScopeList(scopeValue) : null;
+
+    if (includeLevel !== null) {
+      if (level > includeLevel) {
+        if (parsed && !sceneMatches(parsed, actualScene)) {
+          skipLevel = level;
+          i = j;
+          continue;
+        }
+        out.push(line);
+        if (scopeValue !== null) i = j;
+        continue;
+      }
+      includeLevel = null;
+    }
+
+    if (parsed) {
+      if (sceneMatches(parsed, actualScene) && !sceneMatches(parsed, STABLE_BOOTSTRAP_SCENE)) {
+        if (currentWrapper && !currentWrapper.emitted) {
+          if (out.length > 0 && out.at(-1) !== '') out.push('');
+          out.push(currentWrapper.line);
+          currentWrapper.emitted = true;
+        } else if (out.length > 0 && out.at(-1) !== '') {
+          out.push('');
+        }
+        out.push(line);
+        includeLevel = level;
+        i = j;
+        continue;
+      }
+      if (!sceneMatches(parsed, actualScene)) {
+        skipLevel = level;
+        i = j;
+        continue;
+      }
+    }
+  }
+
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Drop empty `## <BOOTSTRAP>.md` wrappers (and lone `# Workspace` header) left after scoping. */
+function stripEmptyBootstrapWrappers(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const lines = trimmed.split('\n');
+  const out: string[] = [];
+  let fence: string | null = null;
+  let pendingWrapper: string | null = null;
+  let pendingWrapperHasBody = false;
+
+  const flushWrapper = () => {
+    if (pendingWrapper !== null && pendingWrapperHasBody) {
+      // Nothing to defer anymore; wrapper already pushed when body arrived.
+    }
+    pendingWrapper = null;
+    pendingWrapperHasBody = false;
+  };
+
+  for (const line of lines) {
+    const fenceMark = /^\s*(```|~~~)/.exec(line)?.[1];
+    if (fenceMark) {
+      if (fence === null) fence = fenceMark;
+      else if (fence === fenceMark) fence = null;
+    }
+    if (fence === null && !fenceMark && BOOTSTRAP_FILE_WRAPPER_RE.test(line)) {
+      flushWrapper();
+      pendingWrapper = line;
+      pendingWrapperHasBody = false;
+      continue;
+    }
+    if (pendingWrapper !== null) {
+      if (!line.trim()) continue;
+      out.push(pendingWrapper);
+      pendingWrapper = null;
+      pendingWrapperHasBody = true;
+    }
+    out.push(line);
+  }
+  flushWrapper();
+
+  const cleaned = out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!cleaned || /^#\s+Workspace\s*$/i.test(cleaned)) return '';
+  return cleaned;
+}
+
+export interface ScopedBootstrapParts {
+  readonly stable: string | null;
+  readonly scene: string | null;
+}
+
+/**
+ * Split bootstrap into the speaker/scene-invariant stable prefix (`kind: 'role_rules'`)
+ * and the scene/master-specific delta (`kind: 'scene'`, rendered after `cacheBreakpoint`).
+ */
+export function splitScopedBootstrapParts(options: {
+  bootstrapContext: string;
+  contextFiles?: readonly ContextFile[];
+  scene: BootstrapScene;
+  excludeFiles?: readonly string[];
+}): ScopedBootstrapParts {
+  const { bootstrapContext, contextFiles, scene, excludeFiles } = options;
+  if (!bootstrapContext?.trim() && contextFiles === undefined) {
+    return { stable: null, scene: null };
+  }
+  const excluded = new Set(excludeFiles ?? []);
+  if (contextFiles !== undefined) {
+    const stableParts: string[] = [];
+    const sceneParts: string[] = [];
+    for (const file of contextFiles) {
+      if (excluded.has(file.path)) continue;
+      const stableDoc = scopeBootstrapDocument(file.content, STABLE_BOOTSTRAP_SCENE).text.trim();
+      if (stableDoc) stableParts.push(`## ${file.path}\n${stableDoc}`);
+      const deltaDoc = extractDeltaScopedSections(file.content, scene, { excluded: new Set(), fileWrappers: false });
+      if (deltaDoc) sceneParts.push(`## ${file.path}\n${deltaDoc}`);
+    }
+    return {
+      stable: stableParts.length ? stableParts.join('\n\n') : null,
+      scene: sceneParts.length ? sceneParts.join('\n\n') : null,
+    };
+  }
+  const rawStable = scopeBootstrapText(bootstrapContext, STABLE_BOOTSTRAP_SCENE, {
+    ...(excludeFiles?.length ? { excludeFiles } : {}),
+  }).text;
+  const stable = stripEmptyBootstrapWrappers(rawStable);
+  const delta = extractDeltaScopedSections(bootstrapContext, scene, { excluded, fileWrappers: true });
+  return {
+    stable: stable || null,
+    scene: delta || null,
+  };
+}
+
+function soulIsSceneOnly(
+  contextFiles: readonly ContextFile[] | undefined,
+  profile?: AgentPromptProfile,
+): boolean {
+  if (profile?.kind === 'delegated' || contextFiles === undefined) return false;
+  const soulFiles = contextFiles.filter(file => file.path === 'SOUL.md' && file.content.trim());
+  if (soulFiles.length === 0) return false;
+  return !soulFiles.some(file => scopeBootstrapDocument(file.content, STABLE_BOOTSTRAP_SCENE).text.trim());
+}
+
+  const DEFAULT_PROMPT_SECTION_DEFINITIONS: DefaultPromptSectionDefinition[] = [
   {
     id: '§1_persona',
     kind: 'role_rules',
@@ -562,13 +795,12 @@ const DEFAULT_PROMPT_SECTION_DEFINITIONS: DefaultPromptSectionDefinition[] = [
     // In chat the workspace persona (SOUL.md) leads, right after the identity line.
     chatOrder: BOOTSTRAP_PROMPT_ORDER.chat,
     retention: 'preferred',
-    content: (ctx) => {
-      if (!ctx.bootstrapContext?.trim() && ctx.contextFiles === undefined) return null;
-      // ADR 0042 §5: only the sections whose scope matches this turn's scene.
-      const scoped = scopeBootstrapText(ctx.bootstrapContext, bootstrapSceneFromTurn(ctx.turn),
-        { contextFiles: ctx.contextFiles, ...(ctx.profile?.kind === 'delegated' ? { excludeFiles: ['SOUL.md'] } : {}) }).text;
-      return scoped.trim() ? scoped : null;
-    },
+    content: (ctx) => splitScopedBootstrapParts({
+      bootstrapContext: ctx.bootstrapContext,
+      contextFiles: ctx.contextFiles,
+      scene: bootstrapSceneFromTurn(ctx.turn),
+      ...(ctx.profile?.kind === 'delegated' ? { excludeFiles: ['SOUL.md'] } : {}),
+    }).stable,
   },
   {
     // Volatile: kept last so the stable prefix above stays cacheable.
@@ -597,10 +829,27 @@ export function createDefaultPromptAssemblyRegistry(
   for (const definition of DEFAULT_PROMPT_SECTION_DEFINITIONS) {
     registry.register(definition.id, {
       layer: definition.layer,
+      kind: definition.kind,
       title: definition.title,
       order: definitionOrder(definition, ctx),
       retention: definition.retention,
       content: definition.content(ctx) ?? '',
+    });
+  }
+  const sceneBootstrap = splitScopedBootstrapParts({
+    bootstrapContext: ctx.bootstrapContext,
+    contextFiles: ctx.contextFiles,
+    scene: bootstrapSceneFromTurn(ctx.turn),
+    ...(ctx.profile?.kind === 'delegated' ? { excludeFiles: ['SOUL.md'] } : {}),
+  }).scene;
+  if (sceneBootstrap) {
+    registry.register('§11_bootstrap_scene', {
+      layer: 'context',
+      kind: 'scene',
+      title: 'Bootstrap (Scene)',
+      order: 80,
+      retention: 'preferred',
+      content: sceneBootstrap,
     });
   }
   return registry;
@@ -633,13 +882,30 @@ function createPlatformGuidanceSegments(ctx: RichSystemPromptContext): PromptSeg
  * unchanged; only the cross-kind order is new.
  */
 export function createBuiltinPromptSegments(ctx: RichSystemPromptContext): PromptSegment[] {
+  const movePersonaToScene = soulIsSceneOnly(ctx.contextFiles, ctx.profile);
   const segments: PromptSegment[] = DEFAULT_PROMPT_SECTION_DEFINITIONS.map((definition) => ({
     id: definition.id,
-    kind: definition.kind,
+    kind: definition.id === '§1_persona' && movePersonaToScene ? 'scene' : definition.kind,
     weight: definitionOrder(definition, ctx),
     retention: definition.retention,
     inject: () => definition.content(ctx),
   }));
+  const sceneBootstrap = splitScopedBootstrapParts({
+    bootstrapContext: ctx.bootstrapContext,
+    contextFiles: ctx.contextFiles,
+    scene: bootstrapSceneFromTurn(ctx.turn),
+    ...(ctx.profile?.kind === 'delegated' ? { excludeFiles: ['SOUL.md'] } : {}),
+  }).scene;
+  if (sceneBootstrap) {
+    // Master- or scene-scoped bootstrap sections live after the cache breakpoint so speakers share L0+L1.
+    segments.push({
+      id: '§11_bootstrap_scene',
+      kind: 'scene',
+      weight: 80,
+      retention: 'preferred',
+      inject: () => sceneBootstrap,
+    });
+  }
   segments.push(...createPlatformGuidanceSegments(ctx));
   if (ctx.sceneText?.trim()) {
     const sceneText = ctx.sceneText;
