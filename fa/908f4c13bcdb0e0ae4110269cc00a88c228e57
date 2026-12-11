@@ -1,0 +1,21 @@
+packages/im/ai/tests/compaction/context-budget-fallback.test.ts
+  s_13f14399ea6c10::t_6e3298bd57cc65 1-41
+packages/im/ai/tests/providers/subscriptions-wire.test.ts
+  s_13f14399ea6c10::t_a569a443b01506 4,284-387
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fa908f4c13bcdb0e0ae4110269cc00a88c228e57",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
