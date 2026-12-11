@@ -1,3 +1,4 @@
+import { resolvePluginId } from '@zhin.js/client';
 import type { WorkbenchLocale } from './types.js';
 
 export class ConsoleRpcError extends Error {
@@ -11,30 +12,46 @@ export class ConsoleRpcError extends Error {
   }
 }
 
-interface PageEntrySummary {
-  name?: string;
-  plugin?: string;
-  pluginName?: string;
-  route?: string;
-  path?: string;
-  key?: string;
-  adapterKey?: string;
-}
-
 function getApiBase(): string {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const stored = localStorage.getItem('zhin_api_base')?.trim();
+      if (stored) return stored.replace(/\/+$/u, '');
+    } catch {
+      // ignore storage errors
+    }
+  }
   if (typeof window === 'undefined') return '';
   const g = window as unknown as { __ZHIN_API_BASE__?: string };
-  if (typeof g.__ZHIN_API_BASE__ === 'string') return g.__ZHIN_API_BASE__.replace(/\/+$/, '');
+  if (typeof g.__ZHIN_API_BASE__ === 'string') return g.__ZHIN_API_BASE__.replace(/\/+$/u, '');
   return '';
 }
 
 function getStoredToken(): string | null {
-  if (typeof localStorage === 'undefined') return null;
-  try {
-    return localStorage.getItem('zhin_console_token') || localStorage.getItem('zhin.console.token');
-  } catch {
-    return null;
+  if (typeof window !== 'undefined') {
+    const runtime = (window as unknown as { __ZHIN_API_TOKEN__?: string }).__ZHIN_API_TOKEN__?.trim();
+    if (runtime) return runtime;
   }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const token =
+        localStorage.getItem('zhin_api_token') ||
+        localStorage.getItem('zhin_console_token') ||
+        localStorage.getItem('zhin.console.token');
+      if (token?.trim()) return token.trim();
+    } catch {
+      // ignore storage errors
+    }
+  }
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const session = sessionStorage.getItem('zhin_api_token')?.trim();
+      if (session) return session;
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return null;
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -60,7 +77,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       parsed = undefined;
     }
   }
-  if (!response.ok) {
+  if (!response.ok || parsed?.success === false) {
     const errObj = parsed?.error && typeof parsed.error === 'object'
       ? (parsed.error as Record<string, unknown>)
       : undefined;
@@ -76,6 +93,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
         : undefined;
     throw new ConsoleRpcError(message, response.status, code);
   }
+  if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'data')) {
+    return parsed.data as T;
+  }
   if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'result')) {
     return parsed.result as T;
   }
@@ -83,13 +103,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 export async function callConsoleRpc<T>(
-  method: string,
-  params: Record<string, unknown> = {},
+  type: string,
+  data: Record<string, unknown> = {},
   signal?: AbortSignal,
 ): Promise<T> {
   return apiFetch<T>('/api/console/request', {
     method: 'POST',
-    body: JSON.stringify({ method, params }),
+    body: JSON.stringify({ type, requestId: Date.now(), ...data }),
     signal,
   });
 }
@@ -97,42 +117,28 @@ export async function callConsoleRpc<T>(
 export async function callPluginRpc<T>(
   pluginId: string,
   method: string,
-  input: Record<string, unknown> = {},
+  input?: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<T> {
-  return callConsoleRpc<T>(`plugin.${pluginId}.${method}`, input, signal);
+  return apiFetch<T>('/api/console/request', {
+    method: 'POST',
+    body: JSON.stringify({
+      type: `plugin.${pluginId}.${method}`,
+      requestId: Date.now(),
+      ...(input === undefined ? {} : { data: input }),
+    }),
+    signal,
+  });
 }
 
 export async function resolveGithubPluginId(signal?: AbortSignal): Promise<string> {
-  const pathname = typeof location !== 'undefined' ? location.pathname : '';
+  if (signal?.aborted) return 'github';
   try {
-    const data = await apiFetch<{ pages?: PageEntrySummary[] } | PageEntrySummary[]>(
-      '/console/api/pages',
-      { method: 'GET', signal },
-    );
-    const list = Array.isArray(data) ? data : (Array.isArray(data?.pages) ? data.pages : []);
-    for (const page of list) {
-      const candidates = [page.route, page.path, page.key].filter((v): v is string => typeof v === 'string');
-      if (pathname && candidates.some((c) => pathname.endsWith(c) || c.endsWith(pathname))) {
-        const owner = page.pluginName ?? page.plugin;
-        if (owner) return owner;
-      }
-    }
-    const byAdapter = list.find(
-      (page) => page.adapterKey === 'github' || page.pluginName === 'github' || page.plugin === 'github',
-    );
-    if (byAdapter?.pluginName) return byAdapter.pluginName;
-    if (byAdapter?.plugin) return byAdapter.plugin;
-    const bySlug = list.find((page) =>
-      [page.route, page.path, page.name, page.pluginName, page.plugin]
-        .some((item) => typeof item === 'string' && /(?:^|\/)github(?:\/|$)/u.test(item)),
-    );
-    if (bySlug?.pluginName) return bySlug.pluginName;
-    if (bySlug?.plugin) return bySlug.plugin;
+    const resolved = await resolvePluginId({ adapter: 'github', fallback: 'github' });
+    return resolved || 'github';
   } catch {
-    // Fall back to canonical plugin id
+    return 'github';
   }
-  return 'github';
 }
 
 export function normalizeWebhookPathClient(raw?: string): string {
@@ -149,15 +155,16 @@ export function buildWebhookCallbackUrl(webhookPath?: string): string {
   return normalized;
 }
 
-export function generateWebhookSecret(): string {
-  const bytes = new Uint8Array(24);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i += 1) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
+export function generateWebhookSecret(locale: WorkbenchLocale = 'zh-CN'): string {
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error(
+      locale === 'en'
+        ? 'Secure random generator (crypto.getRandomValues) is unavailable; please enter a webhook secret manually.'
+        : '当前环境不支持安全随机数生成器（crypto.getRandomValues 不可用），请手动输入 Webhook Secret。',
+    );
   }
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
   return `whsec_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 

@@ -158,10 +158,10 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       layout: 'table',
       rowKey: 'id',
       description: {
-        zh: '展示各游戏默认榜单；如需查看指定群聊排行，请点击上方「查询会话排行」',
-        en: 'Shows default leaderboard entries; use “Query Leaderboard” above to inspect a specific conversation',
+        zh: '汇总已记录会话与玩家的全频道积分榜；如需查看指定群聊排行，请点击上方「查询会话排行」',
+        en: 'Aggregated leaderboard across observed conversations and players; use “Query Leaderboard” above to inspect a specific conversation',
       },
-      emptyText: { zh: '暂无排行榜记录，可通过上方「查询会话排行」按会话查看', en: 'No leaderboard entries yet; use “Query Leaderboard” to inspect a conversation' },
+      emptyText: { zh: '暂无排行榜记录，可在群内游玩后刷新或通过上方「查询会话排行」按会话查看', en: 'No leaderboard entries yet; play in a conversation or use “Query Leaderboard” above' },
       items: 'leaderboard',
       columns: [
         { key: 'rank', label: { zh: '排名', en: 'Rank' }, type: 'number', align: 'right', sortable: true },

@@ -40,7 +40,7 @@ import {
   usePageChrome,
 } from '@zhin.js/console-ui';
 import { AccountDialog, type AccountDialogEditorState } from './AccountDialog.js';
-import { pickText, useWorkbenchLocale } from './i18n.js';
+import { pickText, useLocale } from './i18n.js';
 import {
   BellRingIcon,
   CheckIcon,
@@ -166,7 +166,7 @@ function accountStateDisplay(
 }
 
 export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps) {
-  const locale = useWorkbenchLocale();
+  const { locale } = useLocale();
   const [pluginId, setPluginId] = useState<string>('github');
   const [pluginIdReady, setPluginIdReady] = useState(false);
 
@@ -267,6 +267,12 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       const iid = typeof item.instanceId === 'string' ? item.instanceId : '';
       if (!iid) continue;
       const values: Record<string, string> = {};
+      const nestedValues = (item as { values?: unknown }).values;
+      if (nestedValues && typeof nestedValues === 'object' && !Array.isArray(nestedValues)) {
+        for (const [k, v] of Object.entries(nestedValues as Record<string, unknown>)) {
+          if (typeof v === 'string') values[k] = v;
+        }
+      }
       for (const [k, v] of Object.entries(item)) {
         if (k !== 'id' && k !== 'instanceId' && typeof v === 'string') {
           values[k] = v;
@@ -294,10 +300,14 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       action: string,
       payload: Record<string, unknown>,
       successMsg?: string,
-      confirmMigration = false,
+      options?: {
+        confirmMigration?: boolean;
+        onCommitted?: (result: AdapterMutationResult) => Promise<void> | void;
+      },
     ): Promise<AdapterMutationResult | null> => {
       const currentRuntime = latestStatusRef.current?.runtime;
       if (!currentRuntime) return null;
+      const confirmMigration = options?.confirmMigration === true;
       if (currentRuntime.needsMigration && !confirmMigration) {
         if (!currentRuntime.canMigrate) {
           setNotice({
@@ -310,7 +320,10 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
           kind: 'confirm-migration',
           ids: (latestStatusRef.current?.configured ?? []).map((item) => item.id),
           run: async () => {
-            await runRuntimeMutation(action, payload, successMsg, true);
+            await runRuntimeMutation(action, payload, successMsg, {
+              confirmMigration: true,
+              onCommitted: options?.onCommitted,
+            });
           },
         });
         return null;
@@ -331,6 +344,9 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
             result.message ??
             pickText(locale, '账号操作已提交', 'Account mutation submitted'),
         });
+        if (options?.onCommitted) {
+          await options.onCommitted(result);
+        }
         await loadAll(false);
         return result;
       } catch (error) {
@@ -368,7 +384,9 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       const editableValues: Record<string, string> = {};
       for (const field of status?.fields ?? []) {
         if (field.key === 'id') continue;
-        if (field.secret || field.env) {
+        if (field.key === 'app_id') {
+          editableValues[field.key] = wb?.appId ?? cfg.app_id ?? '';
+        } else if (field.secret || field.env) {
           editableValues[field.key] = '';
         } else {
           editableValues[field.key] = cfg[field.key] ?? '';
@@ -395,6 +413,33 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     [configuredByInstance, status?.fields],
   );
 
+  const startAddedEndpoint = useCallback(
+    async (addRes: AdapterMutationResult, id: string) => {
+      const created = addRes.runtime.endpoints.find(
+        (item) => item.endpointId === id && !item.removed && !item.retiring,
+      );
+      if (!created || created.desiredEnabled) return;
+      setBusyKey('mutate:start');
+      try {
+        await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
+          instanceId: created.instanceId,
+          expectedGeneration: addRes.runtime.generation,
+          expectedRevision: addRes.runtime.revision,
+        });
+        setNotice({
+          kind: 'ok',
+          message: pickText(locale, `已保存并启动 GitHub App：${id}`, `Saved and started ${id}`),
+        });
+      } catch (error) {
+        setNotice({
+          kind: 'error',
+          message: describeConsoleError(error, locale, pickText(locale, '启动账号', 'Start account')),
+        });
+      }
+    },
+    [pluginId, locale],
+  );
+
   const handleAccountSubmit = async (params: {
     mode: 'add' | 'edit';
     replace: boolean;
@@ -404,47 +449,26 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     values: Record<string, string>;
   }) => {
     if (params.mode === 'add') {
-      const addRes = await runRuntimeMutation(
+      await runRuntimeMutation(
         'add',
         { id: params.id, values: params.values },
         params.startAfterAdd
           ? pickText(locale, `已添加账号 ${params.id}，正在启动连接…`, `Added ${params.id}, starting…`)
           : pickText(locale, `已保存账号 ${params.id}`, `Saved ${params.id}`),
+        {
+          onCommitted: async (addRes) => {
+            setAccountDialogOpen(false);
+            if (params.startAfterAdd) {
+              await startAddedEndpoint(addRes, params.id);
+            }
+          },
+        },
       );
-      if (!addRes) return;
-      setAccountDialogOpen(false);
-      if (params.startAfterAdd) {
-        const created = addRes.runtime.endpoints.find(
-          (item) => item.endpointId === params.id && !item.removed && !item.retiring,
-        );
-        if (created && !created.desiredEnabled) {
-          setBusyKey('mutate:start');
-          try {
-            await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
-              instanceId: created.instanceId,
-              expectedGeneration: addRes.runtime.generation,
-              expectedRevision: addRes.runtime.revision,
-            });
-            setNotice({
-              kind: 'ok',
-              message: pickText(locale, `已保存并启动 GitHub App：${params.id}`, `Saved and started ${params.id}`),
-            });
-          } catch (error) {
-            setNotice({
-              kind: 'error',
-              message: describeConsoleError(error, locale, pickText(locale, '启动账号', 'Start account')),
-            });
-          } finally {
-            setBusyKey(null);
-            await loadAll(false);
-          }
-        }
-      }
       return;
     }
 
     const action = params.replace ? 'replace' : 'update';
-    const res = await runRuntimeMutation(
+    await runRuntimeMutation(
       action,
       {
         instanceId: params.instanceId,
@@ -452,8 +476,12 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
         values: params.values,
       },
       pickText(locale, `已更新账号 ${params.id}`, `Updated ${params.id}`),
+      {
+        onCommitted: () => {
+          setAccountDialogOpen(false);
+        },
+      },
     );
-    if (res) setAccountDialogOpen(false);
   };
 
   const handleVerifyLiveEndpoint = async (endpointId: string) => {
@@ -508,14 +536,79 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     }
   };
 
-  const handleImportDrift = async (ids: readonly string[]) => {
-    for (const id of ids) {
-      await runRuntimeMutation(
-        'import',
-        { id, start: false },
-        pickText(locale, `已从配置文件导入 ${id}`, `Imported ${id} from config`),
-      );
+  const executeImportDrift = useCallback(
+    async (ids: readonly string[], confirmMigration = false) => {
+      const currentRuntime = latestStatusRef.current?.runtime;
+      if (!currentRuntime || ids.length === 0) return;
+
+      setBusyKey('mutate:import');
+      let expectedGeneration = currentRuntime.generation;
+      let expectedRevision = currentRuntime.revision;
+      const imported: string[] = [];
+
+      try {
+        for (const [index, id] of ids.entries()) {
+          const res = await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-import', {
+            id,
+            start: false,
+            expectedGeneration,
+            expectedRevision,
+            ...(confirmMigration && index === 0 ? { confirmMigration: true } : {}),
+          });
+          imported.push(id);
+          expectedGeneration = res.runtime.generation;
+          expectedRevision = res.runtime.revision;
+        }
+        setNotice({
+          kind: 'ok',
+          message:
+            imported.length === 1
+              ? pickText(locale, `已从配置文件导入 ${imported[0]}`, `Imported ${imported[0]} from config`)
+              : pickText(
+                  locale,
+                  `已从配置文件批量导入 ${imported.length} 个账号：${imported.join(', ')}`,
+                  `Imported ${imported.length} accounts from config: ${imported.join(', ')}`,
+                ),
+        });
+      } catch (error) {
+        const prefix = imported.length > 0
+          ? pickText(
+              locale,
+              `已导入 ${imported.length} 个账号（${imported.join(', ')}），后续导入失败`,
+              `Imported ${imported.length} account(s) (${imported.join(', ')}) before error`,
+            )
+          : pickText(locale, '从配置文件导入账号', 'Import accounts from config');
+        setNotice({
+          kind: 'error',
+          message: describeConsoleError(error, locale, prefix),
+        });
+      } finally {
+        await loadAll(false);
+        setBusyKey(null);
+      }
+    },
+    [pluginId, locale, loadAll],
+  );
+
+  const handleImportDrift = (ids: readonly string[]) => {
+    const currentRuntime = latestStatusRef.current?.runtime;
+    if (!currentRuntime || ids.length === 0) return;
+    if (currentRuntime.needsMigration) {
+      if (!currentRuntime.canMigrate) {
+        setNotice({
+          kind: 'error',
+          message: pickText(locale, '首次迁移账号目录需要管理员权限确认', 'Migration requires operator permission'),
+        });
+        return;
+      }
+      setConfirmState({
+        kind: 'confirm-migration',
+        ids: (latestStatusRef.current?.configured ?? []).map((item) => item.id),
+        run: () => executeImportDrift(ids, true),
+      });
+      return;
     }
+    void executeImportDrift(ids, false);
   };
 
   const handleWritebackDrift = async (ids: readonly string[]) => {
@@ -756,7 +849,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                           'update',
                           { instanceId: first.instanceId, values: {} },
                           pickText(locale, '已迁移账号目录至数据库管理', 'Accounts migrated to database'),
-                          true,
+                          { confirmMigration: true },
                         );
                       }
                     },
@@ -1069,7 +1162,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                                   items={[
                                     {
                                       label: 'App ID',
-                                      value: <CodeText>{cfg.app_id || '—'}</CodeText>,
+                                      value: <CodeText>{wb?.appId || cfg.app_id || '—'}</CodeText>,
                                     },
                                     {
                                       label: pickText(locale, 'Installations / 仓库', 'Installations / Repos'),
@@ -1318,6 +1411,12 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                                   `Token expires ${formatTimestamp(installation.tokenExpiresAt, locale)} (${formatTimeRemaining(installation.tokenExpiresAt, locale)})`,
                                 )}
                               </span>
+                            ) : null}
+
+                            {installation.syncError ? (
+                              <Alert variant="warning">
+                                <AlertDescription>{installation.syncError}</AlertDescription>
+                              </Alert>
                             ) : null}
 
                             {filteredRepos.length === 0 ? (

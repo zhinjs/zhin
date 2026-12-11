@@ -121,9 +121,9 @@ function safeHost(raw: string | undefined): string | undefined {
 
 function formValuesFromConfigured(
   id: string,
-  configured?: IcqqConfiguredEndpoint,
+  configured: IcqqConfiguredEndpoint,
 ): IcqqAccountFormValues {
-  const v = configured?.values ?? {};
+  const v = configured.values;
   return {
     id,
     password: '',
@@ -157,7 +157,7 @@ function deriveMergedAccounts(
   for (const ep of endpoints) {
     if (ep.adapter && ep.adapter !== 'icqq') continue;
     if (ep.name) byEndpointId.set(ep.name, ep);
-    byEndpointId.set(ep.id, ep);
+    if (ep.endpoint?.id) byEndpointId.set(ep.endpoint.id, ep);
   }
 
   return configured.map((entry) => {
@@ -425,12 +425,28 @@ export default function IcqqWorkbenchPage() {
     setDialogMode('add');
   };
 
-  const handleOpenEdit = (account: IcqqOpsAccount) => {
-    const cfg = configuredById.get(account.endpointId);
+  const handleOpenEdit = async (account: IcqqOpsAccount) => {
+    let cfg = configuredById.get(account.endpointId);
+    if (!cfg) {
+      setBusyKey(`edit:${account.endpointId}`);
+      try {
+        const freshStatus = await pluginRpc<IcqqStatusView>(pluginId, 'status');
+        setStatus(freshStatus);
+        cfg = freshStatus.configured?.find((entry) => entry.id === account.endpointId);
+      } catch {
+        cfg = undefined;
+      } finally {
+        setBusyKey(null);
+      }
+    }
+    if (!cfg) {
+      pushNotice('error', `未找到账号 ${account.endpointId} 的实际配置，已阻止打开编辑弹窗`);
+      return;
+    }
     setDialogError(null);
     setEditTarget({
       id: account.endpointId,
-      instanceId: account.instanceId ?? cfg?.instanceId,
+      instanceId: account.instanceId ?? cfg.instanceId,
       values: formValuesFromConfigured(account.endpointId, cfg),
       configured: cfg,
     });
@@ -1082,8 +1098,9 @@ export default function IcqqWorkbenchPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                disabled={!canManage}
-                                onClick={() => handleOpenEdit(account)}
+                                disabled={!canManage || !cfg || busyKey === `edit:${account.endpointId}`}
+                                aria-busy={busyKey === `edit:${account.endpointId}` || undefined}
+                                onClick={() => { void handleOpenEdit(account); }}
                               >
                                 <IconWrench />
                                 编辑

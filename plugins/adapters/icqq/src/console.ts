@@ -90,20 +90,20 @@ function checkCasAdmission(adapter: AdapterInstance, call: PluginConsoleRpcCall,
   if (!runtime) {
     throw new PluginConsoleRpcError('unsupported', '账号运行目录不可用');
   }
-  if (input.expectedGeneration !== undefined) {
-    if (!Number.isSafeInteger(input.expectedGeneration) || input.expectedGeneration !== runtime.generation) {
-      throw new PluginConsoleRpcError('conflict', '运行代次已变化，请刷新页面后重试');
-    }
+  if (!Number.isSafeInteger(input.expectedGeneration) || input.expectedGeneration !== runtime.generation) {
+    throw new PluginConsoleRpcError('conflict', '运行代次已变化，请刷新页面后重试');
   }
-  if (input.expectedRevision !== undefined && input.expectedRevision !== null) {
-    if (
-      typeof input.expectedRevision !== 'number'
-      || !Number.isSafeInteger(input.expectedRevision)
-      || input.expectedRevision !== adapter.revision
-    ) {
-      throw new PluginConsoleRpcError('conflict', '账号配置已变化，请刷新列表后重试');
-    }
+  const revision = input.expectedRevision;
+  if (
+    !Object.hasOwn(input, 'expectedRevision')
+    || !(revision === null || (typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0))
+  ) {
+    throw new PluginConsoleRpcError('invalid_input', '需要 expectedRevision（null 或整数）');
   }
+  if (revision !== adapter.revision) {
+    throw new PluginConsoleRpcError('conflict', '账号配置已变化，请刷新列表后重试');
+  }
+  call.signal.throwIfAborted();
 }
 
 function buildConfiguredFieldLookup(
@@ -423,7 +423,19 @@ export function createIcqqConsoleRpc(
       let removedFiles: readonly string[] = [];
       let restarted = false;
 
-      if (target.started && adapter.canManage && adapter.revision !== null) {
+      if (target.started || liveEndpoint) {
+        if (!adapter.canManage) {
+          throw new PluginConsoleRpcError(
+            'unsupported',
+            `账号 ${target.endpointId} 正在运行且当前环境不支持停机管理，无法在不停止连接的情况下清理缓存`,
+          );
+        }
+        if (adapter.revision === null) {
+          throw new PluginConsoleRpcError(
+            'conflict',
+            `账号 ${target.endpointId} 正在运行且账号目录尚未完成持久化迁移，请先确认迁移或停止账号后再清理缓存`,
+          );
+        }
         call.commitStarted?.();
         await adapter.stop(target.instanceId, adapter.revision, {
           signal: call.signal,
@@ -431,18 +443,13 @@ export function createIcqqConsoleRpc(
         });
         removedFiles = clearIcqqSessionCacheFiles(cacheInfo.dataDir, cacheInfo.uin).removedFiles;
         const nextRevision = adapter.revision;
-        if (nextRevision !== null) {
+        if (input.restart !== false && nextRevision !== null) {
           await adapter.start(target.instanceId, nextRevision, {
             signal: call.signal,
             waitForExecution: false,
           });
           restarted = true;
         }
-      } else if (liveEndpoint) {
-        removedFiles = clearIcqqSessionCacheFiles(cacheInfo.dataDir, cacheInfo.uin).removedFiles;
-        liveEndpoint.recordCacheCleared(removedFiles.length);
-        await liveEndpoint.resetBackoffAndRelogin();
-        restarted = true;
       } else {
         removedFiles = clearIcqqSessionCacheFiles(cacheInfo.dataDir, cacheInfo.uin).removedFiles;
         if (input.restart !== false && adapter.canManage && adapter.revision !== null) {

@@ -93,6 +93,10 @@ export function AccountFormDialog({
     } catch (caught) {
       setProbeResult({
         ok: false,
+        checkedAt: Date.now(),
+        targetCount: 0,
+        reachableCount: 0,
+        results: [],
         reachable: false,
         message: caught instanceof Error ? caught.message : 'QSign 探测请求失败',
       });

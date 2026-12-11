@@ -29,6 +29,7 @@ import {
   Input,
   KeyValueList,
   MediaPreview,
+  RefreshControl,
   StatCard,
   StatGrid,
   ProgressMeter,
@@ -44,6 +45,7 @@ import {
   type RefreshControlProps,
 } from '@zhin.js/console-ui';
 import { pluginRpc } from '../console-utils/remoteApi.js';
+import { resolveMediaSrc } from '../mediaSrc.js';
 import { CommentReviewSession } from '../review-console/CommentReviewPage.js';
 import { ConversationDirectoryContext, useConversationDirectory } from '../ui/conversation-directory.js';
 import { ConversationPicker } from '../ui/conversation-picker.js';
@@ -193,52 +195,6 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
     rawSpec && (typeof rawSpec === 'object' || typeof rawSpec === 'function') && (rawSpec as unknown as { reviewSpec?: unknown }).reviewSpec != null
       ? (rawSpec as unknown as { reviewSpec: unknown }).reviewSpec
       : undefined;
-  if (reviewSpec) {
-    return <CommentReviewSession spec={reviewSpec as never} />;
-  }
-  if (pageProps?.embedded === true) {
-    return <EmbeddedDeclarativePage spec={rawSpec} pageProps={pageProps} />;
-  }
-  return HostedDeclarativePage({ spec: rawSpec, pageProps });
-}
-
-function EmbeddedDeclarativePage<TData = Record<string, unknown>>({
-  spec: rawSpec,
-  pageProps,
-}: {
-  readonly spec: DeclarativePageSpec<TData>;
-  readonly pageProps?: DeclarativePageComponentProps;
-}) {
-  const { usesConversations, conversations, pluginId, chromeActions, pageContent } = useDeclarativePageContent({
-    spec: rawSpec,
-    pageProps,
-    embeddedMode: true,
-  });
-  const page = (
-    <div
-      data-zhin-renderer-page=""
-      data-page-chrome="embedded"
-      data-zhin-plugin-id={pluginId}
-      className="console-cq console-content-stack is-gap-section"
-    >
-      {chromeActions ? (
-        <ContentStack direction="row" gap="tight" justify="end" align="center">{chromeActions}</ContentStack>
-      ) : null}
-      {pageContent}
-    </div>
-  );
-  return usesConversations
-    ? <ConversationDirectoryContext.Provider value={conversations}>{page}</ConversationDirectoryContext.Provider>
-    : page;
-}
-
-function HostedDeclarativePage<TData = Record<string, unknown>>({
-  spec: rawSpec,
-  pageProps,
-}: {
-  readonly spec: DeclarativePageSpec<TData>;
-  readonly pageProps?: DeclarativePageComponentProps;
-}) {
   const {
     usesConversations,
     conversations,
@@ -252,8 +208,95 @@ function HostedDeclarativePage<TData = Record<string, unknown>>({
   } = useDeclarativePageContent({
     spec: rawSpec,
     pageProps,
-    embeddedMode: false,
+    enabled: !reviewSpec,
   });
+  if (reviewSpec) {
+    return <CommentReviewSession spec={reviewSpec as never} />;
+  }
+  const page = pageProps?.embedded === true ? (
+    <EmbeddedDeclarativePage
+      pluginId={pluginId}
+      chromeActions={chromeActions}
+      refreshSpec={refreshSpec}
+      toolbar={pageProps.toolbar}
+    >
+      {pageContent}
+    </EmbeddedDeclarativePage>
+  ) : (
+    <HostedDeclarativePage
+      pluginId={pluginId}
+      title={resolvedTitle}
+      description={description}
+      chromeActions={chromeActions}
+      refreshSpec={refreshSpec}
+      chromeDeps={chromeDeps}
+    >
+      {pageContent}
+    </HostedDeclarativePage>
+  );
+  return usesConversations
+    ? <ConversationDirectoryContext.Provider value={conversations}>{page}</ConversationDirectoryContext.Provider>
+    : page;
+}
+
+/** @internal Exported for tests. */
+export function EmbeddedDeclarativePage({
+  pluginId,
+  chromeActions,
+  refreshSpec,
+  toolbar,
+  children,
+}: {
+  readonly pluginId?: string;
+  readonly chromeActions?: React.ReactNode;
+  readonly refreshSpec: RefreshControlProps;
+  readonly toolbar?: DeclarativePageComponentProps['toolbar'];
+  readonly children?: React.ReactNode;
+}) {
+  const toolbarNode = toolbar
+    ? toolbar({
+        refresh: async () => Boolean(await refreshSpec.onRefresh()),
+        refreshing: Boolean(refreshSpec.refreshing),
+        refreshProps: refreshSpec,
+        actions: chromeActions,
+      })
+    : (
+      <ContentStack direction="row" gap="tight" justify="end" align="center" data-embedded-toolbar="">
+        <RefreshControl {...refreshSpec} />
+        {chromeActions}
+      </ContentStack>
+    );
+  return (
+    <div
+      data-zhin-renderer-page=""
+      data-page-chrome="embedded"
+      data-zhin-plugin-id={pluginId}
+      className="console-cq console-content-stack is-gap-section"
+    >
+      {toolbarNode != null && toolbarNode !== false ? toolbarNode : null}
+      {children}
+    </div>
+  );
+}
+
+/** @internal Exported for tests. */
+export function HostedDeclarativePage({
+  pluginId,
+  title,
+  description,
+  chromeActions,
+  refreshSpec,
+  chromeDeps,
+  children,
+}: {
+  readonly pluginId?: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly chromeActions?: React.ReactNode;
+  readonly refreshSpec: RefreshControlProps;
+  readonly chromeDeps: readonly unknown[];
+  readonly children?: React.ReactNode;
+}) {
   const latestChrome = useRef({ actions: chromeActions, refresh: refreshSpec });
   latestChrome.current = { actions: chromeActions, refresh: refreshSpec };
   const stableActions = useMemo(() => latestChrome.current.actions, chromeDeps);
@@ -271,45 +314,68 @@ function HostedDeclarativePage<TData = Record<string, unknown>>({
   // When a shell PageChromeProvider is active (e.g. PluginDetailPage), report chrome directly
   // and render content without a redundant nested <PageShell>.
   const hosted = usePageChrome({
-    title: resolvedTitle,
+    title,
     description,
     actions: stableActions,
     refresh: stableRefresh,
   });
-  const page = hosted ? (
+  return hosted ? (
     <div
       data-zhin-renderer-page=""
       data-page-chrome="shell"
       data-zhin-plugin-id={pluginId}
       className="console-cq console-content-stack is-gap-section"
     >
-      {pageContent}
+      {children}
     </div>
   ) : (
     <RendererPage
-      title={resolvedTitle}
+      title={title}
       description={description}
       actions={chromeActions}
       chromeDeps={chromeDeps}
       refresh={refreshSpec}
       data-zhin-plugin-id={pluginId}
     >
-      {pageContent}
+      {children}
     </RendererPage>
   );
-  return usesConversations
-    ? <ConversationDirectoryContext.Provider value={conversations}>{page}</ConversationDirectoryContext.Provider>
-    : page;
+}
+
+interface ExtractedActionPreview {
+  readonly imgUrl?: string;
+  readonly copyableText?: string;
+  readonly structuredData?: unknown;
+}
+
+function extractActionResultPreview(resObj: Record<string, unknown> | undefined): ExtractedActionPreview | undefined {
+  if (!resObj || typeof resObj !== 'object') return undefined;
+  const rawImgUrl =
+    (typeof resObj.dataUrl === 'string' && resObj.dataUrl.startsWith('data:image/') ? resObj.dataUrl : undefined) ??
+    (typeof resObj.qrDataUrl === 'string' && resObj.qrDataUrl.startsWith('data:image/') ? resObj.qrDataUrl : undefined) ??
+    (typeof resObj.imageUrl === 'string' && resObj.imageUrl ? resObj.imageUrl : undefined);
+  const imgUrl = rawImgUrl ? resolveMediaSrc(rawImgUrl, 'image') : undefined;
+  const copyableText =
+    (typeof resObj.shortUrl === 'string' && resObj.shortUrl ? resObj.shortUrl : undefined) ??
+    (typeof resObj.url === 'string' && resObj.url ? resObj.url : undefined) ??
+    (typeof resObj.text === 'string' && resObj.text ? resObj.text : undefined) ??
+    (typeof resObj.output === 'string' && resObj.output ? resObj.output : undefined) ??
+    (typeof resObj.result === 'string' && resObj.result ? resObj.result : undefined);
+  const structuredData =
+    (resObj.output && typeof resObj.output === 'object' ? resObj.output : undefined) ??
+    (resObj.result && typeof resObj.result === 'object' ? resObj.result : undefined);
+  if (!imgUrl && !copyableText && structuredData === undefined) return undefined;
+  return { imgUrl, copyableText, structuredData };
 }
 
 function useDeclarativePageContent<TData = Record<string, unknown>>({
   spec: rawSpec,
   pageProps,
-  embeddedMode: _embeddedMode,
+  enabled = true,
 }: {
   readonly spec: DeclarativePageSpec<TData>;
   readonly pageProps?: DeclarativePageComponentProps;
-  readonly embeddedMode: boolean;
+  readonly enabled?: boolean;
 }) {
 
   const spec = useMemo(() => coerceDeclarativeSpec(rawSpec), [rawSpec]);
@@ -319,15 +385,27 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
   const statusMethod = spec.statusMethod ?? 'status';
   const defaultPollMs = spec.pollMs === undefined ? 15_000 : (spec.pollMs > 0 ? spec.pollMs : 0);
   // Auto-refresh is driven by the RefreshControl (shell or inline header), not by the RPC hook,
-  // so the interval the user picks is the only timer.
+  // so the interval the user picks is the only timer. When an embedded host overrides the toolbar
+  // (replacing the inline RefreshControl), fall back to RPC-level polling so auto-refresh continues.
   const [pollIntervalMs, setPollIntervalMs] = useState<number>(defaultPollMs);
+  const hasInlineRefresh = !(pageProps?.embedded === true && pageProps?.toolbar);
 
-  const usesConversations = useMemo(() => specUsesConversations(spec), [spec]);
+  const usesConversations = useMemo(() => enabled && specUsesConversations(spec), [enabled, spec]);
   const conversations = useConversationDirectory({ enabled: usesConversations });
 
-  const resource = usePluginRpc<TData>(pluginId, statusMethod, undefined, {
+  const resource = usePluginRpc<TData>(enabled ? pluginId : undefined, statusMethod, undefined, {
+    ...(!hasInlineRefresh && pollIntervalMs > 0 ? { pollMs: pollIntervalMs } : {}),
     isEmpty: spec.isEmpty ?? (() => false),
   });
+  const refreshResource = resource.refresh;
+  const prevRefreshKeyRef = useRef(pageProps?.refreshKey);
+  useEffect(() => {
+    if (prevRefreshKeyRef.current === pageProps?.refreshKey) return;
+    prevRefreshKeyRef.current = pageProps?.refreshKey;
+    if (enabled && pluginId && pageProps?.refreshKey !== undefined) {
+      void refreshResource();
+    }
+  }, [enabled, pluginId, pageProps?.refreshKey, refreshResource]);
 
   const [notice, setNotice] = useState<{ readonly tone: Tone; readonly message: string } | undefined>();
   const [busyAction, setBusyAction] = useState<string>('');
@@ -432,13 +510,9 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
         await resource.refresh();
         return;
       }
-      const hasImagePreview = Boolean(
-        res && typeof res === 'object' && ['dataUrl', 'qrDataUrl', 'imageUrl'].some(
-          (k) => typeof res[k] === 'string' && Boolean(res[k]),
-        ),
-      );
+      const preview = extractActionResultPreview(res && typeof res === 'object' ? res : undefined);
       if (modal) {
-        if (hasImagePreview && res) {
+        if (preview && res) {
           setActionResults((prev) => ({ ...prev, [action.name]: res }));
           notify(tone, msg);
           await resource.refresh();
@@ -455,11 +529,8 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
         await resource.refresh();
         return;
       }
-      if (res && typeof res === 'object') {
-        const previewKeys = ['dataUrl', 'qrDataUrl', 'imageUrl', 'shortUrl', 'url', 'text', 'output', 'result'];
-        if (previewKeys.some((k) => res[k] !== undefined && res[k] !== null && res[k] !== '')) {
-          setActionResults((prev) => ({ ...prev, [action.name]: res }));
-        }
+      if (preview && res) {
+        setActionResults((prev) => ({ ...prev, [action.name]: res }));
       }
       notify(tone, msg);
       await resource.refresh();
@@ -532,21 +603,9 @@ function useDeclarativePageContent<TData = Record<string, unknown>>({
   });
 
   const renderActionResultPreview = (actionName: string, resObj: Record<string, unknown> | undefined) => {
-    if (!resObj) return null;
-    const imgUrl =
-      (typeof resObj.dataUrl === 'string' && resObj.dataUrl.startsWith('data:image/') ? resObj.dataUrl : undefined) ??
-      (typeof resObj.qrDataUrl === 'string' && resObj.qrDataUrl.startsWith('data:image/') ? resObj.qrDataUrl : undefined) ??
-      (typeof resObj.imageUrl === 'string' && resObj.imageUrl ? resObj.imageUrl : undefined);
-    const copyableText =
-      (typeof resObj.shortUrl === 'string' && resObj.shortUrl ? resObj.shortUrl : undefined) ??
-      (typeof resObj.url === 'string' && resObj.url ? resObj.url : undefined) ??
-      (typeof resObj.text === 'string' && resObj.text ? resObj.text : undefined) ??
-      (typeof resObj.output === 'string' && resObj.output ? resObj.output : undefined) ??
-      (typeof resObj.result === 'string' && resObj.result ? resObj.result : undefined);
-    const structuredData =
-      (resObj.output && typeof resObj.output === 'object' ? resObj.output : undefined) ??
-      (resObj.result && typeof resObj.result === 'object' ? resObj.result : undefined);
-    if (!imgUrl && !copyableText && !structuredData) return null;
+    const preview = extractActionResultPreview(resObj);
+    if (!preview) return null;
+    const { imgUrl, copyableText, structuredData } = preview;
     const copyKey = `action-res-${actionName}`;
     return (
       <div data-action-preview={actionName}>

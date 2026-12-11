@@ -43,7 +43,7 @@ export interface GithubWebhookEventRecord {
 export interface GithubWebhookHandler {
   readonly config: ResolvedGithubConfig;
   admitPlatform(name: string, event: unknown): void;
-  admit(comment: GithubInboundComment, nativeEvent?: unknown): void;
+  admit(comment: GithubInboundComment, nativeEvent?: unknown): boolean | void;
   recordWebhookEvent?(record: GithubWebhookEventRecord): void;
 }
 
@@ -141,7 +141,7 @@ export async function handleGithubWebhookRequest(
         timestamp: Date.now(),
         event,
         deliveryId,
-        statusCode: 500,
+        statusCode: 200,
         outcome: 'dispatch_failed',
         detail: e instanceof Error ? e.message : String(e),
       });
@@ -183,20 +183,17 @@ export async function dispatchGithubWebhookPayload(
   if (event === 'issue_comment') {
     const inbound = parseIssueCommentInbound(payload as IssueCommentPayload);
     if (inbound) {
-      admittedInbound = true;
-      handler.admit(inbound, payload);
+      admittedInbound = handler.admit(inbound, payload) === true;
     }
   } else if (event === 'pull_request_review_comment') {
     const inbound = parsePrReviewCommentInbound(payload as PRReviewCommentPayload);
     if (inbound) {
-      admittedInbound = true;
-      handler.admit(inbound, payload);
+      admittedInbound = handler.admit(inbound, payload) === true;
     }
   } else if (event === 'pull_request_review') {
     const inbound = parsePrReviewInbound(payload as PRReviewPayload);
     if (inbound) {
-      admittedInbound = true;
-      handler.admit(inbound, payload);
+      admittedInbound = handler.admit(inbound, payload) === true;
     }
   }
 

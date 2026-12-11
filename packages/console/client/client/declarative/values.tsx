@@ -19,6 +19,7 @@ import {
   ProgressMeter,
 } from '@zhin.js/console-ui';
 import { ConversationLabel } from '../ui/conversation-picker.js';
+import { resolveMediaSrc } from '../mediaSrc.js';
 import { useLocale, type PluginUiText } from '../ui/locale.js';
 import { ToneBadge } from '../renderer/kit.js';
 import { CODE_KEY_PATTERN, classifySemanticStatus, type BadgeTone, type DeclarativeColumnType } from './model.js';
@@ -65,31 +66,96 @@ export function isImageDataUri(value: string): boolean {
   return /^data:image\/[a-z0-9.+-]+(?:;[a-z0-9.=+-]+)*,/iu.test(value.trim());
 }
 
+const IMAGE_MIME_EXTENSIONS: Readonly<Record<string, string>> = {
+  jpeg: 'jpg',
+  jpg: 'jpg',
+  pjpeg: 'jpg',
+  svg: 'svg',
+  'svg+xml': 'svg',
+  'x-icon': 'ico',
+  'vnd.microsoft.icon': 'ico',
+  ico: 'ico',
+  'x-ms-bmp': 'bmp',
+  bmp: 'bmp',
+  tiff: 'tiff',
+  tif: 'tiff',
+  'x-png': 'png',
+};
+
+function sanitizeFilenameHint(hint: string): string {
+  const normalized = hint.replace(/[^a-z0-9._-]+/giu, '-');
+  let start = 0;
+  while (start < normalized.length && normalized[start] === '-') start += 1;
+  let end = normalized.length;
+  while (end > start && normalized[end - 1] === '-') end -= 1;
+  return normalized.slice(start, end) || 'image';
+}
+
+function extractPathImageExtension(trimmed: string): string | undefined {
+  const qIdx = trimmed.indexOf('?');
+  const hIdx = trimmed.indexOf('#');
+  const cut = qIdx >= 0 && hIdx >= 0 ? Math.min(qIdx, hIdx) : Math.max(qIdx, hIdx);
+  const pathPart = cut >= 0 ? trimmed.slice(0, cut) : trimmed;
+  const dotIdx = pathPart.lastIndexOf('.');
+  if (dotIdx < 0) return undefined;
+  const rawExt = pathPart.slice(dotIdx + 1).toLowerCase();
+  if (!/^(?:png|jpe?g|webp|gif|svg|avif|bmp|ico|tiff?)$/u.test(rawExt)) return undefined;
+  if (rawExt === 'jpeg') return 'jpg';
+  if (rawExt === 'tif') return 'tiff';
+  return rawExt;
+}
+
 export function guessImageFilename(src: string, hint = 'image'): string {
   const trimmed = src.trim();
-  const base = hint.replace(/[^a-z0-9._-]+/giu, '-').replace(/^-+|-+$/gu, '') || 'image';
+  const base = sanitizeFilenameHint(hint);
   const match = /^data:image\/([a-z0-9.+-]+)/iu.exec(trimmed);
   let ext = 'png';
   if (match?.[1]) {
     const sub = match[1].toLowerCase();
-    if (sub.includes('svg')) ext = 'svg';
-    else if (sub === 'jpeg' || sub === 'jpg') ext = 'jpg';
-    else if (sub === 'webp') ext = 'webp';
-    else if (sub === 'gif') ext = 'gif';
+    if (IMAGE_MIME_EXTENSIONS[sub]) {
+      ext = IMAGE_MIME_EXTENSIONS[sub];
+    } else if (sub.includes('svg')) {
+      ext = 'svg';
+    } else {
+      const stripped = sub.replace(/^x-/u, '').split('+')[0] ?? '';
+      if (/^[a-z0-9]+$/u.test(stripped)) ext = stripped;
+    }
   } else {
-    const pathMatch = /\.(png|jpe?g|webp|gif|svg)(?:$|\?)/iu.exec(trimmed);
-    const rawExt = pathMatch?.[1]?.toLowerCase();
-    if (rawExt) ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+    ext = extractPathImageExtension(trimmed) ?? 'png';
   }
   return `${base}.${ext}`;
 }
 
+function isLocalOrSameOriginDownloadUrl(trimmed: string): boolean {
+  if (/^(?:data:|blob:)/iu.test(trimmed)) return true;
+  const isProtocolRelative = trimmed.startsWith('//');
+  const hasScheme = isProtocolRelative || /^[a-z][a-z0-9+.-]*:/iu.test(trimmed);
+  if (!hasScheme) return true;
+  if (typeof location !== 'undefined' && location?.origin) {
+    try {
+      return new URL(trimmed, location.href).origin === location.origin;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function triggerImageDownload(src: string, filename: string): void {
   try {
+    const trimmed = src.trim();
+    if (!trimmed) return;
+    const isAllowedScheme = /^(?:data:|blob:|https?:\/\/|\/\/)/iu.test(trimmed) || !/^[a-z][a-z0-9+.-]*:/iu.test(trimmed);
+    if (!isAllowedScheme) return;
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     const link = document.createElement('a');
-    link.href = src;
-    link.download = filename;
+    link.href = trimmed;
+    if (isLocalOrSameOriginDownloadUrl(trimmed)) {
+      link.download = filename;
+    } else {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
     link.style.display = 'none';
     document.body?.appendChild?.(link);
     link.click?.();
@@ -141,7 +207,7 @@ export function ImagePreviewValue({
           src={src}
           alt={alt}
           className="console-media-preview"
-          style={{ width: '2.75rem', height: '2.75rem', padding: '0.125rem', objectFit: 'contain' }}
+          style={{ width: '2.75rem', height: '2.75rem', padding: '0.25rem', objectFit: 'contain' }}
         />
       </button>
       <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
@@ -225,7 +291,11 @@ export function renderSmartValue(
     const text = raw.trim();
     if (!text || text === '-' || text === '—') return EMPTY;
     if (type === 'image' || (type === 'auto' && isImageDataUri(text))) {
-      return <ImagePreviewValue src={text} alt={fieldKey ?? 'image'} copyKey={copyKey} copy={copy} t={t} />;
+      const safeImageSrc = resolveMediaSrc(text, 'image');
+      if (safeImageSrc) {
+        return <ImagePreviewValue src={safeImageSrc} alt={fieldKey ?? 'image'} copyKey={copyKey} copy={copy} t={t} />;
+      }
+      if (type === 'image') return text;
     }
     if (type === 'link' || /^https?:\/\/\S+$/iu.test(text)) {
       return (

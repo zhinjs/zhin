@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Checkbox,
@@ -64,9 +64,13 @@ export function SubscriptionDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const initialDefaultsRef = useRef({ defaultRepo, authorizedRepos });
+  initialDefaultsRef.current = { defaultRepo, authorizedRepos };
+
   useEffect(() => {
     if (!open) return;
-    setRepo(defaultRepo ?? authorizedRepos[0] ?? '');
+    const { defaultRepo: initDefaultRepo, authorizedRepos: initAuthorizedRepos } = initialDefaultsRef.current;
+    setRepo(initDefaultRepo ?? initAuthorizedRepos[0] ?? '');
     setEvents(['push', 'issue', 'pull_request']);
     setTargetType('group');
     setTargetId('');
@@ -79,7 +83,10 @@ export function SubscriptionDialog({
         {},
         controller.signal,
       ).catch(() => []),
-      callConsoleRpc<{ conversations?: RemoteInboxConversationItem[] } | RemoteInboxConversationItem[]>(
+      callConsoleRpc<{
+        messages?: RemoteInboxConversationItem[];
+        conversations?: RemoteInboxConversationItem[];
+      } | RemoteInboxConversationItem[]>(
         'inbox.recent',
         { limit: 30 },
         controller.signal,
@@ -89,7 +96,11 @@ export function SubscriptionDialog({
       const eps = Array.isArray(epData) ? epData : (Array.isArray(epData?.endpoints) ? epData.endpoints : []);
       const convs = Array.isArray(inboxData)
         ? inboxData
-        : (Array.isArray(inboxData?.conversations) ? inboxData.conversations : []);
+        : Array.isArray(inboxData?.messages)
+          ? inboxData.messages
+          : Array.isArray(inboxData?.conversations)
+            ? inboxData.conversations
+            : [];
       setRemoteEndpoints(eps);
       setRecentConversations(convs);
 
@@ -101,7 +112,7 @@ export function SubscriptionDialog({
     });
 
     return () => controller.abort();
-  }, [open, defaultRepo, authorizedRepos]);
+  }, [open]);
 
   const endpointOptions = useMemo(() => {
     const map = new Map<string, { value: string; label: string; adapter: string; endpoint: string }>();
@@ -124,15 +135,15 @@ export function SubscriptionDialog({
     const options: Array<{ value: string; label: string; description?: string; conv: RemoteInboxConversationItem }> = [];
     const seen = new Set<string>();
     for (const item of recentConversations) {
-      const adp = item.adapter ?? '';
-      const epId = item.endpointId ?? '';
-      const cid = item.conversation?.id ?? '';
-      const kind = item.conversation?.kind ?? 'group';
+      const adp = item.adapter ?? item.conversation?.endpoint?.adapter ?? '';
+      const epId = item.endpointId ?? item.endpointKey ?? item.conversation?.endpoint?.id ?? '';
+      const cid = item.conversation?.id ?? item.channel?.id ?? '';
+      const kind = item.conversation?.kind ?? item.channel?.type ?? 'group';
       if (!adp || !epId || !cid) continue;
       const key = `${adp}\u0000${epId}\u0000${kind}\u0000${cid}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const display = item.conversation?.name || item.sender?.name || cid;
+      const display = item.conversation?.name || item.channel?.name || item.sender?.name || cid;
       options.push({
         value: key,
         label: `[${adp}/${kind}] ${display}`,
@@ -158,10 +169,11 @@ export function SubscriptionDialog({
   const handlePickRecent = (encoded: string) => {
     const found = recentOptions.find((item) => item.value === encoded);
     if (!found) return;
-    setAdapter(found.conv.adapter ?? '');
-    setEndpoint(found.conv.endpointId ?? '');
-    setTargetType(found.conv.conversation?.kind || 'group');
-    setTargetId(found.conv.conversation?.id ?? '');
+    const { conv } = found;
+    setAdapter(conv.adapter ?? conv.conversation?.endpoint?.adapter ?? '');
+    setEndpoint(conv.endpointId ?? conv.endpointKey ?? conv.conversation?.endpoint?.id ?? '');
+    setTargetType(conv.conversation?.kind ?? conv.channel?.type ?? 'group');
+    setTargetId(conv.conversation?.id ?? conv.channel?.id ?? '');
   };
 
   const handleSubmit = async () => {

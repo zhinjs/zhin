@@ -54,6 +54,7 @@ export interface GitHubInstallationSummary {
   tokenExpiresAt?: number;
   repos: GitHubInstallationRepoSummary[];
   repoCount: number;
+  syncError?: string;
 }
 
 export interface GitHubRateLimitSnapshot {
@@ -107,6 +108,8 @@ export class GhClient {
   private _repoToInstallation = new Map<string, number>();
   /** installationId → 授权仓库详情 */
   private _installationRepos = new Map<number, GitHubInstallationRepoSummary[]>();
+  /** installationId → 最近一次同步失败的脱敏错误原因 */
+  private _installationSyncErrors = new Map<number, string>();
   /** 所有 Installation 信息 */
   private _allInstallations: Array<{ id: number; account: { login: string; type: string }; target_type: string }> = [];
   /** 上次 syncInstallations 时间 (ms) */
@@ -635,39 +638,47 @@ export class GhClient {
       this._allInstallations = installations;
       this._repoToInstallation.clear();
       this._installationRepos.clear();
+      this._installationSyncErrors.clear();
+      const instErrors: string[] = [];
       for (const inst of installations) {
         try {
           await this.refreshInstallationToken(inst.id, { signal });
           const cached = this._installationTokens.get(inst.id);
-          if (!cached) continue;
+          if (!cached) {
+            throw new Error('Installation Token 不可用');
+          }
           const repoRes = await this.fetchNative(`${baseUrl}/installation/repositories?per_page=100`, {
             headers: { Authorization: `Bearer ${cached.token}`, Accept: 'application/vnd.github+json' }, signal,
           });
-          if (repoRes.ok) {
-            const data = (await repoRes.json()) as {
-              repositories: Array<{ full_name: string; private?: boolean; default_branch?: string }>;
-            };
-            signal?.throwIfAborted();
-            const repos: GitHubInstallationRepoSummary[] = [];
-            for (const repo of data.repositories) {
-              this._repoToInstallation.set(repo.full_name.toLowerCase(), inst.id);
-              repos.push({
-                fullName: repo.full_name,
-                private: Boolean(repo.private),
-                ...(typeof repo.default_branch === 'string' && repo.default_branch
-                  ? { defaultBranch: repo.default_branch }
-                  : {}),
-              });
-            }
-            this._installationRepos.set(inst.id, repos);
+          if (!repoRes.ok) {
+            const errBody = await repoRes.text().catch(() => '');
+            throw new Error(`获取安装仓库失败 (${repoRes.status}): ${githubErrorMessage(errBody)}`);
           }
-        } catch {
+          const data = (await repoRes.json()) as {
+            repositories: Array<{ full_name: string; private?: boolean; default_branch?: string }>;
+          };
+          signal?.throwIfAborted();
+          const repos: GitHubInstallationRepoSummary[] = [];
+          for (const repo of data.repositories) {
+            this._repoToInstallation.set(repo.full_name.toLowerCase(), inst.id);
+            repos.push({
+              fullName: repo.full_name,
+              private: Boolean(repo.private),
+              ...(typeof repo.default_branch === 'string' && repo.default_branch
+                ? { defaultBranch: repo.default_branch }
+                : {}),
+            });
+          }
+          this._installationRepos.set(inst.id, repos);
+        } catch (instError: unknown) {
           signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
-          // 单个安装失败不影响其他
+          const reason = this.safeReason(instError instanceof Error ? instError.message : String(instError)) || '安装同步失败';
+          this._installationSyncErrors.set(inst.id, reason);
+          instErrors.push(`#${inst.id} (${inst.account?.login || 'unknown'}): ${reason}`);
         }
       }
       this._lastSyncTime = Date.now();
-      this._lastSyncError = null;
+      this._lastSyncError = instErrors.length > 0 ? this.safeReason(instErrors.join('; ')) : null;
     } catch (error) {
       signal?.throwIfAborted(); this.executionSignal?.throwIfAborted();
       this._lastSyncError = this.safeReason(error instanceof Error ? error.message : String(error));
@@ -703,6 +714,7 @@ export class GhClient {
         else tokenStatus = 'valid';
       }
       const repos = (this._installationRepos.get(inst.id) ?? []).map((repo) => ({ ...repo }));
+      const syncError = this._installationSyncErrors.get(inst.id);
       return {
         id: inst.id,
         accountLogin: inst.account?.login || `installation-${inst.id}`,
@@ -712,6 +724,7 @@ export class GhClient {
         ...(cached ? { tokenExpiresAt: cached.expiresAt } : {}),
         repos,
         repoCount: repos.length,
+        ...(syncError ? { syncError } : {}),
       };
     });
   }
@@ -723,6 +736,7 @@ export class GhClient {
     appSlug?: string;
     botLogin?: string;
     message: string;
+    syncError?: string;
     installations: GitHubInstallationSummary[];
     rateLimit: GitHubRateLimitSnapshot | null;
   }> {
@@ -762,6 +776,8 @@ export class GhClient {
       try {
         await this.syncInstallations({ signal });
       } catch {
+        signal?.throwIfAborted();
+        this.executionSignal?.throwIfAborted();
         // /app 已校验通过；安装同步失败时仍返回基础 App 信息和脱敏错误
       }
       await this.refreshRateLimit({ signal }).catch(() => null);
@@ -770,12 +786,14 @@ export class GhClient {
       const baseMessage = botLogin
         ? `GitHub App ${botLogin} 验证通过`
         : 'GitHub App 凭据验证通过';
+      const syncWarning = this._lastSyncError ? `；同步警告：${this._lastSyncError}` : '';
       return {
         ok: true,
         ...(appName ? { appName } : {}),
         ...(appSlug ? { appSlug } : {}),
         ...(botLogin ? { botLogin } : {}),
-        message: `${baseMessage}（${installations.length} 个安装，${repoCount} 个仓库）`,
+        message: `${baseMessage}（${installations.length} 个安装，${repoCount} 个仓库）${syncWarning}`,
+        ...(this._lastSyncError ? { syncError: this._lastSyncError } : {}),
         installations,
         rateLimit: this.rateLimit,
       };

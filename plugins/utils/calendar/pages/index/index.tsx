@@ -45,7 +45,6 @@ import {
   LoadingBlock,
   RefreshControl,
   Segmented,
-  SelectField,
   StatCard,
   StatGrid,
   StatusBadge,
@@ -143,10 +142,10 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
 
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<Error | null>(null);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(() => formatLocalToday());
   const [time, setTime] = useState('09:00');
-  const [repeat, setRepeat] = useState('none');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
 
@@ -194,32 +193,37 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
     }
   }, [pluginId, scope, mutateSync, mutateStatus, toast, isZh]);
 
+  const openCreateDialog = useCallback(() => {
+    setCreateError(null);
+    setCreateOpen(true);
+  }, []);
+
   const handleCreateEvent = useCallback(async () => {
     if (!title.trim() || !date.trim()) return;
     setCreating(true);
-    setActionError(null);
+    setCreateError(null);
     try {
       await pluginRpc(pluginId, 'create', {
         title: title.trim(),
         date: date.trim(),
         time: time.trim() || '09:00',
-        repeat,
+        repeat: 'none',
         ...(location.trim() ? { location: location.trim() } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
       });
       setCreateOpen(false);
+      setCreateError(null);
       setTitle('');
       setLocation('');
       setDescription('');
-      setRepeat('none');
       await handleSyncNow(scope);
       toast(isZh ? '日程已创建' : 'Event created');
     } catch (caught) {
-      setActionError(caught instanceof Error ? caught : new Error(String(caught)));
+      setCreateError(caught instanceof Error ? caught : new Error(String(caught)));
     } finally {
       setCreating(false);
     }
-  }, [pluginId, title, date, time, repeat, location, description, scope, handleSyncNow, toast, isZh]);
+  }, [pluginId, title, date, time, location, description, scope, handleSyncNow, toast, isZh]);
 
   const handleConfirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
@@ -254,7 +258,7 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
           <RefreshCw />
           {isZh ? '刷新同步' : 'Sync Now'}
         </Button>
-        <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+        <Button size="sm" variant="primary" onClick={openCreateDialog}>
           <Plus />
           {isZh ? '新建日程' : 'New Event'}
         </Button>
@@ -305,7 +309,7 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
               <RefreshCw />
               {isZh ? '刷新同步' : 'Sync Now'}
             </Button>
-            <Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}>
+            <Button size="sm" variant="primary" onClick={openCreateDialog}>
               <Plus />
               {isZh ? '新建日程' : 'New Event'}
             </Button>
@@ -497,7 +501,7 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
                   : 'Create an event or switch to All and sync from your configured provider.'
               }
               action={
-                <Button size="sm" variant="secondary" onClick={() => setCreateOpen(true)}>
+                <Button size="sm" variant="secondary" onClick={openCreateDialog}>
                   <Plus />
                   {isZh ? '新建日程' : 'New Event'}
                 </Button>
@@ -507,17 +511,24 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
         </CardContent>
       </Card>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) setCreateError(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{isZh ? '新建日程' : 'Create Calendar Event'}</DialogTitle>
             <DialogDescription>
               {status.ready
-                ? (isZh ? '将同步写入当前已连接的日历后端及时间轴。' : 'Will create on your configured backend and console timeline.')
-                : (isZh ? '将保存为控制台本地日程。' : 'Will save to the console local timeline.')}
+                ? (isZh ? '将同步写入当前已连接的日历后端及时间轴（仅支持单次日程）。' : 'Creates a single event on your configured backend and console timeline.')
+                : (isZh ? '将保存为控制台本地单次日程。' : 'Saves a single event to the console local timeline.')}
             </DialogDescription>
           </DialogHeader>
           <ContentStack>
+            {createError ? <ErrorAlert error={createError.message} /> : null}
             <FormField label={isZh ? '日程标题' : 'Title'} required htmlFor="cal-title">
               <Input
                 id="cal-title"
@@ -544,30 +555,14 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
                 />
               </FormField>
             </Grid>
-            <Grid min="10rem">
-              <FormField label={isZh ? '重复规则' : 'Repeat'} htmlFor="cal-repeat">
-                <SelectField
-                  id="cal-repeat"
-                  value={repeat}
-                  onValueChange={setRepeat}
-                  options={[
-                    { value: 'none', label: isZh ? '不重复' : 'Once' },
-                    { value: 'daily', label: isZh ? '每天' : 'Daily' },
-                    { value: 'weekly', label: isZh ? '每周' : 'Weekly' },
-                    { value: 'monthly', label: isZh ? '每月' : 'Monthly' },
-                    { value: 'yearly', label: isZh ? '每年' : 'Yearly' },
-                  ]}
-                />
-              </FormField>
-              <FormField label={isZh ? '地点（可选）' : 'Location'} htmlFor="cal-location">
-                <Input
-                  id="cal-location"
-                  value={location}
-                  placeholder={isZh ? '会议室 / 线上链接' : 'Room or meeting link'}
-                  onChange={event => setLocation(event.target.value)}
-                />
-              </FormField>
-            </Grid>
+            <FormField label={isZh ? '地点（可选）' : 'Location'} htmlFor="cal-location">
+              <Input
+                id="cal-location"
+                value={location}
+                placeholder={isZh ? '会议室 / 线上链接' : 'Room or meeting link'}
+                onChange={event => setLocation(event.target.value)}
+              />
+            </FormField>
             <FormField label={isZh ? '备注说明（可选）' : 'Notes'} htmlFor="cal-desc">
               <Textarea
                 id="cal-desc"
@@ -578,7 +573,14 @@ export default function CalendarWorkbench({ initialStatus, initialEvents }: Cale
             </FormField>
           </ContentStack>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setCreateOpen(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCreateError(null);
+                setCreateOpen(false);
+              }}
+            >
               {isZh ? '取消' : 'Cancel'}
             </Button>
             <Button

@@ -105,8 +105,13 @@ export class GroupReviewQueue {
         try {
           await entry.input.recall?.();
           recalled = true;
-        } catch {
+        } catch (error) {
           recalled = false;
+          entry.input.audit({
+            event: 'group_review_manual_recall_failed',
+            messageId: entry.input.messageId,
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
       } else {
         entry.ownsRecall = false;

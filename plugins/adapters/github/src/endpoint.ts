@@ -134,12 +134,17 @@ export class GithubEndpoint extends GhClient implements Endpoint {
     return String(r.data.id);
   }
 
-  /** Test / internal: admit a parsed comment when open. */
-  admit(comment: GithubInboundComment, nativeEvent: unknown = comment): void {
-    if (!this.#open) return;
+  /** Test / internal: admit a parsed comment when open; returns whether it was admitted. */
+  admit(comment: GithubInboundComment, nativeEvent: unknown = comment): boolean {
+    if (!this.#open) return false;
+    const botUser = this.#options.config.botLogin
+      || this.getBotLogin()
+      || this.authenticatedUser;
+    if (botUser && comment.sender === botUser) return false;
     void this[endpointSpec].events.run(() => this.#admitComment(comment, nativeEvent)).catch(error => {
       this.#logger.warn(formatCompact({ op: 'github_gateway_receive_failed', error: error instanceof Error ? error.message : String(error) }));
     });
+    return true;
   }
 
   #admitComment(comment: GithubInboundComment, nativeEvent: unknown = comment): void {

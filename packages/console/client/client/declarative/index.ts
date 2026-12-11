@@ -28,6 +28,7 @@ export type {
   DeclarativePageComponentProps,
   DeclarativePageContext,
   DeclarativePageSpec,
+  DeclarativePageToolbarControls,
   DeclarativeRowActionSpec,
   DeclarativeSectionSpec,
   DeclarativeStatSpec,

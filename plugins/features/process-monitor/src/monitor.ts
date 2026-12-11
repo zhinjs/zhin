@@ -188,21 +188,78 @@ export type ProcessMonitorConsoleSnapshot = ProcessMonitorStatusSnapshot & {
   readonly lastTestNotify?: ProcessMonitorNotifyTestResult;
 };
 
+const SAFE_WEBHOOK_PREFIXES = new Set([
+  'api',
+  'hook',
+  'hooks',
+  'webhook',
+  'webhooks',
+  'service',
+  'services',
+  'notify',
+  'alert',
+  'alerts',
+  'incoming',
+  'robot',
+  'v1',
+  'v2',
+]);
+
 export function maskNotifyTarget(target: string): string {
   const trimmed = target.trim();
   if (!trimmed) return '';
   try {
     const url = new URL(trimmed);
     const segments = url.pathname.split('/').filter(Boolean);
-    const safePath = segments.length > 1
-      ? `/${segments[0]}/***`
-      : segments.length === 1
-        ? `/${segments[0].length > 12 ? `${segments[0].slice(0, 6)}***` : segments[0]}`
-        : '';
+    let safePath = '';
+    const [first] = segments;
+    if (first) {
+      if (SAFE_WEBHOOK_PREFIXES.has(first.toLowerCase())) {
+        safePath = segments.length > 1 ? `/${first}/***` : `/${first}`;
+      } else {
+        // Untrusted path segments (e.g. `/TOKEN/send` or `/bot123:secret/...`) may carry credentials.
+        safePath = '/***';
+      }
+    }
     return `${url.protocol}//${url.host}${safePath}${url.search ? '?***' : ''}`;
   } catch {
     return trimmed.length <= 8 ? '***' : `${trimmed.slice(0, 4)}***${trimmed.slice(-2)}`;
   }
+}
+
+export function sanitizeNotifyError(error: unknown, rawTarget: string, maskedTarget: string): string {
+  let message = error instanceof Error ? error.message : String(error);
+  const trimmedTarget = rawTarget.trim();
+  const replacement = maskedTarget || '***';
+  if (trimmedTarget) {
+    message = message.split(trimmedTarget).join(replacement);
+    try {
+      const parsed = new URL(trimmedTarget);
+      if (parsed.href !== trimmedTarget) {
+        message = message.split(parsed.href).join(replacement);
+      }
+    } catch {
+      // Ignore non-URL targets; literal replacement already ran above.
+    }
+  }
+  return message.replace(/https?:\/\/[^\s'"<>)\]]+/giu, (match) => maskNotifyTarget(match));
+}
+
+export function sanitizeTestNotifyForSnapshot(result: ProcessMonitorNotifyTestResult): ProcessMonitorNotifyTestResult {
+  return {
+    testedAt: result.testedAt,
+    ok: result.ok,
+    sentCount: result.sentCount,
+    failedCount: result.failedCount,
+    message: result.message,
+    results: result.results.map((attempt) => ({
+      index: attempt.index,
+      type: attempt.type,
+      target: maskNotifyTarget(attempt.target),
+      ok: attempt.ok,
+      ...(attempt.status !== undefined ? { status: attempt.status } : {}),
+    })),
+  };
 }
 
 function finiteCount(value: unknown): number {
@@ -368,7 +425,7 @@ export class ProcessMonitor {
           configured: Boolean(channel.target?.trim()),
         })),
       },
-      ...(this.#lastTestNotify ? { lastTestNotify: this.#lastTestNotify } : {}),
+      ...(this.#lastTestNotify ? { lastTestNotify: sanitizeTestNotifyForSnapshot(this.#lastTestNotify) } : {}),
     };
   }
 
@@ -446,7 +503,7 @@ export class ProcessMonitor {
           type: channel.type,
           target: masked,
           ok: false,
-          error: caught instanceof Error ? caught.message : String(caught),
+          error: sanitizeNotifyError(caught, channel.target, masked),
         });
       }
     }

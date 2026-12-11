@@ -851,7 +851,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `github.host` | string | no | — | GitHub Enterprise hostname (default github.com) |
 | `github.webhook_path` | string | no | `"/github/webhook"` | — |
-| `github.auto_reply_repos` | array&lt;string&gt; | no | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
+| `github.auto_reply_repos` | array \| string | no | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
 | `github.bot_login` | string | no | — | Override App bot login (default {slug}[bot]) |
 | `github.workspace_root` | string | no | — | Managed git workspace root |
 | `github.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. |
@@ -861,7 +861,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `github.endpoints[].id` | string | yes | — | GitHub App bot name |
 | `github.endpoints[].host` | string | no | — | GitHub Enterprise hostname |
 | `github.endpoints[].webhook_path` | string | no | — | Webhook route path |
-| `github.endpoints[].auto_reply_repos` | array&lt;string&gt; | no | — | Repos whose comments auto-trigger AI |
+| `github.endpoints[].auto_reply_repos` | array \| string | no | — | Repos whose comments auto-trigger AI |
 | `github.endpoints[].bot_login` | string | no | — | Override App bot login |
 | `github.endpoints[].workspace_root` | string | no | — | Managed git workspace root |
 | `github.endpoints[].commandPrefix` | string | no | — | Command prefix for this endpoint. |

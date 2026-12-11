@@ -1,5 +1,6 @@
 import {
   createDeliveryTarget,
+  databaseHostToken,
   definePluginConsoleRpc,
   PluginConsoleRpcError,
   type DeliveryTarget,
@@ -18,11 +19,15 @@ import {
   type GroupSuiteModel,
   type GroupSuiteRow,
 } from './memory-store.js';
+import {
+  groupSuiteConfigStore,
+  resolveGroupSuiteConfig,
+  type GroupSuiteConfig,
+} from './config.js';
 import { getTeachModel } from './db-store.js';
-import { addKeyword, keywordStore } from './keyword-store.js';
-import { groupSuiteRuntimeToken, type GroupSuiteRuntime } from './runtime-state.js';
+import { groupSuiteRuntimeStore, groupSuiteRuntimeToken, type GroupSuiteRuntime } from './runtime-state.js';
 import { conversationKey } from './conversation-scope.js';
-import { KEYWORD_INDEX_KEY, keywords, readKeywordIndex } from './keywords.js';
+import { KEYWORD_INDEX_KEY, KEYWORD_STORAGE_REQUIREMENT, keywords, readKeywordIndex } from './keywords.js';
 import { resolveContextKey, ts } from './shared-runtime.js';
 
 export const GROUP_SUITE_CONSOLE_PAGE = 'index';
@@ -42,6 +47,7 @@ export interface GroupSuiteCheckinLeaderboardRow {
 }
 
 export interface GroupSuiteKeywordRow {
+  readonly id: string;
   /** `teach` = 问答 (`teach` command), `keyword` = 关键词回复 (`keyword-add`). */
   readonly kind: 'teach' | 'keyword';
   /** Conversation key (`["conversation-v1", …]`), or `global` / a legacy group id. */
@@ -154,14 +160,31 @@ function mapCheckinRow(row: GroupSuiteRow): GroupSuiteCheckinLeaderboardRow {
   };
 }
 
+function keywordRowId(kind: GroupSuiteKeywordRow['kind'], groupId: string, keyword: string): string {
+  return `${kind}::${groupId}::${keyword}`;
+}
+
+function ensureUniqueKeywordRowIds(rows: readonly GroupSuiteKeywordRow[]): GroupSuiteKeywordRow[] {
+  const seen = new Set<string>();
+  return rows.map((row, index) => {
+    const id = seen.has(row.id) ? `${row.id}::${index}` : row.id;
+    seen.add(id);
+    return id === row.id ? row : { ...row, id };
+  });
+}
+
 function mapKeywordRow(row: GroupSuiteRow, kind: GroupSuiteKeywordRow['kind']): GroupSuiteKeywordRow {
   const creatorId = String(row.creatorId ?? row.creator_id ?? '');
   const creatorName = String(row.creatorName ?? row.creator_name ?? '');
   const contextType = String(row.context_type ?? '');
+  const groupId = String(row.groupId ?? row.group_id ?? row.context_id ?? '') || (contextType === 'global' ? 'global' : '');
+  const keyword = String(row.keyword ?? row.question ?? '');
+  const baseId = keywordRowId(kind, groupId, keyword);
   return {
+    id: kind === 'teach' && row.is_regex ? `${baseId}::regex` : baseId,
     kind,
-    groupId: String(row.groupId ?? row.group_id ?? row.context_id ?? '') || (contextType === 'global' ? 'global' : ''),
-    keyword: String(row.keyword ?? row.question ?? ''),
+    groupId,
+    keyword,
     reply: String(row.reply ?? row.answer ?? ''),
     creatorId,
     creator: creatorName || creatorId,
@@ -232,6 +255,7 @@ function collectEphemeralKeywords(runtime: GroupSuiteRuntime | undefined): Group
   for (const [groupId, entries] of runtime.keywords.entries()) {
     for (const [keyword, reply] of entries.entries()) {
       rows.push({
+        id: keywordRowId('keyword', groupId, keyword),
         kind: 'keyword',
         groupId,
         keyword,
@@ -260,7 +284,7 @@ async function collectPersistentKeywords(state: PluginStateStore | undefined): P
         .get<readonly (readonly [string, string])[]>('keywords');
       const groupId = conversationKey(target);
       for (const [keyword, reply] of entries ?? []) {
-        rows.push({ kind: 'keyword', groupId, keyword, reply, creatorId: '', creator: '' });
+        rows.push({ id: keywordRowId('keyword', groupId, keyword), kind: 'keyword', groupId, keyword, reply, creatorId: '', creator: '' });
       }
     } catch {
       // One unreadable conversation must not hide the rest.
@@ -272,6 +296,43 @@ async function collectPersistentKeywords(state: PluginStateStore | undefined): P
 export interface GroupSuiteConsoleOptions {
   /** Persistent state of the Database Host; persistent keywords live there (see `keywords.ts`). */
   readonly keywordState?: () => PluginStateStore | undefined;
+  /** Effective global plugin config (or getter), used to honor `ephemeralKeywords` and `teachMaxPerGroup`. */
+  readonly config?: Partial<GroupSuiteConfig> | (() => Partial<GroupSuiteConfig> | undefined);
+  /** Conversation-scoped config override resolver (ADR 0050 / 0055). */
+  readonly configFor?: (target: unknown) => Readonly<Partial<GroupSuiteConfig>>;
+}
+
+function resolveConsoleConfig(
+  call: PluginConsoleRpcCall,
+  options: GroupSuiteConsoleOptions,
+  target?: DeliveryTarget,
+): GroupSuiteConfig {
+  let optionConfig: Partial<GroupSuiteConfig> | undefined;
+  try {
+    optionConfig = typeof options.config === 'function' ? options.config() : options.config;
+  } catch {
+    optionConfig = undefined;
+  }
+  const callConfig = call.config as Partial<GroupSuiteConfig> | undefined;
+  let targetOverride: Readonly<Partial<GroupSuiteConfig>> | undefined;
+  if (target) {
+    try {
+      targetOverride = options.configFor?.({ conversation: target });
+    } catch {
+      targetOverride = undefined;
+    }
+    if (!targetOverride) {
+      const runtimeWithUse = call.runtime as RuntimeWithUse | undefined;
+      if (typeof runtimeWithUse?.use === 'function') {
+        try {
+          targetOverride = runtimeWithUse.use(groupSuiteConfigStore)?.configFor?.({ conversation: target });
+        } catch {
+          targetOverride = undefined;
+        }
+      }
+    }
+  }
+  return resolveGroupSuiteConfig({ ...(optionConfig ?? {}), ...(callConfig ?? {}), ...(targetOverride ?? {}) });
 }
 
 export { KEYWORD_INDEX_KEY };
@@ -295,7 +356,8 @@ export function createGroupSuiteConsoleRpc(
       requiredPermissions: [GROUP_SUITE_READ_PERMISSION],
       async handler(_input, call): Promise<PluginConsoleRpcJson> {
         const runtime = resolveRuntime(call, defaultRuntime);
-        const keywordState = resolveKeywordState();
+        const cfg = resolveConsoleConfig(call, options);
+        const keywordState = cfg.ephemeralKeywords === true ? undefined : resolveKeywordState();
         const [checkinRows, teachRows, legacyKeywordRows, statsRows, persistentKeywords] = await Promise.all([
           readTableRows(runtime, ['group_checkin', CHECKIN_TABLE]),
           readTableRows(runtime, [TEACH_TABLE]),
@@ -315,7 +377,7 @@ export function createGroupSuiteConsoleRpc(
           ...persistentKeywords,
           ...collectEphemeralKeywords(runtime),
         ];
-        const keywordsList = [...teach, ...keywordList].slice(0, 50);
+        const keywordsList = ensureUniqueKeywordRowIds([...teach, ...keywordList].slice(0, 50));
 
         const mappedStats = statsRows.map(mapDailyStatRow);
         const totalMessages = mappedStats.reduce((sum, item) => sum + item.count, 0);
@@ -358,6 +420,7 @@ export function createGroupSuiteConsoleRpc(
           if (kind === 'keyword' && target.kind !== 'group') {
             throw new PluginConsoleRpcError('invalid_input', '关键词回复仅支持群聊会话');
           }
+          const cfg = resolveConsoleConfig(call, options, target);
 
           if (kind === 'teach') {
             const QA = getTeachModel(runtime.db);
@@ -384,6 +447,18 @@ export function createGroupSuiteConsoleRpc(
                 message: `已更新问答：${keyword}`,
               };
             }
+            if (ctxType === 'group') {
+              const groupRules = (await QA.select().where({
+                context_type: ctxType,
+                context_id: ctxId,
+              })) as GroupSuiteRow[];
+              if (groupRules.length >= cfg.teachMaxPerGroup) {
+                throw new PluginConsoleRpcError(
+                  'invalid_input',
+                  `该群问答数已达上限 (${cfg.teachMaxPerGroup})`,
+                );
+              }
+            }
             await QA.insert({
               question: keyword,
               answer: reply,
@@ -404,19 +479,46 @@ export function createGroupSuiteConsoleRpc(
             };
           }
 
-          const keywordState = resolveKeywordState();
-          if (keywordState) {
-            await keywords(
-              { conversation: target },
-              {
-                config: {},
-                use: (() => ({ state: keywordState })) as never,
-              },
-            ).update((store) => {
-              store.set(keyword, reply);
-            });
+          if (cfg.ephemeralKeywords === true) {
+            try {
+              await keywords(
+                { conversation: target },
+                {
+                  config: cfg,
+                  use: ((token: unknown) => {
+                    if (token === groupSuiteRuntimeStore) return runtime;
+                    throw new Error(`Unexpected token: ${String(token)}`);
+                  }) as never,
+                },
+              ).update((store) => {
+                store.set(keyword, reply);
+              });
+            } catch (error) {
+              if (error instanceof PluginConsoleRpcError) throw error;
+              throw new PluginConsoleRpcError('invalid_input', error instanceof Error ? error.message : String(error));
+            }
           } else {
-            addKeyword(keyword, reply, keywordStore({ conversation: target }, runtime));
+            const keywordState = resolveKeywordState();
+            if (!keywordState) {
+              throw new PluginConsoleRpcError('unavailable', KEYWORD_STORAGE_REQUIREMENT);
+            }
+            try {
+              await keywords(
+                { conversation: target },
+                {
+                  config: cfg,
+                  use: ((token: unknown) => {
+                    if (token === databaseHostToken) return { state: keywordState };
+                    throw new Error(`Unexpected token: ${String(token)}`);
+                  }) as never,
+                },
+              ).update((store) => {
+                store.set(keyword, reply);
+              });
+            } catch (error) {
+              if (error instanceof PluginConsoleRpcError) throw error;
+              throw new PluginConsoleRpcError('invalid_input', error instanceof Error ? error.message : String(error));
+            }
           }
           return {
             ok: true,
@@ -440,6 +542,9 @@ export function createGroupSuiteConsoleRpc(
           if (!keyword) {
             throw new PluginConsoleRpcError('invalid_input', '请提供要删除的关键词或问题');
           }
+          if (!groupId) {
+            throw new PluginConsoleRpcError('invalid_input', '请提供要删除规则的会话标识 (groupId)');
+          }
 
           let deleted = false;
           if (kind === 'teach') {
@@ -449,35 +554,37 @@ export function createGroupSuiteConsoleRpc(
             }
             const where = groupId === 'global'
               ? { question: keyword, context_type: 'global' }
-              : groupId
-                ? { question: keyword, context_id: groupId }
-                : { question: keyword };
+              : { question: keyword, context_id: groupId };
             const matched = (await QA.select().where(where)) as GroupSuiteRow[];
             if (matched.length > 0) {
               await QA.delete().where(where);
               deleted = true;
             }
           } else {
+            const target = parseConversationKeyTarget(groupId);
+            const cfg = resolveConsoleConfig(call, options, target);
             const keywordState = resolveKeywordState();
-            const target = groupId ? parseConversationKeyTarget(groupId) : undefined;
-            if (keywordState && target) {
+            if (!cfg.ephemeralKeywords && keywordState && target) {
               await keywords(
                 { conversation: target },
                 {
-                  config: {},
-                  use: (() => ({ state: keywordState })) as never,
+                  config: cfg,
+                  use: ((token: unknown) => {
+                    if (token === databaseHostToken) return { state: keywordState };
+                    throw new Error(`Unexpected token: ${String(token)}`);
+                  }) as never,
                 },
               ).update((store) => {
                 if (store.delete(keyword)) deleted = true;
               });
             }
-            const ephemeral = groupId ? runtime.keywords.get(groupId) : undefined;
+            const ephemeral = runtime.keywords.get(groupId);
             if (ephemeral?.delete(keyword)) {
               deleted = true;
             }
             const legacyModel = runtime.db?.models?.get?.('group_keywords');
             if (legacyModel) {
-              const where = groupId ? { group_id: groupId, keyword } : { keyword };
+              const where = { group_id: groupId, keyword };
               const rows = (await legacyModel.select().where(where)) as GroupSuiteRow[];
               if (rows.length > 0) {
                 await legacyModel.delete().where(where);

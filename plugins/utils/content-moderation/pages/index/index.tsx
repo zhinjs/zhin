@@ -82,7 +82,7 @@ export const meta = definePage({
   order: 55,
   requiredPermissions: ['content-moderation:read'],
   keywords: {
-    'zh-CN': ['内容审核', '敏感词', '过滤', '安全', '拦截'],
+    'zh-CN': ['敏感词', '过滤', '安全', '拦截'],
     en: ['moderation', 'filter', 'safety', 'lexicon', 'block'],
   },
 });
@@ -125,15 +125,24 @@ function statusBadgeMeta(status: ModerationReviewRecord['status'], isZh: boolean
 
 export interface ContentModerationWorkbenchProps {
   readonly initialData?: ModerationConsoleStatus;
+  readonly initialTab?: 'queue' | 'whitelist' | 'rules';
+  readonly initialCheckResult?: ModerationCheckTextResult;
+  readonly locale?: 'zh-CN' | 'en';
 }
 
-export default function ContentModerationWorkbench({ initialData }: ContentModerationWorkbenchProps = {}) {
-  const { locale } = useLocale();
+export default function ContentModerationWorkbench({
+  initialData,
+  initialTab = 'queue',
+  initialCheckResult,
+  locale: localeOverride,
+}: ContentModerationWorkbenchProps = {}) {
+  const { locale: detectedLocale } = useLocale();
+  const locale = localeOverride ?? detectedLocale;
   const isZh = locale === 'zh-CN';
   const { toast } = useToast();
 
   const [pollMs, setPollMs] = useState(0);
-  const [activeTab, setActiveTab] = useState('queue');
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [queueFilter, setQueueFilter] = useState<'all' | 'open' | 'resolved'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmActionState | null>(null);
@@ -142,11 +151,12 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
   const [wlType, setWlType] = useState<'user' | 'conversation'>('user');
   const [wlTargetId, setWlTargetId] = useState('');
   const [wlSubmitting, setWlSubmitting] = useState(false);
+  const [wlError, setWlError] = useState<Error | null>(null);
 
   const [sampleText, setSampleText] = useState('');
   const [sampleSender, setSampleSender] = useState('');
   const [testingText, setTestingText] = useState(false);
-  const [checkResult, setCheckResult] = useState<ModerationCheckTextResult | null>(null);
+  const [checkResult, setCheckResult] = useState<ModerationCheckTextResult | null>(initialCheckResult ?? null);
   const [actionError, setActionError] = useState<Error | null>(null);
 
   const resolvedId = resolveSyncPluginId();
@@ -184,7 +194,7 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
     const trimmed = wlTargetId.trim();
     if (!trimmed) return;
     setWlSubmitting(true);
-    setActionError(null);
+    setWlError(null);
     try {
       const res = await pluginRpc<{ status: ModerationConsoleStatus }>(pluginId, 'whitelist-add', {
         targetType: wlType,
@@ -193,13 +203,31 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
       mutate(res.status);
       setWhitelistDialogOpen(false);
       setWlTargetId('');
+      setWlError(null);
       toast(isZh ? '白名单已更新' : 'Added to whitelist');
     } catch (caught) {
-      setActionError(caught instanceof Error ? caught : new Error(String(caught)));
+      setWlError(caught instanceof Error ? caught : new Error(String(caught)));
     } finally {
       setWlSubmitting(false);
     }
   }, [pluginId, wlType, wlTargetId, mutate, toast, isZh]);
+
+  const handleWhitelistSender = useCallback(async (rowId: string, senderId: string) => {
+    setBusyId(rowId);
+    setActionError(null);
+    try {
+      const res = await pluginRpc<{ status: ModerationConsoleStatus }>(pluginId, 'whitelist-add', {
+        targetType: 'user',
+        targetId: senderId,
+      });
+      mutate(res.status);
+      toast(isZh ? '已加入白名单' : 'Added to whitelist');
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught : new Error(String(caught)));
+    } finally {
+      setBusyId(null);
+    }
+  }, [pluginId, mutate, toast, isZh]);
 
   const handleCheckText = useCallback(async () => {
     const trimmed = sampleText.trim();
@@ -273,8 +301,9 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
 
   const allQueue = data.reviewQueue ?? [];
   const filteredQueue = allQueue.filter(item => {
-    if (queueFilter === 'open') return item.status === 'pending' || item.status === 'flagged' || item.status === 'blocked';
-    if (queueFilter === 'resolved') return item.status === 'approved' || item.status === 'rejected';
+    const isPending = item.source === 'group-review' && item.status === 'pending';
+    if (queueFilter === 'open') return isPending;
+    if (queueFilter === 'resolved') return !isPending;
     return true;
   });
 
@@ -453,8 +482,9 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
                   <TableBody>
                     {filteredQueue.map(item => {
                       const badge = statusBadgeMeta(item.status, isZh);
-                      const resolved = item.status === 'approved' || item.status === 'rejected';
+                      const isLivePending = item.source === 'group-review' && item.status === 'pending';
                       const itemBusy = busyId === item.id;
+                      const senderWhitelisted = Boolean(item.sender && whitelistUsers.some(w => w.id === item.sender));
                       return (
                         <TableRow key={item.id}>
                           <TableCell className="break-words">{item.message || '-'}</TableCell>
@@ -479,44 +509,66 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
                             {formatTime(item.timestamp)}
                           </TableCell>
                           <TableCell>
-                            <div className="flex flex-wrap items-center gap-1">
-                              <Button
-                                size="sm"
-                                variant="soft"
-                                disabled={resolved || itemBusy}
-                                loading={itemBusy}
-                                onClick={() => void handleApprove(item.id, false)}
-                              >
-                                <Check />
-                                {isZh ? '通过' : 'Approve'}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive-outline"
-                                disabled={resolved || itemBusy}
-                                onClick={() =>
-                                  setConfirmAction({
-                                    kind: 'reject',
-                                    id: item.id,
-                                    preview: item.message.slice(0, 60),
-                                  })
-                                }
-                              >
-                                <X />
-                                {isZh ? '拦截' : 'Reject'}
-                              </Button>
-                              {item.sender ? (
+                            {isLivePending ? (
+                              <div className="flex flex-wrap items-center gap-1">
                                 <Button
                                   size="sm"
-                                  variant="outline"
-                                  disabled={resolved || itemBusy}
-                                  onClick={() => void handleApprove(item.id, true)}
+                                  variant="soft"
+                                  disabled={itemBusy}
+                                  loading={itemBusy}
+                                  onClick={() => void handleApprove(item.id, false)}
                                 >
-                                  <UserPlus />
-                                  {isZh ? '加白' : 'Whitelist'}
+                                  <Check />
+                                  {isZh ? '通过' : 'Approve'}
                                 </Button>
-                              ) : null}
-                            </div>
+                                <Button
+                                  size="sm"
+                                  variant="destructive-outline"
+                                  disabled={itemBusy}
+                                  onClick={() =>
+                                    setConfirmAction({
+                                      kind: 'reject',
+                                      id: item.id,
+                                      preview: item.message.slice(0, 60),
+                                    })
+                                  }
+                                >
+                                  <X />
+                                  {isZh ? '拦截' : 'Reject'}
+                                </Button>
+                                {item.sender ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={itemBusy}
+                                    onClick={() => void handleApprove(item.id, true)}
+                                  >
+                                    <UserPlus />
+                                    {isZh ? '加白' : 'Whitelist'}
+                                  </Button>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="text-xs text-muted-foreground">
+                                  {item.source === 'rule-scan'
+                                    ? (isZh ? '动作已执行' : 'Executed')
+                                    : (isZh ? '已处置' : 'Resolved')}
+                                </span>
+                                {item.source === 'rule-scan' && item.sender && !senderWhitelisted ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={itemBusy}
+                                    loading={itemBusy}
+                                    onClick={() => void handleWhitelistSender(item.id, item.sender)}
+                                  >
+                                    <UserPlus />
+                                    {isZh ? '加白' : 'Whitelist'}
+                                  </Button>
+                                ) : null}
+                              </div>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -550,7 +602,7 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
                       : 'Whitelisted users and conversations bypass inbound scan and group review'}
                   </CardDescription>
                 </div>
-                <Button size="sm" variant="primary" onClick={() => setWhitelistDialogOpen(true)}>
+                <Button size="sm" variant="primary" onClick={() => { setWlError(null); setWhitelistDialogOpen(true); }}>
                   <Plus />
                   {isZh ? '新增白名单' : 'Add Entry'}
                 </Button>
@@ -609,7 +661,7 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
                   title={isZh ? '白名单为空' : 'Whitelist is empty'}
                   description={isZh ? '可点击右上角「新增白名单」添加免检用户或群聊 ID。' : 'Add trusted users or conversation IDs to skip moderation.'}
                   action={
-                    <Button size="sm" variant="primary" onClick={() => setWhitelistDialogOpen(true)}>
+                    <Button size="sm" variant="primary" onClick={() => { setWlError(null); setWhitelistDialogOpen(true); }}>
                       <Plus />
                       {isZh ? '新增白名单' : 'Add Entry'}
                     </Button>
@@ -769,7 +821,13 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
         </TabsContent>
       </Tabs>
 
-      <Dialog open={whitelistDialogOpen} onOpenChange={setWhitelistDialogOpen}>
+      <Dialog
+        open={whitelistDialogOpen}
+        onOpenChange={(open) => {
+          setWhitelistDialogOpen(open);
+          if (!open) setWlError(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{isZh ? '新增免检白名单' : 'Add Whitelist Entry'}</DialogTitle>
@@ -778,6 +836,7 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
             </DialogDescription>
           </DialogHeader>
           <ContentStack>
+            {wlError ? <ErrorAlert error={wlError.message} /> : null}
             <FormField label={isZh ? '白名单类型' : 'Target Type'} htmlFor="mod-wl-type">
               <SelectField
                 id="mod-wl-type"
@@ -799,7 +858,14 @@ export default function ContentModerationWorkbench({ initialData }: ContentModer
             </FormField>
           </ContentStack>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setWhitelistDialogOpen(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setWlError(null);
+                setWhitelistDialogOpen(false);
+              }}
+            >
               {isZh ? '取消' : 'Cancel'}
             </Button>
             <Button

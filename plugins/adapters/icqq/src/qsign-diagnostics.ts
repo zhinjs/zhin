@@ -1,16 +1,35 @@
+import type { LookupAddress } from 'node:dns';
 import { lookup as defaultDnsLookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import type * as http from 'node:http';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 import type { QsignProbeItem } from './ops-types.js';
+
+export interface QsignResolvedAddress {
+  readonly address: string;
+  readonly family: number;
+}
 
 export type QsignDnsLookup = (
   hostname: string,
   options: { readonly all: true; readonly verbatim: true },
-) => Promise<readonly { readonly address: string; readonly family: number }[]>;
+) => Promise<readonly QsignResolvedAddress[]>;
 
 export type QsignFetch = (
   input: string | URL,
   init?: RequestInit,
 ) => Promise<Response>;
+
+export interface QsignPinnedHopResult {
+  readonly status: number;
+  readonly location: string | null;
+}
+
+export type PinnedQsignRequest = (
+  url: URL,
+  addresses: readonly QsignResolvedAddress[],
+  headers: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+) => Promise<QsignPinnedHopResult>;
 
 export interface QsignProbeOptions {
   readonly endpointId?: string;
@@ -19,6 +38,7 @@ export interface QsignProbeOptions {
   readonly timeoutMs?: number;
   readonly lookup?: QsignDnsLookup;
   readonly fetch?: QsignFetch;
+  readonly pinnedRequest?: PinnedQsignRequest;
 }
 
 const DEFAULT_QSIGN_TIMEOUT_MS = 5_000;
@@ -33,6 +53,7 @@ const BLOCKED_HOSTNAMES = new Set([
   'ip6-loopback',
   'metadata',
   'metadata.google.internal',
+  'metadata.google.com',
   'metadata.goog',
   'instance-data',
 ]);
@@ -46,107 +67,74 @@ const BLOCKED_HOSTNAME_SUFFIXES = [
   '.onion',
 ];
 
+/** Host-internal endpoints inside otherwise public IPv4 space (Azure WireServer / Alibaba metadata). */
+const HOST_INTERNAL_IPV4: ReadonlySet<string> = new Set(['168.63.129.16', '100.100.100.200']);
+
+/**
+ * IPv6 is an allow-list matching `@zhin.js/kernel`'s `isBlockedIpAddress`:
+ * only global unicast (2000::/3) is public, minus ranges that embed/tunnel IPv4 or are non-routable.
+ * NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`), IPv4-compatible `::/96`, site-local `fec0::/10`,
+ * discard `100::/64`, ULA, link-local, and multicast are all refused.
+ */
+const GLOBAL_IPV6 = new BlockList();
+GLOBAL_IPV6.addSubnet('2000::', 3, 'ipv6');
+const SPECIAL_GLOBAL_IPV6 = new BlockList();
+for (const [base, bits] of [
+  ['2001::', 32],
+  ['2001:2::', 48],
+  ['2001:10::', 28],
+  ['2001:db8::', 32],
+  ['2002::', 16],
+  ['3fff::', 20],
+] as const) {
+  SPECIAL_GLOBAL_IPV6.addSubnet(base, bits, 'ipv6');
+}
+
 function stripZoneId(address: string): string {
   const idx = address.indexOf('%');
   return idx >= 0 ? address.slice(0, idx) : address;
 }
 
-function parseIpv4Int(ip: string): number | undefined {
-  const parts = ip.split('.');
-  if (parts.length !== 4) return undefined;
-  let value = 0;
-  for (const part of parts) {
-    if (!/^\d{1,3}$/u.test(part)) return undefined;
-    const num = Number(part);
-    if (!Number.isInteger(num) || num < 0 || num > 255) return undefined;
-    value = ((value << 8) | num) >>> 0;
+export function isBlockedIpAddress(address: string): boolean {
+  const normalized = stripZoneId(address.trim()).toLowerCase().replace(/^\[|\]$/gu, '');
+  const family = isIP(normalized);
+  if (family === 4) {
+    const octets = normalized.split('.').map(Number);
+    const [a, b, c] = octets;
+    return a === 0
+      || a === 10
+      || a === 127
+      || (a === 100 && b! >= 64 && b! <= 127)
+      || (a === 169 && b === 254)
+      || (a === 172 && b! >= 16 && b! <= 31)
+      || (a === 192 && b === 0)
+      || (a === 192 && b === 88 && c === 99)
+      || (a === 192 && b === 168)
+      || (a === 198 && (b === 18 || b === 19))
+      || (a === 198 && b === 51 && c === 100)
+      || (a === 203 && b === 0 && c === 113)
+      || a! >= 224
+      || HOST_INTERNAL_IPV4.has(normalized);
   }
-  return value;
-}
-
-function isBlockedIpv4(ip: string): boolean {
-  const addr = parseIpv4Int(ip);
-  if (addr === undefined) return true;
-  const a = (addr >>> 24) & 0xff;
-  const b = (addr >>> 16) & 0xff;
-  const c = (addr >>> 8) & 0xff;
-  if (a === 0) return true; // 0.0.0.0/8
-  if (a === 10) return true; // 10.0.0.0/8 RFC1918
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-  if (a === 127) return true; // 127.0.0.0/8 loopback
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local & cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 RFC1918
-  if (a === 192 && b === 0 && c === 0) return true; // 192.0.0.0/24 IETF protocol
-  if (a === 192 && b === 0 && c === 2) return true; // 192.0.2.0/24 TEST-NET-1
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16 RFC1918
-  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 benchmarking
-  if (a === 198 && b === 51 && c === 100) return true; // 198.51.100.0/24 TEST-NET-2
-  if (a === 203 && b === 0 && c === 113) return true; // 203.0.113.0/24 TEST-NET-3
-  if (a >= 224) return true; // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved/broadcast
-  return false;
-}
-
-function expandIpv6Groups(raw: string): number[] | undefined {
-  const lower = stripZoneId(raw).toLowerCase();
-  const mappedDotted = lower.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/u);
-  let normalized = lower;
-  if (mappedDotted) {
-    const ipv4Int = parseIpv4Int(mappedDotted[2]!);
-    if (ipv4Int === undefined) return undefined;
-    const hi = ((ipv4Int >>> 16) & 0xffff).toString(16);
-    const lo = (ipv4Int & 0xffff).toString(16);
-    normalized = `${mappedDotted[1]}${hi}:${lo}`;
+  if (family === 6) {
+    if (normalized === '::' || normalized === '::1') return true;
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(normalized)?.[1];
+    if (mapped) return isBlockedIpAddress(mapped);
+    let canonical: string;
+    try {
+      canonical = new URL(`http://[${normalized}]/`).hostname.slice(1, -1);
+    } catch {
+      return true;
+    }
+    if (canonical === '::' || canonical === '::1') return true;
+    const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(canonical);
+    if (mappedHex) {
+      const high = Number.parseInt(mappedHex[1]!, 16);
+      const low = Number.parseInt(mappedHex[2]!, 16);
+      return isBlockedIpAddress([high >>> 8, high & 255, low >>> 8, low & 255].join('.'));
+    }
+    return !GLOBAL_IPV6.check(canonical, 'ipv6') || SPECIAL_GLOBAL_IPV6.check(canonical, 'ipv6');
   }
-  const halves = normalized.split('::');
-  if (halves.length > 2) return undefined;
-  const left = halves[0] ? halves[0].split(':') : [];
-  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
-  const missing = 8 - (left.length + right.length);
-  if (halves.length === 1 && missing !== 0) return undefined;
-  if (halves.length === 2 && missing < 0) return undefined;
-  const groups = [
-    ...left,
-    ...Array.from({ length: Math.max(0, missing) }, () => '0'),
-    ...right,
-  ];
-  if (groups.length !== 8) return undefined;
-  const nums: number[] = [];
-  for (const group of groups) {
-    if (!/^[0-9a-f]{1,4}$/u.test(group)) return undefined;
-    nums.push(Number.parseInt(group, 16));
-  }
-  return nums;
-}
-
-function isBlockedIpv6(ip: string): boolean {
-  const g = expandIpv6Groups(ip);
-  if (!g) return true;
-  const allZeroPrefix = g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0;
-  // ::/128 and ::1/128
-  if (allZeroPrefix && g[5] === 0 && g[6] === 0 && (g[7] === 0 || g[7] === 1)) return true;
-  // ::ffff:0:0/96 IPv4-mapped IPv6
-  if (allZeroPrefix && g[5] === 0xffff) {
-    const hi = g[6]!;
-    const lo = g[7]!;
-    const ipv4 = `${(hi >>> 8) & 0xff}.${hi & 0xff}.${(lo >>> 8) & 0xff}.${lo & 0xff}`;
-    return isBlockedIpv4(ipv4);
-  }
-  // fc00::/7 ULA (fc00..fdff), fe80::/10 link-local, ff00::/8 multicast
-  if ((g[0]! & 0xfe00) === 0xfc00) return true;
-  if ((g[0]! & 0xffc0) === 0xfe80) return true;
-  if ((g[0]! & 0xff00) === 0xff00) return true;
-  // 100::/64 discard
-  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
-  // 2001:db8::/32 documentation
-  if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
-  return false;
-}
-
-export function isBlockedIpAddress(ip: string): boolean {
-  const clean = stripZoneId(ip.trim());
-  const family = isIP(clean);
-  if (family === 4) return isBlockedIpv4(clean);
-  if (family === 6) return isBlockedIpv6(clean);
   return true;
 }
 
@@ -154,13 +142,53 @@ export function redactSignUrl(url: URL): string {
   return `${url.origin}${url.pathname}`;
 }
 
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason ?? new Error('The operation was aborted');
+}
+
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    promise.catch(() => undefined);
+    return Promise.reject(abortReason(signal));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortReason(signal));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 export async function validateSafeQsignUrl(
   rawUrl: string,
   lookup: QsignDnsLookup = defaultDnsLookup,
+  signal?: AbortSignal,
 ): Promise<
-  | { readonly ok: true; readonly url: URL; readonly urlDisplay: string; readonly host: string }
-  | { readonly ok: false; readonly urlDisplay?: string; readonly host?: string; readonly blocked: boolean; readonly message: string }
+  | {
+      readonly ok: true;
+      readonly url: URL;
+      readonly urlDisplay: string;
+      readonly host: string;
+      readonly addresses: readonly QsignResolvedAddress[];
+    }
+  | {
+      readonly ok: false;
+      readonly urlDisplay?: string;
+      readonly host?: string;
+      readonly blocked: boolean;
+      readonly message: string;
+    }
 > {
+  signal?.throwIfAborted();
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return { ok: false, blocked: false, message: '签名服务地址为空' };
@@ -193,8 +221,10 @@ export async function validateSafeQsignUrl(
     };
   }
 
-  if (isIP(stripZoneId(rawHost))) {
-    if (isBlockedIpAddress(rawHost)) {
+  const cleanHostIp = stripZoneId(rawHost);
+  const literalFamily = isIP(cleanHostIp);
+  if (literalFamily) {
+    if (isBlockedIpAddress(cleanHostIp)) {
       return {
         ok: false,
         host: parsed.host,
@@ -203,13 +233,20 @@ export async function validateSafeQsignUrl(
         message: `已拦截受限 IP ${parsed.host}（SSRF 安全策略禁止探测回环/内网/元数据地址）`,
       };
     }
-    return { ok: true, url: parsed, urlDisplay, host: parsed.host };
+    return {
+      ok: true,
+      url: parsed,
+      urlDisplay,
+      host: parsed.host,
+      addresses: [{ address: cleanHostIp, family: literalFamily }],
+    };
   }
 
-  let addresses: readonly { readonly address: string; readonly family: number }[];
+  let addresses: readonly QsignResolvedAddress[];
   try {
-    addresses = await lookup(rawHost, { all: true, verbatim: true });
-  } catch {
+    addresses = await raceAbort(lookup(rawHost, { all: true, verbatim: true }), signal);
+  } catch (error) {
+    if (signal?.aborted) throw error;
     return {
       ok: false,
       host: parsed.host,
@@ -229,8 +266,11 @@ export async function validateSafeQsignUrl(
     };
   }
 
+  const normalizedAddresses: QsignResolvedAddress[] = [];
   for (const entry of addresses) {
-    if (isBlockedIpAddress(entry.address)) {
+    const clean = stripZoneId((entry?.address ?? '').trim());
+    const family = entry?.family === 4 || entry?.family === 6 ? entry.family : isIP(clean);
+    if (!clean || !family || isBlockedIpAddress(clean)) {
       return {
         ok: false,
         host: parsed.host,
@@ -239,10 +279,127 @@ export async function validateSafeQsignUrl(
         message: `已拦截解析至内网/回环地址的主机 ${parsed.host}（SSRF 防护）`,
       };
     }
+    normalizedAddresses.push({ address: clean, family });
   }
 
-  return { ok: true, url: parsed, urlDisplay, host: parsed.host };
+  return { ok: true, url: parsed, urlDisplay, host: parsed.host, addresses: normalizedAddresses };
 }
+
+function bareUrlHost(url: URL): string {
+  return url.hostname.replace(/^\[|\]$/gu, '');
+}
+
+/** SNI carries a host name without the trailing root dot (RFC 6066 §3); omitted for IP literals. */
+function sniHostName(url: URL): string | undefined {
+  const host = bareUrlHost(url);
+  if (isIP(host)) return undefined;
+  const name = host.replace(/\.+$/u, '');
+  return name || undefined;
+}
+
+function createPinnedLookup(addresses: readonly QsignResolvedAddress[]): LookupFunction {
+  const normalized: readonly LookupAddress[] = addresses.map((entry) => ({
+    address: entry.address,
+    family: entry.family === 4 || entry.family === 6 ? entry.family : isIP(entry.address),
+  }));
+  return (_hostname, options, callback) => {
+    const cb = (typeof options === 'function' ? options : callback) as (
+      err: NodeJS.ErrnoException | null,
+      address: string | LookupAddress[],
+      family?: number,
+    ) => void;
+    const opts = typeof options === 'function' ? undefined : options;
+    const requestedFamily = opts?.family === 4 || opts?.family === 6 ? opts.family : 0;
+    const matches = requestedFamily
+      ? normalized.filter((entry) => entry.family === requestedFamily)
+      : normalized;
+
+    queueMicrotask(() => {
+      if (matches.length === 0) {
+        const err = new Error('No pinned IP address matches requested address family') as NodeJS.ErrnoException;
+        err.code = 'ENOTFOUND';
+        cb(err, '');
+        return;
+      }
+      if (opts?.all) {
+        cb(null, matches.map((entry) => ({ address: entry.address, family: entry.family })));
+        return;
+      }
+      const first = matches[0]!;
+      cb(null, first.address, first.family);
+    });
+  };
+}
+
+export interface PinnedQsignTlsOptions {
+  readonly ca?: string | Buffer;
+}
+
+/**
+ * Connects strictly to the pre-validated IP address(es) without re-resolving DNS (anti-DNS-rebinding),
+ * while preserving the original hostname in TLS SNI and the `Host` request header.
+ */
+export function createPinnedQsignRequest(tls: PinnedQsignTlsOptions = {}): PinnedQsignRequest {
+  return async (url, addresses, headers, signal) => {
+    signal.throwIfAborted();
+    if (addresses.length === 0) {
+      throw new Error(`No validated addresses available for ${url.hostname}`);
+    }
+    const send = (
+      url.protocol === 'https:' ? (await import('node:https')).request : (await import('node:http')).request
+    ) as typeof http.request;
+    return new Promise<QsignPinnedHopResult>((resolve, reject) => {
+      let settled = false;
+      const host = bareUrlHost(url);
+      const servername = url.protocol === 'https:' ? sniHostName(url) : undefined;
+      const onAbort = () => fail(abortReason(signal));
+      const request = send(
+        {
+          protocol: url.protocol,
+          hostname: host,
+          port: url.port || undefined,
+          path: `${url.pathname}${url.search}`,
+          method: 'GET',
+          headers: { ...headers, Host: url.host },
+          agent: false,
+          lookup: createPinnedLookup(addresses),
+          signal,
+          ...(servername ? { servername } : {}),
+          ...(tls.ca !== undefined ? { ca: tls.ca } : {}),
+        },
+        (response) => {
+          if (settled) {
+            response.destroy();
+            return;
+          }
+          settled = true;
+          signal.removeEventListener('abort', onAbort);
+          const status = response.statusCode ?? 0;
+          const rawLocation = response.headers.location;
+          const location = Array.isArray(rawLocation) ? rawLocation[0] ?? null : rawLocation ?? null;
+          response.destroy();
+          resolve({ status, location });
+        },
+      );
+      const fail = (error: unknown) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+        try {
+          request.destroy();
+        } catch {
+          // already destroyed
+        }
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      request.once('error', fail);
+      request.end();
+    });
+  };
+}
+
+const requestPinnedQsign: PinnedQsignRequest = createPinnedQsignRequest();
 
 function clampTimeoutMs(timeoutMs: number | undefined): number {
   if (typeof timeoutMs !== 'number' || !Number.isFinite(timeoutMs)) return DEFAULT_QSIGN_TIMEOUT_MS;
@@ -253,27 +410,63 @@ function isRedirectStatus(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
+async function executeQsignHop(
+  url: URL,
+  addresses: readonly QsignResolvedAddress[],
+  signal: AbortSignal,
+  customFetch?: QsignFetch,
+  pinnedRequest: PinnedQsignRequest = requestPinnedQsign,
+): Promise<QsignPinnedHopResult> {
+  const headers = {
+    accept: 'application/json, text/plain, */*',
+    'user-agent': 'Zhin-ICQQ-Diagnostics/1.0',
+  };
+  if (customFetch) {
+    const response = await raceAbort(
+      customFetch(url.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal,
+        headers,
+      }),
+      signal,
+    );
+    const location = response.headers.get('location');
+    await response.body?.cancel().catch(() => undefined);
+    return { status: response.status, location };
+  }
+  return raceAbort(pinnedRequest(url, addresses, headers, signal), signal);
+}
+
 export async function probeQsignEndpoint(
   rawUrl: string,
   options: QsignProbeOptions = {},
 ): Promise<QsignProbeItem> {
   const checkedAt = Date.now();
   const lookup = options.lookup ?? defaultDnsLookup;
-  const doFetch = options.fetch ?? fetch;
   const timeoutMs = clampTimeoutMs(options.timeoutMs);
 
-  const initial = await validateSafeQsignUrl(rawUrl, lookup);
-  if (!initial.ok) {
+  if (!rawUrl.trim()) {
     return {
       ...(options.endpointId ? { endpointId: options.endpointId } : {}),
-      configured: Boolean(rawUrl.trim()),
+      configured: false,
       ok: false,
       reachable: false,
-      ...(initial.blocked ? { blocked: true } : {}),
-      ...(initial.urlDisplay ? { urlDisplay: initial.urlDisplay } : {}),
-      ...(initial.host ? { host: initial.host } : {}),
       checkedAt,
-      message: initial.message,
+      message: '签名服务地址为空',
+      ...(options.protocol ? { protocol: options.protocol } : {}),
+    };
+  }
+
+  const callerSignal = options.signal;
+  if (callerSignal?.aborted) {
+    return {
+      ...(options.endpointId ? { endpointId: options.endpointId } : {}),
+      configured: true,
+      ok: false,
+      reachable: false,
+      checkedAt,
+      message: '健康探测已被请求方取消',
       ...(options.protocol ? { protocol: options.protocol } : {}),
     };
   }
@@ -286,56 +479,57 @@ export async function probeQsignEndpoint(
   }, timeoutMs);
   timer.unref?.();
 
-  const callerSignal = options.signal;
-  if (callerSignal?.aborted) {
-    clearTimeout(timer);
-    return {
-      ...(options.endpointId ? { endpointId: options.endpointId } : {}),
-      configured: true,
-      ok: false,
-      reachable: false,
-      urlDisplay: initial.urlDisplay,
-      host: initial.host,
-      checkedAt,
-      message: '健康探测已被请求方取消',
-      ...(options.protocol ? { protocol: options.protocol } : {}),
-    };
-  }
   const onCallerAbort = () => controller.abort(callerSignal?.reason);
   callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
   const startedAt = performance.now();
-  let currentUrl = initial.url;
-  let currentDisplay = initial.urlDisplay;
-  let currentHost = initial.host;
+  let currentDisplay: string | undefined;
+  let currentHost: string | undefined;
 
   try {
-    for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
-      const response = await doFetch(currentUrl.toString(), {
-        method: 'GET',
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: {
-          accept: 'application/json, text/plain, */*',
-          'user-agent': 'Zhin-ICQQ-Diagnostics/1.0',
-        },
-      });
-      const location = response.headers.get('location');
-      await response.body?.cancel().catch(() => undefined);
+    const initial = await validateSafeQsignUrl(rawUrl, lookup, controller.signal);
+    if (!initial.ok) {
+      return {
+        ...(options.endpointId ? { endpointId: options.endpointId } : {}),
+        configured: true,
+        ok: false,
+        reachable: false,
+        ...(initial.blocked ? { blocked: true } : {}),
+        ...(initial.urlDisplay ? { urlDisplay: initial.urlDisplay } : {}),
+        ...(initial.host ? { host: initial.host } : {}),
+        checkedAt,
+        message: initial.message,
+        ...(options.protocol ? { protocol: options.protocol } : {}),
+      };
+    }
 
-      if (isRedirectStatus(response.status) && location) {
+    let currentUrl = initial.url;
+    currentDisplay = initial.urlDisplay;
+    currentHost = initial.host;
+    let currentAddresses = initial.addresses;
+
+    for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+      const { status, location } = await executeQsignHop(
+        currentUrl,
+        currentAddresses,
+        controller.signal,
+        options.fetch,
+        options.pinnedRequest,
+      );
+
+      if (isRedirectStatus(status) && location) {
         if (hop === MAX_REDIRECT_HOPS) {
           return {
             ...(options.endpointId ? { endpointId: options.endpointId } : {}),
             configured: true,
             ok: false,
             reachable: false,
-            statusCode: response.status,
+            statusCode: status,
             latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
             urlDisplay: currentDisplay,
             host: currentHost,
             checkedAt,
-            message: `探测重定向次数超过上限（HTTP ${response.status}）`,
+            message: `探测重定向次数超过上限（HTTP ${status}）`,
             ...(options.protocol ? { protocol: options.protocol } : {}),
           };
         }
@@ -349,7 +543,7 @@ export async function probeQsignEndpoint(
             ok: false,
             reachable: false,
             blocked: true,
-            statusCode: response.status,
+            statusCode: status,
             latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
             urlDisplay: currentDisplay,
             host: currentHost,
@@ -358,7 +552,7 @@ export async function probeQsignEndpoint(
             ...(options.protocol ? { protocol: options.protocol } : {}),
           };
         }
-        const validatedNext = await validateSafeQsignUrl(nextRaw, lookup);
+        const validatedNext = await validateSafeQsignUrl(nextRaw, lookup, controller.signal);
         if (!validatedNext.ok) {
           return {
             ...(options.endpointId ? { endpointId: options.endpointId } : {}),
@@ -366,7 +560,7 @@ export async function probeQsignEndpoint(
             ok: false,
             reachable: false,
             blocked: validatedNext.blocked,
-            statusCode: response.status,
+            statusCode: status,
             latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
             urlDisplay: currentDisplay,
             host: currentHost,
@@ -378,24 +572,24 @@ export async function probeQsignEndpoint(
         currentUrl = validatedNext.url;
         currentDisplay = validatedNext.urlDisplay;
         currentHost = validatedNext.host;
+        currentAddresses = validatedNext.addresses;
         continue;
       }
 
       const latencyMs = Math.max(0, Math.round(performance.now() - startedAt));
-      const statusCode = response.status;
-      const reachable = statusCode >= 200 && statusCode < 500;
-      const message = statusCode >= 200 && statusCode < 400
-        ? `签名服务连通正常（HTTP ${statusCode}，${latencyMs} ms）`
-        : statusCode < 500
-          ? `签名服务可连通（HTTP ${statusCode}，${latencyMs} ms）`
-          : `签名服务返回服务端异常（HTTP ${statusCode}，${latencyMs} ms）`;
+      const reachable = status >= 200 && status < 500;
+      const message = status >= 200 && status < 400
+        ? `签名服务连通正常（HTTP ${status}，${latencyMs} ms）`
+        : status < 500
+          ? `签名服务可连通（HTTP ${status}，${latencyMs} ms）`
+          : `签名服务返回服务端异常（HTTP ${status}，${latencyMs} ms）`;
 
       return {
         ...(options.endpointId ? { endpointId: options.endpointId } : {}),
         configured: true,
         ok: reachable,
         reachable,
-        statusCode,
+        statusCode: status,
         latencyMs,
         urlDisplay: currentDisplay,
         host: currentHost,
@@ -406,6 +600,17 @@ export async function probeQsignEndpoint(
     }
   } catch {
     const latencyMs = Math.max(0, Math.round(performance.now() - startedAt));
+    let fallbackDisplay = currentDisplay;
+    let fallbackHost = currentHost;
+    if (!fallbackHost) {
+      try {
+        const parsed = new URL(rawUrl.trim());
+        fallbackDisplay = redactSignUrl(parsed);
+        fallbackHost = parsed.host;
+      } catch {
+        // leave undefined
+      }
+    }
     return {
       ...(options.endpointId ? { endpointId: options.endpointId } : {}),
       configured: true,
@@ -413,14 +618,14 @@ export async function probeQsignEndpoint(
       reachable: false,
       ...(timedOut ? { timedOut: true } : {}),
       latencyMs,
-      urlDisplay: currentDisplay,
-      host: currentHost,
+      ...(fallbackDisplay ? { urlDisplay: fallbackDisplay } : {}),
+      ...(fallbackHost ? { host: fallbackHost } : {}),
       checkedAt,
       message: timedOut
         ? `签名服务探测超时（>${timeoutMs} ms）`
         : callerSignal?.aborted
           ? '健康探测已取消'
-          : `无法连接到签名服务 ${currentHost}（网络不可达或连接被拒绝）`,
+          : `无法连接到签名服务 ${fallbackHost ?? '目标地址'}（网络不可达或连接被拒绝）`,
       ...(options.protocol ? { protocol: options.protocol } : {}),
     };
   } finally {
@@ -433,8 +638,8 @@ export async function probeQsignEndpoint(
     configured: true,
     ok: false,
     reachable: false,
-    urlDisplay: currentDisplay,
-    host: currentHost,
+    ...(currentDisplay ? { urlDisplay: currentDisplay } : {}),
+    ...(currentHost ? { host: currentHost } : {}),
     checkedAt,
     message: '签名服务探测未能完成',
     ...(options.protocol ? { protocol: options.protocol } : {}),

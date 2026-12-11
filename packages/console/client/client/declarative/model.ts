@@ -2,6 +2,7 @@
  * Declarative page model (ADR 0063 P2): the spec types, the value expressions and the blueprint
  * normalization shared by `DeclarativePageView` and `DataTable`. No rendering here.
  */
+import type { RefreshControlProps } from '@zhin.js/console-ui';
 import type { ConsoleLocale } from '@zhin.js/console-protocol';
 import type React from 'react';
 import { PluginRpcError } from '../console-utils/remoteApi.js';
@@ -397,12 +398,22 @@ export interface DeclarativePageSpec<TData = Record<string, unknown>> {
   readonly footnote?: DeclarativeI18nText;
 }
 
+export interface DeclarativePageToolbarControls {
+  readonly refresh: () => Promise<boolean>;
+  readonly refreshing: boolean;
+  readonly refreshProps: RefreshControlProps;
+  readonly actions?: React.ReactNode;
+}
+
 export interface DeclarativePageComponentProps {
   readonly pluginId?: string;
   readonly owner?: string;
   readonly localName?: string;
   readonly route?: string;
   readonly title?: string;
+  readonly embedded?: boolean;
+  readonly refreshKey?: string | number;
+  readonly toolbar?: (controls: DeclarativePageToolbarControls) => React.ReactNode;
   readonly [key: string]: unknown;
 }
 

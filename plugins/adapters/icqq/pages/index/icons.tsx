@@ -24,13 +24,13 @@ function Svg({ className, strokeWidth = '1.75', children }: IconProps & { readon
   );
 }
 
-export function IconPlus({ className }: IconProps) {
-  return <Svg className={className}><path d="M5 12h14" /><path d="M12 5v14" /></Svg>;
+export function IconPlus({ className, strokeWidth }: IconProps) {
+  return <Svg className={className} strokeWidth={strokeWidth}><path d="M5 12h14" /><path d="M12 5v14" /></Svg>;
 }
 
-export function IconRefresh({ className }: IconProps) {
+export function IconRefresh({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
       <path d="M21 3v5h-5" />
       <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
@@ -39,17 +39,17 @@ export function IconRefresh({ className }: IconProps) {
   );
 }
 
-export function IconPlay({ className }: IconProps) {
-  return <Svg className={className}><polygon points="6 3 20 12 6 21 6 3" /></Svg>;
+export function IconPlay({ className, strokeWidth }: IconProps) {
+  return <Svg className={className} strokeWidth={strokeWidth}><polygon points="6 3 20 12 6 21 6 3" /></Svg>;
 }
 
-export function IconSquare({ className }: IconProps) {
-  return <Svg className={className}><rect width="14" height="14" x="5" y="5" rx="2" /></Svg>;
+export function IconSquare({ className, strokeWidth }: IconProps) {
+  return <Svg className={className} strokeWidth={strokeWidth}><rect width="14" height="14" x="5" y="5" rx="2" /></Svg>;
 }
 
-export function IconTrash({ className }: IconProps) {
+export function IconTrash({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <path d="M3 6h18" />
       <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
       <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
@@ -57,9 +57,9 @@ export function IconTrash({ className }: IconProps) {
   );
 }
 
-export function IconQrCode({ className }: IconProps) {
+export function IconQrCode({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <rect width="5" height="5" x="3" y="3" rx="1" />
       <rect width="5" height="5" x="16" y="3" rx="1" />
       <rect width="5" height="5" x="3" y="16" rx="1" />
@@ -76,9 +76,9 @@ export function IconQrCode({ className }: IconProps) {
   );
 }
 
-export function IconShield({ className }: IconProps) {
+export function IconShield({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
       <path d="M12 8v4" />
       <path d="M12 16h.01" />
@@ -86,13 +86,13 @@ export function IconShield({ className }: IconProps) {
   );
 }
 
-export function IconActivity({ className }: IconProps) {
-  return <Svg className={className}><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></Svg>;
+export function IconActivity({ className, strokeWidth }: IconProps) {
+  return <Svg className={className} strokeWidth={strokeWidth}><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></Svg>;
 }
 
-export function IconServer({ className }: IconProps) {
+export function IconServer({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <rect width="20" height="8" x="2" y="2" rx="2" />
       <rect width="20" height="8" x="2" y="14" rx="2" />
       <line x1="6" x2="6.01" y1="6" y2="6" />
@@ -101,9 +101,9 @@ export function IconServer({ className }: IconProps) {
   );
 }
 
-export function IconUsers({ className }: IconProps) {
+export function IconUsers({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
@@ -112,22 +112,22 @@ export function IconUsers({ className }: IconProps) {
   );
 }
 
-export function IconMessage({ className }: IconProps) {
-  return <Svg className={className}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></Svg>;
+export function IconMessage({ className, strokeWidth }: IconProps) {
+  return <Svg className={className} strokeWidth={strokeWidth}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></Svg>;
 }
 
-export function IconCopy({ className }: IconProps) {
+export function IconCopy({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <rect width="14" height="14" x="8" y="8" rx="2" />
       <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
     </Svg>
   );
 }
 
-export function IconExternalLink({ className }: IconProps) {
+export function IconExternalLink({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <path d="M15 3h6v6" />
       <path d="M10 14 21 3" />
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -135,13 +135,13 @@ export function IconExternalLink({ className }: IconProps) {
   );
 }
 
-export function IconZap({ className }: IconProps) {
-  return <Svg className={className}><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></Svg>;
+export function IconZap({ className, strokeWidth }: IconProps) {
+  return <Svg className={className} strokeWidth={strokeWidth}><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></Svg>;
 }
 
-export function IconWrench({ className }: IconProps) {
+export function IconWrench({ className, strokeWidth }: IconProps) {
   return (
-    <Svg className={className}>
+    <Svg className={className} strokeWidth={strokeWidth}>
       <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
     </Svg>
   );

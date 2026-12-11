@@ -238,6 +238,48 @@ describe('@zhin.js/process-monitor runtime', () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ event: 'process_monitor_test' });
   });
 
+  it('redacts untrusted webhook path segments, sanitizes fetch errors, and omits raw error details from readonly status', async () => {
+    expect(maskNotifyTarget('https://hooks.example.com/TOKEN/send?secret=xyz')).toBe('https://hooks.example.com/***?***');
+    expect(maskNotifyTarget('https://hooks.example.com/TOKEN')).toBe('https://hooks.example.com/***');
+    expect(maskNotifyTarget('https://hooks.example.com/notify?secret=1')).toBe('https://hooks.example.com/notify?***');
+
+    const failingFetch = vi.fn(async (url: string | URL | Request) => {
+      throw new Error(`request to ${String(url)} failed: connect ECONNREFUSED 10.0.0.5:8080`);
+    });
+    const monitor = new ProcessMonitor(
+      {
+        notifyChannels: [
+          { type: 'webhook', target: 'https://hooks.example.com/SECRET_TOKEN/send?token=abc' },
+        ],
+      },
+      { fetch: failingFetch as unknown as typeof fetch },
+    );
+    const rpc = createProcessMonitorConsoleRpc(monitor);
+    const call = { signal: new AbortController().signal };
+
+    const notifyResult = await rpc.methods.get('test-notify')!.handler({}, call) as {
+      ok: boolean;
+      failedCount: number;
+      results: Array<{ target: string; error?: string }>;
+    };
+    expect(notifyResult.ok).toBe(false);
+    expect(notifyResult.failedCount).toBe(1);
+    expect(notifyResult.results[0]?.target).toBe('https://hooks.example.com/***?***');
+    expect(notifyResult.results[0]?.error).not.toContain('SECRET_TOKEN');
+    expect(notifyResult.results[0]?.error).not.toContain('token=abc');
+    expect(notifyResult.results[0]?.error).toContain('https://hooks.example.com/***?***');
+
+    const statusSnapshot = rpc.methods.get('status')!.handler({}, call) as {
+      lastTestNotify?: { message: string; results: Array<Record<string, unknown>> };
+    };
+    expect(statusSnapshot.lastTestNotify).toBeDefined();
+    expect(statusSnapshot.lastTestNotify?.message).toBe('Sent 0, failed 1');
+    expect(statusSnapshot.lastTestNotify?.results[0]?.error).toBeUndefined();
+    expect(JSON.stringify(statusSnapshot)).not.toContain('ECONNREFUSED');
+    expect(JSON.stringify(statusSnapshot)).not.toContain('10.0.0.5');
+    expect(JSON.stringify(statusSnapshot)).not.toContain('SECRET_TOKEN');
+  });
+
   it('defines standalone TSX Console workbench metadata, renders UI components, and compiles cleanly', async () => {
     expect(pageMeta).toMatchObject({
       title: '进程监控',

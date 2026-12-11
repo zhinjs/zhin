@@ -6,6 +6,8 @@ import {
 import {
   ProcessMonitor,
   processMonitorToken,
+  sanitizeTestNotifyForSnapshot,
+  type ProcessMonitorConsoleSnapshot,
 } from './monitor.js';
 
 export const PROCESS_MONITOR_CONSOLE_PAGE = 'index';
@@ -28,6 +30,16 @@ function readMonitorFromCall(
   return fallbackMonitor ?? new ProcessMonitor();
 }
 
+function buildReadOnlySnapshot(monitor: ProcessMonitor): ProcessMonitorConsoleSnapshot {
+  const snapshot = monitor.getConsoleSnapshot();
+  return {
+    ...snapshot,
+    ...(snapshot.lastTestNotify
+      ? { lastTestNotify: sanitizeTestNotifyForSnapshot(snapshot.lastTestNotify) }
+      : {}),
+  };
+}
+
 export function createProcessMonitorConsoleRpc(
   monitor?: ProcessMonitor,
 ): PluginConsoleRpc {
@@ -40,7 +52,7 @@ export function createProcessMonitorConsoleRpc(
       requiredPermissions: [PROCESS_MONITOR_READ_PERMISSION],
       handler(_input, call) {
         const active = readMonitorFromCall(call, monitor);
-        return { ...active.getConsoleSnapshot() };
+        return buildReadOnlySnapshot(active);
       },
     },
     actions: {
@@ -49,7 +61,7 @@ export function createProcessMonitorConsoleRpc(
         requiredPermissions: [PROCESS_MONITOR_READ_PERMISSION],
         handler(_input, call) {
           const active = readMonitorFromCall(call, monitor);
-          return { ...active.getConsoleSnapshot() };
+          return buildReadOnlySnapshot(active);
         },
       },
       'test-notify': {

@@ -118,7 +118,7 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
       tab: { zh: '关键词问答', en: 'Keyword Q&A' },
       title: { zh: '问答与关键词回复', en: 'Q&A and Keyword Replies' },
       layout: 'table',
-      rowKey: 'keyword',
+      rowKey: 'id',
       description: {
         zh: '「问答」来自 teach 命令或新增问答，「关键词」来自 keyword-add；最多列出 50 条',
         en: '“Q&A” comes from teach, “keyword” from keyword-add; up to 50 rows',

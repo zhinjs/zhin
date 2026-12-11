@@ -3,6 +3,7 @@ import { commandFeatureId, parseCommandDefinition } from 'zhin.js/command';
 import { parseAgentToolDefinition } from '@zhin.js/tool';
 import { childPluginId, createCapabilitySlot, rootPluginId } from 'zhin.js';
 import {
+  channelKey,
   defineGame,
   gameFeatureId,
   GameIndex,
@@ -16,7 +17,12 @@ import statsCommand from '../commands/战绩/index.ts';
 import leaderboardCommand from '../commands/排行/[[query]]/index.ts';
 import gameCatalogTool from '../skills/game-hub/tools/game_catalog/index.ts';
 import pageComponent, { meta as pageMeta } from '../pages/index/index.ts';
-import { createGameHubConsoleRpc, gameIndexToken } from '../src/index.js';
+import {
+  createGameHubConsoleRpc,
+  createGameHubScopeTracker,
+  gameHubScopeStore,
+  gameIndexToken,
+} from '../src/index.js';
 
 function index(games: RuntimeRegisteredGame[] = [], records?: Partial<GameRecordPort>): GameIndex {
   const port: GameRecordPort = {
@@ -160,15 +166,59 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
     expect(filtered.games).toEqual([]);
   });
 
-  it('exposes Console RPC status, getUserStats, and leaderboard queries via createGameHubConsoleRpc', async () => {
+  it('exposes Console RPC status, getUserStats, and cross-channel leaderboard queries without calling getLeaderboard with empty channelKey', async () => {
+    const group1Target = {
+      endpoint: { adapter: 'sandbox', id: 'bot-1' },
+      kind: 'group' as const,
+      id: 'group-1',
+    };
+    const group2Target = {
+      endpoint: { adapter: 'sandbox', id: 'bot-1' },
+      kind: 'group' as const,
+      id: 'group-2',
+    };
+    const group1Key = channelKey({ target: group1Target });
+    const group2Key = channelKey({ target: group2Target });
+    const leaderboardCalls: string[] = [];
+
     const games = index([guess], {
-      getLeaderboard: async (_gameId, chKey) => (chKey === '' || chKey.includes('group-1')
-        ? [{ userId: 'u1', userName: 'Alice', wins: 3, totalScore: 15, games: 4 }]
-        : []),
-      getUserStats: async (userId) => (userId === 'u1'
-        ? [{ gameId: 'guess', wins: 3, losses: 1, draws: 0, totalScore: 15, games: 4 }]
-        : []),
+      // Simulate real GameRecordStore behavior: empty channelKey returns [] (exact equality check).
+      getLeaderboard: async (_gameId, chKey) => {
+        leaderboardCalls.push(chKey);
+        if (chKey === '') return [];
+        if (chKey === group1Key) {
+          return [{ userId: 'u1', userName: 'Alice', wins: 2, totalScore: 10, games: 3 }];
+        }
+        if (chKey === group2Key) {
+          return [
+            { userId: 'u1', userName: 'Alice', wins: 1, totalScore: 5, games: 1 },
+            { userId: 'u2', userName: 'Bob', wins: 1, totalScore: 4, games: 2 },
+          ];
+        }
+        return [];
+      },
+      getUserStats: async (userId, chKey) => {
+        if (userId === 'u1') {
+          if (chKey === group1Key) {
+            return [{ gameId: 'guess', wins: 2, losses: 1, draws: 0, totalScore: 10, games: 3 }];
+          }
+          if (chKey === group2Key) {
+            return [{ gameId: 'guess', wins: 1, losses: 0, draws: 0, totalScore: 5, games: 1 }];
+          }
+          if (!chKey) {
+            return [{ gameId: 'guess', wins: 3, losses: 1, draws: 0, totalScore: 15, games: 4 }];
+          }
+        }
+        if (userId === 'u2' && (!chKey || chKey === group2Key)) {
+          return [{ gameId: 'guess', wins: 1, losses: 1, draws: 0, totalScore: 4, games: 2 }];
+        }
+        return [];
+      },
     });
+    const tracker = createGameHubScopeTracker();
+    tracker.recordTarget(group1Target, { id: 'u1', name: 'Alice' });
+    tracker.recordTarget(group2Target, { id: 'u2', name: 'Bob' });
+
     const rpc = createGameHubConsoleRpc();
     const statusMethod = rpc.methods.get('status');
     expect(statusMethod).toBeDefined();
@@ -182,11 +232,18 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
         generation: 1,
         operator: true,
         project: (feature: unknown) => (feature === gameFeatureId ? games : undefined),
-        use: (token: unknown) => (token === gameIndexToken ? games : undefined),
+        use: (token: unknown) => {
+          if (token === gameIndexToken) return games;
+          if (token === gameHubScopeStore) return tracker;
+          return undefined;
+        },
       } as never,
     };
 
     const snapshot = await statusMethod?.handler({}, call) as Record<string, unknown>;
+    expect(leaderboardCalls).not.toContain('');
+    expect(leaderboardCalls).toContain(group1Key);
+    expect(leaderboardCalls).toContain(group2Key);
 
     expect(snapshot).toEqual({
       gameCount: 1,
@@ -200,7 +257,7 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
           description: '1~100 七步猜中神秘数',
         },
       ],
-      leaderboardCount: 1,
+      leaderboardCount: 2,
       leaderboard: [
         {
           id: 'guess:u1:1',
@@ -214,8 +271,20 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
           winRate: 75,
           totalScore: 15,
         },
+        {
+          id: 'guess:u2:2',
+          rank: 2,
+          gameId: 'guess',
+          gameName: '猜数字',
+          userId: 'u2',
+          userName: 'Bob',
+          wins: 1,
+          games: 2,
+          winRate: 50,
+          totalScore: 4,
+        },
       ],
-      userStatsCount: 1,
+      userStatsCount: 2,
       userStats: [
         {
           id: 'u1:guess',
@@ -230,10 +299,59 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
           winRate: 75,
           totalScore: 15,
         },
+        {
+          id: 'u2:guess',
+          userId: 'u2',
+          userName: 'Bob',
+          gameId: 'guess',
+          gameName: '猜数字',
+          wins: 1,
+          losses: 1,
+          draws: 0,
+          games: 2,
+          winRate: 50,
+          totalScore: 4,
+        },
       ],
     });
 
-    const statsRes = await rpc.methods.get('query-stats')!.handler({ userId: 'u1' }, call) as Record<string, unknown>;
+    // Scoped status query by explicit conversation only queries that channel.
+    const scopedSnapshot = await statusMethod?.handler(
+      { conversation: JSON.stringify(group1Target) },
+      call,
+    ) as Record<string, unknown>;
+    expect(scopedSnapshot).toMatchObject({
+      leaderboardCount: 1,
+      leaderboard: [{ userId: 'u1', wins: 2, games: 3, totalScore: 10 }],
+      userStatsCount: 1,
+      userStats: [{ userId: 'u1', wins: 2, games: 3, totalScore: 10 }],
+    });
+
+    // Cross-channel fallback via knownPlayers works even when no channelKey was tracked yet.
+    const playerOnlyRpc = createGameHubConsoleRpc(games, {
+      knownPlayers: () => [{ userId: 'u1', userName: 'Alice' }],
+    });
+    const playerOnlyCall = {
+      signal: new AbortController().signal,
+      runtime: {
+        owner: 'root/game-hub' as never,
+        generation: 1,
+        operator: true,
+        project: (feature: unknown) => (feature === gameFeatureId ? games : undefined),
+        use: (token: unknown) => (token === gameIndexToken ? games : undefined),
+      } as never,
+    };
+    const playerOnlyStatus = playerOnlyRpc.methods.get('status');
+    const playerOnlySnapshot = await playerOnlyStatus?.handler({}, playerOnlyCall) as Record<string, unknown>;
+    expect(playerOnlySnapshot).toMatchObject({
+      leaderboardCount: 1,
+      leaderboard: [{ userId: 'u1', wins: 3, games: 4, totalScore: 15 }],
+      userStatsCount: 1,
+    });
+
+    const statsMethod = rpc.methods.get('query-stats');
+    expect(statsMethod).toBeDefined();
+    const statsRes = await statsMethod?.handler({ userId: 'u1' }, call) as Record<string, unknown>;
     expect(statsRes).toMatchObject({
       ok: true,
       userId: 'u1',
@@ -243,13 +361,11 @@ describe('@zhin.js/plugin-game-hub runtime', () => {
       winRate: '75%',
     });
 
-    const boardRes = await rpc.methods.get('query-leaderboard')!.handler(
+    const boardMethod = rpc.methods.get('query-leaderboard');
+    expect(boardMethod).toBeDefined();
+    const boardRes = await boardMethod?.handler(
       {
-        conversation: JSON.stringify({
-          endpoint: { adapter: 'sandbox', id: 'bot-1' },
-          kind: 'group',
-          id: 'group-1',
-        }),
+        conversation: JSON.stringify(group1Target),
       },
       call,
     ) as Record<string, unknown>;

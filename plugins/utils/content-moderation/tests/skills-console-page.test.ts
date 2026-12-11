@@ -5,6 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { parseAgentToolDefinition } from '@zhin.js/tool';
+import { PluginConsoleRpcError } from 'zhin.js';
 import { SnapshotStore, rootPluginId } from 'zhin.js/plugin-runtime';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
 import {
@@ -198,6 +199,7 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
 
       // 2. Enqueue a pending group review item
       const recallSpy = vi.fn(async () => {});
+      const auditSpy = vi.fn();
       const queued = await engine.groupReviewQueue.enqueue({
         scope: '["sandbox","group-88"]',
         group: 'group-88',
@@ -211,7 +213,7 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
         management: {} as never,
         reply: async () => {},
         recall: recallSpy,
-        audit: () => {},
+        audit: auditSpy,
       });
 
       const beforeStatus = (await rpc.methods.get('status')!.handler({}, callContext)) as unknown as ModerationConsoleStatus;
@@ -223,12 +225,56 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
       const pendingItem = beforeStatus.reviewQueue!.find((item) => item.source === 'group-review')!;
       const scannedItem = beforeStatus.reviewQueue!.find((item) => item.source === 'rule-scan')!;
 
+      // Workbench queue only renders Approve/Reject action buttons for live pending group-review items, not rule-scan history.
+      const queueHtmlZh = renderToStaticMarkup(React.createElement(Page, { initialData: beforeStatus, locale: 'zh-CN' }));
+      expect(queueHtmlZh.match(/通过<\/button>/gu)).toHaveLength(1);
+      expect(queueHtmlZh.match(/拦截<\/button>/gu)).toHaveLength(1);
+      expect(queueHtmlZh).toContain('动作已执行');
+      const queueOnlyRuleScanHtml = renderToStaticMarkup(
+        React.createElement(Page, {
+          initialData: { ...beforeStatus, reviewQueue: [scannedItem] },
+          locale: 'zh-CN',
+        }),
+      );
+      expect(queueOnlyRuleScanHtml).not.toContain('通过</button>');
+      expect(queueOnlyRuleScanHtml).not.toContain('拦截</button>');
+
       // Reject pending item -> invokes recall() + resolves queued.done as true
       const rejectMethod = rpc.methods.get('reject')!;
       expect(rejectMethod.requiredPermissions).toEqual([MODERATION_WRITE_PERMISSION]);
       await rejectMethod.handler({ id: pendingItem.id }, callContext);
       expect(await queued.done).toBe(true);
       expect(recallSpy).toHaveBeenCalledTimes(1);
+
+      // Re-resolving a resolved group-review item returns its actual source ('group-review'), not 'rule-scan'.
+      const secondOutcome = await engine.resolveReviewItem(pendingItem.id, 'approve');
+      expect(secondOutcome).toEqual({ found: true, source: 'group-review', id: pendingItem.id });
+
+      // Manual recall failure is audited rather than silently swallowed.
+      const failingAudit = vi.fn();
+      const queuedFail = await engine.groupReviewQueue.enqueue({
+        scope: '["sandbox","group-89"]',
+        group: 'group-89',
+        sender: 'user-fail',
+        messageId: 'm-89',
+        sentAt: Date.UTC(2026, 11, 10, 8, 1, 0),
+        text: 'another suspicious promo',
+        signal: new AbortController().signal,
+        state: { get: async () => undefined, set: async () => {} } as never,
+        completion: { completeText: async () => ({ text: '{"category":"none","evidence":[],"recall":false,"recallReason":""}' }) } as never,
+        management: {} as never,
+        reply: async () => {},
+        recall: async () => { throw new Error('recall API down'); },
+        audit: failingAudit,
+      });
+      const pendingFailId = engine.groupReviewQueue.listPending().find((i) => i.messageId === 'm-89')!.id;
+      await rejectMethod.handler({ id: pendingFailId }, callContext);
+      expect(await queuedFail.done).toBe(true);
+      expect(failingAudit).toHaveBeenCalledWith(expect.objectContaining({
+        event: 'group_review_manual_recall_failed',
+        messageId: 'm-89',
+        error: 'recall API down',
+      }));
 
       // Approve scanned item with addToWhitelist=true -> adds user-bad to runtime whitelist
       const approveMethod = rpc.methods.get('approve')!;
@@ -238,10 +284,18 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
         callContext,
       )) as { status: ModerationConsoleStatus };
       expect(approvedRes.status.pendingReviewsCount).toBe(0);
-      expect(approvedRes.status.stats?.approved).toBe(1);
-      expect(approvedRes.status.stats?.rejected).toBe(1);
+      expect(approvedRes.status.stats?.approved).toBe(2);
+      expect(approvedRes.status.stats?.rejected).toBe(2);
       expect(approvedRes.status.whitelist?.userIds.some((w) => w.id === 'user-bad' && w.source === 'runtime')).toBe(true);
       expect(shouldBypassInbound(engine.config, { sender: 'user-bad', conversationId: 'g-other' }, engine.getWhitelistOverlay())).toBe(true);
+
+      // Whitelist add / remove rejects unknown targetType with invalid_input
+      await expect(
+        Promise.resolve().then(() => rpc.methods.get('whitelist-add')!.handler({ targetType: 'group', targetId: 'g-bad' }, callContext)),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      await expect(
+        Promise.resolve().then(() => rpc.methods.get('whitelist-remove')!.handler({ targetType: 'unknown', targetId: 'u1' }, callContext)),
+      ).rejects.toBeInstanceOf(PluginConsoleRpcError);
 
       // Whitelist add / remove conversation & user
       await rpc.methods.get('whitelist-add')!.handler({ targetType: 'conversation', targetId: 'g-vip' }, callContext);
@@ -258,12 +312,51 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
     }
   });
 
-  it('renders standalone TSX Console workbench without raw controls and compiles cleanly', async () => {
+  it('renders standalone TSX Console workbench without raw controls, localizes checkText verdict in zh-CN/en, and compiles cleanly', async () => {
     const engine = createConfiguredEngine();
     const status = buildModerationConsoleStatus(engine);
     const html = renderToStaticMarkup(React.createElement(Page, { initialData: status }));
     expect(html).toContain('console-stat-card');
     expect(html).toContain('high');
+
+    const rpc = createModerationConsoleRpc(engine);
+    const checkAction = rpc.methods.get('check-text')!;
+    const checkVerdict = (await checkAction.handler(
+      { text: 'contains forbiddenword here' },
+      { signal: new AbortController().signal },
+    )) as unknown as ModerationCheckTextResult;
+
+    const zhHtml = renderToStaticMarkup(
+      React.createElement(Page, {
+        initialData: status,
+        initialTab: 'rules',
+        initialCheckResult: checkVerdict,
+        locale: 'zh-CN',
+      }),
+    );
+    expect(zhHtml).toContain('拦截');
+    expect(zhHtml).toContain('高');
+    expect(zhHtml).toContain('命中片段');
+    expect(zhHtml).toContain('命中审核源');
+    expect(zhHtml).toContain('模拟动作');
+    expect(zhHtml).toContain('forbiddenword');
+    expect(zhHtml).toContain(checkVerdict.actionsI18n!['zh-CN']);
+
+    const enHtml = renderToStaticMarkup(
+      React.createElement(Page, {
+        initialData: status,
+        initialTab: 'rules',
+        initialCheckResult: checkVerdict,
+        locale: 'en',
+      }),
+    );
+    expect(enHtml).toContain('Blocked');
+    expect(enHtml).toContain('High');
+    expect(enHtml).toContain('Matched Hits');
+    expect(enHtml).toContain('Sources');
+    expect(enHtml).toContain('Configured Actions');
+    expect(enHtml).toContain('forbiddenword');
+    expect(enHtml).toContain(checkVerdict.actionsI18n!.en);
 
     const pagePath = path.join(pkgRoot, 'pages/index/index.tsx');
     const source = fs.readFileSync(pagePath, 'utf8');

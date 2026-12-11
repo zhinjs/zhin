@@ -271,7 +271,7 @@ export class ModerationEngine {
       if (decision === 'approve' && options?.addToWhitelist && existing.sender) {
         this.addWhitelist('user', existing.sender);
       }
-      return { found: true, source: 'rule-scan', id };
+      return { found: true, source: existing.source, id };
     }
 
     return { found: false };

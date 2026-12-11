@@ -258,10 +258,12 @@ export function AccountDialog({
     setVerifyError(null);
     setVerifyResult(null);
     try {
+      const appIdInput = (values.app_id ?? '').trim();
+      const privateKeyInput = (values.private_key ?? '').trim();
       const result = await callPluginRpc<VerifyAppResult>(pluginId, 'verify-app', {
         ...(mode === 'edit' && initialState?.originalId ? { endpointId: initialState.originalId } : {}),
-        app_id: (values.app_id ?? '').trim(),
-        private_key: (values.private_key ?? '').trim(),
+        ...(appIdInput && appIdInput !== '••••••' ? { app_id: appIdInput } : {}),
+        ...(privateKeyInput && privateKeyInput !== '••••••' ? { private_key: privateKeyInput } : {}),
         host: (values.host ?? '').trim(),
       });
       setVerifyResult(result);
@@ -284,8 +286,18 @@ export function AccountDialog({
 
     const appId = (values.app_id ?? '').trim();
     const privateKey = (values.private_key ?? '').trim();
-    if (!appId) {
-      setFormError(pickText(locale, '请填写 GitHub App ID', 'GitHub App ID is required'));
+    if (!appId || ((mode === 'add' || identityChanged) && appId === '••••••')) {
+      setFormError(
+        pickText(
+          locale,
+          identityChanged && appId === '••••••'
+            ? '修改账号标识 / Host 需要重新提供 GitHub App ID'
+            : '请填写 GitHub App ID',
+          identityChanged && appId === '••••••'
+            ? 'GitHub App ID must be re-entered when changing identity fields'
+            : 'GitHub App ID is required',
+        ),
+      );
       return;
     }
 
@@ -613,7 +625,20 @@ export function AccountDialog({
                   variant="outline"
                   size="sm"
                   disabled={busy}
-                  onClick={() => setField('webhook_secret', generateWebhookSecret())}
+                  onClick={() => {
+                    try {
+                      setField('webhook_secret', generateWebhookSecret(locale));
+                      setFormError(null);
+                    } catch (err) {
+                      setFormError(
+                        describeConsoleError(
+                          err,
+                          locale,
+                          pickText(locale, '生成 Webhook Secret', 'Generate Webhook Secret'),
+                        ),
+                      );
+                    }
+                  }}
                 >
                   <SparklesIcon />
                   {pickText(locale, '生成', 'Generate')}

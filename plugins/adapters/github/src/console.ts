@@ -35,6 +35,7 @@ import { GithubEndpoint } from './endpoint.js';
 import {
   GhClient,
   redactGithubSecrets,
+  type GitHubInstallationRepoSummary,
   type GitHubInstallationSummary,
   type GitHubRateLimitSnapshot,
 } from './gh-client.js';
@@ -51,6 +52,16 @@ import {
   scanManagedWorkspaces,
   type ManagedWorkspaceRepo,
 } from './workspace-manager.js';
+
+export type {
+  EventType,
+  GitHubInstallationRepoSummary,
+  GitHubInstallationSummary,
+  GitHubRateLimitSnapshot,
+  ManagedWorkspaceRepo,
+};
+
+export type VerifyAppResult = Awaited<ReturnType<GhClient['verifyAppCredentials']>>;
 
 const SUBSCRIPTIONS_TABLE = 'github_subscriptions';
 const VALID_SUBSCRIPTION_EVENTS: readonly EventType[] = [
@@ -102,6 +113,7 @@ export interface GithubEndpointWorkbenchView {
     message?: string;
   } | null;
   botUser: string | null;
+  appId: string | null;
   appSlug: string | null;
   clientIdConfigured: boolean;
   host: string | null;
@@ -426,6 +438,7 @@ export function createGithubConsoleRpc(
             startAttempt: entry.startAttempt,
             startFailure: normalizeStartFailure(entry.startFailure),
             botUser: live ? (live.authenticatedUser ?? live.getBotLogin() ?? null) : null,
+            appId: live ? String(live.config.appId) : null,
             appSlug: live?.appSlug ?? null,
             clientIdConfigured: Boolean(live?.clientId),
             host,
@@ -513,7 +526,8 @@ export function createGithubConsoleRpc(
           : undefined;
         const liveEndpoint = targetEntry?.endpoint instanceof GithubEndpoint ? targetEntry.endpoint : undefined;
 
-        const inputAppId = readString(input.app_id) ?? (typeof input.app_id === 'number' ? String(input.app_id) : undefined);
+        const rawAppId = readString(input.app_id) ?? (typeof input.app_id === 'number' ? String(input.app_id) : undefined);
+        const inputAppId = rawAppId && rawAppId !== '••••••' ? rawAppId : undefined;
         const rawKey = typeof input.private_key === 'string' ? input.private_key.trim() : '';
         const hasExplicitKey = Boolean(rawKey) && rawKey !== '••••••';
         const hasHostInput = Object.prototype.hasOwnProperty.call(input, 'host');
@@ -523,7 +537,7 @@ export function createGithubConsoleRpc(
         if (
           liveEndpoint &&
           !hasExplicitKey &&
-          (!inputAppId || inputAppId === liveEndpoint.config.appId) &&
+          (!inputAppId || inputAppId === String(liveEndpoint.config.appId)) &&
           (!hasHostInput || inputHost === liveEndpoint.config.host)
         ) {
           const result = await liveEndpoint.verifyAppCredentials();

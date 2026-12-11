@@ -119,7 +119,39 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     expect(() => statusMethod.handler({}, createCall())).toThrow(PluginConsoleRpcError);
   });
 
-  it('syncs provider events + local events, filters upcoming vs all, and supports deleting both', async () => {
+  it('marks active DB-authorized OAuth provider as configured even when config refresh_token is empty', () => {
+    const config = makeConfig({
+      google: {
+        enabled: true,
+        client_id: 'cid',
+        client_secret: 'csec',
+        refresh_token: '',
+        calendar_id: 'primary',
+        token_file: '',
+      },
+    });
+    const fakeProvider: CalendarProvider = {
+      name: 'google',
+      listEvents: async () => [],
+      createEvent: async () => ({ id: '1', title: 'Test', start: '', end: '' }),
+    };
+    const runtime: CalendarRuntime = {
+      config,
+      provider: fakeProvider,
+      auth: {} as CalendarRuntime['auth'],
+    };
+
+    const status = createCalendarConsoleRpc().methods.get('status')!.handler({}, createCall(runtime)) as CalendarConsoleStatus;
+    const googleConn = status.connections.find(c => c.id === 'google');
+    expect(googleConn).toMatchObject({
+      enabled: true,
+      configured: true,
+      active: true,
+      detail: 'primary',
+    });
+  });
+
+  it('syncs provider events + local events, starts upcoming sync 1 day early, and validates provider vs local deletion', async () => {
     const config = makeConfig();
     const today = todayDateString('Asia/Shanghai');
     const listEvents = vi.fn(async () => [
@@ -128,6 +160,12 @@ describe('Calendar Console RPC & TSX Workbench', () => {
         title: 'Past Retro',
         start: '2020-01-05T09:00:00+08:00',
         end: '2020-01-05T10:00:00+08:00',
+      },
+      {
+        id: 'prov-early',
+        title: 'Early Morning Sync',
+        start: `${today}T01:00:00+08:00`,
+        end: `${today}T01:30:00+08:00`,
       },
       {
         id: 'prov-today',
@@ -152,28 +190,87 @@ describe('Calendar Console RPC & TSX Workbench', () => {
       provider: fakeProvider,
       auth: {} as CalendarRuntime['auth'],
     };
+    const localOnlyRuntime: CalendarRuntime = {
+      config,
+      provider: undefined,
+      auth: {} as CalendarRuntime['auth'],
+    };
 
     const rpc = createCalendarConsoleRpc();
     const syncMethod = rpc.methods.get('sync')!;
     const createMethod = rpc.methods.get('create')!;
     const deleteMethod = rpc.methods.get('delete')!;
 
-    await createMethod.handler(
-      { title: 'Morning Sync', date: today, time: '09:00', repeat: 'weekly', location: 'Online' },
-      createCall(runtime),
-    );
+    const localCreated = await createMethod.handler(
+      { title: 'Morning Sync', date: today, time: '09:00', location: 'Online' },
+      createCall(localOnlyRuntime),
+    ) as { id: string };
 
     const upcoming = await syncMethod.handler({ scope: 'upcoming' }, createCall(runtime)) as CalendarConsoleSyncResult;
     expect(listEvents).toHaveBeenCalledTimes(1);
-    expect(upcoming.events.map(e => e.title)).toEqual(['Morning Sync', 'Provider Standup']);
+    const [fromArg] = listEvents.mock.calls[0] as unknown as [Date, Date];
+    expect(fromArg.getTime()).toBeLessThanOrEqual(new Date(`${today}T00:00:00+08:00`).getTime() - 24 * 60 * 60 * 1000);
+    expect(upcoming.events.map(e => e.title)).toEqual(['Early Morning Sync', 'Morning Sync', 'Provider Standup']);
 
     const all = await syncMethod.handler({ scope: 'all' }, createCall(runtime)) as CalendarConsoleSyncResult;
-    expect(all.events.map(e => e.title)).toEqual(['Past Retro', 'Morning Sync', 'Provider Standup']);
+    expect(all.events.map(e => e.title)).toEqual(['Past Retro', 'Early Morning Sync', 'Morning Sync', 'Provider Standup']);
 
-    const delProv = await deleteMethod.handler({ id: 'prov-today' }, createCall(runtime)) as { ok: boolean };
-    expect(delProv.ok).toBe(true);
-    const delLocal = await deleteMethod.handler({ id: 'created-1' }, createCall(runtime)) as { ok: boolean };
+    // Provider without deleteEvent rejects with `unsupported` rather than hiding locally.
+    await expect(
+      Promise.resolve().then(() => deleteMethod.handler({ id: 'prov-today' }, createCall(runtime))),
+    ).rejects.toMatchObject({ code: 'unsupported' });
+
+    const delLocal = await deleteMethod.handler({ id: localCreated.id }, createCall(runtime)) as { ok: boolean };
     expect(delLocal.ok).toBe(true);
+
+    const afterDeleteSync = await syncMethod.handler({ scope: 'all' }, createCall(runtime)) as CalendarConsoleSyncResult;
+    expect(afterDeleteSync.events.map(e => e.id)).not.toContain(localCreated.id);
+    expect(afterDeleteSync.events.map(e => e.id)).toContain('prov-today');
+
+    // When provider supports deleteEvent, deleting a synced event calls remote delete and removes it.
+    const deleteEventSpy = vi.fn(async () => {});
+    const deletableRuntime: CalendarRuntime = {
+      config,
+      provider: { ...fakeProvider, deleteEvent: deleteEventSpy } as CalendarProvider,
+      auth: {} as CalendarRuntime['auth'],
+    };
+    const delProvSupported = await deleteMethod.handler({ id: 'prov-today' }, createCall(deletableRuntime)) as { ok: boolean };
+    expect(delProvSupported.ok).toBe(true);
+    expect(deleteEventSpy).toHaveBeenCalledWith('prov-today', expect.any(AbortSignal));
+  });
+
+  it('interprets picker date/time in runtime.config.timezone regardless of process TZ', async () => {
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      const config = makeConfig({ timezone: 'Asia/Shanghai' });
+      const createSpy = vi.fn(async (input: { start: Date; end: Date; title: string }) => ({
+        id: 'tz-1',
+        title: input.title,
+        start: input.start.toISOString(),
+        end: input.end.toISOString(),
+      }));
+      const runtime: CalendarRuntime = {
+        config,
+        provider: {
+          name: 'google',
+          listEvents: async () => [],
+          createEvent: createSpy,
+        },
+        auth: {} as CalendarRuntime['auth'],
+      };
+
+      const createMethod = createCalendarConsoleRpc().methods.get('create')!;
+      await createMethod.handler({ title: 'Zoned Event', date: '2026-11-20', time: '09:00' }, createCall(runtime));
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      const createdInput = createSpy.mock.calls[0]![0]!;
+      // 09:00 Asia/Shanghai (UTC+8) == 01:00 UTC
+      expect(createdInput.start.toISOString()).toBe('2026-11-20T01:00:00.000Z');
+      expect(createdInput.end.toISOString()).toBe('2026-11-20T02:00:00.000Z');
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
   });
 
   it('accepts picker times and rejects malformed ones', async () => {
@@ -222,6 +319,8 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     const pagePath = path.join(pkgRoot, 'pages/index/index.tsx');
     const source = fs.readFileSync(pagePath, 'utf8');
     expect(source).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
+    expect(source).not.toContain("value: 'daily'");
+    expect(source).not.toContain("value: 'weekly'");
     expect(source.match(/variant="destructive"/gu)).toHaveLength(1);
     expect(extractPageMetadata(source, pagePath)).toMatchObject({ title: '日历日程', icon: 'Calendar' });
 

@@ -98,9 +98,13 @@ export function scanManagedWorkspaces(rootDir: string, limit = 50): ManagedWorks
       if (!fs.existsSync(path.join(repoPath, '.git'))) continue;
       let updatedAt: number | undefined;
       try {
-        updatedAt = fs.statSync(repoPath).mtimeMs;
+        updatedAt = fs.statSync(path.join(repoPath, '.git', 'index')).mtimeMs;
       } catch {
-        updatedAt = undefined;
+        try {
+          updatedAt = fs.statSync(repoPath).mtimeMs;
+        } catch {
+          updatedAt = undefined;
+        }
       }
       results.push({
         repo: `${ownerEntry.name}/${repoEntry.name}`,

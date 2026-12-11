@@ -9,41 +9,129 @@ export class PluginRpcError extends Error {
   }
 }
 
+export const LOGIN_CAPTCHA_MESSAGE_TYPE = 'zhin.login-assist.captcha' as const;
+export const DEFAULT_CAPTCHA_HELPER_URL = 'https://zhin.js.org/login-assist/tcaptcha.html';
+
 const TOKEN_KEY = 'zhin_api_token';
 const API_BASE_KEY = 'zhin_api_base';
+const CAPTCHA_NONCE_PATTERN = /^[A-Za-z0-9._~-]{8,128}$/u;
 
-function getApiBase(): string {
-  if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem(API_BASE_KEY)?.trim();
-    if (stored) return stored.endsWith('/') ? stored.slice(0, -1) : stored;
+export interface AuthRequestSnapshot {
+  readonly apiBase: string;
+  readonly token: string | null;
+}
+
+export function getApiBase(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem(API_BASE_KEY)?.trim();
+      if (stored) return stored.endsWith('/') ? stored.slice(0, -1) : stored;
+    }
+  } catch {
+    // storage unavailable
   }
-  if (typeof window !== 'undefined') return window.location.origin;
+  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    return window.location.origin;
+  }
   return '';
 }
 
-function getToken(): string | null {
-  if (typeof window !== 'undefined') {
-    const runtime = (window as unknown as { __ZHIN_API_TOKEN?: string }).__ZHIN_API_TOKEN?.trim();
-    if (runtime) return runtime;
+function getRuntimeToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  const runtime = (window as unknown as { __ZHIN_API_TOKEN?: string }).__ZHIN_API_TOKEN?.trim();
+  return runtime || null;
+}
+
+function clearRuntimeToken(): void {
+  if (typeof window === 'undefined') return;
+  delete (window as unknown as { __ZHIN_API_TOKEN?: string }).__ZHIN_API_TOKEN;
+}
+
+export function getToken(): string | null {
+  const runtime = getRuntimeToken();
+  if (runtime) return runtime;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const local = localStorage.getItem(TOKEN_KEY)?.trim();
+      if (local) return local;
+    }
+  } catch {
+    // storage unavailable
   }
-  if (typeof localStorage !== 'undefined') {
-    const local = localStorage.getItem(TOKEN_KEY)?.trim();
-    if (local) return local;
-  }
-  if (typeof sessionStorage !== 'undefined') {
-    const session = sessionStorage.getItem(TOKEN_KEY)?.trim();
-    if (session) return session;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const session = sessionStorage.getItem(TOKEN_KEY)?.trim();
+      if (session) return session;
+    }
+  } catch {
+    // storage unavailable
   }
   return null;
 }
 
-async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+export function handleUnauthorized(request?: AuthRequestSnapshot): boolean {
+  if (request && (getApiBase() !== request.apiBase || getToken() !== request.token)) return false;
+  clearRuntimeToken();
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // storage unavailable
+  }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // storage unavailable
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('zhin:auth-required'));
+  }
+  return true;
+}
+
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const token = getToken();
   const base = getApiBase();
   const headers = new Headers(init?.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  return fetch(`${base}${cleanPath}`, { ...init, headers });
+  const res = await fetch(`${base}${cleanPath}`, { ...init, headers });
+  if (res.status === 401) {
+    handleUnauthorized({ apiBase: base, token });
+  }
+  return res;
+}
+
+async function parseRpcResponse<T>(res: Response): Promise<T> {
+  const text = await res.text().catch(() => '');
+  let body: { success?: boolean; data?: T; error?: string; code?: string } | null = null;
+  if (text) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        body = parsed as { success?: boolean; data?: T; error?: string; code?: string };
+      }
+    } catch {
+      body = null;
+    }
+  }
+  if (!res.ok || !body || !body.success) {
+    const trimmed = text.trim();
+    const fallbackText = !body && trimmed && !trimmed.startsWith('<') ? trimmed.slice(0, 200) : '';
+    const message = (typeof body?.error === 'string' && body.error)
+      || (res.status === 401 ? '登录凭证已失效，请重新登录' : '')
+      || fallbackText
+      || `HTTP ${res.status}`;
+    const code = (typeof body?.code === 'string' && body.code)
+      || (res.status === 401
+        ? 'unauthorized'
+        : res.status === 403
+          ? 'forbidden'
+          : res.ok && !body
+            ? 'invalid_response'
+            : 'failed');
+    throw new PluginRpcError(message, code, res.status);
+  }
+  return body.data as T;
 }
 
 export async function consoleRpc<T>(
@@ -55,11 +143,7 @@ export async function consoleRpc<T>(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ type, requestId: Date.now(), ...data }),
   });
-  const body = (await res.json()) as { success?: boolean; data?: T; error?: string; code?: string };
-  if (!res.ok || !body.success) {
-    throw new PluginRpcError(body.error ?? `HTTP ${res.status}`, body.code ?? 'failed', res.status);
-  }
-  return body.data as T;
+  return parseRpcResponse<T>(res);
 }
 
 export async function pluginRpc<T>(
@@ -76,11 +160,7 @@ export async function pluginRpc<T>(
       ...(data === undefined ? {} : { data }),
     }),
   });
-  const body = (await res.json()) as { success?: boolean; data?: T; error?: string; code?: string };
-  if (!res.ok || !body.success) {
-    throw new PluginRpcError(body.error ?? `HTTP ${res.status}`, body.code ?? 'failed', res.status);
-  }
-  return body.data as T;
+  return parseRpcResponse<T>(res);
 }
 
 export async function resolveIcqqPluginId(): Promise<string> {
@@ -184,11 +264,109 @@ export function formatCountdownSec(expiresAt: number | undefined, nowMs: number)
   return Math.max(0, Math.ceil((expiresAt - nowMs) / 1000));
 }
 
-export function resolveCaptchaHelperUrl(captcha: { readonly query: string; readonly helperUrl?: string }): string {
-  const base = captcha.helperUrl?.trim() || '/captcha-helper.html';
-  const separator = base.includes('?') ? '&' : '?';
-  const q = captcha.query.startsWith('?') ? captcha.query.slice(1) : captcha.query;
-  return `${base}${separator}${q}`;
+export interface LoginCaptchaHelperPayload {
+  readonly q: string;
+  readonly n: string;
+  readonly o: string;
+}
+
+export interface BuildCaptchaHelperUrlInput {
+  readonly helperUrl?: string;
+  readonly query: string;
+  readonly nonce: string;
+  readonly origin: string;
+}
+
+function validHelperUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null;
+    if (url.username || url.password) return null;
+    url.hash = '';
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function validOrigin(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return url.origin === value.replace(/\/$/u, '') ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+function encodeBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/gu, '-').replace(/\//gu, '_').replace(/=+$/u, '');
+}
+
+export function createCaptchaNonce(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function captchaHelperOrigin(helperUrl: string = DEFAULT_CAPTCHA_HELPER_URL): string | null {
+  return validHelperUrl(helperUrl)?.origin ?? null;
+}
+
+export function buildCaptchaHelperUrl(input: BuildCaptchaHelperUrlInput): string {
+  const helper = validHelperUrl(input.helperUrl?.trim() || DEFAULT_CAPTCHA_HELPER_URL);
+  if (!helper) throw new TypeError('captcha helper URL must be https (http only on localhost)');
+  const origin = validOrigin(input.origin);
+  if (!origin) throw new TypeError('opener origin is invalid');
+  if (typeof input.nonce !== 'string' || !CAPTCHA_NONCE_PATTERN.test(input.nonce)) {
+    throw new TypeError('nonce must have at least 8 valid characters');
+  }
+  const query = typeof input.query === 'string' ? input.query.replace(/^\?/u, '') : '';
+  if (!query) throw new TypeError('captcha query is required');
+  helper.hash = encodeBase64Url(JSON.stringify({ q: query, n: input.nonce, o: origin } satisfies LoginCaptchaHelperPayload));
+  return helper.toString();
+}
+
+export function parseCaptchaHelperMessage(
+  event: { readonly origin: string; readonly data: unknown },
+  expected: { readonly helperOrigin: string; readonly nonce: string },
+): { readonly ticket: string; readonly randstr: string } | null {
+  if (!event || event.origin !== expected.helperOrigin || !expected.nonce) return null;
+  const data = event.data as Record<string, unknown> | null;
+  if (!data || typeof data !== 'object' || data.type !== LOGIN_CAPTCHA_MESSAGE_TYPE || data.nonce !== expected.nonce) {
+    return null;
+  }
+  const ticket = typeof data.ticket === 'string' ? data.ticket.trim() : '';
+  const randstr = typeof data.randstr === 'string' ? data.randstr.trim() : '';
+  if (!ticket || /[\s,]/u.test(ticket) || /[\s,]/u.test(randstr) || ticket.length > 4096 || randstr.length > 256) {
+    return null;
+  }
+  return Object.freeze({ ticket, randstr });
+}
+
+export function resolveCaptchaHelperUrl(captcha: {
+  readonly query: string;
+  readonly helperUrl?: string;
+  readonly nonce?: string;
+  readonly origin?: string;
+}): string {
+  const origin = captcha.origin
+    ?? (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : 'http://localhost');
+  return buildCaptchaHelperUrl({
+    ...(captcha.helperUrl ? { helperUrl: captcha.helperUrl } : {}),
+    query: captcha.query,
+    nonce: captcha.nonce ?? createCaptchaNonce(),
+    origin,
+  });
 }
 
 export function navigateSpa(href: string): void {

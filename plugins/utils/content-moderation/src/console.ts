@@ -249,6 +249,20 @@ export function buildModerationConsoleStatus(engine: ModerationEngine): Moderati
   };
 }
 
+function parseWhitelistTarget(input: PluginConsoleRpcInput): {
+  readonly targetType: 'user' | 'conversation';
+  readonly targetId: string;
+} {
+  if (input.targetType !== 'user' && input.targetType !== 'conversation') {
+    throw new PluginConsoleRpcError('invalid_input', '白名单目标类型必须是 user 或 conversation');
+  }
+  const targetId = typeof input.targetId === 'string' ? input.targetId.trim() : '';
+  if (!targetId) {
+    throw new PluginConsoleRpcError('invalid_input', '白名单目标 ID 不能为空');
+  }
+  return { targetType: input.targetType, targetId };
+}
+
 export function createModerationConsoleRpc(
   defaultEngine?: ModerationEngine,
 ): PluginConsoleRpc {
@@ -321,11 +335,7 @@ export function createModerationConsoleRpc(
         requiredPermissions: [MODERATION_WRITE_PERMISSION],
         handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
           const engine = resolveEngine(call, defaultEngine);
-          const targetType = input.targetType === 'conversation' ? 'conversation' : 'user';
-          const targetId = typeof input.targetId === 'string' ? input.targetId.trim() : '';
-          if (!targetId) {
-            throw new PluginConsoleRpcError('invalid_input', '白名单目标 ID 不能为空');
-          }
+          const { targetType, targetId } = parseWhitelistTarget(input);
           const added = engine.addWhitelist(targetType, targetId);
           return {
             ok: true,
@@ -341,11 +351,7 @@ export function createModerationConsoleRpc(
         requiredPermissions: [MODERATION_WRITE_PERMISSION],
         handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
           const engine = resolveEngine(call, defaultEngine);
-          const targetType = input.targetType === 'conversation' ? 'conversation' : 'user';
-          const targetId = typeof input.targetId === 'string' ? input.targetId.trim() : '';
-          if (!targetId) {
-            throw new PluginConsoleRpcError('invalid_input', '白名单目标 ID 不能为空');
-          }
+          const { targetType, targetId } = parseWhitelistTarget(input);
           const removed = engine.removeWhitelist(targetType, targetId);
           if (!removed) {
             throw new PluginConsoleRpcError('not_found', `白名单中不存在: ${targetId}`);

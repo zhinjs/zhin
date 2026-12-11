@@ -1,6 +1,20 @@
-export type WorkbenchLocale = 'zh-CN' | 'en';
+import type { ConsoleLocale } from '@zhin.js/client';
 
-export type GithubEventType = 'push' | 'issue' | 'star' | 'fork' | 'unstar' | 'pull_request';
+export type WorkbenchLocale = ConsoleLocale;
+
+export type {
+  EventType as GithubEventType,
+  GithubEndpointWorkbenchView,
+  GithubOAuthUserSummary,
+  GithubSubscriptionSummary,
+  GithubWorkbenchResponse,
+  GitHubInstallationRepoSummary,
+  GitHubInstallationSummary,
+  GitHubRateLimitSnapshot,
+  ManagedWorkspaceRepo,
+  VerifyAppResult,
+} from '../../src/console.js';
+export type { GithubWebhookEventRecord } from '../../src/webhook.js';
 
 export interface AdapterConsoleFieldView {
   key: string;
@@ -87,7 +101,7 @@ export interface AdapterConsoleStatusResponse {
   canRemove: boolean;
   configStore: boolean;
   running: Array<{ id: string; mode?: string }>;
-  configured: Array<{ id: string; instanceId?: string } & Record<string, unknown>>;
+  configured: Array<{ id: string; instanceId?: string; values?: Record<string, string> } & Record<string, unknown>>;
   runtime?: AdapterConsoleRuntimeView;
   extra?: Record<string, string | number | boolean>;
 }
@@ -118,149 +132,6 @@ export interface AdapterMutationResult {
   runtime: AdapterConsoleRuntimeView;
 }
 
-export interface GitHubInstallationRepoSummary {
-  fullName: string;
-  private: boolean;
-  defaultBranch?: string;
-}
-
-export interface GitHubInstallationSummary {
-  id: number;
-  accountLogin: string;
-  accountType: string;
-  targetType: string;
-  tokenStatus: 'valid' | 'expiring' | 'expired' | 'none';
-  tokenExpiresAt?: number;
-  repos: GitHubInstallationRepoSummary[];
-  repoCount: number;
-}
-
-export interface GitHubRateLimitSnapshot {
-  limit: number;
-  remaining: number;
-  resetAt: number;
-  resource?: string;
-  updatedAt: number;
-}
-
-export interface GithubWebhookEventRecord {
-  id: string;
-  timestamp: number;
-  event: string;
-  action?: string;
-  repo?: string;
-  sender?: string;
-  deliveryId?: string;
-  statusCode: number;
-  outcome:
-    | 'admitted_inbound'
-    | 'platform_event'
-    | 'invalid_signature'
-    | 'bad_request'
-    | 'unconfigured'
-    | 'dispatch_failed';
-  detail?: string;
-}
-
-export interface ManagedWorkspaceRepo {
-  repo: string;
-  path: string;
-  branch?: string;
-  updatedAt?: number;
-}
-
-export interface GithubEndpointWorkbenchView {
-  id: string;
-  instanceId: string;
-  desiredEnabled: boolean;
-  started: boolean;
-  open: boolean;
-  stopped: boolean;
-  startPhase: string | null;
-  startAttempt: number;
-  startFailure: {
-    code: string;
-    at: number;
-    category?: string;
-    message?: string;
-  } | null;
-  botUser: string | null;
-  appSlug: string | null;
-  clientIdConfigured: boolean;
-  host: string | null;
-  webhookPath: string;
-  webhookSecretConfigured: boolean;
-  workspaceRoot: string;
-  botLogin: string | null;
-  autoReplyRepos: string[];
-  lastSyncTime: number | null;
-  lastSyncError: string | null;
-  rateLimit: GitHubRateLimitSnapshot | null;
-  installations: GitHubInstallationSummary[];
-  webhook: {
-    webhookPath: string;
-    secretConfigured: boolean;
-    routeRegistered: boolean;
-    stats: {
-      total: number;
-      succeeded: number;
-      failed: number;
-      invalidSignature: number;
-      lastEventAt: number | null;
-    };
-    recentEvents: GithubWebhookEventRecord[];
-  };
-  workspaces: ManagedWorkspaceRepo[];
-}
-
-export interface GithubSubscriptionSummary {
-  id: number;
-  repo: string;
-  events: GithubEventType[];
-  target_id: string;
-  target_type: string;
-  adapter: string;
-  endpoint: string;
-}
-
-export interface GithubOAuthUserSummary {
-  id: number;
-  platform: string;
-  platform_uid: string;
-  github_login: string;
-  created_at: number;
-}
-
-export interface GithubWorkbenchResponse {
-  defaults: {
-    host: string | null;
-    webhookPath: string;
-    webhookSecretConfigured: boolean;
-    botLogin: string | null;
-    autoReplyRepos: string[];
-    workspaceRoot: string;
-  };
-  endpoints: GithubEndpointWorkbenchView[];
-  subscriptions: GithubSubscriptionSummary[];
-  subscriptionsTotal: number;
-  oauthUsers: GithubOAuthUserSummary[];
-  oauthUsersTotal: number;
-  workspaces: ManagedWorkspaceRepo[];
-  rateLimit: GitHubRateLimitSnapshot | null;
-  databaseReady: boolean;
-  generatedAt: number;
-}
-
-export interface VerifyAppResult {
-  ok: boolean;
-  appName?: string;
-  appSlug?: string;
-  botLogin?: string;
-  message: string;
-  installations: GitHubInstallationSummary[];
-  rateLimit: GitHubRateLimitSnapshot | null;
-}
-
 export interface RemoteEndpointListItem {
   adapter: string;
   name?: string;
@@ -275,14 +146,25 @@ export interface RemoteEndpointListItem {
 export interface RemoteInboxConversationItem {
   adapter?: string;
   endpointId?: string;
+  endpointKey?: string;
+  channel?: {
+    id?: string;
+    type?: string;
+    name?: string;
+  };
   conversation?: {
     id?: string;
     kind?: string;
     name?: string;
+    endpoint?: {
+      id?: string;
+      adapter?: string;
+    };
   };
   sender?: {
     id?: string;
     name?: string;
   };
+  timestamp?: number;
   lastMessageAt?: number;
 }

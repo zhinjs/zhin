@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -16,9 +16,13 @@ import {
 } from '@zhin.js/console-ui';
 import { IconCopy, IconExternalLink, IconQrCode, IconRefresh, IconShield } from './icons.js';
 import {
+  LOGIN_CAPTCHA_MESSAGE_TYPE,
+  captchaHelperOrigin,
+  createCaptchaNonce,
   extractSliderTicket,
   formatCountdownSec,
   formatTimestamp,
+  parseCaptchaHelperMessage,
   resolveCaptchaHelperUrl,
 } from './rpc.js';
 import type {
@@ -91,19 +95,31 @@ export function LoginChallengeWorkbench({
   const [inputs, setInputs] = useState<Readonly<Record<string, string>>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [resendCooldownUntil, setResendCooldownUntil] = useState<Readonly<Record<string, number>>>({});
-  const [helperNotice, setHelperNotice] = useState<string | null>(null);
+  const [helperNotice, setHelperNotice] = useState<{ readonly tone: 'success' | 'warning'; readonly text: string } | null>(null);
+  const pendingCaptchasRef = useRef<Map<string, {
+    readonly helperOrigin: string;
+    readonly taskId: string;
+    readonly endpointKey: string;
+  }>>(new Map());
 
   // Only show active flows or failed flows awaiting user intervention (skip stale online flows).
-  const activeFlows = flows.filter((flow) => {
-    if (flow.state === 'active') return true;
-    if (flow.state === 'failed' && flow.lastOutcome?.next && flow.lastOutcome.next !== 'none') return true;
-    return false;
-  });
-
-  const flowTaskIds = new Set(
-    activeFlows.map((flow) => flow.activeTaskId).filter((id): id is string => Boolean(id)),
+  const activeFlows = useMemo(
+    () => flows.filter((flow) => {
+      if (flow.state === 'active') return true;
+      if (flow.state === 'failed' && flow.lastOutcome?.next && flow.lastOutcome.next !== 'none') return true;
+      return false;
+    }),
+    [flows],
   );
-  const unmatchedLegacyTasks = legacyTasks.filter((task) => !flowTaskIds.has(task.id));
+
+  const flowTaskIds = useMemo(
+    () => new Set(activeFlows.map((flow) => flow.activeTaskId).filter((id): id is string => Boolean(id))),
+    [activeFlows],
+  );
+  const unmatchedLegacyTasks = useMemo(
+    () => legacyTasks.filter((task) => !flowTaskIds.has(task.id)),
+    [legacyTasks, flowTaskIds],
+  );
 
   // Auto-load omitted QR/link challenge media when a flow holds an active challenge without media.
   useEffect(() => {
@@ -121,19 +137,60 @@ export function LoginChallengeWorkbench({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: unknown;
+        nonce?: unknown;
+        ticket?: unknown;
+        randstr?: unknown;
+        endpointKey?: unknown;
+      } | null;
+      if (!data || typeof data !== 'object' || data.type !== LOGIN_CAPTCHA_MESSAGE_TYPE) return;
+
+      const nonce = typeof data.nonce === 'string' ? data.nonce : '';
+      const pending = nonce ? pendingCaptchasRef.current.get(nonce) : undefined;
+      if (pending) {
+        const parsed = parseCaptchaHelperMessage(event, {
+          helperOrigin: pending.helperOrigin,
+          nonce,
+        });
+        if (!parsed) return;
+        pendingCaptchasRef.current.delete(nonce);
+        const filled = parsed.randstr ? `${parsed.ticket},${parsed.randstr}` : parsed.ticket;
+        const matchedFlow = activeFlows.find((f) =>
+          f.activeTaskId === pending.taskId
+          && f.steps.some((s) => s.status === 'active' && s.challenge?.kind === 'slider'),
+        ) ?? activeFlows.find((f) =>
+          f.endpointKey === pending.endpointKey
+          && f.steps.some((s) => s.status === 'active' && s.challenge?.kind === 'slider'),
+        );
+        const targetTaskId = matchedFlow?.activeTaskId ?? pending.taskId;
+        const targetEndpointKey = matchedFlow?.endpointKey ?? pending.endpointKey;
+        setInputs((prev) => ({ ...prev, [targetTaskId]: filled }));
+        setHelperNotice({
+          tone: 'success',
+          text: `已从验证码辅助页自动回填账号 ${targetEndpointKey} 的滑块 Ticket`,
+        });
+        return;
+      }
+
       if (event.origin !== window.location.origin) return;
-      const data = event.data as { type?: unknown; ticket?: unknown; endpointKey?: unknown } | null;
-      if (!data || typeof data !== 'object' || data.type !== 'zhin-captcha-ticket') return;
       if (typeof data.ticket !== 'string' || !data.ticket.trim()) return;
       const ticket = extractSliderTicket(data.ticket);
       if (!ticket) return;
+      const randstr = typeof data.randstr === 'string' ? data.randstr.trim() : '';
+      const filled = randstr && !/[\s,]/u.test(randstr) && !ticket.includes(',')
+        ? `${ticket},${randstr}`
+        : ticket;
       const sliderFlow = activeFlows.find((f) =>
         (!data.endpointKey || f.endpointKey === data.endpointKey)
         && f.steps.some((s) => s.status === 'active' && s.challenge?.kind === 'slider'),
       );
       if (sliderFlow?.activeTaskId) {
-        setInputs((prev) => ({ ...prev, [sliderFlow.activeTaskId!]: ticket }));
-        setHelperNotice(`已从验证码辅助页自动回填账号 ${sliderFlow.endpointKey} 的滑块 Ticket`);
+        setInputs((prev) => ({ ...prev, [sliderFlow.activeTaskId!]: filled }));
+        setHelperNotice({
+          tone: 'success',
+          text: `已从验证码辅助页自动回填账号 ${sliderFlow.endpointKey} 的滑块 Ticket`,
+        });
       }
     };
     window.addEventListener('message', handleMessage);
@@ -299,8 +356,8 @@ export function LoginChallengeWorkbench({
         <CardContent>
           <ContentStack gap="stack">
             {helperNotice && (
-              <Alert variant="success">
-                <AlertDescription>{helperNotice}</AlertDescription>
+              <Alert variant={helperNotice.tone}>
+                <AlertDescription>{helperNotice.text}</AlertDescription>
               </Alert>
             )}
 
@@ -364,8 +421,41 @@ export function LoginChallengeWorkbench({
                           type="button"
                           variant="outline"
                           onClick={() => {
-                            const url = resolveCaptchaHelperUrl(challenge.media!.captcha!);
-                            window.open(url, 'zhin-icqq-captcha', 'width=460,height=640');
+                            const captcha = challenge.media!.captcha!;
+                            const helperOrigin = captchaHelperOrigin(captcha.helperUrl);
+                            const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                            if (!helperOrigin || !origin) {
+                              setHelperNotice({
+                                tone: 'warning',
+                                text: '无法打开验证码辅助页：辅助页地址或当前站点来源无效',
+                              });
+                              return;
+                            }
+                            const nonce = createCaptchaNonce();
+                            try {
+                              const url = resolveCaptchaHelperUrl({
+                                ...captcha,
+                                nonce,
+                                origin,
+                              });
+                              if (taskId) {
+                                if (pendingCaptchasRef.current.size >= 16) {
+                                  const oldest = pendingCaptchasRef.current.keys().next().value;
+                                  if (oldest !== undefined) pendingCaptchasRef.current.delete(oldest);
+                                }
+                                pendingCaptchasRef.current.set(nonce, {
+                                  helperOrigin,
+                                  taskId,
+                                  endpointKey: flow.endpointKey,
+                                });
+                              }
+                              window.open(url, 'zhin-icqq-captcha', 'width=460,height=640');
+                            } catch (caught) {
+                              setHelperNotice({
+                                tone: 'warning',
+                                text: caught instanceof Error ? caught.message : '无法打开验证码辅助页',
+                              });
+                            }
                           }}
                         >
                           <IconShield />

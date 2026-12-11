@@ -1,3 +1,5 @@
+import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,7 +41,11 @@ import { GithubEndpoint } from '../src/endpoint.js';
 import { GhClient } from '../src/gh-client.js';
 import { defineGithubOauthUsersTable } from '../src/oauth-users.js';
 import { resolveGithubConfig } from '../src/protocol.js';
-import { handleGithubWebhookRequest } from '../src/webhook.js';
+import {
+  dispatchGithubWebhookPayload,
+  handleGithubWebhookRequest,
+  type GithubWebhookEventRecord,
+} from '../src/webhook.js';
 import { scanManagedWorkspaces } from '../src/workspace-manager.js';
 
 const { privateKey: TEST_RSA_PRIVATE_KEY } = generateKeyPairSync('rsa', {
@@ -389,6 +395,48 @@ describe('githubConsoleSpec & protocol field completeness', () => {
     expect(resolvedFromString.autoReplyRepos).toEqual(['zhinjs/zhin', 'zhinjs/console', 'org/repo']);
     expect(resolvedFromString.workspaceRoot).toBe('/tmp/ws');
   });
+
+  it('allows both array and comma-separated string for auto_reply_repos in schema.json', () => {
+    const schemaPath = path.resolve(import.meta.dirname, '../schema.json');
+    const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const validate = ajv.compile(schema);
+
+    expect(validate({
+      auto_reply_repos: 'zhinjs/zhin, zhinjs/console',
+      endpoints: [
+        {
+          id: 'gh-main',
+          app_id: '12345',
+          private_key: TEST_RSA_PRIVATE_KEY,
+          auto_reply_repos: 'zhinjs/zhin, zhinjs/console',
+        },
+      ],
+    })).toBe(true);
+
+    expect(validate({
+      auto_reply_repos: ['zhinjs/zhin'],
+      endpoints: [
+        {
+          id: 'gh-main',
+          app_id: 12345,
+          private_key: TEST_RSA_PRIVATE_KEY,
+          auto_reply_repos: ['zhinjs/zhin'],
+        },
+      ],
+    })).toBe(true);
+
+    expect(validate({
+      endpoints: [
+        {
+          id: 'gh-main',
+          app_id: '12345',
+          private_key: TEST_RSA_PRIVATE_KEY,
+          auto_reply_repos: 123,
+        },
+      ],
+    })).toBe(false);
+  });
 });
 
 describe('github Console RPC compatibility & operations workbench', () => {
@@ -549,7 +597,7 @@ describe('github Console RPC compatibility & operations workbench', () => {
         webhook_path: '/webhooks/github',
       }),
       admitPlatform: vi.fn(),
-      admit: vi.fn(),
+      admit: vi.fn(() => true),
       recordWebhookEvent: runningEndpoint.recordWebhookEvent.bind(runningEndpoint),
     };
     const badRes = await handleGithubWebhookRequest(
@@ -595,15 +643,24 @@ describe('github Console RPC compatibility & operations workbench', () => {
     expect(wb.endpoints).toHaveLength(1);
     const epView = wb.endpoints[0]!;
     expect(epView.id).toBe('gh-sync');
+    expect(epView.appId).toBe('888');
     expect(epView.installations).toHaveLength(1);
     expect(epView.installations[0]!.tokenStatus).toBe('valid');
     expect(epView.rateLimit).toMatchObject({ limit: 5000, remaining: 4987 });
     expect(epView.webhook.stats.invalidSignature).toBe(1);
     expect(epView.webhook.stats.succeeded).toBe(1);
     expect(epView.webhook.recentEvents[0]!.repo).toBe('zhinjs/zhin');
+    expect(epView.webhook.recentEvents[0]!.outcome).toBe('admitted_inbound');
     expect(epView.workspaces).toEqual([
       expect.objectContaining({ repo: 'zhinjs/zhin', branch: 'feat/workbench' }),
     ]);
+
+    const verifyMasked = await fixture.rpc.methods.get('verify-app')!.handler(
+      { endpointId: 'gh-sync', app_id: '••••••', private_key: '••••••' },
+      call,
+    ) as { ok: boolean; appSlug?: string };
+    expect(verifyMasked.ok).toBe(true);
+    expect(verifyMasked.appSlug).toBe('zhin-github-bot');
   });
 
   it('manages github_subscriptions and unbinds github_oauth_users without leaking access_token', async () => {
@@ -735,5 +792,246 @@ describe('github Console RPC compatibility & operations workbench', () => {
     await expect(
       fixture.rpc.methods.get('sync-installations')!.handler({}, fixture.call()),
     ).rejects.toBeInstanceOf(PluginConsoleRpcError);
+  });
+
+  it('prefers .git/index mtime over repo directory mtime in scanManagedWorkspaces', () => {
+    const wsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-gh-mtime-'));
+    tempDirs.push(wsRoot);
+    const repoPath = path.join(wsRoot, 'owner', 'repo');
+    const gitDir = path.join(repoPath, '.git');
+    fs.mkdirSync(gitDir, { recursive: true });
+    fs.writeFileSync(path.join(gitDir, 'HEAD'), 'ref: refs/heads/main\n');
+
+    const indexPath = path.join(gitDir, 'index');
+    fs.writeFileSync(indexPath, '');
+    const indexDate = new Date(1_710_000_123_000);
+    const dirDate = new Date(1_700_000_000_000);
+    fs.utimesSync(indexPath, indexDate, indexDate);
+    fs.utimesSync(repoPath, dirDate, dirDate);
+
+    const withIndex = scanManagedWorkspaces(wsRoot);
+    expect(withIndex).toHaveLength(1);
+    expect(Math.round(withIndex[0]!.updatedAt ?? 0)).toBe(indexDate.getTime());
+
+    fs.rmSync(indexPath);
+    fs.utimesSync(repoPath, dirDate, dirDate);
+    const fallbackToDir = scanManagedWorkspaces(wsRoot);
+    expect(Math.round(fallbackToDir[0]!.updatedAt ?? 0)).toBe(dirDate.getTime());
+  });
+
+  it('records installation syncError and propagates AbortSignal in verifyAppCredentials', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL) => {
+        const url = String(input);
+        if (url.endsWith('/app')) {
+          return new Response(
+            JSON.stringify({ name: 'Zhin Bot', slug: 'zhin-bot' }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith('/app/installations')) {
+          return new Response(
+            JSON.stringify([
+              { id: 1001, account: { login: 'ok-org', type: 'Organization' }, target_type: 'Organization' },
+              { id: 1002, account: { login: 'bad-org', type: 'Organization' }, target_type: 'Organization' },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/app/installations/1001/access_tokens')) {
+          return new Response(
+            JSON.stringify({ token: 'ghs_ok_token_123456', expires_at: new Date(Date.now() + 3_600_000).toISOString() }),
+            { status: 201 },
+          );
+        }
+        if (url.includes('/app/installations/1002/access_tokens')) {
+          return new Response(
+            JSON.stringify({ token: 'ghs_bad_token_123456', expires_at: new Date(Date.now() + 3_600_000).toISOString() }),
+            { status: 201 },
+          );
+        }
+        if (url.includes('/installation/repositories')) {
+          return new Response(JSON.stringify({ message: 'Repository fetch rate limited' }), { status: 500 });
+        }
+        return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+      }),
+    );
+
+    const client = new GhClient({
+      appAuth: { appId: '99', privateKey: TEST_RSA_PRIVATE_KEY },
+    });
+    const verified = await client.verifyAppCredentials();
+    expect(verified.ok).toBe(true);
+    expect(verified.syncError).toContain('1001');
+    expect(verified.syncError).toContain('500');
+    expect(verified.message).toContain('同步警告');
+    expect(client.lastSyncError).toContain('Repository fetch rate limited');
+    expect(verified.installations).toHaveLength(2);
+    expect(verified.installations[0]!.syncError).toContain('500');
+    expect(verified.installations[1]!.syncError).toContain('500');
+
+    const abortController = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL) => {
+        const url = String(input);
+        if (url.endsWith('/app')) {
+          return new Response(JSON.stringify({ name: 'Zhin Bot', slug: 'zhin-bot' }), { status: 200 });
+        }
+        abortController.abort(new DOMException('Caller aborted', 'AbortError'));
+        throw abortController.signal.reason;
+      }),
+    );
+
+    await expect(client.verifyAppCredentials({ signal: abortController.signal })).rejects.toThrow(/Caller aborted/);
+  });
+
+  it('tracks real admit outcome and records statusCode 200 on async webhook dispatch failure', async () => {
+    const endpoint = new GithubEndpoint({
+      id: 'github:gh-diag' as CapabilityId,
+      config: resolveGithubConfig({
+        id: 'gh-diag',
+        app_id: '888',
+        private_key: TEST_RSA_PRIVATE_KEY,
+        bot_login: 'zhin-bot[bot]',
+        webhook_secret: 'wh-secret',
+        webhook_path: '/webhooks/github',
+      }),
+    });
+
+    const userComment = {
+      id: '10',
+      channelId: 'zhinjs/zhin/issues/1',
+      sender: 'octocat',
+      content: 'hi',
+      repo: 'zhinjs/zhin',
+      kind: 'issue_comment' as const,
+      createdAt: Date.now(),
+    };
+    const selfComment = { ...userComment, id: '11', sender: 'zhin-bot[bot]' };
+
+    // Closed endpoint rejects admission.
+    expect(endpoint.admit(userComment)).toBe(false);
+
+    const recorded: GithubWebhookEventRecord[] = [];
+    const closedHandler = {
+      config: endpoint.config,
+      admitPlatform: vi.fn(),
+      admit: endpoint.admit.bind(endpoint),
+      recordWebhookEvent: (rec: GithubWebhookEventRecord) => {
+        recorded.push(rec);
+        endpoint.recordWebhookEvent(rec);
+      },
+    };
+    await dispatchGithubWebhookPayload(
+      'issue_comment',
+      {
+        action: 'created',
+        repository: { full_name: 'zhinjs/zhin' },
+        sender: { login: 'octocat' },
+        issue: { number: 1 },
+        comment: { id: 10, body: 'hi', user: { login: 'octocat' }, created_at: new Date().toISOString() },
+      },
+      closedHandler,
+      'deliv-closed',
+    );
+    expect(recorded.at(-1)?.outcome).toBe('platform_event');
+
+    // Open endpoint rejects bot self-comment (`admit` returns false -> `platform_event`) and admits user comment (`admit` returns true -> `admitted_inbound`).
+    vi.stubGlobal('fetch', mockGithubApiFetch());
+    const receive = vi.fn(async () => Object.freeze({ matched: true }));
+    const gateway = { receive, send: vi.fn(async () => 'sent') };
+    const harness = await createEndpointHarness(
+      () =>
+        new GithubEndpoint({
+          id: 'github:gh-diag' as CapabilityId,
+          config: resolveGithubConfig({
+            id: 'gh-diag',
+            app_id: '888',
+            private_key: TEST_RSA_PRIVATE_KEY,
+            bot_login: 'zhin-bot[bot]',
+          }),
+        }),
+      { gateway: createTestEventGateway(gateway, undefined), capabilities: ['inbound', 'outbound'] },
+    );
+    await harness.start();
+    harness.open();
+    const openEndpoint = harness.endpoint;
+    expect(openEndpoint.admit(selfComment)).toBe(false);
+    expect(receive).not.toHaveBeenCalled();
+
+    const openHandler = {
+      config: openEndpoint.config,
+      admitPlatform: vi.fn(),
+      admit: openEndpoint.admit.bind(openEndpoint),
+      recordWebhookEvent: (rec: GithubWebhookEventRecord) => {
+        recorded.push(rec);
+        openEndpoint.recordWebhookEvent(rec);
+      },
+    };
+    await dispatchGithubWebhookPayload(
+      'issue_comment',
+      {
+        action: 'created',
+        repository: { full_name: 'zhinjs/zhin' },
+        sender: { login: 'zhin-bot[bot]' },
+        issue: { number: 1 },
+        comment: { id: 11, body: 'self', user: { login: 'zhin-bot[bot]' }, created_at: new Date().toISOString() },
+      },
+      openHandler,
+      'deliv-self',
+    );
+    expect(recorded.at(-1)?.outcome).toBe('platform_event');
+
+    await dispatchGithubWebhookPayload(
+      'issue_comment',
+      {
+        action: 'created',
+        repository: { full_name: 'zhinjs/zhin' },
+        sender: { login: 'octocat' },
+        issue: { number: 1 },
+        comment: { id: 12, body: 'hello', user: { login: 'octocat' }, created_at: new Date().toISOString() },
+      },
+      openHandler,
+      'deliv-user',
+    );
+    expect(recorded.at(-1)?.outcome).toBe('admitted_inbound');
+    await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(1));
+    await harness.stop();
+
+    // Async dispatch failure still records statusCode 200 (the actual HTTP response returned to GitHub) and counts as failed.
+    const failingHandler = {
+      config: endpoint.config,
+      admitPlatform: () => {
+        throw new Error('async dispatch boom');
+      },
+      admit: () => true,
+      recordWebhookEvent: endpoint.recordWebhookEvent.bind(endpoint),
+    };
+    const body = JSON.stringify({ action: 'created' });
+    const sig = `sha256=${createHmac('sha256', 'wh-secret').update(body).digest('hex')}`;
+    const res = await handleGithubWebhookRequest(
+      new Request('http://localhost/webhooks/github', {
+        method: 'POST',
+        headers: {
+          'x-hub-signature-256': sig,
+          'x-github-event': 'push',
+          'x-github-delivery': 'deliv-fail',
+        },
+        body,
+      }),
+      failingHandler,
+    );
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => {
+      const diag = endpoint.getWebhookDiagnostics();
+      expect(diag.stats.failed).toBe(1);
+      expect(diag.recentEvents[0]).toMatchObject({
+        deliveryId: 'deliv-fail',
+        statusCode: 200,
+        outcome: 'dispatch_failed',
+      });
+    });
   });
 });
