@@ -1,0 +1,18 @@
+.github/workflows/publish.yml
+  h_6f5e45c41d0910 213
+scripts/ci/publish-with-retry.mjs
+  h_6f5e45c41d0910 1-92
+scripts/ci/publish-with-retry.test.ts
+  h_6f5e45c41d0910 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf1f873b241a2519d242f494db982fa01d4fa6c1",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
