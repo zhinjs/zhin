@@ -1,0 +1,140 @@
+.changeset/adapter-workbenches-batch2-domestic.md
+  h_6f5e45c41d0910 1-10
+plugins/adapters/dingtalk/package.json
+  h_6f5e45c41d0910 42,44,54,61,65,72-77,84-86
+plugins/adapters/dingtalk/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 1-669
+plugins/adapters/dingtalk/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 1-264
+plugins/adapters/dingtalk/pages/index/OnboardingGuidePanel.tsx
+  h_6f5e45c41d0910 1-199
+plugins/adapters/dingtalk/pages/index/index.tsx
+  h_6f5e45c41d0910 1-460
+plugins/adapters/dingtalk/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-433
+plugins/adapters/dingtalk/src/console-spec.ts
+  h_6f5e45c41d0910 47-110
+plugins/adapters/dingtalk/src/protocol.ts
+  h_6f5e45c41d0910 129-131,143
+plugins/adapters/dingtalk/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-209
+plugins/adapters/ipad-wechat/adapters/ipad-wechat/index.ts
+  h_6f5e45c41d0910 8
+plugins/adapters/ipad-wechat/package.json
+  h_6f5e45c41d0910 62,64,69-70,76,78,88-93,100,103-104
+plugins/adapters/ipad-wechat/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 1-496
+plugins/adapters/ipad-wechat/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 1-250
+plugins/adapters/ipad-wechat/pages/index/QrLoginPanel.tsx
+  h_6f5e45c41d0910 1-355
+plugins/adapters/ipad-wechat/pages/index/index.tsx
+  h_6f5e45c41d0910 1-48,56-59,62-551
+plugins/adapters/ipad-wechat/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-571
+plugins/adapters/ipad-wechat/src/adapter.ts
+  h_6f5e45c41d0910 26-41
+plugins/adapters/ipad-wechat/src/client.ts
+  h_6f5e45c41d0910 103-112,121-122,241,244-284,286,297,346-362,367,372,392-398,403-404
+plugins/adapters/ipad-wechat/src/console-spec.ts
+  h_6f5e45c41d0910 9-11,21-146
+plugins/adapters/ipad-wechat/src/console.ts
+  h_6f5e45c41d0910 2-3,7-9,12-16,21,25-73
+plugins/adapters/ipad-wechat/src/endpoint.ts
+  h_6f5e45c41d0910 20-23
+plugins/adapters/ipad-wechat/src/login.ts
+  h_6f5e45c41d0910 39,43-45,53-58
+plugins/adapters/ipad-wechat/src/sdk.ts
+  h_6f5e45c41d0910 36-43
+plugins/adapters/ipad-wechat/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-362
+plugins/adapters/lark/package.json
+  h_6f5e45c41d0910 43,45,55,62,66,73-78,85,87,89-90
+plugins/adapters/lark/pages/index/index.tsx
+  h_6f5e45c41d0910 1-1541
+plugins/adapters/lark/pages/index/workbench-model.ts
+  h_6f5e45c41d0910 1-667
+plugins/adapters/lark/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-92
+plugins/adapters/lark/src/console-spec.ts
+  h_6f5e45c41d0910 35-70,95-104
+plugins/adapters/lark/tests/workbench.test.ts
+  h_6f5e45c41d0910 1-254
+plugins/adapters/qq/package.json
+  h_6f5e45c41d0910 43,45,61-62,65-66,76-78,85-86,88
+plugins/adapters/qq/pages/index/QqAccountForm.tsx
+  h_6f5e45c41d0910 1-454
+plugins/adapters/qq/pages/index/QqWorkbench.tsx
+  h_6f5e45c41d0910 1-891
+plugins/adapters/qq/pages/index/index.tsx
+  h_6f5e45c41d0910 1-2,7,10-13,16-18
+plugins/adapters/qq/pages/index/messages.ts
+  h_6f5e45c41d0910 1-246
+plugins/adapters/qq/pages/index/qr-code.ts
+  h_6f5e45c41d0910 1-412
+plugins/adapters/qq/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-446
+plugins/adapters/qq/pages/index/types.ts
+  h_6f5e45c41d0910 1-131
+plugins/adapters/qq/src/console.ts
+  h_6f5e45c41d0910 18,20-127,141,148,157-331
+plugins/adapters/wecom/package.json
+  h_6f5e45c41d0910 42,44,54,60,64,71-76,83-86
+plugins/adapters/wecom/pages/index/index.tsx
+  h_6f5e45c41d0910 1-1286
+plugins/adapters/wecom/pages/index/workbench-model.ts
+  h_6f5e45c41d0910 1-569
+plugins/adapters/wecom/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-92
+plugins/adapters/wecom/src/console-spec.ts
+  h_6f5e45c41d0910 72-95
+plugins/adapters/wecom/tests/workbench.test.ts
+  h_6f5e45c41d0910 1-237
+plugins/adapters/weixin-ilink/adapters/weixin-ilink/index.ts
+  h_6f5e45c41d0910 5-6,37-45
+plugins/adapters/weixin-ilink/package.json
+  h_6f5e45c41d0910 64,66,76-77,79-80,87-89,96-97,99
+plugins/adapters/weixin-ilink/pages/index/WeixinAccountForm.tsx
+  h_6f5e45c41d0910 1-258
+plugins/adapters/weixin-ilink/pages/index/WeixinIlinkWorkbench.tsx
+  h_6f5e45c41d0910 1-1028
+plugins/adapters/weixin-ilink/pages/index/index.tsx
+  h_6f5e45c41d0910 1-2,8,10-13,16-18
+plugins/adapters/weixin-ilink/pages/index/messages.ts
+  h_6f5e45c41d0910 1-234
+plugins/adapters/weixin-ilink/pages/index/qr-code.ts
+  h_6f5e45c41d0910 1-378
+plugins/adapters/weixin-ilink/pages/index/rpc.ts
+  h_6f5e45c41d0910 1-388
+plugins/adapters/weixin-ilink/pages/index/types.ts
+  h_6f5e45c41d0910 1-110
+plugins/adapters/weixin-ilink/src/adapter.ts
+  h_6f5e45c41d0910 2,8-11,13-19,30-40
+plugins/adapters/weixin-ilink/src/client.ts
+  h_6f5e45c41d0910 13,20,29-33,79-88,97,99-100,131,153-160,162-165,176-253,393-394,401,424-425,473-476,639-640,667-669,675-676,687-690,706-707
+plugins/adapters/weixin-ilink/src/console-qr.ts
+  h_6f5e45c41d0910 1-457
+plugins/adapters/weixin-ilink/src/console-spec.ts
+  h_6f5e45c41d0910 39-79
+plugins/adapters/weixin-ilink/src/console.ts
+  h_6f5e45c41d0910 1-8,10-21,26,28-30,33-233
+plugins/adapters/weixin-ilink/src/endpoint.ts
+  h_6f5e45c41d0910 3,19
+plugins/adapters/weixin-ilink/src/login.ts
+  h_6f5e45c41d0910 3,6,16,19-20,22,27,44-63,68,88,131,152,160,163-225,230-231,234,237-251,253-267,269-280,282-318,321-345,348-360
+pnpm-lock.yaml
+  h_6f5e45c41d0910 2222-2224,2231-2233,2264-2266,2277-2279,2283-2288,2603-2605,2609-2611,2627-2629,2634-2636,2643-2648,2780-2782,2789-2791,2822-2824,2835-2837,2841-2843,2847-2852,3191-3193,3200-3202,3243-3251,3599-3601,3608-3610,3641-3643,3651-3662,3678-3680,3687-3689,3709-3714,3718-3720
+tests/docs/adapter-console-pages.test.ts
+  h_6f5e45c41d0910 12-13,64-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e4df6ee3c59f3545fe3f86b2d3da763f5046074",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
