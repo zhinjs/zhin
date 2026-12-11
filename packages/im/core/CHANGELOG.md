@@ -1,5 +1,12 @@
 # @zhin.js/core
 
+## 1.15.3
+
+### Patch Changes
+
+- Updated dependencies [b29ce7c]
+  - @zhin.js/database@1.2.6
+
 ## 1.15.2
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @zhin.js/adapter-wecom
 
+## 1.1.41
+
+### Patch Changes
+
+- Updated dependencies [fa908f4]
+  - @zhin.js/host-http@1.8.4
+  - @zhin.js/core@1.15.3
+
 ## 1.1.40
 
 ### Patch Changes
