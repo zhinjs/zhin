@@ -126,8 +126,10 @@ function isInside(root: string, file: string): boolean {
  * ("not transpiled") and the builder falls back to the bundle path, which resolves it properly.
  *
  * Every transpile started here has finished when this resolves or rejects (the caller runs it
- * inside its esbuild service window); on failure the first error is thrown after all of them
- * settled, and no further modules are discovered once one failed.
+ * inside its esbuild service window). Once any failure is known, no further modules are
+ * discovered. Transforms already started still settle, and the rejection is the error from the
+ * earliest-discovered module — not whichever transform happened to reject first. A dependency of
+ * a sibling that transpiles quickly can otherwise fail before an earlier syntax error does.
  */
 export async function transpileBlueprintGraph(
   entry: string,
@@ -139,9 +141,12 @@ export async function transpileBlueprintGraph(
   // the loop below waits until no new module was discovered.
   const jobs = new Map<string, Promise<void>>();
   const root = packageRootOf(resolve(entry));
-  let failure: { readonly error: unknown } | undefined;
+  let failure: { readonly error: unknown; readonly order: number } | undefined;
+  let discoveryOrder = 0;
   const visit = (file: string, rawText?: string): void => {
     if (failure || jobs.has(file)) return;
+    const order = discoveryOrder;
+    discoveryOrder += 1;
     jobs.set(file, (async () => {
       const text = rawText ?? readFileSync(file, 'utf8');
       if (!accept(text)) {
@@ -158,7 +163,9 @@ export async function transpileBlueprintGraph(
         if (target && isInside(root, target)) visit(target);
       }
     })().catch((error: unknown) => {
-      failure ??= { error };
+      // `??=` would keep whichever rejection finished first. A later-discovered module can
+      // reject while an earlier one is still running; the thrown error stays the earliest.
+      if (failure === undefined || order < failure.order) failure = { error, order };
     }));
   };
   visit(resolve(entry), entryText);
