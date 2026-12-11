@@ -30,6 +30,27 @@ export const satoriConsoleSpec = {
       descriptionI18n: { en: 'Selected Satori login user ID' },
     },
     {
+      key: 'connection',
+      label: '传输模式',
+      labelI18n: { en: 'Connection Mode' },
+      group: '连接模式',
+      groupI18n: { en: 'Connection Mode' },
+      description: 'WebSocket 正向长连接（ws）或 Webhook HTTP POST 回调（webhook）',
+      descriptionI18n: { en: 'Outbound WebSocket client (ws) or HTTP POST webhook ingress (webhook)' },
+      options: [
+        {
+          value: 'ws',
+          label: 'WebSocket 正向连接',
+          labelI18n: { en: 'WebSocket (ws)' },
+        },
+        {
+          value: 'webhook',
+          label: 'Webhook HTTP POST 回调',
+          labelI18n: { en: 'Webhook (POST)' },
+        },
+      ],
+    },
+    {
       key: 'baseUrl',
       required: true,
       label: 'Satori 服务地址',
@@ -49,6 +70,17 @@ export const satoriConsoleSpec = {
       placeholder: '/satori/webhook',
       description: 'webhook 路径（connection: webhook）',
       descriptionI18n: { en: 'Webhook path (connection: webhook)' },
+    },
+    {
+      key: 'heartbeat_interval',
+      type: 'number',
+      label: '心跳间隔（毫秒）',
+      labelI18n: { en: 'Heartbeat Interval (ms)' },
+      group: '连接模式',
+      groupI18n: { en: 'Connection Mode' },
+      placeholder: '10000',
+      description: 'WS PING 心跳周期，默认 10000 毫秒',
+      descriptionI18n: { en: 'WebSocket PING interval in milliseconds (default 10000)' },
     },
     {
       key: 'token',

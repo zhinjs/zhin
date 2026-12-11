@@ -8,6 +8,37 @@ export const milkyConsoleSpec = {
   adapterDisplayName: 'Milky',
   fields: [
     {
+      key: 'connection',
+      label: '传输模式',
+      labelI18n: { en: 'Connection Mode' },
+      group: '连接模式',
+      groupI18n: { en: 'Connection Mode' },
+      description: '正向 WebSocket（ws）、SSE（sse）、Webhook（webhook）或反向 WebSocket（wss）',
+      descriptionI18n: { en: 'Forward WebSocket (ws), SSE (sse), Webhook POST (webhook), or Reverse WS (wss)' },
+      options: [
+        {
+          value: 'ws',
+          label: '正向 WebSocket (ws)',
+          labelI18n: { en: 'Forward WebSocket (ws)' },
+        },
+        {
+          value: 'sse',
+          label: 'Server-Sent Events (sse)',
+          labelI18n: { en: 'SSE (/event stream)' },
+        },
+        {
+          value: 'webhook',
+          label: 'Webhook HTTP POST (webhook)',
+          labelI18n: { en: 'Webhook (POST)' },
+        },
+        {
+          value: 'wss',
+          label: '反向 WebSocket (wss)',
+          labelI18n: { en: 'Reverse WebSocket (wss)' },
+        },
+      ],
+    },
+    {
       key: 'baseUrl',
       required: true,
       label: 'Milky 服务地址',
@@ -27,6 +58,28 @@ export const milkyConsoleSpec = {
       placeholder: '/milky/event',
       description: 'webhook / reverse-wss 路径',
       descriptionI18n: { en: 'Webhook / reverse-wss path' },
+    },
+    {
+      key: 'reconnect_interval',
+      type: 'number',
+      label: '重连间隔（毫秒）',
+      labelI18n: { en: 'Reconnect Interval (ms)' },
+      group: '连接模式',
+      groupI18n: { en: 'Connection Mode' },
+      placeholder: '5000',
+      description: 'WS / SSE 断线重连间隔，默认 5000 毫秒',
+      descriptionI18n: { en: 'WS / SSE reconnect interval in milliseconds (default 5000)' },
+    },
+    {
+      key: 'heartbeat_interval',
+      type: 'number',
+      label: '心跳间隔（毫秒）',
+      labelI18n: { en: 'Heartbeat Interval (ms)' },
+      group: '连接模式',
+      groupI18n: { en: 'Connection Mode' },
+      placeholder: '30000',
+      description: 'WS / 反向 WSS PING 心跳周期，默认 30000 毫秒',
+      descriptionI18n: { en: 'WS / reverse WSS heartbeat interval in milliseconds (default 30000)' },
     },
     {
       key: 'access_token',
