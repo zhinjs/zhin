@@ -71,6 +71,22 @@
       "default": "/discord/interactions",
       "description": "POST path on httpHostToken when connection is interactions."
     },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "off",
+        "error",
+        "warn",
+        "debug"
+      ],
+      "default": "warn",
+      "description": "Discord SDK 客户端诊断日志级别（默认 warn）",
+      "x-i18n": {
+        "en": {
+          "description": "Level of Discord SDK client diagnostic logs (default warn)."
+        }
+      }
+    },
     "endpoints": {
       "type": "array",
       "minItems": 1,
@@ -142,6 +158,21 @@
           },
           "interactionsPath": {
             "type": "string"
+          },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "off",
+              "error",
+              "warn",
+              "debug"
+            ],
+            "description": "Discord SDK 客户端诊断日志级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of Discord SDK client diagnostic logs."
+              }
+            }
           },
           "commandPrefix": {
             "type": "string"

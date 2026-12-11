@@ -44,19 +44,31 @@ function ownerOfMessage(message: Message, snapshot: RuntimeSnapshot): PluginId |
 }
 
 /**
- * 默认解析：读消息所属适配器实例 config 的 `commandPrefix`（默认 `''`）；
+ * 默认解析：优先读取持久化账号配置中的 `commandPrefix`（显式空字符串 `''` 覆盖 YAML 默认值），
+ * 未持久化或未显式设置时回退到消息所属适配器实例 YAML config 的 `commandPrefix`（默认 `''`）；
  * 实例声明 `endpoints` 数组时，按消息 endpoint 名找 entry，`entry.commandPrefix` 覆盖顶层。
  */
 export const defaultCommandPrefixResolver: CommandPrefixResolver = (message, snapshot) => {
   const owner = ownerOfMessage(message, snapshot);
+  const adapters = snapshot.projections.get(adapterFeatureId);
+  const endpointCapabilityId = message.conversation.endpoint.id as CapabilityId;
+  const canonicalEndpointId = isAdapterIndex(adapters)
+    ? (adapters.endpointEntry(endpointCapabilityId)
+        ? endpointCapabilityId
+        : (typeof message.endpointId === 'string' && message.endpointId.length > 0
+            ? adapters.resolve(owner ? String(owner) : message.conversation.endpoint.adapter, message.endpointId)
+            : undefined))
+    : undefined;
+  if (isAdapterIndex(adapters) && canonicalEndpointId && typeof adapters.configuredCommandPrefix === 'function') {
+    const configured = adapters.configuredCommandPrefix(canonicalEndpointId);
+    if (configured !== undefined) return configured;
+  }
   const config = (owner ? snapshot.config.get(owner) : undefined) as
     | { commandPrefix?: unknown; endpoints?: unknown }
     | undefined;
   if (!config) return '';
-  const adapters = snapshot.projections.get(adapterFeatureId);
-  const endpointCapabilityId = message.conversation.endpoint.id as CapabilityId;
   const desiredEndpointId = isAdapterIndex(adapters)
-    ? adapters.endpointEntry(endpointCapabilityId)?.desired.endpointId
+    ? adapters.endpointEntry(canonicalEndpointId ?? endpointCapabilityId)?.desired.endpointId
     : undefined;
   const candidateIds = new Set(
     [message.endpointId, desiredEndpointId].filter((v): v is string => typeof v === 'string' && v.length > 0),

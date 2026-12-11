@@ -4,7 +4,8 @@ import { adapterFeatureId } from './provider.js';
 import { redactSecretText } from '@zhin.js/logger';
 import { isOwnedAdapterDirectory } from './adapter-index.js';
 import { AdapterIdentityUnsupportedError, AdapterManagementError, type EndpointExecution, type EndpointMetadata } from './adapter-types.js';
-import type { AdapterInstance } from './adapter.js';
+import { COMMON_CONFIGURATION_UPDATE_FIELDS, type AdapterInstance } from './adapter.js';
+import { COMMON_ENDPOINT_CONSOLE_FIELDS } from './adapter-console-fields.js';
 import type { AdapterConsoleSpec } from './adapter-console-rpc.js';
 
 export interface AdapterConsoleRuntimeView {
@@ -43,8 +44,12 @@ export function ownedConsoleAdapter(spec: AdapterConsoleSpec, call: PluginConsol
 
 export function consoleRuntimeView(spec: AdapterConsoleSpec, call: PluginConsoleRpcCall, adapter = ownedConsoleAdapter(spec, call)): AdapterConsoleRuntimeView {
   if (!call.runtime) throw new PluginConsoleRpcError('unsupported', '账号运行目录不可用');
-  const knownFields = new Set((spec.fields ?? []).map(field => field.key));
-  const mutableFields = (adapter.configurationUpdateFields ?? []).filter(field => knownFields.has(field));
+  const knownFields = new Set([...(spec.fields ?? []), ...COMMON_ENDPOINT_CONSOLE_FIELDS].map(field => field.key));
+  const candidates = new Set([
+    ...(adapter.configurationUpdateFields ?? []),
+    ...COMMON_CONFIGURATION_UPDATE_FIELDS,
+  ]);
+  const mutableFields = [...candidates].filter(field => knownFields.has(field));
   const identityFields = adapter.configurationIdentityFields ?? [];
   return Object.freeze({
     adapterId: adapter.descriptor.id, generation: call.runtime.generation, revision: adapter.revision,
@@ -275,7 +280,8 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, patch: boolean): 
     const field = known.get(key);
     if (!field || key === 'id') throw new PluginConsoleRpcError('invalid_input', '包含未声明或不可修改的字段');
     if (typeof value !== 'string') throw new PluginConsoleRpcError('invalid_input', '账号字段必须是字符串');
-    const text = value.trim();
+    // Preserve meaningful trailing whitespace (e.g. "/ ") in commandPrefix while treating whitespace-only as empty.
+    const text = key === 'commandPrefix' ? (value.trim() === '' ? '' : value) : value.trim();
     if (text === '••••••') {
       if (patch && (field.secret || field.env)) continue;
       throw new PluginConsoleRpcError('invalid_input', '请重新填写密钥，不能提交遮蔽值');

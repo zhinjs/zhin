@@ -17,6 +17,22 @@
       "default": 15000,
       "description": "Socket Mode client ping timeout (ms)"
     },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "error",
+        "warn",
+        "info",
+        "debug"
+      ],
+      "default": "warn",
+      "description": "Slack SDK（WebClient / SocketModeClient）日志的级别（默认 warn）",
+      "x-i18n": {
+        "en": {
+          "description": "Level of Slack SDK (WebClient / SocketModeClient) log lines (default warn)."
+        }
+      }
+    },
     "endpoints": {
       "type": "array",
       "minItems": 1,
@@ -45,6 +61,21 @@
           },
           "clientPingTimeout": {
             "type": "number"
+          },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warn",
+              "info",
+              "debug"
+            ],
+            "description": "Slack SDK（WebClient / SocketModeClient）日志的级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of Slack SDK (WebClient / SocketModeClient) log lines."
+              }
+            }
           },
           "commandPrefix": {
             "type": "string"

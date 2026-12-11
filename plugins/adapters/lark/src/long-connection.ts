@@ -1,7 +1,9 @@
 import type { LarkCardAction } from './cards.js';
 import * as lark from '@larksuiteoapi/node-sdk';
+import { getAdapterLogger } from '@zhin.js/logger';
 import { createLarkStreamAgent } from './stream-proxy.js';
 import type { LarkMessage, ResolvedLarkConfig } from './protocol.js';
+import { bridgeLarkSdkLogger, DEFAULT_LARK_SDK_LOG_LEVEL, toLarkLoggerLevel } from './sdk-logger.js';
 
 export interface LarkLongConnection {
   /** Resolves only after the transport handshake, never merely after SDK start(). */
@@ -29,13 +31,20 @@ export const createLarkLongConnection: LarkLongConnectionFactory = ({ config, re
   // close-before-connect must never create an unhandled rejection.
   connected.catch(() => {});
   const agent = config.streamProxy ? createLarkStreamAgent(config.streamProxy) : undefined;
+  const sdkLogLevel = config.logLevel ?? DEFAULT_LARK_SDK_LOG_LEVEL;
+  const sdkLogger = bridgeLarkSdkLogger(
+    getAdapterLogger('lark', config.id),
+    sdkLogLevel,
+    [config.appSecret, config.encryptKey, config.verificationToken],
+  );
   const client = new lark.WSClient({
     appId: config.appId,
     appSecret: config.appSecret,
     agent,
     domain: config.isFeishu ? lark.Domain.Feishu : lark.Domain.Lark,
     autoReconnect: false,
-    loggerLevel: lark.LoggerLevel.error,
+    loggerLevel: toLarkLoggerLevel(sdkLogLevel),
+    logger: sdkLogger,
     onReady: () => {
       if (cancelled) { client.close({ force: true }); return; }
       ready = true;

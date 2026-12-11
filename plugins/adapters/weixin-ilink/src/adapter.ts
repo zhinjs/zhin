@@ -6,7 +6,7 @@ import type { WeixinIlinkClientEventMap } from './client.js';
 
 export class WeixinIlinkAdapter extends Adapter<WeixinIlinkEndpoint, WeixinIlinkEndpointConfig, WeixinIlinkClientEventMap> {
   override get configurationIdentityFields(): readonly string[] { return ['id']; }
-  override get configurationUpdateFields(): readonly string[] { return ['botToken', 'botAgent', 'baseUrl', 'cdnBaseUrl', 'longPollTimeoutMs', 'dataDir']; }
+  override get configurationUpdateFields(): readonly string[] { return ['botToken', 'botAgent', 'baseUrl', 'cdnBaseUrl', 'longPollTimeoutMs', 'dataDir', 'logLevel']; }
   override get configurationIdentityProbeFields(): readonly string[] { return ['botToken', 'baseUrl', 'dataDir']; }
   protected override prepareConfiguration(input: WeixinIlinkEndpointConfig, identity: Readonly<{ instanceId: string }>): WeixinIlinkEndpointConfig {
     const config = resolveWeixinIlinkConfig(input);

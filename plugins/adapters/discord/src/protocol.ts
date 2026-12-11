@@ -7,6 +7,7 @@ import { isMediaRef, type ConversationRef } from '@zhin.js/im-contract';
 import { discordGuildPermissionNamesFromChannelBitfield } from './sender-standing.js';
 import type { Segment } from '@zhin.js/core/runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
+import { DEFAULT_DISCORD_SDK_LOG_LEVEL, DISCORD_SDK_LOG_LEVELS, isDiscordSdkLogLevel, type DiscordSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('discord');
 
@@ -34,6 +35,8 @@ export interface DiscordEndpointConfig extends EndpointProfileConfiguration {
   readonly applicationId?: string;
   readonly publicKey?: string;
   readonly interactionsPath?: string;
+  /** Level of Discord SDK client diagnostics (`error` / `warn` / `debug` / `off`, default `warn`). */
+  readonly logLevel?: DiscordSdkLogLevel;
 }
 
 export interface ResolvedDiscordGatewayConfig {
@@ -49,6 +52,7 @@ export interface ResolvedDiscordGatewayConfig {
   readonly globalCommands: boolean;
   readonly defaultActivity?: DiscordActivity;
   readonly slashCommands?: readonly Record<string, unknown>[];
+  readonly logLevel?: DiscordSdkLogLevel;
 }
 
 export interface ResolvedDiscordInteractionsConfig {
@@ -59,6 +63,7 @@ export interface ResolvedDiscordInteractionsConfig {
   readonly applicationId: string;
   readonly publicKey: string;
   readonly interactionsPath: string;
+  readonly logLevel?: DiscordSdkLogLevel;
 }
 
 export type ResolvedDiscordConfig =
@@ -154,6 +159,10 @@ export function resolveDiscordConfig(config: DiscordEndpointConfig): ResolvedDis
   const id = requiredEndpointField(config.id, 'id');
   const token = requiredEndpointField(config.token, 'token');
   const connection = config.connection ?? 'gateway';
+  if (config.logLevel !== undefined && !isDiscordSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`Discord logLevel must be one of ${DISCORD_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_DISCORD_SDK_LOG_LEVEL;
 
   if (connection === 'interactions') {
     const applicationId = requiredEndpointField(config.applicationId, 'applicationId');
@@ -166,6 +175,7 @@ export function resolveDiscordConfig(config: DiscordEndpointConfig): ResolvedDis
       applicationId,
       publicKey,
       interactionsPath: config.interactionsPath || '/discord/interactions',
+      logLevel,
     };
   }
 
@@ -181,6 +191,7 @@ export function resolveDiscordConfig(config: DiscordEndpointConfig): ResolvedDis
     globalCommands: config.globalCommands === true,
     defaultActivity: config.defaultActivity,
     slashCommands: config.slashCommands,
+    logLevel,
   };
 }
 

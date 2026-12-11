@@ -95,17 +95,18 @@ export class KookWebsocketEndpoint extends RuntimeKookClient implements Endpoint
   });
 
   constructor(options: KookEndpointOptions) {
-    super(kookWebsocketClientOptions(options.config), undefined, options.config.apiProxy);
+    super(kookWebsocketClientOptions(options.config), { name: options.config.id }, options.config.apiProxy);
     this.#logger = getAdapterLogger('kook', options.config.id);
     this.#options = options;
-    const endpoint = this;
-    this[endpointSpec] = createEndpointSpecification(this, {
+    const hooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
-      name: options.config.id, get transportState() { return endpoint.#transportState; },
+      name: options.config.id,
       management: this.#management, control: this.#control,
       profile: createKookSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
-    });
+    };
+    Object.defineProperty(hooks, 'transportState', { get: () => this.#transportState });
+    this[endpointSpec] = createEndpointSpecification(this, hooks);
   }
 
   get #transportState(): EndpointTransportState | undefined {
@@ -259,7 +260,7 @@ export class KookWebhookEndpoint extends RuntimeKookClient implements Endpoint {
   });
 
   constructor(options: KookWebhookEndpointOptions) {
-    super(kookWebhookClientOptions(options.config), undefined, options.config.apiProxy);
+    super(kookWebhookClientOptions(options.config), { name: options.config.id }, options.config.apiProxy);
     this.#logger = getAdapterLogger('kook', options.config.id);
     this.#options = options;
     this[endpointSpec] = createEndpointSpecification(this, {

@@ -1,10 +1,15 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import {
+  resolveAdapterNotifyTarget,
+  type AdapterNotifyTarget,
+  type EndpointProfileConfiguration,
+  type ResolvedAdapterNotifyTarget,
+} from 'zhin.js/adapter';
 /** QQ Official Bot protocol helpers. Canonicalization is owned by Core. */
 
 import { EndpointDeliveryError, type ConversationKind, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { resolveQqIntents } from './qq-intents.js';
-import { resolveAdapterNotifyTarget, type AdapterNotifyTarget, type ResolvedAdapterNotifyTarget } from 'zhin.js/adapter';
+import { DEFAULT_QQ_SDK_LOG_LEVEL, isQqSdkLogLevel, QQ_SDK_LOG_LEVELS, type QqSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('qq');
 
@@ -27,6 +32,8 @@ export interface QqEndpointConfig extends EndpointProfileConfiguration {
   readonly gatewayUrl?: string;
   readonly streamProxy?: import('./stream-proxy.js').QqStreamProxy;
   readonly webhookPath?: string;
+  /** Level of the QQ official SDK's own log lines (default `off`). */
+  readonly logLevel?: QqSdkLogLevel;
   /** Optional out-of-band outage notification target (usually an ICQQ instance). */
   readonly notify?: AdapterNotifyTarget;
 }
@@ -44,6 +51,7 @@ export interface ResolvedQqWebsocketConfig {
   readonly accessTokenUrl?: string;
   readonly gatewayUrl?: string;
   readonly streamProxy?: import('./stream-proxy.js').QqStreamProxy;
+  readonly logLevel?: QqSdkLogLevel;
   readonly notify?: ResolvedAdapterNotifyTarget;
 }
 
@@ -57,6 +65,7 @@ export interface ResolvedQqHttpConfig {
   readonly sandbox: boolean;
   readonly streaming?: boolean;
   readonly streamingIntervalMs?: number;
+  readonly logLevel?: QqSdkLogLevel;
   readonly notify?: ResolvedAdapterNotifyTarget;
 }
 
@@ -100,6 +109,10 @@ export function resolveQqConfig(config: QqEndpointConfig): ResolvedQqConfig {
   const mode = config.mode ?? 'websocket';
   const streamingIntervalMs = config.streamingIntervalMs ?? 500;
   if (!Number.isFinite(streamingIntervalMs) || streamingIntervalMs < 0) throw new TypeError('streamingIntervalMs must be a non-negative finite number');
+  if (config.logLevel !== undefined && !isQqSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`QQ logLevel must be one of ${QQ_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_QQ_SDK_LOG_LEVEL;
   const notify = resolveAdapterNotifyTarget(config.notify);
 
   if (mode === 'webhook' || mode === 'middleware') {
@@ -115,6 +128,7 @@ export function resolveQqConfig(config: QqEndpointConfig): ResolvedQqConfig {
       sandbox: config.sandbox === true,
       streaming: config.streaming !== false,
       streamingIntervalMs,
+      logLevel,
       ...(notify ? { notify } : {}),
     };
   }
@@ -136,6 +150,7 @@ export function resolveQqConfig(config: QqEndpointConfig): ResolvedQqConfig {
     }),
     accessTokenUrl: config.accessTokenUrl,
     gatewayUrl: config.gatewayUrl,
+    logLevel,
     ...(config.streamProxy ? { streamProxy: config.streamProxy } : {}),
     ...(notify ? { notify } : {}),
   };

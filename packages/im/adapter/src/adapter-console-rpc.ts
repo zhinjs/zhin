@@ -38,34 +38,16 @@ import {
   type ConfiguredEndpointEntry,
 } from './endpoint-configuration.js';
 import { consoleConfigDrift, consoleConfigWriteback, consoleRuntimeView, mutateConsoleAdapter, ownedConsoleAdapter, type AdapterConsoleRuntimeView } from './adapter-runtime-console.js';
+import {
+  mergeAdapterConsoleFields,
+  type AdapterConsoleField,
+} from './adapter-console-fields.js';
 export type { AdapterConsoleRuntimeView } from './adapter-runtime-console.js';
-
-/** 适配器 Console 页面字段选择项。 */
-export interface AdapterConsoleFieldOption {
-  readonly value: string;
-  readonly label: string;
-  readonly labelI18n?: Readonly<Partial<Record<string, string>>>;
-}
-
-/** 适配器 Console 页面字段；`env` 和 `secret` 都声明需要遮蔽的敏感字段。 */
-export interface AdapterConsoleField {
-  readonly key: string;
-  readonly type?: 'string' | 'number' | 'boolean';
-  readonly required?: boolean;
-  /** 凭据字段；由所属 Adapter 保存到 Host 私有持久库。 */
-  readonly env?: boolean;
-  /** 非 env 字段也要遮蔽展示（例如 PEM 内容）。 */
-  readonly secret?: boolean;
-  readonly label?: string;
-  readonly labelI18n?: Readonly<Partial<Record<string, string>>>;
-  readonly group?: string;
-  readonly groupI18n?: Readonly<Partial<Record<string, string>>>;
-  readonly description?: string;
-  readonly descriptionI18n?: Readonly<Partial<Record<string, string>>>;
-  readonly placeholder?: string;
-  readonly placeholderI18n?: Readonly<Partial<Record<string, string>>>;
-  readonly options?: readonly AdapterConsoleFieldOption[];
-}
+export {
+  COMMON_ENDPOINT_CONSOLE_FIELDS,
+  type AdapterConsoleField,
+  type AdapterConsoleFieldOption,
+} from './adapter-console-fields.js';
 
 /** 适配器自有动作的输入字段（单一文本 / 密码输入）。 */
 export interface AdapterConsoleActionField {
@@ -255,7 +237,8 @@ export function createAdapterConsoleRpc(
   if (!/^[a-z][a-z0-9-]*$/.test(page)) throw new TypeError(`Invalid page name: ${page}`);
   const readPermission = spec.readPermission;
   const writePermission = spec.writePermission;
-  const fields = spec.fields ?? [];
+  const fields = mergeAdapterConsoleFields(spec.fields);
+  const resolvedSpec: AdapterConsoleSpec = { ...spec, fields };
   const writePermissions = writePermission ? [writePermission] : undefined;
   const actions = spec.actions ?? {};
 
@@ -286,29 +269,29 @@ export function createAdapterConsoleRpc(
     methods['endpoint-add'] = {
       page,
       ...(writePermissions ? { requiredPermissions: writePermissions } : {}),
-      handler: async (input, call) => mutateConsoleAdapter(spec, call, 'add', input),
+      handler: async (input, call) => mutateConsoleAdapter(resolvedSpec, call, 'add', input),
     };
   }
   if (spec.canRemove !== false) {
     methods['endpoint-remove'] = {
       page,
       ...(writePermissions ? { requiredPermissions: writePermissions } : {}),
-      handler: async (input, call) => mutateConsoleAdapter(spec, call, 'remove', input),
+      handler: async (input, call) => mutateConsoleAdapter(resolvedSpec, call, 'remove', input),
     };
   }
   // #1250: zhin.config.yml accounts versus persisted accounts — import into the directory or write back to the file.
   methods['endpoint-import'] = {
     page, ...(writePermissions ? { requiredPermissions: writePermissions } : {}),
-    handler: async (input, call) => mutateConsoleAdapter(spec, call, 'import', input),
+    handler: async (input, call) => mutateConsoleAdapter(resolvedSpec, call, 'import', input),
   };
   methods['endpoint-writeback'] = {
     page, ...(writePermissions ? { requiredPermissions: writePermissions } : {}),
-    handler: async (input, call) => consoleConfigWriteback(spec, call, input),
+    handler: async (input, call) => consoleConfigWriteback(resolvedSpec, call, input),
   };
   for (const action of ['update', 'start', 'stop', 'replace'] as const) {
     methods[`endpoint-${action}`] = {
       page, ...(writePermissions ? { requiredPermissions: writePermissions } : {}),
-      handler: async (input, call) => mutateConsoleAdapter(spec, call, action, input),
+      handler: async (input, call) => mutateConsoleAdapter(resolvedSpec, call, action, input),
     };
   }
 
@@ -326,17 +309,17 @@ export function createAdapterConsoleRpc(
     'endpoint-drift': {
       page,
       ...(readPermission ? { requiredPermissions: [readPermission] } : {}),
-      handler: async (_input, call) => consoleConfigDrift(spec, call),
+      handler: async (_input, call) => consoleConfigDrift(resolvedSpec, call),
     },
   };
   return definePluginConsoleRpc({ ...definition, queries, ...(permissions.length ? { permissions } : {}), actions: methods });
   async function statusView(call: PluginConsoleRpcCall): Promise<StatusView> {
-    const adapter = call.runtime ? ownedConsoleAdapter(spec, call) : undefined;
+    const adapter = call.runtime ? ownedConsoleAdapter(resolvedSpec, call) : undefined;
     if (adapter) {
       try { await adapter.verifyPendingCommit(); }
       catch { throw new PluginConsoleRpcError('commit_unknown', '提交结果尚未核实，请刷新状态，勿重复提交'); }
     }
-    const runtime = adapter ? consoleRuntimeView(spec, call, adapter) : undefined;
+    const runtime = adapter ? consoleRuntimeView(resolvedSpec, call, adapter) : undefined;
     const runtimeConfigured = adapter?.configurationView(fields);
     const running: EndpointRunningInfo[] = adapter ? adapter.list().filter(entry => entry.started).map(entry => ({ id: entry.endpointId })) : listRunning();
     const configured = runtimeConfigured ? runtimeConfigured.map(entry => ({ id: entry.id, ...entry.values })) : await listConfigured();

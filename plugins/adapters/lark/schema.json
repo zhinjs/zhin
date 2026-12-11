@@ -14,6 +14,24 @@
       "type": "boolean",
       "default": true
     },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "fatal",
+        "error",
+        "warn",
+        "info",
+        "debug",
+        "trace"
+      ],
+      "default": "error",
+      "description": "飞书 / Lark SDK 自身日志的级别（默认 error）",
+      "x-i18n": {
+        "en": {
+          "description": "Level of the Lark/Feishu SDK's own log lines (default error)."
+        }
+      }
+    },
     "endpoints": {
       "type": "array",
       "minItems": 1,
@@ -116,6 +134,23 @@
             "type": "integer",
             "minimum": 0,
             "description": "Reply stream update interval in milliseconds."
+          },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "fatal",
+              "error",
+              "warn",
+              "info",
+              "debug",
+              "trace"
+            ],
+            "description": "飞书 / Lark SDK 自身日志的级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of the Lark/Feishu SDK's own log lines."
+              }
+            }
           },
           "nickname": {
             "type": [

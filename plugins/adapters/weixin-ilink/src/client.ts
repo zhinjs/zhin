@@ -19,6 +19,7 @@ import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { OutboundMediaFetcher } from '@zhin.js/core';
 import { sleep as abortableSleep, type CapabilityId } from 'zhin.js';
 import { getUpdates, notifyStart, notifyStop, sendTyping, type WeixinApiOptions } from './ilink-api.js';
+import { createIlinkLogger, DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL, runWithIlinkLogger, type IlinkLogger } from './ilink-logger.js';
 import { IlinkClientMetadata } from './ilink-meta.js';
 import {
   type WeixinIlinkCredentials,
@@ -101,6 +102,7 @@ interface IlinkTypingRequest { readonly userId: string; readonly status: number;
 
 export class WeixinIlinkClient extends EventEmitter {
   readonly #logger!: ReturnType<typeof getAdapterLogger>;
+  readonly #sdkLogger: IlinkLogger;
 
   readonly #options: WeixinIlinkEndpointOptions;
   readonly #resolveCredentials: (
@@ -173,6 +175,12 @@ export class WeixinIlinkClient extends EventEmitter {
   constructor(options: WeixinIlinkEndpointOptions) {
     super();
     this.#logger = getAdapterLogger('weixin-ilink', options.config.id);
+    this.#sdkLogger = createIlinkLogger({
+      accountId: options.config.id,
+      logLevel: options.config.logLevel ?? DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL,
+      target: this.#logger,
+      secrets: () => [options.config.botToken, this.#creds?.botToken],
+    });
     this.#options = options;
     this.#resolveCredentials = options.resolveCredentials ?? resolveCredentials;
     this.#notifyStart = options.notifyStart ?? notifyStart;
@@ -236,27 +244,31 @@ export class WeixinIlinkClient extends EventEmitter {
   }
 
   #sendTextRequest(request: IlinkTextRequest): Promise<{ messageId: string }> {
-    return this.#sendText({ to: request.to, text: request.text, opts: this.#outboundOptions(request) });
+    return runWithIlinkLogger(this.#sdkLogger, () =>
+      this.#sendText({ to: request.to, text: request.text, opts: this.#outboundOptions(request) }));
   }
 
   #sendMediaRequest(request: IlinkMediaRequest): Promise<{ messageId: string }> {
-    return sendWeixinMediaFile({ filePath: request.filePath, to: request.to, text: request.text ?? '',
-      opts: this.#outboundOptions(request), cdnBaseUrl: this.cdnBaseUrl });
+    return runWithIlinkLogger(this.#sdkLogger, () =>
+      sendWeixinMediaFile({ filePath: request.filePath, to: request.to, text: request.text ?? '',
+        opts: this.#outboundOptions(request), cdnBaseUrl: this.cdnBaseUrl }));
   }
 
   async #sendTypingRequest({ userId, status, signal }: IlinkTypingRequest): Promise<boolean> {
-    const manager = this.#configManager;
-    if (!this.authenticated || !manager) return false;
-    const signals = [this.executionSignal, signal].filter((item): item is AbortSignal => !!item);
-    const abortSignal = signals.length ? AbortSignal.any(signals) : undefined;
-    const operation = createEndpointOperation({ signal: abortSignal });
-    // Config lookup is shared by callers; cancel this waiter without cancelling the shared cache owner.
-    const cfg = await operation.prepare(() => manager.getForUser(userId, this.contextToken(userId)));
-    if (!cfg.typingTicket) return false;
-    await operation.run(() => sendTyping({ baseUrl: this.apiBaseUrl, metadata: this.#metadata,
-      token: this.credentials.botToken, abortSignal,
-      body: { ilink_user_id: userId, typing_ticket: cfg.typingTicket!, status } }));
-    return true;
+    return runWithIlinkLogger(this.#sdkLogger, async () => {
+      const manager = this.#configManager;
+      if (!this.authenticated || !manager) return false;
+      const signals = [this.executionSignal, signal].filter((item): item is AbortSignal => !!item);
+      const abortSignal = signals.length ? AbortSignal.any(signals) : undefined;
+      const operation = createEndpointOperation({ signal: abortSignal });
+      // Config lookup is shared by callers; cancel this waiter without cancelling the shared cache owner.
+      const cfg = await operation.prepare(() => manager.getForUser(userId, this.contextToken(userId)));
+      if (!cfg.typingTicket) return false;
+      await operation.run(() => sendTyping({ baseUrl: this.apiBaseUrl, metadata: this.#metadata,
+        token: this.credentials.botToken, abortSignal,
+        body: { ilink_user_id: userId, typing_ticket: cfg.typingTicket!, status } }));
+      return true;
+    });
   }
 
   get hasCredentials(): boolean {
@@ -264,58 +276,60 @@ export class WeixinIlinkClient extends EventEmitter {
   }
 
   protected async connectTransport(signal?: AbortSignal): Promise<void> {
-    if (signal) { this.setExecutionSignal(signal); signal.throwIfAborted(); }
-    if (this.#started) return;
-    this.#started = true;
-    try {
-      // QR 登录最长 8 分钟：stop() 必须能打断
-      this.#loginAbort = new AbortController();
-      this.#creds = await this.#resolveCredentials(
-        this.#options.config,
-        this.#metadata,
-        this.#state,
-        this.#loginAbort.signal,
-      );
-      this.executionSignal?.throwIfAborted();
-      this.#contextTokens.restore();
+    return runWithIlinkLogger(this.#sdkLogger, async () => {
+      if (signal) { this.setExecutionSignal(signal); signal.throwIfAborted(); }
+      if (this.#started) return;
+      this.#started = true;
+      try {
+        // QR 登录最长 8 分钟：stop() 必须能打断
+        this.#loginAbort = new AbortController();
+        this.#creds = await this.#resolveCredentials(
+          this.#options.config,
+          this.#metadata,
+          this.#state,
+          this.#loginAbort.signal,
+        );
+        this.executionSignal?.throwIfAborted();
+        this.#contextTokens.restore();
 
-      await this.#notifyStart({
-        baseUrl: this.apiBaseUrl,
-        metadata: this.#metadata,
-        token: this.#creds.botToken,
-      });
-
-      this.executionSignal?.throwIfAborted();
-      this.#configManager = new WeixinConfigManager(
-        {
+        await this.#notifyStart({
           baseUrl: this.apiBaseUrl,
           metadata: this.#metadata,
           token: this.#creds.botToken,
-          abortSignal: this.executionSignal,
-        },
-        (msg) => this.#logger.debug(msg),
-      );
+        });
 
-      this.#pollAbort = new AbortController();
-      this.#startMediaSweep();
-      this.#logger.info(formatCompact({
-        op: 'connect',
-        endpoint: this.#options.config.id,
-      }));
-      void this.#emitPlatformEvent('system.online', {
-        account: this.#options.config.id,
-      });
-    } catch (error) {
-      await this.disconnectTransport();
-      this.#logger.error('Failed to connect weixin-ilink bot:', error);
-      throw error;
-    }
+        this.executionSignal?.throwIfAborted();
+        this.#configManager = new WeixinConfigManager(
+          {
+            baseUrl: this.apiBaseUrl,
+            metadata: this.#metadata,
+            token: this.#creds.botToken,
+            abortSignal: this.executionSignal,
+          },
+          (msg) => this.#sdkLogger.debug(msg),
+        );
+
+        this.#pollAbort = new AbortController();
+        this.#startMediaSweep();
+        this.#logger.info(formatCompact({
+          op: 'connect',
+          endpoint: this.#options.config.id,
+        }));
+        void this.#emitPlatformEvent('system.online', {
+          account: this.#options.config.id,
+        });
+      } catch (error) {
+        await this.disconnectTransport();
+        this.#logger.error('Failed to connect weixin-ilink bot:', error);
+        throw error;
+      }
+    });
   }
 
   protected openInput(): void {
     this.#open = true;
     for (const resume of this.#openWaiters.splice(0)) resume();
-    if (this.#pollAbort && !this.#pollPromise) this.#pollPromise = this.#pollLoop(this.#pollAbort.signal);
+    if (this.#pollAbort && !this.#pollPromise) this.#pollPromise = runWithIlinkLogger(this.#sdkLogger, () => this.#pollLoop(this.#pollAbort!.signal));
   }
 
   protected closeInput(): void {
@@ -339,7 +353,7 @@ export class WeixinIlinkClient extends EventEmitter {
     });
   }
 
-  protected disconnectTransport(): Promise<void> { return this.#disconnecting ??= this.#disconnectNative(); }
+  protected disconnectTransport(): Promise<void> { return this.#disconnecting ??= runWithIlinkLogger(this.#sdkLogger, () => this.#disconnectNative()); }
 
   async #disconnectNative(): Promise<void> {
     this.#open = false;
@@ -377,7 +391,11 @@ export class WeixinIlinkClient extends EventEmitter {
     }));
   }
 
-  protected async sendPayload({ conversation, payload, signal }: EndpointSendRequest): Promise<string> {
+  protected async sendPayload(request: EndpointSendRequest): Promise<string> {
+    return runWithIlinkLogger(this.#sdkLogger, () => this.#sendPayloadInner(request));
+  }
+
+  async #sendPayloadInner({ conversation, payload, signal }: EndpointSendRequest): Promise<string> {
     if (!this.#creds?.botToken) {
       throw new Error('weixin-ilink bot not authenticated');
     }
@@ -618,8 +636,8 @@ export class WeixinIlinkClient extends EventEmitter {
     return downloadMediaFromItem(mediaItem, {
       cdnBaseUrl: this.cdnBaseUrl, signal: this.executionSignal,
       saveMedia: request => this.#saveInboundMedia(request),
-      log: (msg) => this.#logger.debug(msg),
-      errLog: (msg) => this.#logger.warn(msg),
+      log: (msg) => this.#sdkLogger.debug(msg),
+      errLog: (msg) => this.#sdkLogger.warn(msg),
       label: `inbound:${full.from_user_id ?? 'unknown'}`,
     });
   }

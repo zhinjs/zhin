@@ -1,13 +1,14 @@
 /**
  * SlackEndpoint — lifecycle, outbound, admit, Socket Mode, agent tool surface.
  */
-import { WebClient, type WebClientOptions } from '@slack/web-api';
+import { WebClient, type Logger, type WebClientOptions } from '@slack/web-api';
 import { SocketModeClient } from '@slack/socket-mode';
 import { createSlackWebApiAgent } from './web-api-proxy.js';
 import { createSlackStreamAgent } from './stream-proxy.js';
 import { slackSocketConnectionError } from './socket-error.js';
 import { createSlackSelfProfile } from './self-profile.js';
 import { slackWebClientOptions, slackDeliveryError } from './web-client.js';
+import { bridgeSlackSdkLogger, DEFAULT_SLACK_SDK_LOG_LEVEL } from './sdk-logger.js';
 import {
   createEndpointSpecification,
   endpointSpec,
@@ -72,6 +73,7 @@ export interface SlackEndpointOptions {
     readonly appToken: string;
     readonly clientPingTimeout: number;
     readonly autoReconnectEnabled: false;
+    readonly logger?: Logger;
   }) => SlackSocketLike;
 }
 
@@ -116,15 +118,25 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
   });
 
   constructor(options: SlackEndpointOptions) {
-    super(options.config.token, slackWebClientOptions({ ...options.webOptions, ...(options.webApiAgent ? { agent: options.webApiAgent } : {}) }));
-    this.#logger = getAdapterLogger('slack', options.config.id);
+    const targetLogger = getAdapterLogger('slack', options.config.id);
+    const sdkLogger = options.webOptions?.logger
+      ?? bridgeSlackSdkLogger(
+        targetLogger,
+        options.config.logLevel ?? DEFAULT_SLACK_SDK_LOG_LEVEL,
+        [options.config.token, options.config.appToken, options.config.signingSecret],
+      );
+    super(options.config.token, slackWebClientOptions({
+      ...options.webOptions,
+      logger: sdkLogger,
+      ...(options.webApiAgent ? { agent: options.webApiAgent } : {}),
+    }));
+    this.#logger = targetLogger;
     this.#options = options;
     this.#lifecycle = createEndpointLifecycle({ name: options.config.id });
-    const endpoint = this;
-    this[endpointSpec] = createEndpointSpecification(this, {
+    const hooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => undefined, close: () => undefined,
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
-      name: options.config.id, get transportState() { return endpoint.#transportState; },
+      name: options.config.id,
       management: this.#management, control: this.#control,
       ...(options.config.streaming !== false ? { streaming: { mode: 'native' as const,
         minIntervalMs: options.config.streamingIntervalMs ?? 1000,
@@ -133,7 +145,9 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
           ts => this.trackMessageChannel(ts, request.conversation.id)),
       } } : {}),
       profile: createSlackSelfProfile({ client: this, accountId: () => this.#botUserId }),
-    });
+    };
+    Object.defineProperty(hooks, 'transportState', { get: () => this.#transportState });
+    this[endpointSpec] = createEndpointSpecification(this, hooks);
   }
 
   /** Console 展示 / AdapterIndex live name（多 endpoint 时与 entry name 一致）。 */
@@ -438,9 +452,15 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
       let active = true;
       let connectionError: Error | undefined;
       const agent = config.streamProxy ? createSlackStreamAgent(config.streamProxy) : undefined;
-      const socket = this.#options.createSocket?.({ appToken: config.appToken!, clientPingTimeout: config.clientPingTimeout, autoReconnectEnabled: false })
+      const sdkLogger = this.#options.webOptions?.logger
+        ?? bridgeSlackSdkLogger(
+          this.#logger,
+          config.logLevel ?? DEFAULT_SLACK_SDK_LOG_LEVEL,
+          [config.token, config.appToken, config.signingSecret],
+        );
+      const socket = this.#options.createSocket?.({ appToken: config.appToken!, clientPingTimeout: config.clientPingTimeout, autoReconnectEnabled: false, logger: sdkLogger })
         ?? new SocketModeClient({ appToken: config.appToken!, clientPingTimeout: config.clientPingTimeout,
-          autoReconnectEnabled: false, ...(agent ? { clientOptions: { agent } } : {}) }) as unknown as SlackSocketLike;
+          autoReconnectEnabled: false, logger: sdkLogger, ...(agent ? { clientOptions: { agent } } : {}) }) as unknown as SlackSocketLike;
       this.#socket = socket;
       const release = () => { if (!active) return; active = false; if (this.#socket === socket) this.#socket = undefined; agent?.destroy(); void socket.disconnect().catch(() => {}); };
       handle.onForceClose(release);

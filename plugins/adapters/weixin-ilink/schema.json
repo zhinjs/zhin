@@ -24,6 +24,23 @@
       "default": "data/weixin-ilink",
       "description": "Endpoint state root for credentials, cursors, context tokens, and media"
     },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "off",
+        "error",
+        "warn",
+        "info",
+        "debug"
+      ],
+      "default": "warn",
+      "description": "微信 iLink 协议日志输出级别（默认 warn）",
+      "x-i18n": {
+        "en": {
+          "description": "Level of Weixin iLink protocol log lines (default warn)."
+        }
+      }
+    },
     "endpoints": {
       "type": "array",
       "minItems": 1,
@@ -57,6 +74,22 @@
             "type": "string",
             "minLength": 1,
             "description": "Endpoint state root"
+          },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "off",
+              "error",
+              "warn",
+              "info",
+              "debug"
+            ],
+            "description": "微信 iLink 协议日志输出级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of Weixin iLink protocol log lines."
+              }
+            }
           },
           "commandPrefix": {
             "type": "string",

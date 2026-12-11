@@ -4,8 +4,10 @@
  * even off a terminal. The bridge routes the SDK through the Zhin logger.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { bridgeIcqqSdkLogger, DEFAULT_ICQQ_SDK_LOG_LEVEL } from '../src/sdk-logger.js';
+import { bridgeIcqqSdkLogger, DEFAULT_ICQQ_SDK_LOG_LEVEL, ICQQ_SDK_LOG_LEVELS } from '../src/sdk-logger.js';
 import { resolveIcqqConfig } from '../src/protocol.js';
+import { icqqConsoleSpec } from '../src/console-spec.js';
+import { IcqqAdapter } from '../src/adapter.js';
 
 function target() {
   return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -76,5 +78,18 @@ describe('logLevel configuration', () => {
     expect(resolveIcqqConfig({ id: '10001' }).logLevel).toBe('warn');
     expect(resolveIcqqConfig({ id: '10001', logLevel: 'debug' }).logLevel).toBe('debug');
     expect(() => resolveIcqqConfig({ id: '10001', logLevel: 'verbose' as never })).toThrow(/logLevel/u);
+  });
+
+  it('exposes logLevel in console-spec with ICQQ_SDK_LOG_LEVELS options and i18n, and marks it updatable', () => {
+    const field = icqqConsoleSpec.fields.find((item) => item.key === 'logLevel');
+    expect(field).toBeDefined();
+    expect(field?.labelI18n?.en).toBeTruthy();
+    expect(field?.descriptionI18n?.en).toBeTruthy();
+    expect(field?.options?.map((opt) => opt.value)).toEqual([...ICQQ_SDK_LOG_LEVELS]);
+    for (const option of field?.options ?? []) {
+      expect(option.labelI18n?.en).toBeTruthy();
+    }
+    const adapter = new IcqqAdapter({} as never);
+    expect(adapter.configurationUpdateFields).toContain('logLevel');
   });
 });
