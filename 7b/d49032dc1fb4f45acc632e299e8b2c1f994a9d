@@ -1,0 +1,47 @@
+basic/cli/tests/service-single-process.test.ts
+  s_13f14399ea6c10::t_1d30170a7c68e5 1-57
+packages/host/a2a/src/agent-executor.ts
+  s_13f14399ea6c10::t_af22bea39e1172 20-25,30,186-188,283,400,403,425
+packages/host/a2a/src/bounded-task-store.ts
+  s_13f14399ea6c10::t_b159a700223120 120-121,154-156,214,229
+packages/host/http/tests/logs-query-perf.test.ts
+  s_13f14399ea6c10::t_496376abf07a69 48-51,58-66,134,251-350
+packages/im/agent/src/bootstrap-scope.ts
+  s_13f14399ea6c10::t_7d815afe6310fd 33
+packages/im/agent/src/collaboration/actor-turn.ts
+  s_13f14399ea6c10::t_b28a746d2d5ac6 176-178,195,197,308-312,349-355,357-360,421
+packages/im/agent/src/collaboration/tools.ts
+  s_13f14399ea6c10::t_d17240a96a8547 142,146-149,627
+packages/im/agent/src/collaboration/turn-collaboration.ts
+  s_13f14399ea6c10::t_e257f214872929 189,210,310,314-317
+packages/im/agent/src/core/agent-core-settlement.ts
+  s_13f14399ea6c10::t_39392f3d82e209 7-8,17,92-106,114-153,155,160,201,221,293-297,369,371,380-382,471-475,544,548,561-563
+packages/im/agent/src/core/structured-reply-recovery.ts
+  s_13f14399ea6c10::t_73ee7acf33f800 3-11,60-61,78-88,99,103,111
+packages/im/agent/src/orchestration/tools.ts
+  s_13f14399ea6c10::t_b0ffaa6049443f 20,51,148-151,155-177,458-463,477-482,489-504,521-529,532,534-538,540,676-681,687-698,705
+packages/im/agent/src/outbound/structured-reply.ts
+  s_13f14399ea6c10::t_3176bba7e69cbf 42,69,71-72,124-145,159-160,162-176,178-179
+packages/im/agent/src/plugin-runtime/deferred-capability-plan.ts
+  s_13f14399ea6c10::t_2edbeda8698d76 574-595
+packages/im/agent/src/prompt/system-prompt.ts
+  s_13f14399ea6c10::t_5327cb87da9f10 243-266,272-274
+packages/im/agent/tests/orchestration/orchestration.test.ts
+  s_13f14399ea6c10::t_908b047790e112 882,1168,1405-1431,1440-1447,1456,1527-1745
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7bd49032dc1fb4f45acc632e299e8b2c1f994a9d",
+  "prompts": {},
+  "sessions": {
+    "s_13f14399ea6c10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e23-2a63-7d21-937d-5d05aff36cc0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
