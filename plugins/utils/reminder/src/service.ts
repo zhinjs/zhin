@@ -31,12 +31,16 @@ export type ReminderConsoleItem = {
   readonly text: string;
   readonly nextFireAt: string;
   readonly intervalMs: number | null;
-  readonly status: string;
+  readonly status: 'pending' | 'unknown' | 'completed' | 'failed' | 'cancelled';
+  readonly conversation: DeliveryTarget;
+  readonly detail?: string;
 };
 export type ReminderConsoleSnapshot = {
   readonly timezone: string;
   readonly maxPerUser: number;
   readonly activeCount: number;
+  readonly totalCount: number;
+  readonly completedCount: number;
   readonly reminders: readonly ReminderConsoleItem[];
 };
 
@@ -182,20 +186,54 @@ export class ReminderService {
   async getConsoleSnapshot(): Promise<ReminderConsoleSnapshot> {
     this.#assertLive();
     const book = readBook(await this.#state.get<ReminderBook>(REMINDER_STATE_KEY));
-    const active = book.tasks.filter(item => item.status === 'pending' || item.status === 'unknown');
-    const reminders: ReminderConsoleItem[] = active.map(task => ({
-      id: task.id,
-      text: task.text,
-      nextFireAt: new Date(task.nextRunAt).toISOString(),
-      intervalMs: task.intervalMs,
-      status: task.status,
-    }));
+    const isActiveStatus = (status: TaskStatus) => status === 'pending' || status === 'unknown';
+    const sorted = [...book.tasks].sort((a, b) => {
+      const aActive = isActiveStatus(a.status);
+      const bActive = isActiveStatus(b.status);
+      if (aActive !== bActive) return aActive ? -1 : 1;
+      if (aActive) return a.nextRunAt - b.nextRunAt;
+      return (b.lastRunAt ?? b.createdAt) - (a.lastRunAt ?? a.createdAt);
+    });
+    const reminders: ReminderConsoleItem[] = sorted.map(task => {
+      const detail = task.detailKey
+        ? t(resolveLocale(task.locale), task.detailKey, { code: task.failureCode ?? '' })
+        : task.detail;
+      return {
+        id: task.id,
+        text: task.text,
+        nextFireAt: new Date(task.nextRunAt).toISOString(),
+        intervalMs: task.intervalMs,
+        status: task.status === 'delivered' ? 'completed' : task.status,
+        conversation: task.target,
+        ...(detail ? { detail } : {}),
+      };
+    });
+    const activeCount = sorted.filter(item => isActiveStatus(item.status)).length;
     return {
       timezone: this.#config.timezone,
       maxPerUser: this.#config.maxTasksPerSender,
-      activeCount: reminders.length,
+      activeCount,
+      totalCount: reminders.length,
+      completedCount: reminders.length - activeCount,
       reminders,
     };
+  }
+
+  async cancelById(id: string): Promise<boolean> {
+    this.#assertLive();
+    let cancelled = false;
+    await this.#state.update<ReminderBook>(REMINDER_STATE_KEY, current => {
+      if (!current || !Array.isArray(current.tasks)) return current;
+      const tasks = current.tasks.map(task => {
+        if (task.id === id && (task.status === 'pending' || task.status === 'unknown')) {
+          cancelled = true;
+          return { ...task, status: 'cancelled' as const, ...taskDetail(task.locale, 'userCancelled') };
+        }
+        return task;
+      });
+      return { version: 1, tasks };
+    });
+    return cancelled;
   }
 
   async deleteById(id: string): Promise<boolean> {

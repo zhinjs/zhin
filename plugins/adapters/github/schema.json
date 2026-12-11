@@ -12,7 +12,10 @@
       "default": "/github/webhook"
     },
     "auto_reply_repos": {
-      "type": "array",
+      "type": [
+        "array",
+        "string"
+      ],
       "items": {
         "type": "string"
       },
@@ -63,7 +66,10 @@
             "description": "Webhook route path"
           },
           "auto_reply_repos": {
-            "type": "array",
+            "type": [
+              "array",
+              "string"
+            ],
             "items": {
               "type": "string"
             },

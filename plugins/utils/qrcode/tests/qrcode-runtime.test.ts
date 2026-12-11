@@ -66,11 +66,19 @@ describe('@zhin.js/plugin-qrcode', () => {
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(0);
       const page = (await import('../pages/index/index.ts')).default as unknown as {
         (): unknown;
-        spec?: { actions?: readonly { name: string; result?: unknown }[] };
+        spec?: {
+          actions?: readonly { name: string; modal?: boolean; display?: string; result?: unknown }[];
+          sections?: readonly { id?: string; columns?: readonly { key: string; type?: string; kind?: string }[] }[];
+        };
       };
       expect(JSON.stringify(page())).toContain('clear-history');
       expect(JSON.stringify(page())).not.toContain('clearHistory');
-      expect(page.spec?.actions?.find(action => action.name === 'generate')?.result).toBeUndefined();
+      const generateAction = page.spec?.actions?.find(action => action.name === 'generate');
+      expect(generateAction?.result).toBeUndefined();
+      expect(generateAction?.modal).toBe(true);
+      expect(generateAction?.display).toBe('dialog');
+      const qrCol = page.spec?.sections?.find(s => s.id === 'history')?.columns?.find(c => c.key === 'dataUrl');
+      expect(qrCol).toMatchObject({ type: 'image', kind: 'image' });
 
       expect(fetchMock).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }

@@ -592,6 +592,9 @@ export interface DeclarativeActionSpec<TData = Record<string, unknown>> {
   readonly variant?: DeclarativeButtonVariant;
   readonly confirm?: DeclarativeI18nText;
   readonly confirmLabel?: DeclarativeI18nText;
+  /** Opens the action form in a `<Dialog>` triggered by a button (`modal: true` or `display: 'dialog'`). */
+  readonly modal?: boolean;
+  readonly display?: 'inline' | 'dialog';
   readonly fields?: readonly DeclarativeActionFieldSpec[];
   readonly params?:
     | Readonly<Record<string, unknown>>
@@ -624,6 +627,7 @@ export type DeclarativeColumnType =
   | 'badge'
   | 'boolean'
   | 'link'
+  | 'image'
   | 'datetime'
   | 'number'
   | 'progress'
@@ -640,6 +644,7 @@ export interface DeclarativeColumnSpec<
   readonly label: DeclarativeI18nText;
   readonly icon?: DeclarativeRenderable;
   readonly type?: DeclarativeColumnType;
+  readonly kind?: DeclarativeColumnType;
   readonly align?: 'left' | 'center' | 'right';
   readonly fixed?: 'left' | 'right';
   readonly sortable?: boolean;
@@ -820,7 +825,12 @@ export type ConsolePageBlueprintSection =
       readonly title: string;
       readonly dataKey?: string;
       readonly rowKey: string;
-      readonly columns: readonly { readonly key: string; readonly label: string }[];
+      readonly columns: readonly {
+        readonly key: string;
+        readonly label: string;
+        readonly type?: DeclarativeColumnType;
+        readonly kind?: DeclarativeColumnType;
+      }[];
     }
   | {
       readonly type: 'entries';
@@ -845,6 +855,8 @@ export type ConsolePageBlueprintSection =
         readonly variant?: DeclarativeButtonVariant;
         readonly confirm?: DeclarativeI18nText;
         readonly confirmLabel?: DeclarativeI18nText;
+        readonly modal?: boolean;
+        readonly display?: 'inline' | 'dialog';
         readonly fields?: readonly DeclarativeActionFieldSpec[];
         readonly params?: DeclarativeActionSpec<any>['params'];
         readonly disabled?: DeclarativeActionSpec<any>['disabled'];
@@ -1025,6 +1037,8 @@ export function buildBlueprintFromSpec<TData = Record<string, unknown>>(
               Object.freeze({
                 key: col.key,
                 label: resolveDeclarativeText(col.label, 'en'),
+                ...(col.type ? { type: col.type } : {}),
+                ...(col.kind ? { kind: col.kind } : {}),
               }),
             ),
           ),
@@ -1087,6 +1101,8 @@ export function buildBlueprintFromSpec<TData = Record<string, unknown>>(
               ...(act.variant ? { variant: act.variant } : {}),
               ...(act.confirm !== undefined ? { confirm: act.confirm } : {}),
               ...(act.confirmLabel !== undefined ? { confirmLabel: act.confirmLabel } : {}),
+              ...(act.modal !== undefined ? { modal: act.modal } : {}),
+              ...(act.display !== undefined ? { display: act.display } : {}),
               ...(act.fields !== undefined ? { fields: act.fields } : {}),
               ...(act.params !== undefined ? { params: act.params } : {}),
               ...(act.disabled !== undefined ? { disabled: act.disabled } : {}),

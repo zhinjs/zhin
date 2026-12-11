@@ -43,7 +43,7 @@ export interface GithubEndpointConfig extends EndpointProfileConfiguration {
   readonly private_key: string;
   readonly webhook_secret?: string;
   readonly webhook_path?: string;
-  readonly auto_reply_repos?: readonly string[];
+  readonly auto_reply_repos?: readonly string[] | string;
   readonly bot_login?: string;
   readonly workspace_root?: string;
 }
@@ -93,6 +93,41 @@ export function githubInboundConversation(
   };
 }
 
+export function normalizeAutoReplyRepos(raw: unknown): readonly string[] {
+  const items: string[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string') items.push(item);
+      else if (item != null) items.push(String(item));
+    }
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (Array.isArray(parsed)) {
+          return normalizeAutoReplyRepos(parsed);
+        }
+      } catch {
+        // Fall back to comma/whitespace splitting when not valid JSON.
+      }
+    }
+    items.push(...trimmed.split(/[\s,;]+/u));
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of items) {
+    const repo = item.trim();
+    if (!repo) continue;
+    const key = repo.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(repo);
+  }
+  return result;
+}
+
 export function resolveGithubConfig(config: GithubEndpointConfig): ResolvedGithubConfig {
   const id = typeof config.id === 'string' ? config.id.trim() : '';
   if (!id) throw new TypeError('GitHub endpoint requires a non-empty id');
@@ -104,12 +139,19 @@ export function resolveGithubConfig(config: GithubEndpointConfig): ResolvedGithu
   if (!appId || !privateKey) {
     throw new TypeError('GitHub endpoint requires app_id and private_key');
   }
-  const webhookSecret = config.webhook_secret;
-  const host = config.host;
+  const webhookSecret = typeof config.webhook_secret === 'string'
+    ? (config.webhook_secret.trim() || undefined)
+    : undefined;
+  const host = typeof config.host === 'string'
+    ? (config.host.trim() || undefined)
+    : undefined;
   const webhookPath = normalizeWebhookPath(config.webhook_path ?? '/github/webhook');
-  const autoReplyRepos = [...(config.auto_reply_repos ?? [])];
-  const botLogin = config.bot_login;
-  const workspaceRoot = config.workspace_root ?? 'data/github-workspaces';
+  const autoReplyRepos = normalizeAutoReplyRepos(config.auto_reply_repos);
+  const botLogin = typeof config.bot_login === 'string'
+    ? (config.bot_login.trim() || undefined)
+    : undefined;
+  const workspaceRoot = (typeof config.workspace_root === 'string' ? config.workspace_root.trim() : '')
+    || 'data/github-workspaces';
 
   return {
     context: 'github',

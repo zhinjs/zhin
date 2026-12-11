@@ -42,9 +42,11 @@ export {
   createGroupSuiteConsoleRpc,
   GROUP_SUITE_CONSOLE_PAGE,
   GROUP_SUITE_READ_PERMISSION,
+  GROUP_SUITE_WRITE_PERMISSION,
 } from './console.js';
 export type {
   GroupSuiteCheckinLeaderboardRow,
   GroupSuiteConsoleStatus,
+  GroupSuiteDailyStatRow,
   GroupSuiteKeywordRow,
 } from './console.js';

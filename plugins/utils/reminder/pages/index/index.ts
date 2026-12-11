@@ -13,14 +13,19 @@ export const meta = definePage({
 export default definePageBlueprint<ReminderConsoleSnapshot>({
   title: { zh: '持久提醒', en: 'Reminders' },
   description: {
-    zh: '当前实例活跃提醒列表与运行配额状态。',
-    en: 'Active personal reminders and runtime quota configuration.',
+    zh: '查看全部状态的个人提醒任务（待触发、已完成、失败、已取消）与运行配额状态。',
+    en: 'Personal reminders across all states (pending, completed, failed, cancelled) and runtime quotas.',
   },
   stats: [
     {
       key: 'activeCount',
-      label: { zh: '活跃提醒数', en: 'Active Reminders' },
+      label: { zh: '待触发提醒', en: 'Pending Reminders' },
       value: 'activeCount',
+    },
+    {
+      key: 'totalCount',
+      label: { zh: '全部任务数', en: 'Total Tasks' },
+      value: 'totalCount',
     },
     {
       key: 'timezone',
@@ -38,6 +43,8 @@ export default definePageBlueprint<ReminderConsoleSnapshot>({
       name: 'create',
       label: { zh: '新建提醒', en: 'Create Reminder' },
       variant: 'primary',
+      modal: true,
+      display: 'dialog',
       successMessage: { zh: '提醒已创建', en: 'Reminder created' },
       fields: [
         {
@@ -55,28 +62,14 @@ export default definePageBlueprint<ReminderConsoleSnapshot>({
           defaultValue: '10',
         },
         {
-          key: 'targetType',
-          label: { zh: '会话类型', en: 'Target Type' },
-          type: 'select',
-          defaultValue: 'private',
-          options: [
-            { value: 'private', label: { zh: '私聊 (private)', en: 'Private' } },
-            { value: 'group', label: { zh: '群聊 (group)', en: 'Group' } },
-          ],
-        },
-        {
-          key: 'targetId',
-          label: { zh: '目标会话 ID', en: 'Target Conversation ID' },
-          type: 'text',
-          placeholder: 'console',
-          defaultValue: 'console',
-        },
-        {
-          key: 'adapter',
-          label: { zh: '平台适配器', en: 'Adapter' },
-          type: 'text',
-          placeholder: 'sandbox',
-          defaultValue: 'sandbox',
+          key: 'conversation',
+          label: { zh: '推送到会话', en: 'Deliver to' },
+          type: 'conversation',
+          required: true,
+          hint: {
+            zh: '从机器人账号的最近会话中选择；找不到时用「手动填写（高级）」输入群号或用户 ID',
+            en: 'Pick one of the bot’s recent conversations, or use “Enter manually (advanced)” for a group or user ID',
+          },
         },
       ],
     },
@@ -107,10 +100,20 @@ export default definePageBlueprint<ReminderConsoleSnapshot>({
       id: 'reminders',
       layout: 'table',
       rowKey: 'id',
-      title: { zh: '活跃提醒列表', en: 'Active Reminders' },
-      emptyText: { zh: '暂无活跃提醒任务', en: 'No active reminders.' },
+      title: { zh: '提醒任务列表', en: 'Reminders' },
+      emptyText: { zh: '暂无提醒任务', en: 'No reminders.' },
       items: 'reminders',
       rowActions: [
+        {
+          name: 'cancel',
+          label: { zh: '取消', en: 'Cancel' },
+          idParamKey: 'id',
+          variant: 'secondary',
+          confirm: { zh: '确定取消这条提醒？', en: 'Cancel this reminder?' },
+          confirmLabel: { zh: '取消提醒', en: 'Cancel Reminder' },
+          disabled: (row) => row.status !== 'pending' && row.status !== 'unknown',
+          successMessage: { zh: '提醒已取消', en: 'Reminder cancelled' },
+        },
         {
           name: 'delete',
           label: { zh: '删除', en: 'Delete' },
@@ -122,9 +125,9 @@ export default definePageBlueprint<ReminderConsoleSnapshot>({
         },
       ],
       columns: [
-        { key: 'id', label: { zh: '提醒 ID', en: 'ID' }, type: 'code', copyable: true },
         { key: 'text', label: { zh: '提醒内容', en: 'Text' } },
-        { key: 'nextFireAt', label: { zh: '下次触发时间', en: 'Next Fire At' }, type: 'datetime', sortable: true },
+        { key: 'conversation', label: { zh: '目标会话', en: 'Conversation' }, type: 'conversation' },
+        { key: 'nextFireAt', label: { zh: '触发时间', en: 'Fire At' }, type: 'datetime', sortable: true },
         { key: 'intervalMs', label: { zh: '间隔 (ms)', en: 'Interval (ms)' }, type: 'number', align: 'right' },
         {
           key: 'status',
@@ -137,10 +140,11 @@ export default definePageBlueprint<ReminderConsoleSnapshot>({
             unknown: 'warning',
             completed: 'neutral',
             delivered: 'neutral',
-            cancelled: 'danger',
+            cancelled: 'warning',
             failed: 'danger',
           },
         },
+        { key: 'id', label: { zh: '提醒 ID', en: 'ID' }, type: 'code', copyable: true },
       ] satisfies readonly DeclarativeColumnSpec<ReminderConsoleItem, ReminderConsoleSnapshot>[],
     },
   ],

@@ -42,20 +42,44 @@ describe('group-suite Console: persistent keywords are counted like keyword-list
     expect(status.keywords).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: 'keyword', keyword: '你好', groupId: conversationKey(target('g1')) }),
     ]));
+
+    // Persistent keyword add & remove via RPC
+    await rpc.methods.get('add-rule')!.handler(
+      { kind: 'keyword', conversation: JSON.stringify(target('g1')), keyword: '帮助', reply: '输入 /help' },
+      { signal: new AbortController().signal },
+    );
+    expect((await rpc.methods.get('status')!.handler({}, { signal: new AbortController().signal }) as unknown as GroupSuiteConsoleStatus).keywordCount).toBe(3);
+    await rpc.methods.get('remove-rule')!.handler(
+      { kind: 'keyword', groupId: conversationKey(target('g1')), keyword: '帮助' },
+      { signal: new AbortController().signal },
+    );
+    expect((await rpc.methods.get('status')!.handler({}, { signal: new AbortController().signal }) as unknown as GroupSuiteConsoleStatus).keywordCount).toBe(2);
   });
 
-  it('shows conversations by display name and users by nickname on the page', () => {
-    const spec = (page as unknown as { spec: { sections: { id?: string; columns?: { key: string; type?: string; render?: (v: unknown, row: unknown, ctx: { locale: string }) => unknown }[] }[]; stats: { key?: string }[] } }).spec;
+  it('shows conversations by display name and users by nickname on the page, plus dailyStats and modal add-rule', () => {
+    const spec = (page as unknown as {
+      spec: {
+        actions?: { name: string; modal?: boolean }[];
+        sections: { id?: string; rowActions?: { name: string }[]; columns?: { key: string; type?: string; render?: (v: unknown, row: unknown, ctx: { locale: string }) => unknown }[] }[];
+        stats: { key?: string }[];
+      };
+    }).spec;
+    expect(spec.actions?.find(a => a.name === 'add-rule')?.modal).toBe(true);
     const checkins = spec.sections.find(section => section.id === 'topCheckins')!.columns!;
     expect(checkins.find(column => column.key === 'groupId')?.type).toBe('conversation');
     expect(checkins.map(column => column.key)).toContain('user');
-    const rules = spec.sections.find(section => section.id === 'keywords')!.columns!;
+    const rulesSection = spec.sections.find(section => section.id === 'keywords')!;
+    expect(rulesSection.rowActions?.find(a => a.name === 'remove-rule')).toBeDefined();
+    const rules = rulesSection.columns!;
     expect(rules.find(column => column.key === 'groupId')?.type).toBe('conversation');
     const kindCol = rules.find(column => column.key === 'kind')!;
     expect(kindCol.render?.('teach', {}, { locale: 'zh-CN' })).toBe('问答');
     expect(kindCol.render?.('teach', {}, { locale: 'en' })).toBe('Q&A');
     expect(kindCol.render?.('keyword', {}, { locale: 'zh-CN' })).toBe('关键词');
     expect(kindCol.render?.('keyword', {}, { locale: 'en' })).toBe('Keyword');
+    const statsCols = spec.sections.find(section => section.id === 'dailyStats')!.columns!;
+    expect(statsCols.find(column => column.key === 'groupId')?.type).toBe('conversation');
+    expect(statsCols.map(c => c.key)).toEqual(expect.arrayContaining(['user', 'date', 'count']));
     expect(spec.stats.map(stat => stat.key)).toContain('qaCount');
   });
 });

@@ -20,6 +20,25 @@ export {
   ModerationEngine,
   mergeResults,
 } from './engine.js';
+export type {
+  ModerationReviewRecord,
+  ModerationReviewStatus,
+  ModerationViolationStats,
+  ModerationWhitelistItem,
+} from './engine.js';
+export {
+  buildModerationConsoleStatus,
+  createModerationConsoleRpc,
+  MODERATION_CONSOLE_PAGE,
+  MODERATION_READ_PERMISSION,
+  MODERATION_WRITE_PERMISSION,
+} from './console.js';
+export type {
+  ModerationCheckTextResult,
+  ModerationConsoleStatus,
+  ModerationProviderStatusRow,
+  ModerationRulesSummary,
+} from './console.js';
 export { moderationEngineToken } from './runtime.js';
 export type {
   Severity,
@@ -46,13 +65,3 @@ export { BUILTIN_LEXICON, mergeLexiconEntries } from './providers/builtin-lexico
 export type { LexiconEntry, LexiconSeverity } from './providers/builtin-lexicon.js';
 export { HttpModerationProvider, parseHttpResult, isPublicHttpUrl } from './providers/http.js';
 export { createProviders } from './providers/registry.js';
-export {
-  createModerationConsoleRpc,
-  MODERATION_CONSOLE_PAGE,
-  MODERATION_READ_PERMISSION,
-} from './console.js';
-export type {
-  ModerationCheckTextResult,
-  ModerationConsoleStatus,
-  ModerationProviderStatusRow,
-} from './console.js';

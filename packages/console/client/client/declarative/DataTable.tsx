@@ -27,7 +27,7 @@ import {
   type DeclarativeColumnType,
   type DeclarativeI18nText,
 } from './model.js';
-import { renderSmartValue, type CopyState } from './values.js';
+import { isImageDataUri, renderSmartValue, type CopyState } from './values.js';
 
 export const TABLE_PAGE_SIZE = 15;
 
@@ -64,6 +64,7 @@ export interface DataTableColumn<TRow = Record<string, unknown>> {
   readonly label: DeclarativeI18nText;
   readonly icon?: React.ReactNode;
   readonly type?: DeclarativeColumnType;
+  readonly kind?: DeclarativeColumnType;
   readonly align?: 'left' | 'center' | 'right';
   /**
    * @deprecated Ignored since ADR 0063 P2: a narrow container shows cards instead of a sideways
@@ -216,7 +217,9 @@ function matches(row: Record<string, unknown>, columns: readonly { readonly key:
     if (value === null || value === undefined) return false;
     if (Array.isArray(value)) return value.map(String).join(' ').toLowerCase().includes(query);
     if (typeof value === 'object') return false;
-    return String(value).toLowerCase().includes(query);
+    const text = String(value);
+    if (isImageDataUri(text)) return false;
+    return text.toLowerCase().includes(query);
   });
 }
 
@@ -400,7 +403,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
           {renderExpandedRow ? <TableHead aria-label={t('展开详情')} /> : null}
           {columns.map(column => {
             const sorted = sort?.key === column.key ? sort.dir : undefined;
-            const canSort = column.sortable !== false && rows.length >= 2;
+            const canSort = column.sortable !== false && column.type !== 'image' && column.kind !== 'image' && rows.length >= 2;
             return (
               <TableHead
                 key={column.key}

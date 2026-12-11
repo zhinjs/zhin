@@ -37,11 +37,18 @@ export default defineMiddleware<Message, ModerationConfig>({
     const locale = resolveLocale(message.locale);
     const sender = message.sender?.id;
     const conversationId = message.conversation.id;
-    const bypass = shouldBypassInbound(config, {
-      sender,
-      conversationId,
-      subject: toPermissionSubject(message),
-    });
+    const runtimeEngine = hasResource(context, moderationEngineToken)
+      ? context.use(moderationEngineToken)
+      : undefined;
+    const bypass = shouldBypassInbound(
+      config,
+      {
+        sender,
+        conversationId,
+        subject: toPermissionSubject(message),
+      },
+      runtimeEngine?.getWhitelistOverlay?.(),
+    );
     const review = await enqueueGroupModeration(context, config, bypass);
     if (bypass) {
       await next();
