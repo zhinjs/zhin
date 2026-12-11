@@ -1,0 +1,114 @@
+.changeset/adapter-workbenches-batch3-global.md
+  h_6f5e45c41d0910 1-10
+plugins/adapters/discord/package.json
+  h_6f5e45c41d0910 44,46,57,64,66,73-78,85-86,89-90
+plugins/adapters/discord/pages/index/DiscordWorkbench.tsx
+  h_6f5e45c41d0910 1-1615
+plugins/adapters/discord/pages/index/discordApi.ts
+  h_6f5e45c41d0910 1-617
+plugins/adapters/discord/pages/index/index.tsx
+  h_6f5e45c41d0910 1-2,10,14,16-18
+plugins/adapters/discord/pages/index/messages.ts
+  h_6f5e45c41d0910 1-187
+plugins/adapters/discord/src/adapter.ts
+  h_6f5e45c41d0910 1-8,13,16-34,41-67
+plugins/adapters/discord/src/console-spec.ts
+  h_6f5e45c41d0910 67-76
+plugins/adapters/discord/src/protocol.ts
+  h_6f5e45c41d0910 166,190,199-247
+plugins/adapters/discord/tests/discord-console-page.test.ts
+  h_6f5e45c41d0910 1-424
+plugins/adapters/email/package.json
+  h_6f5e45c41d0910 28,30,37,43,45-46,50-58,68-73
+plugins/adapters/email/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 1-892
+plugins/adapters/email/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 1-267
+plugins/adapters/email/pages/index/ProviderPresetsPanel.tsx
+  h_6f5e45c41d0910 1-134
+plugins/adapters/email/pages/index/index.tsx
+  h_6f5e45c41d0910 1-48,56-59,62-497
+plugins/adapters/email/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-625
+plugins/adapters/email/src/protocol.ts
+  h_6f5e45c41d0910 64
+plugins/adapters/email/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-437
+plugins/adapters/kook/package.json
+  h_6f5e45c41d0910 43,45,56,63,65,72-77,84,86,88-89
+plugins/adapters/kook/pages/index/KookWorkbench.tsx
+  h_6f5e45c41d0910 1-1515
+plugins/adapters/kook/pages/index/index.tsx
+  h_6f5e45c41d0910 1-2,14,16-18
+plugins/adapters/kook/pages/index/kookApi.ts
+  h_6f5e45c41d0910 1-520
+plugins/adapters/kook/pages/index/messages.ts
+  h_6f5e45c41d0910 1-170
+plugins/adapters/kook/tests/kook-console-page.test.ts
+  h_6f5e45c41d0910 1-380
+plugins/adapters/line/package.json
+  h_6f5e45c41d0910 42,44,54,60,63-64,71-79,86-91
+plugins/adapters/line/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 1-572
+plugins/adapters/line/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 1-254
+plugins/adapters/line/pages/index/OnboardingGuidePanel.tsx
+  h_6f5e45c41d0910 1-182
+plugins/adapters/line/pages/index/index.tsx
+  h_6f5e45c41d0910 1-499
+plugins/adapters/line/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-491
+plugins/adapters/line/src/console-spec.ts
+  h_6f5e45c41d0910 36-59
+plugins/adapters/line/src/protocol.ts
+  h_6f5e45c41d0910 20,173-174,195-214
+plugins/adapters/line/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-472
+plugins/adapters/slack/package.json
+  h_6f5e45c41d0910 44,46,56,62,66-67,74-82,89-90,92-95
+plugins/adapters/slack/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 1-850
+plugins/adapters/slack/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 1-300
+plugins/adapters/slack/pages/index/OnboardingGuidePanel.tsx
+  h_6f5e45c41d0910 1-204
+plugins/adapters/slack/pages/index/index.tsx
+  h_6f5e45c41d0910 1-481
+plugins/adapters/slack/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-523
+plugins/adapters/slack/src/console-spec.ts
+  h_6f5e45c41d0910 72,93
+plugins/adapters/slack/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-450
+plugins/adapters/telegram/package.json
+  h_6f5e45c41d0910 42,44,54,60,63-64,71-79,86-88,92-93
+plugins/adapters/telegram/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 1-714
+plugins/adapters/telegram/pages/index/AccountList.tsx
+  h_6f5e45c41d0910 1-275
+plugins/adapters/telegram/pages/index/OnboardingGuidePanel.tsx
+  h_6f5e45c41d0910 1-212
+plugins/adapters/telegram/pages/index/index.tsx
+  h_6f5e45c41d0910 1-482
+plugins/adapters/telegram/pages/index/workbench.ts
+  h_6f5e45c41d0910 1-519
+plugins/adapters/telegram/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1-391
+plugins/adapters/telegram/tests/telegram-console-page.test.ts
+  h_6f5e45c41d0910 13,20,22-25,29-31,34,51-52,57-61
+pnpm-lock.yaml
+  h_6f5e45c41d0910 2328-2330,2337-2339,2370-2372,2383-2388,2392-2397,2474-2476,2480-2482,2501-2503,2523-2540,2809-2811,2818-2820,2851-2853,2864-2866,2870-2878,2994-2996,3003-3005,3033-3035,3043-3060,3692-3694,3701-3703,3734-3736,3744-3749,3753-3764,3786-3788,3795-3797,3828-3830,3838-3846,3853-3858
+tests/docs/adapter-console-pages.test.ts
+  h_6f5e45c41d0910 23-28,48-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "146eef5161c06d768ac1e7e98cb9f7b61e6e3e59",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
