@@ -80,14 +80,15 @@ function formatReasonLabel(reason: ProcessMonitorConsoleSnapshot['startReason'],
   }
 }
 
-function formatIsoTime(iso: string): string {
+function formatIsoTime(iso?: string): string {
+  if (!iso) return '-';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleString();
 }
 
 export interface ProcessMonitorWorkbenchProps {
-  readonly initialData?: ProcessMonitorConsoleSnapshot;
+  readonly initialData?: Partial<ProcessMonitorConsoleSnapshot> | null;
 }
 
 export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorWorkbenchProps = {}) {
@@ -177,8 +178,9 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
   });
 
   const timelineItems = useMemo<TimelineItem[]>(() => {
-    if (!data?.events?.length) return [];
-    return data.events.map((event, idx) => ({
+    const events = Array.isArray(data?.events) ? data.events : [];
+    if (!events.length) return [];
+    return events.map((event, idx) => ({
       id: `${event.at}-${idx}`,
       tone: event.reason === 'crash' ? 'danger' : 'warning',
       title: event.reason === 'crash'
@@ -208,36 +210,59 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
     );
   }
 
-  const heapRatio = data.heapTotalMb > 0 ? Math.round((data.heapUsedMb / data.heapTotalMb) * 100) : 0;
-  const sysUsedMb = Math.max(0, data.systemTotalMemMb - data.systemFreeMemMb);
-  const sysRatio = data.systemTotalMemMb > 0 ? Math.round((sysUsedMb / data.systemTotalMemMb) * 100) : 0;
+  const heapUsedMb = typeof data.heapUsedMb === 'number' ? data.heapUsedMb : 0;
+  const heapTotalMb = typeof data.heapTotalMb === 'number' ? data.heapTotalMb : 0;
+  const rssMb = typeof data.rssMb === 'number' ? data.rssMb : 0;
+  const externalMb = typeof data.externalMb === 'number' ? data.externalMb : 0;
+  const systemTotalMemMb = typeof data.systemTotalMemMb === 'number' ? data.systemTotalMemMb : 0;
+  const systemFreeMemMb = typeof data.systemFreeMemMb === 'number' ? data.systemFreeMemMb : 0;
+
+  const heapRatio = heapTotalMb > 0 ? Math.round((heapUsedMb / heapTotalMb) * 100) : 0;
+  const sysUsedMb = Math.max(0, systemTotalMemMb - systemFreeMemMb);
+  const sysRatio = systemTotalMemMb > 0 ? Math.round((sysUsedMb / systemTotalMemMb) * 100) : 0;
   const activeTestResult = latestTestResult ?? data.lastTestNotify;
-  const uptimeDisplay = data.uptimeI18n[isZh ? 'zh-CN' : 'en'] ?? data.uptime;
-  const totalUptimeDisplay = data.totalUptimeI18n[isZh ? 'zh-CN' : 'en'] ?? data.totalUptime;
+  const localeKey = isZh ? 'zh-CN' : 'en';
+  const uptimeDisplay = data.uptimeI18n?.[localeKey] ?? data.uptime ?? '-';
+  const totalUptimeDisplay = data.totalUptimeI18n?.[localeKey] ?? data.totalUptime ?? '-';
   const sinceText = data.trackingSince
     ? `${data.trackingSince}${data.trackingSinceEstimated ? (isZh ? ' (估算)' : ' (est.)') : ''}`
     : (isZh ? '本次起' : 'This run');
+  const cpuLoadAvg = Array.isArray(data.cpuLoadAvg) ? data.cpuLoadAvg : [];
+  const notifyConfig = data.notifyConfig;
+  const notifyEnabled = notifyConfig?.enabled ?? false;
+  const notifyOnStart = notifyConfig?.notifyOnStart ?? false;
+  const notifyOnRestart = notifyConfig?.notifyOnRestart ?? false;
+  const notifyOnCrash = notifyConfig?.notifyOnCrash ?? false;
+  const notifyChannels = Array.isArray(notifyConfig?.channels) ? notifyConfig.channels : [];
+  const notifyChannelsCount = typeof notifyConfig?.channelsCount === 'number'
+    ? notifyConfig.channelsCount
+    : notifyChannels.length;
+  const restartCount = typeof data.restartCount === 'number' ? data.restartCount : 0;
+  const crashCount = typeof data.crashCount === 'number' ? data.crashCount : 0;
+  const restartsLast24h = typeof data.restartsLast24h === 'number' ? data.restartsLast24h : 0;
+  const crashesLast24h = typeof data.crashesLast24h === 'number' ? data.crashesLast24h : 0;
+  const eventsTotal = typeof data.eventsTotal === 'number' ? data.eventsTotal : 0;
 
   const runtimeKv: KeyValueItem[] = [
-    { key: 'hostname', label: isZh ? '主机名' : 'Hostname', value: <CodeText>{data.hostname}</CodeText> },
-    { key: 'platform', label: isZh ? '系统架构' : 'Platform', value: data.platform },
-    { key: 'node', label: 'Node.js', value: <CodeText>{data.nodeVersion}</CodeText> },
+    { key: 'hostname', label: isZh ? '主机名' : 'Hostname', value: <CodeText>{data.hostname || '-'}</CodeText> },
+    { key: 'platform', label: isZh ? '系统架构' : 'Platform', value: data.platform || '-' },
+    { key: 'node', label: 'Node.js', value: <CodeText>{data.nodeVersion || '-'}</CodeText> },
     { key: 'startedAt', label: isZh ? '本次启动时间' : 'Started At', value: formatIsoTime(data.startedAt) },
     {
       key: 'cpuTime',
       label: isZh ? '累计 CPU 耗时' : 'CPU Time',
-      value: `${data.cpuUserMs} ms / ${data.cpuSystemMs} ms`,
+      value: `${data.cpuUserMs ?? 0} ms / ${data.cpuSystemMs ?? 0} ms`,
       hint: isZh ? '用户态 / 内核态' : 'User / System',
     },
     {
       key: 'loadAvg',
       label: isZh ? '系统负载 (1/5/15m)' : 'Load Avg (1/5/15m)',
-      value: data.cpuLoadAvg.join(' · '),
+      value: cpuLoadAvg.length > 0 ? cpuLoadAvg.join(' · ') : '-',
     },
     {
       key: 'sysMem',
       label: isZh ? '宿主机内存使用' : 'Host Memory',
-      value: `${sysUsedMb} / ${data.systemTotalMemMb} MB (${sysRatio}%)`,
+      value: `${sysUsedMb} / ${systemTotalMemMb} MB (${sysRatio}%)`,
     },
     {
       key: 'totalUptime',
@@ -252,8 +277,8 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
       key: 'enabled',
       label: isZh ? '监控总开关' : 'Monitor Enabled',
       value: (
-        <StatusBadge status={data.notifyConfig.enabled ? 'ok' : 'neutral'}>
-          {data.notifyConfig.enabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '已停用' : 'Disabled')}
+        <StatusBadge status={notifyEnabled ? 'ok' : 'neutral'}>
+          {notifyEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '已停用' : 'Disabled')}
         </StatusBadge>
       ),
     },
@@ -261,31 +286,31 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
       key: 'onStart',
       label: isZh ? '首次启动通知' : 'Notify on Start',
       value: (
-        <Badge variant={data.notifyConfig.notifyOnStart ? 'info' : 'neutral'}>
-          {data.notifyConfig.notifyOnStart ? (isZh ? '开启' : 'On') : (isZh ? '关闭' : 'Off')}
+        <Badge variant={notifyOnStart ? 'info' : 'neutral'}>
+          {notifyOnStart ? (isZh ? '开启' : 'On') : (isZh ? '关闭' : 'Off')}
         </Badge>
       ),
-      muted: !data.notifyConfig.notifyOnStart,
+      muted: !notifyOnStart,
     },
     {
       key: 'onRestart',
       label: isZh ? '重启事件通知' : 'Notify on Restart',
       value: (
-        <Badge variant={data.notifyConfig.notifyOnRestart ? 'warning' : 'neutral'}>
-          {data.notifyConfig.notifyOnRestart ? (isZh ? '开启' : 'On') : (isZh ? '关闭' : 'Off')}
+        <Badge variant={notifyOnRestart ? 'warning' : 'neutral'}>
+          {notifyOnRestart ? (isZh ? '开启' : 'On') : (isZh ? '关闭' : 'Off')}
         </Badge>
       ),
-      muted: !data.notifyConfig.notifyOnRestart,
+      muted: !notifyOnRestart,
     },
     {
       key: 'onCrash',
       label: isZh ? '崩溃事件通知' : 'Notify on Crash',
       value: (
-        <Badge variant={data.notifyConfig.notifyOnCrash ? 'destructive' : 'neutral'}>
-          {data.notifyConfig.notifyOnCrash ? (isZh ? '开启' : 'On') : (isZh ? '关闭' : 'Off')}
+        <Badge variant={notifyOnCrash ? 'destructive' : 'neutral'}>
+          {notifyOnCrash ? (isZh ? '开启' : 'On') : (isZh ? '关闭' : 'Off')}
         </Badge>
       ),
-      muted: !data.notifyConfig.notifyOnCrash,
+      muted: !notifyOnCrash,
     },
   ];
 
@@ -323,53 +348,53 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
               {data.healthy ? (isZh ? '健康运行' : 'Healthy') : (isZh ? '需关注' : 'Attention')}
             </StatusBadge>
           }
-          sub={`PID ${data.pid} · ${formatReasonLabel(data.startReason, isZh)}`}
+          sub={`PID ${data.pid ?? '-'} · ${formatReasonLabel(data.startReason, isZh)}`}
         />
 
         <StatCard
           icon={HardDrive}
           label={isZh ? 'V8 堆内存占用' : 'Heap Memory'}
-          value={data.heapUsedMb}
+          value={heapUsedMb}
           unit="MB"
           tone={heapRatio > 85 ? 'danger' : heapRatio > 70 ? 'warning' : undefined}
           footer={
             <ProgressMeter
-              value={data.heapUsedMb}
-              max={Math.max(data.heapTotalMb, 1)}
+              value={heapUsedMb}
+              max={Math.max(heapTotalMb, 1)}
               tone={heapRatio > 85 ? 'danger' : heapRatio > 70 ? 'warning' : 'primary'}
               showValue
               label={isZh ? '堆内存使用率' : 'Heap utilization'}
             />
           }
-          sub={`RSS ${data.rssMb} MB · Heap ${data.heapTotalMb} MB · Ext ${data.externalMb} MB`}
+          sub={`RSS ${rssMb} MB · Heap ${heapTotalMb} MB · Ext ${externalMb} MB`}
         />
 
         <StatCard
           icon={RotateCcw}
           label={isZh ? '重启 / 崩溃计数' : 'Restarts / Crashes'}
-          value={`${data.restartCount} / ${data.crashCount}`}
-          tone={data.crashCount > 0 || data.crashesLast24h > 0 ? 'warning' : undefined}
+          value={`${restartCount} / ${crashCount}`}
+          tone={crashCount > 0 || crashesLast24h > 0 ? 'warning' : undefined}
           sub={
             isZh
-              ? `近24h: 重启 ${data.restartsLast24h} · 崩溃 ${data.crashesLast24h}`
-              : `24h: ${data.restartsLast24h} restarts · ${data.crashesLast24h} crashes`
+              ? `近24h: 重启 ${restartsLast24h} · 崩溃 ${crashesLast24h}`
+              : `24h: ${restartsLast24h} restarts · ${crashesLast24h} crashes`
           }
         />
 
         <StatCard
           icon={Bell}
           label={isZh ? 'Webhook 告警通道' : 'Alert Channels'}
-          value={data.notifyConfig.channelsCount}
+          value={notifyChannelsCount}
           unit={isZh ? '个' : 'ch'}
           badge={
-            <Badge variant={data.notifyConfig.channelsCount > 0 ? 'info' : 'neutral'}>
-              {data.notifyConfig.channelsCount > 0
+            <Badge variant={notifyChannelsCount > 0 ? 'info' : 'neutral'}>
+              {notifyChannelsCount > 0
                 ? (isZh ? '已配置' : 'Active')
                 : (isZh ? '未配置' : 'None')}
             </Badge>
           }
           sub={
-            data.notifyConfig.channelsCount > 0
+            notifyChannelsCount > 0
               ? (isZh ? '支持启动、重启与崩溃告警' : 'Start, restart and crash alerts')
               : (isZh ? '可在配置文件添加 notifyChannels' : 'Configure notifyChannels to enable')
           }
@@ -388,8 +413,8 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
                   <CardTitle>{isZh ? '运行环境与事件时间线' : 'Runtime & Event Timeline'}</CardTitle>
                   <CardDescription>
                     {isZh
-                      ? `保留近 30 天记录（共 ${data.eventsTotal} 条${data.eventsSince ? `，自 ${data.eventsSince}` : ''}）`
-                      : `30-day history (${data.eventsTotal} events${data.eventsSince ? ` since ${data.eventsSince}` : ''})`}
+                      ? `保留近 30 天记录（共 ${eventsTotal} 条${data.eventsSince ? `，自 ${data.eventsSince}` : ''}）`
+                      : `30-day history (${eventsTotal} events${data.eventsSince ? ` since ${data.eventsSince}` : ''})`}
                   </CardDescription>
                 </div>
               </div>
@@ -441,9 +466,9 @@ export default function ProcessMonitorWorkbench({ initialData }: ProcessMonitorW
             <ContentStack>
               <KeyValueList items={notifyPolicyKv} columns={2} />
               <Separator />
-              {data.notifyConfig.channels.length > 0 ? (
+              {notifyChannels.length > 0 ? (
                 <ListGroup>
-                  {data.notifyConfig.channels.map(channel => (
+                  {notifyChannels.map(channel => (
                     <ListRow
                       key={channel.index}
                       icon={

@@ -124,14 +124,14 @@ function BallPill({ value, tone, padTwo }: { readonly value: number; readonly to
   );
 }
 
-function LotteryBallGroup({ numbers }: { readonly numbers: DrawNumbers }) {
+function LotteryBallGroup({ numbers }: { readonly numbers?: DrawNumbers | null }) {
   const groups: Array<{ readonly key: string; readonly list: readonly number[]; readonly tone: BallTone; readonly padTwo: boolean }> = [];
-  if (numbers.red?.length) groups.push({ key: 'red', list: numbers.red, tone: 'red', padTwo: true });
-  if (numbers.blue?.length) groups.push({ key: 'blue', list: numbers.blue, tone: 'blue', padTwo: true });
-  if (numbers.front?.length) groups.push({ key: 'front', list: numbers.front, tone: 'red', padTwo: true });
-  if (numbers.back?.length) groups.push({ key: 'back', list: numbers.back, tone: 'blue', padTwo: true });
-  if (numbers.main?.length) groups.push({ key: 'main', list: numbers.main, tone: 'brand', padTwo: true });
-  if (numbers.digits?.length) groups.push({ key: 'digits', list: numbers.digits, tone: 'brand', padTwo: false });
+  if (Array.isArray(numbers?.red) && numbers.red.length) groups.push({ key: 'red', list: numbers.red, tone: 'red', padTwo: true });
+  if (Array.isArray(numbers?.blue) && numbers.blue.length) groups.push({ key: 'blue', list: numbers.blue, tone: 'blue', padTwo: true });
+  if (Array.isArray(numbers?.front) && numbers.front.length) groups.push({ key: 'front', list: numbers.front, tone: 'red', padTwo: true });
+  if (Array.isArray(numbers?.back) && numbers.back.length) groups.push({ key: 'back', list: numbers.back, tone: 'blue', padTwo: true });
+  if (Array.isArray(numbers?.main) && numbers.main.length) groups.push({ key: 'main', list: numbers.main, tone: 'brand', padTwo: true });
+  if (Array.isArray(numbers?.digits) && numbers.digits.length) groups.push({ key: 'digits', list: numbers.digits, tone: 'brand', padTwo: false });
 
   if (!groups.length) {
     return <span className="text-xs text-muted-foreground">-</span>;
@@ -149,7 +149,7 @@ function LotteryBallGroup({ numbers }: { readonly numbers: DrawNumbers }) {
 }
 
 export interface LotteryWorkbenchProps {
-  readonly initialData?: LotteryConsoleStatus;
+  readonly initialData?: Partial<LotteryConsoleStatus> | null;
 }
 
 export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps = {}) {
@@ -172,7 +172,10 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
   );
   const data = queriedData ?? initialData;
 
-  const gameIds = data?.enabledGames ?? [];
+  const gameIds = useMemo(
+    () => (Array.isArray(data?.enabledGames) ? data.enabledGames : []),
+    [data?.enabledGames],
+  );
   const activeGame: string = (selectedGame && gameIds.includes(selectedGame as GameId)
     ? selectedGame
     : gameIds[0]) ?? 'ssq';
@@ -260,24 +263,37 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
     );
   }
 
-  const evaluatedGames = data.gameStats.filter(item => item.evalCount > 0);
+  const gameStats = Array.isArray(data.gameStats) ? data.gameStats : [];
+  const evaluatedGames = gameStats.filter(item => item.evalCount > 0);
   const avgRatePct = evaluatedGames.length > 0
-    ? `${((evaluatedGames.reduce((acc, g) => acc + g.avgHitRate, 0) / evaluatedGames.length) * 100).toFixed(1)}%`
+    ? `${((evaluatedGames.reduce((acc, g) => acc + (g.avgHitRate ?? 0), 0) / evaluatedGames.length) * 100).toFixed(1)}%`
     : '--';
-  const currentStats = data.gameStats.find(item => item.gameId === activeGame) ?? data.gameStats[0];
-  const currentDraws = data.drawsByGame[activeGame] ?? [];
-  const currentTodayPick = data.todayReport?.picks.find(p => p.gameId === activeGame);
+  const currentStats = gameStats.find(item => item.gameId === activeGame) ?? gameStats[0];
+  const drawsForGame = data.drawsByGame?.[activeGame];
+  const currentDraws = Array.isArray(drawsForGame) ? drawsForGame : [];
+  const todayPicks = Array.isArray(data.todayReport?.picks) ? data.todayReport.picks : [];
+  const currentTodayPick = todayPicks.find(p => p.gameId === activeGame);
+  const reports = Array.isArray(data.reports) ? data.reports : [];
+  const pickCount = data.pickCount ?? 0;
+  const historyLimit = data.historyLimit ?? 0;
+  const backtestEnabled = Boolean(data.backtestEnabled);
+  const backtestWindow = data.backtestWindow ?? 0;
+  const scheduleEnabled = Boolean(data.scheduleEnabled);
+  const scheduleCron = data.scheduleCron ?? '-';
+  const enabledGamesCount = data.enabledGamesCount ?? gameIds.length;
+  const totalDrawsCount = data.totalDrawsCount ?? 0;
+  const totalEvalCount = data.totalEvalCount ?? 0;
 
   const configItems: KeyValueItem[] = [
-    { key: 'pickCount', label: isZh ? '默认选号基准' : 'Base Pick Count', value: `${data.pickCount} ${isZh ? '注/码' : 'nums'}` },
-    { key: 'historyLimit', label: isZh ? '历史保留上限' : 'History Limit', value: `${data.historyLimit} ${isZh ? '期/彩种' : 'draws/game'}` },
+    { key: 'pickCount', label: isZh ? '默认选号基准' : 'Base Pick Count', value: `${pickCount} ${isZh ? '注/码' : 'nums'}` },
+    { key: 'historyLimit', label: isZh ? '历史保留上限' : 'History Limit', value: `${historyLimit} ${isZh ? '期/彩种' : 'draws/game'}` },
     {
       key: 'backtest',
       label: isZh ? '自适应回测' : 'Backtest Guard',
       value: (
-        <Badge variant={data.backtestEnabled ? 'info' : 'neutral'}>
-          {data.backtestEnabled
-            ? (isZh ? `开启 (窗口 ${data.backtestWindow} 期)` : `On (win ${data.backtestWindow})`)
+        <Badge variant={backtestEnabled ? 'info' : 'neutral'}>
+          {backtestEnabled
+            ? (isZh ? `开启 (窗口 ${backtestWindow} 期)` : `On (win ${backtestWindow})`)
             : (isZh ? '关闭' : 'Off')}
         </Badge>
       ),
@@ -286,16 +302,16 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
       key: 'scheduleSwitch',
       label: isZh ? '定时推送开关' : 'Scheduled Push',
       value: (
-        <StatusBadge status={data.scheduleEnabled ? 'ok' : 'neutral'}>
-          {data.scheduleEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '未启用' : 'Disabled')}
+        <StatusBadge status={scheduleEnabled ? 'ok' : 'neutral'}>
+          {scheduleEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '未启用' : 'Disabled')}
         </StatusBadge>
       ),
     },
     {
       key: 'scheduleCron',
       label: isZh ? '调度 Cron 表达式' : 'Schedule Cron',
-      value: <CodeText>{data.scheduleCron}</CodeText>,
-      muted: !data.scheduleEnabled,
+      value: <CodeText>{scheduleCron}</CodeText>,
+      muted: !scheduleEnabled,
     },
   ];
 
@@ -328,36 +344,36 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
         <StatCard
           icon={Ticket}
           label={isZh ? '启用彩种' : 'Enabled Games'}
-          value={data.enabledGamesCount}
+          value={enabledGamesCount}
           unit={isZh ? '种' : 'games'}
-          sub={data.gameStats.map(g => g.name).join(' · ') || '-'}
+          sub={gameStats.map(g => g.name).join(' · ') || '-'}
         />
 
         <StatCard
           icon={Database}
           label={isZh ? '已同步开奖期数' : 'Synced Draws'}
-          value={data.totalDrawsCount}
+          value={totalDrawsCount}
           unit={isZh ? '期' : 'draws'}
-          sub={data.todayReport ? `${isZh ? '最新推荐：' : 'Latest report: '}${data.todayReport.date}` : (isZh ? '今日尚未生成推荐' : 'No picks generated today')}
+          sub={data.todayReport?.date ? `${isZh ? '最新推荐：' : 'Latest report: '}${data.todayReport.date}` : (isZh ? '今日尚未生成推荐' : 'No picks generated today')}
         />
 
         <StatCard
           icon={TrendingUp}
           label={isZh ? '综合评估命中率' : 'Avg Hit Rate'}
           value={avgRatePct}
-          sub={`${isZh ? '累计完成评估' : 'Evaluated'} ${data.totalEvalCount} ${isZh ? '条预测' : 'predictions'}`}
+          sub={`${isZh ? '累计完成评估' : 'Evaluated'} ${totalEvalCount} ${isZh ? '条预测' : 'predictions'}`}
         />
 
         <StatCard
           icon={CalendarClock}
           label={isZh ? '每日定时推送' : 'Daily Schedule'}
-          value={data.scheduleEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '未启用' : 'Disabled')}
+          value={scheduleEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '未启用' : 'Disabled')}
           badge={
-            <StatusBadge status={data.scheduleEnabled ? 'ok' : 'neutral'}>
-              {data.scheduleEnabled ? (isZh ? '自动运行' : 'Auto') : (isZh ? '手动模式' : 'Manual')}
+            <StatusBadge status={scheduleEnabled ? 'ok' : 'neutral'}>
+              {scheduleEnabled ? (isZh ? '自动运行' : 'Auto') : (isZh ? '手动模式' : 'Manual')}
             </StatusBadge>
           }
-          sub={data.scheduleCron}
+          sub={scheduleCron}
         />
       </StatGrid>
 
@@ -383,14 +399,16 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
         </CardHeader>
         <CardContent>
           <Tabs value={activeGame} onValueChange={setSelectedGame}>
-            <TabsList>
-              {data.gameStats.map(stat => (
-                <TabsTrigger key={stat.gameId} value={stat.gameId}>
-                  <span>{stat.name}</span>
-                  <Badge variant="neutral">{stat.totalDraws}</Badge>
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            {gameStats.length > 0 ? (
+              <TabsList>
+                {gameStats.map(stat => (
+                  <TabsTrigger key={stat.gameId} value={stat.gameId}>
+                    <span>{stat.name}</span>
+                    <Badge variant="neutral">{stat.totalDraws}</Badge>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            ) : null}
 
             <TabsContent value={activeGame}>
               <Grid min="22rem" className="mt-3">
@@ -463,7 +481,7 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                               {isZh ? '频率权重 (Freq)' : 'Frequency Weight'}
                             </span>
                             <ProgressMeter
-                              value={Math.round(currentStats.weights.freq * 100)}
+                              value={Math.round((currentStats.weights?.freq ?? 0) * 100)}
                               max={100}
                               tone="primary"
                               showValue
@@ -475,7 +493,7 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                               {isZh ? '遗漏权重 (Omit)' : 'Omission Weight'}
                             </span>
                             <ProgressMeter
-                              value={Math.round(currentStats.weights.omit * 100)}
+                              value={Math.round((currentStats.weights?.omit ?? 0) * 100)}
                               max={100}
                               tone="warning"
                               showValue
@@ -487,7 +505,7 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                               {isZh ? '趋势权重 (Trend)' : 'Trend Weight'}
                             </span>
                             <ProgressMeter
-                              value={Math.round(currentStats.weights.trend * 100)}
+                              value={Math.round((currentStats.weights?.trend ?? 0) * 100)}
                               max={100}
                               tone="success"
                               showValue
@@ -511,13 +529,13 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                           {currentTodayPick.statsDetail ? (
                             <span className="text-xs text-muted-foreground">{currentTodayPick.statsDetail}</span>
                           ) : null}
-                          {currentTodayPick.kl8Groups?.length ? (
+                          {Array.isArray(currentTodayPick.kl8Groups) && currentTodayPick.kl8Groups.length ? (
                             <Disclosure summary={isZh ? `展开快乐8 多策略组合 (${currentTodayPick.kl8Groups.length} 组)` : `KL8 Strategy Groups (${currentTodayPick.kl8Groups.length})`}>
                               <div className="flex flex-col gap-2 pt-2">
                                 {currentTodayPick.kl8Groups.map(group => (
                                   <div key={group.index} className="flex flex-wrap items-center justify-between gap-2">
                                     <Badge variant="outline">{group.label}</Badge>
-                                    <LotteryBallGroup numbers={{ main: [...group.numbers] }} />
+                                    <LotteryBallGroup numbers={{ main: Array.isArray(group.numbers) ? [...group.numbers] : [] }} />
                                   </div>
                                 ))}
                               </div>
@@ -555,15 +573,17 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
           </CardHeader>
           <CardContent>
             <ContentStack>
-              {data.reports.length > 0 ? (
-                data.reports.map((report, index) => (
+              {reports.length > 0 ? (
+                reports.map((report, index) => {
+                  const picks = Array.isArray(report.picks) ? report.picks : [];
+                  return (
                   <div key={report.date} className="flex flex-col gap-2">
                     {index > 0 ? <Separator /> : null}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge variant="info">{report.date}</Badge>
                         <span className="text-xs text-muted-foreground">
-                          {report.picks.length} {isZh ? '个彩种' : 'games'}
+                          {picks.length} {isZh ? '个彩种' : 'games'}
                         </span>
                       </div>
                       {report.accuracyOverview ? (
@@ -574,7 +594,7 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                       <span className="text-xs text-muted-foreground">{report.backtestOverview}</span>
                     ) : null}
                     <div className="flex flex-col gap-2">
-                      {report.picks.map(pick => (
+                      {picks.map(pick => (
                         <div key={`${report.date}-${pick.gameId}`} className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-medium">{pick.label}</span>
                           <LotteryBallGroup numbers={pick.numbers} />
@@ -587,7 +607,8 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                       </Disclosure>
                     ) : null}
                   </div>
-                ))
+                  );
+                })
               ) : (
                 <EmptyState
                   icon={History}
@@ -596,8 +617,8 @@ export default function LotteryWorkbench({ initialData }: LotteryWorkbenchProps 
                 />
               )}
 
-              {data.reports[0]?.disclaimer ? (
-                <Banner tone="neutral">{data.reports[0].disclaimer}</Banner>
+              {reports[0]?.disclaimer ? (
+                <Banner tone="neutral">{reports[0].disclaimer}</Banner>
               ) : null}
             </ContentStack>
           </CardContent>

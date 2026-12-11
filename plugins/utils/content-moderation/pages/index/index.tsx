@@ -99,13 +99,14 @@ type ConfirmActionState =
       readonly targetId: string;
     };
 
-function formatTime(iso: string): string {
+function formatTime(iso?: string): string {
+  if (!iso) return '-';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso || '-';
   return date.toLocaleString();
 }
 
-function statusBadgeMeta(status: ModerationReviewRecord['status'], isZh: boolean): {
+function statusBadgeMeta(status: ModerationReviewRecord['status'] | undefined, isZh: boolean): {
   readonly label: string;
   readonly variant: 'warning' | 'destructive' | 'success' | 'neutral' | 'info';
 } {
@@ -120,11 +121,13 @@ function statusBadgeMeta(status: ModerationReviewRecord['status'], isZh: boolean
       return { label: isZh ? '已放行' : 'Approved', variant: 'success' };
     case 'rejected':
       return { label: isZh ? '已驳回拦截' : 'Rejected', variant: 'neutral' };
+    default:
+      return { label: status ? String(status) : '-', variant: 'neutral' };
   }
 }
 
 export interface ContentModerationWorkbenchProps {
-  readonly initialData?: ModerationConsoleStatus;
+  readonly initialData?: Partial<ModerationConsoleStatus> | null;
   readonly initialTab?: 'queue' | 'whitelist' | 'rules';
   readonly initialCheckResult?: ModerationCheckTextResult;
   readonly locale?: 'zh-CN' | 'en';
@@ -299,7 +302,7 @@ export default function ContentModerationWorkbench({
     );
   }
 
-  const allQueue = data.reviewQueue ?? [];
+  const allQueue = Array.isArray(data.reviewQueue) ? data.reviewQueue : [];
   const filteredQueue = allQueue.filter(item => {
     const isPending = item.source === 'group-review' && item.status === 'pending';
     if (queueFilter === 'open') return isPending;
@@ -307,13 +310,27 @@ export default function ContentModerationWorkbench({
     return true;
   });
 
-  const stats = data.stats ?? { scanned: 0, passed: 0, flagged: 0, blocked: 0, approved: 0, rejected: 0 };
-  const whitelistUsers = data.whitelist?.userIds ?? [];
-  const whitelistConvs = data.whitelist?.conversationIds ?? [];
+  const rawStats = data.stats;
+  const stats = {
+    scanned: rawStats?.scanned ?? 0,
+    passed: rawStats?.passed ?? 0,
+    flagged: rawStats?.flagged ?? 0,
+    blocked: rawStats?.blocked ?? 0,
+    approved: rawStats?.approved ?? 0,
+    rejected: rawStats?.rejected ?? 0,
+  };
+  const whitelistUsers = Array.isArray(data.whitelist?.userIds) ? data.whitelist.userIds : [];
+  const whitelistConvs = Array.isArray(data.whitelist?.conversationIds) ? data.whitelist.conversationIds : [];
   const combinedWhitelist = [
     ...whitelistUsers.map(item => ({ ...item, typeLabel: isZh ? '用户 ID' : 'User' })),
     ...whitelistConvs.map(item => ({ ...item, typeLabel: isZh ? '群 / 会话' : 'Conversation' })),
   ];
+  const bypassPermits = Array.isArray(data.rules?.bypassPermits) ? data.rules.bypassPermits : [];
+  const providers = Array.isArray(data.providers) ? data.providers : [];
+  const pendingReviewsCount = data.pendingReviewsCount ?? 0;
+  const whitelistCount = data.whitelistCount ?? combinedWhitelist.length;
+  const providersCount = data.providersCount ?? providers.length;
+  const sensitivity = data.sensitivity ?? '-';
 
   const rulesKv: KeyValueItem[] = [
     {
@@ -349,7 +366,7 @@ export default function ContentModerationWorkbench({
     {
       key: 'bypass',
       label: isZh ? '内置权限豁免' : 'Role Bypass',
-      value: data.rules?.bypassPermits?.length ? data.rules.bypassPermits.join(', ') : (isZh ? '无' : 'None'),
+      value: bypassPermits.length ? bypassPermits.join(', ') : (isZh ? '无' : 'None'),
     },
     {
       key: 'groupMod',
@@ -379,9 +396,9 @@ export default function ContentModerationWorkbench({
         <StatCard
           icon={Inbox}
           label={isZh ? '待人工复核' : 'Pending Reviews'}
-          value={data.pendingReviewsCount}
+          value={pendingReviewsCount}
           unit={isZh ? '条' : 'items'}
-          tone={data.pendingReviewsCount > 0 ? 'warning' : undefined}
+          tone={pendingReviewsCount > 0 ? 'warning' : undefined}
           sub={
             isZh
               ? `队列记录共 ${allQueue.length} 条 · 已通过 ${stats.approved}`
@@ -405,7 +422,7 @@ export default function ContentModerationWorkbench({
         <StatCard
           icon={UserCheck}
           label={isZh ? '免检白名单' : 'Whitelist Entries'}
-          value={data.whitelistCount}
+          value={whitelistCount}
           unit={isZh ? '项' : 'entries'}
           sub={
             isZh
@@ -417,13 +434,13 @@ export default function ContentModerationWorkbench({
         <StatCard
           icon={Layers}
           label={isZh ? '审核源引擎' : 'Providers'}
-          value={data.providersCount}
+          value={providersCount}
           badge={
             <StatusBadge status={data.enabled ? 'ok' : 'neutral'}>
               {data.enabled ? (isZh ? '运行中' : 'Active') : (isZh ? '已停用' : 'Disabled')}
             </StatusBadge>
           }
-          sub={`${isZh ? '灵敏度' : 'Sensitivity'}: ${data.sensitivity}`}
+          sub={`${isZh ? '灵敏度' : 'Sensitivity'}: ${sensitivity}`}
         />
       </StatGrid>
 
@@ -431,11 +448,11 @@ export default function ContentModerationWorkbench({
         <TabsList>
           <TabsTrigger value="queue">
             <span>{isZh ? '待审队列' : 'Review Queue'}</span>
-            <Badge variant={data.pendingReviewsCount > 0 ? 'warning' : 'neutral'}>{allQueue.length}</Badge>
+            <Badge variant={pendingReviewsCount > 0 ? 'warning' : 'neutral'}>{allQueue.length}</Badge>
           </TabsTrigger>
           <TabsTrigger value="whitelist">
             <span>{isZh ? '白名单管理' : 'Whitelist'}</span>
-            <Badge variant="neutral">{data.whitelistCount}</Badge>
+            <Badge variant="neutral">{whitelistCount}</Badge>
           </TabsTrigger>
           <TabsTrigger value="rules">
             <span>{isZh ? '规则配置与试测' : 'Rules & Dry-run'}</span>
@@ -529,7 +546,7 @@ export default function ContentModerationWorkbench({
                                     setConfirmAction({
                                       kind: 'reject',
                                       id: item.id,
-                                      preview: item.message.slice(0, 60),
+                                      preview: (item.message ?? '').slice(0, 60),
                                     })
                                   }
                                 >
@@ -704,7 +721,7 @@ export default function ContentModerationWorkbench({
                             <TableCell><CodeText>{severity}</CodeText></TableCell>
                             <TableCell>
                               <div className="flex flex-wrap items-center gap-1">
-                                {actions.map(act => (
+                                {(Array.isArray(actions) ? actions : []).map(act => (
                                   <Badge key={act} variant="outline">{act}</Badge>
                                 ))}
                               </div>
@@ -715,7 +732,7 @@ export default function ContentModerationWorkbench({
                     </Table>
                   ) : null}
 
-                  {data.providers.length > 0 ? (
+                  {providers.length > 0 ? (
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -726,7 +743,7 @@ export default function ContentModerationWorkbench({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {data.providers.map(provider => (
+                        {providers.map(provider => (
                           <TableRow key={provider.id}>
                             <TableCell><CodeText>{provider.id}</CodeText></TableCell>
                             <TableCell>{provider.type}</TableCell>
@@ -807,7 +824,9 @@ export default function ContentModerationWorkbench({
                             {
                               key: 'actions',
                               label: isZh ? '模拟动作' : 'Configured Actions',
-                              value: checkResult.actionsI18n?.[isZh ? 'zh-CN' : 'en'] ?? checkResult.actions.join(', '),
+                              value:
+                                checkResult.actionsI18n?.[isZh ? 'zh-CN' : 'en'] ??
+                                (Array.isArray(checkResult.actions) ? checkResult.actions.join(', ') : '-'),
                             },
                           ]}
                         />

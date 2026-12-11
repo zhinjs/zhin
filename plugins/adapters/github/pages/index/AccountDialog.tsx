@@ -115,9 +115,10 @@ export function AccountDialog({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const safeFields = useMemo(() => (Array.isArray(fields) ? fields : []), [fields]);
   const fieldMap = useMemo(
-    () => new Map(fields.map((field) => [field.key, field])),
-    [fields],
+    () => new Map(safeFields.map((field) => [field.key, field])),
+    [safeFields],
   );
 
   useEffect(() => {
@@ -142,7 +143,8 @@ export function AccountDialog({
   const identityChanged = useMemo(() => {
     if (mode !== 'edit' || !initialState || !runtime) return false;
     if (accountId.trim() !== (initialState.originalId ?? '')) return true;
-    return runtime.identityFields.some((key) => {
+    const identityFields = Array.isArray(runtime.identityFields) ? runtime.identityFields : [];
+    return identityFields.some((key) => {
       if (key === 'id') return false;
       return (values[key] ?? '') !== (originalValues[key] ?? '');
     });
@@ -179,11 +181,11 @@ export function AccountDialog({
   );
 
   const discoveredRepos = useMemo(() => {
-    if (!verifyResult?.installations) return [];
+    if (!Array.isArray(verifyResult?.installations)) return [];
     const seen = new Set<string>();
     const list: string[] = [];
     for (const inst of verifyResult.installations) {
-      for (const repo of inst.repos) {
+      for (const repo of Array.isArray(inst.repos) ? inst.repos : []) {
         if (!seen.has(repo.fullName)) {
           seen.add(repo.fullName);
           list.push(repo.fullName);
@@ -319,7 +321,7 @@ export function AccountDialog({
 
     const payloadValues: Record<string, string> = {};
     if (mode === 'add' || identityChanged) {
-      for (const field of fields) {
+      for (const field of safeFields) {
         if (field.key === 'id') continue;
         const val = values[field.key] ?? '';
         const cleaned = field.key === 'commandPrefix'
@@ -330,8 +332,8 @@ export function AccountDialog({
         payloadValues[field.key] = cleaned;
       }
     } else {
-      const mutable = new Set(runtime?.mutableFields ?? []);
-      for (const field of fields) {
+      const mutable = new Set(Array.isArray(runtime?.mutableFields) ? runtime.mutableFields : []);
+      for (const field of safeFields) {
         if (field.key === 'id' || (mutable.size > 0 && !mutable.has(field.key))) continue;
         const val = values[field.key] ?? '';
         const orig = originalValues[field.key] ?? '';

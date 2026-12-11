@@ -334,4 +334,25 @@ describe('@zhin.js/process-monitor runtime', () => {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
   });
+
+  it('renders ProcessMonitorWorkbench safely with empty {} or null payload', () => {
+    const emptyHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(pageComponent, { initialData: {} }),
+      ),
+    );
+    expect(emptyHtml).toContain('console-stat-card');
+    expect(emptyHtml).toContain('0 / 0');
+
+    const nullHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(pageComponent, { initialData: null }),
+      ),
+    );
+    expect(nullHtml.length).toBeGreaterThan(0);
+  });
 });

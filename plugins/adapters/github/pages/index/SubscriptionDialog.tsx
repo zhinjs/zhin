@@ -64,8 +64,12 @@ export function SubscriptionDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const initialDefaultsRef = useRef({ defaultRepo, authorizedRepos });
-  initialDefaultsRef.current = { defaultRepo, authorizedRepos };
+  const safeAuthorizedRepos = useMemo(
+    () => (Array.isArray(authorizedRepos) ? authorizedRepos : []),
+    [authorizedRepos],
+  );
+  const initialDefaultsRef = useRef({ defaultRepo, authorizedRepos: safeAuthorizedRepos });
+  initialDefaultsRef.current = { defaultRepo, authorizedRepos: safeAuthorizedRepos };
 
   useEffect(() => {
     if (!open) return;
@@ -155,8 +159,8 @@ export function SubscriptionDialog({
   }, [recentConversations]);
 
   const repoSelectOptions = useMemo(
-    () => authorizedRepos.map((item) => ({ value: item, label: item })),
-    [authorizedRepos],
+    () => safeAuthorizedRepos.map((item) => ({ value: item, label: item })),
+    [safeAuthorizedRepos],
   );
 
   const toggleEvent = (ev: GithubEventType, checked: boolean) => {
@@ -242,7 +246,7 @@ export function SubscriptionDialog({
               {repoSelectOptions.length > 0 ? (
                 <SearchableSelectField
                   options={repoSelectOptions}
-                  value={authorizedRepos.includes(repo) ? repo : ''}
+                  value={safeAuthorizedRepos.includes(repo) ? repo : ''}
                   searchPlaceholder={pickText(locale, '从已授权仓库搜索选择…', 'Search authorized repos…')}
                   emptyText={pickText(locale, '没有匹配的授权仓库，可在下方手动输入', 'No matching repo; enter manually below')}
                   onValueChange={(val) => setRepo(val)}

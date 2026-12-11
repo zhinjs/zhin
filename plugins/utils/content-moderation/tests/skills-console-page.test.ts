@@ -382,4 +382,18 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
       fs.rmSync(outDir, { recursive: true, force: true });
     }
   });
+
+  it('renders ContentModerationWorkbench safely with empty {} or null payload', () => {
+    for (const initialTab of ['queue', 'whitelist', 'rules'] as const) {
+      const emptyHtml = renderToStaticMarkup(
+        React.createElement(Page, { initialData: {}, initialTab }),
+      );
+      expect(emptyHtml).toContain('console-stat-card');
+    }
+
+    const nullHtml = renderToStaticMarkup(
+      React.createElement(Page, { initialData: null }),
+    );
+    expect(nullHtml.length).toBeGreaterThan(0);
+  });
 });

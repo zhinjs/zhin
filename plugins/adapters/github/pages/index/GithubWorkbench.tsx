@@ -86,6 +86,9 @@ import type {
 
 export interface GithubWorkbenchPageProps {
   readonly refreshKey?: string | number;
+  readonly initialStatus?: Partial<AdapterConsoleStatusResponse> | null;
+  readonly initialWorkbench?: Partial<GithubWorkbenchResponse> | null;
+  readonly initialDrift?: Partial<AdapterDriftReport> | null;
 }
 
 type ConfirmState =
@@ -165,16 +168,29 @@ function accountStateDisplay(
   return { label: pickText(locale, '已停止', 'Stopped'), tone: 'neutral' };
 }
 
-export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps) {
+export default function GithubWorkbench({
+  refreshKey,
+  initialStatus,
+  initialWorkbench,
+  initialDrift,
+}: GithubWorkbenchPageProps) {
   const { locale } = useLocale();
   const [pluginId, setPluginId] = useState<string>('github');
   const [pluginIdReady, setPluginIdReady] = useState(false);
 
-  const [status, setStatus] = useState<AdapterConsoleStatusResponse | null>(null);
-  const [workbench, setWorkbench] = useState<GithubWorkbenchResponse | null>(null);
-  const [drift, setDrift] = useState<AdapterDriftReport | null>(null);
+  const hasInitialPayload =
+    initialStatus !== undefined || initialWorkbench !== undefined || initialDrift !== undefined;
+  const [status, setStatus] = useState<AdapterConsoleStatusResponse | null>(
+    (initialStatus as AdapterConsoleStatusResponse | null | undefined) ?? null,
+  );
+  const [workbench, setWorkbench] = useState<GithubWorkbenchResponse | null>(
+    (initialWorkbench as GithubWorkbenchResponse | null | undefined) ?? null,
+  );
+  const [drift, setDrift] = useState<AdapterDriftReport | null>(
+    (initialDrift as AdapterDriftReport | null | undefined) ?? null,
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasInitialPayload);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [pollInterval, setPollInterval] = useState(0);
@@ -254,8 +270,34 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
   }, [notice]);
 
   const runtime = status?.runtime;
-  const runtimeEndpoints = useMemo(() => runtime?.endpoints ?? [], [runtime]);
-  const workbenchEndpoints = useMemo(() => workbench?.endpoints ?? [], [workbench]);
+  const runtimeEndpoints = useMemo(
+    () => (Array.isArray(runtime?.endpoints) ? runtime.endpoints : []),
+    [runtime],
+  );
+  const workbenchEndpoints = useMemo(
+    () => (Array.isArray(workbench?.endpoints) ? workbench.endpoints : []),
+    [workbench],
+  );
+  const configuredEntries = useMemo(
+    () => (Array.isArray(status?.configured) ? status.configured : []),
+    [status],
+  );
+  const statusFields = useMemo(
+    () => (Array.isArray(status?.fields) ? status.fields : []),
+    [status],
+  );
+  const workbenchSubscriptions = useMemo(
+    () => (Array.isArray(workbench?.subscriptions) ? workbench.subscriptions : []),
+    [workbench],
+  );
+  const workbenchOauthUsers = useMemo(
+    () => (Array.isArray(workbench?.oauthUsers) ? workbench.oauthUsers : []),
+    [workbench],
+  );
+  const workbenchWorkspaces = useMemo(
+    () => (Array.isArray(workbench?.workspaces) ? workbench.workspaces : []),
+    [workbench],
+  );
 
   const workbenchByInstance = useMemo(
     () => new Map(workbenchEndpoints.map((item) => [item.instanceId, item])),
@@ -263,7 +305,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
   );
   const configuredByInstance = useMemo(() => {
     const map = new Map<string, Record<string, string>>();
-    for (const item of status?.configured ?? []) {
+    for (const item of configuredEntries) {
       const iid = typeof item.instanceId === 'string' ? item.instanceId : '';
       if (!iid) continue;
       const values: Record<string, string> = {};
@@ -281,16 +323,20 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       map.set(iid, values);
     }
     return map;
-  }, [status]);
+  }, [configuredEntries]);
 
-  const defaults = workbench?.defaults ?? {
-    host: null,
-    webhookPath: '/webhooks/github',
-    webhookSecretConfigured: false,
-    botLogin: null,
-    autoReplyRepos: [],
-    workspaceRoot: './data/github-workspaces',
-  };
+  const rawDefaults = workbench?.defaults;
+  const defaults = useMemo(
+    () => ({
+      host: rawDefaults?.host ?? null,
+      webhookPath: rawDefaults?.webhookPath ?? '/webhooks/github',
+      webhookSecretConfigured: rawDefaults?.webhookSecretConfigured ?? false,
+      botLogin: rawDefaults?.botLogin ?? null,
+      autoReplyRepos: Array.isArray(rawDefaults?.autoReplyRepos) ? rawDefaults.autoReplyRepos : [],
+      workspaceRoot: rawDefaults?.workspaceRoot ?? './data/github-workspaces',
+    }),
+    [rawDefaults],
+  );
 
   const canAdd = Boolean(runtime?.canManage && status?.canAdd);
   const canSyncAny = workbenchEndpoints.some((ep) => ep.started);
@@ -318,7 +364,10 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
         }
         setConfirmState({
           kind: 'confirm-migration',
-          ids: (latestStatusRef.current?.configured ?? []).map((item) => item.id),
+          ids: (Array.isArray(latestStatusRef.current?.configured)
+            ? latestStatusRef.current.configured
+            : []
+          ).map((item) => item.id),
           run: async () => {
             await runRuntimeMutation(action, payload, successMsg, {
               confirmMigration: true,
@@ -338,10 +387,10 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
           ...(confirmMigration ? { confirmMigration: true } : {}),
         });
         setNotice({
-          kind: result.execution.status === 'failed' ? 'error' : 'ok',
+          kind: result?.execution?.status === 'failed' ? 'error' : 'ok',
           message:
             successMsg ??
-            result.message ??
+            result?.message ??
             pickText(locale, '账号操作已提交', 'Account mutation submitted'),
         });
         if (options?.onCommitted) {
@@ -382,7 +431,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     (rt: AdapterRuntimeEndpointView, wb?: GithubEndpointWorkbenchView) => {
       const cfg = configuredByInstance.get(rt.instanceId) ?? {};
       const editableValues: Record<string, string> = {};
-      for (const field of status?.fields ?? []) {
+      for (const field of statusFields) {
         if (field.key === 'id') continue;
         if (field.key === 'app_id') {
           editableValues[field.key] = wb?.appId ?? cfg.app_id ?? '';
@@ -396,7 +445,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       if (!editableValues.workspace_root && wb?.workspaceRoot) editableValues.workspace_root = wb.workspaceRoot;
       if (!editableValues.host && wb?.host) editableValues.host = wb.host;
       if (!editableValues.bot_login && wb?.botLogin) editableValues.bot_login = wb.botLogin;
-      if (!editableValues.auto_reply_repos && wb?.autoReplyRepos?.length) {
+      if (!editableValues.auto_reply_repos && Array.isArray(wb?.autoReplyRepos) && wb.autoReplyRepos.length) {
         editableValues.auto_reply_repos = wb.autoReplyRepos.join(', ');
       }
 
@@ -410,12 +459,13 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       });
       setAccountDialogOpen(true);
     },
-    [configuredByInstance, status?.fields],
+    [configuredByInstance, statusFields],
   );
 
   const startAddedEndpoint = useCallback(
     async (addRes: AdapterMutationResult, id: string) => {
-      const created = addRes.runtime.endpoints.find(
+      const endpointsList = Array.isArray(addRes.runtime?.endpoints) ? addRes.runtime.endpoints : [];
+      const created = endpointsList.find(
         (item) => item.endpointId === id && !item.removed && !item.retiring,
       );
       if (!created || created.desiredEnabled) return;
@@ -603,7 +653,10 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
       }
       setConfirmState({
         kind: 'confirm-migration',
-        ids: (latestStatusRef.current?.configured ?? []).map((item) => item.id),
+        ids: (Array.isArray(latestStatusRef.current?.configured)
+          ? latestStatusRef.current.configured
+          : []
+        ).map((item) => item.id),
         run: () => executeImportDrift(ids, true),
       });
       return;
@@ -641,7 +694,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     const items: Array<{ endpointId: string; installation: GitHubInstallationSummary }> = [];
     for (const ep of workbenchEndpoints) {
       if (selectedEndpointFilter !== 'all' && ep.id !== selectedEndpointFilter) continue;
-      for (const inst of ep.installations) {
+      for (const inst of Array.isArray(ep.installations) ? ep.installations : []) {
         items.push({ endpointId: ep.id, installation: inst });
       }
     }
@@ -651,8 +704,8 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
   const authorizedRepoList = useMemo(() => {
     const set = new Set<string>();
     for (const ep of workbenchEndpoints) {
-      for (const inst of ep.installations) {
-        for (const repo of inst.repos) {
+      for (const inst of Array.isArray(ep.installations) ? ep.installations : []) {
+        for (const repo of Array.isArray(inst.repos) ? inst.repos : []) {
           set.add(repo.fullName);
         }
       }
@@ -660,20 +713,23 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     return [...set].sort();
   }, [workbenchEndpoints]);
 
-  const totalInstallations = workbenchEndpoints.reduce((sum, ep) => sum + ep.installations.length, 0);
+  const totalInstallations = workbenchEndpoints.reduce(
+    (sum, ep) => sum + (Array.isArray(ep.installations) ? ep.installations.length : 0),
+    0,
+  );
   const totalRepos = authorizedRepoList.length;
   const latestSyncTime = workbenchEndpoints.reduce<number | null>(
     (max, ep) => (ep.lastSyncTime && (!max || ep.lastSyncTime > max) ? ep.lastSyncTime : max),
     null,
   );
-  const totalWebhookEvents = workbenchEndpoints.reduce((sum, ep) => sum + ep.webhook.stats.total, 0);
-  const totalInvalidSigs = workbenchEndpoints.reduce((sum, ep) => sum + ep.webhook.stats.invalidSignature, 0);
+  const totalWebhookEvents = workbenchEndpoints.reduce((sum, ep) => sum + (ep.webhook?.stats?.total ?? 0), 0);
+  const totalInvalidSigs = workbenchEndpoints.reduce((sum, ep) => sum + (ep.webhook?.stats?.invalidSignature ?? 0), 0);
 
   const combinedWebhookEvents = useMemo(() => {
     const list: Array<{ endpointId: string; record: GithubWebhookEventRecord }> = [];
     for (const ep of workbenchEndpoints) {
       if (selectedEndpointFilter !== 'all' && ep.id !== selectedEndpointFilter) continue;
-      for (const record of ep.webhook.recentEvents) {
+      for (const record of Array.isArray(ep.webhook?.recentEvents) ? ep.webhook.recentEvents : []) {
         list.push({ endpointId: ep.id, record });
       }
     }
@@ -686,13 +742,17 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
     ? Math.round((rateLimit.remaining / rateLimit.limit) * 100)
     : null;
 
-  const driftImportIds = useMemo(
-    () => (drift?.entries ?? []).filter((e) => e.kind === 'config_only' || e.kind === 'changed').map((e) => e.id),
+  const driftEntries = useMemo(
+    () => (Array.isArray(drift?.entries) ? drift.entries : []),
     [drift],
   );
+  const driftImportIds = useMemo(
+    () => driftEntries.filter((e) => e.kind === 'config_only' || e.kind === 'changed').map((e) => e.id),
+    [driftEntries],
+  );
   const driftWritebackIds = useMemo(
-    () => (drift?.entries ?? []).filter((e) => e.kind === 'snapshot_only' || e.kind === 'changed').map((e) => e.id),
-    [drift],
+    () => driftEntries.filter((e) => e.kind === 'snapshot_only' || e.kind === 'changed').map((e) => e.id),
+    [driftEntries],
   );
 
   const headerActions = useMemo(
@@ -841,7 +901,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                 onClick={() =>
                   setConfirmState({
                     kind: 'confirm-migration',
-                    ids: (status?.configured ?? []).map((item) => item.id),
+                    ids: configuredEntries.map((item) => item.id),
                     run: async () => {
                       const first = runtimeEndpoints.find((ep) => !ep.removed && !ep.retiring);
                       if (first) {
@@ -920,10 +980,10 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
           />
           <StatCard
             icon={<GitBranchIcon />}
-            label={pickText(locale, 'Installations 与仓库', 'Installations & Repos')}
+            label={pickText(locale, '授权仓库', 'Authorized Repos')}
             value={totalRepos}
-            unit={pickText(locale, '个仓库', 'repos')}
-            badge={<Badge variant="info">{totalInstallations} installs</Badge>}
+            unit={pickText(locale, '个', 'repos')}
+            badge={<Badge variant="info">{totalInstallations} {pickText(locale, '安装', 'inst')}</Badge>}
             sub={
               latestSyncTime
                 ? pickText(locale, `上次同步：${formatTimestamp(latestSyncTime, locale)}`, `Synced: ${formatTimestamp(latestSyncTime, locale)}`)
@@ -934,12 +994,12 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
           <StatCard
             icon={<BellRingIcon />}
             label={pickText(locale, '跨群仓库订阅', 'Repo Subscriptions')}
-            value={workbench?.subscriptionsTotal ?? 0}
-            badge={<Badge variant="secondary">{workbench?.oauthUsersTotal ?? 0} OAuth</Badge>}
+            value={workbench?.subscriptionsTotal ?? workbenchSubscriptions.length}
+            badge={<Badge variant="secondary">{workbench?.oauthUsersTotal ?? workbenchOauthUsers.length} OAuth</Badge>}
             sub={pickText(
               locale,
-              `共 ${workbench?.workspaces.length ?? 0} 个本地托管工作区`,
-              `${workbench?.workspaces.length ?? 0} cloned workspace(s)`,
+              `共 ${workbenchWorkspaces.length} 个本地托管工作区`,
+              `${workbenchWorkspaces.length} cloned workspace(s)`,
             )}
             onOpen={() => setActiveTab('subscriptions')}
           />
@@ -978,8 +1038,8 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
             <TabsTrigger value="subscriptions">
               {pickText(
                 locale,
-                `订阅与 OAuth (${workbench?.subscriptionsTotal ?? 0}/${workbench?.oauthUsersTotal ?? 0})`,
-                `Subscriptions & OAuth (${workbench?.subscriptionsTotal ?? 0}/${workbench?.oauthUsersTotal ?? 0})`,
+                `订阅与 OAuth (${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length}/${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length})`,
+                `Subscriptions & OAuth (${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length}/${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length})`,
               )}
             </TabsTrigger>
             <TabsTrigger value="diagnostics">
@@ -1101,7 +1161,9 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                         const state = accountStateDisplay(rt, wb, locale);
                         const webhookPath = wb?.webhookPath ?? cfg.webhook_path ?? defaults.webhookPath;
                         const callbackUrl = buildWebhookCallbackUrl(webhookPath);
-                        const repoCount = (wb?.installations ?? []).reduce((s, i) => s + i.repoCount, 0);
+                        const wbInstallations = Array.isArray(wb?.installations) ? wb.installations : [];
+                        const wbAutoReplyRepos = Array.isArray(wb?.autoReplyRepos) ? wb.autoReplyRepos : [];
+                        const repoCount = wbInstallations.reduce((s, i) => s + (i.repoCount ?? 0), 0);
                         const copyKey = `wh-${rt.instanceId}`;
 
                         return (
@@ -1140,7 +1202,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                                           ? pickText(locale, 'HMAC-SHA256 已配置', 'HMAC Configured')
                                           : pickText(locale, '仅 API 模式 (无 Secret)', 'API Only (No Secret)')}
                                       </Badge>
-                                      {wb?.webhook.routeRegistered ? (
+                                      {wb?.webhook?.routeRegistered ? (
                                         <Badge variant="info">{pickText(locale, '路由已挂载', 'Route Active')}</Badge>
                                       ) : null}
                                     </ContentStack>
@@ -1166,13 +1228,13 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                                     },
                                     {
                                       label: pickText(locale, 'Installations / 仓库', 'Installations / Repos'),
-                                      value: `${wb?.installations.length ?? 0} / ${repoCount}`,
+                                      value: `${wbInstallations.length} / ${repoCount}`,
                                     },
                                     {
                                       label: pickText(locale, '自动回复仓库', 'Auto-Reply Repos'),
                                       value:
-                                        wb && wb.autoReplyRepos.length > 0
-                                          ? wb.autoReplyRepos.join(', ')
+                                        wbAutoReplyRepos.length > 0
+                                          ? wbAutoReplyRepos.join(', ')
                                           : cfg.auto_reply_repos || pickText(locale, '未限制 / 仅 @提及', 'Default (@mention)'),
                                     },
                                     {
@@ -1365,19 +1427,22 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                 <Grid min="22rem">
                   {allInstallations.map(({ endpointId, installation }) => {
                     const query = repoFilter.trim().toLowerCase();
+                    const instRepos = Array.isArray(installation.repos) ? installation.repos : [];
                     const filteredRepos = query
-                      ? installation.repos.filter(
+                      ? instRepos.filter(
                           (repo) =>
                             repo.fullName.toLowerCase().includes(query) ||
                             installation.accountLogin.toLowerCase().includes(query),
                         )
-                      : installation.repos;
+                      : instRepos;
                     if (query && filteredRepos.length === 0 && !installation.accountLogin.toLowerCase().includes(query)) {
                       return null;
                     }
                     const badge = tokenStatusBadge(installation.tokenStatus, locale);
                     const epObj = workbenchEndpoints.find((item) => item.id === endpointId);
-                    const autoSet = new Set((epObj?.autoReplyRepos ?? []).map((item) => item.toLowerCase()));
+                    const autoSet = new Set(
+                      (Array.isArray(epObj?.autoReplyRepos) ? epObj.autoReplyRepos : []).map((item) => item.toLowerCase()),
+                    );
 
                     return (
                       <Card key={`${endpointId}:${installation.id}`}>
@@ -1516,7 +1581,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                   </Button>
                 }
               >
-                {(workbench?.subscriptions.length ?? 0) === 0 ? (
+                {workbenchSubscriptions.length === 0 ? (
                   <EmptyState
                     illustration="tasks"
                     compact
@@ -1551,14 +1616,14 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {workbench!.subscriptions.map((sub) => (
+                      {workbenchSubscriptions.map((sub) => (
                         <TableRow key={sub.id}>
                           <TableCell>
                             <CodeText>{sub.repo}</CodeText>
                           </TableCell>
                           <TableCell>
                             <div className="gh-chip-wrap">
-                              {sub.events.map((ev) => (
+                              {(Array.isArray(sub.events) ? sub.events : []).map((ev) => (
                                 <Badge key={ev} variant="info">
                                   {ev}
                                 </Badge>
@@ -1603,7 +1668,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                   'IM users who completed GitHub OAuth device flow (/gh bind). Tokens are never exposed.',
                 )}
               >
-                {(workbench?.oauthUsers.length ?? 0) === 0 ? (
+                {workbenchOauthUsers.length === 0 ? (
                   <EmptyState
                     illustration="generic"
                     compact
@@ -1626,7 +1691,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {workbench!.oauthUsers.map((user) => (
+                      {workbenchOauthUsers.map((user) => (
                         <TableRow key={user.id || `${user.platform}:${user.platform_uid}`}>
                           <TableCell>
                             <Badge variant="secondary">{user.platform}</Badge>
@@ -1705,18 +1770,18 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                               label: ep.id,
                               value: (
                                 <ContentStack direction="row" gap="tight" align="center">
-                                  <Badge variant={ep.webhook.secretConfigured ? 'success' : 'warning'}>
-                                    {ep.webhook.secretConfigured
+                                  <Badge variant={ep.webhook?.secretConfigured ? 'success' : 'warning'}>
+                                    {ep.webhook?.secretConfigured
                                       ? pickText(locale, 'HMAC 已验签', 'HMAC On')
                                       : pickText(locale, '未配 Secret', 'No Secret')}
                                   </Badge>
-                                  <CodeText>{ep.webhook.webhookPath}</CodeText>
+                                  <CodeText>{ep.webhook?.webhookPath ?? defaults.webhookPath}</CodeText>
                                 </ContentStack>
                               ),
                               hint: pickText(
                                 locale,
-                                `接收 ${ep.webhook.stats.total} · 成功 ${ep.webhook.stats.succeeded} · 失败/验签错 ${ep.webhook.stats.failed}`,
-                                `Total ${ep.webhook.stats.total} · OK ${ep.webhook.stats.succeeded} · Fail ${ep.webhook.stats.failed}`,
+                                `接收 ${ep.webhook?.stats?.total ?? 0} · 成功 ${ep.webhook?.stats?.succeeded ?? 0} · 失败/验签错 ${ep.webhook?.stats?.failed ?? 0}`,
+                                `Total ${ep.webhook?.stats?.total ?? 0} · OK ${ep.webhook?.stats?.succeeded ?? 0} · Fail ${ep.webhook?.stats?.failed ?? 0}`,
                               ),
                             }))}
                           />
@@ -1857,7 +1922,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                   </ContentStack>
                 }
               >
-                {(workbench?.workspaces.length ?? 0) === 0 ? (
+                {workbenchWorkspaces.length === 0 ? (
                   <EmptyState
                     illustration="generic"
                     compact
@@ -1879,7 +1944,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {workbench!.workspaces.map((ws) => (
+                      {workbenchWorkspaces.map((ws) => (
                         <TableRow key={ws.path}>
                           <TableCell>
                             <CodeText>{ws.repo}</CodeText>
@@ -1908,7 +1973,7 @@ export default function GithubWorkbench({ refreshKey }: GithubWorkbenchPageProps
           onOpenChange={setAccountDialogOpen}
           locale={locale}
           pluginId={pluginId}
-          fields={status?.fields ?? []}
+          fields={statusFields}
           runtime={runtime}
           defaults={defaults}
           initialState={editorState}

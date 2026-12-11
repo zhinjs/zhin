@@ -2,9 +2,12 @@ import { createEndpointHarness, createTestEventGateway } from '../../test-utils/
 import Ajv2020 from 'ajv/dist/2020.js';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import {
   databaseHostToken,
   PluginConsoleRpcError,
@@ -47,6 +50,14 @@ import {
   type GithubWebhookEventRecord,
 } from '../src/webhook.js';
 import { scanManagedWorkspaces } from '../src/workspace-manager.js';
+import GithubWorkbenchPage from '../pages/index/index.js';
+
+(globalThis as { React?: typeof React }).React = React;
+const pkgRequire = createRequire(import.meta.url);
+const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+const { renderToStaticMarkup } = consoleUiRequire('react-dom/server') as {
+  renderToStaticMarkup: (element: React.ReactElement) => string;
+};
 
 const { privateKey: TEST_RSA_PRIVATE_KEY } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -1033,5 +1044,35 @@ describe('github Console RPC compatibility & operations workbench', () => {
         outcome: 'dispatch_failed',
       });
     });
+  });
+
+  it('renders GithubWorkbench safely when RPC payloads are empty {} or null', () => {
+    const emptyHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(GithubWorkbenchPage, {
+          initialStatus: {},
+          initialWorkbench: {},
+          initialDrift: {},
+        }),
+      ),
+    );
+    expect(emptyHtml).toContain('console-stat-card');
+    expect(emptyHtml).toContain('zhin-github-wb');
+
+    const nullHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(GithubWorkbenchPage, {
+          initialStatus: null,
+          initialWorkbench: null,
+          initialDrift: null,
+        }),
+      ),
+    );
+    expect(nullHtml).toContain('console-stat-card');
+    expect(nullHtml).toContain('zhin-github-wb');
   });
 });

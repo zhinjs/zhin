@@ -156,4 +156,16 @@ describe('lottery TSX Console workbench & RPC actions', () => {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
   });
+
+  it('renders LotteryWorkbench safely with empty {} or null payload', () => {
+    const emptyHtml = renderToStaticMarkup(
+      React.createElement(LotteryWorkbench, { initialData: {} }),
+    );
+    expect(emptyHtml).toContain('console-stat-card');
+
+    const nullHtml = renderToStaticMarkup(
+      React.createElement(LotteryWorkbench, { initialData: null }),
+    );
+    expect(nullHtml.length).toBeGreaterThan(0);
+  });
 });
