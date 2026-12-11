@@ -1,0 +1,40 @@
+.changeset/1250-batch1-schedule-observability.md
+  h_6f5e45c41d0910 1-10
+basic/cli/src/commands/schedule.ts
+  h_6f5e45c41d0910 446
+basic/cli/tests/cli-write-side.test.ts
+  h_6f5e45c41d0910 1117-1155
+packages/im/agent/src/assistant/index.ts
+  h_6f5e45c41d0910 118-119,125-134
+packages/im/agent/src/assistant/job-store.ts
+  h_6f5e45c41d0910 2,261
+packages/im/agent/src/assistant/notification-router.ts
+  h_6f5e45c41d0910 65
+packages/im/agent/src/assistant/profile-loader.ts
+  h_6f5e45c41d0910 296
+packages/im/agent/src/assistant/schedule-job-service.ts
+  h_6f5e45c41d0910 443-678
+packages/im/agent/src/assistant/timer-scheduler.ts
+  h_6f5e45c41d0910 2-4
+packages/im/agent/src/schedule-domain/execution-domain.ts
+  h_6f5e45c41d0910 4,9,101-144,204-207,254-257,266-267,297-307,309-353,355,357-358,361
+packages/im/agent/src/schedule-domain/model-failure.ts
+  h_6f5e45c41d0910 3,8-11,15-24,30-34
+packages/im/agent/tests/assistant/job-store.test.ts
+  h_6f5e45c41d0910 256-265
+packages/im/agent/tests/assistant/schedule-job-service.test.ts
+  h_6f5e45c41d0910 4-5,9,127-254
+packages/im/agent/tests/schedule-domain/execution-domain-model-failure.test.ts
+  h_6f5e45c41d0910 5-6,9,70-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "211a3edfd3a234a875359e607671a38dcc9ba5d4",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
