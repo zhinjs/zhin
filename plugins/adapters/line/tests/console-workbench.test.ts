@@ -21,7 +21,7 @@ import { createTestEventGateway } from '../../test-utils/endpoint.js';
 import lineDefinition from '../adapters/line/index.js';
 import { createLineConsoleRpc } from '../src/console.js';
 import { LineAdapter } from '../src/adapter.js';
-import { resolveLineConfig } from '../src/protocol.js';
+import { normalizeLineApiBaseUrl, resolveLineConfig } from '../src/protocol.js';
 import LineWorkbenchPage, { meta } from '../pages/index/index.js';
 import {
   AccountEditorDialog,
@@ -219,6 +219,10 @@ describe('line console workbench', () => {
       channelAccessToken: 'tok',
       apiBaseUrl: 'not-a-valid-url',
     })).toThrow('valid http(s) URL');
+
+    expect(normalizeLineApiBaseUrl('https://proxy.line.example.com///')).toBe('https://proxy.line.example.com');
+    expect(normalizeLineApiBaseUrl('  https://proxy.line.example.com/v1//  ')).toBe('https://proxy.line.example.com/v1');
+    expect(normalizeLineApiBaseUrl('///')).toBe('https://api.line.me');
   });
 
   it('normalizes status, webhook URLs, and account view payloads defensively', () => {

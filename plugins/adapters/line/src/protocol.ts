@@ -193,7 +193,12 @@ function requiredEndpointField(
 }
 
 export function normalizeLineApiBaseUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  const rawTrimmed = rawUrl.trim();
+  let end = rawTrimmed.length;
+  while (end > 0 && rawTrimmed[end - 1] === '/') {
+    end -= 1;
+  }
+  const trimmed = rawTrimmed.slice(0, end);
   if (!trimmed) return 'https://api.line.me';
   let parsed: URL;
   try {
