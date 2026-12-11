@@ -1,0 +1,50 @@
+.changeset/1250-remaining-items.md
+  h_6f5e45c41d0910 1-16
+basic/cli/src/commands/packages.ts
+  h_6f5e45c41d0910 258-259,262-269,303-304,312-319,325
+basic/cli/tests/packages.test.ts
+  h_6f5e45c41d0910 1-4,206-297
+basic/database/src/dialects/memory.ts
+  h_6f5e45c41d0910 1-2,17-37,78-287,323-325,327,329,331,333,335,337,339,341-343,361-367,371-372,375-376,379,383,387,391,395,399,415,419,423,427,431,435,440,447-448,453-460,462-463,468,470,476-477,485,495,502,509-512,515-521,523-543,546-548,550-553,557,564,571-572,574-576,579-635,638-639,642-645,648-667,672,686-688,690-697,700-703,706-709,715,730,734-735,740-741,747,754-776,783-784,791,807-808,816,839,851,865-866,874,876,889,894-898,901,905,913,921,925,946-947,950,952-956,964-971,974-988,992-1002,1004,1010-1011,1015-1020,1025-1069,1071-1074,1078-1089,1091,1093-1148,1151,1153-1157,1160,1162-1163,1172-1173,1176-1177,1179-1180,1182-1183,1185-1186,1188-1189,1191,1193-1194,1196-1197,1199-1201,1207-1208,1210-1211,1213,1218-1219,1224,1227-1228,1236
+basic/database/tests/memory-dialect.test.ts
+  h_6f5e45c41d0910 1-514
+packages/im/adapter/src/adapter.ts
+  h_6f5e45c41d0910 588-590,592,835,839,844
+packages/im/adapter/src/configuration-identity.ts
+  h_6f5e45c41d0910 49-140,148-152,170-172,174-176,185-186,189-231,233-237
+packages/im/adapter/tests/configuration-identity.test.ts
+  h_6f5e45c41d0910 3,97-196
+packages/im/adapter/tests/controller/adapter-runtime.test.ts
+  h_6f5e45c41d0910 791-843
+packages/im/agent/src/event/ai-event-bus.ts
+  h_6f5e45c41d0910 1,41-49,52-54
+packages/im/agent/src/plugin-runtime/agent-runtime.ts
+  h_6f5e45c41d0910 6,13,281,571,662-678,680-684
+packages/im/agent/tests/event/ai-event-bus.test.ts
+  h_6f5e45c41d0910 1-96
+packages/im/agent/tests/plugin-runtime/agent-runtime.test.ts
+  h_6f5e45c41d0910 1752-1849
+packages/toolkit/scaffold-wizard/src/weixin-ilink-login.ts
+  h_6f5e45c41d0910 1-4,9-10,44,47-48,51-193,204-206,226-232,236-238,240-249,251,266-267,269-271,273-275,277-282,284-289,297-301,305,312,320
+packages/toolkit/scaffold-wizard/tests/weixin-ilink-login.test.ts
+  h_6f5e45c41d0910 109-201
+plugins/adapters/weixin-ilink/src/login.ts
+  h_6f5e45c41d0910 49,60,138,153-157,161,165,168
+plugins/adapters/weixin-ilink/tests/login-parity.test.ts
+  h_6f5e45c41d0910 1-124
+scripts/check-architecture-layers.test.ts
+  h_6f5e45c41d0910 11,97-226
+scripts/lib/parse-imports.mjs
+  h_6f5e45c41d0910 1-43,45-47,49,51-52,54-87,90-93,95-99,102-109,112-118,120-162,165-179,182-186,189-191,194-213,215-227,230-257,260-277,279,281-395,398-660,663,665-667,674-677,686-689
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "76d47ab7ff051bea39a4e068a38f85cfe0e9825d",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
