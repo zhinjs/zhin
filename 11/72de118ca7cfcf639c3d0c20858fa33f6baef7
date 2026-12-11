@@ -1,0 +1,16 @@
+scripts/ci/publish-with-retry.mjs
+  h_6f5e45c41d0910 21-53,57-87,124,126-128,130-131,133-148,150-154,157,159,161,166,177
+scripts/ci/publish-with-retry.test.ts
+  h_6f5e45c41d0910 2-7,18,22-37,63-92,110,117,123-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1172de118ca7cfcf639c3d0c20858fa33f6baef7",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
