@@ -151,10 +151,15 @@ export {
   DEFAULT_TURN_CHECKPOINT_TTL_MS,
   DatabaseTurnCheckpointStorage,
   TurnCheckpointStore,
+  createCheckpointContinuationBridge,
   extractCompletedToolRoundMessages,
   isCheckpointResumePrompt,
 } from './turn-checkpoint-store.js';
 export type {
+  BridgeCheckpointInput,
+  BridgeResolveResult,
+  CheckpointContinuationBridge,
+  ContinuationStoreBridgePort,
   TurnCheckpointRecord,
   TurnCheckpointStorage,
   TurnCheckpointStoreOptions,

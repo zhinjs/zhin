@@ -66,6 +66,11 @@
       "development": "./src/turn/index.ts",
       "import": "./lib/turn/index.js"
     },
+    "./suspension": {
+      "types": "./lib/suspension/index.d.ts",
+      "development": "./src/suspension/index.ts",
+      "import": "./lib/suspension/index.js"
+    },
     "./skills": {
       "types": "./lib/authoring/entries/skills.d.ts",
       "development": "./src/authoring/entries/skills.ts",
@@ -223,6 +228,10 @@
       "./turn": {
         "types": "./lib/turn/index.d.ts",
         "import": "./lib/turn/index.js"
+      },
+      "./suspension": {
+        "types": "./lib/suspension/index.d.ts",
+        "import": "./lib/suspension/index.js"
       },
       "./skills": {
         "types": "./lib/authoring/entries/skills.d.ts",
