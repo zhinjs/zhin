@@ -1,0 +1,24 @@
+basic/cli/src/commands/ai.ts
+  h_6f5e45c41d0910 10-11,13,17,500-596,602
+basic/cli/src/libs/ai-config-migrate.ts
+  h_6f5e45c41d0910 1-1913
+basic/cli/tests/ai-migrate-config.test.ts
+  h_6f5e45c41d0910 1-627
+packages/im/agent/src/config/index.ts
+  h_6f5e45c41d0910 93-132
+packages/im/agent/src/config/orthogonal-config.ts
+  h_6f5e45c41d0910 1-2592
+packages/im/agent/tests/ai/orthogonal-config.test.ts
+  h_6f5e45c41d0910 1-850
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fa7b0e4c6f00b7e9d611ec8818562efe501b3d9c",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
