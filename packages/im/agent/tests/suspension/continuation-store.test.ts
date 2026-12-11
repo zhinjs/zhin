@@ -304,16 +304,18 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
     const longLived = await store1.suspend({
       sessionKey: 'sess-hmr',
       kind: 'clarification',
+      requesterSubjectId: 'u1',
       summary: 'Long lived prompt',
       ttlMs: 60_000,
     });
     const alreadyDone = await store1.suspend({
       sessionKey: 'sess-hmr',
       kind: 'approval',
+      requesterSubjectId: 'u1',
       summary: 'Already resolved before HMR',
       ttlMs: 60_000,
     });
-    await store1.resolve(alreadyDone.promptId, { decision: 'approve', resolvedBy: 'u1' });
+    await store1.resolve(alreadyDone.promptId, { decision: 'approve', resolvedBy: 'u1', actorKind: 'human' });
 
     // Simulate HMR / process restart 10s later: shortLived has expired, longLived is still valid.
     clock.advance(10_000);
@@ -340,11 +342,11 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       ok: false,
       reason: 'expired',
     });
-    expect(await store2.resolve(alreadyDone.promptId, { decision: 'approve' })).toMatchObject({
+    expect(await store2.resolve(alreadyDone.promptId, { decision: 'approve', resolvedBy: 'u1', actorKind: 'human' })).toMatchObject({
       ok: false,
       reason: 'already_resolved',
     });
-    const okLong = await store2.resolve(longLived.promptId, { decision: 'option-a' });
+    const okLong = await store2.resolve(longLived.promptId, { decision: 'option-a', resolvedBy: 'u1', actorKind: 'human' });
     expect(okLong.ok).toBe(true);
   });
 
@@ -407,6 +409,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         promptId: cont.promptId,
         text: 'approve-once',
         subjectId: 'alice',
+        actorKind: 'human',
         payloadHash: cont.payloadHash,
       });
       expect(byValue.matched).toBe(true);
@@ -514,6 +517,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         sessionKey: 'group:200',
         text: '２',
         subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(byNumber.matched).toBe(true);
       if (byNumber.matched) {
@@ -530,6 +534,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         sessionKey: 'group:200',
         text: '预发环境！',
         subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(byLabel.matched).toBe(true);
       if (byLabel.matched) {
@@ -544,6 +549,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         sessionKey: 'group:200',
         text: 'Staging',
         subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(byAlias.matched).toBe(true);
       if (byAlias.matched) {
@@ -555,6 +561,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         sessionKey: 'group:200',
         text: '取消',
         subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(cancelZh.matched).toBe(true);
       if (cancelZh.matched) {
@@ -566,6 +573,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         sessionKey: 'group:200',
         text: 'Cancel!',
         subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(cancelEn.matched).toBe(true);
       if (cancelEn.matched) {
@@ -634,12 +642,14 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       const p1 = await store.suspend({
         sessionKey: 'sess-multi',
         kind: 'approval',
+        requesterSubjectId: 'alice',
         summary: 'First',
         options: [{ value: 'a', label: 'A' }],
       });
       await store.suspend({
         sessionKey: 'sess-multi',
         kind: 'approval',
+        requesterSubjectId: 'alice',
         summary: 'Second',
         options: [{ value: 'b', label: 'B' }],
       });
@@ -647,6 +657,8 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       const ambiguous = await matchInboundContinuation(store, {
         sessionKey: 'sess-multi',
         text: '1',
+        subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(ambiguous).toEqual({ matched: false, reason: 'ambiguous' });
 
@@ -654,6 +666,8 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         sessionKey: 'sess-multi',
         promptId: p1.promptId,
         text: '1',
+        subjectId: 'alice',
+        actorKind: 'human',
       });
       expect(explicit.matched).toBe(true);
     });
@@ -718,6 +732,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       const resolved = await reloadedBridge.resolveAndConsumeCheckpoint(continuation.promptId, {
         decision: 'deploy',
         resolvedBy: 'alice',
+        actorKind: 'human',
       });
       expect(resolved.ok).toBe(true);
       if (resolved.ok) {
@@ -730,6 +745,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       const duplicate = await reloadedBridge.resolveAndConsumeCheckpoint(continuation.promptId, {
         decision: 'deploy',
         resolvedBy: 'alice',
+        actorKind: 'human',
       });
       expect(duplicate).toMatchObject({ ok: false, reason: 'already_resolved' });
 
@@ -738,6 +754,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
         {
           sessionKey: 'sess-bridge-2',
           kind: 'clarification',
+          requesterSubjectId: 'alice',
           summary: 'Pick environment',
         },
         {
@@ -749,7 +766,10 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       );
       expect(await checkpointStore.peek('sess-bridge-2')).toBeDefined();
 
-      const canceled = await bridge.cancelAndClearCheckpoint(cont2.promptId, 'user canceled');
+      const canceled = await bridge.cancelAndClearCheckpoint(cont2.promptId, 'user canceled', undefined, {
+        subjectId: 'alice',
+        actorKind: 'human',
+      });
       expect(canceled.ok).toBe(true);
       expect(await checkpointStore.peek('sess-bridge-2')).toBeUndefined();
     });
@@ -771,6 +791,7 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
       const { continuation, checkpoint } = await bridge.suspendWithCheckpoint({
         sessionKey: 'sess-existing-cp',
         kind: 'approval',
+        requesterSubjectId: 'alice',
         summary: 'Continue step 2?',
       });
 
@@ -779,12 +800,82 @@ describe('TurnContinuationStore & TurnSuspension (Phase 4B)', () => {
 
       const resolved = await bridge.resolveAndConsumeCheckpoint(continuation.promptId, {
         decision: 'yes',
+        resolvedBy: 'alice',
+        actorKind: 'human',
       });
       expect(resolved.ok).toBe(true);
       if (resolved.ok) {
         expect(resolved.checkpoint?.promptText).toBe('跑两步工具');
       }
       expect(await checkpointStore.peek('sess-existing-cp')).toBeUndefined();
+    });
+
+    it('fails closed on missing actorKind, missing requesterSubjectId for approval/humanOnly, and unauthorized cancel', async () => {
+      const clock = createClock(90_000);
+      const store = new TurnContinuationStore({ now: clock.now });
+
+      const unownedApproval = await store.suspend({
+        sessionKey: 'sess-sec',
+        kind: 'approval',
+        humanOnly: false, // approval always forces humanOnly=true
+        summary: 'Approve without owner?',
+        options: [{ value: 'yes', label: 'Yes' }],
+      });
+      expect(unownedApproval.humanOnly).toBe(true);
+
+      // Missing requesterSubjectId on approval fails closed on both resolve and inbound routing
+      expect(await store.resolve(unownedApproval.promptId, {
+        decision: 'yes',
+        resolvedBy: 'alice',
+        actorKind: 'human',
+      })).toMatchObject({ ok: false, reason: 'unauthorized' });
+      expect(await matchInboundContinuation(store, {
+        sessionKey: 'sess-sec',
+        promptId: unownedApproval.promptId,
+        text: '1',
+        subjectId: 'alice',
+        actorKind: 'human',
+      })).toMatchObject({ matched: false, reason: 'unauthorized' });
+
+      const ownedApproval = await store.suspend({
+        sessionKey: 'sess-sec',
+        kind: 'approval',
+        requesterSubjectId: 'alice',
+        summary: 'Owned approval',
+        options: [{ value: 'yes', label: 'Yes' }],
+      });
+
+      // Missing actorKind is never assumed to be human
+      expect(await store.resolve(ownedApproval.promptId, {
+        decision: 'yes',
+        resolvedBy: 'alice',
+      })).toMatchObject({ ok: false, reason: 'unauthorized' });
+      expect(await matchInboundContinuation(store, {
+        sessionKey: 'sess-sec',
+        promptId: ownedApproval.promptId,
+        text: '1',
+        subjectId: 'alice',
+      })).toMatchObject({ matched: false, reason: 'unauthorized' });
+
+      // Unauthorized cancel rejected (missing auth, agent, or wrong user)
+      expect(await store.cancel(ownedApproval.promptId, 'sneaky')).toMatchObject({
+        ok: false,
+        reason: 'unauthorized',
+      });
+      expect(await store.cancel(ownedApproval.promptId, 'agent cancel', undefined, {
+        actorKind: 'agent',
+        subjectId: 'alice',
+      })).toMatchObject({ ok: false, reason: 'unauthorized' });
+      expect(await store.cancel(ownedApproval.promptId, 'wrong user', undefined, {
+        actorKind: 'human',
+        subjectId: 'bob',
+      })).toMatchObject({ ok: false, reason: 'unauthorized' });
+
+      // Owner human cancel succeeds
+      expect(await store.cancel(ownedApproval.promptId, 'owner cancel', undefined, {
+        actorKind: 'human',
+        subjectId: 'alice',
+      })).toMatchObject({ ok: true });
     });
   });
 });

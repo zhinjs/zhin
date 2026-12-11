@@ -122,9 +122,69 @@ function isAiSdkError(error: unknown): boolean {
     || Array.isArray(candidate.errors) && candidate.name === 'RetryError';
 }
 
+function normalizeWireHookError(error: unknown): unknown {
+  if (
+    error instanceof ProviderProtocolError
+    || error instanceof ProviderResponseError
+    || error instanceof NormalizedProviderError
+    || error instanceof ProviderStreamError
+  ) {
+    return error;
+  }
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+    return error;
+  }
+  const classification = classifyProviderError(error);
+  return new ProviderResponseError(
+    classification.kind === 'unknown'
+      ? { kind: 'invalid_response', retryable: false }
+      : classification,
+  );
+}
+
+function wrapWireHook(wireHook: WireHook): WireHook {
+  const transform = wireHook.transformRequest;
+  const unwrap = wireHook.unwrapPayload;
+  return {
+    ...(transform ? {
+      async transformRequest(ctx) {
+        try {
+          await transform(ctx);
+        } catch (error) {
+          throw normalizeWireHookError(error);
+        }
+      },
+    } : {}),
+    ...(unwrap ? {
+      unwrapPayload(raw) {
+        try {
+          return unwrap(raw);
+        } catch (error) {
+          throw normalizeWireHookError(error);
+        }
+      },
+    } : {}),
+  };
+}
+
 function safeSdkError(error: unknown): unknown {
-  return isAiSdkError(error) || error instanceof ProviderStreamError || error instanceof NormalizedProviderError
-    ? new ProviderResponseError(classifyProviderError(error)) : error;
+  if (error instanceof ProviderProtocolError || error instanceof ProviderResponseError) {
+    return error;
+  }
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+    return error;
+  }
+  if (isAiSdkError(error) || error instanceof ProviderStreamError || error instanceof NormalizedProviderError) {
+    return new ProviderResponseError(classifyProviderError(error));
+  }
+  const classification = classifyProviderError(error);
+  if (classification.kind === 'network') {
+    return new ProviderResponseError(classification);
+  }
+  if (error instanceof TypeError) {
+    return new ProviderResponseError({ kind: 'network', retryable: true });
+  }
+  return error;
 }
 
 export function sdkExecution(
@@ -325,7 +385,7 @@ export function sdkExecution(
         compat: service.compat,
         fetch,
         providerOptions: configuration.providerOptions,
-        ...(configuration.wireHook ? { wireHook: configuration.wireHook } : {}),
+        ...(configuration.wireHook ? { wireHook: wrapWireHook(configuration.wireHook) } : {}),
         ...(sessionId !== undefined ? { sessionId } : {}),
         grant,
       },

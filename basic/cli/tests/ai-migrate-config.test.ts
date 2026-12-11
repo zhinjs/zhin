@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -514,10 +514,16 @@ describe('zhin ai migrate-config', () => {
     expect(ok).toBe(true);
     expect(process.exitCode).toBeUndefined();
 
-    const backupPath = join(root, 'zhin.config.yml.bak');
+    const backupsDir = join(root, '.zhin', 'backups');
+    const backupFiles = await readdir(backupsDir);
+    const configBackupName = backupFiles.find((name) => name.startsWith('zhin.config.yml.') && name.endsWith('.bak'));
+    expect(configBackupName).toBeDefined();
+    const backupPath = join(backupsDir, configBackupName!);
     expect(await exists(backupPath)).toBe(true);
+    expect((await stat(backupPath)).mode & 0o777).toBe(0o600);
     expect(await readFile(backupPath, 'utf8')).toBe(REALISTIC_LEGACY_CONFIG);
 
+    expect(await exists(join(root, 'zhin.config.yml.bak'))).toBe(false);
     expect(await exists(join(root, 'ai.plan.yml'))).toBe(false);
     expect(await exists(join(root, '.zhin', 'backups', 'ai.plan.yml'))).toBe(true);
 
@@ -526,7 +532,7 @@ describe('zhin ai migrate-config', () => {
     expect(updated.ai.imPeers).toHaveLength(1);
     expect(updated.a2a.peers).toHaveLength(1);
     expect(updated.ai.providers.deepseek.apiKey).toBe('${DEEPSEEK_API_KEY}');
-    expect(out.lines.join('\n')).toContain('zhin.config.yml.bak');
+    expect(out.lines.join('\n')).toContain('.zhin/backups/zhin.config.yml.');
 
     // Second run on migrated config is a clean idempotent no-op
     const second = await migrateProjectAiConfig(root);
@@ -623,5 +629,57 @@ plugins:
     expect(ok).toBe(false);
     expect(process.exitCode).toBe(1);
     expect(out.errors.join('\n')).toContain('AI 配置迁移失败');
+  });
+
+  it('enforces execSecurity deny precedence, separates allowedTools, migrates a2a.mailbox.secret, writes 0600 --output, and uses collision-safe backups', async () => {
+    const root = await makeTempProject();
+    await writeFile(
+      join(root, 'zhin.config.yml'),
+      `a2a:
+  enabled: true
+  mailbox:
+    enabled: true
+    secret: \${MIGRATED_A2A_SECRET}
+ai:
+  agent:
+    execSecurity: deny
+    masterShell: isolated
+    execPreset: development
+    execAllowlist:
+      - ^git status
+    allowedTools:
+      - read_file
+`,
+      'utf8',
+    );
+
+    const previewPath = join(root, 'out', 'preview.yml');
+    const out = captureOutput();
+    expect(await runMigrateConfig({ cwd: root, outputFile: previewPath, output: out.sink })).toBe(true);
+    expect((await stat(previewPath)).mode & 0o777).toBe(0o600);
+
+    const parsedPreview = parseYaml(await readFile(previewPath, 'utf8')) as Record<string, any>;
+    expect(parsedPreview.ai.security).toEqual({
+      profile: 'strict',
+      allow: ['^git status'],
+      allowedTools: ['read_file'],
+    });
+    expect(parsedPreview.a2a.token).toBe('${MIGRATED_A2A_SECRET}');
+
+    const firstWrite = await migrateProjectAiConfig(root, { write: true });
+    expect(firstWrite.backupPath).toBeDefined();
+    expect((await stat(firstWrite.backupPath!)).mode & 0o777).toBe(0o600);
+
+    // Mutate config and run --write again to ensure collision-safe second backup is distinct
+    await writeFile(
+      join(root, 'zhin.config.yml'),
+      `ai:\n  allowedTools:\n    - weather\n`,
+      'utf8',
+    );
+    const secondWrite = await migrateProjectAiConfig(root, { write: true });
+    expect(secondWrite.backupPath).toBeDefined();
+    expect(secondWrite.backupPath).not.toBe(firstWrite.backupPath);
+    expect(await exists(firstWrite.backupPath!)).toBe(true);
+    expect(await exists(secondWrite.backupPath!)).toBe(true);
   });
 });

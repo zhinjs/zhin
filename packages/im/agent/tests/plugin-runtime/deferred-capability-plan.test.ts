@@ -3,7 +3,7 @@ import { rootPluginId } from '@zhin.js/plugin-runtime';
 import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { AgentCapabilities, ToolCapability } from '../../src/plugin-runtime/capability-ingress.js';
 import { residentToolNames, resolveDeferredApiTools } from '../../src/tool-catalog/tool-catalog.js';
-import { COLLABORATION_TOOL_SOURCE } from '../../src/collaboration/tools.js';
+import { COLLABORATION_TOOL_SOURCE, createCollaborationTools } from '../../src/collaboration/tools.js';
 import { runInMailTurn } from '../../src/collaboration/mail-turn-context.js';
 import { HostMailbox } from '../../src/collaboration/host-mailbox.js';
 import {
@@ -829,5 +829,69 @@ describe('DeferredCapabilityPlan core workspace tools', () => {
       kind: 'tool',
     }));
     expect(repeated).toContain('Ready: weather_now');
+  });
+
+  it('exposes bilingual keywords on collaboration tools and pins them on generic delegation intent in chat tier', async () => {
+    const owner = rootPluginId();
+    const mailbox = new HostMailbox();
+    const admitted = await mailbox.admit({
+      sessionKey: 'g-generic-delegate',
+      senderId: 'alice',
+      text: '@bot 请帮我委派给子代理协作分工处理',
+      plainText: '@bot 请帮我委派给子代理协作分工处理',
+    });
+    expect(admitted.kind).toBe('run');
+    if (admitted.kind === 'run') {
+      try {
+        const realCollabTools = createCollaborationTools(
+          {
+            harness: mailbox.harness,
+            directory: {
+              entry: { name: 'zhin', displayName: 'Zhin', description: 'entry', instructions: '', ceiling: {} as never },
+              get: () => undefined,
+              list: () => [],
+            },
+            actor: 'zhin',
+            mail: admitted.mail,
+          },
+          { owner },
+        );
+        expect(realCollabTools.some(t => t.keywords?.includes('委派') && t.keywords?.includes('delegate'))).toBe(true);
+
+        const caps: AgentCapabilities = Object.freeze({
+          generation: 1,
+          owner,
+          tools: Object.freeze(realCollabTools),
+          skills: Object.freeze([]),
+          agents: Object.freeze([{
+            $feature: 'zhin.agent/1',
+            owner,
+            name: 'ops',
+            qualifiedName: 'ops',
+            description: 'Operations specialist',
+            source: '/agents/ops/agent.json',
+          } as never]),
+          mcp: Object.freeze([]),
+          promptSections: Object.freeze([]),
+        });
+
+        await runInMailTurn({ mailbox, mail: admitted.mail, batch: admitted.batch }, async () => {
+          const plan = createDeferredCapabilityPlan({
+            capabilities: caps,
+            sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+            config: { deferredTools: {} },
+            toolTier: 'chat',
+            persistSnapshot: async () => undefined,
+          });
+          expect(plan.resolvedTools.map(t => t.name)).toEqual(expect.arrayContaining(['delegate', 'ask']));
+
+          const discoverOut = String(await execute(plan.capabilities, 'discover', { query: '协作' }));
+          expect(discoverOut).toContain('delegate');
+        });
+      } finally {
+        admitted.release();
+        await mailbox.close();
+      }
+    }
   });
 });

@@ -240,4 +240,67 @@ describe('projectAssistantHistoryPlainText', () => {
     // Input messages are never mutated
     expect(((messages[1] as AssistantMessage).content[0] as { text: string }).text).toContain('"messages"');
   });
+
+  it('rejects domain JSON spoofing segment envelopes and renders rich IM segment fields cleanly', () => {
+    const domainWorkflow = JSON.stringify({
+      messages: [{ segments: [{ type: 'workflow_step', data: { id: 'step-1' } }] }],
+    });
+    const domainInvoiceCard = JSON.stringify({
+      segments: [{ type: 'card', invoiceId: 'inv-9', amount: 42 }],
+    });
+    const richImReply = JSON.stringify({
+      messages: [{
+        segments: [
+          { type: 'image', data: { media: { kind: 'url', value: 'https://img.example/a.png' }, alt: 'arch diagram' } },
+          { type: 'share', data: { title: 'Docs', description: 'API guide', url: 'https://docs.example' } },
+          { type: 'dice', data: { result: 6 } },
+          {
+            type: 'forward',
+            data: {
+              title: 'Thread',
+              forward: { messages: [{ sender: 'bob', segments: [{ type: 'text', data: { text: 'ship it' } }] }] },
+            },
+          },
+        ],
+      }],
+    });
+    const msgs: AgentMessage[] = [
+      assistant([{ type: 'text', text: domainWorkflow }]),
+      assistant([{ type: 'text', text: domainInvoiceCard }]),
+      assistant([{ type: 'text', text: richImReply }]),
+    ];
+    const projected = projectAssistantHistoryPlainText(msgs);
+    expect((projected[0] as AssistantMessage).content[0]).toMatchObject({ type: 'text', text: domainWorkflow });
+    expect((projected[1] as AssistantMessage).content[0]).toMatchObject({ type: 'text', text: domainInvoiceCard });
+    const rendered = ((projected[2] as AssistantMessage).content[0] as { text: string }).text;
+    expect(rendered).toContain('alt=arch diagram');
+    expect(rendered).toContain('https://img.example/a.png');
+    expect(rendered).toContain('Docs API guide https://docs.example');
+    expect(rendered).toContain('[dice: 6]');
+    expect(rendered).toContain('[forward: Thread: bob: ship it]');
+  });
+
+  it('distinguishes timestamp-less messages without anchorKey collision in HistoryWindowTracker', () => {
+    const tracker = new HistoryWindowTracker();
+    const uNoTs = (text: string) => createUserMessage(text);
+    const aNoTs = (text: string): AssistantMessage => ({
+      role: 'assistant',
+      content: [{ type: 'text', text }],
+      api: 'x',
+      provider: 'p',
+      model: 'm',
+      stopReason: 'stop',
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+    } as AssistantMessage);
+
+    const turn1 = [uNoTs(`turn1 ${words(60)}`), aNoTs('ok1')];
+    const turn2 = [uNoTs(`turn2 ${words(60)}`), aNoTs('ok2')];
+    const turn3 = [uNoTs('latest')];
+    const s1 = tracker.select('s-no-ts', [...turn1, ...turn2, ...turn3], { budget: 150, maxMessages: 20 });
+    expect(s1.start).toBeGreaterThan(0);
+
+    // Prepending turn2 before turn3 with no timestamps must anchor on turn2 (not turn1!)
+    const s2 = tracker.select('s-no-ts', [...turn1, ...turn2, uNoTs('after1'), aNoTs('re1'), ...turn3], { budget: 150, maxMessages: 20 });
+    expect(firstText(s2.messages)).not.toContain('turn1');
+  });
 });

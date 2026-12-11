@@ -22,6 +22,11 @@ import {
 import { HttpBodyError, jsonResponse, readJsonBody, type HttpRouteHost } from '@zhin.js/host-http-contract';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
 import { verifyA2aBearer } from './auth.js';
+import {
+  intersectServerNetworkPolicies,
+  resolveMailboxTurnNetworkPolicy,
+  type A2aServerNetworkPolicy,
+} from './propagation.js';
 
 export const DEFAULT_A2A_MAILBOX_PATH = '/a2a/mailbox';
 const DEFAULT_MAX_BODY_BYTES = 262_144;
@@ -44,6 +49,7 @@ export interface RuntimeA2aMailboxConfig {
   readonly secret?: string;
   readonly maxBodyBytes?: number;
   readonly peers?: readonly A2AMailboxPeerConfig[];
+  readonly networkPolicy?: A2aServerNetworkPolicy;
 }
 
 export interface A2AMailboxUnsignedPayload {
@@ -80,6 +86,7 @@ export interface InstallRuntimeA2aMailboxOptions {
   readonly production?: boolean;
   readonly onReceive?: A2AMailboxInboundHandler;
   readonly now?: () => number;
+  readonly networkPolicy?: A2aServerNetworkPolicy;
 }
 
 export interface RuntimeA2aMailboxInstallation {
@@ -342,6 +349,7 @@ export class A2AMailboxTransport implements RemoteMailTransport {
         method: 'POST',
         headers,
         body: JSON.stringify(envelope),
+        redirect: 'manual',
         signal: controller.signal,
       });
       const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
@@ -460,9 +468,13 @@ function mailPromptText(mail: Mail): string {
 /** Host role of every inbound remote Mail turn (ADR 0065 §3.6). */
 const REMOTE_MAIL_ROLE = 'user';
 
-function createAgentHostInboundHandler(agentHost: AgentHostPort): A2AMailboxInboundHandler {
+function createAgentHostInboundHandler(
+  agentHost: AgentHostPort,
+  serverNetworkPolicy?: A2aServerNetworkPolicy,
+): A2AMailboxInboundHandler {
   return async (mail, grantedBudget) => {
     const bindingName = mail.to.includes('#') ? mail.to.slice(0, mail.to.indexOf('#')) : mail.to;
+    const networkPolicy = resolveMailboxTurnNetworkPolicy(mail.authority.egress, serverNetworkPolicy);
     const outcome = await agentHost.protocol.execute(bindingName, {
       identity: {
         turnId: `a2a-mail:${mail.id}`,
@@ -499,12 +511,7 @@ function createAgentHostInboundHandler(agentHost: AgentHostPort): A2AMailboxInbo
       policy: {
         permissions: [REMOTE_MAIL_ROLE],
         unattended: true,
-        network: {
-          enabled: mail.authority.egress.network,
-          ...(mail.authority.egress.hosts.kind === 'only'
-            ? { allowedDomains: [...mail.authority.egress.hosts.names] }
-            : {}),
-        },
+        network: networkPolicy,
       },
       ports: {},
       intent: { kind: 'new' },
@@ -553,8 +560,9 @@ export function installRuntimeA2aMailbox(
   if (options.production === true && config?.enabled !== false && !secret) {
     throw new Error('A2A Mailbox requires a2a.mailbox.secret or a2a.token/http.token in production');
   }
+  const serverNetworkPolicy = intersectServerNetworkPolicies(options.networkPolicy, config?.networkPolicy);
   const onReceive = options.onReceive
-    ?? (options.agentHost ? createAgentHostInboundHandler(options.agentHost) : undefined);
+    ?? (options.agentHost ? createAgentHostInboundHandler(options.agentHost, serverNetworkPolicy) : undefined);
   const transport = new A2AMailboxTransport({
     peers: config?.peers,
     secret,

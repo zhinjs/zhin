@@ -571,7 +571,28 @@ function shouldPinCollaborationTools(
   const graph = mailbox.harness.graph(mail.engagementId);
   if (graph?.engagement.venue !== undefined || (graph?.mails.length ?? 0) > 1) return true;
   const agents = options.capabilities.agents ?? projected.agents ?? [];
-  return mentionsPeerAgent(mail.body.text, agents, mail.to, options.platform);
+  return mentionsPeerAgent(mail.body.text, agents, mail.to, options.platform)
+    || hasGenericDelegationIntent(mail.body.text, agents, mail.to, options.platform);
+}
+
+const GENERIC_DELEGATION_EN_RE = /\b(?:delegate|delegating|delegation|sub-?agents?|collaborat(?:e|ing|ion)|multi-?agent|handoff|hand off|(?:ask|assign|hand|pass)(?:\s+\w+){0,3}\s+(?:to\s+)?(?:another|a|an|other)\s+agents?)\b/iu;
+const GENERIC_DELEGATION_ZH_RE = /(?:委派|协作|子代理|分工|多代理|找(?:个|其他|别的)?(?:代理|助手|专家)|交给(?:其他|别的|专业)?(?:代理|助手|专家)|转交)/u;
+
+function hasGenericDelegationIntent(
+  text: string,
+  agents: readonly AgentDescriptor[],
+  entryActor: string,
+  platform?: string,
+): boolean {
+  const hasContactablePeer = agents.some(agent =>
+    Boolean(agent.name)
+    && (!agent.platforms?.length || !platform || agent.platforms.includes(platform))
+    && (agent.name !== entryActor || agent.collaboration?.contacts?.includes('self') || agent.collaboration?.contacts?.includes(entryActor)),
+  );
+  if (!hasContactablePeer) return false;
+  const normalized = text.normalize('NFKC').trim();
+  if (!normalized) return false;
+  return GENERIC_DELEGATION_EN_RE.test(normalized) || GENERIC_DELEGATION_ZH_RE.test(normalized);
 }
 
 function mentionsPeerAgent(

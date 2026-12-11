@@ -12,7 +12,7 @@ import {
   NormalizedProviderError,
   type EncodedNativeRequest,
   type NativeLlmCallInput,
-  type NativeProtocol,
+  type ProtocolDecoderResult,
   type ProtocolDecoderSession,
   type WireHookRequestContext,
 } from '../protocols/types.js';
@@ -123,10 +123,15 @@ async function waitRetryDelay(
   headers: Headers,
   attempt: number,
   signal?: AbortSignal,
+  retryAfterMs?: number,
 ): Promise<void> {
   const retryAfterSec = Number(headers.get('retry-after'));
-  const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
-    ? Math.min(retryAfterSec * 1000, 10_000)
+  const headerMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+    ? retryAfterSec * 1000
+    : undefined;
+  const hintMs = retryAfterMs !== undefined && retryAfterMs > 0 ? retryAfterMs : headerMs;
+  const waitMs = hintMs !== undefined
+    ? Math.min(hintMs, 10_000)
     : Math.min(500 * (2 ** (attempt - 1)), 4_000);
   await new Promise<void>((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason ?? new DOMException('Aborted', 'AbortError')); return; }
@@ -134,28 +139,6 @@ async function waitRetryDelay(
     const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, waitMs);
     signal?.addEventListener('abort', onAbort, { once: true });
   });
-}
-
-async function fetchWithRetry(
-  protocol: NativeProtocol,
-  fetchFn: typeof globalThis.fetch,
-  url: string,
-  init: RequestInit,
-  maxRetries: number,
-  signal?: AbortSignal,
-  onAttempt?: () => void,
-): Promise<Response> {
-  let attempt = 0;
-  while (true) {
-    onAttempt?.();
-    const response = await fetchFn(url, init);
-    if (response.ok) return response;
-    const bodyText = await response.text().catch(() => '');
-    const err = new NormalizedProviderError(response.status, bodyText, response.headers, { protocol });
-    if (!err.isRetryable || attempt >= maxRetries || signal?.aborted) throw err;
-    attempt += 1;
-    await waitRetryDelay(response.headers, attempt, signal);
-  }
 }
 
 async function prepareWireCall(input: NativeLlmCallInput, stream: boolean) {
@@ -212,6 +195,7 @@ async function* consumeSseIntoSession(
       continue;
     }
     const frame = unwrapPayload ? unwrapPayload(parsed) : parsed;
+    if (frame == null) continue;
     for (const event of session.pushFrame(frame, sse.event)) {
       yield event;
     }
@@ -220,48 +204,60 @@ async function* consumeSseIntoSession(
 
 /** Streams a language request directly via native `fetch` + SSE without loading Vercel AI SDK. */
 export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGenerator<AssistantStreamEvent> {
-  const { protocol, driver, encoded, wireCtx } = await prepareWireCall(input, true);
   const maxRetries = input.options?.maxRetries ?? 0;
+  const signal = input.options?.signal;
+  let attempt = 0;
+  let prepared: Awaited<ReturnType<typeof prepareWireCall>>;
   let response: Response;
-  try {
-    response = await fetchWithRetry(
-      protocol,
-      input.endpoint.fetch,
-      wireCtx.url,
-      {
+  while (true) {
+    try {
+      prepared = await prepareWireCall(input, true);
+      observeNativeRequest(input.options?.onRequest, prepared.encoded.observation);
+      response = await input.endpoint.fetch(prepared.wireCtx.url, {
         method: 'POST',
-        headers: wireCtx.headers,
-        body: JSON.stringify(wireCtx.body),
-        signal: input.options?.signal,
-      },
-      maxRetries,
-      input.options?.signal,
-      () => observeNativeRequest(input.options?.onRequest, encoded.observation),
-    );
-  } catch (error) {
-    logNativeError(input, error);
-    throw error;
+        headers: prepared.wireCtx.headers,
+        body: JSON.stringify(prepared.wireCtx.body),
+        signal,
+      });
+      if (!response.ok) {
+        const bodyText = await response.text().catch(() => '');
+        throw new NormalizedProviderError(response.status, bodyText, response.headers, { protocol: prepared.protocol });
+      }
+      if (!response.body) {
+        throw new NormalizedProviderError(502, 'Empty response body from LLM endpoint', response.headers, { protocol: prepared.protocol });
+      }
+      break;
+    } catch (error) {
+      const info = classifyProviderError(error);
+      if (info.retryable && attempt < maxRetries && !signal?.aborted) {
+        attempt += 1;
+        const headers = error instanceof NormalizedProviderError ? new Headers(error.responseHeaders) : new Headers();
+        await waitRetryDelay(headers, attempt, signal, info.retryAfterMs);
+        continue;
+      }
+      logNativeError(input, error);
+      throw error;
+    }
   }
-  if (!response.body) {
-    throw new NormalizedProviderError(502, 'Empty response body from LLM endpoint', response.headers, { protocol });
-  }
-  const session = driver.createDecoderSession({
+  const session = prepared.driver.createDecoderSession({
     endpoint: input.endpoint,
     model: input.model,
     options: input.options,
-    encoded,
+    encoded: prepared.encoded,
   });
   const chunkMs = input.model.streamTimeout?.chunkMs;
   const firstChunkMs = input.model.streamTimeout?.firstChunkMs;
   const sseStream = withChunkTimeout(
-    parseSseStream(response.body, input.options?.signal),
+    parseSseStream(response.body, signal),
     chunkMs,
     () => { void response.body?.cancel().catch(() => undefined); },
     firstChunkMs,
   );
   const unwrapPayload = input.endpoint.wireHook?.unwrapPayload;
+  let finished: ProtocolDecoderResult;
   try {
     yield* consumeSseIntoSession(sseStream, session, unwrapPayload);
+    finished = session.finish();
   } catch (error) {
     logNativeError(input, error);
     throw error;
@@ -272,7 +268,6 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
     modelId: input.model.id,
     headers: Object.fromEntries(response.headers.entries()),
   });
-  const finished = session.finish();
   for (const event of finished.events) {
     yield event;
   }
@@ -281,35 +276,32 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
 
 /** Runs a complete non-streaming language generation via native `fetch` (falls back to SSE if endpoint streams). */
 export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<AssistantMessage> {
-  const { protocol, driver, encoded, wireCtx } = await prepareWireCall(input, false);
   const maxRetries = input.options?.maxRetries ?? 0;
   const signal = input.options?.signal;
   const unwrapPayload = input.endpoint.wireHook?.unwrapPayload;
   let attempt = 0;
   let response: Response;
-  let session: ProtocolDecoderSession;
+  let finished: ProtocolDecoderResult;
   while (true) {
-    session = driver.createDecoderSession({
-      endpoint: input.endpoint,
-      model: input.model,
-      options: input.options,
-      encoded,
-    });
     try {
-      response = await fetchWithRetry(
-        protocol,
-        input.endpoint.fetch,
-        wireCtx.url,
-        {
-          method: 'POST',
-          headers: wireCtx.headers,
-          body: JSON.stringify(wireCtx.body),
-          signal,
-        },
-        0,
+      const prepared = await prepareWireCall(input, false);
+      observeNativeRequest(input.options?.onRequest, prepared.encoded.observation);
+      const session = prepared.driver.createDecoderSession({
+        endpoint: input.endpoint,
+        model: input.model,
+        options: input.options,
+        encoded: prepared.encoded,
+      });
+      response = await input.endpoint.fetch(prepared.wireCtx.url, {
+        method: 'POST',
+        headers: prepared.wireCtx.headers,
+        body: JSON.stringify(prepared.wireCtx.body),
         signal,
-        () => observeNativeRequest(input.options?.onRequest, encoded.observation),
-      );
+      });
+      if (!response.ok) {
+        const bodyText = await response.text().catch(() => '');
+        throw new NormalizedProviderError(response.status, bodyText, response.headers, { protocol: prepared.protocol });
+      }
       const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (contentType.includes('text/event-stream') && response.body) {
         const sseStream = withChunkTimeout(
@@ -321,26 +313,29 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
         for await (const event of consumeSseIntoSession(sseStream, session, unwrapPayload)) {
           if (event.type === 'text_delta' && event.text) input.options?.onTextDelta?.(event.text);
         }
-        break;
-      }
-      let rawPayload: unknown;
-      try {
-        rawPayload = await response.json();
-      } catch {
-        throw new ProviderProtocolError('invalid-response');
-      }
-      const payload = unwrapPayload ? unwrapPayload(rawPayload) : rawPayload;
-      const frames = driver.decodeNonStreamingFrames(payload, response.headers);
-      for (const frame of frames) {
-        for (const event of session.pushFrame(frame)) {
-          if (event.type === 'text_delta' && event.text) input.options?.onTextDelta?.(event.text);
+      } else {
+        let rawPayload: unknown;
+        try {
+          rawPayload = await response.json();
+        } catch {
+          throw new ProviderProtocolError('invalid-response');
+        }
+        const payload = unwrapPayload ? unwrapPayload(rawPayload) : rawPayload;
+        const frames = prepared.driver.decodeNonStreamingFrames(payload, response.headers);
+        for (const frame of frames) {
+          for (const event of session.pushFrame(frame)) {
+            if (event.type === 'text_delta' && event.text) input.options?.onTextDelta?.(event.text);
+          }
         }
       }
+      finished = session.finish();
       break;
     } catch (error) {
-      if (error instanceof NormalizedProviderError && error.isRetryable && attempt < maxRetries && !signal?.aborted) {
+      const info = classifyProviderError(error);
+      if (info.retryable && attempt < maxRetries && !signal?.aborted) {
         attempt += 1;
-        await waitRetryDelay(new Headers(error.responseHeaders), attempt, signal);
+        const headers = error instanceof NormalizedProviderError ? new Headers(error.responseHeaders) : new Headers();
+        await waitRetryDelay(headers, attempt, signal, info.retryAfterMs);
         continue;
       }
       logNativeError(input, error);
@@ -353,7 +348,6 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
     modelId: input.model.id,
     headers: Object.fromEntries(response.headers.entries()),
   });
-  const finished = session.finish();
   for (const event of finished.events) {
     if (event.type === 'text_delta' && event.text) input.options?.onTextDelta?.(event.text);
   }

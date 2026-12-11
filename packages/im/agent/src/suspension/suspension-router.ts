@@ -203,9 +203,13 @@ function isPrincipalAuthorized(
   continuation: TurnContinuation,
   input: Pick<MatchInboundContinuationInput, 'subjectId' | 'actorKind' | 'payloadHash'>,
 ): boolean {
-  const actorKind = input.actorKind ?? 'human';
-  if (continuation.humanOnly && actorKind !== 'human') {
+  if (continuation.humanOnly && input.actorKind !== 'human') {
     return false;
+  }
+  if (continuation.kind === 'approval' || continuation.humanOnly) {
+    if (!continuation.requesterSubjectId) {
+      return false;
+    }
   }
   if (continuation.requesterSubjectId !== undefined && input.subjectId !== continuation.requesterSubjectId) {
     return false;

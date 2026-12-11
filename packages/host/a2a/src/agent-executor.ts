@@ -17,11 +17,17 @@ import {
 import type { AgentHostProtocolPort } from '@zhin.js/agent/runtime';
 import type { ActivityPort, TurnOutcome, TurnRequest } from '@zhin.js/agent/turn';
 import { agentTextMessage, partsToPromptText, textPart } from './a2a-parts.js';
-import type { A2aInboundPropagationContext, ZhinServerCallContext } from './propagation.js';
+import {
+  resolveInboundTurnNetworkPolicy,
+  type A2aInboundPropagationContext,
+  type A2aServerNetworkPolicy,
+  type ZhinServerCallContext,
+} from './propagation.js';
 
 export interface ZhinA2AExecutorOptions {
   agentName: string;
   protocol: AgentHostProtocolPort;
+  networkPolicy?: A2aServerNetworkPolicy;
 }
 
 export interface A2aInputRequiredPayload {
@@ -177,18 +183,9 @@ function extractPropagation(requestContext: RequestContext): A2aInboundPropagati
 
 function buildTurnNetworkPolicy(
   propagation: A2aInboundPropagationContext | undefined,
-): TurnRequest['policy']['network'] | undefined {
-  const ceiling = propagation?.authorityCeiling;
-  if (!ceiling || !isRecord(ceiling.egress)) return undefined;
-  const enabled = Boolean(ceiling.egress.network);
-  const hosts = ceiling.egress.hosts;
-  const allowedDomains = enabled && isRecord(hosts) && hosts.kind === 'only' && Array.isArray(hosts.names)
-    ? Object.freeze(hosts.names.filter((name): name is string => typeof name === 'string'))
-    : undefined;
-  return Object.freeze({
-    enabled,
-    ...(allowedDomains ? { allowedDomains } : {}),
-  });
+  serverNetworkPolicy?: A2aServerNetworkPolicy,
+): NonNullable<TurnRequest['policy']['network']> {
+  return resolveInboundTurnNetworkPolicy(propagation?.authorityCeiling, serverNetworkPolicy);
 }
 
 export class ZhinA2AExecutor implements AgentExecutor {
@@ -283,7 +280,7 @@ export class ZhinA2AExecutor implements AgentExecutor {
     try {
       const outcome = await this.options.protocol.execute(
         this.options.agentName,
-        createA2aTurnRequest(requestContext, prompt, abort.signal, activity),
+        createA2aTurnRequest(requestContext, prompt, abort.signal, activity, this.options.networkPolicy),
       );
       if (abort.signal.aborted) return;
 
@@ -400,9 +397,10 @@ function createA2aTurnRequest(
   text: string,
   signal: AbortSignal,
   activity: ActivityPort,
+  serverNetworkPolicy?: A2aServerNetworkPolicy,
 ): TurnRequest {
   const propagation = extractPropagation(context);
-  const network = buildTurnNetworkPolicy(propagation);
+  const network = buildTurnNetworkPolicy(propagation, serverNetworkPolicy);
   const msgMeta = context.userMessage.metadata;
   const inputMetadata = propagation || msgMeta
     ? Object.freeze({
@@ -424,7 +422,7 @@ function createA2aTurnRequest(
     policy: Object.freeze({
       permissions: Object.freeze(['user']),
       unattended: true,
-      ...(network ? { network } : {}),
+      network,
     }),
     signal,
     ports: Object.freeze({ activity }),

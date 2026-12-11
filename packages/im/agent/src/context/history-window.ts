@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isOutboundSegmentType } from '@zhin.js/core';
 import type { AgentStartupConfig } from '../config/agent-startup.js';
 /**
  * ADR 0043 §2: the history sent to the model is bounded by a token budget instead of a message
@@ -69,9 +70,21 @@ function summaryHeadDigest(message: AgentMessage | undefined): string | undefine
     : undefined;
 }
 
+function messageContentDigest(message: AgentMessage): string {
+  try {
+    return createHash('sha256').update(JSON.stringify(message)).digest('hex').slice(0, 12);
+  } catch {
+    return 'unhashable';
+  }
+}
+
 function anchorKey(message: AgentMessage): string {
   const m = message as { role: string; timestamp?: number; toolCallId?: string; messageId?: string };
-  return `${m.role}:${m.timestamp ?? ''}:${m.messageId ?? m.toolCallId ?? ''}`;
+  const idPart = m.messageId ?? m.toolCallId ?? '';
+  if (m.timestamp !== undefined || idPart !== '') {
+    return `${m.role}:${m.timestamp ?? ''}:${idPart}`;
+  }
+  return `${m.role}:::${messageContentDigest(message)}`;
 }
 
 const MAX_TRACKED_SESSIONS = 2000;
@@ -176,8 +189,22 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+const EXTRA_STRUCTURED_SEGMENT_TYPES = new Set([
+  'reaction', 'at', 'voice', 'record', 'location', 'contact', 'poke', 'thinking', 'tool_call',
+]);
+const ALLOWED_SEGMENT_KEYS = new Set(['type', 'data', 'platform', 'content', 'text', 'target']);
+
+function isKnownImSegmentType(type: unknown): type is string {
+  return typeof type === 'string'
+    && (isOutboundSegmentType(type) || EXTRA_STRUCTURED_SEGMENT_TYPES.has(type));
+}
+
 function isValidSegmentRecord(seg: unknown): seg is Record<string, unknown> & { type: string } {
-  return isPlainRecord(seg) && typeof seg.type === 'string' && seg.type.length > 0;
+  if (!isPlainRecord(seg) || !isKnownImSegmentType(seg.type)) return false;
+  if (!Object.keys(seg).every(k => ALLOWED_SEGMENT_KEYS.has(k))) return false;
+  if ('data' in seg && !isPlainRecord(seg.data)) return false;
+  if (!('data' in seg) && !('content' in seg || 'text' in seg || 'target' in seg)) return false;
+  return true;
 }
 
 function isStructuredReplyEnvelope(value: unknown): value is {
@@ -186,6 +213,7 @@ function isStructuredReplyEnvelope(value: unknown): value is {
   reaction?: string;
 } {
   if (!isPlainRecord(value)) return false;
+  if ('reaction' in value && typeof value.reaction !== 'string') return false;
   const keys = Object.keys(value);
   if (Array.isArray(value.messages)) {
     if (!keys.every(k => k === 'messages' || k === 'reaction')) return false;
@@ -202,6 +230,40 @@ function isStructuredReplyEnvelope(value: unknown): value is {
   return false;
 }
 
+function pickStringField(...candidates: unknown[]): string {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  }
+  return '';
+}
+
+function renderForwardEntryPlainText(entry: unknown): string {
+  if (Array.isArray(entry)) {
+    return entry.filter(isValidSegmentRecord).map(renderSegmentPlainText).join('');
+  }
+  if (!isPlainRecord(entry)) return '';
+  const senderRecord = isPlainRecord(entry.sender) ? entry.sender : undefined;
+  const sender = pickStringField(
+    entry.nickname,
+    entry.user_name,
+    entry.name,
+    typeof entry.sender === 'string' ? entry.sender : undefined,
+    senderRecord?.nickname,
+    senderRecord?.name,
+    senderRecord?.id,
+  );
+  let body = '';
+  if (Array.isArray(entry.segments)) {
+    body = entry.segments.filter(isValidSegmentRecord).map(renderSegmentPlainText).join('');
+  } else if (Array.isArray(entry.content)) {
+    body = entry.content.filter(isValidSegmentRecord).map(renderSegmentPlainText).join('');
+  } else {
+    body = pickStringField(entry.content, entry.text);
+  }
+  if (!body) return '';
+  return sender ? `${sender}: ${body}` : body;
+}
+
 function renderSegmentPlainText(segment: Record<string, unknown> & { type: string }): string {
   const data = isPlainRecord(segment.data) ? segment.data : {};
   switch (segment.type) {
@@ -213,7 +275,8 @@ function renderSegmentPlainText(segment: Record<string, unknown> & { type: strin
       const content = data.content ?? segment.content ?? data.text ?? segment.text;
       return typeof content === 'string' ? content : '';
     }
-    case 'mention': {
+    case 'mention':
+    case 'at': {
       const target = data.target ?? data.user_id ?? data.id ?? segment.target;
       return target !== undefined && String(target).trim() ? `@${String(target).trim()}` : '[mention]';
     }
@@ -231,27 +294,72 @@ function renderSegmentPlainText(segment: Record<string, unknown> & { type: strin
     }
     case 'image':
     case 'audio':
+    case 'voice':
+    case 'record':
     case 'video':
     case 'file': {
       const media = isPlainRecord(data.media) ? data.media : undefined;
-      const name = typeof data.name === 'string' ? data.name.trim()
-        : typeof media?.name === 'string' ? media.name.trim() : '';
-      const rawValue = typeof media?.value === 'string' ? media.value.trim()
-        : typeof data.url === 'string' ? data.url.trim()
-          : typeof data.path === 'string' ? data.path.trim() : '';
+      const name = pickStringField(data.name, media?.name);
+      const title = pickStringField(data.title, media?.title);
+      const alt = pickStringField(data.alt, media?.alt);
+      const description = pickStringField(data.description, data.desc, media?.description);
+      const rawValue = pickStringField(media?.value, data.url, data.path);
+      const meta = [title, alt && `alt=${alt}`, description].filter(Boolean).join(' ');
       if (rawValue && INLINE_BINARY_PLACEHOLDER_RE.test(rawValue)) {
-        return name ? `[${segment.type}: ${name} ${rawValue}]` : `[${segment.type}: ${rawValue}]`;
+        const label = [name, rawValue, meta].filter(Boolean).join(' ');
+        return label ? `[${segment.type}: ${label}]` : `[${segment.type}]`;
       }
       const isInline = media?.kind === 'base64' || INLINE_MEDIA_RE.test(rawValue);
-      if (isInline) return name ? `[${segment.type}: ${name} (inline)]` : `[${segment.type} (inline)]`;
-      if (rawValue) return name ? `[${segment.type}: ${name} (${rawValue})]` : `[${segment.type}: ${rawValue}]`;
-      return name ? `[${segment.type}: ${name}]` : `[${segment.type}]`;
+      if (isInline) {
+        const label = [name, meta].filter(Boolean).join(' ');
+        return label ? `[${segment.type}: ${label} (inline)]` : `[${segment.type} (inline)]`;
+      }
+      if (rawValue) {
+        if (name && meta) return `[${segment.type}: ${name} ${meta} (${rawValue})]`;
+        if (name) return `[${segment.type}: ${name} (${rawValue})]`;
+        if (meta) return `[${segment.type}: ${meta} (${rawValue})]`;
+        return `[${segment.type}: ${rawValue}]`;
+      }
+      const fallback = [name, meta].filter(Boolean).join(' ');
+      return fallback ? `[${segment.type}: ${fallback}]` : `[${segment.type}]`;
     }
-    case 'share': {
-      const title = typeof data.title === 'string' ? data.title.trim() : '';
-      const url = typeof data.url === 'string' ? data.url.trim() : '';
-      const info = [title, url].filter(Boolean).join(' ');
-      return info ? `[share: ${info}]` : '[share]';
+    case 'share':
+    case 'card':
+    case 'link': {
+      const title = pickStringField(data.title, data.text);
+      const description = pickStringField(data.description, data.desc, data.summary);
+      const url = pickStringField(data.url);
+      const info = [title, description, url].filter(Boolean).join(' ');
+      return info ? `[${segment.type}: ${info}]` : `[${segment.type}]`;
+    }
+    case 'dice':
+    case 'rps': {
+      const result = data.result;
+      return result !== undefined && result !== null && String(result).trim()
+        ? `[${segment.type}: ${String(result).trim()}]`
+        : `[${segment.type}]`;
+    }
+    case 'tts':
+    case 'qrcode': {
+      const text = pickStringField(data.text, segment.text, segment.content);
+      return text ? `[${segment.type}: ${text}]` : `[${segment.type}]`;
+    }
+    case 'forward': {
+      const forwardObj = isPlainRecord(data.forward) ? data.forward : undefined;
+      const title = pickStringField(data.title, forwardObj?.title);
+      const rawMessages = Array.isArray(data.messages)
+        ? data.messages
+        : Array.isArray(forwardObj?.messages)
+          ? forwardObj.messages
+          : Array.isArray(data.entries)
+            ? data.entries
+            : undefined;
+      const renderedEntries = rawMessages
+        ? rawMessages.map(renderForwardEntryPlainText).filter(Boolean)
+        : [];
+      const prefix = title ? `[forward: ${title}` : '[forward';
+      if (renderedEntries.length) return `${prefix}: ${renderedEntries.join(' | ')}]`;
+      return title ? `${prefix}]` : '[forward]';
     }
     case 'keyboard': {
       if (Array.isArray(data.rows)) {
@@ -264,8 +372,18 @@ function renderSegmentPlainText(segment: Record<string, unknown> & { type: strin
       }
       return '[keyboard]';
     }
-    default:
-      return `[${segment.type}]`;
+    default: {
+      const result = data.result !== undefined && data.result !== null ? String(data.result).trim() : '';
+      const info = [
+        pickStringField(data.title),
+        pickStringField(data.description, data.desc),
+        pickStringField(data.alt),
+        pickStringField(data.url),
+        result,
+        pickStringField(data.text, segment.text, segment.content),
+      ].filter(Boolean).join(' ');
+      return info ? `[${segment.type}: ${info}]` : `[${segment.type}]`;
+    }
   }
 }
 

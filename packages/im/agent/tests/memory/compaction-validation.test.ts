@@ -1,5 +1,6 @@
 import { autoCompactAgentMessagesIfNeeded, estimateAgentMessagesTokens, createPromptContextBlock, projectPromptContext, createMemoryContextRepository, createUserMessage, renderUserMessageForLlm, EMPTY_TOKEN_USAGE, type AgentMessage, type AssistantMessage, type Model } from '@zhin.js/ai';
-import { AgentCompactionRuntime } from '../../src/memory/compaction-runtime.js';
+import { AgentCompactionRuntime, ContextBudgetCoordinator } from '../../src/memory/compaction-runtime.js';
+import { switchActiveLeafWithBranchSummarization } from '../../src/session/branch-summarization-runtime.js';
 import { DEFAULT_CONFIG } from '../../src/config/index.js';
 import { collectAgentLoopTurnRun, runAgentLoopTextTurnRun } from '../../src/core/agent-core-run.js';
 import type { ZhinAgentPrivate } from '../../src/internal/agent-host.js';
@@ -417,5 +418,135 @@ describe('incremental compaction and ContextBudgetCoordinator live loop', () => 
     expect(chatWire).toContain(`Rolled summary preserving ${oldFact}.`);
     expect(chatWire).toContain('RECENT_STRUCTURED_ANSWER');
     expect(chatWire).not.toContain('\\"messages\\":[{\\"segments\\"');
+  });
+
+  it('prevents auto-compaction thrashing when toCompact only has synthetic/event messages or budget=0 + maxMessages tiny messages', async () => {
+    const { repository, sessionStore } = createMemoryContextRepository();
+    const { session_id: sessionId } = await sessionStore.getOrCreateActive({ session_key: 'thrash-guard' });
+    const transport = {
+      complete: vi.fn(),
+      completeSimple: vi.fn(async () => answer('Would thrash summary')),
+    };
+
+    const runtime = new AgentCompactionRuntime();
+    // 1. Only a prior synthetic summary head + event message before keepRecent -> must NOT re-compact
+    const syntheticOnly: AgentMessage[] = [
+      createUserMessage('[Previous conversation summary]\nEarlier decisions already compacted.', undefined, 1),
+      { role: 'event', kind: 'member_changed', timestamp: 2, content: [{ type: 'text', text: 'joined' }] } as unknown as AgentMessage,
+      createUserMessage('recent question 1', undefined, 3),
+      answer('recent answer 1'),
+    ];
+    const noThrash1 = await runtime.transformContext(syntheticOnly, undefined, {
+      host: { contextRepository: repository },
+      sessionId,
+      model,
+      transport,
+      contextWindow: 128_000,
+      historyWindowMessages: 2,
+      triggerMessages: 2,
+      keepRecentMessages: 2,
+      compactionConfig: { keepRecentTokens: 1, minKeepCount: 1 },
+    });
+    expect(transport.completeSimple).not.toHaveBeenCalled();
+    expect(noThrash1).toEqual(syntheticOnly);
+
+    // 2. budget=0 + maxMessages triggering on tiny messages (< 200 non-synthetic tokens) -> must NOT thrash
+    const tinyMessages: AgentMessage[] = [
+      createUserMessage('hi', undefined, 1),
+      answer('hello'),
+      createUserMessage('ok', undefined, 2),
+      answer('sure'),
+      createUserMessage('next', undefined, 3),
+      answer('done'),
+    ];
+    const noThrash2 = await runtime.transformContext(tinyMessages, undefined, {
+      host: { contextRepository: repository },
+      sessionId,
+      model,
+      transport,
+      contextWindow: 128_000,
+      historyWindowTokens: 0,
+      historyWindowMessages: 4,
+      triggerMessages: 3,
+      keepRecentMessages: 2,
+      compactionConfig: { keepRecentTokens: 20_000, minKeepCount: 1 },
+    });
+    expect(transport.completeSimple).not.toHaveBeenCalled();
+    expect(noThrash2).toEqual(tinyMessages);
+  });
+
+  it('clears stale #previousSummaries on branch switch and respects explicit thresholdRatio in ContextBudgetCoordinator', async () => {
+    const coordinator = new ContextBudgetCoordinator();
+    const explicitBudget = coordinator.coordinate({
+      contextWindow: 10_000,
+      reservedTokens: 0,
+      historyWindow: { budget: 12_000 },
+      compactionConfig: { thresholdRatio: 0.7 },
+    });
+    // Explicit 0.7 * 10_000 = 7_000 (not double-multiplied by 0.85 when history budget >= modelTrigger)
+    expect(explicitBudget.compactTrigger).toBe(7_000);
+
+    const { repository, sessionStore } = createMemoryContextRepository();
+    const { session_id: sessionId } = await sessionStore.getOrCreateActive({ session_key: 'branch-clear' });
+    await repository.appendMessages(sessionId, [
+      createUserMessage('turn 1', undefined, 1),
+      answer('resp 1'),
+    ]);
+    const rows = await repository.loadMessageRows(sessionId);
+    const branchTargetId = rows[0]!.id;
+
+    const runtime = new AgentCompactionRuntime();
+    const completeSimple = vi.fn(async () => answer('Branch A stale summary'));
+    const transport = { complete: vi.fn(), completeSimple };
+
+    // Populate #previousSummaries in memory without persisting summary to DB
+    await runtime.transformContext(
+      [createUserMessage('长消息'.repeat(3000), undefined, 1), answer('回应'), createUserMessage('最新', undefined, 2)],
+      undefined,
+      {
+        host: { contextRepository: repository },
+        sessionId,
+        model,
+        transport,
+        contextWindow: 8_192,
+        compactionConfig: { keepRecentTokens: 1, minKeepCount: 1 },
+        persistSummary: false,
+        force: true,
+      },
+    );
+    expect(completeSimple).toHaveBeenCalledTimes(1);
+
+    const host = {
+      config: { ...DEFAULT_CONFIG, compaction: { enabled: false } },
+      contextRepository: repository,
+      agentSessionStore: sessionStore,
+      compactionRuntime: runtime,
+      completion: transport,
+      getTurnExecution: () => ({ model }),
+    };
+    expect(await switchActiveLeafWithBranchSummarization(host as never, sessionId, branchTargetId)).toBe(true);
+
+    // Next compaction after branch switch must NOT inherit the abandoned branch's stale summary
+    const branchPrompts: string[] = [];
+    await runtime.transformContext(
+      [createUserMessage('新分支长消息'.repeat(3000), undefined, 3), answer('新回应'), createUserMessage('继续', undefined, 4)],
+      undefined,
+      {
+        host: { contextRepository: repository },
+        sessionId,
+        model,
+        transport: {
+          complete: vi.fn(),
+          completeSimple: vi.fn(async (_m, ctx) => {
+            branchPrompts.push((ctx.messages[0]!.content[0] as { text: string }).text);
+            return answer('Branch B summary');
+          }),
+        },
+        contextWindow: 8_192,
+        compactionConfig: { keepRecentTokens: 1, minKeepCount: 1 },
+        force: true,
+      },
+    );
+    expect(branchPrompts[0]).not.toContain('Branch A stale summary');
   });
 });

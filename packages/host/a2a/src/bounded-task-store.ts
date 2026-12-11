@@ -117,7 +117,8 @@ export class BoundedTaskStore implements TaskStore {
       terminal: record.terminal,
     });
     const evicted: string[] = [];
-    this.#evictOverflow(evicted);
+    // Boot hydration / cold-load cache seeding must only bound memory, never delete durable storage.
+    this.#evictOverflow(evicted, false);
     return !evicted.includes(key);
   }
 
@@ -150,7 +151,9 @@ export class BoundedTaskStore implements TaskStore {
       if (entry.scope === scope) tasks.push(entry.task);
     }
     if (contextId) tasks = tasks.filter((task) => task.contextId === contextId);
-    if (status !== undefined) tasks = tasks.filter((task) => task.status?.state === status);
+    if (status !== undefined && status !== TaskState.TASK_STATE_UNSPECIFIED) {
+      tasks = tasks.filter((task) => task.status?.state === status);
+    }
     if (statusTimestampAfter) {
       const filterTime = new Date(statusTimestampAfter).getTime();
       tasks = tasks.filter(
@@ -208,7 +211,7 @@ export class BoundedTaskStore implements TaskStore {
     }
   }
 
-  #evictOverflow(collector?: string[]): void {
+  #evictOverflow(collector?: string[], notifyEvict = true): void {
     if (this.#entries.size <= this.#maxTasks) return;
     const evicted: string[] = [];
     // Finished tasks go first; unfinished ones are only dropped to keep the hard cap.
@@ -223,7 +226,7 @@ export class BoundedTaskStore implements TaskStore {
       }
       if (this.#entries.size <= this.#maxTasks) break;
     }
-    if (evicted.length > 0) {
+    if (evicted.length > 0 && notifyEvict) {
       this.#onEvict?.(evicted);
     }
   }

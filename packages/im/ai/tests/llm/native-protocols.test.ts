@@ -330,8 +330,24 @@ describe('zero-dependency native 4-protocol LLM engine', () => {
       });
     });
 
-    it('respects explicit thinkingConfig and avoids thinkingBudget: 0 on gemini-2.5-pro', () => {
+    it('respects explicit thinkingConfig unless options.thinkingLevel is off, and avoids thinkingBudget: 0 on gemini-2.5-pro', () => {
       const explicit = encodeNativeRequest(
+        'google',
+        {
+          family: 'google',
+          modelId: 'gemini-2.5-pro',
+          baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+          fetch: globalThis.fetch,
+          providerOptions: { google: { thinkingConfig: { includeThoughts: true, thinkingBudget: 2048 } } },
+        },
+        baseModel({ sdk: 'google', id: 'gemini-2.5-pro' }),
+        { systemPrompt: '', messages: [createUserMessage('hi')] },
+        { thinkingLevel: 'medium' },
+        false,
+      );
+      expect((explicit.body.generationConfig as any).thinkingConfig).toEqual({ includeThoughts: true, thinkingBudget: 2048 });
+
+      const explicitOverriddenOff = encodeNativeRequest(
         'google',
         {
           family: 'google',
@@ -345,7 +361,7 @@ describe('zero-dependency native 4-protocol LLM engine', () => {
         { thinkingLevel: 'off' },
         false,
       );
-      expect((explicit.body.generationConfig as any).thinkingConfig).toEqual({ includeThoughts: true, thinkingBudget: 2048 });
+      expect((explicitOverriddenOff.body.generationConfig as any).thinkingConfig).toEqual({ includeThoughts: false });
 
       const proOff = encodeNativeRequest(
         'google',

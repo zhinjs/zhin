@@ -396,7 +396,8 @@ describe('orthogonal-config', () => {
       expect(config.security).toEqual({
         profile: 'developer',
         approval: 'ask',
-        allow: ['^git status', '^ls', 'read_file', 'grep'],
+        allow: ['^git status', '^ls'],
+        allowedTools: ['read_file', 'grep'],
         deny: ['bash', 'legacy_noop'],
       });
 
@@ -845,6 +846,98 @@ describe('orthogonal-config', () => {
           agents: ['zhin'],
         },
       ]);
+    });
+
+    it('fixes CodeQL URL host check, driver/protocol mappings, multi-account OAuth, trigger flags, minConfidence, and deny precedence', () => {
+      // 1. CodeQL URL host check: malicious query/subdomain does not get treated as official api.openai.com
+      const spoofedQuery = expandOrthogonalAiConfig({
+        providers: {
+          spoofed: { protocol: 'openai-chat', baseUrl: 'https://evil.example/?api.openai.com', apiKey: 'k' },
+          spoofedSub: { protocol: 'openai-chat', baseUrl: 'https://api.openai.com.evil.example/v1', apiKey: 'k' },
+          official: { protocol: 'openai-chat', baseUrl: 'https://api.openai.com/v1', apiKey: 'k' },
+        },
+        models: { chat: 'official/gpt-4o' },
+      });
+      expect((spoofedQuery.aiPlan as any).services.spoofed.driver).toBe('openai-compatible');
+      expect((spoofedQuery.aiPlan as any).services.spoofedSub.driver).toBe('openai-compatible');
+      expect((spoofedQuery.aiPlan as any).services.official.driver).toBe('openai');
+
+      // 2. Driver/protocol mappings for codex-responses, antigravity, claude-subscription, cloudflare
+      const mapped = expandOrthogonalAiConfig({
+        providers: {
+          codex: { protocol: 'codex-responses', account: 'work-acct', auth: 'oauth' },
+          anti: { protocol: 'antigravity-generate-content', account: 'anti-acct', auth: 'oauth' },
+          claude: { protocol: 'claude-subscription', account: 'oauth' },
+          cf: { protocol: 'cloudflare', apiKey: '${CF_KEY}' },
+        },
+        models: { chat: 'codex/gpt-5.3-codex' },
+      });
+      const plan = mapped.aiPlan as any;
+      expect(plan.services.codex.driver).toBe('codex-subscription');
+      expect(plan.services.anti.driver).toBe('antigravity');
+      expect(plan.services.claude.driver).toBe('claude-subscription');
+      expect(plan.services.claude.models['claude-sonnet'] ?? Object.values(plan.services.claude.models)).toBeDefined();
+      expect(plan.services.cf.driver).toBe('cloudflare');
+      expect(plan.accounts['work-acct'].auth).toEqual({ method: 'oauth' });
+      expect(plan.accounts['anti-acct'].auth).toEqual({ method: 'oauth' });
+
+      // 3. Multi-account OAuth survives normalize -> expand round-trip
+      const multiNorm = normalizeAiConfig({}, {
+        services: {
+          codexSvc: {
+            driver: 'codex-subscription',
+            models: { 'gpt-5.3-codex': { id: 'gpt-5.3-codex', kinds: ['language'], protocol: 'codex-responses' } },
+          },
+        },
+        accounts: {
+          'codex-work': { service: 'codexSvc', auth: { method: 'oauth' } },
+          'codex-personal': { service: 'codexSvc', auth: { method: 'oauth' } },
+        },
+        profiles: {
+          work: { account: 'codex-work', model: 'gpt-5.3-codex' },
+        },
+        purposes: { chat: 'work' },
+      });
+      expect(multiNorm.config.providers?.['codex-work']?.protocol).toBe('codex-responses');
+      expect(multiNorm.config.providers?.['codex-personal']?.protocol).toBe('codex-responses');
+      const reExpanded = expandOrthogonalAiConfig(multiNorm.config);
+      expect((reExpanded.aiPlan as any).accounts['codex-work'].auth).toEqual({ method: 'oauth' });
+      expect((reExpanded.aiPlan as any).accounts['codex-personal'].auth).toEqual({ method: 'oauth' });
+
+      // 4. Preserve trigger.enabled: false, respondToAt: false, custom minConfidence, separate allowedTools, and deny precedence
+      const preservedFlags = normalizeAiConfig({
+        ai: {
+          trigger: {
+            enabled: false,
+            respondToAt: false,
+            prefixes: ['!'],
+            ambient: { conversations: ['*'], minConfidence: 0.55 },
+          },
+          agent: {
+            execSecurity: 'deny',
+            masterShell: 'isolated',
+            execPreset: 'development',
+            execAllowlist: ['^ls'],
+            allowedTools: ['weather'],
+          },
+        },
+      });
+      expect(preservedFlags.config.triggers?.enabled).toBe(false);
+      expect(preservedFlags.config.triggers?.respondToAt).toBe(false);
+      expect(preservedFlags.config.advanced?.queue?.ambientTuning?.minConfidence).toBe(0.55);
+      expect(preservedFlags.config.security).toEqual({
+        profile: 'strict',
+        allow: ['^ls'],
+        allowedTools: ['weather'],
+      });
+
+      const expandedFlags = expandOrthogonalAiConfig(preservedFlags.config);
+      expect(expandedFlags.ai.trigger?.enabled).toBe(false);
+      expect(expandedFlags.ai.trigger?.respondToAt).toBe(false);
+      expect(expandedFlags.ai.trigger?.ambient?.minConfidence).toBe(0.55);
+      expect(expandedFlags.agent.execSecurity).toBe('deny');
+      expect(expandedFlags.agent.execAllowlist).toEqual(['^ls']);
+      expect(expandedFlags.agent.allowedTools).toEqual(['weather']);
     });
   });
 });

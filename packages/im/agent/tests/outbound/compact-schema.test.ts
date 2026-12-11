@@ -10,6 +10,7 @@ import {
   structuredReplyInstruction,
   structuredReplySchema,
 } from '../../src/outbound/structured-reply.js';
+import { recoverStructuredReply } from '../../src/core/structured-reply-recovery.js';
 import { estimatePromptTokens } from '../../src/prompt/estimate-tokens.js';
 import { executionBundle } from '../helpers/execution-bundle.js';
 import { assistantTextReply, wireMockLlmApi } from '../helpers/mock-llm-api.js';
@@ -168,5 +169,68 @@ describe('compact outbound schema and platform-aware pruning', () => {
     expect(tgAnyOf.some(branch => branch.properties?.type?.const === 'keyboard')).toBe(true);
     expect(JSON.stringify(tg.opts?.outputSchema)).not.toContain('"文本内容"');
     expect(tg.sys).toContain('keyboard:');
+  });
+
+  it('guards pruneKeyboardFromSchema against empty anyOf and aligns recoverStructuredReply with platformCapabilities', async () => {
+    const keyboardOnlySchema: Record<string, unknown> = {
+      type: 'object',
+      properties: {
+        messages: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              segments: {
+                type: 'array',
+                items: {
+                  anyOf: [{ type: 'object', properties: { type: { const: 'keyboard' }, data: { type: 'object' } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const pruned = compactOutboundJsonSchema(keyboardOnlySchema, { interactiveSupported: false });
+    const prunedAnyOf = (pruned as any).properties.messages.items.properties.segments.items.anyOf as any[];
+    expect(prunedAnyOf.length).toBeGreaterThan(0);
+    expect(prunedAnyOf[0].properties.type.const).toBe('text');
+
+    // Cache saturation above 64 profiles does not fail or grow without bound
+    for (let i = 0; i < 70; i += 1) {
+      structuredReplySchema({ types: ['text'], reaction: { values: [{ value: `r${i}`, label: `R${i}` }] } }, { compact: true });
+    }
+
+    const icqqCaps = resolveTurnCapabilities({ profile: icqqLikeProfile, conversation: { endpoint: { id: 'bot', adapter: 'icqq' }, kind: 'group', id: 'g1' } });
+    const seen: { systemPrompt?: string; outputSchema?: Record<string, unknown> } = {};
+    const transport = {
+      completeSimple: vi.fn(),
+      complete: vi.fn(async (_m: unknown, ctx: { systemPrompt?: string }, opts?: { outputSchema?: Record<string, unknown> }) => {
+        seen.systemPrompt = ctx.systemPrompt;
+        seen.outputSchema = opts?.outputSchema;
+        return {
+          role: 'assistant' as const,
+          content: [{ type: 'text' as const, text: JSON.stringify({ messages: [{ segments: [{ type: 'text', data: { text: 'fixed' } }] }] }) }],
+          stopReason: 'stop' as const,
+          api: 'test',
+          provider: 'test',
+          model: 'm',
+          usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          timestamp: 1,
+        };
+      }),
+    };
+    const recovered = await recoverStructuredReply({
+      transport: transport as never,
+      model: { id: 'm', sdk: 'openai' } as never,
+      raw: 'bad output',
+      error: new Error('invalid json'),
+      platformCapabilities: icqqCaps,
+    });
+    expect(recovered.assistant).toBeDefined();
+    expect(seen.systemPrompt).not.toContain('keyboard:');
+    const recoveryAnyOf = (seen.outputSchema as any).properties.messages.items.properties.segments.items.anyOf as any[];
+    expect(recoveryAnyOf.some(branch => branch.properties?.type?.const === 'keyboard')).toBe(false);
+    expect(JSON.stringify(seen.outputSchema)).not.toContain('"文本内容"');
   });
 });

@@ -123,7 +123,7 @@ function encodeOpenAiChatRequest(input: ProtocolEncodeInput): EncodedNativeReque
       }
       const entry: Record<string, unknown> = {
         role: 'assistant',
-        content: textParts.length > 0 ? textParts.join('\n') : null,
+        content: textParts.length > 0 ? textParts.join('\n') : (toolCalls.length > 0 ? null : ''),
       };
       if (toolCalls.length > 0) entry.tool_calls = toolCalls;
       if (ensureReasoning && toolCalls.length > 0) {
@@ -276,9 +276,9 @@ function createOpenAiChatDecoderSession(ctx: ProtocolDecoderContext): ProtocolDe
       const choice = Array.isArray(payload.choices) ? asRecord(payload.choices[0]) : undefined;
       if (!choice) return events;
       const delta = asRecord(choice.delta) ?? {};
-      const reasoning = typeof delta.reasoning_content === 'string'
+      const reasoning = typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0
         ? delta.reasoning_content
-        : typeof delta.reasoning === 'string'
+        : typeof delta.reasoning === 'string' && delta.reasoning.length > 0
           ? delta.reasoning
           : undefined;
       if (reasoning) {

@@ -25,7 +25,7 @@ function unwrapNativePayload(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ProviderProtocolError('invalid-response');
   if ('response' in value) return value.response;
   if ('error' in value && value.error !== undefined) return value;
-  throw new ProviderProtocolError('invalid-response');
+  return undefined;
 }
 
 function applyAntigravityRequest(input: {
@@ -70,7 +70,9 @@ function unwrapResponse(response: Response): Response {
     const lines = value.split('\n');
     const data = lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
     if (!data || data === '[DONE]') return `${value}\n\n`;
-    return `data: ${JSON.stringify(unwrap(JSON.parse(data)))}\n\n`;
+    const unwrapped = unwrapNativePayload(JSON.parse(data));
+    if (unwrapped === undefined) return '';
+    return `data: ${JSON.stringify(unwrapped)}\n\n`;
   }
   return new Response(response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {

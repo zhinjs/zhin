@@ -173,6 +173,9 @@ export function createActorTurnRunner(options: ActorTurnRunnerOptions): AgentAct
     runActorTurn(resolved, actor, batch, signal, runOptions);
 }
 
+const DEFAULT_ACTOR_MAX_ITERATIONS = 25;
+const DEFAULT_ACTOR_WALL_MS = 120_000;
+
 async function runActorTurn(
   options: ActorTurnRunnerOptions,
   actor: ActorId,
@@ -189,8 +192,9 @@ async function runActorTurn(
 
   const initialAllowance = harness.remaining(mail);
   const remainingCalls = initialAllowance?.modelCalls ?? Infinity;
+  const remainingTokens = initialAllowance?.tokens ?? Infinity;
   const remainingWallMs = initialAllowance?.wallMs ?? Infinity;
-  if (remainingCalls <= 0 || remainingWallMs <= 0) {
+  if (remainingCalls <= 0 || remainingTokens <= 0 || remainingWallMs <= 0) {
     return { status: 'budget_exceeded', content: 'no budget left' };
   }
   const background = isBackgroundActorTurn(batch, runOptions);
@@ -301,7 +305,11 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
     trace?.close({ status: 'failed', code: 'model_unavailable' });
     return { status: 'failed', content: 'no model available for this turn' };
   }
-  const maxIterations = Math.max(1, Math.min(agent.maxIterations ?? host.config.maxSubagentIterations ?? Infinity, remainingCalls));
+  const configuredIterations = agent.maxIterations ?? host.config.maxSubagentIterations ?? DEFAULT_ACTOR_MAX_ITERATIONS;
+  const finiteCap = Number.isFinite(configuredIterations) && configuredIterations > 0
+    ? Math.trunc(configuredIterations)
+    : DEFAULT_ACTOR_MAX_ITERATIONS;
+  const maxIterations = Math.max(1, Math.min(finiteCap, remainingCalls));
 
   const authority = mail.authority;
   const trustLevel = stricterTrust(resolveTurnTrustLevel(rootTurn), TRUST_MAP[authority.trust]);
@@ -338,9 +346,18 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
   // Budget is enforced per model request and wallMs, not only by the iteration cap (invariant 2).
   const budgetStop = new AbortController();
   const allowance = harness.remaining(mail);
+  const hostTimeout = (host.config as { timeout?: number }).timeout;
+  const defaultWallMs = typeof hostTimeout === 'number' && Number.isFinite(hostTimeout) && hostTimeout > 0
+    ? Math.trunc(hostTimeout)
+    : DEFAULT_ACTOR_WALL_MS;
+  const rawWallMs = allowance && Number.isFinite(allowance.wallMs)
+    ? allowance.wallMs
+    : defaultWallMs;
   let wallTimer: ReturnType<typeof setTimeout> | undefined;
-  if (allowance && Number.isFinite(allowance.wallMs) && allowance.wallMs > 0) {
-    const boundedMs = Math.min(Math.max(1, Math.trunc(allowance.wallMs)), 2_147_483_647);
+  if (rawWallMs <= 0) {
+    budgetStop.abort(BUDGET_EXHAUSTED);
+  } else {
+    const boundedMs = Math.min(Math.max(1, Math.trunc(rawWallMs)), 2_147_483_647);
     wallTimer = setTimeout(() => {
       if (!budgetStop.signal.aborted) budgetStop.abort(BUDGET_EXHAUSTED);
     }, boundedMs);
@@ -401,7 +418,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
   let modelRequests = 0;
   let usageTokens = 0;
   const exhausted = (): boolean => Boolean(allowance && (
-    modelRequests >= allowance.modelCalls || (allowance.tokens > 0 && usageTokens >= allowance.tokens)
+    modelRequests >= allowance.modelCalls || usageTokens >= allowance.tokens
   ));
   const onEvent = (event: TurnEvent): void => {
     // Tool events reach the trace through the scoped journal; model calls only through here.

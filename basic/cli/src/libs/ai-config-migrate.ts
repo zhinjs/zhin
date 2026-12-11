@@ -1126,13 +1126,16 @@ function deriveSecurityProfile(agent: JsonMap): SecurityProfile | undefined {
   const masterShell = asString(agent.masterShell);
 
   if (!execSecurity && !execPreset && !masterShell) return undefined;
+  if (execSecurity === 'deny') {
+    return 'strict';
+  }
   if (execSecurity === 'full' || execPreset === 'development' || masterShell === 'isolated') {
     return 'developer';
   }
   if (execSecurity === 'allowlist' || execPreset === 'network') {
     return 'balanced';
   }
-  if (execSecurity === 'deny' || execPreset === 'readonly') {
+  if (execPreset === 'readonly') {
     return 'strict';
   }
   return 'balanced';
@@ -1182,12 +1185,17 @@ function buildSecuritySection(
   const allowItems = uniqueStrings([
     ...(asStringArray(security.allow) ?? []),
     ...(asStringArray(agent.execAllowlist) ?? []),
+  ]);
+  if (allowItems.length > 0) security.allow = allowItems;
+
+  const allowedToolItems = uniqueStrings([
+    ...(asStringArray(security.allowedTools) ?? []),
     ...(asStringArray(agent.allowedTools) ?? []),
     ...(asStringArray(rawAi.allowedTools) ?? []),
   ]);
-  if (allowItems.length > 0) security.allow = allowItems;
+  if (allowedToolItems.length > 0) security.allowedTools = allowedToolItems;
   if (Object.hasOwn(rawAi, 'allowedTools')) {
-    addDeprecation(deprecations, 'ai.allowedTools -> ai.security.allow');
+    addDeprecation(deprecations, 'ai.allowedTools -> ai.security.allowedTools');
   }
 
   const denyItems = uniqueStrings([
@@ -1645,7 +1653,12 @@ function buildA2aSection(rawA2a: JsonMap | undefined, deprecations: string[]): J
       addDeprecation(deprecations, 'a2a.mailbox -> removed (use standard a2a.peers)');
     }
     if (mailbox.secret !== undefined) {
-      addDeprecation(deprecations, 'a2a.mailbox.secret -> removed (use a2a.token / a2a.peers[].auth)');
+      if (next.token === undefined && asString(mailbox.secret)) {
+        next.token = mailbox.secret;
+        addDeprecation(deprecations, 'a2a.mailbox.secret -> a2a.token');
+      } else {
+        addDeprecation(deprecations, 'a2a.mailbox.secret -> removed (use a2a.token / a2a.peers[].auth)');
+      }
     }
   }
 
@@ -1743,6 +1756,17 @@ async function archivePlanFile(root: string, planPath: string): Promise<string> 
   }
   await rename(planPath, target);
   return `${name} -> .zhin/backups/${basename(target)}`;
+}
+
+async function resolveConfigBackupPath(backupsDir: string, filename: string): Promise<string> {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  let candidate = join(backupsDir, `${filename}.${stamp}.bak`);
+  let counter = 1;
+  while (await fileExists(candidate)) {
+    candidate = join(backupsDir, `${filename}.${stamp}-${counter}.bak`);
+    counter += 1;
+  }
+  return candidate;
 }
 
 /**
@@ -1870,12 +1894,10 @@ export async function migrateProjectAiConfig(
   if (options.write && (changed || !configState.exists)) {
     const targetConfigPath = configState.path;
     if (configState.exists) {
-      backupPath = join(dirname(targetConfigPath), `${basename(targetConfigPath)}.bak`);
-      await atomicWriteFile(
-        backupPath,
-        configState.source,
-        configState.mode !== undefined ? { mode: configState.mode } : {},
-      );
+      const backupsDir = join(root, '.zhin', 'backups');
+      await mkdir(backupsDir, { recursive: true, mode: 0o700 });
+      backupPath = await resolveConfigBackupPath(backupsDir, basename(targetConfigPath));
+      await atomicWriteFile(backupPath, configState.source, { mode: 0o600 });
       if (!parsedConfig.isEmpty) {
         const yamlDoc = new YamlConfigDocument(targetConfigPath);
         const snapshot = await yamlDoc.read();

@@ -2,6 +2,7 @@
  * Unified PeerDirectory for A2A peers (config management, AgentCard discovery &
  * caching, and location-transparent local/remote agent lookup).
  */
+import { isIP } from 'node:net';
 import {
   agentOf,
   resolveRemoteAuthorityCeiling,
@@ -17,6 +18,8 @@ import type { ResolvedAgentBinding } from '@zhin.js/agent/config';
 export const DEFAULT_AGENT_CARD_CACHE_TTL_MS = 5 * 60_000;
 export const DEFAULT_WELL_KNOWN_AGENT_CARD_PATH = '/.well-known/agent.json';
 const FALLBACK_WELL_KNOWN_AGENT_CARD_PATH = '/.well-known/agent-card.json';
+const MAX_CARD_REDIRECTS = 5;
+const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 
 export interface A2aPeerAuthConfig {
   readonly type?: 'bearer' | 'apiKey' | 'none';
@@ -133,7 +136,132 @@ function stripEndpointSuffix(url: string): string {
   return trimmed;
 }
 
-function extractJsonRpcUrlFromCard(card: unknown): string | undefined {
+const METADATA_HOSTNAMES = new Set([
+  '169.254.169.254',
+  '168.63.129.16',
+  '100.100.100.200',
+  'metadata.google.internal',
+  'metadata.google.com',
+  'metadata',
+  'instance-data',
+]);
+
+function ipv4FromHexPair(highHex: string, lowHex: string): string {
+  const high = Number.parseInt(highHex, 16);
+  const low = Number.parseInt(lowHex, 16);
+  return `${high >>> 8}.${high & 255}.${low >>> 8}.${low & 255}`;
+}
+
+function extractEmbeddedIpv4FromIpv6(canonicalIpv6: string): string | undefined {
+  const mappedDotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(canonicalIpv6)?.[1];
+  if (mappedDotted) return mappedDotted;
+  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(canonicalIpv6);
+  if (mappedHex) return ipv4FromHexPair(mappedHex[1]!, mappedHex[2]!);
+  const compatHex = /^::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(canonicalIpv6);
+  if (compatHex) return ipv4FromHexPair(compatHex[1]!, compatHex[2]!);
+  const nat64Hex = /^64:ff9b(?::1)?:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(canonicalIpv6);
+  if (nat64Hex) return ipv4FromHexPair(nat64Hex[1]!, nat64Hex[2]!);
+  return undefined;
+}
+
+export function isLinkLocalOrMetadataHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/u, '');
+  if (!host) return true;
+  if (METADATA_HOSTNAMES.has(host)) return true;
+
+  if (isIP(host) === 4) {
+    const octets = host.split('.').map(Number);
+    const [a, b, c, d] = octets;
+    return (
+      a === 0
+      || (a === 169 && b === 254)
+      || (a === 168 && b === 63 && c === 129 && d === 16)
+      || (a === 100 && b === 100 && c === 100 && d === 200)
+    );
+  }
+
+  if (isIP(host) === 6) {
+    let canonical: string;
+    try {
+      canonical = new URL(`http://[${host}]/`).hostname.slice(1, -1).toLowerCase();
+    } catch {
+      return true;
+    }
+    if (canonical === '::') return true;
+    if (/^fe[89ab][0-9a-f]:/i.test(canonical)) return true;
+    if (/^fd00:ec2:/i.test(canonical)) return true;
+    const embeddedV4 = extractEmbeddedIpv4FromIpv6(canonical);
+    if (embeddedV4) return isLinkLocalOrMetadataHostname(embeddedV4);
+  }
+
+  return false;
+}
+
+function isPrivateOrInternalHostname(hostname: string): boolean {
+  if (isLinkLocalOrMetadataHostname(hostname)) return true;
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/u, '');
+  if (
+    host === 'localhost'
+    || host.endsWith('.localhost')
+    || host.endsWith('.local')
+    || host.endsWith('.internal')
+    || host.endsWith('.onion')
+  ) {
+    return true;
+  }
+  if (isIP(host) === 4) {
+    const [a, b, c] = host.split('.').map(Number);
+    return (
+      a === 10
+      || a === 127
+      || (a === 100 && b! >= 64 && b! <= 127)
+      || (a === 172 && b! >= 16 && b! <= 31)
+      || (a === 192 && b === 0)
+      || (a === 192 && b === 168)
+      || (a === 198 && (b === 18 || b === 19))
+      || (a === 198 && b === 51 && c === 100)
+      || (a === 203 && b === 0 && c === 113)
+      || a! >= 224
+    );
+  }
+  if (isIP(host) === 6) {
+    let canonical: string;
+    try {
+      canonical = new URL(`http://[${host}]/`).hostname.slice(1, -1).toLowerCase();
+    } catch {
+      return true;
+    }
+    if (canonical === '::1') return true;
+    if (/^(?:fc|fd)[0-9a-f]{2}:/i.test(canonical)) return true;
+    const embeddedV4 = extractEmbeddedIpv4FromIpv6(canonical);
+    if (embeddedV4) return isPrivateOrInternalHostname(embeddedV4);
+  }
+  return false;
+}
+
+export function parseSafeHttpUrl(rawUrl: string): URL | undefined {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
+  if (parsed.username || parsed.password) return undefined;
+  if (isLinkLocalOrMetadataHostname(parsed.hostname)) return undefined;
+  return parsed;
+}
+
+function validateCardEndpointUrl(rawUrl: string, trustedOrigin?: string): string | undefined {
+  const parsed = parseSafeHttpUrl(rawUrl);
+  if (!parsed) return undefined;
+  if (trustedOrigin !== undefined && parsed.origin !== trustedOrigin) return undefined;
+  return rawUrl.trim();
+}
+
+export function extractJsonRpcUrlFromCard(card: unknown, trustedOrigin?: string): string | undefined {
   if (!card || typeof card !== 'object' || Array.isArray(card)) return undefined;
   const record = card as Record<string, unknown>;
   if (Array.isArray(record.supportedInterfaces)) {
@@ -141,14 +269,15 @@ function extractJsonRpcUrlFromCard(card: unknown): string | undefined {
       if (!entry || typeof entry !== 'object') continue;
       const iface = entry as Record<string, unknown>;
       if (iface.protocolBinding === 'JSONRPC' && typeof iface.url === 'string' && iface.url.trim()) {
-        return iface.url.trim();
+        const validated = validateCardEndpointUrl(iface.url, trustedOrigin);
+        if (validated) return validated;
       }
     }
   }
   if (typeof record.url === 'string' && record.url.trim()) {
     const transport = record.preferredTransport;
     if (!transport || transport === 'JSONRPC') {
-      return record.url.trim();
+      return validateCardEndpointUrl(record.url, trustedOrigin);
     }
   }
   return undefined;
@@ -255,9 +384,18 @@ export class PeerDirectory {
     });
   }
 
-  resolveAuthHeaders(targetOrPeer: ActorId | RegisteredA2aPeer): Record<string, string> {
+  resolveAuthHeaders(targetOrPeer: ActorId | RegisteredA2aPeer, targetUrl?: string): Record<string, string> {
     const peer = typeof targetOrPeer === 'string' ? this.get(targetOrPeer) : targetOrPeer;
     if (!peer) return {};
+    if (targetUrl !== undefined) {
+      const parsedTarget = parseSafeHttpUrl(targetUrl);
+      if (!parsedTarget) return {};
+      const peerOrigin = parseSafeHttpUrl(peer.url)?.origin;
+      const rpcOrigin = peer.rpcUrl ? parseSafeHttpUrl(peer.rpcUrl)?.origin : undefined;
+      if (parsedTarget.origin !== peerOrigin && (rpcOrigin === undefined || parsedTarget.origin !== rpcOrigin)) {
+        return {};
+      }
+    }
     const headers: Record<string, string> = { ...(peer.auth.headers ?? {}) };
     if (peer.auth.type === 'bearer' && peer.auth.token) {
       headers.authorization = `Bearer ${peer.auth.token}`;
@@ -273,8 +411,11 @@ export class PeerDirectory {
     const peer = typeof targetOrPeer === 'string' ? this.get(targetOrPeer) : targetOrPeer;
     if (!peer) return undefined;
     if (peer.rpcUrl) return peer.rpcUrl;
-    const fromCard = extractJsonRpcUrlFromCard(peer.agentCard);
-    if (fromCard) return fromCard;
+    const peerOrigin = parseSafeHttpUrl(peer.url)?.origin;
+    if (peerOrigin) {
+      const fromCard = extractJsonRpcUrlFromCard(peer.agentCard, peerOrigin);
+      if (fromCard) return fromCard;
+    }
     if (peer.url.endsWith('/.well-known/agent.json') || peer.url.endsWith('/.well-known/agent-card.json')) {
       return stripEndpointSuffix(peer.url);
     }
@@ -385,31 +526,77 @@ export class PeerDirectory {
     peer: RegisteredA2aPeer,
     signal?: AbortSignal,
   ): Promise<AgentCard | Readonly<Record<string, unknown>>> {
+    const peerParsed = parseSafeHttpUrl(peer.url);
+    if (!peerParsed) {
+      throw new Error(`Invalid or unsafe A2A peer URL for "${peer.id}": ${peer.url}`);
+    }
+    const peerOrigin = peerParsed.origin;
     const urls = buildDiscoveryUrls(peer);
-    const headers: Record<string, string> = {
-      accept: 'application/json',
-      ...this.resolveAuthHeaders(peer),
-    };
     let lastStatus = 0;
     let lastError: unknown;
     for (let index = 0; index < urls.length; index += 1) {
-      const url = urls[index]!;
+      const initialUrl = urls[index]!;
       try {
-        const response = await this.#fetch(url, {
-          method: 'GET',
-          headers,
-          ...(signal ? { signal } : {}),
-        });
-        lastStatus = response.status;
+        let currentUrl = initialUrl;
+        let currentHeaders: Record<string, string> = {
+          accept: 'application/json',
+          ...this.resolveAuthHeaders(peer, currentUrl),
+        };
+        let response: Response | undefined;
+        for (let redirectHop = 0; redirectHop <= MAX_CARD_REDIRECTS; redirectHop += 1) {
+          response = await this.#fetch(currentUrl, {
+            method: 'GET',
+            headers: currentHeaders,
+            redirect: 'manual',
+            ...(signal ? { signal } : {}),
+          });
+          lastStatus = response.status;
+          if (!REDIRECT_STATUS_CODES.has(response.status)) {
+            break;
+          }
+          if (redirectHop === MAX_CARD_REDIRECTS) {
+            throw new Error(`Too many redirects fetching AgentCard from ${initialUrl}`);
+          }
+          const location = response.headers.get('location');
+          if (!location) {
+            throw new Error(`Redirect (${response.status}) without Location header from ${currentUrl}`);
+          }
+          let resolvedNext: URL;
+          try {
+            resolvedNext = new URL(location, currentUrl);
+          } catch {
+            throw new Error(`Invalid AgentCard redirect target from ${currentUrl}`);
+          }
+          const safeNext = parseSafeHttpUrl(resolvedNext.href);
+          if (!safeNext) {
+            throw new Error(`Blocked unsafe AgentCard redirect target: ${resolvedNext.href}`);
+          }
+          if (safeNext.origin !== peerOrigin) {
+            if (isPrivateOrInternalHostname(safeNext.hostname)) {
+              throw new Error(`Blocked cross-origin SSRF AgentCard redirect target: ${safeNext.href}`);
+            }
+            // Strip all auth headers when following a cross-origin redirect.
+            currentHeaders = { accept: 'application/json' };
+          } else {
+            currentHeaders = {
+              accept: 'application/json',
+              ...this.resolveAuthHeaders(peer, safeNext.href),
+            };
+          }
+          currentUrl = safeNext.href;
+        }
+        if (!response) {
+          throw new Error(`Failed to fetch AgentCard from ${initialUrl}`);
+        }
         if (response.status === 404 && index < urls.length - 1) {
           continue;
         }
         if (!response.ok) {
-          throw new Error(`Failed to fetch AgentCard from ${url}: HTTP ${response.status}`);
+          throw new Error(`Failed to fetch AgentCard from ${currentUrl}: HTTP ${response.status}`);
         }
         const parsed = (await response.json()) as Record<string, unknown>;
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error(`Invalid AgentCard JSON returned from ${url}`);
+          throw new Error(`Invalid AgentCard JSON returned from ${currentUrl}`);
         }
         const card = Object.freeze(parsed) as AgentCard | Readonly<Record<string, unknown>>;
         const current = this.#peers.get(peer.id) ?? peer;

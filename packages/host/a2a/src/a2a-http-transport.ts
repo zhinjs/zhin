@@ -17,7 +17,7 @@ import type {
   RemoteMailResult,
   RemoteMailTransport,
 } from '@zhin.js/harness';
-import { PeerDirectory } from './peer-directory.js';
+import { PeerDirectory, parseSafeHttpUrl, type RegisteredA2aPeer } from './peer-directory.js';
 import {
   A2aCallLoopError,
   ZHIN_A2A_HEADER_AUTHORITY_CEILING,
@@ -493,6 +493,7 @@ export class A2aHttpTransport implements RemoteMailTransport {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
+        redirect: 'manual',
         signal,
       });
       const json = await this.#readJsonRpcResponse(response);
@@ -512,6 +513,7 @@ export class A2aHttpTransport implements RemoteMailTransport {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
+        redirect: 'manual',
         signal,
       });
       if (!response.ok) {
@@ -561,13 +563,13 @@ export class A2aHttpTransport implements RemoteMailTransport {
 
   async getTask(input: A2aGetTaskInput): Promise<A2aTaskSnapshot> {
     const peer = this.#requirePeer(input.peerId);
-    const endpointUrl = this.#directory.resolveEndpointUrl(peer) ?? peer.url;
+    const endpointUrl = this.#resolveSafeEndpointUrl(peer);
     const callStack = parseCallStack(input.callStack);
     assertOutboundCallStackAcyclic(callStack, peer.id);
     const headers: Record<string, string> = {
       'content-type': 'application/json; charset=utf-8',
       accept: 'application/json',
-      ...this.#directory.resolveAuthHeaders(peer),
+      ...this.#directory.resolveAuthHeaders(peer, endpointUrl),
       ...(callStack.length > 0 ? { [ZHIN_A2A_HEADER_CALL_STACK]: formatCallStack(callStack) } : {}),
     };
     const payload = {
@@ -585,6 +587,7 @@ export class A2aHttpTransport implements RemoteMailTransport {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
+        redirect: 'manual',
         signal,
       });
       const json = await this.#readJsonRpcResponse(response);
@@ -596,13 +599,13 @@ export class A2aHttpTransport implements RemoteMailTransport {
 
   async cancelTask(input: A2aCancelTaskInput): Promise<A2aTaskSnapshot> {
     const peer = this.#requirePeer(input.peerId);
-    const endpointUrl = this.#directory.resolveEndpointUrl(peer) ?? peer.url;
+    const endpointUrl = this.#resolveSafeEndpointUrl(peer);
     const callStack = parseCallStack(input.callStack);
     assertOutboundCallStackAcyclic(callStack, peer.id);
     const headers: Record<string, string> = {
       'content-type': 'application/json; charset=utf-8',
       accept: 'application/json',
-      ...this.#directory.resolveAuthHeaders(peer),
+      ...this.#directory.resolveAuthHeaders(peer, endpointUrl),
       ...(callStack.length > 0 ? { [ZHIN_A2A_HEADER_CALL_STACK]: formatCallStack(callStack) } : {}),
     };
     const payload = {
@@ -620,6 +623,7 @@ export class A2aHttpTransport implements RemoteMailTransport {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
+        redirect: 'manual',
         signal,
       });
       const json = await this.#readJsonRpcResponse(response);
@@ -686,12 +690,27 @@ export class A2aHttpTransport implements RemoteMailTransport {
     }
   }
 
-  #requirePeer(peerId: string) {
+  #requirePeer(peerId: string): RegisteredA2aPeer {
     const peer = this.#directory.get(peerId);
     if (!peer) {
       throw new Error(`No A2A peer configured for "${peerId}"`);
     }
     return peer;
+  }
+
+  #resolveSafeEndpointUrl(peer: RegisteredA2aPeer): string {
+    const candidate = this.#directory.resolveEndpointUrl(peer) ?? peer.url;
+    const parsedCandidate = parseSafeHttpUrl(candidate);
+    if (!parsedCandidate) {
+      throw new A2aRpcError(-32602, `Unsafe or invalid A2A endpoint URL for peer "${peer.id}": ${candidate}`);
+    }
+    if (!peer.rpcUrl) {
+      const parsedPeer = parseSafeHttpUrl(peer.url);
+      if (!parsedPeer || parsedCandidate.origin !== parsedPeer.origin) {
+        throw new A2aRpcError(-32602, `Refusing cross-origin A2A endpoint URL for peer "${peer.id}": ${candidate}`);
+      }
+    }
+    return candidate;
   }
 
   #prepareMessageCall(
@@ -700,7 +719,7 @@ export class A2aHttpTransport implements RemoteMailTransport {
     extra: { readonly accept?: string } = {},
   ) {
     const peer = this.#requirePeer(input.peerId);
-    const endpointUrl = this.#directory.resolveEndpointUrl(peer) ?? peer.url;
+    const endpointUrl = this.#resolveSafeEndpointUrl(peer);
     const nextCallStack = appendCallStackHop(input.callStack ?? [], this.#instanceId, peer.id);
     const attenuatedAuthority = attenuateAuthoritySnapshot(input.authority, peer.authorityCeiling, peer.id);
     const remainingBudget = capRemainingBudgetSnapshot(input.remainingBudget, peer.budgetCeiling);
@@ -718,7 +737,7 @@ export class A2aHttpTransport implements RemoteMailTransport {
     const headers: Record<string, string> = {
       'content-type': 'application/json; charset=utf-8',
       accept: extra.accept ?? 'application/json',
-      ...this.#directory.resolveAuthHeaders(peer),
+      ...this.#directory.resolveAuthHeaders(peer, endpointUrl),
       [ZHIN_A2A_HEADER_CALL_STACK]: formatCallStack(nextCallStack),
       [ZHIN_A2A_HEADER_AUTHORITY_CEILING]: JSON.stringify(attenuatedAuthority),
       ...(remainingBudget ? { [ZHIN_A2A_HEADER_REMAINING_BUDGET]: JSON.stringify(remainingBudget) } : {}),

@@ -499,6 +499,7 @@ export async function* runAgentLoopTextTurnRun(
           flushToolResults();
           await saveCompletedCheckpointIfAny();
         }
+        await state.replyRun?.stop().catch(() => {});
         throw loopErr;
       }
       // Auto-continue only a Turn that stopped mid-task (model still calling tools)

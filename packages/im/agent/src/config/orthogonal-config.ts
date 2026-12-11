@@ -46,6 +46,7 @@ export interface OrthogonalProviderEntry {
   readonly baseUrl?: string;
   readonly protocol: OrthogonalProviderProtocol;
   readonly account?: string;
+  readonly auth?: 'api-key' | 'oauth' | 'none';
   readonly models?: readonly string[];
 }
 
@@ -90,8 +91,10 @@ export interface OrthogonalPersonaConfig {
 export type OrthogonalAmbientLevel = 'off' | 'subtle' | 'active';
 
 export interface OrthogonalTriggersConfig {
+  readonly enabled?: boolean;
   readonly ambient?: OrthogonalAmbientLevel;
   readonly mentionOnly?: boolean;
+  readonly respondToAt?: boolean;
   readonly keywords?: readonly string[];
 }
 
@@ -108,6 +111,7 @@ export interface OrthogonalSecurityConfig {
   readonly profile?: OrthogonalSecurityProfile;
   readonly approval?: OrthogonalSecurityApproval;
   readonly allow?: readonly string[];
+  readonly allowedTools?: readonly string[];
   readonly deny?: readonly string[];
 }
 
@@ -179,7 +183,7 @@ export interface OrthogonalAdvancedBudgetConfig {
 }
 
 export interface OrthogonalAmbientTuningConfig
-  extends Omit<AmbientEngagementConfig, 'minConfidence' | 'mode'> {
+  extends Omit<AmbientEngagementConfig, 'mode'> {
   readonly mode?: 'active' | 'shadow';
   readonly compare?: string;
   readonly timeoutMs?: number;
@@ -437,12 +441,25 @@ function formatProviderModelRef(provider: string | undefined, model: string | un
   return cleanModel.startsWith(`${cleanProvider}/`) ? cleanModel : `${cleanProvider}/${cleanModel}`;
 }
 
+function isOpenAiApiBaseUrl(baseUrl: string | undefined): boolean {
+  if (!baseUrl) return true;
+  try {
+    return new URL(baseUrl).hostname.toLowerCase() === 'api.openai.com';
+  } catch {
+    return false;
+  }
+}
+
 function normalizeProtocol(rawProtocol: string | undefined, driverOrSdk: string | undefined): OrthogonalProviderProtocol {
   const proto = asNonEmptyString(rawProtocol);
   const driver = asNonEmptyString(driverOrSdk);
-  if (proto === 'anthropic-messages') return 'anthropic';
+  if (proto === 'anthropic-messages') {
+    if (driver === 'claude-subscription') return 'claude-subscription';
+    return 'anthropic';
+  }
   if (proto === 'google-generate-content') return 'google';
   if (proto === 'openai-chat') {
+    if (driver === 'cloudflare') return 'cloudflare';
     if (driver === 'openai-compatible') return 'openai-compatible';
     if (driver === 'deepseek') return 'deepseek';
     if (driver === 'ollama') return 'ollama';
@@ -450,8 +467,12 @@ function normalizeProtocol(rawProtocol: string | undefined, driverOrSdk: string 
   }
   if (proto) return proto;
   if (driver === 'openai') return 'openai-chat';
-  if (driver === 'anthropic' || driver === 'claude-subscription') return 'anthropic';
-  if (driver === 'google' || driver === 'antigravity') return 'google';
+  if (driver === 'claude-subscription') return 'claude-subscription';
+  if (driver === 'anthropic') return 'anthropic';
+  if (driver === 'codex-subscription') return 'codex-responses';
+  if (driver === 'antigravity') return 'antigravity-generate-content';
+  if (driver === 'cloudflare') return 'cloudflare';
+  if (driver === 'google') return 'google';
   if (driver === 'codex' || driver === 'opencode-go' || driver === 'opencode-zen') return 'openai-responses';
   return driver ?? 'openai-compatible';
 }
@@ -461,6 +482,18 @@ function expandDriverAndProtocol(protocol: OrthogonalProviderProtocol, baseUrl?:
   readonly modelProtocol: string;
 } {
   switch (protocol) {
+    case 'codex-responses':
+      return { driver: 'codex-subscription', modelProtocol: 'codex-responses' };
+    case 'antigravity-generate-content':
+      return { driver: 'antigravity', modelProtocol: 'antigravity-generate-content' };
+    case 'antigravity-images':
+      return { driver: 'antigravity', modelProtocol: 'antigravity-images' };
+    case 'claude-subscription':
+      return { driver: 'claude-subscription', modelProtocol: 'anthropic-messages' };
+    case 'cloudflare':
+      return { driver: 'cloudflare', modelProtocol: 'openai-chat' };
+    case 'cloudflare-images':
+      return { driver: 'cloudflare', modelProtocol: 'cloudflare-images' };
     case 'openai-responses':
       return { driver: 'openai', modelProtocol: 'openai-responses' };
     case 'anthropic':
@@ -479,7 +512,7 @@ function expandDriverAndProtocol(protocol: OrthogonalProviderProtocol, baseUrl?:
       return { driver: 'openai-compatible', modelProtocol: 'openai-chat' };
     case 'openai-chat':
       return {
-        driver: baseUrl && !baseUrl.includes('api.openai.com') ? 'openai-compatible' : 'openai',
+        driver: baseUrl && !isOpenAiApiBaseUrl(baseUrl) ? 'openai-compatible' : 'openai',
         modelProtocol: 'openai-chat',
       };
     default:
@@ -559,11 +592,13 @@ function normalizeLegacyAiPlanProviders(
           : linked.alias !== providerKey
             ? linked.alias
             : undefined;
+      const authField = method === 'oauth' && linked.alias !== providerKey ? 'oauth' : undefined;
       providers[providerKey] = compactRecord({
         protocol,
         apiKey,
         baseUrl,
         account: accountField,
+        auth: authField,
         ...(modelIds.length > 0 ? { models: modelIds } : {}),
       }) as OrthogonalProviderEntry;
     }
@@ -1005,6 +1040,12 @@ function normalizeTriggers(
     });
   }
 
+  let enabled: boolean | undefined =
+    asBoolean(existingTriggers?.enabled) === false ? false : undefined;
+  if (enabled === undefined && asBoolean(legacyTrigger?.enabled) === false) {
+    enabled = false;
+  }
+
   let ambient: OrthogonalAmbientLevel | undefined =
     existingTriggers?.ambient === 'off' ||
     existingTriggers?.ambient === 'subtle' ||
@@ -1047,13 +1088,19 @@ function normalizeTriggers(
   }
 
   let mentionOnly = asBoolean(existingTriggers?.mentionOnly);
-  if (mentionOnly === undefined && legacyTrigger) {
-    const respondToAt = asBoolean(legacyTrigger.respondToAt);
+  let respondToAt = asBoolean(existingTriggers?.respondToAt) === false ? false : undefined;
+  if (legacyTrigger) {
+    const legacyRespondToAt = asBoolean(legacyTrigger.respondToAt);
     const prefixes = asStringArray(legacyTrigger.prefixes);
-    if (respondToAt !== false && prefixes !== undefined) {
-      mentionOnly = prefixes.length === 0;
-    } else if (respondToAt === false) {
-      mentionOnly = false;
+    if (legacyRespondToAt === false && respondToAt === undefined) {
+      respondToAt = false;
+    }
+    if (mentionOnly === undefined) {
+      if (legacyRespondToAt !== false && prefixes !== undefined) {
+        mentionOnly = prefixes.length === 0;
+      } else if (legacyRespondToAt === false) {
+        mentionOnly = false;
+      }
     }
   }
 
@@ -1061,8 +1108,10 @@ function normalizeTriggers(
     asStringArray(existingTriggers?.keywords) ?? asStringArray(legacyTrigger?.keywords);
 
   return compactRecord({
+    enabled,
     ambient,
     mentionOnly,
+    respondToAt,
     ...(keywords && keywords.length > 0 ? { keywords } : {}),
   }) as OrthogonalTriggersConfig | undefined;
 }
@@ -1108,13 +1157,18 @@ function normalizeSecurity(
   deprecations: ConfigDeprecationNotice[],
 ): OrthogonalSecurityConfig | undefined {
   const existing = asRecord(ai?.security);
-  if (existing && ('profile' in existing || 'approval' in existing || 'allow' in existing || 'deny' in existing)) {
+  if (
+    existing
+    && ('profile' in existing || 'approval' in existing || 'allow' in existing || 'allowedTools' in existing || 'deny' in existing)
+  ) {
     const allow = asStringArray(existing.allow);
+    const allowedTools = asStringArray(existing.allowedTools);
     const deny = asStringArray(existing.deny);
     return compactRecord({
       profile: existing.profile as OrthogonalSecurityProfile | undefined,
       approval: existing.approval as OrthogonalSecurityApproval | undefined,
       ...(allow && allow.length > 0 ? { allow: dedupeStrings(allow) } : {}),
+      ...(allowedTools && allowedTools.length > 0 ? { allowedTools: dedupeStrings(allowedTools) } : {}),
       ...(deny && deny.length > 0 ? { deny: dedupeStrings(deny) } : {}),
     }) as OrthogonalSecurityConfig | undefined;
   }
@@ -1128,12 +1182,12 @@ function normalizeSecurity(
   const approvalObj = asRecord(agent?.approval);
 
   let profile: OrthogonalSecurityProfile | undefined;
-  if (execSecurity === 'full' || execPreset === 'development' || masterShell === 'isolated') {
+  if (execSecurity === 'deny') {
+    profile = 'strict';
+  } else if (execSecurity === 'full' || execPreset === 'development' || masterShell === 'isolated') {
     profile = 'developer';
   } else if (execSecurity === 'allowlist') {
     profile = 'balanced';
-  } else if (execSecurity === 'deny') {
-    profile = 'strict';
   } else if (execPreset === 'network') {
     profile = 'balanced';
   } else if (execPreset === 'readonly') {
@@ -1170,15 +1224,17 @@ function normalizeSecurity(
 
   const allowItems: string[] = [];
   if (agent?.execAllowlist) allowItems.push(...(asStringArray(agent.execAllowlist) ?? []));
-  if (agent?.allowedTools) allowItems.push(...(asStringArray(agent.allowedTools) ?? []));
+
+  const allowedToolsItems: string[] = [];
+  if (agent?.allowedTools) allowedToolsItems.push(...(asStringArray(agent.allowedTools) ?? []));
   if (ai && Object.hasOwn(ai, 'allowedTools')) {
     deprecations.push({
       path: 'ai.allowedTools',
-      replacement: 'security.allow',
-      reason: 'Top-level ai.allowedTools is deprecated; moved into security.allow.',
+      replacement: 'security.allowedTools',
+      reason: 'Top-level ai.allowedTools is deprecated; moved into security.allowedTools.',
       severity: 'deprecated',
     });
-    allowItems.push(...(asStringArray(ai.allowedTools) ?? []));
+    allowedToolsItems.push(...(asStringArray(ai.allowedTools) ?? []));
   }
 
   const denyItems: string[] = [];
@@ -1194,12 +1250,14 @@ function normalizeSecurity(
   }
 
   const allow = dedupeStrings(allowItems);
+  const allowedTools = dedupeStrings(allowedToolsItems);
   const deny = dedupeStrings(denyItems);
 
   return compactRecord({
     profile,
     approval,
     ...(allow.length > 0 ? { allow } : {}),
+    ...(allowedTools.length > 0 ? { allowedTools } : {}),
     ...(deny.length > 0 ? { deny } : {}),
   }) as OrthogonalSecurityConfig | undefined;
 }
@@ -1447,8 +1505,24 @@ function normalizeAdvancedQueue(
     asNonEmptyString(planDecisionsAmbient?.mode) ??
     asNonEmptyString(ambient?.mode);
 
+  const rawMinConfidence =
+    asFiniteNumber(planAmbient?.minConfidence) ??
+    asFiniteNumber(planDecisionsAmbient?.minConfidence) ??
+    asFiniteNumber(ambient?.minConfidence);
+  const existingAmbientTuning = asRecord(asRecord(asRecord(ai?.advanced)?.queue)?.ambientTuning);
+  const existingCustomMinConfidence = asFiniteNumber(existingAmbientTuning?.minConfidence);
+  const customMinConfidence =
+    existingCustomMinConfidence ??
+    (rawMinConfidence !== undefined &&
+    rawMinConfidence !== DEFAULT_ACTIVE_MIN_CONFIDENCE &&
+    rawMinConfidence !== DEFAULT_SUBTLE_MIN_CONFIDENCE &&
+    rawMinConfidence < 1
+      ? rawMinConfidence
+      : undefined);
+
   const ambientTuning = compactRecord({
     ...(hasNonDefaultConversations ? { conversations: rawConversations } : {}),
+    ...(customMinConfidence !== undefined ? { minConfidence: customMinConfidence } : {}),
     judgeIntervalMs: asFiniteNumber(ambient?.judgeIntervalMs),
     quietMs: asFiniteNumber(ambient?.quietMs),
     cooldownMs: asFiniteNumber(ambient?.cooldownMs),
@@ -1864,7 +1938,19 @@ function toPlanAuth(entry: OrthogonalProviderEntry): Record<string, unknown> {
       source: envMatch ? `env://${envMatch[1]}` : entry.apiKey,
     };
   }
-  if (entry.account === 'oauth') {
+  if (entry.auth === 'oauth' || entry.account === 'oauth') {
+    return { method: 'oauth' };
+  }
+  if (entry.auth === 'none') {
+    return { method: 'none' };
+  }
+  if (
+    entry.account &&
+    entry.account !== 'none' &&
+    (entry.protocol === 'codex-responses' ||
+      entry.protocol === 'claude-subscription' ||
+      entry.protocol === 'antigravity-generate-content')
+  ) {
     return { method: 'oauth' };
   }
   return { method: 'none' };
@@ -2169,6 +2255,9 @@ function expandTriggerConfig(
   let ambientMode: 'active' | 'shadow' | undefined;
 
   if (triggers?.ambient === 'off') {
+    if (tuning?.minConfidence !== undefined) {
+      ambientMinConfidence = tuning.minConfidence;
+    }
     if (tuning?.mode === 'shadow') {
       ambientMode = 'shadow';
       ambientConfig = {
@@ -2178,16 +2267,22 @@ function expandTriggerConfig(
         ...(tuning.cooldownMs !== undefined ? { cooldownMs: tuning.cooldownMs } : {}),
         ...(tuning.maxPerHour !== undefined ? { maxPerHour: tuning.maxPerHour } : {}),
         ...(tuning.conversationWindowMs !== undefined ? { conversationWindowMs: tuning.conversationWindowMs } : {}),
+        ...(tuning.minConfidence !== undefined ? { minConfidence: tuning.minConfidence } : {}),
         mode: 'shadow',
       };
     } else {
-      ambientConfig = { conversations: [] };
+      ambientConfig = {
+        conversations: [],
+        ...(tuning?.minConfidence !== undefined ? { minConfidence: tuning.minConfidence } : {}),
+      };
     }
   } else if (triggers?.ambient === 'subtle' || triggers?.ambient === 'active') {
     ambientMinConfidence =
-      triggers.ambient === 'subtle'
-        ? DEFAULT_SUBTLE_MIN_CONFIDENCE
-        : DEFAULT_ACTIVE_MIN_CONFIDENCE;
+      tuning?.minConfidence !== undefined
+        ? tuning.minConfidence
+        : triggers.ambient === 'subtle'
+          ? DEFAULT_SUBTLE_MIN_CONFIDENCE
+          : DEFAULT_ACTIVE_MIN_CONFIDENCE;
     ambientMode = 'active';
     ambientConfig = {
       conversations: tuning?.conversations ? [...tuning.conversations] : ['*'],
@@ -2201,6 +2296,9 @@ function expandTriggerConfig(
     };
   } else if (tuning) {
     const { compare: _c, timeoutMs: _t, ...restTuning } = tuning;
+    if (tuning.minConfidence !== undefined) {
+      ambientMinConfidence = tuning.minConfidence;
+    }
     if (Object.keys(restTuning).length > 0) {
       ambientConfig = restTuning as AmbientEngagementConfig;
     }
@@ -2215,12 +2313,19 @@ function expandTriggerConfig(
     prefixes = [...DEFAULT_TRIGGER_PREFIXES];
   }
 
+  const triggerEnabled = triggers?.enabled !== undefined
+    ? triggers.enabled
+    : (triggers || queue?.triggerPrefixes || queue?.ignorePrefixes || queue?.respondToPrivate !== undefined
+      ? true
+      : undefined);
+  const respondToAt = triggers?.respondToAt !== undefined
+    ? triggers.respondToAt
+    : (triggers?.mentionOnly !== undefined ? true : undefined);
+
   const trigger = compactRecord({
-    ...(triggers || queue?.triggerPrefixes || queue?.ignorePrefixes || queue?.respondToPrivate !== undefined
-      ? { enabled: true }
-      : {}),
+    ...(triggerEnabled !== undefined ? { enabled: triggerEnabled } : {}),
     prefixes,
-    ...(triggers?.mentionOnly !== undefined ? { respondToAt: true } : {}),
+    ...(respondToAt !== undefined ? { respondToAt } : {}),
     respondToPrivate: queue?.respondToPrivate,
     ...(triggers?.keywords?.length ? { keywords: [...triggers.keywords] } : {}),
     ...(queue?.ignorePrefixes ? { ignorePrefixes: [...queue.ignorePrefixes] } : {}),
@@ -2341,6 +2446,9 @@ function expandSecurityConfig(security: OrthogonalSecurityConfig | undefined): {
   if (security.allow && security.allow.length > 0) {
     agentFields.execAllowlist = [...security.allow];
   }
+  if (security.allowedTools && security.allowedTools.length > 0) {
+    agentFields.allowedTools = [...security.allowedTools];
+  }
   if (security.deny && security.deny.length > 0) {
     agentFields.disabledTools = [...security.deny];
   }
@@ -2451,6 +2559,40 @@ function expandA2aConfig(
       peers: mailboxPeers,
     },
   };
+}
+
+const ORTHOGONAL_EXCLUSIVE_AI_KEYS = [
+  'models',
+  'persona',
+  'triggers',
+  'security',
+  'mcp',
+  'imPeers',
+  'a2a',
+  'advanced',
+] as const;
+
+/**
+ * Returns true when `rawAi` uses Orthogonal Layer-1/Layer-2 keys rather than legacy runtime keys.
+ */
+export function isOrthogonalAiConfig(rawAi: unknown): rawAi is OrthogonalAiConfig {
+  const ai = asRecord(rawAi);
+  if (!ai) return false;
+  if (ORTHOGONAL_EXCLUSIVE_AI_KEYS.some((key) => Object.hasOwn(ai, key) && ai[key] !== undefined)) {
+    return true;
+  }
+  const memory = asRecord(ai.memory);
+  if (memory && typeof memory.mode === 'string') {
+    return true;
+  }
+  const providers = asRecord(ai.providers);
+  if (providers) {
+    return Object.values(providers).some((entry) => {
+      const rec = asRecord(entry);
+      return rec !== undefined && typeof rec.protocol === 'string' && !('sdk' in rec);
+    });
+  }
+  return false;
 }
 
 /**

@@ -515,7 +515,7 @@ export async function runMigrateConfig(options: RunMigrateConfigOptions = {}): P
     if (options.outputFile) {
       outputPath = resolve(root, options.outputFile);
       await mkdir(dirname(outputPath), { recursive: true });
-      await atomicWriteFile(outputPath, result.migratedYaml);
+      await atomicWriteFile(outputPath, result.migratedYaml, { mode: 0o600 });
     }
 
     if (options.json) {
@@ -580,7 +580,7 @@ export async function runMigrateConfig(options: RunMigrateConfigOptions = {}): P
 function createMigrateConfigCommand(): Command {
   return new Command('migrate-config')
     .description('将分散的旧版 AI 配置（zhin.config.yml / ai.plan.yml）迁移为正交的 Layer 1/2 结构（默认 dry-run 预览）')
-    .option('--write', '写入迁移后的配置并备份原 zhin.config.yml 为 zhin.config.yml.bak')
+    .option('--write', '写入迁移后的配置并备份原配置到 .zhin/backups/')
     .option('--json', '以机器可读 JSON 输出迁移报告')
     .option('--output <file>', '将预览 YAML 写入指定文件')
     .option('--cwd <dir>', '项目根目录（默认当前目录）')

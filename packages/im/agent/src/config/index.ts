@@ -92,6 +92,7 @@ export type {
 } from '../security/provenance.js';
 
 export {
+  isOrthogonalAiConfig,
   normalizeAiConfig,
   expandOrthogonalAiConfig,
   type OrthogonalProviderProtocol,

@@ -144,10 +144,10 @@ function sanitizeSchemaNodeForGemini(
   }
   if (
     (out.type === 'object' || out.type === 'OBJECT')
-    && out.properties
-    && typeof out.properties === 'object'
-    && !Array.isArray(out.properties)
-    && Object.keys(out.properties).length === 0
+    && (!out.properties
+      || (typeof out.properties === 'object'
+        && !Array.isArray(out.properties)
+        && Object.keys(out.properties).length === 0))
   ) {
     delete out.properties;
     delete out.required;
@@ -202,6 +202,9 @@ function orderGeminiContents(contents: Record<string, unknown>[]): Record<string
       out.push({ role: 'user', parts: [{ text: '(continue)' }] });
     }
     out.push(call);
+  }
+  if (out.length === 0 || out[0]?.role !== 'user') {
+    out.unshift({ role: 'user', parts: [{ text: '(continue)' }] });
   }
   return out;
 }
@@ -271,9 +274,11 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
       const textParts: Record<string, unknown>[] = [];
       const callParts: Record<string, unknown>[] = [];
       for (const block of msg.content) {
-        if (block.type === 'thinking' && block.thinking) {
+        if (block.type === 'thinking') {
           const sig = block.providerOptions?.google?.thoughtSignature;
-          thoughtParts.push({ thought: true, text: block.thinking, ...(sig ? { thoughtSignature: sig } : {}) });
+          if (block.thinking || (sig && typeof block.thinking === 'string')) {
+            thoughtParts.push({ thought: true, text: block.thinking, ...(sig ? { thoughtSignature: sig } : {}) });
+          }
         } else if (block.type === 'text' && block.text) {
           const sig = block.providerOptions?.google?.thoughtSignature;
           textParts.push({ text: block.text, ...(sig ? { thoughtSignature: sig } : {}) });
@@ -315,7 +320,14 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
     }
   }
   if (cachePlan.dynamicContentsText) {
-    rawContents.unshift({ role: 'user', parts: [{ text: cachePlan.dynamicContentsText }] });
+    if (rawContents[0]?.role === 'user' && Array.isArray(rawContents[0].parts)) {
+      rawContents[0] = {
+        ...rawContents[0],
+        parts: [{ text: cachePlan.dynamicContentsText }, ...(rawContents[0].parts as Record<string, unknown>[])],
+      };
+    } else {
+      rawContents.unshift({ role: 'user', parts: [{ text: cachePlan.dynamicContentsText }] });
+    }
   }
   const contents = orderGeminiContents(rawContents);
 
@@ -324,8 +336,10 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
     ...asRecord(model.providerOptions?.google),
     ...asRecord(endpoint.providerOptions?.google),
   };
-  const explicitThinkingConfig = asRecord(endpoint.providerOptions?.google)?.thinkingConfig
-    ?? asRecord(model.providerOptions?.google)?.thinkingConfig;
+  const explicitThinkingConfig = options?.thinkingLevel === 'off'
+    ? undefined
+    : (asRecord(endpoint.providerOptions?.google)?.thinkingConfig
+      ?? asRecord(model.providerOptions?.google)?.thinkingConfig);
   const thinkingLevel = options?.thinkingLevel ?? model.thinkingLevel;
   const thinkingBudget = thinkingLevel === 'off' ? 0
     : thinkingLevel === 'low' ? 1024
@@ -400,6 +414,7 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
 
 function createGoogleDecoderSession(ctx: ProtocolDecoderContext): ProtocolDecoderSession {
   const acc = createAccumulator();
+  let lastCandidateTokens = 0;
 
   return {
     pushFrame(frame) {
@@ -426,14 +441,19 @@ function createGoogleDecoderSession(ctx: ProtocolDecoderContext): ProtocolDecode
         if (promptTokens !== undefined) acc.reported.input = true;
         if (candidateTokens !== undefined || thoughtsTokens !== undefined) acc.reported.output = true;
         if (cachedTokens !== undefined) acc.reported.cacheRead = true;
-        const outputTokens = (candidateTokens ?? 0) + (thoughtsTokens ?? 0);
+        if (candidateTokens !== undefined) lastCandidateTokens = candidateTokens;
+        const resolvedThoughts = thoughtsTokens ?? acc.usage.reasoning;
+        const hasOutputUpdate = candidateTokens !== undefined || thoughtsTokens !== undefined;
+        const outputTokens = hasOutputUpdate
+          ? (lastCandidateTokens + (resolvedThoughts ?? 0))
+          : acc.usage.output;
         acc.usage = {
           ...acc.usage,
           input: promptTokens ?? acc.usage.input,
-          output: candidateTokens !== undefined || thoughtsTokens !== undefined ? outputTokens : acc.usage.output,
+          output: outputTokens,
           cacheRead: cachedTokens ?? acc.usage.cacheRead,
           cacheWrite: 0,
-          ...(thoughtsTokens !== undefined ? { reasoning: thoughtsTokens } : {}),
+          ...(resolvedThoughts !== undefined ? { reasoning: resolvedThoughts } : {}),
           totalTokens: totalTokens ?? ((promptTokens ?? acc.usage.input) + outputTokens),
         };
       }

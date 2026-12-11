@@ -147,7 +147,13 @@ export type CancelContinuationFailureReason =
   | 'not_found'
   | 'already_resolved'
   | 'expired'
-  | 'canceled';
+  | 'canceled'
+  | 'unauthorized';
+
+export interface CancelContinuationAuth {
+  readonly subjectId?: string;
+  readonly actorKind?: TurnContinuationActorKind | 'system';
+}
 
 export type CancelContinuationResult =
   | Readonly<{ ok: true; continuation: TurnContinuation }>

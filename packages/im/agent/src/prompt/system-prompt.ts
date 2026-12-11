@@ -240,12 +240,38 @@ export function fillPromptSlots(text: string, nickname: string | undefined): str
   return text.replace(/\{\{\s*nickname\s*\}\}/g, () => scalar);
 }
 
+function scopedBootstrapContainsSoul(scopedText: string): boolean {
+  const lines = scopedText.split('\n');
+  let sawFileWrapper = false;
+  let inSoulWrapper = false;
+  let soulHasBody = false;
+
+  for (const line of lines) {
+    const fileMatch = BOOTSTRAP_FILE_WRAPPER_RE.exec(line);
+    if (fileMatch) {
+      sawFileWrapper = true;
+      if (inSoulWrapper && soulHasBody) return true;
+      inSoulWrapper = fileMatch[1]?.toUpperCase() === 'SOUL.MD';
+      soulHasBody = false;
+      continue;
+    }
+    if (inSoulWrapper && line.trim()) {
+      soulHasBody = true;
+    }
+  }
+  if (sawFileWrapper) return inSoulWrapper && soulHasBody;
+  if (!/^#\s*Soul\b/im.test(scopedText)) return false;
+  return scopedText.replace(/^#\s*Soul\b[^\n]*/im, '').trim().length > 0;
+}
+
 function bootstrapHasSoul(bootstrapContext: string | undefined, scene: BootstrapScene, contextFiles?: readonly ContextFile[]): boolean {
   if (contextFiles !== undefined) {
     return contextFiles.some(file => file.path === 'SOUL.md' && scopeBootstrapDocument(file.content, scene).text.trim());
   }
   if (!bootstrapContext?.trim()) return false;
-  return /##\s*SOUL\.md/i.test(bootstrapContext) || /\n#\s*Soul\b/i.test(bootstrapContext);
+  const scoped = scopeBootstrapDocument(bootstrapContext, scene).text;
+  if (!scoped.trim()) return false;
+  return scopedBootstrapContainsSoul(scoped);
 }
 
 const DEFAULT_PERSONA_ZHIN_PREFIX = /^You are Zhin\b/i;

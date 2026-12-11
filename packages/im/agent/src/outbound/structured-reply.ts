@@ -39,7 +39,7 @@ function key(profile: AiOutboundSegmentProfile, compact = false): string {
   return JSON.stringify([[...profile.types].sort(), profile.extensions ?? {}, profile.reaction?.values.map(item => item.value) ?? [], compact]);
 }
 
-function withoutKeyboard(profile: AiOutboundSegmentProfile): AiOutboundSegmentProfile {
+function withoutKeyboard(profile: AiOutboundSegmentProfile = DEFAULT_PROFILE): AiOutboundSegmentProfile {
   if (!profile.types.includes('keyboard')) return profile;
   const filtered = profile.types.filter(type => type !== 'keyboard');
   const types = filtered.length > 0 ? filtered : (['text'] as const);
@@ -66,8 +66,10 @@ export function isInteractiveKeyboardSupported(
 export function pruneReplySegmentsProfile(
   profile: AiOutboundSegmentProfile = DEFAULT_PROFILE,
   platformCapabilities?: Readonly<{ get?(path: string): unknown; has?(path: string): boolean }>,
+  interactiveOverride?: boolean,
 ): AiOutboundSegmentProfile {
-  return isInteractiveKeyboardSupported(platformCapabilities) ? profile : withoutKeyboard(profile);
+  const interactive = interactiveOverride ?? isInteractiveKeyboardSupported(platformCapabilities);
+  return interactive ? profile : withoutKeyboard(profile);
 }
 
 function stripSchemaDescriptions(node: unknown): unknown {
@@ -119,8 +121,28 @@ function pruneKeyboardFromSchema(schema: Record<string, unknown>): Record<string
   const msgProps = msgItems?.properties as Record<string, unknown> | undefined;
   const segments = msgProps?.segments as Record<string, unknown> | undefined;
   const segItems = segments?.items as Record<string, unknown> | undefined;
-  if (Array.isArray(segItems?.anyOf)) {
-    segItems.anyOf = segItems.anyOf.filter(branch => !isKeyboardBranch(branch));
+  if (Array.isArray(segItems?.anyOf) && segItems.anyOf.length > 0) {
+    const filtered = segItems.anyOf.filter(branch => !isKeyboardBranch(branch));
+    if (filtered.length > 0) {
+      segItems.anyOf = filtered;
+    } else {
+      segItems.anyOf = [
+        {
+          type: 'object',
+          properties: {
+            type: { const: 'text' },
+            data: {
+              type: 'object',
+              properties: { text: { type: 'string' } },
+              required: ['text'],
+              additionalProperties: false,
+            },
+          },
+          required: ['type', 'data'],
+          additionalProperties: false,
+        },
+      ];
+    }
   }
   return next;
 }
@@ -134,20 +156,27 @@ export function structuredReplySchema(
   const compact = options.compact === true;
   const id = key(effectiveProfile, compact);
   let schema = schemas.get(id);
-  if (!schema) {
-    const base = key(effectiveProfile) === key(DEFAULT_PROFILE)
-      ? aiOutboundJsonSchema
-      : buildAiOutboundJsonSchema(effectiveProfile.types, effectiveProfile.extensions, effectiveProfile.reaction);
-    schema = compact
-      ? compactOutboundJsonSchema(base, {
-          interactiveSupported: options.interactiveSupported,
-          omitDescriptions: true,
-        })
-      : base;
+  if (schema) {
+    schemas.delete(id);
     schemas.set(id, schema);
-    // Prompt-mode providers show this instead of the JSON text (ADR 0042 §6); native providers get the schema.
-    registerStructuredOutputPromptText(schema, compactStructuredReplyPrompt(schema, effectiveProfile));
+    return schema;
   }
+  const base = key(effectiveProfile) === key(DEFAULT_PROFILE)
+    ? aiOutboundJsonSchema
+    : buildAiOutboundJsonSchema(effectiveProfile.types, effectiveProfile.extensions, effectiveProfile.reaction);
+  schema = compact
+    ? compactOutboundJsonSchema(base, {
+        interactiveSupported: options.interactiveSupported,
+        omitDescriptions: true,
+      })
+    : base;
+  schemas.set(id, schema);
+  if (schemas.size > MAX_CACHED_PROFILES) {
+    const oldest = schemas.keys().next().value;
+    if (oldest !== undefined) schemas.delete(oldest);
+  }
+  // Prompt-mode providers show this instead of the JSON text (ADR 0042 §6); native providers get the schema.
+  registerStructuredOutputPromptText(schema, compactStructuredReplyPrompt(schema, effectiveProfile));
   return schema;
 }
 

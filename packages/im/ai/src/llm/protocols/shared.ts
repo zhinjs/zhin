@@ -545,7 +545,14 @@ export function finalizeAssistantMessage(
   const hasTools = acc.toolCalls.size > 0;
   if (acc.thinkingBlocks && acc.thinkingBlocks.length > 0) {
     for (const block of acc.thinkingBlocks) {
-      if (block.thinking || block.providerOptions?.anthropic?.redactedData || block.providerOptions?.anthropic?.signature) {
+      if (
+        block.thinking
+        || block.providerOptions?.anthropic?.redactedData
+        || block.providerOptions?.anthropic?.signature
+        || block.providerOptions?.openai?.itemId
+        || block.providerOptions?.openai?.reasoningEncryptedContent
+        || block.providerOptions?.google?.thoughtSignature
+      ) {
         content.push(block);
       }
     }

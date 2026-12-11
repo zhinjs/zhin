@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { ProviderProtocolError } from '../../../providers/errors.js';
+import { parseLenientJsonObject } from '../../bridge/lenient-json.js';
 import { streamPartError } from '../../bridge/stream-error.js';
 import { structuredOutputMode, withStructuredOutputInstruction } from '../../bridge/prompt-structured-output.js';
 import { createToolNameCodec } from '../../bridge/tool-name-wire.js';
@@ -37,14 +39,18 @@ import type {
 export const ZHIN_STRUCTURED_OUTPUT_TOOL = 'zhin_structured_output';
 const ANTHROPIC_DEFER_BETA = 'advanced-tool-use-2025-11-20';
 
+function isCacheableAnthropicBlock(block: Record<string, unknown> | undefined): block is Record<string, unknown> {
+  if (!block) return false;
+  if (block.type === 'thinking' || block.type === 'redacted_thinking') return false;
+  if (block.type === 'text' && typeof block.text === 'string' && !block.text.trim()) return false;
+  return true;
+}
+
 function isAnthropicMessageCacheable(msg: Record<string, unknown>): boolean {
   const content = msg.content;
   if (!Array.isArray(content) || content.length === 0) return false;
   const last = asRecord(content.at(-1));
-  if (!last) return false;
-  if (last.type === 'thinking' || last.type === 'redacted_thinking') return false;
-  if (last.type === 'text' && typeof last.text === 'string' && !last.text.trim()) return false;
-  return true;
+  return isCacheableAnthropicBlock(last);
 }
 
 function markAnthropicMessageCache(msg: Record<string, unknown>): void {
@@ -66,15 +72,20 @@ function markAnthropicMessageCache(msg: Record<string, unknown>): void {
         if (target) target.cache_control = { type: 'ephemeral' };
         return;
       }
-      const beforeMarker = asRecord(content[marker - 1]);
-      if (beforeMarker && beforeMarker.type !== 'thinking' && beforeMarker.type !== 'redacted_thinking') {
-        beforeMarker.cache_control = { type: 'ephemeral' };
-        return;
+      for (let i = marker - 1; i >= 0; i -= 1) {
+        const beforeMarker = asRecord(content[i]);
+        if (isCacheableAnthropicBlock(beforeMarker)) {
+          beforeMarker.cache_control = { type: 'ephemeral' };
+          return;
+        }
       }
+      return;
     }
   }
   const lastBlock = asRecord(content[content.length - 1]);
-  if (lastBlock) lastBlock.cache_control = { type: 'ephemeral' };
+  if (isCacheableAnthropicBlock(lastBlock)) {
+    lastBlock.cache_control = { type: 'ephemeral' };
+  }
 }
 
 function normalizeExplicitAnthropicThinking(raw: unknown): Record<string, unknown> | undefined {
@@ -98,9 +109,11 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
   const maxTokens = options?.maxTokens ?? resolveEffectiveOutputTokens({ declared: model.maxTokens }) ?? 4096;
   const thinkingLevel = options?.thinkingLevel ?? model.thinkingLevel;
   const isMiniMax = endpoint.family === 'minimax';
-  const explicitThinking = normalizeExplicitAnthropicThinking(
-    asRecord(endpoint.providerOptions?.anthropic)?.thinking ?? asRecord(model.providerOptions?.anthropic)?.thinking,
-  );
+  const explicitThinking = options?.thinkingLevel === 'off'
+    ? undefined
+    : normalizeExplicitAnthropicThinking(
+        asRecord(endpoint.providerOptions?.anthropic)?.thinking ?? asRecord(model.providerOptions?.anthropic)?.thinking,
+      );
   const thinkingBudget = !isMiniMax
     ? (thinkingLevel === 'low' ? 1024 : thinkingLevel === 'medium' ? 4096 : thinkingLevel === 'high' ? 8192 : undefined)
     : undefined;
@@ -195,7 +208,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
           const sig = block.providerOptions?.anthropic?.signature;
           const redacted = block.providerOptions?.anthropic?.redactedData;
           if (redacted) thinkingBlocks.push({ type: 'redacted_thinking', data: redacted });
-          else if (sig && block.thinking) thinkingBlocks.push({ type: 'thinking', thinking: block.thinking, signature: sig });
+          else if (sig && typeof block.thinking === 'string') thinkingBlocks.push({ type: 'thinking', thinking: block.thinking, signature: sig });
         } else if (block.type === 'text' && block.text) {
           textBlocks.push({ type: 'text', text: block.text });
         } else if (block.type === 'toolCall') {
@@ -361,6 +374,10 @@ interface BlockEntry {
   thinkingBlock?: ThinkingContentBlock;
   signature?: string;
   hasInputDelta?: boolean;
+  rawArgs?: string;
+  initialArgs?: string;
+  explicitEmptyInput?: boolean;
+  stopped?: boolean;
 }
 
 function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDecoderSession {
@@ -368,9 +385,6 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
   const blockByIndex = new Map<number, BlockEntry>();
   const syntheticToolName = ctx.encoded.syntheticToolName;
   let baseInputTokens = 0;
-  let syntheticToolInvoked = false;
-  let syntheticRawArgs = '';
-  let syntheticInitialArgs = '';
 
   const ensureThinkingBlock = (idx: number, initialThinking = '', initialSig = ''): BlockEntry => {
     const existing = blockByIndex.get(idx);
@@ -434,9 +448,15 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
           const cbInput = asRecord(cb.input);
           const initialArgs = cbInput && Object.keys(cbInput).length > 0 ? serializeRawToolArgs(cbInput) : '';
           if (syntheticToolName && name === syntheticToolName) {
-            syntheticToolInvoked = true;
-            if (initialArgs) syntheticInitialArgs = initialArgs;
-            blockByIndex.set(idx, { kind: 'synthetic_tool' });
+            const explicitEmptyInput = cbInput !== undefined && Object.keys(cbInput).length === 0;
+            blockByIndex.set(idx, {
+              kind: 'synthetic_tool',
+              rawArgs: '',
+              initialArgs,
+              explicitEmptyInput,
+              hasInputDelta: false,
+              stopped: false,
+            });
           } else {
             const id = typeof cb.id === 'string' && cb.id ? cb.id : `toolu_${randomUUID()}`;
             blockByIndex.set(idx, { kind: 'tool_use', id, hasInputDelta: false });
@@ -470,6 +490,12 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
           }
         } else {
           blockByIndex.set(idx, { kind: 'text' });
+          if (typeof cb?.text === 'string' && cb.text) {
+            acc.text += cb.text;
+            if (!syntheticToolName) {
+              events.push({ type: 'text_delta', text: cb.text });
+            }
+          }
         }
         return events;
       }
@@ -479,10 +505,13 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
         const d = asRecord(payload.delta);
         if (!d) return events;
         if (d.type === 'text_delta' && typeof d.text === 'string') {
-          // Suppress assistant preamble text while synthetic structured output tool mode is active.
-          if (!syntheticToolName && d.text) {
+          if (d.text) {
             acc.text += d.text;
-            events.push({ type: 'text_delta', text: d.text });
+            // Suppress premature text_delta events while synthetic structured output tool mode is active;
+            // finish() emits the text only if a fallback or refusal path applies.
+            if (!syntheticToolName) {
+              events.push({ type: 'text_delta', text: d.text });
+            }
           }
         } else if (d.type === 'thinking_delta' && typeof d.thinking === 'string') {
           const info = ensureThinkingBlock(idx);
@@ -499,7 +528,12 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
         } else if (d.type === 'input_json_delta' && typeof d.partial_json === 'string') {
           const info = blockByIndex.get(idx);
           if (info?.kind === 'synthetic_tool') {
-            syntheticRawArgs += d.partial_json;
+            if (!info.hasInputDelta) {
+              info.rawArgs = d.partial_json;
+              info.hasInputDelta = true;
+            } else {
+              info.rawArgs = (info.rawArgs ?? '') + d.partial_json;
+            }
           } else if (info?.id) {
             const entry = acc.toolCalls.get(info.id);
             if (entry) {
@@ -511,6 +545,15 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
               }
             }
           }
+        }
+        return events;
+      }
+
+      if (type === 'content_block_stop') {
+        const idx = typeof payload.index === 'number' ? payload.index : 0;
+        const info = blockByIndex.get(idx);
+        if (info) {
+          info.stopped = true;
         }
         return events;
       }
@@ -556,25 +599,51 @@ function createAnthropicDecoderSession(ctx: ProtocolDecoderContext): ProtocolDec
     finish() {
       const events: AssistantStreamEvent[] = [];
       if (syntheticToolName) {
-        if (syntheticToolInvoked) {
-          const rawJson = syntheticRawArgs.trim() ? syntheticRawArgs : (syntheticInitialArgs || '{}');
-          const { args, inputError } = parseToolArgs(rawJson);
-          if (inputError) {
-            throw new Error('Model did not produce the requested structured output');
+        const syntheticBlocks = [...blockByIndex.values()].filter((entry) => entry.kind === 'synthetic_tool');
+        if (syntheticBlocks.length > 0) {
+          let resolvedJsonText = '';
+          for (const entry of syntheticBlocks) {
+            const trimmedDelta = entry.rawArgs?.trim() ?? '';
+            let rawJson: string | undefined;
+            if (trimmedDelta) {
+              rawJson = entry.rawArgs;
+            } else if (entry.initialArgs) {
+              rawJson = entry.initialArgs;
+            } else if (entry.stopped && entry.explicitEmptyInput && !entry.rawArgs) {
+              rawJson = '{}';
+            }
+            if (!rawJson) {
+              throw new ProviderProtocolError('invalid-response', 'Model did not produce the requested structured output');
+            }
+            const { args, inputError } = parseToolArgs(rawJson);
+            if (inputError) {
+              throw new ProviderProtocolError('invalid-response', 'Model did not produce the requested structured output');
+            }
+            resolvedJsonText = JSON.stringify(args);
           }
-          const jsonText = JSON.stringify(args);
-          acc.text = jsonText;
-          events.push({ type: 'text_delta', text: jsonText });
+          acc.text = resolvedJsonText;
+          events.push({ type: 'text_delta', text: resolvedJsonText });
           if (acc.toolCalls.size === 0 && acc.rawFinishReason === 'tool_use') {
             acc.rawFinishReason = 'end_turn';
           }
-        } else if (
-          acc.toolCalls.size === 0
-          && acc.rawFinishReason !== 'refusal'
-          && acc.rawFinishReason !== 'error'
-          && !acc.refusal.trim()
-        ) {
-          throw new Error('Model did not produce the requested structured output');
+        } else {
+          const isRefusalOrError = acc.rawFinishReason === 'refusal'
+            || acc.rawFinishReason === 'error'
+            || Boolean(acc.refusal.trim());
+          const miniMaxJson = ctx.endpoint.family === 'minimax' && acc.toolCalls.size === 0
+            ? parseLenientJsonObject(acc.text)
+            : undefined;
+          if (miniMaxJson !== undefined) {
+            const jsonText = JSON.stringify(miniMaxJson);
+            acc.text = jsonText;
+            events.push({ type: 'text_delta', text: jsonText });
+          } else if (isRefusalOrError || acc.toolCalls.size > 0) {
+            if (acc.text) {
+              events.push({ type: 'text_delta', text: acc.text });
+            }
+          } else {
+            throw new ProviderProtocolError('invalid-response', 'Model did not produce the requested structured output');
+          }
         }
       }
 
@@ -657,12 +726,23 @@ function decodeAnthropicNonStreamingFrames(payload: unknown, headers?: Headers):
       frames.push({
         type: 'content_block_start',
         index,
-        content_block: { type: 'tool_use', id: block.id, name: block.name, input: {} },
+        content_block: {
+          type: 'tool_use',
+          id: block.id,
+          name: block.name,
+          ...(block.input !== undefined ? { input: {} } : {}),
+        },
       });
+      if (block.input !== undefined) {
+        frames.push({
+          type: 'content_block_delta',
+          index,
+          delta: { type: 'input_json_delta', partial_json: serializeRawToolArgs(block.input) },
+        });
+      }
       frames.push({
-        type: 'content_block_delta',
+        type: 'content_block_stop',
         index,
-        delta: { type: 'input_json_delta', partial_json: serializeRawToolArgs(block.input ?? {}) },
       });
     }
   });

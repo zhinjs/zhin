@@ -142,6 +142,7 @@ function restartAfterChange(state: PluginManagementState): boolean {
 const RESOLVER_CACHE_TTL_MS = 5_000;
 
 interface FileFingerprint {
+  readonly dev: bigint;
   readonly mtimeNs: bigint;
   readonly ctimeNs: bigint;
   readonly size: bigint;
@@ -151,7 +152,7 @@ interface FileFingerprint {
 async function statFileFingerprint(file: string): Promise<FileFingerprint | undefined> {
   try {
     const info = await stat(file, { bigint: true });
-    return { mtimeNs: info.mtimeNs, ctimeNs: info.ctimeNs, size: info.size, ino: info.ino };
+    return { dev: info.dev, mtimeNs: info.mtimeNs, ctimeNs: info.ctimeNs, size: info.size, ino: info.ino };
   } catch (error) {
     if (notFound(error)) return undefined;
     throw error;
@@ -160,7 +161,8 @@ async function statFileFingerprint(file: string): Promise<FileFingerprint | unde
 
 function sameFingerprint(left: FileFingerprint | undefined, right: FileFingerprint | undefined): boolean {
   if (!left || !right) return false;
-  return left.mtimeNs === right.mtimeNs
+  return left.dev === right.dev
+    && left.mtimeNs === right.mtimeNs
     && left.ctimeNs === right.ctimeNs
     && left.size === right.size
     && left.ino === right.ino;
@@ -169,6 +171,14 @@ function sameFingerprint(left: FileFingerprint | undefined, right: FileFingerpri
 function sameNullableFingerprint(left: FileFingerprint | undefined, right: FileFingerprint | undefined): boolean {
   if (!left && !right) return true;
   return sameFingerprint(left, right);
+}
+
+async function packageStatsMatch(packageStats: ReadonlyMap<string, FileFingerprint>): Promise<boolean> {
+  const checks = await Promise.all([...packageStats.entries()].map(async ([pkgRoot, recorded]) => {
+    const current = await statFileFingerprint(join(pkgRoot, 'package.json'));
+    return sameFingerprint(recorded, current);
+  }));
+  return checks.every(Boolean);
 }
 
 function wrapPreparedConfigDocument(
@@ -281,7 +291,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     readonly fingerprint: FileFingerprint | undefined;
     readonly promise: Promise<NodePackageResolver>;
   };
-  readonly #declarationsBySnapshot = new WeakMap<RuntimeSnapshot, {
+  #declarationsBySnapshot = new WeakMap<RuntimeSnapshot, {
     readonly resolver: NodePackageResolver;
     readonly promise: Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>;
   }>();
@@ -310,12 +320,18 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     this.#resolverCacheEpoch += 1;
     this.#resolverCache = undefined;
     this.#resolverInFlight = undefined;
+    this.#declarationsBySnapshot = new WeakMap();
   }
 
   #invalidateAllCaches(): void {
     this.#invalidateConfigCache();
     this.#invalidateProjectCache();
     this.#invalidateResolverCache();
+  }
+
+  /** Clears all cached config, project, package resolver, and snapshot declaration state. */
+  invalidateCaches(): void {
+    this.#invalidateAllCaches();
   }
 
   async #project() {
@@ -333,24 +349,17 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     const promise = (async () => {
       const document = new JsonConfigDocument(file);
       const source = await document.read();
-      return { document, source, project: source.document as Project };
-    })().then(
-      (value) => {
-        if (fingerprint && this.#projectCacheEpoch === epoch) {
-          this.#projectCache = { fingerprint, value };
-        }
-        if (this.#projectInFlight?.promise === promise) {
-          this.#projectInFlight = undefined;
-        }
-        return value;
-      },
-      (error) => {
-        if (this.#projectInFlight?.promise === promise) {
-          this.#projectInFlight = undefined;
-        }
-        throw error;
-      },
-    );
+      const value = { document, source, project: source.document as Project };
+      const after = await statFileFingerprint(file);
+      if (fingerprint && this.#projectCacheEpoch === epoch && after && sameFingerprint(fingerprint, after)) {
+        this.#projectCache = { fingerprint: after, value };
+      }
+      return value;
+    })().finally(() => {
+      if (this.#projectInFlight?.promise === promise) {
+        this.#projectInFlight = undefined;
+      }
+    });
     if (fingerprint) {
       this.#projectInFlight = { fingerprint, promise };
     }
@@ -358,10 +367,13 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   }
 
   async #resolveConfigPath(): Promise<string | undefined> {
-    if (this.#cachedConfigPath) {
-      const exists = await statFileFingerprint(this.#cachedConfigPath);
-      if (exists) return this.#cachedConfigPath;
-      this.#invalidateConfigCache();
+    const cachedPath = this.#cachedConfigPath;
+    if (cachedPath) {
+      const exists = await statFileFingerprint(cachedPath);
+      if (exists) return cachedPath;
+      if (this.#cachedConfigPath === cachedPath) {
+        this.#invalidateConfigCache();
+      }
     }
     if (this.#configPathInFlight) return this.#configPathInFlight;
     const epoch = this.#configCacheEpoch;
@@ -396,23 +408,19 @@ export class PluginManagementWorkflow implements PluginManagementPort {
       return inFlight.promise;
     }
     const epoch = this.#configCacheEpoch;
-    const promise = inner.readSource().then(
-      (snapshot) => {
-        if (this.#configCacheEpoch === epoch) {
-          this.#configReadCache = { path: configPath, fingerprint, snapshot };
-        }
-        if (this.#configReadInFlight?.promise === promise) {
-          this.#configReadInFlight = undefined;
-        }
-        return snapshot;
-      },
-      (error) => {
-        if (this.#configReadInFlight?.promise === promise) {
-          this.#configReadInFlight = undefined;
-        }
-        throw error;
-      },
-    );
+    const promise = (async () => {
+      const snapshot = await inner.readSource();
+      // Re-stat after reading so a racing write during readSource cannot poison the cache.
+      const after = await statFileFingerprint(configPath);
+      if (this.#configCacheEpoch === epoch && after && sameFingerprint(fingerprint, after)) {
+        this.#configReadCache = { path: configPath, fingerprint: after, snapshot };
+      }
+      return snapshot;
+    })().finally(() => {
+      if (this.#configReadInFlight?.promise === promise) {
+        this.#configReadInFlight = undefined;
+      }
+    });
     this.#configReadInFlight = { path: configPath, fingerprint, promise };
     return promise;
   }
@@ -437,14 +445,20 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   }
 
   async #getResolver(): Promise<NodePackageResolver> {
-    const fingerprint = await statFileFingerprint(join(this.#root, 'package.json'));
+    const rootPackageFile = join(this.#root, 'package.json');
+    const fingerprint = await statFileFingerprint(rootPackageFile);
     const cached = this.#resolverCache;
     if (
       cached
       && sameNullableFingerprint(cached.fingerprint, fingerprint)
       && Date.now() < cached.expiresAt
     ) {
-      return cached.resolver;
+      if (await packageStatsMatch(cached.packageStats)) {
+        return cached.resolver;
+      }
+      if (this.#resolverCache === cached) {
+        this.#invalidateResolverCache();
+      }
     }
     const inFlight = this.#resolverInFlight;
     if (inFlight && sameNullableFingerprint(inFlight.fingerprint, fingerprint)) {
@@ -458,7 +472,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
         const wpFingerprint = await statFileFingerprint(join(wp.root, 'package.json'));
         if (wpFingerprint) packageStats.set(wp.root, wpFingerprint);
       }));
-      if (this.#resolverCacheEpoch === epoch) {
+      const afterRootFingerprint = await statFileFingerprint(rootPackageFile);
+      if (this.#resolverCacheEpoch === epoch && sameNullableFingerprint(fingerprint, afterRootFingerprint)) {
         this.#resolverCache = {
           fingerprint,
           expiresAt: Date.now() + RESOLVER_CACHE_TTL_MS,
@@ -567,7 +582,9 @@ export class PluginManagementWorkflow implements PluginManagementPort {
             }));
             return new Map(current.flat());
           })();
-          this.#declarationsBySnapshot.set(currentSnapshot, { resolver, promise });
+          if (this.#resolverCache?.resolver === resolver) {
+            this.#declarationsBySnapshot.set(currentSnapshot, { resolver, promise });
+          }
           try {
             return await promise;
           } catch (error) {
@@ -861,24 +878,29 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   }
 
   async #pnpm(args: string[]) {
-    const workspace = await access(join(this.#root, 'pnpm-workspace.yaml')).then(() => true, error => { if (notFound(error)) return false; throw error; });
-    const invocation = [args[0]!, ...(workspace ? ['-w'] : []), ...args.slice(1)];
-    if (this.#options.installDependencies) await this.#options.installDependencies(invocation, this.#root);
-    else {
-      // No shell: on Windows `pnpm.cmd` is resolved and run through `cmd.exe /d /s /c` with quoted arguments.
-      const resolved = resolveCommand('pnpm', invocation);
-      try {
-        await execute(resolved.command, [...resolved.args], { cwd: this.#root, maxBuffer: 10 * 1024 * 1024, windowsHide: true,
-          ...(resolved.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
-      } catch (error) {
-        // pnpm 11: builds the project did not allow are skipped and pnpm exits 1 after a complete install (#1250).
-        const report = this.#options.onIgnoredBuilds;
-        const output = ['stdout', 'stderr'].map(key => (error && typeof error === 'object' ? Reflect.get(error, key) : undefined))
-          .filter((value): value is string => typeof value === 'string').join('\n');
-        const ignored = parseIgnoredBuilds(output);
-        if (!report || !ignored || !await dependenciesInPlace(this.#root, invocation)) throw error;
-        report(ignored);
+    this.#invalidateAllCaches();
+    try {
+      const workspace = await access(join(this.#root, 'pnpm-workspace.yaml')).then(() => true, error => { if (notFound(error)) return false; throw error; });
+      const invocation = [args[0]!, ...(workspace ? ['-w'] : []), ...args.slice(1)];
+      if (this.#options.installDependencies) await this.#options.installDependencies(invocation, this.#root);
+      else {
+        // No shell: on Windows `pnpm.cmd` is resolved and run through `cmd.exe /d /s /c` with quoted arguments.
+        const resolved = resolveCommand('pnpm', invocation);
+        try {
+          await execute(resolved.command, [...resolved.args], { cwd: this.#root, maxBuffer: 10 * 1024 * 1024, windowsHide: true,
+            ...(resolved.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
+        } catch (error) {
+          // pnpm 11: builds the project did not allow are skipped and pnpm exits 1 after a complete install (#1250).
+          const report = this.#options.onIgnoredBuilds;
+          const output = ['stdout', 'stderr'].map(key => (error && typeof error === 'object' ? Reflect.get(error, key) : undefined))
+            .filter((value): value is string => typeof value === 'string').join('\n');
+          const ignored = parseIgnoredBuilds(output);
+          if (!report || !ignored || !await dependenciesInPlace(this.#root, invocation)) throw error;
+          report(ignored);
+        }
       }
+    } finally {
+      this.#invalidateAllCaches();
     }
   }
 

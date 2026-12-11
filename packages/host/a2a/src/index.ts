@@ -31,6 +31,7 @@ export {
   PeerDirectory,
   DEFAULT_AGENT_CARD_CACHE_TTL_MS,
   DEFAULT_WELL_KNOWN_AGENT_CARD_PATH,
+  extractJsonRpcUrlFromCard,
   type A2aPeerAuthConfig,
   type A2aPeerConfig,
   type DiscoverAgentCardOptions,
@@ -68,8 +69,13 @@ export {
   parseCallStack,
   parseCallStackHop,
   parseInboundPropagation,
+  readZhinMetadataFromBody,
+  resolveInboundTurnNetworkPolicy,
+  resolveMailboxTurnNetworkPolicy,
   type A2aInboundPropagationContext,
+  type A2aServerNetworkPolicy,
   type CallStackHop,
+  type ResolvedTurnNetworkPolicy,
   type ZhinServerCallContextOptions,
 } from './propagation.js';
 export {

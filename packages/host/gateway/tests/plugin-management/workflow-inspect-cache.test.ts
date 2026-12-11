@@ -11,6 +11,7 @@ import {
 } from '@zhin.js/runtime';
 import { definePlugin } from '@zhin.js/plugin-runtime';
 import { PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
+import { GatewayPackageService } from '../../src/packages/service.js';
 
 const PLUGIN_COUNT = 25;
 const manifest = { protocol: 1, type: 'plugin', entry: './plugin.js', platformFeatures: false, features: [], plugins: [] };
@@ -53,10 +54,11 @@ function buildYamlConfig(
   return `${lines.join('\n')}\n`;
 }
 
-async function createMultiPluginProject(count = PLUGIN_COUNT) {
+async function createMultiPluginProject(count = PLUGIN_COUNT, options: { includeWorkspacePlugin?: boolean } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'zhin-workflow-cache-')));
-  const keys = Array.from({ length: count }, (_, idx) => `plugin-${String(idx + 1).padStart(2, '0')}`);
-  const dependencies = Object.fromEntries(keys.map(key => [key, '1.0.0']));
+  const npmKeys = Array.from({ length: count }, (_, idx) => `plugin-${String(idx + 1).padStart(2, '0')}`);
+  const keys = options.includeWorkspacePlugin ? [...npmKeys, 'ws-plugin'] : npmKeys;
+  const dependencies = Object.fromEntries(keys.map(key => [key, key === 'ws-plugin' ? 'workspace:*' : '1.0.0']));
 
   await writeFile(join(root, 'package.json'), JSON.stringify({
     name: 'cache-test-bot',
@@ -70,7 +72,7 @@ async function createMultiPluginProject(count = PLUGIN_COUNT) {
     [join(root, 'plugin.js'), { default: definePlugin({ name: 'root' }) }],
   ]);
 
-  for (const key of keys) {
+  for (const key of npmKeys) {
     const pkgDir = join(root, 'node_modules', key);
     await mkdir(pkgDir, { recursive: true });
     await writeFile(join(pkgDir, 'package.json'), JSON.stringify({
@@ -84,6 +86,25 @@ async function createMultiPluginProject(count = PLUGIN_COUNT) {
     modulesMap.set(entryFile, {
       default: definePlugin({
         name: key,
+        config: { toJsonSchema: () => pluginSchema },
+      }),
+    });
+  }
+
+  if (options.includeWorkspacePlugin) {
+    const wsDir = join(root, 'plugins', 'ws-plugin');
+    await mkdir(wsDir, { recursive: true });
+    await writeFile(join(wsDir, 'package.json'), JSON.stringify({
+      name: 'ws-plugin',
+      version: '1.0.0',
+      zhin: manifest,
+    }));
+    const wsEntry = join(wsDir, 'plugin.js');
+    await writeFile(wsEntry, 'export default {};');
+    await writeFile(join(wsDir, 'schema.json'), JSON.stringify(pluginSchema));
+    modulesMap.set(wsEntry, {
+      default: definePlugin({
+        name: 'ws-plugin',
         config: { toJsonSchema: () => pluginSchema },
       }),
     });
@@ -254,5 +275,141 @@ describe('PluginManagementWorkflow concurrent inspect caching', () => {
     await Promise.all(keys.map(key => workflow.inspect(key, { dependencies: 'skip' })));
     expect(resolverCreateSpy).toHaveBeenCalledTimes(1);
     expect(loadPackageSpy).toHaveBeenCalledTimes(keys.length + 1);
+  });
+
+  it('clears all caches immediately on invalidateCaches()', async () => {
+    const { keys, workflow } = await createMultiPluginProject(4);
+
+    const readSourceSpy = vi.spyOn(YamlConfigDocument.prototype, 'readSource');
+    const resolverCreateSpy = vi.spyOn(NodePackageResolver, 'create');
+    const loadPackageSpy = vi.spyOn(NodePackageResolver.prototype, 'loadPackage');
+
+    await workflow.inspect('plugin-01', { dependencies: 'skip' });
+    expect(readSourceSpy).toHaveBeenCalledTimes(1);
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(1);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(keys.length + 1);
+
+    // Subsequent inspect without invalidation hits all caches.
+    readSourceSpy.mockClear();
+    resolverCreateSpy.mockClear();
+    loadPackageSpy.mockClear();
+    await workflow.inspect('plugin-01', { dependencies: 'skip' });
+    expect(readSourceSpy).toHaveBeenCalledTimes(0);
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(0);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(0);
+
+    // Explicit invalidateCaches() drops config, project, resolver, and snapshot declarations immediately.
+    workflow.invalidateCaches();
+    await workflow.inspect('plugin-01', { dependencies: 'skip' });
+    expect(readSourceSpy).toHaveBeenCalledTimes(1);
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(1);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(keys.length + 1);
+  });
+
+  it('invalidates cached NodePackageResolver and configDeclarations when a workspace or plugin package.json changes', async () => {
+    const { root, keys, workflow } = await createMultiPluginProject(3, { includeWorkspacePlugin: true });
+
+    const resolverCreateSpy = vi.spyOn(NodePackageResolver, 'create');
+    const loadPackageSpy = vi.spyOn(NodePackageResolver.prototype, 'loadPackage');
+
+    // Warm resolver + snapshot declarations.
+    await Promise.all(keys.map(key => workflow.inspect(key, { dependencies: 'skip' })));
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(1);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(keys.length + 1);
+
+    // Unchanged cache hit within 5s TTL.
+    resolverCreateSpy.mockClear();
+    loadPackageSpy.mockClear();
+    await workflow.inspect('ws-plugin', { dependencies: 'skip' });
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(0);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(0);
+
+    // Edit workspace plugin package.json (root package.json untouched, within 5s TTL).
+    const wsPkgPath = join(root, 'plugins', 'ws-plugin', 'package.json');
+    const wsPkg = JSON.parse(await readFile(wsPkgPath, 'utf8')) as Record<string, unknown>;
+    await writeFile(wsPkgPath, JSON.stringify({ ...wsPkg, version: '1.0.1' }));
+
+    const wsAfter = await workflow.inspect('ws-plugin', { dependencies: 'skip' });
+    expect(wsAfter).toMatchObject({ version: '1.0.1', published: false, status: 'pending-restart' });
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(1);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(keys.length + 1);
+
+    // Edit node_modules plugin package.json (root package.json untouched, within 5s TTL).
+    resolverCreateSpy.mockClear();
+    loadPackageSpy.mockClear();
+    const nmPkgPath = join(root, 'node_modules', 'plugin-01', 'package.json');
+    const nmPkg = JSON.parse(await readFile(nmPkgPath, 'utf8')) as Record<string, unknown>;
+    await writeFile(nmPkgPath, JSON.stringify({ ...nmPkg, version: '1.0.1' }));
+
+    const nmAfter = await workflow.inspect('plugin-01', { dependencies: 'skip' });
+    expect(nmAfter).toMatchObject({ version: '1.0.1', published: false, status: 'pending-restart' });
+    expect(resolverCreateSpy).toHaveBeenCalledTimes(1);
+    expect(loadPackageSpy).toHaveBeenCalledTimes(keys.length + 1);
+  });
+
+  it('does not poison #configReadCache when configPath changes during readSource (TOCTOU)', async () => {
+    const { keys, configPath, workflow } = await createMultiPluginProject(2);
+
+    const originalReadSource = YamlConfigDocument.prototype.readSource;
+    const readSourceSpy = vi.spyOn(YamlConfigDocument.prototype, 'readSource');
+
+    // First read races with a concurrent config write mid-read: returns pre-write snapshot while disk changes.
+    readSourceSpy.mockImplementationOnce(async function (this: YamlConfigDocument) {
+      const staleSnapshot = await originalReadSource.call(this);
+      await writeFile(configPath, buildYamlConfig(keys, { 'plugin-01': { label: 'concurrent-write' } }));
+      return staleSnapshot;
+    });
+
+    await expect(workflow.inspect('plugin-01', { dependencies: 'skip' })).rejects.toThrow(/版本在读取期间变化/);
+    // Second read inside #assertConfigurationObservation must NOT hit a poisoned cache; it reads the new file.
+    expect(readSourceSpy).toHaveBeenCalledTimes(2);
+
+    // Subsequent inspect reads the committed concurrent write cleanly.
+    readSourceSpy.mockClear();
+    const fresh = await workflow.inspect('plugin-01', { dependencies: 'skip' });
+    expect(fresh).toMatchObject({ status: 'pending-restart', published: false });
+    expect(readSourceSpy).toHaveBeenCalledTimes(0);
+  });
+
+  it('invalidates workflow caches around GatewayPackageService update() overrides/run and rollback restore()', async () => {
+    const { root, keys, workflow } = await createMultiPluginProject(2);
+    // Warm workflow caches before starting transaction.
+    await workflow.inspect('plugin-01', { dependencies: 'skip' });
+
+    const rootPkgPath = join(root, 'package.json');
+    const rootPkg = JSON.parse(await readFile(rootPkgPath, 'utf8')) as Record<string, unknown>;
+    await writeFile(rootPkgPath, JSON.stringify({
+      ...rootPkg,
+      dependencies: { ...(rootPkg.dependencies as Record<string, string>), 'zhin.js': '1.0.0' },
+      pnpm: { overrides: { '@zhin.js/core': '1.0.0' } },
+    }));
+    await writeFile(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+    const invalidateSpy = vi.spyOn(workflow, 'invalidateCaches');
+
+    const svc = new GatewayPackageService({
+      projectRoot: root,
+      workflow,
+      packageManager: async (args) => {
+        if (args[0] === 'update') {
+          await writeFile(join(root, 'node_modules', 'plugin-01', 'package.json'), JSON.stringify({
+            name: 'plugin-01',
+            version: '1.0.0',
+            zhin: manifest,
+          }));
+          throw new Error('simulated update failure');
+        }
+      },
+    });
+
+    const result = await svc.update('all', { principal: 'local' });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack' });
+    // invalidateCaches called before & after releaseZhinOverrides, ctx.run, snapshot.restore(), and reinstall run.
+    expect(invalidateSpy.mock.calls.length).toBeGreaterThanOrEqual(6);
+    // After rollback, root package.json overrides are restored and workflow reads fresh state cleanly.
+    expect(JSON.parse(await readFile(rootPkgPath, 'utf8'))).toMatchObject({
+      pnpm: { overrides: { '@zhin.js/core': '1.0.0' } },
+    });
+    const state = await workflow.inspect('plugin-01', { dependencies: 'skip' });
+    expect(state).toMatchObject({ declared: true, status: 'enabled' });
   });
 });

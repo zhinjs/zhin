@@ -17,6 +17,7 @@ import {
   isAgentTaskState,
   type AgentPeer,
   type AgentPeerLocation,
+  type AgentTaskRecord,
   type AgentTaskState,
   type EngagementBoardKind,
   type EngagementBoardTodoStatus,
@@ -47,6 +48,7 @@ export interface OrchestrationToolBinding {
   readonly rootTaskId?: string;
   readonly parentGrantId?: string;
   readonly authority?: Authority;
+  readonly requesterSubjectId?: string;
 }
 
 export interface CreateOrchestrationToolsOptions {
@@ -143,7 +145,34 @@ function formatPeerLine(peer: AgentPeer): string {
   const budget = peer.budgetCeiling
     ? ` budget=${JSON.stringify(peer.budgetCeiling)}`
     : '';
+  if (peer.location === 'a2a') {
+    const untrusted = `skills=[${skills}] description=${peer.description}`;
+    return `- ${peer.name} [${peer.location}] maxTrust=${peer.authorityCeiling.maxTrust} tools=[${tools}]${budget}\n${renderExternalContent(`a2a_peer:${peer.name}`, untrusted)}`;
+  }
   return `- ${peer.name} [${peer.location}] skills=[${skills}] maxTrust=${peer.authorityCeiling.maxTrust} tools=[${tools}]${budget} — ${peer.description}`;
+}
+
+async function isTaskManagedByCaller(
+  task: AgentTaskRecord,
+  binding: OrchestrationToolBinding,
+): Promise<boolean> {
+  if (task.engagementId !== binding.engagementId) return false;
+  if (!binding.taskId) {
+    return true;
+  }
+  if (task.taskId === binding.taskId || task.requesterActor === binding.actor) {
+    return true;
+  }
+  let parentId = task.parentTaskId;
+  const visited = new Set<string>([task.taskId]);
+  while (parentId && !visited.has(parentId)) {
+    if (parentId === binding.taskId) return true;
+    visited.add(parentId);
+    const parent = await binding.supervisor.taskStore.getTask(parentId);
+    if (!parent || parent.engagementId !== binding.engagementId) break;
+    parentId = parent.parentTaskId;
+  }
+  return false;
 }
 
 function parseOptions(raw: unknown): readonly TurnSuspensionOption[] | undefined | null {
@@ -426,6 +455,12 @@ export function createOrchestrationTools(
             return 'task_control refused: invalid state filter.';
           }
           const parentTaskId = textArg(args, 'task_id') || undefined;
+          if (parentTaskId) {
+            const parent = await taskStore.getTask(parentTaskId);
+            if (parent && parent.engagementId !== engagementId) {
+              return `task_control refused (unauthorized): task "${parentTaskId}" belongs to a different engagement.`;
+            }
+          }
           const tasks = await taskStore.listTasks({
             engagementId,
             ...(parentTaskId ? { parentTaskId } : {}),
@@ -439,14 +474,33 @@ export function createOrchestrationTools(
 
         if (action === 'respond') {
           let promptId = textArg(args, 'prompt_id');
-          const taskId = textArg(args, 'task_id');
-          if (!promptId && taskId) {
-            const task = await taskStore.getTask(taskId);
+          const taskIdArg = textArg(args, 'task_id');
+          if (!promptId && taskIdArg) {
+            const task = await taskStore.getTask(taskIdArg);
+            if (task && task.engagementId !== engagementId) {
+              return `task_control respond refused (unauthorized): task "${taskIdArg}" belongs to a different engagement.`;
+            }
             promptId = task?.promptId ?? '';
           }
           if (!promptId) return 'task_control refused: provide prompt_id (or task_id with pending prompt).';
           const decision = textArg(args, 'decision');
           if (!decision) return 'task_control refused: provide non-empty decision.';
+
+          const prompt = await taskStore.getPrompt(promptId);
+          if (prompt && prompt.engagementId !== engagementId) {
+            return `task_control respond refused (unauthorized): prompt ${promptId} belongs to a different engagement.`;
+          }
+          const linkedTaskId = prompt?.taskId || taskIdArg;
+          const linkedTask = linkedTaskId ? await taskStore.getTask(linkedTaskId) : undefined;
+          if (linkedTask && linkedTask.engagementId !== engagementId) {
+            return `task_control respond refused (unauthorized): task belongs to a different engagement.`;
+          }
+          if (prompt?.requesterActor === actor || linkedTask?.targetAgent === actor) {
+            return `task_control respond refused (unauthorized): actor "${actor}" cannot answer its own prompt ${promptId}.`;
+          }
+          if (linkedTask && !(await isTaskManagedByCaller(linkedTask, binding))) {
+            return `task_control respond refused (unauthorized): actor "${actor}" does not own task "${linkedTask.taskId}".`;
+          }
 
           const res = await supervisor.respondInput({
             promptId,
@@ -464,17 +518,26 @@ export function createOrchestrationTools(
         const taskId = textArg(args, 'task_id');
         if (!taskId) return `task_control refused: action="${action}" requires task_id.`;
 
+        const targetTask = await taskStore.getTask(taskId);
+        if (!targetTask) return `task_control refused: task "${taskId}" not found.`;
+        if (targetTask.engagementId !== engagementId) {
+          return `task_control refused (unauthorized): task "${taskId}" belongs to a different engagement.`;
+        }
+        if (!(await isTaskManagedByCaller(targetTask, binding))) {
+          return `task_control refused (unauthorized): actor "${actor}" does not own task "${taskId}".`;
+        }
+
         if (action === 'status') {
-          const task = await taskStore.getTask(taskId);
-          if (!task) return `task_control refused: task "${taskId}" not found.`;
           const children = await taskStore.getChildren(taskId);
-          const detail = task.resultText ?? (task.result !== undefined ? stringifyValue(task.result) : task.error ?? task.cancelReason ?? '');
+          const detail = targetTask.resultText ?? (targetTask.result !== undefined ? stringifyValue(targetTask.result) : targetTask.error ?? targetTask.cancelReason ?? '');
           const lines = [
-            `task ${task.taskId} (${task.targetAgent}, ${task.location}) state=${task.state} v${task.version}`,
-            ...(task.promptId ? [`pending promptId=${task.promptId}`] : []),
-            ...(task.progressMessage ? [`progress: ${task.progressMessage}${task.progressPercent !== undefined ? ` (${task.progressPercent}%)` : ''}`] : []),
+            `task ${targetTask.taskId} (${targetTask.targetAgent}, ${targetTask.location}) state=${targetTask.state} v${targetTask.version}`,
+            ...(targetTask.promptId ? [`pending promptId=${targetTask.promptId}`] : []),
+            ...(targetTask.progressMessage
+              ? [`progress${targetTask.progressPercent !== undefined ? ` (${targetTask.progressPercent}%)` : ''}: ${renderExternalContent(`task:${targetTask.targetAgent}:progress`, clip(targetTask.progressMessage))}`]
+              : []),
             ...(children.length > 0 ? [`children: ${children.map((c) => `${c.taskId}:${c.state}`).join(', ')}`] : []),
-            ...(detail ? [renderExternalContent(`task:${task.targetAgent}`, clip(detail))] : []),
+            ...(detail ? [renderExternalContent(`task:${targetTask.targetAgent}`, clip(detail))] : []),
           ];
           return lines.join('\n');
         }
@@ -610,12 +673,28 @@ export function createOrchestrationTools(
         if (kindRaw !== 'approval' && kindRaw !== 'clarification' && kindRaw !== 'delegation') {
           return 'request_input refused: kind must be approval, clarification, or delegation.';
         }
-        const humanOnly = optionalBool(args, 'human_only');
-        if (humanOnly === null) return 'request_input refused: human_only must be boolean.';
+        const rawHumanOnly = optionalBool(args, 'human_only');
+        if (rawHumanOnly === null) return 'request_input refused: human_only must be boolean.';
+        if (kindRaw === 'approval' && rawHumanOnly === false) {
+          return 'request_input refused: approval requests must have human_only=true.';
+        }
+        const humanOnly = kindRaw === 'approval' ? true : rawHumanOnly;
         const parsedOptions = parseOptions(args.options);
         if (parsedOptions === null) return 'request_input refused: options must be an array of { value, label }.';
         const ttlMs = optionalPosInt(args, 'ttl_ms');
         if (ttlMs === null) return 'request_input refused: ttl_ms must be a positive integer.';
+
+        const targetTask = await taskStore.getTask(taskId);
+        if (!targetTask) return `request_input refused: AgentTask '${taskId}' not found.`;
+        if (targetTask.engagementId !== engagementId) {
+          return `request_input refused (unauthorized): task '${taskId}' belongs to a different engagement.`;
+        }
+        if (binding.taskId && targetTask.taskId !== binding.taskId) {
+          return `request_input refused (unauthorized): actor "${actor}" cannot request input for task '${taskId}'.`;
+        }
+        if (targetTask.targetAgent !== actor) {
+          return `request_input refused (unauthorized): task '${taskId}' is assigned to "${targetTask.targetAgent}", not "${actor}".`;
+        }
 
         try {
           const event = await supervisor.bubbleInputRequired({
@@ -623,6 +702,7 @@ export function createOrchestrationTools(
             kind: kindRaw,
             summary,
             ...(humanOnly !== undefined ? { humanOnly } : {}),
+            ...(binding.requesterSubjectId ? { requesterSubjectId: binding.requesterSubjectId } : {}),
             ...(parsedOptions ? { options: parsedOptions } : {}),
             ...(args.payload !== undefined ? { payload: args.payload } : {}),
             ...(ttlMs !== undefined ? { ttlMs } : {}),

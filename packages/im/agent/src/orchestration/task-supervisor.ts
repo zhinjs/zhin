@@ -10,6 +10,7 @@ import {
   type Harness,
   type Mail,
 } from '@zhin.js/harness';
+import { getLogger } from '@zhin.js/logger';
 import type { CollaborationDirectory } from '../collaboration/contracts.js';
 import {
   TurnContinuationStore,
@@ -108,6 +109,8 @@ function peerHasSkill(peer: AgentPeer, query: string): boolean {
   });
 }
 
+const supervisorLogger = getLogger('TaskSupervisor');
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -124,9 +127,12 @@ export class TaskSupervisor {
   readonly #transports: TaskTransport[] = [];
   readonly #peers = new Map<string, AgentPeer>();
   readonly #controllers = new Map<string, AbortController>();
-  readonly #taskTerminalWaiters = new Map<string, Array<(task: AgentTaskRecord) => void>>();
-  readonly #taskInputWaiters = new Map<string, Array<(prompt: AgentTaskPromptRecord) => void>>();
-  readonly #inputResolutionWaiters = new Map<string, Array<(resolution: TurnContinuationResolution) => void>>();
+  readonly #taskTerminalWaiters = new Map<string, Array<(task: AgentTaskRecord | undefined) => void>>();
+  readonly #taskInputWaiters = new Map<string, Array<(prompt: AgentTaskPromptRecord | undefined) => void>>();
+  readonly #inputResolutionWaiters = new Map<string, Array<{
+    readonly resolve: (resolution: TurnContinuationResolution) => void;
+    readonly reject: (error: Error) => void;
+  }>>();
   readonly #joinBarriers = new Map<string, JoinBarrierState>();
   readonly #followUps = new Map<string, TaskFollowUpInjection[]>();
   readonly #aggregators = new Set<ProgressAggregator>();
@@ -428,39 +434,61 @@ export class TaskSupervisor {
     };
     this.#joinBarriers.set(joinGroupId, barrier);
 
-    if (input.join.timeoutMs !== undefined && input.join.timeoutMs > 0) {
-      const delay = Math.min(Math.max(1, Math.trunc(input.join.timeoutMs)), 2_147_483_647);
-      barrier.timer = setTimeout(() => {
-        void this.#settleJoinBarrier(barrier, 'timed_out');
-      }, delay);
-      barrier.timer.unref?.();
+    try {
+      const submittedTasks = await Promise.all(
+        input.tasks.map((item, idx) =>
+          this.submitTask({
+            ...item,
+            taskId: taskIds[idx]!,
+            engagementId: input.engagementId,
+            sessionKey: input.sessionKey,
+            ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
+            ...(input.rootTaskId ? { rootTaskId: input.rootTaskId } : {}),
+            joinGroupId,
+            requesterActor: input.requesterActor,
+            ...(input.parentGrantId ? { parentGrantId: input.parentGrantId } : {}),
+          }),
+        ),
+      );
+
+      if (input.join.timeoutMs !== undefined && input.join.timeoutMs > 0) {
+        const delay = Math.min(Math.max(1, Math.trunc(input.join.timeoutMs)), 2_147_483_647);
+        barrier.timer = setTimeout(() => {
+          void this.#settleJoinBarrier(barrier, 'timed_out').catch(() => undefined);
+        }, delay);
+        barrier.timer.unref?.();
+      }
+
+      const startedTasks = await Promise.all(
+        submittedTasks.map((task, idx) => this.#startSubmittedTask(task, input.tasks[idx]?.mail)),
+      );
+
+      return Object.freeze({
+        joinGroupId,
+        tasks: Object.freeze(startedTasks),
+        completion: promise,
+      });
+    } catch (error) {
+      if (barrier.timer !== undefined) {
+        clearTimeout(barrier.timer);
+        barrier.timer = undefined;
+      }
+      barrier.settled = true;
+      this.#joinBarriers.delete(joinGroupId);
+      barrier.resolve(Object.freeze({
+        joinGroupId,
+        mode: barrier.spec.mode,
+        status: 'failed' as const,
+        ...(barrier.spec.quorum !== undefined ? { quorum: barrier.spec.quorum } : {}),
+        tasks: Object.freeze([]),
+        completed: Object.freeze([]),
+        failed: Object.freeze([]),
+        canceled: Object.freeze([]),
+        pending: Object.freeze([]),
+        settledAt: this.#now(),
+      }));
+      throw error;
     }
-
-    const submittedTasks = await Promise.all(
-      input.tasks.map((item, idx) =>
-        this.submitTask({
-          ...item,
-          taskId: taskIds[idx]!,
-          engagementId: input.engagementId,
-          sessionKey: input.sessionKey,
-          ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
-          ...(input.rootTaskId ? { rootTaskId: input.rootTaskId } : {}),
-          joinGroupId,
-          requesterActor: input.requesterActor,
-          ...(input.parentGrantId ? { parentGrantId: input.parentGrantId } : {}),
-        }),
-      ),
-    );
-
-    const startedTasks = await Promise.all(
-      submittedTasks.map((task, idx) => this.#startSubmittedTask(task, input.tasks[idx]?.mail)),
-    );
-
-    return Object.freeze({
-      joinGroupId,
-      tasks: Object.freeze(startedTasks),
-      completion: promise,
-    });
   }
 
   /**
@@ -577,9 +605,37 @@ export class TaskSupervisor {
     }
 
     const waitMs = Math.max(0, Math.trunc(input.inlineWaitMs));
-    return new Promise<AskWithPromotionResult>((resolve) => {
+    return new Promise<AskWithPromotionResult>((resolve, reject) => {
       let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let onTerminal: (finalTask: AgentTaskRecord | undefined) => void = () => undefined;
+      let onInput: (prompt: AgentTaskPromptRecord | undefined) => void = () => undefined;
+
+      const cleanup = (): void => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          timer = undefined;
+        }
+        this.#removeTerminalWaiter(started.taskId, onTerminal);
+        this.#removeInputWaiter(started.taskId, onInput);
+      };
+
+      const finish = (outcome: AskWithPromotionResult): void => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(outcome);
+      };
+
+      const fail = (error: unknown): void => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error instanceof Error ? error : new Error(String(error)));
+      };
+
       const promoteNow = (reason: 'timeout' | 'input-required', prompt?: AgentTaskPromptRecord): void => {
+        if (settled) return;
         void this.promoteToBackgroundTask({
           taskId: started.taskId,
           engagementId: started.engagementId,
@@ -595,27 +651,31 @@ export class TaskSupervisor {
             task: promoted,
             ...(prompt ? { prompt } : {}),
           }));
-        });
+        }).catch(fail);
       };
 
-      const timer = waitMs > 0
+      onTerminal = (finalTask) => {
+        if (!finalTask) {
+          fail(new Error('TaskSupervisor disposed while awaiting task'));
+          return;
+        }
+        finish(Object.freeze({ promoted: false as const, task: finalTask }));
+      };
+      onInput = (prompt) => {
+        if (!prompt) {
+          fail(new Error('TaskSupervisor disposed while awaiting task input'));
+          return;
+        }
+        promoteNow('input-required', prompt);
+      };
+
+      timer = waitMs > 0
         ? setTimeout(() => promoteNow('timeout'), waitMs)
         : undefined;
       timer?.unref?.();
 
-      const finish = (outcome: AskWithPromotionResult): void => {
-        if (settled) return;
-        settled = true;
-        if (timer !== undefined) clearTimeout(timer);
-        resolve(outcome);
-      };
-
-      this.#addTerminalWaiter(started.taskId, (finalTask) => {
-        finish(Object.freeze({ promoted: false as const, task: finalTask }));
-      });
-      this.#addInputWaiter(started.taskId, (prompt) => {
-        promoteNow('input-required', prompt);
-      });
+      this.#addTerminalWaiter(started.taskId, onTerminal);
+      this.#addInputWaiter(started.taskId, onInput);
 
       if (waitMs === 0) {
         promoteNow('timeout');
@@ -639,7 +699,9 @@ export class TaskSupervisor {
     }
 
     const parentTask = task.parentTaskId ? await this.taskStore.getTask(task.parentTaskId) : undefined;
-    const humanOnly = input.humanOnly ?? input.kind !== 'delegation';
+    const humanOnly = input.kind === 'approval'
+      ? true
+      : (input.humanOnly ?? input.kind !== 'delegation');
     const canRouteToParent = !humanOnly && Boolean(parentTask && !isTerminalTaskState(parentTask.state));
     const routedTo: 'parent' | 'human' = canRouteToParent ? 'parent' : 'human';
     const targetActor = canRouteToParent ? parentTask!.targetAgent : 'human';
@@ -713,13 +775,31 @@ export class TaskSupervisor {
   async respondInput(request: RespondInputRequest): Promise<RespondInputResult> {
     const existingPrompt = await this.taskStore.getPrompt(request.promptId);
     const existingContinuation = await this.continuationStore.get(request.promptId, request.now);
-    const isHumanOnly = existingContinuation?.humanOnly ?? existingPrompt?.humanOnly ?? false;
-    if (isHumanOnly && request.actorKind !== undefined && request.actorKind !== 'human') {
+    const isHumanOnly = existingContinuation?.humanOnly
+      ?? existingPrompt?.humanOnly
+      ?? (existingContinuation?.kind === 'approval' || existingPrompt?.kind === 'approval');
+    if (isHumanOnly && request.actorKind !== 'human') {
       return Object.freeze({
         ok: false as const,
         reason: 'unauthorized' as const,
         ...(existingContinuation ? { continuation: existingContinuation } : {}),
       });
+    }
+    if (request.actorKind !== 'human') {
+      const resolver = request.resolvedBy?.trim();
+      const targetTaskId = existingContinuation?.taskId ?? existingPrompt?.taskId;
+      const targetTask = targetTaskId ? await this.taskStore.getTask(targetTaskId) : undefined;
+      if (
+        !resolver
+        || (existingPrompt?.requesterActor && resolver === existingPrompt.requesterActor)
+        || (targetTask?.targetAgent && resolver === targetTask.targetAgent)
+      ) {
+        return Object.freeze({
+          ok: false as const,
+          reason: 'unauthorized' as const,
+          ...(existingContinuation ? { continuation: existingContinuation } : {}),
+        });
+      }
     }
 
     const result = await this.continuationStore.resolve(request.promptId, request);
@@ -785,7 +865,7 @@ export class TaskSupervisor {
     const resWaiters = this.#inputResolutionWaiters.get(request.promptId);
     if (resWaiters) {
       this.#inputResolutionWaiters.delete(request.promptId);
-      for (const waiter of resWaiters) waiter(resolution);
+      for (const waiter of resWaiters) waiter.resolve(resolution);
     }
 
     await this.#onInputResolved?.(Object.freeze({
@@ -816,13 +896,30 @@ export class TaskSupervisor {
 
   /** Waits until a pending `promptId` receives a resolution (e.g. from parent or human). */
   waitForInputResolution(promptId: string): Promise<TurnContinuationResolution> {
+    if (this.#disposed) {
+      return Promise.reject(new Error('TaskSupervisor disposed'));
+    }
     return this.continuationStore.get(promptId).then((cont) => {
+      if (this.#disposed) {
+        throw new Error('TaskSupervisor disposed');
+      }
       if (cont?.status === 'resolved' && cont.resolution) {
         return cont.resolution;
       }
-      return new Promise<TurnContinuationResolution>((resolve) => {
+      if (cont?.status === 'canceled') {
+        return Object.freeze({
+          decision: 'cancel',
+          ...(cont.cancelReason ? { rawInput: cont.cancelReason } : {}),
+          actorKind: 'system' as const,
+          source: 'system' as const,
+        });
+      }
+      if (cont?.status === 'expired') {
+        throw new Error(`Input prompt '${promptId}' expired`);
+      }
+      return new Promise<TurnContinuationResolution>((resolve, reject) => {
         const list = this.#inputResolutionWaiters.get(promptId) ?? [];
-        list.push(resolve);
+        list.push({ resolve, reject });
         this.#inputResolutionWaiters.set(promptId, list);
       });
     });
@@ -952,61 +1049,74 @@ export class TaskSupervisor {
 
     const canceledTaskIds: string[] = [];
     const skippedTaskIds: string[] = [];
+    const refundedGrantIds: string[] = [];
     const remoteCancelErrors: Array<{ readonly taskId: string; readonly error: string }> = [];
 
-    for (const task of bfsOrder) {
-      if (isTerminalTaskState(task.state)) {
-        skippedTaskIds.push(task.taskId);
-        continue;
-      }
-
-      const controller = this.#controllers.get(task.taskId);
-      if (controller && !controller.signal.aborted) {
-        controller.abort(reason);
-      }
-
-      const transport = this.resolveTransport(task.targetAgent);
-      if (transport && (task.location === 'a2a' || transport.location === 'a2a')) {
-        try {
-          await transport.cancel(task, reason);
-        } catch (error) {
-          remoteCancelErrors.push({ taskId: task.taskId, error: errorMessage(error) });
+    try {
+      for (const task of bfsOrder) {
+        if (isTerminalTaskState(task.state)) {
+          skippedTaskIds.push(task.taskId);
+          continue;
         }
-      }
 
-      if (task.mailId && this.#harness) {
-        this.#harness.cancel(task.mailId, reason);
-      }
+        const controller = this.#controllers.get(task.taskId);
+        if (controller && !controller.signal.aborted) {
+          controller.abort(reason);
+        }
 
-      if (task.promptId) {
-        await this.continuationStore.cancel(task.promptId, reason).catch(() => undefined);
-        await this.taskStore.updatePromptStatus(task.promptId, 'canceled', {
-          cancelReason: reason,
-          resolvedAt: this.#now(),
-        });
-      }
-      const extraPending = await this.taskStore.listPrompts({ taskId: task.taskId, status: 'pending' });
-      for (const prompt of extraPending) {
-        await this.continuationStore.cancel(prompt.promptId, reason).catch(() => undefined);
-        await this.taskStore.updatePromptStatus(prompt.promptId, 'canceled', {
-          cancelReason: reason,
-          resolvedAt: this.#now(),
-        });
-      }
+        const transport = this.resolveTransport(task.targetAgent);
+        if (transport && (task.location === 'a2a' || transport.location === 'a2a')) {
+          try {
+            await transport.cancel(task, reason);
+          } catch (error) {
+            remoteCancelErrors.push({ taskId: task.taskId, error: errorMessage(error) });
+          }
+        }
 
-      await this.#transitionState(task.taskId, 'canceled', { cancelReason: reason });
-      canceledTaskIds.push(task.taskId);
-    }
+        if (task.mailId && this.#harness) {
+          this.#harness.cancel(task.mailId, reason);
+        }
 
-    // Refund reserved budgets deepest-first so each child rolls up cleanly to its parent.
-    const refundedGrantIds: string[] = [];
-    if (this.#budgetLedger) {
-      for (let idx = bfsOrder.length - 1; idx >= 0; idx -= 1) {
-        const task = bfsOrder[idx]!;
-        if (!task.grantId) continue;
-        const closed = this.#budgetLedger.close(task.grantId);
-        if (closed.ok) {
-          refundedGrantIds.push(task.grantId);
+        const systemAuth = { actorKind: 'system' as const };
+        if (task.promptId) {
+          await this.continuationStore.cancel(task.promptId, reason, this.#now(), systemAuth).catch(() => undefined);
+          await this.taskStore.updatePromptStatus(task.promptId, 'canceled', {
+            cancelReason: reason,
+            resolvedAt: this.#now(),
+          });
+          this.#settleCanceledInputWaiters(task.promptId, reason);
+        }
+        const extraPending = await this.taskStore.listPrompts({ taskId: task.taskId, status: 'pending' });
+        for (const prompt of extraPending) {
+          await this.continuationStore.cancel(prompt.promptId, reason, this.#now(), systemAuth).catch(() => undefined);
+          await this.taskStore.updatePromptStatus(prompt.promptId, 'canceled', {
+            cancelReason: reason,
+            resolvedAt: this.#now(),
+          });
+          this.#settleCanceledInputWaiters(prompt.promptId, reason);
+        }
+
+        this.#followUps.delete(task.taskId);
+
+        const latest = await this.taskStore.getTask(task.taskId);
+        if (!latest || isTerminalTaskState(latest.state)) {
+          skippedTaskIds.push(task.taskId);
+          continue;
+        }
+
+        await this.#transitionState(task.taskId, 'canceled', { cancelReason: reason });
+        canceledTaskIds.push(task.taskId);
+      }
+    } finally {
+      // Refund reserved budgets deepest-first so each child rolls up cleanly to its parent.
+      if (this.#budgetLedger) {
+        for (let idx = bfsOrder.length - 1; idx >= 0; idx -= 1) {
+          const task = bfsOrder[idx]!;
+          if (!task.grantId) continue;
+          const closed = this.#budgetLedger.close(task.grantId);
+          if (closed.ok) {
+            refundedGrantIds.push(task.grantId);
+          }
         }
       }
     }
@@ -1022,25 +1132,24 @@ export class TaskSupervisor {
 
   /** Waits until `taskId` reaches a terminal state (`completed` | `failed` | `canceled`). */
   async waitForTask(taskId: string, timeoutMs?: number): Promise<AgentTaskRecord | undefined> {
+    if (this.#disposed) return undefined;
     const current = await this.taskStore.getTask(taskId);
+    if (this.#disposed) return undefined;
     if (!current) return undefined;
     if (isTerminalTaskState(current.state)) return current;
 
     return new Promise<AgentTaskRecord | undefined>((resolve) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const onDone = (finalTask: AgentTaskRecord): void => {
+      const onDone = (finalTask: AgentTaskRecord | undefined): void => {
         if (timer !== undefined) clearTimeout(timer);
+        this.#removeTerminalWaiter(taskId, onDone);
         resolve(finalTask);
       };
       this.#addTerminalWaiter(taskId, onDone);
       if (timeoutMs !== undefined && timeoutMs >= 0) {
         timer = setTimeout(() => {
-          const list = this.#taskTerminalWaiters.get(taskId);
-          if (list) {
-            const idx = list.indexOf(onDone);
-            if (idx >= 0) list.splice(idx, 1);
-          }
-          void this.taskStore.getTask(taskId).then(resolve);
+          this.#removeTerminalWaiter(taskId, onDone);
+          void this.taskStore.getTask(taskId).then(resolve, () => resolve(undefined));
         }, timeoutMs);
         timer.unref?.();
       }
@@ -1139,9 +1248,41 @@ export class TaskSupervisor {
     }
     this.#controllers.clear();
     for (const barrier of this.#joinBarriers.values()) {
-      if (barrier.timer !== undefined) clearTimeout(barrier.timer);
+      if (barrier.timer !== undefined) {
+        clearTimeout(barrier.timer);
+        barrier.timer = undefined;
+      }
+      if (!barrier.settled) {
+        barrier.settled = true;
+        barrier.resolve(Object.freeze({
+          joinGroupId: barrier.joinGroupId,
+          mode: barrier.spec.mode,
+          status: 'failed' as const,
+          ...(barrier.spec.quorum !== undefined ? { quorum: barrier.spec.quorum } : {}),
+          tasks: Object.freeze([]),
+          completed: Object.freeze([]),
+          failed: Object.freeze([]),
+          canceled: Object.freeze([]),
+          pending: Object.freeze([]),
+          settledAt: this.#now(),
+        }));
+      }
     }
     this.#joinBarriers.clear();
+    for (const waiters of this.#taskTerminalWaiters.values()) {
+      for (const waiter of waiters) waiter(undefined);
+    }
+    this.#taskTerminalWaiters.clear();
+    for (const waiters of this.#taskInputWaiters.values()) {
+      for (const waiter of waiters) waiter(undefined);
+    }
+    this.#taskInputWaiters.clear();
+    const disposeError = new Error(`TaskSupervisor disposed: ${reason}`);
+    for (const waiters of this.#inputResolutionWaiters.values()) {
+      for (const waiter of waiters) waiter.reject(disposeError);
+    }
+    this.#inputResolutionWaiters.clear();
+    this.#followUps.clear();
     for (const agg of [...this.#aggregators]) {
       agg.dispose();
     }
@@ -1153,16 +1294,45 @@ export class TaskSupervisor {
     this.#budgetLedger.close(grantId);
   }
 
-  #addTerminalWaiter(taskId: string, waiter: (task: AgentTaskRecord) => void): void {
+  #settleCanceledInputWaiters(promptId: string, reason?: string): void {
+    const waiters = this.#inputResolutionWaiters.get(promptId);
+    if (!waiters) return;
+    this.#inputResolutionWaiters.delete(promptId);
+    const resolution: TurnContinuationResolution = Object.freeze({
+      decision: 'cancel',
+      ...(reason ? { rawInput: reason } : {}),
+      actorKind: 'system',
+      source: 'system',
+    });
+    for (const waiter of waiters) waiter.resolve(resolution);
+  }
+
+  #addTerminalWaiter(taskId: string, waiter: (task: AgentTaskRecord | undefined) => void): void {
     const list = this.#taskTerminalWaiters.get(taskId) ?? [];
     list.push(waiter);
     this.#taskTerminalWaiters.set(taskId, list);
   }
 
-  #addInputWaiter(taskId: string, waiter: (prompt: AgentTaskPromptRecord) => void): void {
+  #removeTerminalWaiter(taskId: string, waiter: (task: AgentTaskRecord | undefined) => void): void {
+    const list = this.#taskTerminalWaiters.get(taskId);
+    if (!list) return;
+    const idx = list.indexOf(waiter);
+    if (idx >= 0) list.splice(idx, 1);
+    if (list.length === 0) this.#taskTerminalWaiters.delete(taskId);
+  }
+
+  #addInputWaiter(taskId: string, waiter: (prompt: AgentTaskPromptRecord | undefined) => void): void {
     const list = this.#taskInputWaiters.get(taskId) ?? [];
     list.push(waiter);
     this.#taskInputWaiters.set(taskId, list);
+  }
+
+  #removeInputWaiter(taskId: string, waiter: (prompt: AgentTaskPromptRecord | undefined) => void): void {
+    const list = this.#taskInputWaiters.get(taskId);
+    if (!list) return;
+    const idx = list.indexOf(waiter);
+    if (idx >= 0) list.splice(idx, 1);
+    if (list.length === 0) this.#taskInputWaiters.delete(taskId);
   }
 
   async #transitionState(
@@ -1267,17 +1437,24 @@ export class TaskSupervisor {
       settledAt: this.#now(),
     });
 
-    await barrier.onJoinSettled?.(result);
-    await this.#onCoordinatorWakeUp?.(Object.freeze({
-      kind: 'join_settled' as const,
-      engagementId: barrier.engagementId,
-      sessionKey: barrier.sessionKey,
-      ...(barrier.parentTaskId ? { parentTaskId: barrier.parentTaskId } : {}),
-      joinGroupId: barrier.joinGroupId,
-      joinResult: result,
-      timestamp: result.settledAt,
-    }));
-    barrier.resolve(result);
+    try {
+      await Promise.resolve(barrier.onJoinSettled?.(result)).catch((err) => {
+        supervisorLogger.warn(`join barrier onJoinSettled callback failed (${barrier.joinGroupId}): ${errorMessage(err)}`);
+      });
+      await Promise.resolve(this.#onCoordinatorWakeUp?.(Object.freeze({
+        kind: 'join_settled' as const,
+        engagementId: barrier.engagementId,
+        sessionKey: barrier.sessionKey,
+        ...(barrier.parentTaskId ? { parentTaskId: barrier.parentTaskId } : {}),
+        joinGroupId: barrier.joinGroupId,
+        joinResult: result,
+        timestamp: result.settledAt,
+      }))).catch((err) => {
+        supervisorLogger.warn(`join barrier wakeUp callback failed (${barrier.joinGroupId}): ${errorMessage(err)}`);
+      });
+    } finally {
+      barrier.resolve(result);
+    }
   }
 }
 

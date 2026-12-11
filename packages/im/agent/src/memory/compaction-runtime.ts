@@ -1,6 +1,6 @@
 import type { Locale } from '@zhin.js/plugin-runtime';
 import { managementMessages as t } from '../init/management-messages.js';
-import { projectPromptContext, AUTOCOMPACT_BUFFER_TOKENS, autoCompactAgentMessagesIfNeeded, createAgentCompactionState, estimateAgentMessagesTokens, type AgentCompactionConfig, type AgentCompactionState, type AgentCompactionExecution, type Context, type ContextRepository, type Model, type AgentMessage, type LlmCompletionPort } from '@zhin.js/ai';
+import { projectPromptContext, AUTOCOMPACT_BUFFER_TOKENS, autoCompactAgentMessagesIfNeeded, createAgentCompactionState, estimateAgentMessagesTokens, findKeepRecentStartIndex, type AgentCompactionConfig, type AgentCompactionState, type AgentCompactionExecution, type Context, type ContextRepository, type Model, type AgentMessage, type LlmCompletionPort } from '@zhin.js/ai';
 import type { CompactionConfig } from '../config/zhin-agent-config.js';
 import type { PluginAILoopHookRegistry } from '../plugin-loop-hooks.js';
 import { resolveWorkspacePrompt } from '../prompt/workspace-prompt.js';
@@ -80,14 +80,19 @@ export class ContextBudgetCoordinator {
     );
     const rawBudget = input.historyWindow?.budget;
     const hasActiveHistoryBudget = typeof rawBudget === 'number' && Number.isFinite(rawBudget) && rawBudget > 0;
+    const hasExplicitThreshold = input.compactionConfig?.thresholdRatio !== undefined;
     const l2Budget = hasActiveHistoryBudget
       ? (modelTrigger > 0 ? Math.min(rawBudget, modelTrigger) : 0)
       : modelTrigger;
     const compactTrigger = hasActiveHistoryBudget
-      ? Math.floor(HISTORY_COMPACTION_TRIGGER_RATIO * l2Budget)
+      ? (hasExplicitThreshold && rawBudget >= modelTrigger
+          ? modelTrigger
+          : Math.floor(HISTORY_COMPACTION_TRIGGER_RATIO * l2Budget))
       : modelTrigger;
     const defaultKeepRecent = hasActiveHistoryBudget
-      ? Math.floor(HISTORY_COMPACTION_KEEP_RECENT_RATIO * l2Budget)
+      ? (hasExplicitThreshold && rawBudget >= modelTrigger
+          ? Math.min(input.compactionConfig?.keepRecentTokens ?? 20_000, Math.floor(compactTrigger / 1.25))
+          : Math.floor(HISTORY_COMPACTION_KEEP_RECENT_RATIO * l2Budget))
       : Math.min(input.compactionConfig?.keepRecentTokens ?? 20_000, Math.floor(modelTrigger / 1.25));
     const keepRecentTarget = input.compactionConfig?.keepRecentTokens !== undefined
       ? Math.min(input.compactionConfig.keepRecentTokens, defaultKeepRecent)
@@ -269,6 +274,7 @@ function resolveAgentCompactionConfig(
 }
 
 const SUMMARY_HEAD_PREFIX = '[Previous conversation summary]\n';
+const MIN_AUTO_COMPACT_INPUT_TOKENS = 200;
 
 function extractSummaryHeadText(message: AgentMessage | undefined): string | undefined {
   if (message?.role !== 'user' || !Array.isArray(message.content)) return undefined;
@@ -277,6 +283,11 @@ function extractSummaryHeadText(message: AgentMessage | undefined): string | und
   if (!first.text.startsWith(SUMMARY_HEAD_PREFIX)) return undefined;
   const body = first.text.slice(SUMMARY_HEAD_PREFIX.length).trim();
   return body || undefined;
+}
+
+function isSyntheticHistoryMessage(message: AgentMessage): boolean {
+  return extractSummaryHeadText(message) !== undefined
+    || (message as { role?: string }).role === 'event';
 }
 
 function injectPreviousSummaryInPromptText(promptText: string, previousSummary: string): string {
@@ -377,6 +388,11 @@ export class AgentCompactionRuntime {
     this.#previousSummaries.clear();
   }
 
+  clearSession(sessionId: string): void {
+    this.#states.delete(sessionId);
+    this.#previousSummaries.delete(sessionId);
+  }
+
   touch(sessionId: string): void {
     const state = this.#states.get(sessionId);
     if (!state) return;
@@ -419,9 +435,36 @@ export class AgentCompactionRuntime {
     );
     if (cfg.enabled === false) return messages;
 
+    const headSummary = extractSummaryHeadText(messages[0]);
+    if (!options.previousSummary?.trim() && !headSummary && options.persistSummary !== false) {
+      // Branch switch or truncated history without a summary head must not reuse stale summary text.
+      this.#previousSummaries.delete(options.sessionId);
+    }
+
     const priorSummary = options.previousSummary?.trim()
-      || extractSummaryHeadText(messages[0])
+      || headSummary
       || this.#previousSummaries.get(options.sessionId);
+
+    let effectiveCfg = cfg;
+    if (!options.force && cfg.auto !== false) {
+      const startIdx = findKeepRecentStartIndex(
+        messages,
+        cfg.keepRecentTokens ?? 20_000,
+        cfg.minKeepCount,
+        cfg.keepRecentMessages,
+      );
+      const toCompact = startIdx > 0 ? messages.slice(0, startIdx) : [];
+      const nonSynthetic = toCompact.filter(m => !isSyntheticHistoryMessage(m));
+      if (nonSynthetic.length === 0) {
+        effectiveCfg = { ...cfg, auto: false };
+      } else {
+        const totalTokens = estimateAgentMessagesTokens(messages);
+        const nonSyntheticTokens = estimateAgentMessagesTokens(nonSynthetic);
+        if (cfg.triggerTokens !== undefined && totalTokens <= cfg.triggerTokens && nonSyntheticTokens < MIN_AUTO_COMPACT_INPUT_TOKENS) {
+          effectiveCfg = { ...cfg, auto: false };
+        }
+      }
+    }
 
     const state = this.#getState(options.sessionId);
     const basePort = omitInlineBinaryInCompletions(options.transport);
@@ -430,7 +473,7 @@ export class AgentCompactionRuntime {
       transport: priorSummary ? withPreviousSummaryInCompaction(basePort, priorSummary) : basePort,
       model: options.model,
       messages,
-      config: cfg,
+      config: effectiveCfg,
       state,
       force: options.force,
       resolveExecution: async () => {

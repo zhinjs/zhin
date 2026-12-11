@@ -166,6 +166,17 @@ const PLUGINS_CACHE_TTL = 5 * 60 * 1000;
 const PACKAGE_DETAIL_CACHE_TTL = 5 * 60 * 1000;
 const PACKAGE_DETAIL_CACHE_MAX_ENTRIES = 64;
 const LOG_SOURCES_CACHE_TTL_MS = 5_000;
+const MAX_SOURCES_CACHE_ENTRIES = 16;
+const KNOWN_LOG_LEVELS: ReadonlySet<string> = new Set([
+  'debug',
+  'info',
+  'warn',
+  'error',
+  'fatal',
+  'trace',
+  'all',
+  '*',
+]);
 
 /**
  * 注册 Console 页面 REST 路由。返回注销函数（注销全部已注册路由）。
@@ -248,9 +259,42 @@ function registerLogsRoutes(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([sourceName, count]) => ({ source: sourceName, count }));
   };
+  const sweepExpiredSourcesCache = (now: number): void => {
+    for (const [key, entry] of sourcesCache) {
+      if (entry.expiresAt <= now) sourcesCache.delete(key);
+    }
+  };
+  const getCachedSources = (levelKey: string, LogModel: LogModelLike): readonly LogSourceCount[] | undefined => {
+    const cached = sourcesCache.get(levelKey);
+    if (!cached) return undefined;
+    const now = Date.now();
+    if (cached.model !== LogModel || cached.expiresAt <= now) {
+      sourcesCache.delete(levelKey);
+      return undefined;
+    }
+    // Refresh LRU order on cache hit.
+    sourcesCache.delete(levelKey);
+    sourcesCache.set(levelKey, cached);
+    return cached.sources;
+  };
+  const setCachedSources = (levelKey: string, LogModel: LogModelLike, sources: readonly LogSourceCount[]): void => {
+    const now = Date.now();
+    sweepExpiredSourcesCache(now);
+    sourcesCache.delete(levelKey);
+    sourcesCache.set(levelKey, {
+      model: LogModel,
+      expiresAt: now + LOG_SOURCES_CACHE_TTL_MS,
+      sources,
+    });
+    while (sourcesCache.size > MAX_SOURCES_CACHE_ENTRIES) {
+      const oldestKey = sourcesCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      sourcesCache.delete(oldestKey);
+    }
+  };
   const readSources = async (
     LogModel: LogModelLike,
-    level: string | null,
+    cacheLevelKey: string | null,
     query: string | undefined,
     baseWhere: Record<string, unknown>,
     matchesQuery: (row: LogRow) => boolean,
@@ -259,12 +303,15 @@ function registerLogsRoutes(
       const sourceRows = await LogModel.select('source', 'name', 'message').where(baseWhere);
       return aggregateSources(sourceRows, matchesQuery);
     }
-    const levelKey = level && level !== 'all' ? level : '*';
-    const cached = sourcesCache.get(levelKey);
-    if (cached && cached.model === LogModel && cached.expiresAt > Date.now()) {
-      return cached.sources;
+    if (!cacheLevelKey) {
+      const sourceRows = await LogModel.select('source').where(baseWhere);
+      return aggregateSources(sourceRows);
     }
-    const inFlight = sourcesInFlight.get(levelKey);
+    const cached = getCachedSources(cacheLevelKey, LogModel);
+    if (cached) {
+      return cached;
+    }
+    const inFlight = sourcesInFlight.get(cacheLevelKey);
     if (inFlight && inFlight.model === LogModel) {
       return inFlight.promise;
     }
@@ -275,36 +322,37 @@ function registerLogsRoutes(
     })().then(
       (sources) => {
         if (sourcesCacheEpoch === epoch) {
-          sourcesCache.set(levelKey, {
-            model: LogModel,
-            expiresAt: Date.now() + LOG_SOURCES_CACHE_TTL_MS,
-            sources,
-          });
+          setCachedSources(cacheLevelKey, LogModel, sources);
         }
-        if (sourcesInFlight.get(levelKey)?.promise === promise) {
-          sourcesInFlight.delete(levelKey);
+        if (sourcesInFlight.get(cacheLevelKey)?.promise === promise) {
+          sourcesInFlight.delete(cacheLevelKey);
         }
         return sources;
       },
       (error) => {
-        if (sourcesInFlight.get(levelKey)?.promise === promise) {
-          sourcesInFlight.delete(levelKey);
+        if (sourcesInFlight.get(cacheLevelKey)?.promise === promise) {
+          sourcesInFlight.delete(cacheLevelKey);
         }
         throw error;
       },
     );
-    sourcesInFlight.set(levelKey, { model: LogModel, promise });
+    sourcesInFlight.set(cacheLevelKey, { model: LogModel, promise });
     return promise;
   };
 
   route('GET', `${base}/logs`, async (_request, { url }) => {
     const pageSize = clampPositiveInt(parsePositiveInt(url.searchParams.get('pageSize') ?? url.searchParams.get('limit'), 100), 100, 1000);
     const requestedPage = clampPositiveInt(parsePositiveInt(url.searchParams.get('page'), 1), 1, Number.MAX_SAFE_INTEGER);
-    const level = url.searchParams.get('level');
+    const rawLevel = url.searchParams.get('level')?.trim() || null;
+    const normalizedLevel = rawLevel ? rawLevel.toLowerCase() : null;
+    const isKnownLevel = normalizedLevel !== null && KNOWN_LOG_LEVELS.has(normalizedLevel);
+    const isAllLevel = normalizedLevel === null || normalizedLevel === 'all' || normalizedLevel === '*';
+    const effectiveLevel = isAllLevel ? null : isKnownLevel ? normalizedLevel : rawLevel;
+    const cacheLevelKey = isAllLevel ? '*' : isKnownLevel ? normalizedLevel : null;
     const source = url.searchParams.get('source')?.trim();
     const query = url.searchParams.get('q')?.trim();
     const baseWhere: Record<string, unknown> = {
-      ...(level && level !== 'all' ? { level } : {}),
+      ...(effectiveLevel ? { level: effectiveLevel } : {}),
     };
     const where = { ...baseWhere, ...(source ? { source } : {}) };
     const LogModel = getModel();
@@ -331,7 +379,7 @@ function registerLogsRoutes(
           ? (await selection.limit(offset + pageSize)).slice(offset, offset + pageSize)
           : (await selection).slice(offset, offset + pageSize);
     // Source counts match level/q, but exclude the selected source and page window.
-    const sources = await readSources(LogModel, level, query, baseWhere, matchesQuery);
+    const sources = await readSources(LogModel, cacheLevelKey, query, baseWhere, matchesQuery);
     return jsonResponse(200, {
       success: true,
       data: logs.map((log) => ({
@@ -352,8 +400,11 @@ function registerLogsRoutes(
     if (denied) return denied;
     const LogModel = getModel();
     if (LogModel) {
-      await LogModel.delete({});
-      invalidateSourcesCache();
+      try {
+        await LogModel.delete({});
+      } finally {
+        invalidateSourcesCache();
+      }
     }
     return jsonResponse(200, { success: true, message: '日志已清空' });
   }, { summary: 'Clear system logs', tags: ['console', 'logs'] });
@@ -424,32 +475,33 @@ function registerLogsRoutes(
     const { days, maxRecords } = body;
     let deletedCount = 0;
 
-    if (days && typeof days === 'number' && days > 0) {
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - days);
-      const deleted = await LogModel.delete({ timestamp: { $lt: cutoffDate } });
-      deletedCount += typeof deleted === 'number' ? deleted : (deleted as unknown[] | undefined)?.length || 0;
-    }
+    try {
+      if (days && typeof days === 'number' && days > 0) {
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - days);
+        const deleted = await LogModel.delete({ timestamp: { $lt: cutoffDate } });
+        deletedCount += typeof deleted === 'number' ? deleted : (deleted as unknown[] | undefined)?.length || 0;
+      }
 
-    if (maxRecords && typeof maxRecords === 'number' && maxRecords > 0) {
-      const totalLogs = await LogModel.select();
-      if (totalLogs.length > maxRecords) {
-        const excessCount = totalLogs.length - maxRecords;
-        const oldestLogs = await LogModel.select('id', 'timestamp')
-          .orderBy('timestamp', 'ASC')
-          .limit(excessCount);
-        const idsToDelete = oldestLogs.map((log) => log.id);
+      if (maxRecords && typeof maxRecords === 'number' && maxRecords > 0) {
+        const totalLogs = await LogModel.select();
+        if (totalLogs.length > maxRecords) {
+          const excessCount = totalLogs.length - maxRecords;
+          const oldestLogs = await LogModel.select('id', 'timestamp')
+            .orderBy('timestamp', 'ASC')
+            .limit(excessCount);
+          const idsToDelete = oldestLogs.map((log) => log.id);
 
-        if (idsToDelete.length > 0) {
-          const deleted = await LogModel.delete({ id: { $in: idsToDelete } });
-          deletedCount += typeof deleted === 'number' ? deleted : (deleted as unknown[] | undefined)?.length || 0;
+          if (idsToDelete.length > 0) {
+            const deleted = await LogModel.delete({ id: { $in: idsToDelete } });
+            deletedCount += typeof deleted === 'number' ? deleted : (deleted as unknown[] | undefined)?.length || 0;
+          }
         }
       }
-    }
-
-    if (deletedCount > 0) {
+    } finally {
       invalidateSourcesCache();
     }
+
     return jsonResponse(200, {
       success: true,
       message: `已清理 ${deletedCount} 条日志`,

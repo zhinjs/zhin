@@ -112,6 +112,7 @@ export class PersistentA2aTaskStore extends BoundedTaskStore {
   readonly #onPersistenceError?: (error: unknown) => void;
   #hydrated = false;
   #hydratePromise?: Promise<number>;
+  #hydratedOverCap = false;
 
   constructor(options: PersistentA2aTaskStoreOptions = {}) {
     super({
@@ -147,22 +148,29 @@ export class PersistentA2aTaskStore extends BoundedTaskStore {
     const adapter = this.#adapter;
     const task = (async () => {
       const records = await adapter.listAll();
-      let loadedCount = 0;
+      const activeRecords: PersistedA2aTaskRecord[] = [];
       const expiredKeys: string[] = [];
       for (const record of records) {
         if (this.isExpired(record)) {
           expiredKeys.push(record.key);
           continue;
         }
-        if (this.seedEntry(record)) {
-          loadedCount += 1;
-        }
+        activeRecords.push(record);
       }
+      // Seed terminal and oldest records first so active/newest records remain warm in the bounded cache.
+      activeRecords.sort((a, b) => {
+        if (a.terminal !== b.terminal) return a.terminal ? -1 : 1;
+        return a.savedAt - b.savedAt;
+      });
+      for (const record of activeRecords) {
+        this.seedEntry(record);
+      }
+      this.#hydratedOverCap = activeRecords.length > this.size;
       for (const key of expiredKeys) {
         await Promise.resolve(adapter.delete(key)).catch((err) => this.#onPersistenceError?.(err));
       }
       this.#hydrated = true;
-      return loadedCount;
+      return this.size;
     })().catch((err) => {
       this.#hydratePromise = undefined;
       throw err;
@@ -176,10 +184,16 @@ export class PersistentA2aTaskStore extends BoundedTaskStore {
     await this.hydrate();
     const cached = await super.load(taskId, context);
     if (cached !== undefined) return cached;
-    if (!this.#adapter?.get) return undefined;
+    if (!this.#adapter) return undefined;
 
     const { key } = this.keyOf(taskId, context);
-    const persisted = await this.#adapter.get(key);
+    let persisted: PersistedA2aTaskRecord | undefined;
+    if (this.#adapter.get) {
+      persisted = await this.#adapter.get(key);
+    } else if (this.#hydratedOverCap) {
+      const all = await this.#adapter.listAll();
+      persisted = all.find((record) => record.key === key);
+    }
     if (!persisted) return undefined;
     if (this.isExpired(persisted)) {
       await Promise.resolve(this.#adapter.delete(key)).catch((err) => this.#onPersistenceError?.(err));

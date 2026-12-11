@@ -18,13 +18,13 @@ import {
   JsonRpcTransportHandler,
   InvalidAgentResponseError,
   RequestMalformedError,
-  ServerCallContext,
   TaskNotFoundError,
   UnauthenticatedUser,
   UnsupportedOperationError,
   validateVersion,
   VersionNotSupportedError,
   type A2ARequestHandler,
+  type User,
 } from '@a2a-js/sdk/server';
 import { isLegacyJsonRpcMethod } from '@a2a-js/sdk/compat/v0_3';
 import { LegacyJsonRpcTransportHandler } from '@a2a-js/sdk/compat/v0_3/server';
@@ -42,6 +42,45 @@ export interface HandleA2aHttpOptions {
   readonly instanceId?: string;
   readonly agentName?: string;
   readonly maxCallStackDepth?: number;
+  readonly principal?: unknown;
+  readonly authenticatedUser?: string;
+}
+
+class AuthenticatedA2aUser implements User {
+  constructor(readonly userName: string) {}
+  get isAuthenticated(): boolean {
+    return true;
+  }
+}
+
+export function resolveA2aPrincipalScope(principal: unknown): string | undefined {
+  if (typeof principal === 'string') {
+    const trimmed = principal.trim();
+    return trimmed ? `principal:${trimmed}` : undefined;
+  }
+  if (!principal || typeof principal !== 'object' || Array.isArray(principal)) {
+    return undefined;
+  }
+  const record = principal as Record<string, unknown>;
+  if (record.kind === 'bootstrap') {
+    return record.open === true ? undefined : 'bootstrap';
+  }
+  const fields: ReadonlyArray<readonly [string, string]> = [
+    ['userId', 'user'],
+    ['principalId', 'principal'],
+    ['subjectId', 'subject'],
+    ['id', 'id'],
+    ['credentialId', 'credential'],
+    ['userName', 'username'],
+    ['username', 'username'],
+  ];
+  for (const [key, prefix] of fields) {
+    const val = record[key];
+    if (typeof val === 'string' && val.trim()) {
+      return `${prefix}:${val.trim()}`;
+    }
+  }
+  return undefined;
 }
 
 const SSE_HEADERS: Record<string, string> = {
@@ -109,6 +148,7 @@ async function readA2aJsonBody(req: Request): Promise<unknown> {
 function buildServerContext(
   req: Request,
   zhinPropagation?: A2aInboundPropagationContext,
+  options?: HandleA2aHttpOptions,
 ): ZhinServerCallContext {
   const hasPropagation = Boolean(
     zhinPropagation
@@ -116,11 +156,15 @@ function buildServerContext(
       || zhinPropagation.authorityCeiling
       || zhinPropagation.remainingBudget),
   );
+  const callerName = options?.authenticatedUser?.trim() || resolveA2aPrincipalScope(options?.principal);
+  const user: User = callerName ? new AuthenticatedA2aUser(callerName) : new UnauthenticatedUser();
+  const tenant = options?.agentName?.trim() || undefined;
   return new ZhinServerCallContext({
     requestedExtensions: Extensions.parseServiceParameter(
       req.headers.get(HTTP_EXTENSION_HEADER) ?? undefined,
     ),
-    user: new UnauthenticatedUser(),
+    user,
+    ...(tenant ? { tenant } : {}),
     requestedVersion: req.headers.get(A2A_VERSION_HEADER) ?? undefined,
     ...(hasPropagation ? { zhinPropagation } : {}),
   });
@@ -172,9 +216,19 @@ export async function handleJsonRpc(
 
   try {
     const body = preParsedBody !== undefined ? preParsedBody : await readA2aJsonBody(req);
-    const requestId = (body && typeof body === 'object' && !Array.isArray(body)
-      ? (body as { id?: unknown }).id
-      : null) ?? null;
+    let parsedBody: unknown = body;
+    if (typeof body === 'string') {
+      try {
+        parsedBody = body.trim() ? JSON.parse(body) : {};
+      } catch {
+        parsedBody = undefined;
+      }
+    }
+    const requestId = (parsedBody && typeof parsedBody === 'object' && !Array.isArray(parsedBody)
+      ? (parsedBody as { id?: unknown }).id
+      : Array.isArray(parsedBody) && parsedBody.length > 0 && parsedBody[0] && typeof parsedBody[0] === 'object'
+        ? (parsedBody[0] as { id?: unknown }).id
+        : null) ?? null;
 
     const propagation = parseInboundPropagation(req.headers, body);
     try {
@@ -200,9 +254,9 @@ export async function handleJsonRpc(
       throw loopErr;
     }
 
-    const context = buildServerContext(req, propagation);
-    const rpcMethod = body && typeof body === 'object' && !Array.isArray(body)
-      ? (body as { method?: unknown }).method
+    const context = buildServerContext(req, propagation, options);
+    const rpcMethod = parsedBody && typeof parsedBody === 'object' && !Array.isArray(parsedBody)
+      ? (parsedBody as { method?: unknown }).method
       : undefined;
     const isLegacy = isLegacyJsonRpcMethod(rpcMethod);
 
@@ -268,11 +322,19 @@ export async function handleRest(
   const path = subPath.replace(/^\//, '').replace(/^v1\//, '');
 
   try {
-    const parsedBody = method === 'POST' && (path === 'message:send' || path === 'message:stream')
+    const rawRestBody = method === 'POST' && (path === 'message:send' || path === 'message:stream')
       ? (preParsedBody !== undefined ? preParsedBody : await readA2aJsonBody(req))
       : undefined;
+    let parsedBody = rawRestBody;
+    if (typeof rawRestBody === 'string') {
+      try {
+        parsedBody = rawRestBody.trim() ? JSON.parse(rawRestBody) : {};
+      } catch {
+        throw new RequestMalformedError('Invalid JSON body');
+      }
+    }
 
-    const propagation = parseInboundPropagation(req.headers, parsedBody);
+    const propagation = parseInboundPropagation(req.headers, parsedBody ?? preParsedBody);
     try {
       assertInboundCallStackAcyclic(propagation.callStack, {
         selfInstanceId: options?.instanceId,
@@ -289,7 +351,7 @@ export async function handleRest(
       throw loopErr;
     }
 
-    const context = buildServerContext(req, propagation);
+    const context = buildServerContext(req, propagation, options);
     const agentCard = await requestHandler.getAgentCard();
     validateVersion(context.requestedVersion, agentCard, 'HTTP+JSON');
 

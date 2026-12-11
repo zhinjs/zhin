@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, isPhaseTraceEnabled, isPromptTraceEnabled, isPromptCacheEnabled, buildAgentPromptCacheStreamOptions } from '../../src/config/index.js';
+import {
+  DEFAULT_CONFIG,
+  isPhaseTraceEnabled,
+  isPromptTraceEnabled,
+  isPromptCacheEnabled,
+  buildAgentPromptCacheStreamOptions,
+  validateModelRuntimeConfig,
+} from '../../src/config/index.js';
+import { resolveAiConfig } from '../../src/plugin-runtime/host/config.js';
 
 describe('isPhaseTraceEnabled', () => {
   it('config.phaseTrace=true 时应直接开启', () => {
@@ -102,5 +110,50 @@ describe('isPromptCacheEnabled', () => {
     });
     expect(gemini.promptCache).toBe(true);
     expect(gemini.promptCacheKey).toBe('zhin:chat:google:gemini-2.5-flash');
+  });
+});
+
+describe('resolveAiConfig orthogonal runtime wiring', () => {
+  it('expands orthogonal ai config at runtime cleanly and passes validateModelRuntimeConfig', async () => {
+    const resolved = await resolveAiConfig({
+      ai: {
+        enabled: true,
+        access: { mode: 'open' },
+        providers: {
+          openai: { protocol: 'openai-chat', apiKey: '${OPENAI_API_KEY}' },
+        },
+        models: {
+          chat: 'openai/gpt-4o',
+        },
+        persona: {
+          name: 'Helper',
+          style: 'concise',
+        },
+        triggers: {
+          ambient: 'subtle',
+          mentionOnly: false,
+        },
+        memory: { mode: 'full' },
+        security: {
+          profile: 'balanced',
+          approval: 'ask',
+          allow: ['^git status'],
+          allowedTools: ['read_file'],
+        },
+        imPeers: ['qq:12345'],
+      },
+    } as never);
+
+    expect(resolved).toBeDefined();
+    expect((resolved as Record<string, unknown>).providers).toBeUndefined();
+    expect((resolved as Record<string, unknown>).models).toBeUndefined();
+    expect((resolved as Record<string, unknown>).security).toBeUndefined();
+    expect(resolved?.agent?.execSecurity).toBe('allowlist');
+    expect(resolved?.agent?.execAllowlist).toEqual(['^git status']);
+    expect(resolved?.agent?.allowedTools).toEqual(['read_file']);
+    expect(resolved?.trigger?.respondToAt).toBe(true);
+    expect(resolved?.memory).toMatchObject({ enabled: true, semantic: { enabled: true } });
+    expect(resolved?.externalPeers).toEqual([{ platform: 'qq', userId: '12345' }]);
+    expect(validateModelRuntimeConfig(resolved, 'host')).toEqual([]);
   });
 });

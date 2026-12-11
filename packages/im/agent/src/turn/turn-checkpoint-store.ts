@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { AgentMessage, AgentMessageExtra, AssistantMessage } from '@zhin.js/ai';
 import type { DatabaseHost } from '@zhin.js/plugin-runtime';
 import type {
+  CancelContinuationAuth,
   CancelContinuationResult,
   ResolveContinuationFailureReason,
   ResolveTurnContinuationInput,
@@ -403,7 +404,7 @@ export interface ContinuationStoreBridgePort {
     | Readonly<{ ok: true; continuation: TurnContinuation }>
     | Readonly<{ ok: false; reason: ResolveContinuationFailureReason; continuation?: TurnContinuation }>
   >;
-  cancel(promptId: string, reason?: string, now?: number): Promise<CancelContinuationResult>;
+  cancel(promptId: string, reason?: string, now?: number, auth?: CancelContinuationAuth): Promise<CancelContinuationResult>;
 }
 
 export interface BridgeCheckpointInput {
@@ -436,6 +437,7 @@ export interface CheckpointContinuationBridge {
     promptId: string,
     reason?: string,
     now?: number,
+    auth?: CancelContinuationAuth,
   ): Promise<CancelContinuationResult>;
 }
 
@@ -546,8 +548,9 @@ export function createCheckpointContinuationBridge(
       promptId: string,
       reason?: string,
       now?: number,
+      auth?: CancelContinuationAuth,
     ): Promise<CancelContinuationResult> {
-      const result = await continuationStore.cancel(promptId, reason, now);
+      const result = await continuationStore.cancel(promptId, reason, now, auth);
       if (result.ok && result.continuation.checkpointId) {
         const peeked = await checkpointStore.peek(result.continuation.sessionKey);
         if (peeked && checkpointMatchesContinuation(peeked, result.continuation)) {

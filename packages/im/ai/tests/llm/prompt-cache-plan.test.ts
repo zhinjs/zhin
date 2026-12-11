@@ -373,10 +373,9 @@ describe('CachePlanEmitter (emitCachePlan)', () => {
       expect(JSON.stringify(g1.body.systemInstruction)).not.toContain(SCENE_GROUP_1);
       expect(JSON.stringify(g1.body.tools)).toBe(JSON.stringify(g2.body.tools));
 
-      // Dynamic tail is prepended cleanly into contents.
-      expect((g1.body.contents as any[])[0]).toEqual({ role: 'user', parts: [{ text: SCENE_GROUP_1 }] });
-      expect((g1.body.contents as any[])[1]).toEqual({ role: 'user', parts: [{ text: 'What is the weather?' }] });
-      expect((g2.body.contents as any[])[0]).toEqual({ role: 'user', parts: [{ text: SCENE_GROUP_2 }] });
+      // Dynamic tail is merged cleanly into the leading user turn's parts (no consecutive user turns).
+      expect(g1.body.contents).toEqual([{ role: 'user', parts: [{ text: SCENE_GROUP_1 }, { text: 'What is the weather?' }] }]);
+      expect(g2.body.contents).toEqual([{ role: 'user', parts: [{ text: SCENE_GROUP_2 }, { text: 'Hi from another group' }] }]);
       expect(g1.observation.system).toBe(STABLE_PREFIX);
 
       // When promptCache is disabled, falls back to single full systemInstruction without splitting.

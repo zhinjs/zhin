@@ -4,6 +4,8 @@ import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
   EMPTY_TOKEN_USAGE,
   createLlmMessageProjection,
+  estimateAgentMessagesTokens,
+  lastTurnStart,
   parseOutput,
   assistantText,
   type AgentMessage,
@@ -12,7 +14,7 @@ import {
 } from '@zhin.js/ai';
 import { ReplyStreamRun } from './reply-stream-run.js';
 import type { ReplyPhaseLifecycle, ReplyPhaseFacts } from './reply-phase.js';
-import { decodeStructuredReply } from '../outbound/structured-reply.js';
+import { decodeStructuredReply, isInteractiveKeyboardSupported, pruneReplySegmentsProfile } from '../outbound/structured-reply.js';
 import { renderAgentOutput, type AgentOutputElement } from '../outbound/agent-output.js';
 import { isInlineMediaRef, mergeToolOutboundElements, sentInlineMediaPlaceholder, toolMediaKinds, type CopiedInlineMediaDrop } from '../media/media-tool-bridge.js';
 import type { Segment } from '@zhin.js/im-contract';
@@ -87,7 +89,21 @@ export function createTurnContextCallbacks(params: {
   const budgetCoordinator = new ContextBudgetCoordinator();
   const hasBoundedHistory = persistentConversation
     && (historyWindow.budget > 0 || Number.isFinite(historyWindow.maxMessages));
-  const alignedCompactionOptions = (reservedTokens: number) => {
+  const explicitHistoryTokens = host.config.contextHistory?.tokens !== undefined;
+  const explicitHistoryMessages = host.config.contextHistory?.maxMessages !== undefined;
+  const explicitCompactionRatio = host.config.compaction?.thresholdRatio !== undefined;
+  const isSyntheticSummaryHead = (msg: AgentMessage | undefined): boolean => {
+    if (msg?.role !== 'user' || !Array.isArray(msg.content)) return false;
+    const first = msg.content[0];
+    return first?.type === 'text'
+      && typeof first.text === 'string'
+      && first.text.startsWith('[Previous conversation summary]\n');
+  };
+  const alignedCompactionOptions = (
+    reservedTokens: number,
+    messages?: readonly AgentMessage[],
+    isOverflow = false,
+  ) => {
     if (!hasBoundedHistory) return {};
     const coordinated = budgetCoordinator.coordinate({
       contextWindow,
@@ -95,13 +111,53 @@ export function createTurnContextCallbacks(params: {
       historyWindow,
       compactionConfig: host.config.compaction,
     });
+    if (isOverflow) {
+      return {
+        ...(historyWindow.budget > 0 ? {
+          historyWindowTokens: coordinated.l2Budget,
+          triggerTokens: coordinated.compactTrigger,
+          keepRecentTokens: coordinated.keepRecentTarget,
+        } : {}),
+        ...(coordinated.historyWindowMessages !== undefined ? {
+          historyWindowMessages: coordinated.historyWindowMessages,
+          triggerMessages: coordinated.triggerMessages,
+          keepRecentMessages: coordinated.keepRecentMessages,
+        } : {}),
+      };
+    }
+
+    const turnIdx = messages ? lastTurnStart([...messages]) : -1;
+    const priorHistory = messages && turnIdx > 0 ? messages.slice(0, turnIdx) : undefined;
+    if (priorHistory && priorHistory.length === 0) return {};
+
+    const priorTokens = priorHistory ? estimateAgentMessagesTokens(priorHistory) : 0;
+    const hasPriorSummary = priorHistory ? isSyntheticSummaryHead(priorHistory[0]) : false;
+    const priorUserTurns = priorHistory
+      ? priorHistory.filter(m => m.role === 'user' && !isSyntheticSummaryHead(m)).length
+      : 0;
+    const singleTurnFitsWindow = priorHistory !== undefined
+      && !hasPriorSummary
+      && priorUserTurns <= 1
+      && (historyWindow.budget <= 0 || priorTokens <= coordinated.l2Budget)
+      && (coordinated.triggerMessages === undefined || priorHistory.length < coordinated.triggerMessages);
+
+    if (singleTurnFitsWindow) return {};
+
+    const alignTokenBudget = historyWindow.budget > 0
+      && (!explicitCompactionRatio || priorTokens > coordinated.l2Budget)
+      && (explicitHistoryTokens || priorHistory === undefined || priorTokens >= coordinated.compactTrigger);
+    const alignMessageBudget = coordinated.historyWindowMessages !== undefined
+      && (explicitHistoryMessages
+        || priorHistory === undefined
+        || priorHistory.length >= (coordinated.triggerMessages ?? Number.POSITIVE_INFINITY));
+
     return {
-      ...(historyWindow.budget > 0 ? {
+      ...(alignTokenBudget ? {
         historyWindowTokens: coordinated.l2Budget,
         triggerTokens: coordinated.compactTrigger,
         keepRecentTokens: coordinated.keepRecentTarget,
       } : {}),
-      ...(coordinated.historyWindowMessages !== undefined ? {
+      ...(alignMessageBudget ? {
         historyWindowMessages: coordinated.historyWindowMessages,
         triggerMessages: coordinated.triggerMessages,
         keepRecentMessages: coordinated.keepRecentMessages,
@@ -142,7 +198,7 @@ export function createTurnContextCallbacks(params: {
         compactionConfig: host.config.compaction,
         contextWindow,
         reservedTokens,
-        ...alignedCompactionOptions(reservedTokens),
+        ...alignedCompactionOptions(reservedTokens, messages, false),
         toldLedger: host.toldLedger?.render(sessionId),
         mode: 'text',
         persistSummary: persistentConversation,
@@ -162,7 +218,7 @@ export function createTurnContextCallbacks(params: {
         compactionConfig: host.config.compaction,
         contextWindow,
         reservedTokens,
-        ...alignedCompactionOptions(reservedTokens),
+        ...alignedCompactionOptions(reservedTokens, messages, true),
         toldLedger: host.toldLedger?.render(sessionId),
         mode: 'text',
         force: true,
@@ -234,6 +290,11 @@ export function createTurnReplyPhaseController(params: {
     flushToolResults,
   } = params;
   const { sessionId, signal } = input;
+  const platformCapabilities = input.turnContext.input?.platformCapabilities;
+  const effectiveReplySegments = pruneReplySegmentsProfile(input.replySegments, platformCapabilities);
+  const replySchemaOptions = platformCapabilities
+    ? { compact: true, interactiveSupported: isInteractiveKeyboardSupported(platformCapabilities) }
+    : undefined;
 
   const settlePhase = async (output: AgentOutputElement[], raw: string, hostReply: boolean) => {
     if (!replyPhases || !state.replyPhaseId || state.phaseSettled) return;
@@ -305,9 +366,9 @@ export function createTurnReplyPhaseController(params: {
     let raw = state.lastAssistantText;
     let hostReply = state.lastAssistantNeedsHostReply;
     if (!hostReply) {
-      try { output = decodeStructuredReply(raw, input.replySegments); } catch (error) {
+      try { output = decodeStructuredReply(raw, effectiveReplySegments); } catch (error) {
         if (!state.replyRun?.offered) {
-          const lenient = decodeLenientStructuredReply(raw, input.replySegments);
+          const lenient = decodeLenientStructuredReply(raw, effectiveReplySegments);
           if (lenient) { output = lenient.output; raw = lenient.text; }
           else {
             const recovery = await recoverStructuredReply({
@@ -316,7 +377,9 @@ export function createTurnReplyPhaseController(params: {
               raw,
               error: error instanceof Error ? error : new Error('Invalid structured reply'),
               signal,
-              segments: input.replySegments,
+              segments: effectiveReplySegments,
+              platformCapabilities,
+              schemaOptions: replySchemaOptions,
               failureText: chatFailureLine('format', { ...chatFailure, random: 0 }),
             });
             output = recovery.output;
@@ -405,6 +468,11 @@ export async function finalizeTurnReplyAndOutput(params: {
     settlePhase,
   } = params;
   const { sessionId, signal } = input;
+  const platformCapabilities = input.turnContext.input?.platformCapabilities;
+  const effectiveReplySegments = pruneReplySegmentsProfile(input.replySegments, platformCapabilities);
+  const replySchemaOptions = platformCapabilities
+    ? { compact: true, interactiveSupported: isInteractiveKeyboardSupported(platformCapabilities) }
+    : undefined;
 
   const finalPhaseToolCalls = toolCalls.slice(state.phaseToolStart);
 
@@ -473,11 +541,11 @@ export async function finalizeTurnReplyAndOutput(params: {
   let output: AgentOutputElement[] = state.phaseSettled ? [...state.settledPhaseOutput] : structuredReply ? [] : parseOutput(textReply);
   if (!state.phaseSettled && structuredReply) {
     try {
-      output = decodeStructuredReply(rawReply, input.replySegments);
+      output = decodeStructuredReply(rawReply, effectiveReplySegments);
     } catch (error) {
       const messages = conversationBatches.at(-1)?.messages;
       const rejected = messages?.at(-1);
-      const lenient = state.replyRun?.offered ? undefined : decodeLenientStructuredReply(rawReply, input.replySegments);
+      const lenient = state.replyRun?.offered ? undefined : decodeLenientStructuredReply(rawReply, effectiveReplySegments);
       if (lenient) {
         output = lenient.output;
         if (messages && rejected?.role === 'assistant') {
@@ -490,7 +558,9 @@ export async function finalizeTurnReplyAndOutput(params: {
           raw: rawReply,
           error: error instanceof Error ? error : new Error('Invalid structured reply'),
           signal,
-          segments: input.replySegments,
+          segments: effectiveReplySegments,
+          platformCapabilities,
+          schemaOptions: replySchemaOptions,
           failureText: chatFailureLine('format', { ...chatFailure, random: 0 }),
         });
         output = recovery.output;

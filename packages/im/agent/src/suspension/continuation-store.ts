@@ -8,6 +8,7 @@ import {
   computeSuspensionPayloadHash,
   DEFAULT_CONTINUATION_TTL_MS,
   generatePromptId,
+  type CancelContinuationAuth,
   type CancelContinuationResult,
   type ContinuationPersistenceAdapter,
   type HydrateContinuationsResult,
@@ -450,7 +451,9 @@ export class TurnContinuationStore {
       expiresAt = createdAt + Math.trunc(ttlMs);
     }
 
-    const humanOnly = input.humanOnly ?? input.kind !== 'delegation';
+    const humanOnly = input.kind === 'approval'
+      ? true
+      : (input.humanOnly ?? input.kind !== 'delegation');
     const options = input.options ? Object.freeze(input.options.map(freezeOption)) : undefined;
     const requesterSubjectId = input.requesterSubjectId?.trim() || undefined;
     const taskId = input.taskId?.trim() || undefined;
@@ -642,10 +645,15 @@ export class TurnContinuationStore {
     entry: MutableContinuation,
     resolution: ResolveTurnContinuationInput,
   ): boolean {
-    if (entry.humanOnly && resolution.actorKind !== undefined && resolution.actorKind !== 'human') {
-      return false;
-    }
-    if (entry.requesterSubjectId !== undefined) {
+    if (entry.humanOnly || entry.kind === 'approval') {
+      if (resolution.actorKind !== 'human' || !entry.requesterSubjectId) {
+        return false;
+      }
+      const responder = resolution.resolvedBy ?? resolution.subjectId;
+      if (!responder || responder !== entry.requesterSubjectId) {
+        return false;
+      }
+    } else if (resolution.actorKind !== 'agent' && entry.requesterSubjectId !== undefined) {
       const responder = resolution.resolvedBy ?? resolution.subjectId;
       if (!responder || responder !== entry.requesterSubjectId) {
         return false;
@@ -660,6 +668,28 @@ export class TurnContinuationStore {
     return true;
   }
 
+  private isCancelAuthorized(
+    entry: MutableContinuation,
+    auth: CancelContinuationAuth | undefined,
+  ): boolean {
+    if (auth?.actorKind === 'system') {
+      return true;
+    }
+    if (entry.humanOnly || entry.kind === 'approval') {
+      if (auth?.actorKind !== 'human') {
+        return false;
+      }
+      if (!entry.requesterSubjectId || !auth.subjectId || auth.subjectId !== entry.requesterSubjectId) {
+        return false;
+      }
+      return true;
+    }
+    if (entry.requesterSubjectId !== undefined) {
+      return Boolean(auth?.subjectId && auth.subjectId === entry.requesterSubjectId);
+    }
+    return auth?.actorKind === 'agent' || auth?.actorKind === 'human';
+  }
+
   /**
    * Cancel a pending continuation explicitly (e.g., user typed cancel or turn was aborted).
    */
@@ -667,6 +697,7 @@ export class TurnContinuationStore {
     promptId: string,
     reason?: string,
     now: number = this.now(),
+    auth?: CancelContinuationAuth,
   ): Promise<CancelContinuationResult> {
     return this.runExclusive(promptId, async () => {
       const entry = this.entries.get(promptId);
@@ -695,6 +726,13 @@ export class TurnContinuationStore {
         return Object.freeze({
           ok: false,
           reason: 'expired' as const,
+          continuation: freezeContinuation(entry),
+        });
+      }
+      if (!this.isCancelAuthorized(entry, auth)) {
+        return Object.freeze({
+          ok: false,
+          reason: 'unauthorized' as const,
           continuation: freezeContinuation(entry),
         });
       }
@@ -730,6 +768,7 @@ export class TurnContinuationStore {
     sessionKey: string,
     reason?: string,
     now: number = this.now(),
+    auth: CancelContinuationAuth = { actorKind: 'system' },
   ): Promise<readonly TurnContinuation[]> {
     const candidateIds: string[] = [];
     for (const entry of this.entries.values()) {
@@ -740,7 +779,7 @@ export class TurnContinuationStore {
 
     const canceled: TurnContinuation[] = [];
     for (const promptId of candidateIds) {
-      const result = await this.cancel(promptId, reason, now);
+      const result = await this.cancel(promptId, reason, now, auth);
       if (result.ok) {
         canceled.push(result.continuation);
       }

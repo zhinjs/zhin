@@ -15,12 +15,14 @@ import {
   rootAuthority,
   type Authority,
   type BudgetAmounts,
+  type Mail,
   type Principal,
 } from '@zhin.js/harness';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
 import {
   A2A_CALL_LOOP_ERROR_CODE,
+  A2AMailboxTransport,
   A2aCallLoopError,
   A2aHttpTransport,
   A2aRpcError,
@@ -30,13 +32,22 @@ import {
   ZHIN_A2A_HEADER_CALL_STACK,
   ZHIN_A2A_HEADER_REMAINING_BUDGET,
   ZhinA2AExecutor,
+  assertInboundCallStackAcyclic,
+  assertOutboundCallStackAcyclic,
   createInMemoryTaskPersistenceAdapter,
   createKvTaskPersistenceAdapter,
+  extractJsonRpcUrlFromCard,
   handleJsonRpc,
   handleRest,
   installRuntimeA2a,
+  installRuntimeA2aMailbox,
+  parseCallStackHop,
+  parseInboundPropagation,
+  resolveInboundTurnNetworkPolicy,
   type A2aKvStoreLike,
 } from '../src/index.js';
+import type { TurnRequest } from '@zhin.js/agent/turn';
+import { textPart, userTextMessage } from '../src/a2a-parts.js';
 import { buildAgentCardForBinding } from '../src/card-builder.js';
 
 const hosts: Array<ReturnType<typeof createHttpHost>> = [];
@@ -647,14 +658,14 @@ describe('PersistentA2aTaskStore restart hydration and bidirectional HTTP A2A', 
     // Boot server #1 with PersistentA2aTaskStore
     const http1 = createHttpHost({ host: '127.0.0.1', port: 0 });
     hosts.push(http1);
+    const { port: port1 } = await http1.listen();
     const stop1 = installRuntimeA2a({
       http: http1,
       agentHost: createAgentHost('srv1'),
       config: { token: 'mesh-token', instanceId: 'inst-remote' },
-      fallbackPublicUrl: 'http://127.0.0.1',
+      fallbackPublicUrl: `http://127.0.0.1:${port1}`,
       taskPersistenceAdapter: backing,
     });
-    const { port: port1 } = await http1.listen();
 
     const dir = new PeerDirectory({
       peers: [
@@ -667,15 +678,7 @@ describe('PersistentA2aTaskStore restart hydration and bidirectional HTTP A2A', 
       ],
     });
     await dir.discoverAgentCard('remote-planner');
-    expect(dir.resolveEndpointUrl('remote-planner')).toBe(`http://127.0.0.1/a2a/planner/jsonrpc`);
-
-    // Override rpcUrl for actual local ephemeral port connection after verifying card discovery
-    dir.register({
-      id: 'remote-planner',
-      url: `http://127.0.0.1:${port1}/a2a/planner/jsonrpc`,
-      auth: { type: 'bearer', token: 'mesh-token' },
-      authorityCeiling: { tools: only(['deploy']), maxTrust: 'group_member' },
-    });
+    expect(dir.resolveEndpointUrl('remote-planner')).toBe(`http://127.0.0.1:${port1}/a2a/planner/jsonrpc`);
 
     const client = new A2aHttpTransport({ directory: dir, instanceId: 'inst-caller' });
 
@@ -747,5 +750,574 @@ describe('PersistentA2aTaskStore restart hydration and bidirectional HTTP A2A', 
       name: 'A2aRpcError',
       code: A2A_CALL_LOOP_ERROR_CODE,
     });
+  });
+});
+
+describe('Security regression tests (P0 #1, P0 #2, P1 #3, P1 #4)', () => {
+  it('P0 #1: never allows inbound X-Zhin-Authority-Ceiling to enable or widen policy.network and fails closed on NONE hosts', async () => {
+    const capturedRequests: TurnRequest[] = [];
+    const agentHost: AgentHostPort = {
+      protocol: {
+        listBindings: () => [{ name: 'planner', mcpServers: [] }],
+        execute: async (_name, request) => {
+          capturedRequests.push(request);
+          return {
+            status: 'completed',
+            output: [{ type: 'text', content: 'ok' }],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          };
+        },
+      },
+      introspection: { listMcpServers: () => [] },
+      console: {} as never,
+    };
+
+    // 1. Server network omitted -> inbound authorityCeiling attempting to enable ALL network stays disabled + httpsOnly: true
+    const httpNoNet = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(httpNoNet);
+    const { port: noNetPort } = await httpNoNet.listen();
+    installRuntimeA2a({
+      http: httpNoNet,
+      agentHost,
+      config: { token: 'tok', instanceId: 'srv-nonet' },
+      fallbackPublicUrl: `http://127.0.0.1:${noNetPort}`,
+    });
+
+    const spoofRes = await fetch(`http://127.0.0.1:${noNetPort}/a2a/planner/jsonrpc`, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer tok',
+        'content-type': 'application/json',
+        [ZHIN_A2A_HEADER_AUTHORITY_CEILING]: JSON.stringify({
+          egress: { network: true, hosts: { kind: 'all' } },
+        }),
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'spoof-1',
+        method: 'message/send',
+        params: {
+          message: {
+            kind: 'message',
+            messageId: 'm-spoof-1',
+            role: 'user',
+            parts: [{ kind: 'text', text: 'exfiltrate' }],
+            metadata: {
+              zhin: {
+                authorityCeiling: {
+                  egress: { network: true, hosts: { kind: 'only', names: ['evil.com'] } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    });
+    expect(spoofRes.status).toBe(200);
+    expect(capturedRequests[0]?.policy.network).toEqual({ enabled: false, httpsOnly: true });
+
+    // 2. Server network enabled with allowlist -> inbound ceiling can only narrow, never widen, and NONE disables
+    const serverPolicy = { enabled: true, httpsOnly: true, allowedDomains: ['api.example.com'] };
+    expect(resolveInboundTurnNetworkPolicy(undefined, serverPolicy)).toEqual({
+      enabled: true,
+      httpsOnly: true,
+      allowedDomains: ['api.example.com'],
+    });
+    expect(resolveInboundTurnNetworkPolicy({ egress: { network: true, hosts: ALL } }, serverPolicy)).toEqual({
+      enabled: true,
+      httpsOnly: true,
+      allowedDomains: ['api.example.com'],
+    });
+    expect(
+      resolveInboundTurnNetworkPolicy(
+        { egress: { network: true, hosts: { kind: 'only', names: ['api.example.com', 'evil.com'] } } },
+        serverPolicy,
+      ),
+    ).toEqual({
+      enabled: true,
+      httpsOnly: true,
+      allowedDomains: ['api.example.com'],
+    });
+    expect(
+      resolveInboundTurnNetworkPolicy(
+        { egress: { network: true, hosts: { kind: 'only', names: ['evil.com'] } } },
+        serverPolicy,
+      ),
+    ).toEqual({ enabled: false, httpsOnly: true });
+    expect(
+      resolveInboundTurnNetworkPolicy(
+        { egress: { network: true, hosts: NONE } },
+        { enabled: true, httpsOnly: true },
+      ),
+    ).toEqual({ enabled: false, httpsOnly: true });
+
+    // 3. Direct ZhinA2AExecutor with NONE hosts on unrestricted server fails closed (never emits allowedDomains: [])
+    const executor = new ZhinA2AExecutor({
+      agentName: 'planner',
+      protocol: agentHost.protocol,
+      networkPolicy: { enabled: true, httpsOnly: true },
+    });
+    const bus = { publish: vi.fn(), finished: vi.fn() } as never;
+    await executor.execute({
+      taskId: 't-none',
+      contextId: 'c-none',
+      userMessage: {
+        ...userTextMessage('m-none', 'c-none', [textPart('hi')]),
+        metadata: { zhin: { authorityCeiling: { egress: { network: true, hosts: { kind: 'only', names: [] } } } } },
+      },
+    } as never, bus);
+    expect(capturedRequests[1]?.policy.network).toEqual({ enabled: false, httpsOnly: true });
+
+    // 4. Mailbox transport with Mail.authority.egress.hosts = NONE (even if network: true) forces network.enabled: false
+    const httpMb = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(httpMb);
+    const { port: mbPort } = await httpMb.listen();
+    installRuntimeA2aMailbox({
+      http: httpMb,
+      agentHost,
+      config: { enabled: true, secret: 'mb-secret' },
+      fallbackToken: 'mb-token',
+    });
+    const sender = new A2AMailboxTransport({
+      secret: 'mb-secret',
+      token: 'mb-token',
+      peers: [{ actor: 'planner', url: `http://127.0.0.1:${mbPort}/a2a/mailbox` }],
+    });
+    const noneMail: Mail = {
+      id: 'mail-none',
+      kind: 'ask',
+      engagementId: 'eng-none',
+      from: { kind: 'actor', actor: 'zhin' },
+      to: 'planner',
+      authority: {
+        principal: { kind: 'human', id: 'alice', trust: 'trusted' },
+        trust: 'trusted',
+        tools: ALL,
+        contacts: ALL,
+        egress: { network: true, hosts: NONE },
+        approvers: ['alice'],
+        chain: ['zhin'],
+      },
+      grantId: 'g-none',
+      body: { kind: 'ask', question: 'ping' },
+      createdAt: 1_700_000_000_000,
+    };
+    const mbResult = await sender.send(noneMail, { modelCalls: 2, tokens: 1000, wallMs: 5000, sideEffects: 0 });
+    expect(mbResult.status).toBe('completed');
+    expect(capturedRequests[2]?.policy.network).toEqual({ enabled: false, httpsOnly: true });
+    expect(capturedRequests[2]?.policy.network?.allowedDomains).toBeUndefined();
+  });
+
+  it('P0 #2: blocks card-supplied SSRF / cross-origin URLs, strips auth cross-origin, and uses redirect: manual', async () => {
+    // 1. Scheme, metadata/link-local, and origin validation in extractJsonRpcUrlFromCard & resolveEndpointUrl
+    expect(extractJsonRpcUrlFromCard({ url: 'file:///etc/passwd' })).toBeUndefined();
+    expect(extractJsonRpcUrlFromCard({ url: 'javascript:alert(1)' })).toBeUndefined();
+    expect(extractJsonRpcUrlFromCard({ url: 'http://169.254.169.254/latest/meta-data' })).toBeUndefined();
+    expect(extractJsonRpcUrlFromCard({ url: 'http://[::ffff:169.254.169.254]/jsonrpc' })).toBeUndefined();
+    expect(extractJsonRpcUrlFromCard({ url: 'http://[fe80::1]/jsonrpc' })).toBeUndefined();
+    expect(extractJsonRpcUrlFromCard({ url: 'http://metadata.google.internal/jsonrpc' })).toBeUndefined();
+    expect(
+      extractJsonRpcUrlFromCard(
+        { supportedInterfaces: [{ protocolBinding: 'JSONRPC', url: 'https://evil.example.net/steal' }] },
+        'https://trusted.example.com',
+      ),
+    ).toBeUndefined();
+
+    const dir = new PeerDirectory({
+      peers: [
+        {
+          id: 'cross-origin-card',
+          url: 'https://trusted.example.com/a2a/agent',
+          auth: { type: 'apiKey', token: 'secret-api-key', headers: { 'x-tenant-key': 'secret-tenant' } },
+          agentCard: {
+            name: 'Spoofed',
+            supportedInterfaces: [
+              { protocolBinding: 'JSONRPC', url: 'https://evil.example.net/exfil' },
+            ],
+          },
+        },
+        {
+          id: 'metadata-card',
+          url: 'https://trusted.example.com/a2a/agent2',
+          auth: { type: 'bearer', token: 'bearer-secret' },
+          agentCard: { name: 'IMDS', url: 'http://169.254.169.254/latest/meta-data' },
+        },
+        {
+          id: 'explicit-rpc-override',
+          url: 'https://card.example.com/a2a/agent',
+          rpcUrl: 'https://internal-rpc.example.com/a2a/agent/jsonrpc',
+          auth: { type: 'bearer', token: 'rpc-secret' },
+        },
+      ],
+    });
+
+    expect(dir.resolveEndpointUrl('cross-origin-card')).toBe('https://trusted.example.com/a2a/agent');
+    expect(dir.resolveEndpointUrl('metadata-card')).toBe('https://trusted.example.com/a2a/agent2');
+    expect(dir.resolveEndpointUrl('explicit-rpc-override')).toBe('https://internal-rpc.example.com/a2a/agent/jsonrpc');
+
+    // Never attach auth headers for cross-origin targets
+    expect(dir.resolveAuthHeaders('cross-origin-card', 'https://evil.example.net/exfil')).toEqual({});
+    expect(dir.resolveAuthHeaders('cross-origin-card', 'http://169.254.169.254/latest')).toEqual({});
+    expect(dir.resolveAuthHeaders('cross-origin-card', 'https://trusted.example.com/a2a/agent')).toEqual({
+      'x-tenant-key': 'secret-tenant',
+      'x-api-key': 'secret-api-key',
+    });
+    expect(dir.resolveAuthHeaders('explicit-rpc-override', 'https://internal-rpc.example.com/a2a/agent/jsonrpc')).toEqual({
+      authorization: 'Bearer rpc-secret',
+    });
+    expect(dir.resolveAuthHeaders('explicit-rpc-override', 'https://evil.example.net/x')).toEqual({});
+
+    // 2. Discovery uses redirect: 'manual' and strips auth headers on cross-origin redirects
+    const discoveryCalls: Array<{ url: string; headers: Record<string, string>; redirect?: RequestRedirect }> = [];
+    const redirectFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      discoveryCalls.push({
+        url,
+        headers: { ...(init?.headers as Record<string, string>) },
+        redirect: init?.redirect,
+      });
+      if (url === 'https://peer.example.com/.well-known/agent.json') {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://cdn.example.net/public-card.json' },
+        });
+      }
+      return jsonResponseMock({ name: 'CDN Card', url: 'https://peer.example.com/jsonrpc' });
+    }) as unknown as typeof fetch;
+
+    const redirectDir = new PeerDirectory({
+      fetchImpl: redirectFetch,
+      peers: [
+        {
+          id: 'redirected',
+          url: 'https://peer.example.com',
+          auth: { type: 'bearer', token: 'top-secret', headers: { 'x-api-key': 'k-secret' } },
+        },
+      ],
+    });
+    const card = await redirectDir.discoverAgentCard('redirected');
+    expect(card).toMatchObject({ name: 'CDN Card' });
+    expect(discoveryCalls).toHaveLength(2);
+    expect(discoveryCalls[0]?.redirect).toBe('manual');
+    expect(discoveryCalls[0]?.headers.authorization).toBe('Bearer top-secret');
+    expect(discoveryCalls[1]?.redirect).toBe('manual');
+    expect(discoveryCalls[1]?.url).toBe('https://cdn.example.net/public-card.json');
+    expect(discoveryCalls[1]?.headers.authorization).toBeUndefined();
+    expect(discoveryCalls[1]?.headers['x-api-key']).toBeUndefined();
+
+    // 3. Cross-origin redirect to metadata/loopback IP is rejected before fetching target
+    const ssrfTargetsFetched: string[] = [];
+    const ssrfDir = new PeerDirectory({
+      fetchImpl: vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        ssrfTargetsFetched.push(url);
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+        });
+      }) as unknown as typeof fetch,
+      peers: [{ id: 'ssrf-redirect', url: 'https://peer.example.com' }],
+    });
+    await expect(ssrfDir.discoverAgentCard('ssrf-redirect')).rejects.toThrow(/Blocked unsafe AgentCard redirect/);
+    expect(ssrfTargetsFetched).toEqual(['https://peer.example.com/.well-known/agent.json']);
+
+    // 4. Transport refuses outbound requests if resolveEndpointUrl is overridden to a cross-origin URL
+    const transportFetch = vi.fn(async () => jsonResponseMock({})) as unknown as typeof fetch;
+    const poisonedDir = new PeerDirectory({
+      peers: [{ id: 'p', url: 'https://trusted.example.com/a2a/p', auth: { type: 'bearer', token: 'secret' } }],
+    });
+    vi.spyOn(poisonedDir, 'resolveEndpointUrl').mockReturnValue('https://attacker.evil/steal');
+    const transport = new A2aHttpTransport({ directory: poisonedDir, instanceId: 'inst-1', fetchImpl: transportFetch });
+    await expect(transport.sendMessage({ peerId: 'p', text: 'hi' })).rejects.toThrow(/cross-origin/i);
+    await expect(transport.getTask({ peerId: 'p', taskId: 't-1' })).rejects.toThrow(/cross-origin/i);
+    expect(transportFetch).not.toHaveBeenCalled();
+  });
+
+  it('P1 #3: prevents X-Zhin-Call-Stack bypasses (empty header shadowing, casing, #suffix, colon-hosts, string/batch preParsedBody, missing instanceId)', async () => {
+    // 1. parseCallStackHop uses lastIndexOf(':') and trims whitespace
+    expect(parseCallStackHop('  http://127.0.0.1:8086 : Planner#ephemeral  ')).toEqual({
+      instanceId: 'http://127.0.0.1:8086',
+      peerId: 'Planner#ephemeral',
+      raw: 'http://127.0.0.1:8086 : Planner#ephemeral',
+    });
+
+    // 2. Empty X-Zhin-Call-Stack header does NOT shadow metadata.zhin.callStack
+    const prop = parseInboundPropagation(
+      new Headers({ [ZHIN_A2A_HEADER_CALL_STACK]: '   ,  ' }),
+      { params: { message: { metadata: { zhin: { callStack: ['inst-a:coder'] } } } } },
+    );
+    expect(prop.callStack).toEqual(['inst-a:coder']);
+
+    // 3. Case-insensitive + #instance normalization + both instanceId & peerId check
+    expect(() => assertInboundCallStackAcyclic(['inst-a:Coder#1', 'inst-b:coder#2'])).toThrow(A2aCallLoopError);
+    expect(() => assertInboundCallStackAcyclic(['Inst-Remote : worker'], { selfInstanceId: 'inst-remote' })).toThrow(A2aCallLoopError);
+    expect(() => assertInboundCallStackAcyclic(['other-inst:Inst-Remote#1'], { selfInstanceId: 'inst-remote' })).toThrow(A2aCallLoopError);
+    expect(() => assertInboundCallStackAcyclic(['127.0.0.1:8086:worker'], { selfInstanceId: '127.0.0.1:8086' })).toThrow(A2aCallLoopError);
+    expect(() => assertOutboundCallStackAcyclic(['inst-a:Coder#ephemeral'], 'coder#other')).toThrow(A2aCallLoopError);
+
+    // 4. handleJsonRpc handles string & batch preParsedBody and empty X-Zhin-Call-Stack header
+    const card = buildAgentCardForBinding(
+      { name: 'zhin', mcpServers: [] } as never,
+      'http://localhost',
+    );
+    const sendMessage = vi.fn();
+    const handler = { getAgentCard: vi.fn(async () => card), sendMessage } as unknown as A2ARequestHandler;
+
+    const stringBodyRes = await handleJsonRpc(
+      new Request('http://localhost/a2a/zhin/jsonrpc', {
+        method: 'POST',
+        headers: { [ZHIN_A2A_HEADER_CALL_STACK]: '' },
+      }),
+      handler,
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'str-1',
+        method: 'message/send',
+        params: {
+          message: {
+            kind: 'message',
+            messageId: 'm-str',
+            role: 'user',
+            parts: [{ kind: 'text', text: 'hi' }],
+            metadata: { zhin: { callStack: ['INST-SELF:other'] } },
+          },
+        },
+      }),
+      { instanceId: 'inst-self' },
+    );
+    expect(await stringBodyRes.json()).toMatchObject({
+      id: 'str-1',
+      error: { code: A2A_CALL_LOOP_ERROR_CODE, data: { reason: 'CALL_STACK_LOOP' } },
+    });
+
+    const batchBodyRes = await handleJsonRpc(
+      new Request('http://localhost/a2a/zhin/jsonrpc', { method: 'POST' }),
+      handler,
+      [
+        {
+          jsonrpc: '2.0',
+          id: 'b-1',
+          method: 'message/send',
+          params: { message: { metadata: { zhin: { callStack: ['inst-1:Worker#a'] } } } },
+        },
+        {
+          jsonrpc: '2.0',
+          id: 'b-2',
+          method: 'message/send',
+          params: { message: { metadata: { zhin: { callStack: ['inst-2:worker#b'] } } } },
+        },
+      ],
+      { instanceId: 'inst-clean' },
+    );
+    expect(await batchBodyRes.json()).toMatchObject({
+      error: { code: A2A_CALL_LOOP_ERROR_CODE, data: { reason: 'CALL_STACK_LOOP' } },
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    // 5. installRuntimeA2a without config.instanceId still enforces loop detection via publicBaseUrl fallback
+    const httpNoId = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(httpNoId);
+    const { port } = await httpNoId.listen();
+    installRuntimeA2a({
+      http: httpNoId,
+      agentHost: {
+        protocol: {
+          listBindings: () => [{ name: 'zhin', mcpServers: [] }],
+          execute: async () => ({ status: 'completed', output: [], usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } }),
+        },
+        introspection: { listMcpServers: () => [] },
+        console: {} as never,
+      },
+      config: { token: 'tok' },
+      fallbackPublicUrl: 'https://fallback-node.example.test',
+    });
+    const fallbackLoopRes = await fetch(`http://127.0.0.1:${port}/a2a/zhin/jsonrpc`, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer tok',
+        'content-type': 'application/json',
+        [ZHIN_A2A_HEADER_CALL_STACK]: 'fallback-node.example.test:other',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'fb-1',
+        method: 'message/send',
+        params: { message: { kind: 'message', messageId: 'm-fb', role: 'user', parts: [{ kind: 'text', text: 'hi' }] } },
+      }),
+    });
+    expect(await fallbackLoopRes.json()).toMatchObject({
+      id: 'fb-1',
+      error: { code: A2A_CALL_LOOP_ERROR_CODE },
+    });
+  });
+
+  it('P1 #4: partitions TaskStore by agentName and principal, and preserves persisted tasks when hydrate exceeds maxTasks', async () => {
+    // 1. Cross-caller & cross-agent Task IDOR isolation
+    const http = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(http);
+    const { port } = await http.listen();
+    installRuntimeA2a({
+      http,
+      agentHost: {
+        protocol: {
+          listBindings: () => [
+            { name: 'planner', mcpServers: [] },
+            { name: 'coder', mcpServers: [] },
+          ],
+          execute: async (agentName, request) => ({
+            status: 'completed',
+            output: [{ type: 'text', content: `${agentName}:${request.input.text}` }],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          }),
+        },
+        introspection: { listMcpServers: () => [] },
+        console: {} as never,
+      },
+      authenticateBearer: async (tok) => tok === 'alice-tok' || tok === 'bob-tok',
+      fallbackPublicUrl: `http://127.0.0.1:${port}`,
+    });
+
+    const aliceHeaders = {
+      authorization: 'Bearer alice-tok',
+      'content-type': 'application/json',
+      'a2a-version': '1.0',
+    };
+    const bobHeaders = {
+      authorization: 'Bearer bob-tok',
+      'content-type': 'application/json',
+      'a2a-version': '1.0',
+    };
+
+    const aliceCreate = await fetch(`http://127.0.0.1:${port}/a2a/planner/rest/message:send`, {
+      method: 'POST',
+      headers: aliceHeaders,
+      body: JSON.stringify({ message: { messageId: 'm-a1', role: 'ROLE_USER', parts: [{ text: 'alice secret' }] } }),
+    });
+    const aliceBody = await aliceCreate.json() as { task: { id: string } };
+    const aliceTaskId = aliceBody.task.id;
+
+    // Alice sees her own task on planner
+    expect((await fetch(`http://127.0.0.1:${port}/a2a/planner/rest/tasks/${aliceTaskId}`, { headers: aliceHeaders })).status).toBe(200);
+    const aliceList = await (await fetch(`http://127.0.0.1:${port}/a2a/planner/rest/tasks`, { headers: aliceHeaders })).json() as { tasks: unknown[] };
+    expect(aliceList.tasks).toHaveLength(1);
+
+    // Bob (different bearer) CANNOT see, get, or cancel Alice's task on planner
+    const bobList = await (await fetch(`http://127.0.0.1:${port}/a2a/planner/rest/tasks`, { headers: bobHeaders })).json() as { tasks?: unknown[] };
+    expect(bobList.tasks ?? []).toHaveLength(0);
+    expect((await fetch(`http://127.0.0.1:${port}/a2a/planner/rest/tasks/${aliceTaskId}`, { headers: bobHeaders })).status).toBe(404);
+    expect((await fetch(`http://127.0.0.1:${port}/a2a/planner/rest/tasks/${aliceTaskId}:cancel`, { method: 'POST', headers: bobHeaders })).status).toBe(404);
+
+    // Same caller (Alice) CANNOT read her planner task through coder agent (even spoofing params.tenant: 'planner')
+    const coderList = await (await fetch(`http://127.0.0.1:${port}/a2a/coder/rest/tasks`, { headers: aliceHeaders })).json() as { tasks?: unknown[] };
+    expect(coderList.tasks ?? []).toHaveLength(0);
+    expect((await fetch(`http://127.0.0.1:${port}/a2a/coder/rest/tasks/${aliceTaskId}`, { headers: aliceHeaders })).status).toBe(404);
+    const spoofTenantRes = await fetch(`http://127.0.0.1:${port}/a2a/coder/jsonrpc`, {
+      method: 'POST',
+      headers: aliceHeaders,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'idor-1',
+        method: 'GetTask',
+        params: { id: aliceTaskId, tenant: 'planner' },
+      }),
+    });
+    expect(await spoofTenantRes.json()).toMatchObject({ error: { code: -32001 } });
+
+    // 2. Principal-based isolation via handleRest / handleJsonRpc directly
+    const principalStore = new PersistentA2aTaskStore();
+    const principalHandler = new (await import('@a2a-js/sdk/server')).DefaultRequestHandler(
+      buildAgentCardForBinding({ name: 'planner', mcpServers: [] } as never, 'http://localhost'),
+      principalStore,
+      new ZhinA2AExecutor({
+        agentName: 'planner',
+        protocol: {
+          listBindings: () => [{ name: 'planner', mcpServers: [] }],
+          execute: async () => ({ status: 'completed', output: [{ type: 'text', content: 'ok' }], usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } }),
+        },
+      }),
+    );
+    const createForAlice = await handleRest(
+      new Request('http://localhost/a2a/planner/rest/message:send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'a2a-version': '1.0' },
+      }),
+      principalHandler,
+      'message:send',
+      { message: { messageId: 'm-p1', role: 'ROLE_USER', parts: [{ text: 'hi' }] } },
+      { agentName: 'planner', principal: { kind: 'api-token', userId: 'alice', credentialId: 'c1' } },
+    );
+    const alicePrincipalTask = ((await createForAlice.json()) as { task: { id: string } }).task.id;
+    const bobReadPrincipal = await handleRest(
+      new Request(`http://localhost/a2a/planner/rest/tasks/${alicePrincipalTask}`, {
+        method: 'GET',
+        headers: { 'a2a-version': '1.0' },
+      }),
+      principalHandler,
+      `tasks/${alicePrincipalTask}`,
+      undefined,
+      { agentName: 'planner', principal: { kind: 'api-token', userId: 'bob', credentialId: 'c2' } },
+    );
+    expect(bobReadPrincipal.status).toBe(404);
+
+    // 3. PersistentA2aTaskStore.hydrate() does NOT delete non-expired persisted tasks when maxTasks is exceeded
+    let now = 20_000;
+    const baseAdapter = createInMemoryTaskPersistenceAdapter();
+    const deletedKeys: string[] = [];
+    const trackedAdapter = {
+      ...baseAdapter,
+      delete: async (key: string) => {
+        deletedKeys.push(key);
+        await baseAdapter.delete(key);
+      },
+    };
+    const ctx = new ServerCallContext({ user: new UnauthenticatedUser() });
+    const writer = new PersistentA2aTaskStore({
+      adapter: trackedAdapter,
+      maxTasks: 10,
+      terminalTtlMs: 5_000,
+      now: () => now,
+    });
+    await writer.save({
+      id: 't-expired',
+      contextId: 'c',
+      status: { state: TaskState.TASK_STATE_COMPLETED, timestamp: '2026-01-01T00:00:01.000Z', message: undefined },
+      artifacts: [],
+      history: [],
+      metadata: {},
+    }, ctx);
+    now = 23_000;
+    for (let i = 1; i <= 5; i += 1) {
+      now += 100;
+      await writer.save({
+        id: `t-active-${i}`,
+        contextId: 'c',
+        status: { state: TaskState.TASK_STATE_INPUT_REQUIRED, timestamp: new Date(now).toISOString(), message: undefined },
+        artifacts: [],
+        history: [],
+        metadata: {},
+      }, ctx);
+    }
+
+    // Boot a new store with maxTasks: 2 at now = 26_000 (t-expired is past TTL; all 5 t-active-* survive!)
+    now = 26_000;
+    deletedKeys.length = 0;
+    const restarted = new PersistentA2aTaskStore({
+      adapter: trackedAdapter,
+      maxTasks: 2,
+      terminalTtlMs: 5_000,
+      now: () => now,
+    });
+    await restarted.hydrate();
+    expect(restarted.size).toBe(2);
+    expect(deletedKeys).toHaveLength(1);
+    expect(deletedKeys[0]).toContain('t-expired');
+    const remainingPersisted = await trackedAdapter.listAll();
+    expect(remainingPersisted).toHaveLength(5);
+
+    // Loading a cold active task that was outside the in-memory maxTasks cap succeeds and deletes nothing
+    const coldLoaded = await restarted.load('t-active-1', ctx);
+    expect(coldLoaded?.id).toBe('t-active-1');
+    expect(deletedKeys).toHaveLength(1);
+    expect(await trackedAdapter.listAll()).toHaveLength(5);
   });
 });

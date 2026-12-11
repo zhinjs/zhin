@@ -45,14 +45,25 @@ function makeRows(count: number): TestLogRow[] {
  * Mirrors DatabaseHostModel (`wrapModel` in database-host-installer):
  * provides `.where()`, `.orderBy()`, `.limit()`, `.count()`, and NO `.offset()`.
  */
-function createLimitOnlyModel(initial: TestLogRow[]) {
+function createLimitOnlyModel(
+  initial: TestLogRow[],
+  options: { readonly voidDelete?: boolean } = {},
+) {
   let rows = [...initial];
   const selectCalls: string[][] = [];
   const limitCalls: number[] = [];
   const fullTableScans: Array<{ fields: string[] }> = [];
 
   const matchWhere = (row: TestLogRow, where: Record<string, unknown>): boolean =>
-    Object.entries(where).every(([key, expected]) => (row as unknown as Record<string, unknown>)[key] === expected);
+    Object.entries(where).every(([key, expected]) => {
+      const value = (row as unknown as Record<string, unknown>)[key];
+      if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
+        const ops = expected as Record<string, unknown>;
+        if ('$lt' in ops) return new Date(value as string | Date) < new Date(ops.$lt as string | Date);
+        if ('$in' in ops) return Array.isArray(ops.$in) && ops.$in.includes(value);
+      }
+      return value === expected;
+    });
 
   const projectRow = (row: TestLogRow, fields: string[]): Partial<TestLogRow> => {
     if (fields.length === 0) return { ...row };
@@ -120,6 +131,7 @@ function createLimitOnlyModel(initial: TestLogRow[]) {
       delete(where: Record<string, unknown>) {
         const before = rows.length;
         rows = rows.filter(row => !matchWhere(row, where));
+        if (options.voidDelete) return Promise.resolve(undefined);
         return Promise.resolve(before - rows.length);
       },
     },
@@ -234,6 +246,106 @@ describe('GET /logs performance guards (limit-without-offset & sources column pr
     fakeNow += 5_001;
     tracker.selectCalls.length = 0;
     await readJson(await fetch(`${base}/api/logs?page=1&pageSize=5`));
+    expect(tracker.selectCalls).toEqual([[], ['source']]);
+  });
+
+  it('does not cache arbitrary ?level=<random> queries or let them grow sourcesCache unbounded', async () => {
+    const tracker = createLimitOnlyModel(makeRows(24));
+    const base = await startHost({
+      fullScope: true,
+      projectRoot: '/nonexistent',
+      databaseHost: dbHost(tracker.model),
+    });
+
+    // Warm known levels ('info' and unfiltered '*').
+    await readJson(await fetch(`${base}/api/logs?level=info&pageSize=5`));
+    await readJson(await fetch(`${base}/api/logs?level=all&pageSize=5`));
+    tracker.selectCalls.length = 0;
+
+    // Normalized known levels share the cache.
+    await readJson(await fetch(`${base}/api/logs?level=INFO&pageSize=5`));
+    await readJson(await fetch(`${base}/api/logs?level=*&pageSize=5`));
+    expect(tracker.selectCalls).toEqual([[], []]);
+
+    // Flood 32 distinct arbitrary ?level=<random> queries; each queries DB directly without populating sourcesCache.
+    for (let i = 0; i < 32; i += 1) {
+      tracker.selectCalls.length = 0;
+      const res = await readJson(await fetch(`${base}/api/logs?level=random-level-${i}&pageSize=5`));
+      expect(res).toMatchObject({ success: true, total: 0, data: [], sources: [] });
+      expect(tracker.selectCalls).toEqual([[], ['source']]);
+    }
+
+    // Re-querying an earlier arbitrary level still bypasses cache (no unbounded retention).
+    tracker.selectCalls.length = 0;
+    await readJson(await fetch(`${base}/api/logs?level=random-level-0&pageSize=5`));
+    expect(tracker.selectCalls).toEqual([[], ['source']]);
+
+    // Known level caches remain intact and were not evicted by arbitrary level noise.
+    tracker.selectCalls.length = 0;
+    await readJson(await fetch(`${base}/api/logs?level=info&pageSize=5`));
+    await readJson(await fetch(`${base}/api/logs?level=all&pageSize=5`));
+    expect(tracker.selectCalls).toEqual([[], []]);
+  });
+
+  it('invalidates sourcesCache unconditionally on POST /logs/cleanup even when LogModel.delete() returns undefined or throws', async () => {
+    const recent = new Date();
+    const old = new Date(recent.getTime() - 10 * 24 * 60 * 60 * 1000);
+    const tracker = createLimitOnlyModel(
+      [
+        { id: 1, level: 'info', name: 'OldLogger', message: 'old log', source: 'old-source', timestamp: old },
+        { id: 2, level: 'info', name: 'NewLogger', message: 'new log', source: 'new-source', timestamp: recent },
+      ],
+      { voidDelete: true },
+    );
+    const base = await startHost({
+      fullScope: true,
+      projectRoot: '/nonexistent',
+      databaseHost: dbHost(tracker.model),
+    });
+
+    // Warm sourcesCache with both old-source and new-source.
+    const initial = await readJson(await fetch(`${base}/api/logs?page=1&pageSize=10`));
+    expect(initial.sources).toEqual([
+      { source: 'new-source', count: 1 },
+      { source: 'old-source', count: 1 },
+    ]);
+    tracker.selectCalls.length = 0;
+
+    // Confirm sourcesCache is active before cleanup.
+    await readJson(await fetch(`${base}/api/logs?page=1&pageSize=10`));
+    expect(tracker.selectCalls).toEqual([[]]);
+
+    // POST /logs/cleanup deletes old row while delete() returns undefined (deletedCount === 0).
+    const cleanup = await readJson(await fetch(`${base}/api/logs/cleanup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ days: 7 }),
+    }));
+    expect(cleanup).toMatchObject({ success: true, deletedCount: 0 });
+
+    // sourcesCache MUST be invalidated immediately even though deletedCount === 0.
+    tracker.selectCalls.length = 0;
+    const afterCleanup = await readJson(await fetch(`${base}/api/logs?page=1&pageSize=10`));
+    expect(afterCleanup.sources).toEqual([{ source: 'new-source', count: 1 }]);
+    expect(tracker.selectCalls).toEqual([[], ['source']]);
+
+    // Re-warm cache, then simulate a failure mid-cleanup: try/finally must still invalidate sourcesCache.
+    tracker.selectCalls.length = 0;
+    await readJson(await fetch(`${base}/api/logs?page=1&pageSize=10`));
+    expect(tracker.selectCalls).toEqual([[]]);
+
+    const originalDelete = tracker.model.delete;
+    tracker.model.delete = () => Promise.reject(new Error('cleanup aborted'));
+    const failedCleanup = await fetch(`${base}/api/logs/cleanup`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ days: 1 }),
+    });
+    expect(failedCleanup.status).toBe(500);
+    tracker.model.delete = originalDelete;
+
+    tracker.selectCalls.length = 0;
+    await readJson(await fetch(`${base}/api/logs?page=1&pageSize=10`));
     expect(tracker.selectCalls).toEqual([[], ['source']]);
   });
 });

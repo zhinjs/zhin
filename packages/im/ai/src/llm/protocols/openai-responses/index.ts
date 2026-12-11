@@ -206,6 +206,9 @@ function createOpenAiResponsesDecoderSession(ctx: ProtocolDecoderContext): Proto
   const acc = createAccumulator();
   const callByItemId = new Map<string, string>();
   const sawArgDelta = new Set<string>();
+  const reasoningDeltaByItemId = new Map<string, string>();
+  const addedReasoningByItemId = new Map<string, { itemId?: string; encrypted?: string }>();
+  let unnamedReasoningDelta = '';
 
   return {
     pushFrame(frame, sseEventName) {
@@ -228,22 +231,77 @@ function createOpenAiResponsesDecoderSession(ctx: ProtocolDecoderContext): Proto
         return events;
       }
       if (type === 'response.reasoning_summary_text.delta' && typeof payload.delta === 'string') {
+        const itemId = typeof payload.item_id === 'string' && payload.item_id ? payload.item_id : undefined;
+        if (itemId) {
+          reasoningDeltaByItemId.set(itemId, (reasoningDeltaByItemId.get(itemId) ?? '') + payload.delta);
+        } else {
+          unnamedReasoningDelta += payload.delta;
+        }
         acc.thinking += payload.delta;
         events.push({ type: 'thinking_delta', thinking: payload.delta });
         return events;
       }
 
       const item = asRecord(payload.item);
+      if (type === 'response.output_item.added' && item?.type === 'reasoning') {
+        const itemId = typeof item.id === 'string' && item.id ? item.id : undefined;
+        const encrypted = typeof item.encrypted_content === 'string' && item.encrypted_content
+          ? item.encrypted_content
+          : undefined;
+        if (itemId) {
+          addedReasoningByItemId.set(itemId, { itemId, encrypted });
+        }
+        return events;
+      }
       if (type === 'response.output_item.done' && item?.type === 'reasoning') {
-        const itemId = typeof item.id === 'string' ? item.id : undefined;
-        const encrypted = typeof item.encrypted_content === 'string' ? item.encrypted_content : undefined;
-        if (encrypted || itemId) {
-          acc.thinkingOptions = {
-            openai: {
-              ...(itemId ? { itemId } : {}),
-              ...(encrypted ? { reasoningEncryptedContent: encrypted } : {}),
-            },
-          };
+        const itemId = typeof item.id === 'string' && item.id ? item.id : undefined;
+        const added = itemId ? addedReasoningByItemId.get(itemId) : undefined;
+        if (itemId) addedReasoningByItemId.delete(itemId);
+        const encrypted = (typeof item.encrypted_content === 'string' && item.encrypted_content
+          ? item.encrypted_content
+          : undefined) ?? added?.encrypted;
+        let streamedText = '';
+        if (itemId && reasoningDeltaByItemId.has(itemId)) {
+          streamedText = reasoningDeltaByItemId.get(itemId) ?? '';
+          reasoningDeltaByItemId.delete(itemId);
+        } else if (unnamedReasoningDelta) {
+          streamedText = unnamedReasoningDelta;
+          unnamedReasoningDelta = '';
+        }
+        const summaryParts: string[] = [];
+        if (Array.isArray(item.summary)) {
+          for (const rawSummary of item.summary) {
+            const s = asRecord(rawSummary);
+            if (typeof s?.text === 'string' && s.text) {
+              summaryParts.push(s.text);
+            }
+          }
+        }
+        const summaryText = summaryParts.join('');
+        let blockText = streamedText;
+        if (!streamedText && summaryText) {
+          blockText = summaryText;
+          acc.thinking += summaryText;
+          events.push({ type: 'thinking_delta', thinking: summaryText });
+        }
+        const openaiOpts = (itemId || encrypted)
+          ? {
+              openai: {
+                ...(itemId ? { itemId } : {}),
+                ...(encrypted ? { reasoningEncryptedContent: encrypted } : {}),
+              },
+            }
+          : undefined;
+        if (blockText || openaiOpts) {
+          acc.thinkingBlocks ??= [];
+          acc.thinkingBlocks.push({
+            type: 'thinking',
+            thinking: blockText,
+            ...(openaiOpts ? { providerOptions: openaiOpts } : {}),
+          });
+          if (openaiOpts) {
+            acc.thinkingOptions = openaiOpts;
+          }
         }
         return events;
       }
@@ -265,8 +323,17 @@ function createOpenAiResponsesDecoderSession(ctx: ProtocolDecoderContext): Proto
         const id = (itemId ? callByItemId.get(itemId) : undefined) ?? callId ?? itemId;
         const entry = id ? acc.toolCalls.get(id) : undefined;
         if (entry && id && typeof payload.delta === 'string') {
-          sawArgDelta.add(id);
-          entry.rawArgs += payload.delta;
+          if (!sawArgDelta.has(id)) {
+            sawArgDelta.add(id);
+            const trimmed = entry.rawArgs.trim();
+            if (!trimmed || trimmed === '{}') {
+              entry.rawArgs = payload.delta;
+            } else {
+              entry.rawArgs += payload.delta;
+            }
+          } else {
+            entry.rawArgs += payload.delta;
+          }
         }
         return events;
       }
@@ -347,6 +414,16 @@ function createOpenAiResponsesDecoderSession(ctx: ProtocolDecoderContext): Proto
       return events;
     },
     finish() {
+      if (acc.thinkingBlocks && acc.thinkingBlocks.length > 0) {
+        for (const leftover of reasoningDeltaByItemId.values()) {
+          if (leftover) acc.thinkingBlocks.push({ type: 'thinking', thinking: leftover });
+        }
+        if (unnamedReasoningDelta) {
+          acc.thinkingBlocks.push({ type: 'thinking', thinking: unnamedReasoningDelta });
+        }
+        reasoningDeltaByItemId.clear();
+        unnamedReasoningDelta = '';
+      }
       const events: AssistantStreamEvent[] = [];
       for (const call of acc.toolCalls.values()) {
         const { args } = parseToolArgs(call.rawArgs);
@@ -383,7 +460,11 @@ function decodeOpenAiResponsesNonStreamingFrames(payload: unknown, headers?: Hea
       for (const rawSummary of summary) {
         const s = asRecord(rawSummary);
         if (typeof s?.text === 'string' && s.text) {
-          frames.push({ type: 'response.reasoning_summary_text.delta', delta: s.text });
+          frames.push({
+            type: 'response.reasoning_summary_text.delta',
+            ...(typeof item.id === 'string' && item.id ? { item_id: item.id } : {}),
+            delta: s.text,
+          });
         }
       }
       frames.push({ type: 'response.output_item.done', item });
