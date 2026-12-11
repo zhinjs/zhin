@@ -54,7 +54,7 @@ describe('install allowlist (ADR 0053 §3)', () => {
     expect(authorizeInstall(['mysql2'], bootstrap, allowlist)).toEqual([
       { name: 'mysql2', kind: 'database-driver', version: '^3.23.2', spec: 'mysql2@^3.23.2' },
     ]);
-    expect(authorizeInstall(['pg@8.22.0', 'mongodb'], openBootstrap, allowlist).map(item => item.spec)).toEqual(['pg@8.22.0', 'mongodb@^7.5.0']);
+    expect(authorizeInstall(['pg@8.22.0', 'mongodb'], openBootstrap, allowlist).map(item => item.spec)).toEqual(['pg@8.22.0', 'mongodb@^7.9.0']);
     denied(() => authorizeInstall(['@zhin.js/adapter-sandbox'], bootstrap, allowlist), 'forbidden');
     denied(() => authorizeInstall(['@zhin.js/agent'], openBootstrap, allowlist), 'forbidden');
     denied(() => authorizeInstall(['@zhin.js/plugin-rss'], bootstrap, allowlist), 'forbidden');

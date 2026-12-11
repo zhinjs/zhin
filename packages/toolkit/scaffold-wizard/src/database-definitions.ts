@@ -104,7 +104,7 @@ export const DATABASE_DIALECT_DEFINITIONS: readonly DatabaseDialectDefinition[] 
     name: 'MongoDB',
     description: '文档数据库',
     verifiedServer: 'MongoDB 7',
-    driver: { package: 'mongodb', version: '^7.5.0' },
+    driver: { package: 'mongodb', version: '^7.9.0' },
     schema: {
       type: 'object',
       additionalProperties: true,
