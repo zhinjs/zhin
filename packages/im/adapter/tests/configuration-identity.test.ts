@@ -138,16 +138,70 @@ describe('read-only credential identity verification', () => {
       ['different platform vs nested tuple', 'telegram:12345', 'satori:["discord","12345"]'],
       ['different structured tuple on same platform', '["slack","T1","U456"]', '["slack","T2","U456"]'],
       ['prefix-substring non-match', '123', 'telegram:1234'],
-    ])('rejects with conflict when previous fails and previousVerifiedIdentity mismatches (%s)', async (_label, fallback, nextIdentity) => {
+    ])('rejects with unsupported when previous fails and previousVerifiedIdentity mismatches (%s)', async (_label, fallback, nextIdentity) => {
       const options = input();
+      const cause = new Error('401 Unauthorized');
       options.identify
-        .mockRejectedValueOnce(new Error('401 Unauthorized'))
+        .mockRejectedValueOnce(cause)
         .mockResolvedValueOnce(nextIdentity);
 
       await expect(sameConfigurationIdentity({
         ...options,
         previousVerifiedIdentity: fallback,
-      })).rejects.toMatchObject({ code: 'conflict' });
+      })).rejects.toMatchObject({ code: 'unsupported', cause });
+    });
+
+    it('logs masked previousCause when previous fails and fallback identity mismatches', async () => {
+      const warn = vi.spyOn(getLogger('adapter'), 'warn');
+      try {
+        const options = {
+          ...input(),
+          previous: { ...previous, secretRefs: { token: 'old-ref' } },
+          secrets: { resolve: vi.fn(async () => 'revoked-secret-xyz') },
+        };
+        const cause = new Error('401 revoked-secret-xyz at https://api.test/me?token=leak');
+        options.identify
+          .mockRejectedValueOnce(cause)
+          .mockResolvedValueOnce('telegram:99999');
+
+        await expect(sameConfigurationIdentity({
+          ...options,
+          previousVerifiedIdentity: 'telegram:12345',
+        })).rejects.toMatchObject({ code: 'unsupported', cause });
+
+        const line = warn.mock.calls.map(call => String(call[0])).find(text => text.includes('endpoint_identity_verification_failed'));
+        expect(line).toBeDefined();
+        expect(line).toContain('401 *** at https://api.test/me?***');
+        expect(line).not.toContain('revoked-secret-xyz');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('does not log previousCause or attach cause when previous returned undefined and fallback identity mismatches', async () => {
+      const warn = vi.spyOn(getLogger('adapter'), 'warn');
+      try {
+        const options = input();
+        options.identify
+          .mockResolvedValueOnce(undefined)
+          .mockResolvedValueOnce('telegram:99999');
+
+        let caught: unknown;
+        try {
+          await sameConfigurationIdentity({
+            ...options,
+            previousVerifiedIdentity: 'telegram:12345',
+          });
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught).toMatchObject({ code: 'unsupported' });
+        expect((caught as Error).cause).toBeUndefined();
+        const logged = warn.mock.calls.some(call => String(call[0]).includes('endpoint_identity_verification_failed'));
+        expect(logged).toBe(false);
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it('provides an actionable replacement hint when old credential failed and no previousVerifiedIdentity exists', async () => {

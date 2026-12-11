@@ -216,9 +216,13 @@ export async function sameConfigurationIdentity<Config>(input: {
     if (sameVerifiedIdentity(fallbackIdentity, next)) {
       return true;
     }
+    if (hasPreviousFailure) {
+      logIdentityFailure(input, resolvedSecrets, previousCause);
+    }
     throw new AdapterManagementError(
-      'conflict',
+      'unsupported',
       'New credential identity conflicts with the previously verified account identity; use explicit account replacement / 替换账号',
+      hasPreviousFailure ? { cause: previousCause } : undefined,
     );
   }
 

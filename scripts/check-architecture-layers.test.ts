@@ -199,6 +199,60 @@ describe('createRequire and require.resolve bypass detection', () => {
     expect(parseImports(source, typed)).toEqual([]);
   });
 
+  it('respects lexical shadowing for bound createRequire aliases', () => {
+    const source = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `function shadowedParam(req: (id: string) => unknown) {`,
+      `  req('@zhin.js/agent');`,
+      `  (req as any)('@zhin.js/kernel');`,
+      `  return req.resolve('@zhin.js/harness');`,
+      `}`,
+      `function shadowedLocal() {`,
+      `  const req = (id: string) => id;`,
+      `  req('@zhin.js/workroom');`,
+      `}`,
+      `{`,
+      `  const req = (id: string) => id;`,
+      `  req('@zhin.js/ai');`,
+      `}`,
+      `req('@zhin.js/core');`,
+    ].join('\n');
+    expect(parseImports(source)).toEqual(['node:module', '@zhin.js/core']);
+  });
+
+  it('detects bound createRequire / require callees wrapped in parentheses or TypeScript casts', () => {
+    const parenAndAs = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `(req)('@zhin.js/agent');`,
+      `(req as any)('@zhin.js/core');`,
+      `(req as NodeRequire).resolve('@zhin.js/harness');`,
+      `(require as any)('@zhin.js/kernel');`,
+      `(require as NodeRequire).resolve('@zhin.js/ai');`,
+    ].join('\n');
+    expect(parseImports(parenAndAs)).toEqual([
+      'node:module',
+      '@zhin.js/agent',
+      '@zhin.js/core',
+      '@zhin.js/harness',
+      '@zhin.js/kernel',
+      '@zhin.js/ai',
+    ]);
+
+    const angleBracketCast = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `(<any>req)('@zhin.js/agent');`,
+      `(<NodeRequire>req).resolve('@zhin.js/core');`,
+    ].join('\n');
+    expect(parseImports(angleBracketCast)).toEqual([
+      'node:module',
+      '@zhin.js/agent',
+      '@zhin.js/core',
+    ]);
+  });
+
   it('blocks architecture-layer, plugin-forbidden, workroom, and undeclared-dep bypasses via createRequire / require.resolve', () => {
     const bypassSource = [
       `import { createRequire } from 'node:module';`,

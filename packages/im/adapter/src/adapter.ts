@@ -586,8 +586,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
     const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
     const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
-    const previousVerifiedIdentity = target.desired.platformUserId
-      ?? (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
+    const previousVerifiedIdentity = target.desired.platformUserId?.trim()
+      || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
     return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
       ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
       secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),

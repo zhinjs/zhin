@@ -35,9 +35,62 @@ interface ColumnFieldSpec {
 
 type SelectFieldSpec = AggregateFieldSpec | ColumnFieldSpec;
 
-function readSqlIdentifier(sql: string, start: number): { name: string; end: number } | null {
+function skipSqlWhitespace(sql: string, start: number): number {
   let i = start;
   while (i < sql.length && /\s/.test(sql[i])) i++;
+  return i;
+}
+
+function readSqlKeyword(sql: string, start: number, keyword: string): number {
+  const pos = skipSqlWhitespace(sql, start);
+  const end = pos + keyword.length;
+  if (end > sql.length) return -1;
+  if (sql.slice(pos, end).toUpperCase() !== keyword) return -1;
+  if (end < sql.length && /[\w]/.test(sql[end])) return -1;
+  return end;
+}
+
+function stripTrailingSemicolons(sql: string): string {
+  const trimmed = sql.trim();
+  let end = trimmed.length;
+  while (end > 0 && (trimmed[end - 1] === ';' || /\s/.test(trimmed[end - 1]))) {
+    end--;
+  }
+  return trimmed.slice(0, end);
+}
+
+function findMatchingParen(sql: string, openIndex: number): number {
+  if (sql[openIndex] !== '(') return -1;
+  let inQuote: string | null = null;
+  let depth = 0;
+
+  for (let i = openIndex; i < sql.length; i++) {
+    const ch = sql[i];
+    if (inQuote) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === inQuote) {
+        if (inQuote === "'" && sql[i + 1] === "'") i++;
+        else inQuote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      inQuote = ch;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function readSqlIdentifier(sql: string, start: number): { name: string; end: number } | null {
+  const i = skipSqlWhitespace(sql, start);
   if (i >= sql.length) return null;
   if (sql[i] === '"') {
     const close = sql.indexOf('"', i + 1);
@@ -50,30 +103,89 @@ function readSqlIdentifier(sql: string, start: number): { name: string; end: num
   return { name: sql.slice(i, end), end };
 }
 
+function readSqlKeywordSequence(sql: string, start: number, keywords: readonly string[]): number {
+  let pos = start;
+  for (const kw of keywords) {
+    pos = readSqlKeyword(sql, pos, kw);
+    if (pos === -1 || pos >= sql.length || !/\s/.test(sql[pos])) return -1;
+  }
+  return pos;
+}
+
+function parseCreateTableSql(
+  sql: string,
+): { tableName: string; columnsStr: string; ifNotExists: boolean } | null {
+  let pos = readSqlKeywordSequence(sql, 0, ['CREATE', 'TABLE']);
+  if (pos === -1) return null;
+  let ifNotExists = false;
+  const ifNotExistsEnd = readSqlKeywordSequence(sql, pos, ['IF', 'NOT', 'EXISTS']);
+  if (ifNotExistsEnd !== -1) {
+    ifNotExists = true;
+    pos = ifNotExistsEnd;
+  }
+  const tbl = readSqlIdentifier(sql, pos);
+  if (!tbl) return null;
+  const openParen = skipSqlWhitespace(sql, tbl.end);
+  if (sql[openParen] !== '(') return null;
+  const closeParen = findMatchingParen(sql, openParen);
+  if (closeParen === -1 || skipSqlWhitespace(sql, closeParen + 1) !== sql.length) return null;
+  return { tableName: tbl.name, columnsStr: sql.slice(openParen + 1, closeParen), ifNotExists };
+}
+
 function parseCreateIndexSql(
   sql: string,
-): { indexName: string; tableName: string; columnsStr: string } | null {
-  let s = sql.trim();
-  if (!/^create\s/i.test(s)) return null;
-  s = s.slice(7).trimStart();
-  if (/^unique\s/i.test(s)) s = s.slice(6).trimStart();
-  if (!/^index\s/i.test(s)) return null;
-  s = s.slice(5).trimStart();
-  if (/^if\s+not\s+exists\s/i.test(s)) s = s.replace(/^if\s+not\s+exists\s+/i, '').trimStart();
-  const idx = readSqlIdentifier(s, 0);
+): { indexName: string; tableName: string; columnsStr: string; unique: boolean; ifNotExists: boolean } | null {
+  let pos = readSqlKeywordSequence(sql, 0, ['CREATE']);
+  if (pos === -1) return null;
+  let unique = false;
+  const uniqueEnd = readSqlKeywordSequence(sql, pos, ['UNIQUE']);
+  if (uniqueEnd !== -1) {
+    unique = true;
+    pos = uniqueEnd;
+  }
+  pos = readSqlKeywordSequence(sql, pos, ['INDEX']);
+  if (pos === -1) return null;
+  let ifNotExists = false;
+  const ifNotExistsEnd = readSqlKeywordSequence(sql, pos, ['IF', 'NOT', 'EXISTS']);
+  if (ifNotExistsEnd !== -1) {
+    ifNotExists = true;
+    pos = ifNotExistsEnd;
+  }
+  const idx = readSqlIdentifier(sql, pos);
   if (!idx) return null;
-  s = s.slice(idx.end).trimStart();
-  if (!/^on\s/i.test(s)) return null;
-  s = s.slice(2).trimStart();
-  const tbl = readSqlIdentifier(s, 0);
+  pos = readSqlKeywordSequence(sql, idx.end, ['ON']);
+  if (pos === -1) return null;
+  const tbl = readSqlIdentifier(sql, pos);
   if (!tbl) return null;
-  s = s.slice(tbl.end).trimStart();
-  if (!s.startsWith('(')) return null;
-  const closeParen = s.indexOf(')');
+  const openParen = skipSqlWhitespace(sql, tbl.end);
+  if (sql[openParen] !== '(') return null;
+  const closeParen = sql.indexOf(')', openParen + 1);
   if (closeParen === -1) return null;
-  const columnsStr = s.slice(1, closeParen).trim();
+  const columnsStr = sql.slice(openParen + 1, closeParen).trim();
   if (!columnsStr) return null;
-  return { indexName: idx.name, tableName: tbl.name, columnsStr };
+  return { indexName: idx.name, tableName: tbl.name, columnsStr, unique, ifNotExists };
+}
+
+function parseInsertSql(sql: string): { tableName: string; columnsStr: string; valuesPart: string } | null {
+  let pos = readSqlKeyword(sql, 0, 'INSERT');
+  if (pos === -1 || pos >= sql.length || !/\s/.test(sql[pos])) return null;
+  pos = readSqlKeyword(sql, pos, 'INTO');
+  if (pos === -1 || pos >= sql.length || !/\s/.test(sql[pos])) return null;
+  const tbl = readSqlIdentifier(sql, pos);
+  if (!tbl) return null;
+  const openParen = skipSqlWhitespace(sql, tbl.end);
+  if (sql[openParen] !== '(') return null;
+  const closeParen = findMatchingParen(sql, openParen);
+  if (closeParen === -1) return null;
+  const columnsStr = sql.slice(openParen + 1, closeParen);
+  const valuesKeywordEnd = readSqlKeyword(sql, closeParen + 1, 'VALUES');
+  if (valuesKeywordEnd === -1) return null;
+  const valuesStart = skipSqlWhitespace(sql, valuesKeywordEnd);
+  if (valuesStart >= sql.length) return null;
+  if (valuesStart === valuesKeywordEnd && sql[valuesStart] !== '(') return null;
+  const valuesPart = sql.slice(valuesStart);
+  if (!valuesPart) return null;
+  return { tableName: tbl.name, columnsStr, valuesPart };
 }
 
 /** Splits comma-separated SQL fragments while ignoring commas inside quotes or parentheses. */
@@ -151,27 +263,43 @@ function extractValueTuples(valuesPart: string): string[] {
   return tuples;
 }
 
-/** Extracts top-level SELECT suffix clauses (`WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT`, `OFFSET`). */
-function splitSelectClauses(tail: string): Partial<Record<'where' | 'groupBy' | 'having' | 'orderBy' | 'limit' | 'offset', string>> {
-  const markers: Array<{ key: 'where' | 'groupBy' | 'having' | 'orderBy' | 'limit' | 'offset'; matchStart: number; bodyStart: number }> = [];
+function matchSqlKeywordsAt(input: string, index: number, keywords: readonly string[]): number {
+  let pos = index;
+  for (let k = 0; k < keywords.length; k++) {
+    const kw = keywords[k];
+    if (k > 0) {
+      const wsStart = pos;
+      pos = skipSqlWhitespace(input, pos);
+      if (pos === wsStart) return -1;
+    }
+    const end = pos + kw.length;
+    if (end > input.length) return -1;
+    if (input.slice(pos, end).toUpperCase() !== kw) return -1;
+    pos = end;
+  }
+  if (pos < input.length && !/\s/.test(input[pos])) return -1;
+  return pos;
+}
+
+/** Scans SQL outside quotes and parentheses for top-level clause keywords. */
+function scanTopLevelClauses<K extends string>(
+  input: string,
+  clauses: ReadonlyArray<{ key: K; keywords: readonly string[] }>,
+): Array<{ key: K; matchStart: number; bodyStart: number }> {
+  const markers: Array<{ key: K; matchStart: number; bodyStart: number }> = [];
   let inQuote: string | null = null;
   let parenDepth = 0;
 
-  const patterns: Array<{ key: 'where' | 'groupBy' | 'having' | 'orderBy' | 'limit' | 'offset'; regex: RegExp }> = [
-    { key: 'where', regex: /^WHERE(?=\s)/i },
-    { key: 'groupBy', regex: /^GROUP\s+BY(?=\s)/i },
-    { key: 'having', regex: /^HAVING(?=\s)/i },
-    { key: 'orderBy', regex: /^ORDER\s+BY(?=\s)/i },
-    { key: 'limit', regex: /^LIMIT(?=\s)/i },
-    { key: 'offset', regex: /^OFFSET(?=\s)/i },
-  ];
-
-  for (let i = 0; i < tail.length; i++) {
-    const ch = tail[i];
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
     if (inQuote) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
       if (ch === inQuote) {
-        if (inQuote === "'" && tail[i + 1] === "'") i++;
-        else if (tail[i - 1] !== '\\') inQuote = null;
+        if (inQuote === "'" && input[i + 1] === "'") i++;
+        else inQuote = null;
       }
       continue;
     }
@@ -181,18 +309,135 @@ function splitSelectClauses(tail: string): Partial<Record<'where' | 'groupBy' | 
       parenDepth++;
     } else if (ch === ')') {
       parenDepth = Math.max(0, parenDepth - 1);
-    } else if (parenDepth === 0 && (i === 0 || /\s/.test(tail[i - 1]))) {
-      const rest = tail.slice(i);
-      for (const { key, regex } of patterns) {
-        const m = rest.match(regex);
-        if (m) {
-          markers.push({ key, matchStart: i, bodyStart: i + m[0].length });
-          i += m[0].length - 1;
+    } else if (parenDepth === 0 && (i === 0 || /[\s'")]/.test(input[i - 1]))) {
+      for (const { key, keywords } of clauses) {
+        const bodyStart = matchSqlKeywordsAt(input, i, keywords);
+        if (bodyStart !== -1) {
+          markers.push({ key, matchStart: i, bodyStart });
+          i = bodyStart - 1;
           break;
         }
       }
     }
   }
+  return markers;
+}
+
+function parseSelectSql(sql: string): { fieldsStr: string; tableName: string; tail: string } | null {
+  const selectEnd = readSqlKeyword(sql, 0, 'SELECT');
+  if (selectEnd === -1 || selectEnd >= sql.length || !/\s/.test(sql[selectEnd])) return null;
+  const fieldsStart = skipSqlWhitespace(sql, selectEnd);
+  const rest = sql.slice(fieldsStart);
+  const [fromMarker] = scanTopLevelClauses(rest, [{ key: 'from', keywords: ['FROM'] }]);
+  if (!fromMarker || fromMarker.bodyStart >= rest.length || !/\s/.test(rest[fromMarker.bodyStart])) {
+    return null;
+  }
+  const fieldsStr = rest.slice(0, fromMarker.matchStart).trim();
+  if (!fieldsStr) return null;
+  const tbl = readSqlIdentifier(rest, fromMarker.bodyStart);
+  if (!tbl) return null;
+  if (tbl.end < rest.length && !/\s/.test(rest[tbl.end])) return null;
+  const tail = rest.slice(tbl.end).trim();
+  return { fieldsStr, tableName: tbl.name, tail };
+}
+
+function parseUpdateSql(sql: string): { tableName: string; setClause: string; whereClause?: string } | null {
+  const updateEnd = readSqlKeyword(sql, 0, 'UPDATE');
+  if (updateEnd === -1 || updateEnd >= sql.length || !/\s/.test(sql[updateEnd])) return null;
+  const tbl = readSqlIdentifier(sql, updateEnd);
+  if (!tbl) return null;
+  const setEnd = readSqlKeyword(sql, tbl.end, 'SET');
+  if (setEnd === -1 || setEnd >= sql.length || !/\s/.test(sql[setEnd])) return null;
+  const body = sql.slice(setEnd).trimStart();
+  const { setClause, whereClause } = splitUpdateClauses(body);
+  if (!setClause || (whereClause !== undefined && !whereClause)) return null;
+  return { tableName: tbl.name, setClause, whereClause };
+}
+
+function parseDeleteSql(sql: string): { tableName: string; whereClause?: string } | null {
+  let pos = readSqlKeyword(sql, 0, 'DELETE');
+  if (pos === -1 || pos >= sql.length || !/\s/.test(sql[pos])) return null;
+  pos = readSqlKeyword(sql, pos, 'FROM');
+  if (pos === -1 || pos >= sql.length || !/\s/.test(sql[pos])) return null;
+  const tbl = readSqlIdentifier(sql, pos);
+  if (!tbl) return null;
+  const rest = sql.slice(tbl.end).trim();
+  if (!rest) return { tableName: tbl.name };
+  if (tbl.end < sql.length && !/\s/.test(sql[tbl.end])) return null;
+  const whereEnd = readSqlKeyword(rest, 0, 'WHERE');
+  if (whereEnd !== 5 || whereEnd >= rest.length || !/\s/.test(rest[whereEnd])) return null;
+  const whereClause = rest.slice(whereEnd).trim();
+  if (!whereClause) return null;
+  return { tableName: tbl.name, whereClause };
+}
+
+function extractDefaultToken(fragment: string): string | null {
+  let inQuote: string | null = null;
+  let parenDepth = 0;
+
+  for (let i = 0; i < fragment.length; i++) {
+    const ch = fragment[i];
+    if (inQuote) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === inQuote) {
+        if (inQuote === "'" && fragment[i + 1] === "'") i++;
+        else inQuote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      inQuote = ch;
+    } else if (ch === '(') {
+      parenDepth++;
+    } else if (ch === ')') {
+      parenDepth = Math.max(0, parenDepth - 1);
+    } else if (parenDepth === 0 && (i === 0 || /\s/.test(fragment[i - 1]))) {
+      const end = matchSqlKeywordsAt(fragment, i, ['DEFAULT']);
+      if (end !== -1 && end < fragment.length && /\s/.test(fragment[end])) {
+        const valStart = skipSqlWhitespace(fragment, end);
+        if (valStart >= fragment.length) return null;
+        const first = fragment[valStart];
+        if (first === "'" || first === '"') {
+          let j = valStart + 1;
+          while (j < fragment.length) {
+            if (fragment[j] === '\\') {
+              j += 2;
+              continue;
+            }
+            if (fragment[j] === first) {
+              if (first === "'" && fragment[j + 1] === "'") {
+                j += 2;
+                continue;
+              }
+              return fragment.slice(valStart, j + 1);
+            }
+            j++;
+          }
+          return null;
+        }
+        let j = valStart;
+        while (j < fragment.length && !/\s/.test(fragment[j])) j++;
+        return fragment.slice(valStart, j);
+      }
+    }
+  }
+  return null;
+}
+
+/** Extracts top-level SELECT suffix clauses (`WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT`, `OFFSET`). */
+function splitSelectClauses(tail: string): Partial<Record<'where' | 'groupBy' | 'having' | 'orderBy' | 'limit' | 'offset', string>> {
+  const clauses: Array<{ key: 'where' | 'groupBy' | 'having' | 'orderBy' | 'limit' | 'offset'; keywords: readonly string[] }> = [
+    { key: 'where', keywords: ['WHERE'] },
+    { key: 'groupBy', keywords: ['GROUP', 'BY'] },
+    { key: 'having', keywords: ['HAVING'] },
+    { key: 'orderBy', keywords: ['ORDER', 'BY'] },
+    { key: 'limit', keywords: ['LIMIT'] },
+    { key: 'offset', keywords: ['OFFSET'] },
+  ];
+  const markers = scanTopLevelClauses(tail, clauses);
 
   const out: Partial<Record<'where' | 'groupBy' | 'having' | 'orderBy' | 'limit' | 'offset', string>> = {};
   for (let i = 0; i < markers.length; i++) {
@@ -201,6 +446,78 @@ function splitSelectClauses(tail: string): Partial<Record<'where' | 'groupBy' | 
     out[cur.key] = tail.slice(cur.bodyStart, nextStart).trim();
   }
   return out;
+}
+
+/** Splits an `UPDATE ... SET <body>` body into `setClause` and optional `whereClause` outside quotes/parens. */
+function splitUpdateClauses(body: string): { setClause: string; whereClause?: string } {
+  const [whereMarker] = scanTopLevelClauses(body, [{ key: 'where', keywords: ['WHERE'] }]);
+  if (!whereMarker) {
+    return { setClause: body.trim() };
+  }
+  return {
+    setClause: body.slice(0, whereMarker.matchStart).trim(),
+    whereClause: body.slice(whereMarker.bodyStart).trim(),
+  };
+}
+
+function encodeIndexValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (value === undefined) return 'undefined';
+  if (value instanceof Date) return `date:${value.getTime()}`;
+  if (typeof value === 'object') return `json:${JSON.stringify(value)}`;
+  return `${typeof value}:${String(value)}`;
+}
+
+/** Returns null if any indexed column is NULL/undefined so SQL NULLs remain distinct under UNIQUE indexes. */
+function buildUniqueIndexKey(columns: readonly string[], row: Record<string, any>): string | null {
+  const parts: string[] = [];
+  for (const col of columns) {
+    const value = row[col];
+    if (value === null || value === undefined) return null;
+    parts.push(encodeIndexValue(value));
+  }
+  return JSON.stringify(parts);
+}
+
+function buildIndexMap(
+  rows: readonly Record<string, any>[],
+  columns: readonly string[],
+): Map<any, number[]> {
+  const indexMap = new Map<any, number[]>();
+  rows.forEach((row, rowIndex) => {
+    const key = JSON.stringify(columns.map((col) => encodeIndexValue(row[col])));
+    let bucket = indexMap.get(key);
+    if (!bucket) {
+      bucket = [];
+      indexMap.set(key, bucket);
+    }
+    bucket.push(rowIndex);
+  });
+  return indexMap;
+}
+
+function assertUniqueRows(
+  tableName: string,
+  indexName: string,
+  columns: readonly string[],
+  existingRows: readonly Record<string, any>[],
+  candidateRows: readonly Record<string, any>[],
+  excludedExisting?: ReadonlySet<Record<string, any>>,
+): void {
+  const seen = new Set<string>();
+  for (const row of existingRows) {
+    if (excludedExisting?.has(row)) continue;
+    const key = buildUniqueIndexKey(columns, row);
+    if (key !== null) seen.add(key);
+  }
+  for (const row of candidateRows) {
+    const key = buildUniqueIndexKey(columns, row);
+    if (key === null) continue;
+    if (seen.has(key)) {
+      throw new Error(`UNIQUE constraint failed: ${tableName}.${columns.join(', ')} (${indexName})`);
+    }
+    seen.add(key);
+  }
 }
 
 function valuesEqual(a: unknown, b: unknown): boolean {
@@ -320,26 +637,28 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
       throw new Error('Database not connected');
     }
 
-    const cleanSql = sql.trim().replace(/;+\s*$/, '');
-    const trimmedSql = cleanSql.toLowerCase();
+    const cleanSql = stripTrailingSemicolons(sql);
 
-    if (trimmedSql.startsWith('create table')) {
+    if (readSqlKeywordSequence(cleanSql, 0, ['CREATE', 'TABLE']) !== -1) {
       return this.executeCreateTable(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('insert into')) {
+    } else if (readSqlKeywordSequence(cleanSql, 0, ['INSERT', 'INTO']) !== -1) {
       return this.executeInsert(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('select')) {
+    } else if (readSqlKeyword(cleanSql, 0, 'SELECT') !== -1) {
       return this.executeSelect(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('update')) {
+    } else if (readSqlKeyword(cleanSql, 0, 'UPDATE') !== -1) {
       return this.executeUpdate(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('delete')) {
+    } else if (readSqlKeyword(cleanSql, 0, 'DELETE') !== -1) {
       return this.executeDelete(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('alter table')) {
+    } else if (readSqlKeywordSequence(cleanSql, 0, ['ALTER', 'TABLE']) !== -1) {
       return this.executeAlterTable(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('drop table')) {
+    } else if (readSqlKeywordSequence(cleanSql, 0, ['DROP', 'TABLE']) !== -1) {
       return this.executeDropTable(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('drop index')) {
+    } else if (readSqlKeywordSequence(cleanSql, 0, ['DROP', 'INDEX']) !== -1) {
       return this.executeDropIndex(cleanSql, params) as U;
-    } else if (trimmedSql.startsWith('create index') || trimmedSql.startsWith('create unique index')) {
+    } else if (
+      readSqlKeywordSequence(cleanSql, 0, ['CREATE', 'INDEX']) !== -1
+      || readSqlKeywordSequence(cleanSql, 0, ['CREATE', 'UNIQUE', 'INDEX']) !== -1
+    ) {
       return this.executeCreateIndex(cleanSql, params) as U;
     }
 
@@ -445,14 +764,12 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
 
   // 私有方法：SQL 执行实现
   private executeCreateTable(sql: string, _params?: any[]): any {
-    const match = sql.match(/^CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?\s*\((.*)\)$/is);
-    if (!match) {
+    const parsed = parseCreateTableSql(sql);
+    if (!parsed) {
       throw new Error(`Invalid CREATE TABLE syntax: ${sql}`);
     }
 
-    const ifNotExists = Boolean(match[1]);
-    const tableName = match[2];
-    const columnsStr = match[3];
+    const { ifNotExists, tableName, columnsStr } = parsed;
 
     if (ifNotExists && this.tables.has(tableName)) {
       return { affectedRows: 0 };
@@ -467,14 +784,14 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
       const columnType = parts[1];
 
       if (schema[columnName]) continue;
-      const defaultMatch = colDef.match(/\bDEFAULT\s+('(?:''|\\'|[^'])*'|"(?:\\"|[^"])*"|[^\s]+)/i);
+      const defaultToken = extractDefaultToken(colDef);
       schema[columnName] = {
         type: columnType,
         primary: colDef.toLowerCase().includes('primary key'),
         nullable: !colDef.toLowerCase().includes('not null'),
         unique: colDef.toLowerCase().includes('unique'),
         autoIncrement: colDef.toLowerCase().includes('auto_increment') || colDef.toLowerCase().includes('autoincrement'),
-        ...(defaultMatch ? { default: this.parseValue(defaultMatch[1]) } : {}),
+        ...(defaultToken ? { default: this.parseValue(defaultToken) } : {}),
       };
     }
 
@@ -492,14 +809,12 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
   }
 
   private executeInsert(sql: string, params: any[] = []): any {
-    const match = sql.match(/^INSERT\s+INTO\s+"?(\w+)"?\s*\((.*?)\)\s*VALUES\s*(.+)$/is);
-    if (!match) {
+    const parsed = parseInsertSql(sql);
+    if (!parsed) {
       throw new Error(`Invalid INSERT syntax: ${sql}`);
     }
 
-    const tableName = match[1];
-    const columnsStr = match[2];
-    const valuesPart = match[3];
+    const { tableName, columnsStr, valuesPart } = parsed;
 
     const table = this.tables.get(tableName);
     if (!table) {
@@ -513,7 +828,9 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
     }
 
     const remainingParams = [...(params ?? [])];
-    const inserted: Record<string, any>[] = [];
+    const counter = this.autoIncrementCounters.get(tableName)!;
+    const stagedCounter = new Map(counter);
+    const pendingRecords: Record<string, any>[] = [];
 
     for (const tuple of tuples) {
       const rawValues = splitTopLevelComma(tuple);
@@ -526,16 +843,15 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
         }
       });
 
-      const counter = this.autoIncrementCounters.get(tableName)!;
       for (const [columnName, columnDef] of Object.entries(table.schema)) {
         if (columnDef.autoIncrement && columnDef.primary) {
-          const currentId = counter.get(columnName) || 0;
+          const currentId = stagedCounter.get(columnName) || 0;
           if (record[columnName] === undefined || record[columnName] === null) {
             const nextId = currentId + 1;
-            counter.set(columnName, nextId);
+            stagedCounter.set(columnName, nextId);
             record[columnName] = nextId;
           } else if (typeof record[columnName] === 'number' && record[columnName] > currentId) {
-            counter.set(columnName, record[columnName]);
+            stagedCounter.set(columnName, record[columnName]);
           }
         }
         if (!(columnName in record) && columnDef.default !== undefined) {
@@ -543,9 +859,19 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
         }
       }
 
-      table.data.push(record);
-      inserted.push({ ...record });
+      pendingRecords.push(record);
     }
+
+    this.assertUniqueIndexes(table, pendingRecords);
+
+    for (const [columnName, value] of stagedCounter) {
+      counter.set(columnName, value);
+    }
+    const inserted = pendingRecords.map((record) => {
+      table.data.push(record);
+      return { ...record };
+    });
+    this.rebuildTableIndexes(table);
 
     if (inserted.length === 1) {
       return inserted[0];
@@ -554,14 +880,12 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
   }
 
   private executeSelect(sql: string, params: any[] = []): any {
-    const selectMatch = sql.match(/^SELECT\s+(.*?)\s+FROM\s+"?(\w+)"?(?:\s+(.*))?$/is);
-    if (!selectMatch) {
+    const parsed = parseSelectSql(sql);
+    if (!parsed) {
       throw new Error(`Invalid SELECT syntax: ${sql}`);
     }
 
-    const fieldsStr = selectMatch[1].trim();
-    const tableName = selectMatch[2];
-    const tail = selectMatch[3]?.trim() ?? '';
+    const { fieldsStr, tableName, tail } = parsed;
 
     const table = this.tables.get(tableName);
     if (!table) {
@@ -669,14 +993,12 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
   }
 
   private executeUpdate(sql: string, params: any[] = []): any {
-    const match = sql.match(/^UPDATE\s+"?(\w+)"?\s+SET\s+(.*?)(?:\s+WHERE\s+(.*))?$/is);
-    if (!match) {
+    const parsed = parseUpdateSql(sql);
+    if (!parsed) {
       throw new Error(`Invalid UPDATE syntax: ${sql}`);
     }
 
-    const tableName = match[1];
-    const setClause = match[2];
-    const whereClause = match[3];
+    const { tableName, setClause, whereClause } = parsed;
 
     const table = this.tables.get(tableName);
     if (!table) {
@@ -702,23 +1024,28 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
       targets = this.applyWhereCondition([...table.data], whereClause, remainingParams);
     }
 
+    const candidateRows = targets.map((row) => ({ ...row, ...updates }));
+    this.assertUniqueIndexes(table, candidateRows, new Set(targets));
+
     let affectedRows = 0;
     for (const row of targets) {
       Object.assign(row, updates);
       affectedRows++;
+    }
+    if (affectedRows > 0) {
+      this.rebuildTableIndexes(table);
     }
 
     return { affectedRows };
   }
 
   private executeDelete(sql: string, params: any[] = []): any {
-    const match = sql.match(/^DELETE\s+FROM\s+"?(\w+)"?(?:\s+WHERE\s+(.*))?$/is);
-    if (!match) {
+    const parsed = parseDeleteSql(sql);
+    if (!parsed) {
       throw new Error(`Invalid DELETE syntax: ${sql}`);
     }
 
-    const tableName = match[1];
-    const whereClause = match[2];
+    const { tableName, whereClause } = parsed;
 
     const table = this.tables.get(tableName);
     if (!table) {
@@ -733,6 +1060,9 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
     const affectedRows = toDelete.length;
     const deleteSet = new Set(toDelete);
     table.data = table.data.filter((row) => !deleteSet.has(row));
+    if (affectedRows > 0) {
+      this.rebuildTableIndexes(table);
+    }
 
     return { affectedRows };
   }
@@ -755,12 +1085,12 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
     if (addMatch) {
       const columnName = addMatch[1];
       const columnType = addMatch[2];
-      const defaultMatch = alteration.match(/\bDEFAULT\s+('(?:''|\\'|[^'])*'|"(?:\\"|[^"])*"|[^\s]+)/i);
-      const defaultValue = defaultMatch ? this.parseValue(defaultMatch[1]) : null;
+      const defaultToken = extractDefaultToken(alteration);
+      const defaultValue = defaultToken ? this.parseValue(defaultToken) : null;
       table.schema[columnName] = {
         type: columnType,
         nullable: !alteration.toLowerCase().includes('not null'),
-        ...(defaultMatch ? { default: defaultValue } : {}),
+        ...(defaultToken ? { default: defaultValue } : {}),
       };
       for (const row of table.data) {
         row[columnName] = structuredClone(defaultValue);
@@ -774,6 +1104,11 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
       delete table.schema[columnName];
       for (const row of table.data) {
         delete row[columnName];
+      }
+      for (const [indexName, idx] of table.indexes) {
+        if (idx.columns.includes(columnName)) {
+          table.indexes.delete(indexName);
+        }
       }
     }
 
@@ -836,6 +1171,24 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
     return { affectedRows: 0 };
   }
 
+  private assertUniqueIndexes(
+    table: MemoryTable,
+    candidateRows: readonly Record<string, any>[],
+    excludedExisting?: ReadonlySet<Record<string, any>>,
+  ): void {
+    if (candidateRows.length === 0) return;
+    for (const [indexName, idx] of table.indexes) {
+      if (!idx.unique) continue;
+      assertUniqueRows(table.name, indexName, idx.columns, table.data, candidateRows, excludedExisting);
+    }
+  }
+
+  private rebuildTableIndexes(table: MemoryTable): void {
+    for (const idx of table.indexes.values()) {
+      idx.index = buildIndexMap(table.data, idx.columns);
+    }
+  }
+
   private executeCreateIndex(sql: string, _params?: any[]): any {
     if (sql.length > 4096) {
       throw new Error('CREATE INDEX statement too long');
@@ -845,9 +1198,7 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
       throw new Error(`Invalid CREATE INDEX syntax: ${sql}`);
     }
 
-    const { indexName, tableName, columnsStr } = match;
-    const unique = sql.toLowerCase().includes('unique');
-    const ifNotExists = sql.toLowerCase().includes('if not exists');
+    const { indexName, tableName, columnsStr, unique, ifNotExists } = match;
 
     const table = this.tables.get(tableName);
     if (!table) {
@@ -870,16 +1221,11 @@ export class MemoryDialect<S extends Record<string, object>> extends Dialect<Mem
       }
     }
 
-    const indexMap = new Map<any, number[]>();
+    if (unique) {
+      assertUniqueRows(tableName, indexName, columns, [], table.data);
+    }
 
-    table.data.forEach((row, rowIndex) => {
-      const key = columns.map((col) => row[col]).join('|');
-      if (!indexMap.has(key)) {
-        indexMap.set(key, []);
-      }
-      indexMap.get(key)!.push(rowIndex);
-    });
-
+    const indexMap = buildIndexMap(table.data, columns);
     table.indexes.set(indexName, { index: indexMap, columns, unique });
     return { affectedRows: 0 };
   }

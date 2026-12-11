@@ -190,12 +190,44 @@ describe('MemoryDialect', () => {
       await expect(dialect.query('CREATE INDEX "idx_name" ON "users" ("name")')).rejects.toThrow('already exists');
 
       await dialect.query('CREATE UNIQUE INDEX "idx_email" ON "users" ("email")');
+      await expect(dialect.query('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['Bob', 'a@test.com']))
+        .rejects.toThrow('UNIQUE constraint failed');
+      // NULLs remain distinct per SQL standard
+      await dialect.query('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['NoEmail1', null]);
+      await dialect.query('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['NoEmail2', null]);
+      // Updating another row to an existing unique value must reject without mutating the row
+      await expect(dialect.query('UPDATE "users" SET "email" = ? WHERE "name" = ?', ['a@test.com', 'NoEmail1']))
+        .rejects.toThrow('UNIQUE constraint failed');
+      expect(await dialect.query('SELECT "email" FROM "users" WHERE "name" = ?', ['NoEmail1'])).toEqual([{ email: null }]);
+      // Updating non-indexed columns on an existing row keeps its own unique value valid
+      await dialect.query('UPDATE "users" SET "name" = ? WHERE "email" = ?', ['Alice2', 'a@test.com']);
+      // Multiple NULLs do not block creating another UNIQUE index
+      await dialect.query('CREATE UNIQUE INDEX "idx_email_2" ON "users" ("email")');
+
       await expect(dialect.query('CREATE INDEX "idx_missing_col" ON "users" ("nope")')).rejects.toThrow('Column nope does not exist');
 
+      await dialect.query('DROP INDEX "idx_email" ON "users"');
+      await dialect.query('DROP INDEX "idx_email_2" ON "users"');
+      await dialect.query('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['Bob2', 'a@test.com']);
+      await expect(dialect.query('CREATE UNIQUE INDEX "idx_dup_fail" ON "users" ("email")')).rejects.toThrow('UNIQUE constraint failed');
       await dialect.query('DROP INDEX "idx_name" ON "users"');
       await dialect.query('DROP INDEX IF EXISTS "idx_name" ON "users"');
       await expect(dialect.query('DROP INDEX "idx_name" ON "users"')).rejects.toThrow('Index idx_name does not exist');
       await dialect.query('DROP INDEX IF EXISTS "idx_any" ON "missing_table"');
+    });
+
+    it('enforces multi-column UNIQUE indexes while ignoring tuples with NULL and rejecting batch duplicates atomically', async () => {
+      await dialect.query('CREATE TABLE "members" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "org" TEXT, "handle" TEXT)');
+      await dialect.query('CREATE UNIQUE INDEX "idx_org_handle" ON "members" ("org", "handle")');
+
+      await dialect.query('INSERT INTO "members" ("org", "handle") VALUES (?, ?), (?, ?)', ['acme', null, 'acme', null]);
+      await dialect.query('INSERT INTO "members" ("org", "handle") VALUES (?, ?)', ['acme', 'alice']);
+
+      await expect(
+        dialect.query('INSERT INTO "members" ("org", "handle") VALUES (?, ?), (?, ?)', ['acme', 'bob', 'acme', 'alice']),
+      ).rejects.toThrow('UNIQUE constraint failed');
+      // Failed batch insert must not partially insert 'bob'
+      expect(await dialect.query('SELECT "handle" FROM "members" WHERE "handle" = ?', ['bob'])).toEqual([]);
     });
   });
 
@@ -493,6 +525,20 @@ describe('MemoryDialect', () => {
       const updated = await dialect.query('UPDATE "items" SET "qty" = 99 WHERE "code" = ?', ['a']);
       expect(updated).toEqual({ affectedRows: 1 });
       expect(await dialect.query('SELECT "qty" FROM "items" WHERE "code" = ?', ['a'])).toEqual([{ qty: 99 }]);
+
+      // Quote-aware WHERE splitting in UPDATE (both with and without an actual WHERE clause)
+      const withWhere = await dialect.query('UPDATE "items" SET "code" = \'x WHERE y\' WHERE "qty" = ?', [20]);
+      expect(withWhere).toEqual({ affectedRows: 1 });
+      expect(await dialect.query('SELECT "code" FROM "items" WHERE "qty" = ?', [20])).toEqual([{ code: 'x WHERE y' }]);
+      expect(await dialect.query('SELECT "code" FROM "items" WHERE "qty" = ?', [99])).toEqual([{ code: 'a' }]);
+
+      const withoutWhere = await dialect.query('UPDATE "items" SET "code" = \'x WHERE y\'');
+      expect(withoutWhere).toEqual({ affectedRows: 3 });
+      expect(await dialect.query('SELECT "code" FROM "items" ORDER BY "id" ASC')).toEqual([
+        { code: 'x WHERE y' },
+        { code: 'x WHERE y' },
+        { code: 'x WHERE y' },
+      ]);
     });
 
     it('throws clear errors on malformed SQL or missing tables', async () => {
@@ -509,6 +555,20 @@ describe('MemoryDialect', () => {
       await expect(dialect.query('CREATE INDEX bad')).rejects.toThrow('Invalid CREATE INDEX syntax');
       await expect(dialect.query('DROP INDEX bad')).rejects.toThrow('Invalid DROP INDEX syntax');
       await expect(dialect.query('SELECT * FROM "items" WHERE "qty" =')).rejects.toThrow();
+    });
+
+    it('rejects pathological repetitive whitespace/semicolon inputs in linear time', async () => {
+      const tabs = '\t'.repeat(20_000);
+      const semis = ';'.repeat(20_000);
+      const startedAt = performance.now();
+
+      await expect(dialect.query(`SELECT${tabs}!`)).rejects.toThrow('Invalid SELECT syntax');
+      await expect(dialect.query(`insert\tinto\titems()values${tabs}!`)).rejects.toThrow('Invalid INSERT syntax');
+      await expect(dialect.query(`UPDATE\titems\tSET${tabs}!`)).rejects.toThrow('Invalid SET clause in UPDATE');
+      await expect(dialect.query(`SELECT 1${semis}!`)).rejects.toThrow('Invalid SELECT syntax');
+      await expect(dialect.query(`SELECT 1${semis}   `)).rejects.toThrow('Invalid SELECT syntax');
+
+      expect(performance.now() - startedAt).toBeLessThan(1000);
     });
   });
 });

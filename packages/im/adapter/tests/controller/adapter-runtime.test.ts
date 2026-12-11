@@ -818,7 +818,7 @@ describe('verified login completion belongs to the exact account incarnation', (
       .mockRejectedValueOnce(new Error('401 Unauthorized'))
       .mockResolvedValueOnce('["telegram","99999"]');
     await expect(restored.patchConfiguration(target.instanceId, restored.revision, { token: 'wrong-bot-token' }))
-      .rejects.toMatchObject({ code: 'conflict' });
+      .rejects.toMatchObject({ code: 'unsupported' });
     expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
     await restored.dispose();
   });
@@ -840,5 +840,33 @@ describe('verified login completion belongs to the exact account incarnation', (
     expect(result.endpoints[0]!.instanceId).toBe(target.instanceId);
     expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
     await adapter.dispose();
+  });
+
+  it('falls back to the active endpoint selfUserId when persisted platformUserId is blank whitespace', async () => {
+    const adapter = new VerifiedAdapter();
+    const repository = new Repository();
+    await create(repository, adapter);
+    const saved = await adapter.add(adapter.revision, { endpointId: 'tg', config: { token: 'revoked' } });
+    const target = saved.endpoints[0]!;
+    repository.state = {
+      ...repository.state!,
+      revision: repository.state!.revision + 1,
+      endpoints: repository.state!.endpoints.map(record => ({ ...record, platformUserId: '   ' })),
+    };
+    await adapter.dispose();
+
+    const restored = new VerifiedAdapter();
+    await create(repository, restored);
+    await restored.start(target.instanceId, restored.revision);
+    restored.getEndpoint(target.instanceId)![endpointSpec].reportSelfUserId('12345');
+
+    restored.identify
+      .mockRejectedValueOnce(new Error('401 Unauthorized'))
+      .mockResolvedValueOnce('telegram:12345');
+
+    const result = await restored.patchConfiguration(target.instanceId, restored.revision, { token: 'fresh-token' });
+    expect(result.endpoints[0]!.instanceId).toBe(target.instanceId);
+    expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
+    await restored.dispose();
   });
 });

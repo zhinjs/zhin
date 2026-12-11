@@ -183,20 +183,56 @@ describe('loginWithIlinkQr', () => {
     });
   });
 
+  it('trims padded bot_token returned on confirmation', async () => {
+    let index = 0;
+    const fetchImpl = vi.fn(async () => {
+      index += 1;
+      if (index === 1) return jsonResponse({ qrcode: 'qr-trim', qrcode_img_content: 'https://qr.example/trim' });
+      return jsonResponse({ status: 'confirmed', bot_token: '  tok-trimmed  ', baseurl: '  https://ilinkai.weixin.qq.com/  ' });
+    }) as unknown as typeof fetch;
+
+    const result = await loginWithIlinkQr({ fetchImpl, sleep: noSleep, onQrCode: () => {} });
+    expect(result).toEqual({
+      botToken: 'tok-trimmed',
+      baseUrl: 'https://ilinkai.weixin.qq.com/',
+    });
+  });
+
   it('aborts promptly when signal is aborted during polling', async () => {
     const controller = new AbortController();
-    const fetchImpl = vi.fn(async (input: unknown) => {
+    let pollSignal: AbortSignal | undefined;
+    let rejectedByAbortEvent = false;
+    const fetchImpl = vi.fn(async (input: unknown, init?: RequestInit) => {
       if (String(input).includes('get_bot_qrcode')) {
         return jsonResponse({ qrcode: 'qr-abort', qrcode_img_content: 'https://qr.example/abort' });
       }
-      controller.abort();
-      return jsonResponse({ status: 'wait' });
+      pollSignal = init?.signal;
+      if (!pollSignal) {
+        throw new Error('Expected AbortSignal on poll fetch');
+      }
+      return await new Promise<Response>((_resolve, reject) => {
+        const onAbort = () => {
+          rejectedByAbortEvent = true;
+          reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+        };
+        if (pollSignal!.aborted) {
+          onAbort();
+          return;
+        }
+        pollSignal!.addEventListener('abort', onAbort, { once: true });
+        controller.abort();
+      });
     }) as unknown as typeof fetch;
 
     await expect(loginWithIlinkQr({
       fetchImpl,
+      timeoutMs: 100,
+      sleep: noSleep,
       signal: controller.signal,
       onQrCode: () => {},
     })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(pollSignal).toBeDefined();
+    expect(pollSignal?.aborted).toBe(true);
+    expect(rejectedByAbortEvent).toBe(true);
   });
 });

@@ -302,11 +302,12 @@ export async function loginWithIlinkQr(options: IlinkQrLoginOptions, locale: Loc
     }
 
     if (status.status === 'confirmed' || status.status === 'binded_redirect') {
-      if (!status.bot_token?.trim()) {
+      const botToken = status.bot_token?.trim();
+      if (!botToken) {
         throw new IlinkQrLoginError(wizardText(locale, "扫码成功但未返回 bot_token，请重试或改用手动输入"), 'protocol');
       }
       return {
-        botToken: status.bot_token,
+        botToken,
         ...(status.ilink_user_id ? { ilinkUserId: status.ilink_user_id } : {}),
         ...(status.ilink_endpoint_id ? { ilinkBotId: status.ilink_endpoint_id } : {}),
         baseUrl: status.baseurl?.trim() || currentBaseUrl,

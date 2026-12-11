@@ -1,45 +1,12 @@
+import ts from 'typescript';
+
 const REGEX_KEYWORDS = new Set([
   'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete',
   'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default',
 ]);
 const IDENT_CHAR = /[\w$]/u;
 const MODULE_BUILTIN_SPECIFIERS = new Set(['node:module', 'module']);
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-}
-
-function skipWhitespace(code, index) {
-  let i = index;
-  while (i < code.length && /\s/u.test(code[i])) i += 1;
-  return i;
-}
-
-function findMatchingParen(code, openIndex) {
-  if (code[openIndex] !== '(') return -1;
-  let depth = 0;
-  for (let i = openIndex; i < code.length; i += 1) {
-    if (code[i] === '(') depth += 1;
-    else if (code[i] === ')') {
-      depth -= 1;
-      if (depth === 0) return i;
-    }
-  }
-  return -1;
-}
-
-function findMatchingBack(code, closeIndex, openCh, closeCh) {
-  if (code[closeIndex] !== closeCh) return -1;
-  let depth = 0;
-  for (let i = closeIndex; i >= 0; i -= 1) {
-    if (code[i] === closeCh) depth += 1;
-    else if (code[i] === openCh) {
-      depth -= 1;
-      if (depth === 0) return i;
-    }
-  }
-  return -1;
-}
+const REQUIRE_CONTEXT_HINT_RE = /\b(?:createRequire|require)\b|['"](?:node:)?module['"]/u;
 
 /**
  * 线性扫描源码：
@@ -199,290 +166,227 @@ function scanCodeAndStrings(content) {
   return { code: out.join(''), strings };
 }
 
-function readFirstStringArg(code, strings, openParenIndex) {
-  const quoteIndex = skipWhitespace(code, openParenIndex + 1);
-  const quote = code[quoteIndex];
-  if (quote !== "'" && quote !== '"') return null;
-  const endQuote = code.indexOf(quote, quoteIndex + 1);
-  if (endQuote < 0) return null;
-  const after = skipWhitespace(code, endQuote + 1);
-  if (code[after] !== ')' && code[after] !== ',') return null;
-  const specifier = strings.get(quoteIndex);
-  if (!specifier) return null;
-  return { quoteIdx: quoteIndex, specifier };
+/**
+ * @typedef {'createRequireFn' | 'moduleNamespace' | 'requireFn' | 'resolveFn' | 'other'} BindingKind
+ * @typedef {{ parent: Scope | null, isFunctionRoot: boolean, bindings: Map<string, BindingKind> }} Scope
+ */
+
+/** @param {string} content */
+function parseSourceFile(content) {
+  const tsFile = ts.createSourceFile('source.ts', content, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+  const tsDiagnostics = /** @type {any} */ (tsFile).parseDiagnostics?.length ?? 0;
+  if (tsDiagnostics === 0) return tsFile;
+  const tsxFile = ts.createSourceFile('source.tsx', content, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  const tsxDiagnostics = /** @type {any} */ (tsxFile).parseDiagnostics?.length ?? 0;
+  return tsxDiagnostics < tsDiagnostics ? tsxFile : tsFile;
 }
 
-function parseDestructuredObject(inner) {
-  /** @type {Array<{ key: string, local: string }>} */
-  const entries = [];
-  let paren = 0;
-  let bracket = 0;
-  let brace = 0;
-  let start = 0;
-  const parts = [];
-  for (let i = 0; i <= inner.length; i += 1) {
-    const ch = inner[i];
-    if (i === inner.length || (ch === ',' && paren === 0 && bracket === 0 && brace === 0)) {
-      parts.push(inner.slice(start, i));
-      start = i + 1;
+/** @param {ts.Node | undefined} node */
+function isStaticStringLiteral(node) {
+  return Boolean(node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text.length > 0);
+}
+
+/**
+ * Unwraps parentheses, TypeScript casts/assertions/non-null operators, and comma expressions.
+ * @param {ts.Expression} expr
+ * @returns {ts.Expression}
+ */
+function unwrapExpression(expr) {
+  let current = expr;
+  while (current) {
+    if (
+      ts.isParenthesizedExpression(current)
+      || ts.isAsExpression(current)
+      || ts.isTypeAssertionExpression(current)
+      || ts.isSatisfiesExpression(current)
+      || ts.isNonNullExpression(current)
+    ) {
+      current = current.expression;
       continue;
     }
-    if (ch === '(') paren += 1;
-    else if (ch === ')' && paren > 0) paren -= 1;
-    else if (ch === '[') bracket += 1;
-    else if (ch === ']' && bracket > 0) bracket -= 1;
-    else if (ch === '{') brace += 1;
-    else if (ch === '}' && brace > 0) brace -= 1;
+    if (ts.isBinaryExpression(current) && current.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      current = current.right;
+      continue;
+    }
+    break;
   }
-  for (const rawPart of parts) {
-    // Strip optional default value `= ...` at depth 0
-    let p = 0, b = 0, c = 0;
-    let eqPos = -1;
-    for (let i = 0; i < rawPart.length; i += 1) {
-      const ch = rawPart[i];
-      if (ch === '(') p += 1;
-      else if (ch === ')' && p > 0) p -= 1;
-      else if (ch === '[') b += 1;
-      else if (ch === ']' && b > 0) b -= 1;
-      else if (ch === '{') c += 1;
-      else if (ch === '}' && c > 0) c -= 1;
-      else if (ch === '=' && p === 0 && b === 0 && c === 0 && rawPart[i + 1] !== '>') {
-        eqPos = i;
-        break;
+  return current;
+}
+
+/** @param {Scope | null} parent @param {boolean} isFunctionRoot @returns {Scope} */
+function createScope(parent, isFunctionRoot) {
+  return { parent, isFunctionRoot, bindings: new Map() };
+}
+
+/** @param {Scope} scope @returns {Scope} */
+function nearestFunctionRoot(scope) {
+  let cur = scope;
+  while (cur && !cur.isFunctionRoot && cur.parent) {
+    cur = cur.parent;
+  }
+  return cur;
+}
+
+/** @param {Scope} scope @param {string} name @returns {BindingKind | undefined} */
+function lookupBinding(scope, name) {
+  for (let cur = scope; cur; cur = cur.parent) {
+    if (cur.bindings.has(name)) return cur.bindings.get(name);
+  }
+  return undefined;
+}
+
+/** @param {Scope} scope @param {string} name @returns {Scope | null} */
+function findBindingOwnerScope(scope, name) {
+  for (let cur = scope; cur; cur = cur.parent) {
+    if (cur.bindings.has(name)) return cur;
+  }
+  return null;
+}
+
+/**
+ * Collects all identifier names declared in a BindingName (Identifier, ObjectBindingPattern, ArrayBindingPattern).
+ * @param {ts.BindingName | undefined} nameNode
+ * @param {string[]} out
+ */
+function collectBindingNames(nameNode, out) {
+  if (!nameNode) return;
+  if (ts.isIdentifier(nameNode)) {
+    out.push(nameNode.text);
+    return;
+  }
+  if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      if (ts.isBindingElement(el)) collectBindingNames(el.name, out);
+    }
+  }
+}
+
+/**
+ * Pre-registers all `var` declarations within a function/script body without descending into nested functions.
+ * @param {ts.Node} node
+ * @param {Scope} fnScope
+ */
+function registerHoistedVars(node, fnScope) {
+  if (ts.isFunctionLike(node) || ts.isClassExpression(node) || ts.isClassDeclaration(node) || ts.isModuleBlock(node)) {
+    return;
+  }
+  if (ts.isVariableDeclarationList(node)) {
+    const isBlockScoped = (node.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using | ts.NodeFlags.AwaitUsing)) !== 0;
+    if (!isBlockScoped) {
+      /** @type {string[]} */
+      const names = [];
+      for (const decl of node.declarations) collectBindingNames(decl.name, names);
+      for (const name of names) fnScope.bindings.set(name, 'other');
+    }
+    return;
+  }
+  ts.forEachChild(node, child => registerHoistedVars(child, fnScope));
+}
+
+/**
+ * Pre-registers block-scoped declarations directly owned by a statement list (plus `var` when at function root).
+ * @param {readonly ts.Statement[]} statements
+ * @param {Scope} lexicalScope
+ */
+function registerStatementListDeclarations(statements, lexicalScope) {
+  const fnRoot = nearestFunctionRoot(lexicalScope);
+  for (const stmt of statements) {
+    if (ts.isVariableStatement(stmt)) {
+      const declList = stmt.declarationList;
+      const isBlockScoped = (declList.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using | ts.NodeFlags.AwaitUsing)) !== 0;
+      const target = isBlockScoped ? lexicalScope : fnRoot;
+      /** @type {string[]} */
+      const names = [];
+      for (const decl of declList.declarations) collectBindingNames(decl.name, names);
+      for (const name of names) target.bindings.set(name, 'other');
+    } else if (ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt) || ts.isEnumDeclaration(stmt)) {
+      if (stmt.name) lexicalScope.bindings.set(stmt.name.text, 'other');
+    } else if (ts.isImportDeclaration(stmt) && stmt.importClause && !stmt.importClause.isTypeOnly) {
+      if (stmt.importClause.name) lexicalScope.bindings.set(stmt.importClause.name.text, 'other');
+      const nb = stmt.importClause.namedBindings;
+      if (nb) {
+        if (ts.isNamespaceImport(nb)) {
+          lexicalScope.bindings.set(nb.name.text, 'other');
+        } else if (ts.isNamedImports(nb)) {
+          for (const el of nb.elements) {
+            if (!el.isTypeOnly) lexicalScope.bindings.set(el.name.text, 'other');
+          }
+        }
       }
     }
-    const binding = (eqPos >= 0 ? rawPart.slice(0, eqPos) : rawPart).trim();
-    const aliased = /^([\w$]+)\s*:\s*([\w$]+)$/u.exec(binding);
-    if (aliased) {
-      entries.push({ key: aliased[1], local: aliased[2] });
-      continue;
-    }
-    const plain = /^([\w$]+)$/u.exec(binding);
-    if (plain) entries.push({ key: plain[1], local: plain[1] });
-  }
-  return entries;
-}
-
-function findAssignmentEquals(code) {
-  /** @type {number[]} */
-  const indices = [];
-  for (let i = 0; i < code.length; i += 1) {
-    if (code[i] !== '=') continue;
-    const prev = code[i - 1];
-    const next = code[i + 1];
-    if (next === '=' || next === '>') continue;
-    if (prev === '=' || prev === '!' || prev === '<' || prev === '>'
-      || prev === '+' || prev === '-' || prev === '*' || prev === '/'
-      || prev === '%' || prev === '&' || prev === '|' || prev === '^' || prev === '?') {
-      continue;
-    }
-    indices.push(i);
-  }
-  return indices;
-}
-
-function extractBindingTarget(code, eqIndex) {
-  let p = eqIndex - 1;
-  while (p >= 0 && /\s/u.test(code[p])) p -= 1;
-  if (p < 0) return null;
-
-  if (code[p] === '}') {
-    const open = findMatchingBack(code, p, '{', '}');
-    if (open < 0) return null;
-    return { kind: 'object', entries: parseDestructuredObject(code.slice(open + 1, p)) };
-  }
-
-  let paren = 0;
-  let bracket = 0;
-  let brace = 0;
-  let angle = 0;
-  let firstColon = -1;
-  let boundary = 0;
-  for (let k = p; k >= 0; k -= 1) {
-    const ch = code[k];
-    if (ch === ')') paren += 1;
-    else if (ch === '(') { if (paren === 0) { boundary = k + 1; break; } paren -= 1; }
-    else if (ch === ']') bracket += 1;
-    else if (ch === '[') { if (bracket === 0) { boundary = k + 1; break; } bracket -= 1; }
-    else if (ch === '}') brace += 1;
-    else if (ch === '{') { if (brace === 0) { boundary = k + 1; break; } brace -= 1; }
-    else if (ch === '>') { if (code[k - 1] !== '=') angle += 1; }
-    else if (ch === '<') { if (angle > 0) angle -= 1; }
-    else if (paren === 0 && bracket === 0 && brace === 0 && angle === 0) {
-      if (ch === ';' || ch === ',' || ch === '=') { boundary = k + 1; break; }
-      if (ch === ':' && code[k - 1] !== ':' && code[k + 1] !== ':') firstColon = k;
+    if (lexicalScope.isFunctionRoot && !ts.isVariableStatement(stmt)) {
+      registerHoistedVars(stmt, fnRoot);
     }
   }
-
-  const identEnd = firstColon >= 0 ? firstColon - 1 : p;
-  const slice = code.slice(boundary, identEnd + 1);
-  const m = /([\w$]+)\s*$/u.exec(slice);
-  if (!m) return null;
-  const beforeIdent = slice.slice(0, m.index).trimEnd();
-  if (beforeIdent.endsWith('.')) return null;
-  if (firstColon >= 0 && beforeIdent && !/(?:^|[\s(,;{]|(?:const|let|var|export|private|public|protected|readonly|static))$/u.test(beforeIdent)) {
-    return null;
-  }
-  return { kind: 'ident', name: m[1] };
 }
 
-function skipTsPostfix(code, index) {
-  let p = index;
-  for (;;) {
-    p = skipWhitespace(code, p);
-    if (code[p] === '!') { p += 1; continue; }
-    const kw = /^(?:as|satisfies)\b/u.exec(code.slice(p));
-    if (!kw) break;
-    p += kw[0].length;
-    let paren = 0;
-    let bracket = 0;
-    let brace = 0;
-    let angle = 0;
-    while (p < code.length) {
-      const ch = code[p];
-      if (ch === '(') paren += 1;
-      else if (ch === ')') { if (paren === 0) break; paren -= 1; }
-      else if (ch === '[') bracket += 1;
-      else if (ch === ']') { if (bracket === 0) break; bracket -= 1; }
-      else if (ch === '{') brace += 1;
-      else if (ch === '}') { if (brace === 0) break; brace -= 1; }
-      else if (ch === '<') angle += 1;
-      else if (ch === '>') { if (code[p - 1] !== '=' && angle > 0) angle -= 1; }
-      else if (paren === 0 && bracket === 0 && brace === 0 && angle === 0) {
-        if (ch === ';' || ch === ',' || ch === '\n') break;
+/**
+ * Evaluates whether an expression evaluates to a known module/createRequire/require/resolve binding.
+ * @param {ts.Expression | undefined} expr
+ * @param {Scope} scope
+ * @returns {BindingKind}
+ */
+function evaluateExprKind(expr, scope) {
+  if (!expr) return 'other';
+  const node = unwrapExpression(expr);
+
+  if (ts.isIdentifier(node)) {
+    return lookupBinding(scope, node.text) ?? 'other';
+  }
+  if (ts.isAwaitExpression(node)) {
+    return evaluateExprKind(node.expression, scope);
+  }
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+    const objKind = evaluateExprKind(node.expression, scope);
+    const propName = ts.isPropertyAccessExpression(node)
+      ? node.name.text
+      : (isStaticStringLiteral(node.argumentExpression) ? node.argumentExpression.text : null);
+    if (objKind === 'moduleNamespace' && propName === 'createRequire') return 'createRequireFn';
+    if (objKind === 'requireFn' && propName === 'resolve') return 'resolveFn';
+    return 'other';
+  }
+  if (ts.isCallExpression(node)) {
+    if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const arg = node.arguments[0];
+      if (isStaticStringLiteral(arg) && MODULE_BUILTIN_SPECIFIERS.has(arg.text)) {
+        return 'moduleNamespace';
       }
-      p += 1;
+      return 'other';
     }
+    const callee = unwrapExpression(node.expression);
+    const calleeKind = evaluateExprKind(callee, scope);
+    if (calleeKind === 'createRequireFn') {
+      return 'requireFn';
+    }
+    if (calleeKind === 'requireFn') {
+      const arg = node.arguments[0];
+      if (isStaticStringLiteral(arg) && MODULE_BUILTIN_SPECIFIERS.has(arg.text)) {
+        return 'moduleNamespace';
+      }
+    }
+    return 'other';
   }
-  return p;
+  return 'other';
 }
 
-function readOptionalResolveCall(code, strings, afterDotPos) {
-  if (!/^resolve\b/u.test(code.slice(afterDotPos))) return null;
-  let afterResolve = skipWhitespace(code, afterDotPos + 'resolve'.length);
-  if (code[afterResolve] === '?' && code[afterResolve + 1] === '.') {
-    afterResolve = skipWhitespace(code, afterResolve + 2);
-  }
-  if (code[afterResolve] !== '(') return null;
-  return readFirstStringArg(code, strings, afterResolve);
-}
-
-function inspectAfterFactoryCall(code, strings, closeParenIndex, hasGroupingParen) {
-  let pos = skipTsPostfix(code, closeParenIndex + 1);
-  pos = skipWhitespace(code, pos);
-  if (hasGroupingParen && code[pos] === ')') {
-    pos = skipTsPostfix(code, pos + 1);
-    pos = skipWhitespace(code, pos);
-  }
-  const isOptionalChain = code[pos] === '?' && code[pos + 1] === '.';
-  if (isOptionalChain) {
-    const afterOpt = skipWhitespace(code, pos + 2);
-    if (code[afterOpt] === '(') {
-      const arg = readFirstStringArg(code, strings, afterOpt);
-      return { immediate: true, quoteIdx: arg?.quoteIdx ?? null };
-    }
-    const arg = readOptionalResolveCall(code, strings, afterOpt);
-    return { immediate: true, quoteIdx: arg?.quoteIdx ?? null };
-  }
-  if (code[pos] === '(') {
-    const arg = readFirstStringArg(code, strings, pos);
-    return { immediate: true, quoteIdx: arg?.quoteIdx ?? null };
-  }
-  if (code[pos] === '.') {
-    const arg = readOptionalResolveCall(code, strings, skipWhitespace(code, pos + 1));
-    return { immediate: true, quoteIdx: arg?.quoteIdx ?? null };
-  }
-  return { immediate: false, quoteIdx: null };
-}
-
-function findGroupingOpenBefore(code, exprStart) {
-  let scan = exprStart - 1;
-  while (scan >= 0 && /\s/u.test(code[scan])) scan -= 1;
-  if (code[scan] !== '(') return -1;
-  let before = scan - 1;
-  while (before >= 0 && /\s/u.test(code[before])) before -= 1;
-  if (before >= 0 && /[\w$)\]]/u.test(code[before])) return -1;
-  return scan;
-}
-
-function collectNodeModuleImportBindings(clause, createRequireFns, moduleNamespaces) {
-  const braceMatch = /\{([\s\S]*?)\}/u.exec(clause);
-  if (braceMatch) {
-    for (const part of braceMatch[1].split(',')) {
-      const trimmed = part.trim();
-      if (!trimmed || /^type\s+/u.test(trimmed)) continue;
-      const aliased = /^createRequire\s+as\s+([\w$]+)$/u.exec(trimmed);
-      if (aliased) { createRequireFns.add(aliased[1]); continue; }
-      if (trimmed === 'createRequire') createRequireFns.add('createRequire');
-    }
-  }
-  const withoutBraces = clause.replace(/\{[\s\S]*?\}/gu, '');
-  const nsMatch = /\*\s*as\s+([\w$]+)/u.exec(withoutBraces);
-  if (nsMatch) moduleNamespaces.add(nsMatch[1]);
-  const defMatch = /^([\w$]+)(?:\s*,|$)/u.exec(withoutBraces.trim());
-  if (defMatch && defMatch[1] !== 'type') moduleNamespaces.add(defMatch[1]);
-}
-
-function findFactoryCalls(code, strings, createRequireFns, moduleNamespaces) {
-  /** @type {Array<{ exprStart: number, outerOpen: number, openParenIdx: number, closeParenIdx: number, immediate: boolean, quoteIdx: number | null }>} */
-  const calls = [];
-  const seenOpenParen = new Set();
-
-  const addCall = (exprStart, openParenIdx) => {
-    if (seenOpenParen.has(openParenIdx)) return;
-    const closeParenIdx = findMatchingParen(code, openParenIdx);
-    if (closeParenIdx < 0) return;
-    seenOpenParen.add(openParenIdx);
-    const outerOpen = findGroupingOpenBefore(code, exprStart);
-    const after = inspectAfterFactoryCall(code, strings, closeParenIdx, outerOpen >= 0);
-    calls.push({ exprStart, outerOpen, openParenIdx, closeParenIdx, ...after });
-  };
-
-  const fnAlternation = [...createRequireFns].map(escapeRegExp).join('|');
-  if (fnAlternation) {
-    const fnRe = new RegExp(`(?<![\\w$.])(?:${fnAlternation})\\s*\\(`, 'gu');
-    for (const m of code.matchAll(fnRe)) {
-      addCall(m.index, m.index + m[0].length - 1);
-    }
-  }
-
-  if (moduleNamespaces.size > 0) {
-    const nsAlternation = [...moduleNamespaces].map(escapeRegExp).join('|');
-    const nsRe = new RegExp(`(?<![\\w$.])(?:${nsAlternation})\\s*(?:\\?\\.|\\.)\\s*createRequire\\s*\\(`, 'gu');
-    for (const m of code.matchAll(nsRe)) {
-      addCall(m.index, m.index + m[0].length - 1);
-    }
-  }
-
-  const inlineModuleRe = /(?<![\w$.])(?:(?:await\s+)?import|require)\s*\(\s*(['"][^'"]*['"])\s*\)\s*(\))?\s*(?:\?\.|\.)\s*createRequire\s*\(/gu;
-  for (const m of code.matchAll(inlineModuleRe)) {
-    const quoteIdx = m.index + m[0].indexOf(m[1]);
-    const spec = strings.get(quoteIdx);
-    if (!spec || !MODULE_BUILTIN_SPECIFIERS.has(spec)) continue;
-    const hasOuterWrapperParen = Boolean(m[2]);
-    let exprStart = m.index;
-    if (hasOuterWrapperParen) {
-      const wrapOpen = findGroupingOpenBefore(code, m.index);
-      if (wrapOpen >= 0) exprStart = wrapOpen;
-    }
-    addCall(exprStart, m.index + m[0].length - 1);
-  }
-
-  return calls;
-}
-
+/** @param {string} content */
 function analyzeImportsSource(content) {
-  const { code, strings } = scanCodeAndStrings(content);
+  const sourceFile = parseSourceFile(content);
   /** @type {Map<number, { quoteIdx: number, specifier: string, typeOnly: boolean, isReexport: boolean }>} */
   const entries = new Map();
-  const createRequireFns = new Set(['createRequire']);
-  const moduleNamespaces = new Set();
-  const requireFns = new Set(['require']);
-  const resolveFns = new Set();
+  const trackBindings = REQUIRE_CONTEXT_HINT_RE.test(content);
+  /** @type {WeakMap<ts.Node, Scope>} */
+  const scopeByNode = new WeakMap();
 
-  const record = (quoteIdx, typeOnly, isReexport) => {
-    const specifier = strings.get(quoteIdx);
+  /**
+   * @param {ts.StringLiteral | ts.NoSubstitutionTemplateLiteral} literalNode
+   * @param {boolean} typeOnly
+   * @param {boolean} isReexport
+   */
+  const record = (literalNode, typeOnly, isReexport) => {
+    const specifier = literalNode.text;
     if (!specifier) return;
+    const quoteIdx = literalNode.getStart(sourceFile);
     const prev = entries.get(quoteIdx);
     if (!prev) {
       entries.set(quoteIdx, { quoteIdx, specifier, typeOnly, isReexport });
@@ -492,150 +396,323 @@ function analyzeImportsSource(content) {
     if (isReexport && !prev.isReexport) prev.isReexport = true;
   };
 
-  // 1. Static import ... from '...'
-  const staticImportRe = /(?<![\w$.])import\s+(?!['"(])([^;()]*?)\bfrom\s*(['"][^'"]*['"])/gu;
-  for (const m of code.matchAll(staticImportRe)) {
-    const clause = m[1];
-    const trimmed = clause.trim();
-    const typeOnly = /^type(?:\s+[\w$*{]|[{*])/u.test(trimmed);
-    const quoteIdx = m.index + m[0].lastIndexOf(m[2]);
-    record(quoteIdx, typeOnly, false);
-    const spec = strings.get(quoteIdx);
-    if (!typeOnly && spec && MODULE_BUILTIN_SPECIFIERS.has(spec)) {
-      collectNodeModuleImportBindings(trimmed, createRequireFns, moduleNamespaces);
+  let bindingChanged = false;
+  /** @type {(scope: Scope, name: string, kind: BindingKind) => void} */
+  const promoteBinding = (scope, name, kind) => {
+    if (kind === 'other') return;
+    if (scope.bindings.get(name) !== kind) {
+      scope.bindings.set(name, kind);
+      bindingChanged = true;
     }
-  }
+  };
 
-  // 2. Bare import '...'
-  const bareImportRe = /(?<![\w$.])import\s*(['"][^'"]*['"])/gu;
-  for (const m of code.matchAll(bareImportRe)) {
-    const quoteIdx = m.index + m[0].lastIndexOf(m[1]);
-    record(quoteIdx, false, false);
-  }
-
-  // 3. export ... from '...'
-  const reexportRe = /(?<![\w$.])export\s+(type(?:\s+|(?=[{*])))?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*\bfrom\s*(['"][^'"]*['"])/gu;
-  for (const m of code.matchAll(reexportRe)) {
-    const typeOnly = Boolean(m[1]);
-    const quoteIdx = m.index + m[0].lastIndexOf(m[2]);
-    record(quoteIdx, typeOnly, true);
-  }
-
-  // 4. Dynamic import('...')
-  const dynamicImportRe = /(?<![\w$.])import\s*\(\s*(['"][^'"]*['"])\s*(?:,|\))/gu;
-  for (const m of code.matchAll(dynamicImportRe)) {
-    const quoteIdx = m.index + m[0].indexOf(m[1]);
-    record(quoteIdx, false, false);
-  }
-
-  // 5. Propagate createRequire / module / require / resolve bindings across assignments
-  const eqIndices = findAssignmentEquals(code);
-  const dynamicModuleRe = /^(?:await\s+)?(?:import|require)\s*\(\s*(['"][^'"]*['"])\s*\)/u;
-
-  for (let round = 0; round < 12; round += 1) {
-    const sizeBefore = createRequireFns.size + moduleNamespaces.size + requireFns.size + resolveFns.size;
-    const factoryCalls = findFactoryCalls(code, strings, createRequireFns, moduleNamespaces);
-    const factoryByStart = new Map();
-    for (const call of factoryCalls) {
-      factoryByStart.set(call.exprStart, call);
-      if (call.outerOpen >= 0) factoryByStart.set(call.outerOpen, call);
+  /**
+   * Assigns a resolved RHS binding kind onto a BindingName (`Identifier` or `ObjectBindingPattern`).
+   * @param {ts.BindingName} nameNode
+   * @param {BindingKind} rhsKind
+   * @param {Scope} targetScope
+   */
+  const assignBindingPattern = (nameNode, rhsKind, targetScope) => {
+    if (rhsKind === 'other') return;
+    if (ts.isIdentifier(nameNode)) {
+      promoteBinding(targetScope, nameNode.text, rhsKind);
+      return;
     }
-
-    const bindRequireTarget = (target) => {
-      if (target.kind === 'ident') {
-        requireFns.add(target.name);
-        return;
+    if (ts.isObjectBindingPattern(nameNode)) {
+      for (const el of nameNode.elements) {
+        if (!ts.isBindingElement(el) || el.dotDotDotToken) continue;
+        let keyName = null;
+        if (el.propertyName) {
+          if (ts.isIdentifier(el.propertyName) || ts.isStringLiteral(el.propertyName) || ts.isNumericLiteral(el.propertyName)) {
+            keyName = el.propertyName.text;
+          }
+        } else if (ts.isIdentifier(el.name)) {
+          keyName = el.name.text;
+        }
+        if (!keyName || !ts.isIdentifier(el.name)) continue;
+        if (rhsKind === 'moduleNamespace' && keyName === 'createRequire') {
+          promoteBinding(targetScope, el.name.text, 'createRequireFn');
+        } else if (rhsKind === 'requireFn' && keyName === 'resolve') {
+          promoteBinding(targetScope, el.name.text, 'resolveFn');
+        }
       }
-      for (const entry of target.entries) {
-        if (entry.key === 'resolve') resolveFns.add(entry.local);
+    }
+  };
+
+  /**
+   * Ensures a lexical Scope exists for a scope-creating AST node and pre-registers its local declarations.
+   * @param {ts.Node} node
+   * @param {Scope | null} parent
+   * @returns {Scope}
+   */
+  const ensureScope = (node, parent) => {
+    const existing = scopeByNode.get(node);
+    if (existing) return existing;
+
+    if (ts.isSourceFile(node)) {
+      const scope = createScope(null, true);
+      scope.bindings.set('require', 'requireFn');
+      scope.bindings.set('createRequire', 'createRequireFn');
+      registerStatementListDeclarations(node.statements, scope);
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isFunctionLike(node)) {
+      const scope = createScope(parent, true);
+      if ((ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name) {
+        scope.bindings.set(node.name.text, 'other');
       }
-    };
-
-    for (const eqIdx of eqIndices) {
-      const target = extractBindingTarget(code, eqIdx);
-      if (!target) continue;
-      const rhsStart = skipWhitespace(code, eqIdx + 1);
-      // Unwrap simple leading grouping parens for identifier/member aliases
-      let unwrappedStart = rhsStart;
-      while (code[unwrappedStart] === '(') unwrappedStart = skipWhitespace(code, unwrappedStart + 1);
-
-      // a) RHS is a createRequire(...) factory call (and not immediately invoked)
-      const directFactory = factoryByStart.get(rhsStart) ?? factoryByStart.get(unwrappedStart);
-      if (directFactory) {
-        if (!directFactory.immediate) bindRequireTarget(target);
-        continue;
+      /** @type {string[]} */
+      const paramNames = [];
+      for (const param of node.parameters) collectBindingNames(param.name, paramNames);
+      for (const name of paramNames) scope.bindings.set(name, 'other');
+      if (node.body && ts.isBlock(node.body)) {
+        registerStatementListDeclarations(node.body.statements, scope);
       }
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+      const scope = createScope(parent, false);
+      if (ts.isClassExpression(node) && node.name) scope.bindings.set(node.name.text, 'other');
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isClassStaticBlockDeclaration(node)) {
+      const scope = createScope(parent, true);
+      registerStatementListDeclarations(node.body.statements, scope);
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isModuleBlock(node)) {
+      const scope = createScope(parent, true);
+      registerStatementListDeclarations(node.statements, scope);
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isBlock(node)) {
+      const scope = createScope(parent, false);
+      registerStatementListDeclarations(node.statements, scope);
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isCaseBlock(node)) {
+      const scope = createScope(parent, false);
+      for (const clause of node.clauses) registerStatementListDeclarations(clause.statements, scope);
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isCatchClause(node)) {
+      const scope = createScope(parent, false);
+      if (node.variableDeclaration) {
+        /** @type {string[]} */
+        const names = [];
+        collectBindingNames(node.variableDeclaration.name, names);
+        for (const name of names) scope.bindings.set(name, 'other');
+      }
+      if (node.block) registerStatementListDeclarations(node.block.statements, scope);
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node)) {
+      const scope = createScope(parent, false);
+      if (node.initializer && ts.isVariableDeclarationList(node.initializer)) {
+        const isBlockScoped = (node.initializer.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using | ts.NodeFlags.AwaitUsing)) !== 0;
+        const target = isBlockScoped ? scope : nearestFunctionRoot(parent ?? scope);
+        /** @type {string[]} */
+        const names = [];
+        for (const decl of node.initializer.declarations) collectBindingNames(decl.name, names);
+        for (const name of names) target.bindings.set(name, 'other');
+      }
+      scopeByNode.set(node, scope);
+      return scope;
+    }
+    return parent;
+  };
 
-      // b) RHS is `await import('node:module')` or `require('node:module')` (not followed by `.createRequire`)
-      const dynMatch = dynamicModuleRe.exec(code.slice(unwrappedStart));
-      if (dynMatch) {
-        const afterDyn = skipWhitespace(code, unwrappedStart + dynMatch[0].length);
-        if (code[afterDyn] !== '.' && !(code[afterDyn] === '?' && code[afterDyn + 1] === '.')) {
-          const quoteIdx = unwrappedStart + dynMatch[0].indexOf(dynMatch[1]);
-          const spec = strings.get(quoteIdx);
-          if (spec && MODULE_BUILTIN_SPECIFIERS.has(spec)) {
-            if (target.kind === 'ident') moduleNamespaces.add(target.name);
-            else {
-              for (const entry of target.entries) {
-                if (entry.key === 'createRequire') createRequireFns.add(entry.local);
+  const rootScope = trackBindings ? ensureScope(sourceFile, null) : createScope(null, true);
+
+  /**
+   * Walks the AST with lexical scope tracking.
+   * @param {ts.Node} node
+   * @param {Scope} scope
+   * @param {boolean} collectCalls
+   */
+  const visit = (node, scope, collectCalls) => {
+    if (ts.isImportDeclaration(node)) {
+      if (isStaticStringLiteral(node.moduleSpecifier)) {
+        const typeOnly = Boolean(node.importClause?.isTypeOnly);
+        if (collectCalls) record(node.moduleSpecifier, typeOnly, false);
+        if (trackBindings && !typeOnly && MODULE_BUILTIN_SPECIFIERS.has(node.moduleSpecifier.text) && node.importClause) {
+          if (node.importClause.name) promoteBinding(scope, node.importClause.name.text, 'moduleNamespace');
+          const nb = node.importClause.namedBindings;
+          if (nb) {
+            if (ts.isNamespaceImport(nb)) {
+              promoteBinding(scope, nb.name.text, 'moduleNamespace');
+            } else if (ts.isNamedImports(nb)) {
+              for (const el of nb.elements) {
+                if (el.isTypeOnly) continue;
+                const exportedName = (el.propertyName ?? el.name).text;
+                if (exportedName === 'createRequire') promoteBinding(scope, el.name.text, 'createRequireFn');
               }
             }
           }
         }
-        continue;
       }
-
-      // c) RHS is an identifier alias (`const r2 = req` / `const { resolve } = req`)
-      const identRhs = /^([\w$]+)\s*(?:$|[;,\n)\]]|(?:as|satisfies)\b)/u.exec(code.slice(unwrappedStart));
-      if (identRhs) {
-        const rhsName = identRhs[1];
-        if (createRequireFns.has(rhsName) && target.kind === 'ident') createRequireFns.add(target.name);
-        if (requireFns.has(rhsName)) bindRequireTarget(target);
-        if (resolveFns.has(rhsName) && target.kind === 'ident') resolveFns.add(target.name);
-        continue;
-      }
-
-      // d) RHS is `<ns>.createRequire` or `<req>.resolve` (property reference, not invoked)
-      const memberRhs = /^([\w$]+)\s*(?:\?\.|\.)\s*([\w$]+)\s*(?:$|[;,\n)\]]|(?:as|satisfies)\b)/u.exec(code.slice(unwrappedStart));
-      if (memberRhs && target.kind === 'ident') {
-        const [, objName, propName] = memberRhs;
-        if (propName === 'createRequire' && moduleNamespaces.has(objName)) createRequireFns.add(target.name);
-        if (propName === 'resolve' && requireFns.has(objName)) resolveFns.add(target.name);
-      }
+      return;
     }
 
-    const sizeAfter = createRequireFns.size + moduleNamespaces.size + requireFns.size + resolveFns.size;
-    if (sizeAfter === sizeBefore) break;
-  }
-
-  // 6. Collect inline createRequire(...)('...') and createRequire(...).resolve('...')
-  for (const call of findFactoryCalls(code, strings, createRequireFns, moduleNamespaces)) {
-    if (call.quoteIdx !== null) record(call.quoteIdx, false, false);
-  }
-
-  // 7. Collect require('...'), require.resolve('...'), and bound req('...') / req.resolve('...')
-  const reqAlternation = [...requireFns].map(escapeRegExp).join('|');
-  const reqCallRe = new RegExp(
-    `(?<![\\w$.])(?:${reqAlternation})(?:\\s*(?:\\?\\.|\\.)\\s*resolve)?(?:\\s*\\?\\.)?\\s*\\(`,
-    'gu',
-  );
-  for (const m of code.matchAll(reqCallRe)) {
-    const arg = readFirstStringArg(code, strings, m.index + m[0].length - 1);
-    if (arg) record(arg.quoteIdx, false, false);
-  }
-
-  // 8. Collect bound resolve('...') from `const { resolve } = createRequire(...)` / `const res = req.resolve`
-  if (resolveFns.size > 0) {
-    const resAlternation = [...resolveFns].map(escapeRegExp).join('|');
-    const resCallRe = new RegExp(`(?<![\\w$.])(?:${resAlternation})(?:\\s*\\?\\.)?\\s*\\(`, 'gu');
-    for (const m of code.matchAll(resCallRe)) {
-      const arg = readFirstStringArg(code, strings, m.index + m[0].length - 1);
-      if (arg) record(arg.quoteIdx, false, false);
+    if (ts.isExportDeclaration(node)) {
+      if (collectCalls && node.moduleSpecifier && isStaticStringLiteral(node.moduleSpecifier)) {
+        record(node.moduleSpecifier, Boolean(node.isTypeOnly), true);
+      }
+      return;
     }
+
+    if (ts.isImportTypeNode(node)) {
+      if (collectCalls && ts.isLiteralTypeNode(node.argument) && isStaticStringLiteral(node.argument.literal)) {
+        record(node.argument.literal, true, false);
+      }
+      ts.forEachChild(node, child => visit(child, scope, collectCalls));
+      return;
+    }
+
+    if (ts.isCallExpression(node)) {
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+        if (collectCalls) {
+          const arg = node.arguments[0];
+          if (isStaticStringLiteral(arg)) record(arg, false, false);
+        }
+      } else if (trackBindings && collectCalls) {
+        const callee = unwrapExpression(node.expression);
+        const calleeKind = evaluateExprKind(callee, scope);
+        if (calleeKind === 'requireFn' || calleeKind === 'resolveFn') {
+          const arg = node.arguments[0];
+          if (isStaticStringLiteral(arg)) record(arg, false, false);
+        }
+      }
+      ts.forEachChild(node, child => visit(child, scope, collectCalls));
+      return;
+    }
+
+    if (!trackBindings) {
+      ts.forEachChild(node, child => visit(child, scope, collectCalls));
+      return;
+    }
+
+    if (ts.isFunctionLike(node)) {
+      const fnScope = ensureScope(node, scope);
+      for (const param of node.parameters) {
+        if (param.type) visit(param.type, fnScope, collectCalls);
+        if (param.initializer) {
+          visit(param.initializer, fnScope, collectCalls);
+          assignBindingPattern(param.name, evaluateExprKind(param.initializer, fnScope), fnScope);
+        }
+      }
+      if (node.type) visit(node.type, fnScope, collectCalls);
+      if (node.body) {
+        if (ts.isBlock(node.body)) {
+          // A function's own Block shares `fnScope` with its parameters.
+          ts.forEachChild(node.body, child => visit(child, fnScope, collectCalls));
+        } else {
+          visit(node.body, fnScope, collectCalls);
+        }
+      }
+      return;
+    }
+
+    if (ts.isCatchClause(node)) {
+      const catchScope = ensureScope(node, scope);
+      if (node.block) ts.forEachChild(node.block, child => visit(child, catchScope, collectCalls));
+      return;
+    }
+
+    if (ts.isClassStaticBlockDeclaration(node)) {
+      const staticScope = ensureScope(node, scope);
+      ts.forEachChild(node.body, child => visit(child, staticScope, collectCalls));
+      return;
+    }
+
+    if (
+      ts.isBlock(node)
+      || ts.isCaseBlock(node)
+      || ts.isForStatement(node)
+      || ts.isForInStatement(node)
+      || ts.isForOfStatement(node)
+      || ts.isClassDeclaration(node)
+      || ts.isClassExpression(node)
+      || ts.isModuleBlock(node)
+    ) {
+      const childScope = ensureScope(node, scope);
+      ts.forEachChild(node, child => visit(child, childScope, collectCalls));
+      return;
+    }
+
+    if (ts.isVariableDeclarationList(node)) {
+      const isBlockScoped = (node.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using | ts.NodeFlags.AwaitUsing)) !== 0;
+      const targetScope = isBlockScoped ? scope : nearestFunctionRoot(scope);
+      for (const decl of node.declarations) {
+        if (decl.type) visit(decl.type, scope, collectCalls);
+        if (decl.initializer) {
+          visit(decl.initializer, scope, collectCalls);
+          assignBindingPattern(decl.name, evaluateExprKind(decl.initializer, scope), targetScope);
+        }
+      }
+      return;
+    }
+
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      visit(node.right, scope, collectCalls);
+      const lhs = unwrapExpression(node.left);
+      const rhsKind = evaluateExprKind(node.right, scope);
+      if (rhsKind !== 'other') {
+        if (ts.isIdentifier(lhs)) {
+          const ownerScope = findBindingOwnerScope(scope, lhs.text) ?? nearestFunctionRoot(scope);
+          promoteBinding(ownerScope, lhs.text, rhsKind);
+        } else if (ts.isObjectLiteralExpression(lhs)) {
+          for (const prop of lhs.properties) {
+            if (ts.isShorthandPropertyAssignment(prop)) {
+              const ownerScope = findBindingOwnerScope(scope, prop.name.text) ?? nearestFunctionRoot(scope);
+              if (rhsKind === 'moduleNamespace' && prop.name.text === 'createRequire') {
+                promoteBinding(ownerScope, prop.name.text, 'createRequireFn');
+              } else if (rhsKind === 'requireFn' && prop.name.text === 'resolve') {
+                promoteBinding(ownerScope, prop.name.text, 'resolveFn');
+              }
+            } else if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.initializer)) {
+              const keyName = (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) || ts.isNumericLiteral(prop.name))
+                ? prop.name.text
+                : null;
+              if (!keyName) continue;
+              const ownerScope = findBindingOwnerScope(scope, prop.initializer.text) ?? nearestFunctionRoot(scope);
+              if (rhsKind === 'moduleNamespace' && keyName === 'createRequire') {
+                promoteBinding(ownerScope, prop.initializer.text, 'createRequireFn');
+              } else if (rhsKind === 'requireFn' && keyName === 'resolve') {
+                promoteBinding(ownerScope, prop.initializer.text, 'resolveFn');
+              }
+            }
+          }
+        }
+      }
+      visit(node.left, scope, collectCalls);
+      return;
+    }
+
+    ts.forEachChild(node, child => visit(child, scope, collectCalls));
+  };
+
+  if (!trackBindings) {
+    ts.forEachChild(sourceFile, child => visit(child, rootScope, true));
+  } else {
+    for (let round = 0; round < 8; round += 1) {
+      if (round > 0) bindingChanged = false;
+      ts.forEachChild(sourceFile, child => visit(child, rootScope, false));
+      if (!bindingChanged) break;
+    }
+    ts.forEachChild(sourceFile, child => visit(child, rootScope, true));
   }
 
   const ordered = [...entries.values()].sort((a, b) => a.quoteIdx - b.quoteIdx);
-  return { code, entries: ordered };
+  return { entries: ordered };
 }
 
 /**
@@ -647,7 +724,8 @@ function analyzeImportsSource(content) {
  * @returns {string}
  */
 export function maskCommentsAndTemplates(content) {
-  const { code, entries } = analyzeImportsSource(content);
+  const { code } = scanCodeAndStrings(content);
+  const { entries } = analyzeImportsSource(content);
   const out = code.split('');
   for (const entry of entries) {
     const start = entry.quoteIdx + 1;
