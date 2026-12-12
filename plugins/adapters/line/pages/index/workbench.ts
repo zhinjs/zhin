@@ -6,6 +6,7 @@ import {
   handleUnauthorized,
   resolvePluginId,
   resolveSyncPluginId,
+  translate,
   type AdapterConsoleConfiguredEndpoint,
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
@@ -30,6 +31,62 @@ export const LINE_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
     'Manage LINE Messaging API channels, Channel Secret / Access Token credentials, and webhook routes',
   '添加 LINE 账号': 'Add LINE Account',
   '添加账号': 'Add Account',
+  '刷新状态': 'Refresh',
+  '网关在线': 'Gateway Live',
+  '实例异常': 'Attention',
+  '正在建连': 'Connecting',
+  '等待接入': 'Standby',
+  '自定义 API 端点': 'Custom API Base',
+  '在线频道': 'Online Channels',
+  '共 {0} 个账号': 'of {0} total',
+  '运行实例': 'Active Endpoints',
+  '已启用接收': 'Webhook Ready',
+  'Webhook 路由': 'Webhook Routes',
+  'HTTPS POST': 'HTTPS POST',
+  '自定义 API': 'Custom API',
+  'api.line.me': 'api.line.me',
+
+  'LINE Webhook 与回复链路': 'LINE Webhook & Messaging Pipeline',
+  '追踪 LINE Developers Webhook 事件投递、X-Line-Signature 验签与回复出站链路':
+    'Track LINE Developers webhook delivery, X-Line-Signature verification, and Messaging API replies',
+  '链路在线': 'Pipeline Live',
+  '待连接': 'Standby',
+  'LINE Developers': 'LINE Developers',
+  'Messaging API 频道与令牌': 'Channel & Access Token',
+  'Webhook URL': 'Webhook URL',
+  '公网 HTTPS 回调接收': 'Public HTTPS Callback',
+  '一键复制': 'Copy URL',
+  'Channel Secret 验签': 'Channel Secret Auth',
+  'x-line-signature HMAC-SHA256': 'x-line-signature HMAC-SHA256',
+  '密钥已配置': 'Secret Armed',
+  '待配置密钥': 'Secret Unset',
+  'Messaging API 回复': 'Messaging API Reply',
+  'Reply / Push 自动回复': 'Reply & Push Dispatch',
+
+  'LINE 频道实例': 'LINE Channels',
+  '暂无频道': 'No Channels',
+  '点击下方新增频道': 'Add a channel below',
+  '启停账号 {0}': 'Toggle channel {0}',
+  '运行态与连通探针': 'Runtime & Probe',
+  '频道接入与配置同步': 'Onboarding & Drift Sync',
+  '尚未配置 LINE 频道': 'No LINE Channel Configured',
+  '添加一个 Messaging API 频道后即可在此查看运行态、运行 endpoint.test 探针并进入对话。':
+    'Add a Messaging API channel to inspect runtime state, run endpoint.test probes, and open chat.',
+  '运行探针': 'Test Probe',
+  '探针检测通过': 'Probe Passed',
+  '探针检测异常': 'Probe Failed',
+  '阶段': 'Phase',
+  '配置漂移与平台入口': 'Config Drift & Developer Links',
+  '前往 LINE Developers Console 管理频道凭据，或处理运行时快照与 zhin.config.yml 的差异同步。':
+    'Manage channel credentials in LINE Developers Console or reconcile snapshot state with zhin.config.yml.',
+  '当前运行时目录与配置文件保持一致。': 'Runtime directory and config file are in sync.',
+  '检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。':
+    'Detected {0} divergence entries between runtime snapshot and config file.',
+  '从配置导入': 'Import Config',
+  '从配置导入完成': 'Imported configured channels',
+  '打开 LINE Developers': 'Open LINE Developers',
+  '查看适配器文档': 'Adapter Docs',
+
   'LINE Developers 接入向导与 Webhook 预览': 'LINE Developers Onboarding & Webhook Preview',
   '按步骤完成 LINE Messaging API Channel 凭证获取与 Webhook 回调配置':
     'Follow the steps to obtain LINE Messaging API credentials and configure your webhook callback URL',
@@ -60,15 +117,13 @@ export const LINE_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   '已复制': 'Copied',
   '已配置账号': 'Configured Accounts',
   '在线账号': 'Online Accounts',
-  'Webhook 路由': 'Webhook Routes',
-  '当前暂无 LINE 账号，请先创建一个 Messaging API 频道配置':
-    'No LINE accounts configured yet. Add a Messaging API channel to begin.',
   'Webhook 路径': 'Webhook Path',
   '回调预览': 'Callback Preview',
   '命令前缀': 'Command Prefix',
   'Channel Secret': 'Channel Secret',
   'Channel Access Token': 'Channel Access Token',
   'API Base URL': 'API Base URL',
+  '链路状态': 'Transport',
   '继承全局默认': 'Global default',
   '无前缀（空）': 'No prefix',
   '已配置（已遮蔽）': 'Masked',
@@ -119,7 +174,6 @@ export const LINE_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   '首次在 Console 写操作需要把 zhin.config.yml 中的历史账号迁移到持久化账号目录；原身份与会话历史会保留。':
     'First runtime write migrates YAML-defined accounts into the persistent directory while preserving identities and history.',
   '确认迁移并继续': 'Confirm Migration',
-  '连接测试结果': 'Connection Test Result',
   '关闭': 'Close',
   '写回配置文件': 'Write back to config',
   '写回成功': 'Written back to config',
@@ -137,6 +191,8 @@ export const LINE_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
 export interface LineAccountView {
   readonly id: string;
   readonly instanceId?: string;
+  readonly canonicalId?: string;
+  readonly desiredEnabled: boolean;
   readonly configuredValues: Readonly<Record<string, string>>;
   readonly webhookPath: string;
   readonly apiBaseUrl: string;
@@ -156,6 +212,37 @@ export interface LineDriftInfo {
   readonly entries: readonly { readonly id: string; readonly state: string }[];
 }
 
+export type LineDriftKind = 'config_only' | 'snapshot_only' | 'changed';
+
+export interface LineDriftEntry {
+  readonly id: string;
+  readonly kind: LineDriftKind;
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
+  readonly fields: readonly string[];
+}
+
+export interface LineDriftReport {
+  readonly authority: 'config' | 'snapshot';
+  readonly entries: readonly LineDriftEntry[];
+  readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
+}
+
+export interface LineProbeFeedback {
+  readonly accountId: string;
+  readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
+  readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly message: string;
+  readonly testedAt: number;
+}
+
 export class MigrationDeferredError extends Error {
   constructor() {
     super('Migration confirmation required');
@@ -170,6 +257,14 @@ export interface RuntimeEndpointMetadata extends BaseRuntimeEndpoint {
   readonly startPhase?: 'failed' | 'retrying';
   readonly nextRetryAt?: number;
   readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
+}
+
+export function createLineTranslator(locale: ConsoleLocale): PluginUiText {
+  return {
+    locale,
+    t: (zh: string, ...values: readonly unknown[]) =>
+      translate(locale, LINE_DICTIONARY, zh, ...(values as readonly (string | number)[])),
+  };
 }
 
 function nextRequestId(): string {
@@ -257,6 +352,29 @@ export async function testLineEndpointConnection(
     adapter: LINE_ADAPTER_KEY,
     endpointKey,
   });
+}
+
+export async function importLineEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input);
+}
+
+export async function writebackLineEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input);
 }
 
 export async function resolveLinePluginId(explicitPluginId?: string): Promise<string> {
@@ -354,11 +472,69 @@ export function normalizeDrift(raw: unknown): LineDriftInfo {
   const rawEntries = Array.isArray(r.entries) ? r.entries : [];
   const entries = rawEntries
     .map((entry) => asRecord(entry))
-    .filter((entry) => typeof entry.id === 'string' && typeof entry.state === 'string')
-    .map((entry) => ({ id: String(entry.id), state: String(entry.state) }));
+    .map((entry) => {
+      const id = typeof entry.id === 'string' ? entry.id : '';
+      const state = typeof entry.kind === 'string'
+        ? entry.kind
+        : typeof entry.state === 'string'
+          ? entry.state
+          : '';
+      return id && state ? { id, state } : null;
+    })
+    .filter((entry): entry is { readonly id: string; readonly state: string } => entry !== null);
   return {
     hasDrift: r.hasDrift === true || entries.length > 0,
     entries,
+  };
+}
+
+const LINE_DRIFT_KINDS = new Set<LineDriftKind>(['config_only', 'snapshot_only', 'changed']);
+
+export function normalizeDriftReport(raw: unknown): LineDriftReport {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      authority: 'config',
+      entries: [],
+      canImport: false,
+      canWriteback: false,
+      hasDivergence: false,
+    };
+  }
+  const rec = asRecord(raw);
+  const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
+  const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
+  const entries: LineDriftEntry[] = [];
+  for (const item of rawEntries) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = asRecord(item);
+    const id = typeof entry.id === 'string' ? entry.id : '';
+    const kindCandidate = typeof entry.kind === 'string' ? entry.kind : entry.state;
+    if (!id || typeof kindCandidate !== 'string' || !LINE_DRIFT_KINDS.has(kindCandidate as LineDriftKind)) {
+      continue;
+    }
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+          .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === 'string' && path.length > 0)
+      : [];
+    entries.push({
+      id,
+      kind: kindCandidate as LineDriftKind,
+      ...(typeof entry.instanceId === 'string' ? { instanceId: entry.instanceId } : {}),
+      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
+      ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
+      fields,
+    });
+  }
+  const hasDivergence = entries.some(
+    (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
+  );
+  return {
+    authority,
+    entries,
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    hasDivergence,
   };
 }
 
@@ -407,7 +583,9 @@ export function buildAccountViews(
   }
   const runtimeMap = new Map<string, RuntimeEndpointMetadata>();
   for (const rt of (status.runtime?.endpoints ?? []) as readonly RuntimeEndpointMetadata[]) {
-    runtimeMap.set(rt.endpointId, rt);
+    if (!rt.removed) {
+      runtimeMap.set(rt.endpointId, rt);
+    }
   }
   const runningMap = new Map<string, { id: string; mode?: string }>();
   for (const r of status.running ?? []) {
@@ -415,7 +593,8 @@ export function buildAccountViews(
   }
   const summaryMap = new Map<string, ConsoleEndpointSummary>();
   for (const ep of summaries) {
-    summaryMap.set(ep.endpoint?.id || ep.name, ep);
+    const key = ep.endpoint?.id || ep.name;
+    if (key) summaryMap.set(key, ep);
   }
 
   const allIds = new Set<string>([
@@ -429,10 +608,11 @@ export function buildAccountViews(
   for (const id of allIds) {
     const cfg = configuredMap.get(id);
     const rt = runtimeMap.get(id);
-    const summary = summaryMap.get(id);
+    const summary = summaryMap.get(id) ?? (rt?.canonicalId ? summaryMap.get(rt.canonicalId) : undefined);
     const configuredValues = cfg?.values ?? {};
 
     const running = rt?.started ?? summary?.connected ?? runningMap.has(id);
+    const desiredEnabled = rt?.desiredEnabled ?? running;
     const online = summary?.status === 'online' || rt?.admitted === true;
     const phase: ConsoleEndpointPhase =
       summary?.phase ??
@@ -449,6 +629,8 @@ export function buildAccountViews(
     list.push({
       id,
       ...(cfg?.instanceId ?? rt?.instanceId ? { instanceId: cfg?.instanceId ?? rt?.instanceId } : {}),
+      ...(rt?.canonicalId ? { canonicalId: rt.canonicalId } : {}),
+      desiredEnabled,
       configuredValues,
       webhookPath: normalizeWebhookPath(configuredValues.webhookPath),
       apiBaseUrl: (configuredValues.apiBaseUrl || DEFAULT_API_BASE_URL).replace(/\/+$/u, ''),

@@ -6,6 +6,7 @@ import {
   handleUnauthorized,
   resolvePluginId,
   resolveSyncPluginId,
+  translate,
   type AdapterConsoleConfiguredEndpoint,
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
@@ -26,37 +27,116 @@ export const SLACK_LOG_LEVEL_VALUES: readonly SlackSdkLogLevel[] = ['error', 'wa
 
 export const SLACK_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   'Slack 应用': 'Slack App',
-  'Slack App 工作台': 'Slack App Workbench',
-  '管理 Slack Workspace 应用凭证、Socket Mode 与 Events API 双轨接入及 SDK 日志级别': 'Manage Slack App credentials, Socket Mode & HTTP Events API onboarding, and SDK log levels',
+  'Slack 应用工作台': 'Slack App Workbench',
+  '管理 Slack Workspace 应用凭证、Socket Mode 长连接与 Events API 验签流水线':
+    'Manage Slack Workspace credentials, Socket Mode tunnels, and Events API verification pipelines',
   '添加 Slack 应用': 'Add Slack App',
   '添加应用': 'Add App',
+  '刷新状态': 'Refresh',
+  '网关在线': 'Gateway Live',
+  '实例异常': 'Attention',
+  '正在建连': 'Connecting',
+  '等待接入': 'Standby',
+  '含 Events API': 'Events API Active',
+  '共 {0} 个实例': 'of {0} total',
+  'Online Apps': 'Online Apps',
+  '在线应用': 'Online Apps',
+  'Socket 模式': 'Socket Mode',
+  'Events 回调': 'Events API',
+  '流式响应': 'Streaming',
+  'WSS xapp-': 'WSS xapp-',
+  'HTTPS POST': 'HTTPS POST',
+  'Block Kit 刷新': 'Block Kit Live',
+
+  'Slack 接入与验签拓扑': 'Slack Onboarding & Signing Pipeline',
+  '从 Workspace 应用创建到通道接入、请求签名校验与线程消息分发':
+    'Trace Workspace app auth, transport channel, signature check, and thread dispatch',
+  '预览 Socket Mode': 'Preview Socket',
+  '预览 Events API': 'Preview Events',
+  'Socket Mode (xapp-) / Events API': 'Socket Mode (xapp-) / Events API',
+  'Socket Mode (xapp-)': 'Socket Mode (xapp-)',
+  'Events API 回调': 'Events API Webhook',
+  'xoxb- 机器人令牌与权限范围': 'Bot OAuth token & scopes',
+  '主动建立 WSS 长连接': 'Outbound WSS connection',
+  '公网 HTTPS Request URL 回调': 'Public HTTPS Request URL',
+  '复制 Request URL': 'Copy Request URL',
+  'Signing Secret 验签': 'Signing Secret Auth',
+  'X-Slack-Signature 请求体校验': 'X-Slack-Signature body verify',
+  'App Token 与 auth.test 校验': 'App Token & auth.test check',
+  'HMAC 已配置': 'HMAC Armed',
+  'xapp- 已配置': 'xapp- Armed',
+  '待配置密钥': 'Secret Unset',
+  '待绑定凭证': 'Unbound',
+  '频道与线程响应': 'Channel & Thread Reply',
+  'Block Kit 与 thread_ts 路由': 'Block Kit & thread_ts route',
+  '流式更新 ({0}ms)': 'Streaming ({0}ms)',
+  '标准整条投递': 'Standard Send',
+  '支持流式 / Block Kit': 'Streaming / Block Kit',
+
+  'Workspace 实例': 'Workspace Apps',
+  '暂无实例': 'No Apps',
+  '点击下方添加接入': 'Add an app below',
+  '启停实例 {0}': 'Toggle app {0}',
+  '运行态与连通探针': 'Runtime & Probe',
+  '平台接入与配置同步': 'Onboarding & Drift Sync',
+  '尚未配置 Slack Workspace': 'No Slack Workspace Configured',
+  '添加一个 Slack App 后即可在此查看运行态、运行 endpoint.test 探针并进入对话。':
+    'Add a Slack App to inspect runtime status, run endpoint.test probes, and open chat.',
+  '运行探针': 'Test Probe',
+  '探针检测通过': 'Probe Passed',
+  '探针检测异常': 'Probe Failed',
+  '阶段': 'Phase',
+  '通道': 'Transport',
+  'Request URL': 'Request URL',
+  '回环代理': 'Loopback Proxies',
+  '心跳超时': 'Ping Timeout',
+  '已配置的环境变量或密钥': 'Configured Credentials',
+
+  '配置漂移与开发入口': 'Config Drift & Developer Links',
+  '在 Slack API 控制台管理应用权限，或处理运行时目录与 zhin.config.yml 的差异同步。':
+    'Manage scopes in Slack API Console or reconcile snapshot state with zhin.config.yml.',
+  '当前运行时目录与配置文件保持一致。': 'Runtime directory and config file are in sync.',
+  '检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。':
+    'Detected {0} divergence entries between runtime snapshot and config file.',
+  '从配置导入': 'Import Config',
+  '从配置导入完成': 'Imported configured apps',
+  '打开 Slack API 控制台': 'Open Slack API Console',
+  '查看适配器文档': 'Adapter Docs',
+
   '双轨接入与回调预览': 'Dual-Track Onboarding & Webhook Preview',
-  '按步骤完成 Slack App 配置，实时生成并复制 Event Subscriptions 回调地址': 'Follow the Slack App setup steps and copy your live Event Subscriptions Request URL',
+  '按步骤完成 Slack App 配置，实时生成并复制 Event Subscriptions 回调地址':
+    'Follow the Slack App setup steps and copy your live Event Subscriptions Request URL',
   '接入模式指引': 'Connection Mode Guide',
   'Socket Mode（推荐，xapp- + xoxb-）': 'Socket Mode (Recommended, xapp- + xoxb-)',
   'Events API（HTTP 公网回调）': 'Events API (HTTP Webhook)',
   'Socket Mode': 'Socket Mode',
   'Events API': 'Events API',
-  '步骤 1 · 创建 Slack App 并获取 Bot Token (xoxb-)': 'Step 1 · Create Slack App & Copy Bot Token (xoxb-)',
-  '在 api.slack.com/apps 创建应用，进入「OAuth & Permissions」配置 Bot Token Scopes（如 chat:write、channels:history、groups:history、im:history、app_mentions:read、users:read、reactions:write），安装到 Workspace 后复制 xoxb- 开头的 Bot User OAuth Token。': 'Create an app at api.slack.com/apps, add Bot Token Scopes under OAuth & Permissions (chat:write, channels:history, groups:history, im:history, app_mentions:read, users:read, reactions:write), install to your Workspace, and copy the xoxb- Bot Token.',
-  '步骤 2 · 开启 Socket Mode（免公网推荐）': 'Step 2 · Enable Socket Mode (No Public URL)',
-  '进入「Settings → Socket Mode」启用 Socket Mode，创建带 connections:write 权限的 App-Level Token（xapp-...），并在「Event Subscriptions」订阅 message.channels、message.groups、message.im 与 app_mention。Zhin 会主动建立 WSS 长连接，无需公网域名。': 'Enable Socket Mode under Settings -> Socket Mode, generate an App-Level Token (xapp-...) with connections:write scope, and subscribe to message.channels, message.groups, message.im, and app_mention events. No public URL required.',
-  '步骤 2 · 配置 HTTP Events API 回调': 'Step 2 · Configure HTTP Events API Webhook',
-  '关闭 Socket Mode，从「Basic Information → App Credentials」复制 Signing Secret 校验签名，并将下方生成的回调地址填入「Event Subscriptions / Interactivity / Slash Commands」Request URL（需公网 HTTPS）。': 'Disable Socket Mode, copy Signing Secret from Basic Information -> App Credentials, and paste the Request URL below into Event Subscriptions, Interactivity, and Slash Commands (public HTTPS required).',
-  '步骤 3 · 设置日志级别与验证对话': 'Step 3 · Configure Log Level & Test Chat',
-  '按需选择 Slack SDK 日志级别（error / warn / info / debug）与命令前缀，保存启动后点击账号卡上的「进入对话」直达工作区测试。': 'Choose your Slack SDK log level (error / warn / info / debug) and command prefix, save and start, then click "Open Chat" on the account card to verify messaging.',
+  '步骤 1 · 创建 Slack App 并获取 Bot Token (xoxb-)':
+    'Step 1 · Create Slack App & Copy Bot Token (xoxb-)',
+  '在 api.slack.com/apps 创建应用，进入「OAuth & Permissions」配置 Bot Token Scopes（如 chat:write、channels:history、groups:history、im:history、app_mentions:read、users:read、reactions:write），安装到 Workspace 后复制 xoxb- 开头的 Bot User OAuth Token。':
+    'Create an app at api.slack.com/apps, add Bot Token Scopes under OAuth & Permissions (chat:write, channels:history, groups:history, im:history, app_mentions:read, users:read, reactions:write), install to your Workspace, and copy the xoxb- Bot Token.',
+  '步骤 2 · 开启 Socket Mode（免公网推荐）':
+    'Step 2 · Enable Socket Mode (No Public URL)',
+  '进入「Settings → Socket Mode」启用 Socket Mode，创建带 connections:write 权限的 App-Level Token（xapp-...），并在「Event Subscriptions」订阅 message.channels、message.groups、message.im 与 app_mention。Zhin 会主动建立 WSS 长连接，无需公网域名。':
+    'Enable Socket Mode under Settings -> Socket Mode, generate an App-Level Token (xapp-...) with connections:write scope, and subscribe to message.channels, message.groups, message.im, and app_mention events. No public URL required.',
+  '步骤 2 · 配置 HTTP Events API 回调':
+    'Step 2 · Configure HTTP Events API Webhook',
+  '关闭 Socket Mode，从「Basic Information → App Credentials」复制 Signing Secret 校验签名，并将下方生成的回调地址填入「Event Subscriptions / Interactivity / Slash Commands」Request URL（需公网 HTTPS）。':
+    'Disable Socket Mode, copy Signing Secret from Basic Information -> App Credentials, and paste the Request URL below into Event Subscriptions, Interactivity, and Slash Commands (public HTTPS required).',
+  '步骤 3 · 设置日志级别与验证对话':
+    'Step 3 · Configure Log Level & Test Chat',
+  '按需选择 Slack SDK 日志级别（error / warn / info / debug）与命令前缀，保存启动后点击工作台顶部的「进入对话」直达工作区测试。':
+    'Choose your Slack SDK log level (error / warn / info / debug) and command prefix, save and start, then click Open Chat in the workspace panel to test.',
   'Webhook Request URL 实时预览': 'Live Webhook Request URL Preview',
   '实例对外访问地址 (Origin)': 'Public Instance Origin',
   'HTTP Events 回调路径': 'HTTP Events Route Path',
-  '完整 Request URL（填入 Slack Event Subscriptions / Interactivity）': 'Full Request URL (paste into Slack Event Subscriptions / Interactivity)',
+  '完整 Request URL（填入 Slack Event Subscriptions / Interactivity）':
+    'Full Request URL (paste into Slack Event Subscriptions / Interactivity)',
   '复制回调地址': 'Copy Webhook URL',
   '已复制': 'Copied',
-  '当前处于 Socket Mode 指引：Socket Mode 无需公网 Request URL；若使用 HTTP Events / Slash Commands 可随时复制此地址': 'Viewing Socket Mode guide: Socket Mode does not need a public Request URL, though you can copy it here anytime for HTTP Events.',
+  '当前处于 Socket Mode 指引：Socket Mode 无需公网 Request URL；若使用 HTTP Events / Slash Commands 可随时复制此地址':
+    'Viewing Socket Mode guide: Socket Mode does not need a public Request URL, though you can copy it here anytime for HTTP Events.',
   '已配置账号': 'Configured Apps',
-  '在线应用': 'Online Apps',
-  'Socket 模式': 'Socket Mode',
-  'HTTP 回调': 'Events API',
-  '当前暂无 Slack 应用账号，请先添加一个 Workspace Bot': 'No Slack apps configured yet. Add a Workspace app to begin.',
   '连接模式': 'Mode',
   '回调路径': 'Webhook Path',
   'SDK 日志级别': 'SDK Log Level',
@@ -99,10 +179,13 @@ export const SLACK_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
   '心跳超时时间必须是正整数（毫秒）': 'Client ping timeout must be a positive integer (ms)',
   '流式刷新间隔必须是非负整数（毫秒）': 'Streaming interval must be a non-negative integer (ms)',
   '代理端口必须是 1–65535 之间的整数': 'Proxy port must be an integer between 1 and 65535',
-  'Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）': 'Socket Mode proxy requires a valid TLS hostname (not slack.com and no spaces)',
-  '检测到修改了账号身份或不可只读核验凭据（账号 ID / App Token / Signing Secret）：保存将执行「替换账号」，请填写当前模式所需的完整 Token 与密钥': 'Account ID, App Token, or Signing Secret changed: saving executes account replacement (appToken/signingSecret cannot be verified via auth.test alone). Enter full credentials for the selected mode.',
+  'Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）':
+    'Socket Mode proxy requires a valid TLS hostname (not slack.com and no spaces)',
+  '检测到修改了账号身份或不可只读核验凭据（账号 ID / App Token / Signing Secret）：保存将执行「替换账号」，请填写当前模式所需的完整 Token 与密钥':
+    'Account ID, App Token, or Signing Secret changed: saving executes account replacement (appToken/signingSecret cannot be verified via auth.test alone). Enter full credentials for the selected mode.',
   '保存后立即启动连接': 'Start connection immediately after saving',
-  '流式输出、心跳与本地代理（高级）': 'Streaming, Ping Timeout & Loopback Proxies (Advanced)',
+  '流式输出、心跳与本地代理（高级）':
+    'Streaming, Ping Timeout & Loopback Proxies (Advanced)',
   '流式回复 (streaming)': 'Streaming Reply',
   '继承默认 (开启)': 'Default (Enabled)',
   '流式刷新间隔 (ms)': 'Streaming Interval (ms)',
@@ -111,25 +194,32 @@ export const SLACK_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
   '警告 (warn，默认)': 'Warn (warn, default)',
   '信息 (info)': 'Info (info)',
   '调试 (debug)': 'Debug (debug)',
-  '留空保留原令牌；修改需通过 auth.test 核验同一 Workspace 与 Bot，支持 ${ENV_VAR}': 'Leave blank to keep existing token; updates verify the same workspace & bot via auth.test; supports ${ENV_VAR}',
-  '留空保留原 App Token；修改将触发替换账号，支持填写 ${ENV_VAR}': 'Leave blank to keep existing App Token; changing triggers account replacement; supports ${ENV_VAR}',
-  '留空保留原 Signing Secret；修改将触发替换账号，支持填写 ${ENV_VAR}': 'Leave blank to keep existing Signing Secret; changing triggers account replacement; supports ${ENV_VAR}',
-  '可选：配置命令前缀（如 /、!），留空继承全局默认；编辑时清空可设为无前缀': 'Optional command prefix (e.g. / or !). Leave blank when creating to inherit defaults; clear in edit to disable prefix.',
+  '留空保留原令牌；修改需通过 auth.test 核验同一 Workspace 与 Bot，支持 ${ENV_VAR}':
+    'Leave blank to keep existing token; updates verify the same workspace & bot via auth.test; supports ${ENV_VAR}',
+  '留空保留原 App Token；修改将触发替换账号，支持填写 ${ENV_VAR}':
+    'Leave blank to keep existing App Token; changing triggers account replacement; supports ${ENV_VAR}',
+  '留空保留原 Signing Secret；修改将触发替换账号，支持填写 ${ENV_VAR}':
+    'Leave blank to keep existing Signing Secret; changing triggers account replacement; supports ${ENV_VAR}',
+  '可选：配置命令前缀（如 /、!），留空继承全局默认；编辑时清空可设为无前缀':
+    'Optional command prefix (e.g. / or !). Leave blank when creating to inherit defaults; clear in edit to disable prefix.',
   '确认删除账号': 'Delete App Account',
-  '确定删除 Slack 应用「{0}」？运行时会停止该实例并从配置清单移除。': 'Remove Slack app "{0}"? Running connections will be stopped.',
+  '确定删除 Slack 应用「{0}」？运行时会停止该实例并从配置清单移除。':
+    'Remove Slack app "{0}"? Running connections will be stopped.',
   '确认迁移旧配置账号': 'Confirm Legacy Config Migration',
-  '首次在 Console 写操作需要把 zhin.config.yml 中的历史账号迁移到持久化账号目录；原身份与会话历史会保留。': 'First runtime write migrates YAML-defined accounts into the persistent directory while preserving identities and history.',
+  '首次在 Console 写操作需要把 zhin.config.yml 中的历史账号迁移到持久化账号目录；原身份与会话历史会保留。':
+    'First runtime write migrates YAML-defined accounts into the persistent directory while preserving identities and history.',
   '确认迁移并继续': 'Confirm Migration',
-  '连接测试结果': 'Connection Test Result',
   '关闭': 'Close',
   '写回配置文件': 'Write back to config',
   '写回成功': 'Written back to config',
   '首次使用请确认迁移 YAML 账号清单': 'Confirm migration of YAML accounts before editing',
   '确认迁移': 'Migrate Accounts',
-  '发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回': 'Runtime accounts differ from zhin.config.yml',
+  '发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回':
+    'Runtime accounts differ from zhin.config.yml',
   '正在加载 Slack 工作台…': 'Loading Slack workbench…',
   '操作失败，请重试': 'Operation failed, please try again',
-  '权限不足或仅只读查看：无法修改账号配置': 'Read-only view: account mutations require write permission or persistent runtime store',
+  '权限不足或仅只读查看：无法修改账号配置':
+    'Read-only view: account mutations require write permission or persistent runtime store',
   '最近异常': 'Last error',
 });
 
@@ -138,6 +228,8 @@ export type SlackMode = 'socket' | 'http';
 export interface SlackAccountView {
   readonly id: string;
   readonly instanceId?: string;
+  readonly canonicalId?: string;
+  readonly desiredEnabled: boolean;
   readonly configuredValues: Readonly<Record<string, string>>;
   readonly mode: SlackMode;
   readonly webhookPath: string;
@@ -165,6 +257,37 @@ export interface SlackDriftInfo {
   readonly entries: readonly { readonly id: string; readonly state: string }[];
 }
 
+export type SlackDriftKind = 'config_only' | 'snapshot_only' | 'changed';
+
+export interface SlackDriftEntry {
+  readonly id: string;
+  readonly kind: SlackDriftKind;
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
+  readonly fields: readonly string[];
+}
+
+export interface SlackDriftReport {
+  readonly authority: 'config' | 'snapshot';
+  readonly entries: readonly SlackDriftEntry[];
+  readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
+}
+
+export interface SlackProbeFeedback {
+  readonly accountId: string;
+  readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
+  readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly message: string;
+  readonly testedAt: number;
+}
+
 export type SlackEndpointConfigShape = SlackEndpointConfig;
 
 type BaseRuntimeEndpoint = NonNullable<AdapterConsoleStatus['runtime']>['endpoints'][number];
@@ -174,6 +297,14 @@ export interface RuntimeEndpointMetadata extends BaseRuntimeEndpoint {
   readonly startPhase?: 'failed' | 'retrying';
   readonly nextRetryAt?: number;
   readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
+}
+
+export function createSlackTranslator(locale: ConsoleLocale): PluginUiText {
+  return {
+    locale,
+    t: (zh: string, ...values: readonly unknown[]) =>
+      translate(locale, SLACK_DICTIONARY, zh, ...(values as readonly (string | number)[])),
+  };
 }
 
 function nextRequestId(): string {
@@ -263,6 +394,29 @@ export async function testSlackEndpointConnection(
   });
 }
 
+export async function importSlackEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input);
+}
+
+export async function writebackSlackEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input);
+}
+
 export async function resolveSlackPluginId(explicitPluginId?: string): Promise<string> {
   const syncFallback = resolveSyncPluginId(explicitPluginId);
   const resolved = await resolvePluginId({
@@ -312,7 +466,7 @@ export function normalizeStatus(raw: unknown): AdapterConsoleStatus {
 
   const runtimeRaw = r.runtime ? asRecord(r.runtime) : undefined;
   const runtime = runtimeRaw
-    ? ({
+    ? {
         adapterId: String(runtimeRaw.adapterId ?? SLACK_ADAPTER_KEY),
         generation: typeof runtimeRaw.generation === 'number' ? runtimeRaw.generation : 0,
         revision: typeof runtimeRaw.revision === 'number' ? runtimeRaw.revision : null,
@@ -330,7 +484,7 @@ export function normalizeStatus(raw: unknown): AdapterConsoleStatus {
         endpoints: Array.isArray(runtimeRaw.endpoints)
           ? (runtimeRaw.endpoints as RuntimeEndpointMetadata[])
           : [],
-      })
+      }
     : undefined;
 
   return {
@@ -381,6 +535,56 @@ export function normalizeDrift(raw: unknown): SlackDriftInfo {
   };
 }
 
+const SLACK_DRIFT_KINDS = new Set<SlackDriftKind>(['config_only', 'snapshot_only', 'changed']);
+
+export function normalizeDriftReport(raw: unknown): SlackDriftReport {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      authority: 'config',
+      entries: [],
+      canImport: false,
+      canWriteback: false,
+      hasDivergence: false,
+    };
+  }
+  const rec = asRecord(raw);
+  const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
+  const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
+  const entries: SlackDriftEntry[] = [];
+  for (const item of rawEntries) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = asRecord(item);
+    const id = typeof entry.id === 'string' ? entry.id : '';
+    const kindCandidate = typeof entry.kind === 'string' ? entry.kind : entry.state;
+    if (!id || typeof kindCandidate !== 'string' || !SLACK_DRIFT_KINDS.has(kindCandidate as SlackDriftKind)) {
+      continue;
+    }
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+          .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === 'string' && path.length > 0)
+      : [];
+    entries.push({
+      id,
+      kind: kindCandidate as SlackDriftKind,
+      ...(typeof entry.instanceId === 'string' ? { instanceId: entry.instanceId } : {}),
+      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
+      ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
+      fields,
+    });
+  }
+  const hasDivergence = entries.some(
+    (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
+  );
+  return {
+    authority,
+    entries,
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    hasDivergence,
+  };
+}
+
 export function normalizeWebhookPath(rawPath: string | undefined): string {
   const trimmed = (rawPath ?? '').trim() || DEFAULT_WEBHOOK_PATH;
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
@@ -426,7 +630,9 @@ export function buildAccountViews(
   }
   const runtimeMap = new Map<string, RuntimeEndpointMetadata>();
   for (const rt of (status.runtime?.endpoints ?? []) as readonly RuntimeEndpointMetadata[]) {
-    runtimeMap.set(rt.endpointId, rt);
+    if (!rt.removed) {
+      runtimeMap.set(rt.endpointId, rt);
+    }
   }
   const runningMap = new Map<string, { id: string; mode?: string }>();
   for (const r of status.running ?? []) {
@@ -434,7 +640,8 @@ export function buildAccountViews(
   }
   const summaryMap = new Map<string, ConsoleEndpointSummary>();
   for (const ep of summaries) {
-    summaryMap.set(ep.endpoint?.id || ep.name, ep);
+    const key = ep.endpoint?.id || ep.name;
+    if (key) summaryMap.set(key, ep);
   }
 
   const allIds = new Set<string>([
@@ -449,7 +656,7 @@ export function buildAccountViews(
     const cfg = configuredMap.get(id);
     const rt = runtimeMap.get(id);
     const run = runningMap.get(id);
-    const summary = summaryMap.get(id);
+    const summary = summaryMap.get(id) ?? (rt?.canonicalId ? summaryMap.get(rt.canonicalId) : undefined);
     const configuredValues = cfg?.values ?? {};
 
     const mode: SlackMode =
@@ -457,6 +664,7 @@ export function buildAccountViews(
         ? 'http'
         : 'socket';
     const running = rt?.started ?? summary?.connected ?? runningMap.has(id);
+    const desiredEnabled = rt?.desiredEnabled ?? running;
     const online = summary?.status === 'online' || rt?.admitted === true;
     const phase: ConsoleEndpointPhase =
       summary?.phase ??
@@ -473,6 +681,8 @@ export function buildAccountViews(
     list.push({
       id,
       ...(cfg?.instanceId ?? rt?.instanceId ? { instanceId: cfg?.instanceId ?? rt?.instanceId } : {}),
+      ...(rt?.canonicalId ? { canonicalId: rt.canonicalId } : {}),
+      desiredEnabled,
       configuredValues,
       mode,
       webhookPath: normalizeWebhookPath(configuredValues.webhookPath),

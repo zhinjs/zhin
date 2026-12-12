@@ -1,8 +1,12 @@
-import type { WebClient, ChatStartStreamArguments, ChatAppendStreamArguments } from '@slack/web-api';
+import {
+  ErrorCode,
+  type WebClient,
+  type ChatStartStreamArguments,
+  type ChatAppendStreamArguments,
+} from '@slack/web-api';
 import { createEndpointOperation } from 'zhin.js/adapter';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import { slackDeliveryError } from './web-client.js';
-import { ErrorCode } from '@slack/web-api';
 
 type StreamContent = Pick<ChatAppendStreamArguments, 'markdown_text' | 'chunks'>;
 type StreamTarget = Pick<ChatStartStreamArguments, 'channel' | 'thread_ts' | 'recipient_team_id' | 'recipient_user_id'>;

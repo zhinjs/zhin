@@ -83,14 +83,20 @@ export type DiscordPermissionPreset = keyof typeof DISCORD_PERMISSION_PRESETS;
 
 export interface DiscordDriftEntry {
   readonly id: string;
+  readonly kind?: 'config_only' | 'snapshot_only' | 'changed';
+  readonly fields?: readonly string[];
   readonly path?: string;
 }
 
 export interface DiscordDriftSummary {
   readonly configOnly: readonly DiscordDriftEntry[];
   readonly persistedOnly: readonly DiscordDriftEntry[];
+  readonly changed: readonly DiscordDriftEntry[];
+  readonly entries: readonly DiscordDriftEntry[];
   readonly authority: 'snapshot' | 'config';
   readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
 }
 
 interface RpcEnvelope<T> {
@@ -161,6 +167,36 @@ export async function callDiscordConsoleRpc<T>(
     requestId: Date.now(),
     ...data,
   });
+}
+
+export async function testDiscordEndpoint(endpointKey: string): Promise<AdapterConsoleConnectionTest> {
+  return callDiscordConsoleRpc<AdapterConsoleConnectionTest>('endpoint.test', {
+    adapter: 'discord',
+    endpointKey,
+  });
+}
+
+export async function importDiscordEndpoint(
+  pluginId: string,
+  params: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<AdapterConsoleMutationResult> {
+  return callDiscordPluginRpc<AdapterConsoleMutationResult>(pluginId, 'endpoint-import', params);
+}
+
+export async function writebackDiscordEndpoints(
+  pluginId: string,
+  params: {
+    readonly ids?: readonly string[];
+    readonly expectedGeneration?: number;
+  } = {},
+): Promise<{ readonly writtenIds?: readonly string[]; readonly message?: string }> {
+  return callDiscordPluginRpc(pluginId, 'endpoint-writeback', params);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -320,41 +356,83 @@ export function normalizeEndpointSummaries(raw: unknown): ConsoleEndpointSummary
 
 export function normalizeDriftSummary(raw: unknown): DiscordDriftSummary | undefined {
   const rec = asRecord(raw);
-  const mapEntries = (items: unknown): DiscordDriftEntry[] => {
+  const mapEntries = (
+    items: unknown,
+    kind: DiscordDriftEntry['kind'],
+  ): DiscordDriftEntry[] => {
     if (!Array.isArray(items)) return [];
     return items
       .map((item) => {
-        if (typeof item === 'string' && item) return { id: item };
+        if (typeof item === 'string' && item) return { id: item, kind };
         const entry = asRecord(item);
         const id = asString(entry.id);
         if (!id) return null;
-        return { id, ...(typeof entry.path === 'string' ? { path: entry.path } : {}) };
+        return {
+          id,
+          kind,
+          ...(Array.isArray(entry.fields)
+            ? { fields: entry.fields.filter((f): f is string => typeof f === 'string') }
+            : {}),
+          ...(typeof entry.path === 'string' ? { path: entry.path } : {}),
+        };
       })
       .filter((item): item is DiscordDriftEntry => item !== null);
   };
   if (Array.isArray(rec.entries)) {
+    const entries: DiscordDriftEntry[] = [];
     const configOnly: DiscordDriftEntry[] = [];
     const persistedOnly: DiscordDriftEntry[] = [];
+    const changed: DiscordDriftEntry[] = [];
     for (const rawEntry of rec.entries) {
       const entry = asRecord(rawEntry);
       const id = asString(entry.id);
       if (!id) continue;
-      if (entry.kind === 'config_only') configOnly.push({ id });
-      else if (entry.kind === 'snapshot_only') persistedOnly.push({ id });
+      const kind = entry.kind === 'config_only' || entry.kind === 'snapshot_only' || entry.kind === 'changed'
+        ? entry.kind
+        : undefined;
+      const parsed: DiscordDriftEntry = {
+        id,
+        ...(kind ? { kind } : {}),
+        ...(Array.isArray(entry.fields)
+          ? { fields: entry.fields.filter((f): f is string => typeof f === 'string') }
+          : {}),
+        ...(typeof entry.path === 'string' ? { path: entry.path } : {}),
+      };
+      entries.push(parsed);
+      if (kind === 'config_only') configOnly.push(parsed);
+      else if (kind === 'snapshot_only') persistedOnly.push(parsed);
+      else if (kind === 'changed') changed.push(parsed);
     }
+    const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
+    const hasDivergence = typeof rec.hasDivergence === 'boolean'
+      ? rec.hasDivergence
+      : entries.length > 0;
     return {
       configOnly,
       persistedOnly,
-      authority: rec.authority === 'snapshot' ? 'snapshot' : 'config',
+      changed,
+      entries,
+      authority,
       canImport: Boolean(rec.canImport),
+      canWriteback: typeof rec.canWriteback === 'boolean' ? rec.canWriteback : authority === 'snapshot',
+      hasDivergence,
     };
   }
   if (!Array.isArray(rec.configOnly) && !Array.isArray(rec.persistedOnly)) return undefined;
+  const configOnly = mapEntries(rec.configOnly, 'config_only');
+  const persistedOnly = mapEntries(rec.persistedOnly, 'snapshot_only');
+  const changed = mapEntries(rec.changed, 'changed');
+  const entries = [...configOnly, ...changed, ...persistedOnly];
+  const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
   return {
-    configOnly: mapEntries(rec.configOnly),
-    persistedOnly: mapEntries(rec.persistedOnly),
-    authority: rec.authority === 'snapshot' ? 'snapshot' : 'config',
+    configOnly,
+    persistedOnly,
+    changed,
+    entries,
+    authority,
     canImport: Boolean(rec.canImport),
+    canWriteback: typeof rec.canWriteback === 'boolean' ? rec.canWriteback : authority === 'snapshot',
+    hasDivergence: entries.length > 0,
   };
 }
 

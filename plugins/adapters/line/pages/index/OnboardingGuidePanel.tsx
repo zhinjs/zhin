@@ -14,7 +14,6 @@ import {
   FormField,
   Grid,
   Input,
-  Section,
 } from '@zhin.js/console-ui';
 import {
   DEFAULT_WEBHOOK_PATH,
@@ -66,10 +65,16 @@ export function OnboardingGuidePanel({
   };
 
   return (
-    <Section
-      title={t('LINE Developers 接入向导与 Webhook 预览')}
-      description={t('按步骤完成 LINE Messaging API Channel 凭证获取与 Webhook 回调配置')}
-    >
+    <ContentStack gap="stack">
+      <ContentStack gap="tight">
+        <span className="text-md font-medium text-foreground">
+          {t('LINE Developers 接入向导与 Webhook 预览')}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {t('按步骤完成 LINE Messaging API Channel 凭证获取与 Webhook 回调配置')}
+        </span>
+      </ContentStack>
+
       <Grid min="22rem">
         <Card>
           <CardHeader>
@@ -86,7 +91,7 @@ export function OnboardingGuidePanel({
           </CardHeader>
           <CardContent>
             <ContentStack gap="stack">
-              <div className="space-y-1 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-1">
                 <p className="text-body font-medium">
                   {t('步骤 1 · 创建 Messaging API Channel 并获取 Channel Secret')}
                 </p>
@@ -95,7 +100,7 @@ export function OnboardingGuidePanel({
                 </p>
               </div>
 
-              <div className="space-y-1 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-1">
                 <p className="text-body font-medium">
                   {t('步骤 2 · 签发长效 Channel Access Token')}
                 </p>
@@ -104,7 +109,7 @@ export function OnboardingGuidePanel({
                 </p>
               </div>
 
-              <div className="space-y-1 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-1">
                 <p className="text-body font-medium">
                   {t('步骤 3 · 配置 HTTPS Webhook URL 并开启回调')}
                 </p>
@@ -147,7 +152,7 @@ export function OnboardingGuidePanel({
                 </FormField>
               </Grid>
 
-              <div className="space-y-2 rounded-3 border p-3 bg-sunken">
+              <div className="rounded-sub p-3 bg-sunken flex flex-col gap-2">
                 <p className="text-label text-muted-foreground">
                   {t('完整回调地址（填回 LINE Developers Console -> Webhook URL）')}
                 </p>
@@ -158,6 +163,7 @@ export function OnboardingGuidePanel({
                     variant={copied ? 'secondary' : 'primary'}
                     size="sm"
                     onClick={() => void handleCopy()}
+                    className="console-touch"
                   >
                     {copied ? (
                       <>
@@ -177,6 +183,6 @@ export function OnboardingGuidePanel({
           </CardContent>
         </Card>
       </Grid>
-    </Section>
+    </ContentStack>
   );
 }
