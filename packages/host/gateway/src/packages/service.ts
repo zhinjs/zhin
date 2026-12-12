@@ -29,14 +29,14 @@ import { createInstallAllowlist, type InstallAllowlist, type MarketCatalogEntry 
 import { InstallOutputRelay, streamEvents } from '../onboarding/install.js';
 import { createStreamingPackageManager, detectPackageManager, type PackageManagerOutput } from '../onboarding/package-manager.js';
 import { dependenciesInPlace, IGNORED_BUILDS_OUTPUT_LIMIT, parseIgnoredBuilds } from '../onboarding/ignored-builds.js';
-import { PackageNotFoundError, parsePackageNotFound } from '../onboarding/package-not-found.js';
+import { packageNotFoundFailure } from '../onboarding/package-not-found.js';
 import { PluginDeclarationError, PluginEnablementError, PluginManagementOperationError, PluginManagementWorkflow, type PluginManagementOptions } from '../plugin-management/workflow.js';
 import { InstanceStartError, type InstanceFailure, type InstancePluginApplyResult, type InstanceState, type InstanceStatus, type InstanceStopOptions } from '../supervisor/instance-supervisor.js';
 import type { InstanceLogLine } from '../supervisor/instance-logs.js';
 import { authorizePackages, gatewayPrincipalAllows, type GatewayPackageAction, type GatewayPrincipal } from './authorization.js';
 import { GatewayError } from './errors.js';
 import { declaredDependencyNames } from './declared.js';
-import { notInstalledMessage } from '../plugin-management/not-installed.js';
+import { notInstalledMessage, uninstallPresence, type UninstallPresenceState } from '../plugin-management/not-installed.js';
 import { ProjectFileSnapshot } from './snapshot.js';
 import { formatOverrideChanges, isZhinPackageName, pinZhinOverrides, readZhinOverrides, releaseZhinOverrides } from '../plugin-management/zhin-overrides.js';
 
@@ -57,7 +57,9 @@ export interface PackageTransactionInstance {
 
 /** The part of `PluginManagementWorkflow` (`PluginManagementPort`) a transaction uses. */
 export interface PackageWorkflowPort {
-  inspect(request: string): Promise<{ readonly declared: boolean; readonly installed?: boolean }>;
+  inspect(request: string): Promise<{ readonly declared: boolean; readonly installed?: boolean; readonly packageName?: string }>;
+  /** What an uninstall would remove (declared instance, resolved package, config section); preferred over `inspect`. */
+  planUninstall?(request: string, options?: { readonly dependencies?: 'skip' }): Promise<UninstallPresenceState>;
   install(spec: string, expectedRevision?: string, expectedProjectRevision?: string, options?: { readonly enable?: boolean }): Promise<unknown>;
   uninstall(request: string, expectedRevision?: string, expectedProjectRevision?: string, options?: { readonly removeDependency?: boolean }): Promise<unknown>;
   update(request: string, targetVersion: string): Promise<unknown>;
@@ -222,9 +224,9 @@ export class GatewayPackageService {
           : String(error);
         const ignored = parseIgnoredBuilds(`${captured}\n${detail}`);
         if (!ignored || !await dependenciesInPlace(root, args)) {
-          // #1250: "the registry has no such package" instead of only "pnpm add exited with code 1".
-          const notFound = parsePackageNotFound(`${captured}\n${detail}`);
-          throw notFound ? new PackageNotFoundError(notFound, error) : error;
+          // #1250: "the registry has no such package" instead of only "pnpm add exited with code 1"
+          // (only for an add: a rollback install, update or remove keeps the manager's own error).
+          throw packageNotFoundFailure(args, `${captured}\n${detail}`, error);
         }
         this.#ignoredBuilds ??= new Set();
         for (const name of ignored) this.#ignoredBuilds.add(name);
@@ -432,8 +434,13 @@ export class GatewayPackageService {
     const unknown: string[] = [];
     for (const item of authorized) {
       if (dependencies.has(item.name)) continue;
-      // An unreadable project is left to the workflow, which reports its own error.
-      const known = await this.#workflow.inspect(item.name).then(state => state.declared || state.installed === true, () => true);
+      // An unreadable project is left to the workflow, which reports its own error. Resolving from
+      // node_modules does not count (a hoisted transitive dependency resolves too): the same rule as
+      // the workflow and the CLI (`uninstallPresence`), on the resolved package name and the name as written.
+      const plan = this.#workflow.planUninstall
+        ? this.#workflow.planUninstall(item.name, { dependencies: 'skip' })
+        : this.#workflow.inspect(item.name);
+      const known = await plan.then(state => uninstallPresence(item.name, state, dependencies) !== undefined, () => true);
       if (!known) unknown.push(item.name);
     }
     if (unknown.length) throw new GatewayError('invalid_input', notInstalledMessage(unknown));

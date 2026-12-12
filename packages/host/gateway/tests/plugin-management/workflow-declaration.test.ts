@@ -204,6 +204,15 @@ describe('uninstall of a name the project does not have (#1250 uninstall-unknown
     expect([await readFile(join(root, 'package.json'), 'utf8'), await readFile(join(root, 'zhin.config.json'), 'utf8')]).toEqual(before);
   });
 
+  it('refuses a package that only resolves from node_modules (a hoisted transitive dependency, #1250 b125)', async () => {
+    await mkdir(join(root, 'node_modules', 'lodash'), { recursive: true });
+    await writeFile(join(root, 'node_modules', 'lodash', 'package.json'), JSON.stringify({ name: 'lodash', version: '4.17.21' }));
+    const calls: (readonly string[])[] = [];
+    const refused = new PluginManagementWorkflow(root, { installDependencies: async args => { calls.push(args); } }).uninstall('lodash');
+    await expect(refused).rejects.toBeInstanceOf(PluginNotInstalledError);
+    expect(calls).toEqual([]);
+  });
+
   it('still removes a declared plugin', async () => {
     schemas.set('@acme/plugin-daily', DEFAULTED_SCHEMA);
     await workflow().install('@acme/plugin-daily');

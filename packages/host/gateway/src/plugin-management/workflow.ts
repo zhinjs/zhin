@@ -28,13 +28,13 @@ import type { ConsoleConfigExplanation, GatewayPluginConfigurationNeed } from '@
 import type { PluginManagementActivity } from './activity.js';
 import { resolveCommand } from '../onboarding/package-manager.js';
 import { dependenciesInPlace, parseIgnoredBuilds } from '../onboarding/ignored-builds.js';
-import { PackageNotFoundError, parsePackageNotFound } from '../onboarding/package-not-found.js';
+import { packageNotFoundFailure } from '../onboarding/package-not-found.js';
 import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-candidates.js';
 import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
 import { installSavesExact } from './exact-pins.js';
 import { findConfigFile } from '../project/config-file.js';
 import { declaredDependencyNames } from '../packages/declared.js';
-import { PluginNotInstalledError } from './not-installed.js';
+import { PluginNotInstalledError, uninstallPresence } from './not-installed.js';
 
 const execute = promisify(execFile);
 type HotTogglePackageJson = Readonly<Record<string, unknown>> & { readonly zhin?: unknown };
@@ -899,9 +899,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
             .filter((value): value is string => typeof value === 'string').join('\n');
           const ignored = parseIgnoredBuilds(output);
           if (!report || !ignored || !await dependenciesInPlace(this.#root, invocation)) {
-            // #1250: name a registry 404 instead of the bare "Command failed: pnpm add …".
-            const notFound = ignored ? undefined : parsePackageNotFound(output);
-            throw notFound ? new PackageNotFoundError(notFound, error) : error;
+            // #1250: name a registry 404 of an add instead of the bare "Command failed: pnpm add …".
+            throw ignored ? error : packageNotFoundFailure(invocation, output, error);
           }
           report(ignored);
         }
@@ -1133,8 +1132,8 @@ export class PluginManagementWorkflow implements PluginManagementPort {
     } : undefined, startedAt);
   }
 
-  async planUninstall(request: string): Promise<PluginUninstallPlan> {
-    const state = await this.inspect(request);
+  async planUninstall(request: string, options: PluginInspectOptions = {}): Promise<PluginUninstallPlan> {
+    const state = await this.inspect(request, options);
     const configuration = await this.#configuration();
     const config = configuration ? await configuration.store.readDocument() : {};
     return { packageName: state.packageName, instanceKey: state.instanceKey, projectRevision: state.projectRevision, configurationRevision: state.revision, installed: state.installed, declared: state.declared, hasConfig: Object.hasOwn(config, state.instanceKey), restartRequired: state.declared || state.published };
@@ -1143,8 +1142,10 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   async uninstall(request: string, expectedRevision?: string, expectedProjectRevision?: string, options: {removeDependency?: boolean} = {}) {
     // #1250: nothing to remove is an error, not a successful no-op (checked before taking the lock;
     // a plan that cannot be read is reported by the locked attempt below).
-    const known = await this.planUninstall(request).then(async plan => plan.declared || plan.hasConfig || plan.installed
-      || (await declaredDependencyNames(this.#root)).has(plan.packageName), () => true);
+    // Resolving from node_modules is not enough (a hoisted transitive dependency resolves too): the
+    // same rule as the CLI and the gateway (`uninstallPresence`).
+    const known = await this.planUninstall(request, { dependencies: 'skip' })
+      .then(async plan => uninstallPresence(request, plan, await declaredDependencyNames(this.#root)) !== undefined, () => true);
     if (!known) throw new PluginNotInstalledError(request);
     return this.#mutate(async completed => {
       const previous = await this.#assertRevision(expectedRevision, expectedProjectRevision);

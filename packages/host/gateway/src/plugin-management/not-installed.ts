@@ -13,3 +13,29 @@ export class PluginNotInstalledError extends Error {
     this.name = 'PluginNotInstalledError';
   }
 }
+
+/** Why an uninstall has something to remove: a declared instance, a dependency, or a config section. */
+export type UninstallPresence = 'declared' | 'dependency' | 'config';
+
+/** What the uninstall plan (`PluginManagementWorkflow.planUninstall`) knows about one name. */
+export interface UninstallPresenceState {
+  /** The package the name resolves to (an instanceKey resolves to its declared package). */
+  readonly packageName?: string;
+  readonly declared: boolean;
+  /** A top-level config section under the name's instanceKey. */
+  readonly hasConfig?: boolean;
+}
+
+/**
+ * The one rule for "is this installed" shared by the CLI, the gateway and the workflow (#1250 b125):
+ * a declared instance, a dependency in package.json (root or workspace member; the name as written or
+ * the package it resolves to), or a config section. A package that merely resolves from node_modules
+ * does not count: with npm / yarn / hoisted layouts every transitive dependency resolves.
+ * `undefined` when there is nothing to uninstall.
+ */
+export function uninstallPresence(request: string, state: UninstallPresenceState, dependencies: ReadonlySet<string>): UninstallPresence | undefined {
+  if (state.declared) return 'declared';
+  if (dependencies.has(request) || (state.packageName !== undefined && dependencies.has(state.packageName))) return 'dependency';
+  if (state.hasConfig === true) return 'config';
+  return undefined;
+}

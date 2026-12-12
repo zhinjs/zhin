@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConsolePrincipal } from '@zhin.js/host-http';
@@ -23,7 +23,17 @@ afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
 const exists = (path: string) => access(path).then(() => true, () => false);
 
-/** Fake package manager: `add` writes node_modules/<name>, `remove` deletes it; `fail` names fail. */
+/** Adds or removes `name` in the project's package.json dependencies, like the real `add` / `remove`. */
+async function recordDependency(projectRoot: string, name: string, add: boolean) {
+  const file = join(projectRoot, 'package.json');
+  const project = JSON.parse(await readFile(file, 'utf8')) as { dependencies?: Record<string, string> };
+  const dependencies = { ...project.dependencies };
+  if (add) dependencies[name] = '1.0.0';
+  else delete dependencies[name];
+  await writeFile(file, JSON.stringify({ ...project, dependencies }));
+}
+
+/** Fake package manager: `add` writes node_modules/<name> and the dependency, `remove` deletes both; `fail` names fail. */
 function fakePackageManager(fail: ReadonlySet<string> = new Set(), calls: string[][] = []) {
   return async (args: readonly string[], projectRoot: string) => {
     calls.push([...args]);
@@ -36,7 +46,11 @@ function fakePackageManager(fail: ReadonlySet<string> = new Set(), calls: string
       if (command === 'add') {
         await mkdir(directory, { recursive: true });
         await writeFile(join(directory, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
-      } else await rm(directory, { recursive: true, force: true });
+        await recordDependency(projectRoot, name, true);
+      } else {
+        await rm(directory, { recursive: true, force: true });
+        await recordDependency(projectRoot, name, false);
+      }
     }
   };
 }
