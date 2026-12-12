@@ -9,6 +9,7 @@ import { GroupReviewQueue } from './group-review-queue.js';
 import { generationAdmissionSource } from 'zhin.js/plugin-runtime';
 import type { Locale } from 'zhin.js/i18n';
 import { moderationMessages } from './messages.js';
+import { findGradedMatches } from './providers/local-lexicon.js';
 import type { ModerationProvider } from './providers/types.js';
 import {
   maxSeverity,
@@ -69,6 +70,11 @@ export type ModerationViolationStats = {
   readonly rejected: number;
 };
 
+export type ModerationRuntimeRuleWord = {
+  readonly word: string;
+  readonly severity: Exclude<Severity, 'pass'>;
+};
+
 export class ModerationEngine {
   readonly groupModerator = new GroupModerator();
   readonly groupReviewQueue = new GroupReviewQueue(this.groupModerator);
@@ -82,6 +88,8 @@ export class ModerationEngine {
   readonly #addedWhitelistConversations = new Set<string>();
   readonly #removedWhitelistUsers = new Set<string>();
   readonly #removedWhitelistConversations = new Set<string>();
+  readonly #runtimeRuleWords = new Map<string, Exclude<Severity, 'pass'>>();
+  readonly #runtimeActionOverrides: Partial<Record<Severity, readonly Action[]>> = {};
   readonly #stats = { scanned: 0, passed: 0, flagged: 0, blocked: 0, approved: 0, rejected: 0 };
   readonly #flaggedItems: ModerationReviewRecord[] = [];
   #reviewSeq = 0;
@@ -284,6 +292,36 @@ export class ModerationEngine {
     }
   }
 
+  listRuntimeRuleWords(): readonly ModerationRuntimeRuleWord[] {
+    return [...this.#runtimeRuleWords.entries()].map(([word, severity]) => ({ word, severity }));
+  }
+
+  addRuntimeRuleWord(rawWord: string, severity: Exclude<Severity, 'pass'> = 'high'): boolean {
+    const word = rawWord.trim();
+    if (!word) return false;
+    const prev = this.#runtimeRuleWords.get(word);
+    this.#runtimeRuleWords.set(word, severity);
+    return prev !== severity;
+  }
+
+  removeRuntimeRuleWord(rawWord: string): boolean {
+    const word = rawWord.trim();
+    if (!word) return false;
+    return this.#runtimeRuleWords.delete(word);
+  }
+
+  updateSeverityActions(severity: Severity, actions: readonly Action[]): void {
+    if (actions.length === 0) return;
+    this.#runtimeActionOverrides[severity] = Object.freeze([...actions]);
+  }
+
+  effectiveActions(): Readonly<Record<Severity, readonly Action[]>> {
+    return Object.freeze({
+      ...this.#config.actions,
+      ...this.#runtimeActionOverrides,
+    });
+  }
+
   async moderate(input: {
     readonly text: string;
     readonly direction?: Direction;
@@ -303,7 +341,7 @@ export class ModerationEngine {
         ...(input.context?.sender !== undefined ? { sender: input.context.sender } : {}),
       },
     });
-    const actions = this.#config.actions[merged.severity] ?? [];
+    const actions = this.effectiveActions()[merged.severity] ?? [];
     return Object.freeze({
       ...merged,
       passed: merged.severity === 'pass',
@@ -325,7 +363,7 @@ export class ModerationEngine {
   }
 
   async scan(input: ScanInput): Promise<MergedResult> {
-    if (this.#providers.length === 0) {
+    if (this.#providers.length === 0 && this.#runtimeRuleWords.size === 0) {
       return Object.freeze({
         severity: 'pass',
         matches: Object.freeze([]),
@@ -349,6 +387,23 @@ export class ModerationEngine {
       }),
     );
 
+    if (this.#runtimeRuleWords.size > 0 && input.text) {
+      const entries = [...this.#runtimeRuleWords.entries()].map(([word, severity]) => ({ word, severity }));
+      const matches = findGradedMatches(input.text, entries);
+      if (matches.length > 0) {
+        let hitSeverity: Exclude<Severity, 'pass'> = matches[0]!.severity;
+        for (const match of matches) {
+          hitSeverity = maxSeverity(hitSeverity, match.severity) as Exclude<Severity, 'pass'>;
+        }
+        results.push(Object.freeze({
+          sourceId: 'console-rules',
+          severity: hitSeverity,
+          matches: Object.freeze(matches.map(({ start, end }) => ({ start, end }))),
+          reason: `runtime rule hit (${matches.length}, max=${hitSeverity})`,
+        }));
+      }
+    }
+
     return mergeResults(results);
   }
 
@@ -362,7 +417,7 @@ export class ModerationEngine {
     readonly recallManaged?: boolean | Promise<boolean>;
   }): Promise<ApplyResult> {
     const merged = await this.scan(options.scanInput);
-    const configured = this.#config.actions[merged.severity];
+    const configured = this.effectiveActions()[merged.severity];
     // Ordinary pass/drop paths do not wait for the model. A legacy recall must respect its decision.
     const recallManaged = configured.includes('recall') ? await options.recallManaged : false;
     const actions = configured.filter(action => !(recallManaged && action === 'recall'));

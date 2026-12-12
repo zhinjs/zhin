@@ -76,6 +76,18 @@ type ExtendedCalendarConfig = CalendarConfig & {
 
 type DeletableProvider = {
   deleteEvent?: (id: string, signal?: AbortSignal) => Promise<void>;
+  updateEvent?: (
+    id: string,
+    input: {
+      readonly title: string;
+      readonly start: Date;
+      readonly end: Date;
+      readonly location?: string;
+      readonly description?: string;
+      readonly all_day?: boolean;
+    },
+    signal?: AbortSignal,
+  ) => Promise<CalendarEvent>;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -446,6 +458,99 @@ export function createCalendarConsoleRpc(defaultRuntime?: CalendarRuntime): Plug
             id,
             message: `已删除日程 ${id}`,
           };
+        },
+      },
+      update: {
+        page: CALENDAR_CONSOLE_PAGE,
+        requiredPermissions: [CALENDAR_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveCalendarRuntime(call, defaultRuntime);
+          const id = typeof input.id === 'string' ? input.id.trim() : '';
+          if (!id) {
+            throw new PluginConsoleRpcError('invalid_input', '请提供要更新的日程 ID');
+          }
+          const title = typeof input.title === 'string' ? input.title.trim() : '';
+          if (!title) {
+            throw new PluginConsoleRpcError('invalid_input', '请输入日程标题');
+          }
+          const date = typeof input.date === 'string' ? input.date.trim() : '';
+          if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
+            throw new PluginConsoleRpcError('invalid_input', '请提供 YYYY-MM-DD 格式的日期');
+          }
+          const rawTime = typeof input.time === 'string' ? input.time.trim() : '';
+          const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/u.exec(rawTime);
+          if (rawTime && !timeMatch) {
+            throw new PluginConsoleRpcError('invalid_input', '请提供 HH:mm 格式的时间');
+          }
+          const time = timeMatch ? `${timeMatch[1]}:${timeMatch[2]}` : '09:00';
+          const location = typeof input.location === 'string' ? input.location.trim() : '';
+          const description = typeof input.description === 'string' ? input.description.trim() : '';
+          const allDay = input.allDay === true;
+
+          const idx = localEvents.findIndex((item) => item.id === id);
+          const cachedIdx = cachedProviderEvents.findIndex((item) => item.id === id);
+          const localItem = idx >= 0 ? localEvents[idx] : undefined;
+          const cachedItem = cachedIdx >= 0 ? cachedProviderEvents[cachedIdx] : undefined;
+          if (!localItem && !cachedItem) {
+            throw new PluginConsoleRpcError('not_found', `未找到日程 ${id}`);
+          }
+
+          if (cachedItem || localItem?.source === 'provider') {
+            const updatable = runtime.provider as unknown as DeletableProvider | undefined;
+            if (typeof updatable?.updateEvent !== 'function') {
+              throw new PluginConsoleRpcError('unsupported', '当前日历后端不支持修改远端同步日程');
+            }
+            const timezone = runtime.config?.timezone?.trim() || 'UTC';
+            const start = allDay
+              ? parseDateTimeInZone(date, timezone)
+              : parseDateTimeInZone(`${date}T${time}:00`, timezone);
+            const end = new Date(start.getTime() + (allDay ? DAY_MS : 3600_000));
+            await updatable.updateEvent(
+              id,
+              {
+                title,
+                start,
+                end,
+                ...(location ? { location } : {}),
+                ...(description ? { description } : {}),
+                all_day: allDay,
+              },
+              call.signal,
+            );
+          }
+
+          const base = localItem ?? cachedItem!;
+          const updatedItem: CalendarConsoleEventItem = {
+            ...base,
+            title,
+            date,
+            time: allDay ? '00:00' : time,
+            allDay,
+            ...(location ? { location } : { location: undefined }),
+            ...(description ? { description } : { description: undefined }),
+          };
+          const cleanItem: CalendarConsoleEventItem = {
+            id: updatedItem.id,
+            title: updatedItem.title,
+            date: updatedItem.date,
+            time: updatedItem.time,
+            ...(updatedItem.endTime && !allDay ? { endTime: updatedItem.endTime } : {}),
+            repeat: updatedItem.repeat,
+            source: updatedItem.source,
+            ...(location ? { location } : {}),
+            ...(description ? { description } : {}),
+            allDay,
+            createdAt: updatedItem.createdAt,
+          };
+
+          if (idx >= 0) localEvents[idx] = cleanItem;
+          if (cachedIdx >= 0) cachedProviderEvents[cachedIdx] = cleanItem;
+
+          return {
+            ok: true,
+            id,
+            item: cleanItem,
+          } as unknown as PluginConsoleRpcJson;
         },
       },
     },

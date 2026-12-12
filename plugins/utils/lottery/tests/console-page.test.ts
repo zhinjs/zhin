@@ -5,6 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import {
   buildLotteryConsoleStatus,
   createInMemoryLotteryDb,
@@ -130,13 +131,22 @@ describe('lottery TSX Console workbench & RPC actions', () => {
     const htmlOn = renderToStaticMarkup(React.createElement(LotteryWorkbench, { initialData: statusOn }));
     expect(htmlOn).toContain('已启用');
     expect(htmlOn).toContain('rounded-full');
-    expect(htmlOn).toContain('console-stat-card');
+    expect(htmlOn).toContain('data-slot="workbench-hero"');
+    expect(htmlOn).toContain('data-tone="amber"');
+    expect(htmlOn).toContain('data-slot="master-detail-workbench"');
+    expect(htmlOn).toContain('data-slot="bot-rail-item"');
+    expect(htmlOn).toContain('模拟选号生成器');
+    expect(htmlOn).toContain('免责声明');
     expect(htmlOn).toContain('data-slot="table"');
 
     const pagePath = path.join(import.meta.dirname, '../pages/index/index.tsx');
     const source = fs.readFileSync(pagePath, 'utf8');
     expect(source).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
     expect(extractPageMetadata(source, pagePath)).toMatchObject({ title: '彩票分析', icon: 'Ticket' });
+
+    const uiReport = checkPluginPageUi(path.join(import.meta.dirname, '..'));
+    expect(uiReport.findings).toEqual([]);
+    expect(uiReport.directiveProblems).toEqual([]);
 
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-lottery-client-build-'));
     try {
@@ -161,7 +171,8 @@ describe('lottery TSX Console workbench & RPC actions', () => {
     const emptyHtml = renderToStaticMarkup(
       React.createElement(LotteryWorkbench, { initialData: {} }),
     );
-    expect(emptyHtml).toContain('console-stat-card');
+    expect(emptyHtml).toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).toContain('data-slot="master-detail-workbench"');
 
     const nullHtml = renderToStaticMarkup(
       React.createElement(LotteryWorkbench, { initialData: null }),

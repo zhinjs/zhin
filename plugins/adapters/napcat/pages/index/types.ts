@@ -143,7 +143,10 @@ export interface ConfigWritebackResponse {
 
 export interface ConnectionTestResult {
   readonly connected?: boolean;
+  readonly reachable?: boolean;
   readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
   readonly message?: string;
 }
 
@@ -181,6 +184,9 @@ export interface NapcatWorkbenchProps {
   readonly initialStatus?: Record<string, unknown> | AdapterConsoleStatusView | null;
   readonly initialEndpoints?: { readonly endpoints?: readonly ConsoleEndpointSummary[] } | readonly ConsoleEndpointSummary[] | null;
   readonly initialDrift?: Record<string, unknown> | EndpointConfigDriftView | null;
+  readonly initialTestFeedback?: Readonly<Record<string, ConnectionTestResult>>;
+  readonly initialTab?: 'runtime' | 'reference';
+  readonly localeOverride?: 'zh-CN' | 'en';
 }
 
 export interface NapcatAccountCardModel {
