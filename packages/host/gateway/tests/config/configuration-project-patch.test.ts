@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { HOST_CONFIG_PATCH_PATHS, type ConsoleConfigApplication } from '@zhin.js/console-protocol';
 import { createConfigDocument, ConfigValidationError } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '../../src/config/configuration.js';
-import { maskConfigValue, REDACTED_CONFIG_VALUE } from '../../src/config/configuration-redaction.js';
+import { maskConfigValue, maskedAnyValue, REDACTED_CONFIG_VALUE } from '../../src/config/configuration-redaction.js';
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -32,6 +32,24 @@ async function fixture(overrides: Partial<ConstructorParameters<typeof ConsoleCo
 const set = (path: string[], value: unknown) => ({ op: 'set' as const, path, value });
 
 describe('trusted project reads with conservative schema redaction', () => {
+  it('reports `redacted` only when a value was actually masked (#1250 config-get-redaction-note-always)', async () => {
+    expect(maskedAnyValue(8086, 8086)).toBe(false);
+    expect(maskedAnyValue({ port: 8086, list: ['a'] }, { port: 8086, list: ['a'] })).toBe(false);
+    expect(maskedAnyValue({ token: REDACTED_CONFIG_VALUE }, { token: 'secret' })).toBe(true);
+    expect(maskedAnyValue([REDACTED_CONFIG_VALUE], ['${PRIVATE_ITEM}'])).toBe(true);
+    expect(maskedAnyValue(REDACTED_CONFIG_VALUE, { nested: 'whole section' })).toBe(true);
+    // A stored literal that happens to read "[redacted]" hides nothing.
+    expect(maskedAnyValue({ note: REDACTED_CONFIG_VALUE }, { note: REDACTED_CONFIG_VALUE })).toBe(false);
+
+    const f = await fixture();
+    expect(await f.store.readProject({ path: ['demo', 'label'] })).toMatchObject({ value: 'before', redacted: false });
+    expect(await f.store.readProject({ path: ['demo', 'nested', 'color'] })).toMatchObject({ value: 'blue', redacted: false });
+    expect(await f.store.readProject({ path: ['demo', 'password'] })).toMatchObject({ value: REDACTED_CONFIG_VALUE, redacted: true });
+    expect(await f.store.readProject({ path: ['demo', 'nested'] })).toMatchObject({ redacted: true,
+      value: { apiKey: REDACTED_CONFIG_VALUE, color: 'blue', ref: REDACTED_CONFIG_VALUE } });
+    expect(await f.store.readProject({ path: ['demo', 'nope'] })).toMatchObject({ exists: false, redacted: false });
+  });
+
   it.each(['contains', 'dependencies', 'nested-resource'] as const)('redacts uncertain %s values in both path and whole-document reads', async boundary => {
     const f = await fixture();
     const privateValue = 'synthetic-private-value';
@@ -108,8 +126,11 @@ describe('trusted project reads with conservative schema redaction', () => {
     const document = JSON.parse(await readFile(f.file, 'utf8')); document.demo = value;
     await writeFile(f.file, JSON.stringify(document));
     expect((await f.store.validatePluginConfig('demo', value)).valid).toBe(true);
-    expect(await f.store.readProject({ path: ['demo'] })).toMatchObject({ redacted: true, value });
-    expect(await f.store.readProject()).toMatchObject({ redacted: true, value: { demo: value } });
+    // Nothing was masked: `redacted` says so (#1250 config-get-redaction-note-always).
+    expect(await f.store.readProject({ path: ['demo'] })).toMatchObject({ redacted: false, value });
+    expect(await f.store.readProject({ path: ['demo', 'color'] })).toMatchObject({ redacted: false, value: 'blue' });
+    expect(await f.store.readProject({ path: ['demo', 'missing'] })).toMatchObject({ exists: false, redacted: false });
+    expect(await f.store.readProject()).toMatchObject({ value: { demo: value } });
     expect(await f.store.patchProject({ expectedRevision: 'f'.repeat(64), patches: [set(['demo'], {})] }))
       .toMatchObject({ status: 'conflict', current: [{ path: ['demo'], value }] });
   });
