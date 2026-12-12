@@ -1,5 +1,12 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.11
+
+### Patch Changes
+
+- 37d9fdc: feat(adapters): upgrade 11 domestic and global IM adapters to the high-craft @zhin.js/console-ui Workbench Kit (WorkbenchHero, MasterDetailWorkbench, BotRailItem, PipelineFlow, QrStageCard, WorkbenchDrawer)
+  - @zhin.js/client@1.5.5
+
 ## 0.0.10
 
 ### Patch Changes
