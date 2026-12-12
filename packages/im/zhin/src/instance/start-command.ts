@@ -104,6 +104,7 @@ import { DEFAULT_SHUTDOWN_BUDGET_MS, installProcessLifecycle, nodeProcessLifecyc
 import { installProcessRejectionHandler } from './process-rejections.js';
 import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/host-http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
+import { startupReport } from './startup-report.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
 import {
   ProjectEnvironmentFileSource,
@@ -828,7 +829,10 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
       startup.warn(`offline: ${offlineFailed.join(', ')}`);
     }
   } else {
-    options.writeOutput(`${JSON.stringify({ started: true, ...snapshot }, null, 2)}\n`);
+    // #1250 instance-startup-json-in-logs: under the gateway one log line; JSON for --once / standalone.
+    const report = startupReport(snapshot, { supervised: controlChannel !== undefined, once: parsed.once });
+    if (report.kind === 'log') getLogger('setup').info(report.line);
+    else options.writeOutput(report.text);
   }
   bridgedHttpHost?.publishRoutes(snapshot.generation);
   // #1250: plugin enable / disable from the gateway applies in this generation, no restart.

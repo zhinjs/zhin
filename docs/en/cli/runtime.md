@@ -121,7 +121,7 @@ flowchart TD
     K -- No --> M[Enter watch / stay resident]
 ```
 
-Note that the Agent stack is **loaded on demand**: only when `ai` / `assistant` is configured in any section will `@zhin.js/agent` be resolved; a pure IM project will not load AI dependencies. The output after successful startup also varies by environment -- in a TTY, it's a one-line summary (plugin count, HTTP address, online/offline adapters); in non-TTY or with `--once`, it outputs structured JSON (`{ started: true, ... }`), convenient for script consumption. Configuration validation failure reports `Invalid Plugin config in zhin.config.yml` and lists all issues.
+Note that the Agent stack is **loaded on demand**: only when `ai` / `assistant` is configured in any section will `@zhin.js/agent` be resolved; a pure IM project will not load AI dependencies. The output after successful startup also varies by environment -- in a TTY, it's a one-line summary (plugin count, HTTP address, online/offline adapters); supervised by the gateway in the background, it's one ordinary log line ("实例已就绪：第 1 代，2 个插件，20 项能力" — instance ready: generation, plugins, capabilities; it goes to `zhin logs` / the Console); with `--once`, or `--standalone` writing to a non-TTY, it outputs structured JSON (`{ started: true, ... }`), convenient for script consumption. Configuration validation failure reports `Invalid Plugin config in zhin.config.yml` and lists all issues.
 
 ## HMR Semantics
 
