@@ -25,7 +25,18 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-export const HOST_CONFIG_SCHEMA = deepFreeze(hostConfigSchema);
+/**
+ * Declared shape of the Host configuration schema. Kept structural on purpose:
+ * inferring the JSON module's literal type would inline the whole schema into
+ * the published `.d.ts`, which counts against the production install budget.
+ */
+export interface HostConfigSchemaNode {
+  readonly properties: Readonly<Record<string, HostConfigSchemaNode>>;
+  readonly $defs: Readonly<Record<string, unknown>>;
+  readonly [keyword: string]: unknown;
+}
+
+export const HOST_CONFIG_SCHEMA: HostConfigSchemaNode = deepFreeze(hostConfigSchema) as unknown as HostConfigSchemaNode;
 
 /** Host configuration keys consumed by Runtime composition and Host installers. */
 export const HOST_CONFIG_KEYS = Object.freeze(Object.keys(HOST_CONFIG_SCHEMA.properties));
