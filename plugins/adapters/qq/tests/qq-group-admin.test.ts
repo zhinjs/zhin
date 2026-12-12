@@ -1,8 +1,7 @@
 import { qqFixture } from './fixture.js';
 import { describe, expect, it, vi } from 'vitest';
-import { rootPluginId } from 'zhin.js';
+import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { outboundMessageToken } from '@zhin.js/core/runtime';
-import { capabilityId, featureId } from 'zhin.js';
 import type { Bot } from 'qq-official-bot';
 import { QqWebsocketEndpoint, parseQqEmoji, type QqBotTransport } from '../src/endpoint.js';
 import { resolveQqConfig } from '../src/protocol.js';

@@ -1,92 +1,70 @@
 /**
- * Fresh Airy Cyan-Teal theme layer for the GitHub Bot Operations Workbench.
- * Sizing, radii, spacing and typography strictly defer to `--console-*` semantic tokens (ADR 0063).
+ * Fresh Airy Cyan-Teal theme layer for the GitHub Developer Integration & Subscription Workbench.
+ * Uses only `@zhin.js/console-ui` semantic tokens (ADR 0063) for automatic light/dark harmony and
+ * audit compliance (zero hardcoded hex, zero raw px, zero Card border overrides).
  */
 export const githubWorkbenchStyles = `
 .zhin-github-wb {
-  --gh-primary: #0891B2;
-  --gh-primary-hover: #0E7490;
-  --gh-primary-soft: #ECFEFF;
-  --gh-primary-line: rgba(8, 145, 178, 0.28);
-  --gh-teal: #0D9488;
-  --gh-teal-soft: #CCFBF1;
-  --gh-teal-line: rgba(13, 148, 136, 0.28);
-  --gh-surface-tint: #F6FAFC;
-  --gh-border-soft: rgba(8, 145, 178, 0.16);
-  --gh-ok-soft: #ECFDF5;
-  --gh-ok-ink: #047857;
-  --gh-warn-soft: #FFFBEB;
-  --gh-warn-ink: #B45309;
-  --gh-danger-soft: #FFF1F2;
-  --gh-danger-ink: #BE123C;
+  min-width: 0;
 }
 
-.dark .zhin-github-wb,
-[data-theme="dark"] .zhin-github-wb {
-  --gh-primary: #22D3EE;
-  --gh-primary-hover: #67E8F9;
-  --gh-primary-soft: rgba(6, 182, 212, 0.14);
-  --gh-primary-line: rgba(34, 211, 238, 0.34);
-  --gh-teal: #2DD4BF;
-  --gh-teal-soft: rgba(45, 212, 191, 0.14);
-  --gh-teal-line: rgba(45, 212, 191, 0.32);
-  --gh-surface-tint: rgba(6, 182, 212, 0.06);
-  --gh-border-soft: rgba(34, 211, 238, 0.22);
-  --gh-ok-soft: rgba(16, 185, 129, 0.14);
-  --gh-ok-ink: #34D399;
-  --gh-warn-soft: rgba(251, 191, 36, 0.14);
-  --gh-warn-ink: #FBBF24;
-  --gh-danger-soft: rgba(251, 113, 133, 0.14);
-  --gh-danger-ink: #FB7185;
-}
-
-.zhin-github-wb .gh-hero-surface {
-  background: linear-gradient(135deg, var(--gh-primary-soft) 0%, var(--gh-teal-soft) 100%);
-  border: var(--console-border-hairline) solid var(--gh-primary-line);
+.gh-onboarding-box {
+  background: linear-gradient(135deg, hsl(var(--console-tint-4)) 0%, hsl(var(--console-sunken)) 100%);
+  border: var(--console-border-hairline) solid hsl(var(--console-line));
   border-radius: var(--console-hero-radius);
   padding: var(--console-card-padding);
 }
 
-.zhin-github-wb .gh-cyan-pill {
-  background: var(--gh-primary-soft);
-  color: var(--gh-primary);
-  border: var(--console-border-hairline) solid var(--gh-primary-line);
-}
-
-.zhin-github-wb .gh-teal-pill {
-  background: var(--gh-teal-soft);
-  color: var(--gh-teal);
-  border: var(--console-border-hairline) solid var(--gh-teal-line);
-}
-
-.zhin-github-wb .gh-url-box {
+.gh-url-box {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--console-control-gap);
-  background: var(--gh-surface-tint);
-  border: var(--console-border-hairline) solid var(--gh-border-soft);
+  background: hsl(var(--console-sunken));
+  border: var(--console-border-hairline) solid hsl(var(--console-line));
   border-radius: var(--console-sub-radius);
   padding: var(--console-cell-padding);
+  min-width: 0;
 }
 
-.zhin-github-wb .gh-step-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--console-grid-gap);
-}
-
-.zhin-github-wb .gh-step-card {
-  background: hsl(var(--console-surface));
-  border: var(--console-border-hairline) solid var(--gh-border-soft);
+.zhin-github-wb .gh-sub-route-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-control-gap);
+  background: hsl(var(--console-sunken));
   border-radius: var(--console-sub-radius);
   padding: var(--console-cell-padding);
+  min-width: 0;
+}
+
+.zhin-github-wb .gh-test-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-control-gap);
+  border-radius: var(--console-sub-radius);
+  padding: var(--console-cell-padding);
+  background: hsl(var(--console-sunken));
+  color: hsl(var(--console-ink));
+}
+
+.zhin-github-wb .gh-test-result[data-state="ok"] {
+  background: hsl(var(--console-ok-bg));
+  color: hsl(var(--console-ok));
+}
+
+.zhin-github-wb .gh-test-result[data-state="error"] {
+  background: hsl(var(--console-danger-bg));
+  color: hsl(var(--console-danger));
 }
 
 .gh-dropzone {
-  border: var(--console-border-hairline) dashed var(--gh-primary-line, hsl(var(--border)));
-  background: var(--gh-surface-tint, hsl(var(--secondary)));
+  border: var(--console-border-hairline) dashed hsl(var(--console-control));
+  background: hsl(var(--console-sunken));
   border-radius: var(--console-sub-radius);
   padding: var(--console-cell-padding);
   transition: border-color var(--console-motion-fast) var(--console-ease-fast),
@@ -94,25 +72,44 @@ export const githubWorkbenchStyles = `
 }
 
 .gh-dropzone[data-drag="true"] {
-  border-color: var(--gh-primary, hsl(var(--primary)));
-  background: var(--gh-primary-soft, hsl(var(--accent)));
+  border-color: hsl(var(--console-accent-4));
+  background: hsl(var(--console-tint-4));
 }
 
-.zhin-github-wb .gh-account-card {
-  border: var(--console-border-hairline) solid var(--gh-border-soft);
-}
-
-.zhin-github-wb .gh-account-card[data-online="true"] {
-  border-color: var(--gh-primary-line);
-}
-
-.zhin-github-wb .gh-chip-wrap {
+.zhin-github-wb .gh-chip-wrap,
+.gh-chip-wrap {
   display: flex;
   flex-wrap: wrap;
   gap: var(--console-control-gap);
 }
 
-.zhin-github-wb .gh-mono-break {
+.zhin-github-wb .gh-mono-break,
+.gh-mono-break {
   word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.zhin-github-wb .gh-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-stack-gap);
+  min-width: 0;
+  padding: var(--console-card-padding);
+  border-radius: var(--console-card-radius);
+  background: hsl(var(--console-surface));
+  box-shadow: var(--console-card-elevation);
+}
+
+.zhin-github-wb .gh-stage-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--console-control-gap);
+  min-width: 0;
+}
+
+.zhin-github-wb .gh-tabular {
+  font-variant-numeric: tabular-nums;
 }
 `;

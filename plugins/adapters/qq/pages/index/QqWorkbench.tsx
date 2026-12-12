@@ -4,64 +4,111 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
+  Banner,
+  BotRailItem,
   Button,
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
+  Chip,
   CodeText,
   ConfirmDialog,
   ContentStack,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   EmptyState,
   ErrorAlert,
   Grid,
   KeyValueList,
   LoadingBlock,
-  MediaPreview,
-  Section,
-  StatCard,
-  StatGrid,
+  MasterDetailWorkbench,
+  PipelineFlow,
+  QrStageCard,
   StatusBadge,
+  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  usePageChrome,
+  WorkbenchDrawer,
+  WorkbenchHero,
+  type ConsoleStatus,
   type KeyValueItem,
-  type StatusKind,
+  type PipelineStep,
+  type PipelineStepStatus,
+  type StatusTone,
+  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import { PluginRpcError, resolvePluginId, useLocale } from '@zhin.js/client';
+import {
+  IconActivity,
+  IconCheck,
+  IconCloud,
+  IconCopy,
+  IconExternalLink,
+  IconKeyRound,
+  IconMessage,
+  IconPencil,
+  IconPlay,
+  IconPlus,
+  IconQqBot,
+  IconQrCode,
+  IconRadio,
+  IconRefresh,
+  IconShield,
+  IconSliders,
+  IconSquare,
+  IconTrash,
+  IconWebhook,
+} from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';
 import { QqAccountForm, validateQqForm } from './QqAccountForm.js';
 import { resolveQrPreviewSrc } from './qr-code.js';
 import {
+  ALL_QQ_INTENTS,
   buildSavePayload,
   buildWebhookPreviewUrl,
   callConsoleRpc,
   callPluginRpc,
   emptyQqFormValues,
   formValuesFromAccount,
+  importQqEndpoint,
   mergeQqAccounts,
   normalizeEndpointSummaries,
+  normalizeQqDrift,
   normalizeQqProfiles,
   normalizeQqStatus,
+  presetsForQqKind,
   testQqEndpoint,
+  writebackQqEndpoints,
 } from './rpc.js';
 import type {
+  ConsoleEndpointSummary,
+  QqBotKind,
+  QqConnectionMode,
+  QqDriftStatus,
   QqEndpointFormValues,
   QqEndpointProfile,
+  QqIntent,
   QqMergedAccount,
   QqNormalizedStatus,
   QqTestFeedback,
 } from './types.js';
 
 const ESTIMATED_BIND_TTL_SEC = 180;
+const QQ_OPEN_PLATFORM_URL = 'https://q.qq.com';
+
+export interface QqWorkbenchProps {
+  readonly initialStatus?: unknown;
+  readonly initialProfiles?: unknown;
+  readonly initialEndpoints?: unknown;
+  readonly initialDrift?: unknown;
+  readonly initialTestFeedback?: Readonly<Record<string, QqTestFeedback>>;
+  readonly pluginIdOverride?: string;
+  readonly localeOverride?: 'zh-CN' | 'en';
+}
+
+type QqMessages = typeof QQ_WORKBENCH_MESSAGES['zh-CN'] | typeof QQ_WORKBENCH_MESSAGES['en'];
 
 function formatError(error: unknown): string {
   if (error instanceof PluginRpcError) return error.message;
@@ -69,18 +116,29 @@ function formatError(error: unknown): string {
   return String(error);
 }
 
-function accountStatusKind(account: QqMergedAccount): StatusKind {
-  if (account.summary?.connected) return 'online';
-  if (account.summary?.lastError || account.summary?.startFailure) return 'error';
-  if (account.desiredEnabled && account.started) return 'connecting';
-  if (account.desiredEnabled) return 'connecting';
-  return 'offline';
+function accountKey(account: Pick<QqMergedAccount, 'id' | 'instanceId'>): string {
+  return account.instanceId ?? account.id;
 }
 
-function accountStatusLabel(
-  account: QqMergedAccount,
-  msg: typeof QQ_WORKBENCH_MESSAGES['zh-CN'] | typeof QQ_WORKBENCH_MESSAGES['en'],
-): string {
+function accountConsoleStatus(account: QqMergedAccount): ConsoleStatus {
+  if (account.summary?.connected) return 'ok';
+  if (account.summary?.lastError || account.summary?.startFailure) return 'danger';
+  if (account.desiredEnabled) return 'progress';
+  return 'neutral';
+}
+
+function railStatusTone(account: QqMergedAccount): WorkbenchStatusTone {
+  if (account.summary?.connected) return 'online';
+  if (account.summary?.lastError || account.summary?.startFailure) return 'danger';
+  if (account.desiredEnabled) return 'warning';
+  return 'idle';
+}
+
+function railStatusPulse(account: QqMergedAccount): boolean {
+  return Boolean(account.summary?.connected || account.desiredEnabled);
+}
+
+function accountStatusLabel(account: QqMergedAccount, msg: QqMessages): string {
   if (account.summary?.connected) return msg.statusOnline;
   if (account.summary?.lastError || account.summary?.startFailure) return msg.statusFailed;
   if (account.summary?.nextRetryAt) return msg.statusRetrying;
@@ -88,13 +146,46 @@ function accountStatusLabel(
   return msg.statusStopped;
 }
 
-function modeLabel(
-  mode: string,
-  msg: typeof QQ_WORKBENCH_MESSAGES['zh-CN'] | typeof QQ_WORKBENCH_MESSAGES['en'],
-): string {
+function modeLabel(mode: string, msg: QqMessages): string {
   if (mode === 'webhook') return msg.modeWebhook;
   if (mode === 'middleware') return msg.modeMiddleware;
   return msg.modeWebsocket;
+}
+
+function modeShortBadge(mode: string, msg: QqMessages): string {
+  if (mode === 'webhook') return msg.modeShortWebhook;
+  if (mode === 'middleware') return msg.modeShortMiddleware;
+  return msg.modeShortWs;
+}
+
+function resolveAccountMode(account: QqMergedAccount): QqConnectionMode {
+  const raw = account.profile?.mode ?? account.values.mode;
+  if (raw === 'webhook' || raw === 'middleware') return raw;
+  return 'websocket';
+}
+
+function resolveAccountBotKind(account: QqMergedAccount): QqBotKind {
+  return account.profile?.botKind ?? (account.values.botKind === 'private' ? 'private' : 'public');
+}
+
+function resolveAccountSandbox(account: QqMergedAccount): boolean {
+  return account.profile?.sandbox ?? (account.values.sandbox === 'true');
+}
+
+function resolveAccountIntents(account: QqMergedAccount, botKind: QqBotKind): readonly QqIntent[] {
+  if (account.profile?.intents && account.profile.intents.length > 0) {
+    return account.profile.intents;
+  }
+  return presetsForQqKind(botKind);
+}
+
+function formatHostLabel(urlValue: string | undefined, fallback: string): string {
+  if (!urlValue?.trim()) return fallback;
+  try {
+    return new URL(urlValue.trim()).host || urlValue.trim();
+  } catch {
+    return urlValue.trim();
+  }
 }
 
 function buildScopeChatHref(endpointId: string): string {
@@ -118,67 +209,104 @@ function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export function QqWorkbench() {
-  const { locale } = useLocale(QQ_WORKBENCH_MESSAGES);
+function isMigrationConflict(error: unknown): boolean {
+  return error instanceof PluginRpcError
+    && error.code === 'conflict'
+    && error.message.includes('迁移');
+}
+
+export function QqWorkbench({
+  initialStatus,
+  initialProfiles,
+  initialEndpoints,
+  initialDrift,
+  initialTestFeedback,
+  pluginIdOverride,
+  localeOverride,
+}: QqWorkbenchProps = {}) {
+  const { locale: detectedLocale } = useLocale();
+  const locale = localeOverride ?? detectedLocale;
   const msg = QQ_WORKBENCH_MESSAGES[locale];
+  const hasInitialSnapshot = initialStatus !== undefined
+    || initialProfiles !== undefined
+    || initialEndpoints !== undefined
+    || initialDrift !== undefined;
 
-  const [pluginId, setPluginId] = useState<string>('qq');
-  const [status, setStatus] = useState<QqNormalizedStatus>(() => normalizeQqStatus({}));
-  const [profiles, setProfiles] = useState<Readonly<Record<string, QqEndpointProfile>>>({});
-  const [summaries, setSummaries] = useState<ReturnType<typeof normalizeEndpointSummaries>>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [pluginId, setPluginId] = useState<string>(pluginIdOverride || 'qq');
+  const [status, setStatus] = useState<QqNormalizedStatus>(() => normalizeQqStatus(initialStatus ?? {}));
+  const [profiles, setProfiles] = useState<Readonly<Record<string, QqEndpointProfile>>>(() =>
+    normalizeQqProfiles(initialProfiles ?? {}),
+  );
+  const [summaries, setSummaries] = useState<readonly ConsoleEndpointSummary[]>(() =>
+    normalizeEndpointSummaries(initialEndpoints ?? {}),
+  );
+  const [drift, setDrift] = useState<QqDriftStatus>(() => normalizeQqDrift(initialDrift ?? {}));
+  const [loading, setLoading] = useState<boolean>(!hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | undefined>(undefined);
   const [pageError, setPageError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const [track, setTrack] = useState<'qr' | 'manual'>('qr');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [stageTab, setStageTab] = useState<'runtime' | 'guide'>('runtime');
+  const [previewMode, setPreviewMode] = useState<'websocket' | 'webhook'>('websocket');
+  const [copiedTarget, setCopiedTarget] = useState<'pipeline' | 'stage' | null>(null);
+
   const [bindBusy, setBindBusy] = useState<boolean>(false);
   const [bindError, setBindError] = useState<string | null>(null);
   const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const [manualValues, setManualValues] = useState<QqEndpointFormValues>(() => emptyQqFormValues());
-  const [manualSubmitting, setManualSubmitting] = useState<boolean>(false);
-  const [manualError, setManualError] = useState<string | null>(null);
-  const [manualSuccess, setManualSuccess] = useState<string | null>(null);
-
-  const [editTarget, setEditTarget] = useState<{
-    readonly account: QqMergedAccount;
-    readonly dialogMode: 'edit' | 'replace';
+  const [drawerState, setDrawerState] = useState<{
+    readonly mode: 'add' | 'edit' | 'replace';
+    readonly account?: QqMergedAccount;
   } | null>(null);
-  const [editValues, setEditValues] = useState<QqEndpointFormValues>(() => emptyQqFormValues());
-  const [editSubmitting, setEditSubmitting] = useState<boolean>(false);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [drawerValues, setDrawerValues] = useState<QqEndpointFormValues>(() => emptyQqFormValues());
+  const [drawerSubmitting, setDrawerSubmitting] = useState<boolean>(false);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<QqMergedAccount | null>(null);
-  const [rowBusyId, setRowBusyId] = useState<string | null>(null);
+  const [migrationPrompt, setMigrationPrompt] = useState<{
+    readonly run: () => Promise<void>;
+  } | null>(null);
+
+  const [rowBusyKey, setRowBusyKey] = useState<string | null>(null);
+  const [probeBusyKey, setProbeBusyKey] = useState<string | null>(null);
+  const [driftBusy, setDriftBusy] = useState<boolean>(false);
   const [rowError, setRowError] = useState<string | null>(null);
-  const [testFeedback, setTestFeedback] = useState<Readonly<Record<string, QqTestFeedback>>>({});
+  const [testFeedback, setTestFeedback] = useState<Readonly<Record<string, QqTestFeedback>>>(
+    () => initialTestFeedback ?? {},
+  );
 
   const mountedRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
   const loadAll = useCallback(async (opts?: { readonly silent?: boolean }) => {
     if (!opts?.silent) setRefreshing(true);
     try {
-      const resolvedId = (await resolvePluginId({ adapter: 'qq' }).catch(() => undefined)) || 'qq';
-      const [rawStatus, rawProfiles, rawEndpoints] = await Promise.all([
+      const resolvedId = pluginIdOverride
+        || (await resolvePluginId({ adapter: 'qq' }).catch(() => undefined))
+        || 'qq';
+      const [rawStatus, rawProfiles, rawEndpoints, rawDrift] = await Promise.all([
         callPluginRpc<unknown>(resolvedId, 'status'),
         callPluginRpc<unknown>(resolvedId, 'qq-endpoint-profiles').catch(() => null),
         callConsoleRpc<unknown>('endpoint.list').catch(() => null),
+        callPluginRpc<unknown>(resolvedId, 'endpoint-drift').catch(() => null),
       ]);
       if (!mountedRef.current) return;
       setPluginId(resolvedId);
       setStatus(normalizeQqStatus(rawStatus));
       if (rawProfiles) setProfiles(normalizeQqProfiles(rawProfiles));
       if (rawEndpoints) setSummaries(normalizeEndpointSummaries(rawEndpoints));
+      if (rawDrift) setDrift(normalizeQqDrift(rawDrift));
       setPageError(null);
-      setLastUpdatedAt(Date.now());
     } catch (error) {
       if (!mountedRef.current) return;
       setPageError(formatError(error));
@@ -188,11 +316,12 @@ export function QqWorkbench() {
         setRefreshing(false);
       }
     }
-  }, []);
+  }, [pluginIdOverride]);
 
   useEffect(() => {
+    if (hasInitialSnapshot) return;
     void loadAll();
-  }, [loadAll]);
+  }, [hasInitialSnapshot, loadAll]);
 
   const isBindActive = status.bind.state === 'binding'
     || status.bind.state === 'waiting'
@@ -217,38 +346,62 @@ export function QqWorkbench() {
     [status, profiles, summaries],
   );
 
+  const selectedAccount = useMemo(() => {
+    if (accounts.length === 0) return undefined;
+    if (selectedKey) {
+      const matched = accounts.find((acc) => accountKey(acc) === selectedKey);
+      if (matched) return matched;
+    }
+    return accounts[0];
+  }, [accounts, selectedKey]);
+
   const stats = useMemo(() => {
     let online = 0;
-    let inbound = 0;
-    let outbound = 0;
+    let webhook = 0;
+    let websocket = 0;
+    let sandbox = 0;
+    let starting = 0;
+    let failed = 0;
     for (const acc of accounts) {
+      const mode = resolveAccountMode(acc);
+      if (mode === 'webhook' || mode === 'middleware') webhook += 1;
+      else websocket += 1;
+      if (resolveAccountSandbox(acc)) sandbox += 1;
       if (acc.summary?.connected) online += 1;
-      if (acc.summary?.messageStats) {
-        inbound += acc.summary.messageStats.received;
-        outbound += acc.summary.messageStats.sent;
-      }
+      else if (acc.summary?.lastError || acc.summary?.startFailure) failed += 1;
+      else if (acc.desiredEnabled) starting += 1;
     }
     return {
       online,
-      configured: accounts.length,
-      inbound,
-      outbound,
+      webhook,
+      websocket,
+      sandbox,
+      starting,
+      failed,
     };
   }, [accounts]);
-
-  const chromeAttached = usePageChrome({
-    description: msg.pageDescription,
-    refresh: {
-      onRefresh: () => void loadAll(),
-      refreshing,
-      lastUpdatedAt,
-    },
-  });
 
   const casSnapshot = useCallback((): { readonly generation: number; readonly revision: number | null } | null => {
     if (status.generation === undefined) return null;
     return { generation: status.generation, revision: status.revision };
   }, [status.generation, status.revision]);
+
+  const handleCopyUrl = useCallback(async (url: string, target: 'pipeline' | 'stage') => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedTarget(target);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setCopiedTarget(null);
+      }, 1800);
+    } catch {
+      setCopiedTarget(null);
+    }
+  }, []);
+
+  const promptMigrationConfirm = useCallback((runAction: () => Promise<void>) => {
+    setMigrationPrompt({ run: runAction });
+  }, []);
 
   const handleStartQrBind = async () => {
     const cas = casSnapshot();
@@ -281,19 +434,29 @@ export function QqWorkbench() {
       setBindError(msg.qrUnavailableHint);
       return;
     }
-    setBindBusy(true);
+    const execute = async (confirmMigration: boolean) => {
+      setBindBusy(true);
+      try {
+        const res = await callPluginRpc<{ message?: string }>(pluginId, 'qq-bind-kind', {
+          value: kind,
+          expectedGeneration: cas.generation,
+          expectedRevision: cas.revision,
+          ...(confirmMigration ? { confirmMigration: true } : {}),
+        });
+        setBindNotice(res?.message ?? msg.qrSavedBanner);
+        await loadAll({ silent: true });
+      } finally {
+        if (mountedRef.current) setBindBusy(false);
+      }
+    };
     try {
-      const res = await callPluginRpc<{ message?: string }>(pluginId, 'qq-bind-kind', {
-        value: kind,
-        expectedGeneration: cas.generation,
-        expectedRevision: cas.revision,
-      });
-      setBindNotice(res?.message ?? msg.qrSavedBanner);
-      await loadAll({ silent: true });
+      await execute(false);
     } catch (error) {
+      if (isMigrationConflict(error) && status.canMigrate) {
+        promptMigrationConfirm(() => execute(true));
+        return;
+      }
       setBindError(formatError(error));
-    } finally {
-      if (mountedRef.current) setBindBusy(false);
     }
   };
 
@@ -312,122 +475,143 @@ export function QqWorkbench() {
     }
   };
 
-  const handleManualSubmit = async () => {
-    setManualError(null);
-    setManualSuccess(null);
-    const invalid = validateQqForm(manualValues, 'add', msg);
+  const openAddDrawer = () => {
+    setDrawerValues(emptyQqFormValues());
+    setDrawerError(null);
+    setDrawerState({ mode: 'add' });
+  };
+
+  const openEditDrawer = (account: QqMergedAccount, mode: 'edit' | 'replace') => {
+    setDrawerValues(formValuesFromAccount(account));
+    setDrawerError(null);
+    setDrawerState({ mode, account });
+  };
+
+  const handleDrawerSubmit = async (effectiveOp: 'add' | 'update' | 'replace') => {
+    if (!drawerState) return;
+    setDrawerError(null);
+    setActionNotice(null);
+    const checkMode = effectiveOp === 'add' ? 'add' : effectiveOp === 'replace' ? 'replace' : 'edit';
+    const invalid = validateQqForm(drawerValues, checkMode, msg);
     if (invalid) {
-      setManualError(invalid);
+      setDrawerError(invalid);
       return;
     }
     const cas = casSnapshot();
-    if (!cas || !status.canManage) {
-      setManualError(msg.qrUnavailableHint);
+    const targetInstanceId = drawerState.account?.instanceId;
+    if (!cas || !status.canManage || (effectiveOp !== 'add' && !targetInstanceId)) {
+      setDrawerError(msg.qrUnavailableHint);
       return;
     }
-    setManualSubmitting(true);
-    try {
-      const payload = buildSavePayload('add', manualValues, cas);
-      const res = await callPluginRpc<{ message?: string }>(pluginId, 'qq-endpoint-save', payload);
-      setManualSuccess(res?.message ?? `已保存 ${manualValues.id.trim()}`);
-      setManualValues(emptyQqFormValues());
-      await loadAll({ silent: true });
-    } catch (error) {
-      setManualError(formatError(error));
-    } finally {
-      if (mountedRef.current) setManualSubmitting(false);
-    }
-  };
 
-  const openEditDialog = (account: QqMergedAccount, dialogMode: 'edit' | 'replace') => {
-    setEditTarget({ account, dialogMode });
-    setEditValues(formValuesFromAccount(account));
-    setEditError(null);
-  };
+    const execute = async (confirmMigration: boolean) => {
+      setDrawerSubmitting(true);
+      try {
+        const payload = buildSavePayload(
+          effectiveOp,
+          drawerValues,
+          { ...cas, ...(confirmMigration ? { confirmMigration: true } : {}) },
+          effectiveOp === 'add' ? undefined : targetInstanceId,
+        );
+        const res = await callPluginRpc<{ message?: string }>(pluginId, 'qq-endpoint-save', payload);
+        if (res?.message) setActionNotice(res.message);
+        setSelectedKey(targetInstanceId ?? drawerValues.id.trim());
+        setDrawerState(null);
+        await loadAll({ silent: true });
+      } finally {
+        if (mountedRef.current) setDrawerSubmitting(false);
+      }
+    };
 
-  const handleEditSubmit = async (effectiveMode: 'add' | 'update' | 'replace') => {
-    if (!editTarget) return;
-    setEditError(null);
-    const checkMode = effectiveMode === 'replace' ? 'replace' : 'edit';
-    const invalid = validateQqForm(editValues, checkMode, msg);
-    if (invalid) {
-      setEditError(invalid);
-      return;
-    }
-    const cas = casSnapshot();
-    if (!cas || !status.canManage || !editTarget.account.instanceId) {
-      setEditError(msg.qrUnavailableHint);
-      return;
-    }
-    setEditSubmitting(true);
     try {
-      const payload = buildSavePayload(
-        effectiveMode === 'add' ? 'update' : effectiveMode,
-        editValues,
-        cas,
-        editTarget.account.instanceId,
-      );
-      await callPluginRpc<unknown>(pluginId, 'qq-endpoint-save', payload);
-      setEditTarget(null);
-      await loadAll({ silent: true });
+      await execute(false);
     } catch (error) {
-      setEditError(formatError(error));
-    } finally {
-      if (mountedRef.current) setEditSubmitting(false);
+      if (isMigrationConflict(error) && status.canMigrate) {
+        promptMigrationConfirm(() => execute(true));
+        return;
+      }
+      setDrawerError(formatError(error));
     }
   };
 
   const handleToggleAccount = async (account: QqMergedAccount) => {
     const cas = casSnapshot();
     if (!cas || !account.instanceId) return;
+    const key = accountKey(account);
     setRowError(null);
-    setRowBusyId(account.instanceId);
+    setActionNotice(null);
+    const execute = async (confirmMigration: boolean) => {
+      setRowBusyKey(key);
+      try {
+        const action = account.desiredEnabled ? 'endpoint-stop' : 'endpoint-start';
+        await callPluginRpc<unknown>(pluginId, action, {
+          instanceId: account.instanceId,
+          expectedGeneration: cas.generation,
+          expectedRevision: cas.revision,
+          ...(confirmMigration ? { confirmMigration: true } : {}),
+        });
+        await loadAll({ silent: true });
+      } finally {
+        if (mountedRef.current) setRowBusyKey(null);
+      }
+    };
+
     try {
-      const action = account.desiredEnabled ? 'endpoint-stop' : 'endpoint-start';
-      await callPluginRpc<unknown>(pluginId, action, {
-        instanceId: account.instanceId,
-        expectedGeneration: cas.generation,
-        expectedRevision: cas.revision,
-      });
-      await loadAll({ silent: true });
+      await execute(false);
     } catch (error) {
+      if (isMigrationConflict(error) && status.canMigrate) {
+        promptMigrationConfirm(() => execute(true));
+        return;
+      }
       setRowError(formatError(error));
-    } finally {
-      if (mountedRef.current) setRowBusyId(null);
     }
   };
 
   const handleTestAccount = async (account: QqMergedAccount) => {
-    if (!account.instanceId) return;
+    const key = accountKey(account);
+    const endpointKey = account.canonicalId ?? account.id;
     setRowError(null);
-    setRowBusyId(account.instanceId);
+    setProbeBusyKey(key);
     try {
-      const res = await testQqEndpoint(pluginId, account.instanceId);
-      const ok = Boolean(res?.reachable && res?.connected);
-      const latency = typeof res?.latencyMs === 'number' ? ` (${res.latencyMs}ms)` : '';
-      const message = res?.message
-        ? `${res.message}${latency}`
-        : `${ok ? msg.testPassed : msg.testFailed}${latency}`;
-      setTestFeedback(prev => ({
+      const res = await testQqEndpoint(status.adapterKey || 'qq', endpointKey);
+      const reachable = Boolean(res?.reachable);
+      const connected = Boolean(res?.connected);
+      const ok = reachable || connected;
+      const message = res?.message || (ok ? msg.testPassed : msg.testFailed);
+      if (!mountedRef.current) return;
+      setTestFeedback((prev) => ({
         ...prev,
-        [account.instanceId!]: {
-          instanceId: account.instanceId!,
+        [key]: {
+          accountKey: key,
+          ...(account.instanceId ? { instanceId: account.instanceId } : {}),
+          endpointKey,
           ok,
+          reachable,
+          connected,
           ...(typeof res?.latencyMs === 'number' ? { latencyMs: res.latencyMs } : {}),
+          ...(typeof res?.phase === 'string' ? { phase: res.phase } : {}),
+          ...(typeof res?.transportState === 'string' ? { transportState: res.transportState } : {}),
           message,
+          testedAt: Date.now(),
         },
       }));
     } catch (error) {
-      setTestFeedback(prev => ({
+      if (!mountedRef.current) return;
+      setTestFeedback((prev) => ({
         ...prev,
-        [account.instanceId!]: {
-          instanceId: account.instanceId!,
+        [key]: {
+          accountKey: key,
+          ...(account.instanceId ? { instanceId: account.instanceId } : {}),
+          endpointKey,
           ok: false,
+          reachable: false,
+          connected: false,
           message: formatError(error),
+          testedAt: Date.now(),
         },
       }));
     } finally {
-      if (mountedRef.current) setRowBusyId(null);
+      if (mountedRef.current) setProbeBusyKey(null);
     }
   };
 
@@ -435,13 +619,112 @@ export function QqWorkbench() {
     if (!deleteTarget?.instanceId) return;
     const cas = casSnapshot();
     if (!cas) throw new Error(msg.qrUnavailableHint);
-    await callPluginRpc<unknown>(pluginId, 'endpoint-remove', {
-      instanceId: deleteTarget.instanceId,
-      expectedGeneration: cas.generation,
-      expectedRevision: cas.revision,
-    });
-    setDeleteTarget(null);
-    await loadAll({ silent: true });
+    const removedKey = accountKey(deleteTarget);
+    const execute = async (confirmMigration: boolean) => {
+      await callPluginRpc<unknown>(pluginId, 'endpoint-remove', {
+        instanceId: deleteTarget.instanceId,
+        expectedGeneration: cas.generation,
+        expectedRevision: cas.revision,
+        ...(confirmMigration ? { confirmMigration: true } : {}),
+      });
+      setDeleteTarget(null);
+      if (selectedKey === removedKey) setSelectedKey(null);
+      await loadAll({ silent: true });
+    };
+    try {
+      await execute(false);
+    } catch (error) {
+      if (isMigrationConflict(error) && status.canMigrate) {
+        setDeleteTarget(null);
+        promptMigrationConfirm(() => execute(true));
+        return;
+      }
+      throw error;
+    }
+  };
+
+  const handleImportDrifted = async () => {
+    const cas = casSnapshot();
+    if (!cas) return;
+    const targets = drift.entries.filter((entry) => entry.kind === 'config_only' || entry.kind === 'changed');
+    if (targets.length === 0) return;
+    setRowError(null);
+    setActionNotice(null);
+    const execute = async (confirmMigration: boolean) => {
+      setDriftBusy(true);
+      try {
+        for (const entry of targets) {
+          await importQqEndpoint(pluginId, {
+            id: entry.id,
+            start: entry.desiredEnabled ?? false,
+            expectedGeneration: cas.generation,
+            expectedRevision: cas.revision,
+            ...(confirmMigration ? { confirmMigration: true } : {}),
+          });
+        }
+        setActionNotice(msg.driftImportSuccess);
+        await loadAll({ silent: true });
+      } finally {
+        if (mountedRef.current) setDriftBusy(false);
+      }
+    };
+    try {
+      await execute(false);
+    } catch (error) {
+      if (isMigrationConflict(error) && status.canMigrate) {
+        promptMigrationConfirm(() => execute(true));
+        return;
+      }
+      setRowError(formatError(error));
+    }
+  };
+
+  const handleWriteback = async () => {
+    if (accounts.length === 0) return;
+    setRowError(null);
+    setActionNotice(null);
+    setDriftBusy(true);
+    try {
+      const res = await writebackQqEndpoints(pluginId, {
+        ids: accounts.map((acc) => acc.id),
+        ...(status.generation !== undefined ? { expectedGeneration: status.generation } : {}),
+      });
+      setActionNotice(res?.message ?? msg.driftWritebackSuccess);
+      await loadAll({ silent: true });
+    } catch (error) {
+      setRowError(formatError(error));
+    } finally {
+      if (mountedRef.current) setDriftBusy(false);
+    }
+  };
+
+  const handleDefaultMigrationConfirm = async () => {
+    const cas = casSnapshot();
+    if (!cas) return;
+    const firstAccount = accounts[0];
+    if (firstAccount?.instanceId) {
+      await callPluginRpc<unknown>(pluginId, 'qq-endpoint-save', {
+        operation: 'update',
+        id: firstAccount.id,
+        instanceId: firstAccount.instanceId,
+        expectedGeneration: cas.generation,
+        expectedRevision: cas.revision,
+        confirmMigration: true,
+        values: {},
+      });
+      await loadAll({ silent: true });
+      return;
+    }
+    if (status.configured[0]) {
+      await importQqEndpoint(pluginId, {
+        id: status.configured[0].id,
+        start: false,
+        expectedGeneration: cas.generation,
+        expectedRevision: cas.revision,
+        confirmMigration: true,
+      });
+      await loadAll({ silent: true });
+    }
   };
 
   const qrPreviewSrc = status.bind.scanUrl ? resolveQrPreviewSrc(status.bind.scanUrl) : null;
@@ -451,440 +734,1015 @@ export function QqWorkbench() {
   const remainingSec = Math.max(0, ESTIMATED_BIND_TTL_SEC - elapsedSec);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
+  const heroStatus = useMemo(() => {
+    if (stats.online > 0) {
+      return { label: msg.heroStatusOnline, tone: 'online' as const, pulse: true };
+    }
+    if (stats.failed > 0) {
+      return { label: msg.heroStatusAttention, tone: 'warning' as const, pulse: true };
+    }
+    if (stats.starting > 0) {
+      return { label: msg.heroStatusConnecting, tone: 'warning' as const, pulse: true };
+    }
+    return { label: msg.heroStatusIdle, tone: 'idle' as const, pulse: false };
+  }, [msg, stats.failed, stats.online, stats.starting]);
+
+  const activeMode: QqConnectionMode = selectedAccount ? resolveAccountMode(selectedAccount) : previewMode;
+  const activeSandbox = selectedAccount ? resolveAccountSandbox(selectedAccount) : false;
+  const activeBotKind: QqBotKind = selectedAccount ? resolveAccountBotKind(selectedAccount) : 'public';
+  const activeProfile = selectedAccount?.profile;
+  const activeAppId = selectedAccount
+    ? (activeProfile?.appid ?? selectedAccount.values.appid ?? '—')
+    : '—';
+  const activeWebhookPath = selectedAccount
+    ? (activeProfile?.webhookPath ?? selectedAccount.values.webhookPath ?? '/qq/webhook')
+    : '/qq/webhook';
+  const activeWebhookUrl = buildWebhookPreviewUrl(origin, activeWebhookPath);
+  const activeGatewayHost = formatHostLabel(
+    selectedAccount ? (activeProfile?.gatewayUrl ?? selectedAccount.values.gatewayUrl) : undefined,
+    activeSandbox ? 'sandbox.api.sgroup.qq.com' : 'api.sgroup.qq.com',
+  );
+  const activeStreaming = selectedAccount
+    ? (activeProfile?.streaming ?? (selectedAccount.values.streaming !== 'false'))
+    : true;
+  const isHttpMode = activeMode === 'webhook' || activeMode === 'middleware';
+  const activeConnected = Boolean(selectedAccount?.summary?.connected);
+  const activeFailed = Boolean(selectedAccount?.summary?.lastError || selectedAccount?.summary?.startFailure);
+  const activeDesired = Boolean(selectedAccount?.desiredEnabled);
+
+  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
+    const platformStatus: PipelineStepStatus = activeConnected
+      ? 'ready'
+      : activeFailed
+        ? 'danger'
+        : activeSandbox
+          ? 'warning'
+          : 'idle';
+    const transportStatus: PipelineStepStatus = activeConnected
+      ? 'active'
+      : activeFailed
+        ? 'danger'
+        : activeDesired
+          ? 'warning'
+          : 'idle';
+    const authStatus: PipelineStepStatus = activeAppId !== '—'
+      ? (activeConnected ? 'ready' : 'active')
+      : 'idle';
+    const dispatchStatus: PipelineStepStatus = activeConnected
+      ? 'ready'
+      : activeDesired
+        ? 'active'
+        : 'idle';
+
+    return [
+      {
+        id: 'platform',
+        icon: <IconCloud />,
+        title: msg.pipePlatformTitle,
+        subtitle: activeSandbox ? msg.pipePlatformSandbox : msg.pipePlatformProd,
+        value: activeGatewayHost,
+        status: platformStatus,
+      },
+      {
+        id: 'transport',
+        icon: isHttpMode ? <IconWebhook /> : <IconRadio />,
+        title: isHttpMode ? msg.pipeTransportWebhookTitle : msg.pipeTransportWsTitle,
+        subtitle: isHttpMode ? msg.pipeTransportWebhookSub : msg.pipeTransportWsSub,
+        value: isHttpMode ? activeWebhookUrl : 'wss://api.sgroup.qq.com/websocket',
+        status: transportStatus,
+        action: isHttpMode ? (
+          <Button
+            type="button"
+            variant="white"
+            size="sm"
+            onClick={() => void handleCopyUrl(activeWebhookUrl, 'pipeline')}
+            className="console-touch"
+          >
+            {copiedTarget === 'pipeline' ? <IconCheck /> : <IconCopy />}
+            {copiedTarget === 'pipeline' ? msg.formCopiedUrl : msg.pipeCopyCallback}
+          </Button>
+        ) : undefined,
+      },
+      {
+        id: 'auth',
+        icon: <IconShield />,
+        title: msg.pipeAuthTitle,
+        subtitle: isHttpMode ? msg.pipeAuthWebhookSub : msg.pipeAuthWsSub,
+        value: activeAppId !== '—' ? `AppID ${activeAppId}` : msg.pipeAuthUnbound,
+        status: authStatus,
+      },
+      {
+        id: 'dispatch',
+        icon: <IconMessage />,
+        title: msg.pipeDispatchTitle,
+        subtitle: activeBotKind === 'private' ? msg.pipeDispatchPrivate : msg.pipeDispatchPublic,
+        value: activeStreaming ? msg.pipeDispatchStreaming : msg.pipeDispatchStandard,
+        status: dispatchStatus,
+      },
+    ];
+  }, [
+    activeAppId,
+    activeBotKind,
+    activeConnected,
+    activeDesired,
+    activeFailed,
+    activeGatewayHost,
+    activeSandbox,
+    activeStreaming,
+    activeWebhookUrl,
+    copiedTarget,
+    handleCopyUrl,
+    isHttpMode,
+    msg,
+  ]);
+
+  const qrStageStatus = useMemo((): { readonly label: string; readonly tone: WorkbenchStatusTone; readonly pulse: boolean } => {
+    switch (status.bind.state) {
+      case 'waiting':
+      case 'binding':
+        return { label: msg.qrStageStatusWaiting, tone: 'warning', pulse: true };
+      case 'scanned':
+        return { label: msg.qrStageStatusScanned, tone: 'online', pulse: true };
+      case 'saved':
+        return { label: msg.qrStageStatusSaved, tone: 'online', pulse: false };
+      case 'expired':
+        return { label: msg.qrStageStatusExpired, tone: 'warning', pulse: false };
+      case 'cancelled':
+        return { label: msg.qrStageStatusCancelled, tone: 'idle', pulse: false };
+      case 'failed':
+        return { label: msg.qrStageStatusFailed, tone: 'danger', pulse: false };
+      default:
+        return { label: msg.qrStageStatusIdle, tone: 'idle', pulse: false };
+    }
+  }, [msg, status.bind.state]);
+
+  const renderQrStageCard = (isPrimaryOnboarding: boolean) => {
+    const isWaiting = status.bind.state === 'waiting' || status.bind.state === 'binding';
+    const isScanned = status.bind.state === 'scanned';
+    const qrErrorText = bindError ?? status.bind.error;
+
+    if (isScanned) {
+      return (
+        <QrStageCard
+          title={msg.qrScannedTitle}
+          description={msg.qrScannedDesc.replace('{endpoint}', status.bind.endpointId ?? 'qq-bot')}
+          status={qrStageStatus}
+          qrContent={qrPreviewSrc ? <img src={qrPreviewSrc} alt={msg.qrAlt} /> : undefined}
+          actions={(
+            <ContentStack gap="stack" className="w-full">
+              <Grid min="13rem">
+                <div className="rounded-sub bg-sunken p-4 text-left flex flex-col gap-2">
+                  <span className="text-sm font-medium text-foreground">{msg.kindPublicLabel}</span>
+                  <span className="text-xs text-muted-foreground">{msg.qrPublicHint}</span>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    loading={bindBusy}
+                    onClick={() => void handleChooseBindKind('public')}
+                    className="console-touch"
+                  >
+                    {msg.qrChoosePublic}
+                  </Button>
+                </div>
+                <div className="rounded-sub bg-sunken p-4 text-left flex flex-col gap-2">
+                  <span className="text-sm font-medium text-foreground">{msg.kindPrivateLabel}</span>
+                  <span className="text-xs text-muted-foreground">{msg.qrPrivateHint}</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={bindBusy}
+                    onClick={() => void handleChooseBindKind('private')}
+                    className="console-touch"
+                  >
+                    {msg.qrChoosePrivate}
+                  </Button>
+                </div>
+              </Grid>
+              <ContentStack direction="row" justify="center">
+                <Button
+                  type="button"
+                  variant="destructive-outline"
+                  size="sm"
+                  disabled={bindBusy}
+                  onClick={() => void handleCancelBind()}
+                  className="console-touch"
+                >
+                  {msg.qrCancelButton}
+                </Button>
+              </ContentStack>
+            </ContentStack>
+          )}
+          footer={msg.qrFooterNote}
+        />
+      );
+    }
+
+    return (
+      <QrStageCard
+        title={isWaiting ? msg.qrWaitingTitle : msg.qrStageTitle}
+        description={isWaiting ? msg.qrWaitingDesc : msg.qrIdleHint}
+        status={qrStageStatus}
+        qrContent={qrPreviewSrc ? <img src={qrPreviewSrc} alt={msg.qrAlt} /> : undefined}
+        countdown={
+          isWaiting && status.bind.startedAt
+            ? `${msg.qrElapsedPrefix} ${elapsedSec}${msg.qrSecondsSuffix} / ~${remainingSec}${msg.qrSecondsSuffix}`
+            : undefined
+        }
+        actions={
+          isWaiting ? (
+            <>
+              {status.bind.scanUrl ? (
+                <Button asChild variant="secondary" size="sm">
+                  <a
+                    href={status.bind.scanUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="console-touch"
+                  >
+                    <IconExternalLink />
+                    {msg.qrOpenInApp}
+                  </a>
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="destructive-outline"
+                size="sm"
+                loading={bindBusy}
+                onClick={() => void handleCancelBind()}
+                className="console-touch"
+              >
+                {msg.qrCancelButton}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant={isPrimaryOnboarding ? 'primary' : 'secondary'}
+                size="sm"
+                loading={bindBusy}
+                disabled={bindBusy || !status.canManage}
+                onClick={() => void handleStartQrBind()}
+                className="console-touch"
+              >
+                <IconQrCode />
+                {bindBusy ? msg.qrStartingButton : msg.qrStartButton}
+              </Button>
+              {isPrimaryOnboarding ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={openAddDrawer}
+                  className="console-touch"
+                >
+                  <IconSliders />
+                  {msg.emptyManualCta}
+                </Button>
+              ) : null}
+            </>
+          )
+        }
+        footer={
+          qrErrorText || bindNotice || status.bind.state === 'expired' || status.bind.state === 'cancelled' ? (
+            <ContentStack gap="tight">
+              {qrErrorText ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertDescription>{qrErrorText}</AlertDescription>
+                </Alert>
+              ) : null}
+              {bindNotice ? (
+                <Alert variant={status.bind.state === 'saved' ? 'success' : 'default'}>
+                  <AlertDescription>{bindNotice}</AlertDescription>
+                </Alert>
+              ) : null}
+              {status.bind.state === 'expired' ? (
+                <Alert variant="warning">
+                  <AlertDescription>{msg.qrExpiredBanner}</AlertDescription>
+                </Alert>
+              ) : null}
+              {status.bind.state === 'cancelled' ? (
+                <Alert>
+                  <AlertDescription>{msg.qrCancelledBanner}</AlertDescription>
+                </Alert>
+              ) : null}
+            </ContentStack>
+          ) : msg.qrFooterNote
+        }
+      />
+    );
+  };
+
   if (loading) {
-    return <LoadingBlock label={msg.onboardingTitle} lines={4} />;
+    return <LoadingBlock label={msg.loadingLabel} lines={4} />;
+  }
+
+  const selectedMode = selectedAccount ? resolveAccountMode(selectedAccount) : 'websocket';
+  const selectedBotKind = selectedAccount ? resolveAccountBotKind(selectedAccount) : 'public';
+  const selectedSandbox = selectedAccount ? resolveAccountSandbox(selectedAccount) : false;
+  const selectedProfile = selectedAccount?.profile;
+  const selectedAppId = selectedAccount ? (selectedProfile?.appid ?? selectedAccount.values.appid ?? '—') : '—';
+  const selectedLogLevel = selectedAccount ? (selectedProfile?.logLevel ?? selectedAccount.values.logLevel ?? 'off') : 'off';
+  const selectedWebhookPath = selectedAccount
+    ? (selectedProfile?.webhookPath ?? selectedAccount.values.webhookPath ?? '/qq/webhook')
+    : '/qq/webhook';
+  const selectedWebhookUrl = buildWebhookPreviewUrl(origin, selectedWebhookPath);
+  const selectedIntents = selectedAccount ? resolveAccountIntents(selectedAccount, selectedBotKind) : [];
+  const selectedIntentSet = new Set<string>(selectedIntents);
+  const selectedStreaming = selectedAccount
+    ? (selectedProfile?.streaming ?? (selectedAccount.values.streaming !== 'false'))
+    : true;
+  const selectedStreamingInterval = selectedAccount
+    ? (selectedProfile?.streamingIntervalMs ?? (selectedAccount.values.streamingIntervalMs || '500'))
+    : '500';
+  const selectedEffectivePrefix = selectedAccount
+    ? (selectedProfile?.commandPrefix !== undefined ? selectedProfile.commandPrefix : selectedAccount.values.commandPrefix)
+    : undefined;
+  const selectedPrefixText = selectedEffectivePrefix === undefined
+    ? msg.prefixInherited
+    : selectedEffectivePrefix === ''
+      ? msg.prefixDisabled
+      : selectedEffectivePrefix;
+  const selectedStatsText = selectedAccount?.summary?.messageStats
+    ? `↑ ${selectedAccount.summary.messageStats.sent} · ↓ ${selectedAccount.summary.messageStats.received}`
+    : '—';
+  const selectedKeyResolved = selectedAccount ? accountKey(selectedAccount) : '';
+  const selectedBusy = Boolean(selectedKeyResolved && rowBusyKey === selectedKeyResolved);
+  const selectedProbeBusy = Boolean(selectedKeyResolved && probeBusyKey === selectedKeyResolved);
+  const selectedFeedback = selectedKeyResolved ? testFeedback[selectedKeyResolved] : undefined;
+  const selectedLastError = selectedAccount?.summary?.lastError?.message
+    ?? (selectedAccount?.summary?.startFailure?.code
+      ? `${msg.statusFailed}: ${selectedAccount.summary.startFailure.code}`
+      : undefined);
+  const selectedChatHref = selectedAccount ? buildScopeChatHref(selectedAccount.id) : '/scope/qq';
+
+  const stageKvItems: KeyValueItem[] = selectedAccount
+    ? [
+        { key: 'appid', label: msg.fieldAppId, value: <CodeText>{selectedAppId}</CodeText> },
+        { key: 'mode', label: msg.fieldMode, value: modeLabel(selectedMode, msg) },
+        { key: 'kind', label: msg.fieldKind, value: selectedBotKind === 'private' ? msg.kindPrivateLabel : msg.kindPublicLabel },
+        { key: 'env', label: msg.fieldEnvironment, value: selectedSandbox ? msg.envSandboxFull : msg.envProdFull },
+        { key: 'prefix', label: msg.fieldPrefix, value: <CodeText>{selectedPrefixText}</CodeText>, muted: selectedEffectivePrefix === undefined },
+        { key: 'logLevel', label: msg.fieldLogLevel, value: <CodeText>{selectedLogLevel}</CodeText> },
+        {
+          key: 'streaming',
+          label: msg.fieldStreaming,
+          value: selectedStreaming
+            ? `${msg.streamingEnabled} (${selectedStreamingInterval}ms)`
+            : msg.streamingDisabled,
+        },
+        { key: 'stats', label: msg.fieldStats, value: selectedStatsText },
+      ]
+    : [];
+
+  if (selectedAccount && (selectedMode === 'webhook' || selectedMode === 'middleware')) {
+    stageKvItems.push({
+      key: 'webhook',
+      label: msg.fieldWebhookPreview,
+      value: (
+        <ContentStack direction="row" gap="tight" align="center" wrap>
+          <CodeText className="break-all">{selectedWebhookUrl}</CodeText>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleCopyUrl(selectedWebhookUrl, 'stage')}
+            className="console-touch"
+          >
+            {copiedTarget === 'stage' ? <IconCheck /> : <IconCopy />}
+            {copiedTarget === 'stage' ? msg.formCopiedUrl : msg.formCopyUrl}
+          </Button>
+        </ContentStack>
+      ),
+    });
+  }
+  if (selectedAccount && (selectedProfile?.gatewayUrl || selectedAccount.values.gatewayUrl)) {
+    stageKvItems.push({
+      key: 'gateway',
+      label: msg.fieldCustomGateway,
+      value: <CodeText className="break-all">{selectedProfile?.gatewayUrl ?? selectedAccount.values.gatewayUrl}</CodeText>,
+    });
+  }
+  if (selectedAccount && selectedProfile?.streamProxy) {
+    stageKvItems.push({
+      key: 'proxy',
+      label: msg.fieldLoopbackProxy,
+      value: <CodeText>{`127.0.0.1:${selectedProfile.streamProxy.port} (${selectedProfile.streamProxy.serverName})`}</CodeText>,
+    });
   }
 
   return (
     <ContentStack gap="section">
-      {!chromeAttached ? (
-        <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
-          <span className="text-sm text-muted-foreground">{msg.pageDescription}</span>
-          <Button type="button" variant="secondary" loading={refreshing} onClick={() => void loadAll()}>
-            {msg.refresh}
-          </Button>
-        </ContentStack>
-      ) : null}
+      <WorkbenchHero
+        tone="emerald"
+        icon={<IconQqBot />}
+        title={msg.heroTitle}
+        subtitle={msg.heroSubtitle}
+        status={heroStatus}
+        badges={(
+          <>
+            <Badge variant="outline">Open Platform v2</Badge>
+            {stats.sandbox > 0 ? <Badge variant="warning">{msg.heroSandboxTag}</Badge> : null}
+          </>
+        )}
+        actions={(
+          <>
+            <Button
+              type="button"
+              variant="white"
+              size="sm"
+              loading={refreshing}
+              onClick={() => void loadAll()}
+              className="console-touch"
+            >
+              <IconRefresh />
+              {msg.refresh}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={openAddDrawer}
+              className="console-touch"
+            >
+              <IconPlus />
+              {msg.heroConnectButton}
+            </Button>
+          </>
+        )}
+        metrics={[
+          {
+            label: msg.metricOnline,
+            value: stats.online,
+            hint: `${msg.metricTotalPrefix} ${accounts.length} ${msg.metricTotalSuffix}`.trim(),
+            tone: stats.online > 0 ? 'success' : 'default',
+          },
+          {
+            label: msg.metricWebhook,
+            value: stats.webhook,
+            hint: msg.metricWebhookHint,
+            tone: stats.webhook > 0 ? 'primary' : 'default',
+          },
+          {
+            label: msg.metricWebsocket,
+            value: stats.websocket,
+            hint: msg.metricWebsocketHint,
+            tone: stats.websocket > 0 ? 'primary' : 'default',
+          },
+          {
+            label: msg.metricSandbox,
+            value: stats.sandbox,
+            hint: msg.metricSandboxHint,
+            tone: stats.sandbox > 0 ? 'warning' : 'default',
+          },
+        ]}
+      />
 
       {pageError ? (
         <ErrorAlert error={pageError} onRetry={() => void loadAll()} />
       ) : null}
 
-      {status.needsMigration ? (
-        <Alert variant="warning">
-          <AlertDescription>{msg.migrationBanner}</AlertDescription>
+      {rowError ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{rowError}</AlertDescription>
         </Alert>
       ) : null}
 
-      <StatGrid label="QQ Official Bot Stats">
-        <StatCard
-          label={msg.statOnline}
-          value={stats.online}
-          unit={msg.statUnitCount || undefined}
-        />
-        <StatCard
-          label={msg.statConfigured}
-          value={stats.configured}
-          unit={msg.statUnitCount || undefined}
-        />
-        <StatCard
-          label={msg.statInbound}
-          value={stats.inbound}
-          unit={msg.statUnitMsg}
-        />
-        <StatCard
-          label={msg.statOutbound}
-          value={stats.outbound}
-          unit={msg.statUnitMsg}
-        />
-      </StatGrid>
+      {actionNotice ? (
+        <Banner tone="neutral">{actionNotice}</Banner>
+      ) : null}
 
-      <Section title={msg.onboardingTitle} description={msg.onboardingDesc}>
-        <Tabs value={track} onValueChange={(next) => setTrack(next === 'manual' ? 'manual' : 'qr')}>
-          <TabsList>
-            <TabsTrigger value="qr" className="console-touch">{msg.tabQrBind}</TabsTrigger>
-            <TabsTrigger value="manual" className="console-touch">{msg.tabManual}</TabsTrigger>
-          </TabsList>
+      {status.needsMigration ? (
+        <Banner
+          tone="warn"
+          action={
+            status.canMigrate ? (
+              <Button
+                type="button"
+                variant="white"
+                size="sm"
+                onClick={() => promptMigrationConfirm(handleDefaultMigrationConfirm)}
+                className="console-touch"
+              >
+                {msg.migrationConfirmAction}
+              </Button>
+            ) : undefined
+          }
+        >
+          {msg.migrationBanner}
+        </Banner>
+      ) : null}
 
-          <TabsContent value="qr">
-            <Card>
-              <CardContent className="pt-6">
-                <ContentStack gap="stack">
-                  {bindError || status.bind.error ? (
-                    <Alert variant="destructive" role="alert">
-                      <AlertDescription>{bindError ?? status.bind.error}</AlertDescription>
-                    </Alert>
-                  ) : null}
+      {drift.hasDivergence && status.canManage ? (
+        <Banner
+          tone="warn"
+          action={(
+            <ContentStack direction="row" gap="tight" wrap>
+              {drift.canImport && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed') ? (
+                <Button
+                  type="button"
+                  variant="white"
+                  size="sm"
+                  loading={driftBusy}
+                  onClick={() => void handleImportDrifted()}
+                  className="console-touch"
+                >
+                  {msg.driftImportBtn}
+                </Button>
+              ) : null}
+              {drift.canWriteback && accounts.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="white"
+                  size="sm"
+                  loading={driftBusy}
+                  onClick={() => void handleWriteback()}
+                  className="console-touch"
+                >
+                  {msg.driftWritebackBtn}
+                </Button>
+              ) : null}
+            </ContentStack>
+          )}
+        >
+          {msg.driftBanner}
+        </Banner>
+      ) : null}
 
-                  {bindNotice ? (
-                    <Alert variant={status.bind.state === 'saved' ? 'success' : 'default'}>
-                      <AlertDescription>{bindNotice}</AlertDescription>
-                    </Alert>
-                  ) : null}
+      <PipelineFlow
+        title={msg.pipelineTitle}
+        description={
+          selectedAccount
+            ? `${selectedAccount.id} · ${activeSandbox ? msg.envSandboxFull : msg.envProdFull} · ${modeLabel(activeMode, msg)}`
+            : msg.pipelineDefaultDesc
+        }
+        actions={(
+          <ContentStack direction="row" gap="tight" align="center" wrap>
+            {!selectedAccount ? (
+              <>
+                <Chip
+                  pressed={previewMode === 'websocket'}
+                  onPressedChange={() => setPreviewMode('websocket')}
+                >
+                  {msg.pipelinePreviewWs}
+                </Chip>
+                <Chip
+                  pressed={previewMode === 'webhook'}
+                  onPressedChange={() => setPreviewMode('webhook')}
+                >
+                  {msg.pipelinePreviewWebhook}
+                </Chip>
+              </>
+            ) : null}
+            <Badge variant={activeSandbox ? 'warning' : 'success'}>
+              {activeSandbox ? msg.pipelineSandboxBadge : msg.pipelineProdBadge}
+            </Badge>
+          </ContentStack>
+        )}
+        steps={pipelineSteps}
+      />
 
-                  {status.bind.state === 'waiting' || status.bind.state === 'binding' ? (
-                    <ContentStack gap="stack">
-                      <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
-                        <ContentStack gap="tight">
-                          <span className="text-base font-medium">{msg.qrWaitingTitle}</span>
-                          <span className="text-sm text-muted-foreground">{msg.qrWaitingDesc}</span>
-                        </ContentStack>
-                        {status.bind.startedAt ? (
-                          <Badge variant="outline">
-                            {`${msg.qrElapsedPrefix} ${elapsedSec}${msg.qrSecondsSuffix} / ~${remainingSec}${msg.qrSecondsSuffix}`}
-                          </Badge>
-                        ) : null}
-                      </ContentStack>
+      <MasterDetailWorkbench
+        railWidth="default"
+        railHeader={(
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-md font-medium text-foreground">{msg.railHeading}</span>
+            <Badge variant="neutral">{accounts.length}</Badge>
+          </div>
+        )}
+        rail={
+          accounts.length === 0 ? (
+            <EmptyState
+              compact
+              illustration="generic"
+              title={msg.railEmptyTitle}
+              description={msg.railEmptyDesc}
+            />
+          ) : (
+            <div className="flex flex-col gap-1">
+              {accounts.map((account) => {
+                const key = accountKey(account);
+                const mode = resolveAccountMode(account);
+                const sandbox = resolveAccountSandbox(account);
+                const appid = account.profile?.appid ?? account.values.appid ?? '—';
+                const busy = Boolean(rowBusyKey && rowBusyKey === key);
+                const isSelected = selectedKeyResolved === key;
 
-                      {qrPreviewSrc ? (
-                        <MediaPreview src={qrPreviewSrc} alt={msg.qrAlt} />
-                      ) : null}
+                return (
+                  <BotRailItem
+                    key={key}
+                    icon={<IconQqBot />}
+                    title={account.id}
+                    subtitle={appid !== '—' ? appid : msg.railAppIdUnset}
+                    status={{
+                      tone: railStatusTone(account),
+                      pulse: railStatusPulse(account),
+                      label: accountStatusLabel(account, msg),
+                    }}
+                    badge={(
+                      <div className="inline-flex items-center gap-1">
+                        <Badge variant={sandbox ? 'warning' : 'success'}>
+                          {sandbox ? msg.envBadgeSandbox : msg.envBadgeProd}
+                        </Badge>
+                        <Badge variant="neutral">{modeShortBadge(mode, msg)}</Badge>
+                      </div>
+                    )}
+                    actions={
+                      account.instanceId && status.canManage ? (
+                        <Switch
+                          checked={account.desiredEnabled}
+                          disabled={busy}
+                          aria-label={msg.railSwitchAria.replace('{id}', account.id)}
+                          onCheckedChange={() => void handleToggleAccount(account)}
+                        />
+                      ) : undefined
+                    }
+                    selected={isSelected}
+                    onClick={() => setSelectedKey(key)}
+                  />
+                );
+              })}
+            </div>
+          )
+        }
+        railFooter={(
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={openAddDrawer}
+            className="w-full console-touch"
+          >
+            <IconPlus />
+            {msg.railAddButton}
+          </Button>
+        )}
+        stage={(
+          <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
+            <TabsList>
+              <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
+              <TabsTrigger value="guide">{msg.stageTabGuide}</TabsTrigger>
+            </TabsList>
 
-                      <ContentStack direction="row" gap="tight" align="center" wrap>
-                        {status.bind.scanUrl ? (
-                          <Button asChild variant="secondary">
-                            <a
-                              href={status.bind.scanUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="console-touch"
-                            >
-                              {msg.qrOpenInApp}
-                            </a>
-                          </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          variant="destructive-outline"
-                          loading={bindBusy}
-                          onClick={() => void handleCancelBind()}
-                        >
-                          {msg.qrCancelButton}
-                        </Button>
-                      </ContentStack>
-                    </ContentStack>
-                  ) : status.bind.state === 'scanned' ? (
-                    <ContentStack gap="stack">
-                      <Alert variant="success">
-                        <AlertTitle>{msg.qrScannedTitle}</AlertTitle>
-                        <AlertDescription>
-                          {msg.qrScannedDesc.replace('{endpoint}', status.bind.endpointId ?? 'qq-bot')}
-                        </AlertDescription>
-                      </Alert>
-                      <Grid min="14rem">
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>{locale === 'en' ? 'Public Bot' : '公域机器人'}</CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <span className="text-sm text-muted-foreground">{msg.qrPublicHint}</span>
-                          </CardContent>
-                          <CardFooter>
+            <TabsContent value="runtime">
+              <ContentStack gap="stack">
+                {selectedAccount ? (
+                  <>
+                    <Card>
+                      <CardHeader>
+                        <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
+                          <ContentStack direction="row" gap="tight" align="center" wrap>
+                            <CardTitle>
+                              <CodeText>{selectedAccount.id}</CodeText>
+                            </CardTitle>
+                            <StatusBadge status={accountConsoleStatus(selectedAccount)}>
+                              {accountStatusLabel(selectedAccount, msg)}
+                            </StatusBadge>
+                            <Badge variant={selectedSandbox ? 'warning' : 'success'}>
+                              {selectedSandbox ? msg.envBadgeSandbox : msg.envBadgeProd}
+                            </Badge>
+                            <Badge variant="info">{modeShortBadge(selectedMode, msg)}</Badge>
+                            <Badge variant="outline">
+                              {selectedBotKind === 'private' ? msg.kindBadgePrivate : msg.kindBadgePublic}
+                            </Badge>
+                          </ContentStack>
+
+                          <ContentStack direction="row" gap="tight" align="center" wrap>
+                            {selectedAccount.instanceId && status.canManage ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                loading={selectedBusy}
+                                disabled={selectedBusy}
+                                onClick={() => void handleToggleAccount(selectedAccount)}
+                                className="console-touch"
+                              >
+                                {selectedAccount.desiredEnabled ? <IconSquare /> : <IconPlay />}
+                                {selectedAccount.desiredEnabled ? msg.actionStop : msg.actionStart}
+                              </Button>
+                            ) : null}
+
                             <Button
                               type="button"
                               variant="primary"
-                              loading={bindBusy}
-                              onClick={() => void handleChooseBindKind('public')}
+                              size="sm"
+                              loading={selectedProbeBusy}
+                              disabled={selectedProbeBusy}
+                              onClick={() => void handleTestAccount(selectedAccount)}
+                              className="console-touch"
                             >
-                              {msg.qrChoosePublic}
+                              <IconActivity />
+                              {msg.actionTest}
                             </Button>
-                          </CardFooter>
-                        </Card>
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>{locale === 'en' ? 'Private Bot' : '私域机器人'}</CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <span className="text-sm text-muted-foreground">{msg.qrPrivateHint}</span>
-                          </CardContent>
-                          <CardFooter>
+
+                            <Button asChild variant="white" size="sm">
+                              <a
+                                href={selectedChatHref}
+                                onClick={(event) => handleScopeLinkClick(selectedChatHref, event)}
+                                className="console-touch"
+                              >
+                                <IconMessage />
+                                {msg.actionOpenChat}
+                              </a>
+                            </Button>
+
+                            {selectedAccount.instanceId && status.canUpdate ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={selectedBusy}
+                                onClick={() => openEditDrawer(selectedAccount, 'edit')}
+                                className="console-touch"
+                              >
+                                <IconPencil />
+                                {msg.actionEdit}
+                              </Button>
+                            ) : null}
+
+                            {selectedAccount.instanceId && status.canReplace ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={selectedBusy}
+                                onClick={() => openEditDrawer(selectedAccount, 'replace')}
+                                className="console-touch"
+                              >
+                                <IconKeyRound />
+                                {msg.actionReplace}
+                              </Button>
+                            ) : null}
+
+                            {selectedAccount.instanceId && status.canRemove && status.canManage ? (
+                              <Button
+                                type="button"
+                                variant="destructive-outline"
+                                size="sm"
+                                disabled={selectedBusy}
+                                onClick={() => setDeleteTarget(selectedAccount)}
+                                className="console-touch"
+                              >
+                                <IconTrash />
+                                {msg.actionDelete}
+                              </Button>
+                            ) : null}
+                          </ContentStack>
+                        </ContentStack>
+                      </CardHeader>
+
+                      <CardContent>
+                        <ContentStack gap="stack">
+                          {selectedFeedback ? (
+                            <Alert variant={selectedFeedback.ok ? 'success' : 'destructive'}>
+                              <AlertTitle>
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                  <span>{selectedFeedback.ok ? msg.probeResultPass : msg.probeResultFail}</span>
+                                  {typeof selectedFeedback.latencyMs === 'number' ? (
+                                    <Badge variant={selectedFeedback.ok ? 'success' : 'destructive'}>
+                                      <span className="tabular-nums">{`${selectedFeedback.latencyMs} ms`}</span>
+                                    </Badge>
+                                  ) : null}
+                                  {selectedFeedback.phase ? (
+                                    <Badge variant="outline">
+                                      {`${msg.probePhaseLabel}: ${selectedFeedback.phase}`}
+                                    </Badge>
+                                  ) : null}
+                                  {selectedFeedback.transportState ? (
+                                    <Badge variant="neutral">
+                                      {`${msg.probeTransportLabel}: ${selectedFeedback.transportState}`}
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                              </AlertTitle>
+                              <AlertDescription>{selectedFeedback.message}</AlertDescription>
+                            </Alert>
+                          ) : null}
+
+                          {selectedLastError ? (
+                            <Alert variant="destructive">
+                              <AlertDescription>{selectedLastError}</AlertDescription>
+                            </Alert>
+                          ) : null}
+
+                          <KeyValueList items={stageKvItems} columns={2} />
+                        </ContentStack>
+                      </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader>
+                        <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
+                          <ContentStack direction="row" gap="tight" align="center">
+                            <CardTitle>{msg.intentsCardTitle}</CardTitle>
+                            <Badge variant="info">
+                              <span className="tabular-nums">{`${selectedIntents.length} / ${ALL_QQ_INTENTS.length}`}</span>
+                            </Badge>
+                          </ContentStack>
+                          {selectedAccount.instanceId && status.canUpdate ? (
                             <Button
                               type="button"
                               variant="secondary"
-                              loading={bindBusy}
-                              onClick={() => void handleChooseBindKind('private')}
+                              size="sm"
+                              onClick={() => openEditDrawer(selectedAccount, 'edit')}
+                              className="console-touch"
                             >
-                              {msg.qrChoosePrivate}
+                              <IconSliders />
+                              {msg.intentsAdjustBtn}
                             </Button>
-                          </CardFooter>
-                        </Card>
-                      </Grid>
-                      <ContentStack direction="row" justify="end">
-                        <Button
-                          type="button"
-                          variant="destructive-outline"
-                          disabled={bindBusy}
-                          onClick={() => void handleCancelBind()}
-                        >
-                          {msg.qrCancelButton}
-                        </Button>
-                      </ContentStack>
-                    </ContentStack>
-                  ) : (
-                    <ContentStack gap="stack">
-                      {status.bind.state === 'expired' ? (
-                        <Alert variant="warning">
-                          <AlertDescription>{msg.qrExpiredBanner}</AlertDescription>
-                        </Alert>
-                      ) : status.bind.state === 'cancelled' ? (
-                        <Alert>
-                          <AlertDescription>{msg.qrCancelledBanner}</AlertDescription>
-                        </Alert>
-                      ) : null}
+                          ) : null}
+                        </ContentStack>
+                      </CardHeader>
 
-                      <span className="text-sm text-muted-foreground">{msg.qrIdleHint}</span>
-                      <ContentStack direction="row" gap="tight" wrap>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          loading={bindBusy}
-                          disabled={bindBusy || !status.canManage}
-                          onClick={() => void handleStartQrBind()}
-                        >
-                          {bindBusy ? msg.qrStartingButton : msg.qrStartButton}
-                        </Button>
-                      </ContentStack>
-                    </ContentStack>
-                  )}
-                </ContentStack>
-              </CardContent>
-            </Card>
-          </TabsContent>
+                      <CardContent>
+                        <Grid min="15rem">
+                          {ALL_QQ_INTENTS.map((intent) => {
+                            const active = selectedIntentSet.has(intent.id);
+                            return (
+                              <div
+                                key={intent.id}
+                                className={
+                                  active
+                                    ? 'rounded-sub bg-ok-bg p-3 flex items-center justify-between gap-2'
+                                    : 'rounded-sub bg-sunken p-3 flex items-center justify-between gap-2'
+                                }
+                              >
+                                <div className="min-w-0 flex flex-col gap-1">
+                                  <span className="text-sm font-medium text-foreground truncate">
+                                    {locale === 'en' ? intent.shortEn : intent.shortZh}
+                                  </span>
+                                  <CodeText className="text-xs truncate">{intent.id}</CodeText>
+                                </div>
+                                <Badge variant={active ? 'success' : 'neutral'}>
+                                  {active ? msg.intentActive : msg.intentOff}
+                                </Badge>
+                              </div>
+                            );
+                          })}
+                        </Grid>
+                      </CardContent>
+                    </Card>
 
-          <TabsContent value="manual">
-            <Card>
-              <CardContent className="pt-6">
-                <ContentStack gap="stack">
-                  {manualSuccess ? (
-                    <Alert variant="success">
-                      <AlertDescription>{manualSuccess}</AlertDescription>
-                    </Alert>
-                  ) : null}
-                  <QqAccountForm
-                    mode="add"
-                    values={manualValues}
-                    onChange={setManualValues}
-                    onSubmit={() => void handleManualSubmit()}
-                    submitting={manualSubmitting}
-                    error={manualError}
-                    submitLabel={msg.manualSubmitAdd}
-                    idPrefix="qq-manual"
-                  />
-                </ContentStack>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </Section>
+                    {renderQrStageCard(false)}
+                  </>
+                ) : (
+                  renderQrStageCard(true)
+                )}
+              </ContentStack>
+            </TabsContent>
 
-      <Section title={msg.accountsTitle} description={msg.accountsDesc}>
-        {rowError ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{rowError}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        {accounts.length === 0 ? (
-          <EmptyState
-            illustration="bot"
-            title={msg.accountsEmptyTitle}
-            description={msg.accountsEmptyDesc}
-            action={{
-              label: msg.accountsEmptyAction,
-              variant: 'soft',
-              onSelect: () => setTrack('manual'),
-            }}
-          />
-        ) : (
-          <Grid min="20rem">
-            {accounts.map((account) => {
-              const profile = account.profile;
-              const mode = profile?.mode ?? account.values.mode ?? 'websocket';
-              const botKind = profile?.botKind ?? (account.values.botKind === 'private' ? 'private' : 'public');
-              const sandbox = profile?.sandbox ?? (account.values.sandbox === 'true');
-              const appid = profile?.appid ?? account.values.appid ?? '—';
-              const logLevel = profile?.logLevel ?? account.values.logLevel ?? 'off';
-              const webhookPath = profile?.webhookPath ?? account.values.webhookPath ?? '/qq/webhook';
-              const intentsCount = profile?.intents?.length ?? (botKind === 'private' ? 7 : 7);
-
-              const effectivePrefix = profile?.commandPrefix !== undefined
-                ? profile.commandPrefix
-                : account.values.commandPrefix;
-              const prefixText = effectivePrefix === undefined
-                ? msg.prefixInherited
-                : effectivePrefix === ''
-                  ? msg.prefixDisabled
-                  : effectivePrefix;
-
-              const statsText = account.summary?.messageStats
-                ? `↑ ${account.summary.messageStats.sent} · ↓ ${account.summary.messageStats.received}`
-                : '—';
-
-              const kvItems: KeyValueItem[] = [
-                { key: 'appid', label: msg.fieldAppId, value: <CodeText>{appid}</CodeText> },
-                { key: 'mode', label: msg.fieldMode, value: modeLabel(mode, msg) },
-                { key: 'kind', label: msg.fieldKind, value: botKind === 'private' ? 'private (私域)' : 'public (公域)' },
-                { key: 'prefix', label: msg.fieldPrefix, value: <CodeText>{prefixText}</CodeText>, muted: effectivePrefix === undefined },
-                { key: 'logLevel', label: msg.fieldLogLevel, value: <CodeText>{logLevel}</CodeText> },
-                { key: 'intents', label: msg.fieldIntentsCount, value: String(intentsCount) },
-                { key: 'stats', label: msg.fieldStats, value: statsText },
-              ];
-              if (mode === 'webhook' || mode === 'middleware') {
-                kvItems.push({
-                  key: 'webhook',
-                  label: msg.fieldWebhookPreview,
-                  value: <CodeText className="break-all">{buildWebhookPreviewUrl(origin, webhookPath)}</CodeText>,
-                });
-              }
-
-              const chatHref = buildScopeChatHref(account.id);
-              const busy = Boolean(account.instanceId && rowBusyId === account.instanceId);
-              const feedback = account.instanceId ? testFeedback[account.instanceId] : undefined;
-              const lastErr = account.summary?.lastError?.message;
-
-              return (
-                <Card key={account.instanceId ?? account.id}>
+            <TabsContent value="guide">
+              <ContentStack gap="stack">
+                <Card>
                   <CardHeader>
-                    <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
-                      <CardTitle>
-                        <CodeText>{account.id}</CodeText>
-                      </CardTitle>
-                      <ContentStack direction="row" gap="tight" align="center" wrap>
-                        <StatusBadge
-                          status={accountStatusKind(account)}
-                          label={accountStatusLabel(account, msg)}
-                        />
-                        {sandbox ? <Badge variant="outline">{msg.sandboxBadge}</Badge> : null}
-                      </ContentStack>
-                    </ContentStack>
+                    <CardTitle>{msg.guideChecklistTitle}</CardTitle>
                   </CardHeader>
-
                   <CardContent>
-                    <ContentStack gap="stack">
-                      <KeyValueList items={kvItems} columns={2} />
-                      {lastErr ? (
-                        <Alert variant="destructive">
-                          <AlertDescription>{lastErr}</AlertDescription>
-                        </Alert>
-                      ) : null}
-                      {feedback ? (
-                        <Alert variant={feedback.ok ? 'success' : 'destructive'}>
-                          <AlertDescription>{feedback.message}</AlertDescription>
-                        </Alert>
-                      ) : null}
-                    </ContentStack>
+                    <Grid min="16rem">
+                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                        <span className="text-md font-medium text-foreground">{msg.guideIpTitle}</span>
+                        <span className="text-sm text-muted-foreground">{msg.guideIpDesc}</span>
+                      </div>
+                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                        <span className="text-md font-medium text-foreground">{msg.guideWebhookTitle}</span>
+                        <span className="text-sm text-muted-foreground">{msg.guideWebhookDesc}</span>
+                      </div>
+                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                        <span className="text-md font-medium text-foreground">{msg.guideSandboxTitle}</span>
+                        <span className="text-sm text-muted-foreground">{msg.guideSandboxDesc}</span>
+                      </div>
+                    </Grid>
                   </CardContent>
+                </Card>
 
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{msg.guideLinksTitle}</CardTitle>
+                  </CardHeader>
                   <CardFooter>
                     <ContentStack direction="row" gap="tight" wrap>
-                      {account.instanceId && status.canManage ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          loading={busy}
-                          disabled={busy}
-                          onClick={() => void handleToggleAccount(account)}
-                        >
-                          {account.desiredEnabled ? msg.actionStop : msg.actionStart}
-                        </Button>
-                      ) : null}
-                      {account.instanceId ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void handleTestAccount(account)}
-                        >
-                          {msg.actionTest}
-                        </Button>
-                      ) : null}
-                      {account.instanceId && status.canUpdate ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => openEditDialog(account, 'edit')}
-                        >
-                          {msg.actionEdit}
-                        </Button>
-                      ) : null}
-                      {account.instanceId && status.canReplace ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => openEditDialog(account, 'replace')}
-                        >
-                          {msg.actionReplace}
-                        </Button>
-                      ) : null}
-                      <Button asChild variant="secondary">
+                      <Button asChild variant="secondary" size="sm">
                         <a
-                          href={chatHref}
-                          onClick={(event) => handleScopeLinkClick(chatHref, event)}
+                          href={QQ_OPEN_PLATFORM_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="console-touch"
                         >
-                          {msg.actionOpenChat}
+                          <IconExternalLink />
+                          {msg.guideOpenPlatformLink}
                         </a>
                       </Button>
-                      {account.instanceId && status.canRemove && status.canManage ? (
+                      {status.docsUrl ? (
+                        <Button asChild variant="secondary" size="sm">
+                          <a
+                            href={status.docsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="console-touch"
+                          >
+                            <IconExternalLink />
+                            {msg.guideDocsLink}
+                          </a>
+                        </Button>
+                      ) : null}
+                      {drift.canWriteback && status.canManage && accounts.length > 0 ? (
                         <Button
                           type="button"
-                          variant="destructive-outline"
-                          disabled={busy}
-                          onClick={() => setDeleteTarget(account)}
+                          variant="white"
+                          size="sm"
+                          loading={driftBusy}
+                          onClick={() => void handleWriteback()}
+                          className="console-touch"
                         >
-                          {msg.actionDelete}
+                          {msg.driftWritebackBtn}
                         </Button>
                       ) : null}
                     </ContentStack>
                   </CardFooter>
                 </Card>
-              );
-            })}
-          </Grid>
+              </ContentStack>
+            </TabsContent>
+          </Tabs>
         )}
-      </Section>
+      />
 
-      <Dialog open={Boolean(editTarget)} onOpenChange={(open) => { if (!open && !editSubmitting) setEditTarget(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editTarget?.dialogMode === 'replace' ? msg.dialogReplaceTitle : msg.dialogEditTitle}
-            </DialogTitle>
-            <DialogDescription>
-              {editTarget?.dialogMode === 'replace' ? msg.dialogReplaceDesc : msg.dialogEditDesc}
-            </DialogDescription>
-          </DialogHeader>
-          {editTarget ? (
-            <QqAccountForm
-              mode={editTarget.dialogMode}
-              values={editValues}
-              onChange={setEditValues}
-              onSubmit={handleEditSubmit}
-              onCancel={() => setEditTarget(null)}
-              submitting={editSubmitting}
-              error={editError}
-              originalId={editTarget.account.id}
-              originalAppid={editTarget.account.profile?.appid ?? editTarget.account.values.appid}
-              secretConfigured={Boolean(editTarget.account.values.secret)}
-              submitLabel={editTarget.dialogMode === 'replace' ? msg.dialogSaveReplace : msg.dialogSaveUpdate}
-              replaceLabel={msg.dialogSaveReplace}
-              idPrefix="qq-edit"
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <WorkbenchDrawer
+        open={Boolean(drawerState)}
+        onOpenChange={(open) => {
+          if (!open && !drawerSubmitting) setDrawerState(null);
+        }}
+        size="wide"
+        title={
+          drawerState?.mode === 'add'
+            ? msg.drawerAddTitle
+            : drawerState?.mode === 'replace'
+              ? msg.dialogReplaceTitle
+              : msg.dialogEditTitle
+        }
+        description={
+          drawerState?.mode === 'add'
+            ? msg.drawerAddDesc
+            : drawerState?.mode === 'replace'
+              ? msg.dialogReplaceDesc
+              : msg.dialogEditDesc
+        }
+      >
+        {drawerState ? (
+          <QqAccountForm
+            mode={drawerState.mode}
+            values={drawerValues}
+            onChange={setDrawerValues}
+            onSubmit={handleDrawerSubmit}
+            onCancel={() => setDrawerState(null)}
+            submitting={drawerSubmitting}
+            error={drawerError}
+            originalId={drawerState.account?.id}
+            originalAppid={drawerState.account?.profile?.appid ?? drawerState.account?.values.appid}
+            secretConfigured={Boolean(drawerState.account?.values.secret)}
+            submitLabel={
+              drawerState.mode === 'add'
+                ? msg.manualSubmitAdd
+                : drawerState.mode === 'replace'
+                  ? msg.dialogSaveReplace
+                  : msg.dialogSaveUpdate
+            }
+            replaceLabel={msg.dialogSaveReplace}
+            idPrefix={drawerState.mode === 'add' ? 'qq-add' : 'qq-edit'}
+          />
+        ) : null}
+      </WorkbenchDrawer>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
         title={msg.deleteTitle}
         description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
         confirmLabel={msg.deleteConfirm}
         cancelLabel={msg.dialogCancel}
         variant="destructive"
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmDialog
+        open={Boolean(migrationPrompt)}
+        onOpenChange={(open) => {
+          if (!open) setMigrationPrompt(null);
+        }}
+        title={msg.migrationDialogTitle}
+        description={msg.migrationDialogDesc}
+        confirmLabel={msg.migrationDialogConfirm}
+        cancelLabel={msg.dialogCancel}
+        onConfirm={async () => {
+          if (migrationPrompt) {
+            await migrationPrompt.run();
+          }
+        }}
       />
     </ContentStack>
   );
