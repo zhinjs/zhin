@@ -17,6 +17,7 @@
 @import "./date-field.css";
 @import "./shell.css";
 @import "./content-blocks.css";
+@import "./workbench.css";
 
 /*
  * Numbers are the main content of the Console (zhinjs/console#125): every digit is tabular on the

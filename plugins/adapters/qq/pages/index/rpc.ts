@@ -4,7 +4,6 @@ import type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleConnectionTest,
   AdapterConsoleFieldView,
-  AdapterConsoleRuntimeEndpoint,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
   QqBindState,
@@ -12,11 +11,15 @@ import type {
   QqBotKind,
   QqCommandPrefixMode,
   QqConnectionMode,
+  QqDriftEntry,
+  QqDriftKind,
+  QqDriftStatus,
   QqEndpointFormValues,
   QqEndpointProfile,
   QqIntent,
   QqMergedAccount,
   QqNormalizedStatus,
+  QqRuntimeEndpoint,
   QqSdkLogLevel,
 } from './types.js';
 
@@ -44,23 +47,27 @@ const QQ_LOG_LEVELS: ReadonlySet<QqSdkLogLevel> = new Set([
   'off',
 ]);
 
+const QQ_DRIFT_KINDS: ReadonlySet<QqDriftKind> = new Set(['config_only', 'snapshot_only', 'changed']);
+
 export const ALL_QQ_INTENTS: readonly {
   readonly id: QqIntent;
   readonly labelZh: string;
   readonly labelEn: string;
+  readonly shortZh: string;
+  readonly shortEn: string;
 }[] = [
-  { id: 'GROUP_AND_C2C_EVENT', labelZh: '群聊与私聊消息 (GROUP_AND_C2C_EVENT)', labelEn: 'Group & C2C Messages' },
-  { id: 'PUBLIC_GUILD_MESSAGES', labelZh: '公域频道 @ 消息 (PUBLIC_GUILD_MESSAGES)', labelEn: 'Public Guild Mentions' },
-  { id: 'GUILD_MESSAGES', labelZh: '私域频道全量消息 (GUILD_MESSAGES)', labelEn: 'Private Guild All Messages' },
-  { id: 'INTERACTION', labelZh: '互动按钮与斜杠事件 (INTERACTION)', labelEn: 'Interaction & Buttons' },
-  { id: 'DIRECT_MESSAGE', labelZh: '频道私信 (DIRECT_MESSAGE)', labelEn: 'Guild Direct Message' },
-  { id: 'GUILDS', labelZh: '频道基础事件 (GUILDS)', labelEn: 'Guild Lifecycle' },
-  { id: 'GUILD_MEMBERS', labelZh: '频道成员变动 (GUILD_MEMBERS)', labelEn: 'Guild Members' },
-  { id: 'GUILD_MESSAGE_REACTIONS', labelZh: '频道消息表态 (GUILD_MESSAGE_REACTIONS)', labelEn: 'Message Reactions' },
-  { id: 'GROUP_MEMBER', labelZh: '群成员增减 (GROUP_MEMBER)', labelEn: 'Group Members' },
-  { id: 'MESSAGE_AUDIT', labelZh: '消息审核事件 (MESSAGE_AUDIT)', labelEn: 'Message Audit' },
-  { id: 'FORUMS_EVENT', labelZh: '频道论坛事件 (FORUMS_EVENT)', labelEn: 'Guild Forum Events' },
-  { id: 'AUDIO_ACTION', labelZh: '语音音频事件 (AUDIO_ACTION)', labelEn: 'Audio Action Events' },
+  { id: 'GROUP_AND_C2C_EVENT', labelZh: '群聊与私聊消息 (GROUP_AND_C2C_EVENT)', labelEn: 'Group & C2C Messages', shortZh: '群聊与 C2C 单聊', shortEn: 'Group & C2C' },
+  { id: 'PUBLIC_GUILD_MESSAGES', labelZh: '公域频道 @ 消息 (PUBLIC_GUILD_MESSAGES)', labelEn: 'Public Guild Mentions', shortZh: '公域频道 @ 消息', shortEn: 'Public Guild @' },
+  { id: 'GUILD_MESSAGES', labelZh: '私域频道全量消息 (GUILD_MESSAGES)', labelEn: 'Private Guild All Messages', shortZh: '私域频道全量消息', shortEn: 'Private Guild All' },
+  { id: 'INTERACTION', labelZh: '互动按钮与斜杠事件 (INTERACTION)', labelEn: 'Interaction & Buttons', shortZh: '互动按钮事件', shortEn: 'Interactions' },
+  { id: 'DIRECT_MESSAGE', labelZh: '频道私信 (DIRECT_MESSAGE)', labelEn: 'Guild Direct Message', shortZh: '频道私信消息', shortEn: 'Guild DM' },
+  { id: 'GUILDS', labelZh: '频道基础事件 (GUILDS)', labelEn: 'Guild Lifecycle', shortZh: '频道变更事件', shortEn: 'Guild Lifecycle' },
+  { id: 'GUILD_MEMBERS', labelZh: '频道成员变动 (GUILD_MEMBERS)', labelEn: 'Guild Members', shortZh: '频道成员变动', shortEn: 'Guild Members' },
+  { id: 'GUILD_MESSAGE_REACTIONS', labelZh: '频道消息表态 (GUILD_MESSAGE_REACTIONS)', labelEn: 'Message Reactions', shortZh: '频道消息表态', shortEn: 'Reactions' },
+  { id: 'GROUP_MEMBER', labelZh: '群成员增减 (GROUP_MEMBER)', labelEn: 'Group Members', shortZh: '群成员增减', shortEn: 'Group Members' },
+  { id: 'MESSAGE_AUDIT', labelZh: '消息审核事件 (MESSAGE_AUDIT)', labelEn: 'Message Audit', shortZh: '消息审核通知', shortEn: 'Message Audit' },
+  { id: 'FORUMS_EVENT', labelZh: '频道论坛事件 (FORUMS_EVENT)', labelEn: 'Guild Forum Events', shortZh: '频道论坛事件', shortEn: 'Forum Events' },
+  { id: 'AUDIO_ACTION', labelZh: '语音音频事件 (AUDIO_ACTION)', labelEn: 'Audio Action Events', shortZh: '音频子频道事件', shortEn: 'Audio Events' },
 ];
 
 export const QQ_PUBLIC_PRESET_INTENTS: readonly QqIntent[] = [
@@ -155,7 +162,7 @@ export function normalizeQqStatus(rawInput: unknown): QqNormalizedStatus {
   const raw = rawInput && typeof rawInput === 'object' ? (rawInput as AdapterConsoleStatus) : ({} as AdapterConsoleStatus);
   const runtime = raw.runtime && typeof raw.runtime === 'object' ? raw.runtime : undefined;
   const extra = raw.extra && typeof raw.extra === 'object' ? (raw.extra as Record<string, unknown>) : {};
-  const runtimeEndpoints: readonly AdapterConsoleRuntimeEndpoint[] = Array.isArray(runtime?.endpoints)
+  const runtimeEndpoints: readonly QqRuntimeEndpoint[] = Array.isArray(runtime?.endpoints)
     ? runtime.endpoints
     : [];
   const configured: readonly AdapterConsoleConfiguredEndpoint[] = Array.isArray(raw.configured)
@@ -188,6 +195,7 @@ export function normalizeQqStatus(rawInput: unknown): QqNormalizedStatus {
     canRemove: raw.canRemove === true,
     configured,
     needsMigration: runtime?.needsMigration === true,
+    canMigrate: runtime?.canMigrate === true,
     canManage: runtime?.canManage === true,
     canUpdate: runtime?.canUpdate === true,
     canReplace: runtime?.canReplace === true,
@@ -249,6 +257,57 @@ export function normalizeEndpointSummaries(rawInput: unknown): readonly ConsoleE
   const list = (rawInput as { endpoints?: unknown }).endpoints;
   if (!Array.isArray(list)) return [];
   return list.filter((item): item is ConsoleEndpointSummary => Boolean(item && typeof item === 'object'));
+}
+
+export function normalizeQqDrift(rawInput: unknown): QqDriftStatus {
+  if (!rawInput || typeof rawInput !== 'object') {
+    return {
+      authority: 'config',
+      entries: [],
+      unverifiedIds: [],
+      canImport: false,
+      canWriteback: false,
+      hasDivergence: false,
+    };
+  }
+  const rec = rawInput as Record<string, unknown>;
+  const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
+  const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
+  const entries: QqDriftEntry[] = [];
+  for (const item of rawEntries) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.id !== 'string' || !entry.id) continue;
+    if (!QQ_DRIFT_KINDS.has(entry.kind as QqDriftKind)) continue;
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+        .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+        .filter((path): path is string => typeof path === 'string' && path.length > 0)
+      : [];
+    entries.push({
+      id: entry.id,
+      kind: entry.kind as QqDriftKind,
+      ...(typeof entry.instanceId === 'string' ? { instanceId: entry.instanceId } : {}),
+      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
+      ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
+      fields,
+    });
+  }
+  const rawUnverified = Array.isArray(rec.unverified) ? rec.unverified : [];
+  const unverifiedIds = rawUnverified
+    .map((item) => (item && typeof item === 'object' ? (item as { id?: unknown }).id : undefined))
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const hasDivergence = entries.some(
+    (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
+  );
+  return {
+    authority,
+    entries,
+    unverifiedIds,
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    hasDivergence,
+  };
 }
 
 export function mergeQqAccounts(
@@ -395,16 +454,42 @@ export function formValuesFromAccount(account: QqMergedAccount): QqEndpointFormV
 }
 
 export async function testQqEndpoint(
-  pluginId: string,
-  instanceId: string,
+  adapterKey: string,
+  endpointKey: string,
 ): Promise<AdapterConsoleConnectionTest> {
-  return callPluginRpc<AdapterConsoleConnectionTest>(pluginId, 'endpoint-test', { instanceId });
+  return callConsoleRpc<AdapterConsoleConnectionTest>('endpoint.test', {
+    adapter: adapterKey || 'qq',
+    endpointKey,
+  });
+}
+
+export async function importQqEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input);
+}
+
+export async function writebackQqEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input);
 }
 
 export function buildSavePayload(
   operation: 'add' | 'update' | 'replace',
   form: QqEndpointFormValues,
-  cas: { readonly generation: number; readonly revision: number | null },
+  cas: { readonly generation: number; readonly revision: number | null; readonly confirmMigration?: boolean },
   instanceId?: string,
 ): Record<string, unknown> {
   const commandPrefixValue = form.prefixMode === 'inherit'
@@ -440,6 +525,7 @@ export function buildSavePayload(
     ...(instanceId ? { instanceId } : {}),
     expectedGeneration: cas.generation,
     expectedRevision: cas.revision,
+    ...(cas.confirmMigration ? { confirmMigration: true } : {}),
     intents: [...form.intents],
     values,
   };

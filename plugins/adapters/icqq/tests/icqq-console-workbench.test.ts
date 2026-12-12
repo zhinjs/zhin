@@ -38,6 +38,14 @@ import {
   PluginRpcError,
   resolveCaptchaHelperUrl,
 } from '../pages/index/rpc.js';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
+import {
+  accountCardBadge,
+  deriveMergedAccounts,
+  meta as icqqPageMeta,
+  resolveStandbyQrStatus,
+  sortAccountsForRail,
+} from '../pages/index/index.js';
 import { Client as MockIcqqClient } from './_icqq-mock.js';
 
 const cleanupHarnesses: Awaited<ReturnType<typeof createAdapterHarness>>[] = [];
@@ -852,13 +860,102 @@ describe('ICQQ bespoke Console page contract & helpers', () => {
     expect(iconsSource).toContain('strokeWidth={strokeWidth}');
 
     const forbiddenNative = /<(?:button|input|select|textarea|table|dialog)\b/u;
+    const offScaleSpacing = /\b(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|gap|gap-x|gap-y)-0\.5\b/u;
     const relativeImport = /from\s+['"](\.[^'"]+)['"]/gu;
     for (const file of files) {
       const content = fs.readFileSync(path.join(pageDir, file), 'utf8');
       expect(forbiddenNative.test(content), `${file} contains a forbidden native HTML control`).toBe(false);
+      expect(offScaleSpacing.test(content), `${file} contains forbidden 0.5 spacing`).toBe(false);
       for (const match of content.matchAll(relativeImport)) {
         expect(match[1]!.endsWith('.js'), `${file} relative import "${match[1]}" must use .js`).toBe(true);
       }
     }
+  });
+
+  it('implements the flagship QR/Challenge Master-Detail workbench architecture and passes static UI rules 1-6', () => {
+    const pageDir = path.resolve(import.meta.dirname, '../pages/index');
+    const indexSource = fs.readFileSync(path.join(pageDir, 'index.tsx'), 'utf8');
+    const formSource = fs.readFileSync(path.join(pageDir, 'AccountFormDialog.tsx'), 'utf8');
+    const loginSource = fs.readFileSync(path.join(pageDir, 'LoginChallengeWorkbench.tsx'), 'utf8');
+    const stylesSource = fs.readFileSync(path.join(pageDir, 'styles.ts'), 'utf8');
+
+    // All 6 @zhin.js/console-ui flagship workbench primitives are wired
+    expect(indexSource).toContain('WorkbenchHero');
+    expect(indexSource).toContain('tone="cyan"');
+    expect(indexSource).toContain('MasterDetailWorkbench');
+    expect(indexSource).toContain('BotRailItem');
+    expect(indexSource).toContain('PipelineFlow');
+    expect(indexSource).toContain('QrStageCard');
+    expect(loginSource).toContain('QrStageCard');
+    expect(formSource).toContain('WorkbenchDrawer');
+    expect(formSource).toContain('size="wide"');
+    expect(formSource).toContain('<Alert variant="destructive">');
+    expect(indexSource).toContain('ConfirmDialog');
+
+    // Preserved operational capabilities: writeback, import, /scope/icqq/ entry, 3-perspective tabs
+    expect(indexSource).toContain("'endpoint-writeback'");
+    expect(indexSource).toContain("'endpoint-import'");
+    expect(indexSource).toContain('/scope/icqq/');
+    expect(indexSource).toContain('登录舞台 & 实时状态');
+    expect(indexSource).toContain('群聊与好友资产');
+    expect(indexSource).toContain('QSign 签名链路 & 诊断');
+    expect(indexSource).not.toContain('StatGrid');
+
+    // Metadata contract: requiredPermissions, no section, keywords exclude title
+    expect(icqqPageMeta.requiredPermissions).toEqual(['icqq:read']);
+    expect((icqqPageMeta as { section?: unknown }).section).toBeUndefined();
+    expect(icqqPageMeta.keywords?.['zh-CN']).not.toContain(icqqPageMeta.title);
+    expect(icqqPageMeta.keywords?.en).not.toContain('icqq');
+
+    // Static page UI rules 1-6 must pass cleanly with zero findings/exemptions
+    const report = checkPluginPageUi(path.resolve(import.meta.dirname, '..'));
+    expect(report.findings).toEqual([]);
+    expect(report.directiveProblems).toEqual([]);
+
+    // No raw pixel padding/gap in styles.ts
+    expect(stylesSource).not.toMatch(/\b(?:padding|gap|border-radius|font-size)\s*:\s*\d+px/u);
+  });
+
+  it('handles empty {} RPC mounts safely and prioritizes pending-challenge accounts in rail ordering', () => {
+    expect(deriveMergedAccounts(null, null, [])).toEqual([]);
+    expect(deriveMergedAccounts({} as never, {} as never, [])).toEqual([]);
+
+    const base = deriveMergedAccounts(
+      {
+        configured: [
+          { id: '10001', values: { platform: '5', ver: '9.1.70' } },
+          { id: '10002', values: { platform: '2', ver: '9.0.90' } },
+          { id: '10003', values: { platform: '5', ver: '9.1.70' } },
+        ],
+        runtime: {
+          adapterId: 'icqq',
+          generation: 1,
+          revision: 1,
+          needsMigration: false,
+          canManage: true,
+          canMigrate: false,
+          canUpdate: true,
+          canReplace: true,
+          mutableFields: [],
+          identityFields: ['id'],
+          endpoints: [
+            { instanceId: 'i1', canonicalId: 'c1', endpointId: '10001', revision: 1, desiredEnabled: false, epoch: 1, started: false, admitted: false },
+            { instanceId: 'i2', canonicalId: 'c2', endpointId: '10002', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+            { instanceId: 'i3', canonicalId: 'c3', endpointId: '10003', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+          ],
+        },
+      },
+      null,
+      [{ id: 'c3', adapter: 'icqq', name: '10003', connected: true, status: 'online' } as never],
+    );
+
+    expect(base.map((a) => a.endpointId)).toEqual(['10001', '10002', '10003']);
+    expect(accountCardBadge(base[0]!, false)).toMatchObject({ status: 'neutral', railTone: 'idle', pulse: false });
+    expect(accountCardBadge(base[1]!, true)).toMatchObject({ status: 'warn', railTone: 'warning', pulse: true });
+    expect(accountCardBadge(base[2]!, false)).toMatchObject({ status: 'ok', railTone: 'online', pulse: true });
+    expect(resolveStandbyQrStatus(base[0]!)).toMatchObject({ tone: 'idle', pulse: false });
+
+    const ordered = sortAccountsForRail(base, new Set(['10002']));
+    expect(ordered.map((a) => a.endpointId)).toEqual(['10002', '10003', '10001']);
   });
 });

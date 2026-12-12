@@ -4,42 +4,56 @@ import {
   Alert,
   AlertDescription,
   Badge,
+  BotRailItem,
   Button,
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
   CodeText,
   ConfirmDialog,
   ContentStack,
   Disclosure,
   EmptyState,
-  Grid,
+  Input,
+  KeyValueList,
   LoadingBlock,
-  PageHeader,
-  RecordCard,
+  MasterDetailWorkbench,
+  PipelineFlow,
+  QrStageCard,
   RefreshControl,
-  Section,
-  StatCard,
-  StatGrid,
   StatusBadge,
+  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  WorkbenchHero,
   usePageChrome,
+  type PipelineStep,
+  type QrStageStatus,
+  type WorkbenchHeroMetric,
+  type WorkbenchHeroStatus,
+  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import { AccountFormDialog } from './AccountFormDialog.js';
 import { AssetsPanel } from './AssetsPanel.js';
 import { ProtocolQsignPanel, RiskReconnectPanel } from './DiagnosticsPanel.js';
 import {
-  IconActivity,
+  IconCheckCircle,
   IconMessage,
   IconPlay,
   IconPlus,
+  IconQqBrand,
   IconQrCode,
+  IconRefresh,
   IconServer,
   IconShield,
   IconSquare,
   IconTrash,
-  IconUsers,
   IconWrench,
+  IconZap,
 } from './icons.js';
 import { LoginChallengeWorkbench } from './LoginChallengeWorkbench.js';
 import {
@@ -140,7 +154,7 @@ function formValuesFromConfigured(
   };
 }
 
-function deriveMergedAccounts(
+export function deriveMergedAccounts(
   status: IcqqStatusView | null,
   ops: IcqqOpsOverview | null,
   endpoints: readonly ConsoleEndpointSummary[],
@@ -148,8 +162,8 @@ function deriveMergedAccounts(
   if (Array.isArray(ops?.accounts) && ops.accounts.length > 0) {
     return ops.accounts;
   }
-  const configured = status?.configured ?? [];
-  const runtimeEndpoints = status?.runtime?.endpoints ?? [];
+  const configured = Array.isArray(status?.configured) ? status.configured : [];
+  const runtimeEndpoints = Array.isArray(status?.runtime?.endpoints) ? status.runtime.endpoints : [];
   const byRuntimeId = new Map<string, IcqqRuntimeEndpoint>(
     runtimeEndpoints.map((ep) => [ep.endpointId, ep]),
   );
@@ -249,29 +263,82 @@ function accountPayloadFromForm(
   return payload;
 }
 
-function accountCardBadge(account: IcqqOpsAccount, hasChallenge: boolean): {
+export function accountCardBadge(account: IcqqOpsAccount, hasChallenge: boolean): {
   readonly status: 'ok' | 'warn' | 'danger' | 'progress' | 'neutral';
+  readonly railTone: WorkbenchStatusTone;
+  readonly pulse: boolean;
   readonly label: string;
 } {
-  if (account.online) return { status: 'ok', label: '在线' };
-  if (hasChallenge || account.pendingChallenge) return { status: 'warn', label: '待验证' };
-  if (!account.desiredEnabled || account.transportState === 'stopped') return { status: 'neutral', label: '已停止' };
-  if (account.startFailureMessage || account.recentEvents[0]?.kind === 'offline.kickoff') {
-    return { status: 'danger', label: account.recentEvents[0]?.kind === 'offline.kickoff' ? '踢线告警' : '异常' };
+  if (account.online) {
+    return { status: 'ok', railTone: 'online', pulse: true, label: '在线' };
+  }
+  if (hasChallenge || account.pendingChallenge) {
+    return { status: 'warn', railTone: 'warning', pulse: true, label: '待验证' };
+  }
+  if (!account.desiredEnabled || account.transportState === 'stopped') {
+    return { status: 'neutral', railTone: 'idle', pulse: false, label: '已停止' };
+  }
+  if (account.startFailureMessage || account.recentEvents?.[0]?.kind === 'offline.kickoff') {
+    return {
+      status: 'danger',
+      railTone: 'danger',
+      pulse: false,
+      label: account.recentEvents?.[0]?.kind === 'offline.kickoff' ? '踢线告警' : '异常',
+    };
   }
   if (account.transportState === 'connecting' || account.transportState === 'reconnecting') {
-    return { status: 'progress', label: account.transportState === 'reconnecting' ? '重连中' : '连接中' };
+    return {
+      status: 'progress',
+      railTone: 'warning',
+      pulse: true,
+      label: account.transportState === 'reconnecting' ? '重连中' : '连接中',
+    };
   }
-  return { status: 'warn', label: '离线' };
+  return { status: 'warn', railTone: 'warning', pulse: false, label: '离线' };
+}
+
+export function resolveStandbyQrStatus(account: IcqqOpsAccount): QrStageStatus {
+  if (!account.desiredEnabled || account.transportState === 'stopped') {
+    return { label: '连接已停止', tone: 'idle', pulse: false };
+  }
+  if (account.transportState === 'reconnecting') {
+    return { label: '退避重连中', tone: 'warning', pulse: true };
+  }
+  if (account.transportState === 'connecting') {
+    return { label: '正在握手连接', tone: 'warning', pulse: true };
+  }
+  if (account.startFailureMessage || account.recentEvents?.[0]?.kind === 'offline.kickoff') {
+    return { label: '登录或连接受阻', tone: 'danger', pulse: false };
+  }
+  return { label: '等待扫码或上线', tone: 'warning', pulse: false };
+}
+
+export function sortAccountsForRail(
+  accounts: readonly IcqqOpsAccount[],
+  challengeEndpointKeys: ReadonlySet<string>,
+): readonly IcqqOpsAccount[] {
+  return [...accounts].sort((a, b) => {
+    const aChallenge = challengeEndpointKeys.has(a.endpointId) ? 1 : 0;
+    const bChallenge = challengeEndpointKeys.has(b.endpointId) ? 1 : 0;
+    if (aChallenge !== bChallenge) return bChallenge - aChallenge;
+    const aOnline = a.online ? 1 : 0;
+    const bOnline = b.online ? 1 : 0;
+    if (aOnline !== bOnline) return bOnline - aOnline;
+    return 0;
+  });
 }
 
 export default function IcqqWorkbenchPage() {
   const [pluginId, setPluginId] = useState<string>('root/icqq');
-  const [tab, setTab] = useState<string>('accounts');
+  const [stageTab, setStageTab] = useState<string>('stage');
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string | null>(null);
+  const [railFilter, setRailFilter] = useState<'all' | 'online' | 'challenge'>('all');
+  const [railQuery, setRailQuery] = useState<string>('');
+
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
-  const [intervalSec, setIntervalSec] = useState<number>(10);
+  const [intervalMs, setIntervalMs] = useState<number>(15_000);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [status, setStatus] = useState<IcqqStatusView | null>(null);
@@ -380,13 +447,13 @@ export default function IcqqWorkbenchPage() {
 
   // Poll faster during interactive QR / slider / SMS login challenges.
   useEffect(() => {
-    if (intervalSec <= 0 && activeLoginCount === 0) return;
-    const ms = activeLoginCount > 0 ? 3_000 : intervalSec * 1_000;
+    if (intervalMs <= 0 && activeLoginCount === 0) return;
+    const ms = activeLoginCount > 0 ? 3_000 : intervalMs;
     const timer = setInterval(() => {
       void refreshAll(pluginId, true);
     }, ms);
     return () => clearInterval(timer);
-  }, [activeLoginCount, intervalSec, pluginId, refreshAll]);
+  }, [activeLoginCount, intervalMs, pluginId, refreshAll]);
 
   useEffect(() => {
     if (activeLoginCount === 0) return;
@@ -407,6 +474,67 @@ export default function IcqqWorkbenchPage() {
     return map;
   }, [status]);
 
+  const challengeCountByEndpoint = useMemo(() => {
+    const counts = new Map<string, number>();
+    const seenTaskIds = new Set<string>();
+    for (const flow of mergedFlows) {
+      if (flow.state === 'active' || (flow.state === 'failed' && flow.lastOutcome?.next && flow.lastOutcome.next !== 'none')) {
+        counts.set(flow.endpointKey, (counts.get(flow.endpointKey) ?? 0) + 1);
+        if (flow.activeTaskId) seenTaskIds.add(flow.activeTaskId);
+      }
+    }
+    for (const task of legacyTasks) {
+      if (seenTaskIds.has(task.id)) continue;
+      counts.set(task.endpointKey, (counts.get(task.endpointKey) ?? 0) + 1);
+    }
+    return counts;
+  }, [mergedFlows, legacyTasks]);
+
+  const challengeEndpointKeys = useMemo(() => {
+    const set = new Set<string>(challengeCountByEndpoint.keys());
+    for (const account of accounts) {
+      if (account.pendingChallenge) set.add(account.endpointId);
+    }
+    return set;
+  }, [challengeCountByEndpoint, accounts]);
+
+  const sortedAccounts = useMemo(
+    () => sortAccountsForRail(accounts, challengeEndpointKeys),
+    [accounts, challengeEndpointKeys],
+  );
+
+  const filteredRailAccounts = useMemo(() => {
+    const q = railQuery.trim().toLowerCase();
+    return sortedAccounts.filter((account) => {
+      if (railFilter === 'online' && !account.online) return false;
+      if (railFilter === 'challenge' && !challengeEndpointKeys.has(account.endpointId)) return false;
+      if (q) {
+        const nick = account.nickname?.toLowerCase() ?? '';
+        if (!account.endpointId.toLowerCase().includes(q) && !nick.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [sortedAccounts, railFilter, railQuery, challengeEndpointKeys]);
+
+  const selectedAccount = useMemo(() => {
+    if (sortedAccounts.length === 0) return null;
+    if (selectedEndpointId) {
+      const matched = sortedAccounts.find((a) => a.endpointId === selectedEndpointId);
+      if (matched) return matched;
+    }
+    return sortedAccounts[0] ?? null;
+  }, [sortedAccounts, selectedEndpointId]);
+
+  useEffect(() => {
+    if (sortedAccounts.length === 0) {
+      if (selectedEndpointId !== null) setSelectedEndpointId(null);
+      return;
+    }
+    if (!selectedEndpointId || !sortedAccounts.some((a) => a.endpointId === selectedEndpointId)) {
+      setSelectedEndpointId(sortedAccounts[0]!.endpointId);
+    }
+  }, [sortedAccounts, selectedEndpointId]);
+
   const canManage = Boolean(status?.runtime?.canManage ?? status?.configStore);
   const canAdd = Boolean(status?.canAdd ?? true);
   const canRemove = Boolean(status?.canRemove ?? canManage);
@@ -419,11 +547,26 @@ export default function IcqqWorkbenchPage() {
     ...(status?.runtime?.needsMigration && migrationConfirmed ? { confirmMigration: true } : {}),
   });
 
-  const handleOpenAdd = () => {
+  const handleSelectAccount = (endpointId: string) => {
+    setSelectedEndpointId(endpointId);
+    if (challengeEndpointKeys.has(endpointId)) {
+      setStageTab('stage');
+    }
+  };
+
+  const handleJumpToChallenge = () => {
+    const target = sortedAccounts.find((a) => challengeEndpointKeys.has(a.endpointId));
+    if (target) {
+      setSelectedEndpointId(target.endpointId);
+    }
+    setStageTab('stage');
+  };
+
+  const handleOpenAdd = useCallback(() => {
     setDialogError(null);
     setEditTarget(null);
     setDialogMode('add');
-  };
+  }, []);
 
   const handleOpenEdit = async (account: IcqqOpsAccount) => {
     let cfg = configuredById.get(account.endpointId);
@@ -440,7 +583,7 @@ export default function IcqqWorkbenchPage() {
       }
     }
     if (!cfg) {
-      pushNotice('error', `未找到账号 ${account.endpointId} 的实际配置，已阻止打开编辑弹窗`);
+      pushNotice('error', `未找到账号 ${account.endpointId} 的实际配置，已阻止打开编辑抽屉`);
       return;
     }
     setDialogError(null);
@@ -464,6 +607,8 @@ export default function IcqqWorkbenchPage() {
           values,
           ...casFields(),
         });
+        setSelectedEndpointId(form.id);
+        setStageTab('stage');
         pushNotice('ok', `已创建 ICQQ 账号 ${form.id}`);
       } else if (dialogMode === 'edit' && editTarget) {
         const values = accountPayloadFromForm(form, 'edit', editTarget.configured);
@@ -475,6 +620,7 @@ export default function IcqqWorkbenchPage() {
             values,
             ...casFields(),
           });
+          setSelectedEndpointId(form.id);
           pushNotice('ok', `已将账号 ${editTarget.id} 替换为 ${form.id}`);
         } else {
           await pluginRpc(pluginId, 'endpoint-update', {
@@ -746,70 +892,67 @@ export default function IcqqWorkbenchPage() {
     }
   };
 
+  const handleWritebackDrift = async (ids: readonly string[]) => {
+    if (ids.length === 0) return;
+    setBusyKey(ids.length === 1 ? `writeback:${ids[0]}` : 'writeback:all');
+    try {
+      const res = await pluginRpc<{ message?: string }>(pluginId, 'endpoint-writeback', {
+        ids: [...ids],
+        ...(expectedGeneration !== undefined ? { expectedGeneration } : {}),
+      });
+      pushNotice('ok', res?.message ?? `已将 ${ids.length} 个账号配置写回 zhin.config.yml`);
+      await refreshAll(pluginId, true);
+    } catch (caught) {
+      pushNotice('error', describeError(caught, '写回配置文件失败'));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const summary = useMemo(() => {
-    if (ops?.summary) return ops.summary;
+    const rawSummary = ops?.summary;
+    const hasOpsSummary = rawSummary && typeof rawSummary.totalAccounts === 'number';
+    if (hasOpsSummary) return rawSummary;
     const onlineCount = accounts.filter((a) => a.online).length;
-    const totalReloginAttempts = accounts.reduce((acc, a) => acc + a.reloginAttempts, 0);
+    const totalReloginAttempts = accounts.reduce((acc, a) => acc + (a.reloginAttempts ?? 0), 0);
     const offlineOrRiskCount = accounts.filter((a) => (a.desiredEnabled && !a.online) || Boolean(a.startFailureMessage)).length;
-    const qsignConfiguredCount = accounts.filter((a) => a.protocol.signConfigured).length;
-    const totalFriends = assets?.totalFriends ?? accounts.reduce((acc, a) => acc + a.friendCount, 0);
-    const totalGroups = assets?.totalGroups ?? accounts.reduce((acc, a) => acc + a.groupCount, 0);
+    const qsignConfiguredCount = accounts.filter((a) => a.protocol?.signConfigured).length;
+    const totalFriends = typeof assets?.totalFriends === 'number'
+      ? assets.totalFriends
+      : accounts.reduce((acc, a) => acc + (a.friendCount ?? 0), 0);
+    const totalGroups = typeof assets?.totalGroups === 'number'
+      ? assets.totalGroups
+      : accounts.reduce((acc, a) => acc + (a.groupCount ?? 0), 0);
     return {
       totalAccounts: accounts.length,
       onlineCount,
       offlineCount: Math.max(0, accounts.length - onlineCount),
       connectingCount: 0,
-      challengeCount: activeLoginCount,
+      challengeCount: Math.max(activeLoginCount, challengeEndpointKeys.size),
       totalReloginAttempts,
       offlineOrRiskCount,
       qsignConfiguredCount,
       totalFriends,
       totalGroups,
     };
-  }, [ops, accounts, assets, activeLoginCount]);
-
-  const headerActions = useMemo(
-    () => (
-      <div className="zhin-icqq-row-actions">
-        {activeLoginCount > 0 && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setTab('accounts')}>
-            <IconQrCode />
-            待验证 {activeLoginCount}
-          </Button>
-        )}
-        <Button type="button" variant="primary" size="sm" disabled={!canAdd} onClick={handleOpenAdd}>
-          <IconPlus />
-          添加 QQ 账号
-        </Button>
-      </div>
-    ),
-    [activeLoginCount, canAdd],
-  );
+  }, [ops, accounts, assets, activeLoginCount, challengeEndpointKeys]);
 
   const refreshConfig = useMemo(
     () => ({
       onRefresh: () => { void refreshAll(pluginId, true); },
-      loading: refreshing,
-      lastUpdated: lastUpdated ?? undefined,
-      interval: intervalSec,
-      onIntervalChange: setIntervalSec,
+      onAutoRefresh: () => { void refreshAll(pluginId, true); },
+      refreshing,
+      updatedAt: lastUpdated,
+      intervalMs,
+      onIntervalChange: setIntervalMs,
     }),
-    [pluginId, refreshAll, refreshing, lastUpdated, intervalSec],
+    [pluginId, refreshAll, refreshing, lastUpdated, intervalMs],
   );
 
   const hasChrome = usePageChrome({
-    title: 'ICQQ Bot 运维工作台',
-    description: '管理 QQ 账号登录挑战、QSign 签名健康探测、退避重连与群/好友资产。',
-    actions: headerActions,
+    title: 'ICQQ',
     refresh: refreshConfig,
   });
-
-  const challengeEndpointKeys = useMemo(() => {
-    const set = new Set<string>();
-    for (const f of mergedFlows) if (f.state === 'active') set.add(f.endpointKey);
-    for (const t of legacyTasks) set.add(t.endpointKey);
-    return set;
-  }, [mergedFlows, legacyTasks]);
 
   const assetAccounts = useMemo(() => {
     if (Array.isArray(assets?.accounts) && assets.accounts.length > 0) return assets.accounts;
@@ -828,22 +971,668 @@ export default function IcqqWorkbenchPage() {
     }));
   }, [assets, accounts]);
 
+  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
+    if (summary.challengeCount > 0 || activeLoginCount > 0) {
+      return {
+        label: `有待处理登录验证 (${Math.max(summary.challengeCount, activeLoginCount)})`,
+        tone: 'warning',
+        pulse: true,
+      };
+    }
+    if (summary.onlineCount > 0) {
+      return {
+        label: `${summary.onlineCount} 个账号在线`,
+        tone: 'online',
+        pulse: true,
+      };
+    }
+    if (accounts.length > 0) {
+      return {
+        label: `${accounts.length} 个账号待上线`,
+        tone: 'danger',
+        pulse: false,
+      };
+    }
+    return {
+      label: '等待接入账号',
+      tone: 'idle',
+      pulse: false,
+    };
+  }, [summary.challengeCount, summary.onlineCount, activeLoginCount, accounts.length]);
+
+  const heroMetrics = useMemo<readonly WorkbenchHeroMetric[]>(() => [
+    {
+      label: '在线账号',
+      value: `${summary.onlineCount} / ${summary.totalAccounts}`,
+      tone: summary.onlineCount > 0 ? 'success' : 'default',
+    },
+    {
+      label: '群聊总数',
+      value: summary.totalGroups,
+      tone: 'primary',
+    },
+    {
+      label: '好友总数',
+      value: summary.totalFriends,
+      tone: 'default',
+    },
+    {
+      label: '待处理挑战',
+      value: summary.challengeCount,
+      tone: summary.challengeCount > 0 ? 'warning' : 'default',
+    },
+  ], [summary]);
+
+  const selectedHasChallenge = selectedAccount ? challengeEndpointKeys.has(selectedAccount.endpointId) : false;
+
+  const selectedFlows = useMemo(() => {
+    if (!selectedAccount) return mergedFlows;
+    return mergedFlows.filter((f) => f.endpointKey === selectedAccount.endpointId);
+  }, [mergedFlows, selectedAccount]);
+
+  const selectedLegacyTasks = useMemo(() => {
+    if (!selectedAccount) return legacyTasks;
+    return legacyTasks.filter((t) => t.endpointKey === selectedAccount.endpointId);
+  }, [legacyTasks, selectedAccount]);
+
+  const selectedConfigured = selectedAccount ? configuredById.get(selectedAccount.endpointId) : undefined;
+  const selectedAssetAccount = selectedAccount
+    ? assetAccounts.find((a) => a.endpointId === selectedAccount.endpointId)
+    : undefined;
+
+  const selectedPipelineSteps = useMemo<readonly PipelineStep[]>(() => {
+    if (!selectedAccount) return [];
+    const probe = probeByEndpoint[selectedAccount.endpointId];
+    const qsignStatus = probe
+      ? (probe.reachable ? 'ready' : probe.blocked ? 'warning' : 'danger')
+      : selectedAccount.protocol.signConfigured
+        ? 'active'
+        : 'idle';
+    const gatewayStatus = selectedAccount.online
+      ? 'ready'
+      : selectedHasChallenge || selectedAccount.transportState === 'connecting' || selectedAccount.transportState === 'reconnecting'
+        ? 'warning'
+        : selectedAccount.startFailureMessage || selectedAccount.recentEvents?.[0]?.kind === 'offline.kickoff'
+          ? 'danger'
+          : 'idle';
+
+    return [
+      {
+        id: 'protocol',
+        icon: <IconServer />,
+        title: 'ICQQ 协议端',
+        subtitle: `${selectedAccount.protocol.platformLabel} · ver ${selectedAccount.protocol.ver}`,
+        value: `${selectedAccount.protocol.qqnt ? 'QQNT' : 'Classic'}${selectedAccount.protocol.ntLogin ? ' + NTLogin' : ''} · log:${selectedAccount.protocol.logLevel}`,
+        status: !selectedAccount.desiredEnabled
+          ? 'idle'
+          : selectedAccount.startFailureMessage
+            ? 'danger'
+            : selectedAccount.online
+              ? 'ready'
+              : 'active',
+        action: (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!canManage || !selectedConfigured || busyKey === `edit:${selectedAccount.endpointId}`}
+            onClick={() => { void handleOpenEdit(selectedAccount); }}
+          >
+            调整协议
+          </Button>
+        ),
+      },
+      {
+        id: 'qsign',
+        icon: <IconZap />,
+        title: 'QSign 签名服务',
+        subtitle: probe
+          ? (probe.reachable
+              ? `HTTP ${probe.statusCode ?? 200} · ${probe.latencyMs ?? 0}ms`
+              : probe.blocked
+                ? 'SSRF 已拦截'
+                : probe.timedOut
+                  ? '探测超时'
+                  : '不可达')
+          : (selectedAccount.protocol.signConfigured ? '已配节点 · 待测速' : '未配置签名节点'),
+        value: probe?.urlDisplay
+          ?? selectedAccount.protocol.signHost
+          ?? (selectedAccount.protocol.signConfigured ? '主机受保护' : '未设置 signApiAddr'),
+        status: qsignStatus,
+        action: (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busyKey === `qsign:${selectedAccount.endpointId}` || busyKey === 'qsign:all'}
+            aria-busy={busyKey === `qsign:${selectedAccount.endpointId}` || undefined}
+            onClick={() => { void handleCheckQsignOne(selectedAccount.endpointId); }}
+          >
+            {busyKey === `qsign:${selectedAccount.endpointId}` ? '测速中…' : '单点测速'}
+          </Button>
+        ),
+      },
+      {
+        id: 'gateway',
+        icon: <IconShield />,
+        title: '腾讯网关',
+        subtitle: selectedAccount.online
+          ? '长连接通道正常'
+          : selectedHasChallenge
+            ? '等待人机/扫码校验'
+            : selectedAccount.transportState === 'reconnecting'
+              ? `退避第 ${selectedAccount.reloginAttempts}/${selectedAccount.reloginMaxAttempts} 次`
+              : selectedAccount.transportState === 'connecting'
+                ? '正在建立握手'
+                : '未连接接入点',
+        value: selectedAccount.protocol.autoServer ? '自动优选接入点' : '固定网关节点',
+        status: gatewayStatus,
+        action: (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busyKey === `test:${selectedAccount.endpointId}`}
+            aria-busy={busyKey === `test:${selectedAccount.endpointId}` || undefined}
+            onClick={() => { void handleTestConnection(selectedAccount); }}
+          >
+            {busyKey === `test:${selectedAccount.endpointId}` ? '测试中…' : '连通测试'}
+          </Button>
+        ),
+      },
+      {
+        id: 'session',
+        icon: <IconMessage />,
+        title: 'Zhin 在线会话',
+        subtitle: selectedAccount.online
+          ? `在线 ${formatDurationMs(selectedAccount.stat.uptimeMs)} · ${selectedAccount.groupCount} 群`
+          : `累计掉线 ${selectedAccount.stat.lostTimes} 次`,
+        value: `收 ${selectedAccount.stat.recvMsgCnt} · 发 ${selectedAccount.stat.sentMsgCnt}`,
+        status: selectedAccount.online ? 'ready' : selectedAccount.desiredEnabled ? 'active' : 'idle',
+        action: (
+          <Button asChild variant="outline" size="sm">
+            <a
+              className="console-touch"
+              href={selectedAccount.scopeUrl}
+              onClick={(e) => { e.preventDefault(); navigateSpa(selectedAccount.scopeUrl); }}
+            >
+              进入对话
+            </a>
+          </Button>
+        ),
+      },
+    ];
+  }, [selectedAccount, selectedHasChallenge, probeByEndpoint, canManage, selectedConfigured, busyKey]);
+
+  const writebackCandidateIds = useMemo(
+    () => (drift?.entries ?? [])
+      .filter((entry) => entry.kind === 'missing_in_config' || entry.kind === 'changed')
+      .map((entry) => entry.id),
+    [drift],
+  );
+
+  const renderSelectedStage = () => {
+    if (!selectedAccount) {
+      if (mergedFlows.some((f) => f.state === 'active') || legacyTasks.length > 0) {
+        return (
+          <LoginChallengeWorkbench
+            flows={mergedFlows}
+            legacyTasks={legacyTasks}
+            busyKey={busyKey}
+            nowMs={nowMs}
+            onSubmitAction={handleSubmitLoginAction}
+            onCancelLogin={handleCancelLogin}
+            onRefreshChallenge={handleRefreshChallenge}
+            onRelogin={handleRelogin}
+            onLoadFullFlow={handleLoadFullFlow}
+          />
+        );
+      }
+      return (
+        <EmptyState
+          illustration="messages"
+          title="等待接入首个 QQ 账号"
+          description="新增账号后，这里将居中展示扫码取景框、滑块验证码回填与实时会话通道。"
+          action={
+            <Button type="button" variant="soft" disabled={!canAdd} onClick={handleOpenAdd}>
+              <IconPlus />
+              立即创建 QQ 账号
+            </Button>
+          }
+        />
+      );
+    }
+
+    const badge = accountCardBadge(selectedAccount, selectedHasChallenge);
+    const startBusy = busyKey === `start:${selectedAccount.endpointId}`;
+    const stopBusy = busyKey === `stop:${selectedAccount.endpointId}`;
+    const testBusy = busyKey === `test:${selectedAccount.endpointId}`;
+    const reloginBusy = busyKey === `relogin:${selectedAccount.endpointId}`;
+    const selectedPrefix = selectedConfigured?.values.commandPrefix;
+    const hasActiveChallenge = selectedFlows.some(
+      (f) => f.state === 'active' || (f.state === 'failed' && f.lastOutcome?.next && f.lastOutcome.next !== 'none'),
+    ) || selectedLegacyTasks.length > 0;
+    const standbyStatus = resolveStandbyQrStatus(selectedAccount);
+
+    return (
+      <ContentStack gap="stack">
+        <Card>
+          <CardContent>
+            <div className="zhin-icqq-toolbar">
+              <div className="zhin-icqq-stage-identity">
+                <span className="zhin-icqq-stage-avatar" aria-hidden="true">
+                  <IconQqBrand />
+                </span>
+                <div className="zhin-icqq-stage-title-wrap">
+                  <div className="zhin-icqq-pills">
+                    <h2 className="zhin-icqq-stage-title">
+                      {selectedAccount.nickname ? `会话台 · ${selectedAccount.nickname}` : `会话台 · QQ ${selectedAccount.endpointId}`}
+                    </h2>
+                    <CodeText>{selectedAccount.endpointId}</CodeText>
+                    <StatusBadge status={badge.status}>{badge.label}</StatusBadge>
+                    {selectedHasChallenge && <Badge variant="warning">待完成人机/扫码</Badge>}
+                  </div>
+                  <span className="zhin-icqq-muted-meta">
+                    {selectedAccount.protocol.platformLabel} · ver {selectedAccount.protocol.ver} · 前缀 {selectedPrefix || '默认'} · 日志 {selectedAccount.protocol.logLevel}
+                  </span>
+                </div>
+              </div>
+
+              <div className="zhin-icqq-row-actions">
+                {!selectedAccount.desiredEnabled || !selectedAccount.started ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canManage || startBusy}
+                    aria-busy={startBusy || undefined}
+                    onClick={() => { void handleToggleStartStop(selectedAccount, 'start'); }}
+                  >
+                    <IconPlay />
+                    启动账号
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canManage || stopBusy}
+                    aria-busy={stopBusy || undefined}
+                    onClick={() => { void handleToggleStartStop(selectedAccount, 'stop'); }}
+                  >
+                    <IconSquare />
+                    停止账号
+                  </Button>
+                )}
+
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  disabled={!canManage || !selectedConfigured || busyKey === `edit:${selectedAccount.endpointId}`}
+                  aria-busy={busyKey === `edit:${selectedAccount.endpointId}` || undefined}
+                  onClick={() => { void handleOpenEdit(selectedAccount); }}
+                >
+                  <IconWrench />
+                  编辑配置
+                </Button>
+
+                {canRemove && (
+                  <Button
+                    type="button"
+                    variant="destructive-outline"
+                    size="sm"
+                    onClick={() => setRemoveTarget(selectedAccount)}
+                  >
+                    <IconTrash />
+                    删除
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Tabs value={stageTab} onValueChange={setStageTab}>
+          <TabsList>
+            <TabsTrigger value="stage">
+              登录舞台 & 实时状态
+              {selectedHasChallenge ? ` (${challengeCountByEndpoint.get(selectedAccount.endpointId) ?? 1})` : ''}
+            </TabsTrigger>
+            <TabsTrigger value="assets">
+              群聊与好友资产 ({selectedAssetAccount?.groupCount ?? selectedAccount.groupCount})
+            </TabsTrigger>
+            <TabsTrigger value="qsign">QSign 签名链路 & 诊断</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="stage">
+            <ContentStack gap="stack">
+              {hasActiveChallenge && (
+                <LoginChallengeWorkbench
+                  flows={selectedFlows}
+                  legacyTasks={selectedLegacyTasks}
+                  busyKey={busyKey}
+                  nowMs={nowMs}
+                  onSubmitAction={handleSubmitLoginAction}
+                  onCancelLogin={handleCancelLogin}
+                  onRefreshChallenge={handleRefreshChallenge}
+                  onRelogin={handleRelogin}
+                  onLoadFullFlow={handleLoadFullFlow}
+                />
+              )}
+
+              {!selectedAccount.online && !hasActiveChallenge && (
+                <QrStageCard
+                  status={standbyStatus}
+                  title={`QQ ${selectedAccount.endpointId} · 登录准备舞台`}
+                  description={
+                    !selectedAccount.desiredEnabled || selectedAccount.transportState === 'stopped'
+                      ? '账号当前已停止。点击「启动并登录」后，如需扫码、滑块或短信验证，挑战界面将自动在此居中呈现。'
+                      : selectedAccount.transportState === 'connecting' || selectedAccount.transportState === 'reconnecting'
+                        ? '正在与腾讯网关建立会话握手；若下发二维码或风控挑战，取景框将实时自动切换。'
+                        : '账号尚未在线，请重新发起登录获取最新二维码，或先检查 QSign 签名节点状态。'
+                  }
+                  qrContent={
+                    <div className="zhin-icqq-qr-non-qr">
+                      <IconQrCode />
+                      <span className="zhin-icqq-qr-non-qr-label">{standbyStatus.label}</span>
+                      <span className="zhin-icqq-qr-non-qr-sub">触发登录挑战后将展示实时二维码</span>
+                    </div>
+                  }
+                  countdown={`退避计数 ${selectedAccount.reloginAttempts} / ${selectedAccount.reloginMaxAttempts} · 掉线 ${selectedAccount.stat.lostTimes} 次`}
+                  actions={
+                    <div className="zhin-icqq-qr-btn-row">
+                      {!selectedAccount.desiredEnabled || !selectedAccount.started ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canManage || startBusy}
+                          aria-busy={startBusy || undefined}
+                          onClick={() => { void handleToggleStartStop(selectedAccount, 'start'); }}
+                        >
+                          <IconPlay />
+                          启动并登录
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={reloginBusy}
+                          aria-busy={reloginBusy || undefined}
+                          onClick={() => { void handleRelogin(selectedAccount.endpointId); }}
+                        >
+                          <IconRefresh />
+                          {reloginBusy ? '发起中…' : '重新发起登录'}
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="soft"
+                        size="sm"
+                        disabled={testBusy}
+                        aria-busy={testBusy || undefined}
+                        onClick={() => { void handleTestConnection(selectedAccount); }}
+                      >
+                        <IconShield />
+                        {testBusy ? '测试中…' : '连通测试'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="soft"
+                        size="sm"
+                        disabled={!canManage || !selectedConfigured}
+                        onClick={() => { void handleOpenEdit(selectedAccount); }}
+                      >
+                        <IconWrench />
+                        修改协议参数
+                      </Button>
+                    </div>
+                  }
+                  footer={
+                    <div className="zhin-icqq-stage-footer">
+                      {selectedAccount.startFailureMessage && (
+                        <Alert variant="destructive">
+                          <AlertDescription>{selectedAccount.startFailureMessage}</AlertDescription>
+                        </Alert>
+                      )}
+                      <div className="zhin-icqq-pills">
+                        <Badge variant="info">{selectedAccount.protocol.platformLabel}</Badge>
+                        <Badge variant="neutral">ver {selectedAccount.protocol.ver}</Badge>
+                        {selectedAccount.protocol.qqnt && <Badge variant="success">QQNT</Badge>}
+                        {selectedAccount.protocol.ntLogin && <Badge variant="outline">NTLogin</Badge>}
+                        <Badge variant={selectedAccount.protocol.signConfigured ? 'success' : 'neutral'}>
+                          {selectedAccount.protocol.signConfigured ? (selectedAccount.protocol.signHost ?? 'QSign 已配') : '未配 QSign'}
+                        </Badge>
+                      </div>
+                    </div>
+                  }
+                />
+              )}
+
+              {selectedAccount.online && (
+                <Card>
+                  <CardHeader>
+                    <div className="zhin-icqq-toolbar">
+                      <CardTitle>
+                        <span className="zhin-icqq-pills">
+                          <IconCheckCircle />
+                          <span>在线身份与会话运行态</span>
+                        </span>
+                      </CardTitle>
+                      <div className="zhin-icqq-pills">
+                        <StatusBadge status="ok">已连接在线</StatusBadge>
+                        <Badge variant="info">{selectedAccount.protocol.platformLabel}</Badge>
+                        <Badge variant="neutral">ver {selectedAccount.protocol.ver}</Badge>
+                        {selectedAccount.protocol.qqnt && <Badge variant="success">QQNT</Badge>}
+                        {selectedAccount.protocol.ntLogin && <Badge variant="outline">NTLogin</Badge>}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <KeyValueList
+                      columns={3}
+                      items={[
+                        {
+                          key: 'identity',
+                          label: '在线账号身份',
+                          value: (
+                            <span className="zhin-icqq-pills">
+                              <CodeText>{selectedAccount.uin || selectedAccount.endpointId}</CodeText>
+                              {selectedAccount.nickname && <span>{selectedAccount.nickname}</span>}
+                            </span>
+                          ),
+                        },
+                        {
+                          key: 'uptime',
+                          label: '本次在线时长',
+                          value: formatDurationMs(selectedAccount.stat.uptimeMs),
+                        },
+                        {
+                          key: 'protocol',
+                          label: '协议与签名节点',
+                          value: `${selectedAccount.protocol.platformLabel} · ${selectedAccount.protocol.signHost ?? (selectedAccount.protocol.signConfigured ? 'QSign 已配置' : '直连无签名')}`,
+                        },
+                        {
+                          key: 'prefix',
+                          label: '指令前缀与日志',
+                          value: `前缀 ${selectedPrefix || '默认'} · 日志 ${selectedAccount.protocol.logLevel}`,
+                        },
+                        {
+                          key: 'assets',
+                          label: '实时通讯录规模',
+                          value: `${selectedAccount.groupCount} 个群聊 · ${selectedAccount.friendCount} 位好友`,
+                        },
+                        {
+                          key: 'traffic',
+                          label: '收发吞吐计数',
+                          value: `收 ${selectedAccount.stat.recvMsgCnt} · 发 ${selectedAccount.stat.sentMsgCnt}`,
+                          hint: `掉线 ${selectedAccount.stat.lostTimes} 次`,
+                        },
+                      ]}
+                    />
+                  </CardContent>
+                  <CardFooter>
+                    <div className="zhin-icqq-row-actions">
+                      <Button asChild variant="outline" size="sm">
+                        <a
+                          className="console-touch"
+                          href={selectedAccount.scopeUrl}
+                          onClick={(e) => { e.preventDefault(); navigateSpa(selectedAccount.scopeUrl); }}
+                        >
+                          <IconMessage />
+                          进入聊天
+                        </a>
+                      </Button>
+                      <Button asChild variant="soft" size="sm">
+                        <a
+                          className="console-touch"
+                          href={selectedAccount.approvalUrl}
+                          onClick={(e) => { e.preventDefault(); navigateSpa(selectedAccount.approvalUrl); }}
+                        >
+                          <IconShield />
+                          入站审批
+                        </a>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="soft"
+                        size="sm"
+                        disabled={testBusy}
+                        aria-busy={testBusy || undefined}
+                        onClick={() => { void handleTestConnection(selectedAccount); }}
+                      >
+                        {testBusy ? '测试中…' : '连通测试'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="soft"
+                        size="sm"
+                        disabled={reloginBusy}
+                        aria-busy={reloginBusy || undefined}
+                        onClick={() => { void handleRelogin(selectedAccount.endpointId); }}
+                      >
+                        <IconRefresh />
+                        {reloginBusy ? '重登中…' : '重新登录'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!canManage || !selectedConfigured}
+                        onClick={() => { void handleOpenEdit(selectedAccount); }}
+                      >
+                        <IconWrench />
+                        编辑配置抽屉
+                      </Button>
+                    </div>
+                  </CardFooter>
+                </Card>
+              )}
+            </ContentStack>
+          </TabsContent>
+
+          <TabsContent value="assets">
+            <AssetsPanel
+              accounts={assetAccounts}
+              totalFriends={summary.totalFriends}
+              totalGroups={summary.totalGroups}
+              selectedEndpointId={selectedAccount.endpointId}
+            />
+          </TabsContent>
+
+          <TabsContent value="qsign">
+            <ContentStack gap="section">
+              <PipelineFlow
+                title="签名与登录全链路拓扑"
+                description={`实时追踪 QQ ${selectedAccount.endpointId} 从协议层、QSign 签名节点到腾讯网关及 Zhin 会话的健康度。`}
+                steps={selectedPipelineSteps}
+                actions={
+                  <Button
+                    type="button"
+                    variant="soft"
+                    size="sm"
+                    disabled={busyKey === `qsign:${selectedAccount.endpointId}` || busyKey === 'qsign:all'}
+                    aria-busy={busyKey === `qsign:${selectedAccount.endpointId}` || undefined}
+                    onClick={() => { void handleCheckQsignOne(selectedAccount.endpointId); }}
+                  >
+                    <IconZap />
+                    {busyKey === `qsign:${selectedAccount.endpointId}` ? '探测中…' : '诊断当前账号链路'}
+                  </Button>
+                }
+              />
+
+              <ProtocolQsignPanel
+                accounts={accounts}
+                probeByEndpoint={probeByEndpoint}
+                busyKey={busyKey}
+                selectedEndpointId={selectedAccount.endpointId}
+                onCheckAll={handleCheckQsignAll}
+                onCheckOne={handleCheckQsignOne}
+              />
+
+              <RiskReconnectPanel
+                accounts={accounts}
+                canManage={canManage}
+                busyKey={busyKey}
+                selectedEndpointId={selectedAccount.endpointId}
+                onResetRelogin={handleResetRelogin}
+                onClearSessionCache={handleClearSessionCache}
+              />
+            </ContentStack>
+          </TabsContent>
+        </Tabs>
+      </ContentStack>
+    );
+  };
+
   return (
     <div className="zhin-icqq">
       <style>{icqqWorkbenchStyles}</style>
 
-      {!hasChrome && (
-        <PageHeader
-          title="ICQQ Bot 运维工作台"
-          description="管理 QQ 账号登录挑战、QSign 签名健康探测、退避重连与群/好友资产。"
-          actions={
-            <div className="zhin-icqq-row-actions">
+      <WorkbenchHero
+        tone="cyan"
+        icon={<IconQqBrand />}
+        title="ICQQ 登录与运维舞台"
+        subtitle="扫码取景框、滑块/短信人机校验、QSign 签名链路与多账号实时调度。"
+        status={heroStatus}
+        badges={
+          summary.qsignConfiguredCount > 0
+            ? <Badge variant="outline">QSign 已配 {summary.qsignConfiguredCount}</Badge>
+            : undefined
+        }
+        actions={
+          <div className="zhin-icqq-row-actions">
+            {activeLoginCount > 0 && (
+              <Button type="button" variant="white" size="sm" onClick={handleJumpToChallenge}>
+                <IconQrCode />
+                处理待验证 ({activeLoginCount})
+              </Button>
+            )}
+            {!hasChrome ? (
               <RefreshControl {...refreshConfig} />
-              {headerActions}
-            </div>
-          }
-        />
-      )}
+            ) : (
+              <Button
+                type="button"
+                variant="white"
+                size="sm"
+                disabled={refreshing}
+                aria-busy={refreshing || undefined}
+                onClick={() => { void refreshAll(pluginId, true); }}
+              >
+                <IconRefresh />
+                {refreshing ? '同步中…' : '立即刷新'}
+              </Button>
+            )}
+            <Button type="button" variant="primary" size="sm" disabled={!canAdd} onClick={handleOpenAdd}>
+              <IconPlus />
+              添加 QQ 账号
+            </Button>
+          </div>
+        }
+        metrics={heroMetrics}
+      />
 
       {notice && (
         <Alert variant={notice.kind === 'error' ? 'destructive' : notice.kind === 'warn' ? 'warning' : 'success'}>
@@ -863,7 +1652,7 @@ export default function IcqqWorkbenchPage() {
             <div className="zhin-icqq-toolbar">
               <span>当前账号清单尚未迁移至持久化目录，变更前需由管理员确认迁移（保留原账号与会话历史）。</span>
               {status.runtime.canMigrate && (
-                <Button type="button" variant="outline" size="sm" onClick={() => setMigrationConfirmed(true)}>
+                <Button type="button" variant="white" size="sm" onClick={() => setMigrationConfirmed(true)}>
                   确认迁移模式
                 </Button>
               )}
@@ -876,6 +1665,7 @@ export default function IcqqWorkbenchPage() {
         <Disclosure
           summary={`检测到配置文件与持久化账号目录存在 ${drift.entries.length} 项差异`}
           description={drift.configPath ? `配置路径：${drift.configPath}` : undefined}
+          badge={<Badge variant="warning">{drift.entries.length}</Badge>}
         >
           <ContentStack gap="tight">
             {drift.entries.map((item) => (
@@ -890,289 +1680,187 @@ export default function IcqqWorkbenchPage() {
                         : `字段差异：${item.fields?.join(', ') ?? ''}`}
                   </Badge>
                 </div>
-                {item.kind === 'missing_in_directory' && canManage && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busyKey === `import:${item.id}`}
-                    onClick={() => { void handleImportDrift(item.id); }}
-                  >
-                    导入运行目录
-                  </Button>
-                )}
+                <div className="zhin-icqq-row-actions">
+                  {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (canManage || drift.canImport) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busyKey === `import:${item.id}`}
+                      aria-busy={busyKey === `import:${item.id}` || undefined}
+                      onClick={() => { void handleImportDrift(item.id); }}
+                    >
+                      导入运行目录
+                    </Button>
+                  )}
+                  {(item.kind === 'missing_in_config' || item.kind === 'changed') && (canManage || drift.canWriteback) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="soft"
+                      disabled={busyKey === `writeback:${item.id}` || busyKey === 'writeback:all'}
+                      aria-busy={busyKey === `writeback:${item.id}` || undefined}
+                      onClick={() => { void handleWritebackDrift([item.id]); }}
+                    >
+                      写回配置文件
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
+            {writebackCandidateIds.length > 1 && canManage && (
+              <div className="zhin-icqq-row-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busyKey === 'writeback:all'}
+                  aria-busy={busyKey === 'writeback:all' || undefined}
+                  onClick={() => { void handleWritebackDrift(writebackCandidateIds); }}
+                >
+                  全部写回配置文件 ({writebackCandidateIds.length})
+                </Button>
+              </div>
+            )}
           </ContentStack>
         </Disclosure>
       )}
 
-      <StatGrid label="ICQQ 运行总览">
-        <StatCard
-          icon={<IconServer />}
-          label="在线账号"
-          value={`${summary.onlineCount} / ${summary.totalAccounts}`}
-          sub={summary.qsignConfiguredCount > 0 ? `${summary.qsignConfiguredCount} 个已配签名服务` : '未配置外部 QSign'}
-        />
-        <StatCard
-          icon={<IconQrCode />}
-          label="待验证 / 异常"
-          value={summary.challengeCount + summary.offlineOrRiskCount}
-          tone="warning"
-          sub={summary.challengeCount > 0 ? `${summary.challengeCount} 个待完成扫码/风控` : '无挂起登录验证'}
-        />
-        <StatCard
-          icon={<IconActivity />}
-          label="重连退避次数"
-          value={summary.totalReloginAttempts}
-          tone={summary.totalReloginAttempts > 0 ? 'warning' : undefined}
-          sub="累计跨账号重连计数"
-        />
-        <StatCard
-          icon={<IconUsers />}
-          label="群与好友资产"
-          value={`${summary.totalGroups} / ${summary.totalFriends}`}
-          sub="在线群聊总数 / 好友总数"
-        />
-      </StatGrid>
-
       {loading && accounts.length === 0 ? (
         <LoadingBlock label="正在加载 ICQQ 运维状态…" lines={4} />
       ) : (
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="accounts">账号与登录</TabsTrigger>
-            <TabsTrigger value="qsign">协议与 QSign 诊断</TabsTrigger>
-            <TabsTrigger value="risk">心跳与风控重连</TabsTrigger>
-            <TabsTrigger value="assets">群与好友资产</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="accounts">
-            <ContentStack gap="section">
-              {activeLoginCount > 0 && (
-                <Section
-                  title="交互式登录验证"
-                  description="直接完成二维码扫码、滑块验证码回填、短信验证码或设备锁授权。"
+        <MasterDetailWorkbench
+          railWidth="default"
+          railHeader={
+            <div className="zhin-icqq-rail-head">
+              <div className="zhin-icqq-rail-title-row">
+                <div className="zhin-icqq-rail-title-group">
+                  <h2 className="zhin-icqq-rail-title">账号队列</h2>
+                  <Badge variant="neutral">{accounts.length}</Badge>
+                </div>
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  disabled={!canAdd}
+                  onClick={handleOpenAdd}
                 >
-                  <LoginChallengeWorkbench
-                    flows={mergedFlows}
-                    legacyTasks={legacyTasks}
-                    busyKey={busyKey}
-                    nowMs={nowMs}
-                    onSubmitAction={handleSubmitLoginAction}
-                    onCancelLogin={handleCancelLogin}
-                    onRefreshChallenge={handleRefreshChallenge}
-                    onRelogin={handleRelogin}
-                    onLoadFullFlow={handleLoadFullFlow}
-                  />
-                </Section>
+                  <IconPlus />
+                  新增
+                </Button>
+              </div>
+
+              {accounts.length > 1 && (
+                <div className="zhin-icqq-rail-filters">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={railFilter === 'all' ? 'outline' : 'ghost'}
+                    aria-pressed={railFilter === 'all'}
+                    onClick={() => setRailFilter('all')}
+                  >
+                    全部
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={railFilter === 'online' ? 'outline' : 'ghost'}
+                    aria-pressed={railFilter === 'online'}
+                    onClick={() => setRailFilter('online')}
+                  >
+                    在线 ({summary.onlineCount})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={railFilter === 'challenge' ? 'outline' : 'ghost'}
+                    aria-pressed={railFilter === 'challenge'}
+                    onClick={() => setRailFilter('challenge')}
+                  >
+                    待验证 ({challengeEndpointKeys.size})
+                  </Button>
+                </div>
               )}
 
-              <Section
-                title="ICQQ 账号列表"
-                description="查看协议指纹、连接健康度，并直接启停、测试连接或编辑参数。"
-                actions={
-                  <Button type="button" variant="outline" size="sm" disabled={!canAdd} onClick={handleOpenAdd}>
-                    <IconPlus />
-                    新增账号
-                  </Button>
-                }
-              >
-                {accounts.length === 0 ? (
-                  <EmptyState
-                    icon={IconMessage as never}
-                    title="尚未配置任何 ICQQ 账号"
-                    description="点击下方按钮输入 QQ 号、协议类型与 QSign 地址，即可启动扫码或密码登录。"
-                    action={
-                      <Button type="button" variant="primary" disabled={!canAdd} onClick={handleOpenAdd}>
-                        <IconPlus />
-                        立即添加 QQ 账号
-                      </Button>
+              {accounts.length > 3 && (
+                <Input
+                  aria-label="筛选 QQ 账号"
+                  value={railQuery}
+                  placeholder="搜索 QQ 号或昵称…"
+                  onChange={(e) => setRailQuery(e.target.value)}
+                />
+              )}
+            </div>
+          }
+          rail={
+            accounts.length === 0 ? (
+              <div className="zhin-icqq-rail-empty">
+                <p className="zhin-icqq-rail-empty-title">队列空闲</p>
+                <p className="zhin-icqq-rail-empty-desc">接入 QQ 号后，账号将在此列队并支持一键启停。</p>
+              </div>
+            ) : filteredRailAccounts.length === 0 ? (
+              <div className="zhin-icqq-rail-empty">
+                <p className="zhin-icqq-rail-empty-title">无匹配账号</p>
+                <p className="zhin-icqq-rail-empty-desc">当前过滤条件下没有账号，可重置筛选条件查看全部。</p>
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onClick={() => { setRailFilter('all'); setRailQuery(''); }}
+                >
+                  重置筛选
+                </Button>
+              </div>
+            ) : (
+              filteredRailAccounts.map((account) => {
+                const hasChallenge = challengeEndpointKeys.has(account.endpointId);
+                const badge = accountCardBadge(account, hasChallenge);
+                const challengeCount = challengeCountByEndpoint.get(account.endpointId)
+                  ?? (account.pendingChallenge ? 1 : 0);
+                const startBusy = busyKey === `start:${account.endpointId}`;
+                const stopBusy = busyKey === `stop:${account.endpointId}`;
+                const desiredRunning = Boolean(account.desiredEnabled && account.started);
+
+                return (
+                  <BotRailItem
+                    key={account.endpointId}
+                    icon={<IconQqBrand />}
+                    title={account.nickname || `QQ ${account.endpointId}`}
+                    subtitle={account.endpointId}
+                    status={{ tone: badge.railTone, pulse: badge.pulse, label: badge.label }}
+                    badgeCount={challengeCount}
+                    selected={selectedAccount?.endpointId === account.endpointId}
+                    onClick={() => handleSelectAccount(account.endpointId)}
+                    actions={
+                      <Switch
+                        aria-label={desiredRunning ? `停止账号 ${account.endpointId}` : `启动账号 ${account.endpointId}`}
+                        checked={desiredRunning}
+                        disabled={!canManage || startBusy || stopBusy}
+                        onClick={(e) => e.stopPropagation()}
+                        onCheckedChange={(checked) => {
+                          void handleToggleStartStop(account, checked ? 'start' : 'stop');
+                        }}
+                      />
                     }
                   />
-                ) : (
-                  <Grid min="20rem">
-                    {accounts.map((account) => {
-                      const hasChallenge = challengeEndpointKeys.has(account.endpointId);
-                      const badge = accountCardBadge(account, hasChallenge);
-                      const startBusy = busyKey === `start:${account.endpointId}`;
-                      const stopBusy = busyKey === `stop:${account.endpointId}`;
-                      const testBusy = busyKey === `test:${account.endpointId}`;
-                      const reloginBusy = busyKey === `relogin:${account.endpointId}`;
-                      const cfg = configuredById.get(account.endpointId);
-                      const prefix = cfg?.values.commandPrefix;
-
-                      return (
-                        <RecordCard
-                          key={account.endpointId}
-                          title={
-                            <div className="zhin-icqq-pills">
-                              <CodeText>{account.endpointId}</CodeText>
-                              {account.nickname && <span>{account.nickname}</span>}
-                              <StatusBadge status={badge.status}>{badge.label}</StatusBadge>
-                            </div>
-                          }
-                          fields={[
-                            {
-                              key: 'protocol',
-                              label: '协议与签名',
-                              value: (
-                                <div className="zhin-icqq-pills">
-                                  <Badge variant="info">{account.protocol.platformLabel}</Badge>
-                                  <Badge variant="neutral">ver {account.protocol.ver}</Badge>
-                                  {account.protocol.qqnt && <Badge variant="success">QQNT</Badge>}
-                                  {account.protocol.ntLogin && <Badge variant="outline">NTLogin</Badge>}
-                                  <Badge variant={account.protocol.signConfigured ? 'success' : 'neutral'}>
-                                    {account.protocol.signConfigured ? (account.protocol.signHost ?? 'QSign 已配') : '无 QSign'}
-                                  </Badge>
-                                </div>
-                              ),
-                            },
-                            {
-                              key: 'stats',
-                              label: '会话与资产',
-                              value: account.online
-                                ? `${account.groupCount} 群 · ${account.friendCount} 好友 · 在线 ${formatDurationMs(account.stat.uptimeMs)}`
-                                : `退避计数 ${account.reloginAttempts} / ${account.reloginMaxAttempts} · 掉线 ${account.stat.lostTimes} 次`,
-                            },
-                            {
-                              key: 'extra',
-                              label: '运行参数',
-                              value: `前缀 ${prefix ? prefix : '默认'} · 日志 ${account.protocol.logLevel} · ${account.protocol.autoReconnect ? '自动重连' : '手动重连'}`,
-                            },
-                          ]}
-                          actions={
-                            <div className="zhin-icqq-row-actions">
-                              {!account.desiredEnabled || !account.started ? (
-                                <Button
-                                  type="button"
-                                  variant="primary"
-                                  size="sm"
-                                  disabled={!canManage || startBusy}
-                                  aria-busy={startBusy || undefined}
-                                  onClick={() => { void handleToggleStartStop(account, 'start'); }}
-                                >
-                                  <IconPlay />
-                                  启动
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={!canManage || stopBusy}
-                                  aria-busy={stopBusy || undefined}
-                                  onClick={() => { void handleToggleStartStop(account, 'stop'); }}
-                                >
-                                  <IconSquare />
-                                  停止
-                                </Button>
-                              )}
-
-                              {account.started && !account.online && (
-                                <Button
-                                  type="button"
-                                  variant="soft"
-                                  size="sm"
-                                  disabled={reloginBusy}
-                                  aria-busy={reloginBusy || undefined}
-                                  onClick={() => { void handleRelogin(account.endpointId); }}
-                                >
-                                  重新登录
-                                </Button>
-                              )}
-
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={testBusy}
-                                aria-busy={testBusy || undefined}
-                                onClick={() => { void handleTestConnection(account); }}
-                              >
-                                <IconShield />
-                                测试连接
-                              </Button>
-
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={!canManage || !cfg || busyKey === `edit:${account.endpointId}`}
-                                aria-busy={busyKey === `edit:${account.endpointId}` || undefined}
-                                onClick={() => { void handleOpenEdit(account); }}
-                              >
-                                <IconWrench />
-                                编辑
-                              </Button>
-
-                              <Button asChild variant="ghost" size="sm">
-                                <a
-                                  className="console-touch"
-                                  href={account.chatUrl}
-                                  onClick={(e) => { e.preventDefault(); navigateSpa(account.chatUrl); }}
-                                >
-                                  <IconMessage />
-                                  聊天
-                                </a>
-                              </Button>
-
-                              {canRemove && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setRemoveTarget(account)}
-                                >
-                                  <IconTrash />
-                                  删除
-                                </Button>
-                              )}
-                            </div>
-                          }
-                        >
-                          {account.startFailureMessage && (
-                            <Alert variant="destructive">
-                              <AlertDescription>{account.startFailureMessage}</AlertDescription>
-                            </Alert>
-                          )}
-                        </RecordCard>
-                      );
-                    })}
-                  </Grid>
+                );
+              })
+            )
+          }
+          railFooter={
+            accounts.length > 0 ? (
+              <div className="zhin-icqq-rail-footer">
+                <span>{summary.onlineCount} 在线 · {challengeEndpointKeys.size} 待验证</span>
+                {challengeEndpointKeys.size > 0 && !selectedHasChallenge && (
+                  <Button type="button" variant="ghost" size="sm" onClick={handleJumpToChallenge}>
+                    定位待验证
+                  </Button>
                 )}
-              </Section>
-            </ContentStack>
-          </TabsContent>
-
-          <TabsContent value="qsign">
-            <ProtocolQsignPanel
-              accounts={accounts}
-              probeByEndpoint={probeByEndpoint}
-              busyKey={busyKey}
-              onCheckAll={handleCheckQsignAll}
-              onCheckOne={handleCheckQsignOne}
-            />
-          </TabsContent>
-
-          <TabsContent value="risk">
-            <RiskReconnectPanel
-              accounts={accounts}
-              canManage={canManage}
-              busyKey={busyKey}
-              onResetRelogin={handleResetRelogin}
-              onClearSessionCache={handleClearSessionCache}
-            />
-          </TabsContent>
-
-          <TabsContent value="assets">
-            <AssetsPanel
-              accounts={assetAccounts}
-              totalFriends={summary.totalFriends}
-              totalGroups={summary.totalGroups}
-            />
-          </TabsContent>
-        </Tabs>
+              </div>
+            ) : undefined
+          }
+          stage={renderSelectedStage()}
+        />
       )}
 
       <AccountFormDialog

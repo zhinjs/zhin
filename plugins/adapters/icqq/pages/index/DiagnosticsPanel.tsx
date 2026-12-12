@@ -31,6 +31,7 @@ export interface ProtocolQsignPanelProps {
   readonly accounts: readonly IcqqOpsAccount[];
   readonly probeByEndpoint: Readonly<Record<string, QsignProbeItem>>;
   readonly busyKey: string | null;
+  readonly selectedEndpointId?: string;
   readonly onCheckAll: () => Promise<void>;
   readonly onCheckOne: (endpointId: string) => Promise<void>;
 }
@@ -42,8 +43,8 @@ function accountStatusTone(account: IcqqOpsAccount): {
   if (account.online) return { status: 'ok', label: '在线' };
   if (account.pendingChallenge) return { status: 'warn', label: '待验证' };
   if (!account.desiredEnabled || account.transportState === 'stopped') return { status: 'neutral', label: '已停止' };
-  if (account.startFailureMessage || account.recentEvents[0]?.kind === 'offline.kickoff') {
-    return { status: 'danger', label: account.recentEvents[0]?.kind === 'offline.kickoff' ? '被踢/风控' : '异常' };
+  if (account.startFailureMessage || account.recentEvents?.[0]?.kind === 'offline.kickoff') {
+    return { status: 'danger', label: account.recentEvents?.[0]?.kind === 'offline.kickoff' ? '被踢/风控' : '异常' };
   }
   if (account.transportState === 'connecting' || account.transportState === 'reconnecting') {
     return { status: 'progress', label: account.transportState === 'reconnecting' ? '重连中' : '连接中' };
@@ -55,10 +56,12 @@ export function ProtocolQsignPanel({
   accounts,
   probeByEndpoint,
   busyKey,
+  selectedEndpointId,
   onCheckAll,
   onCheckOne,
 }: ProtocolQsignPanelProps) {
   const checkingAll = busyKey === 'qsign:all';
+  const safeAccounts: readonly IcqqOpsAccount[] = Array.isArray(accounts) ? accounts : [];
 
   return (
     <Section
@@ -67,9 +70,9 @@ export function ProtocolQsignPanel({
       actions={
         <Button
           type="button"
-          variant="primary"
+          variant="outline"
           size="sm"
-          disabled={accounts.length === 0 || checkingAll}
+          disabled={safeAccounts.length === 0 || checkingAll}
           aria-busy={checkingAll || undefined}
           onClick={() => { void onCheckAll(); }}
         >
@@ -78,11 +81,11 @@ export function ProtocolQsignPanel({
         </Button>
       }
     >
-      {accounts.length === 0 ? (
+      {safeAccounts.length === 0 ? (
         <EmptyState
           icon={IconShield as never}
-          title="暂无已配置账号"
-          description="请先在「账号与登录」页签添加 QQ 账号后再检查协议与签名连通性。"
+          title="暂无可诊断账号"
+          description="请先添加 QQ 账号后再检查协议指纹与 QSign 签名节点连通性。"
         />
       ) : (
         <Card>
@@ -99,15 +102,19 @@ export function ProtocolQsignPanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {accounts.map((account) => {
+                {safeAccounts.map((account) => {
                   const tone = accountStatusTone(account);
                   const probe = probeByEndpoint[account.endpointId];
                   const oneBusy = busyKey === `qsign:${account.endpointId}` || checkingAll;
+                  const isFocused = selectedEndpointId === account.endpointId;
                   return (
-                    <TableRow key={account.endpointId}>
+                    <TableRow key={account.endpointId} data-selected={isFocused ? 'true' : undefined}>
                       <TableCell>
                         <ContentStack gap="tight">
-                          <CodeText>{account.endpointId}</CodeText>
+                          <div className="zhin-icqq-pills">
+                            <CodeText>{account.endpointId}</CodeText>
+                            {isFocused && <Badge variant="info">当前</Badge>}
+                          </div>
                           {account.nickname && <span className="zhin-icqq-muted-meta">{account.nickname}</span>}
                         </ContentStack>
                       </TableCell>
@@ -187,6 +194,7 @@ export interface RiskReconnectPanelProps {
   readonly accounts: readonly IcqqOpsAccount[];
   readonly canManage: boolean;
   readonly busyKey: string | null;
+  readonly selectedEndpointId?: string;
   readonly onResetRelogin: (account: IcqqOpsAccount) => Promise<void>;
   readonly onClearSessionCache: (account: IcqqOpsAccount) => Promise<void>;
 }
@@ -219,17 +227,22 @@ export function RiskReconnectPanel({
   accounts,
   canManage,
   busyKey,
+  selectedEndpointId,
   onResetRelogin,
   onClearSessionCache,
 }: RiskReconnectPanelProps) {
   const [confirmAccount, setConfirmAccount] = useState<IcqqOpsAccount | null>(null);
+  const safeAccounts: readonly IcqqOpsAccount[] = Array.isArray(accounts) ? accounts : [];
+  const orderedAccounts = selectedEndpointId
+    ? [...safeAccounts].sort((a, b) => (a.endpointId === selectedEndpointId ? -1 : b.endpointId === selectedEndpointId ? 1 : 0))
+    : safeAccounts;
 
   return (
     <Section
       title="心跳、风控与退避重连运维"
       description="监控重连退避次数、近期踢线与登录错误时间线，并提供立即重置重连及清理设备指纹缓存重登能力。"
     >
-      {accounts.length === 0 ? (
+      {orderedAccounts.length === 0 ? (
         <EmptyState
           icon={IconActivity as never}
           title="暂无运行中或已配置的账号"
@@ -237,12 +250,13 @@ export function RiskReconnectPanel({
         />
       ) : (
         <ContentStack gap="stack">
-          {accounts.map((account) => {
+          {orderedAccounts.map((account) => {
             const tone = accountStatusTone(account);
             const resetBusy = busyKey === `reset:${account.endpointId}`;
             const clearBusy = busyKey === `clear:${account.endpointId}`;
-            const topEvents = account.recentEvents.slice(0, 5);
-            const extraEvents = account.recentEvents.slice(5);
+            const recentEvents: readonly IcqqOpsEvent[] = Array.isArray(account.recentEvents) ? account.recentEvents : [];
+            const topEvents = recentEvents.slice(0, 5);
+            const extraEvents = recentEvents.slice(5);
 
             return (
               <Card key={account.endpointId}>
