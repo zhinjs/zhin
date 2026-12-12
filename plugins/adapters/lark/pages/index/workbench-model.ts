@@ -1,11 +1,17 @@
 import type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleEndpoint,
+  AdapterConsoleFieldView,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
 } from '@zhin.js/client';
+import type { ConsoleEndpointPhase } from '@zhin.js/console-protocol';
 import type { LarkEndpointConfig } from '../../src/protocol.js';
 import type { LarkSdkLogLevel } from '../../src/sdk-logger.js';
+
+export const LARK_ADAPTER_KEY = 'lark';
+export const FEISHU_OPEN_PLATFORM_URL = 'https://open.feishu.cn/app';
+export const LARK_OPEN_PLATFORM_URL = 'https://open.larksuite.com/app';
 
 export type LarkRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
 export type LarkRuntimeEndpoint = AdapterConsoleEndpoint & LarkRuntimeView['endpoints'][number];
@@ -665,3 +671,359 @@ export const LARK_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   '事件加密与可选回调参数': 'Event Encryption & Optional Callback Settings',
   '高级与调试参数（SDK 日志级别 / 流式输出）': 'Diagnostics & Streaming (SDK Log Level / Streaming)',
 };
+
+export type LarkDriftKind = 'config_only' | 'snapshot_only' | 'changed';
+
+export interface LarkDriftEntry {
+  readonly id: string;
+  readonly kind: LarkDriftKind;
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
+  readonly fields: readonly string[];
+}
+
+export interface LarkDriftStatus {
+  readonly authority: 'snapshot' | 'config';
+  readonly entries: readonly LarkDriftEntry[];
+  readonly unverifiedIds: readonly string[];
+  readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
+}
+
+export interface LarkTestFeedback {
+  readonly accountKey: string;
+  readonly instanceId?: string;
+  readonly endpointKey: string;
+  readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
+  readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly message: string;
+  readonly testedAt: number;
+}
+
+export interface LarkAccountView {
+  readonly id: string;
+  readonly instanceId?: string;
+  readonly canonicalId?: string;
+  readonly endpoint?: LarkRuntimeEndpoint;
+  readonly configured?: AdapterConsoleConfiguredEndpoint;
+  readonly summary?: ConsoleEndpointSummary;
+  readonly desiredEnabled: boolean;
+  readonly configuredValues: Readonly<Record<string, string>>;
+  readonly isFeishu: boolean;
+  readonly mode: LarkConnectionMode;
+  readonly appIdDisplay?: string;
+  readonly hasAppSecret: boolean;
+  readonly hasEncryptKey: boolean;
+  readonly hasVerificationToken: boolean;
+  readonly webhookPath: string;
+  readonly apiBaseUrl: string;
+  readonly logLevel: LarkSdkLogLevel;
+  readonly streaming: boolean;
+  readonly streamingIntervalMs: string;
+  readonly commandPrefix?: string;
+  readonly running: boolean;
+  readonly online: boolean;
+  readonly retiring: boolean;
+  readonly phase: ConsoleEndpointPhase;
+  readonly transportState?: string;
+  readonly transportLabel?: string;
+  readonly lastErrorMessage?: string;
+  readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
+}
+
+export interface LarkWorkbenchProps {
+  readonly pluginId?: string;
+  readonly pluginIdOverride?: string;
+  readonly adapterKey?: string;
+  readonly refreshKey?: number;
+  readonly initialStatus?: unknown;
+  readonly initialEndpoints?: unknown;
+  readonly initialDrift?: unknown;
+  readonly initialTestFeedback?: Readonly<Record<string, LarkTestFeedback>>;
+  readonly initialTab?: 'runtime' | 'guide';
+  readonly localeOverride?: 'zh-CN' | 'en';
+}
+
+function asLarkRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function asLarkStringRecord(value: unknown): Record<string, string> {
+  const src = asLarkRecord(value);
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (typeof v === 'string') out[k] = v;
+    else if (typeof v === 'number' || typeof v === 'boolean') out[k] = String(v);
+  }
+  return out;
+}
+
+export function applyLarkRegionSelection(form: LarkFormState, nextIsFeishu: boolean): LarkFormState {
+  const trimmedApiBase = form.apiBaseUrl.trim();
+  const shouldSyncDefault =
+    !trimmedApiBase ||
+    trimmedApiBase === FEISHU_OPEN_API_BASE ||
+    trimmedApiBase === LARK_GLOBAL_OPEN_API_BASE;
+  return {
+    ...form,
+    isFeishu: nextIsFeishu,
+    apiBaseUrl: shouldSyncDefault ? defaultLarkApiBase(nextIsFeishu) : form.apiBaseUrl,
+  };
+}
+
+export function normalizeLarkStatus(raw: unknown): AdapterConsoleStatus {
+  const r = asLarkRecord(raw);
+  const fields = Array.isArray(r.fields) ? (r.fields as AdapterConsoleFieldView[]) : [];
+  const running = Array.isArray(r.running) ? (r.running as Array<{ id: string; mode?: string }>) : [];
+  const configuredRaw = Array.isArray(r.configured) ? r.configured : [];
+  const configured: AdapterConsoleConfiguredEndpoint[] = configuredRaw
+    .map((entry) => asLarkRecord(entry))
+    .filter((entry) => typeof entry.id === 'string' && entry.id.length > 0)
+    .map((entry) => ({
+      id: String(entry.id),
+      ...(typeof entry.instanceId === 'string' ? { instanceId: entry.instanceId } : {}),
+      values: asLarkStringRecord(entry.values ?? entry.fields),
+    }));
+
+  const runtimeRaw = r.runtime ? asLarkRecord(r.runtime) : undefined;
+  const runtime = runtimeRaw
+    ? {
+        adapterId: String(runtimeRaw.adapterId ?? LARK_ADAPTER_KEY),
+        generation: typeof runtimeRaw.generation === 'number' ? runtimeRaw.generation : 0,
+        revision: typeof runtimeRaw.revision === 'number' ? runtimeRaw.revision : null,
+        needsMigration: runtimeRaw.needsMigration === true,
+        canManage: runtimeRaw.canManage === true,
+        canMigrate: runtimeRaw.canMigrate === true,
+        canUpdate: runtimeRaw.canUpdate === true,
+        canReplace: runtimeRaw.canReplace === true,
+        mutableFields: Array.isArray(runtimeRaw.mutableFields)
+          ? runtimeRaw.mutableFields.filter((f): f is string => typeof f === 'string')
+          : [],
+        identityFields: Array.isArray(runtimeRaw.identityFields)
+          ? runtimeRaw.identityFields.filter((f): f is string => typeof f === 'string')
+          : ['id', 'isFeishu', 'appId'],
+        endpoints: Array.isArray(runtimeRaw.endpoints)
+          ? runtimeRaw.endpoints
+              .map((ep) => {
+                const rec = asLarkRecord(ep);
+                const endpointId =
+                  typeof rec.endpointId === 'string' && rec.endpointId
+                    ? rec.endpointId
+                    : typeof rec.name === 'string' && rec.name
+                      ? rec.name
+                      : typeof rec.id === 'string' && rec.id
+                        ? rec.id
+                        : '';
+                return endpointId ? ({ ...rec, endpointId } as LarkRuntimeEndpoint) : null;
+              })
+              .filter((ep): ep is LarkRuntimeEndpoint => ep !== null && !ep.removed)
+          : [],
+      }
+    : undefined;
+
+  return {
+    adapterKey: typeof r.adapterKey === 'string' && r.adapterKey ? r.adapterKey : LARK_ADAPTER_KEY,
+    displayName: typeof r.displayName === 'string' && r.displayName ? r.displayName : '飞书 / Lark',
+    page: typeof r.page === 'string' && r.page ? r.page : 'index',
+    fields,
+    canAdd: r.canAdd === true,
+    canRemove: r.canRemove === true,
+    configStore: r.configStore === true,
+    running,
+    configured,
+    ...(runtime ? { runtime } : {}),
+    actions: Array.isArray(r.actions) ? (r.actions as AdapterConsoleStatus['actions']) : [],
+    ...(typeof r.docsUrl === 'string' ? { docsUrl: r.docsUrl } : {}),
+    ...(typeof r.idPattern === 'string' ? { idPattern: r.idPattern } : {}),
+    ...(typeof r.idHint === 'string' ? { idHint: r.idHint } : {}),
+    ...(r.idHintI18n && typeof r.idHintI18n === 'object' ? { idHintI18n: asLarkStringRecord(r.idHintI18n) } : {}),
+  };
+}
+
+export function normalizeLarkEndpointSummaries(raw: unknown): readonly ConsoleEndpointSummary[] {
+  const r = asLarkRecord(raw);
+  if (!Array.isArray(r.endpoints)) return [];
+  return (r.endpoints as ConsoleEndpointSummary[]).filter((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const adapter = item.endpoint?.adapter ?? item.adapter ?? '';
+    return (
+      adapter === LARK_ADAPTER_KEY ||
+      adapter.startsWith(`${LARK_ADAPTER_KEY}~`) ||
+      adapter.startsWith(`${LARK_ADAPTER_KEY}\0`)
+    );
+  });
+}
+
+const LARK_DRIFT_KINDS = new Set<LarkDriftKind>(['config_only', 'snapshot_only', 'changed']);
+
+export function normalizeLarkDrift(raw: unknown): LarkDriftStatus {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      authority: 'config',
+      entries: [],
+      unverifiedIds: [],
+      canImport: false,
+      canWriteback: false,
+      hasDivergence: false,
+    };
+  }
+  const rec = raw as Record<string, unknown>;
+  const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
+  const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
+  const entries: LarkDriftEntry[] = [];
+  for (const item of rawEntries) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.id !== 'string' || !entry.id) continue;
+    if (!LARK_DRIFT_KINDS.has(entry.kind as LarkDriftKind)) continue;
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+          .map((field) =>
+            typeof field === 'string'
+              ? field
+              : field && typeof field === 'object'
+                ? (field as { path?: unknown }).path
+                : undefined,
+          )
+          .filter((p): p is string => typeof p === 'string' && p.length > 0)
+      : [];
+    entries.push({
+      id: entry.id,
+      kind: entry.kind as LarkDriftKind,
+      ...(typeof entry.instanceId === 'string' ? { instanceId: entry.instanceId } : {}),
+      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
+      ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
+      fields,
+    });
+  }
+  const rawUnverified = Array.isArray(rec.unverified) ? rec.unverified : [];
+  const unverifiedIds = rawUnverified
+    .map((item) =>
+      typeof item === 'string'
+        ? item
+        : item && typeof item === 'object'
+          ? (item as { id?: unknown }).id
+          : undefined,
+    )
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const hasDivergence = entries.some(
+    (entry) => entry.kind === 'config_only' || entry.kind === 'snapshot_only' || entry.kind === 'changed',
+  );
+  return {
+    authority,
+    entries,
+    unverifiedIds,
+    canImport: Boolean(rec.canImport),
+    canWriteback: Boolean(rec.canWriteback),
+    hasDivergence,
+  };
+}
+
+export function formatLarkHostLabel(urlValue: string | undefined, fallback: string): string {
+  if (!urlValue?.trim()) return fallback;
+  try {
+    return new URL(urlValue.trim()).host || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function buildLarkAccountViews(
+  status: AdapterConsoleStatus,
+  summaries: readonly ConsoleEndpointSummary[],
+): readonly LarkAccountView[] {
+  const configuredMap = new Map<string, AdapterConsoleConfiguredEndpoint>();
+  for (const cfg of status.configured ?? []) {
+    configuredMap.set(cfg.id, cfg);
+  }
+  const runtimeMap = new Map<string, LarkRuntimeEndpoint>();
+  for (const rt of (status.runtime?.endpoints ?? []) as readonly LarkRuntimeEndpoint[]) {
+    if (!rt.removed && rt.endpointId) runtimeMap.set(rt.endpointId, rt);
+  }
+  const runningMap = new Map<string, { id: string; mode?: string }>();
+  for (const r of status.running ?? []) {
+    runningMap.set(r.id, r);
+  }
+  const summaryMap = new Map<string, ConsoleEndpointSummary>();
+  for (const ep of summaries) {
+    const id = ep.endpoint?.id || ep.name;
+    if (id) summaryMap.set(id, ep);
+  }
+
+  const allIds = new Set<string>([
+    ...configuredMap.keys(),
+    ...runtimeMap.keys(),
+    ...runningMap.keys(),
+  ]);
+
+  const list: LarkAccountView[] = [];
+  for (const id of allIds) {
+    const cfg = configuredMap.get(id);
+    const rt = runtimeMap.get(id);
+    const run = runningMap.get(id);
+    const summary = summaryMap.get(id) ?? (rt?.canonicalId ? summaryMap.get(rt.canonicalId) : undefined);
+    const configuredValues = cfg?.values ?? {};
+
+    const isFeishu = configuredValues.isFeishu !== 'false';
+    const rawMode = configuredValues.mode || run?.mode;
+    const mode: LarkConnectionMode = rawMode === 'websocket' ? 'websocket' : 'webhook';
+    const running = rt?.started ?? summary?.connected ?? runningMap.has(id);
+    const desiredEnabled = rt?.desiredEnabled ?? running;
+    const online = summary?.status === 'online' || summary?.connected === true || rt?.admitted === true;
+    const phase: ConsoleEndpointPhase =
+      summary?.phase
+      ?? (online
+        ? 'online'
+        : rt?.startPhase === 'retrying'
+          ? 'retrying'
+          : rt?.startPhase === 'failed'
+            ? 'failed'
+            : running
+              ? 'starting'
+              : 'offline');
+
+    list.push({
+      id,
+      ...(cfg?.instanceId ?? rt?.instanceId ? { instanceId: cfg?.instanceId ?? rt?.instanceId } : {}),
+      ...(rt?.canonicalId ? { canonicalId: rt.canonicalId } : {}),
+      ...(rt ? { endpoint: rt } : {}),
+      ...(cfg ? { configured: cfg } : {}),
+      ...(summary ? { summary } : {}),
+      desiredEnabled,
+      configuredValues,
+      isFeishu,
+      mode,
+      ...(configuredValues.appId ? { appIdDisplay: configuredValues.appId } : {}),
+      hasAppSecret: Boolean(configuredValues.appSecret),
+      hasEncryptKey: Boolean(configuredValues.encryptKey),
+      hasVerificationToken: Boolean(configuredValues.verificationToken),
+      webhookPath: normalizeLarkWebhookPath(configuredValues.webhookPath),
+      apiBaseUrl: configuredValues.apiBaseUrl || defaultLarkApiBase(isFeishu),
+      logLevel: resolveLogLevel(configuredValues.logLevel),
+      streaming: configuredValues.streaming !== 'false',
+      streamingIntervalMs: configuredValues.streamingIntervalMs?.trim() || DEFAULT_LARK_STREAMING_INTERVAL_MS,
+      ...(Object.hasOwn(configuredValues, 'commandPrefix')
+        ? { commandPrefix: configuredValues.commandPrefix }
+        : {}),
+      running,
+      online,
+      retiring: rt?.retiring === true,
+      phase,
+      ...(summary?.transportState ? { transportState: summary.transportState } : {}),
+      ...(summary?.transportLabel ? { transportLabel: summary.transportLabel } : {}),
+      ...(summary?.lastError?.message || rt?.startFailure?.message || summary?.startFailure?.code
+        ? { lastErrorMessage: summary?.lastError?.message || rt?.startFailure?.message || summary?.startFailure?.code }
+        : {}),
+      ...(summary?.messageStats ? { messageStats: summary.messageStats } : {}),
+    });
+  }
+  return list;
+}

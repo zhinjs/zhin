@@ -2,10 +2,13 @@ import {
   apiFetch,
   handleUnauthorized,
   PluginRpcError,
+  resolvePluginId,
+  resolveSyncPluginId,
   type AdapterConsoleConnectionTest,
   type ConsoleEndpointSummary,
 } from '@zhin.js/client';
 import {
+  LARK_ADAPTER_KEY,
   executeConsoleRpc,
   type LarkConsoleTextParams,
   type LarkRpcFetcher,
@@ -57,10 +60,51 @@ export function testLarkEndpointConnection(
 ): Promise<AdapterConsoleConnectionTest> {
   return executeConsoleRpc<AdapterConsoleConnectionTest>(
     'endpoint.test',
-    { adapter, endpoint },
+    { adapter: adapter || LARK_ADAPTER_KEY, endpointKey: endpoint },
     createRuntime(fetcher),
     { customFetch: Boolean(fetcher) },
   );
+}
+
+export function importLarkEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+  fetcher?: LarkRpcFetcher,
+): Promise<{ readonly message?: string }> {
+  return callLarkPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input, fetcher);
+}
+
+export function writebackLarkEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+  fetcher?: LarkRpcFetcher,
+): Promise<{ readonly message?: string }> {
+  return callLarkPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input, fetcher);
+}
+
+export async function resolveLarkPluginId(explicitPluginId?: string): Promise<string> {
+  const syncFallback = resolveSyncPluginId(explicitPluginId);
+  const resolved = await resolvePluginId({
+    ...(explicitPluginId ? { pluginId: explicitPluginId } : {}),
+    adapter: LARK_ADAPTER_KEY,
+    fallback: syncFallback || LARK_ADAPTER_KEY,
+  });
+  return resolved || syncFallback || LARK_ADAPTER_KEY;
+}
+
+export function navigateTo(href: string): void {
+  if (typeof window === 'undefined') return;
+  window.history.pushState(null, '', href);
+  window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
 export function describeLarkRpcError(

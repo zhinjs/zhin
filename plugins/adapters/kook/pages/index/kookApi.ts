@@ -11,6 +11,8 @@ import {
   type AdapterConsoleFieldView,
   type AdapterConsoleStatus,
 } from '@zhin.js/client';
+import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
+import type { KookEndpointConfig, LogLevel as KookSdkLogLevel } from '../../src/protocol.js';
 
 export type AdapterConsoleRuntimeView = NonNullable<AdapterConsoleStatus['runtime']>;
 export type AdapterConsoleRuntimeEndpoint = AdapterConsoleRuntimeView['endpoints'][number];
@@ -22,8 +24,6 @@ export interface AdapterConsoleMutationResult {
   readonly operation?: AdapterConsoleRuntimeView['lastMutation'];
   readonly runtime: AdapterConsoleRuntimeView;
 }
-import type { ConsoleEndpointSummary, ConsoleLocale } from '@zhin.js/console-protocol';
-import type { KookEndpointConfig, LogLevel as KookSdkLogLevel } from '../../src/protocol.js';
 
 export { PluginRpcError };
 
@@ -50,14 +50,21 @@ export const KOOK_LOG_LEVEL_OPTIONS: readonly KookLogLevelOption[] = [
 
 export interface KookDriftEntry {
   readonly id: string;
+  readonly kind?: 'config_only' | 'snapshot_only' | 'changed';
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
   readonly path?: string;
 }
 
 export interface KookDriftSummary {
   readonly configOnly: readonly KookDriftEntry[];
   readonly persistedOnly: readonly KookDriftEntry[];
+  readonly changed: readonly KookDriftEntry[];
+  readonly entries: readonly KookDriftEntry[];
   readonly authority: 'snapshot' | 'config';
   readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
 }
 
 interface RpcEnvelope<T> {
@@ -68,7 +75,6 @@ interface RpcEnvelope<T> {
 }
 
 async function postConsoleRequest<T>(
-  type: string,
   payload: Readonly<Record<string, unknown>>,
 ): Promise<T> {
   const auth = { apiBase: getApiBase(), token: getToken() };
@@ -113,7 +119,7 @@ export async function callKookPluginRpc<T>(
   method: string,
   data?: Readonly<Record<string, unknown>>,
 ): Promise<T> {
-  return postConsoleRequest<T>(`plugin.${pluginId}.${method}`, {
+  return postConsoleRequest<T>({
     type: `plugin.${pluginId}.${method}`,
     requestId: Date.now(),
     ...(data === undefined ? {} : { data }),
@@ -124,11 +130,41 @@ export async function callKookConsoleRpc<T>(
   type: string,
   data: Readonly<Record<string, unknown>> = {},
 ): Promise<T> {
-  return postConsoleRequest<T>(type, {
+  return postConsoleRequest<T>({
     type,
     requestId: Date.now(),
     ...data,
   });
+}
+
+export async function testKookEndpoint(endpointKey: string): Promise<AdapterConsoleConnectionTest> {
+  return callKookConsoleRpc<AdapterConsoleConnectionTest>('endpoint.test', {
+    adapter: 'kook',
+    endpointKey,
+  });
+}
+
+export async function importKookEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<{ readonly message?: string }> {
+  return callKookPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input);
+}
+
+export async function writebackKookEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+): Promise<{ readonly message?: string }> {
+  return callKookPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -303,26 +339,52 @@ export function normalizeDriftSummary(raw: unknown): KookDriftSummary | undefine
   if (Array.isArray(rec.entries)) {
     const configOnly: KookDriftEntry[] = [];
     const persistedOnly: KookDriftEntry[] = [];
+    const changed: KookDriftEntry[] = [];
+    const entries: KookDriftEntry[] = [];
     for (const rawEntry of rec.entries) {
       const entry = asRecord(rawEntry);
       const id = asString(entry.id);
       if (!id) continue;
-      if (entry.kind === 'config_only') configOnly.push({ id });
-      else if (entry.kind === 'snapshot_only') persistedOnly.push({ id });
+      const kind = entry.kind === 'config_only' || entry.kind === 'snapshot_only' || entry.kind === 'changed'
+        ? entry.kind
+        : undefined;
+      const normalized: KookDriftEntry = {
+        id,
+        ...(kind ? { kind } : {}),
+        ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
+        ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
+      };
+      entries.push(normalized);
+      if (kind === 'config_only') configOnly.push(normalized);
+      else if (kind === 'snapshot_only') persistedOnly.push(normalized);
+      else if (kind === 'changed') changed.push(normalized);
     }
+    const hasDivergence = entries.some(
+      (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
+    );
     return {
       configOnly,
       persistedOnly,
+      changed,
+      entries,
       authority: rec.authority === 'snapshot' ? 'snapshot' : 'config',
       canImport: Boolean(rec.canImport),
+      canWriteback: Boolean(rec.canWriteback),
+      hasDivergence,
     };
   }
   if (!Array.isArray(rec.configOnly) && !Array.isArray(rec.persistedOnly)) return undefined;
+  const configOnly = mapEntries(rec.configOnly);
+  const persistedOnly = mapEntries(rec.persistedOnly);
   return {
-    configOnly: mapEntries(rec.configOnly),
-    persistedOnly: mapEntries(rec.persistedOnly),
+    configOnly,
+    persistedOnly,
+    changed: [],
+    entries: [...configOnly, ...persistedOnly],
     authority: rec.authority === 'snapshot' ? 'snapshot' : 'config',
     canImport: Boolean(rec.canImport),
+    canWriteback: Boolean(rec.canWriteback),
+    hasDivergence: configOnly.length > 0 || persistedOnly.length > 0,
   };
 }
 

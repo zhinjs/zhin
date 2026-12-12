@@ -25,9 +25,90 @@ export const DEFAULT_STREAMING_INTERVAL_MS = 500;
 export const TELEGRAM_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   'Telegram 机器人': 'Telegram Bot',
   'Telegram Bot 工作台': 'Telegram Bot Workbench',
+  'Telegram 机器人工作台': 'Telegram Bot Workbench',
+  'BotFather 双模通道、HTTPS Webhook 验签与流式草稿工作台': 'BotFather Polling / HTTPS Webhook topology, secret verification, and streaming draft control',
+  '刷新状态': 'Refresh',
   '管理 Telegram Bot API 账号、BotFather 令牌、Long Polling 与 Webhook 回调及隐私模式设置': 'Manage Telegram Bot API accounts, BotFather tokens, Long Polling / Webhook modes, and group privacy settings',
   '添加 Telegram 机器人': 'Add Telegram Bot',
   '添加机器人': 'Add Bot',
+  'Telegram 双模实时拓扑链路': 'Telegram Dual-Mode Topology',
+  '实例 {0} · {1}': 'Instance {0} · {1}',
+  '实时映射 BotFather 令牌、Polling/Webhook 通道、Secret Token 与群组响应': 'Live trace from @BotFather credentials and transport mode to secret verification and replies',
+  '预览 Polling': 'Preview Polling',
+  '预览 Webhook': 'Preview Webhook',
+  '运行中': 'Active',
+  '未激活': 'Inactive',
+  '@BotFather': '@BotFather',
+  'Bot Token 与隐私模式': 'Bot Token & Privacy',
+  '直连 api.telegram.org': 'Direct api.telegram.org',
+  '自定义 API 反代': 'Custom Bot API Proxy',
+  'Long Polling / HTTPS Webhook': 'Long Polling / HTTPS Webhook',
+  'HTTPS 推送回调': 'HTTPS Push Webhook',
+  'getUpdates 长轮询拉取': 'getUpdates Long Polling',
+  '复制回调': 'Copy Hook',
+  'Secret Token 校验': 'Secret Token Check',
+  '校验 X-Telegram-Bot-Api-Secret-Token': 'Verify Secret Token Header',
+  '单进程独占轮询令牌': 'Single-poller Bot Token',
+  '签名密钥已武装 ✓': 'Secret Token Armed ✓',
+  '建议配置签名密钥': 'Secret Recommended',
+  '免签名密钥': 'No Secret Needed',
+  '群组与私聊响应': 'Group & DM Dispatch',
+  '前缀 {0} · {1}': 'Prefix {0} · {1}',
+  '流式草稿 {0}ms': 'Stream {0}ms',
+  '标准回复': 'Standard Reply',
+  '群聊与私聊分发中': 'Group / DM routing',
+  '待启动接入': 'Standing by',
+  '模式分布': 'Mode Split',
+  'Polling / Webhook': 'Polling / Webhook',
+  '流式与代理': 'Streaming & Proxy',
+  '流式开启 / 反代数量': 'Streaming / Custom Proxy',
+  '控制台状态': 'Console State',
+  '共 {0} 个实例': '{0} bot(s) total',
+  '网关在线': 'Online',
+  '实例异常': 'Attention Needed',
+  '正在建连': 'Connecting',
+  '持久化就绪': 'Managed',
+  '需确认迁移': 'Migration Needed',
+  '只读模式': 'Read-only',
+  '实例列表': 'Bot Instances',
+  '暂无实例': 'No instances',
+  '点击右上角按钮添加 Telegram 机器人。': 'Click the top-right button to add a Telegram bot.',
+  '运行态与 Streaming': 'Runtime & Streaming',
+  '接入指引与配置同步': 'BotFather Guide & Sync',
+  '启用或停用实例 {0}': 'Toggle instance {0}',
+  '流式草稿与自定义反代摘要': 'Streaming Draft & Custom Bot API Proxy',
+  '检视当前实例的流式草稿发送频率、Bot API 网关地址与 Webhook 签名校验状态。': 'Inspect streaming draft refresh rate, Bot API endpoint, and Webhook secret verification.',
+  '流式刷新频率': 'Streaming Interval',
+  'Bot API 网关': 'Bot API Endpoint',
+  '官方直连': 'Official API',
+  '自定义反代': 'Custom Proxy',
+  'Webhook 签名状态': 'Webhook Secret Status',
+  '已配置签名校验': 'Secret Configured',
+  '尚未配置签名密钥': 'Not Configured',
+  '未设置': 'Unset',
+  '尚未配置 Telegram 机器人': 'No Telegram Bots Yet',
+  '当前暂无 Telegram 机器人，先添加 BotFather 令牌即可开启 Polling 或 Webhook。': 'No Telegram bots configured yet. Add a BotFather token to run Long Polling or Webhook.',
+  '创建 Polling 机器人': 'Create Polling Bot',
+  '创建 Webhook 机器人': 'Create Webhook Bot',
+  '点击测试当前 Bot Token 与 Telegram Bot API 网关连通性。': 'Probe Bot Token and Telegram Bot API connectivity.',
+  '连通通过': 'Connected',
+  '端口可达': 'Reachable',
+  '连通异常': 'Probe Failed',
+  '延迟 {0} ms': '{0} ms',
+  '复制回调 URL': 'Copy Hook URL',
+  '配置文件漂移与写回同步': 'Config Drift & YAML Writeback',
+  '检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入或写回配置文件。': 'Detected {0} divergence(s) with zhin.config.yml. Import into runtime storage or write back.',
+  '当前运行时账号与 zhin.config.yml 保持一致，也可把持久化账号写回配置文件。': 'Runtime accounts match zhin.config.yml. You can also persist managed bots back to YAML.',
+  '已导入配置文件账号「{0}」。': 'Imported account "{0}" from config file.',
+  '导入': 'Import',
+  '导入并启动': 'Import & Start',
+  '规范 ID': 'Canonical ID',
+  '实例 ID': 'Instance ID',
+  '全局默认': 'Global Default',
+  '无前缀': 'No Prefix',
+  '等待重试': 'Retrying',
+  '已停止': 'Stopped',
+  '未连接': 'Idle',
   '接入向导与 Webhook 预览': 'Onboarding & Webhook Preview',
   '按步骤完成 @BotFather 创建与接入配置，实时生成并复制 Webhook 回调地址': 'Create your bot via @BotFather, configure Polling or Webhook, and preview your live callback URL',
   '接入模式指引': 'Connection Mode Guide',
@@ -253,6 +334,29 @@ export async function testTelegramEndpointConnection(
   });
 }
 
+export async function importTelegramEndpoint(
+  pluginId: string,
+  params: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<unknown> {
+  return callPluginRpc(pluginId, 'endpoint-import', params);
+}
+
+export async function writebackTelegramEndpoints(
+  pluginId: string,
+  params: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+): Promise<{ readonly writtenIds?: readonly string[]; readonly message?: string }> {
+  return callPluginRpc(pluginId, 'endpoint-writeback', params);
+}
+
 export async function resolveTelegramPluginId(explicitPluginId?: string): Promise<string> {
   const syncFallback = resolveSyncPluginId(explicitPluginId);
   const resolved = await resolvePluginId({
@@ -434,22 +538,33 @@ export function buildAccountViews(
   }
   const summaryMap = new Map<string, ConsoleEndpointSummary>();
   for (const ep of summaries) {
-    summaryMap.set(ep.endpoint?.id || ep.name, ep);
+    if (ep.name) summaryMap.set(ep.name, ep);
+    if (ep.endpoint?.id) summaryMap.set(ep.endpoint.id, ep);
   }
 
   const allIds = new Set<string>([
     ...configuredMap.keys(),
     ...runtimeMap.keys(),
     ...runningMap.keys(),
-    ...summaryMap.keys(),
   ]);
+  for (const ep of summaries) {
+    const candidateId = ep.endpoint?.id || ep.name;
+    if (
+      candidateId
+      && !allIds.has(candidateId)
+      && (!ep.endpoint?.id || !allIds.has(ep.endpoint.id))
+      && (!ep.name || !allIds.has(ep.name))
+    ) {
+      allIds.add(candidateId);
+    }
+  }
 
   const list: TelegramAccountView[] = [];
   for (const id of allIds) {
     const cfg = configuredMap.get(id);
     const rt = runtimeMap.get(id);
     const run = runningMap.get(id);
-    const summary = summaryMap.get(id);
+    const summary = summaryMap.get(rt?.canonicalId ?? '') ?? summaryMap.get(id);
     const configuredValues = cfg?.values ?? {};
 
     const mode: TelegramMode =

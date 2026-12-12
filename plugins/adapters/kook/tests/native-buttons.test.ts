@@ -2,11 +2,10 @@ import { EventEmitter } from 'node:events';
 import { Message } from 'kook-client';
 import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { kookFixture } from './fixture.js';
-import { RuntimeKookClient } from '../src/ws.js';
+import { RuntimeKookClient, type KookClientTransport } from '../src/ws.js';
 import { KookWebsocketEndpoint, KookWebhookEndpoint } from '../src/endpoint.js';
 import { sendKookOutbound } from '../src/outbound.js';
 import { resolveKookConfig } from '../src/protocol.js';
-import type { KookClientTransport } from '../src/ws.js';
 
 const conversation = { endpoint: { id: 'test', adapter: 'kook' }, kind: 'channel' as const, id: 'channel' };
 const click = { channel_type: 'GROUP', type: 255, target_id: 'channel', msg_id: 'click-id', msg_timestamp: 1,

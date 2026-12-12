@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rootPluginId } from 'zhin.js';
 import { OwnedAdapterDirectory } from 'zhin.js/adapter';
@@ -28,11 +29,18 @@ function resolveFirst(id: string): string {
   });
 }
 
-async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
+async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
+  readonly noPropsHtml: string;
+  readonly emptyObjHtml: string;
+  readonly nullPropsHtml: string;
+  readonly populatedHtml: string;
+  readonly formHtml: string;
+}> {
   const esbuildPath = resolveFirst('esbuild');
   const esbuild = require(esbuildPath) as typeof import('esbuild');
   const reactDir = path.dirname(resolveFirst('react/package.json'));
   const reactDomDir = path.dirname(resolveFirst('react-dom/package.json'));
+  const formEntry = path.join(path.dirname(pageEntry), 'DiscordAccountForm.tsx');
 
   const built = await esbuild.build({
     stdin: {
@@ -41,10 +49,131 @@ async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
         import { renderToStaticMarkup } from 'react-dom/server';
         import { PageChromeProvider } from '@zhin.js/console-ui';
         import Page from ${JSON.stringify(pageEntry)};
-        export function renderEmpty(): string {
-          return renderToStaticMarkup(
-            React.createElement(PageChromeProvider, null, React.createElement(Page)),
+        import { DiscordAccountForm } from ${JSON.stringify(formEntry)};
+
+        export function renderVariants() {
+          const wrap = (node: React.ReactElement) =>
+            renderToStaticMarkup(React.createElement(PageChromeProvider, null, node));
+
+          const populatedProps = {
+            pluginIdOverride: 'discord',
+            initialStatus: {
+              adapterKey: 'discord',
+              displayName: 'Discord',
+              canAdd: true,
+              canRemove: true,
+              configStore: true,
+              fields: [
+                { key: 'logLevel', type: 'string', options: [
+                  { value: 'off', label: '关闭 (off)' },
+                  { value: 'error', label: '错误 (error)' },
+                  { value: 'warn', label: '警告 (warn)' },
+                  { value: 'debug', label: '调试 (debug)' },
+                ] },
+              ],
+              configured: [
+                {
+                  id: 'dc-gw',
+                  instanceId: 'inst-gw',
+                  values: {
+                    connection: 'gateway',
+                    token: '••••••',
+                    applicationId: '123456789012345678',
+                    intents: '1,512,32768,4096',
+                    logLevel: 'debug',
+                    commandPrefix: '/',
+                    'restApiProxy.port': '7890',
+                  },
+                },
+                {
+                  id: 'dc-hook',
+                  instanceId: 'inst-hook',
+                  values: {
+                    connection: 'interactions',
+                    token: '••••••',
+                    applicationId: '987654321098765432',
+                    publicKey: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+                    interactionsPath: '/discord/interactions',
+                    logLevel: 'warn',
+                  },
+                },
+              ],
+              runtime: {
+                adapterId: 'discord',
+                generation: 2,
+                revision: 4,
+                canManage: true,
+                canMigrate: true,
+                canUpdate: true,
+                canReplace: true,
+                needsMigration: false,
+                mutableFields: ['token', 'intents', 'logLevel'],
+                identityFields: ['id', 'applicationId'],
+                endpoints: [
+                  { instanceId: 'inst-gw', canonicalId: 'dc-gw', endpointId: 'dc-gw', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+                  { instanceId: 'inst-hook', canonicalId: 'dc-hook', endpointId: 'dc-hook', revision: 1, desiredEnabled: false, epoch: 1, started: false, admitted: false },
+                ],
+              },
+            },
+            initialEndpoints: {
+              endpoints: [
+                {
+                  adapter: 'discord',
+                  name: 'dc-gw',
+                  status: 'online',
+                  connected: true,
+                  phase: 'online',
+                  transportState: 'open',
+                  messageStats: { sent: 21, received: 55 },
+                  endpoint: { id: 'dc-gw', adapter: 'discord' },
+                },
+              ],
+            },
+            initialDrift: {
+              authority: 'snapshot',
+              canImport: true,
+              canWriteback: true,
+              hasDivergence: true,
+              entries: [{ id: 'dc-yaml', kind: 'config_only' }],
+            },
+            initialTestFeedback: {
+              'dc-gw': {
+                connected: true,
+                latencyMs: 24,
+                message: 'Discord Gateway Ready',
+                checkedAt: Date.now(),
+              },
+            },
+          };
+
+          const formHtml = wrap(
+            React.createElement(DiscordAccountForm, {
+              editor: {
+                mode: 'add',
+                id: 'dc-new',
+                values: { connection: 'interactions', interactionsPath: '/discord/interactions', logLevel: 'warn' },
+                originalValues: {},
+                disablePrefix: false,
+                baseGeneration: 1,
+                baseRevision: 1,
+              },
+              editorReplacing: false,
+              editorError: 'Invalid Public Key',
+              locale: 'zh-CN',
+              fieldLookup: new Map(),
+              onCopy: () => {},
+              onChange: () => {},
+              t: (zh: string) => zh,
+            }),
           );
+
+          return {
+            noPropsHtml: wrap(React.createElement(Page)),
+            emptyObjHtml: wrap(React.createElement(Page, {})),
+            nullPropsHtml: wrap(React.createElement(Page, null)),
+            populatedHtml: wrap(React.createElement(Page, populatedProps)),
+            formHtml,
+          };
         }
       `,
       resolveDir: path.dirname(pageEntry),
@@ -71,7 +200,7 @@ async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
   });
 
   const code = built.outputFiles?.[0]?.text ?? '';
-  const mod: { exports: { renderEmpty?: () => string } } = { exports: {} };
+  const mod: { exports: { renderVariants?: () => ReturnType<typeof renderPageVariantsInSingleBundle> extends Promise<infer R> ? R : never } } = { exports: {} };
   const contextRequire = createRequire(pageEntry);
   const fn = vm.runInThisContext(
     `(function(exports, require, module, __filename, __dirname) { ${code} \n})`,
@@ -84,7 +213,37 @@ async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
     dirname: string,
   ) => void;
   fn(mod.exports, contextRequire, mod, pageEntry, path.dirname(pageEntry));
-  return mod.exports.renderEmpty ? mod.exports.renderEmpty() : '';
+  return mod.exports.renderVariants!();
+}
+
+function findDuplicateVisibleLongText(html: string): [string, number][] {
+  const textChunks: string[] = [];
+  const skippedTags = new Set(['style', 'code', 'pre']);
+  let skipDepth = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) break;
+    if (skipDepth === 0 && lt > pos) {
+      const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+      if (chunk.length >= 16) textChunks.push(chunk);
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    const closing = rawTag.startsWith('/');
+    const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+    const selfClosing = rawTag.endsWith('/');
+    if (skippedTags.has(nameToken) && !selfClosing) {
+      skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+    }
+    pos = gt + 1;
+  }
+  const counts = new Map<string, number>();
+  for (const chunk of textChunks) {
+    counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n > 1);
 }
 
 async function bundleAndLoadModule<T = Record<string, unknown>>(entryFile: string): Promise<T> {
@@ -176,18 +335,70 @@ describe('Discord custom TSX console workbench', () => {
     expect(combined).toContain('resolvePluginId');
     expect(combined).toContain('useLocale');
     expect(combined).toContain('/scope/discord/');
+    expect(combined).toContain('WorkbenchDrawer');
+    expect(combined).toContain('WorkbenchHero');
+    expect(combined).toContain('PipelineFlow');
+    expect(combined).toContain('MasterDetailWorkbench');
+    expect(combined).toContain('BotRailItem');
     expect(combined).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
+
+    for (const name of files.filter((f) => f.endsWith('.tsx'))) {
+      const code = await readFile(path.join(pagesDir, name), 'utf8');
+      for (const match of code.matchAll(/className="([^"]+)"/gu)) {
+        for (const cls of match[1]!.split(/\s+/u).filter(Boolean)) {
+          expect(classifyClass(cls), `${name}:${cls}`).toBeNull();
+        }
+      }
+    }
 
     const uiAudit = checkPluginPageUi(pluginRoot);
     expect(uiAudit.findings).toEqual([]);
     expect(uiAudit.directiveProblems).toEqual([]);
   });
 
-  it('mounts and renders cleanly when status RPC returns empty {}', async () => {
-    const html = await renderPageInSingleBundle(path.join(pagesDir, 'index.tsx'));
-    expect(html).toContain('Discord');
-    expect(html).toContain('MESSAGE CONTENT INTENT');
-    expect(html).toContain('OAuth2');
+  it('mounts cleanly for empty/null props and renders Discord indigo WorkbenchHero, 4-step PipelineFlow, MasterDetailWorkbench, Intents matrix & OAuth2 builder', async () => {
+    const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml } =
+      await renderPageVariantsInSingleBundle(path.join(pagesDir, 'index.tsx'));
+
+    for (const html of [noPropsHtml, emptyObjHtml, nullPropsHtml]) {
+      expect(html).toContain('Discord');
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="indigo"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('MESSAGE CONTENT INTENT');
+      expect(html).toContain('OAuth2');
+      expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+      expect(findDuplicateVisibleLongText(html)).toEqual([]);
+    }
+
+    expect(populatedHtml).toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).toContain('data-tone="indigo"');
+    expect(populatedHtml).toContain('data-slot="workbench-metrics"');
+    expect(populatedHtml).toContain('tabular-nums');
+    expect(populatedHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+    expect(populatedHtml.match(/class="console-wb-pipeline-connector"/gu)).toHaveLength(3);
+    expect(populatedHtml).toContain('Discord Developer Portal');
+    expect(populatedHtml).toContain('Gateway Intents / Interactions');
+    expect(populatedHtml).toContain('MESSAGE CONTENT 校验');
+    expect(populatedHtml).toContain('频道与斜杠命令');
+    expect(populatedHtml).toContain('data-slot="bot-rail-item"');
+    expect(populatedHtml).toContain('dc-gw');
+    expect(populatedHtml).toContain('dc-hook');
+    expect(populatedHtml).toContain('role="switch"');
+    expect(populatedHtml).toContain('/scope/discord/dc-gw');
+    expect(populatedHtml).toContain('Discord Gateway Ready');
+    expect(populatedHtml).toContain('24');
+    expect(populatedHtml).toContain('GUILDS');
+    expect(populatedHtml).toContain('MESSAGE_CONTENT');
+    expect(populatedHtml).toContain('OAuth2');
+    expect(populatedHtml).toContain('https://discord.com/oauth2/authorize');
+    expect(populatedHtml).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+    expect(findDuplicateVisibleLongText(populatedHtml)).toEqual([]);
+
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('Invalid Public Key');
+    expect(formHtml).toContain('console-touch');
   });
 
   it('normalizes {} status, builds OAuth2 invite URLs, parses intents, and handles 401/non-JSON responses', async () => {

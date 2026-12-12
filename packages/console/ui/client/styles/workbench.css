@@ -496,10 +496,11 @@
   }
   .console-wb-pipeline-actions {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--console-inline-gap);
-    flex-shrink: 0;
   }
   .console-wb-pipeline-list {
     display: flex;

@@ -1,31 +1,22 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { AlertCircle } from 'lucide-react';
 import type { AdapterConsoleFieldView, PluginUiText } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
   Button,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  ContentStack,
   Disclosure,
   FormField,
   Grid,
-  InlineCode,
   Input,
-  KeyValueList,
   SelectField,
-  StatusDot,
   Switch,
+  WorkbenchDrawer,
 } from '@zhin.js/console-ui';
 import {
   errorText,
   fieldText,
-  type ConnectionTestResult,
   type IpadWechatAccountView,
   type IpadWechatRuntimeStatus,
 } from './workbench.js';
@@ -80,6 +71,7 @@ export function AccountEditorDialog({
 }: AccountEditorDialogProps) {
   const { locale, t } = i18n;
   const baseId = useId();
+  const formId = `${baseId}-form`;
   const [accountId, setAccountId] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
   const [initialValues, setInitialValues] = useState<Record<string, string>>({});
@@ -184,6 +176,7 @@ export function AccountEditorDialog({
           type={field?.type === 'number' ? 'number' : 'text'}
           value={val}
           placeholder={placeholder}
+          disabled={submitting}
           onChange={(e) => setFieldValue(key, e.target.value)}
         />
       </FormField>
@@ -284,35 +277,54 @@ export function AccountEditorDialog({
   };
 
   return (
-    <Dialog open={mode.open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
-      <DialogContent className="overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t('编辑微信 iPad 账号') : t('新增微信 iPad 账号')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('协议服务 / SDK 目录')} &amp; {t('命令前缀')}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={(e) => void handleFormSubmit(e)} className="space-y-4">
+    <WorkbenchDrawer
+      open={mode.open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !submitting) onClose();
+      }}
+      size="wide"
+      title={isEdit ? t('编辑微信 iPad 账号') : t('新增微信 iPad 账号')}
+      description={`${t('协议服务 / SDK 目录')} & ${t('命令前缀')}`}
+      footer={
+        <>
+          <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>
+            {t('取消')}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={submitting}
+            aria-busy={submitting || undefined}
+          >
+            {isReplace
+              ? t('确认替换并保存')
+              : isEdit
+                ? t('保存更改')
+                : autoStart
+                  ? t('保存并启动')
+                  : t('创建账号')}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={(e) => void handleFormSubmit(e)}>
+        <ContentStack gap="stack">
           {formError ? (
             <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden="true" />
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           ) : null}
 
           {isReplace ? (
             <Alert variant="warning">
-              <AlertCircle className="size-4" aria-hidden="true" />
               <AlertDescription>
                 {t('检测到修改了账号 ID：保存将执行「替换账号」（不会继承原微信号会话与登录态）')}
               </AlertDescription>
             </Alert>
           ) : null}
 
-          <Grid min="16rem">
+          <Grid min="14rem">
             <FormField
               label={t('账号 ID')}
               hint={
@@ -327,7 +339,7 @@ export function AccountEditorDialog({
                 id={`${baseId}-id`}
                 value={accountId}
                 placeholder="wechat-main"
-                disabled={isEdit && !status.runtime?.canReplace}
+                disabled={submitting || (isEdit && !status.runtime?.canReplace)}
                 onChange={(e) => setAccountId(e.target.value)}
               />
             </FormField>
@@ -337,46 +349,32 @@ export function AccountEditorDialog({
           {renderField('commandPrefix')}
 
           {!isEdit ? (
-            <div className="flex items-center justify-between gap-4 rounded-3 border p-3">
-              <label htmlFor={`${baseId}-autostart`} className="text-body font-medium cursor-pointer">
+            <div className="zhin-ipad-switch-row">
+              <label htmlFor={`${baseId}-autostart`} className="zhin-ipad-switch-label">
                 {t('保存后立即启动并生成二维码')}
               </label>
               <Switch
                 id={`${baseId}-autostart`}
                 checked={autoStart}
+                disabled={submitting}
                 onCheckedChange={setAutoStart}
               />
             </div>
           ) : null}
 
           <Disclosure summary={t('高阶协议与设备验证配置')}>
-            <div className="space-y-4 pt-2">
+            <ContentStack gap="stack">
               <Grid min="14rem">
                 {PROTOCOL_KEYS.filter((k) => fieldMap.has(k)).map(renderField)}
               </Grid>
               <Grid min="14rem">
                 {VERIFICATION_KEYS.filter((k) => fieldMap.has(k)).map(renderField)}
               </Grid>
-            </div>
+            </ContentStack>
           </Disclosure>
-
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={submitting} onClick={onClose}>
-              {t('取消')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {isReplace
-                ? t('确认替换并保存')
-                : isEdit
-                  ? t('保存更改')
-                  : autoStart
-                    ? t('保存并启动')
-                    : t('创建账号')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </ContentStack>
+      </form>
+    </WorkbenchDrawer>
   );
 }
 
@@ -434,63 +432,5 @@ export function MigrationConfirmDialog({
       cancelLabel={t('取消')}
       onConfirm={onConfirm}
     />
-  );
-}
-
-export interface ConnectionTestDialogProps {
-  readonly state: { readonly accountId: string; readonly result: ConnectionTestResult } | null;
-  readonly onClose: () => void;
-  readonly i18n: PluginUiText;
-}
-
-export function ConnectionTestDialog({
-  state,
-  onClose,
-  i18n,
-}: ConnectionTestDialogProps) {
-  const { locale, t } = i18n;
-  const result = state?.result;
-  return (
-    <Dialog open={state !== null} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {t('连接测试结果')}
-            {state ? <InlineCode>{state.accountId}</InlineCode> : null}
-          </DialogTitle>
-        </DialogHeader>
-        {result ? (
-          <div className="space-y-4">
-            <StatusDot tone={result.reachable || result.connected ? 'ok' : 'danger'}>
-              {result.connected
-                ? (locale === 'en' ? 'Connected' : '已连接在线')
-                : result.reachable
-                  ? (locale === 'en' ? 'Reachable' : '端口可达')
-                  : (locale === 'en' ? 'Failed' : '测试失败')}
-            </StatusDot>
-            <KeyValueList
-              columns={1}
-              items={[
-                { label: locale === 'en' ? 'Message' : '结果说明', value: result.message || result.status || '—' },
-                ...(result.phase
-                  ? [{ label: locale === 'en' ? 'Phase' : '运行阶段', value: result.phase }]
-                  : []),
-                ...(result.transportState
-                  ? [{ label: locale === 'en' ? 'Transport' : '链路状态', value: result.transportState }]
-                  : []),
-                ...(result.latencyMs !== undefined
-                  ? [{ label: locale === 'en' ? 'Latency' : '耗时', value: `${result.latencyMs} ms` }]
-                  : []),
-              ]}
-            />
-          </div>
-        ) : null}
-        <DialogFooter>
-          <Button type="button" variant="primary" onClick={onClose}>
-            {t('关闭')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
