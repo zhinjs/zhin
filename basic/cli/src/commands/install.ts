@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { formatCompact } from '@zhin.js/logger';
 import { logger } from '../utils/logger.js';
+import { isCliVerbose } from '../utils/cli-flags.js';
 import { output } from '../utils/output.js';
 import fs from 'fs-extra';
 import path from 'path';
@@ -8,7 +9,7 @@ import inquirer from 'inquirer';
 import { nonInteractiveMessage, stdinIsInteractive } from '../utils/interactive.js';
 import { execFileSync } from 'node:child_process';
 import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/plugin-management';
-import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
+import { ignoredBuildsHint, PackageNotFoundError } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
 import {
@@ -66,9 +67,12 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
     // 判断插件类型
     const pluginType = detectPluginType(pluginToInstall);
     
-    logger.info(formatCompact( { cmd: 'install', op: 'detect', type: pluginType }));
-    logger.info(formatCompact( { cmd: 'install', op: 'install', package: pluginToInstall }));
-    output.line();
+    // Internal diagnostics (#1250 install-failure-debug-lines): only with --verbose.
+    if (isCliVerbose()) {
+      logger.info(formatCompact( { cmd: 'install', op: 'detect', type: pluginType }));
+      logger.info(formatCompact( { cmd: 'install', op: 'install', package: pluginToInstall }));
+      output.line();
+    }
 
     // 构建安装命令
     const installArgs = buildInstallArgs(pluginToInstall, pluginType, options);
@@ -150,7 +154,10 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
     if (result.restartRequired) output.line('配置就绪后启动/重启 Host，再用 packages status 检查当前 generation。');
 
   } catch (error: unknown) {
-    logger.error(`安装插件失败: ${error instanceof Error ? error.message : String(error)}`);
+    // A registry 404 says so on its own: nothing was installed, so the workflow's "files were not
+    // rolled back" note does not apply (#1250 install-failure-debug-lines).
+    const reason = error instanceof Error && error.cause instanceof PackageNotFoundError ? error.cause : error;
+    logger.error(`安装插件失败: ${reason instanceof Error ? reason.message : String(reason)}`);
     process.exit(1);
   }
 }

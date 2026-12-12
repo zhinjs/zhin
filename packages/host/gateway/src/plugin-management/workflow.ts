@@ -28,6 +28,7 @@ import type { ConsoleConfigExplanation, GatewayPluginConfigurationNeed } from '@
 import type { PluginManagementActivity } from './activity.js';
 import { resolveCommand } from '../onboarding/package-manager.js';
 import { dependenciesInPlace, parseIgnoredBuilds } from '../onboarding/ignored-builds.js';
+import { PackageNotFoundError, parsePackageNotFound } from '../onboarding/package-not-found.js';
 import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-candidates.js';
 import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
 import { installSavesExact } from './exact-pins.js';
@@ -897,7 +898,11 @@ export class PluginManagementWorkflow implements PluginManagementPort {
           const output = ['stdout', 'stderr'].map(key => (error && typeof error === 'object' ? Reflect.get(error, key) : undefined))
             .filter((value): value is string => typeof value === 'string').join('\n');
           const ignored = parseIgnoredBuilds(output);
-          if (!report || !ignored || !await dependenciesInPlace(this.#root, invocation)) throw error;
+          if (!report || !ignored || !await dependenciesInPlace(this.#root, invocation)) {
+            // #1250: name a registry 404 instead of the bare "Command failed: pnpm add …".
+            const notFound = ignored ? undefined : parsePackageNotFound(output);
+            throw notFound ? new PackageNotFoundError(notFound, error) : error;
+          }
           report(ignored);
         }
       }

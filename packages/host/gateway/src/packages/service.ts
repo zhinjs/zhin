@@ -29,6 +29,7 @@ import { createInstallAllowlist, type InstallAllowlist, type MarketCatalogEntry 
 import { InstallOutputRelay, streamEvents } from '../onboarding/install.js';
 import { createStreamingPackageManager, detectPackageManager, type PackageManagerOutput } from '../onboarding/package-manager.js';
 import { dependenciesInPlace, IGNORED_BUILDS_OUTPUT_LIMIT, parseIgnoredBuilds } from '../onboarding/ignored-builds.js';
+import { PackageNotFoundError, parsePackageNotFound } from '../onboarding/package-not-found.js';
 import { PluginDeclarationError, PluginEnablementError, PluginManagementOperationError, PluginManagementWorkflow, type PluginManagementOptions } from '../plugin-management/workflow.js';
 import { InstanceStartError, type InstanceFailure, type InstancePluginApplyResult, type InstanceState, type InstanceStatus, type InstanceStopOptions } from '../supervisor/instance-supervisor.js';
 import type { InstanceLogLine } from '../supervisor/instance-logs.js';
@@ -220,7 +221,11 @@ export class GatewayPackageService {
           ? ['message', 'stdout', 'stderr'].map(key => Reflect.get(error, key)).filter((value): value is string => typeof value === 'string').join('\n')
           : String(error);
         const ignored = parseIgnoredBuilds(`${captured}\n${detail}`);
-        if (!ignored || !await dependenciesInPlace(root, args)) throw error;
+        if (!ignored || !await dependenciesInPlace(root, args)) {
+          // #1250: "the registry has no such package" instead of only "pnpm add exited with code 1".
+          const notFound = parsePackageNotFound(`${captured}\n${detail}`);
+          throw notFound ? new PackageNotFoundError(notFound, error) : error;
+        }
         this.#ignoredBuilds ??= new Set();
         for (const name of ignored) this.#ignoredBuilds.add(name);
       }

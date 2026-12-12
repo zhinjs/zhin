@@ -323,6 +323,8 @@ describe('GatewayPackageService transactions', () => {
       const result = await service({ pm }).install(['pg'], { principal: owner });
       expect(result).toMatchObject({ ok: false });
       expect(result.ignoredBuilds).toBeUndefined();
+      // #1250 install-failure-debug-lines: the registry 404 in the output is the reported reason.
+      expect(result.error).toBe('npm 上没有这个包（404）：nope；请检查包名拼写，或用 zhin search <关键词> 查找（pnpm add exited with code 1）');
     });
   });
 
