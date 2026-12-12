@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
-import { APICallError, RetryError, generateImage, type JSONValue } from 'ai';
+import type { JSONValue } from 'ai';
 import type { CredentialGrant, ProviderCreateExecutionOptions, ProviderExecution } from '../provider/driver.js';
 import type { LanguageRequest } from '../provider/types.js';
 import type { Model } from '../llm/types/model.js';
 import { resolveEffectiveOutputTokens } from '../llm/llm-api-runtime.js';
-import { generateTextViaAiSdk, streamViaAiSdk } from '../llm/bridge/ai-sdk-stream.js';
 import { createGeminiCachingFetch, createGeminiContextCacheState, type GeminiContextCacheState } from '../llm/gemini-context-cache.js';
 import { createProviderResourceKey } from '../provider/resources.js';
 import { withResponseHeaderTimeout } from '../llm/response-header-timeout.js';
@@ -17,6 +16,8 @@ import { modelParameterShape, type StandardModelParameters, type StandardService
 import { ProviderResponseError } from '../llm/provider-error-facts.js';
 import { classifyProviderError } from '../llm/provider-resilience.js';
 import { ProviderStreamError } from '../llm/bridge/stream-error.js';
+import { generateViaNativeLlm, streamViaNativeLlm } from '../llm/native/native-stream.js';
+import { NormalizedProviderError, type WireHook } from '../llm/protocols/types.js';
 
 
 export function providerSessionId(input: ProviderCreateExecutionOptions<unknown, unknown>): string {
@@ -52,6 +53,7 @@ export interface SdkExecutionConfiguration {
     grant: CredentialGrant;
   }>) => Promise<Readonly<{ url: string; body: Record<string, unknown> }>> | Readonly<{ url: string; body: Record<string, unknown> }>;
   readonly prepareResponse?: (response: Response) => Response;
+  readonly wireHook?: WireHook;
 }
 
 const STRUCTURED_CONTENT_TYPE = /json|event-stream|x-protobuf|octet-stream|^image\/|^audio\//u;
@@ -95,11 +97,94 @@ function nonJsonResponse(response: Response): ProviderResponseError {
   return new ProviderResponseError({ kind: 'non_json_response', retryable: false, status: response.status });
 }
 
+function setRequestHeader(headers: Headers, name: string, value: string): void {
+  if (name.toLowerCase() === 'anthropic-beta') {
+    const existing = headers.get('anthropic-beta');
+    if (existing) {
+      const merged = [...new Set([...existing.split(','), ...value.split(',')].map((v) => v.trim()).filter(Boolean))];
+      if (merged.length > 0) {
+        headers.set(name, merged.join(','));
+        return;
+      }
+    }
+  }
+  headers.set(name, value);
+}
+
 const authenticationHeaders = ['authorization', 'proxy-authorization', 'x-api-key', 'x-goog-api-key', 'api-key'];
 const explicitGeminiCache = createProviderResourceKey<GeminiContextCacheState>('google.explicit-cache-directory');
+function isAiSdkError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { readonly name?: unknown; readonly isRetryable?: unknown; readonly statusCode?: unknown; readonly errors?: unknown };
+  return candidate.name === 'AI_APICallError'
+    || candidate.name === 'AI_RetryError'
+    || typeof candidate.statusCode === 'number' && typeof candidate.isRetryable === 'boolean'
+    || Array.isArray(candidate.errors) && candidate.name === 'RetryError';
+}
+
+function normalizeWireHookError(error: unknown): unknown {
+  if (
+    error instanceof ProviderProtocolError
+    || error instanceof ProviderResponseError
+    || error instanceof NormalizedProviderError
+    || error instanceof ProviderStreamError
+  ) {
+    return error;
+  }
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+    return error;
+  }
+  const classification = classifyProviderError(error);
+  return new ProviderResponseError(
+    classification.kind === 'unknown'
+      ? { kind: 'invalid_response', retryable: false }
+      : classification,
+  );
+}
+
+function wrapWireHook(wireHook: WireHook): WireHook {
+  const transform = wireHook.transformRequest;
+  const unwrap = wireHook.unwrapPayload;
+  return {
+    ...(transform ? {
+      async transformRequest(ctx) {
+        try {
+          await transform(ctx);
+        } catch (error) {
+          throw normalizeWireHookError(error);
+        }
+      },
+    } : {}),
+    ...(unwrap ? {
+      unwrapPayload(raw) {
+        try {
+          return unwrap(raw);
+        } catch (error) {
+          throw normalizeWireHookError(error);
+        }
+      },
+    } : {}),
+  };
+}
+
 function safeSdkError(error: unknown): unknown {
-  return APICallError.isInstance(error) || RetryError.isInstance(error) || error instanceof ProviderStreamError
-    ? new ProviderResponseError(classifyProviderError(error)) : error;
+  if (error instanceof ProviderProtocolError || error instanceof ProviderResponseError) {
+    return error;
+  }
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+    return error;
+  }
+  if (isAiSdkError(error) || error instanceof ProviderStreamError || error instanceof NormalizedProviderError) {
+    return new ProviderResponseError(classifyProviderError(error));
+  }
+  const classification = classifyProviderError(error);
+  if (classification.kind === 'network') {
+    return new ProviderResponseError(classification);
+  }
+  if (error instanceof TypeError) {
+    return new ProviderResponseError({ kind: 'network', retryable: true });
+  }
+  return error;
 }
 
 export function sdkExecution(
@@ -145,16 +230,24 @@ export function sdkExecution(
     };
   }
 
-  async function prepare(signal: AbortSignal, requestTimeoutMs = parameters.requestTimeoutMs, onResponseStart?: () => void) {
+  async function prepare(
+    signal: AbortSignal,
+    requestTimeoutMs = parameters.requestTimeoutMs,
+    onResponseStart?: () => void,
+    prepareOptions?: Readonly<{ skipLegacyWireWrappers?: boolean }>,
+  ) {
     modelParameterShape.shape.requestTimeoutMs.parse(requestTimeoutMs);
     const combined = AbortSignal.any([
       input.signal, signal,
       ...(requestTimeoutMs ? [AbortSignal.timeout(requestTimeoutMs)] : []),
     ]);
     combined.throwIfAborted();
-    const sessionId = configuration.sessionHeader || configuration.prepareRequest ? providerSessionId(input) : undefined;
+    const sessionId = configuration.sessionHeader || configuration.prepareRequest || configuration.wireHook
+      ? providerSessionId(input)
+      : undefined;
     const first = await input.credentials.authorize({ target: new URL(configuration.credentialTarget ?? plainBaseUrl), signal: combined });
     if (!configuration.noAuthentication && !first.token) throw new ProviderProtocolError('invalid-credential');
+    const skipLegacyWireWrappers = prepareOptions?.skipLegacyWireWrappers === true;
     const fetch: typeof globalThis.fetch = async (url, init) => {
       if (url instanceof Request) callRequests.add(url);
       const original = new Request(url, init);
@@ -164,7 +257,7 @@ export function sdkExecution(
       requestSignal.throwIfAborted();
       let target = original.url;
       let body: BodyInit | undefined;
-      if (configuration.prepareRequest && original.method === 'POST') {
+      if (!skipLegacyWireWrappers && configuration.prepareRequest && original.method === 'POST') {
         const value: unknown = await original.clone().json();
         if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ProviderProtocolError('invalid-response');
         const prepared = await configuration.prepareRequest({ request: original, body: value as Record<string, unknown>, sessionId, grant: first });
@@ -176,8 +269,8 @@ export function sdkExecution(
       target = targetUrl.href;
       const grant = await input.credentials.authorize({ target: targetUrl, signal: requestSignal });
       const headers = new Headers(original.headers);
-      for (const [name, value] of Object.entries(service.headers ?? {})) headers.set(name, value);
-      for (const [name, value] of Object.entries(grant.headers)) headers.set(name, value);
+      for (const [name, value] of Object.entries(service.headers ?? {})) setRequestHeader(headers, name, value);
+      for (const [name, value] of Object.entries(grant.headers)) setRequestHeader(headers, name, value);
       for (const name of authenticationHeaders) headers.delete(name);
       if (!configuration.noAuthentication) {
         if (!grant.token) throw new ProviderProtocolError('invalid-credential');
@@ -188,17 +281,19 @@ export function sdkExecution(
           : service.authScheme !== undefined ? [service.authScheme, grant.token].filter(Boolean).join(' ') : `Bearer ${grant.token}`);
       }
       if (configuration.sessionHeader && sessionId) headers.set(configuration.sessionHeader, sessionId);
-      for (const [name, value] of Object.entries(configuration.headers?.(grant) ?? {})) headers.set(name, value);
+      for (const [name, value] of Object.entries(configuration.headers?.(grant) ?? {})) setRequestHeader(headers, name, value);
       const request = new Request(target, {
         method: original.method, headers, signal: requestSignal,
-        ...(original.method === 'GET' || original.method === 'HEAD' ? {} : { body: body ?? await original.arrayBuffer() }),
+        ...(original.method === 'GET' || original.method === 'HEAD'
+          ? {}
+          : { body: body ?? (typeof init?.body === 'string' ? init.body : await original.arrayBuffer()) }),
       });
       const boundRequest = input.credentials.bindRequest({ grant, request });
       callRequests.add(request); callRequests.add(boundRequest);
       const response = await input.fetch(boundRequest);
       // First byte from the provider: the caller's first-response deadline is met.
       try { onResponseStart?.(); } catch { /* an observer cannot change the transport outcome */ }
-      return configuration.prepareResponse?.(response) ?? response;
+      return skipLegacyWireWrappers ? response : (configuration.prepareResponse?.(response) ?? response);
     };
     let transport = withResponseHeaderTimeout(fetch, parameters.firstChunkTimeoutMs) ?? fetch;
     if (service.contextCache?.mode === 'explicit') {
@@ -218,7 +313,7 @@ export function sdkExecution(
       await assertStructuredResponse(response);
       return response;
     };
-    return { combined, token: first.token, fetch: checked };
+    return { combined, token: first.token, fetch: checked, sessionId, grant: first };
   }
 
   async function call(request: LanguageRequest, signal: AbortSignal) {
@@ -231,17 +326,83 @@ export function sdkExecution(
       baseUrl, token, fetch, bearer: configuration.bearer, compat: service.compat,
     });
     const options = {
-      ...(parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}),
-      ...(parameters.thinkingLevel ? { thinkingLevel: parameters.thinkingLevel } : {}),
-      ...(parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),
-      ...request.options, signal: combined,
+      ...request.options,
+      ...(request.options?.temperature === undefined && parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}),
+      ...(request.options?.thinkingLevel === undefined && parameters.thinkingLevel ? { thinkingLevel: parameters.thinkingLevel } : {}),
+      ...(request.options?.maxRetries === undefined && parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),
+      signal: combined,
     };
     return { model, metadata: modelMetadata(), options };
   }
 
+  function useNativeEngine(request: LanguageRequest): boolean {
+    const mode = process.env.ZHIN_AI_ENGINE?.trim().toLowerCase();
+    if (mode === 'sdk') return false;
+    // Explicit Gemini context caching relies on the caching fetch wrapper around auxiliary
+    // `/cachedContents` endpoints, and legacy custom wrappers without a structured WireHook
+    // continue to run on the SDK pipeline.
+    if (service.contextCache?.mode === 'explicit') {
+      return false;
+    }
+    if ((configuration.prepareRequest || configuration.prepareResponse) && !configuration.wireHook) {
+      return false;
+    }
+    if (mode === 'native') return true;
+    // MiniMax keeps its SDK structured-output recovery path when `outputSchema` is requested;
+    // OpenAI, OpenAI-compatible, DeepSeek, Google Gemini, and Anthropic (via `synthetic_tool`)
+    // all run natively on the 4-protocol engine.
+    if (request.options?.outputSchema && configuration.family === 'minimax') {
+      return false;
+    }
+    return true;
+  }
+
+  async function callNative(request: LanguageRequest, signal: AbortSignal) {
+    configuration.validateRequest?.(request);
+    if (parameters.imageGeneration !== undefined) throw new ProviderProtocolError('unsupported-parameter');
+    if (parameters.safetySettings && configuration.family !== 'google') throw new ProviderProtocolError('unsupported-parameter');
+    const { combined, token, fetch, sessionId, grant } = await prepare(
+      signal,
+      request.options?.requestTimeoutMs,
+      request.options?.onResponseStart,
+      { skipLegacyWireWrappers: true },
+    );
+    const options = {
+      ...request.options,
+      ...(request.options?.temperature === undefined && parameters.temperature !== undefined ? { temperature: parameters.temperature } : {}),
+      ...(request.options?.thinkingLevel === undefined && parameters.thinkingLevel ? { thinkingLevel: parameters.thinkingLevel } : {}),
+      ...(request.options?.maxRetries === undefined && parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),
+      signal: combined,
+    };
+    return {
+      endpoint: {
+        family: configuration.family,
+        api: configuration.api,
+        modelId: input.binding.model.id,
+        baseUrl,
+        token,
+        bearer: configuration.bearer,
+        compat: service.compat,
+        fetch,
+        providerOptions: configuration.providerOptions,
+        ...(configuration.wireHook ? { wireHook: wrapWireHook(configuration.wireHook) } : {}),
+        ...(sessionId !== undefined ? { sessionId } : {}),
+        grant,
+      },
+      model: modelMetadata(),
+      context: request.context,
+      options,
+    };
+  }
+
   async function* stream(request: LanguageRequest, signal: AbortSignal) {
     try {
+      if (useNativeEngine(request)) {
+        yield* streamViaNativeLlm(await callNative(request, signal));
+        return;
+      }
       const prepared = await call(request, signal);
+      const { streamViaAiSdk } = await import('../llm/bridge/ai-sdk-stream.js');
       yield* streamViaAiSdk(prepared.model, prepared.metadata, request.context, prepared.options);
     } catch (error) { throw safeSdkError(error); }
   }
@@ -253,7 +414,11 @@ export function sdkExecution(
       async generate({ request, signal }) {
         try {
           if (!configuration.forceStreamingGeneration) {
+            if (useNativeEngine(request)) {
+              return await generateViaNativeLlm(await callNative(request, signal));
+            }
             const prepared = await call(request, signal);
+            const { generateTextViaAiSdk } = await import('../llm/bridge/ai-sdk-stream.js');
             return await generateTextViaAiSdk(prepared.model, prepared.metadata, request.context, prepared.options);
           }
           for await (const event of await stream(request, signal)) {
@@ -300,7 +465,9 @@ export function sdkExecution(
           } } : {}),
         };
         let result;
-        try { result = await generateImage({
+        try {
+          const { generateImage } = await import('ai');
+          result = await generateImage({
           model, prompt: defaults?.promptSuffix ? `${request.prompt}\n${defaults.promptSuffix}` : request.prompt,
           abortSignal: combined, providerOptions,
           ...(parameters.maxRetries !== undefined ? { maxRetries: parameters.maxRetries } : {}),

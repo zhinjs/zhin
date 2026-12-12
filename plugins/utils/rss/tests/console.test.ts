@@ -160,15 +160,24 @@ describe('RSS Console RPC & Declarative Page', () => {
       .rejects.toMatchObject({ code: 'invalid_input' });
   });
 
-  it('the page picks the destination with the conversation picker, not free-typed platform / target ids', () => {
+  it('the page picks the destination with the conversation picker in a modal dialog', () => {
     const spec = (RssPage as unknown as { spec: {
-      actions: readonly { name: string; fields?: readonly { key: string; type?: string; required?: boolean }[] }[];
-      sections: readonly { id?: string; columns?: readonly { key: string; type?: string }[] }[];
+      actions: readonly { name: string; modal?: boolean; display?: string; fields?: readonly { key: string; type?: string; required?: boolean }[] }[];
+      sections: readonly { id?: string; rowActions?: readonly { name: string; idParamKey?: string }[]; columns?: readonly { key: string; type?: string }[] }[];
     } }).spec;
-    const fields = spec.actions.find(action => action.name === 'addSubscription')!.fields!;
+    const addSub = spec.actions.find(action => action.name === 'addSubscription')!;
+    expect(addSub.modal).toBe(true);
+    expect(addSub.display).toBe('dialog');
+    const fields = addSub.fields!;
     expect(fields.map(field => field.key)).toEqual(['url', 'title', 'conversation']);
     expect(fields.find(field => field.key === 'conversation')).toMatchObject({ type: 'conversation', required: true });
-    const columns = spec.sections.find(section => section.id === 'subscriptions')!.columns!;
+    const removeByUrl = spec.actions.find(action => action.name === 'removeSubscription');
+    expect(removeByUrl?.modal).toBe(true);
+    expect(removeByUrl?.display).toBe('dialog');
+    expect(removeByUrl?.fields?.find(field => field.key === 'url')).toMatchObject({ type: 'text', required: true });
+    const subSection = spec.sections.find(section => section.id === 'subscriptions')!;
+    expect(subSection.rowActions?.find(action => action.name === 'removeSubscription')).toMatchObject({ idParamKey: 'id' });
+    const columns = subSection.columns!;
     expect(columns.find(column => column.key === 'conversation')?.type).toBe('conversation');
   });
 });

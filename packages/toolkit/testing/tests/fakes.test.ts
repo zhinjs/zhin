@@ -258,4 +258,63 @@ describe('testing fakes', () => {
     expect((await runMiddleware(fake, mw, { text: '!help' })).continued).toBe(true);
     expect((await runMiddleware(fake, mw, { text: 'help' })).continued).toBe(false);
   });
+
+  it('aligns command prompt/confirm/choose timeout defaults, cancellation handling, and reply() delegation with runtime', async () => {
+    const fake = createFakePlugin();
+    const interaction = createFakeInteraction([
+      () => { throw Object.assign(new Error('timeout'), { name: 'UserInteractionTimeoutError' }); },
+      () => { throw Object.assign(new Error('cancelled'), { name: 'UserInteractionCancelledError' }); },
+      () => { throw Object.assign(new Error('superseded'), { name: 'UserInteractionSupersededError' }); },
+      () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); },
+      'alice',
+      () => { throw new Error('unexpected failure'); },
+    ]);
+
+    const cmd = defineCommand(async ({ prompt, confirm, choose }) => ({
+      timedOut: await prompt('Name?'),
+      cancelled: await confirm('Proceed?', { timeout: 12 }),
+      superseded: await choose('Env?', ['dev', 'prod'], { timeout: 10, timeoutMs: 350 }),
+      aborted: await prompt('Again?', { placeholder: 'type here' }),
+      ok: await prompt('Final?'),
+    }));
+
+    expect(await runCommand(fake, cmd, { interaction })).toEqual({
+      timedOut: undefined,
+      cancelled: undefined,
+      superseded: undefined,
+      aborted: undefined,
+      ok: 'alice',
+    });
+    expect(interaction.prompts).toEqual([
+      { type: 'text', title: 'Name?', timeout: 60_000 },
+      { type: 'confirm', title: 'Proceed?', timeout: 12_000 },
+      { type: 'select', title: 'Env?', options: [{ label: 'dev', value: 'dev' }, { label: 'prod', value: 'prod' }], timeout: 350 },
+      { type: 'text', title: 'Again?', timeout: 60_000, tip: 'type here' },
+      { type: 'text', title: 'Final?', timeout: 60_000 },
+    ]);
+
+    const rethrowCmd = defineCommand(async ({ prompt }) => prompt('Throws?'));
+    await expect(runCommand(fake, rethrowCmd, { interaction })).rejects.toThrow('unexpected failure');
+
+    const replyFromCalls: Array<[string, unknown]> = [];
+    const replyFallbackCalls: unknown[] = [];
+    const msgWithReplyFrom = Object.assign(createFakeMessage(), {
+      async $replyFrom(ownerId: string, content: unknown) {
+        replyFromCalls.push([ownerId, content]);
+        return 'from-owner';
+      },
+      async $reply(content: unknown) {
+        replyFallbackCalls.push(content);
+        return 'from-reply';
+      },
+    });
+    const replyCmd = defineCommand(({ reply }) => reply('hi there'));
+    expect(await runCommand(fake, replyCmd, { input: msgWithReplyFrom })).toBe('from-owner');
+    expect(replyFromCalls).toEqual([[fake.id, 'hi there']]);
+    expect(replyFallbackCalls).toEqual([]);
+
+    const msgFallback = createFakeMessage();
+    expect(await runCommand(fake, replyCmd, { input: msgFallback })).toBe('reply-1');
+    expect(msgFallback.replies).toEqual(['hi there']);
+  });
 });

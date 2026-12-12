@@ -65,7 +65,7 @@ export function registerTraceArchiveRoutes(options: RegisterTraceArchiveRoutesOp
   };
 
   // Each session is named after its chat (#1250 b63) — for a scheduled job's session the job's
-  // `label`, which `/assistant/jobs` otherwise gates behind `ops:schedule:read`. Intended: this
+  // `label`, which `/schedules` otherwise gates behind `ops:schedule:read`. Intended: this
   // route's `agent.view` already shows that job's turns in full (prompt, replies, tool calls).
   http.route('GET', `${base}/agent/trace-archive/sessions`, guarded(async (url) => {
     const window = range(url);

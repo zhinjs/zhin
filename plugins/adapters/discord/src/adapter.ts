@@ -1,17 +1,70 @@
-import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
+import {
+  Adapter,
+  AdapterManagementError,
+  type AdapterContext,
+  type AdapterMutationOptions,
+  type AdapterMutationResult,
+  type EndpointCreationContext,
+} from 'zhin.js/adapter';
 import { httpHostToken } from '@zhin.js/host-http';
 import { REST, Routes } from 'discord.js';
 import { DiscordGatewayEndpoint, DiscordInteractionsEndpoint } from './endpoint.js';
 import { createDiscordRestApiAgent } from './rest-api-proxy.js';
-import { resolveDiscordConfig, type DiscordEndpointConfig } from './protocol.js';
+import { parseDiscordIntentsInput, resolveDiscordConfig, type DiscordEndpointConfig } from './protocol.js';
 import type { DiscordClientEventMap } from './client.js';
+
+function normalizeDiscordConsoleConfiguration(config: DiscordEndpointConfig): DiscordEndpointConfig {
+  if (config.intents === undefined) return config;
+  let normalizedIntents: readonly number[] | undefined;
+  try {
+    normalizedIntents = parseDiscordIntentsInput(config.intents);
+  } catch (error) {
+    throw new AdapterManagementError(
+      'invalid_configuration',
+      error instanceof Error ? error.message : 'Invalid Discord intents configuration',
+      { cause: error },
+    );
+  }
+  if (normalizedIntents === undefined) {
+    const { intents: _dropped, ...rest } = config;
+    return rest as DiscordEndpointConfig;
+  }
+  return { ...config, intents: normalizedIntents };
+}
 
 export class DiscordAdapter extends Adapter<DiscordGatewayEndpoint | DiscordInteractionsEndpoint, DiscordEndpointConfig, DiscordClientEventMap> {
   constructor(private readonly context: AdapterContext<DiscordEndpointConfig>) { super(); }
   override get configurationIdentityFields(): readonly string[] { return ['id', 'applicationId']; }
   override get configurationIdentityProbeFields(): readonly string[] { return ['token', 'publicKey']; }
   override get configurationUpdateFields(): readonly string[] { return ['token', 'connection', 'restApiProxy', 'restApiProxy.port',
-    'gatewayFaultProxyUrl', 'intents', 'defaultActivity', 'defaultActivity.name', 'defaultActivity.type', 'defaultActivity.url', 'publicKey', 'interactionsPath']; }
+    'gatewayFaultProxyUrl', 'intents', 'defaultActivity', 'defaultActivity.name', 'defaultActivity.type', 'defaultActivity.url', 'publicKey', 'interactionsPath', 'logLevel']; }
+  protected override prepareConfiguration(config: DiscordEndpointConfig): DiscordEndpointConfig {
+    return normalizeDiscordConsoleConfiguration(config);
+  }
+  override patchConfiguration(
+    instanceId: string,
+    expectedRevision: number | null,
+    patch: Readonly<Record<string, unknown>>,
+    options?: AdapterMutationOptions,
+  ): Promise<AdapterMutationResult> {
+    if (!Object.hasOwn(patch, 'intents')) {
+      return super.patchConfiguration(instanceId, expectedRevision, patch, options);
+    }
+    let normalizedIntents: readonly number[] | undefined;
+    try {
+      normalizedIntents = parseDiscordIntentsInput(patch.intents);
+    } catch (error) {
+      throw new AdapterManagementError(
+        'invalid_configuration',
+        error instanceof Error ? error.message : 'Invalid Discord intents configuration',
+        { cause: error },
+      );
+    }
+    return super.patchConfiguration(instanceId, expectedRevision, {
+      ...patch,
+      intents: normalizedIntents,
+    }, options);
+  }
   protected override validateConfiguration(input: DiscordEndpointConfig): void { resolveDiscordConfig(input); }
   protected override async identifyConfiguration(input: DiscordEndpointConfig, signal: AbortSignal): Promise<string> {
     const config = resolveDiscordConfig(input);

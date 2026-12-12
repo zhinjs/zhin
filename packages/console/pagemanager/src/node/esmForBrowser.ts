@@ -1,4 +1,8 @@
-import { build } from "esbuild";
+let esbuildPromise: Promise<typeof import("esbuild")> | undefined;
+
+function loadEsbuild(): Promise<typeof import("esbuild")> {
+  return (esbuildPromise ??= import("esbuild"));
+}
 import * as path from "node:path";
 import * as os from "node:os";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -162,7 +166,18 @@ export const KNOWN_NAMED_EXPORTS: Record<string, string[]> = {
   "react-router-dom": REACT_ROUTER_EXPORTS,
 };
 
+const MAX_ESM_CACHE_ENTRIES = 256;
 const esmCache = new Map<string, string>();
+
+function setBoundedMapEntry<V>(cache: Map<string, V>, key: string, value: V): void {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > MAX_ESM_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
 const tmpDir = path.join(os.tmpdir(), "zhin-console-esm");
 
 /** `basePath` `/` must not become `//esm/...` (browser resolves to `http://esm/...`). */
@@ -307,6 +322,7 @@ async function tryBuildLocalFallbackFunction(
 ): Promise<string | undefined> {
   const peers = new Set([...HOST_PROXIED_MODULES].filter((m) => m !== canonical));
   try {
+    const { build } = await loadEsbuild();
     const result = await build({
       stdin: {
         contents: `import * as _ns from ${JSON.stringify(canonical)};\nimport _def from ${JSON.stringify(canonical)};\nexport default (_def && typeof _def === "object" ? { ..._ns, ..._def, default: _def } : { ..._ns, default: _def ?? _ns });\n`,
@@ -366,7 +382,7 @@ function localFallbackFunction(canonical: string, resolveDir: string): Promise<s
   let pending = localFallbackCache.get(key);
   if (!pending) {
     pending = tryBuildLocalFallbackFunction(canonical, resolveDir);
-    localFallbackCache.set(key, pending);
+    setBoundedMapEntry(localFallbackCache, key, pending);
   }
   return pending;
 }
@@ -484,7 +500,7 @@ export async function getOrBuildCanonicalEsmBundle(
     );
     const localFallbackFn = await localFallbackFunction(canonical, resolveDir);
     const code = buildHostProxyModule(canonical, namedExports, localFallbackFn, peerImports, { request: versioned ? request : undefined });
-    esmCache.set(cacheKey, code);
+    setBoundedMapEntry(esmCache, cacheKey, code);
     return code;
   }
 
@@ -496,6 +512,7 @@ export async function getOrBuildCanonicalEsmBundle(
   const reactExternals = [...HOST_PROXIED_MODULES];
   const entrySource = buildEsbuildEntrySource(canonical, namedExports);
 
+  const { build } = await loadEsbuild();
   await build({
     stdin: {
       contents: entrySource,
@@ -513,7 +530,7 @@ export async function getOrBuildCanonicalEsmBundle(
 
   let code = readFileSync(outfile, "utf8");
   code = rewriteBareImportsForBrowser(code, basePath, "");
-  esmCache.set(canonical, code);
+  setBoundedMapEntry(esmCache, cacheKey, code);
   return code;
 }
 

@@ -46,6 +46,98 @@ function configurationStrings(config: unknown, probeFields: readonly string[], i
   visit(config, '', 0);
 }
 
+function normalizeIdentityText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+}
+
+interface ParsedIdentity {
+  readonly raw: string;
+  readonly id: string;
+  readonly platforms: ReadonlySet<string>;
+  readonly structured: boolean;
+}
+
+function parseJsonIdentityTuple(raw: string): { platform?: string; id: string } | undefined {
+  if (!raw.startsWith('[')) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length < 2) return undefined;
+    const last = parsed[parsed.length - 1];
+    if (typeof last !== 'string' && typeof last !== 'number') return undefined;
+    const id = String(last).trim();
+    if (!id) return undefined;
+    const platform = typeof parsed[0] === 'string' && parsed[0].trim() ? parsed[0].trim() : undefined;
+    return { ...(platform ? { platform } : {}), id };
+  } catch {
+    return undefined;
+  }
+}
+
+function parseIdentity(raw: string): ParsedIdentity {
+  const tuple = parseJsonIdentityTuple(raw);
+  if (tuple) {
+    return {
+      raw,
+      id: tuple.id,
+      platforms: tuple.platform ? new Set([tuple.platform]) : new Set(),
+      structured: true,
+    };
+  }
+  const colon = raw.indexOf(':');
+  if (colon > 0) {
+    const prefix = raw.slice(0, colon).trim();
+    const rest = raw.slice(colon + 1).trim();
+    if (/^[a-z0-9_-]+$/iu.test(prefix) && rest && !rest.startsWith('//')) {
+      const nestedTuple = parseJsonIdentityTuple(rest);
+      if (nestedTuple) {
+        const platforms = new Set([prefix]);
+        if (nestedTuple.platform) platforms.add(nestedTuple.platform);
+        return { raw, id: nestedTuple.id, platforms, structured: true };
+      }
+      return { raw, id: rest, platforms: new Set([prefix]), structured: false };
+    }
+  }
+  return { raw, id: raw, platforms: new Set(), structured: false };
+}
+
+/**
+ * Matches a persisted/verified fallback identity (`platformUserId` or normalized identity) against
+ * the platform identity returned by `identifyConfiguration(next, { role: 'next' })`.
+ * Supports exact matches and normalized `<platform>:<id>` / `["<platform>", ..., "<id>"]` vs `<id>` matches.
+ */
+function sameVerifiedIdentity(previousRaw: string, nextRaw: string): boolean {
+  const left = parseIdentity(previousRaw);
+  const right = parseIdentity(nextRaw);
+  if (left.raw === right.raw) return true;
+  if (left.structured && right.structured) return false;
+  if (left.platforms.size > 0 && right.platforms.size > 0) {
+    const sharesPlatform = [...left.platforms].some(platform => right.platforms.has(platform));
+    if (!sharesPlatform) return false;
+  }
+  return left.id === right.id;
+}
+
+function logIdentityFailure(
+  input: Readonly<{
+    previous: EndpointDesiredRecord;
+    next: Pick<EndpointDesiredRecord, 'config' | 'secretRefs'>;
+    changedFields: readonly string[];
+  }>,
+  resolvedSecrets: ReadonlySet<string>,
+  cause: unknown,
+): void {
+  const masked = new Set(resolvedSecrets);
+  configurationStrings(input.previous.config, input.changedFields, masked);
+  configurationStrings(input.next.config, input.changedFields, masked);
+  logger.warn(formatCompact({
+    op: 'endpoint_identity_verification_failed',
+    endpoint: input.previous.endpointId,
+    reason: identityFailureReason(cause, masked),
+  }));
+}
+
 /** Read-only verification; callers own CAS admission and account replacement. */
 export async function sameConfigurationIdentity<Config>(input: {
   readonly previous: EndpointDesiredRecord;
@@ -53,6 +145,11 @@ export async function sameConfigurationIdentity<Config>(input: {
   readonly changedFields: readonly string[];
   readonly signal: AbortSignal;
   readonly secrets?: EndpointSecretResolver;
+  /**
+   * Optional persisted/verified previous identity (e.g. `platformUserId` or normalized identity)
+   * used as a fallback when `identify(previous, { role: 'previous' })` throws or returns `undefined`.
+   */
+  readonly previousVerifiedIdentity?: string;
   /** Called with `role: 'previous'` for the saved configuration, then `role: 'next'` for the proposed one. */
   readonly identify: (config: Config, signal: AbortSignal, changedFields: readonly string[],
     context: ConfigurationIdentityContext) => Promise<string | undefined>;
@@ -70,28 +167,76 @@ export async function sameConfigurationIdentity<Config>(input: {
     }
     return config as Config;
   };
+  const fallbackIdentity = normalizeIdentityText(input.previousVerifiedIdentity)
+    ?? normalizeIdentityText(input.previous.platformUserId);
+
   signal.throwIfAborted();
-  let previous: string | undefined, next: string | undefined;
+  let previous: string | undefined;
+  let previousCause: unknown;
+  let hasPreviousFailure = false;
   try {
     // The saved credentials may already be revoked (the reason to rotate): `previous` lets a platform answer offline.
     previous = await identify(await resolve(input.previous), signal, changedFields, { role: 'previous' });
-    signal.throwIfAborted();
-    if (previous !== undefined) next = await identify(await resolve(input.next), signal, changedFields, { role: 'next' });
   } catch (cause) {
     signal.throwIfAborted();
     // A platform that knows it cannot verify this change says so itself (#1250 b115): keep its reason.
     // A brand check, not `instanceof`: the platform may have loaded another copy of this package.
     if (AdapterIdentityUnsupportedError.is(cause)) throw cause;
-    const masked = new Set(resolvedSecrets);
-    configurationStrings(input.previous.config, changedFields, masked);
-    configurationStrings(input.next.config, changedFields, masked);
-    logger.warn(formatCompact({ op: 'endpoint_identity_verification_failed', endpoint: input.previous.endpointId,
-      reason: identityFailureReason(cause, masked) }));
-    throw new AdapterManagementError('unavailable', 'Account identity verification failed; configuration was not saved', { cause });
+    previousCause = cause;
+    hasPreviousFailure = true;
   }
   signal.throwIfAborted();
-  if (previous === undefined || next === undefined) {
-    throw new AdapterManagementError('unsupported', 'Identity cannot be verified; use explicit account replacement');
+
+  const resolveNextIdentity = async (unsupportedMessage: string): Promise<string> => {
+    let next: string | undefined;
+    try {
+      next = await identify(await resolve(input.next), signal, changedFields, { role: 'next' });
+    } catch (cause) {
+      signal.throwIfAborted();
+      if (AdapterIdentityUnsupportedError.is(cause)) throw cause;
+      logIdentityFailure(input, resolvedSecrets, cause);
+      throw new AdapterManagementError('unavailable', 'Account identity verification failed; configuration was not saved', { cause });
+    }
+    signal.throwIfAborted();
+    if (next === undefined) {
+      throw new AdapterManagementError('unsupported', unsupportedMessage);
+    }
+    return next;
+  };
+
+  if (previous !== undefined) {
+    const next = await resolveNextIdentity('Identity cannot be verified; use explicit account replacement');
+    return previous === next;
   }
-  return previous === next;
+
+  if (fallbackIdentity !== undefined) {
+    const next = await resolveNextIdentity(
+      'Identity cannot be verified (if the old credential is already revoked or expired, use explicit account replacement / 替换账号)',
+    );
+    if (sameVerifiedIdentity(fallbackIdentity, next)) {
+      return true;
+    }
+    if (hasPreviousFailure) {
+      logIdentityFailure(input, resolvedSecrets, previousCause);
+    }
+    throw new AdapterManagementError(
+      'unsupported',
+      'New credential identity conflicts with the previously verified account identity; use explicit account replacement / 替换账号',
+      hasPreviousFailure ? { cause: previousCause } : undefined,
+    );
+  }
+
+  if (hasPreviousFailure) {
+    logIdentityFailure(input, resolvedSecrets, previousCause);
+    throw new AdapterManagementError(
+      'unavailable',
+      'Account identity verification failed (if the old credential is already revoked or expired, use explicit account replacement / 替换账号); configuration was not saved',
+      { cause: previousCause },
+    );
+  }
+
+  throw new AdapterManagementError(
+    'unsupported',
+    'Identity cannot be verified (if the old credential is already revoked or expired, use explicit account replacement / 替换账号)',
+  );
 }

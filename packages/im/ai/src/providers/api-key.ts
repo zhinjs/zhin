@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { ls } from './lite-schema.js';
 import { defineProvider, type ProviderDiscoveryOptions, type ProviderSchema } from '../provider/driver.js';
 import { ProviderError, type ModelDefinition, type ProviderService } from '../provider/types.js';
 import { endpoint, sdkProfileSchema, serviceSchema, googleServiceSchema, providerSchema, compatibleServiceFields, type StandardServiceOptions, type StandardModelParameters } from './schema.js';
@@ -134,7 +134,7 @@ export const openAiCompatibleProvider = apiKeyProvider({
 });
 
 const cloudflareProtocols = [{ name: 'openai-chat', kind: 'language' }, { name: 'cloudflare-images', kind: 'image' }] as const;
-const cloudflareServiceSchema = providerSchema(z.strictObject({ accountId: z.string().regex(/^[a-zA-Z0-9_-]+$/), baseUrl: z.string().optional(), ...compatibleServiceFields() }).transform(value => ({
+const cloudflareServiceSchema = providerSchema(ls.strictObject({ accountId: ls.string().regex(/^[a-zA-Z0-9_-]+$/), baseUrl: ls.string().optional(), ...compatibleServiceFields() }).transform(value => ({
   ...value, baseUrl: endpoint(value.baseUrl, cloudflareNativeBase(value.accountId)),
 })));
 const cloudflareProfileSchema = ({ service, model }: Readonly<{ service: ProviderService<ReturnType<typeof cloudflareServiceSchema.parse>>; model: ModelDefinition }>): ProviderSchema<StandardModelParameters> => {

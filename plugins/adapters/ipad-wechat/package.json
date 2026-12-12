@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-ipad-wechat",
-  "version": "0.0.7",
+  "version": "0.0.10",
   "type": "module",
   "description": "iPad WeChat adapter: personal WeChat through the @wchats/ipad SDK (iPad protocol, local signing) — private and group text, images and mentions.",
   "keywords": [
@@ -59,18 +59,23 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/logger": "workspace:*",
-    "@zhin.js/page": "workspace:*"
+    "@zhin.js/page": "workspace:*",
+    "lucide-react": "^1.16.0"
   },
   "peerDependencies": {
     "@wchats/ipad": "0.0.1",
     "@wchats/ipad-sign": "0.0.1",
     "@zhin.js/adapter": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -80,14 +85,23 @@
     "@wchats/ipad-sign": {
       "optional": true
     },
+    "@zhin.js/console-ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
     "zhin.js": {
       "optional": true
     }
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
     "@wchats/ipad": "0.0.1",
     "@wchats/ipad-sign": "0.0.1",
+    "@zhin.js/console-ui": "workspace:*",
+    "react": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"

@@ -35,6 +35,28 @@ function claudeProfileSchema({ model }: ProfileInput): ProviderSchema<StandardMo
   return sdkProfileSchema({ family: 'anthropic', model });
 }
 
+function applyCodexRequestBody(body: Record<string, unknown>, sessionId?: string): Record<string, unknown> {
+  body.store = false;
+  body.stream = true;
+  delete body.previous_response_id;
+  for (const key of ['max_output_tokens', 'temperature', 'top_p', 'metadata', 'safety_identifier', 'prompt_cache_retention']) delete body[key];
+  body.prompt_cache_key = sessionId;
+  const include = Array.isArray(body.include) ? body.include.filter((item): item is string => typeof item === 'string') : [];
+  body.include = [...new Set([...include, 'reasoning.encrypted_content'])];
+  if (body.instructions === undefined) body.instructions = '';
+  if (Array.isArray(body.input)) {
+    body.input = body.input.filter(item => !item || typeof item !== 'object' || (item as { type?: unknown }).type !== 'item_reference').map(item => {
+      if (!item || typeof item !== 'object') return item;
+      const copied = { ...(item as Record<string, unknown>) };
+      // store=false cannot resolve server-owned ids; preserve real function call IDs.
+      if (typeof copied.id === 'string' && /^(?:rs|fc|resp|msg)_/.test(copied.id)) delete copied.id;
+      if (copied.role === 'system') copied.role = 'developer';
+      return copied;
+    });
+  }
+  return body;
+}
+
 export const codexProvider = defineProvider({
   id: 'codex-subscription', label: 'Codex subscription', contractVersion: '1',
   support: { status: 'standard', notice: CODEX_CLIENT_NOTICE },
@@ -69,26 +91,13 @@ export const codexProvider = defineProvider({
         if (request.options?.temperature !== undefined || request.options?.maxTokens !== undefined
           || request.options?.promptCacheKey !== undefined || request.options?.promptCacheRetention !== undefined) throw new ProviderProtocolError('unsupported-parameter');
       },
+      wireHook: {
+        transformRequest(ctx) {
+          applyCodexRequestBody(ctx.body, ctx.sessionId);
+        },
+      },
       prepareRequest({ request, body, sessionId }) {
-        body.store = false;
-        body.stream = true;
-        delete body.previous_response_id;
-        for (const key of ['max_output_tokens', 'temperature', 'top_p', 'metadata', 'safety_identifier', 'prompt_cache_retention']) delete body[key];
-        body.prompt_cache_key = sessionId;
-        const include = Array.isArray(body.include) ? body.include.filter((item): item is string => typeof item === 'string') : [];
-        body.include = [...new Set([...include, 'reasoning.encrypted_content'])];
-        if (body.instructions === undefined) body.instructions = '';
-        if (Array.isArray(body.input)) {
-          body.input = body.input.filter(item => !item || typeof item !== 'object' || item.type !== 'item_reference').map(item => {
-            if (!item || typeof item !== 'object') return item;
-            const copied = { ...item };
-            // store=false cannot resolve server-owned ids; preserve real function call IDs.
-            if (typeof copied.id === 'string' && /^(?:rs|fc|resp|msg)_/.test(copied.id)) delete copied.id;
-            if (copied.role === 'system') copied.role = 'developer';
-            return copied;
-          });
-        }
-        return { url: request.url, body };
+        return { url: request.url, body: applyCodexRequestBody(body, sessionId) };
       },
     });
   },

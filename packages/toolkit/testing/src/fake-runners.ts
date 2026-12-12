@@ -225,6 +225,22 @@ export interface RunCommandOptions<TInput extends CommandMessage = FakeMessage> 
   readonly source?: string | URL;
 }
 
+const DEFAULT_INTERACTION_TIMEOUT_MS = 60_000;
+
+function resolveInteractionTimeoutMs(options?: { readonly timeout?: number; readonly timeoutMs?: number }): number {
+  if (options?.timeoutMs !== undefined) return options.timeoutMs;
+  if (options?.timeout !== undefined) return options.timeout * 1000;
+  return DEFAULT_INTERACTION_TIMEOUT_MS;
+}
+
+function isInteractionEndError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === 'UserInteractionTimeoutError'
+    || error.name === 'UserInteractionCancelledError'
+    || error.name === 'UserInteractionSupersededError'
+    || error.name === 'AbortError';
+}
+
 /** Build the context a command receives from the fake plugin; usable for direct `execute()` calls. */
 export function createCommandContext<TConfig, TInput extends CommandMessage = FakeMessage>(
   fake: FakePlugin<TConfig>,
@@ -245,6 +261,60 @@ export function createCommandContext<TConfig, TInput extends CommandMessage = Fa
     get session() { return readOperationSession(input); },
     $client: input.$client as never,
     interaction: options.interaction,
+    async prompt(question, promptOptions) {
+      if (!options.interaction) return undefined;
+      try {
+        const answer = await options.interaction.ask({
+          type: 'text',
+          title: question,
+          timeout: resolveInteractionTimeoutMs(promptOptions),
+          ...(promptOptions?.placeholder !== undefined ? { tip: promptOptions.placeholder } : {}),
+        });
+        return typeof answer === 'string' ? answer.trim() : undefined;
+      } catch (error) {
+        if (isInteractionEndError(error)) return undefined;
+        throw error;
+      }
+    },
+    async confirm(question, confirmOptions) {
+      if (!options.interaction) return undefined;
+      try {
+        const answer = await options.interaction.ask({
+          type: 'confirm',
+          title: question,
+          timeout: resolveInteractionTimeoutMs(confirmOptions),
+        });
+        return typeof answer === 'boolean' ? answer : undefined;
+      } catch (error) {
+        if (isInteractionEndError(error)) return undefined;
+        throw error;
+      }
+    },
+    async choose(question, choices, chooseOptions) {
+      if (!options.interaction || choices.length === 0) return undefined;
+      const normalized = choices.map((c) => (typeof c === 'string' ? { value: c, label: c } : { value: c.value, label: c.label }));
+      try {
+        const answer = await options.interaction.ask({
+          type: 'select',
+          title: question,
+          options: normalized,
+          timeout: resolveInteractionTimeoutMs(chooseOptions),
+        });
+        return typeof answer === 'string' ? (answer as never) : undefined;
+      } catch (error) {
+        if (isInteractionEndError(error)) return undefined;
+        throw error;
+      }
+    },
+    async reply(content) {
+      if (typeof input.$replyFrom === 'function') {
+        return input.$replyFrom(fake.id, content as never);
+      }
+      if (typeof input.$reply === 'function') {
+        return input.$reply(content as never);
+      }
+      return undefined;
+    },
     adapter: conversation.endpoint.adapter,
     endpoint: conversation.endpoint.id,
     scene: input.scene ?? { id: conversation.id, type: conversation.kind },

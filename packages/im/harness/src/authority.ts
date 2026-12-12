@@ -7,6 +7,7 @@
  */
 import {
   ALL,
+  NONE,
   TRUST_LEVELS,
   intersectScopes,
   scopeHas,
@@ -16,9 +17,11 @@ import {
   type AgentName,
   type Authority,
   type AuthorityNarrowing,
+  type BudgetAmounts,
   type EgressScope,
   type NameScope,
   type Principal,
+  type RemoteAuthorityCeiling,
   type TrustLevel,
 } from './contracts.js';
 
@@ -191,4 +194,91 @@ export function canContact(authority: Authority, agentName: AgentName): boolean 
 
 export function allowsHost(authority: Authority, host: string): boolean {
   return authority.egress.network && scopeHas(authority.egress.hosts, host);
+}
+
+// ---------------------------------------------------------------------------
+// Remote ceilings & monotonic intersection (ADR 0048 §3.4, §3.6)
+// ---------------------------------------------------------------------------
+
+function intersectOptionalBudgets(
+  a?: Partial<BudgetAmounts>,
+  b?: Partial<BudgetAmounts>,
+): Partial<BudgetAmounts> | undefined {
+  if (!a && !b) return undefined;
+  const out: { modelCalls?: number; tokens?: number; wallMs?: number; sideEffects?: number } = {};
+  for (const key of ['modelCalls', 'tokens', 'wallMs', 'sideEffects'] as const) {
+    const av = a?.[key];
+    const bv = b?.[key];
+    if (av !== undefined && bv !== undefined) out[key] = Math.min(av, bv);
+    else if (av !== undefined) out[key] = av;
+    else if (bv !== undefined) out[key] = bv;
+  }
+  return Object.keys(out).length > 0 ? Object.freeze(out) : undefined;
+}
+
+/**
+ * Least-privilege, empty read-only ceiling for remote actors when no explicit
+ * remote ceiling is configured: no tools, no contacts, `'stranger'` trust, no egress.
+ */
+export function leastPrivilegeCeiling(agent: AgentName, acceptsFrom: NameScope = NONE): AgentCeiling {
+  return Object.freeze({
+    agent,
+    tools: NONE,
+    contacts: NONE,
+    maxTrust: 'stranger' as const,
+    egress: freezeEgress(false, NONE),
+    acceptsFrom: freezeScope(acceptsFrom),
+  });
+}
+
+/**
+ * Normalizes a remote peer's declared ceiling. Never synthesizes `ALL`:
+ * every omitted field fails closed to least privilege (`NONE` / `'stranger'` / no network).
+ */
+export function resolveRemoteAuthorityCeiling(
+  agent: AgentName,
+  declared?: AgentCeiling | RemoteAuthorityCeiling,
+  fallbackAcceptsFrom: NameScope = NONE,
+): AgentCeiling {
+  if (!declared) return leastPrivilegeCeiling(agent, fallbackAcceptsFrom);
+  const maxTrust = declared.maxTrust !== undefined ? minTrust(declared.maxTrust, 'master') : ('stranger' as const);
+  const network = Boolean(declared.egress?.network);
+  const hosts = network && declared.egress?.hosts ? freezeScope(declared.egress.hosts) : NONE;
+  const defaultBudget = declared.defaultBudget ? Object.freeze({ ...declared.defaultBudget }) : undefined;
+  return Object.freeze({
+    agent: declared.agent ?? agent,
+    tools: declared.tools ? freezeScope(declared.tools) : NONE,
+    contacts: declared.contacts ? freezeScope(declared.contacts) : NONE,
+    maxTrust,
+    egress: freezeEgress(network, hosts),
+    acceptsFrom: declared.acceptsFrom ? freezeScope(declared.acceptsFrom) : freezeScope(fallbackAcceptsFrom),
+    ...(defaultBudget ? { defaultBudget } : {}),
+  });
+}
+
+/** Strictly monotonic intersection of two capability ceilings (`a ∩ b`). */
+export function intersectCeilings(a: AgentCeiling, b: AgentCeiling): AgentCeiling {
+  const network = a.egress.network && b.egress.network;
+  const hosts = network ? intersectScopes(a.egress.hosts, b.egress.hosts) : NONE;
+  const defaultBudget = intersectOptionalBudgets(a.defaultBudget, b.defaultBudget);
+  return Object.freeze({
+    agent: a.agent,
+    tools: intersectScopes(a.tools, b.tools),
+    contacts: intersectScopes(a.contacts, b.contacts),
+    maxTrust: minTrust(a.maxTrust, b.maxTrust),
+    egress: freezeEgress(network, hosts),
+    acceptsFrom: intersectScopes(a.acceptsFrom, b.acceptsFrom),
+    ...(defaultBudget ? { defaultBudget } : {}),
+  });
+}
+
+/** `true` iff `authority` stays strictly within `ceiling` on trust, tools, contacts, and egress. */
+export function withinCeiling(authority: Authority, ceiling: AgentCeiling): boolean {
+  if (!isTrustLevel(authority.trust) || !isTrustLevel(ceiling.maxTrust)) return false;
+  if (compareTrust(authority.trust, ceiling.maxTrust) > 0) return false;
+  if (!scopeWithin(authority.tools, ceiling.tools)) return false;
+  if (!scopeWithin(authority.contacts, ceiling.contacts)) return false;
+  if (authority.egress.network && !ceiling.egress.network) return false;
+  if (authority.egress.network && !scopeWithin(authority.egress.hosts, ceiling.egress.hosts)) return false;
+  return true;
 }

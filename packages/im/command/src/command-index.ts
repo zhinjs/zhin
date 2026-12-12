@@ -332,18 +332,20 @@ export class CommandIndex {
       const name = displayName(primarySegments, parameter);
       const claimant = (kind: CommandRouteClaimant['kind'], entry?: string): CommandRouteClaimant =>
         commandClaimant(this.snapshot, slot, name, kind, entry);
-      const aliases = (normalizeAliasList(slot.definition.alias) ?? []).map((aliasText) => {
+      const primaryKey = primarySegments.join(' ');
+      const aliases = (normalizeAliasList(slot.definition.alias) ?? []).flatMap((aliasText) => {
         const aliasSegments = [...namespace, ...aliasRuntimeSegments(
           aliasText,
           primarySegments.slice(namespace.length),
         )];
+        if (aliasSegments.join(' ') === primaryKey) return [];
         assertParameterSegment(aliasSegments, parameter, `${slot.source} alias ${JSON.stringify(aliasText)}`);
-        return {
+        return [{
           entry: aliasText,
           segments: Object.freeze(aliasSegments),
           keys: [...new Set([occupancyKey(aliasSegments, parameter), ...declaredRouteShapes(aliasSegments, slot.definition)])],
           claimant: claimant('alias', aliasText),
-        };
+        }];
       });
       const shortcuts = Object.entries(slot.definition.shortcut ?? {}).map(([rawTrigger, prefill]) => {
         const trigger = [...namespace, ...splitCommand(rawTrigger)].join(' ');

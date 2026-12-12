@@ -15,7 +15,116 @@ import {
   completeQqConsoleBind,
   startQqConsoleBind,
 } from './qq-console.js';
+import { parseQqBotKind, QQ_INTENTS_BY_KIND, type QqIntent } from './qq-intents.js';
 import type { QqRuntimeState } from './qq-runtime-state.js';
+import { isQqSdkLogLevel } from './sdk-logger.js';
+
+const QQ_INTENT_SET: ReadonlySet<string> = new Set<QqIntent>([
+  'GUILDS',
+  'GUILD_MEMBERS',
+  'GUILD_MESSAGES',
+  'GUILD_MESSAGE_REACTIONS',
+  'DIRECT_MESSAGE',
+  'GROUP_AND_C2C_EVENT',
+  'INTERACTION',
+  'MESSAGE_AUDIT',
+  'FORUMS_EVENT',
+  'AUDIO_ACTION',
+  'PUBLIC_GUILD_MESSAGES',
+  'GROUP_MEMBER',
+]);
+
+const ENV_REF_RE = /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
+const MASKED_SECRET_VALUE = '••••••';
+
+type RpcJsonValue = string | number | boolean | null | readonly RpcJsonValue[] | { readonly [key: string]: RpcJsonValue };
+
+function parseSecretValue(raw: unknown):
+  | { readonly kind: 'blank' }
+  | { readonly kind: 'ref'; readonly ref: string }
+  | { readonly kind: 'literal'; readonly value: string } {
+  if (typeof raw !== 'string') return { kind: 'blank' };
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === MASKED_SECRET_VALUE) return { kind: 'blank' };
+  const ref = ENV_REF_RE.exec(trimmed);
+  if (ref) return { kind: 'ref', ref: ref[1] };
+  return { kind: 'literal', value: trimmed };
+}
+
+function parseJsonStringArray(raw: string | undefined): string[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return undefined;
+    return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseStreamProxyJson(raw: string | undefined): { port: number; serverName: string } | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as { port?: unknown; serverName?: unknown };
+    if (typeof parsed?.port === 'number' && typeof parsed?.serverName === 'string') {
+      return { port: parsed.port, serverName: parsed.serverName };
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseBooleanString(raw: string | undefined): boolean | undefined {
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return undefined;
+}
+
+function parseNumberString(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : undefined;
+}
+
+function parseSaveIntents(raw: unknown): readonly string[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    throw new PluginConsoleRpcError('invalid_input', 'intents 必须是字符串数组');
+  }
+  const normalized: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string' || !item.trim()) {
+      throw new PluginConsoleRpcError('invalid_input', 'intents 列表包含无效事件项');
+    }
+    const intent = item.trim();
+    if (!QQ_INTENT_SET.has(intent)) {
+      throw new PluginConsoleRpcError('invalid_input', `不支持的 QQ Intent: ${intent}`);
+    }
+    if (!normalized.includes(intent)) normalized.push(intent);
+  }
+  return normalized;
+}
+
+function validateStreamProxyInput(values: Record<string, unknown>): { port: number; serverName: string } | undefined | 'unset' {
+  const rawPort = values['streamProxy.port'] ?? (values.streamProxy as Record<string, unknown> | undefined)?.port;
+  const rawName = values['streamProxy.serverName'] ?? (values.streamProxy as Record<string, unknown> | undefined)?.serverName;
+  const hasPort = rawPort !== undefined && rawPort !== null && String(rawPort).trim() !== '';
+  const hasName = typeof rawName === 'string' && rawName.trim() !== '';
+  if (!hasPort && !hasName) return 'unset';
+  if (!hasPort || !hasName) {
+    throw new PluginConsoleRpcError('invalid_input', '配置网关代理时须同时填写端口与 TLS 主机名');
+  }
+  const port = Number(rawPort);
+  const serverName = String(rawName).trim();
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new PluginConsoleRpcError('invalid_input', '网关代理端口必须是 1 到 65535 的整数');
+  }
+  if (/[\s/:@?#]/.test(serverName)) {
+    throw new PluginConsoleRpcError('invalid_input', '网关 TLS 主机名格式无效');
+  }
+  return { port, serverName };
+}
 
 export function createQqConsoleRpc(
   state: QqRuntimeState,
@@ -29,12 +138,14 @@ export function createQqConsoleRpc(
       if (!bind) {
         return { bindState: state.bindFlow ? 'binding' : 'idle' };
       }
+      const bindStartedAt = (bind as { startedAt?: unknown }).startedAt;
       return {
         bindState: bind.state,
         ...(bind.url ? { scanUrl: bind.url } : {}),
         ...(bind.message ? { bindMessage: bind.message } : {}),
         ...(bind.pending ? { bindEndpoint: bind.pending.endpointId } : {}),
         ...(bind.error ? { bindError: bind.error } : {}),
+        ...(typeof bindStartedAt === 'number' && Number.isFinite(bindStartedAt) ? { bindStartedAt } : {}),
       };
     },
     availableActions: () => {
@@ -43,6 +154,181 @@ export function createQqConsoleRpc(
       return ['qq-bind-start'];
     },
     actions: {
+      'qq-endpoint-profiles': {
+        label: '读取账号详情',
+        labelI18n: { en: 'Inspect QQ endpoint profiles' },
+        description: '读取各 QQ 账号的非秘钥配置详情（含 intents、代理、命令前缀等）。',
+        descriptionI18n: { en: 'Read non-secret QQ endpoint profile fields including intents and proxy settings.' },
+        handler: async (_input, call) => {
+          const adapter = ownedConsoleAdapter(spec, call);
+          const viewFields = [
+            ...(spec.fields ?? []),
+            { key: 'intents' },
+            { key: 'streamProxy' },
+          ];
+          const views = new Map(adapter.configurationView(viewFields).map(entry => [entry.instanceId, entry.values]));
+          const endpoints: Record<string, { [key: string]: RpcJsonValue }> = {};
+          for (const row of adapter.list()) {
+            const values = views.get(row.instanceId) ?? {};
+            const commandPrefix = adapter.configuredCommandPrefix(row.instanceId);
+            const intents = parseJsonStringArray(values.intents);
+            const streamProxy = parseStreamProxyJson(values.streamProxy);
+            const interval = parseNumberString(values.streamingIntervalMs);
+            endpoints[row.instanceId] = {
+              id: row.endpointId,
+              instanceId: row.instanceId,
+              ...(values.appid ? { appid: values.appid } : {}),
+              botKind: parseQqBotKind(values.botKind) ?? 'public',
+              ...(intents ? { intents } : {}),
+              mode: values.mode ?? 'websocket',
+              sandbox: parseBooleanString(values.sandbox) ?? false,
+              streaming: parseBooleanString(values.streaming) ?? true,
+              ...(interval !== undefined ? { streamingIntervalMs: interval } : {}),
+              ...(values.webhookPath ? { webhookPath: values.webhookPath } : {}),
+              ...(values.accessTokenUrl ? { accessTokenUrl: values.accessTokenUrl } : {}),
+              ...(values.gatewayUrl ? { gatewayUrl: values.gatewayUrl } : {}),
+              ...(streamProxy ? { streamProxy } : {}),
+              logLevel: values.logLevel ?? 'off',
+              ...(commandPrefix !== undefined ? { commandPrefix } : {}),
+            };
+          }
+          return { endpoints };
+        },
+      },
+      'qq-endpoint-save': {
+        accountMutation: true,
+        label: '保存 QQ 账号配置',
+        labelI18n: { en: 'Save QQ endpoint configuration' },
+        description: '以原子 CAS 事务新增、编辑或替换 QQ 机器人账号（支持 intents 数组、模式与命令前缀）。',
+        descriptionI18n: { en: 'Atomically add, update, or replace a QQ bot endpoint with CAS protection.' },
+        handler: async (input, call) => {
+          const admission = prepareConsoleAdapterMutation(spec, call, input);
+          const operation = input.operation === 'update' || input.operation === 'replace' ? input.operation : 'add';
+          const values = input.values && typeof input.values === 'object' && !Array.isArray(input.values)
+            ? input.values as Record<string, unknown>
+            : {};
+          const rawId = typeof input.id === 'string' ? input.id.trim() : '';
+          const instanceId = typeof input.instanceId === 'string' ? input.instanceId.trim() : '';
+
+          if ((operation === 'add' || operation === 'replace') && !rawId) {
+            throw new PluginConsoleRpcError('invalid_input', '账号标识 ID 不能为空');
+          }
+          if ((operation === 'update' || operation === 'replace') && !instanceId) {
+            throw new PluginConsoleRpcError('invalid_input', '缺少目标账号 instanceId');
+          }
+
+          const rawMode = values.mode;
+          if (rawMode !== undefined && rawMode !== 'websocket' && rawMode !== 'webhook' && rawMode !== 'middleware') {
+            throw new PluginConsoleRpcError('invalid_input', '连接模式仅支持 websocket、webhook 或 middleware');
+          }
+          const rawBotKind = values.botKind;
+          if (rawBotKind !== undefined && rawBotKind !== '' && parseQqBotKind(rawBotKind) === undefined) {
+            throw new PluginConsoleRpcError('invalid_input', 'botKind 仅支持 public 或 private');
+          }
+          const rawLogLevel = values.logLevel;
+          if (rawLogLevel !== undefined && rawLogLevel !== '' && !isQqSdkLogLevel(rawLogLevel)) {
+            throw new PluginConsoleRpcError('invalid_input', '无效的 SDK 日志级别');
+          }
+          const intents = parseSaveIntents(input.intents ?? values.intents);
+          const streamProxyResult = validateStreamProxyInput(values);
+          const hasCommandPrefix = Object.hasOwn(values, 'commandPrefix');
+          const commandPrefixRaw = values.commandPrefix;
+          if (hasCommandPrefix && commandPrefixRaw !== undefined && commandPrefixRaw !== null && typeof commandPrefixRaw !== 'string') {
+            throw new PluginConsoleRpcError('invalid_input', 'commandPrefix 必须是字符串或空值');
+          }
+          const streamingIntervalRaw = values.streamingIntervalMs;
+          let streamingIntervalMs: number | undefined;
+          if (streamingIntervalRaw !== undefined && streamingIntervalRaw !== null && String(streamingIntervalRaw).trim() !== '') {
+            const parsed = Number(streamingIntervalRaw);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+              throw new PluginConsoleRpcError('invalid_input', '流式刷新间隔必须是非负数字');
+            }
+            streamingIntervalMs = parsed;
+          }
+
+          const secretParsed = parseSecretValue(values.secret);
+          const appidText = typeof values.appid === 'string' ? values.appid.trim() : '';
+
+          if (operation === 'add' || operation === 'replace') {
+            if (!appidText) throw new PluginConsoleRpcError('invalid_input', 'AppID 不能为空');
+            if (secretParsed.kind === 'blank') throw new PluginConsoleRpcError('invalid_input', 'AppSecret 不能为空');
+
+            const botKind = parseQqBotKind(rawBotKind) ?? 'public';
+            const effectiveIntents = intents && intents.length > 0 ? intents : QQ_INTENTS_BY_KIND[botKind];
+            const config: Record<string, unknown> = {
+              appid: appidText,
+              mode: rawMode ?? 'websocket',
+              botKind,
+              intents: [...effectiveIntents],
+              sandbox: Boolean(values.sandbox),
+              streaming: values.streaming === undefined ? true : Boolean(values.streaming),
+              ...(streamingIntervalMs !== undefined ? { streamingIntervalMs } : {}),
+              ...(typeof values.webhookPath === 'string' && values.webhookPath.trim() ? { webhookPath: values.webhookPath.trim() } : {}),
+              ...(typeof values.accessTokenUrl === 'string' && values.accessTokenUrl.trim() ? { accessTokenUrl: values.accessTokenUrl.trim() } : {}),
+              ...(typeof values.gatewayUrl === 'string' && values.gatewayUrl.trim() ? { gatewayUrl: values.gatewayUrl.trim() } : {}),
+              ...(streamProxyResult !== 'unset' && streamProxyResult ? { streamProxy: streamProxyResult } : {}),
+              logLevel: typeof rawLogLevel === 'string' && rawLogLevel ? rawLogLevel : 'off',
+              ...(hasCommandPrefix && typeof commandPrefixRaw === 'string' ? { commandPrefix: commandPrefixRaw.trim() } : {}),
+            };
+            const secretRefs: Record<string, string> = {};
+            if (secretParsed.kind === 'ref') secretRefs.secret = secretParsed.ref;
+            else config.secret = secretParsed.value;
+
+            const mutation = operation === 'add'
+              ? await admission.adapter.add(
+                admission.revision,
+                { endpointId: rawId, config, ...(Object.keys(secretRefs).length ? { secretRefs } : {}) },
+                admission.options,
+              )
+              : await admission.adapter.replace(
+                instanceId,
+                admission.revision,
+                { endpointId: rawId, config, ...(Object.keys(secretRefs).length ? { secretRefs } : {}) },
+                admission.options,
+              );
+            return {
+              message: operation === 'add' ? `已添加 QQ 账号「${rawId}」` : `已替换 QQ 账号「${rawId}」`,
+              saved: true,
+              revision: mutation.revision,
+              execution: { ...mutation.execution },
+              endpoints: mutation.endpoints,
+            };
+          }
+
+          if (secretParsed.kind === 'ref') {
+            throw new PluginConsoleRpcError('invalid_input', '修改为环境变量引用请使用「替换账号」操作');
+          }
+          const patch: Record<string, unknown> = {};
+          if (appidText) patch.appid = appidText;
+          if (secretParsed.kind === 'literal') patch.secret = secretParsed.value;
+          if (rawMode !== undefined) patch.mode = rawMode;
+          if (rawBotKind !== undefined && rawBotKind !== '') patch.botKind = parseQqBotKind(rawBotKind);
+          if (intents !== undefined) patch.intents = [...intents];
+          if (values.sandbox !== undefined) patch.sandbox = Boolean(values.sandbox);
+          if (values.streaming !== undefined) patch.streaming = Boolean(values.streaming);
+          if (streamingIntervalMs !== undefined) patch.streamingIntervalMs = streamingIntervalMs;
+          if (typeof values.webhookPath === 'string') patch.webhookPath = values.webhookPath.trim() || undefined;
+          if (typeof values.accessTokenUrl === 'string') patch.accessTokenUrl = values.accessTokenUrl.trim() || undefined;
+          if (typeof values.gatewayUrl === 'string') patch.gatewayUrl = values.gatewayUrl.trim() || undefined;
+          if (streamProxyResult !== 'unset') patch.streamProxy = streamProxyResult;
+          else if (Object.hasOwn(values, 'streamProxy.port') || Object.hasOwn(values, 'streamProxy.serverName') || Object.hasOwn(values, 'streamProxy')) {
+            patch.streamProxy = undefined;
+          }
+          if (typeof rawLogLevel === 'string' && rawLogLevel) patch.logLevel = rawLogLevel;
+          if (hasCommandPrefix) {
+            patch.commandPrefix = typeof commandPrefixRaw === 'string' ? commandPrefixRaw.trim() : null;
+          }
+
+          const mutation = await admission.adapter.patchConfiguration(instanceId, admission.revision, patch, admission.options);
+          return {
+            message: '已更新 QQ 账号配置',
+            saved: true,
+            revision: mutation.revision,
+            execution: { ...mutation.execution },
+            endpoints: mutation.endpoints,
+          };
+        },
+      },
       'qq-bind-start': {
         label: '扫码绑定新机器人',
         labelI18n: { en: 'Bind a bot with QR' },

@@ -1,5 +1,25 @@
 # @zhin.js/service-typesafe
 
+## 1.0.34
+
+### Patch Changes
+
+- @zhin.js/ai@1.9.5
+
+## 1.0.33
+
+### Patch Changes
+
+- Updated dependencies [fa908f4]
+  - @zhin.js/ai@1.9.4
+
+## 1.0.32
+
+### Patch Changes
+
+- Updated dependencies [f87c94a]
+  - @zhin.js/ai@1.9.3
+
 ## 1.0.31
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @zhin.js/page
 
+## 1.3.3
+
+### Patch Changes
+
+- Updated dependencies [69ce81c]
+  - @zhin.js/console-contract@1.5.2
+
+## 1.3.2
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/plugin-runtime@1.5.1
+
 ## 1.3.1
 
 ### Patch Changes

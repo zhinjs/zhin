@@ -70,3 +70,5 @@ export * from './host-credential-storage.js';
 export * from './layered-config.js';
 /** @public #1250 the project's pnpm release cooldown (`minimumReleaseAge`), shared by the CLI, the scaffold and the Console. */
 export * from './release-cooldown-policy.js';
+/** @internal Generation-scoped ambient capability collector for zero-boilerplate plugin authoring. */
+export * from './ambient-collector.js';

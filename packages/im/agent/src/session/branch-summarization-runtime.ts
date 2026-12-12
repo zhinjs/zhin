@@ -79,7 +79,11 @@ export async function switchActiveLeafWithBranchSummarization(
   if (oldLeaf === messageId) return true;
 
   await summarizeAbandonedBranchIfNeeded(host, sessionId, oldLeaf, messageId, options);
-  return host.contextRepository.setActiveLeaf(sessionId, messageId);
+  const switched = await host.contextRepository.setActiveLeaf(sessionId, messageId);
+  if (switched) {
+    (host as { compactionRuntime?: { clearSession?(id: string): void } }).compactionRuntime?.clearSession?.(sessionId);
+  }
+  return switched;
 }
 
 export async function jumpToBranchIndexWithSummarization(

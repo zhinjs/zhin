@@ -10,16 +10,60 @@ import {
 import { DEFAULT_OAUTH_CALLBACK_PATH } from './chat-auth.js';
 import type { CalendarConfig } from './config.js';
 import { calendarRuntimeToken, type CalendarRuntime } from './runtime.js';
+import { parseDateTimeInZone } from './time.js';
+import type { CalendarEvent } from './types.js';
 
-export interface CalendarConsoleEventItem {
+export const CALENDAR_CONSOLE_PAGE = 'index';
+export const CALENDAR_READ_PERMISSION = 'calendar:read';
+export const CALENDAR_WRITE_PERMISSION = 'calendar:write';
+
+export type CalendarConsoleEventSource = 'provider' | 'local';
+
+export type CalendarConsoleEventItem = {
   readonly id: string;
   readonly title: string;
   readonly date: string;
   readonly time: string;
+  readonly endTime?: string;
   readonly repeat: string;
+  readonly source: CalendarConsoleEventSource;
+  readonly location?: string;
+  readonly description?: string;
+  readonly allDay?: boolean;
   readonly createdAt: string;
-  readonly [key: string]: string;
-}
+};
+
+export type CalendarConnectionStatus = {
+  readonly id: 'google' | 'microsoft' | 'caldav' | 'local';
+  readonly label: string;
+  readonly enabled: boolean;
+  readonly configured: boolean;
+  readonly active: boolean;
+  readonly detail: string;
+};
+
+export type CalendarConsoleStatus = {
+  readonly provider: CalendarConfig['provider'];
+  readonly timezone: string;
+  readonly ready: boolean;
+  readonly oauthCallbackPath: string;
+  readonly workingHours: string;
+  readonly connections: readonly CalendarConnectionStatus[];
+  readonly lastSyncedAt?: string;
+  readonly lastSyncError?: string;
+  readonly eventCount?: number;
+  readonly events?: readonly CalendarConsoleEventItem[];
+};
+
+export type CalendarConsoleSyncResult = {
+  readonly syncedAt: string;
+  readonly syncError?: string;
+  readonly providerReady: boolean;
+  readonly scope: 'upcoming' | 'all';
+  readonly totalCount: number;
+  readonly events: readonly CalendarConsoleEventItem[];
+  readonly status: CalendarConsoleStatus;
+};
 
 type CalendarRuntimeLookup = {
   readonly use?: (token: typeof calendarRuntimeToken) => CalendarRuntime | undefined;
@@ -30,6 +74,12 @@ type ExtendedCalendarConfig = CalendarConfig & {
   readonly workday_end_hour?: number;
 };
 
+type DeletableProvider = {
+  deleteEvent?: (id: string, signal?: AbortSignal) => Promise<void>;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function resolveCalendarRuntime(call: PluginConsoleRpcCall, fallback?: CalendarRuntime): CalendarRuntime {
   const runtime = (call.runtime as CalendarRuntimeLookup | undefined)?.use?.(calendarRuntimeToken) ?? fallback;
   if (!runtime) {
@@ -38,45 +88,245 @@ function resolveCalendarRuntime(call: PluginConsoleRpcCall, fallback?: CalendarR
   return runtime;
 }
 
+function safeHostFromUrl(rawUrl: string | undefined): string {
+  const trimmed = rawUrl?.trim() ?? '';
+  if (!trimmed) return '';
+  try {
+    return new URL(trimmed).host;
+  } catch {
+    return 'configured';
+  }
+}
+
+function formatDateInZone(date: Date, timezone: string): { readonly date: string; readonly time: string } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone || 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+    const get = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+    const hour = get('hour') === '24' ? '00' : get('hour');
+    return {
+      date: `${get('year')}-${get('month')}-${get('day')}`,
+      time: `${hour}:${get('minute')}`,
+    };
+  } catch {
+    const iso = date.toISOString();
+    return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+  }
+}
+
+export function todayDateString(timezone: string, now = new Date()): string {
+  return formatDateInZone(now, timezone).date;
+}
+
+function startOfDayInZone(dateStr: string, timezone: string): Date {
+  try {
+    return parseDateTimeInZone(dateStr, timezone || 'UTC');
+  } catch {
+    return new Date(`${dateStr}T00:00:00Z`);
+  }
+}
+
+function normalizeProviderEvent(event: CalendarEvent, timezone: string): CalendarConsoleEventItem {
+  const allDay = Boolean(event.all_day || (/^\d{4}-\d{2}-\d{2}$/u.test(event.start.trim())));
+  let date = '';
+  let time = '00:00';
+  let endTime = '';
+
+  const startDate = new Date(event.start);
+  if (!Number.isNaN(startDate.getTime()) && !allDay) {
+    const formatted = formatDateInZone(startDate, timezone);
+    date = formatted.date;
+    time = formatted.time;
+  } else {
+    date = event.start.trim().slice(0, 10);
+  }
+
+  if (event.end && !allDay) {
+    const parsedEnd = new Date(event.end);
+    if (!Number.isNaN(parsedEnd.getTime())) {
+      endTime = formatDateInZone(parsedEnd, timezone).time;
+    }
+  }
+
+  return {
+    id: event.id,
+    title: event.title || 'Untitled',
+    date,
+    time: allDay ? '00:00' : time,
+    ...(endTime ? { endTime } : {}),
+    repeat: 'none',
+    source: 'provider',
+    ...(event.location ? { location: event.location } : {}),
+    ...(event.description ? { description: event.description } : {}),
+    allDay,
+    createdAt: event.start,
+  };
+}
+
+function buildConnections(runtime: CalendarRuntime): CalendarConnectionStatus[] {
+  const cfg = runtime.config;
+  const active = cfg.provider ?? 'none';
+  const googleActive = active === 'google' && Boolean(runtime.provider);
+  const msActive = active === 'microsoft' && Boolean(runtime.provider);
+  const caldavActive = active === 'caldav' && Boolean(runtime.provider);
+  const googleConfigured = googleActive || Boolean(cfg.google?.client_id?.trim() && cfg.google?.refresh_token?.trim());
+  const msConfigured = msActive || Boolean(cfg.microsoft?.client_id?.trim() && cfg.microsoft?.refresh_token?.trim());
+  const caldavConfigured = caldavActive || Boolean(cfg.caldav?.calendar_url?.trim());
+
+  return [
+    {
+      id: 'google',
+      label: 'Google Calendar',
+      enabled: Boolean(cfg.google?.enabled) || googleActive,
+      configured: googleConfigured,
+      active: googleActive,
+      detail: googleConfigured ? (cfg.google?.calendar_id || 'primary') : '',
+    },
+    {
+      id: 'microsoft',
+      label: 'Microsoft Outlook',
+      enabled: Boolean(cfg.microsoft?.enabled) || msActive,
+      configured: msConfigured,
+      active: msActive,
+      detail: msConfigured ? (cfg.microsoft?.calendar_id || cfg.microsoft?.tenant || 'common') : '',
+    },
+    {
+      id: 'caldav',
+      label: 'CalDAV',
+      enabled: Boolean(cfg.caldav?.enabled) || caldavActive,
+      configured: caldavConfigured,
+      active: caldavActive,
+      detail: caldavConfigured ? (safeHostFromUrl(cfg.caldav?.calendar_url) || 'configured') : '',
+    },
+    {
+      id: 'local',
+      label: 'Console Local Drafts',
+      enabled: true,
+      configured: true,
+      active: active === 'none' || !runtime.provider,
+      detail: cfg.timezone || 'UTC',
+    },
+  ];
+}
+
 export function createCalendarConsoleRpc(defaultRuntime?: CalendarRuntime): PluginConsoleRpc {
   const localEvents: CalendarConsoleEventItem[] = [];
+  let cachedProviderEvents: CalendarConsoleEventItem[] = [];
+  let lastSyncedAt = '';
+  let lastSyncError = '';
+
+  const mergeEvents = (scope: 'upcoming' | 'all', timezone: string): CalendarConsoleEventItem[] => {
+    const byId = new Map<string, CalendarConsoleEventItem>();
+    for (const item of cachedProviderEvents) {
+      byId.set(item.id, item);
+    }
+    for (const item of localEvents) {
+      byId.set(item.id, item);
+    }
+    const today = todayDateString(timezone);
+    const merged = [...byId.values()]
+      .filter(item => (scope === 'upcoming' ? item.date >= today : true))
+      .sort((a, b) => {
+        const keyA = `${a.date}T${a.time || '00:00'}`;
+        const keyB = `${b.date}T${b.time || '00:00'}`;
+        return keyA.localeCompare(keyB);
+      });
+    return merged;
+  };
+
+  const buildStatus = (runtime: CalendarRuntime): CalendarConsoleStatus => {
+    const cfg = runtime.config as ExtendedCalendarConfig;
+    const start =
+      cfg.workday_start_hour !== undefined
+        ? `${cfg.workday_start_hour}:00`
+        : cfg.work_day_start?.trim() || '09:00';
+    const end =
+      cfg.workday_end_hour !== undefined
+        ? `${cfg.workday_end_hour}:00`
+        : cfg.work_day_end?.trim() || '18:00';
+    const allMerged = mergeEvents('all', cfg.timezone || 'UTC');
+    return {
+      provider: cfg.provider,
+      timezone: cfg.timezone,
+      ready: Boolean(runtime.provider),
+      oauthCallbackPath: cfg.oauth_callback_path?.trim() || DEFAULT_OAUTH_CALLBACK_PATH,
+      workingHours: `${start} - ${end}`,
+      connections: buildConnections(runtime),
+      ...(lastSyncedAt ? { lastSyncedAt } : {}),
+      ...(lastSyncError ? { lastSyncError } : {}),
+      ...(allMerged.length > 0
+        ? {
+            eventCount: allMerged.length,
+            events: allMerged,
+          }
+        : {}),
+    };
+  };
 
   return definePluginConsoleRpc({
     // Day-to-day edits belong to operators; `:write` would otherwise infer `manage` (ADR 0049).
-    permissions: [{ id: 'calendar:write', level: 'operate', description: '编辑日程' }],
+    permissions: [{ id: CALENDAR_WRITE_PERMISSION, level: 'operate', description: '编辑日程' }],
     status: {
-      page: 'index',
-      requiredPermissions: ['calendar:read'],
+      page: CALENDAR_CONSOLE_PAGE,
+      requiredPermissions: [CALENDAR_READ_PERMISSION],
       handler(_input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
         const runtime = resolveCalendarRuntime(call, defaultRuntime);
-        const cfg = runtime.config as ExtendedCalendarConfig;
-        const start =
-          cfg.workday_start_hour !== undefined
-            ? `${cfg.workday_start_hour}:00`
-            : cfg.work_day_start?.trim() || '09:00';
-        const end =
-          cfg.workday_end_hour !== undefined
-            ? `${cfg.workday_end_hour}:00`
-            : cfg.work_day_end?.trim() || '18:00';
-        return {
-          provider: cfg.provider,
-          timezone: cfg.timezone,
-          ready: Boolean(runtime.provider),
-          oauthCallbackPath: cfg.oauth_callback_path?.trim() || DEFAULT_OAUTH_CALLBACK_PATH,
-          workingHours: `${start} - ${end}`,
-          ...(localEvents.length > 0
-            ? {
-                eventCount: localEvents.length,
-                events: [...localEvents],
-              }
-            : {}),
-        };
+        return buildStatus(runtime) as unknown as PluginConsoleRpcJson;
       },
     },
     actions: {
+      sync: {
+        page: CALENDAR_CONSOLE_PAGE,
+        requiredPermissions: [CALENDAR_READ_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveCalendarRuntime(call, defaultRuntime);
+          const scope: 'upcoming' | 'all' = input.scope === 'all' ? 'all' : 'upcoming';
+          const timezone = runtime.config?.timezone || 'UTC';
+          const now = new Date();
+          const daysForward = typeof input.days === 'number' && Number.isFinite(input.days) && input.days > 0
+            ? Math.min(365, Math.floor(input.days))
+            : (scope === 'all' ? 180 : 30);
+          const from = scope === 'all'
+            ? new Date(now.getTime() - 90 * DAY_MS)
+            : new Date(startOfDayInZone(todayDateString(timezone, now), timezone).getTime() - DAY_MS);
+          const to = new Date(now.getTime() + daysForward * DAY_MS);
+
+          if (runtime.provider) {
+            try {
+              const rawEvents = await runtime.provider.listEvents(from, to, call.signal);
+              cachedProviderEvents = rawEvents.map(ev => normalizeProviderEvent(ev, timezone));
+              lastSyncError = '';
+            } catch (caught) {
+              lastSyncError = caught instanceof Error ? caught.message : String(caught);
+            }
+          } else {
+            lastSyncError = '';
+          }
+          lastSyncedAt = new Date().toISOString();
+
+          const events = mergeEvents(scope, timezone);
+          const payload: CalendarConsoleSyncResult = {
+            syncedAt: lastSyncedAt,
+            ...(lastSyncError ? { syncError: lastSyncError } : {}),
+            providerReady: Boolean(runtime.provider),
+            scope,
+            totalCount: events.length,
+            events,
+            status: buildStatus(runtime),
+          };
+          return payload as unknown as PluginConsoleRpcJson;
+        },
+      },
       create: {
-        page: 'index',
-        requiredPermissions: ['calendar:write'],
+        page: CALENDAR_CONSOLE_PAGE,
+        requiredPermissions: [CALENDAR_WRITE_PERMISSION],
         async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
           const runtime = resolveCalendarRuntime(call, defaultRuntime);
           const title = typeof input.title === 'string' ? input.title.trim() : '';
@@ -99,18 +349,33 @@ export function createCalendarConsoleRpc(defaultRuntime?: CalendarRuntime): Plug
             ['none', 'daily', 'weekly', 'monthly', 'yearly'].includes(input.repeat)
               ? input.repeat
               : 'none';
+          const location = typeof input.location === 'string' ? input.location.trim() : '';
+          const description = typeof input.description === 'string' ? input.description.trim() : '';
+          const allDay = input.allDay === true;
 
           let id = randomUUID().slice(0, 8);
+          let source: CalendarConsoleEventSource = 'local';
           if (runtime.provider) {
+            const timezone = runtime.config?.timezone?.trim() || 'UTC';
             try {
-              const start = new Date(`${date}T${time}:00`);
-              const end = new Date(start.getTime() + 3600_000);
+              const start = allDay
+                ? parseDateTimeInZone(date, timezone)
+                : parseDateTimeInZone(`${date}T${time}:00`, timezone);
+              const end = new Date(start.getTime() + (allDay ? DAY_MS : 3600_000));
               if (!Number.isNaN(start.getTime())) {
                 const created = await runtime.provider.createEvent(
-                  { title, start, end },
+                  {
+                    title,
+                    start,
+                    end,
+                    ...(location ? { location } : {}),
+                    ...(description ? { description } : {}),
+                    all_day: allDay,
+                  },
                   call.signal,
                 );
                 if (created?.id) id = created.id;
+                source = 'provider';
               }
             } catch {
               // Keep console event creation working even when external provider is unreachable
@@ -123,6 +388,10 @@ export function createCalendarConsoleRpc(defaultRuntime?: CalendarRuntime): Plug
             date,
             time,
             repeat,
+            source,
+            ...(location ? { location } : {}),
+            ...(description ? { description } : {}),
+            allDay,
             createdAt: new Date().toISOString(),
           };
           localEvents.unshift(eventItem);
@@ -133,28 +402,49 @@ export function createCalendarConsoleRpc(defaultRuntime?: CalendarRuntime): Plug
             date,
             time,
             repeat,
-            message: `已添加日程：${title} (${date} ${time})`,
           };
         },
       },
       delete: {
-        page: 'index',
-        requiredPermissions: ['calendar:write'],
-        handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
-          resolveCalendarRuntime(call, defaultRuntime);
+        page: CALENDAR_CONSOLE_PAGE,
+        requiredPermissions: [CALENDAR_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const runtime = resolveCalendarRuntime(call, defaultRuntime);
           const id = typeof input.id === 'string' ? input.id.trim() : '';
           if (!id) {
             throw new PluginConsoleRpcError('invalid_input', '请提供要删除的日程 ID');
           }
           const idx = localEvents.findIndex((item) => item.id === id);
-          const removed = idx >= 0;
-          if (removed) {
+          const cachedIdx = cachedProviderEvents.findIndex((item) => item.id === id);
+          const localItem = idx >= 0 ? localEvents[idx] : undefined;
+          const cachedItem = cachedIdx >= 0 ? cachedProviderEvents[cachedIdx] : undefined;
+          if (!localItem && !cachedItem) {
+            return {
+              ok: false,
+              id,
+              message: `未找到日程 ${id}`,
+            };
+          }
+
+          if (cachedItem || localItem?.source === 'provider') {
+            const deletable = runtime.provider as unknown as DeletableProvider | undefined;
+            if (typeof deletable?.deleteEvent !== 'function') {
+              throw new PluginConsoleRpcError('unsupported', '当前日历后端不支持删除远端同步日程');
+            }
+            await deletable.deleteEvent(id, call.signal);
+          }
+
+          if (idx >= 0) {
             localEvents.splice(idx, 1);
           }
+          if (cachedIdx >= 0) {
+            cachedProviderEvents.splice(cachedIdx, 1);
+          }
+
           return {
-            ok: removed,
+            ok: true,
             id,
-            message: removed ? `已删除日程 ${id}` : `未找到日程 ${id}`,
+            message: `已删除日程 ${id}`,
           };
         },
       },

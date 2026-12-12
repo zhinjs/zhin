@@ -1,5 +1,35 @@
 # @zhin.js/database
 
+## 1.2.7
+
+### Patch Changes
+
+- 76d47ab: Resolve remaining #1250 items:
+  - Log non-fatal warnings when turn trace persistence or `AgentEventBus` listeners fail (`agent-silent-trace-and-event-failures`).
+  - Fix `MemoryDialect` query/update/aggregate edge cases and add full `memory-dialect.test.ts` coverage (`memory-dialect-untested`).
+  - Clarify `zhin packages remove/update` as skill-pack commands with non-zero exit and `zhin uninstall`/`zhin update` hints (`packages-remove-update-skillpack-only`).
+  - Detect `createRequire` / `require.resolve` calls in `scripts/lib/parse-imports.mjs` so `check:architecture` cannot be bypassed (`arch-check-create-require-bypass`).
+  - Align `scaffold-wizard` and `adapter-weixin-ilink` QR login headers and protocol handling (`weixin-ilink-login-duplicated`).
+  - Fall back to persisted `platformUserId` / active `selfUserId` in `sameConfigurationIdentity` when rotating revoked credentials across adapters (`revoked-credential-rotation-other-adapters`).
+- Updated dependencies [48d337a]
+  - @zhin.js/logger@1.3.2
+
+## 1.2.6
+
+### Patch Changes
+
+- b29ce7c: Raise optional `mongodb` peer/scaffold version floor to `>=7.9.0` / `^7.9.0` (resolving Dependabot security advisories #463, #464, and #467).
+
+## 1.2.5
+
+### Patch Changes
+
+- f87c94a: Runtime, memory, and startup optimization across IM, AI, Gateway, and CLI:
+
+  - **Zero-dependency native 4-protocol LLM engine (default in `@zhin.js/ai`)**: OpenAI Chat, OpenAI Responses, Anthropic Messages, and Google Gemini now run directly on native `fetch` + SSE without eagerly loading `undici`, `zod`, or Vercel `ai` SDK (`ai` and `zod` marked optional peer deps; `ZHIN_AI_ENGINE=sdk` remains available as opt-in fallback).
+  - **Zero-dependency config validation & AOT production mode**: added lightweight JSON Schema 2020-12 startup config validation (lazy Ajv fallback), skipped `es-module-lexer` WASM in `--no-watch`, added `zhin build --aot` precompilation to `.zhin/dist/*.js`, and added `--single-process` mode alongside `--standalone`.
+  - **Gateway / Instance decoupling & CLI lazy loading**: added `@zhin.js/runtime/config` subpath, lazy-loaded CLI subcommands and Gateway/Console standalone modules, forwarded `--max-semi-space-size=2` to supervised instances, and bounded in-memory caches across SQLite, skills, tools, pagemanager, and interactive router.
+
 ## 1.2.4
 
 ### Patch Changes

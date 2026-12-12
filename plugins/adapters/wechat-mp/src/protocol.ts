@@ -94,7 +94,7 @@ export function resolveWeChatMpConfig(config: WeChatMpEndpointConfig): ResolvedW
   const token = requiredEndpointField(config.token, 'token');
   const path = optionalEndpointField(config.path) ?? '/wechat/webhook';
   const encodingAESKey = optionalEndpointField(config.encodingAESKey);
-  const encrypt = config.encrypt ?? false;
+  const encrypt = config.encrypt ?? (config.encryptMode === 'compatible' || config.encryptMode === 'secure');
   const encryptMode = config.encryptMode ?? (encrypt ? 'compatible' : 'plain');
   const replyMode = config.replyMode ?? 'passive';
   const passiveReplyTimeoutMs = config.passiveReplyTimeoutMs ?? 4500;

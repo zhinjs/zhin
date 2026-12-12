@@ -533,6 +533,14 @@ export interface ConsoleEndpointSummary {
   readonly pendingNoticeCount?: number;
   readonly operations?: readonly ConsoleEndpointOperation[];
   readonly managementCapabilities?: readonly EndpointManagementCapability[];
+  readonly nickname?: string;
+  readonly avatarUrl?: string;
+  /** Epoch milliseconds when this endpoint last transitioned to connected. */
+  readonly connectedAt?: number;
+  /** Process-local per-endpoint message counters since startup. */
+  readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
+  /** Optional contact counts reported by adapters that maintain friend/group rosters. */
+  readonly contacts?: Readonly<{ readonly friends?: number; readonly groups?: number; readonly members?: number }>;
 }
 
 export const SIDE_EVENT_NAMES = {

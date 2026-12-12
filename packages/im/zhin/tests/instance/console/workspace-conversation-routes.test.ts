@@ -197,19 +197,21 @@ describe.skipIf(!sqliteAvailable)('Console workspace directory', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     // Menu first (its real keyword), then only registered, parameterless, unrestricted commands.
-    expect((await response.json()).data).toEqual({ prefix: '/', menu: '/菜单', quick: ['/菜单', '/ping'] });
+    const slashData = (await response.json()).data;
+    expect(slashData).toMatchObject({ prefix: '/', menu: '/菜单', quick: ['/菜单', '/ping'] });
+    expect(slashData.commands?.map((item: { text: string }) => item.text)).toEqual(['/菜单', '/ping', '/status']);
     expect((await (await slash.commands({ type: 'group', id: 'room', locale: 'en' })).json()).data.quick).toEqual(['/menu', '/ping']);
     // No prefix: no leading slash; a configured menu keyword is used as is; nothing that is not registered.
     const bare = await fixture({ commands: { menuKeyword: '帮助', names: [] } });
-    expect((await (await bare.commands()).json()).data).toEqual({ prefix: '', menu: '帮助', quick: ['帮助'] });
+    expect((await (await bare.commands()).json()).data).toMatchObject({ prefix: '', menu: '帮助', quick: ['帮助'] });
     const off = await fixture({ commands: { menuKeyword: false, names: [] } });
-    expect((await (await off.commands()).json()).data).toEqual({ prefix: '', quick: [] });
+    expect((await (await off.commands()).json()).data).toMatchObject({ prefix: '', quick: [], commands: [] });
   });
 
   it('leaves commands with a required parameter out of quick commands', async () => {
     // Declared on the command itself (`params`), as a parameter directory would; a quick command is sent as is.
     const f = await fixture({ commands: { prefix: '/', names: [{ name: 'ping', params: { target: { type: 'string' } } }, 'status'] } });
-    expect((await (await f.commands({ type: 'group', id: 'room' })).json()).data).toEqual({ prefix: '/', menu: '/菜单', quick: ['/菜单', '/status'] });
+    expect((await (await f.commands({ type: 'group', id: 'room' })).json()).data).toMatchObject({ prefix: '/', menu: '/菜单', quick: ['/菜单', '/status'] });
     const optional = await fixture({ commands: { prefix: '/', names: [{ name: 'ping', params: { target: { type: 'string', optional: true } } }] } });
     expect((await (await optional.commands({ type: 'group', id: 'room' })).json()).data.quick).toEqual(['/菜单', '/ping']);
   });

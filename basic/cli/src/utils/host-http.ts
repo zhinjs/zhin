@@ -3,7 +3,7 @@
  */
 import path from 'path';
 import { DEFAULT_HTTP_PORT, InvalidHttpPortError, resolveHttpConfig } from '@zhin.js/host-http';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { createConfigDocument } from '@zhin.js/runtime/config';
 import { findConfigFile, loadRuntimeEnvironmentLayers, projectIdentity } from '@zhin.js/gateway/project';
 import { createLocalGatewayFetch, probeLocalGateway, type LocalGatewayFetch } from '@zhin.js/gateway/local';
 import { isLoopbackUrl, resolvesToLocalMachine } from './loopback.js';

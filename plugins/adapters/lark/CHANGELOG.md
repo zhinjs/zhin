@@ -1,5 +1,48 @@
 # @zhin.js/adapter-lark
 
+## 1.1.42
+
+### Patch Changes
+
+- 48d337a: Support configuring and live-updating per-account `commandPrefix` across all adapters (with DB-persisted desired config taking precedence over YAML at runtime without restarting transports) and expose configurable upstream protocol `logLevel` with redacted `@zhin.js/logger` bridging across all 8 SDK-backed adapters (`icqq`, `kook`, `qq`, `lark`, `slack`, `discord`, `email`, `weixin-ilink`).
+- 9e4df6e: Replace the generic 16-line adapter console stub with native custom TSX Bot management & onboarding workbenches (`pages/index/index.tsx`) for all 6 domestic IM & enterprise adapters (`qq`, `weixin-ilink`, `ipad-wechat`, `dingtalk`, `wecom`, `lark`), owning platform-native QR/bind/Stream/Webhook login & configuration flows directly inside each adapter.
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [1a6cab8]
+- Updated dependencies [69ce81c]
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/client@1.5.4
+  - @zhin.js/page@1.3.3
+
+## 1.1.41
+
+### Patch Changes
+
+- Updated dependencies [fa908f4]
+  - @zhin.js/host-http@1.8.4
+  - @zhin.js/core@1.15.3
+
+## 1.1.40
+
+### Patch Changes
+
+- 24cd989: 飞书 / Lark Webhook 在路由已经挂上、输入尚未 open 时收到的消息会先排队，generation 准入后连同平台事件只发布一次；回滚或停机则丢弃。启动队列超过 100 条，或请求跨越 open、close、重启时，返回 503，不把没保住的消息当成已接收。关闭之后才到的消息不再留到下次 open。加密、签名和 verification token 的拒绝行为不变。
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/host-http@1.8.3
+  - @zhin.js/tool@1.1.28
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/skill@1.1.23
+  - @zhin.js/page@1.3.2
+  - @zhin.js/agent-feature@1.1.23
+
 ## 1.1.39
 
 ### Patch Changes

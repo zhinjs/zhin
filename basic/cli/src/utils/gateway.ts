@@ -24,10 +24,16 @@ import {
 import { GatewayPackageService } from '@zhin.js/gateway/packages';
 import { ignoredBuildsHint } from '@zhin.js/gateway/onboarding';
 import { supervisedNodeArguments } from '@zhin.js/gateway/supervisor';
-import { consoleLink, loadGatewayHttpConfig } from '@zhin.js/gateway/server';
 import type { Locale } from '@zhin.js/plugin-runtime';
 import { isProcessRunning } from './process.js';
 import type { ReleaseShortfall } from './release-shortfalls.js';
+
+const REMOTE_CONSOLE_ORIGIN = 'https://console.zhin.dev';
+
+function consoleLink(origin: string, token?: string): string {
+  const url = `${REMOTE_CONSOLE_ORIGIN}/?apiBaseUrl=${encodeURIComponent(origin)}`;
+  return token ? `${url}#token=${encodeURIComponent(token)}` : url;
+}
 
 export interface GatewayTarget {
   readonly root: string;
@@ -140,7 +146,10 @@ export async function consoleSetupToken(
 ): Promise<string | undefined> {
   if (status.consoleInitialized || !status.gateway.origins[0]) return undefined;
   if (!(options.interactive ?? process.stdout.isTTY === true)) return undefined;
-  const read = options.readToken ?? (async (projectRoot: string, name: string) => (await loadGatewayHttpConfig(projectRoot, name)).token);
+  const read = options.readToken ?? (async (projectRoot: string, name: string) => {
+    const { loadGatewayHttpConfig } = await import('@zhin.js/gateway/server');
+    return (await loadGatewayHttpConfig(projectRoot, name)).token;
+  });
   try {
     const token = await read(root, environment);
     return token?.trim() ? token : undefined;

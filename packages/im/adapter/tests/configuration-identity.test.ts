@@ -1,6 +1,6 @@
 import { getLogger } from '@zhin.js/logger';
 import { identityFailureReason, sameConfigurationIdentity } from '../src/configuration-identity.js';
-import type { EndpointDesiredRecord } from '../src/adapter-types.js';
+import { AdapterIdentityUnsupportedError, type EndpointDesiredRecord } from '../src/adapter-types.js';
 
 const previous: EndpointDesiredRecord = { instanceId: 'account-instance', canonicalId: 'account-canonical', endpointId: 'bot',
   revision: 1, desiredEnabled: false, config: { token: 'old' } };
@@ -93,5 +93,159 @@ describe('read-only credential identity verification', () => {
     expect(identityFailureReason(new Error('Bearer abcdef denied'))).toBe('Bearer *** denied');
     expect(identityFailureReason('x'.repeat(300))).toHaveLength(201);
     expect(identityFailureReason(new Error(''))).toBe('Error');
+  });
+  describe('#1250 revoked-credential rotation fallback with previousVerifiedIdentity', () => {
+    it.each([
+      ['exact match', 'platform:123', 'platform:123'],
+      ['bare id vs colon-prefixed', '12345', 'telegram:12345'],
+      ['colon-prefixed vs bare id', 'telegram:12345', '12345'],
+      ['bare id vs telegram JSON tuple', '12345', '["telegram","12345"]'],
+      ['colon-prefixed vs telegram JSON tuple', 'telegram:12345', '["telegram","12345"]'],
+      ['bare user id vs slack JSON tuple', 'U456', '["slack","T123","U456"]'],
+      ['bare id vs bilibili prefix', '999', 'bilibili:999'],
+      ['bare id vs satori nested tuple', '12345', 'satori:["discord","12345"]'],
+      ['platform-prefixed vs satori nested tuple', 'discord:12345', 'satori:["discord","12345"]'],
+    ])('allows rotation when revoked previous fails and previousVerifiedIdentity matches (%s)', async (_label, fallback, nextIdentity) => {
+      const options = input();
+      options.identify
+        .mockRejectedValueOnce(new Error('401 Unauthorized: old token revoked'))
+        .mockResolvedValueOnce(nextIdentity);
+
+      await expect(sameConfigurationIdentity({
+        ...options,
+        previousVerifiedIdentity: fallback,
+      })).resolves.toBe(true);
+      expect(options.identify).toHaveBeenCalledTimes(2);
+      expect(options.identify.mock.calls.map(call => call[3])).toEqual([{ role: 'previous' }, { role: 'next' }]);
+    });
+
+    it('falls back to previous.platformUserId when previous returns undefined', async () => {
+      const options = input();
+      options.identify
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce('["telegram","12345"]');
+
+      await expect(sameConfigurationIdentity({
+        ...options,
+        previous: { ...previous, platformUserId: '12345' },
+      })).resolves.toBe(true);
+    });
+
+    it.each([
+      ['different user id', '12345', '["telegram","67890"]'],
+      ['different prefixed user id', 'telegram:12345', 'telegram:67890'],
+      ['different platform', 'discord:12345', 'telegram:12345'],
+      ['different platform vs nested tuple', 'telegram:12345', 'satori:["discord","12345"]'],
+      ['different structured tuple on same platform', '["slack","T1","U456"]', '["slack","T2","U456"]'],
+      ['prefix-substring non-match', '123', 'telegram:1234'],
+    ])('rejects with unsupported when previous fails and previousVerifiedIdentity mismatches (%s)', async (_label, fallback, nextIdentity) => {
+      const options = input();
+      const cause = new Error('401 Unauthorized');
+      options.identify
+        .mockRejectedValueOnce(cause)
+        .mockResolvedValueOnce(nextIdentity);
+
+      await expect(sameConfigurationIdentity({
+        ...options,
+        previousVerifiedIdentity: fallback,
+      })).rejects.toMatchObject({ code: 'unsupported', cause });
+    });
+
+    it('logs masked previousCause when previous fails and fallback identity mismatches', async () => {
+      const warn = vi.spyOn(getLogger('adapter'), 'warn');
+      try {
+        const options = {
+          ...input(),
+          previous: { ...previous, secretRefs: { token: 'old-ref' } },
+          secrets: { resolve: vi.fn(async () => 'revoked-secret-xyz') },
+        };
+        const cause = new Error('401 revoked-secret-xyz at https://api.test/me?token=leak');
+        options.identify
+          .mockRejectedValueOnce(cause)
+          .mockResolvedValueOnce('telegram:99999');
+
+        await expect(sameConfigurationIdentity({
+          ...options,
+          previousVerifiedIdentity: 'telegram:12345',
+        })).rejects.toMatchObject({ code: 'unsupported', cause });
+
+        const line = warn.mock.calls.map(call => String(call[0])).find(text => text.includes('endpoint_identity_verification_failed'));
+        expect(line).toBeDefined();
+        expect(line).toContain('401 *** at https://api.test/me?***');
+        expect(line).not.toContain('revoked-secret-xyz');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('does not log previousCause or attach cause when previous returned undefined and fallback identity mismatches', async () => {
+      const warn = vi.spyOn(getLogger('adapter'), 'warn');
+      try {
+        const options = input();
+        options.identify
+          .mockResolvedValueOnce(undefined)
+          .mockResolvedValueOnce('telegram:99999');
+
+        let caught: unknown;
+        try {
+          await sameConfigurationIdentity({
+            ...options,
+            previousVerifiedIdentity: 'telegram:12345',
+          });
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught).toMatchObject({ code: 'unsupported' });
+        expect((caught as Error).cause).toBeUndefined();
+        const logged = warn.mock.calls.some(call => String(call[0]).includes('endpoint_identity_verification_failed'));
+        expect(logged).toBe(false);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('provides an actionable replacement hint when old credential failed and no previousVerifiedIdentity exists', async () => {
+      const options = input();
+      const cause = new Error('401 Unauthorized');
+      options.identify.mockRejectedValueOnce(cause);
+
+      await expect(sameConfigurationIdentity(options)).rejects.toMatchObject({
+        code: 'unavailable',
+        cause,
+        message: expect.stringMatching(/revoked|expired.*替换账号/u),
+      });
+
+      options.identify.mockResolvedValueOnce(undefined);
+      await expect(sameConfigurationIdentity(options)).rejects.toMatchObject({
+        code: 'unsupported',
+        message: expect.stringMatching(/revoked|expired.*替换账号/u),
+      });
+    });
+
+    it('still respects AdapterIdentityUnsupportedError even when previousVerifiedIdentity is supplied', async () => {
+      const options = input();
+      options.identify.mockRejectedValueOnce(new AdapterIdentityUnsupportedError('platform declines credential-only changes'));
+
+      await expect(sameConfigurationIdentity({
+        ...options,
+        previousVerifiedIdentity: '12345',
+      })).rejects.toMatchObject({
+        code: 'unsupported',
+        message: 'platform declines credential-only changes',
+      });
+      expect(options.identify).toHaveBeenCalledOnce();
+    });
+
+    it('rejects unsupported when previous returns undefined and next also returns undefined despite previousVerifiedIdentity', async () => {
+      const options = input();
+      options.identify
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined);
+
+      await expect(sameConfigurationIdentity({
+        ...options,
+        previousVerifiedIdentity: 'U456',
+      })).rejects.toMatchObject({ code: 'unsupported' });
+    });
   });
 });

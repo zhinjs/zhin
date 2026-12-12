@@ -25,6 +25,14 @@ import {
   type EndpointConfigDrift, type EndpointConfigSource, type EndpointWritebackPlaceholder,
 } from './endpoint-config-drift.js';
 
+/** @internal Common safe account configuration fields updateable in-place across all Adapters. */
+export const COMMON_CONFIGURATION_UPDATE_FIELDS: readonly string[] = Object.freeze([
+  'commandPrefix',
+  'nickname',
+  'profile',
+  ...SELF_PROFILE_FIELDS.filter(field => field !== 'nickname').map(field => `profile.${field}`),
+]);
+
 const logger = getLogger('adapter');
 /** How long activation waits for account starts before the generation commits without them. */
 export const DEFAULT_ENDPOINT_START_GRACE_MS = 3_000;
@@ -50,6 +58,7 @@ interface ChildEpoch<E extends AnyEndpoint> {
   closing?: Promise<void>;
   started: boolean;
   open: boolean;
+  connectedAt?: number;
   retired: boolean;
   startAttempted: boolean;
   leases: number;
@@ -584,7 +593,11 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (this.#uncertain) throw unknownCommit();
     if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
     const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
+    const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
+    const previousVerifiedIdentity = target.desired.platformUserId?.trim()
+      || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
     return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
+      ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
       secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),
     }).then(same => {
       signal.throwIfAborted();
@@ -642,24 +655,42 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
 
   patchConfiguration(instanceId: string, expectedRevision: number | null, patch: Readonly<Record<string, unknown>>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
     const allowed = this.configurationUpdateFields;
-    const common = ['nickname', 'profile', ...SELF_PROFILE_FIELDS.filter(field => field !== 'nickname').map(field => `profile.${field}`)];
+    const common = COMMON_CONFIGURATION_UPDATE_FIELDS;
     if (!allowed && (!Object.keys(patch).length || Object.keys(patch).some(key => !common.includes(key)))) {
       throw new AdapterManagementError('unsupported', 'This Adapter does not declare safe configuration updates');
     }
     for (const key of Object.keys(patch)) if (!common.includes(key) && !allowed?.includes(key)) {
       throw new AdapterManagementError('invalid_configuration', 'The field is not updateable; identity changes require explicit replacement');
     }
+    if (Object.hasOwn(patch, 'commandPrefix')) {
+      const prefix = patch.commandPrefix;
+      if (prefix !== undefined && prefix !== null && typeof prefix !== 'string') {
+        throw new AdapterManagementError('invalid_configuration', 'commandPrefix must be a string');
+      }
+    }
     const previous = this.#require(instanceId).desired;
     const secretRefs = { ...previous.secretRefs };
     for (const key of Object.keys(patch)) delete secretRefs[key];
     const config = structuredClone(previous.config) as Record<string, unknown>;
-    for (const [field, value] of Object.entries(patch)) writeConfigurationPath(config, field, value);
+    for (const [field, value] of Object.entries(patch)) {
+      if (field === 'commandPrefix' && (value === undefined || value === null)) {
+        delete config.commandPrefix;
+      } else {
+        writeConfigurationPath(config, field, value);
+      }
+    }
     return this.update(instanceId, expectedRevision, { config, secretRefs }, options);
   }
 
   /** @internal Public profile fields only; connection data and credentials never leave their owner. */
   configuredProfile(instanceId: string): Readonly<SelfProfile> {
     return configuredSelfProfile(this.#require(instanceId).desired.config);
+  }
+
+  /** @internal Explicit command prefix configured for this account (`""` disables prefix), or `undefined` when unset. */
+  configuredCommandPrefix(instanceId: string): string | undefined {
+    const value = this.#require(instanceId).desired.config.commandPrefix;
+    return typeof value === 'string' ? value : undefined;
   }
 
   /**
@@ -734,6 +765,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       const epoch = child.current;
       if (!epoch?.endpoint || !epoch.open || epoch.retired) continue;
       epoch.open = false;
+      epoch.connectedAt = undefined;
       const endpoint = epoch.endpoint;
       stack.add(() => endpointRuntimeOf(endpoint).close());
     }
@@ -826,15 +858,16 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       }
     };
     const streaming = runtime.streaming;
+    const supports = streaming?.supports;
     const scopedStreaming: EndpointStreaming | undefined = streaming && {
       mode: streaming.mode,
       minIntervalMs: streaming.minIntervalMs,
-      ...(streaming.supports ? { supports: (request: Pick<EndpointStreamRequest, 'conversation' | 'source'>) => {
+      ...(supports ? { supports: (request: Pick<EndpointStreamRequest, 'conversation' | 'source'>) => {
         assertOutbound();
         if (request.conversation.endpoint.id !== canonicalId || request.conversation.endpoint.adapter !== this.descriptor.name) {
           throw new EndpointDeliveryError('endpoint_identity_mismatch', 'Stream belongs to another account', 'not_sent');
         }
-        return streaming.supports!(request);
+        return supports.call(streaming, request);
       } } : {}),
       open: (request: EndpointStreamRequest): EndpointMessageStream | undefined => {
         assertOutbound();
@@ -1099,6 +1132,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (!this.#admission || !epoch?.endpoint || !epoch.started || epoch.retired || epoch.open) return;
     endpointRuntimeOf(epoch.endpoint).open();
     epoch.open = true;
+    epoch.connectedAt = Date.now();
   }
   #stop(child: Child<E>): Promise<void> {
     this.#cancelSupervision(child);
@@ -1113,6 +1147,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     epoch.retired = true;
     const wasOpen = epoch.open;
     epoch.open = false;
+    epoch.connectedAt = undefined;
     if (epoch.endpoint) retireEndpoint(epoch.endpoint);
     // Publish the cleanup promise before abort callbacks can reenter stop().
     const cleanup = Promise.resolve().then(async () => {
@@ -1136,6 +1171,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     return Object.freeze({ desired: metadata(child.desired), endpoint: current?.endpoint, epoch: child.epoch,
       ...(current ? { incarnationId: current.incarnationId } : {}),
       operations: current?.operations ?? [], started: current?.started ?? false, open: current?.open ?? false,
+      ...(current?.connectedAt !== undefined ? { connectedAt: current.connectedAt } : {}),
       stopped: current?.retired ?? false, startAttempted: current?.startAttempted ?? false, ...startFacts(child) });
   }
 

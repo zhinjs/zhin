@@ -84,32 +84,98 @@ async function listPersistentJobs(
   if (!engine) return [];
   try {
     const jobs = await engine.listJobs();
-    return jobs.map((job) => ({
-      id: job.id,
-      label: job.label ?? job.id,
-      cronExpression: (job.schedule as { cron?: string } | undefined)?.cron ?? '',
-      prompt: (job.action as { prompt?: string } | undefined)?.prompt ?? '',
-      // #1250 b52: the Agent the job runs on; absent = the default Agent.
-      ...((job.action as { agent?: unknown } | undefined)?.agent
-        ? { agent: (job.action as { agent?: string }).agent } : {}),
-      // The job names an Agent that is no longer configured: its runs fail until it is changed.
-      ...(agentMissing(job, agents) ? { agentMissing: true } : {}),
-      enabled: job.enabled !== false,
-      source: job.source ?? 'manual',
-      // Persistent jobs are created by a person or on their behalf by the Agent.
-      kind: 'user-task',
-      createdAt: (job as { createdAt?: number }).createdAt,
-      nextExecution: (job.state as { nextRunAtMs?: number } | undefined)?.nextRunAtMs,
-      ...((job.notify as { target?: unknown } | undefined)?.target
-        ? { context: { target: (job.notify as { target?: unknown }).target } } : {}),
-      // #1250: the resolved delivery target; `resolved: false` = results cannot be delivered.
-      ...(ctx.describeScheduleTarget ? { target: ctx.describeScheduleTarget(job.notify) } : {}),
-      lastExecutedAt: (job.state as { lastExecutedAt?: number } | undefined)?.lastExecutedAt,
-      lastStatus: (job.state as { lastStatus?: string } | undefined)?.lastStatus,
-    }));
+    return jobs.map((job) => {
+      const action = (job.action ?? {}) as Record<string, unknown>;
+      const actionKind = typeof action.kind === 'string' ? action.kind : 'agent';
+      const tools = extractJobTools(job);
+      return {
+        id: job.id,
+        label: job.label ?? job.id,
+        cronExpression: (job.schedule as { cron?: string } | undefined)?.cron ?? '',
+        actionKind,
+        prompt: typeof action.prompt === 'string' ? action.prompt : '',
+        // #1250 b52: the Agent the job runs on; absent = the default Agent.
+        ...(action.agent ? { agent: action.agent as string } : {}),
+        ...(tools ? { tools } : {}),
+        ...(actionKind === 'template' ? { template: typeof action.template === 'string' ? action.template : '' } : {}),
+        ...(actionKind === 'tool' ? {
+          tool: typeof action.tool === 'string' ? action.tool : '',
+          ...(action.args && typeof action.args === 'object' && !Array.isArray(action.args) ? { toolArgs: action.args } : {}),
+        } : {}),
+        ...(actionKind === 'webhook' ? {
+          webhook: {
+            url: typeof action.url === 'string' ? action.url : '',
+            ...(typeof action.method === 'string' ? { method: action.method } : {}),
+            ...(action.headers && typeof action.headers === 'object' && !Array.isArray(action.headers)
+              ? { headers: redactWebhookHeaders(action.headers as Record<string, unknown>) }
+              : {}),
+            ...(typeof action.body === 'string' ? { body: action.body } : {}),
+          },
+        } : {}),
+        // The job names an Agent that is no longer configured: its runs fail until it is changed.
+        ...(agentMissing(job, agents) ? { agentMissing: true } : {}),
+        enabled: job.enabled !== false,
+        source: job.source ?? 'manual',
+        // Persistent jobs are created by a person or on their behalf by the Agent.
+        kind: 'user-task',
+        createdAt: (job as { createdAt?: number }).createdAt,
+        nextExecution: (job.state as { nextRunAtMs?: number } | undefined)?.nextRunAtMs,
+        ...((job.notify as { target?: unknown } | undefined)?.target
+          ? { context: { target: (job.notify as { target?: unknown }).target } } : {}),
+        // #1250: the resolved delivery target; `resolved: false` = results cannot be delivered.
+        ...(ctx.describeScheduleTarget ? { target: ctx.describeScheduleTarget(job.notify) } : {}),
+        lastExecutedAt: (job.state as { lastExecutedAt?: number } | undefined)?.lastExecutedAt,
+        lastStatus: (job.state as { lastStatus?: string } | undefined)?.lastStatus,
+      };
+    });
   } catch (error) {
     throw new Error(`读取持久化任务失败: ${errorMessage(error)}`);
   }
+}
+
+function extractJobTools(job: Record<string, unknown>): string[] | undefined {
+  const raw = (job.action as { tools?: unknown } | undefined)?.tools
+    ?? (job.executionPlan as { tools?: unknown } | undefined)?.tools;
+  if (!Array.isArray(raw)) return undefined;
+  return raw
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map(item => item.trim());
+}
+
+const SENSITIVE_WEBHOOK_HEADER_NAMES = new Set([
+  'authorization',
+  'proxy-authorization',
+  'cookie',
+  'set-cookie',
+  'x-api-key',
+  'api-key',
+  'x-auth-token',
+]);
+
+function isSensitiveWebhookHeader(name: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  return SENSITIVE_WEBHOOK_HEADER_NAMES.has(normalized)
+    || /(?:token|secret|key|password)/u.test(normalized);
+}
+
+function redactWebhookHeaders(headers: Record<string, unknown>): Record<string, unknown> {
+  const redacted: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    redacted[name] = isSensitiveWebhookHeader(name) ? '***' : value;
+  }
+  return redacted;
+}
+
+function parseToolsField(value: unknown): { tools?: string[] } | { error: string } {
+  if (value === undefined || value === null) return {};
+  if (!Array.isArray(value)) return { error: 'tools 必须是字符串数组' };
+  const tools: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') return { error: 'tools 的每一项必须是字符串' };
+    const trimmed = item.trim();
+    if (trimmed && !tools.includes(trimmed)) tools.push(trimmed);
+  }
+  return { tools };
 }
 
 /**
@@ -121,20 +187,255 @@ function agentMissing(job: Record<string, unknown>, agents: readonly string[] | 
   return typeof agent === 'string' && !!agent && !!agents && !agents.includes(agent);
 }
 
+export type NormalizedImSceneKind = 'private' | 'group' | 'channel';
+
+export interface NormalizedImSceneParentRef {
+  kind: 'group' | 'guild';
+  sceneId: string;
+}
+
+export interface NormalizedImSceneRef {
+  platform: string;
+  endpointKey: string;
+  sceneId: string;
+  kind: NormalizedImSceneKind;
+  senderId?: string;
+  parent?: NormalizedImSceneParentRef;
+}
+
+export interface NormalizedImDeliveryTarget {
+  channel: 'im';
+  scene: NormalizedImSceneRef;
+  threadId?: string;
+  quoteId?: string;
+}
+
+const VALID_IM_SCENE_KINDS: ReadonlySet<string> = new Set<NormalizedImSceneKind>([
+  'private',
+  'group',
+  'channel',
+]);
+
+function isValidImSceneKind(value: string): value is NormalizedImSceneKind {
+  return VALID_IM_SCENE_KINDS.has(value);
+}
+
+function nonEmptyText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function nonEmptyId(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
+function pickPresentField(...values: unknown[]): unknown {
+  for (const value of values) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === 'string' && !value.trim()) continue;
+    return value;
+  }
+  return undefined;
+}
+
+function normalizeImSceneParent(
+  value: unknown,
+): { parent?: NormalizedImSceneParentRef } | { error: string } {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { error: '投递目标的 scene.parent 必须是对象' };
+  }
+  const rec = value as Record<string, unknown>;
+  const rawKindValue = pickPresentField(rec.kind, rec.type);
+  const rawKind = typeof rawKindValue === 'string' ? rawKindValue.trim() : undefined;
+  if (rawKindValue !== undefined && !rawKind) {
+    return {
+      error: `投递目标的 scene.parent.kind 无效：${String(rawKindValue)}（必须为 group、guild 或 channel）`,
+    };
+  }
+  if (!rawKind) {
+    return { error: '投递目标的 scene.parent 缺少必要字段：kind' };
+  }
+  const kind = rawKind === 'channel'
+    ? 'guild'
+    : (rawKind === 'group' || rawKind === 'guild' ? rawKind : undefined);
+  if (!kind) {
+    return {
+      error: `投递目标的 scene.parent.kind 无效：${rawKind}（必须为 group、guild 或 channel）`,
+    };
+  }
+  const rawParentSceneId = pickPresentField(rec.sceneId, rec.id);
+  const sceneId = nonEmptyId(rawParentSceneId);
+  if (!sceneId) {
+    return {
+      error: rawParentSceneId !== undefined
+        ? `投递目标的 scene.parent.sceneId 无效：${String(rawParentSceneId)}`
+        : '投递目标的 scene.parent 缺少必要字段：sceneId',
+    };
+  }
+  return { parent: { kind, sceneId } };
+}
+
+function extractPlatform(
+  sceneObj: Record<string, unknown> | undefined,
+  obj: Record<string, unknown>,
+): string | undefined {
+  return nonEmptyText(sceneObj?.platform) ?? nonEmptyText(obj.platform);
+}
+
+function extractEndpointKey(
+  sceneObj: Record<string, unknown> | undefined,
+  obj: Record<string, unknown>,
+): string | undefined {
+  return nonEmptyId(sceneObj?.endpointKey)
+    ?? nonEmptyId(sceneObj?.endpointId)
+    ?? nonEmptyId(sceneObj?.botId)
+    ?? nonEmptyId(sceneObj?.selfId)
+    ?? nonEmptyId(sceneObj?.accountId)
+    ?? nonEmptyId(obj.endpointKey)
+    ?? nonEmptyId(obj.endpointId)
+    ?? nonEmptyId(obj.botId)
+    ?? nonEmptyId(obj.selfId)
+    ?? nonEmptyId(obj.accountId);
+}
+
+function collectMissingSceneFields(fields: {
+  platform?: string;
+  endpointKey?: string;
+  sceneId?: string;
+  kind?: string;
+}): string[] {
+  const missing: string[] = [];
+  if (!fields.platform) missing.push('scene.platform');
+  if (!fields.endpointKey) missing.push('scene.endpointKey');
+  if (!fields.sceneId) missing.push('scene.sceneId');
+  if (!fields.kind) missing.push('scene.kind');
+  return missing;
+}
+
+/**
+ * Normalizes canonical `IMDeliveryTarget`, Console form targets (`sceneType`/`botId`/`endpointId`),
+ * flat top-level objects, and `<platform>:<endpointKey>:<kind>:<sceneId>` strings into canonical
+ * `IMDeliveryTarget`.
+ */
+export function normalizeImDeliveryTarget(
+  raw: unknown,
+): { target: NormalizedImDeliveryTarget } | { error: string } {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return { error: '投递目标（IMDeliveryTarget）不能为空' };
+    }
+    const parts = trimmed.split(':').map(part => part.trim());
+    if (parts.length < 4) {
+      return {
+        error: '投递目标格式应为 <platform>:<endpointKey>:<kind>:<sceneId>（需要 scene.platform、scene.endpointKey、scene.sceneId、scene.kind）',
+      };
+    }
+    const [platform, endpointKey, kind, ...rest] = parts;
+    const sceneId = rest.join(':').trim();
+    if (!platform || !endpointKey || !sceneId || !kind) {
+      const missing = collectMissingSceneFields({ platform, endpointKey, sceneId, kind });
+      return { error: `投递目标（IMDeliveryTarget）缺少必要字段：${missing.join('、')}` };
+    }
+    if (!isValidImSceneKind(kind)) {
+      return {
+        error: `投递目标的 scene.kind 无效：${kind}（必须为 private、group 或 channel）`,
+      };
+    }
+    return {
+      target: {
+        channel: 'im',
+        scene: { platform, endpointKey, sceneId, kind },
+      },
+    };
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      error: '投递目标（IMDeliveryTarget）必须是对象（需要 scene.platform、scene.endpointKey、scene.sceneId、scene.kind）或 <platform>:<endpointKey>:<kind>:<sceneId> 字符串',
+    };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  if ('channel' in obj && obj.channel !== undefined && obj.channel !== null && obj.channel !== '') {
+    const channel = nonEmptyText(obj.channel);
+    if (channel !== 'im') {
+      return { error: `IM 投递目标的 channel 必须为 "im"，收到: ${String(obj.channel)}` };
+    }
+  }
+
+  if ('scene' in obj && obj.scene !== undefined && obj.scene !== null
+    && (typeof obj.scene !== 'object' || Array.isArray(obj.scene))) {
+    return { error: '投递目标的 scene 必须是对象' };
+  }
+  const sceneObj = obj.scene && typeof obj.scene === 'object' && !Array.isArray(obj.scene)
+    ? obj.scene as Record<string, unknown>
+    : undefined;
+
+  const platform = extractPlatform(sceneObj, obj);
+  const endpointKey = extractEndpointKey(sceneObj, obj);
+  const sceneId = nonEmptyId(sceneObj?.sceneId) ?? nonEmptyId(obj.sceneId);
+  const rawKind = pickPresentField(sceneObj?.kind, sceneObj?.sceneType, obj.kind, obj.sceneType);
+  const trimmedKind = typeof rawKind === 'string' ? rawKind.trim() : undefined;
+
+  if (rawKind !== undefined && (!trimmedKind || !isValidImSceneKind(trimmedKind))) {
+    return {
+      error: `投递目标的 scene.kind 无效：${String(rawKind)}（必须为 private、group 或 channel）`,
+    };
+  }
+
+  const kind = trimmedKind && isValidImSceneKind(trimmedKind) ? trimmedKind : undefined;
+
+  if (!platform || !endpointKey || !sceneId || !kind) {
+    const missing = collectMissingSceneFields({ platform, endpointKey, sceneId, kind });
+    return { error: `投递目标（IMDeliveryTarget）缺少必要字段：${missing.join('、')}` };
+  }
+
+  const senderId = nonEmptyId(sceneObj?.senderId) ?? nonEmptyId(obj.senderId);
+  const topParentRes = normalizeImSceneParent(obj.parent);
+  if ('error' in topParentRes) return topParentRes;
+  const sceneParentRes = normalizeImSceneParent(sceneObj?.parent);
+  if ('error' in sceneParentRes) return sceneParentRes;
+  const parent = sceneParentRes.parent ?? topParentRes.parent;
+  const threadId = nonEmptyId(obj.threadId) ?? nonEmptyId(sceneObj?.threadId);
+  const quoteId = nonEmptyId(obj.quoteId) ?? nonEmptyId(sceneObj?.quoteId);
+
+  return {
+    target: {
+      channel: 'im',
+      scene: {
+        platform,
+        endpointKey,
+        sceneId,
+        kind,
+        ...(senderId ? { senderId } : {}),
+        ...(parent ? { parent } : {}),
+      },
+      ...(threadId ? { threadId } : {}),
+      ...(quoteId ? { quoteId } : {}),
+    },
+  };
+}
+
 /** The account (`adapter` / `endpoint`) a schedule delivery target sends from, if it names one. */
 function deliveryAccount(target: unknown): { adapter: string; endpoint: string } | undefined {
   if (typeof target === 'string') {
     // `<adapter>:<endpoint>:<kind>:<id>`
-    const [adapter, endpoint] = target.split(':');
+    const [rawAdapter, rawEndpoint] = target.split(':');
+    const adapter = rawAdapter?.trim();
+    const endpoint = rawEndpoint?.trim();
     return adapter && endpoint ? { adapter, endpoint } : undefined;
   }
-  if (!target || typeof target !== 'object') return undefined;
-  const scene = (target as { scene?: unknown }).scene;
-  if (!scene || typeof scene !== 'object') return undefined;
-  const { platform, endpointKey } = scene as { platform?: unknown; endpointKey?: unknown };
-  return typeof platform === 'string' && platform && typeof endpointKey === 'string' && endpointKey
-    ? { adapter: platform, endpoint: endpointKey }
+  if (!target || typeof target !== 'object' || Array.isArray(target)) return undefined;
+  const obj = target as Record<string, unknown>;
+  const scene = obj.scene && typeof obj.scene === 'object' && !Array.isArray(obj.scene)
+    ? obj.scene as Record<string, unknown>
     : undefined;
+  const adapter = extractPlatform(scene, obj);
+  const endpoint = extractEndpointKey(scene, obj);
+  return adapter && endpoint ? { adapter, endpoint } : undefined;
 }
 
 /**
@@ -154,34 +455,154 @@ function deliveryForbidden(target: unknown, ctx: ConsoleRpcExtendedCtx): Extende
   };
 }
 
-export async function addCron(
+type ConsoleActionKind = 'agent' | 'template' | 'tool' | 'webhook';
+type ConsoleWebhookInput = {
+  url: string;
+  method?: 'GET' | 'POST' | 'PUT';
+  headers?: Record<string, string>;
+  body?: string;
+};
+
+const VALID_ACTION_KINDS: ReadonlySet<string> = new Set(['agent', 'template', 'tool', 'webhook']);
+const VALID_WEBHOOK_METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT']);
+
+function parseActionKindField(value: unknown): { kind: ConsoleActionKind } | { error: string } {
+  if (value === undefined || value === null || value === '') return { kind: 'agent' };
+  if (typeof value !== 'string' || !VALID_ACTION_KINDS.has(value)) {
+    return { error: 'actionKind 必须是 agent、template、tool 或 webhook' };
+  }
+  return { kind: value as ConsoleActionKind };
+}
+
+function parseToolArgsField(value: unknown): { args?: Record<string, unknown> } | { error: string } {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { error: 'toolArgs 必须是对象' };
+  }
+  return { args: value as Record<string, unknown> };
+}
+
+function parseWebhookField(value: unknown): { webhook: ConsoleWebhookInput } | { error: string } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { error: 'webhook 必须是包含 url 的对象' };
+  }
+  const raw = value as Record<string, unknown>;
+  const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+  if (!url) return { error: 'webhook.url is required' };
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { error: `webhook.url 无效: ${url}` };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { error: 'webhook.url 必须以 http:// 或 https:// 开头' };
+  }
+  let method: 'GET' | 'POST' | 'PUT' | undefined;
+  if (raw.method !== undefined && raw.method !== null && raw.method !== '') {
+    if (typeof raw.method !== 'string' || !VALID_WEBHOOK_METHODS.has(raw.method.toUpperCase())) {
+      return { error: 'webhook.method 必须是 GET、POST 或 PUT' };
+    }
+    method = raw.method.toUpperCase() as 'GET' | 'POST' | 'PUT';
+  }
+  let headers: Record<string, string> | undefined;
+  if (raw.headers !== undefined && raw.headers !== null) {
+    if (typeof raw.headers !== 'object' || Array.isArray(raw.headers)) {
+      return { error: 'webhook.headers 必须是键值对对象' };
+    }
+    headers = {};
+    for (const [k, v] of Object.entries(raw.headers as Record<string, unknown>)) {
+      if (typeof v !== 'string') return { error: `webhook.headers["${k}"] 必须是字符串` };
+      headers[k] = v;
+    }
+  }
+  let body: string | undefined;
+  if (raw.body !== undefined && raw.body !== null) {
+    if (typeof raw.body !== 'string') return { error: 'webhook.body 必须是字符串' };
+    body = raw.body;
+  }
+  return {
+    webhook: {
+      url,
+      ...(method ? { method } : {}),
+      ...(headers ? { headers } : {}),
+      ...(body !== undefined ? { body } : {}),
+    },
+  };
+}
+
+export async function addSchedule(
   d: Record<string, unknown>,
   ctx: ConsoleRpcExtendedCtx,
 ): Promise<ExtendedRpcResult> {
   const engine = ctx.resolveScheduleEngine?.();
   if (!engine) return { error: CRON_NOT_WIRED };
   const cronExpression = String(d.cronExpression ?? '').trim();
-  const prompt = String(d.prompt ?? '').trim();
   if (!cronExpression) return { error: 'cronExpression is required' };
-  if (!prompt) return { error: 'prompt is required' };
+  const kindRes = parseActionKindField(d.actionKind);
+  if ('error' in kindRes) return kindRes;
+  const actionKind = kindRes.kind;
+
+  let action: Record<string, unknown>;
+  let executionPlan: Record<string, unknown> | undefined;
+  if (actionKind === 'agent') {
+    const prompt = String(d.prompt ?? '').trim();
+    if (!prompt) return { error: 'prompt is required' };
+    const agent = scheduleAgentField(d.agent, engine);
+    if ('error' in agent) return agent;
+    const toolsRes = parseToolsField(d.tools);
+    if ('error' in toolsRes) return toolsRes;
+    const tools = toolsRes.tools && toolsRes.tools.length > 0 ? toolsRes.tools : undefined;
+    action = {
+      kind: 'agent',
+      prompt,
+      ...(agent.agent ? { agent: agent.agent } : {}),
+      ...(tools ? { tools } : {}),
+    };
+    if (tools) executionPlan = { prompt, tools, confirmed: true };
+  } else if (actionKind === 'template') {
+    const template = String(d.template ?? '').trim();
+    if (!template) return { error: 'template is required' };
+    action = { kind: 'template', template };
+  } else if (actionKind === 'tool') {
+    const tool = String(d.tool ?? '').trim();
+    if (!tool) return { error: 'tool is required' };
+    const argsRes = parseToolArgsField(d.toolArgs ?? d.args);
+    if ('error' in argsRes) return argsRes;
+    action = { kind: 'tool', tool, ...(argsRes.args ? { args: argsRes.args } : {}) };
+  } else {
+    const webhookRes = parseWebhookField(d.webhook);
+    if ('error' in webhookRes) return webhookRes;
+    action = { kind: 'webhook', ...webhookRes.webhook };
+  }
+
   try {
     parseCron(cronExpression);
   } catch (error) {
     return { error: `Cron 表达式无效: ${errorMessage(error)}` };
   }
   const label = typeof d.label === 'string' && d.label.trim() ? d.label.trim() : undefined;
-  const agent = scheduleAgentField(d.agent, engine);
-  if ('error' in agent) return agent;
+  if ('context' in d && d.context !== undefined && d.context !== null
+    && (typeof d.context !== 'object' || Array.isArray(d.context))) {
+    return { error: 'context 必须是对象' };
+  }
   const context = (d.context ?? {}) as Record<string, unknown>;
-  const target = context.target ?? context.channel;
-  const forbidden = deliveryForbidden(target, ctx);
-  if (forbidden) return forbidden;
+  const rawTarget = context.target ?? context.channel;
+  let target: NormalizedImDeliveryTarget | undefined;
+  if (rawTarget !== undefined && rawTarget !== null && rawTarget !== '') {
+    const normalized = normalizeImDeliveryTarget(rawTarget);
+    if ('error' in normalized) return normalized;
+    target = normalized.target;
+    const forbidden = deliveryForbidden(target, ctx);
+    if (forbidden) return forbidden;
+  }
   const job = {
     id: `console-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     ...(label ? { label } : {}),
     enabled: true,
     schedule: { kind: 'solar', cron: cronExpression },
-    action: { kind: 'agent', prompt, ...(agent.agent ? { agent: agent.agent } : {}) },
+    action,
+    ...(executionPlan ? { executionPlan } : {}),
     notify: target
       ? { channel: 'im', target }
       : { channel: 'silent' },
@@ -220,8 +641,199 @@ function scheduleAgentField(
   };
 }
 
-/** `cron:set-agent` (#1250 b52): `{ id, agent }`, `agent: null` = back to the default Agent. */
-export async function setCronAgent(
+/** `schedule:update`: updates a persistent job's mutable fields in place. */
+export async function updateSchedule(
+  d: Record<string, unknown>,
+  ctx: ConsoleRpcExtendedCtx,
+): Promise<ExtendedRpcResult> {
+  const engine = ctx.resolveScheduleEngine?.();
+  if (!engine) return { error: CRON_NOT_WIRED };
+  if (!engine.updateJob) return { error: '运行中的 Agent 包不支持修改任务', data: { code: 'unsupported' } };
+  const id = String(d.id ?? '').trim();
+  if (!id) return { error: 'id is required' };
+
+  const patch: {
+    cronExpression?: string;
+    actionKind?: ConsoleActionKind;
+    prompt?: string;
+    label?: string;
+    agent?: string | null;
+    tools?: string[];
+    template?: string;
+    tool?: string;
+    toolArgs?: Record<string, unknown>;
+    webhook?: ConsoleWebhookInput;
+    notify?: unknown;
+  } = {};
+
+  if ('cronExpression' in d && d.cronExpression !== undefined) {
+    const cronExpression = String(d.cronExpression ?? '').trim();
+    if (!cronExpression) return { error: 'cronExpression is required' };
+    try {
+      parseCron(cronExpression);
+    } catch (error) {
+      return { error: `Cron 表达式无效: ${errorMessage(error)}` };
+    }
+    patch.cronExpression = cronExpression;
+  }
+
+  if ('actionKind' in d && d.actionKind !== undefined) {
+    const kindRes = parseActionKindField(d.actionKind);
+    if ('error' in kindRes) return kindRes;
+    patch.actionKind = kindRes.kind;
+  }
+
+  if ('prompt' in d && d.prompt !== undefined) {
+    const prompt = String(d.prompt ?? '').trim();
+    if (!prompt) return { error: 'prompt is required' };
+    patch.prompt = prompt;
+  }
+
+  if ('template' in d && d.template !== undefined) {
+    const template = String(d.template ?? '').trim();
+    if (!template) return { error: 'template is required' };
+    patch.template = template;
+  }
+
+  if ('tool' in d && d.tool !== undefined) {
+    const tool = String(d.tool ?? '').trim();
+    if (!tool) return { error: 'tool is required' };
+    patch.tool = tool;
+  }
+
+  if ('toolArgs' in d && d.toolArgs !== undefined) {
+    const argsRes = parseToolArgsField(d.toolArgs);
+    if ('error' in argsRes) return argsRes;
+    patch.toolArgs = argsRes.args ?? {};
+  }
+
+  if ('webhook' in d && d.webhook !== undefined) {
+    const webhookRes = parseWebhookField(d.webhook);
+    if ('error' in webhookRes) return webhookRes;
+    patch.webhook = webhookRes.webhook;
+  }
+
+  if ('label' in d && d.label !== undefined) {
+    if (d.label !== null && typeof d.label !== 'string') return { error: 'label 必须是字符串' };
+    patch.label = typeof d.label === 'string' ? d.label.trim() : '';
+  }
+
+  if ('agent' in d) {
+    const agent = scheduleAgentField(d.agent, engine);
+    if ('error' in agent) return agent;
+    patch.agent = agent.agent ?? null;
+  }
+
+  if ('tools' in d && d.tools !== undefined) {
+    const toolsRes = parseToolsField(d.tools);
+    if ('error' in toolsRes) return toolsRes;
+    patch.tools = toolsRes.tools ?? [];
+  }
+
+  let newTarget: NormalizedImDeliveryTarget | undefined;
+  if ('context' in d && d.context !== undefined) {
+    if (d.context !== null && (typeof d.context !== 'object' || Array.isArray(d.context))) {
+      return { error: 'context 必须是对象' };
+    }
+    const context = (d.context ?? {}) as Record<string, unknown>;
+    if ('target' in context || 'channel' in context) {
+      const rawTarget = context.target ?? context.channel;
+      if (rawTarget !== undefined && rawTarget !== null && rawTarget !== '') {
+        const normalized = normalizeImDeliveryTarget(rawTarget);
+        if ('error' in normalized) return normalized;
+        newTarget = normalized.target;
+        const newTargetForbidden = deliveryForbidden(newTarget, ctx);
+        if (newTargetForbidden) return newTargetForbidden;
+        patch.notify = { channel: 'im', target: newTarget };
+      } else {
+        patch.notify = { channel: 'silent' };
+      }
+    }
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return { error: '没有要修改的字段' };
+  }
+
+  try {
+    const existing = (await engine.listJobs()).find(job => job.id === id);
+    if (!existing) return { error: `任务不存在: ${id}` };
+    const existingKind = (existing.action as { kind?: unknown } | undefined)?.kind;
+    const effectiveKind = patch.actionKind ?? (typeof existingKind === 'string' ? existingKind : 'agent');
+    if (patch.actionKind && patch.actionKind !== existingKind) {
+      if (patch.actionKind === 'agent' && !patch.prompt) return { error: 'prompt is required' };
+      if (patch.actionKind === 'template' && !patch.template) return { error: 'template is required' };
+      if (patch.actionKind === 'tool' && !patch.tool) return { error: 'tool is required' };
+      if (patch.actionKind === 'webhook' && !patch.webhook) return { error: 'webhook is required' };
+    }
+    if ('agent' in d && effectiveKind !== 'agent') {
+      return { error: `非 Agent 任务不能指定 Agent: ${id}`, data: { code: 'schedule_agent_heartbeat' } };
+    }
+    if (effectiveKind !== 'agent' && (patch.prompt !== undefined || patch.tools !== undefined)) {
+      return { error: `非 Agent 任务不能指定 prompt 或 tools: ${id}` };
+    }
+    if (effectiveKind !== 'template' && patch.template !== undefined) {
+      return { error: `非模板任务不能指定 template: ${id}` };
+    }
+    if (effectiveKind !== 'tool' && (patch.tool !== undefined || patch.toolArgs !== undefined)) {
+      return { error: `非直调工具任务不能指定 tool 或 toolArgs: ${id}` };
+    }
+    if (effectiveKind !== 'webhook' && patch.webhook !== undefined) {
+      return { error: `非 Webhook 任务不能指定 webhook: ${id}` };
+    }
+    // Enforce endpoint.operate on BOTH existing IM target and any new IM target.
+    const existingNotify = existing.notify as { channel?: unknown; target?: unknown } | undefined;
+    const existingForbidden = deliveryForbidden(existingNotify?.channel === 'im' ? existingNotify.target : undefined, ctx);
+    if (existingForbidden) return existingForbidden;
+    if (newTarget) {
+      const targetForbidden = deliveryForbidden(newTarget, ctx);
+      if (targetForbidden) return targetForbidden;
+    }
+    const job = await engine.updateJob(id, patch);
+    return job ? { data: { job, success: true } } : { error: `任务不存在: ${id}` };
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    return { error: errorMessage(error), ...(typeof code === 'string' && code.startsWith('schedule_') ? { data: { code } } : {}) };
+  }
+}
+
+/** `schedule:run`: triggers an immediate one-off run of a persistent job. */
+export async function runScheduleNow(
+  d: Record<string, unknown>,
+  ctx: ConsoleRpcExtendedCtx,
+): Promise<ExtendedRpcResult> {
+  const engine = ctx.resolveScheduleEngine?.();
+  if (!engine) return { error: CRON_NOT_WIRED };
+  if (!engine.runJob) return { error: '运行中的 Agent 包不支持立即执行任务', data: { code: 'unsupported' } };
+  const id = String(d.id ?? '').trim();
+  if (!id) return { error: 'id is required' };
+  try {
+    const existing = (await engine.listJobs()).find(job => job.id === id);
+    if (!existing) return { error: `任务不存在: ${id}` };
+    const notify = existing.notify as { channel?: unknown; target?: unknown } | undefined;
+    const forbidden = deliveryForbidden(notify?.channel === 'im' ? notify.target : undefined, ctx);
+    if (forbidden) return forbidden;
+    const result = await engine.runJob(id);
+    if (typeof result === 'boolean') {
+      return result ? { data: { success: true, id } } : { error: `任务执行触发失败: ${id}` };
+    }
+    if (!result.ok) {
+      return { error: result.error ?? `任务执行触发失败: ${id}` };
+    }
+    return {
+      data: {
+        success: true,
+        id,
+        ...(result.runId ? { runId: result.runId } : {}),
+      },
+    };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+
+/** `schedule:set-agent` (#1250 b52): `{ id, agent }`, `agent: null` = back to the default Agent. */
+export async function setScheduleAgent(
   d: Record<string, unknown>,
   ctx: ConsoleRpcExtendedCtx,
 ): Promise<ExtendedRpcResult> {
@@ -240,7 +852,7 @@ export async function setCronAgent(
       return { error: `心跳任务不能指定 Agent: ${id}`, data: { code: 'schedule_agent_heartbeat' } };
     }
     // The job keeps delivering to its target on every run, now on another Agent: the same
-    // `endpoint.operate` `cron:add` requires for that target.
+    // `endpoint.operate` `schedule:add` requires for that target.
     const notify = existing.notify as { channel?: unknown; target?: unknown } | undefined;
     const forbidden = deliveryForbidden(notify?.channel === 'im' ? notify.target : undefined, ctx);
     if (forbidden) return forbidden;
@@ -253,8 +865,8 @@ export async function setCronAgent(
   }
 }
 
-export async function mutateCron(
-  type: 'cron:remove' | 'cron:pause' | 'cron:resume',
+export async function mutateSchedule(
+  type: 'schedule:remove' | 'schedule:pause' | 'schedule:resume',
   d: Record<string, unknown>,
   ctx: ConsoleRpcExtendedCtx,
 ): Promise<ExtendedRpcResult> {
@@ -263,9 +875,9 @@ export async function mutateCron(
   const id = String(d.id ?? '').trim();
   if (!id) return { error: 'id is required' };
   try {
-    if (type === 'cron:resume') {
+    if (type === 'schedule:resume') {
       // #1250 b55: a resumed job delivers to its target again on every run: the same
-      // `endpoint.operate` `cron:add` / `cron:set-agent` require for that target. Pause and remove
+      // `endpoint.operate` `schedule:add` / `schedule:set-agent` require for that target. Pause and remove
       // stop deliveries and need `ops.schedule.write` only.
       const existing = (await engine.listJobs()).find(job => job.id === id);
       if (!existing) return { error: `任务不存在: ${id}` };
@@ -273,9 +885,9 @@ export async function mutateCron(
       const forbidden = deliveryForbidden(notify?.channel === 'im' ? notify.target : undefined, ctx);
       if (forbidden) return forbidden;
     }
-    const ok = type === 'cron:remove'
+    const ok = type === 'schedule:remove'
       ? await engine.removeJob(id)
-      : type === 'cron:pause'
+      : type === 'schedule:pause'
         ? await engine.pauseJob(id)
         : await engine.resumeJob(id);
     return ok ? { data: { success: true } } : { error: `任务不存在: ${id}` };
@@ -287,7 +899,7 @@ export async function mutateCron(
 // ---------------------------------------------------------------- inbox
 
 /** Uses the same parser as the persistent schedule engine; never creates a job. */
-export function validateCron(d: Record<string, unknown>): ExtendedRpcResult {
+export function validateSchedule(d: Record<string, unknown>): ExtendedRpcResult {
   try {
     parseCron(String(d.cronExpression ?? '').trim());
     return { data: { valid: true } };

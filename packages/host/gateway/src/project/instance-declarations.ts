@@ -3,8 +3,8 @@ import { chmod, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, sta
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isAlias, isMap, isScalar, isSeq, Pair, parseDocument, visit, type Document } from 'yaml';
 import { ROOT_CONFIG_FILE_NAMES, selectRootConfigFile } from '@zhin.js/plugin-runtime';
-import { createConfigDocument, HOST_CONFIG_KEYS, NodePackageResolver, PackageResolutionError, ProjectGraphService, mergeChildPluginReferences, readSourcePluginOrder, type ChildPluginReference, type ResolvedPackage } from '@zhin.js/runtime';
-import { readPluginLifecycleState, resolvePluginLifecycleFile } from '@zhin.js/runtime';
+import { createConfigDocument, HOST_CONFIG_KEYS, NodePackageResolver, PackageResolutionError, ProjectGraphService, mergeChildPluginReferences, readSourcePluginOrder, type ChildPluginReference, type ResolvedPackage } from '@zhin.js/runtime/config';
+import { readPluginLifecycleState, resolvePluginLifecycleFile } from '@zhin.js/runtime/config';
 
 const JOURNAL_DIRECTORY = '.zhin/instance-declarations-migration';
 const JOURNAL_NAME = 'journal.json';

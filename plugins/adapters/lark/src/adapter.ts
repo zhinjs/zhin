@@ -15,7 +15,7 @@ export class LarkAdapter extends Adapter<LarkEndpoint, LarkEndpointConfig, LarkC
     super(); this.#context = context; this.#fetch = options.fetch;
   }
   override get configurationIdentityFields(): readonly string[] { return ['id', 'appId', 'isFeishu']; }
-  override get configurationUpdateFields(): readonly string[] { return ['appSecret', 'encryptKey', 'verificationToken', 'mode', 'webhookPath', 'apiBaseUrl', 'webApiProxy', 'streamProxy', 'streaming', 'streamingIntervalMs']; }
+  override get configurationUpdateFields(): readonly string[] { return ['appSecret', 'encryptKey', 'verificationToken', 'mode', 'webhookPath', 'apiBaseUrl', 'webApiProxy', 'streamProxy', 'streaming', 'streamingIntervalMs', 'logLevel']; }
   override get configurationIdentityProbeFields(): readonly string[] { return ['appSecret', 'apiBaseUrl']; }
   /**
    * #1250 b115: the identity is the app (appId) on its platform region — the API origin, since Feishu

@@ -2,7 +2,6 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { EndpointDeliveryError, SELF_PROFILE_FIELDS, isSelfProfileBirthday, type MediaRef, type SelfProfileChange, type SelfProfilePort } from '@zhin.js/im-contract';
 import { defineAgentTool, type ToolExecutionContext } from '@zhin.js/tool';
-import { z } from 'zod';
 import type { ImageAssetPublisher } from '../media/image-assets.js';
 import type { LocalImageAssetStore } from '../media/local-image-assets.js';
 import { inspectMediaBytes } from '../media/media-normalize.js';
@@ -38,13 +37,24 @@ export function createNativeSelfProfileToolFeatures(options: NativeSelfProfileTo
       name: 'set_self_profile',
       definition: defineAgentTool<Record<string, unknown>, unknown>({
         description: 'Update one editable field of your current account with identity approval. Check get_self_profile for editable fields. Use an explicit birthday, never one inferred from age. For avatar, supply exactly one asset_id, file_path or image_url, without base64; the image becomes your account avatar. Group cards and local persona defaults are unchanged.',
-        inputSchema: z.object({
-          field: z.enum(SELF_PROFILE_FIELDS),
-          value: z.union([z.string(), z.number().int().nonnegative(), z.array(z.string())]).optional(),
-          asset_id: z.string().optional().describe('Private image resource ID belonging to this caller and conversation'),
-          file_path: z.string().optional().describe('Image file inside the authorized workspace'),
-          image_url: z.string().optional().describe('Existing image URL; turn network policy applies, except owned generated image URLs'),
-        }).strict(),
+        inputSchema: {
+          type: 'object',
+          properties: {
+            field: { type: 'string', enum: [...SELF_PROFILE_FIELDS] },
+            value: {
+              anyOf: [
+                { type: 'string' },
+                { type: 'integer', minimum: 0 },
+                { type: 'array', items: { type: 'string' } },
+              ],
+            } as unknown as { type: string },
+            asset_id: { type: 'string', description: 'Private image resource ID belonging to this caller and conversation' },
+            file_path: { type: 'string', description: 'Image file inside the authorized workspace' },
+            image_url: { type: 'string', description: 'Existing image URL; turn network policy applies, except owned generated image URLs' },
+          },
+          required: ['field'],
+          additionalProperties: false,
+        },
         scopes: ['private', 'group', 'channel'],
         isAvailable: ({ origin, accountProfile }) => origin.kind === 'im' && !!accountProfile?.writableFields.length,
         requiresApproval: 'always',

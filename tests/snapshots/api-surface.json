@@ -3,6 +3,7 @@
     "export * from '@zhin.js/core';",
     "export * from '@zhin.js/plugin-runtime';",
     "export{checkPermissions,permissionHostToken,type PermissionContext,type PermissionSubject}from '@zhin.js/permission';",
+    "export{command,handler,middleware,component,schedule}from './ambient-helpers.js';",
     "export{default as logger,formatCompact,formatCompactLog,formatCompactUsage,truncatePreview}from '@zhin.js/logger';"
   ],
   "zhin.js/agent": [
@@ -214,7 +215,8 @@
     "export * from '@zhin.js/core/jsx';"
   ],
   "zhin.js/component": [
-    "export * from '@zhin.js/core/feature/component';"
+    "export * from '@zhin.js/core/feature/component';",
+    "export{component}from './ambient-helpers.js';"
   ],
   "zhin.js/i18n": [
     "export{createMessages,DEFAULT_LOCALE,SUPPORTED_LOCALES,isLocale,resolveLocale,formatList,projectLocaleToken,type Locale,type MessageCatalog,type MessageValues,type FormatListOptions}from '@zhin.js/plugin-runtime';"

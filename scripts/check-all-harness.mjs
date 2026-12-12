@@ -17,6 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
 const skipUnitTests = process.env.HARNESS_SKIP_TEST === '1';
+const skipUiAudit = process.env.HARNESS_SKIP_UI_AUDIT === '1';
 const sequential = process.env.HARNESS_SEQUENTIAL === '1';
 const concurrency = sequential ? 1 : Math.min(availableParallelism(), 4);
 
@@ -338,7 +339,7 @@ const checks = [
     command: 'pnpm check:a2a-mesh',
     description: '禁止残留 MCP Agent Mesh v1 符号',
   },
-].filter((c) => !(skipUnitTests && c.name === 'Unit Tests'));
+].filter((c) => !(skipUnitTests && c.name === 'Unit Tests') && !(skipUiAudit && c.name === 'Plugin UI Audit'));
 
 function executeCheck(check) {
   return new Promise((resolve) => {
@@ -399,6 +400,9 @@ async function runPool(items, limit) {
 async function main() {
   if (skipUnitTests) {
     console.log('HARNESS_SKIP_TEST=1 — skipping Unit Tests (expect a separate coverage/test job)\n');
+  }
+  if (skipUiAudit) {
+    console.log('HARNESS_SKIP_UI_AUDIT=1 — skipping Plugin UI Audit (covered by docs audit job)\n');
   }
 
   const exclusive = checks.filter((c) => EXCLUSIVE_CHECKS.has(c.name));

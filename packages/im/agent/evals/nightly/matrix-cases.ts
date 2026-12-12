@@ -3,7 +3,8 @@
  * against every configured model. Each case is a single model request with
  * semantic checks, so results compare across models and across nights.
  */
-import { z, type LlmTool } from '@zhin.js/ai';
+import { z } from 'zod';
+import type { LlmTool } from '@zhin.js/ai';
 import { RED_CIRCLE_PNG } from '../fixtures/images.js';
 import type { EvalImage } from '../framework/index.js';
 import { semantic, type ModelObservation, type SemanticCheck } from './semantic.js';

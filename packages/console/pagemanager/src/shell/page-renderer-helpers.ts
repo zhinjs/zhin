@@ -584,6 +584,7 @@ try {
 } catch {}
 
 const entry = ${entryMeta};
+globalThis.__ZHIN_STANDALONE_PAGE_SHELL__ = true;
 const mount = document.getElementById('app') || document.getElementById('root');
 if (entry.owner) {
   globalThis.__ZHIN_ACTIVE_PLUGIN_ID__ = entry.owner;

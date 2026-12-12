@@ -111,13 +111,14 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
     this.#logger = getAdapterLogger('discord', options.config.id);
     this.#options = options;
     this.#fetch = options.fetch ?? globalThis.fetch;
-    const endpoint = this;
-    this[endpointSpec] = createEndpointSpecification(this, {
+    const hooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
-      get name() { return options.config.id; }, get transportState() { return endpoint.#transportState; },
+      get name() { return options.config.id; },
       management: this.#management, control: this.#control, content: this.#content, profile: createDiscordSelfProfile(this),
-    });
+    };
+    Object.defineProperty(hooks, 'transportState', { get: () => this.#transportState });
+    this[endpointSpec] = createEndpointSpecification(this, hooks);
   }
 
   get #transportState(): EndpointTransportState | undefined {
@@ -131,7 +132,6 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
     await this.#lifecycle.start(async handle => {
     let cleanup: (() => Promise<void>) | undefined; let cancelled = false;
     try {
-      const client = this;
       const abort = new AbortController(); let stopping: Promise<void> | undefined;
       this.#connection = abort;
       cleanup = () => {
@@ -142,8 +142,9 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
       };
       this.#cleanup = cleanup;
       handle.onForceClose(() => { void cleanup?.().catch(() => {}); });
-      await connectDiscordGatewayClient(client, this.#options.config, {
+      await connectDiscordGatewayClient(this, this.#options.config, {
         receive: action => this[endpointSpec].events.run(action),
+        logger: this.#logger,
         onPlatformEvent: (name, event) => {
           if (this.#connection !== abort) return;
           void this.#emitPlatformEvent(name, event);

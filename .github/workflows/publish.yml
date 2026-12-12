@@ -46,7 +46,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     uses: ./.github/workflows/full-validation.yml
     secrets:
       PERSONAL_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
@@ -211,7 +210,7 @@ jobs:
           version: pnpm bump
           commit: "chore: update versions"
           title: "chore: update versions"
-          publish: pnpm pub
+          publish: node scripts/ci/publish-with-retry.mjs
           # changesets/action pushes every package tag concurrently when this is
           # enabled. Large monorepo releases can make GitHub reject some refs with
           # `fatal error in commit_refs`; the next step batches tags and creates

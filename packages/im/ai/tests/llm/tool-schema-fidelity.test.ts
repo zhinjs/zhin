@@ -5,7 +5,8 @@ import type { ProviderFixtureConfig } from '../helpers/provider-fixture-config.j
  * same constraints. Request bodies come from the shared provider harness (`h.capture`).
  */
 import { describe, expect, it } from 'vitest';
-import { agentToolToLlmTool, jsonSchemaToZod } from '../../src/llm/tool-bridge.js';
+import { jsonSchemaToZod } from '../../src/llm/json-schema-zod.js';
+import { agentToolToLlmTool } from '../../src/llm/tool-bridge.js';
 import { validateToolCall } from '../../src/llm/validate-tool-call.js';
 
 import type { AgentTool, JsonSchema } from '../../src/types.js';

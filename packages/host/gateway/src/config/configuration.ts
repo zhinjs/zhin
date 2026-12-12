@@ -10,7 +10,7 @@ import {
   rootPluginId,
   type RuntimeConfigDocument,
 } from '@zhin.js/plugin-runtime';
-import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore } from '@zhin.js/runtime';
+import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore, type NodePackageResolver } from '@zhin.js/runtime/config';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 import { readPluginPackageMap } from './plugin-package-map.js';
 import { assertUnambiguousConfigKey, configKeyPatch, configKeyRemovePatch, flattenConfigDocument } from './configuration-projection.js';
@@ -29,7 +29,7 @@ import {
   planSecretExternalization, SECRET_ENVIRONMENT_WRITE_REQUIRED, SecretEnvironmentWriteRequiredError, secretEnvironmentWriteRequiredMessage,
   writeSecretAssignments,
 } from './secret-storage.js';
-import type { LiteralConfigSecret } from '@zhin.js/runtime';
+import type { LiteralConfigSecret } from '@zhin.js/runtime/config';
 import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import {
   assertChatConfigurationAccess, assertChatConfigurationScope, assertChatValueHasNoEnvironmentReference, assertChatOptionalLeaf, chatConfigurationLeaves, chatHostRoots, chatLeafTypes,
@@ -122,6 +122,7 @@ export class ConsoleConfigurationStore {
     readonly projectRoot: string;
     readonly document: ConfigFileDocument;
     readonly configDeclarations?: () => ReadonlyMap<string, Readonly<Record<string, unknown>>> | Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>;
+    readonly packageResolver?: () => Promise<NodePackageResolver>;
     readonly environmentName?: string | (() => string);
     readonly environmentForPlugin?: (pluginName: string) => Pick<EnvStore, 'has'> | undefined;
     readonly applyConfiguration?: (expectedRevision?: string) => Promise<ConsoleConfigApplication>;
@@ -130,7 +131,7 @@ export class ConsoleConfigurationStore {
   }) {
     this.#projectRoot = options.projectRoot;
     this.#document = options.document;
-    this.#schemas = new PluginSchemaCatalog(options.projectRoot, options.configDeclarations);
+    this.#schemas = new PluginSchemaCatalog(options.projectRoot, options.configDeclarations, options.packageResolver);
     const environmentName = options.environmentName;
     this.#environmentName = typeof environmentName === 'function' ? environmentName : () => environmentName ?? (process.env.NODE_ENV === 'production' ? 'production' : 'development');
     this.#environmentForPlugin = options.environmentForPlugin;

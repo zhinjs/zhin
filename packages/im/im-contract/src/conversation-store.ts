@@ -72,6 +72,9 @@ function assertMessageUpdate(event: ConversationEvent): void {
   }
 }
 
+const MAX_MEMORY_EVENTS = 10_000;
+const MAX_MEMORY_MESSAGES = 5_000;
+
 /** Process-local implementation; database hosts provide the same contract. */
 export class MemoryConversationEventStore implements ConversationEventStore {
   readonly #events = new Map<string, SequencedConversationEvent>();
@@ -87,6 +90,11 @@ export class MemoryConversationEventStore implements ConversationEventStore {
     const sequence = ++this.#sequence;
     const stored = Object.freeze({ sequence, event: freezeConversationData(event) });
     this.#events.set(event.eventId, stored);
+    while (this.#events.size > MAX_MEMORY_EVENTS) {
+      const oldest = this.#events.keys().next().value;
+      if (oldest === undefined) break;
+      this.#events.delete(oldest);
+    }
     if (event.type === 'message.interaction_answered') {
       this.#answered.add(messageRefKey(event.message));
       return Object.freeze({ appended: true, sequence });
@@ -95,7 +103,13 @@ export class MemoryConversationEventStore implements ConversationEventStore {
     if (ref) {
       const key = messageRefKey(ref), state = this.#messages.get(key) ?? { recalled: false };
       projectMessage(state, stored);
+      this.#messages.delete(key);
       this.#messages.set(key, state);
+      while (this.#messages.size > MAX_MEMORY_MESSAGES) {
+        const oldest = this.#messages.keys().next().value;
+        if (oldest === undefined) break;
+        this.#messages.delete(oldest);
+      }
     }
     return Object.freeze({ appended: true, sequence });
   }

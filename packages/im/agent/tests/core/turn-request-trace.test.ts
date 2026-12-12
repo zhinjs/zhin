@@ -32,8 +32,8 @@ describe('turn requests through real SDK and completion boundaries', () => {
     const result = t.snapshot();
     expect(h.requests).toHaveLength(2);
     expect(h.requests[0]!.body).toEqual(h.requests[1]!.body);
-    // AI SDK v7 emits per streaming retry, but once before generateText's retry loop.
-    expect(onRequest).toHaveBeenCalledTimes(stream ? 2 : 1);
+    // Native 4-protocol engine emits onRequest consistently per retry attempt for both streaming and non-streaming.
+    expect(onRequest).toHaveBeenCalledTimes(2);
     expect(result.requests).toMatchObject([{ status: 'completed', body_status: 'recorded' }]);
     expect(result.requests).toHaveLength(1);
     expect(result.model_calls).toHaveLength(1);

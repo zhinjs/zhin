@@ -8,6 +8,8 @@ import {
   type DeferredToolSessionSnapshot,
 } from '@zhin.js/ai';
 import { COLLABORATION_TOOL_SOURCE } from '../collaboration/tools.js';
+import { currentMailTurn } from '../collaboration/mail-turn-context.js';
+import type { AgentDescriptor } from '@zhin.js/agent-feature';
 import {
   toolInputSchemaToParameters,
   type ToolInvocationContext,
@@ -20,7 +22,13 @@ import { rankDecisionCandidates } from '../decision/rank.js';
 import type { AgentDecisionRuntime } from '../decision/types.js';
 import { buildDeferredStats, buildToolCatalog, discoverInCatalog, resolveDeferredApiTools } from '../tool-catalog/tool-catalog.js';
 import { resolveDeferredToolsConfig } from '../tool-catalog/resolve-config.js';
-import { DEFERRED_META_TOOL_NAMES, type ToolCatalogItem, type ToolTier } from '../tool-catalog/types.js';
+import {
+  DEFERRED_META_TOOL_NAMES,
+  DISCOVER_SCHEMA_LIMIT,
+  type ToolCatalogItem,
+  type ToolTier,
+} from '../tool-catalog/types.js';
+export { DISCOVER_SCHEMA_LIMIT };
 import type { AgentCapabilities, ToolCapability } from './capability-ingress.js';
 import { resolveSkillTools } from './skill-tool-resolution.js';
 
@@ -320,12 +328,13 @@ export function createDeferredCapabilityPlan(
   const publicCapabilities = executableCapabilities.filter(
     (tool) => !tool.hidden
   );
-  // Platform-scoped adapter tools already passed canAccess for this turn.
-  // Keep them in the model tool list so QQ/social actions are not hidden behind discover.
-  for (const tool of publicCapabilities) {
-    if (tool.platforms?.length) alwaysLoaded.add(tool.name);
-    // ADR 0048: collaboration tools are only projected when other agents exist; keep them resident.
-    if (tool.source === COLLABORATION_TOOL_SOURCE) alwaysLoaded.add(tool.name);
+  const storedSnapshot = options.sessionSnapshot;
+  const projectedSnapshot = projectSessionSnapshot(storedSnapshot, projected);
+  if (shouldPinCollaborationTools(options, projected, projectedSnapshot)) {
+    // Pin collaboration tools when toolTier is not casual chat, or when collaboration/venue/peer mention is active.
+    for (const tool of publicCapabilities) {
+      if (tool.source === COLLABORATION_TOOL_SOURCE) alwaysLoaded.add(tool.name);
+    }
   }
   // Plugin authors may opt a tool into the resident set (#857 P1-10).
   for (const name of declaredResidentToolNames(publicCapabilities, options.config)) {
@@ -337,8 +346,6 @@ export function createDeferredCapabilityPlan(
     ...capabilityCatalogMetadata(publicCapabilities),
     alwaysLoaded,
   });
-  const storedSnapshot = options.sessionSnapshot;
-  const projectedSnapshot = projectSessionSnapshot(storedSnapshot, projected);
   let snapshot = projectedSnapshot;
 
   const persist = async (next: DeferredToolSessionSnapshot): Promise<void> => {
@@ -546,8 +553,108 @@ export function mergeDiscoverRows<T extends { readonly name: string }>(ranked: r
   return [...ranked, ...keyword].filter(row => !seen.has(row.name) && (seen.add(row.name), true));
 }
 
-/** Maximum best discover matches auto-loaded for the next model request. */
-export const DISCOVER_SCHEMA_LIMIT = 3;
+function shouldPinCollaborationTools(
+  options: DeferredCapabilityPlanOptions,
+  projected: Readonly<Pick<AgentCapabilities, 'tools' | 'skills'>> & { readonly agents?: readonly AgentDescriptor[] },
+  snapshot: DeferredToolSessionSnapshot,
+): boolean {
+  if (options.config.deferredTools?.alwaysLoadedMode === 'replace') return false;
+  if (options.toolTier !== 'chat') return true;
+  if (projected.tools.some(tool => !tool.hidden && tool.source === COLLABORATION_TOOL_SOURCE && tool.name in snapshot.loadedTools)) {
+    return true;
+  }
+  const mailTurn = currentMailTurn();
+  if (!mailTurn) return false;
+  const { mail, mailbox } = mailTurn;
+  if (mail.body.kind !== 'human') return true;
+  if (mail.body.venue.kind !== 'turn') return true;
+  const graph = mailbox.harness.graph(mail.engagementId);
+  if (graph?.engagement.venue !== undefined || (graph?.mails.length ?? 0) > 1) return true;
+  const agents = options.capabilities.agents ?? projected.agents ?? [];
+  return mentionsPeerAgent(mail.body.text, agents, mail.to, options.platform)
+    || hasGenericDelegationIntent(mail.body.text, agents, mail.to, options.platform);
+}
+
+const GENERIC_DELEGATION_EN_RE = /\b(?:delegate|delegating|delegation|sub-?agents?|collaborat(?:e|ing|ion)|multi-?agent|handoff|hand off|(?:ask|assign|hand|pass)(?:\s+\w+){0,3}\s+(?:to\s+)?(?:another|a|an|other)\s+agents?)\b/iu;
+const GENERIC_DELEGATION_ZH_RE = /(?:委派|协作|子代理|分工|多代理|找(?:个|其他|别的)?(?:代理|助手|专家)|交给(?:其他|别的|专业)?(?:代理|助手|专家)|转交)/u;
+
+function hasGenericDelegationIntent(
+  text: string,
+  agents: readonly AgentDescriptor[],
+  entryActor: string,
+  platform?: string,
+): boolean {
+  const hasContactablePeer = agents.some(agent =>
+    Boolean(agent.name)
+    && (!agent.platforms?.length || !platform || agent.platforms.includes(platform))
+    && (agent.name !== entryActor || agent.collaboration?.contacts?.includes('self') || agent.collaboration?.contacts?.includes(entryActor)),
+  );
+  if (!hasContactablePeer) return false;
+  const normalized = text.normalize('NFKC').trim();
+  if (!normalized) return false;
+  return GENERIC_DELEGATION_EN_RE.test(normalized) || GENERIC_DELEGATION_ZH_RE.test(normalized);
+}
+
+function mentionsPeerAgent(
+  text: string,
+  agents: readonly AgentDescriptor[],
+  entryActor: string,
+  platform?: string,
+): boolean {
+  const haystack = normalizeHintText(text);
+  if (!haystack) return false;
+  const unspaced = haystack.replace(/\s+/gu, '');
+  for (const agent of agents) {
+    if (!agent.name || agent.name === entryActor) continue;
+    if (agent.platforms?.length && platform && !agent.platforms.includes(platform)) continue;
+    const needle = normalizeHintText(agent.name);
+    if (!needle) continue;
+    const matched = CJK_CHAR.test(needle)
+      ? unspaced.includes(needle.replace(/\s+/gu, ''))
+      : new RegExp(`(?<![a-z0-9_])${escapeRegExp(needle)}(?![a-z0-9_])`, 'u').test(haystack);
+    if (matched) return true;
+  }
+  return false;
+}
+
+type SearchRow = Readonly<{ kind: 'tool' | 'skill'; name: string; brief: string }>;
+
+async function searchCapabilities(
+  options: MetaCapabilityOptions,
+  query: string,
+  kind: 'tool' | 'skill' | 'all',
+  signal: AbortSignal,
+): Promise<{ readonly tools: readonly SearchRow[]; readonly skills: readonly SearchRow[]; readonly rows: readonly SearchRow[] }> {
+  const catalog = disclosedToolCatalog(options);
+  const fallbackTools = kind === 'skill' ? [] : discoverInCatalog({
+    query,
+    kind: 'tool',
+    topK: options.topK,
+    platform: options.platform,
+    skillRegistry: null,
+    catalog,
+  });
+  const fallbackSkills = kind === 'tool' ? [] : discoverSkills(options.skills, query, options.topK);
+  const [rankedTools, rankedSkills] = query ? await Promise.all([
+    kind === 'skill' ? undefined : rankDecisionCandidates(options.decision, 'tools', query,
+      catalog.map(item => ({ name: item.name, description: item.fullTool.description })), signal),
+    kind === 'tool' ? undefined : rankDecisionCandidates(options.decision, 'skills', query,
+      options.skills.map(skill => ({ name: skill.qualifiedName, description: skill.description })), signal),
+  ]) : [];
+  // #1250: the ranker orders and adds candidates, it never hides keyword hits. An applied ranking
+  // that selects nothing (or only some) used to drop tools whose name matched the query exactly.
+  const tools = mergeDiscoverRows<SearchRow>(rankedTools?.applied
+    ? rankedTools.selectedNames.flatMap(name => {
+      const item = catalog.find(candidate => candidate.name === name);
+      return item ? [{ kind: 'tool' as const, name, brief: item.brief }] : [];
+    }) : [], fallbackTools);
+  const skills = mergeDiscoverRows<SearchRow>(rankedSkills?.applied
+    ? rankedSkills.selectedNames.flatMap(name => {
+      const skill = options.skills.find(candidate => candidate.qualifiedName === name);
+      return skill ? [{ kind: 'skill' as const, name, brief: skill.description }] : [];
+    }) : [], fallbackSkills);
+  return { tools, skills, rows: [...tools, ...skills] };
+}
 
 function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCapability[] {
   const byName = new Map(options.catalog.map((item) => [item.name, item]));
@@ -562,35 +669,7 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       const input = recordOf(raw);
       const query = typeof input.query === 'string' ? input.query.trim() : '';
       const kind = input.kind === 'tool' || input.kind === 'skill' ? input.kind : 'all';
-      const catalog = disclosedToolCatalog(options);
-      const fallbackTools = kind === 'skill' ? [] : discoverInCatalog({
-        query,
-        kind: 'tool',
-        topK: options.topK,
-        platform: options.platform,
-        skillRegistry: null,
-        catalog,
-      });
-      const fallbackSkills = kind === 'tool' ? [] : discoverSkills(options.skills, query, options.topK);
-      const [rankedTools, rankedSkills] = query ? await Promise.all([
-        kind === 'skill' ? undefined : rankDecisionCandidates(options.decision, 'tools', query,
-          catalog.map(item => ({ name: item.name, description: item.fullTool.description })), invocation.signal),
-        kind === 'tool' ? undefined : rankDecisionCandidates(options.decision, 'skills', query,
-          options.skills.map(skill => ({ name: skill.qualifiedName, description: skill.description })), invocation.signal),
-      ]) : [];
-      // #1250: the ranker orders and adds candidates, it never hides keyword hits. An applied ranking
-      // that selects nothing (or only some) used to drop tools whose name matched the query exactly.
-      const tools = mergeDiscoverRows<{ readonly kind: 'tool' | 'skill'; readonly name: string; readonly brief: string }>(rankedTools?.applied
-        ? rankedTools.selectedNames.flatMap(name => {
-          const item = catalog.find(candidate => candidate.name === name);
-          return item ? [{ kind: 'tool' as const, name, brief: item.brief }] : [];
-        }) : [], fallbackTools);
-      const skills = mergeDiscoverRows<{ readonly kind: 'tool' | 'skill'; readonly name: string; readonly brief: string }>(rankedSkills?.applied
-        ? rankedSkills.selectedNames.flatMap(name => {
-          const skill = options.skills.find(candidate => candidate.qualifiedName === name);
-          return skill ? [{ kind: 'skill' as const, name, brief: skill.description }] : [];
-        }) : [], fallbackSkills);
-      const rows = [...tools, ...skills];
+      const { tools, rows } = await searchCapabilities(options, query, kind, invocation.signal);
       if (rows.length === 0) return 'No matches.';
       const listing = rows.map((item) => `- [${item.kind}] ${item.name}: ${item.brief}`).join('\n');
       // ADR 0042 §3: load the best matches so the next request carries their full
@@ -637,6 +716,128 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
         activateSkill(options.getSnapshot(), skill, options.tools, options.maxLoaded, options.pinned),
       );
       return skillLoadResult(skill, options.tools);
+    }),
+    metaCapability(options.owner, 'use_capability', 'Search and/or load deferred tools and skills in one step.', {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        ids: { type: 'array', items: { type: 'string' } },
+        kind: { type: 'string', enum: ['tool', 'skill', 'all'] },
+      },
+    }, async (raw, invocation) => {
+      const input = recordOf(raw);
+      const query = typeof input.query === 'string' ? input.query.trim() : '';
+      const kind = input.kind === 'tool' || input.kind === 'skill' ? input.kind : 'all';
+      const ids = Array.isArray(input.ids)
+        ? [...new Set(input.ids.map(item => String(item ?? '').trim()).filter(Boolean))]
+        : [];
+      let nextSnapshot = options.getSnapshot();
+      const loadedNow = new Set(getLoadedToolNamesInLoadOrder(nextSnapshot));
+      const skillsNow = new Set(nextSnapshot.loadedSkills);
+      const toTouch: string[] = [];
+      const readyTools: string[] = [];
+      const activatedSkills: SkillDescriptor[] = [];
+      const missingIds: string[] = [];
+      let mutated = false;
+
+      const stageTool = (name: string): void => {
+        if (!byName.has(name)) return;
+        if (options.pinned.has(name)) {
+          readyTools.push(name);
+          return;
+        }
+        if (!toTouch.includes(name)) toTouch.push(name);
+        if (!loadedNow.has(name)) {
+          loadedNow.add(name);
+          mutated = true;
+        } else if (!readyTools.includes(name)) {
+          readyTools.push(name);
+        }
+      };
+
+      const stageSkill = (skill: SkillDescriptor): void => {
+        if (!activatedSkills.some(existing => existing.qualifiedName === skill.qualifiedName)) {
+          activatedSkills.push(skill);
+        }
+        const hadSkill = skillsNow.has(skill.qualifiedName) || skillsNow.has(skill.name);
+        if (!hadSkill) {
+          skillsNow.add(skill.qualifiedName);
+          mutated = true;
+        }
+        nextSnapshot = activateSkill(nextSnapshot, skill, options.tools, options.maxLoaded, options.pinned);
+        for (const unlocked of resolveSkillTools(skill, options.tools)) {
+          if (!options.pinned.has(unlocked) && !loadedNow.has(unlocked)) {
+            loadedNow.add(unlocked);
+            mutated = true;
+          }
+        }
+      };
+
+      for (const id of ids) {
+        if (kind !== 'skill' && byName.has(id)) {
+          stageTool(id);
+          continue;
+        }
+        const skill = kind !== 'tool' ? resolveSkill(options.skills, id) : undefined;
+        if (skill) {
+          stageSkill(skill);
+          continue;
+        }
+        missingIds.push(id);
+      }
+
+      let listing = '';
+      if (query || ids.length === 0) {
+        const { tools, skills, rows } = await searchCapabilities(options, query, kind, invocation.signal);
+        if (rows.length > 0) {
+          listing = rows.map(item => `- [${item.kind}] ${item.name}: ${item.brief}`).join('\n');
+          const beforeCount = loadedNow.size;
+          for (const item of tools.slice(0, DISCOVER_SCHEMA_LIMIT)) {
+            if (byName.has(item.name) && !options.pinned.has(item.name) && !loadedNow.has(item.name)) {
+              stageTool(item.name);
+            }
+          }
+          // When searching skills specifically or when only one skill matches with no tool hits, activate it in the same step.
+          const topSkill = ids.length === 0 && skills.length > 0 && (kind === 'skill' || (tools.length === 0 && skills.length === 1))
+            ? resolveSkill(options.skills, skills[0]!.name)
+            : undefined;
+          if (topSkill && !skillsNow.has(topSkill.qualifiedName) && !skillsNow.has(topSkill.name)) {
+            stageSkill(topSkill);
+          } else if (beforeCount === loadedNow.size && !mutated && !listing) {
+            listing = '';
+          }
+        }
+      }
+
+      if (toTouch.length > 0) {
+        const prevLoaded = new Set(getLoadedToolNamesInLoadOrder(nextSnapshot));
+        nextSnapshot = touchToolsInSnapshot(nextSnapshot, toTouch, options.maxLoaded, logDeferredEviction);
+        if (toTouch.some(name => !prevLoaded.has(name))) mutated = true;
+      }
+
+      if (mutated) {
+        await options.persist(nextSnapshot);
+      }
+
+      const newlyLoadedTools = toTouch.filter(name => !readyTools.includes(name));
+      const sections: string[] = [];
+      if (listing) sections.push(listing);
+      for (const skill of activatedSkills) {
+        const unlocked = resolveSkillTools(skill, options.tools);
+        const suffix = unlocked.length ? `\nUnlocked tools: ${unlocked.join(', ')}` : '';
+        sections.push(`${skillContextBlock(skill).text}${suffix}`);
+      }
+      if (newlyLoadedTools.length > 0) {
+        sections.push(`Loaded: ${newlyLoadedTools.join(', ')}. Use their tool definitions for arguments.`);
+      }
+      if (readyTools.length > 0) {
+        sections.push(`Ready: ${readyTools.join(', ')}.`);
+      }
+      if (missingIds.length > 0) {
+        sections.push(`Not found: ${missingIds.join(', ')}.`);
+      }
+      if (sections.length === 0) return 'No matches.';
+      return mutated ? `${sections.join('\n\n')}\n__zhin_tools_mutated__` : sections.join('\n\n');
     }),
   ]);
 }

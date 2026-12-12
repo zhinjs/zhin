@@ -31,6 +31,26 @@ Save, send `/hello`, and the bot replies `Hello from zhin.`.
 - **Whatever `execute` returns is the reply.**
 - `description` shows up in the command list and help — always write one.
 
+For concise commands in convention files, you can pass the handler directly, or use `defineCommand(pattern, execute, options?)` to declare an explicit trigger alias and metadata:
+
+```ts
+// commands/rename/index.ts
+import { defineCommand } from 'zhin.js/command';
+
+export default defineCommand(async ({ prompt }) => {
+  const name = await prompt('What should your new nickname be?', { timeout: 30 });
+  return name ? `I'll call you ${name} from now on` : 'Timed out — nickname unchanged';
+});
+```
+
+```ts
+// Shorthand with an explicit trigger alias and description
+export default defineCommand('nickname', async ({ prompt }) => {
+  const name = await prompt('What should your new nickname be?', { timeout: 30 });
+  return name ? `I'll call you ${name} from now on` : 'Timed out — nickname unchanged';
+}, { description: 'Change nickname' });
+```
+
 ::: details Single-file style
 If you don't want folders, register the same definition in `plugin.ts`; the result is identical:
 
@@ -297,9 +317,33 @@ export default defineCommand({
 });
 ```
 
-### Multi-turn interactive prompts (`context.interaction`)
+### Multi-turn interactive prompts (`prompt` / `confirm` / `choose` and `context.interaction`)
 
-When a command needs to ask follow-up questions mid-execution (`type: 'confirm' | 'select' | 'text' | 'number'`, or `interaction.select()` / `pick`-style choices), use `interaction` from the `execute` argument:
+For common follow-up prompts (text, yes/no confirmation, single choice), use the interactive shorthand methods `prompt`, `confirm`, and `choose` directly on the context — timeout, cancellation, or a headless environment cleanly resolve to `undefined` with no `try/catch` boilerplate. When you need to send an intermediate reply before returning from a command, use `reply(content)` separately (it returns `undefined` only when invoked without an inbound message, and still throws if sending fails):
+
+```ts
+// commands/rename/index.ts
+import { defineCommand } from 'zhin.js/command';
+
+export default defineCommand(async ({ prompt, confirm, choose, reply }) => {
+  const name = await prompt('What should your new nickname be?', { timeout: 30 });
+  if (!name) return 'Timed out — nickname unchanged';
+
+  const style = await choose('Pick a display style:', ['minimal', { label: 'Fancy', value: 'fancy' }]);
+  if (!style) return 'Cancelled';
+
+  const ok = await confirm(`Change nickname to ${name} (${style})?`, { timeout: 15 });
+  if (!ok) return 'Nickname unchanged';
+
+  await reply('Saving...');
+  return `I'll call you ${name} from now on`;
+});
+```
+
+- `timeout` is in **seconds** (default 60s); use `timeoutMs` when millisecond precision is needed.
+- `prompt` returns the trimmed string; `confirm` returns `boolean`; `choose` accepts strings or `{ label, value }` items and returns the selected `value`.
+
+When you need finer validation (`min`/`max`/`pattern`, `number`, `multiselect`, `list`, or `sequence`), use `interaction` from the `execute` argument directly:
 
 ```ts
 // commands/deploy/index.ts
@@ -614,7 +658,11 @@ Real examples: [QR code](https://github.com/zhinjs/zhin/tree/main/plugins/utils/
 | `input` | The message that triggered the command; may be absent for Host or programmatic calls |
 | `session` | Bound single-operation platform session (`adapter`, `endpoint`, `scene`, `sender`, `event`, `reply`) |
 | `$client` | Typed platform endpoint client when `adapter` is specified |
-| `interaction` | Multi-turn interactive prompt API (`ask` / `sequence`), see [Multi-turn interactive prompts](#multi-turn-interactive-prompts-context-interaction) |
+| `interaction` | Multi-turn interactive prompt API (`ask` / `sequence`), see [Multi-turn interactive prompts](#multi-turn-interactive-prompts-prompt-confirm-choose-and-context-interaction) |
+| `prompt(question, options?)` | Shorthand text prompt (`timeout` in seconds, default 60s); returns trimmed string, or `undefined` on timeout/cancel/headless |
+| `confirm(question, options?)` | Shorthand yes/no prompt; returns `boolean`, or `undefined` on timeout/cancel/headless |
+| `choose(question, choices, options?)` | Shorthand single-choice prompt accepting strings or `{ label, value }`; returns chosen `value`, or `undefined` on timeout/cancel/headless |
+| `reply(content)` | Sends a reply on the current message (`$replyFrom`, falling back to `$reply`); returns `undefined` only when invoked without an inbound message, and still throws if sending fails |
 | `adapter` | Adapter instance id, e.g. `root/icqq` |
 | `endpoint` | Account / connection name |
 | `scene` | `{ id, type, name? }`: group, DM or channel |

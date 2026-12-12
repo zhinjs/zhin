@@ -75,6 +75,7 @@ const EN: Record<string, string> = {
   '未运行': 'Not running',
   '未连接': 'Not connected',
   '查看 {0} 的连接与账号配置。': 'View {0} connections and account configuration.',
+  '查看会话': 'Conversations',
   '查看连接状态，按需启动或停止账号。': 'Check connections and start or stop accounts when needed.',
   '模式：{0}': 'Mode: {0}',
   '正在关闭': 'Closing',

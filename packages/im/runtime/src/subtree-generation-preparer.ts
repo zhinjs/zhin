@@ -30,6 +30,7 @@ import { SourceOwnershipIndex } from './source-ownership.js';
 import {
   addCapabilitySlot,
   featureSetupAliases,
+  featureSetupNormalizers,
   mergeSetupCapabilities,
 } from './setup-capabilities.js';
 import { isWithin } from './topology-transaction.js';
@@ -83,7 +84,11 @@ export class SubtreeGenerationPreparer {
       },
       this.isolation,
     );
-    plugins.installSetupFeatureAliases(featureSetupAliases(this.model.providers.values()), this.model.rootsByFeature);
+    plugins.installSetupFeatureAliases(
+      featureSetupAliases(this.model.providers.values()),
+      this.model.rootsByFeature,
+      featureSetupNormalizers(this.model.providers.values()),
+    );
     for (const [owner, view] of this.configUpdates?.config ?? []) plugins.config.set(owner, Object.freeze(view ?? {}));
     plugins.removeSubtrees(roots);
 

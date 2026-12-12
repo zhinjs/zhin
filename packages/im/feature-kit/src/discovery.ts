@@ -6,6 +6,7 @@ import {
   type PluginId,
 } from '@zhin.js/plugin-runtime';
 import type {
+  DiscoveredSource,
   DiscoveryHost,
   FeatureProvider,
   ValidationContext,
@@ -39,6 +40,13 @@ export class FeatureDiscovery {
     const identities = new Set<string>();
     const sources = new Map<string, string>();
 
+    const pending: Array<{
+      readonly owner: CapabilityRoot['owner'];
+      readonly discovered: DiscoveredSource;
+      readonly context: CapabilityRoot & { readonly host: DiscoveryHost };
+      readonly convention: FeatureProvider<TDefinition>['authoring']['conventions'][number];
+    }> = [];
+
     for (const root of roots) {
       const context = { ...root, host: this.host };
       for (const convention of provider.authoring.conventions) {
@@ -57,25 +65,45 @@ export class FeatureDiscovery {
           sources.set(sourceIdentity, identity);
           const id = capabilityId(root.owner, provider.id, discovered.localName);
           if (selection && !selection.capabilities.has(id)) continue;
-          const validation: ValidationContext = {
-            owner: root.owner,
-            feature: provider.id,
-            localName: discovered.localName,
-            source: discovered.source,
-          };
-          const loaded = await convention.load(discovered, context);
-          const definition = provider.authoring.validate(loaded, validation);
-          const slot = createCapabilitySlot({
-            owner: root.owner,
-            feature: provider.id,
-            localName: discovered.localName,
-            source: discovered.source,
-            definition,
-          });
-          slots.push(slot);
+          pending.push({ owner: root.owner, discovered, context, convention });
         }
       }
     }
+
+    if (pending.length === 0) return slots;
+    const concurrency = Math.min(8, pending.length);
+    const results = new Array<CapabilitySlot<TDefinition>>(pending.length);
+    let nextIndex = 0;
+    let failed = false;
+    const runWorker = async (): Promise<void> => {
+      while (!failed && nextIndex < pending.length) {
+        const index = nextIndex++;
+        const item = pending[index]!;
+        const validation: ValidationContext = {
+          owner: item.owner,
+          feature: provider.id,
+          localName: item.discovered.localName,
+          source: item.discovered.source,
+        };
+        try {
+          const loaded = await item.convention.load(item.discovered, item.context);
+          if (failed) return;
+          const definition = provider.authoring.validate(loaded, validation);
+          results[index] = createCapabilitySlot({
+            owner: item.owner,
+            feature: provider.id,
+            localName: item.discovered.localName,
+            source: item.discovered.source,
+            definition,
+          });
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
+    slots.push(...results);
     return slots;
   }
 }

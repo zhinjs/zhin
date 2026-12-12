@@ -8,18 +8,11 @@ import { EndpointDeliveryError, isMediaRef, type ConversationRef } from '@zhin.j
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { Locale } from 'zhin.js/i18n';
 import { outboundMessages as t } from './i18n.js';
+import { DEFAULT_KOOK_SDK_LOG_LEVEL, KOOK_SDK_LOG_LEVELS, isKookSdkLogLevel, type KookSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('kook');
 
-export type LogLevel =
-  | 'trace'
-  | 'debug'
-  | 'info'
-  | 'warn'
-  | 'error'
-  | 'fatal'
-  | 'mark'
-  | 'off';
+export type LogLevel = KookSdkLogLevel;
 
 export enum KookPermission {
   Normal = 1,
@@ -142,6 +135,10 @@ export function resolveKookConfig(config: KookEndpointConfig): ResolvedKookConfi
   const id = requiredEndpointField(config.id, 'id');
   const token = requiredEndpointField(config.token, 'token');
   const connection = config.connection ?? 'websocket';
+  if (config.logLevel !== undefined && !isKookSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`KOOK logLevel must be one of ${KOOK_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_KOOK_SDK_LOG_LEVEL;
 
   if (connection === 'webhook') {
     const verifyToken = requiredEndpointField(config.verify_token, 'verify_token');
@@ -158,7 +155,7 @@ export function resolveKookConfig(config: KookEndpointConfig): ResolvedKookConfi
       verifyToken,
       encryptKey: typeof encryptKey === 'string' && encryptKey ? encryptKey : undefined,
       ignore: config.ignore ?? 'bot',
-      logLevel: config.logLevel ?? 'info',
+      logLevel,
     };
   }
 
@@ -173,7 +170,7 @@ export function resolveKookConfig(config: KookEndpointConfig): ResolvedKookConfi
     timeout: config.timeout ?? 10_000,
     max_retry: config.max_retry ?? 3,
     ignore: config.ignore ?? 'bot',
-    logLevel: config.logLevel ?? 'info',
+    logLevel,
   };
 }
 

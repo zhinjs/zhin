@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   adapterConfigHintForPackage,
   classifyPackage,
@@ -198,5 +201,97 @@ describe('adapterConfigHintForPackage', () => {
 
   it('未知包返回 null', () => {
     expect(adapterConfigHintForPackage('lodash')).toBeNull();
+  });
+});
+
+describe('zhin packages remove / update (skill-pack only)', () => {
+  let tmp: string;
+  let homeDir: string;
+  let prevCwd: string;
+  let prevExitCode: typeof process.exitCode;
+  let stdout: string[];
+  let stderr: string[];
+
+  beforeEach(() => {
+    prevCwd = process.cwd();
+    prevExitCode = process.exitCode;
+    process.exitCode = undefined;
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-packages-cmd-'));
+    homeDir = path.join(tmp, 'home');
+    fs.mkdirSync(homeDir, { recursive: true });
+    vi.stubEnv('HOME', homeDir);
+    process.chdir(tmp);
+    stdout = [];
+    stderr = [];
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      stdout.push(args.join(' '));
+    });
+    vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string) => {
+      stderr.push(String(chunk));
+      return true;
+    }) as never);
+  });
+
+  afterEach(() => {
+    process.chdir(prevCwd);
+    process.exitCode = prevExitCode;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.resetModules();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('clarifies remove and update descriptions as skill-pack-only commands', async () => {
+    const { packagesCommand } = await import('../src/commands/packages.js');
+    const removeCmd = packagesCommand.commands.find(cmd => cmd.name() === 'remove');
+    const updateCmd = packagesCommand.commands.find(cmd => cmd.name() === 'update');
+    expect(removeCmd?.description()).toContain('技能包');
+    expect(removeCmd?.description()).toContain('zhin uninstall');
+    expect(updateCmd?.description()).toContain('技能包');
+    expect(updateCmd?.description()).toContain('zhin update');
+  });
+
+  it('packages remove exits 1 and directs to zhin uninstall when skill pack is not found', async () => {
+    const { packagesCommand } = await import('../src/commands/packages.js');
+    await packagesCommand.parseAsync(['node', 'packages', 'remove', '@zhin.js/plugin-weather', '--local']);
+    expect(process.exitCode).toBe(1);
+    const err = stderr.join('');
+    expect(err).toContain('未找到已安装的 zhin-package 技能包: @zhin.js/plugin-weather');
+    expect(err).toContain('zhin uninstall plugin @zhin.js/plugin-weather');
+    expect(err).toContain('zhin uninstall adapter @zhin.js/plugin-weather');
+    expect(stdout).toEqual([]);
+  });
+
+  it('packages remove deletes an installed local skill pack and leaves exitCode unset', async () => {
+    const packDir = path.join(tmp, '.zhin', 'packages', 'my-skill');
+    fs.mkdirSync(packDir, { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.zhin', 'packages', 'lock.json'), JSON.stringify({
+      packages: [{ name: 'my-skill', source: 'npm:my-skill', installedAt: 1, local: true }],
+    }));
+
+    const { packagesCommand } = await import('../src/commands/packages.js');
+    await packagesCommand.parseAsync(['node', 'packages', 'remove', 'my-skill', '--local']);
+    expect(process.exitCode).toBeUndefined();
+    expect(fs.existsSync(packDir)).toBe(false);
+    expect(stdout.join('\n')).toContain('✅ 已移除技能包 my-skill');
+  });
+
+  it('packages update exits 1 and directs to zhin update when requested skill pack is not found', async () => {
+    const { packagesCommand } = await import('../src/commands/packages.js');
+    await packagesCommand.parseAsync(['node', 'packages', 'update', '@zhin.js/plugin-weather']);
+    expect(process.exitCode).toBe(1);
+    const err = stderr.join('');
+    expect(err).toContain('未找到已安装的 zhin-package 技能包: @zhin.js/plugin-weather');
+    expect(err).toContain('zhin update @zhin.js/plugin-weather');
+    expect(stdout).toEqual([]);
+  });
+
+  it('packages update without source explains no skill packs are installed and suggests zhin update without failing', async () => {
+    const { packagesCommand } = await import('../src/commands/packages.js');
+    await packagesCommand.parseAsync(['node', 'packages', 'update', '--local']);
+    expect(process.exitCode).toBeUndefined();
+    const err = stderr.join('');
+    expect(err).toContain('没有已安装的 zhin-package 技能包');
+    expect(err).toContain('zhin update');
   });
 });

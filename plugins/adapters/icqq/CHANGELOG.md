@@ -1,5 +1,45 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.11
+
+### Patch Changes
+
+- 48d337a: Support configuring and live-updating per-account `commandPrefix` across all adapters (with DB-persisted desired config taking precedence over YAML at runtime without restarting transports) and expose configurable upstream protocol `logLevel` with redacted `@zhin.js/logger` bridging across all 8 SDK-backed adapters (`icqq`, `kook`, `qq`, `lark`, `slack`, `discord`, `email`, `weixin-ilink`).
+- 69ce81c: Upgrade `<DeclarativePageView>` with dialog-triggered form actions, inline image/QR preview & download, unified 14px hairline card tokens, and single-shell embedding; upgrade 6 lightweight tool plugins (`reminder`, `rss`, `group-suite`, `qrcode`, `short-url`, `game-hub`), rewrite 4 heavy plugins (`process-monitor`, `lottery`, `content-moderation`, `calendar`) as dedicated TSX workbenches, and deliver native custom Bot management & login workbenches for `icqq` and `github`.
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [69ce81c]
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/adapter-onebot-events@0.0.21
+  - @zhin.js/page@1.3.3
+
+## 1.2.10
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+- @zhin.js/adapter-onebot-events@0.0.20
+
+## 1.2.9
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/tool@1.1.28
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/skill@1.1.23
+  - @zhin.js/adapter-onebot-events@0.0.19
+  - @zhin.js/page@1.3.2
+  - @zhin.js/agent-feature@1.1.23
+  - @zhin.js/permission@1.3.3
+
 ## 1.2.8
 
 ### Patch Changes

@@ -5,7 +5,7 @@ import { QR_HISTORY_LIMIT } from './constants.js';
 /** Where a QR code was generated. */
 export type QrCodeSource = 'console' | 'command' | 'agent';
 
-export interface QrCodeHistoryItem {
+interface QrCodeHistoryFields {
   readonly id: string;
   readonly source: QrCodeSource;
   /**
@@ -19,12 +19,22 @@ export interface QrCodeHistoryItem {
   readonly [key: string]: string | number;
 }
 
+/**
+ * One recent generation. Only a Console generation carries its image (`dataUrl`,
+ * `data:image/png;base64,…`) for the page's preview column: the image encodes the content, so chat
+ * and Agent generations keep no image bytes at all (the key is absent).
+ */
+export type QrCodeHistoryItem = QrCodeHistoryFields & (
+  | { readonly source: 'console'; readonly dataUrl: string }
+  | { readonly source: Exclude<QrCodeSource, 'console'> }
+);
+
 const logger = getLogger('qrcode');
 
 /**
- * Recent QR generations of this plugin instance, in memory (no image bytes): the chat command, the
- * Agent tool and the Console action record into the same list, so the page's count and table cover
- * all of them.
+ * Recent QR generations of this plugin instance, in memory (at most {@link QR_HISTORY_LIMIT}; only
+ * Console generations keep their image): the chat command, the Agent tool and the Console action
+ * record into the same list, so the page's count and table cover all of them.
  */
 export class QrCodeHistory {
   readonly #items: QrCodeHistoryItem[] = [];
@@ -40,11 +50,18 @@ export class QrCodeHistory {
    * Records a finished generation; `undefined` (nothing recorded) when the list was cleared after
    * the generation started (`startedIn` is the {@link generation} read before generating).
    */
-  record(source: QrCodeSource, content: string, size: number, startedIn = this.#generation, now = new Date()): QrCodeHistoryItem | undefined {
+  record(
+    source: QrCodeSource,
+    content: string,
+    size: number,
+    startedIn = this.#generation,
+    options: { readonly dataUrl?: string; readonly now?: Date } = {},
+  ): QrCodeHistoryItem | undefined {
     if (startedIn !== this.#generation) return undefined;
-    const entry: QrCodeHistoryItem = {
-      id: randomUUID(), source, content: source === 'console' ? content : '', size, createdAt: now.toISOString(),
-    };
+    const base = { id: randomUUID(), size, createdAt: (options.now ?? new Date()).toISOString() };
+    const entry: QrCodeHistoryItem = source === 'console'
+      ? { ...base, source, content, dataUrl: options.dataUrl ?? '' }
+      : { ...base, source, content: '' };
     this.#items.unshift(entry);
     if (this.#items.length > QR_HISTORY_LIMIT) this.#items.length = QR_HISTORY_LIMIT;
     return entry;

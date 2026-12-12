@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { evaluateDeclarativeValue } from '@zhin.js/console-contract';
-import page from '../pages/index/index.ts';
+import page from '../pages/index/index.js';
 import { EVENT_RETENTION_MS, ProcessMonitor } from '../src/index.js';
+
+(globalThis as { React?: typeof React }).React = React;
 
 const HOUR = 60 * 60 * 1000;
 const dirs: string[] = [];
@@ -111,24 +114,35 @@ describe('process monitor: this run vs cumulative (#1250)', () => {
     expect(monitor.formatStatus('zh-CN')).toContain('以上累计自');
   });
 
-  it('labels this run and the totals separately, localized, with the since date', () => {
-    const spec = (page as unknown as { spec: {
-      stats: { key?: string; label: { zh: string; en: string }; value: unknown; hint?: unknown }[];
-      sections: { id?: string; entries?: { label: unknown }[] }[];
-    } }).spec;
-    const stat = (key: string) => spec.stats.find(item => item.key === key)!;
-    expect(stat('restartCount').label.zh).toBe('累计重启');
-    expect(stat('crashCount').label.zh).toBe('累计崩溃');
-    expect(stat('uptime').label.zh).toBe('本次运行时长');
-    const data = { trackingSince: '2026-01-02', uptimeI18n: { 'zh-CN': '1天2小时', en: '1d 2h' }, restartsLast24h: 0 };
-    expect(evaluateDeclarativeValue(stat('restartCount').hint, data, 'zh-CN')).toBe('自 2026-01-02 起累计');
-    expect(evaluateDeclarativeValue(stat('uptime').value, data, 'en')).toBe('1d 2h');
-    expect(evaluateDeclarativeValue(stat('uptime').value, data, 'zh-CN')).toBe('1天2小时');
-    expect(spec.sections.map(section => section.id)).toEqual(['current-run', 'cumulative']);
-    for (const section of spec.sections) {
-      for (const entry of section.entries ?? []) {
-        expect(entry.label).toEqual({ zh: expect.any(String), en: expect.any(String) });
-      }
-    }
+  it('renders this run, cumulative counters, and event timeline in the TSX workbench', async () => {
+    const now = Date.UTC(2026, 10, 14, 12);
+    const file = stateFile({
+      lastPid: process.pid + 1,
+      lastStartTime: now - 60_000,
+      restartCount: 5,
+      crashCount: 2,
+      totalUptime: 36 * HOUR,
+      trackingSince: Date.UTC(2026, 0, 2, 12),
+      eventsSince: Date.UTC(2026, 0, 2, 12),
+      events: [{ reason: 'restart', at: now - HOUR }],
+    });
+    const monitor = new ProcessMonitor({ notifyOnCrash: false, notifyOnRestart: false, notifyOnStart: false }, { stateFile: file, now: () => now });
+    await started(monitor);
+
+    const snapshot = monitor.getConsoleSnapshot('zh-CN');
+    expect(snapshot.restartCount).toBe(5);
+    expect(snapshot.crashCount).toBe(3);
+    expect(snapshot.events.length).toBe(2);
+    expect(snapshot.events[0]?.reason).toBe('crash');
+
+    const html = renderToStaticMarkup(React.createElement(page, { initialData: snapshot }));
+    expect(html).toContain('本次运行时长');
+    expect(html).toContain(snapshot.uptimeI18n['zh-CN']);
+    expect(html).toContain('历史累计运行');
+    expect(html).toContain(snapshot.totalUptimeI18n['zh-CN']);
+    expect(html).toContain('自 2026-01-02');
+    expect(html).toContain('重启 / 崩溃计数');
+    expect(html).toContain('5 / 3');
+    expect(html).toContain('console-timeline');
   });
 });

@@ -91,10 +91,10 @@ function neverToken(): never {
 }
 
 describe('lottery Console RPC surface', () => {
-  it('exposes status only: no demo action and no runtime-added method aliases', async () => {
+  it('exposes status, sync and generate RPCs wired to runtime store', async () => {
     const { pluginConsoleRpcToken } = await import('zhin.js');
     const plugin = (await import('../plugin.ts')).default;
-    let rpc: { methods: ReadonlyMap<string, { handler: (input: unknown, call: unknown) => unknown }> } | undefined;
+    let rpc: { methods: ReadonlyMap<string, { handler: (input: unknown, call: unknown) => Promise<unknown> | unknown }> } | undefined;
     await (plugin as unknown as { setup: (context: unknown) => Promise<unknown> }).setup({
       config: { get: () => ({}) },
       resources: {
@@ -104,13 +104,14 @@ describe('lottery Console RPC surface', () => {
       },
       lifecycle: { add: () => undefined },
     });
-    expect([...rpc!.methods.keys()]).toEqual(['status']);
+    expect([...rpc!.methods.keys()]).toEqual(['status', 'sync', 'generate']);
     const status = await rpc!.methods.get('status')!.handler({}, {}) as Record<string, unknown>;
-    expect(status).not.toHaveProperty('recentDraws');
-    expect(status).not.toHaveProperty('recentTestCount');
     expect(status.historyLimit).toBe(500);
+    expect(status.totalDrawsCount).toBe(0);
+    expect(Array.isArray(status.gameStats)).toBe(true);
+    expect(Array.isArray(status.reports)).toBe(true);
 
-    const page = (await import('../pages/index/index.ts')).default as unknown as () => unknown;
-    expect(JSON.stringify(page())).not.toMatch(/drawTest|draw-test|recentDraws/);
+    const page = (await import('../pages/index/index.js')).default;
+    expect(typeof page).toBe('function');
   });
 });

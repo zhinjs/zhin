@@ -20,9 +20,25 @@ export {
 
 export * from './types.js';
 
-export { GhClient } from './gh-client.js';
+export {
+  GhClient,
+  type AppAuth,
+  type GhClientOptions,
+  type GitHubBotIdentity,
+  type GitHubCommitAuthor,
+  type GitHubInstallationRepoSummary,
+  type GitHubInstallationSummary,
+  type GitHubInstallationTokenStatus,
+  type GitHubRateLimitSnapshot,
+} from './gh-client.js';
 export type { GithubClientEventMap } from './client.js';
-export { WorkspaceManager } from './workspace-manager.js';
+export {
+  WorkspaceManager,
+  assertRepoFullName,
+  assertGitRefName,
+  scanManagedWorkspaces,
+  type ManagedWorkspaceRepo,
+} from './workspace-manager.js';
 export {
   parseMessageChannel,
   issueBranchName,
@@ -48,5 +64,15 @@ export {
   handleGithubWebhookRequest,
   dispatchGithubWebhookPayload,
   type GithubWebhookHandler,
+  type GithubWebhookEventRecord,
+  type GithubWebhookOutcome,
 } from './webhook.js';
 export { GithubAdapter } from './adapter.js';
+export { githubConsoleSpec } from './console-spec.js';
+export {
+  createGithubConsoleRpc,
+  type GithubWorkbenchResponse,
+  type GithubEndpointWorkbenchView,
+  type GithubSubscriptionSummary,
+  type GithubOAuthUserSummary,
+} from './console.js';

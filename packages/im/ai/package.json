@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/ai",
-  "version": "1.9.2",
+  "version": "1.9.5",
   "description": "Framework-agnostic AI engine: providers, agent loop, sessions, memory, compaction",
   "type": "module",
   "main": "./lib/index.js",
@@ -79,6 +79,12 @@
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "ai": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    },
     "@ai-sdk/anthropic": {
       "optional": true
     },

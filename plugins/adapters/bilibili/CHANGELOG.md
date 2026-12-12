@@ -1,5 +1,36 @@
 # @zhin.js/adapter-bilibili
 
+## 0.1.25
+
+### Patch Changes
+
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [69ce81c]
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/page@1.3.3
+
+## 0.1.24
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+
+## 0.1.23
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/page@1.3.2
+
 ## 0.1.22
 
 ### Patch Changes

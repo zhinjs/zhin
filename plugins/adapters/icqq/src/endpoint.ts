@@ -10,6 +10,7 @@ import {
 } from '@icqqjs/icqq';
 import { inspect } from 'node:util';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import * as path from 'node:path';
 import {
   createEndpointSpecification,
   endpointSpec,
@@ -86,6 +87,13 @@ import { createIcqqActionPorts } from './group-actions.js';
 import { inspectGroupMember, moderateGroupMember } from './group-moderation.js';
 import { inspectGroupMemberProfile, inspectGroupScene, inspectSelfStanding } from './group-scene.js';
 import { createIcqqSelfProfile } from './self-profile.js';
+import {
+  icqqPlatformLabel,
+  type IcqqAssetGroup,
+  type IcqqEndpointOpsSnapshot,
+  type IcqqGroupRole,
+  type IcqqOpsEvent,
+} from './ops-types.js';
 
 export interface IcqqEndpointOptions {
   readonly id: CapabilityId;
@@ -166,6 +174,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
   readonly #login: IcqqLoginDriver;
   #offlineNoticeAt = 0;
   #challengeNoticeAt = 0;
+  readonly #recentEvents: IcqqOpsEvent[] = [];
+  #eventSeq = 0;
 
   readonly #management: EndpointManagement = Object.freeze<EndpointManagement>({
     inspectGroupMember: request => inspectGroupMember(this, request),
@@ -330,6 +340,162 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     return this.#startRelogin(true);
   }
 
+  /** Reset automatic backoff counter and immediately initiate a fresh login attempt. */
+  resetBackoffAndRelogin(): Promise<void> {
+    this.#clearReloginTimer();
+    this.#reloginAttempts = 0;
+    this.#recordOpsEvent('relogin.reset', 'info', '已重置退避重连计数并触发重新登录');
+    return this.#startRelogin(true);
+  }
+
+  /** Record a sanitized cache clear operation into the endpoint timeline. */
+  recordCacheCleared(removedCount: number): void {
+    this.#recordOpsEvent(
+      'cache.cleared',
+      'warn',
+      removedCount > 0 ? `已清理 ${removedCount} 个设备/Token 缓存文件准备重登` : '已执行缓存清理（未发现旧缓存文件）',
+    );
+  }
+
+  /** Configured QSign URL for internal health probing only (never serialized directly to Console). */
+  getSignApiAddr(): string | undefined {
+    const raw = this.#options.config.signApiAddr;
+    return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
+  }
+
+  /** Target directory & UIN for bounded device/token cache cleanup. */
+  getSessionCacheInfo(): { readonly endpointId: string; readonly dataDir: string; readonly uin: string } {
+    const selfUin = resolveIcqqSelfUserId(this);
+    const dataDir = this.#options.config.dataDir
+      ?? (typeof this.dir === 'string' && this.dir ? this.dir : undefined)
+      ?? `data/icqq/${this.endpointName}`;
+    return {
+      endpointId: this.endpointName,
+      dataDir,
+      uin: selfUin ?? this.#options.config.id,
+    };
+  }
+
+  /** Read-only operational diagnostics snapshot for the ICQQ workbench. */
+  getOpsSnapshot(): IcqqEndpointOpsSnapshot {
+    const cfg = this.#options.config;
+    const platform = cfg.platform ?? 2;
+    const ver = cfg.ver ?? '9.1.70';
+    const qqnt = Boolean(cfg.qqnt);
+    const ntLogin = Boolean(cfg.ntLogin);
+    const autoServer = cfg.autoServer ?? true;
+    const dataDir = cfg.dataDir
+      ?? (typeof this.dir === 'string' && this.dir ? this.dir : undefined)
+      ?? `data/icqq/${this.endpointName}`;
+    const rawSign = this.getSignApiAddr();
+    let signHost: string | undefined;
+    if (rawSign) {
+      try {
+        signHost = new URL(rawSign).host;
+      } catch {
+        signHost = undefined;
+      }
+    }
+    const stat = (this.stat ?? {}) as Partial<{
+      start_time: number;
+      lost_times: number;
+      recv_msg_cnt: number;
+      sent_msg_cnt: number;
+      recv_pkt_cnt: number;
+      sent_pkt_cnt: number;
+      msg_cnt_per_min: number;
+      ver: string;
+    }>;
+    const startTimeSec = typeof stat.start_time === 'number' && Number.isFinite(stat.start_time) ? stat.start_time : 0;
+    const startTimeMs = startTimeSec > 0 ? (startTimeSec > 1e12 ? startTimeSec : startTimeSec * 1000) : 0;
+    const selfUin = resolveIcqqSelfUserId(this);
+    return {
+      endpointId: this.endpointName,
+      online: this.isOnline(),
+      transportState: this.#transportState,
+      everOnline: this.#everOnline,
+      ...(typeof this.nickname === 'string' && this.nickname ? { nickname: this.nickname } : {}),
+      ...(selfUin ? { uin: selfUin } : {}),
+      reloginAttempts: this.#reloginAttempts,
+      reloginMaxAttempts: ICQQ_RELOGIN_ATTEMPTS,
+      reloginPending: Boolean(this.#reloginTimer),
+      reloginInFlight: Boolean(this.#reloginInFlight),
+      lastAutoFailure: this.#lastAutoFailure,
+      dataDirDisplay: safeDataDirDisplay(dataDir),
+      friendCount: this.fl?.size ?? 0,
+      groupCount: this.gl?.size ?? 0,
+      stat: {
+        startTime: startTimeMs,
+        uptimeMs: startTimeMs > 0 && this.isOnline() ? Math.max(0, Date.now() - startTimeMs) : 0,
+        lostTimes: typeof stat.lost_times === 'number' ? stat.lost_times : 0,
+        recvMsgCnt: typeof stat.recv_msg_cnt === 'number' ? stat.recv_msg_cnt : 0,
+        sentMsgCnt: typeof stat.sent_msg_cnt === 'number' ? stat.sent_msg_cnt : 0,
+        recvPktCnt: typeof stat.recv_pkt_cnt === 'number' ? stat.recv_pkt_cnt : 0,
+        sentPktCnt: typeof stat.sent_pkt_cnt === 'number' ? stat.sent_pkt_cnt : 0,
+        msgCntPerMin: typeof stat.msg_cnt_per_min === 'number' ? stat.msg_cnt_per_min : 0,
+        ...(typeof stat.ver === 'string' && stat.ver ? { sdkVersion: stat.ver } : {}),
+      },
+      protocol: {
+        platform,
+        platformLabel: icqqPlatformLabel(platform),
+        ver,
+        qqnt,
+        ntLogin,
+        autoReconnect: cfg.autoReconnect,
+        autoServer,
+        logLevel: cfg.logLevel,
+        signConfigured: Boolean(rawSign),
+        ...(signHost ? { signHost } : {}),
+      },
+      recentEvents: Object.freeze([...this.#recentEvents]),
+    };
+  }
+
+  /** Read-only group & friend asset projection for the ICQQ workbench. */
+  getAssetsSnapshot(): {
+    readonly online: boolean;
+    readonly nickname?: string;
+    readonly uin?: string;
+    readonly friendCount: number;
+    readonly groupCount: number;
+    readonly groups: readonly IcqqAssetGroup[];
+  } {
+    const selfUin = resolveIcqqSelfUserId(this);
+    const selfNum = selfUin ? Number(selfUin) : Number(this.uin || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const encodedEndpoint = encodeURIComponent(this.endpointName);
+    const groups: IcqqAssetGroup[] = [];
+    for (const info of this.gl?.values() ?? []) {
+      const groupId = String(info.group_id);
+      const memberInfo = selfNum ? this.gml?.get(info.group_id)?.get(selfNum) : undefined;
+      let role: IcqqGroupRole = 'member';
+      if (selfNum && info.owner_id === selfNum) role = 'owner';
+      else if (info.admin_flag) role = 'admin';
+      else if (memberInfo?.role === 'owner' || memberInfo?.role === 'admin') role = memberInfo.role;
+      const encodedGroup = encodeURIComponent(groupId);
+      groups.push({
+        groupId,
+        groupName: typeof info.group_name === 'string' && info.group_name.trim() ? info.group_name : `群 ${groupId}`,
+        memberCount: Number(info.member_count ?? 0),
+        maxMemberCount: Number(info.max_member_count ?? 0),
+        role,
+        wholeMute: Number(info.shutup_time_whole ?? 0) > nowSec,
+        meMuted: Number(info.shutup_time_me ?? 0) > nowSec,
+        chatUrl: `/scope/icqq/${encodedEndpoint}/group:${encodedGroup}?tab=chat`,
+        manageUrl: `/scope/icqq/${encodedEndpoint}/group:${encodedGroup}`,
+      });
+    }
+    groups.sort((a, b) => a.groupId.localeCompare(b.groupId, undefined, { numeric: true }));
+    return {
+      online: this.isOnline(),
+      ...(typeof this.nickname === 'string' && this.nickname ? { nickname: this.nickname } : {}),
+      ...(selfUin ? { uin: selfUin } : {}),
+      friendCount: this.fl?.size ?? 0,
+      groupCount: groups.length,
+      groups: Object.freeze(groups),
+    };
+  }
+
   /**
    * Console「刷新二维码」: a new QR code in place while a QR challenge is shown; any other
    * challenge cannot be refreshed alone, so this logs in again.
@@ -391,6 +557,9 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       if (!this.#login.awaitingPerson) {
         const message = t(this.#options.locale, 'loginRetryExhausted', { attempts: ICQQ_RELOGIN_ATTEMPTS });
         this.#login.fail(this.#lastAutoFailure, message, 'relogin');
+        this.#recordOpsEvent('relogin.exhausted', 'warn', sanitizeIcqqLoginMessage(message) || '自动重连次数已达上限，等待人工处理', {
+          attempt: this.#reloginAttempts,
+        });
         this.#notifyOffline('relogin_exhausted', false, true);
       }
       return;
@@ -398,11 +567,16 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     const attempt = this.#reloginAttempts++;
     const delayMs = Math.min(300_000, 5_000 * (2 ** Math.min(attempt, 5)));
     const locale = this.#options.locale;
-    this.#login.info(t(locale, 'loginRetryScheduled', {
+    const scheduledMessage = t(locale, 'loginRetryScheduled', {
       reason: t(locale, reason === 'kickoff' ? 'loginReasonKickoff' : reason === 'login_network' ? 'loginReasonNetwork' : 'loginReasonFailed'),
       seconds: Math.round(delayMs / 1000),
       attempt: attempt + 1,
-    }));
+    });
+    this.#login.info(scheduledMessage);
+    this.#recordOpsEvent('relogin.scheduled', 'warn', sanitizeIcqqLoginMessage(scheduledMessage), {
+      attempt: attempt + 1,
+      delayMs,
+    });
     this.#logger.info(formatCompact({
       op: 'icqq_relogin_scheduled',
       endpoint: this.endpointName,
@@ -1054,7 +1228,38 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       endpoint: this.endpointName,
       ...(line ? { event: JSON.stringify(line) } : {}),
     }));
+    this.#recordOpsEvent(
+      type,
+      icqqSystemEventLogLevel(type),
+      summarizeOpsEvent(type, payload),
+      {
+        ...(payload && (typeof payload.code === 'number' || typeof payload.code === 'string') ? { code: payload.code } : {}),
+      },
+    );
     this.#dispatchIcqqSystemSideEvent(type, payload);
+  }
+
+  #recordOpsEvent(
+    kind: string,
+    level: 'info' | 'warn',
+    message: string,
+    extra: { readonly code?: number | string; readonly attempt?: number; readonly delayMs?: number } = {},
+  ): void {
+    const clean = sanitizeIcqqLoginMessage(message) || kind;
+    this.#eventSeq += 1;
+    this.#recentEvents.unshift(Object.freeze({
+      id: `${this.endpointName}-${this.#eventSeq}`,
+      kind,
+      level,
+      timestamp: Date.now(),
+      message: clean,
+      ...(extra.code !== undefined ? { code: extra.code } : {}),
+      ...(extra.attempt !== undefined ? { attempt: extra.attempt } : {}),
+      ...(extra.delayMs !== undefined ? { delayMs: extra.delayMs } : {}),
+    }));
+    if (this.#recentEvents.length > ICQQ_MAX_OPS_EVENTS) {
+      this.#recentEvents.length = ICQQ_MAX_OPS_EVENTS;
+    }
   }
 
   #dispatchIcqqSideEvent(payload: Record<string, unknown>): void {
@@ -1496,5 +1701,29 @@ function serializeIcqqEvent(event: unknown): Record<string, unknown> | null {
 const INBOUND_HOLD_LIMIT = 32;
 /** Automatic backoff relogins before the attempt fails and waits for the person. */
 const ICQQ_RELOGIN_ATTEMPTS = 8;
+
+const ICQQ_MAX_OPS_EVENTS = 20;
+
+function safeDataDirDisplay(dataDir: string): string {
+  const cwd = process.cwd();
+  const rel = path.relative(cwd, path.resolve(dataDir));
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
+  return path.basename(dataDir) || 'data/icqq';
+}
+
+function summarizeOpsEvent(type: string, payload: Record<string, unknown> | null): string {
+  const rawMsg = typeof payload?.message === 'string' ? sanitizeIcqqLoginMessage(payload.message) : '';
+  if (type === 'online') return rawMsg || '账号已上线并建立会话连接';
+  if (type === 'offline.kickoff') return rawMsg || '账号被踢下线（可能触发风控或在别处登录）';
+  if (type === 'offline.network') return rawMsg || '网络连接断开，等待恢复或重连';
+  if (type === 'offline') return rawMsg || '账号已离线';
+  if (type === 'login.error') return rawMsg || '登录流程发生错误';
+  if (type.startsWith('login.')) {
+    const kind = typeof payload?.kind === 'string' ? payload.kind : type.slice('login.'.length);
+    const host = typeof payload?.host === 'string' && payload.host ? ` (${payload.host})` : '';
+    return `触发登录验证: ${kind}${host}`;
+  }
+  return rawMsg || type;
+}
 
 const ICQQ_SERIALIZE_SKIP = ['group', 'member', 'friend', 'discuss', 'client'] as const;

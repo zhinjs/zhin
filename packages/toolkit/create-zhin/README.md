@@ -211,7 +211,7 @@ my-awesome-bot/
 └── README.md
 ```
 
-不再生成 systemd / launchd / Windows 服务文件：`zhin service install` 按当前系统现场生成。启用 AI 时还有 `SOUL.md`、`TOOLS.md`、`AGENTS.md` 与 `assistant.profile.yml.example`。
+不再生成 systemd / launchd / Windows 服务文件：`zhin service install` 按当前系统现场生成。启用 AI 时还有 `SOUL.md`、`BOT.md`、`TOOLS.md`、`AGENTS.md` 与 `assistant.profile.yml.example`。
 
 **⚠️ 重要**: `.env` 文件包含敏感信息（HTTP Token），已自动添加到 `.gitignore`，不会被提交到版本控制。
 

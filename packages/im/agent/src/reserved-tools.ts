@@ -21,6 +21,7 @@ export const RESERVED_TOOL_NAMES = [
   'discover',
   'load_tool',
   'load_skill',
+  'use_capability',
   'ask_user',
   'user_profile',
   // ADR 0048 collaboration tools (collaboration/contracts.ts).

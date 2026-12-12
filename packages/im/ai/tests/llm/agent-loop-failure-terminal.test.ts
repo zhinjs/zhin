@@ -1,8 +1,8 @@
+import { z } from 'zod';
 import {
   agentLoop,
   agentContextFrom,
   createUserMessage,
-  z,
   type AssistantMessage,
 } from "../../src/llm/index.js";
 import { assistant } from "../provider/fixtures.js";

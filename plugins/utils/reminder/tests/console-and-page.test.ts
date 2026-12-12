@@ -80,6 +80,8 @@ describe('reminder Console RPC and declarative page', () => {
       timezone: 'Asia/Shanghai',
       maxPerUser: 8,
       activeCount: 1,
+      totalCount: 2,
+      completedCount: 1,
       reminders: [
         {
           id: task2.id,
@@ -87,6 +89,16 @@ describe('reminder Console RPC and declarative page', () => {
           nextFireAt: new Date(start + 120_000).toISOString(),
           intervalMs: 60_000,
           status: 'pending',
+          conversation: actor.target,
+        },
+        {
+          id: task1.id,
+          text: '喝水',
+          nextFireAt: new Date(start + 60_000).toISOString(),
+          intervalMs: null,
+          status: 'cancelled',
+          conversation: actor.target,
+          detail: '用户取消；已经开始的投递无法撤销',
         },
       ],
     });
@@ -105,11 +117,63 @@ describe('reminder Console RPC and declarative page', () => {
     const runtimeSnapshot = await runtimeRpc.methods.get('status')!.handler({}, runtimeCall);
     expect(runtimeSnapshot).toEqual(snapshot);
 
+    // Create via conversation picker payload & cancel via RPC
+    const createdRes = (await rpc.methods.get('create')!.handler(
+      {
+        content: '开会提醒',
+        minutes: '15',
+        conversation: JSON.stringify(actor.target),
+      },
+      call,
+    )) as { ok: boolean; id: string };
+    expect(createdRes.ok).toBe(true);
+    expect((await statusMethod!.handler({}, call) as { activeCount: number }).activeCount).toBe(2);
+
+    const cancelRes = (await rpc.methods.get('cancel')!.handler({ id: createdRes.id }, call)) as { ok: boolean };
+    expect(cancelRes.ok).toBe(true);
+    const afterCancel = (await statusMethod!.handler({}, call)) as { activeCount: number; reminders: { id: string; status: string }[] };
+    expect(afterCancel.activeCount).toBe(1);
+    expect(afterCancel.reminders.find(r => r.id === createdRes.id)?.status).toBe('cancelled');
+
     service.stop();
     vi.restoreAllMocks();
   });
 
-  it('exports declarative page metadata and component', () => {
+  it('includes delivered (mapped as completed) and failed tasks in getConsoleSnapshot', async () => {
+    const start = Date.UTC(2026, 9, 21, 10, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(start);
+    const state = createMemoryStateStore();
+    const outbound = {
+      send: vi.fn().mockResolvedValue(null),
+      sendTarget: vi.fn().mockResolvedValue('msg-1'),
+    };
+    const service = new ReminderService(
+      state,
+      outbound,
+      { timezone: 'Asia/Shanghai', maxTasks: 20, adminMaxTasks: 20, maxTasksPerSender: 8, batchSize: 5, missedGraceSeconds: 15 },
+      'zh-CN',
+    );
+    const target = { endpoint: { adapter: 'sandbox', id: 'bot' }, kind: 'private' as const, id: 'alice' };
+    await state.set('reminders/v1', {
+      version: 1,
+      tasks: [
+        { id: 't-done', senderId: 'alice', target, locale: 'zh-CN', text: '已发送', createdAt: start - 1000, nextRunAt: start - 500, intervalMs: null, status: 'delivered', claimId: 'c1', lastRunAt: start - 500, detail: '已送达' },
+        { id: 't-fail', senderId: 'alice', target, locale: 'zh-CN', text: '失败了', createdAt: start - 2000, nextRunAt: start - 1000, intervalMs: null, status: 'failed', claimId: 'c2', lastRunAt: start - 1000, detail: '投递失败' },
+      ],
+    });
+    const snap = await service.getConsoleSnapshot();
+    expect(snap.activeCount).toBe(0);
+    expect(snap.totalCount).toBe(2);
+    expect(snap.completedCount).toBe(2);
+    expect(snap.reminders.map(r => [r.id, r.status])).toEqual([
+      ['t-done', 'completed'],
+      ['t-fail', 'failed'],
+    ]);
+    service.stop();
+    vi.restoreAllMocks();
+  });
+
+  it('exports declarative page metadata and component with modal conversation creation', () => {
     expect(reminderPageMeta).toMatchObject({
       title: '持久提醒',
       titleI18n: { en: 'Reminders' },
@@ -118,5 +182,11 @@ describe('reminder Console RPC and declarative page', () => {
       requiredPermissions: ['reminder:read'],
     });
     expect(typeof ReminderPage).toBe('function');
+    const bp = (ReminderPage as unknown as { spec: { actions: readonly { name: string; modal?: boolean; fields?: readonly { key: string; type?: string }[] }[]; sections: readonly { rowActions?: readonly { name: string }[] }[] } }).spec;
+    const createAction = bp.actions.find(a => a.name === 'create')!;
+    expect(createAction.modal).toBe(true);
+    expect(createAction.fields?.map(f => f.key)).toEqual(['content', 'minutes', 'conversation']);
+    expect(createAction.fields?.find(f => f.key === 'conversation')?.type).toBe('conversation');
+    expect(bp.sections[0]?.rowActions?.map(a => a.name)).toEqual(['cancel', 'delete']);
   });
 });

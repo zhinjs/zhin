@@ -1,5 +1,73 @@
 # @zhin.js/cli
 
+## 1.10.4
+
+### Patch Changes
+
+- 211a3ed: Improve schedule observability and CLI validation (#1250 Batch 1):
+  - Add `describeScheduleDeliveryTarget` and `formatScheduleJobSummary` in `@zhin.js/agent` assistant services to surface resolved targets and missing/unavailable endpoints.
+  - Include redacted `jobId`, `provider`, and `model` context in `schedule_preview` and schedule execution provider/auth failure warnings and results.
+  - Clean up stale `schedule-jobs.json` comments/errors in assistant schedule storage modules.
+  - Reject empty `--target ""` with a direct validation error in `zhin schedule add`.
+- 76d47ab: Resolve remaining #1250 items:
+  - Log non-fatal warnings when turn trace persistence or `AgentEventBus` listeners fail (`agent-silent-trace-and-event-failures`).
+  - Fix `MemoryDialect` query/update/aggregate edge cases and add full `memory-dialect.test.ts` coverage (`memory-dialect-untested`).
+  - Clarify `zhin packages remove/update` as skill-pack commands with non-zero exit and `zhin uninstall`/`zhin update` hints (`packages-remove-update-skillpack-only`).
+  - Detect `createRequire` / `require.resolve` calls in `scripts/lib/parse-imports.mjs` so `check:architecture` cannot be bypassed (`arch-check-create-require-bypass`).
+  - Align `scaffold-wizard` and `adapter-weixin-ilink` QR login headers and protocol handling (`weixin-ilink-login-duplicated`).
+  - Fall back to persisted `platformUserId` / active `selfUserId` in `sameConfigurationIdentity` when rotating revoked credentials across adapters (`revoked-credential-rotation-other-adapters`).
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [1a6cab8]
+  - @zhin.js/scaffold-wizard@1.4.9
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/gateway@1.9.4
+  - @zhin.js/runtime@1.8.1
+  - @zhin.js/pagemanager@1.3.5
+
+## 1.10.3
+
+### Patch Changes
+
+- fa908f4: AI architecture redesign (Phases 1–6) and production runtime fixes:
+  - **Native 4-protocol LLM engine (`@zhin.js/ai`)**: hardened OpenAI Chat/Responses, Anthropic, and Gemini protocol handling; refactored into 4 pluggable `LlmProtocolDriver` modules with unified `ProtocolDecoderSession`, structured `WireHook` (Codex/Antigravity zero-clone/zero-reencode), Anthropic native `synthetic_tool` structured output, `NormalizedProviderError`, 4-provider `CachePlanEmitter` (including Gemini `systemInstruction` stable/dynamic split and OpenAI `prompt_cache_key`), `toolChoice: 'none'` on answering steps, and append-only tool ordering.
+  - **Cache-First prompt, capability slimming & compaction loop (`@zhin.js/agent`)**: deferred collaboration tools (0 resident in casual chat) and decoupled `platforms` eligibility from auto-pinning; added `use_capability`; removed Anthropic serial tool-call restriction; compacted outbound JSON schema & omitted empty placeholders; moved master-scoped `§11_bootstrap` and schedule timestamps to L3 dynamic tail; enabled prompt cache on Google & DeepSeek; wired `ContextBudgetCoordinator` to close the 8k–90k history window compaction gap with `previousSummary` and plain-text assistant history projection; introduced authoritative `ResolvedModelDescriptor`.
+  - **Unified Turn Pipeline, Suspension & Durable Orchestration (`@zhin.js/agent`, `@zhin.js/harness`, `@zhin.js/a2a`)**: added first-class `WorkingModeSpec` 5-stage `TurnPipeline`, lane-releasing `TurnContinuationStore` with silent expired-prompt cleanup, durable `AgentTask` (A2A 6-state) `TaskSupervisor` decoupled from foreground `rootTurn.signal`, CAS `Board`, Barrier `Join`, cross-layer `input-required` bubbling, cascade cancel, boot recovery, and 5 orthogonal collaboration primitives; fixed remote actor `ALL` authority escalation in `@zhin.js/harness` to enforce monotonic attenuation; implemented `PeerDirectory`, standard outbound `A2aHttpTransport` with `X-Zhin-Call-Stack` loop guard, and `PersistentA2aTaskStore` in `@zhin.js/a2a`.
+  - **Orthogonal AI config & CLI (`@zhin.js/agent`, `@zhin.js/cli`)**: added Layer 1/2 `OrthogonalAiConfig` schema with lossless `normalizeAiConfig`/`expandOrthogonalAiConfig` compatibility, `zhin ai migrate-config`, and fixed `zhin build --aot` pnpm workspace nested `node_modules` symlinking & root `package.json#imports` preservation.
+  - **Gateway & HTTP performance (`@zhin.js/gateway`, `@zhin.js/host-http`)**: cached `PluginManagementWorkflow` config path/YAML reads and `NodePackageResolver` / `RuntimeSnapshot` declarations to eliminate $O(N^2)$ inspect overhead; fixed `GET /logs` fallback pagination to apply `.limit(offset + pageSize)` and select only `'source'` with short TTL cache when `q` is empty.
+- Updated dependencies [fa908f4]
+- Updated dependencies [0b8b205]
+- Updated dependencies [b29ce7c]
+  - @zhin.js/gateway@1.9.3
+  - @zhin.js/host-http@1.8.4
+  - @zhin.js/pagemanager@1.3.4
+  - @zhin.js/scaffold-wizard@1.4.8
+
+## 1.10.2
+
+### Patch Changes
+
+- 6fdf09d: - 统一调度能力与 CLI 收口：整合 `schedule` 调度体系，新增确定性模板/工具定时任务执行、安全 `${...}` 模板表达式求值与系统运行属性暴露，精简 CLI 重复子命令。
+  - 极简插件与命令开发语法糖：支持省略 `definePlugin` 的单文件顶层声明与 `command`/`component`/`handler`/`middleware`/`schedule`/`tool` 极简写法，补全完整类型推导，同步适配 `@zhin.js/testing`。
+  - 修复群聊交互超时残留问题：超时或结算后的数字文本交互立即清理并重置编号，避免无关群消息反复触发「交互已过期」。
+  - 全面升级 `/chat` 沙盒与内置插件 Console 页面：提供 `/chat` 路由与 WS 别名、行内所见即所得 Markdown 编辑器与前缀指令面板、三标签吸顶调试抽屉、诊断深链、账号卡片快捷会话入口与 Fresh Airy Cyan-Teal 视觉体系。
+- f87c94a: Runtime, memory, and startup optimization across IM, AI, Gateway, and CLI:
+
+  - **Zero-dependency native 4-protocol LLM engine (default in `@zhin.js/ai`)**: OpenAI Chat, OpenAI Responses, Anthropic Messages, and Google Gemini now run directly on native `fetch` + SSE without eagerly loading `undici`, `zod`, or Vercel `ai` SDK (`ai` and `zod` marked optional peer deps; `ZHIN_AI_ENGINE=sdk` remains available as opt-in fallback).
+  - **Zero-dependency config validation & AOT production mode**: added lightweight JSON Schema 2020-12 startup config validation (lazy Ajv fallback), skipped `es-module-lexer` WASM in `--no-watch`, added `zhin build --aot` precompilation to `.zhin/dist/*.js`, and added `--single-process` mode alongside `--standalone`.
+  - **Gateway / Instance decoupling & CLI lazy loading**: added `@zhin.js/runtime/config` subpath, lazy-loaded CLI subcommands and Gateway/Console standalone modules, forwarded `--max-semi-space-size=2` to supervised instances, and bounded in-memory caches across SQLite, skills, tools, pagemanager, and interactive router.
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/console-protocol@1.10.2
+  - @zhin.js/gateway@1.9.2
+  - @zhin.js/host-http@1.8.3
+  - @zhin.js/pagemanager@1.3.3
+  - @zhin.js/plugin-runtime@1.5.1
+  - @zhin.js/runtime@1.8.1
+  - @zhin.js/scaffold-wizard@1.4.7
+
 ## 1.10.1
 
 ### Patch Changes

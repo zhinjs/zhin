@@ -1,7 +1,6 @@
 import { sandboxText } from './messages.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
-  MarkdownContent,
   type MessageSegment,
   type ConsoleLocale,
 } from '@zhin.js/client';
@@ -10,21 +9,20 @@ import { buildSandboxWebSocketUrl, captureSandboxRequestContext, createSandboxMe
   SANDBOX_DEFAULT_WS_PATH, SANDBOX_PATH_PROBE_AFTER_FAILURES, SANDBOX_SCOPED_PROTOCOL, type SandboxEndpointOption, type SandboxRequestContext } from './sandboxTransport.js';
 import { createWorkspaceDirectoryController, type DirectoryStatus } from './workspaceDirectoryState.js';
 import type { SandboxWorkspaceScope } from './workspaceDirectory.js';
-import { isApprovalPrompt, readSandboxCommandHints, type SandboxCommandHints } from './composerCommands.js';
+import { isApprovalPrompt, readSandboxCommandHints, type SandboxCommandHints, type SandboxCommandItem } from './composerCommands.js';
 import { asMeFallbackNotice, ensureSandboxChatIdentity, readServerSpeaker, wantsAsMe, type SandboxAsMeNotice, type SandboxServerSpeaker, type SandboxSpeakerMode } from './chatIdentity.js';
 import { segmentPreviewText } from './segmentFallback.js';
 import {
   User, Bot, Users, Trash2, Send, Hash, MessageSquare,
-  Wifi, WifiOff, Smile, Image, X, Check, Search,
-  Video, Music, Plus, PanelRight, ExternalLink, RefreshCw,
+  Smile, Image, X, Check, Search,
+  Video, Music, Plus, PanelLeft, PanelRight, ExternalLink, RefreshCw,
   Sparkles, Activity, Wrench, Coins, CircleAlert, Gauge,
   SlidersHorizontal, FolderOpen, ShieldCheck, Network,
   Square, RotateCcw, FileDiff, Terminal, FlaskConical, ChevronDown,
-  FileDown, ListChecks, MoreHorizontal, Keyboard, AtSign, Paperclip, Mic, Upload,
+  FileDown, ListChecks, Keyboard, AtSign, Paperclip, Mic, Upload,
 } from 'lucide-react';
 import {
-  Alert, AlertDescription, AlertTitle, Badge, Button, ConfirmDialog, DropdownMenu, DropdownMenuCheckboxItem,
-  DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, ListItemButton,
+  Alert, AlertDescription, AlertTitle, Badge, Button, ConfirmDialog, Input, ListItemButton,
   SelectField, Switch, Tabs, TabsList, TabsTrigger, cn, usePageChrome,
 } from '@zhin.js/console-ui';
 import RichTextEditor, { type RichTextEditorRef } from './RichTextEditor.js';
@@ -115,6 +113,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     // #1250 (`unaddressed-message-no-record`): why the last message got no reply, from its settled outcome.
     const [outcomeNotice, setOutcomeNotice] = useState<{ messageId: string; sessionKey: string; text: string } | null>(null)
     const [shellIsolation, setShellIsolation] = useState<{ available: boolean; provider: string; message: string } | null>(null)
+    const [inspectorTab, setInspectorTab] = useState<'inspect' | 'sender' | 'env'>('inspect')
     const [inspectorView, setInspectorView] = useState<'runs' | 'artifacts'>('runs')
     const [expandedArtifact, setExpandedArtifact] = useState<string | null>(null)
     const [stoppingTask, setStoppingTask] = useState(false)
@@ -137,12 +136,13 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         { id: 'actor-operator', name: sandboxText(locale, "协作者") }, { id: endpointId, name: endpointId }
     ]
     const [previewSegments, setPreviewSegments] = useState<MessageSegment[]>([])
-    const [composerMode, setComposerMode] = useState<'write' | 'preview'>('write')
+    const [commandPopoverOpen, setCommandPopoverOpen] = useState(false)
+    const [commandQuery, setCommandQuery] = useState('')
+    const [commandActiveIndex, setCommandActiveIndex] = useState(0)
     const [showChannelList, setShowChannelList] = useState(false)
     const [showInspector, setShowInspector] = useState(false)
     const [showConversationDetails, setShowConversationDetails] = useState(false)
     const [pendingRefreshEpoch, setPendingRefreshEpoch] = useState(0)
-    const [showRunSettings, setShowRunSettings] = useState(false)
     const [senderId, setSenderId] = useState('dev-user')
     const [senderName, setSenderName] = useState('Developer')
     const [senderRole, setSenderRole] = useState<'master' | 'admin' | 'member'>('master')
@@ -158,7 +158,6 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const asMeSentRef = useRef(new Set<string>())
     const unreadCountedRef = useRef(new Set<string>())
     const [asMeNotice, setAsMeNotice] = useState<SandboxAsMeNotice | null>(null)
-    const [showSenderSettings, setShowSenderSettings] = useState(false)
     /** Live binding of the current socket; drives the Host-provided quick commands. */
     const [readyConnectionId, setReadyConnectionId] = useState<string | undefined>(undefined)
     const [commandHints, setCommandHints] = useState<SandboxCommandHints | null>(null)
@@ -877,7 +876,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
             : null)
         watchQuietOutcome(newMessage.id, scene)
         setMessages((prev) => mergePlaygroundMessage(prev, newMessage))
-        setInputText(''); setPreviewSegments([]); setComposerMode('write')
+        setInputText(''); setPreviewSegments([]); setCommandPopoverOpen(false); setCommandQuery(''); setCommandActiveIndex(0)
         editorRef.current?.clear()
     }
 
@@ -892,6 +891,9 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         activeChannelRef.current = channel
         subscribeToScene(channel)
         setActiveChannel(channel)
+        setCommandPopoverOpen(false)
+        setCommandQuery('')
+        setCommandActiveIndex(0)
         setChannels((prev) => prev.map((c) => c.id === channel.id && c.type === channel.type ? { ...c, unread: 0 } : c))
         if (window.innerWidth < 900) setShowChannelList(false)
     }
@@ -968,6 +970,71 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         if (show && position) { setAtPopoverPosition(position); setAtSearchQuery(searchQuery) } else { setAtPopoverPosition(null); setAtSearchQuery('') }
     }
     const filteredAtSuggestions = atSuggestions.filter((user) => { if (!atSearchQuery.trim()) return true; const q = atSearchQuery.toLowerCase(); return user.name.toLowerCase().includes(q) || user.id.toLowerCase().includes(q) })
+    const effectiveCommandPrefix = commandHints?.prefix && commandHints.prefix.length > 0 ? commandHints.prefix : '/'
+    const filteredCommands = useMemo<readonly SandboxCommandItem[]>(() => {
+        const list = commandHints?.commands ?? []
+        const q = commandQuery.trim().toLowerCase()
+        if (!q) return list
+        const prefixMatched: SandboxCommandItem[] = []
+        const otherMatched: SandboxCommandItem[] = []
+        for (const item of list) {
+            const nameLower = item.name.toLowerCase()
+            const textLower = item.text.toLowerCase()
+            const descLower = (item.description ?? '').toLowerCase()
+            if (nameLower.startsWith(q) || textLower.startsWith(`${effectiveCommandPrefix.toLowerCase()}${q}`)) {
+                prefixMatched.push(item)
+            } else if (nameLower.includes(q) || textLower.includes(q) || descLower.includes(q)) {
+                otherMatched.push(item)
+            }
+        }
+        return [...prefixMatched, ...otherMatched]
+    }, [commandHints?.commands, commandQuery, effectiveCommandPrefix])
+    const handleCommandTrigger = (show: boolean, query: string) => {
+        setCommandPopoverOpen(show)
+        setCommandQuery(query)
+        setCommandActiveIndex(0)
+    }
+    const selectCommand = (item: SandboxCommandItem) => {
+        editorRef.current?.replaceCommandTrigger(item.text)
+        setCommandPopoverOpen(false)
+        setCommandQuery('')
+        setCommandActiveIndex(0)
+    }
+    const handleCommandKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): boolean => {
+        if (!commandPopoverOpen) return false
+        if (event.key === 'Escape') {
+            setCommandPopoverOpen(false)
+            setCommandQuery('')
+            setCommandActiveIndex(0)
+            return true
+        }
+        if (event.key === 'ArrowDown') {
+            if (filteredCommands.length > 0) {
+                setCommandActiveIndex((index) => (index + 1) % filteredCommands.length)
+            }
+            return true
+        }
+        if (event.key === 'ArrowUp') {
+            if (filteredCommands.length > 0) {
+                setCommandActiveIndex((index) => (index - 1 + filteredCommands.length) % filteredCommands.length)
+            }
+            return true
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+            if (filteredCommands.length > 0) {
+                const chosen = filteredCommands[Math.min(commandActiveIndex, filteredCommands.length - 1)]
+                if (chosen) {
+                    selectCommand(chosen)
+                    return true
+                }
+            } else if (event.key === 'Enter') {
+                setCommandPopoverOpen(false)
+                setCommandQuery('')
+                setCommandActiveIndex(0)
+            }
+        }
+        return false
+    }
     const handleEditorChange = (text: string, segments: MessageSegment[]) => { setInputText(text); setPreviewSegments(segments) }
     const filteredFaces = faceList.filter(face => face.name.toLowerCase().includes(faceSearchQuery.toLowerCase()) || face.describe.toLowerCase().includes(faceSearchQuery.toLowerCase()))
     const channelMessages = messages.filter((msg) => msg.channelId === activeChannel.id && msg.channelType === activeChannel.type)
@@ -994,6 +1061,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         } catch (error) {
             if (!ownsCurrentTrace(owner)) return
             setCancellationFeedback({ kind: 'error', message: error instanceof Error ? error.message : sandboxText(locale, "无法停止任务") })
+            setInspectorTab('inspect')
             setShowInspector(true)
         } finally {
             if (ownsCurrentTrace(owner)) setStoppingTask(false)
@@ -1070,7 +1138,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
                 <Button type="button" size="sm" variant="ghost" aria-expanded={inlineRunExpanded} onClick={() => setInlineRunExpanded((expanded) => !expanded)}>
                     <ChevronDown />{inlineRunExpanded ? sandboxText(locale, "收起步骤") : sandboxText(locale, "查看 {0} 个步骤", [currentRunSteps.length])}
                 </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => { setInspectorView(currentRunArtifacts.length > 0 ? 'artifacts' : 'runs'); setShowInspector(true) }}>
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setInspectorTab('inspect'); setInspectorView(currentRunArtifacts.length > 0 ? 'artifacts' : 'runs'); setShowInspector(true) }}>
                     {currentRunArtifacts.length > 0 ? sandboxText(locale, "{0} 个变更与产物", [currentRunArtifacts.length]) : sandboxText(locale, "打开运行检查器")}<PanelRight />
                 </Button>
             </footer>
@@ -1079,30 +1147,32 @@ export default function Sandbox(props: SandboxPageProps = {}) {
 
     const recoveryConnectionId = connectionRef.current.connectionId
     const narrowLayout = useMediaQuery(DRAWER_LAYOUT_QUERY)
-    const compactRunbar = useMediaQuery(COMPACT_RUNBAR_QUERY)
     const openConversationDetails = () => setShowConversationDetails((visible) => !visible)
     const directoryLoading = directoryStatus.mode === 'loading'
-    // ADR 0063 决策 2 / D18: the page header belongs to the Console shell. The two pane toggles the narrow
-    // layout needs go to the shell's header actions; without a shell the page draws them itself.
+    const endpointStatusText = directoryLoading
+        ? sandboxText(locale, "正在读取会话目录")
+        : directoryStatus.mode === 'server' && !directoryStatus.error
+        ? sandboxText(locale, "Host 会话目录")
+        : persistenceStatus === 'saved'
+        ? sandboxText(locale, "会话已持久化")
+        : sandboxText(locale, "会话保存失败")
+    // ADR 0063 决策 2 / D18: the Console shell header keeps one clean entry to the run log / conversation details.
     const chromeActions = useMemo(() => (
-        <>
-            {narrowLayout && (
-                <Button type="button" variant="outline" aria-expanded={showChannelList} onClick={() => setShowChannelList((visible) => !visible)}>
-                    <MessageSquare />{sandboxText(locale, "会话列表")}
-                </Button>
-            )}
-            <Button type="button" variant="outline" aria-expanded={showInspector} aria-controls="sandbox-run-inspector" onClick={() => setShowInspector((visible) => !visible)}>
-                <PanelRight />{sandboxText(locale, "检查器")}
+        props.renderConversationDetails ? (
+            <Button type="button" size="sm" variant="outline" disabled={!canExecute} aria-expanded={showConversationDetails} aria-controls="sandbox-conversation-details" onClick={openConversationDetails}>
+                <ListChecks />{sandboxText(locale, "运行记录")}
             </Button>
-        </>
-    ), [locale, narrowLayout, showChannelList, showInspector])
+        ) : (
+            <Button asChild size="sm" variant="outline">
+                <a href={agentSessionsPath(sessionKey)}><ExternalLink />{sandboxText(locale, "运行记录")}</a>
+            </Button>
+        )
+    ), [canExecute, locale, props.renderConversationDetails, sessionKey, showConversationDetails])
     const hosted = usePageChrome({ actions: chromeActions })
-    const connectionBadge = (
+    const connectionDot = (
         <span className={cn("agent-playground-connection", connected && "is-online")} role="img"
             aria-label={connected ? sandboxText(locale, "Sandbox WebSocket 已连接") : sandboxText(locale, "正在重连 Sandbox WebSocket")}
-            title={connected ? sandboxText(locale, "Sandbox WebSocket 已连接") : sandboxText(locale, "正在重连 Sandbox WebSocket")}>
-            {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
-        </span>
+            title={connected ? sandboxText(locale, "Sandbox WebSocket 已连接") : sandboxText(locale, "正在重连 Sandbox WebSocket")} />
     )
     const notice = (key: string, options: { title?: string; message: React.ReactNode; tone?: 'default' | 'destructive'; role?: 'alert' | 'status'; action: React.ReactNode }) => (
         <Alert key={key} variant={options.tone ?? 'default'} role={options.role ?? 'status'} className="sandbox-alert">
@@ -1117,30 +1187,37 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         <section className={cn("zhin-sandbox agent-playground-shell", showInspector && "has-inspector", hosted && "is-hosted")}>
             <style>{`${workspaceStyles}
 ${sandboxStyles}`}</style>
-            {!hosted && (
-                <div className="agent-playground-mobilebar">
-                    {chromeActions}
-                </div>
-            )}
-
             <nav className={cn("channel-sidebar agent-playground-sessions", showChannelList && "show")} aria-label={sandboxText(locale, "会话列表")}>
-                {!hosted && (
-                    <div className="agent-playground-brand">
-                        <div>
-                            <div>
-                                <span className="agent-playground-mark"><Sparkles size={16} /></span>
-                                <div><h2>{sandboxText(locale, "会话")}</h2></div>
+
+                <div className="agent-playground-section-label">
+                    <span className="sandbox-sidebar-title">{sandboxText(locale, "会话")}</span>
+                    <span className="sandbox-sidebar-count">{channels.length}</span>
+                    {connectionDot}
+                    <div className="sandbox-sidebar-actions">
+                        <Button type="button" variant={showNewSession ? 'secondary' : 'ghost'} size="icon" disabled={directoryLoading} aria-label={sandboxText(locale, "新建会话")} title={sandboxText(locale, "新建会话")} aria-expanded={showNewSession} onClick={() => setShowNewSession((visible) => !visible)}><Plus size={15} /></Button>
+                        <Button type="button" variant="ghost" size="icon" disabled={directoryLoading} aria-label={sandboxText(locale, "刷新会话目录")} title={sandboxText(locale, "刷新会话目录")} onClick={() => void directoryControllerRef.current?.refresh()}><RefreshCw size={14} /></Button>
+                    </div>
+                </div>
+
+                {showNewSession && (
+                    <div className="agent-playground-new-session">
+                        <div className="agent-playground-new-form">
+                            <Input value={newSessionName} onChange={(event) => setNewSessionName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') addSession() }} placeholder={sandboxText(locale, "会话名称")} aria-label={sandboxText(locale, "会话名称")} autoFocus />
+                            <div className="agent-playground-scope-picker" role="group" aria-label={sandboxText(locale, "消息作用域")}>
+                                {(['private', 'group', 'channel'] as SandboxScope[]).map((scope) => (
+                                    <ListItemButton key={scope} aria-pressed={newSessionScope === scope} className={cn(newSessionScope === scope && 'active')} onClick={() => setNewSessionScope(scope)}>
+                                        {scope === 'private' ? sandboxText(locale, "单用户") : scope === 'group' ? sandboxText(locale, "群组") : sandboxText(locale, "频道")}
+                                    </ListItemButton>
+                                ))}
                             </div>
-                            {connectionBadge}
+                            <div className="agent-playground-new-actions">
+                                <Button type="button" size="sm" variant="outline" onClick={() => setShowNewSession(false)}>{sandboxText(locale, "取消")}</Button>
+                                <Button type="button" size="sm" onClick={addSession}>{sandboxText(locale, "创建")}</Button>
+                            </div>
                         </div>
                     </div>
                 )}
 
-                <div className="agent-playground-section-label">
-                    <span>{sandboxText(locale, "会话列表")}</span><span>{channels.length}</span>
-                    {hosted && connectionBadge}
-                    <Button type="button" variant="ghost" size="icon" disabled={directoryLoading} aria-label={sandboxText(locale, "刷新会话目录")} title={sandboxText(locale, "刷新会话目录")} onClick={() => void directoryControllerRef.current?.refresh()}><RefreshCw /></Button>
-                </div>
                 <div className="agent-playground-session-list">
                     {channels.map((channel) => {
                         const isActive = activeChannel.id === channel.id && activeChannel.type === channel.type
@@ -1157,28 +1234,8 @@ ${sandboxStyles}`}</style>
                     })}
                 </div>
 
-                <div className="agent-playground-new-session">
-                    {showNewSession ? (
-                        <div className="agent-playground-new-form">
-                            <Input value={newSessionName} onChange={(event) => setNewSessionName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') addSession() }} placeholder={sandboxText(locale, "会话名称")} aria-label={sandboxText(locale, "会话名称")} autoFocus />
-                            <div className="agent-playground-scope-picker" role="group" aria-label={sandboxText(locale, "消息作用域")}>
-                                {(['private', 'group', 'channel'] as SandboxScope[]).map((scope) => (
-                                    <ListItemButton key={scope} aria-pressed={newSessionScope === scope} className={cn(newSessionScope === scope && 'active')} onClick={() => setNewSessionScope(scope)}>
-                                        {scope === 'private' ? sandboxText(locale, "单用户") : scope === 'group' ? sandboxText(locale, "群组") : sandboxText(locale, "频道")}
-                                    </ListItemButton>
-                                ))}
-                            </div>
-                            <div className="agent-playground-new-actions">
-                                <Button type="button" variant="outline" onClick={() => setShowNewSession(false)}>{sandboxText(locale, "取消")}</Button>
-                                <Button type="button" onClick={addSession}>{sandboxText(locale, "创建")}</Button>
-                            </div>
-                        </div>
-                    ) : (
-                        <Button type="button" variant="outline" disabled={directoryLoading} className="sandbox-block-button" onClick={() => setShowNewSession(true)}><Plus />{sandboxText(locale, "新建会话")}</Button>
-                    )}
-                </div>
-                <div className="agent-playground-endpoint">
-                    <span>{directoryLoading ? sandboxText(locale, "正在读取会话目录") : directoryStatus.mode === 'server' && !directoryStatus.error ? sandboxText(locale, "Host 会话目录") : persistenceStatus === 'saved' ? sandboxText(locale, "会话已持久化") : sandboxText(locale, "会话保存失败")}</span>
+                <div className="agent-playground-endpoint" title={`${endpointStatusText} · ${endpointId}`}>
+                    {connectionDot}
                     {sandboxEndpoints.length > 1 ? (
                         <SelectField
                             aria-label={sandboxText(locale, "Sandbox 账号")}
@@ -1196,6 +1253,20 @@ ${sandboxStyles}`}</style>
             <main className="chat-area agent-playground-main">
                 <header className="agent-playground-runbar">
                     <div className="agent-playground-run-identity">
+                        {narrowLayout && (
+                            <Button
+                                type="button"
+                                size="icon"
+                                variant={showChannelList ? 'secondary' : 'outline'}
+                                className={cn("sandbox-runbar-icon-btn", showChannelList && "is-active")}
+                                aria-label={sandboxText(locale, "会话列表")}
+                                title={sandboxText(locale, "会话列表")}
+                                aria-expanded={showChannelList}
+                                onClick={() => setShowChannelList((visible) => !visible)}
+                            >
+                                <PanelLeft size={16} />
+                            </Button>
+                        )}
                         <span className="agent-playground-run-icon">{getChannelIcon(activeChannel.type)}</span>
                         <div title={sessionKey}>
                             <div className="agent-playground-run-title"><h2 title={activeChannel.name}>{activeChannel.name}</h2><span>{scopeLabel}</span></div>
@@ -1208,148 +1279,44 @@ ${sandboxStyles}`}</style>
                         </span>
                         {currentTask?.status === 'running' ? (
                             <Button type="button" size="sm" variant="destructive-outline" onClick={() => void stopActiveTask()} disabled={stoppingTask} aria-label={sandboxText(locale, "停止当前任务")}><Square />{stoppingTask ? sandboxText(locale, "停止中") : sandboxText(locale, "停止")}</Button>
-                        ) : lastUserMessage && !compactRunbar ? (
-                            <Button type="button" size="sm" variant="outline" onClick={retryLastTask} aria-label={sandboxText(locale, "重新运行上一个任务")}><RotateCcw />{sandboxText(locale, "重试")}</Button>
+                        ) : lastUserMessage ? (
+                            <Button type="button" size="icon" variant="outline" className="sandbox-runbar-icon-btn" onClick={retryLastTask} aria-label={sandboxText(locale, "重新运行上一个任务")} title={sandboxText(locale, "重新运行上一个任务")}><RotateCcw size={15} /></Button>
                         ) : null}
-                        {compactRunbar ? null : props.renderConversationDetails
-                            ? <Button type="button" size="sm" variant="outline" disabled={!canExecute} aria-expanded={showConversationDetails} aria-controls="sandbox-conversation-details" onClick={openConversationDetails}><ListChecks />{sandboxText(locale, "对话与轨迹")}</Button>
-                            : <Button asChild size="sm" variant="outline"><a href={agentSessionsPath(sessionKey)}><ExternalLink />{sandboxText(locale, "对话与轨迹")}</a></Button>}
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    className={cn((showSenderSettings || showRunSettings) && 'is-active')}
-                                    aria-label={sandboxText(locale, "更多操作")}
-                                    title={sandboxText(locale, "更多操作")}
-                                >
-                                    <MoreHorizontal />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                {compactRunbar && currentTask?.status !== 'running' && lastUserMessage && (
-                                    <DropdownMenuItem onSelect={retryLastTask}><RotateCcw />{sandboxText(locale, "重试")}</DropdownMenuItem>
-                                )}
-                                {compactRunbar && (props.renderConversationDetails
-                                    ? <DropdownMenuItem disabled={!canExecute} onSelect={openConversationDetails}><ListChecks />{sandboxText(locale, "对话与轨迹")}</DropdownMenuItem>
-                                    : <DropdownMenuItem asChild><a href={agentSessionsPath(sessionKey)}><ExternalLink />{sandboxText(locale, "对话与轨迹")}</a></DropdownMenuItem>)}
-                                {compactRunbar && <DropdownMenuSeparator />}
-                                <DropdownMenuCheckboxItem checked={showSenderSettings} onCheckedChange={(checked) => setShowSenderSettings(checked === true)}>
-                                    <span className="flex flex-wrap items-center gap-2">
-                                        <span>{sandboxText(locale, "模拟发送者")}</span>
-                                        <Badge variant="secondary" size="sm" title={locale === 'en' ? 'Simulated platform standing (not a zhin role)' : '模拟的平台身份（不是 zhin 角色）'}>{asMe ? sandboxText(locale, "我的聊天身份") : (senderName.trim() || senderId.trim() || 'dev-user')} · {platformStandingLabel(senderRole, locale)}</Badge>
-                                        {serverRole && (serverRole.simulated
-                                            ? <Badge variant="secondary" size="sm" title={sandboxText(locale, "客户端自填的发送者不解析 zhin 角色")}>{sandboxText(locale, "模拟身份，无角色")}</Badge>
-                                            : <Badge variant="secondary" size="sm" title={locale === 'en' ? 'Resolved by the server: zhin role · Agent trust tier' : '服务端解析：zhin 角色 · Agent 信任档位'}>
-                                                {`zhin: ${serverRole.chatRole ?? (locale === 'en' ? 'none' : '无')} · ${serverRole.trustLevel}`}
-                                            </Badge>)}
-                                    </span>
-                                </DropdownMenuCheckboxItem>
-                                <DropdownMenuCheckboxItem checked={showRunSettings} onCheckedChange={(checked) => setShowRunSettings(checked === true)}>
-                                    {sandboxText(locale, "配置运行环境")}
-                                </DropdownMenuCheckboxItem>
-                                <DropdownMenuCheckboxItem checked={showInspector} aria-controls="sandbox-run-inspector" onCheckedChange={(checked) => setShowInspector(checked === true)}>
-                                    {sandboxText(locale, "切换运行检查器")}
-                                </DropdownMenuCheckboxItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-destructive" onSelect={() => setConfirmClear(true)}>
-                                    <Trash2 />{sandboxText(locale, "清空当前会话")}
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                        {!hosted && (props.renderConversationDetails ? (
+                            <Button
+                                type="button"
+                                size="icon"
+                                variant={showConversationDetails ? 'secondary' : 'outline'}
+                                className={cn("sandbox-runbar-icon-btn", showConversationDetails && "is-active")}
+                                disabled={!canExecute}
+                                aria-label={sandboxText(locale, "运行记录")}
+                                title={sandboxText(locale, "运行记录")}
+                                aria-expanded={showConversationDetails}
+                                aria-controls="sandbox-conversation-details"
+                                onClick={openConversationDetails}
+                            >
+                                <ListChecks size={15} />
+                            </Button>
+                        ) : (
+                            <Button asChild size="icon" variant="outline" className="sandbox-runbar-icon-btn">
+                                <a href={agentSessionsPath(sessionKey)} aria-label={sandboxText(locale, "运行记录")} title={sandboxText(locale, "运行记录")}><ListChecks size={15} /></a>
+                            </Button>
+                        ))}
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant={showInspector ? 'secondary' : 'outline'}
+                            className={cn("sandbox-runbar-icon-btn", showInspector && "is-active")}
+                            aria-label={sandboxText(locale, "运行检查与配置")}
+                            title={sandboxText(locale, "运行检查与配置")}
+                            aria-expanded={showInspector}
+                            aria-controls="sandbox-run-inspector"
+                            onClick={() => setShowInspector((visible) => !visible)}
+                        >
+                            <PanelRight size={15} />
+                        </Button>
                     </div>
                 </header>
-
-                {showSenderSettings && (
-                    <section className="agent-playground-run-settings sandbox-sender-settings" aria-label={locale === 'en' ? 'Simulated sender' : '模拟发送者配置'}>
-                        <div className="sandbox-speaker-mode">
-                            <label className="sandbox-speaker-toggle">
-                                <Switch checked={speakerMode === 'me'} disabled={!consoleUser}
-                                    onCheckedChange={(checked) => {
-                                        setSpeakerMode(checked ? 'me' : 'simulated')
-                                        if (checked) setAsMeNotice(null)
-                                    }} />
-                                <span>{sandboxText(locale, "以我的聊天身份发言")}</span>
-                            </label>
-                            <p>
-                                {!consoleUser
-                                    ? sandboxText(locale, "当前连接没有 Console 用户（未登录或 --standalone），所有消息都按模拟身份处理，不解析 zhin 角色。")
-                                    : asMe
-                                    ? sandboxText(locale, "以链接到你 Console 账号的聊天身份发言，角色按你的聊天角色解析。")
-                                    : sandboxText(locale, "模拟身份，无角色：自填的发送者 ID 只用于模拟别人，不解析 zhin 角色。")}
-                            </p>
-                            {asMeNotice && (
-                                <div className="sandbox-speaker-setup" role="status">
-                                    <span>{asMeNotice.reason === 'needs-global-iam'
-                                        ? sandboxText(locale, "链接到你的聊天身份持有全局角色，以它发言需要全局 iam.manage 权限；上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。")
-                                        : asMeNotice.reason === 'needs-self-chat-identity'
-                                        ? sandboxText(locale, "以你的聊天身份发言需要 Console 权限 self.chat-identity；上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。请联系管理员授予。")
-                                        : sandboxText(locale, "未能建立你的 Sandbox 聊天身份：{0}。上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。", [asMeNotice.error || '-'])}</span>
-                                </div>
-                            )}
-                            {asMe && serverRole?.asMeUnavailable === 'no-identity' && (
-                                <div className="sandbox-speaker-setup" role="status">
-                                    <span>{sandboxText(locale, "你在 Sandbox 上还没有聊天身份，上一条消息按模拟身份发送。")}</span>
-                                    <Button type="button" size="sm" variant="outline" disabled={identitySetup.status === 'busy'} onClick={() => {
-                                        setIdentitySetup({ status: 'busy' })
-                                        void ensureSandboxChatIdentity(socketRequestContextRef.current ?? undefined).then((result) => {
-                                            setIdentitySetup(result.status === 'ok' ? { status: 'done' } : result)
-                                            // Not created: the switch goes off with the reason instead of staying on in vain.
-                                            if (result.status === 'failed') {
-                                                setAsMeNotice({ reason: 'identity-failed', error: result.message })
-                                                setSpeakerMode('simulated')
-                                            }
-                                        })
-                                    }}>{sandboxText(locale, "在 Sandbox 上创建我的聊天身份")}</Button>
-                                    {identitySetup.status === 'done' && <em>{sandboxText(locale, "已创建，下一条消息生效。")}</em>}
-                                    {identitySetup.status === 'unsupported' && <em>{sandboxText(locale, "当前 Host 不支持，请升级。")}</em>}
-                                    {identitySetup.status === 'failed' && <em>{identitySetup.message}</em>}
-                                </div>
-                            )}
-                        </div>
-                        <label>
-                            <span><User size={14} />{locale === 'en' ? 'Sender ID (simulated, no role)' : '发送者 ID（模拟身份，无角色）'}</span>
-                            <Input
-                                value={senderId}
-                                disabled={asMe}
-                                onChange={(event) => setSenderId(event.target.value)}
-                                placeholder="dev-user"
-                                spellCheck={false}
-                            />
-                        </label>
-                        <label>
-                            <span>{locale === 'en' ? 'Sender Name' : '发送者昵称'}</span>
-                            <Input
-                                value={senderName}
-                                disabled={asMe}
-                                onChange={(event) => setSenderName(event.target.value)}
-                                placeholder="Developer"
-                                spellCheck={false}
-                            />
-                        </label>
-                        <div className="sandbox-field">
-                            <span><ShieldCheck size={14} />{locale === 'en' ? 'Platform standing (not a zhin role)' : '平台身份（不是 zhin 角色）'}</span>
-                            <div className="sandbox-role-switcher" role="group" aria-label={locale === 'en' ? 'Platform standing' : '平台身份'}>
-                                {(['member', 'admin', 'master'] as const).map((role) => (
-                                    <ListItemButton
-                                        key={role}
-                                        aria-pressed={senderRole === role}
-                                        className={cn("sandbox-role-option", `is-${role}`, senderRole === role && "active")}
-                                        onClick={() => setSenderRole(role)}
-                                    >
-                                        {platformStandingLabel(role, locale)}
-                                    </ListItemButton>
-                                ))}
-                            </div>
-                        </div>
-                        <div className="sandbox-sender-presets">
-                            <Button type="button" size="sm" variant="outline" onClick={() => { setSenderId('dev-user'); setSenderName('Developer'); setSenderRole('master') }}>{locale === 'en' ? 'Group owner (platform standing, dev-user)' : '群主（平台身份，dev-user）'}</Button>
-                            <Button type="button" size="sm" variant="outline" onClick={() => { setSenderId('admin-user'); setSenderName('Admin'); setSenderRole('admin') }}>Admin (admin-user)</Button>
-                            <Button type="button" size="sm" variant="outline" onClick={() => { setSenderId('member-user'); setSenderName('Member'); setSenderRole('member') }}>Member (member-user)</Button>
-                        </div>
-                    </section>
-                )}
 
                 {cancellationFeedback && notice('cancellation', {
                     message: cancellationFeedback.message,
@@ -1401,66 +1368,6 @@ ${sandboxStyles}`}</style>
                     role: 'alert',
                     action: <Button type="button" size="sm" variant="outline" onClick={() => void directoryControllerRef.current?.refresh()}>{sandboxText(locale, "重新读取")}</Button>,
                 })}
-
-                {showRunSettings && (
-                    <section className="agent-playground-run-settings" aria-label={sandboxText(locale, "运行配置")}>
-                        <label className="agent-playground-directory-field">
-                            <span><FolderOpen size={14} />{sandboxText(locale, "工作目录")}</span>
-                            <Input
-                                disabled={directoryLoading}
-                                value={activeChannel.runConfig.workingDirectory}
-                                onChange={(event) => updateRunConfig({ workingDirectory: event.target.value })}
-                                placeholder={sandboxText(locale, "使用 Host 项目目录")}
-                                spellCheck={false}
-                            />
-                        </label>
-                        <div className="sandbox-field">
-                            <span><ShieldCheck size={14} />{sandboxText(locale, "安全策略")}</span>
-                            <SelectField
-                                aria-label={sandboxText(locale, "安全策略")}
-                                disabled={directoryLoading}
-                                value={activeChannel.runConfig.safetyMode}
-                                options={[
-                                    { value: 'read-only', label: sandboxText(locale, "只读") },
-                                    { value: 'workspace-write', label: sandboxText(locale, "工作区写入") },
-                                    { value: 'danger-full-access', label: sandboxText(locale, "完全访问") },
-                                ]}
-                                onValueChange={(value) => {
-                                    const safetyMode = value as SandboxAgentRunConfig['safetyMode']
-                                    updateRunConfig({ safetyMode, ...(safetyMode === 'danger-full-access' ? { networkAccess: true } : {}) })
-                                }}
-                            />
-                        </div>
-                        <div className="sandbox-field">
-                            <span>{sandboxText(locale, "审批策略")}</span>
-                            <SelectField
-                                aria-label={sandboxText(locale, "审批策略")}
-                                value={activeChannel.runConfig.safetyMode === 'read-only' ? 'auto' : activeChannel.runConfig.safetyMode === 'danger-full-access' ? 'bypass' : activeChannel.runConfig.approvalMode}
-                                disabled={activeChannel.runConfig.safetyMode !== 'workspace-write'}
-                                options={[
-                                    { value: 'ask', label: sandboxText(locale, "按需确认") },
-                                    { value: 'auto', label: sandboxText(locale, "审核 Agent 自动判断") },
-                                    { value: 'bypass', label: sandboxText(locale, "绕过审批") },
-                                ]}
-                                onValueChange={(value) => updateRunConfig({ approvalMode: value as SandboxAgentRunConfig['approvalMode'] })}
-                            />
-                        </div>
-                        <label className="agent-playground-network-toggle">
-                            <span><Network size={14} />{sandboxText(locale, "网络访问")}</span>
-                            <Switch
-                                checked={activeChannel.runConfig.safetyMode === 'danger-full-access' || activeChannel.runConfig.networkAccess}
-                                disabled={activeChannel.runConfig.safetyMode === 'danger-full-access'}
-                                onCheckedChange={(checked) => updateRunConfig({ networkAccess: checked })}
-                            />
-                        </label>
-                        {activeChannel.runConfig.safetyMode === 'danger-full-access' && (
-                            <p><CircleAlert size={14} />{sandboxText(locale, "完全访问允许 Agent 操作工作目录之外的文件并访问网络，请仅用于可信任务。")}</p>
-                        )}
-                        {activeChannel.runConfig.safetyMode !== 'danger-full-access' && shellIsolation?.available === false && (
-                            <p><CircleAlert size={14} />{sandboxText(locale, "安全 Shell 需要可用的 Docker daemon；当前仅文件工具可运行。")}{shellIsolation.message}</p>
-                        )}
-                    </section>
-                )}
 
                 {canExecute && recoveryConnectionId && (
                     <ConversationRecoveryPanel key={JSON.stringify([recoveryConnectionId, sessionKey])}
@@ -1549,85 +1456,8 @@ ${sandboxStyles}`}</style>
                     </div>
                 </section>
 
-                {/* Input area */}
+                {/* Input area: unified modern composer card (editor on top, action bar at bottom) */}
                 <section className="agent-playground-composer" hidden={showConversationDetails} aria-label={sandboxText(locale, "任务输入")}>
-                    {/* Toolbar */}
-                    <div className="sandbox-toolbar">
-                        <Button type="button" variant={showFacePicker ? 'secondary' : 'ghost'} size="icon" aria-pressed={showFacePicker}
-                            onClick={() => { setShowFacePicker(!showFacePicker); setMediaPanel(null) }} aria-label={sandboxText(locale, "插入表情")} title={sandboxText(locale, "插入表情")}>
-                            <Smile />
-                        </Button>
-                        <Button type="button" variant={mediaPanel === 'image' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'image'}
-                            onClick={() => { setMediaPanel((p) => (p === 'image' ? null : 'image')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入图片 URL")} title={sandboxText(locale, "插入图片 URL")}>
-                            <Image />
-                        </Button>
-                        <Button type="button" variant={mediaPanel === 'video' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'video'}
-                            onClick={() => { setMediaPanel((p) => (p === 'video' ? null : 'video')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入视频 URL")} title={sandboxText(locale, "插入视频 URL")}>
-                            <Video />
-                        </Button>
-                        <Button type="button" variant={mediaPanel === 'audio' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'audio'}
-                            onClick={() => { setMediaPanel((p) => (p === 'audio' ? null : 'audio')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入音频 URL")} title={sandboxText(locale, "插入音频 URL")}>
-                            <Music />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon" disabled={!canExecute}
-                            onClick={() => { setShowFacePicker(false); setMediaPanel(null); pickFiles(fileInputRef.current) }}
-                            aria-label={sandboxText(locale, "上传文件")} title={sandboxText(locale, "上传文件（图片、语音、任意文件；也可拖放或粘贴）")}>
-                            <Paperclip />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon" disabled={!canExecute}
-                            onClick={() => { setShowFacePicker(false); setMediaPanel(null); pickFiles(voiceInputRef.current) }}
-                            aria-label={sandboxText(locale, "上传语音")} title={sandboxText(locale, "上传语音（本地音频文件）")}>
-                            <Mic />
-                        </Button>
-                        <Input ref={fileInputRef} type="file" multiple hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-file-input"
-                            onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
-                        <Input ref={voiceInputRef} type="file" accept="audio/*" hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-voice-input"
-                            onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
-                        <Button type="button" variant="ghost" size="icon"
-                            onClick={() => { editorRef.current?.insertAt(endpointId, endpointId); setShowFacePicker(false); setMediaPanel(null) }}
-                            title={sandboxText(locale, "@ 机器人（插入 [@{0}]）", [endpointId])} aria-label={sandboxText(locale, "@ 机器人")}>
-                            <AtSign />
-                        </Button>
-                        <div className="sandbox-quick-commands" role="toolbar" aria-label={locale === 'en' ? 'Quick commands' : '快捷命令'}>
-                            {(commandHints?.quick ?? []).map((cmd) => (
-                                <ListItemButton
-                                    key={cmd}
-                                    className="sandbox-command-chip"
-                                    disabled={!canExecute || directoryLoading}
-                                    // Keyboard-reachable (WCAG 2.1.1). A mouse click must not keep focus on the chip,
-                                    // and the prefill moves focus into the composer, so Enter sends the draft
-                                    // rather than re-activating the chip after a late layout shift (#1250).
-                                    onMouseDown={(event) => event.preventDefault()}
-                                    // Pre-fill the composer (never overwriting a draft); sending stays an explicit Enter / Send.
-                                    onClick={() => editorRef.current?.setText(cmd)}
-                                >
-                                    <Terminal size={11} />
-                                    <span>{cmd}</span>
-                                </ListItemButton>
-                            ))}
-                            <ListItemButton
-                                className="sandbox-command-chip is-clear"
-                                disabled={channelMessages.length === 0}
-                                onClick={clearMessages}
-                                title={sandboxText(locale, "清空当前会话")}
-                            >
-                                <Trash2 size={11} />
-                                <span>{locale === 'en' ? 'Clear' : '清屏'}</span>
-                            </ListItemButton>
-                        </div>
-                        <div className="sandbox-toolbar-spacer" />
-                        <Tabs value={composerMode} onValueChange={(value) => setComposerMode(value === 'preview' ? 'preview' : 'write')}>
-                            <TabsList aria-label={sandboxText(locale, "消息编辑模式")}>
-                                <TabsTrigger value="write">{sandboxText(locale, "编写")}</TabsTrigger>
-                                <TabsTrigger value="preview">{sandboxText(locale, "预览")}</TabsTrigger>
-                            </TabsList>
-                        </Tabs>
-                        {inputText && (
-                            <Button type="button" variant="ghost" size="icon"
-                                onClick={() => { editorRef.current?.clear(); setInputText(''); setPreviewSegments([]); setComposerMode('write') }} aria-label={sandboxText(locale, "清空输入")} title={sandboxText(locale, "清空输入")}><X /></Button>
-                        )}
-                    </div>
-
                     {/* Face picker */}
                     {showFacePicker && (
                         <div className="sandbox-panel">
@@ -1692,27 +1522,60 @@ ${sandboxStyles}`}</style>
                         </ul>
                     )}
 
-                    {/* Editor + send */}
-                    <div className="sandbox-editor-row">
-                        <div className={cn("sandbox-editor-wrap", dragActive && "is-drag-active")}
-                            onDragEnter={(event) => { if (canExecute && Array.from(event.dataTransfer.types ?? []).includes('Files')) setDragActive(true) }}
-                            onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragActive(false) }}>
-                            <div hidden={composerMode !== 'write'}>
-                                <RichTextEditor
-                                    locale={locale}
-                                    ref={editorRef} placeholder={sandboxText(locale, "向 {0} 发送消息，支持 Markdown...", [activeChannel.name])}
-                                    onSend={handleSendMessage} onChange={handleEditorChange} onAtTrigger={handleAtTrigger}
-                                    onFiles={canExecute ? uploadFiles : undefined}
-                                    minHeight="44px" maxHeight="200px"
-                                />
-                            </div>
-                            {composerMode === 'preview' && (
-                                <div className="sandbox-markdown-preview" role="tabpanel">
-                                    {inputText.trim()
-                                        ? <MarkdownContent text={inputText} />
-                                        : <span className="sandbox-markdown-preview-empty">{sandboxText(locale, "输入 Markdown 后可在这里检查最终效果")}</span>}
+                    <div className={cn("sandbox-composer-card", dragActive && "is-drag-active")}
+                        onDragEnter={(event) => { if (canExecute && Array.from(event.dataTransfer.types ?? []).includes('Files')) setDragActive(true) }}
+                        onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragActive(false) }}>
+                        <div className="sandbox-editor-wrap">
+                            {commandPopoverOpen && (
+                                <div className="sandbox-command-popover" role="listbox" aria-label={sandboxText(locale, "可用指令")}>
+                                    <div className="sandbox-command-popover-header">
+                                        <span className="sandbox-command-popover-title">
+                                            <Terminal size={13} aria-hidden="true" />
+                                            <span>{sandboxText(locale, "可用指令")}</span>
+                                            <Badge variant="secondary" size="sm">{effectiveCommandPrefix}</Badge>
+                                        </span>
+                                        <span className="sandbox-command-popover-count">{filteredCommands.length}</span>
+                                    </div>
+                                    {filteredCommands.length > 0 ? (
+                                        <div className="sandbox-command-popover-list">
+                                            {filteredCommands.map((item, index) => {
+                                                const isActive = index === Math.min(commandActiveIndex, filteredCommands.length - 1)
+                                                return (
+                                                    <ListItemButton
+                                                        key={item.text}
+                                                        role="option"
+                                                        aria-selected={isActive}
+                                                        className={cn("sandbox-command-item", isActive && "is-active")}
+                                                        onMouseDown={(event) => event.preventDefault()}
+                                                        onMouseEnter={() => setCommandActiveIndex(index)}
+                                                        onClick={() => selectCommand(item)}
+                                                    >
+                                                        <Terminal size={14} aria-hidden="true" />
+                                                        <span className="sandbox-command-item-copy">
+                                                            <span className="sandbox-command-item-name">{item.text}</span>
+                                                            {item.description && <span className="sandbox-command-item-desc">{item.description}</span>}
+                                                        </span>
+                                                    </ListItemButton>
+                                                )
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <div className="sandbox-empty-hint">
+                                            <Search size={18} />
+                                            <span>{sandboxText(locale, "未找到匹配的指令")}</span>
+                                        </div>
+                                    )}
                                 </div>
                             )}
+                            <RichTextEditor
+                                locale={locale}
+                                ref={editorRef} placeholder={sandboxText(locale, "向 {0} 发送消息，支持 Markdown...", [activeChannel.name])}
+                                commandPrefix={commandHints?.prefix}
+                                onSend={handleSendMessage} onChange={handleEditorChange} onAtTrigger={handleAtTrigger}
+                                onCommandTrigger={handleCommandTrigger} onCommandKeyDown={handleCommandKeyDown}
+                                onFiles={canExecute ? uploadFiles : undefined}
+                                minHeight="44px" maxHeight="200px"
+                            />
                             {atPopoverPosition && (
                                 <div className="sandbox-at-popover" role="listbox" aria-label={sandboxText(locale, "@ 机器人")}
                                     style={{ top: `${atPopoverPosition.top}px`, left: `${atPopoverPosition.left}px` }}>
@@ -1731,14 +1594,73 @@ ${sandboxStyles}`}</style>
                                 </div>
                             )}
                         </div>
-                        <Button
-                            type="button"
-                            onClick={() => { const c = editorRef.current?.getContent(); if (c) handleSendMessage(c.text, c.segments) }}
-                            disabled={!canExecute || directoryLoading || !hasRenderableSegments(previewSegments)}>
-                            <Send />{sandboxText(locale, "发送")}</Button>
+
+                        <div className="sandbox-toolbar">
+                            <div className="sandbox-toolbar-tools">
+                                <Button type="button" variant={showFacePicker ? 'secondary' : 'ghost'} size="icon" aria-pressed={showFacePicker}
+                                    onClick={() => { setShowFacePicker(!showFacePicker); setMediaPanel(null) }} aria-label={sandboxText(locale, "插入表情")} title={sandboxText(locale, "插入表情")}>
+                                    <Smile size={16} />
+                                </Button>
+                                <Button type="button" variant={mediaPanel === 'image' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'image'}
+                                    onClick={() => { setMediaPanel((p) => (p === 'image' ? null : 'image')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入图片 URL")} title={sandboxText(locale, "插入图片 URL")}>
+                                    <Image size={16} />
+                                </Button>
+                                <Button type="button" variant={mediaPanel === 'video' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'video'}
+                                    onClick={() => { setMediaPanel((p) => (p === 'video' ? null : 'video')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入视频 URL")} title={sandboxText(locale, "插入视频 URL")}>
+                                    <Video size={16} />
+                                </Button>
+                                <Button type="button" variant={mediaPanel === 'audio' ? 'secondary' : 'ghost'} size="icon" aria-pressed={mediaPanel === 'audio'}
+                                    onClick={() => { setMediaPanel((p) => (p === 'audio' ? null : 'audio')); setShowFacePicker(false) }} aria-label={sandboxText(locale, "插入音频 URL")} title={sandboxText(locale, "插入音频 URL")}>
+                                    <Music size={16} />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" disabled={!canExecute}
+                                    onClick={() => { setShowFacePicker(false); setMediaPanel(null); pickFiles(fileInputRef.current) }}
+                                    aria-label={sandboxText(locale, "上传文件")} title={sandboxText(locale, "上传文件（图片、语音、任意文件；也可拖放或粘贴）")}>
+                                    <Paperclip size={16} />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" disabled={!canExecute}
+                                    onClick={() => { setShowFacePicker(false); setMediaPanel(null); pickFiles(voiceInputRef.current) }}
+                                    aria-label={sandboxText(locale, "上传语音")} title={sandboxText(locale, "上传语音（本地音频文件）")}>
+                                    <Mic size={16} />
+                                </Button>
+                                <Input ref={fileInputRef} type="file" multiple hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-file-input"
+                                    onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
+                                <Input ref={voiceInputRef} type="file" accept="audio/*" hidden className="sandbox-file-input" tabIndex={-1} aria-hidden="true" data-testid="sandbox-voice-input"
+                                    onChange={(event) => uploadFiles(Array.from(event.currentTarget.files ?? []))} />
+                                <Button type="button" variant="ghost" size="icon"
+                                    onClick={() => { editorRef.current?.insertAt(endpointId, endpointId); setShowFacePicker(false); setMediaPanel(null) }}
+                                    title={sandboxText(locale, "@ 机器人（插入 [@{0}]）", [endpointId])} aria-label={sandboxText(locale, "@ 机器人")}>
+                                    <AtSign size={16} />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={channelMessages.length === 0}
+                                    onClick={() => setConfirmClear(true)}
+                                    aria-label={sandboxText(locale, "清空当前会话")}
+                                    title={sandboxText(locale, "清空当前会话")}
+                                >
+                                    <Trash2 size={15} />
+                                </Button>
+                            </div>
+                            <div className="sandbox-toolbar-mode">
+                                {inputText && (
+                                    <Button type="button" variant="ghost" size="icon"
+                                        onClick={() => { editorRef.current?.clear(); setInputText(''); setPreviewSegments([]); setCommandPopoverOpen(false); setCommandQuery(''); setCommandActiveIndex(0) }} aria-label={sandboxText(locale, "清空输入")} title={sandboxText(locale, "清空输入")}><X size={15} /></Button>
+                                )}
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="sandbox-send-button"
+                                    onClick={() => { const c = editorRef.current?.getContent(); if (c) handleSendMessage(c.text, c.segments) }}
+                                    disabled={!canExecute || directoryLoading || !hasRenderableSegments(previewSegments)}>
+                                    <Send size={14} />{sandboxText(locale, "发送")}</Button>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Hints: collapsed by default so the composer stays one line tall (#1250). */}
+                    {/* Subtle hints below the composer card */}
                     <details className="sandbox-hints">
                         <summary><Keyboard size={12} /> {sandboxText(locale, "快捷操作与语法")}</summary>
                         <ul>
@@ -1761,129 +1683,344 @@ ${sandboxStyles}`}</style>
                 </section>
             </main>
 
-            <aside id="sandbox-run-inspector" className={cn("agent-playground-inspector", showInspector && "show")} hidden={!showInspector} aria-hidden={!showInspector} aria-label={sandboxText(locale, "运行检查器")}>
+            <aside id="sandbox-run-inspector" className={cn("agent-playground-inspector", showInspector && "show")} hidden={!showInspector} aria-hidden={!showInspector} aria-label={sandboxText(locale, "运行检查与配置")}>
                 <div className="agent-playground-inspector-head">
-                    <div><span>Run inspector</span><h2>{sandboxText(locale, "运行检查器")}</h2></div>
+                    <div><span>Workbench</span><h2>{sandboxText(locale, "运行检查与配置")}</h2></div>
                     <div>
-                        <Button type="button" variant="ghost" size="icon" onClick={() => void loadTrace()} aria-label={sandboxText(locale, "刷新 Agent Trace")} title={sandboxText(locale, "刷新 Agent Trace")} disabled={traceLoading}><RefreshCw className={cn(traceLoading && 'is-spinning')} /></Button>
+                        {inspectorTab === 'inspect' && (
+                            <Button type="button" variant="ghost" size="icon" onClick={() => void loadTrace()} aria-label={sandboxText(locale, "刷新 Agent Trace")} title={sandboxText(locale, "刷新 Agent Trace")} disabled={traceLoading}><RefreshCw className={cn(traceLoading && 'is-spinning')} /></Button>
+                        )}
                         <Button type="button" variant="ghost" size="icon" onClick={() => setShowInspector(false)} aria-label={sandboxText(locale, "关闭运行检查器")} title={sandboxText(locale, "关闭运行检查器")}><X /></Button>
                     </div>
                 </div>
 
-                <Tabs value={inspectorView} onValueChange={(value) => setInspectorView(value === 'artifacts' ? 'artifacts' : 'runs')}>
+                <Tabs value={inspectorTab} onValueChange={(value) => setInspectorTab(value === 'sender' ? 'sender' : value === 'env' ? 'env' : 'inspect')}>
                     <TabsList className="sandbox-inspector-tabs" aria-label={sandboxText(locale, "检查器视图")}>
-                        <TabsTrigger value="runs"><Activity size={13} />{sandboxText(locale, "任务")}</TabsTrigger>
-                        <TabsTrigger value="artifacts"><FileDiff size={13} />{sandboxText(locale, "变更与产物")}<span className="sandbox-tab-count">{workbenchArtifacts.length}</span></TabsTrigger>
+                        <TabsTrigger value="inspect"><Activity size={13} />{sandboxText(locale, "运行检查")}</TabsTrigger>
+                        <TabsTrigger value="sender"><User size={13} />{sandboxText(locale, "发送身份")}</TabsTrigger>
+                        <TabsTrigger value="env"><SlidersHorizontal size={13} />{sandboxText(locale, "运行环境")}</TabsTrigger>
                     </TabsList>
                 </Tabs>
 
-                <div className={"agent-playground-inspector-view"} hidden={inspectorView !== 'runs'}>
-
-                <section className="agent-playground-inspector-section">
-                    <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "运行概览")}</span><small>{traceSummary.activeTurns > 0 ? 'live' : 'idle'}</small></div>
-                    <div className="agent-playground-metrics">
-                        <div><Activity /><strong>{traceSummary.eventCount.toLocaleString(locale)}</strong><span>{sandboxText(locale, "事件")}</span></div>
-                        <div><Wrench /><strong>{traceSummary.toolCount.toLocaleString(locale)}</strong><span>{sandboxText(locale, "工具")}</span></div>
-                        <div><Coins /><strong>{traceSummary.tokenCount.toLocaleString(locale)}</strong><span>Token</span></div>
-                        <div className={cn(traceSummary.problemCount > 0 && 'has-problem')}><CircleAlert /><strong>{traceSummary.problemCount}</strong><span>{sandboxText(locale, "异常")}</span></div>
+                <div className="agent-playground-inspector-view" hidden={inspectorTab !== 'inspect'}>
+                    <div className="sandbox-inspector-subtabs-wrap">
+                        <Tabs value={inspectorView} onValueChange={(value) => setInspectorView(value === 'artifacts' ? 'artifacts' : 'runs')}>
+                            <TabsList className="sandbox-inspector-subtabs" aria-label={sandboxText(locale, "运行检查")}>
+                                <TabsTrigger value="runs"><Activity size={12} />{sandboxText(locale, "任务")}</TabsTrigger>
+                                <TabsTrigger value="artifacts"><FileDiff size={12} />{sandboxText(locale, "变更与产物")}<span className="sandbox-tab-count">{workbenchArtifacts.length}</span></TabsTrigger>
+                            </TabsList>
+                        </Tabs>
                     </div>
-                </section>
 
-                <section className="agent-playground-inspector-section">
-                    <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "上下文")}</span></div>
-                    <dl className="agent-playground-context-list">
-                        <div><dt>Endpoint</dt><dd>{endpointId}</dd></div>
-                        <div><dt>Scope</dt><dd>{activeChannel.type}</dd></div>
-                        <div><dt>Scene</dt><dd>{activeChannel.id}</dd></div>
-                        <div><dt>Workdir</dt><dd title={activeChannel.runConfig.workingDirectory}>{activeChannel.runConfig.workingDirectory || 'Host project root'}</dd></div>
-                        <div><dt>Security</dt><dd>{activeChannel.runConfig.safetyMode}</dd></div>
-                        <div><dt>Approval</dt><dd>{activeChannel.runConfig.safetyMode === 'read-only' ? 'auto' : activeChannel.runConfig.safetyMode === 'danger-full-access' ? 'bypass' : activeChannel.runConfig.approvalMode}</dd></div>
-                        <div><dt>Network</dt><dd>{activeChannel.runConfig.networkAccess ? 'enabled' : 'disabled'}</dd></div>
-                        <div><dt>Isolation</dt><dd className={cn(shellIsolation?.available && 'is-online')}>{shellIsolation ? `${shellIsolation.provider}: ${shellIsolation.available ? 'ready' : 'unavailable'}` : 'checking'}</dd></div>
-                        <div><dt>Transport</dt><dd className={cn(connected && 'is-online')}>{connected ? 'WebSocket online' : 'reconnecting'}</dd></div>
-                    </dl>
-                </section>
+                    {inspectorView === 'runs' ? (
+                        <>
+                            <section className="agent-playground-inspector-section">
+                                <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "运行概览")}</span><small>{traceSummary.activeTurns > 0 ? 'live' : 'idle'}</small></div>
+                                <div className="agent-playground-metrics">
+                                    <div><Activity /><strong>{traceSummary.eventCount.toLocaleString(locale)}</strong><span>{sandboxText(locale, "事件")}</span></div>
+                                    <div><Wrench /><strong>{traceSummary.toolCount.toLocaleString(locale)}</strong><span>{sandboxText(locale, "工具")}</span></div>
+                                    <div><Coins /><strong>{traceSummary.tokenCount.toLocaleString(locale)}</strong><span>Token</span></div>
+                                    <div className={cn(traceSummary.problemCount > 0 && 'has-problem')}><CircleAlert /><strong>{traceSummary.problemCount}</strong><span>{sandboxText(locale, "异常")}</span></div>
+                                </div>
+                            </section>
 
-                <section className="agent-playground-inspector-section agent-playground-task-section">
-                    <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "任务历史")}</span><small>{taskRuns.length} runs</small></div>
-                    {taskRuns.length > 0 ? (
-                        <div className="agent-playground-task-list">
-                            {taskRuns.slice(0, 8).map((run) => (
-                                <article key={run.id} className={cn(`is-${run.status}`)}>
-                                    <i />
-                                    <div><strong>{taskStatusLabel(run.status, locale)}</strong><code>{run.turnId.slice(0, 10)}</code></div>
-                                    <dl>
-                                        <div><dt>{sandboxText(locale, "耗时")}</dt><dd>{run.durationMs === undefined ? sandboxText(locale, "进行中") : `${run.durationMs.toLocaleString(locale)} ms`}</dd></div>
-                                        <div><dt>{sandboxText(locale, "工具")}</dt><dd>{run.toolCount}</dd></div>
-                                        <div><dt>Token</dt><dd>{run.tokenCount.toLocaleString(locale)}</dd></div>
-                                    </dl>
-                                </article>
-                            ))}
-                        </div>
-                    ) : <div className="agent-playground-artifact-empty"><Activity size={18} /><span>{sandboxText(locale, "运行任务后会在这里形成可回溯记录")}</span></div>}
-                </section>
+                            <section className="agent-playground-inspector-section">
+                                <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "上下文")}</span></div>
+                                <dl className="agent-playground-context-list">
+                                    <div><dt>Endpoint</dt><dd>{endpointId}</dd></div>
+                                    <div><dt>Scope</dt><dd>{activeChannel.type}</dd></div>
+                                    <div><dt>Scene</dt><dd>{activeChannel.id}</dd></div>
+                                    <div><dt>Workdir</dt><dd title={activeChannel.runConfig.workingDirectory}>{activeChannel.runConfig.workingDirectory || 'Host project root'}</dd></div>
+                                    <div><dt>Security</dt><dd>{activeChannel.runConfig.safetyMode}</dd></div>
+                                    <div><dt>Approval</dt><dd>{activeChannel.runConfig.safetyMode === 'read-only' ? 'auto' : activeChannel.runConfig.safetyMode === 'danger-full-access' ? 'bypass' : activeChannel.runConfig.approvalMode}</dd></div>
+                                    <div><dt>Network</dt><dd>{activeChannel.runConfig.networkAccess ? 'enabled' : 'disabled'}</dd></div>
+                                    <div><dt>Isolation</dt><dd className={cn(shellIsolation?.available && 'is-online')}>{shellIsolation ? `${shellIsolation.provider}: ${shellIsolation.available ? 'ready' : 'unavailable'}` : 'checking'}</dd></div>
+                                    <div><dt>Transport</dt><dd className={cn(connected && 'is-online')}>{connected ? 'WebSocket online' : 'reconnecting'}</dd></div>
+                                </dl>
+                            </section>
 
-                <section className="agent-playground-inspector-section agent-playground-trace-section">
-                    <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "最近执行")}</span><small>2s sync</small></div>
-                    {traceNotice && <div className="agent-playground-trace-notice" role="alert"><CircleAlert size={16} /><span>{traceNotice}</span></div>}
-                    {traceLoading && !trace ? (
-                        <div className="agent-playground-trace-loading"><i /><i /><i /></div>
-                    ) : recentTraceEvents.length ? (
-                        <div className="agent-playground-trace-list">
-                            {recentTraceEvents.map((event) => {
-                                const item = presentTraceEvent(event, locale)
-                                return (
-                                    <div key={event.sequence} className={cn("agent-playground-trace-item", `is-${item.tone}`)}>
-                                        <span className="agent-playground-trace-dot" />
-                                        <div><strong>{item.title}</strong>{item.detail ? <small>{item.detail}</small> : null}</div>
-                                        <time>{new Date(event.recordedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+                            <section className="agent-playground-inspector-section agent-playground-task-section">
+                                <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "任务历史")}</span><small>{taskRuns.length} runs</small></div>
+                                {taskRuns.length > 0 ? (
+                                    <div className="agent-playground-task-list">
+                                        {taskRuns.slice(0, 8).map((run) => (
+                                            <article key={run.id} className={cn(`is-${run.status}`)}>
+                                                <i />
+                                                <div><strong>{taskStatusLabel(run.status, locale)}</strong><code>{run.turnId.slice(0, 10)}</code></div>
+                                                <dl>
+                                                    <div><dt>{sandboxText(locale, "耗时")}</dt><dd>{run.durationMs === undefined ? sandboxText(locale, "进行中") : `${run.durationMs.toLocaleString(locale)} ms`}</dd></div>
+                                                    <div><dt>{sandboxText(locale, "工具")}</dt><dd>{run.toolCount}</dd></div>
+                                                    <div><dt>Token</dt><dd>{run.tokenCount.toLocaleString(locale)}</dd></div>
+                                                </dl>
+                                            </article>
+                                        ))}
                                     </div>
-                                )
-                            })}
-                        </div>
-                    ) : (
-                        <div className="agent-playground-trace-empty"><Activity size={18} /><span>{sandboxText(locale, "发送任务后显示推理与工具轨迹")}</span></div>
-                    )}
-                </section>
-                </div>
+                                ) : <div className="agent-playground-artifact-empty"><Activity size={18} /><span>{sandboxText(locale, "运行任务后会在这里形成可回溯记录")}</span></div>}
+                            </section>
 
-                <div className={"agent-playground-inspector-view"} hidden={inspectorView !== 'artifacts'}>
-                    <section className="agent-playground-inspector-section agent-playground-artifact-section">
-                        <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "文件与命令产物")}</span><small>{workbenchArtifacts.length} items</small></div>
-                        {workbenchArtifacts.length > 0 ? (
-                            <div className="agent-playground-artifact-list">
-                                {workbenchArtifacts.map((artifact) => {
-                                    const ArtifactIcon = artifact.kind === 'file-change' ? FileDiff : artifact.kind === 'test' ? FlaskConical : Terminal
-                                    const expanded = expandedArtifact === artifact.id
-                                    return (
-                                        <article key={artifact.id} className={cn(`is-${artifact.status}`, expanded && 'is-expanded')}>
-                                            <ListItemButton onClick={() => setExpandedArtifact(expanded ? null : artifact.id)} aria-expanded={expanded}>
-                                                <span className="agent-playground-artifact-icon"><ArtifactIcon size={14} /></span>
-                                                <span><strong>{artifact.title}</strong><small>{artifact.path ?? artifact.detail ?? artifact.kind}</small></span>
-                                                <em>{artifact.status}</em>
-                                                <ChevronDown size={14} />
-                                            </ListItemButton>
-                                            {expanded && (
-                                                <div className="agent-playground-artifact-detail">
-                                                    {artifact.path && <code>{artifact.path}</code>}
-                                                    {canExecute && artifact.projectFilePath && (
-                                                        <a href={`/files?${new URLSearchParams({ path: artifact.projectFilePath })}`} target="_blank" rel="noopener noreferrer" className="sandbox-file-link">
-                                                            <ExternalLink size={13} />{sandboxText(locale, "打开当前文件")}
-                                                        </a>
-                                                    )}
-                                                    {artifact.diff ? <pre>{artifact.diff}</pre> : <pre>{artifact.detail || sandboxText(locale, "暂无输出")}</pre>}
-                                                    <footer><span>{artifact.durationMs === undefined ? sandboxText(locale, "等待结果") : `${artifact.durationMs.toLocaleString(locale)} ms`}</span><code>{artifact.turnId.slice(0, 12)}</code></footer>
+                            <section className="agent-playground-inspector-section agent-playground-trace-section">
+                                <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "最近执行")}</span><small>2s sync</small></div>
+                                {traceNotice && <div className="agent-playground-trace-notice" role="alert"><CircleAlert size={16} /><span>{traceNotice}</span></div>}
+                                {traceLoading && !trace ? (
+                                    <div className="agent-playground-trace-loading"><i /><i /><i /></div>
+                                ) : recentTraceEvents.length ? (
+                                    <div className="agent-playground-trace-list">
+                                        {recentTraceEvents.map((event) => {
+                                            const item = presentTraceEvent(event, locale)
+                                            return (
+                                                <div key={event.sequence} className={cn("agent-playground-trace-item", `is-${item.tone}`)}>
+                                                    <span className="agent-playground-trace-dot" />
+                                                    <div><strong>{item.title}</strong>{item.detail ? <small>{item.detail}</small> : null}</div>
+                                                    <time>{new Date(event.recordedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
                                                 </div>
-                                            )}
-                                        </article>
-                                    )
-                                })}
-                            </div>
-                        ) : <div className="agent-playground-artifact-empty"><FileDiff size={18} /><span>{sandboxText(locale, "Agent 修改文件、执行命令或测试后，产物会集中出现在这里")}</span></div>}
-                    </section>
+                                            )
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="agent-playground-trace-empty"><Activity size={18} /><span>{sandboxText(locale, "发送任务后显示推理与工具轨迹")}</span></div>
+                                )}
+                            </section>
+                        </>
+                    ) : (
+                        <section className="agent-playground-inspector-section agent-playground-artifact-section">
+                            <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "文件与命令产物")}</span><small>{workbenchArtifacts.length} items</small></div>
+                            {workbenchArtifacts.length > 0 ? (
+                                <div className="agent-playground-artifact-list">
+                                    {workbenchArtifacts.map((artifact) => {
+                                        const ArtifactIcon = artifact.kind === 'file-change' ? FileDiff : artifact.kind === 'test' ? FlaskConical : Terminal
+                                        const expanded = expandedArtifact === artifact.id
+                                        return (
+                                            <article key={artifact.id} className={cn(`is-${artifact.status}`, expanded && 'is-expanded')}>
+                                                <ListItemButton onClick={() => setExpandedArtifact(expanded ? null : artifact.id)} aria-expanded={expanded}>
+                                                    <span className="agent-playground-artifact-icon"><ArtifactIcon size={14} /></span>
+                                                    <span><strong>{artifact.title}</strong><small>{artifact.path ?? artifact.detail ?? artifact.kind}</small></span>
+                                                    <em>{artifact.status}</em>
+                                                    <ChevronDown size={14} />
+                                                </ListItemButton>
+                                                {expanded && (
+                                                    <div className="agent-playground-artifact-detail">
+                                                        {artifact.path && <code>{artifact.path}</code>}
+                                                        {canExecute && artifact.projectFilePath && (
+                                                            <a href={`/files?${new URLSearchParams({ path: artifact.projectFilePath })}`} target="_blank" rel="noopener noreferrer" className="sandbox-file-link">
+                                                                <ExternalLink size={13} />{sandboxText(locale, "打开当前文件")}
+                                                            </a>
+                                                        )}
+                                                        {artifact.diff ? <pre>{artifact.diff}</pre> : <pre>{artifact.detail || sandboxText(locale, "暂无输出")}</pre>}
+                                                        <footer><span>{artifact.durationMs === undefined ? sandboxText(locale, "等待结果") : `${artifact.durationMs.toLocaleString(locale)} ms`}</span><code>{artifact.turnId.slice(0, 12)}</code></footer>
+                                                    </div>
+                                                )}
+                                            </article>
+                                        )
+                                    })}
+                                </div>
+                            ) : <div className="agent-playground-artifact-empty"><FileDiff size={18} /><span>{sandboxText(locale, "Agent 修改文件、执行命令或测试后，产物会集中出现在这里")}</span></div>}
+                        </section>
+                    )}
                 </div>
 
-                <a className="agent-playground-studio-link" href={agentSessionsPath(sessionKey)}><span><ExternalLink size={15} />{sandboxText(locale, "对话与轨迹")}</span><code>{sessionKey}</code></a>
+                <div className="agent-playground-inspector-view" hidden={inspectorTab !== 'sender'}>
+                    {inspectorTab === 'sender' && (
+                    <section className="agent-playground-inspector-section" aria-label={sandboxText(locale, "模拟发送者配置")}>
+                        <div className="sandbox-inspector-card sandbox-speaker-mode">
+                            <label className="sandbox-speaker-toggle">
+                                <span>{sandboxText(locale, "以我的聊天身份发言")}</span>
+                                <Switch checked={speakerMode === 'me'} disabled={!consoleUser}
+                                    onCheckedChange={(checked) => {
+                                        setSpeakerMode(checked ? 'me' : 'simulated')
+                                        if (checked) setAsMeNotice(null)
+                                    }} />
+                            </label>
+                            <p>
+                                {!consoleUser
+                                    ? sandboxText(locale, "当前连接没有 Console 用户（未登录或 --standalone），所有消息都按模拟身份处理，不解析 zhin 角色。")
+                                    : asMe
+                                    ? sandboxText(locale, "以链接到你 Console 账号的聊天身份发言，角色按你的聊天角色解析。")
+                                    : sandboxText(locale, "模拟身份，无角色：自填的发送者 ID 只用于模拟别人，不解析 zhin 角色。")}
+                            </p>
+                            {serverRole && (
+                                <div className="sandbox-speaker-badges">
+                                    {serverRole.simulated ? (
+                                        <Badge variant="secondary" size="sm" title={sandboxText(locale, "客户端自填的发送者不解析 zhin 角色")}>
+                                            {sandboxText(locale, "模拟身份，无角色")}
+                                        </Badge>
+                                    ) : (
+                                        <Badge variant="secondary" size="sm" title={locale === 'en' ? 'Resolved by the server: zhin role · Agent trust tier' : '服务端解析：zhin 角色 · Agent 信任档位'}>
+                                            {`zhin: ${serverRole.chatRole ?? (locale === 'en' ? 'none' : '无')} · ${serverRole.trustLevel}`}
+                                        </Badge>
+                                    )}
+                                </div>
+                            )}
+                            {asMeNotice && (
+                                <div className="sandbox-speaker-setup" role="status">
+                                    <span>{asMeNotice.reason === 'needs-global-iam'
+                                        ? sandboxText(locale, "链接到你的聊天身份持有全局角色，以它发言需要全局 iam.manage 权限；上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。")
+                                        : asMeNotice.reason === 'needs-self-chat-identity'
+                                        ? sandboxText(locale, "以你的聊天身份发言需要 Console 权限 self.chat-identity；上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。请联系管理员授予。")
+                                        : sandboxText(locale, "未能建立你的 Sandbox 聊天身份：{0}。上一条消息按模拟身份（无角色）发送，已关闭「以我的聊天身份发言」。", [asMeNotice.error || '-'])}</span>
+                                </div>
+                            )}
+                            {asMe && serverRole?.asMeUnavailable === 'no-identity' && (
+                                <div className="sandbox-speaker-setup" role="status">
+                                    <span>{sandboxText(locale, "你在 Sandbox 上还没有聊天身份，上一条消息按模拟身份发送。")}</span>
+                                    <Button type="button" size="sm" variant="outline" disabled={identitySetup.status === 'busy'} onClick={() => {
+                                        setIdentitySetup({ status: 'busy' })
+                                        void ensureSandboxChatIdentity(socketRequestContextRef.current ?? undefined).then((result) => {
+                                            setIdentitySetup(result.status === 'ok' ? { status: 'done' } : result)
+                                            if (result.status === 'failed') {
+                                                setAsMeNotice({ reason: 'identity-failed', error: result.message })
+                                                setSpeakerMode('simulated')
+                                            }
+                                        })
+                                    }}>{sandboxText(locale, "在 Sandbox 上创建我的聊天身份")}</Button>
+                                    {identitySetup.status === 'done' && <em>{sandboxText(locale, "已创建，下一条消息生效。")}</em>}
+                                    {identitySetup.status === 'unsupported' && <em>{sandboxText(locale, "当前 Host 不支持，请升级。")}</em>}
+                                    {identitySetup.status === 'failed' && <em>{identitySetup.message}</em>}
+                                </div>
+                            )}
+                        </div>
+
+                        {!asMe && (
+                            <div className="sandbox-inspector-form">
+                                <div className="sandbox-field">
+                                    <span>{sandboxText(locale, "快速预设")}</span>
+                                    <div className="sandbox-sender-presets">
+                                        <Button type="button" size="sm" variant="outline" onClick={() => { setSenderId('dev-user'); setSenderName('Developer'); setSenderRole('master') }}>{sandboxText(locale, "群主")}</Button>
+                                        <Button type="button" size="sm" variant="outline" onClick={() => { setSenderId('admin-user'); setSenderName('Admin'); setSenderRole('admin') }}>{sandboxText(locale, "管理员")}</Button>
+                                        <Button type="button" size="sm" variant="outline" onClick={() => { setSenderId('member-user'); setSenderName('Member'); setSenderRole('member') }}>{sandboxText(locale, "成员")}</Button>
+                                    </div>
+                                </div>
+                                <label className="sandbox-field">
+                                    <span><User size={14} />{sandboxText(locale, "发送者 ID")}</span>
+                                    <Input
+                                        value={senderId}
+                                        onChange={(event) => setSenderId(event.target.value)}
+                                        placeholder="dev-user"
+                                        spellCheck={false}
+                                    />
+                                </label>
+                                <label className="sandbox-field">
+                                    <span>{sandboxText(locale, "发送者昵称")}</span>
+                                    <Input
+                                        value={senderName}
+                                        onChange={(event) => setSenderName(event.target.value)}
+                                        placeholder="Developer"
+                                        spellCheck={false}
+                                    />
+                                </label>
+                                <div className="sandbox-field">
+                                    <span><ShieldCheck size={14} />{sandboxText(locale, "平台身份")}</span>
+                                    <div className="sandbox-role-switcher" role="group" aria-label={sandboxText(locale, "平台身份")}>
+                                        {(['member', 'admin', 'master'] as const).map((role) => (
+                                            <ListItemButton
+                                                key={role}
+                                                aria-pressed={senderRole === role}
+                                                className={cn("sandbox-role-option", `is-${role}`, senderRole === role && "active")}
+                                                onClick={() => setSenderRole(role)}
+                                            >
+                                                {platformStandingLabel(role, locale)}
+                                            </ListItemButton>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </section>
+                    )}
+                </div>
+
+                <div className="agent-playground-inspector-view" hidden={inspectorTab !== 'env'}>
+                    {inspectorTab === 'env' && (
+                    <>
+                    <section className="agent-playground-inspector-section" aria-label={sandboxText(locale, "运行配置")}>
+                        <div className="sandbox-inspector-form">
+                            <label className="sandbox-field">
+                                <span><FolderOpen size={14} />{sandboxText(locale, "工作目录")}</span>
+                                <Input
+                                    disabled={directoryLoading}
+                                    value={activeChannel.runConfig.workingDirectory}
+                                    onChange={(event) => updateRunConfig({ workingDirectory: event.target.value })}
+                                    placeholder={sandboxText(locale, "使用 Host 项目目录")}
+                                    spellCheck={false}
+                                />
+                            </label>
+                            <div className="sandbox-field">
+                                <span><ShieldCheck size={14} />{sandboxText(locale, "安全策略")}</span>
+                                <SelectField
+                                    aria-label={sandboxText(locale, "安全策略")}
+                                    disabled={directoryLoading}
+                                    value={activeChannel.runConfig.safetyMode}
+                                    options={[
+                                        { value: 'read-only', label: sandboxText(locale, "只读") },
+                                        { value: 'workspace-write', label: sandboxText(locale, "工作区写入") },
+                                        { value: 'danger-full-access', label: sandboxText(locale, "完全访问") },
+                                    ]}
+                                    onValueChange={(value) => {
+                                        const safetyMode = value as SandboxAgentRunConfig['safetyMode']
+                                        updateRunConfig({ safetyMode, ...(safetyMode === 'danger-full-access' ? { networkAccess: true } : {}) })
+                                    }}
+                                />
+                            </div>
+                            <div className="sandbox-field">
+                                <span>{sandboxText(locale, "审批策略")}</span>
+                                <SelectField
+                                    aria-label={sandboxText(locale, "审批策略")}
+                                    value={activeChannel.runConfig.safetyMode === 'read-only' ? 'auto' : activeChannel.runConfig.safetyMode === 'danger-full-access' ? 'bypass' : activeChannel.runConfig.approvalMode}
+                                    disabled={activeChannel.runConfig.safetyMode !== 'workspace-write'}
+                                    options={[
+                                        { value: 'ask', label: sandboxText(locale, "按需确认") },
+                                        { value: 'auto', label: sandboxText(locale, "审核 Agent 自动判断") },
+                                        { value: 'bypass', label: sandboxText(locale, "绕过审批") },
+                                    ]}
+                                    onValueChange={(value) => updateRunConfig({ approvalMode: value as SandboxAgentRunConfig['approvalMode'] })}
+                                />
+                            </div>
+                            <label className="sandbox-inspector-card sandbox-network-card">
+                                <span><Network size={14} />{sandboxText(locale, "网络访问")}</span>
+                                <Switch
+                                    checked={activeChannel.runConfig.safetyMode === 'danger-full-access' || activeChannel.runConfig.networkAccess}
+                                    disabled={activeChannel.runConfig.safetyMode === 'danger-full-access'}
+                                    onCheckedChange={(checked) => updateRunConfig({ networkAccess: checked })}
+                                />
+                            </label>
+                            {activeChannel.runConfig.safetyMode === 'danger-full-access' && (
+                                <p className="sandbox-inspector-warning"><CircleAlert size={14} /><span>{sandboxText(locale, "完全访问允许 Agent 操作工作目录之外的文件并访问网络，请仅用于可信任务。")}</span></p>
+                            )}
+                            {activeChannel.runConfig.safetyMode !== 'danger-full-access' && shellIsolation?.available === false && (
+                                <p className="sandbox-inspector-warning"><CircleAlert size={14} /><span>{sandboxText(locale, "安全 Shell 需要可用的 Docker daemon；当前仅文件工具可运行。")}{shellIsolation.message}</span></p>
+                            )}
+                        </div>
+                    </section>
+
+                    <section className="agent-playground-inspector-section sandbox-inspector-danger-zone">
+                        <div className="agent-playground-inspector-title"><span>{sandboxText(locale, "会话操作")}</span></div>
+                        <Button type="button" size="sm" variant="destructive-outline" className="sandbox-block-button" disabled={channelMessages.length === 0} onClick={() => setConfirmClear(true)}>
+                            <Trash2 size={14} />{sandboxText(locale, "清空当前会话")}
+                        </Button>
+                    </section>
+                    </>
+                    )}
+                </div>
+
+                <div className="sandbox-inspector-diagnostics" role="navigation" aria-label={sandboxText(locale, "上下文诊断")}>
+                    <div className="sandbox-inspector-diagnostics-head">
+                        <span>{sandboxText(locale, "上下文诊断")}</span>
+                        <code title={sessionKey}>{sessionKey}</code>
+                    </div>
+                    <div className="sandbox-inspector-diagnostics-links">
+                        <a className="sandbox-diagnostic-link" href={agentSessionsPath(sessionKey)} title={sessionKey}>
+                            <ListChecks size={13} />
+                            <span>{sandboxText(locale, "会话历史")}</span>
+                        </a>
+                        <a className="sandbox-diagnostic-link" href={`/ai?tab=status&view=replay&sessionKey=${encodeURIComponent(sessionKey)}`} title={sessionKey}>
+                            <Activity size={13} />
+                            <span>{sandboxText(locale, "决策回放")}</span>
+                        </a>
+                        <a className="sandbox-diagnostic-link" href={`/logs?q=${encodeURIComponent(endpointId)}`} title={endpointId}>
+                            <Terminal size={13} />
+                            <span>{sandboxText(locale, "相关日志")}</span>
+                        </a>
+                    </div>
+                </div>
             </aside>
             {showInspector && <div className="agent-playground-inspector-overlay" onClick={() => setShowInspector(false)} />}
         </section>
@@ -1892,8 +2029,6 @@ ${sandboxStyles}`}</style>
 
 /** Below the Console `lg` breakpoint (64rem) the conversation list is a drawer (see the workspace styles), so it needs a toggle. */
 const DRAWER_LAYOUT_QUERY = '(width < 64rem)'
-/** On phones the run bar keeps only the run state, Stop and 「更多」; the rest moves into the menu (D18 第 7 条). */
-const COMPACT_RUNBAR_QUERY = '(width < 48rem)'
 function useMediaQuery(media: string): boolean {
     const [matches, setMatches] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         && window.matchMedia(media).matches)

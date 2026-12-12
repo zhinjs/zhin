@@ -30,7 +30,7 @@ export interface ScopedBootstrapText {
 
 const KNOWN_PARTS: ReadonlySet<string> = new Set(['group', 'private', 'channel', 'master']);
 /** The `## SOUL.md` wrappers that the host puts between concatenated files. */
-const FILE_WRAPPER = /^##[ \t]+((?:SOUL|AGENTS|TOOLS)\.md)[ \t]*$/;
+const FILE_WRAPPER = /^##[ \t]+((?:SOUL|AGENTS|BOT|TOOLS)\.md)[ \t]*$/;
 
 const isHeadingSpace = (character: string | undefined): boolean => character === ' ' || character === '\t';
 

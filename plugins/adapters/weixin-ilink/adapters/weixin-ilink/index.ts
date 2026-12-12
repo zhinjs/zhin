@@ -2,6 +2,8 @@ import { WeixinIlinkAdapter } from '../../src/adapter.js';
 /**
  * Convention entry: discover `adapters/weixin-ilink/index.ts` → defineAdapter.
  */
+import { hasResource } from 'zhin.js';
+import { loginAssistToken } from '@zhin.js/core/runtime';
 import { defineAdapter } from 'zhin.js/adapter';
 import {
   type WeixinIlinkEndpointConfig,
@@ -32,5 +34,13 @@ export default defineAdapter<WeixinIlinkEndpointConfig>({
       delivery: { send: true, spool: true },
     },
   },
-  createAdapter: () => new WeixinIlinkAdapter(),
+  login: {
+    mode: 'interactive',
+    challenges: ['qrcode'],
+    refreshQr: true,
+    relogin: true,
+  },
+  createAdapter: (context) => new WeixinIlinkAdapter({
+    loginAssist: hasResource(context, loginAssistToken) ? context.use(loginAssistToken) : undefined,
+  }),
 });

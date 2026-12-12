@@ -10,7 +10,7 @@ import {
   PackageResolutionError,
   type ChildPluginReference,
   type ResolvedPackage,
-} from '@zhin.js/runtime';
+} from '@zhin.js/runtime/config';
 import type { RuntimeConfigDocument } from '@zhin.js/plugin-runtime';
 import { findConfigFile } from '../project/config-file.js';
 import { isConsoleSchemaJson, jsonSchemaToConsoleSchema } from './console-schema.js';
@@ -21,19 +21,25 @@ const HOST_CONFIG_KEY_SET = new Set<string>(HOST_CONFIG_KEYS);
 export class PluginSchemaCatalog {
   readonly #projectRoot: string;
   readonly #declarations?: () => ReadonlyMap<string, Readonly<Record<string, unknown>>> | Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>;
+  readonly #resolvePackages: () => Promise<NodePackageResolver>;
 
-  constructor(projectRoot: string, declarations?: () => ReadonlyMap<string, Readonly<Record<string, unknown>>> | Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>) {
+  constructor(
+    projectRoot: string,
+    declarations?: () => ReadonlyMap<string, Readonly<Record<string, unknown>>> | Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>,
+    resolvePackages?: () => Promise<NodePackageResolver>,
+  ) {
     this.#projectRoot = projectRoot;
     this.#declarations = declarations;
+    this.#resolvePackages = resolvePackages ?? (() => NodePackageResolver.create(this.#projectRoot));
   }
 
   async read(pluginName?: string, document?: RuntimeConfigDocument): Promise<unknown> {
     if (!pluginName) return null;
-    return this.#read(pluginName, () => NodePackageResolver.create(this.#projectRoot), await this.#declarations?.(), false, document);
+    return this.#read(pluginName, () => this.#resolvePackages(), await this.#declarations?.(), false, document);
   }
 
   async readJson(pluginName: string, document?: RuntimeConfigDocument): Promise<Readonly<Record<string, unknown>> | null> {
-    return (await this.#read(pluginName, () => NodePackageResolver.create(this.#projectRoot), await this.#declarations?.(), true, document)) as Readonly<Record<string, unknown>> | null;
+    return (await this.#read(pluginName, () => this.#resolvePackages(), await this.#declarations?.(), true, document)) as Readonly<Record<string, unknown>> | null;
   }
 
   /**
@@ -53,7 +59,7 @@ export class PluginSchemaCatalog {
     type Entry = readonly [string, Readonly<Record<string, unknown>> | null | Error];
     return new Map(await Promise.all(list.map(async (key): Promise<Entry> => {
       try {
-        const schema = await this.#read(key, () => resolver ??= NodePackageResolver.create(this.#projectRoot), declarations, true, document);
+        const schema = await this.#read(key, () => resolver ??= this.#resolvePackages(), declarations, true, document);
         return [key, schema as Readonly<Record<string, unknown>> | null];
       } catch (error) {
         return [key, error instanceof Error ? error : new Error(String(error))];
@@ -73,7 +79,7 @@ export class PluginSchemaCatalog {
       || !/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/u.test(packageName)) return undefined;
     let target: ResolvedPackage | undefined;
     try {
-      const packages = await NodePackageResolver.create(this.#projectRoot);
+      const packages = await this.#resolvePackages();
       const root = await packages.root(this.#projectRoot);
       const file = findConfigFile(this.#projectRoot);
       const document = currentDocument ?? (file ? (await createConfigDocument(join(this.#projectRoot, file)).read()).document : {});
@@ -115,7 +121,7 @@ export class PluginSchemaCatalog {
     }
     const entries = await Promise.all([...keys].map(async (key) => [
       key,
-      await this.#read(key, () => resolver ??= NodePackageResolver.create(this.#projectRoot), declarations, false, document),
+      await this.#read(key, () => resolver ??= this.#resolvePackages(), declarations, false, document),
     ] as const));
     return Object.fromEntries(entries.filter((entry): entry is readonly [string, unknown] =>
       entry[1] != null));
@@ -130,7 +136,7 @@ export class PluginSchemaCatalog {
     if (HOST_CONFIG_KEY_SET.has(pluginName)) return [];
     if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/u.test(pluginName)
       && !pluginName.split('/').every((key) => /^[a-z0-9][a-z0-9-]*$/u.test(key))) return [];
-    const target = await this.#resolveDeclared(pluginName, () => NodePackageResolver.create(this.#projectRoot), document);
+    const target = await this.#resolveDeclared(pluginName, () => this.#resolvePackages(), document);
     const manifest = target?.packageJson.zhin;
     return manifest?.type === 'plugin' ? manifest.plugins.map(reference => reference.instanceKey) : [];
   }

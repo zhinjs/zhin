@@ -112,6 +112,27 @@ export interface ConsoleScheduleEngine {
   listAgents?(): readonly string[];
   /** Sets or clears (`undefined`) a job's Agent (#1250 b52); `null` = no such job. */
   setJobAgent?(id: string, agent: string | undefined): Promise<Record<string, unknown> | null>;
+  /** Updates a persistent job's mutable fields in place; `null` = no such job. */
+  updateJob?(id: string, patch: {
+    cronExpression?: string;
+    actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
+    prompt?: string;
+    label?: string;
+    agent?: string | null;
+    tools?: string[];
+    template?: string;
+    tool?: string;
+    toolArgs?: Record<string, unknown>;
+    webhook?: {
+      url: string;
+      method?: 'GET' | 'POST' | 'PUT';
+      headers?: Record<string, string>;
+      body?: string;
+    };
+    notify?: unknown;
+  }): Promise<Record<string, unknown> | null>;
+  /** Triggers an immediate one-off run of a persistent job. */
+  runJob?(id: string): Promise<{ ok: boolean; runId?: string; error?: string } | boolean>;
 }
 
 /** `data` next to `error` carries a machine-readable code (e.g. `{ code: 'unsupported' }`). */

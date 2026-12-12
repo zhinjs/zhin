@@ -8,7 +8,7 @@ import {
   findAgentWorkroomViolations,
 } from './lib/agent-workroom-boundary.mjs';
 import { findForbiddenRelativeImports } from './lib/find-forbidden-imports.mjs';
-import { findBarrelViolations, parseImports, parseReexports } from './lib/parse-imports.mjs';
+import { findBarrelViolations, maskCommentsAndTemplates, parseImports, parseReexports } from './lib/parse-imports.mjs';
 import {
   checkImport,
   extractBarePackageName,
@@ -91,6 +91,190 @@ describe('architecture layer import parsing', () => {
       `export type * as ns from './g.js';`,
     ].join('\n');
     expect(parseReexports(source).sort()).toEqual(['./b.js', './c.js', './d.js', './e.js', './f.js', './g.js']);
+  });
+});
+
+describe('createRequire and require.resolve bypass detection', () => {
+  it.each([
+    ['require.resolve', `const p = require.resolve('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['require.resolve with options', `const p = require.resolve('@zhin.js/agent', { paths: [dir] });`, '@zhin.js/agent'],
+    ['optional-chained require?.resolve', `const p = require?.resolve('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['inline createRequire call', `const m = createRequire(import.meta.url)('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['inline createRequire.resolve', `const p = createRequire(import.meta.url).resolve('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['inline createRequire with nested parens', `const m = createRequire(new URL('../package.json', import.meta.url))('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['inline createRequire?.resolve with options', `const p = createRequire(import.meta.url)?.resolve('@zhin.js/agent', { paths: [dir] });`, '@zhin.js/agent'],
+    ['cast inline createRequire', `const m = (createRequire(import.meta.url) as NodeRequire)('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['bound req call', `const req = createRequire(import.meta.url); const m = req('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['bound req.resolve', `const req = createRequire(import.meta.url); const p = req.resolve('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['typed bound req', `const req: NodeRequire = createRequire(path.join(dir, 'package.json')); req('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['multiline bound req', `const req = createRequire(\n  import.meta.url,\n);\nreq(\n  '@zhin.js/agent',\n);`, '@zhin.js/agent'],
+    ['reassigned req after declaration', `let req: NodeRequire;\nreq = createRequire(import.meta.url);\nreq.resolve('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['destructured resolve from createRequire', `const { resolve } = createRequire(import.meta.url); resolve('@zhin.js/agent');`, '@zhin.js/agent'],
+    ['aliased destructured resolve', `const { resolve: res } = createRequire(import.meta.url); res('@zhin.js/agent');`, '@zhin.js/agent'],
+  ])('detects %s in default and includeTypeOnly modes', (_name, source, expected) => {
+    expect(parseImports(source)).toContain(expected);
+    expect(parseImports(source, typed)).toContain(expected);
+  });
+
+  it('detects aliased createRequire imports, namespace calls, and chained aliases', () => {
+    const source = [
+      `import { createRequire as makeReq } from 'node:module';`,
+      `import mod from 'module';`,
+      `const { createRequire: dynCr } = await import('node:module');`,
+      `const r1 = makeReq(import.meta.url);`,
+      `const r2 = r1;`,
+      `const res = r2.resolve;`,
+      `r2('@zhin.js/agent');`,
+      `res('@zhin.js/core');`,
+      `mod.createRequire(import.meta.url)('@zhin.js/harness');`,
+      `mod?.createRequire(import.meta.url)('@zhin.js/plugin-runtime');`,
+      `dynCr(import.meta.url).resolve('@zhin.js/ai');`,
+      `(await import('node:module')).createRequire(import.meta.url)('zhin.js');`,
+    ].join('\n');
+    expect(parseImports(source, typed)).toEqual([
+      'node:module',
+      'module',
+      'node:module',
+      '@zhin.js/agent',
+      '@zhin.js/core',
+      '@zhin.js/harness',
+      '@zhin.js/plugin-runtime',
+      '@zhin.js/ai',
+      'node:module',
+      'zhin.js',
+    ]);
+  });
+
+  it('maskCommentsAndTemplates keeps createRequire / require.resolve specifiers while blanking non-specifier strings', () => {
+    const source = [
+      `const fake = "req('@zhin.js/agent')";`,
+      `const req = createRequire(import.meta.url);`,
+      `req('@zhin.js/agent');`,
+      `require.resolve('@zhin.js/core');`,
+    ].join('\n');
+    const masked = maskCommentsAndTemplates(source);
+    const lines = masked.split('\n');
+    expect(lines[0]).toBe('const fake = "                     ";');
+    expect(lines[2]).toBe("req('@zhin.js/agent');");
+    expect(lines[3]).toBe("require.resolve('@zhin.js/core');");
+  });
+
+  it('handles comma-separated declarators, nested require.resolve, and does not double-count `const require = createRequire(...)`', () => {
+    const source = [
+      `import { createRequire } from 'node:module';`,
+      `const require = createRequire(import.meta.url), sdkReq = createRequire(require.resolve('@zhin.js/core'));`,
+      `require('@zhin.js/harness');`,
+      `sdkReq('@zhin.js/agent');`,
+    ].join('\n');
+    expect(parseImports(source)).toEqual([
+      'node:module',
+      '@zhin.js/core',
+      '@zhin.js/harness',
+      '@zhin.js/agent',
+    ]);
+  });
+
+  it('does not treat the result of an immediately-invoked createRequire() as a require function', () => {
+    const source = [
+      `const loaded = createRequire(import.meta.url)('@zhin.js/core');`,
+      `loaded('@zhin.js/agent');`,
+    ].join('\n');
+    expect(parseImports(source)).toEqual(['@zhin.js/core']);
+  });
+
+  it('ignores non-import resolve/req calls and comments/strings/templates/regexes', () => {
+    const source = [
+      `// const req = createRequire(import.meta.url); req('@zhin.js/agent');`,
+      `/* createRequire(import.meta.url)('@zhin.js/agent'); require.resolve('@zhin.js/core'); */`,
+      `const dq = "const req = createRequire(import.meta.url); req('@zhin.js/agent');";`,
+      `const sq = 'require.resolve("@zhin.js/agent");';`,
+      'const tpl = `createRequire(import.meta.url).resolve(\'@zhin.js/agent\')`;',
+      `const re = /require\\.resolve\\(['"]@zhin\\.js\\/agent['"]\\)/;`,
+      `path.resolve('@zhin.js/agent');`,
+      `Promise.resolve('@zhin.js/agent');`,
+      `function handle(req: (id: string) => void) { req('@zhin.js/agent'); }`,
+      `obj.require('@zhin.js/agent');`,
+      `obj.require.resolve('@zhin.js/agent');`,
+    ].join('\n');
+    expect(parseImports(source, typed)).toEqual([]);
+  });
+
+  it('respects lexical shadowing for bound createRequire aliases', () => {
+    const source = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `function shadowedParam(req: (id: string) => unknown) {`,
+      `  req('@zhin.js/agent');`,
+      `  (req as any)('@zhin.js/kernel');`,
+      `  return req.resolve('@zhin.js/harness');`,
+      `}`,
+      `function shadowedLocal() {`,
+      `  const req = (id: string) => id;`,
+      `  req('@zhin.js/workroom');`,
+      `}`,
+      `{`,
+      `  const req = (id: string) => id;`,
+      `  req('@zhin.js/ai');`,
+      `}`,
+      `req('@zhin.js/core');`,
+    ].join('\n');
+    expect(parseImports(source)).toEqual(['node:module', '@zhin.js/core']);
+  });
+
+  it('detects bound createRequire / require callees wrapped in parentheses or TypeScript casts', () => {
+    const parenAndAs = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `(req)('@zhin.js/agent');`,
+      `(req as any)('@zhin.js/core');`,
+      `(req as NodeRequire).resolve('@zhin.js/harness');`,
+      `(require as any)('@zhin.js/kernel');`,
+      `(require as NodeRequire).resolve('@zhin.js/ai');`,
+    ].join('\n');
+    expect(parseImports(parenAndAs)).toEqual([
+      'node:module',
+      '@zhin.js/agent',
+      '@zhin.js/core',
+      '@zhin.js/harness',
+      '@zhin.js/kernel',
+      '@zhin.js/ai',
+    ]);
+
+    const angleBracketCast = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `(<any>req)('@zhin.js/agent');`,
+      `(<NodeRequire>req).resolve('@zhin.js/core');`,
+    ].join('\n');
+    expect(parseImports(angleBracketCast)).toEqual([
+      'node:module',
+      '@zhin.js/agent',
+      '@zhin.js/core',
+    ]);
+  });
+
+  it('blocks architecture-layer, plugin-forbidden, workroom, and undeclared-dep bypasses via createRequire / require.resolve', () => {
+    const bypassSource = [
+      `import { createRequire } from 'node:module';`,
+      `const req = createRequire(import.meta.url);`,
+      `req('@zhin.js/agent');`,
+      `req.resolve('@zhin.js/kernel');`,
+      `createRequire(import.meta.url)('@zhin.js/workroom');`,
+      `require.resolve('zhin.js');`,
+    ].join('\n');
+
+    const extracted = parseImports(bypassSource, typed);
+    expect(checkImport('packages/im/core', 'packages/im/core/src/a.ts', extracted[1]!)).toMatchObject({ valid: false });
+    expect(checkImport('basic/cli', 'basic/cli/src/a.ts', extracted[4]!)).toMatchObject({ valid: false });
+    expect(findPluginForbiddenImports('plugins/features/demo/src/a.ts', bypassSource).map(v => v.import)).toEqual(['@zhin.js/kernel']);
+    expect(findAgentWorkroomViolations({ file: 'packages/im/agent/src/a.ts', content: bypassSource }).map(v => v.import)).toEqual(['@zhin.js/workroom']);
+    expect(findUndeclaredWorkspaceImports({
+      file: 'packages/im/core/src/a.ts',
+      content: bypassSource,
+      manifest: { name: '@zhin.js/core', dependencies: {} },
+      manifestPath: 'packages/im/core/package.json',
+      workspacePackageNames: new Set(['@zhin.js/agent', '@zhin.js/kernel', '@zhin.js/workroom', 'zhin.js']),
+    }).map(v => v.packageName)).toEqual(['@zhin.js/agent', '@zhin.js/kernel', '@zhin.js/workroom', 'zhin.js']);
   });
 });
 

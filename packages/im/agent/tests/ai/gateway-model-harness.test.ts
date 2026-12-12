@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import { resolveModelHarness } from '../../src/config/model-harness-runtime.js';
-import { agentLoop, assistantAnswerText, createResilientCompletionPort, createUserMessage, isLlmAgentMessage, z } from '@zhin.js/ai';
+import { agentLoop, assistantAnswerText, createResilientCompletionPort, createUserMessage, isLlmAgentMessage } from '@zhin.js/ai';
 import { wireMockLlmApi, assistantTextReply, assistantToolCallReply } from '../helpers/mock-llm-api.js';
 
 const gateways = ['anthropic', 'opencode-go', 'opencode-zen'] as const;

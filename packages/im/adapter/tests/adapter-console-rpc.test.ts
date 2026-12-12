@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PluginConsoleRpcError } from '@zhin.js/plugin-runtime';
-import { createAdapterConsoleRpc, AdapterIdentityUnsupportedError, AdapterManagementError, type AdapterConsoleSpec } from '../src/index.js';
+import { PluginConsoleRpcError, createCapabilitySlot, createSnapshotView, rootPluginId, type PluginConsoleRpcCall, type SnapshotState } from '@zhin.js/plugin-runtime';
+import { createAdapterConsoleRpc, COMMON_ENDPOINT_CONSOLE_FIELDS, Adapter, AdapterIndex, AdapterIdentityUnsupportedError, AdapterManagementError, adapterFeatureId, createEndpointSpecification, defineAdapter, endpointEventGatewayToken, endpointSpec, type AdapterConsoleSpec, type Endpoint } from '../src/index.js';
+import { consoleRuntimeView } from '../src/adapter-runtime-console.js';
 import { accountRuntimeFixture } from './account-runtime-fixture.js';
 
 const spec: AdapterConsoleSpec = { adapterKey: 'demo', adapterDisplayName: 'Demo',
@@ -184,8 +185,161 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
             { value: 'webhook', label: 'Webhook', labelI18n: { en: 'Webhook' } },
           ],
         },
+        expect.objectContaining({
+          key: 'commandPrefix',
+          type: 'string',
+          required: false,
+          env: false,
+          secret: false,
+        }),
       ],
     });
+  });
+
+  it('merges COMMON_ENDPOINT_CONSOLE_FIELDS without duplicating adapter-defined commandPrefix', async () => {
+    const defaultRpc = createAdapterConsoleRpc(spec);
+    const defaultStatus = await defaultRpc.methods.get('status')!.handler({}, { signal: new AbortController().signal }) as {
+      fields: Array<{ key: string; label?: string; labelI18n?: Record<string, string> }>;
+    };
+    const commonKeys = COMMON_ENDPOINT_CONSOLE_FIELDS.map(field => field.key);
+    expect(commonKeys).toContain('commandPrefix');
+    expect(defaultStatus.fields.map(field => field.key)).toEqual(['token', 'label', 'commandPrefix']);
+    expect(defaultStatus.fields.find(field => field.key === 'commandPrefix')).toMatchObject({
+      key: 'commandPrefix',
+      labelI18n: expect.objectContaining({ zh: '命令前缀', en: 'Command prefix' }),
+    });
+
+    const customSpec: AdapterConsoleSpec = {
+      adapterKey: 'custom',
+      adapterDisplayName: 'Custom',
+      fields: [
+        { key: 'commandPrefix', label: '自定义前缀', labelI18n: { en: 'Custom prefix' }, placeholder: '!' },
+        { key: 'token', env: true },
+      ],
+    };
+    const customRpc = createAdapterConsoleRpc(customSpec);
+    const customStatus = await customRpc.methods.get('status')!.handler({}, { signal: new AbortController().signal }) as {
+      fields: Array<{ key: string; label?: string; placeholder?: string }>;
+    };
+    expect(customStatus.fields.map(field => field.key)).toEqual(['commandPrefix', 'token']);
+    expect(customStatus.fields.filter(field => field.key === 'commandPrefix')).toHaveLength(1);
+    expect(customStatus.fields[0]).toMatchObject({ key: 'commandPrefix', label: '自定义前缀', placeholder: '!' });
+  });
+
+  it('exposes commandPrefix in consoleRuntimeView mutableFields and updates it live via endpoint-update', async () => {
+    const f = await accountRuntimeFixture();
+    const rpc = createAdapterConsoleRpc(spec);
+    const call = f.call();
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'bot', values: { token: 'synthetic', commandPrefix: '/' } }), call);
+    const row = f.adapter.list()[0]!;
+    await rpc.methods.get('endpoint-start')!.handler(f.request({ instanceId: row.instanceId }), call);
+    await vi.waitFor(() => expect(f.adapter.list()[0]!.started).toBe(true));
+    const live = f.adapter.getEndpoint(row.instanceId)!;
+
+    const status = await rpc.methods.get('status')!.handler({}, call) as {
+      runtime: { canUpdate: boolean; mutableFields: string[] };
+      configured: Array<{ id: string; values: Record<string, string> }>;
+    };
+    expect(status.runtime.canUpdate).toBe(true);
+    expect(status.runtime.mutableFields).toContain('commandPrefix');
+    expect(status.configured[0]?.values.commandPrefix).toBe('/');
+    expect(consoleRuntimeView(spec, call, f.adapter).mutableFields).toContain('commandPrefix');
+
+    await rpc.methods.get('endpoint-update')!.handler(f.request({ instanceId: row.instanceId, values: { commandPrefix: '!' } }), call);
+    expect(f.adapter.configuredCommandPrefix(row.instanceId)).toBe('!');
+    expect(f.adapter.getEndpoint(row.instanceId)).toBe(live);
+    expect(live.disconnect).not.toHaveBeenCalled();
+
+    // Preserves trailing space in commandPrefix and allows clearing to empty string.
+    await rpc.methods.get('endpoint-update')!.handler(f.request({ instanceId: row.instanceId, values: { commandPrefix: '/ ' } }), call);
+    expect(f.adapter.configuredCommandPrefix(row.instanceId)).toBe('/ ');
+
+    await rpc.methods.get('endpoint-update')!.handler(f.request({ instanceId: row.instanceId, values: { commandPrefix: '' } }), call);
+    expect(f.adapter.configuredCommandPrefix(row.instanceId)).toBe('');
+  });
+
+  it('preserves explicit empty commandPrefix on endpoint-add and endpoint-replace to override YAML creationDefaults', async () => {
+    const f = await accountRuntimeFixture({ config: { commandPrefix: '/', endpoints: [] } });
+    const rpc = createAdapterConsoleRpc(spec);
+    const call = f.call();
+
+    // Explicit empty string and whitespace-only commandPrefix both store "" and override creationDefaults ("/").
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'clear-empty', values: { token: 'synthetic', label: '', commandPrefix: '' } }), call);
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'clear-spaces', values: { token: 'synthetic', commandPrefix: '   ' } }), call);
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'inherit-default', values: { token: 'synthetic' } }), call);
+
+    const byId = new Map(f.adapter.list().map(row => [row.endpointId, row]));
+    expect(f.adapter.configuredCommandPrefix(byId.get('clear-empty')!.instanceId)).toBe('');
+    expect(f.adapter.configuredCommandPrefix(byId.get('clear-spaces')!.instanceId)).toBe('');
+    expect(f.adapter.configuredCommandPrefix(byId.get('inherit-default')!.instanceId)).toBe('/');
+    // Other optional empty fields in non-patch mode stay omitted.
+    const saved = f.repository.state.get(f.adapter.descriptor.id)!.endpoints;
+    expect(saved.find(entry => entry.endpointId === 'clear-empty')!.config).not.toHaveProperty('label');
+    expect(saved.find(entry => entry.endpointId === 'clear-empty')!.config.commandPrefix).toBe('');
+
+    // endpoint-replace with explicit empty commandPrefix overrides YAML creationDefaults instead of inheriting "/".
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+      instanceId: byId.get('inherit-default')!.instanceId,
+      id: 'replaced-clear',
+      values: { token: 'rotated', commandPrefix: '' },
+    }), call);
+    const replacedClear = f.adapter.list().find(row => row.endpointId === 'replaced-clear')!;
+    expect(f.adapter.configuredCommandPrefix(replacedClear.instanceId)).toBe('');
+
+    // endpoint-replace omitting commandPrefix still inherits YAML creationDefaults ("/").
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+      instanceId: byId.get('clear-empty')!.instanceId,
+      id: 'replaced-inherit',
+      values: { token: 'rotated' },
+    }), call);
+    const replacedInherit = f.adapter.list().find(row => row.endpointId === 'replaced-inherit')!;
+    expect(f.adapter.configuredCommandPrefix(replacedInherit.instanceId)).toBe('/');
+  });
+
+  it('unlocks canUpdate and commandPrefix in mutableFields even when Adapter declares no configurationUpdateFields', async () => {
+    const root = rootPluginId();
+    const connect = vi.fn(async () => undefined);
+    class MinimalEndpoint implements Endpoint {
+      readonly [endpointSpec] = createEndpointSpecification(this, { start: connect, open() {}, close() {}, stop() {}, send: async () => 'id' });
+    }
+    class MinimalAdapter extends Adapter<MinimalEndpoint> {
+      protected createEndpoint() { return new MinimalEndpoint(); }
+    }
+    const adapter = new MinimalAdapter();
+    const slot = createCapabilitySlot({ owner: root, feature: adapterFeatureId, localName: 'minimal', source: '/fixture/adapters/minimal/index.ts',
+      definition: defineAdapter({ capabilities: ['inbound', 'outbound'], createAdapter: () => adapter }) });
+    let savedRevision = 0;
+    const endpoints: import('../src/index.js').EndpointDesiredRecord[] = [];
+    const repository = {
+      load: async () => ({ revision: savedRevision, endpoints: structuredClone(endpoints) }),
+      compareAndSet: async (_id: unknown, expected: number | null, next: readonly import('../src/index.js').EndpointDesiredRecord[]) => {
+        if (savedRevision !== expected) throw new AdapterManagementError('conflict', 'conflict');
+        savedRevision += 1;
+        endpoints.splice(0, endpoints.length, ...structuredClone(next));
+        return { revision: savedRevision, endpoints: structuredClone(endpoints) };
+      },
+    };
+    const state: SnapshotState = {
+      root,
+      tree: new Map([[root, { id: root, instanceKey: 'root', packageName: 'fixture', packageRoot: '/fixture', children: [] }]]),
+      config: new Map([[root, { endpoints: [] }]]),
+      resources: new Map([[root, new Map([[endpointEventGatewayToken.id, { receive: async () => undefined }]])]]),
+      capabilities: new Map([[slot.id, slot]]),
+      projections: new Map(),
+    };
+    const index = await AdapterIndex.create([slot], createSnapshotView(0, state), new AbortController().signal, { repository });
+    try {
+      await index.activate(new AbortController().signal);
+      const minimalSpec: AdapterConsoleSpec = { adapterKey: 'minimal', adapterDisplayName: 'Minimal', fields: [{ key: 'label' }] };
+      const rpc = createAdapterConsoleRpc(minimalSpec);
+      const call: PluginConsoleRpcCall = { signal: new AbortController().signal, runtime: { owner: root, generation: 0, operator: true, project: () => index.forOwner(root) } };
+      const status = await rpc.methods.get('status')!.handler({}, call) as { runtime: { canUpdate: boolean; mutableFields: string[] } };
+      expect(status.runtime.canUpdate).toBe(true);
+      expect(status.runtime.mutableFields).toEqual(['commandPrefix']);
+      expect(consoleRuntimeView(minimalSpec, call, adapter).mutableFields).toEqual(['commandPrefix']);
+    } finally {
+      await index.stop();
+    }
   });
 });
 

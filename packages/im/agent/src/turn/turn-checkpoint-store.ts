@@ -10,8 +10,17 @@
  * already-completed tools.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { AgentMessage, AgentMessageExtra, AssistantMessage } from '@zhin.js/ai';
 import type { DatabaseHost } from '@zhin.js/plugin-runtime';
+import type {
+  CancelContinuationAuth,
+  CancelContinuationResult,
+  ResolveContinuationFailureReason,
+  ResolveTurnContinuationInput,
+  SuspendTurnInput,
+  TurnContinuation,
+} from '../suspension/types.js';
 
 export const AGENT_TURN_CHECKPOINT_TABLE = 'agent_turn_checkpoints';
 
@@ -33,6 +42,8 @@ export interface TurnCheckpointRecord {
   readonly iterations: number;
   readonly updatedAt: number;
   readonly userMessageExtra?: AgentMessageExtra;
+  /** Optional stable checkpoint identifier when linked to a `TurnContinuation`. */
+  readonly checkpointId?: string;
 }
 
 export interface TurnCheckpointStorage {
@@ -194,6 +205,11 @@ export class DatabaseTurnCheckpointStorage implements TurnCheckpointStorage {
         parsed && typeof parsed === 'object' && !Array.isArray(parsed)
           ? (parsed as { userMessageExtra?: AgentMessageExtra }).userMessageExtra
           : undefined;
+      const checkpointId =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        && typeof (parsed as { checkpointId?: unknown }).checkpointId === 'string'
+          ? (parsed as { checkpointId: string }).checkpointId
+          : undefined;
       return {
         sessionId: String(latest.session_id ?? sessionId),
         promptText: String(latest.prompt_text ?? ''),
@@ -201,6 +217,7 @@ export class DatabaseTurnCheckpointStorage implements TurnCheckpointStorage {
         iterations: Number(latest.iterations ?? 0),
         updatedAt: Number(latest.updated_at ?? Date.now()),
         ...(userMessageExtra !== undefined ? { userMessageExtra } : {}),
+        ...(checkpointId !== undefined ? { checkpointId } : {}),
       };
     } catch {
       return undefined;
@@ -210,8 +227,12 @@ export class DatabaseTurnCheckpointStorage implements TurnCheckpointStorage {
   async write(record: TurnCheckpointRecord): Promise<void> {
     await this.model.delete().where({ session_id: record.sessionId });
     const payload =
-      record.userMessageExtra !== undefined
-        ? { messages: record.messages, userMessageExtra: record.userMessageExtra }
+      record.userMessageExtra !== undefined || record.checkpointId !== undefined
+        ? {
+            messages: record.messages,
+            ...(record.userMessageExtra !== undefined ? { userMessageExtra: record.userMessageExtra } : {}),
+            ...(record.checkpointId !== undefined ? { checkpointId: record.checkpointId } : {}),
+          }
         : record.messages;
     await this.model.create({
       session_id: record.sessionId,
@@ -240,6 +261,7 @@ export class TurnCheckpointStore {
   private readonly memory = new Map<string, TurnCheckpointRecord>();
   private readonly locks = new Map<string, Promise<unknown>>();
   private storage?: TurnCheckpointStorage;
+  private continuationBridge?: CheckpointContinuationBridge;
   private readonly ttlMs: number;
   private readonly now: () => number;
 
@@ -250,6 +272,16 @@ export class TurnCheckpointStore {
 
   activateDatabase(storage: TurnCheckpointStorage): void {
     this.storage = storage;
+  }
+
+  attachContinuationStore(continuationStore: ContinuationStoreBridgePort): CheckpointContinuationBridge {
+    const bridge = createCheckpointContinuationBridge(this, continuationStore);
+    this.continuationBridge = bridge;
+    return bridge;
+  }
+
+  get attachedContinuationBridge(): CheckpointContinuationBridge | undefined {
+    return this.continuationBridge;
   }
 
   get persistent(): boolean {
@@ -313,6 +345,9 @@ export class TurnCheckpointStore {
         ...(record.userMessageExtra !== undefined
           ? { userMessageExtra: record.userMessageExtra }
           : {}),
+        ...(record.checkpointId !== undefined
+          ? { checkpointId: record.checkpointId }
+          : {}),
       };
       this.memory.set(record.sessionId, normalized);
       if (this.storage) {
@@ -357,4 +392,172 @@ export class TurnCheckpointStore {
       }
     }
   }
+}
+
+/** Structural subset of `TurnContinuationStore` consumed by the checkpoint bridge. */
+export interface ContinuationStoreBridgePort {
+  suspend(input: SuspendTurnInput): Promise<TurnContinuation>;
+  resolve(
+    promptId: string,
+    resolution: ResolveTurnContinuationInput,
+  ): Promise<
+    | Readonly<{ ok: true; continuation: TurnContinuation }>
+    | Readonly<{ ok: false; reason: ResolveContinuationFailureReason; continuation?: TurnContinuation }>
+  >;
+  cancel(promptId: string, reason?: string, now?: number, auth?: CancelContinuationAuth): Promise<CancelContinuationResult>;
+}
+
+export interface BridgeCheckpointInput {
+  readonly sessionId?: string;
+  readonly promptText: string;
+  readonly messages: readonly AgentMessage[];
+  readonly iterations: number;
+  readonly updatedAt: number;
+  readonly userMessageExtra?: AgentMessageExtra;
+  readonly checkpointId?: string;
+}
+
+export type BridgeResolveResult =
+  | Readonly<{ ok: true; continuation: TurnContinuation; checkpoint?: TurnCheckpointRecord }>
+  | Readonly<{ ok: false; reason: ResolveContinuationFailureReason; continuation?: TurnContinuation }>;
+
+export interface CheckpointContinuationBridge {
+  suspendWithCheckpoint(
+    suspension: SuspendTurnInput,
+    checkpoint?: BridgeCheckpointInput,
+  ): Promise<Readonly<{ continuation: TurnContinuation; checkpoint?: TurnCheckpointRecord }>>;
+  peekCheckpointForContinuation(
+    continuation: Pick<TurnContinuation, 'sessionKey' | 'checkpointId'>,
+  ): Promise<TurnCheckpointRecord | undefined>;
+  resolveAndConsumeCheckpoint(
+    promptId: string,
+    resolution: ResolveTurnContinuationInput,
+  ): Promise<BridgeResolveResult>;
+  cancelAndClearCheckpoint(
+    promptId: string,
+    reason?: string,
+    now?: number,
+    auth?: CancelContinuationAuth,
+  ): Promise<CancelContinuationResult>;
+}
+
+function checkpointMatchesContinuation(
+  record: TurnCheckpointRecord,
+  continuation: Pick<TurnContinuation, 'checkpointId'>,
+): boolean {
+  if (!continuation.checkpointId) return false;
+  if (!record.checkpointId) {
+    return continuation.checkpointId === record.sessionId;
+  }
+  return record.checkpointId === continuation.checkpointId;
+}
+
+/**
+ * Bridge durable step-level checkpoints in {@link TurnCheckpointStore} with
+ * lane-releasing {@link TurnContinuationStore} records.
+ */
+export function createCheckpointContinuationBridge(
+  checkpointStore: TurnCheckpointStore,
+  continuationStore: ContinuationStoreBridgePort,
+): CheckpointContinuationBridge {
+  return Object.freeze({
+    async suspendWithCheckpoint(
+      suspension: SuspendTurnInput,
+      checkpoint?: BridgeCheckpointInput,
+    ) {
+      if (checkpoint && checkpoint.messages.length > 0) {
+        const sessionId = checkpoint.sessionId ?? suspension.sessionKey;
+        const checkpointId =
+          suspension.checkpointId
+          ?? checkpoint.checkpointId
+          ?? `chk_${randomUUID().replace(/-/g, '')}`;
+        const record: TurnCheckpointRecord = {
+          sessionId,
+          promptText: checkpoint.promptText,
+          messages: [...checkpoint.messages],
+          iterations: checkpoint.iterations,
+          updatedAt: checkpoint.updatedAt,
+          ...(checkpoint.userMessageExtra !== undefined
+            ? { userMessageExtra: checkpoint.userMessageExtra }
+            : {}),
+          checkpointId,
+        };
+        await checkpointStore.save(record);
+        try {
+          const continuation = await continuationStore.suspend({
+            ...suspension,
+            checkpointId,
+          });
+          return Object.freeze({ continuation, checkpoint: record });
+        } catch (error) {
+          await checkpointStore.clear(sessionId);
+          throw error;
+        }
+      }
+
+      const existing = await checkpointStore.peek(suspension.sessionKey);
+      const linkedCheckpointId =
+        suspension.checkpointId
+        ?? existing?.checkpointId
+        ?? (existing ? existing.sessionId : undefined);
+      const continuation = await continuationStore.suspend({
+        ...suspension,
+        ...(linkedCheckpointId !== undefined ? { checkpointId: linkedCheckpointId } : {}),
+      });
+      return Object.freeze({
+        continuation,
+        ...(existing ? { checkpoint: existing } : {}),
+      });
+    },
+
+    async peekCheckpointForContinuation(
+      continuation: Pick<TurnContinuation, 'sessionKey' | 'checkpointId'>,
+    ): Promise<TurnCheckpointRecord | undefined> {
+      const record = await checkpointStore.peek(continuation.sessionKey);
+      if (!record) return undefined;
+      if (continuation.checkpointId && !checkpointMatchesContinuation(record, continuation)) {
+        return undefined;
+      }
+      return record;
+    },
+
+    async resolveAndConsumeCheckpoint(
+      promptId: string,
+      resolution: ResolveTurnContinuationInput,
+    ): Promise<BridgeResolveResult> {
+      const result = await continuationStore.resolve(promptId, resolution);
+      if (!result.ok) {
+        return result;
+      }
+      if (!result.continuation.checkpointId) {
+        return Object.freeze({ ok: true as const, continuation: result.continuation });
+      }
+      const peeked = await checkpointStore.peek(result.continuation.sessionKey);
+      if (!peeked || !checkpointMatchesContinuation(peeked, result.continuation)) {
+        return Object.freeze({ ok: true as const, continuation: result.continuation });
+      }
+      const consumed = await checkpointStore.consume(result.continuation.sessionKey);
+      return Object.freeze({
+        ok: true as const,
+        continuation: result.continuation,
+        ...(consumed ? { checkpoint: consumed } : {}),
+      });
+    },
+
+    async cancelAndClearCheckpoint(
+      promptId: string,
+      reason?: string,
+      now?: number,
+      auth?: CancelContinuationAuth,
+    ): Promise<CancelContinuationResult> {
+      const result = await continuationStore.cancel(promptId, reason, now, auth);
+      if (result.ok && result.continuation.checkpointId) {
+        const peeked = await checkpointStore.peek(result.continuation.sessionKey);
+        if (peeked && checkpointMatchesContinuation(peeked, result.continuation)) {
+          await checkpointStore.clear(result.continuation.sessionKey);
+        }
+      }
+      return result;
+    },
+  });
 }

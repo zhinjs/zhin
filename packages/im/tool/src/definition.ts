@@ -286,14 +286,103 @@ export type AgentToolDefiner<TConfig> = <TInput = unknown, TResult = unknown>(
   definition: AgentToolAuthoringDefinition<TInput, TResult, TConfig>,
 ) => Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
 
+/** Options accepted by the `defineAgentTool(description, execute, options?)` shorthand. */
+export type AgentToolShorthandOptions<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+  TAdapter extends string | undefined = undefined,
+> = Omit<
+  AgentToolDefinition<TInput, TResult, TConfig, TAdapter>,
+  '$feature' | 'description' | 'execute' | 'requiresApproval'
+> & {
+  readonly requiresApproval?: ToolApproval;
+};
+
+/** Options accepted by the `defineAgentTool(description, inputSchema, execute, options?)` shorthand. */
+export type AgentToolSchemaShorthandOptions<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+  TAdapter extends string | undefined = undefined,
+> = Omit<
+  AgentToolDefinition<TInput, TResult, TConfig, TAdapter>,
+  '$feature' | 'description' | 'inputSchema' | 'execute' | 'requiresApproval'
+> & {
+  readonly requiresApproval?: ToolApproval;
+};
+
+export function defineAgentTool<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+  TAdapter extends RegisteredAdapterName = never,
+>(
+  description: string,
+  inputSchema: ToolInputSchema<TInput>,
+  execute: (
+    input: TInput,
+    context: ToolExecutionContext<TConfig, TAdapter>,
+  ) => TResult | Promise<TResult>,
+  options: AgentToolSchemaShorthandOptions<TInput, TResult, TConfig, TAdapter> & { readonly adapter: TAdapter },
+): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
+export function defineAgentTool<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+>(
+  description: string,
+  inputSchema: ToolInputSchema<TInput>,
+  execute: (
+    input: TInput,
+    context: ToolExecutionContext<TConfig, undefined>,
+  ) => TResult | Promise<TResult>,
+  options?: AgentToolSchemaShorthandOptions<TInput, TResult, TConfig, undefined>,
+): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
+export function defineAgentTool<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+  TAdapter extends RegisteredAdapterName = never,
+>(
+  description: string,
+  execute: (
+    input: TInput,
+    context: ToolExecutionContext<TConfig, TAdapter>,
+  ) => TResult | Promise<TResult>,
+  options: AgentToolShorthandOptions<TInput, TResult, TConfig, TAdapter> & { readonly adapter: TAdapter },
+): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
+export function defineAgentTool<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+>(
+  description: string,
+  execute: (
+    input: TInput,
+    context: ToolExecutionContext<TConfig, undefined>,
+  ) => TResult | Promise<TResult>,
+  options?: AgentToolShorthandOptions<TInput, TResult, TConfig, undefined>,
+): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
 export function defineAgentTool<
   TInput = unknown,
   TResult = unknown,
   TConfig = unknown,
 >(
   definition: AgentToolAuthoringDefinition<TInput, TResult, TConfig>,
+): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
+export function defineAgentTool<
+  TInput = unknown,
+  TResult = unknown,
+  TConfig = unknown,
+>(
+  first: unknown,
+  second?: unknown,
+  third?: unknown,
+  fourth?: unknown,
 ): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>> {
-  if (!definition.description.trim()) throw new TypeError('Agent Tool description cannot be empty');
+  const definition = normalizeDefineAgentToolArgs(first, second, third, fourth) as AgentToolAuthoringDefinition<TInput, TResult, TConfig>;
+  if (typeof definition.description !== 'string' || !definition.description.trim()) throw new TypeError('Agent Tool description cannot be empty');
   if (typeof definition.execute !== 'function') {
     throw new TypeError('Agent Tool execute must be a function');
   }
@@ -357,6 +446,53 @@ export function defineAgentTool<
     $feature: toolBrand,
     requiresApproval,
   }) as Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>>;
+}
+
+function normalizeDefineAgentToolArgs(
+  first: unknown,
+  second: unknown,
+  third: unknown,
+  fourth: unknown,
+): Record<string, unknown> {
+  if (typeof first === 'string') {
+    if (typeof third === 'function') {
+      if (fourth !== undefined && (!fourth || typeof fourth !== 'object' || Array.isArray(fourth))) {
+        throw new TypeError('Agent Tool options must be an object');
+      }
+      const opts = (fourth ?? {}) as Record<string, unknown>;
+      if (opts.description !== undefined || opts.inputSchema !== undefined || opts.execute !== undefined) {
+        throw new TypeError('Agent Tool shorthand options must not declare description, inputSchema, or execute');
+      }
+      return {
+        ...opts,
+        description: first,
+        inputSchema: second,
+        execute: third,
+      };
+    }
+    if (typeof second === 'function' && !isToolInputSchema(second)) {
+      if (fourth !== undefined) {
+        throw new TypeError('Agent Tool shorthand (description, execute, options?) accepts at most 3 arguments');
+      }
+      if (third !== undefined && (!third || typeof third !== 'object' || Array.isArray(third))) {
+        throw new TypeError('Agent Tool options must be an object');
+      }
+      const opts = (third ?? {}) as Record<string, unknown>;
+      if (opts.description !== undefined || opts.execute !== undefined) {
+        throw new TypeError('Agent Tool shorthand options must not declare description or execute');
+      }
+      return {
+        ...opts,
+        description: first,
+        execute: second,
+      };
+    }
+    throw new TypeError('Agent Tool execute must be a function');
+  }
+  if (!first || typeof first !== 'object' || Array.isArray(first)) {
+    throw new TypeError('Agent Tool definition must be an object or (description, [inputSchema,] execute, options?)');
+  }
+  return first as Record<string, unknown>;
 }
 
 /**

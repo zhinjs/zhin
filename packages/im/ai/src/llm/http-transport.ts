@@ -1,5 +1,5 @@
 /** Owner-scoped HTTP transport for AI SDK and direct provider requests. */
-import { ProxyAgent, fetch as undiciFetch } from 'undici';
+import type { ProxyAgent as UndiciProxyAgent } from 'undici';
 
 export interface AiHttpTransportOptions {
   readonly fetch?: typeof globalThis.fetch;
@@ -18,7 +18,8 @@ export function resolveAiProxyUrl(
 
 export class AiHttpTransport {
   readonly fetch: typeof globalThis.fetch;
-  readonly #proxyAgent?: ProxyAgent;
+  #proxyAgentPromise?: Promise<{ readonly agent: UndiciProxyAgent; readonly undiciFetch: typeof import('undici').fetch }>;
+  #disposed = false;
 
   constructor(options: AiHttpTransportOptions = {}) {
     const proxyUrl = options.proxyUrl?.trim();
@@ -27,17 +28,27 @@ export class AiHttpTransport {
       return;
     }
 
-    const proxyAgent = new ProxyAgent(proxyUrl);
-    this.#proxyAgent = proxyAgent;
-    this.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-      undiciFetch(input as Parameters<typeof undiciFetch>[0], {
+    this.#proxyAgentPromise = import('undici').then(({ ProxyAgent, fetch: undiciFetch }) => {
+      const agent = new ProxyAgent(proxyUrl);
+      return { agent, undiciFetch };
+    });
+    // Prevent unhandledRejection if ProxyAgent construction fails before first fetch/dispose.
+    void this.#proxyAgentPromise.catch(() => undefined);
+
+    this.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { agent, undiciFetch } = await this.#proxyAgentPromise!;
+      return undiciFetch(input as Parameters<typeof undiciFetch>[0], {
         ...(init as Parameters<typeof undiciFetch>[1]),
-        dispatcher: proxyAgent,
-      })) as unknown as typeof globalThis.fetch;
+        dispatcher: agent,
+      });
+    }) as unknown as typeof globalThis.fetch;
   }
 
   async dispose(): Promise<void> {
-    await this.#proxyAgent?.close();
+    if (this.#disposed) return;
+    this.#disposed = true;
+    const loaded = await this.#proxyAgentPromise?.catch(() => undefined);
+    await loaded?.agent.close();
   }
 }
 

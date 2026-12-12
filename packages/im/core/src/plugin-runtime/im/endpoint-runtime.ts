@@ -80,6 +80,12 @@ export interface EndpointRuntimeSummary {
   readonly loginStep?: Readonly<{ index: number; total: number; title: string }>;
   /** ADR 0058: the Adapter's login declaration (absent = no Console login actions). */
   readonly login?: AdapterLoginDeclaration;
+  readonly nickname?: string;
+  readonly avatarUrl?: string;
+  /** Epoch milliseconds when this endpoint last transitioned to connected. */
+  readonly connectedAt?: number;
+  /** Process-local per-endpoint message counters since startup. */
+  readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
 }
 
 /** Login facts of one Endpoint for `login.relogin` / `login.refresh`. */
@@ -138,6 +144,8 @@ interface EndpointRuntimeContext {
   send(request: SendRequest, snapshot: RuntimeSnapshot, execution?: OutboundDeliveryExecution): Promise<DeliveryReceipt>;
   /** ADR 0058: latest login flow per Endpoint (LoginAssist). */
   loginFlows?(): readonly LoginFlowSnapshot[];
+  /** Process-local per-endpoint message counters keyed by canonical endpoint id. */
+  messageStats?(endpointId: string): Readonly<{ readonly sent: number; readonly received: number }> | undefined;
 }
 
 /** Owns generation-leased Endpoint discovery, control, management, and Console delivery. */
@@ -147,8 +155,9 @@ export class EndpointRuntime {
   list(): readonly EndpointRuntimeSummary[] {
     const flows = this.#loginFlows();
     return this.#withLease<readonly EndpointRuntimeSummary[]>((snapshot) =>
-      requireAdapters(snapshot).describe().map((row) =>
-        Object.freeze({
+      requireAdapters(snapshot).describe().map((row) => {
+        const messageStats = this.context.messageStats?.(String(row.id));
+        return Object.freeze({
           ...loginFacts(flows, row, adapterTypeName(snapshot.tree.get(row.owner)?.packageName) ?? row.name,
             requireAdapters(snapshot).loginDeclaration(row.id)),
           id: String(row.id),
@@ -165,7 +174,12 @@ export class EndpointRuntime {
           operations: row.operations,
           managementCapabilities: row.managementCapabilities,
           ...startFacts(row),
-        })), Object.freeze([]));
+          ...(row.nickname !== undefined ? { nickname: row.nickname } : {}),
+          ...(row.avatarUrl !== undefined ? { avatarUrl: row.avatarUrl } : {}),
+          ...(row.connectedAt !== undefined ? { connectedAt: row.connectedAt } : {}),
+          ...(messageStats !== undefined ? { messageStats } : {}),
+        });
+      }), Object.freeze([]));
   }
 
   capabilities(input: {
@@ -187,6 +201,7 @@ export class EndpointRuntime {
       if (!id) return null;
       const row = index.describe().find((item) => item.id === id);
       if (!row) return null;
+      const messageStats = this.context.messageStats?.(String(row.id));
       return Object.freeze({
         ...loginFacts(flows, row, adapterTypeName(snapshot.tree.get(row.owner)?.packageName) ?? row.name, index.loginDeclaration(row.id)),
         name: row.name,
@@ -201,6 +216,10 @@ export class EndpointRuntime {
         operations: row.operations,
         managementCapabilities: row.managementCapabilities,
         ...startFacts(row),
+        ...(row.nickname !== undefined ? { nickname: row.nickname } : {}),
+        ...(row.avatarUrl !== undefined ? { avatarUrl: row.avatarUrl } : {}),
+        ...(row.connectedAt !== undefined ? { connectedAt: row.connectedAt } : {}),
+        ...(messageStats !== undefined ? { messageStats } : {}),
       });
     }, null);
   }

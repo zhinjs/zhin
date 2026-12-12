@@ -1,5 +1,5 @@
-import { expandEnvironmentValue } from '@zhin.js/runtime';
-import { isSecretConfigSchema } from '@zhin.js/runtime';
+import { expandEnvironmentValue } from '@zhin.js/runtime/config';
+import { isSecretConfigSchema } from '@zhin.js/runtime/config';
 import { isUnknownConfigurationSchemaBoundary, sensitiveConfigKey as sensitiveKey } from './configuration-redaction.js';
 type Schema = Readonly<Record<string, unknown>>;
 type Variants = readonly (readonly Schema[])[];

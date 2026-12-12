@@ -10,21 +10,27 @@ import {
   createEndpointOperation,
   type EndpointFriend,
   type EndpointControl,
+  type EndpointLoginControl,
   type EndpointManagement,
   type EndpointSendRequest,
   type EndpointManagementRequest,
   type EndpointOperationOptions,
 } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
-import type { OutboundMediaFetcher } from '@zhin.js/core';
+import type { LoginAssist, LoginAssistEndpointIdentity, LoginFlow, OutboundMediaFetcher } from '@zhin.js/core';
 import { sleep as abortableSleep, type CapabilityId } from 'zhin.js';
 import { getUpdates, notifyStart, notifyStop, sendTyping, type WeixinApiOptions } from './ilink-api.js';
+import { createIlinkLogger, DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL, runWithIlinkLogger, type IlinkLogger } from './ilink-logger.js';
 import { IlinkClientMetadata } from './ilink-meta.js';
 import {
   type WeixinIlinkCredentials,
   WeixinIlinkStateStore,
 } from './credentials.js';
-import { resolveCredentials } from './login.js';
+import {
+  loginWithQr,
+  resolveCredentials,
+  type WeixinIlinkQrLoginOptions,
+} from './login.js';
 import {
   WeixinContextTokenStore,
 } from './context-store.js';
@@ -70,6 +76,16 @@ export type WeixinIlinkNotifyStart = typeof notifyStart;
 export type WeixinIlinkNotifyStop = typeof notifyStop;
 export type WeixinIlinkGetUpdates = typeof getUpdates;
 
+export interface WeixinIlinkHealthSnapshot {
+  readonly pollingState: 'idle' | 'logging_in' | 'polling' | 'paused' | 'stopped';
+  readonly lastPollAt?: number;
+  readonly lastSuccessPollAt?: number;
+  readonly sessionPausedUntil?: number;
+  readonly consecutivePollFailures: number;
+  readonly lastPollError?: string;
+  readonly ilinkUserId?: string;
+}
+
 export interface WeixinIlinkEndpointOptions {
   readonly id: CapabilityId;
   readonly config: ResolvedWeixinIlinkConfig;
@@ -78,7 +94,10 @@ export interface WeixinIlinkEndpointOptions {
     metadata: IlinkClientMetadata,
     state: WeixinIlinkStateStore,
     signal?: AbortSignal,
+    options?: WeixinIlinkQrLoginOptions,
   ) => Promise<WeixinIlinkCredentials>;
+  readonly loginAssist?: LoginAssist;
+  readonly endpointIdentity?: LoginAssistEndpointIdentity;
   /** Test / internal: override network side effects. */
   readonly notifyStart?: WeixinIlinkNotifyStart;
   /** Downloads outbound media URLs on this host; defaults to core `fetchOutboundMedia` (tests inject one). */
@@ -101,6 +120,7 @@ interface IlinkTypingRequest { readonly userId: string; readonly status: number;
 
 export class WeixinIlinkClient extends EventEmitter {
   readonly #logger!: ReturnType<typeof getAdapterLogger>;
+  readonly #sdkLogger: IlinkLogger;
 
   readonly #options: WeixinIlinkEndpointOptions;
   readonly #resolveCredentials: (
@@ -108,6 +128,7 @@ export class WeixinIlinkClient extends EventEmitter {
     metadata: IlinkClientMetadata,
     state: WeixinIlinkStateStore,
     signal?: AbortSignal,
+    options?: WeixinIlinkQrLoginOptions,
   ) => Promise<WeixinIlinkCredentials>;
   readonly #notifyStart: WeixinIlinkNotifyStart;
   readonly #notifyStop: WeixinIlinkNotifyStop;
@@ -129,7 +150,19 @@ export class WeixinIlinkClient extends EventEmitter {
   #open = false;
   #started = false;
   #disconnecting?: Promise<void>;
+  #pollingState: WeixinIlinkHealthSnapshot['pollingState'] = 'idle';
+  #lastPollAt?: number;
+  #lastSuccessPollAt?: number;
+  #consecutivePollFailures = 0;
+  #lastPollError?: string;
+  #activeLoginFlow?: LoginFlow;
+  #refreshLoginTrigger?: () => void;
+  #reloginPromise?: Promise<void>;
   protected readonly endpointManagement: EndpointManagement = createWeixinIlinkEndpointManagement(() => this);
+  protected readonly endpointLogin: EndpointLoginControl = Object.freeze<EndpointLoginControl>({
+    relogin: ({ signal }) => this.relogin(signal),
+    refreshChallenge: () => this.refreshChallenge(),
+  });
   protected readonly endpointControl: EndpointControl = Object.freeze<EndpointControl>({
     typing: ({ conversation, active, signal }) => this.sendTyping(conversation.id, active === false ? 2 : 1, { signal }).then(() => undefined),
   });
@@ -140,7 +173,84 @@ export class WeixinIlinkClient extends EventEmitter {
   });
 
   protected configName(): string { return this.#options.config.id; }
-  get transportState(): import('zhin.js/adapter').EndpointTransportState | undefined { return undefined; }
+  get transportState(): import('zhin.js/adapter').EndpointTransportState | undefined {
+    if (this.#pollingState === 'idle') return undefined;
+    if (this.#pollingState === 'logging_in') return 'connecting';
+    if (this.#pollingState === 'paused') return 'reconnecting';
+    if (this.#pollingState === 'stopped') return 'closed';
+    return this.#open ? 'open' : 'reconnecting';
+  }
+  getHealth(): WeixinIlinkHealthSnapshot {
+    const paused = this.#sessionGuard.paused;
+    return {
+      pollingState: paused ? 'paused' : this.#pollingState,
+      ...(this.#lastPollAt !== undefined ? { lastPollAt: this.#lastPollAt } : {}),
+      ...(this.#lastSuccessPollAt !== undefined ? { lastSuccessPollAt: this.#lastSuccessPollAt } : {}),
+      ...(paused ? { sessionPausedUntil: Date.now() + this.#sessionGuard.remainingMs } : {}),
+      consecutivePollFailures: this.#consecutivePollFailures,
+      ...(this.#lastPollError ? { lastPollError: this.#lastPollError } : {}),
+      ...(this.#creds?.ilinkUserId ? { ilinkUserId: this.#creds.ilinkUserId } : {}),
+    };
+  }
+  async refreshChallenge(): Promise<void> {
+    this.#refreshLoginTrigger?.();
+  }
+  async relogin(signal?: AbortSignal): Promise<void> {
+    if (this.#reloginPromise) return this.#reloginPromise;
+    if (this.#refreshLoginTrigger) {
+      this.#refreshLoginTrigger();
+      return;
+    }
+    const controller = new AbortController();
+    const combinedSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    const prevLoginAbort = this.#loginAbort;
+    this.#loginAbort = controller;
+    prevLoginAbort?.abort();
+    const task = (async () => {
+      this.#pollingState = 'logging_in';
+      const creds = await loginWithQr(
+        this.#options.config,
+        this.#metadata,
+        this.#state,
+        combinedSignal,
+        this.#buildQrOptions(),
+      );
+      this.#creds = creds;
+      await this.#notifyStart({
+        baseUrl: this.apiBaseUrl,
+        metadata: this.#metadata,
+        token: creds.botToken,
+      });
+      this.#lastPollError = undefined;
+      this.#consecutivePollFailures = 0;
+      this.#pollingState = 'polling';
+      this.#activeLoginFlow?.online();
+      this.#pollRequestAbort?.abort();
+    })().finally(() => {
+      if (this.#loginAbort === controller) this.#loginAbort = undefined;
+      if (this.#reloginPromise === task) this.#reloginPromise = undefined;
+    });
+    this.#reloginPromise = task;
+    return task;
+  }
+  #buildQrOptions(): WeixinIlinkQrLoginOptions {
+    return {
+      refreshOnExpired: true,
+      ...(this.#options.loginAssist ? { loginAssist: this.#options.loginAssist } : {}),
+      endpointKey: this.#options.config.id,
+      owner: this,
+      ...(this.#options.endpointIdentity ? { endpointIdentity: this.#options.endpointIdentity } : {}),
+      onFlow: (flow) => {
+        this.#activeLoginFlow = flow;
+      },
+      registerRefreshTrigger: (trigger) => {
+        this.#refreshLoginTrigger = trigger;
+        return () => {
+          if (this.#refreshLoginTrigger === trigger) this.#refreshLoginTrigger = undefined;
+        };
+      },
+    };
+  }
   protected executionSignal?: AbortSignal;
   protected setExecutionSignal(signal: AbortSignal): void { this.executionSignal = signal; }
   /** Cancellation retires this receipt even if an optional codec cannot cancel its own work. */
@@ -173,6 +283,12 @@ export class WeixinIlinkClient extends EventEmitter {
   constructor(options: WeixinIlinkEndpointOptions) {
     super();
     this.#logger = getAdapterLogger('weixin-ilink', options.config.id);
+    this.#sdkLogger = createIlinkLogger({
+      accountId: options.config.id,
+      logLevel: options.config.logLevel ?? DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL,
+      target: this.#logger,
+      secrets: () => [options.config.botToken, this.#creds?.botToken],
+    });
     this.#options = options;
     this.#resolveCredentials = options.resolveCredentials ?? resolveCredentials;
     this.#notifyStart = options.notifyStart ?? notifyStart;
@@ -236,27 +352,31 @@ export class WeixinIlinkClient extends EventEmitter {
   }
 
   #sendTextRequest(request: IlinkTextRequest): Promise<{ messageId: string }> {
-    return this.#sendText({ to: request.to, text: request.text, opts: this.#outboundOptions(request) });
+    return runWithIlinkLogger(this.#sdkLogger, () =>
+      this.#sendText({ to: request.to, text: request.text, opts: this.#outboundOptions(request) }));
   }
 
   #sendMediaRequest(request: IlinkMediaRequest): Promise<{ messageId: string }> {
-    return sendWeixinMediaFile({ filePath: request.filePath, to: request.to, text: request.text ?? '',
-      opts: this.#outboundOptions(request), cdnBaseUrl: this.cdnBaseUrl });
+    return runWithIlinkLogger(this.#sdkLogger, () =>
+      sendWeixinMediaFile({ filePath: request.filePath, to: request.to, text: request.text ?? '',
+        opts: this.#outboundOptions(request), cdnBaseUrl: this.cdnBaseUrl }));
   }
 
   async #sendTypingRequest({ userId, status, signal }: IlinkTypingRequest): Promise<boolean> {
-    const manager = this.#configManager;
-    if (!this.authenticated || !manager) return false;
-    const signals = [this.executionSignal, signal].filter((item): item is AbortSignal => !!item);
-    const abortSignal = signals.length ? AbortSignal.any(signals) : undefined;
-    const operation = createEndpointOperation({ signal: abortSignal });
-    // Config lookup is shared by callers; cancel this waiter without cancelling the shared cache owner.
-    const cfg = await operation.prepare(() => manager.getForUser(userId, this.contextToken(userId)));
-    if (!cfg.typingTicket) return false;
-    await operation.run(() => sendTyping({ baseUrl: this.apiBaseUrl, metadata: this.#metadata,
-      token: this.credentials.botToken, abortSignal,
-      body: { ilink_user_id: userId, typing_ticket: cfg.typingTicket!, status } }));
-    return true;
+    return runWithIlinkLogger(this.#sdkLogger, async () => {
+      const manager = this.#configManager;
+      if (!this.authenticated || !manager) return false;
+      const signals = [this.executionSignal, signal].filter((item): item is AbortSignal => !!item);
+      const abortSignal = signals.length ? AbortSignal.any(signals) : undefined;
+      const operation = createEndpointOperation({ signal: abortSignal });
+      // Config lookup is shared by callers; cancel this waiter without cancelling the shared cache owner.
+      const cfg = await operation.prepare(() => manager.getForUser(userId, this.contextToken(userId)));
+      if (!cfg.typingTicket) return false;
+      await operation.run(() => sendTyping({ baseUrl: this.apiBaseUrl, metadata: this.#metadata,
+        token: this.credentials.botToken, abortSignal,
+        body: { ilink_user_id: userId, typing_ticket: cfg.typingTicket!, status } }));
+      return true;
+    });
   }
 
   get hasCredentials(): boolean {
@@ -264,58 +384,65 @@ export class WeixinIlinkClient extends EventEmitter {
   }
 
   protected async connectTransport(signal?: AbortSignal): Promise<void> {
-    if (signal) { this.setExecutionSignal(signal); signal.throwIfAborted(); }
-    if (this.#started) return;
-    this.#started = true;
-    try {
-      // QR 登录最长 8 分钟：stop() 必须能打断
-      this.#loginAbort = new AbortController();
-      this.#creds = await this.#resolveCredentials(
-        this.#options.config,
-        this.#metadata,
-        this.#state,
-        this.#loginAbort.signal,
-      );
-      this.executionSignal?.throwIfAborted();
-      this.#contextTokens.restore();
+    return runWithIlinkLogger(this.#sdkLogger, async () => {
+      if (signal) { this.setExecutionSignal(signal); signal.throwIfAborted(); }
+      if (this.#started) return;
+      this.#started = true;
+      try {
+        // QR 登录最长 8 分钟：stop() 必须能打断
+        this.#pollingState = 'logging_in';
+        this.#lastPollError = undefined;
+        this.#loginAbort = new AbortController();
+        this.#creds = await this.#resolveCredentials(
+          this.#options.config,
+          this.#metadata,
+          this.#state,
+          this.#loginAbort.signal,
+          this.#buildQrOptions(),
+        );
+        this.executionSignal?.throwIfAborted();
+        this.#contextTokens.restore();
 
-      await this.#notifyStart({
-        baseUrl: this.apiBaseUrl,
-        metadata: this.#metadata,
-        token: this.#creds.botToken,
-      });
-
-      this.executionSignal?.throwIfAborted();
-      this.#configManager = new WeixinConfigManager(
-        {
+        await this.#notifyStart({
           baseUrl: this.apiBaseUrl,
           metadata: this.#metadata,
           token: this.#creds.botToken,
-          abortSignal: this.executionSignal,
-        },
-        (msg) => this.#logger.debug(msg),
-      );
+        });
 
-      this.#pollAbort = new AbortController();
-      this.#startMediaSweep();
-      this.#logger.info(formatCompact({
-        op: 'connect',
-        endpoint: this.#options.config.id,
-      }));
-      void this.#emitPlatformEvent('system.online', {
-        account: this.#options.config.id,
-      });
-    } catch (error) {
-      await this.disconnectTransport();
-      this.#logger.error('Failed to connect weixin-ilink bot:', error);
-      throw error;
-    }
+        this.executionSignal?.throwIfAborted();
+        this.#configManager = new WeixinConfigManager(
+          {
+            baseUrl: this.apiBaseUrl,
+            metadata: this.#metadata,
+            token: this.#creds.botToken,
+            abortSignal: this.executionSignal,
+          },
+          (msg) => this.#sdkLogger.debug(msg),
+        );
+
+        this.#pollAbort = new AbortController();
+        this.#pollingState = 'polling';
+        this.#activeLoginFlow?.online();
+        this.#startMediaSweep();
+        this.#logger.info(formatCompact({
+          op: 'connect',
+          endpoint: this.#options.config.id,
+        }));
+        void this.#emitPlatformEvent('system.online', {
+          account: this.#options.config.id,
+        });
+      } catch (error) {
+        await this.disconnectTransport();
+        this.#logger.error('Failed to connect weixin-ilink bot:', error);
+        throw error;
+      }
+    });
   }
 
   protected openInput(): void {
     this.#open = true;
     for (const resume of this.#openWaiters.splice(0)) resume();
-    if (this.#pollAbort && !this.#pollPromise) this.#pollPromise = this.#pollLoop(this.#pollAbort.signal);
+    if (this.#pollAbort && !this.#pollPromise) this.#pollPromise = runWithIlinkLogger(this.#sdkLogger, () => this.#pollLoop(this.#pollAbort!.signal));
   }
 
   protected closeInput(): void {
@@ -339,10 +466,14 @@ export class WeixinIlinkClient extends EventEmitter {
     });
   }
 
-  protected disconnectTransport(): Promise<void> { return this.#disconnecting ??= this.#disconnectNative(); }
+  protected disconnectTransport(): Promise<void> { return this.#disconnecting ??= runWithIlinkLogger(this.#sdkLogger, () => this.#disconnectNative()); }
 
   async #disconnectNative(): Promise<void> {
     this.#open = false;
+    this.#pollingState = 'stopped';
+    this.#refreshLoginTrigger = undefined;
+    this.#activeLoginFlow?.end('cancelled');
+    this.#activeLoginFlow = undefined;
     this.#loginAbort?.abort();
     this.#pollAbort?.abort();
     try {
@@ -377,7 +508,11 @@ export class WeixinIlinkClient extends EventEmitter {
     }));
   }
 
-  protected async sendPayload({ conversation, payload, signal }: EndpointSendRequest): Promise<string> {
+  protected async sendPayload(request: EndpointSendRequest): Promise<string> {
+    return runWithIlinkLogger(this.#sdkLogger, () => this.#sendPayloadInner(request));
+  }
+
+  async #sendPayloadInner({ conversation, payload, signal }: EndpointSendRequest): Promise<string> {
     if (!this.#creds?.botToken) {
       throw new Error('weixin-ilink bot not authenticated');
     }
@@ -501,6 +636,8 @@ export class WeixinIlinkClient extends EventEmitter {
 
       const request = new AbortController();
       this.#pollRequestAbort = request;
+      this.#lastPollAt = Date.now();
+      this.#pollingState = 'polling';
       try {
         const resp = await this.#getUpdates({
           baseUrl: this.apiBaseUrl,
@@ -527,11 +664,16 @@ export class WeixinIlinkClient extends EventEmitter {
             resp.errcode === SESSION_EXPIRED_ERRCODE || resp.ret === SESSION_EXPIRED_ERRCODE;
           if (sessionExpired) {
             this.#sessionGuard.pause();
+            this.#pollingState = 'paused';
+            this.#lastPollError = 'session_expired';
+            this.#consecutivePollFailures = 0;
             consecutiveFailures = 0;
             await pause(this.#sessionGuard.remainingMs, abortSignal);
             continue;
           }
           consecutiveFailures += 1;
+          this.#consecutivePollFailures = consecutiveFailures;
+          this.#lastPollError = resp.errmsg?.trim() || `api_error_${resp.errcode ?? resp.ret ?? 'unknown'}`;
           // 退避后不清零：对端持续挂时清零会让重试固定打满 RETRY_DELAY_MS。
           if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
             await pause(BACKOFF_DELAY_MS, abortSignal);
@@ -542,6 +684,10 @@ export class WeixinIlinkClient extends EventEmitter {
         }
 
         consecutiveFailures = 0;
+        this.#consecutivePollFailures = 0;
+        this.#lastSuccessPollAt = Date.now();
+        this.#lastPollError = undefined;
+        this.#pollingState = 'polling';
         // 先交给 Runtime 再推进 buf：交接前崩溃时 buf 未推进，下一轮重拉不丢消息。只等交接、不等分发
         // （#1250 adapter-inbound-deadlock）：分发可能是一轮 Agent 回合，正在等下一轮才拉得到的用户回复。
         const nextBuf = resp.get_updates_buf;
@@ -557,6 +703,8 @@ export class WeixinIlinkClient extends EventEmitter {
         // Input closed mid-request or mid-batch is a pause, not a failure.
         if (!this.#open) continue;
         consecutiveFailures += 1;
+        this.#consecutivePollFailures = consecutiveFailures;
+        this.#lastPollError = err instanceof Error ? err.message : String(err);
         this.#logger.error(formatCompact({
           op: 'poll',
           ok: false,
@@ -618,8 +766,8 @@ export class WeixinIlinkClient extends EventEmitter {
     return downloadMediaFromItem(mediaItem, {
       cdnBaseUrl: this.cdnBaseUrl, signal: this.executionSignal,
       saveMedia: request => this.#saveInboundMedia(request),
-      log: (msg) => this.#logger.debug(msg),
-      errLog: (msg) => this.#logger.warn(msg),
+      log: (msg) => this.#sdkLogger.debug(msg),
+      errLog: (msg) => this.#sdkLogger.warn(msg),
       label: `inbound:${full.from_user_id ?? 'unknown'}`,
     });
   }

@@ -1,5 +1,39 @@
 # @zhin.js/adapter-email
 
+## 1.1.42
+
+### Patch Changes
+
+- 48d337a: Support configuring and live-updating per-account `commandPrefix` across all adapters (with DB-persisted desired config taking precedence over YAML at runtime without restarting transports) and expose configurable upstream protocol `logLevel` with redacted `@zhin.js/logger` bridging across all 8 SDK-backed adapters (`icqq`, `kook`, `qq`, `lark`, `slack`, `discord`, `email`, `weixin-ilink`).
+- e1008e7: Replace the generic 16-line adapter console stub with native custom TSX Bot management & onboarding workbenches (`pages/index/index.tsx`) for all 6 global IM & messaging adapters (`kook`, `discord`, `telegram`, `slack`, `line`, `email`), owning platform-native onboarding, OAuth2/Webhook URL previews, provider presets, and configuration flows directly inside each adapter.
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [69ce81c]
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/client@1.5.4
+  - @zhin.js/page@1.3.3
+
+## 1.1.41
+
+### Patch Changes
+
+- @zhin.js/core@1.15.3
+
+## 1.1.40
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/page@1.3.2
+
 ## 1.1.39
 
 ### Patch Changes

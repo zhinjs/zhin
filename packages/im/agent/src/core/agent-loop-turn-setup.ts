@@ -1,5 +1,4 @@
 import { providerModelSupports } from '@zhin.js/ai/provider';
-import { z } from 'zod';
 import { formatCompact, truncatePreview, getLogger } from '@zhin.js/logger';
 import { approvalPolicySnapshot, findStaleDenials, formatPolicyChangedNote } from '../security/approval-policy-fingerprint.js';
 import {
@@ -14,7 +13,11 @@ import {
   type AssistantMessage,
 } from '@zhin.js/ai';
 import { ReplyStreamRun } from './reply-stream-run.js';
-import { structuredReplyInstruction, structuredReplySchema } from '../outbound/structured-reply.js';
+import {
+  pruneReplySegmentsProfile,
+  structuredReplyInstruction,
+  structuredReplySchema,
+} from '../outbound/structured-reply.js';
 import { applyExecPolicyToTools } from '../security/exec-policy.js';
 import { iterationSceneOf, resolveModelHarness, resolveTurnMaxIterations } from '../config/model-harness-runtime.js';
 import {
@@ -185,12 +188,17 @@ export async function prepareAgentLoopTurnSetup(
   const withReplyTransition = (tools: LlmToolsList): LlmToolsList => prepareReply ? [...tools, {
     name: 'prepare_reply',
     description: 'When all work and tools are finished, call this alone to enter the final public answer. No tools are available afterwards.',
-    parameters: z.object({}).strict(),
+    inputJsonSchema: { type: 'object', properties: {}, additionalProperties: false },
   }] : tools;
   const chatFailure: ChatFailureOptions | undefined = input.turnContext.origin.kind === 'im'
     ? { master: input.turnContext.principal.roles.includes('owner'), locale: input.turnContext.input?.locale }
     : undefined;
-  const outputSchema = imReply ? structuredReplySchema(input.replySegments)
+  const platformCapabilities = input.turnContext.input?.platformCapabilities;
+  const effectiveReplySegments = imReply
+    ? pruneReplySegmentsProfile(input.replySegments, platformCapabilities)
+    : input.replySegments;
+  const outputSchema = imReply
+    ? structuredReplySchema(effectiveReplySegments, platformCapabilities ? { compact: true } : undefined)
     : messagePreset || !configuredSchema ? undefined : configuredSchema;
   const turnShellPolicy = input.turnContext.policy?.shell;
   const execPolicyConfig = turnShellPolicy
@@ -216,7 +224,7 @@ export async function prepareAgentLoopTurnSetup(
   const proseSystemPrompt = joinSystemPrompt(promptParts).text;
   // ADR 0042 §1: stable = instance/model/platform text, byte-identical across sessions and scenes;
   // the tail (scene line, per-turn notes) follows the cache breakpoint.
-  if (imReply) promptParts = appendStable(promptParts, structuredReplyInstruction(input.replySegments));
+  if (imReply) promptParts = appendStable(promptParts, structuredReplyInstruction(effectiveReplySegments));
   if (prepareReply) promptParts = appendStable(promptParts,
     'When ready to publish your final answer, call prepare_reply by itself. Then provide the final structured reply without further tools. Tool-phase text is not published.');
   let systemPrompt = joinSystemPrompt(promptParts).text;

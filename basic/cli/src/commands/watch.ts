@@ -67,11 +67,11 @@ export interface WatchSnapshotOptions {
 export async function fetchWatchSnapshot(http: { baseUrl: string; token: string }, options: WatchSnapshotOptions = {}): Promise<WatchSnapshot> {
   const fetchedAt = new Date().toISOString();
   // Independent reads: one round trip instead of four sequential ones.
-  const [statsRes, systemRes, endpointsRes, jobsRes, gatewayStatus] = await Promise.all([
+  const [statsRes, systemRes, endpointsRes, primaryJobsRes, gatewayStatus] = await Promise.all([
     hostGet<StatsApiData>(http, '/stats'),
     hostGet<SystemStatusApiData>(http, '/system/status'),
     listHostEndpoints(http),
-    hostGet<AssistantJobsApiData>(http, '/assistant/jobs'),
+    hostGet<AssistantJobsApiData>(http, '/schedules'),
     options.gatewayStatus?.().catch(() => undefined),
   ]);
 
@@ -83,6 +83,10 @@ export async function fetchWatchSnapshot(http: { baseUrl: string; token: string 
       error: statsRes.error,
     };
   }
+
+  const jobsRes = primaryJobsRes.status === 404
+    ? await hostGet<AssistantJobsApiData>(http, '/assistant/jobs')
+    : primaryJobsRes;
 
   const system = systemInfoFromApi(
     systemRes.ok && systemRes.data

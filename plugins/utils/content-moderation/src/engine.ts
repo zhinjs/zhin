@@ -1,5 +1,6 @@
 import { formatCompact, getLogger, type Logger } from '@zhin.js/logger';
 import { resolveModerationConfig } from './config.js';
+import type { WhitelistOverlay } from './bypass.js';
 import { mergeMatches, type ExtractedContent } from './extract.js';
 import { redactOutboundPayload } from './redact.js';
 import { createProviders } from './providers/registry.js';
@@ -37,6 +38,37 @@ export interface ApplyResult {
   readonly redactedPayload?: unknown;
 }
 
+export type ModerationReviewStatus = 'pending' | 'flagged' | 'blocked' | 'approved' | 'rejected';
+
+export type ModerationReviewRecord = {
+  readonly id: string;
+  readonly source: 'group-review' | 'rule-scan';
+  readonly status: ModerationReviewStatus;
+  readonly message: string;
+  readonly sender: string;
+  readonly group: string;
+  readonly direction: Direction;
+  readonly severity: string;
+  readonly rule: string;
+  readonly actions: readonly Action[];
+  readonly timestamp: string;
+};
+
+export type ModerationWhitelistItem = {
+  readonly id: string;
+  readonly targetType: 'user' | 'conversation';
+  readonly source: 'config' | 'runtime';
+};
+
+export type ModerationViolationStats = {
+  readonly scanned: number;
+  readonly passed: number;
+  readonly flagged: number;
+  readonly blocked: number;
+  readonly approved: number;
+  readonly rejected: number;
+};
+
 export class ModerationEngine {
   readonly groupModerator = new GroupModerator();
   readonly groupReviewQueue = new GroupReviewQueue(this.groupModerator);
@@ -46,6 +78,13 @@ export class ModerationEngine {
   readonly #fetch?: typeof fetch;
   #providers: readonly ModerationProvider[] = Object.freeze([]);
   #config: ModerationConfig = resolveModerationConfig({});
+  readonly #addedWhitelistUsers = new Set<string>();
+  readonly #addedWhitelistConversations = new Set<string>();
+  readonly #removedWhitelistUsers = new Set<string>();
+  readonly #removedWhitelistConversations = new Set<string>();
+  readonly #stats = { scanned: 0, passed: 0, flagged: 0, blocked: 0, approved: 0, rejected: 0 };
+  readonly #flaggedItems: ModerationReviewRecord[] = [];
+  #reviewSeq = 0;
 
   constructor(options: {
     readonly logger?: Logger;
@@ -73,6 +112,176 @@ export class ModerationEngine {
 
   get pendingReviewsCount(): number {
     return this.groupReviewQueue.pendingCount;
+  }
+
+  get whitelistCount(): number {
+    const details = this.getWhitelistDetails();
+    return details.userIds.length + details.conversationIds.length;
+  }
+
+  getWhitelistOverlay(): WhitelistOverlay {
+    return {
+      addedUserIds: this.#addedWhitelistUsers,
+      addedConversationIds: this.#addedWhitelistConversations,
+      removedUserIds: this.#removedWhitelistUsers,
+      removedConversationIds: this.#removedWhitelistConversations,
+    };
+  }
+
+  getWhitelistDetails(): {
+    readonly userIds: readonly ModerationWhitelistItem[];
+    readonly conversationIds: readonly ModerationWhitelistItem[];
+  } {
+    const userMap = new Map<string, ModerationWhitelistItem>();
+    for (const id of this.#config.inbound.whitelist.userIds) {
+      if (!this.#removedWhitelistUsers.has(id)) {
+        userMap.set(id, { id, targetType: 'user', source: 'config' });
+      }
+    }
+    for (const id of this.#addedWhitelistUsers) {
+      if (!userMap.has(id)) {
+        userMap.set(id, { id, targetType: 'user', source: 'runtime' });
+      }
+    }
+
+    const convMap = new Map<string, ModerationWhitelistItem>();
+    for (const id of this.#config.inbound.whitelist.conversationIds) {
+      if (!this.#removedWhitelistConversations.has(id)) {
+        convMap.set(id, { id, targetType: 'conversation', source: 'config' });
+      }
+    }
+    for (const id of this.#addedWhitelistConversations) {
+      if (!convMap.has(id)) {
+        convMap.set(id, { id, targetType: 'conversation', source: 'runtime' });
+      }
+    }
+
+    return {
+      userIds: [...userMap.values()],
+      conversationIds: [...convMap.values()],
+    };
+  }
+
+  addWhitelist(targetType: 'user' | 'conversation', rawId: string): boolean {
+    const id = rawId.trim();
+    if (!id) return false;
+    if (targetType === 'user') {
+      const existedInConfig = this.#config.inbound.whitelist.userIds.includes(id)
+        && !this.#removedWhitelistUsers.has(id);
+      const alreadyRuntime = this.#addedWhitelistUsers.has(id);
+      this.#removedWhitelistUsers.delete(id);
+      if (!this.#config.inbound.whitelist.userIds.includes(id)) {
+        this.#addedWhitelistUsers.add(id);
+      }
+      return !(existedInConfig || alreadyRuntime);
+    }
+    const existedInConfig = this.#config.inbound.whitelist.conversationIds.includes(id)
+      && !this.#removedWhitelistConversations.has(id);
+    const alreadyRuntime = this.#addedWhitelistConversations.has(id);
+    this.#removedWhitelistConversations.delete(id);
+    if (!this.#config.inbound.whitelist.conversationIds.includes(id)) {
+      this.#addedWhitelistConversations.add(id);
+    }
+    return !(existedInConfig || alreadyRuntime);
+  }
+
+  removeWhitelist(targetType: 'user' | 'conversation', rawId: string): boolean {
+    const id = rawId.trim();
+    if (!id) return false;
+    if (targetType === 'user') {
+      const wasAdded = this.#addedWhitelistUsers.delete(id);
+      const inConfig = this.#config.inbound.whitelist.userIds.includes(id)
+        && !this.#removedWhitelistUsers.has(id);
+      if (inConfig) this.#removedWhitelistUsers.add(id);
+      return wasAdded || inConfig;
+    }
+    const wasAdded = this.#addedWhitelistConversations.delete(id);
+    const inConfig = this.#config.inbound.whitelist.conversationIds.includes(id)
+      && !this.#removedWhitelistConversations.has(id);
+    if (inConfig) this.#removedWhitelistConversations.add(id);
+    return wasAdded || inConfig;
+  }
+
+  getStats(): ModerationViolationStats {
+    return { ...this.#stats };
+  }
+
+  listReviewQueue(): readonly ModerationReviewRecord[] {
+    const livePending: ModerationReviewRecord[] = this.groupReviewQueue.listPending().map((item) => ({
+      id: item.id,
+      source: 'group-review',
+      status: 'pending',
+      message: item.text,
+      sender: item.sender,
+      group: item.group,
+      direction: 'inbound',
+      severity: 'medium',
+      rule: 'group-review',
+      actions: Object.freeze(['recall']),
+      timestamp: item.sentAt > 0 ? new Date(item.sentAt).toISOString() : new Date().toISOString(),
+    }));
+    return [...livePending, ...this.#flaggedItems];
+  }
+
+  async resolveReviewItem(
+    id: string,
+    decision: 'approve' | 'reject',
+    options?: { readonly addToWhitelist?: boolean },
+  ): Promise<{ readonly found: boolean; readonly source?: 'group-review' | 'rule-scan'; readonly id?: string }> {
+    const pendingOutcome = await this.groupReviewQueue.resolveManual(id, decision);
+    if (pendingOutcome.found && pendingOutcome.item) {
+      if (decision === 'approve') {
+        this.#stats.approved += 1;
+        if (options?.addToWhitelist && pendingOutcome.item.sender) {
+          this.addWhitelist('user', pendingOutcome.item.sender);
+        }
+      } else {
+        this.#stats.rejected += 1;
+      }
+      this.#pushFlaggedItem({
+        id: pendingOutcome.item.id,
+        source: 'group-review',
+        status: decision === 'approve' ? 'approved' : 'rejected',
+        message: pendingOutcome.item.text,
+        sender: pendingOutcome.item.sender,
+        group: pendingOutcome.item.group,
+        direction: 'inbound',
+        severity: 'medium',
+        rule: 'group-review',
+        actions: decision === 'reject' ? ['recall'] : ['allow'],
+        timestamp: pendingOutcome.item.sentAt > 0
+          ? new Date(pendingOutcome.item.sentAt).toISOString()
+          : new Date().toISOString(),
+      });
+      return { found: true, source: 'group-review', id };
+    }
+
+    const index = this.#flaggedItems.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      const existing = this.#flaggedItems[index]!;
+      const nextStatus: ModerationReviewStatus = decision === 'approve' ? 'approved' : 'rejected';
+      if (existing.status !== nextStatus) {
+        if (decision === 'approve') this.#stats.approved += 1;
+        else this.#stats.rejected += 1;
+      }
+      this.#flaggedItems[index] = {
+        ...existing,
+        status: nextStatus,
+      };
+      if (decision === 'approve' && options?.addToWhitelist && existing.sender) {
+        this.addWhitelist('user', existing.sender);
+      }
+      return { found: true, source: existing.source, id };
+    }
+
+    return { found: false };
+  }
+
+  #pushFlaggedItem(item: ModerationReviewRecord): void {
+    this.#flaggedItems.unshift(item);
+    if (this.#flaggedItems.length > 100) {
+      this.#flaggedItems.length = 100;
+    }
   }
 
   async moderate(input: {
@@ -225,6 +434,30 @@ export class ModerationEngine {
     }
 
     const stop = shouldStop(options.direction, actionSet);
+    this.#stats.scanned += 1;
+    if (merged.severity === 'pass') {
+      this.#stats.passed += 1;
+    } else {
+      if (stop) this.#stats.blocked += 1;
+      else this.#stats.flagged += 1;
+      const ruleSummary = merged.reason
+        || merged.sources.filter((s) => s.severity !== 'pass').map((s) => `${s.sourceId}:${s.severity}`).join(', ')
+        || merged.severity;
+      this.#pushFlaggedItem({
+        id: `mod-${++this.#reviewSeq}`,
+        source: 'rule-scan',
+        status: stop ? 'blocked' : 'flagged',
+        message: options.extracted.text.slice(0, 500),
+        sender: options.scanInput.context.sender ?? '',
+        group: options.scanInput.context.conversationId,
+        direction: options.direction,
+        severity: merged.severity,
+        rule: ruleSummary,
+        actions: Object.freeze([...actions]),
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     return Object.freeze({
       continue: !stop,
       severity: merged.severity,

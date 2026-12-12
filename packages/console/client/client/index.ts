@@ -93,6 +93,7 @@ export {
 export {
   ConsoleClientProvider,
   useConsoleClient,
+  useOptionalConsoleClient,
   type ConsoleClientProviderProps,
 } from './console-client-context.js';
 
@@ -138,6 +139,9 @@ export {
   createDeclarativePage,
   DeclarativePageView,
   DataTable,
+  formatTableCsv,
+  formatTableJson,
+  type ExportCsvColumn,
   type DataTableProps,
   type DataTableColumn,
   type DataTableBatchAction,
