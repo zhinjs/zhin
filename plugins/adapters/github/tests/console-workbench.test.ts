@@ -1275,14 +1275,29 @@ describe('github Console RPC compatibility & operations workbench', () => {
     // No nested <button> inside <button>
     expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
 
-    // No duplicate visible long text nodes (>= 16 chars outside <code>/<pre>)
-    const stripped = html
-      .replace(/<style[\s\S]*?<\/style>/gu, '')
-      .replace(/<code[\s\S]*?<\/code>/gu, '')
-      .replace(/<pre[\s\S]*?<\/pre>/gu, '');
-    const textChunks = [...stripped.matchAll(/>([^<]+)</gu)]
-      .map((m) => m[1]!.replace(/\s+/gu, ' ').trim())
-      .filter((txt) => txt.length >= 16);
+    // No duplicate visible long text nodes (>= 16 chars outside <style>/<code>/<pre>)
+    const textChunks: string[] = [];
+    const skippedTags = new Set(['style', 'code', 'pre']);
+    let skipDepth = 0;
+    let pos = 0;
+    while (pos < html.length) {
+      const lt = html.indexOf('<', pos);
+      if (lt === -1) break;
+      if (skipDepth === 0 && lt > pos) {
+        const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+        if (chunk.length >= 16) textChunks.push(chunk);
+      }
+      const gt = html.indexOf('>', lt + 1);
+      if (gt === -1) break;
+      const rawTag = html.slice(lt + 1, gt).trim();
+      const closing = rawTag.startsWith('/');
+      const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+      const selfClosing = rawTag.endsWith('/');
+      if (skippedTags.has(nameToken) && !selfClosing) {
+        skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+      }
+      pos = gt + 1;
+    }
     const counts = new Map<string, number>();
     for (const chunk of textChunks) {
       counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
