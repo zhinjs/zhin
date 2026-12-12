@@ -1,5 +1,11 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.12
+
+### Patch Changes
+
+- 87f24fc: feat(console-ui,adapters): add high-craft Workbench Kit (WorkbenchHero, MasterDetailWorkbench, BotRailItem, PipelineFlow, QrStageCard, WorkbenchDrawer) and redesign ICQQ, GitHub, and QQ Official Bot as flagship benchmark workbenches
+
 ## 1.2.11
 
 ### Patch Changes
