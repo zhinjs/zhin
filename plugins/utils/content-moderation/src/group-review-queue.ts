@@ -5,7 +5,20 @@ import { deferred, REQUEST_BATCHES, reviewGroupBatch, takeGroupBatch } from './g
 const COLLECT_MS = 300;
 const MAX_PENDING = 128;
 const MAX_PENDING_BYTES = 256 * 1024;
-type Entry = { input: GroupModerationInput; sender: string; bytes: number; order: number;
+
+export interface GroupReviewPendingSnapshot {
+  readonly id: string;
+  readonly scope: string;
+  readonly group: string;
+  readonly sender: string;
+  readonly messageId: string;
+  readonly text: string;
+  readonly sentAt: number;
+  readonly order: number;
+  readonly status: 'pending';
+}
+
+type Entry = { id: string; input: GroupModerationInput; sender: string; bytes: number; order: number;
   done: ReturnType<typeof deferred<boolean>>; ownsRecall: boolean; detach(): void };
 type Scene = { pending: Entry[]; bytes: number; active: Map<string, Entry> };
 /** Exact source ownership captured while the inbound operation is still live. */
@@ -42,6 +55,75 @@ export class GroupReviewQueue {
       total += scene.pending.length;
     }
     return total;
+  }
+
+  listPending(): GroupReviewPendingSnapshot[] {
+    const items: GroupReviewPendingSnapshot[] = [];
+    for (const scene of this.#scenes.values()) {
+      for (const entry of scene.pending) {
+        items.push({
+          id: entry.id,
+          scope: entry.input.scope,
+          group: entry.input.group,
+          sender: entry.sender,
+          messageId: entry.input.messageId,
+          text: entry.input.text,
+          sentAt: Number.isFinite(entry.input.sentAt) ? entry.input.sentAt : 0,
+          order: entry.order,
+          status: 'pending',
+        });
+      }
+    }
+    items.sort((a, b) => a.order - b.order);
+    return items;
+  }
+
+  async resolveManual(
+    id: string,
+    decision: 'approve' | 'reject',
+  ): Promise<{ found: boolean; item?: GroupReviewPendingSnapshot; recalled?: boolean }> {
+    for (const scene of this.#scenes.values()) {
+      const idx = scene.pending.findIndex((entry) => entry.id === id);
+      if (idx < 0) continue;
+      const entry = scene.pending[idx]!;
+      const snapshot: GroupReviewPendingSnapshot = {
+        id: entry.id,
+        scope: entry.input.scope,
+        group: entry.input.group,
+        sender: entry.sender,
+        messageId: entry.input.messageId,
+        text: entry.input.text,
+        sentAt: Number.isFinite(entry.input.sentAt) ? entry.input.sentAt : 0,
+        order: entry.order,
+        status: 'pending',
+      };
+      scene.pending.splice(idx, 1);
+      scene.bytes = Math.max(0, scene.bytes - entry.bytes);
+      let recalled = false;
+      if (decision === 'reject') {
+        entry.ownsRecall = true;
+        try {
+          await entry.input.recall?.();
+          recalled = true;
+        } catch (error) {
+          recalled = false;
+          entry.input.audit({
+            event: 'group_review_manual_recall_failed',
+            messageId: entry.input.messageId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      } else {
+        entry.ownsRecall = false;
+      }
+      entry.input.audit({
+        event: decision === 'approve' ? 'group_review_manual_approved' : 'group_review_manual_rejected',
+        messageId: entry.input.messageId,
+      });
+      this.#finish(entry);
+      return { found: true, item: snapshot, recalled };
+    }
+    return { found: false };
   }
 
   /** Bind detached review work to its actual Adapter owner, not a replaceable generation gate. */
@@ -92,7 +174,8 @@ export class GroupReviewQueue {
         return true; // Unknown ownership is not permission to delete an original message.
       }) };
     }
-    const entry: Entry = { input: { ...input, signal }, sender: input.sender, bytes, order,
+    const id = `gr-${order}-${input.messageId || 'msg'}`;
+    const entry: Entry = { id, input: { ...input, signal }, sender: input.sender, bytes, order,
       done: deferred<boolean>(), ownsRecall: false, detach: () => {} };
     const cancel = () => {
       const index = scene!.pending.indexOf(entry);

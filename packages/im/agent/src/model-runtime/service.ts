@@ -1,8 +1,8 @@
 import {
   createProfileReference, providerPurposeSelections,
-  type ExecutionBinding, type InferenceOperationScope, type LanguagePurpose, type ProviderSelectionSource,
+  type ExecutionBinding, type InferenceOperationScope, type ProviderSelectionSource,
 } from '@zhin.js/ai/provider';
-import { createInvocationCompletion, invocationModel } from './completion.js';
+import { createExecutionBundle } from './completion.js';
 import { subAgentPurposeEffect } from './purpose-effect.js';
 import { ModelFallbackLog, resolvePurposeExecution, selectedPurposeProfileId, type ModelFallbackSkip } from './purpose-fallback.js';
 import { modelAvailability, type ModelAvailabilityRegistry, type ModelFallbackEvent } from '@zhin.js/ai';
@@ -12,16 +12,6 @@ import { ModelRuntimeError, type ModelExecutionBundle, type ModelExecutionCandid
   type SubAgentModelKey } from './types.js';
 
 const logger = getLogger('ai.model-runtime');
-
-async function bundle(input: Readonly<{
-  scope: InferenceOperationScope;
-  binding: ExecutionBinding;
-  purpose: LanguagePurpose | `agent:${string}`;
-}>): Promise<ModelExecutionBundle> {
-  return Object.freeze({ binding: input.binding, model: invocationModel(input.binding, await input.scope.describeModel({ purpose: input.purpose,
-    profile: createProfileReference({ binding: input.binding, kind: 'language' }) })),
-    completion: createInvocationCompletion({ binding: input.binding, client: input.scope.client, purpose: input.purpose }) });
-}
 
 /**
  * Absolute wall-clock cap on one engagement's retained delegation authority.
@@ -161,7 +151,7 @@ export class ModelRuntimeService {
           // Resolve and validate only the candidate now being attempted.
           const binding = await scope.resolve({ kind: 'language',
             profile: createProfileReference({ binding: declaration, kind: 'language' }), purpose: 'perception' });
-          return bundle({ scope, binding: { ...binding, source }, purpose: 'perception' });
+          return createExecutionBundle({ scope, binding: { ...binding, source }, purpose: 'perception' });
         } }));
       }
       let release: Promise<void> | undefined;

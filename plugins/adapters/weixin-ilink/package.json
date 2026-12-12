@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-weixin-ilink",
-  "version": "1.2.2",
+  "version": "1.2.5",
   "type": "module",
   "description": "Weixin iLink adapter: personal WeChat through the iLink API (ClawBot), long-polling text and media messages.",
   "keywords": [
@@ -61,7 +61,9 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
@@ -71,11 +73,18 @@
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/console-contract": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
+    "@zhin.js/page": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@zhin.js/command": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     },
     "zhin.js": {
@@ -84,7 +93,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
+    "react": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AgentCompactionRuntime,
+  ContextBudgetCoordinator,
   resolveCompactionTriggerTokens,
   resolveUnifiedHistoryAndCompactionBudget,
 } from '../../src/memory/compaction-runtime.js';
@@ -62,5 +63,59 @@ describe('resolveUnifiedHistoryAndCompactionBudget', () => {
     expect(aligned.effectiveKeepRecentTokens).toBe(4_250);
     expect(aligned.effectiveTriggerMessages).toBe(20);
     expect(aligned.effectiveKeepRecentMessages).toBe(12);
+  });
+});
+
+describe('ContextBudgetCoordinator', () => {
+  it('computes 0.85 trigger and 0.40 keepRecent aligned with active L2 history budget', () => {
+    const coordinator = new ContextBudgetCoordinator();
+
+    expect(coordinator.coordinate({
+      contextWindow: 128_000,
+      reservedTokens: 4_000,
+      historyWindow: { budget: 8_000, maxMessages: 40 },
+    })).toEqual({
+      l2Budget: 8_000,
+      compactTrigger: 6_800,
+      keepRecentTarget: 3_200,
+      historyWindowMessages: 40,
+      triggerMessages: 34,
+      keepRecentMessages: 16,
+    });
+
+    expect(coordinator.coordinate({
+      contextWindow: 128_000,
+      reservedTokens: 4_000,
+      historyWindow: { budget: 24_000, maxMessages: Number.POSITIVE_INFINITY },
+    })).toEqual({
+      l2Budget: 24_000,
+      compactTrigger: 20_400,
+      keepRecentTarget: 9_600,
+    });
+  });
+
+  it('bounds l2Budget by model window ceiling when contextWindow is smaller than history budget', () => {
+    const coordinator = new ContextBudgetCoordinator();
+    const coordinated = coordinator.coordinate({
+      contextWindow: 8_192,
+      reservedTokens: 1_000,
+      historyWindow: { budget: 24_000 },
+    });
+    // resolveCompactionTriggerTokens(undefined, 8_192, 1_000) = 4_734
+    expect(coordinated.l2Budget).toBe(4_734);
+    expect(coordinated.compactTrigger).toBe(Math.floor(0.85 * 4_734));
+    expect(coordinated.keepRecentTarget).toBe(Math.floor(0.40 * 4_734));
+  });
+
+  it('falls back to model compaction thresholds when history token bound is disabled (0)', () => {
+    const coordinator = new ContextBudgetCoordinator();
+    const coordinated = coordinator.coordinate({
+      contextWindow: 128_000,
+      reservedTokens: 4_000,
+      historyWindow: { budget: 0 },
+    });
+    expect(coordinated.l2Budget).toBe(85_600);
+    expect(coordinated.compactTrigger).toBe(85_600);
+    expect(coordinated.keepRecentTarget).toBe(20_000);
   });
 });

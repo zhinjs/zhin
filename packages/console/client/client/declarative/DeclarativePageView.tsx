@@ -7,13 +7,20 @@
  * Console) the page draws that header itself.
  */
 import type { ConsoleLocale } from '@zhin.js/console-protocol';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   CodeText,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Grid,
   Section,
   ContentStack,
@@ -22,6 +29,7 @@ import {
   Input,
   KeyValueList,
   MediaPreview,
+  RefreshControl,
   StatCard,
   StatGrid,
   ProgressMeter,
@@ -32,9 +40,12 @@ import {
   TabsTrigger,
   Textarea,
   Timeline,
+  usePageChrome,
   type ContentTone,
+  type RefreshControlProps,
 } from '@zhin.js/console-ui';
 import { pluginRpc } from '../console-utils/remoteApi.js';
+import { resolveMediaSrc } from '../mediaSrc.js';
 import { CommentReviewSession } from '../review-console/CommentReviewPage.js';
 import { ConversationDirectoryContext, useConversationDirectory } from '../ui/conversation-directory.js';
 import { ConversationPicker } from '../ui/conversation-picker.js';
@@ -54,6 +65,8 @@ import {
   SegmentedChoices,
   SwitchRow,
   ToneBadge,
+  buttonVariantFor,
+  isDangerVariant,
 } from '../renderer/kit.js';
 import { DataTable, rowKeyOf, type DataTableColumn } from './DataTable.js';
 import {
@@ -82,7 +95,15 @@ import {
   type DeclarativeRowActionSpec,
   type DeclarativeSectionSpec,
 } from './model.js';
-import { CopyValueButton, JsonValue, renderSmartValue, splitTechnicalFields, type CopyState } from './values.js';
+import {
+  CopyValueButton,
+  JsonValue,
+  guessImageFilename,
+  renderSmartValue,
+  splitTechnicalFields,
+  triggerImageDownload,
+  type CopyState,
+} from './values.js';
 
 /** What the renderer supports; hosts feature-detect it (`DeclarativePageView.capabilities`). */
 export const DECLARATIVE_PAGE_CAPABILITIES = Object.freeze({ pageChrome: true } as const);
@@ -97,6 +118,15 @@ type Tone = 'info' | 'success' | 'warning' | 'danger';
 
 const contentTone = (tone: BadgeTone | 'primary' | 'default' | undefined): ContentTone =>
   tone === 'danger' || tone === 'warning' || tone === 'success' || tone === 'primary' ? tone : 'neutral';
+
+const GLASS_CARD_CLASS = 'console-glass-card rounded-[var(--console-radius-3)] border border-border overflow-hidden';
+const GLASS_PANEL_CLASS = 'console-glass-card rounded-[var(--console-radius-3)] border border-border p-4 sm:p-5 overflow-hidden';
+const GLASS_TABLE_CONTAINER_CLASS =
+  'console-glass-card rounded-[var(--console-radius-3)] border border-border p-4 sm:p-5 overflow-hidden [&_table]:w-full [&_thead]:bg-background/55 [&_thead]:backdrop-blur-md [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground [&_tr]:border-foreground/[0.07] [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-foreground/[0.03] dark:[&_tbody_tr:hover]:bg-white/[0.03] [&_td]:tabular-nums';
+const GLASS_RECORD_WRAPPER_CLASS =
+  'console-glass-card rounded-[var(--console-radius-3)] border border-border overflow-hidden transition-all duration-200 hover:-translate-y-[1px] [&>[data-slot=record-card]]:border-0 [&>[data-slot=record-card]]:bg-transparent [&>[data-slot=record-card]]:shadow-none';
+const GLASS_STAT_WRAPPER_CLASS =
+  '[&_[data-slot=stat-card]]:rounded-[var(--console-radius-3)] [&_[data-slot=stat-card]]:backdrop-blur-xl [&_[data-slot=stat-card]]:transition-all [&_[data-slot=stat-card]]:duration-200 [&_.console-stat-value]:tabular-nums';
 
 function useCopyState(): CopyState {
   const [copiedKey, setCopiedKey] = useState('');
@@ -165,9 +195,188 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
     rawSpec && (typeof rawSpec === 'object' || typeof rawSpec === 'function') && (rawSpec as unknown as { reviewSpec?: unknown }).reviewSpec != null
       ? (rawSpec as unknown as { reviewSpec: unknown }).reviewSpec
       : undefined;
+  const {
+    usesConversations,
+    conversations,
+    pluginId,
+    resolvedTitle,
+    description,
+    chromeActions,
+    refreshSpec,
+    chromeDeps,
+    pageContent,
+  } = useDeclarativePageContent({
+    spec: rawSpec,
+    pageProps,
+    enabled: !reviewSpec,
+  });
   if (reviewSpec) {
     return <CommentReviewSession spec={reviewSpec as never} />;
   }
+  const page = pageProps?.embedded === true ? (
+    <EmbeddedDeclarativePage
+      pluginId={pluginId}
+      chromeActions={chromeActions}
+      refreshSpec={refreshSpec}
+      toolbar={pageProps.toolbar}
+    >
+      {pageContent}
+    </EmbeddedDeclarativePage>
+  ) : (
+    <HostedDeclarativePage
+      pluginId={pluginId}
+      title={resolvedTitle}
+      description={description}
+      chromeActions={chromeActions}
+      refreshSpec={refreshSpec}
+      chromeDeps={chromeDeps}
+    >
+      {pageContent}
+    </HostedDeclarativePage>
+  );
+  return usesConversations
+    ? <ConversationDirectoryContext.Provider value={conversations}>{page}</ConversationDirectoryContext.Provider>
+    : page;
+}
+
+/** @internal Exported for tests. */
+export function EmbeddedDeclarativePage({
+  pluginId,
+  chromeActions,
+  refreshSpec,
+  toolbar,
+  children,
+}: {
+  readonly pluginId?: string;
+  readonly chromeActions?: React.ReactNode;
+  readonly refreshSpec: RefreshControlProps;
+  readonly toolbar?: DeclarativePageComponentProps['toolbar'];
+  readonly children?: React.ReactNode;
+}) {
+  const toolbarNode = toolbar
+    ? toolbar({
+        refresh: async () => Boolean(await refreshSpec.onRefresh()),
+        refreshing: Boolean(refreshSpec.refreshing),
+        refreshProps: refreshSpec,
+        actions: chromeActions,
+      })
+    : (
+      <ContentStack direction="row" gap="tight" justify="end" align="center" data-embedded-toolbar="">
+        <RefreshControl {...refreshSpec} />
+        {chromeActions}
+      </ContentStack>
+    );
+  return (
+    <div
+      data-zhin-renderer-page=""
+      data-page-chrome="embedded"
+      data-zhin-plugin-id={pluginId}
+      className="console-cq console-content-stack is-gap-section"
+    >
+      {toolbarNode != null && toolbarNode !== false ? toolbarNode : null}
+      {children}
+    </div>
+  );
+}
+
+/** @internal Exported for tests. */
+export function HostedDeclarativePage({
+  pluginId,
+  title,
+  description,
+  chromeActions,
+  refreshSpec,
+  chromeDeps,
+  children,
+}: {
+  readonly pluginId?: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly chromeActions?: React.ReactNode;
+  readonly refreshSpec: RefreshControlProps;
+  readonly chromeDeps: readonly unknown[];
+  readonly children?: React.ReactNode;
+}) {
+  const latestChrome = useRef({ actions: chromeActions, refresh: refreshSpec });
+  latestChrome.current = { actions: chromeActions, refresh: refreshSpec };
+  const stableActions = useMemo(() => latestChrome.current.actions, chromeDeps);
+  const updatedAt = refreshSpec.updatedAt instanceof Date ? refreshSpec.updatedAt.getTime() : refreshSpec.updatedAt;
+  const stableRefresh = useMemo<RefreshControlProps>(() => ({
+    ...latestChrome.current.refresh,
+    onRefresh: () => latestChrome.current.refresh.onRefresh(),
+    ...(latestChrome.current.refresh.onAutoRefresh
+      ? { onAutoRefresh: () => (latestChrome.current.refresh.onAutoRefresh ?? latestChrome.current.refresh.onRefresh)?.() }
+      : {}),
+    ...(latestChrome.current.refresh.onIntervalChange
+      ? { onIntervalChange: (value: number) => latestChrome.current.refresh.onIntervalChange?.(value) }
+      : {}),
+  }), [updatedAt, refreshSpec.intervalMs, refreshSpec.refreshing]);
+  // When a shell PageChromeProvider is active (e.g. PluginDetailPage), report chrome directly
+  // and render content without a redundant nested <PageShell>.
+  const hosted = usePageChrome({
+    title,
+    description,
+    actions: stableActions,
+    refresh: stableRefresh,
+  });
+  return hosted ? (
+    <div
+      data-zhin-renderer-page=""
+      data-page-chrome="shell"
+      data-zhin-plugin-id={pluginId}
+      className="console-cq console-content-stack is-gap-section"
+    >
+      {children}
+    </div>
+  ) : (
+    <RendererPage
+      title={title}
+      description={description}
+      actions={chromeActions}
+      chromeDeps={chromeDeps}
+      refresh={refreshSpec}
+      data-zhin-plugin-id={pluginId}
+    >
+      {children}
+    </RendererPage>
+  );
+}
+
+interface ExtractedActionPreview {
+  readonly imgUrl?: string;
+  readonly copyableText?: string;
+  readonly structuredData?: unknown;
+}
+
+function extractActionResultPreview(resObj: Record<string, unknown> | undefined): ExtractedActionPreview | undefined {
+  if (!resObj || typeof resObj !== 'object') return undefined;
+  const rawImgUrl =
+    (typeof resObj.dataUrl === 'string' && resObj.dataUrl.startsWith('data:image/') ? resObj.dataUrl : undefined) ??
+    (typeof resObj.qrDataUrl === 'string' && resObj.qrDataUrl.startsWith('data:image/') ? resObj.qrDataUrl : undefined) ??
+    (typeof resObj.imageUrl === 'string' && resObj.imageUrl ? resObj.imageUrl : undefined);
+  const imgUrl = rawImgUrl ? resolveMediaSrc(rawImgUrl, 'image') : undefined;
+  const copyableText =
+    (typeof resObj.shortUrl === 'string' && resObj.shortUrl ? resObj.shortUrl : undefined) ??
+    (typeof resObj.url === 'string' && resObj.url ? resObj.url : undefined) ??
+    (typeof resObj.text === 'string' && resObj.text ? resObj.text : undefined) ??
+    (typeof resObj.output === 'string' && resObj.output ? resObj.output : undefined) ??
+    (typeof resObj.result === 'string' && resObj.result ? resObj.result : undefined);
+  const structuredData =
+    (resObj.output && typeof resObj.output === 'object' ? resObj.output : undefined) ??
+    (resObj.result && typeof resObj.result === 'object' ? resObj.result : undefined);
+  if (!imgUrl && !copyableText && structuredData === undefined) return undefined;
+  return { imgUrl, copyableText, structuredData };
+}
+
+function useDeclarativePageContent<TData = Record<string, unknown>>({
+  spec: rawSpec,
+  pageProps,
+  enabled = true,
+}: {
+  readonly spec: DeclarativePageSpec<TData>;
+  readonly pageProps?: DeclarativePageComponentProps;
+  readonly enabled?: boolean;
+}) {
 
   const spec = useMemo(() => coerceDeclarativeSpec(rawSpec), [rawSpec]);
   const { locale, t } = useLocale(spec.dictionary);
@@ -176,24 +385,66 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
   const statusMethod = spec.statusMethod ?? 'status';
   const defaultPollMs = spec.pollMs === undefined ? 15_000 : (spec.pollMs > 0 ? spec.pollMs : 0);
   // Auto-refresh is driven by the RefreshControl (shell or inline header), not by the RPC hook,
-  // so the interval the user picks is the only timer.
+  // so the interval the user picks is the only timer. When an embedded host overrides the toolbar
+  // (replacing the inline RefreshControl), fall back to RPC-level polling so auto-refresh continues.
   const [pollIntervalMs, setPollIntervalMs] = useState<number>(defaultPollMs);
+  const hasInlineRefresh = !(pageProps?.embedded === true && pageProps?.toolbar);
 
-  const usesConversations = useMemo(() => specUsesConversations(spec), [spec]);
+  const usesConversations = useMemo(() => enabled && specUsesConversations(spec), [enabled, spec]);
   const conversations = useConversationDirectory({ enabled: usesConversations });
 
-  const resource = usePluginRpc<TData>(pluginId, statusMethod, undefined, {
+  const resource = usePluginRpc<TData>(enabled ? pluginId : undefined, statusMethod, undefined, {
+    ...(!hasInlineRefresh && pollIntervalMs > 0 ? { pollMs: pollIntervalMs } : {}),
     isEmpty: spec.isEmpty ?? (() => false),
   });
+  const refreshResource = resource.refresh;
+  const prevRefreshKeyRef = useRef(pageProps?.refreshKey);
+  useEffect(() => {
+    if (prevRefreshKeyRef.current === pageProps?.refreshKey) return;
+    prevRefreshKeyRef.current = pageProps?.refreshKey;
+    if (enabled && pluginId && pageProps?.refreshKey !== undefined) {
+      void refreshResource();
+    }
+  }, [enabled, pluginId, pageProps?.refreshKey, refreshResource]);
 
   const [notice, setNotice] = useState<{ readonly tone: Tone; readonly message: string } | undefined>();
   const [busyAction, setBusyAction] = useState<string>('');
+  const [openModalAction, setOpenModalAction] = useState<string>('');
+  const [modalError, setModalError] = useState<string | undefined>();
   const [actionInputs, setActionInputs] = useState<Readonly<Record<string, Readonly<Record<string, string>>>>>({});
   const [actionResults, setActionResults] = useState<Readonly<Record<string, Record<string, unknown>>>>({});
   const [inlineResults, setInlineResults] = useState<Readonly<Record<string, InlineActionResult>>>({});
   const [sectionSelections, setSectionSelections] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [activeTab, setActiveTab] = useState<string>('');
   const copy = useCopyState();
+
+  const isModalAction = useCallback(
+    (action: DeclarativeActionSpec<TData>) =>
+      Boolean(action.fields && action.fields.length > 0 && (action.modal === true || action.display === 'dialog')),
+    [],
+  );
+
+  const openActionModal = useCallback((action: DeclarativeActionSpec<TData>) => {
+    setModalError(undefined);
+    setActionResults((prev) => {
+      if (!(action.name in prev)) return prev;
+      const next = { ...prev };
+      delete next[action.name];
+      return next;
+    });
+    setInlineResults((prev) => {
+      if (!(action.name in prev)) return prev;
+      const next = { ...prev };
+      delete next[action.name];
+      return next;
+    });
+    setOpenModalAction(action.name);
+  }, []);
+
+  const closeActionModal = useCallback(() => {
+    setOpenModalAction('');
+    setModalError(undefined);
+  }, []);
 
   useEffect(() => {
     if (!notice || notice.tone === 'danger') return;
@@ -220,14 +471,18 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
 
   const runAction = async (action: DeclarativeActionSpec<TData>) => {
     if (!pluginId) return;
+    const modal = isModalAction(action);
     const values: Record<string, string> = { ...(actionInputs[action.name] ?? {}) };
     for (const field of action.fields ?? []) {
       if (values[field.key] === undefined && field.defaultValue !== undefined) values[field.key] = field.defaultValue;
       if (field.required && !(values[field.key] ?? '').trim()) {
-        notify('danger', `${pickText(field.label, locale, t)} ${t('不能为空')}`);
+        const errMsg = `${pickText(field.label, locale, t)} ${t('不能为空')}`;
+        if (modal) setModalError(errMsg);
+        else notify('danger', errMsg);
         return;
       }
     }
+    if (modal) setModalError(undefined);
     setBusyAction(action.name);
     try {
       const payload = typeof action.params === 'function'
@@ -255,16 +510,34 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
         await resource.refresh();
         return;
       }
-      if (res && typeof res === 'object') {
-        const previewKeys = ['dataUrl', 'qrDataUrl', 'imageUrl', 'shortUrl', 'url', 'text', 'output', 'result'];
-        if (previewKeys.some((k) => res[k] !== undefined && res[k] !== null && res[k] !== '')) {
+      const preview = extractActionResultPreview(res && typeof res === 'object' ? res : undefined);
+      if (modal) {
+        if (preview && res) {
           setActionResults((prev) => ({ ...prev, [action.name]: res }));
+          notify(tone, msg);
+          await resource.refresh();
+          return;
         }
+        setActionInputs((prev) => {
+          const next = { ...prev };
+          delete next[action.name];
+          return next;
+        });
+        setOpenModalAction('');
+        setModalError(undefined);
+        notify(tone, msg);
+        await resource.refresh();
+        return;
+      }
+      if (preview && res) {
+        setActionResults((prev) => ({ ...prev, [action.name]: res }));
       }
       notify(tone, msg);
       await resource.refresh();
     } catch (err) {
-      notify('danger', formatError(err, t));
+      const errMsg = formatError(err, t);
+      if (modal) setModalError(errMsg);
+      else notify('danger', errMsg);
     } finally {
       setBusyAction('');
     }
@@ -330,21 +603,9 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
   });
 
   const renderActionResultPreview = (actionName: string, resObj: Record<string, unknown> | undefined) => {
-    if (!resObj) return null;
-    const imgUrl =
-      (typeof resObj.dataUrl === 'string' && resObj.dataUrl.startsWith('data:image/') ? resObj.dataUrl : undefined) ??
-      (typeof resObj.qrDataUrl === 'string' && resObj.qrDataUrl.startsWith('data:image/') ? resObj.qrDataUrl : undefined) ??
-      (typeof resObj.imageUrl === 'string' && resObj.imageUrl ? resObj.imageUrl : undefined);
-    const copyableText =
-      (typeof resObj.shortUrl === 'string' && resObj.shortUrl ? resObj.shortUrl : undefined) ??
-      (typeof resObj.url === 'string' && resObj.url ? resObj.url : undefined) ??
-      (typeof resObj.text === 'string' && resObj.text ? resObj.text : undefined) ??
-      (typeof resObj.output === 'string' && resObj.output ? resObj.output : undefined) ??
-      (typeof resObj.result === 'string' && resObj.result ? resObj.result : undefined);
-    const structuredData =
-      (resObj.output && typeof resObj.output === 'object' ? resObj.output : undefined) ??
-      (resObj.result && typeof resObj.result === 'object' ? resObj.result : undefined);
-    if (!imgUrl && !copyableText && !structuredData) return null;
+    const preview = extractActionResultPreview(resObj);
+    if (!preview) return null;
+    const { imgUrl, copyableText, structuredData } = preview;
     const copyKey = `action-res-${actionName}`;
     return (
       <div data-action-preview={actionName}>
@@ -355,6 +616,15 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           {imgUrl ? (
             <ContentStack direction="row" gap="tight" align="center">
               <MediaPreview src={imgUrl} alt={actionName} />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-download-image=""
+                onClick={() => triggerImageDownload(imgUrl, guessImageFilename(imgUrl, actionName))}
+              >
+                {locale === 'en' ? 'Download Image' : '下载图片'}
+              </Button>
               <CopyValueButton copyKey={`${copyKey}-img`} text={imgUrl} copy={copy} t={t} label={t('复制图片数据')} />
             </ContentStack>
           ) : null}
@@ -380,7 +650,9 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
     ? (typeof spec.stats === 'function' ? spec.stats(data, ctx) : spec.stats)
     : [];
   const headerActions = spec.actions?.filter((a) => !a.fields || a.fields.length === 0) ?? [];
-  const formActions = spec.actions?.filter((a) => a.fields && a.fields.length > 0) ?? [];
+  const modalActions = spec.actions?.filter((a) => isModalAction(a)) ?? [];
+  const formActions = spec.actions?.filter((a) => a.fields && a.fields.length > 0 && !isModalAction(a)) ?? [];
+  const activeModalAction = modalActions.find((a) => a.name === openModalAction);
 
   const renderActionButton = (action: DeclarativeActionSpec<TData>, fallbackVariant: 'soft' | 'outline') => {
     const label = pickText(action.label, locale, t);
@@ -401,7 +673,27 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
     );
   };
 
-  const chromeActions = badges.length > 0 || headerActions.length > 0 ? (
+  const renderModalTriggerButton = (action: DeclarativeActionSpec<TData>) => {
+    const label = pickText(action.label, locale, t);
+    const disabled = (typeof action.disabled === 'function' ? action.disabled(data) : Boolean(action.disabled))
+      || busyAction === action.name;
+    return (
+      <Button
+        key={action.name}
+        type="button"
+        variant={buttonVariantFor(action.variant, 'outline')}
+        size="sm"
+        disabled={disabled}
+        data-modal-trigger={action.name}
+        onClick={() => openActionModal(action)}
+      >
+        {action.icon}
+        {label}
+      </Button>
+    );
+  };
+
+  const chromeActions = badges.length > 0 || modalActions.length > 0 || headerActions.length > 0 ? (
     <ContentStack direction="row" gap="tight" align="center">
       {badges.map((b, idx) => {
         const tone = resolveBadgeTone(b.tone, data, locale, t);
@@ -412,6 +704,7 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
             : pickText(b.label, locale, t);
         return <ToneBadge key={b.key ?? idx} tone={tone}>{label}</ToneBadge>;
       })}
+      {modalActions.map((action) => renderModalTriggerButton(action))}
       {headerActions.map((action) => renderActionButton(action, 'outline'))}
     </ContentStack>
   ) : undefined;
@@ -469,7 +762,7 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           disabled={disabled}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !disabled) {
+            if (e.key === 'Enter' && !disabled && !action.confirm && !isDangerVariant(action.variant)) {
               e.preventDefault();
               void runAction(action);
             }
@@ -529,97 +822,109 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       : undefined;
 
     const renderEntries = (list: readonly EntryRow[]) => (
-      <KeyValueList
-        columns={section.columnsCount ?? 2}
-        items={list.map((entry, entryIdx) => {
-          const fieldKey = entry.key ?? (typeof entry.label === 'string' ? entry.label : undefined);
-          const copyId = `${secKey}-entry-${entryIdx}`;
-          const raw = entry.value;
-          const copyText = typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean' ? String(raw).trim() : '';
-          const alreadyCopyable = (typeof raw === 'string' && /^https?:\/\/\S+$/iu.test(raw.trim())) || Boolean(fieldKey && CODE_KEY_PATTERN.test(fieldKey));
-          const quickCopy = Boolean(copyText && copyText !== '-' && copyText !== '—' && !alreadyCopyable && typeof raw !== 'boolean');
-          return {
-            key: copyId,
-            label: entry.label,
-            hint: entry.hint,
-            muted: entry.muted,
-            value: (
-              <>
-                {renderSmartValue(raw, fieldKey, copyId, copy, t)}
-                {entry.badge ? <ToneBadge tone={entry.badge.tone}>{entry.badge.label}</ToneBadge> : null}
-                {quickCopy ? <CopyValueButton copyKey={copyId} text={copyText} copy={copy} t={t} /> : null}
-              </>
-            ),
-          };
-        })}
-      />
+      <div className={GLASS_PANEL_CLASS}>
+        <KeyValueList
+          columns={section.columnsCount ?? 2}
+          items={list.map((entry, entryIdx) => {
+            const fieldKey = entry.key ?? (typeof entry.label === 'string' ? entry.label : undefined);
+            const copyId = `${secKey}-entry-${entryIdx}`;
+            const raw = entry.value;
+            const copyText = typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean' ? String(raw).trim() : '';
+            const alreadyCopyable = (typeof raw === 'string' && /^https?:\/\/\S+$/iu.test(raw.trim())) || Boolean(fieldKey && CODE_KEY_PATTERN.test(fieldKey));
+            const quickCopy = Boolean(copyText && copyText !== '-' && copyText !== '—' && !alreadyCopyable && typeof raw !== 'boolean');
+            return {
+              key: copyId,
+              label: entry.label,
+              hint: entry.hint,
+              muted: entry.muted,
+              value: (
+                <>
+                  {renderSmartValue(raw, fieldKey, copyId, copy, t)}
+                  {entry.badge ? <ToneBadge tone={entry.badge.tone}>{entry.badge.label}</ToneBadge> : null}
+                  {quickCopy ? <CopyValueButton copyKey={copyId} text={copyText} copy={copy} t={t} /> : null}
+                </>
+              ),
+            };
+          })}
+        />
+      </div>
     );
 
     const renderRows = (list: readonly Record<string, unknown>[]) => {
       if (list.length === 0) return <EmptyBlock title={section.emptyText ? pickText(section.emptyText, locale, t) : t('暂无数据')} />;
       if (section.layout === 'timeline') {
         return (
-          <Timeline
-            items={list.map((row, rowIdx) => ({
-              id: String(row.id ?? row.key ?? rowIdx),
-              title: String(row.title ?? row.name ?? row.label ?? row.id ?? `#${rowIdx + 1}`),
-              description: row.description !== undefined ? String(row.description) : (row.summary !== undefined ? String(row.summary) : undefined),
-              time: row.time !== undefined ? String(row.time) : (row.createdAt !== undefined ? String(row.createdAt) : undefined),
-              tone: contentTone((typeof row.tone === 'string' ? row.tone : classifySemanticStatus(String(row.status ?? ''))) as BadgeTone | undefined),
-              badge: row.status !== undefined ? renderSmartValue(row.status, 'status', `${secKey}-tl-${rowIdx}`, copy, t) : undefined,
-            }))}
-          />
+          <div className={GLASS_PANEL_CLASS}>
+            <Timeline
+              items={list.map((row, rowIdx) => ({
+                id: String(row.id ?? row.key ?? rowIdx),
+                title: String(row.title ?? row.name ?? row.label ?? row.id ?? `#${rowIdx + 1}`),
+                description: row.description !== undefined ? String(row.description) : (row.summary !== undefined ? String(row.summary) : undefined),
+                time: row.time !== undefined ? String(row.time) : (row.createdAt !== undefined ? String(row.createdAt) : undefined),
+                tone: contentTone((typeof row.tone === 'string' ? row.tone : classifySemanticStatus(String(row.status ?? ''))) as BadgeTone | undefined),
+                badge: row.status !== undefined ? renderSmartValue(row.status, 'status', `${secKey}-tl-${rowIdx}`, copy, t) : undefined,
+              }))}
+            />
+          </div>
         );
       }
       if (section.columns && section.columns.length > 0 && section.layout !== 'cards') {
         const firstColumn = section.columns[0]?.key;
         const keyOf = (row: Record<string, unknown>, index: number) => rowKeyOf(row, index, section.rowKey, firstColumn);
-        const columns: DataTableColumn<Record<string, unknown>>[] = section.columns.map((col) => ({
-          ...col,
-          render: col.render ? (value: unknown, row: Record<string, unknown>) => col.render!(value, row, ctx) : undefined,
-        }));
+        const columns: DataTableColumn<Record<string, unknown>>[] = section.columns.map((col) => {
+          const colRender = col.render;
+          return {
+            ...col,
+            render: colRender ? (value: unknown, row: Record<string, unknown>) => colRender(value, row, ctx) : undefined,
+          };
+        });
         return (
-          <DataTable
-            columns={columns}
-            rows={list}
-            rowKey={section.rowKey}
-            dictionary={spec.dictionary}
-            emptyTitle={section.emptyText}
-            {...(section.selectable || (section.batchActions && section.batchActions.length > 0) ? {
-              selectable: true,
-              selectedKeys: sectionSelections[secKey] ?? [],
-              onSelectionChange: (keys: string[]) => setSectionSelections((prev) => ({ ...prev, [secKey]: keys })),
-            } : {})}
-            batchActions={section.batchActions?.map((ba) => ({
-              key: ba.name,
-              label: ba.label,
-              icon: ba.icon,
-              variant: ba.variant,
-              confirm: ba.confirm,
-              confirmLabel: ba.confirmLabel,
-              busy: busyAction === `batch:${secKey}:${ba.name}`,
-              onExecute: (selectedRows, selectedKeys) => runBatchAction(secKey, ba, selectedRows, selectedKeys),
-            }))}
-            rowActions={section.rowActions?.map((ra) => ({
-              key: ra.name,
-              label: ra.label,
-              icon: ra.icon,
-              variant: ra.variant,
-              confirm: ra.confirm,
-              confirmLabel: ra.confirmLabel,
-              disabled: typeof ra.disabled === 'function' ? ((row) => (ra.disabled as (row: Record<string, unknown>) => boolean)(row)) : ra.disabled,
-              busy: (row, index) => busyAction === `row:${secKey}:${ra.name}:${keyOf(row, index)}`,
-              onExecute: (row, index) => runRowAction(secKey, ra, row, keyOf(row, index)),
-            }))}
-            renderExpandedRow={section.renderExpandedRow ? (row, index) => section.renderExpandedRow!(row, index, ctx) : undefined}
-          />
+          <div className={GLASS_TABLE_CONTAINER_CLASS}>
+            <DataTable
+              columns={columns}
+              rows={list}
+              rowKey={section.rowKey}
+              dictionary={spec.dictionary}
+              emptyTitle={section.emptyText}
+              {...(section.selectable || (section.batchActions && section.batchActions.length > 0) ? {
+                selectable: true,
+                selectedKeys: sectionSelections[secKey] ?? [],
+                onSelectionChange: (keys: string[]) => setSectionSelections((prev) => ({ ...prev, [secKey]: keys })),
+              } : {})}
+              batchActions={section.batchActions?.map((ba) => ({
+                key: ba.name,
+                label: ba.label,
+                icon: ba.icon,
+                variant: ba.variant,
+                confirm: ba.confirm,
+                confirmLabel: ba.confirmLabel,
+                busy: busyAction === `batch:${secKey}:${ba.name}`,
+                onExecute: (selectedRows, selectedKeys) => runBatchAction(secKey, ba, selectedRows, selectedKeys),
+              }))}
+              rowActions={section.rowActions?.map((ra) => ({
+                key: ra.name,
+                label: ra.label,
+                icon: ra.icon,
+                variant: ra.variant,
+                confirm: ra.confirm,
+                confirmLabel: ra.confirmLabel,
+                disabled: typeof ra.disabled === 'function' ? ((row) => (ra.disabled as (row: Record<string, unknown>) => boolean)(row)) : ra.disabled,
+                busy: (row, index) => busyAction === `row:${secKey}:${ra.name}:${keyOf(row, index)}`,
+                onExecute: (row, index) => runRowAction(secKey, ra, row, keyOf(row, index)),
+              }))}
+              renderExpandedRow={(() => {
+                const renderExpanded = section.renderExpandedRow;
+                return renderExpanded ? (row: Record<string, unknown>, index: number) => renderExpanded(row, index, ctx) : undefined;
+              })()}
+            />
+          </div>
         );
       }
       if (section.renderItem) {
         return (
           <ContentStack gap="tight">
             {list.map((row, rowIdx) => (
-              <Card key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)}>
+              <Card key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)} className={GLASS_CARD_CLASS}>
                 <CardContent>{section.renderItem?.(row, rowIdx, ctx)}</CardContent>
               </Card>
             ))}
@@ -632,16 +937,17 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           {list.map((row, rowIdx) => {
             const { shown, technical } = splitTechnicalFields(row);
             return (
-              <RecordCard
-                key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)}
-                fields={shown.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-card-${rowIdx}-${k}`, copy, t) }))}
-              >
-                {technical.length > 0 ? (
-                  <Disclosure summary={t('技术详情')}>
-                    <KeyValueList columns={1} items={technical.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-tech-${rowIdx}-${k}`, copy, t) }))} />
-                  </Disclosure>
-                ) : null}
-              </RecordCard>
+              <div key={String(row.id ?? row.key ?? row.ownerKey ?? rowIdx)} className={GLASS_RECORD_WRAPPER_CLASS}>
+                <RecordCard
+                  fields={shown.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-card-${rowIdx}-${k}`, copy, t) }))}
+                >
+                  {technical.length > 0 ? (
+                    <Disclosure summary={t('技术详情')}>
+                      <KeyValueList columns={1} items={technical.map(([k, v]) => ({ key: k, label: k, value: renderSmartValue(v, k, `${secKey}-tech-${rowIdx}-${k}`, copy, t) }))} />
+                    </Disclosure>
+                  ) : null}
+                </RecordCard>
+              </div>
             );
           })}
         </Grid>
@@ -662,6 +968,7 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       return (
         <Disclosure
           key={secKey}
+          className={GLASS_CARD_CLASS}
           summary={title ?? secKey}
           description={sectionDescription}
           defaultOpen={!section.defaultCollapsed}
@@ -679,7 +986,8 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
   };
 
   const renderStats = (statData: TData) => (
-    <StatGrid label={t('统计')} data-stats="">
+    <div className={GLASS_STAT_WRAPPER_CLASS}>
+      <StatGrid label={t('统计')} data-stats="">
       {stats.map((stat, idx) => {
         const val = typeof stat.value === 'function' ? stat.value(statData, ctx) : evaluateDeclarativeExpr(stat.value, statData, locale, t);
         const hint = typeof stat.hint === 'function'
@@ -722,7 +1030,8 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
           />
         );
       })}
-    </StatGrid>
+      </StatGrid>
+    </div>
   );
 
   const renderSections = (sectionData: TData) => {
@@ -734,8 +1043,12 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       <>
         {tabLabels.length > 1 ? (
           <Tabs value={currentTab} onValueChange={setActiveTab}>
-            <TabsList>
-              {tabLabels.map((label) => <TabsTrigger key={label} value={label}>{label}</TabsTrigger>)}
+            <TabsList className="console-glass-pill inline-flex rounded-full p-1 gap-1">
+              {tabLabels.map((label) => (
+                <TabsTrigger key={label} value={label} className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-all">
+                  {label}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
         ) : null}
@@ -745,21 +1058,87 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
   };
 
   const ready = data !== undefined && resource.state !== 'empty';
-  const page = (
-    <RendererPage
-      title={resolvedTitle}
-      description={description}
-      actions={chromeActions}
-      chromeDeps={[data, busyAction, locale, spec, pluginId]}
-      refresh={{
-        onRefresh: resource.refresh,
-        updatedAt: resource.lastSuccessAt ?? null,
-        intervalMs: pollIntervalMs,
-        onIntervalChange: setPollIntervalMs,
-        refreshing: resource.refreshing,
-      }}
-      data-zhin-plugin-id={pluginId}
-    >
+  const refreshSpec: RefreshControlProps = {
+    onRefresh: resource.refresh,
+    updatedAt: resource.lastSuccessAt ?? null,
+    intervalMs: pollIntervalMs,
+    onIntervalChange: setPollIntervalMs,
+    refreshing: resource.refreshing,
+  };
+  const chromeDeps = [data, busyAction, openModalAction, locale, spec, pluginId];
+  const modalDialog = activeModalAction ? (() => {
+    const isBusy = busyAction === activeModalAction.name;
+    const isDisabled = typeof activeModalAction.disabled === 'function'
+      ? activeModalAction.disabled(data)
+      : Boolean(activeModalAction.disabled);
+    const fields = activeModalAction.fields ?? [];
+    const hasConversation = fields.some((f) => f.type === 'conversation');
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) closeActionModal();
+        }}
+      >
+        <DialogContent
+          data-action-dialog={activeModalAction.name}
+          style={{ maxWidth: hasConversation ? 'min(42rem, calc(100vw - 2rem))' : 'min(32rem, calc(100vw - 2rem))' }}
+        >
+          <DialogHeader>
+            <DialogTitle>{pickText(activeModalAction.label, locale, t)}</DialogTitle>
+            {activeModalAction.description ? (
+              <DialogDescription>{pickText(activeModalAction.description, locale, t)}</DialogDescription>
+            ) : null}
+          </DialogHeader>
+          {modalError ? (
+            <NoticeBlock tone="danger" onDismiss={() => setModalError(undefined)} dismissLabel={t('关闭')}>
+              {modalError}
+            </NoticeBlock>
+          ) : null}
+          <ContentStack>
+            {fields.map((field) => renderField(activeModalAction, field, false, isDisabled || isBusy))}
+            {renderActionResultPreview(activeModalAction.name, actionResults[activeModalAction.name])}
+            {activeModalAction.result && activeModalAction.name in inlineResults ? (
+              <ActionInlineResult
+                name={activeModalAction.name}
+                spec={activeModalAction.result}
+                result={inlineResults[activeModalAction.name]?.result ?? {}}
+                fallbackTone={inlineResults[activeModalAction.name]?.tone}
+                message={inlineResults[activeModalAction.name]?.message}
+                locale={locale}
+                t={t}
+                onDismiss={() => setInlineResults((prev) => {
+                  const next = { ...prev };
+                  delete next[activeModalAction.name];
+                  return next;
+                })}
+              />
+            ) : null}
+          </ContentStack>
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={closeActionModal}>
+              {t('取消')}
+            </Button>
+            <ActionButton
+              label={pickText(activeModalAction.label, locale, t)}
+              icon={activeModalAction.icon}
+              variant={activeModalAction.variant}
+              fallbackVariant="primary"
+              locale={locale}
+              confirm={activeModalAction.confirm ? pickText(activeModalAction.confirm, locale, t) : undefined}
+              confirmLabel={activeModalAction.confirmLabel ? pickText(activeModalAction.confirmLabel, locale, t) : undefined}
+              disabled={isDisabled}
+              busy={isBusy}
+              onRun={() => runAction(activeModalAction)}
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  })() : null;
+
+  const pageContent = (
+    <>
       {notice ? <NoticeBlock tone={notice.tone} onDismiss={() => setNotice(undefined)} dismissLabel={t('关闭')}>{notice.message}</NoticeBlock> : null}
       {headerActions.map((a) => (actionResults[a.name] ? <React.Fragment key={`header-res-${a.name}`}>{renderActionResultPreview(a.name, actionResults[a.name])}</React.Fragment> : null))}
 
@@ -790,7 +1169,7 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
               const isDisabled = typeof action.disabled === 'function' ? action.disabled(data) : Boolean(action.disabled);
               const fields = action.fields ?? [];
               return (
-                <Card key={action.name} id={`zhin-action-${action.name}`}>
+                <Card key={action.name} id={`zhin-action-${action.name}`} className={GLASS_CARD_CLASS}>
                   <CardHeader>
                     <CardTitle>{pickText(action.label, locale, t)}</CardTitle>
                     {action.description ? <span className="console-form-field-hint">{pickText(action.description, locale, t)}</span> : null}
@@ -830,11 +1209,21 @@ export function DeclarativePageView<TData = Record<string, unknown>>({
       {ready ? renderSections(data) : null}
       {ready && spec.render ? spec.render(data, ctx) : null}
       {spec.footnote ? <p className="console-form-field-hint">{pickText(spec.footnote, locale, t)}</p> : null}
-    </RendererPage>
+      {modalDialog}
+    </>
   );
-  return usesConversations
-    ? <ConversationDirectoryContext.Provider value={conversations}>{page}</ConversationDirectoryContext.Provider>
-    : page;
+
+  return {
+    usesConversations,
+    conversations,
+    pluginId,
+    resolvedTitle,
+    description,
+    chromeActions,
+    refreshSpec,
+    chromeDeps,
+    pageContent,
+  };
 }
 
 DeclarativePageView.capabilities = DECLARATIVE_PAGE_CAPABILITIES;

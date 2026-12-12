@@ -1,5 +1,43 @@
 # @zhin.js/adapter-wechat-mp
 
+## 1.1.42
+
+### Patch Changes
+
+- 9d7269c: feat(adapters): replace generic console pages with native custom TSX Bot management & onboarding workbenches for NapCat, OneBot11, OneBot12, Satori, Milky, WeChat MP, Bilibili Live, and Douyin Live
+- Updated dependencies [76d47ab]
+- Updated dependencies [48d337a]
+- Updated dependencies [1a6cab8]
+- Updated dependencies [69ce81c]
+  - @zhin.js/adapter@1.6.4
+  - @zhin.js/logger@1.3.2
+  - @zhin.js/core@1.15.4
+  - @zhin.js/host-http@1.8.5
+  - @zhin.js/console-contract@1.5.2
+  - @zhin.js/client@1.5.4
+  - @zhin.js/page@1.3.3
+
+## 1.1.41
+
+### Patch Changes
+
+- Updated dependencies [fa908f4]
+  - @zhin.js/host-http@1.8.4
+  - @zhin.js/core@1.15.3
+
+## 1.1.40
+
+### Patch Changes
+
+- Updated dependencies [6fdf09d]
+- Updated dependencies [f87c94a]
+  - @zhin.js/adapter@1.6.3
+  - @zhin.js/core@1.15.2
+  - @zhin.js/feature-kit@1.1.22
+  - @zhin.js/host-http@1.8.3
+  - @zhin.js/im-contract@1.3.3
+  - @zhin.js/page@1.3.2
+
 ## 1.1.39
 
 ### Patch Changes

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
-import { createConfigDocument, readApplicationPluginDeclaration } from '../index.js';
+import { createConfigDocument } from '../config-file/index.js';
+import { readApplicationPluginDeclaration } from '../application-plugin-declaration.js';
 import { findConfigFile } from '../config-file/index.js';
 
 export interface DeclaredPluginReference {

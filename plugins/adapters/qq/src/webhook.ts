@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events';
 import { readBodyBytes, type HttpHost, type HttpRouteRegistration } from '@zhin.js/host-http';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { ResolvedQqHttpConfig } from './protocol.js';
+import { DEFAULT_QQ_SDK_LOG_LEVEL } from './sdk-logger.js';
 import type { QqBotTransport } from './ws.js';
 
 const logger = getLogger('qq');
@@ -82,5 +83,5 @@ class MiddlewareResponse {
 export function qqHttpBotOptions(config: ResolvedQqHttpConfig): ConstructorParameters<typeof Bot<ReceiverMode.MIDDLEWARE, 'koa'>>[0] {
   return { handleProcessErrors: false, appid: config.appid, secret: config.secret,
     mode: ReceiverMode.MIDDLEWARE, platform: 'koa', sandbox: config.sandbox,
-    dataDir: path.join(process.cwd(), 'data', 'qq'), logLevel: 'off' };
+    dataDir: path.join(process.cwd(), 'data', 'qq'), logLevel: config.logLevel ?? DEFAULT_QQ_SDK_LOG_LEVEL };
 }

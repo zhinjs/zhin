@@ -6,7 +6,7 @@ import {
   pluginConsoleRpcToken,
   type PluginConsoleRpcInput,
 } from 'zhin.js';
-import { isValidUrl, shortenUrl } from './src/short-url-lib.js';
+import { expandUrl, isValidUrl, shortenUrl } from './src/short-url-lib.js';
 
 export interface ShortUrlRecord {
   readonly id: string;
@@ -95,6 +95,26 @@ export default definePlugin({
               code,
               message: deleted ? `已从列表移除 ${code}` : `未找到短链接 ${code}`,
             };
+          },
+        },
+        expand: {
+          page: 'index',
+          requiredPermissions: ['short-url:read'],
+          async handler(input: PluginConsoleRpcInput) {
+            const rawUrl = typeof input.url === 'string' ? input.url.trim() : '';
+            if (!isValidUrl(rawUrl)) {
+              throw new PluginConsoleRpcError('invalid_input', '请提供有效的 HTTP/HTTPS 链接');
+            }
+            try {
+              const resolvedUrl = await expandUrl(rawUrl);
+              return {
+                message: `已还原链接：${resolvedUrl}`,
+                url: rawUrl,
+                resolvedUrl,
+              };
+            } catch (error) {
+              throw new PluginConsoleRpcError('unavailable', `还原失败: ${error instanceof Error ? error.message : String(error)}`);
+            }
           },
         },
       },

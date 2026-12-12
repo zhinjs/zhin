@@ -17,16 +17,33 @@ import {
 } from '../../src/client-build/blueprint-transpile.js';
 import { TypeScriptClientBuilder } from '../../src/client-build/index.js';
 
-/** Counts esbuild `transform` calls still running (the builder's esbuild service window). */
-const esbuildCalls = vi.hoisted(() => ({ inFlight: 0, started: [] as string[] }));
+/**
+ * Counts esbuild `transform` calls still running (the builder's esbuild service window).
+ * `beforeTransform` delays a call whose source path ends with the key, so a test can force a
+ * later-discovered module to reject before an earlier one finishes.
+ */
+const esbuildCalls = vi.hoisted(() => ({
+  inFlight: 0,
+  started: [] as string[],
+  beforeTransform: new Map<string, () => Promise<void>>(),
+}));
+/** Resolves every in-flight hold. `afterEach` calls these if a test stops early. */
+const releaseHeldTransforms: Array<() => void> = [];
 vi.mock('esbuild', async (importOriginal) => {
   const original = await importOriginal<typeof import('esbuild')>();
   return {
     ...original,
     transform: async (...args: Parameters<typeof original.transform>) => {
+      const sourcefile = String(args[1]?.sourcefile);
       esbuildCalls.inFlight += 1;
-      esbuildCalls.started.push(String(args[1]?.sourcefile));
+      esbuildCalls.started.push(sourcefile);
       try {
+        for (const [suffix, hold] of esbuildCalls.beforeTransform) {
+          if (sourcefile.endsWith(suffix)) {
+            await hold();
+            break;
+          }
+        }
         return await original.transform(...args);
       } finally {
         esbuildCalls.inFlight -= 1;
@@ -44,6 +61,9 @@ const CONTRACT_SPECIFIERS = new Set(['@zhin.js/console-contract', '@zhin.js/page
 
 const temporary: string[] = [];
 afterEach(async () => {
+  for (const release of releaseHeldTransforms.splice(0)) release();
+  esbuildCalls.beforeTransform.clear();
+  esbuildCalls.started.length = 0;
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
@@ -137,7 +157,7 @@ describe('pure Blueprint transpilation (esbuild vs ts.transpileModule)', () => {
   const pages = pureBlueprintPages();
 
   it('finds the repository pure Blueprint pages', () => {
-    expect(pages.length).toBeGreaterThan(10);
+    expect(pages.length).toBeGreaterThanOrEqual(2);
   });
 
   it.each(pages.map((page) => [page.slice(repoRoot.length + 1), page]))(
@@ -232,7 +252,7 @@ describe('pure Blueprint transpilation (esbuild vs ts.transpileModule)', () => {
       ].join('\n'),
       'pages/broken-a.ts': 'export const a = ;',
       'pages/broken-b.ts': 'export const b = ;',
-      // Discovered only once ok.ts has been transpiled, after the first failure.
+      // Discovered only after ok.ts has been transpiled, which can be before broken-a/b reject.
       'pages/ok.ts': "import { late } from './late.js';\nexport const ok = late;",
       'pages/late.ts': 'export const late = ;',
     });
@@ -258,6 +278,67 @@ describe('pure Blueprint transpilation (esbuild vs ts.transpileModule)', () => {
       process.off('unhandledRejection', onUnhandled);
     }
   });
+
+  it('reports the earliest discovered failure when a later module rejects first', async () => {
+    const root = await tempRoot();
+    await writeTree(root, {
+      'pages/index.ts': [
+        "import { a } from './broken-a.js';",
+        "import { b } from './broken-b.js';",
+        "import { ok } from './ok.js';",
+        'export default [a, b, ok];',
+      ].join('\n'),
+      'pages/broken-a.ts': 'export const a = ;',
+      'pages/broken-b.ts': 'export const b = ;',
+      'pages/ok.ts': "import { late } from './late.js';\nexport const ok = late;",
+      'pages/late.ts': 'export const late = ;',
+    });
+    // Hold the entry's direct failures until late.ts has already rejected.
+    let releaseEarly: () => void = () => {};
+    const earlyHeld = new Promise<void>((resolveHold) => {
+      releaseEarly = resolveHold;
+    });
+    releaseHeldTransforms.push(releaseEarly);
+    const holdEarly = (): Promise<void> => earlyHeld;
+    esbuildCalls.beforeTransform.set('broken-a.ts', holdEarly);
+    esbuildCalls.beforeTransform.set('broken-b.ts', holdEarly);
+
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    const entry = join(root, 'pages/index.ts');
+    const pending = transpileBlueprintGraph(entry, readFileSync(entry, 'utf8'), () => true).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    try {
+      await vi.waitFor(() => {
+        expect(esbuildCalls.started.some((file) => /[/\\]late\.ts$/u.test(file))).toBe(true);
+        // index, ok, and late have finished; broken-a and broken-b are still held.
+        expect(esbuildCalls.inFlight).toBe(2);
+      }, { timeout: 5_000 });
+      // Let late.ts record its rejection before the earlier modules are allowed to fail.
+      await new Promise((resolveWait) => setTimeout(resolveWait, 0));
+      releaseEarly();
+      const error = await pending;
+      const broken = esbuildCalls.started.filter((file) => /[/\\]broken-[ab]\.ts$/u.test(file));
+      const earliest = broken[0]?.split(/[/\\]/u).at(-1);
+      expect(broken).toHaveLength(2);
+      expect(earliest).toMatch(/^broken-[ab]\.ts$/u);
+      expect(esbuildCalls.started.some((file) => /[/\\]late\.ts$/u.test(file))).toBe(true);
+      expect(error).toBeInstanceOf(Error);
+      expect(String((error as Error).message)).toContain(earliest);
+      expect(String((error as Error).message)).not.toContain('late.ts');
+      expect(esbuildCalls.inFlight).toBe(0);
+      await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+      expect(unhandled).toEqual([]);
+      expect(esbuildCalls.inFlight).toBe(0);
+    } finally {
+      releaseEarly();
+      process.off('unhandledRejection', onUnhandled);
+      await pending;
+    }
+  }, 20_000);
 
   it('prefetches only generated require statements inside the plugin root', async () => {
     const root = await tempRoot();

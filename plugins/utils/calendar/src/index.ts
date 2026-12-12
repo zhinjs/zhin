@@ -29,8 +29,16 @@ export {
 export { cleanSecret } from "./secrets.js";
 export { calendarRuntimeToken, type CalendarRuntime } from "./runtime.js";
 export {
+  CALENDAR_CONSOLE_PAGE,
+  CALENDAR_READ_PERMISSION,
+  CALENDAR_WRITE_PERMISSION,
   createCalendarConsoleRpc,
+  todayDateString,
+  type CalendarConnectionStatus,
   type CalendarConsoleEventItem,
+  type CalendarConsoleEventSource,
+  type CalendarConsoleStatus,
+  type CalendarConsoleSyncResult,
 } from "./console.js";
 export {
   OAuthTokenManager,

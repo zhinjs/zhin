@@ -33,7 +33,7 @@ import {
   type ProviderErrorClassification,
   type TokenUsage,
 } from '@zhin.js/ai';
-import { createInvocationCompletion, invocationModel } from '../../model-runtime/completion.js';
+import { createExecutionBundle } from '../../model-runtime/completion.js';
 import type { DecisionObservation } from '../index.js';
 
 /**
@@ -803,7 +803,7 @@ export function engagementJudgeKindOf(graph: InferenceOperationScope['graph'], p
 }
 
 export interface CreateEngagementJudgeMemberInput {
-  readonly scope: Pick<InferenceOperationScope, 'graph' | 'client' | 'resolve'>;
+  readonly scope: Pick<InferenceOperationScope, 'graph' | 'client' | 'resolve'> & Partial<Pick<InferenceOperationScope, 'describeModel'>>;
   readonly profileId: string;
   /** Every model call of the member, successful or not. */
   readonly onCall?: (call: EngagementJudgeCall) => void;
@@ -843,10 +843,11 @@ export function createEngagementJudgeMember(input: CreateEngagementJudgeMemberIn
         || LlmEngagementJudge.requestTokens(judgeInput) <= model.contextWindow,
       async create(context: Readonly<{ fallbackFrom?: EngagementJudgeChainHead }>): Promise<EngagementJudge> {
         const binding = await scope.resolve({ kind: 'language', purpose: 'ambient', profile: createProfileReference({ binding: declaration, kind: 'language' }) });
+        const { model: resolvedModel, completion } = await createExecutionBundle({ scope, binding, purpose: 'ambient' });
         const fallbackFrom = context.fallbackFrom;
         const ref: EngagementJudgeRef = Object.freeze({ kind: 'language', profile: profileId, model: binding.model.id,
           ...(fallbackFrom ? { fallbackFrom: Object.freeze({ ...fallbackFrom.ref }) } : {}) });
-        return new LlmEngagementJudge(createInvocationCompletion({ binding, client: scope.client, purpose: 'ambient' }), invocationModel(binding), {
+        return new LlmEngagementJudge(completion, resolvedModel, {
           ...(input.onCall ? { onCall: input.onCall } : {}),
           identify: () => ({ source: label, ...(fallbackFrom ? { fallbackFrom: fallbackFrom.label } : {}), ref }),
         });

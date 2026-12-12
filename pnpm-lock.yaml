@@ -14,7 +14,7 @@ overrides:
   qs: ^6.16.1
   tar: ^7.5.16
   ip-address: ^10.7.4
-  dompurify: 3.4.17
+  dompurify: 3.5.1
   read-yaml-file>js-yaml: 4.3.2
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
@@ -28,7 +28,7 @@ overrides:
   axios@<1.20.0: ^1.20.0
   deepmerge-ts@<8.0.0: 8.0.2
   mermaid@>=11.0.0-alpha.1 <11.16.1: 11.16.1
-  protobufjs@<7.6.5: 7.6.5
+  protobufjs@<7.6.6: 7.6.6
   nanoid@<3.3.18: 3.3.18
   undici@<6.29.1: ^6.29.1
   undici@>=7.0.0 <7.30.1: ^7.30.1
@@ -66,7 +66,7 @@ overrides:
   '@hono/node-server@>=1.19.10 <2.1.3': ^2.1.7
   glob@>=9.0.0 <14.0.6: ^14.0.6
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
-  minimatch@>=7.0.0 <11.0.1: ^11.0.8
+  minimatch@>=7.0.0 <11.0.10: ^11.0.11
 
 patchedDependencies:
   typedoc@0.28.20:
@@ -224,8 +224,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       mongodb:
-        specifier: ^7.5.0
-        version: 7.5.0
+        specifier: ^7.9.0
+        version: 7.10.0
       mysql2:
         specifier: ^3.23.2
         version: 3.23.2(@types/node@26.1.2)
@@ -2173,6 +2173,9 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
@@ -2195,9 +2198,21 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2219,12 +2234,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2255,6 +2276,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -2265,9 +2289,18 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2292,12 +2325,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2328,6 +2367,9 @@ importers:
       discord.js:
         specifier: ^14.27.0
         version: 14.27.0
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       undici:
         specifier: 6.29.1
         version: 6.29.1
@@ -2338,9 +2380,21 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       ajv:
         specifier: 8.18.0
         version: 8.18.0
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2359,43 +2413,9 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
-      '@zhin.js/core':
+      '@zhin.js/client':
         specifier: workspace:*
-        version: link:../../../packages/im/core
-      '@zhin.js/feature-kit':
-        specifier: workspace:*
-        version: link:../../../packages/im/feature-kit
-      '@zhin.js/im-contract':
-        specifier: workspace:*
-        version: link:../../../packages/im/im-contract
-      '@zhin.js/logger':
-        specifier: workspace:*
-        version: link:../../../basic/logger
-      ws:
-        specifier: ^8.23.0
-        version: 8.23.1
-    devDependencies:
-      '@types/node':
-        specifier: ^26.1.2
-        version: 26.1.2
-      '@types/ws':
-        specifier: ^8.18.1
-        version: 8.18.1
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.1.2)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.5(@types/node@26.1.2)(tsx@4.23.1)(yaml@2.9.0))
-      zhin.js:
-        specifier: workspace:*
-        version: link:../../../packages/im/zhin
-
-  plugins/adapters/email:
-    dependencies:
-      '@zhin.js/adapter':
-        specifier: workspace:*
-        version: link:../../../packages/im/adapter
+        version: link:../../../packages/console/client
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
@@ -2414,9 +2434,73 @@ importers:
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.2
+        version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.1.2)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.5(@types/node@26.1.2)(tsx@4.23.1)(yaml@2.9.0))
+      zhin.js:
+        specifier: workspace:*
+        version: link:../../../packages/im/zhin
+
+  plugins/adapters/email:
+    dependencies:
+      '@zhin.js/adapter':
+        specifier: workspace:*
+        version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
+      '@zhin.js/console-contract':
+        specifier: workspace:*
+        version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
+      '@zhin.js/core':
+        specifier: workspace:*
+        version: link:../../../packages/im/core
+      '@zhin.js/feature-kit':
+        specifier: workspace:*
+        version: link:../../../packages/im/feature-kit
+      '@zhin.js/im-contract':
+        specifier: workspace:*
+        version: link:../../../packages/im/im-contract
+      '@zhin.js/logger':
+        specifier: workspace:*
+        version: link:../../../basic/logger
+      '@zhin.js/page':
+        specifier: workspace:*
+        version: link:../../../packages/console/page
       imap:
         specifier: ^0.8.19
         version: 0.8.19
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       mailparser:
         specifier: ^3.9.14
         version: 3.9.14
@@ -2436,6 +2520,24 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2454,12 +2556,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-ui':
+        specifier: workspace:^
+        version: link:../../../packages/console/ui
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2487,6 +2595,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      react:
+        specifier: ^19.0.0
+        version: 19.2.8
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -2551,6 +2662,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      react:
+        specifier: ^19.0.0
+        version: 19.2.8
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -2564,6 +2678,9 @@ importers:
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../../packages/im/agent
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       '@zhin.js/prompt-section':
         specifier: workspace:*
         version: link:../../../packages/im/prompt-section
@@ -2582,9 +2699,15 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2600,16 +2723,28 @@ importers:
       '@zhin.js/page':
         specifier: workspace:*
         version: link:../../../packages/console/page
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@wchats/ipad':
         specifier: 0.0.1
         version: 0.0.1(@wchats/ipad-sign@0.0.1)
       '@wchats/ipad-sign':
         specifier: 0.0.1
         version: 0.0.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2671,12 +2806,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2707,6 +2848,9 @@ importers:
       kook-client:
         specifier: ^1.0.5
         version: 1.0.5
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -2717,9 +2861,21 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2741,12 +2897,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2777,6 +2939,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       undici:
         specifier: 6.29.1
         version: 6.29.1
@@ -2787,12 +2952,24 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       ajv:
         specifier: 8.18.0
         version: 8.18.0
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2814,12 +2991,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2847,6 +3030,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -2854,6 +3040,24 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2872,12 +3076,18 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2899,6 +3109,9 @@ importers:
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -2906,9 +3119,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2930,12 +3161,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -2966,6 +3203,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -2976,9 +3216,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3003,12 +3261,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3039,6 +3303,9 @@ importers:
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -3049,9 +3316,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3073,12 +3358,18 @@ importers:
       '@zhin.js/adapter-onebot-events':
         specifier: workspace:*
         version: link:../../../packages/im/adapter-onebot-events
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3100,6 +3391,9 @@ importers:
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -3107,9 +3401,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3131,12 +3443,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3177,6 +3495,15 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3274,12 +3601,18 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3301,6 +3634,9 @@ importers:
       imhelper:
         specifier: 1.0.10
         version: 1.0.10
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.1
@@ -3308,9 +3644,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3335,12 +3689,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3371,6 +3731,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3378,9 +3741,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3402,12 +3783,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3438,6 +3825,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^1.16.0
+        version: 1.73.0(@types/react@19.2.18)(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3445,12 +3835,27 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       '@zhin.js/pagemanager':
         specifier: workspace:*
         version: link:../../../packages/console/pagemanager
       htmlparser2:
         specifier: 12.0.0
         version: 12.0.0
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3466,6 +3871,9 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
@@ -3503,9 +3911,21 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@types/xml2js':
         specifier: ^0.4.14
         version: 0.4.14
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3524,12 +3944,18 @@ importers:
       '@zhin.js/agent-feature':
         specifier: workspace:*
         version: link:../../../packages/im/agent-feature
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3560,6 +3986,9 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3567,6 +3996,18 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3582,12 +4023,18 @@ importers:
       '@zhin.js/adapter':
         specifier: workspace:*
         version: link:../../../packages/im/adapter
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
+      '@zhin.js/console-protocol':
+        specifier: workspace:*
+        version: link:../../../packages/console/protocol
       '@zhin.js/core':
         specifier: workspace:*
         version: link:../../../packages/im/core
@@ -3607,9 +4054,18 @@ importers:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
       '@zhin.js/host-http':
         specifier: workspace:*
         version: link:../../../packages/host/http
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3622,6 +4078,9 @@ importers:
 
   plugins/features/process-monitor:
     dependencies:
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
@@ -3637,10 +4096,28 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
     devDependencies:
       '@types/node':
         specifier: ^26.1.2
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4071,6 +4548,9 @@ importers:
 
   plugins/utils/calendar:
     dependencies:
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
@@ -4086,13 +4566,31 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@zhin.js/command':
         specifier: workspace:*
         version: link:../../../packages/im/command
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4130,6 +4628,9 @@ importers:
 
   plugins/utils/content-moderation:
     dependencies:
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/console-contract':
         specifier: workspace:*
         version: link:../../../packages/console/plugin-contract
@@ -4154,10 +4655,28 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4303,6 +4822,9 @@ importers:
 
   plugins/utils/lottery:
     dependencies:
+      '@zhin.js/client':
+        specifier: workspace:*
+        version: link:../../../packages/console/client
       '@zhin.js/command':
         specifier: workspace:^
         version: link:../../../packages/im/command
@@ -4318,13 +4840,31 @@ importers:
       '@zhin.js/tool':
         specifier: workspace:*
         version: link:../../../packages/im/tool
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.2.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@zhin.js/agent':
         specifier: workspace:*
         version: link:../../../packages/im/agent
+      '@zhin.js/console-ui':
+        specifier: workspace:*
+        version: link:../../../packages/console/ui
+      '@zhin.js/pagemanager':
+        specifier: workspace:*
+        version: link:../../../packages/console/pagemanager
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -5569,8 +6109,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@mongodb-js/saslprep@1.4.13':
-    resolution: {integrity: sha512-E3Sv4eCYAlKYUTx8S3ioQcDUscOif+8zZ5OnW1IzJ+Tt+EO+ke8mn+Y3FX6N1H79picwbdOavVOb1jPi2EOyrg==}
+  '@mongodb-js/saslprep@1.6.5':
+    resolution: {integrity: sha512-MTNAZgvIvwTvtlrO2kvvdbI2NsGwBsEvBgTOSu8QelLlqbILl5xu7HyketKDgbvfsKFVkCTbAbZrWZKEuJlJsw==}
 
   '@noble/curves@1.9.7':
     resolution: {integrity: sha512-gbKGcRUYIjA3/zCCNaWDciTMFI0dCkvou3TL8Zmy5Nc7sJ47a0jtOeZoTaMxkuqRo9cRhjOdZJXegxYE5FN/xw==}
@@ -7221,8 +7761,8 @@ packages:
     resolution: {integrity: sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==}
     engines: {node: '>=8'}
 
-  bson@7.3.1:
-    resolution: {integrity: sha512-h/C0qe6857pQhcSJHLfsR1uYGj98Ge3wKAD3Ed9KqH3wcVh+BM4Jq4xISD7vs9OPuT07n+q3QQVjslJ286j6ag==}
+  bson@7.3.4:
+    resolution: {integrity: sha512-eb33j2Ha6xgygjJ8bhI3sYaI9cLAbSaopZLRJQ5/rxk32XyBSoVVcbeHIzVGJx1SyQpyyoElkoEZgQrg+RVVoA==}
     engines: {node: '>=20.19.0'}
 
   buildcheck@0.0.7:
@@ -7677,8 +8217,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.1:
+    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
 
   domutils@3.2.2:
     resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
@@ -8564,8 +9104,8 @@ packages:
     resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
     engines: {node: '>=18'}
 
-  minimatch@11.0.8:
-    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
+  minimatch@11.0.11:
+    resolution: {integrity: sha512-GGZfWn3zoRfFgA8C/jQuw2NYC9NRF8T9NpQARab2t1QDZg5zTnfOMtq/1RzIVv0/L5AAdtEZOguGVfQYCws6bQ==}
     engines: {node: 20 || >=22}
 
   minipass@7.1.3:
@@ -8582,8 +9122,8 @@ packages:
     resolution: {integrity: sha512-ZoS07RoFqpKYQwAk59qmrx8+jJHNHU30UjlU96QktiGn1ltvDr+vCznLX5DiUBLEpMAHatHNWV1nM/74ul66kA==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.5.0:
-    resolution: {integrity: sha512-5FnrEDLnvp6ycUOGLNLLU33BfCx2qmp2mJjGPDwKLruYsVzXVSK5fsGpoDXvsXJwBfBsD7ebMRdawbDxC2814g==}
+  mongodb@7.10.0:
+    resolution: {integrity: sha512-BQuCo2KC+3iqWKYDJNMX3m/v5brHryW8HFzNLhZ0JVhfAxmAYd9n7bnFrbUj01vhQB6jc3EibillgxioT9ruxw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -8956,8 +9496,8 @@ packages:
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
 
-  protobufjs@7.6.5:
-    resolution: {integrity: sha512-/FPD0nUc9jH6rfFjji9IBqOz4pcSE3CsT1m7Ep6Mdb0LxSUMj8hgl6GomOvZzpNpAqqGaXA0P3VSrZLFzIhQrw==}
+  protobufjs@7.6.6:
+    resolution: {integrity: sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==}
     engines: {node: '>=12.0.0'}
 
   proxy-addr@2.0.8:
@@ -10476,7 +11016,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.8
+      minimatch: 11.0.11
     transitivePeerDependencies:
       - supports-color
 
@@ -10563,7 +11103,7 @@ snapshots:
       long: 5.3.2
       pngjs: 7.0.0
       probe-image-size: 7.4.0
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       silk-wasm: 3.7.1
       triptrap: 0.0.17
       ws: 8.23.1
@@ -10765,7 +11305,7 @@ snapshots:
       lodash.identity: 3.0.0
       lodash.merge: 4.6.2
       lodash.pickby: 4.6.0
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       qs: 6.17.1
       ws: 8.23.1
     transitivePeerDependencies:
@@ -10827,7 +11367,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mongodb-js/saslprep@1.4.13':
+  '@mongodb-js/saslprep@1.6.5':
     dependencies:
       sparse-bitfield: 3.0.3
 
@@ -12220,7 +12760,7 @@ snapshots:
       '@typescript-eslint/types': 8.65.0
       '@typescript-eslint/visitor-keys': 8.65.0
       debug: 4.4.3
-      minimatch: 11.0.8
+      minimatch: 11.0.11
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -12598,7 +13138,7 @@ snapshots:
     dependencies:
       fill-range: 7.1.1
 
-  bson@7.3.1: {}
+  bson@7.3.4: {}
 
   buildcheck@0.0.7:
     optional: true
@@ -13034,7 +13574,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  dompurify@3.4.17:
+  dompurify@3.5.1:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -13208,7 +13748,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.8
+      minimatch: 11.0.11
       natural-compare: 1.4.0
       optionator: 0.9.4
     transitivePeerDependencies:
@@ -13468,7 +14008,7 @@ snapshots:
 
   glob@14.0.7:
     dependencies:
-      minimatch: 11.0.8
+      minimatch: 11.0.11
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -13981,7 +14521,7 @@ snapshots:
       d3-sankey: 0.12.3
       dagre-d3-es: 7.0.14
       dayjs: 1.11.21
-      dompurify: 3.4.17
+      dompurify: 3.5.1
       es-toolkit: 1.50.0
       katex: 0.18.10
       khroma: 2.1.0
@@ -14025,7 +14565,7 @@ snapshots:
     dependencies:
       mime-db: 1.54.0
 
-  minimatch@11.0.8:
+  minimatch@11.0.11:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -14041,10 +14581,10 @@ snapshots:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 14.2.0
 
-  mongodb@7.5.0:
+  mongodb@7.10.0:
     dependencies:
-      '@mongodb-js/saslprep': 1.4.13
-      bson: 7.3.1
+      '@mongodb-js/saslprep': 1.6.5
+      bson: 7.3.4
       mongodb-connection-string-url: 7.0.2
 
   mri@1.2.0: {}
@@ -14353,7 +14893,7 @@ snapshots:
 
   property-information@7.2.0: {}
 
-  protobufjs@7.6.5:
+  protobufjs@7.6.6:
     dependencies:
       '@protobufjs/aspromise': 1.1.2
       '@protobufjs/base64': 1.1.2
@@ -14996,7 +15536,7 @@ snapshots:
       '@gerrit0/mini-shiki': 3.23.0
       lunr: 2.3.9
       markdown-it: 14.3.3
-      minimatch: 11.0.8
+      minimatch: 11.0.11
       typescript: 6.0.3
       yaml: 2.9.0
 

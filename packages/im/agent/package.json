@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/agent",
-  "version": "1.11.1",
+  "version": "1.11.4",
   "description": "Zhin AI Agent — session, ZhinAgent, init; composes @zhin.js/core providers and tools",
   "type": "module",
   "main": "./lib/index.js",
@@ -65,6 +65,16 @@
       "types": "./lib/turn/index.d.ts",
       "development": "./src/turn/index.ts",
       "import": "./lib/turn/index.js"
+    },
+    "./suspension": {
+      "types": "./lib/suspension/index.d.ts",
+      "development": "./src/suspension/index.ts",
+      "import": "./lib/suspension/index.js"
+    },
+    "./orchestration": {
+      "types": "./lib/orchestration/index.d.ts",
+      "development": "./src/orchestration/index.ts",
+      "import": "./lib/orchestration/index.js"
     },
     "./skills": {
       "types": "./lib/authoring/entries/skills.d.ts",
@@ -150,6 +160,9 @@
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    },
     "@modelcontextprotocol/sdk": {
       "optional": true
     }
@@ -220,6 +233,14 @@
       "./turn": {
         "types": "./lib/turn/index.d.ts",
         "import": "./lib/turn/index.js"
+      },
+      "./suspension": {
+        "types": "./lib/suspension/index.d.ts",
+        "import": "./lib/suspension/index.js"
+      },
+      "./orchestration": {
+        "types": "./lib/orchestration/index.d.ts",
+        "import": "./lib/orchestration/index.js"
       },
       "./skills": {
         "types": "./lib/authoring/entries/skills.d.ts",

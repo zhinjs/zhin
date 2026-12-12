@@ -20,7 +20,8 @@ const expectedSurface = new Map([
   ]],
   ['@zhin.js/skill', ['SkillDefinition', 'SkillScope', 'parseSkillMarkdown']],
   ['@zhin.js/tool', [
-    'AgentToolDefiner', 'AgentToolDefinition', 'ToolExecutionContext', 'ToolInvocationContext',
+    'AgentToolDefiner', 'AgentToolDefinition', 'AgentToolSchemaShorthandOptions', 'AgentToolShorthandOptions',
+    'ToolExecutionContext', 'ToolInvocationContext',
     'ToolInvocationPolicy', 'ToolAvailabilityContext', 'ToolProtectedPathData', 'ToolQuestionPort', 'ToolQuestionRequest', 'ToolApproval',
     'ToolInvocationOrigin', 'ToolQuestionAnswer', 'ToolQuestionType', 'ToolRisk', 'ToolRiskCategory', 'ToolScope',
     'defineAgentTool',
@@ -83,7 +84,7 @@ const expectedSurface = new Map([
     'commandFeedbackToken', 'commandMenuPresentationToken',
     'UserFacingError', 'isUserFacingError',
   ]],
-  ['zhin.js/component', ['ComponentContext', 'ComponentDefiner', 'ComponentDefinition', 'ComponentPreviewService', 'defineComponent']],
+  ['zhin.js/component', ['ComponentContext', 'ComponentDefiner', 'ComponentDefinition', 'ComponentPreviewService', 'ComponentShorthandOptions', 'defineComponent']],
   ['zhin.js/core/runtime', [
     'Message', 'MessageBase', 'ComponentCall', 'IncomingContext', 'IncomingMessage',
     'MessageDispatchResult', 'OutboundMessageService', 'MessageSenderRef', 'OutboundEnvelope',
@@ -145,8 +146,8 @@ const expectedMembers = new Map([
   ['zhin.js.StateRecord', ['revision', 'value', 'expiresAt']],
   ['zhin.js.StateWriteOptions', ['ttlMs']],
   ['zhin.js/command.CommandContext', [
-    '$client', 'adapter', 'args', 'config', 'endpoint', 'generation', 'has', 'input', 'interaction',
-    'options', 'owner', 'params', 'project', 'scene', 'segments', 'sender', 'session', 'signal', 'use',
+    '$client', 'adapter', 'args', 'choose', 'config', 'confirm', 'endpoint', 'generation', 'has', 'input', 'interaction',
+    'options', 'owner', 'params', 'project', 'prompt', 'reply', 'scene', 'segments', 'sender', 'session', 'signal', 'use',
     'locale', 'formatCommand', 'match',
   ]],
   ['zhin.js/command.CommandOptionSchema', [
@@ -183,7 +184,7 @@ assert(defineMiddleware, 'Missing IM middleware facade reflection');
 assert.deepEqual(
   (defineMiddleware.signatures ?? []).map(signature => signature.typeParameters
     ?.find(parameter => parameter.name === 'TInput')?.default?.toString()),
-  ['OutboundEnvelope', 'MessageBase'],
+  ['MessageBase', 'OutboundEnvelope', 'MessageBase', 'OutboundEnvelope', 'MessageBase'],
   'Middleware docs must use OutboundEnvelope and canonical Message authoring defaults',
 );
 

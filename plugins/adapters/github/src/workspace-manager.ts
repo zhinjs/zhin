@@ -54,11 +54,83 @@ export function assertGitRefName(ref: string, locale?: Locale): string {
   return ref;
 }
 
+export interface ManagedWorkspaceRepo {
+  repo: string;
+  path: string;
+  branch?: string;
+  updatedAt?: number;
+}
+
+function readGitHeadBranch(repoPath: string): string | undefined {
+  try {
+    const headRaw = fs.readFileSync(path.join(repoPath, '.git', 'HEAD'), 'utf-8').trim();
+    if (headRaw.startsWith('ref: ')) {
+      return headRaw.slice(5).replace(/^refs\/heads\//, '');
+    }
+    return headRaw ? headRaw.slice(0, 8) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 扫描 workspace_root 下的两级 owner/repo 克隆目录（只读 HEAD，不派生子进程） */
+export function scanManagedWorkspaces(rootDir: string, limit = 50): ManagedWorkspaceRepo[] {
+  if (!rootDir || !fs.existsSync(rootDir)) return [];
+  const results: ManagedWorkspaceRepo[] = [];
+  let ownerEntries: fs.Dirent[];
+  try {
+    ownerEntries = fs.readdirSync(rootDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const ownerEntry of ownerEntries) {
+    if (!ownerEntry.isDirectory() || ownerEntry.name.startsWith('.')) continue;
+    const ownerDir = path.join(rootDir, ownerEntry.name);
+    let repoEntries: fs.Dirent[];
+    try {
+      repoEntries = fs.readdirSync(ownerDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const repoEntry of repoEntries) {
+      if (!repoEntry.isDirectory() || repoEntry.name.startsWith('.')) continue;
+      const repoPath = path.join(ownerDir, repoEntry.name);
+      if (!fs.existsSync(path.join(repoPath, '.git'))) continue;
+      let updatedAt: number | undefined;
+      try {
+        updatedAt = fs.statSync(path.join(repoPath, '.git', 'index')).mtimeMs;
+      } catch {
+        try {
+          updatedAt = fs.statSync(repoPath).mtimeMs;
+        } catch {
+          updatedAt = undefined;
+        }
+      }
+      results.push({
+        repo: `${ownerEntry.name}/${repoEntry.name}`,
+        path: repoPath,
+        ...(readGitHeadBranch(repoPath) ? { branch: readGitHeadBranch(repoPath) } : {}),
+        ...(typeof updatedAt === 'number' ? { updatedAt } : {}),
+      });
+    }
+  }
+  results.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+  return results.slice(0, Math.max(1, limit));
+}
+
 export class WorkspaceManager {
   constructor(
     private readonly gh: GhClient,
     private readonly rootDir: string,
   ) {}
+
+  get rootDirectory(): string {
+    return this.rootDir;
+  }
+
+  listWorkspaces(limit = 50): ManagedWorkspaceRepo[] {
+    return scanManagedWorkspaces(this.rootDir, limit);
+  }
 
   getRepoPath(repo: string, locale?: Locale): string {
     repo = assertRepoFullName(repo, locale);

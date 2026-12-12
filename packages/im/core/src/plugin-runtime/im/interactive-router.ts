@@ -15,6 +15,7 @@ import { assertPermitSyntax, describeDeniedPermit, permissionHostToken, toPermis
 
 const JSX_BUTTON_PREFIX = 'zhin:jsx:';
 const JSX_BUTTON_TTL_MS = 60 * 60 * 1000;
+const MAX_JSX_BUTTON_BINDINGS = 4096;
 
 export function isJsxButtonPayload(payload: string | undefined): boolean {
   return payload?.startsWith(JSX_BUTTON_PREFIX) === true;
@@ -121,6 +122,11 @@ export class JsxButtonRegistry {
           this.#bindings.set(payload, { ...binding, expiresAt: Date.now() + JSX_BUTTON_TTL_MS });
           activated.push(payload);
         }
+        while (this.#bindings.size > MAX_JSX_BUTTON_BINDINGS) {
+          const oldest = this.#bindings.keys().next().value;
+          if (oldest === undefined) break;
+          this.#bindings.delete(oldest);
+        }
         pending.clear();
         return () => { for (const payload of activated) this.#bindings.delete(payload); };
       },
@@ -223,6 +229,8 @@ interface ExpiredFallbackEntry {
 }
 
 const MAX_EXPIRED_BATCHES = 1000;
+const MAX_FALLBACK_CONVERSATIONS = 2000;
+const MAX_FALLBACK_ENTRIES_PER_CONVERSATION = 16;
 
 /**
  * One ImRuntime-owned authority for interactive routing and keyboard fallback state.
@@ -306,35 +314,53 @@ export class RuntimeInteractiveRouter<Admission = never> {
       map: Object.freeze({ ...allocated }),
       expiresAt: Date.now() + ttlMs,
     }));
+    if (entries.length > MAX_FALLBACK_ENTRIES_PER_CONVERSATION) {
+      entries.splice(0, entries.length - MAX_FALLBACK_ENTRIES_PER_CONVERSATION);
+    }
+    // Refresh insertion order for FIFO/LRU conversation bounding.
+    this.#fallbacks.delete(key);
     this.#fallbacks.set(key, entries);
+    while (this.#fallbacks.size > MAX_FALLBACK_CONVERSATIONS) {
+      const oldestKey = this.#fallbacks.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.#fallbacks.delete(oldestKey);
+    }
     return allocated;
   }
 
   /**
-   * Marks the keyboards carrying any of `payloads` as no longer waiting for an answer (their prompt
-   * ended), #1250 b90. Their labels keep resolving until they expire (a late reply to an ended
-   * prompt is told it expired), but they no longer hold back per-conversation numbering: the next
-   * keyboard in a conversation with nothing pending starts at 1 again, and a newer keyboard's labels
-   * take precedence over a settled one's. `conversation` is where the keyboard was asked: it is
-   * searched first, and when nothing there carries the payloads (the card went out on another
-   * conversation key, e.g. a thread or an outbound route that differs from the question's source)
-   * every conversation is searched, so the keyboard is never left holding numbers.
+   * Removes keyboards carrying any of `payloads` once their prompt has ended (answered, cancelled,
+   * timed out, superseded). Text labels (`1`, `2`, …) are immediately released so later unrelated
+   * messages in the conversation are never hijacked with "interaction expired", and per-conversation
+   * numbering restarts at 1 once no other keyboard is still waiting. Native action button clicks
+   * still carry their payload directly on the action segment and report expiration as before.
    */
   settleFallback(payloads: Iterable<string>, conversation?: ConversationRef): void {
     const ended = new Set(payloads);
     if (ended.size === 0) return;
     let matched = false;
-    const settle = (entries: readonly InteractiveFallbackEntry[]) => {
-      for (const entry of entries) {
-        if (Object.values(entry.map).some(payload => ended.has(payload))) {
-          this.#settled.add(entry);
+    const settle = (key: string, entries: InteractiveFallbackEntry[]) => {
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (Object.values(entries[i]!.map).some(payload => ended.has(payload))) {
+          this.#settled.add(entries[i]!);
+          entries.splice(i, 1);
           matched = true;
         }
       }
+      if (entries.length === 0) {
+        this.#fallbacks.delete(key);
+        this.#conversationNumbers.delete(key);
+      }
     };
-    if (conversation) settle(this.#fallbacks.get(conversationRefKey(conversation)) ?? []);
+    if (conversation) {
+      const key = conversationRefKey(conversation);
+      const entries = this.#fallbacks.get(key);
+      if (entries) settle(key, entries);
+    }
     if (matched) return;
-    for (const entries of this.#fallbacks.values()) settle(entries);
+    for (const [key, entries] of [...this.#fallbacks.entries()]) {
+      settle(key, entries);
+    }
   }
 
   /**
@@ -477,9 +503,38 @@ export class RuntimeInteractiveRouter<Admission = never> {
     snapshot?: RuntimeSnapshot,
   ): Readonly<Record<string, string>> | undefined {
     const key = conversationRefKey(conversation);
-    this.#pruneFallbacks();
+    this.#pruneConversationFallbacks(key);
     const entries = this.#fallbacks.get(key)?.filter(entry => this.#isEntryLive(entry, generation, snapshot));
     return entries?.length ? Object.assign({}, ...entries.map(entry => entry.map)) : undefined;
+  }
+
+  #pruneConversationFallbacks(key: string): void {
+    const now = Date.now();
+    const entries = this.#fallbacks.get(key);
+    if (entries) {
+      const active: InteractiveFallbackEntry[] = [];
+      for (const entry of entries) {
+        if (entry.expiresAt > now) {
+          active.push(entry);
+          continue;
+        }
+        if (entry.expiresAt + this.#fallbackTtlMs > now) {
+          this.#expired.push({
+            conversationKey: key,
+            map: Object.freeze(Object.fromEntries(Object.keys(entry.map).map(label => [label, 'expired']))),
+            expiresAt: entry.expiresAt + this.#fallbackTtlMs,
+          });
+        }
+      }
+      if (active.length) this.#fallbacks.set(key, active);
+      else this.#fallbacks.delete(key);
+    }
+    for (let i = this.#expired.length - 1; i >= 0; i--) {
+      if (this.#expired[i]!.expiresAt <= now) this.#expired.splice(i, 1);
+    }
+    if (this.#expired.length > MAX_EXPIRED_BATCHES) {
+      this.#expired.splice(0, this.#expired.length - MAX_EXPIRED_BATCHES);
+    }
   }
 
   #pruneFallbacks(): void {

@@ -15,6 +15,10 @@ export function ConsoleClientProvider({
   return React.createElement(ConsoleClientContext.Provider, { value: client }, children);
 }
 
+export function useOptionalConsoleClient(): ConsoleClient | null {
+  return React.useContext(ConsoleClientContext);
+}
+
 export function useConsoleClient(): ConsoleClient {
   const client = React.useContext(ConsoleClientContext);
   if (!client) {

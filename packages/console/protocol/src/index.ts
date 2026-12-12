@@ -533,6 +533,14 @@ export interface ConsoleEndpointSummary {
   readonly pendingNoticeCount?: number;
   readonly operations?: readonly ConsoleEndpointOperation[];
   readonly managementCapabilities?: readonly EndpointManagementCapability[];
+  readonly nickname?: string;
+  readonly avatarUrl?: string;
+  /** Epoch milliseconds when this endpoint last transitioned to connected. */
+  readonly connectedAt?: number;
+  /** Process-local per-endpoint message counters since startup. */
+  readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
+  /** Optional contact counts reported by adapters that maintain friend/group rosters. */
+  readonly contacts?: Readonly<{ readonly friends?: number; readonly groups?: number; readonly members?: number }>;
 }
 
 export const SIDE_EVENT_NAMES = {
@@ -684,7 +692,10 @@ export type ConsoleConfigProjectRead = Readonly<{
   path: readonly string[];
   exists: boolean;
   value?: unknown;
-  /** True when values were masked (default); false only for an explicit `reveal`. */
+  /**
+   * True when at least one value in `value` was masked; false for an explicit `reveal`, a missing
+   * path, or a masked-mode read that had nothing to mask (#1250).
+   */
   redacted: boolean;
 }>;
 

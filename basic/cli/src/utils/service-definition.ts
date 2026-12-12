@@ -39,17 +39,23 @@ function assertServiceCommand(command: ServiceCommand): void {
   assertServiceValue(command.node, 'Node 路径');
   assertServiceValue(command.cli, 'CLI 路径');
   assertServiceValue(command.path, 'PATH');
+  for (const argument of command.nodeArgs ?? []) assertServiceValue(argument, 'Node 参数');
   for (const argument of command.args) assertServiceValue(argument, '启动参数');
 }
 
 /** `zhin start` arguments the service runs (the service manager owns the foreground process). */
 export const SERVICE_START_ARGS: readonly string[] = Object.freeze(['start', '--foreground', '--mode', 'production']);
 
+/** Node V8 flags added automatically for `--single-process` low-memory service hosting. */
+export const SERVICE_SINGLE_PROCESS_NODE_ARGS: readonly string[] = Object.freeze(['--max-semi-space-size=2']);
+
 export interface ServiceCommand {
   /** Project root (working directory). */
   readonly root: string;
   /** Absolute node executable. */
   readonly node: string;
+  /** Node runtime flags placed before the CLI script (e.g. `--max-semi-space-size=2`). */
+  readonly nodeArgs?: readonly string[];
   /** Absolute `zhin` CLI script (`bin/zhin.js`). */
   readonly cli: string;
   /** False when the project has no `@zhin.js/cli` and the running CLI's own script is used. */
@@ -66,6 +72,8 @@ export interface ResolveServiceCommandOptions {
   readonly exists?: (file: string) => boolean;
   /** The CLI script of this process (default: this package's `bin/zhin.js`). */
   readonly fallbackCli?: string;
+  /** Run in single-process low-memory mode (adds `--max-semi-space-size=2` and `--single-process`). */
+  readonly singleProcess?: boolean;
 }
 
 function ownCliScript(): string {
@@ -90,12 +98,14 @@ export function resolveServiceCommand(root: string, options: ResolveServiceComma
     ...(options.envPath ?? process.env.PATH ?? '').split(delimiter),
     ...(platform === 'win32' ? [] : ['/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin']),
   ].filter((entry) => entry && pathApi.isAbsolute(entry) && !CONTROL_CHARACTERS.test(entry));
+  const singleProcess = options.singleProcess === true;
   return Object.freeze({
     root,
     node,
+    ...(singleProcess ? { nodeArgs: SERVICE_SINGLE_PROCESS_NODE_ARGS } : {}),
     cli: projectCli ? projectScript : (options.fallbackCli ?? ownCliScript()),
     projectCli,
-    args: SERVICE_START_ARGS,
+    args: singleProcess ? Object.freeze([...SERVICE_START_ARGS, '--single-process']) : SERVICE_START_ARGS,
     path: [...new Set(entries)].join(delimiter),
   });
 }
@@ -177,7 +187,7 @@ export interface SystemdUnitOptions {
 export function renderSystemdUnit(projectName: string, command: ServiceCommand, options: SystemdUnitOptions): string {
   assertServiceCommand(command);
   if (options.username !== undefined) assertServiceValue(options.username, '用户名');
-  const exec = [command.node, command.cli, ...command.args].map(systemdExecWord).join(' ');
+  const exec = [command.node, ...(command.nodeArgs ?? []), command.cli, ...command.args].map(systemdExecWord).join(' ');
   return [
     '[Unit]',
     `Description=${projectName} - Zhin.js`,
@@ -225,7 +235,7 @@ export function renderLaunchdPlist(projectName: string, command: ServiceCommand)
 
     <key>ProgramArguments</key>
     <array>
-${[command.node, command.cli, ...command.args].map(argument).join('\n')}
+${[command.node, ...(command.nodeArgs ?? []), command.cli, ...command.args].map(argument).join('\n')}
     </array>
 
     <key>WorkingDirectory</key>
@@ -265,7 +275,7 @@ ${[command.node, command.cli, ...command.args].map(argument).join('\n')}
 /** Task Scheduler definition (boot trigger, restart on failure only). */
 export function renderWindowsTask(projectName: string, command: ServiceCommand): string {
   assertServiceCommand(command);
-  const args = [command.cli, ...command.args].map((value) => (/\s/u.test(value) ? `"${value}"` : value)).join(' ');
+  const args = [...(command.nodeArgs ?? []), command.cli, ...command.args].map((value) => (/\s/u.test(value) ? `"${value}"` : value)).join(' ');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
@@ -481,7 +491,7 @@ export function windowsInstallCommands(projectName: string, taskXml: string, com
   return {
     schtasks: `schtasks /Create /TN ${name} /XML ${powershellQuote(taskXml)}`,
     nssm: [
-      `nssm install ${name} ${powershellQuote(command.node)} ${[command.cli, ...command.args].map(powershellQuote).join(' ')}`,
+      `nssm install ${name} ${powershellQuote(command.node)} ${[...(command.nodeArgs ?? []), command.cli, ...command.args].map(powershellQuote).join(' ')}`,
       `nssm set ${name} AppDirectory ${powershellQuote(command.root)}`,
       `nssm set ${name} AppEnvironmentExtra NODE_ENV=production`,
       `nssm set ${name} AppExit 0 Exit`,

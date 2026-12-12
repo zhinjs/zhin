@@ -65,6 +65,8 @@ describe('@zhin.js/plugin-qrcode', () => {
       expect([...rpc!.methods.keys()]).toEqual(['status', 'generate', 'clear-history']);
       expect((await rpc!.methods.get('generate')!.handler({ text: secret, width: 300 }, {})).dataUrl).toBe(local);
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(1);
+      // A Console generation keeps its image for the page's preview column.
+      expect((await rpc!.methods.get('status')!.handler({}, {})).history[0].dataUrl).toBe(local);
       await rpc!.methods.get('clear-history')!.handler({}, {});
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(0);
       // A clear while a Console generation is still running wins over that generation.
@@ -72,9 +74,21 @@ describe('@zhin.js/plugin-qrcode', () => {
       await rpc!.methods.get('clear-history')!.handler({}, {});
       expect((await inFlight).dataUrl).toMatch(/^data:image\/png;base64,/);
       expect((await rpc!.methods.get('status')!.handler({}, {})).recentCount).toBe(0);
-      const page = (await import('../pages/index/index.ts')).default as unknown as () => unknown;
+      const page = (await import('../pages/index/index.ts')).default as unknown as {
+        (): unknown;
+        spec?: {
+          actions?: readonly { name: string; modal?: boolean; display?: string; result?: unknown }[];
+          sections?: readonly { id?: string; columns?: readonly { key: string; type?: string; kind?: string }[] }[];
+        };
+      };
       expect(JSON.stringify(page())).toContain('clear-history');
       expect(JSON.stringify(page())).not.toContain('clearHistory');
+      const generateAction = page.spec?.actions?.find(action => action.name === 'generate');
+      expect(generateAction?.result).toBeUndefined();
+      expect(generateAction?.modal).toBe(true);
+      expect(generateAction?.display).toBe('dialog');
+      const qrCol = page.spec?.sections?.find(s => s.id === 'history')?.columns?.find(c => c.key === 'dataUrl');
+      expect(qrCol).toMatchObject({ type: 'image', kind: 'image' });
 
       expect(fetchMock).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
@@ -116,9 +130,13 @@ describe('@zhin.js/plugin-qrcode', () => {
       .toEqual([['console', 'from-console'], ['agent', ''], ['command', '']]);
     expect(status.history.every((item: { size: number }) => item.size === QR_DEFAULT_SIZE)).toBe(true);
     expect(new Date(status.history[0].createdAt).toISOString()).toBe(status.history[0].createdAt);
-    // Neither chat content nor image bytes reach the Console status.
+    // Neither chat content nor chat image bytes reach the Console status: only the Console's own
+    // generation keeps its image (the page's preview column), and the image encodes only its content.
     const json = JSON.stringify(status);
-    for (const hidden of ['private-chat-secret', 'agent-group-secret', 'data:image']) expect(json).not.toContain(hidden);
+    for (const hidden of ['private-chat-secret', 'agent-group-secret']) expect(json).not.toContain(hidden);
+    expect(status.history[0].dataUrl).toBe(consoleResult.dataUrl);
+    for (const chatItem of status.history.slice(1)) expect(chatItem).not.toHaveProperty('dataUrl');
+    expect(json.split('data:image').length - 1).toBe(1);
 
     // The page shows the same default, the viewer's time zone, and a source note instead of chat content.
     const page = (await import('../pages/index/index.ts')).default as unknown as () => { spec: { actions: Array<{ name: string; fields?: Array<{ key: string; defaultValue?: string }> }>;

@@ -3,6 +3,7 @@
  */
 
 import { type AssistantContent, type JSONSchema7, type ModelMessage, type ToolSet, type UserModelMessage, jsonSchema, tool } from 'ai';
+import { validateJsonSchema } from '../json-schema-validate.js';
 import type { Context } from '../types/context.js';
 import { isLlmAgentMessage, type AgentMessage, type AssistantMessage, type ToolResultMessage, type UserMessage } from '../types/agent-message.js';
 import type { AnthropicThinkingProviderOptions, ThinkingContentBlock, ThinkingProviderOptions, ToolCallProviderOptions } from '../types/content-block.js';
@@ -18,6 +19,9 @@ import type { LlmTool } from '../types/tool.js';
 import { geminiCompatibleSchema } from '../json-schema-zod.js';
 import { createToolNameCodec, type ToolNameCodec } from './tool-name-wire.js';
 import { RUNTIME_CONTEXT_MARKER } from '../types/runtime-context.js';
+import { splitSystemPrompt, type SystemPromptSplit } from '../prompt-cache.js';
+
+export { splitSystemPrompt, type SystemPromptSplit };
 
 /**
  * DeepSeek thinking + tools requires `reasoning_content` on every assistant
@@ -297,19 +301,8 @@ function orderGeminiFunctionCallTurns(messages: ModelMessage[]): ModelMessage[] 
   return out;
 }
 
-export interface SystemPromptSplit {
-  readonly stable: string;
-  readonly scene: string;
-}
-
 /** Splits at the breakpoint; undefined unless both halves have text. */
-export function splitSystemPrompt(systemPrompt: string, breakpoint: number | undefined): SystemPromptSplit | undefined {
-  if (breakpoint === undefined || !Number.isInteger(breakpoint) || breakpoint <= 0 || breakpoint >= systemPrompt.length) return undefined;
-  // The assembler joins sections with a `---` divider line; it belongs to neither half.
-  const stable = systemPrompt.slice(0, breakpoint).replace(/\s*\n-{3,}\s*$/, '').trim();
-  const scene = systemPrompt.slice(breakpoint).trim();
-  return stable && scene ? { stable, scene } : undefined;
-}
+// Re-exported from ../prompt-cache.js above as the single SSOT.
 
 export function contextToAiSdkPrompt(
   context: Context,
@@ -353,14 +346,21 @@ export function shouldEnsureToolCallReasoning(model: {
  * and validated with its zod `parameters`; a zod-only tool is converted by the AI SDK.
  */
 function toolInputSchema(llmTool: LlmTool, sdk: string | undefined) {
-  if (!llmTool.inputJsonSchema) return llmTool.parameters;
-  const wire = sdk === 'google' ? geminiCompatibleSchema(llmTool.inputJsonSchema) : llmTool.inputJsonSchema;
+  if (!llmTool.inputJsonSchema && llmTool.parameters) return llmTool.parameters;
+  const raw = llmTool.inputJsonSchema ?? { type: 'object', properties: {} };
+  const wire = sdk === 'google' ? geminiCompatibleSchema(raw) : raw;
   return jsonSchema<Record<string, unknown>>(wire as JSONSchema7, {
     validate: (value) => {
-      const parsed = llmTool.parameters.safeParse(value);
-      return parsed.success
+      if (llmTool.parameters && typeof llmTool.parameters.safeParse === 'function') {
+        const parsed = llmTool.parameters.safeParse(value);
+        return parsed.success
+          ? { success: true, value: value as Record<string, unknown> }
+          : { success: false, error: parsed.error };
+      }
+      const checked = validateJsonSchema(raw, value);
+      return checked.success
         ? { success: true, value: value as Record<string, unknown> }
-        : { success: false, error: parsed.error };
+        : { success: false, error: new Error(checked.issues[0]?.message ?? 'validation failed') };
     },
   });
 }
@@ -377,7 +377,7 @@ export function llmToolsToAiSdk(
   if (!tools?.length) return undefined;
   const toolNames = options?.toolNames ?? createToolNameCodec(tools.map((t) => t.name), options?.sdk);
   const out: ToolSet = {};
-  for (const llmTool of [...tools].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+  for (const llmTool of tools) {
     const base = tool({
       description: llmTool.description,
       inputSchema: toolInputSchema(llmTool, options?.sdk),

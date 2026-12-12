@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-github",
-  "version": "1.1.39",
+  "version": "1.1.42",
   "description": "GitHub adapter: Issue and PR comment threads as chat channels, GitHub App auth and webhook events.",
   "keywords": [
     "zhin.js",
@@ -46,6 +46,7 @@
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
@@ -62,9 +63,13 @@
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/agent": "workspace:^",
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/console-contract": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/host-http": "workspace:^",
+    "@zhin.js/page": "workspace:^",
     "@zhin.js/prompt-section": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -74,7 +79,19 @@
     "@zhin.js/command": {
       "optional": true
     },
+    "@zhin.js/console-contract": {
+      "optional": true
+    },
+    "@zhin.js/console-ui": {
+      "optional": true
+    },
+    "@zhin.js/page": {
+      "optional": true
+    },
     "@zhin.js/prompt-section": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     },
     "zhin.js": {

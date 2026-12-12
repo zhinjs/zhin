@@ -10,6 +10,7 @@
     "plugins/adapters/bilibili-live",
     "plugins/adapters/dingtalk",
     "plugins/adapters/discord",
+    "plugins/adapters/douyin-live",
     "plugins/adapters/email",
     "plugins/adapters/github",
     "plugins/adapters/icqq",

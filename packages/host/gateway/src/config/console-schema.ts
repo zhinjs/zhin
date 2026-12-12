@@ -1,4 +1,4 @@
-import { isSecretConfigSchema } from '@zhin.js/runtime';
+import { isSecretConfigSchema } from '@zhin.js/runtime/config';
 
 type Schema = Record<string, unknown>;
 type Context = { root: unknown; references: ReadonlySet<string>; depth: number; budget: { remaining: number }; properties?: ReadonlySet<string> };

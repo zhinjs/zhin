@@ -307,8 +307,9 @@ describe('eval framework: mock tool parameters', () => {
     expect(run.outbound).toEqual(['ok']);
     const tool = seen[0]!.tools?.find((candidate) => candidate.name === 'get_weather');
     expect(tool?.description).toBe('Weather for a city.');
-    // Tools reach the model port as zod schemas; compare their JSON Schema projection.
-    expect(z.toJSONSchema(tool!.parameters as z.ZodType)).toMatchObject({ type: 'object', properties: { city: { type: 'string' } }, required: ['city'] });
+    // Tools reach the model port as JSON Schema (`inputJsonSchema`), or fall back to Zod `parameters`.
+    const schema = tool!.inputJsonSchema ?? z.toJSONSchema(tool!.parameters as z.ZodType);
+    expect(schema).toMatchObject({ type: 'object', properties: { city: { type: 'string' } }, required: ['city'] });
   });
 });
 

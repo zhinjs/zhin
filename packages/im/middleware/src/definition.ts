@@ -77,6 +77,48 @@ declare module '@zhin.js/plugin-runtime' {
       localName: string,
       definition: MiddlewareDefinition<TInput, TConfig, string | undefined>,
     ): void;
+    addMiddleware<TInput = unknown>(
+      localName: string,
+      handle: (
+        this: MiddlewareContext<TInput, TConfig, undefined>,
+        context: MiddlewareContext<TInput, TConfig, undefined>,
+        next: MiddlewareNext,
+      ) => unknown,
+      options?: Omit<MiddlewareDefinitionBase<undefined>, '$feature' | 'phase' | 'order'> & {
+        readonly phase?: MiddlewarePhase;
+        readonly stage?: MiddlewarePhase;
+        readonly order?: number;
+      },
+    ): void;
+    addMiddleware<TInput = unknown>(
+      localName: string,
+      target: 'outbound',
+      handle: (
+        this: MiddlewareContext<TInput, TConfig, undefined>,
+        context: MiddlewareContext<TInput, TConfig, undefined>,
+        next: OutboundMiddlewareNext,
+      ) => void | Promise<void>,
+      options?: Omit<MiddlewareDefinitionBase<undefined>, '$feature' | 'phase' | 'order' | 'permit'> & {
+        readonly phase?: MiddlewarePhase;
+        readonly stage?: MiddlewarePhase;
+        readonly order?: number;
+        readonly incremental?: true;
+      },
+    ): void;
+    addMiddleware<TInput = unknown>(
+      localName: string,
+      target: 'inbound',
+      handle: (
+        this: MiddlewareContext<TInput, TConfig, undefined>,
+        context: MiddlewareContext<TInput, TConfig, undefined>,
+        next: MiddlewareNext,
+      ) => unknown,
+      options?: Omit<MiddlewareDefinitionBase<undefined>, '$feature' | 'phase' | 'order'> & {
+        readonly phase?: MiddlewarePhase;
+        readonly stage?: MiddlewarePhase;
+        readonly order?: number;
+      },
+    ): void;
   }
 }
 
@@ -126,6 +168,91 @@ export interface MiddlewareDefiner<TConfig> {
   ): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
 }
 
+/** Options accepted by the `defineMiddleware('inbound', handle, options?)` shorthand. */
+export type MiddlewareInboundShorthandOptions<
+  TAdapter extends string | undefined = undefined,
+> = Omit<MiddlewareDefinitionBase<TAdapter>, '$feature' | 'phase' | 'order'> & {
+  readonly phase?: MiddlewarePhase;
+  readonly stage?: MiddlewarePhase;
+  readonly order?: number;
+};
+
+/** Options accepted by the `defineMiddleware('outbound', handle, options?)` shorthand. */
+export type MiddlewareOutboundShorthandOptions<
+  TAdapter extends string | undefined = undefined,
+> = Omit<MiddlewareDefinitionBase<TAdapter>, '$feature' | 'phase' | 'order' | 'permit'> & {
+  readonly phase?: MiddlewarePhase;
+  readonly stage?: MiddlewarePhase;
+  readonly order?: number;
+  /** Opt in to cumulative prefixes. Previously published text, format and addressing must stay stable;
+   * do not repeat approvals, external sends or other side effects. */
+  readonly incremental?: true;
+};
+
+export function defineMiddleware<TInput = unknown, TConfig = unknown>(
+  handle: (
+    this: MiddlewareContext<TInput, TConfig, undefined>,
+    context: MiddlewareContext<TInput, TConfig, undefined>,
+    next: MiddlewareNext,
+  ) => unknown,
+): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
+export function defineMiddleware<
+  TInput = unknown,
+  TConfig = unknown,
+  TAdapter extends RegisteredAdapterName = never,
+>(
+  target: 'inbound',
+  handle: (
+    this: MiddlewareContext<TInput, TConfig, TAdapter>,
+    context: MiddlewareContext<TInput, TConfig, TAdapter>,
+    next: MiddlewareNext,
+  ) => unknown,
+  options: MiddlewareInboundShorthandOptions<TAdapter> & { readonly adapter: TAdapter },
+): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
+export function defineMiddleware<TInput = unknown, TConfig = unknown>(
+  target: 'inbound',
+  handle: (
+    this: MiddlewareContext<TInput, TConfig, undefined>,
+    context: MiddlewareContext<TInput, TConfig, undefined>,
+    next: MiddlewareNext,
+  ) => unknown,
+  options?: MiddlewareInboundShorthandOptions<undefined>,
+): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
+export function defineMiddleware<
+  TInput = unknown,
+  TConfig = unknown,
+  TAdapter extends RegisteredAdapterName = never,
+>(
+  target: 'outbound',
+  handle: (
+    this: MiddlewareContext<TInput, TConfig, TAdapter>,
+    context: MiddlewareContext<TInput, TConfig, TAdapter>,
+    next: OutboundMiddlewareNext,
+  ) => void | Promise<void>,
+  options: MiddlewareOutboundShorthandOptions<TAdapter> & { readonly adapter: TAdapter },
+): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
+export function defineMiddleware<TInput = unknown, TConfig = unknown>(
+  target: 'outbound',
+  handle: (
+    this: MiddlewareContext<TInput, TConfig, undefined>,
+    context: MiddlewareContext<TInput, TConfig, undefined>,
+    next: OutboundMiddlewareNext,
+  ) => void | Promise<void>,
+  options?: MiddlewareOutboundShorthandOptions<undefined>,
+): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
+export function defineMiddleware<TInput = unknown, TConfig = unknown>(
+  target: MiddlewareTarget,
+  handle: (
+    this: MiddlewareContext<TInput, TConfig, undefined>,
+    context: MiddlewareContext<TInput, TConfig, undefined>,
+    next: MiddlewareNext & OutboundMiddlewareNext,
+  ) => void | Promise<void>,
+  options?: Omit<MiddlewareDefinitionBase<undefined>, '$feature' | 'phase' | 'order' | 'permit'> & {
+    readonly phase?: MiddlewarePhase;
+    readonly stage?: MiddlewarePhase;
+    readonly order?: number;
+  },
+): Readonly<MiddlewareDefinition<TInput, TConfig, string | undefined>>;
 export function defineMiddleware<TInput = unknown, TConfig = unknown>(
   definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target: 'outbound' }>,
 ): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'outbound' }>>;
@@ -133,17 +260,20 @@ export function defineMiddleware<TInput = unknown, TConfig = unknown>(
   definition: Extract<MiddlewareAuthoringDefinition<TInput, TConfig>, { readonly target?: 'inbound' }>,
 ): Readonly<Extract<MiddlewareDefinition<TInput, TConfig>, { readonly target: 'inbound' }>>;
 export function defineMiddleware<TInput = unknown, TConfig = unknown>(
-  definition: MiddlewareAuthoringDefinition<TInput, TConfig>,
+  first: unknown,
+  second?: unknown,
+  third?: unknown,
 ): Readonly<MiddlewareDefinition<TInput, TConfig, string | undefined>> {
+  const definition = normalizeDefineMiddlewareArgs(first, second, third);
   if (typeof definition.handle !== 'function') {
     throw new TypeError('Middleware handle must be a function');
   }
-  const adapter = (definition as { readonly adapter?: unknown }).adapter;
+  const adapter = definition.adapter;
   if (adapter !== undefined
     && (typeof adapter !== 'string' || adapter.trim() === '')) {
     throw new TypeError('Middleware adapter must be a non-empty string');
   }
-  const phase = definition.phase ?? (definition as { readonly stage?: MiddlewarePhase }).stage ?? 'before-dispatch';
+  const phase = definition.phase ?? definition.stage ?? 'before-dispatch';
   if (phase !== 'before-dispatch' && phase !== 'after-dispatch') {
     throw new TypeError(`Invalid Middleware phase: ${String(phase)}`);
   }
@@ -153,7 +283,7 @@ export function defineMiddleware<TInput = unknown, TConfig = unknown>(
   }
   const order = definition.order ?? 0;
   if (!Number.isSafeInteger(order)) throw new TypeError('Middleware order must be a safe integer');
-  const permit = (definition as { readonly permit?: unknown }).permit;
+  const permit = definition.permit;
   if (permit !== undefined) {
     if (!Array.isArray(permit) || !permit.every(item => typeof item === 'string')) throw new TypeError('Middleware permit must be a string array');
     if (target !== 'inbound' && permit.length) throw new TypeError('Middleware permit applies to inbound middleware only');
@@ -163,6 +293,58 @@ export function defineMiddleware<TInput = unknown, TConfig = unknown>(
     $feature: middlewareBrand, phase, target, order }) as Readonly<
     MiddlewareDefinition<TInput, TConfig, string | undefined>
   >;
+}
+
+function normalizeDefineMiddlewareArgs(
+  first: unknown,
+  second: unknown,
+  third: unknown,
+): {
+  readonly handle?: unknown;
+  readonly adapter?: unknown;
+  readonly phase?: unknown;
+  readonly stage?: unknown;
+  readonly target?: unknown;
+  readonly order?: unknown;
+  readonly permit?: unknown;
+  readonly incremental?: unknown;
+} {
+  if (typeof first === 'function') {
+    return { handle: first };
+  }
+  if (typeof first === 'string') {
+    if (typeof second !== 'function') {
+      throw new TypeError('Middleware handle must be a function');
+    }
+    if (third !== undefined && (!third || typeof third !== 'object' || Array.isArray(third))) {
+      throw new TypeError('Middleware options must be an object');
+    }
+    const opts = (third ?? {}) as {
+      readonly target?: unknown;
+      readonly handle?: unknown;
+    };
+    if (opts.target !== undefined || opts.handle !== undefined) {
+      throw new TypeError('Middleware shorthand options must not declare target or handle');
+    }
+    return {
+      ...opts,
+      target: first,
+      handle: second,
+    };
+  }
+  if (!first || typeof first !== 'object' || Array.isArray(first)) {
+    throw new TypeError('Middleware definition must be an object, function, or (target, handle, options?)');
+  }
+  return first as {
+    readonly handle?: unknown;
+    readonly adapter?: unknown;
+    readonly phase?: unknown;
+    readonly stage?: unknown;
+    readonly target?: unknown;
+    readonly order?: unknown;
+    readonly permit?: unknown;
+    readonly incremental?: unknown;
+  };
 }
 
 /**

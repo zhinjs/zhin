@@ -1,5 +1,5 @@
 import type { ConsoleRpcExtendedCtx, ExtendedRpcResult } from './contracts.js';
-import { addCron, listSchedule, mutateCron, setCronAgent, validateCron } from './schedule-rpc.js';
+import { addSchedule, listSchedule, mutateSchedule, runScheduleNow, setScheduleAgent, updateSchedule, validateSchedule } from './schedule-rpc.js';
 import {
   actOnRequest, listInbox, listInboxMessages, listPendingRequests, listRecentInboxMessages,
   mapNoticeRow, mapRequestRow, markInboxConsumed, TABLE_NOTICE, TABLE_REQUEST,
@@ -20,20 +20,23 @@ export async function dispatchExtendedConsoleRpc(
 
   switch (type) {
     case 'schedule:list':
-    case 'cron:list':
       return listSchedule(ctx, d);
 
-    case 'cron:validate':
-      return validateCron(d);
+    case 'schedule:validate':
+      return validateSchedule(d);
 
-    case 'cron:add':
-      return addCron(d, ctx);
-    case 'cron:set-agent':
-      return setCronAgent(d, ctx);
-    case 'cron:remove':
-    case 'cron:pause':
-    case 'cron:resume':
-      return mutateCron(type, d, ctx);
+    case 'schedule:add':
+      return addSchedule(d, ctx);
+    case 'schedule:update':
+      return updateSchedule(d, ctx);
+    case 'schedule:run':
+      return runScheduleNow(d, ctx);
+    case 'schedule:set-agent':
+      return setScheduleAgent(d, ctx);
+    case 'schedule:remove':
+    case 'schedule:pause':
+    case 'schedule:resume':
+      return mutateSchedule(type, d, ctx);
 
     case 'request.list':
       return listPendingRequests(d, ctx);

@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-qq",
-  "version": "1.1.39",
+  "version": "1.1.42",
   "description": "QQ official bot adapter: private, group and guild channel messages over the WebSocket gateway.",
   "keywords": [
     "zhin.js",
@@ -40,7 +40,9 @@
     "@zhin.js/adapter": "workspace:*",
     "@zhin.js/adapter-onebot-events": "workspace:*",
     "@zhin.js/agent-feature": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
@@ -56,8 +58,12 @@
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/console-contract": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/middleware": "workspace:^",
+    "@zhin.js/page": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -67,13 +73,19 @@
     "@zhin.js/middleware": {
       "optional": true
     },
+    "react": {
+      "optional": true
+    },
     "zhin.js": {
       "optional": true
     }
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/host-http": "workspace:*",
+    "react": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "ws": "^8.21.1",

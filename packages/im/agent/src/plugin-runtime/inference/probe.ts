@@ -4,7 +4,6 @@
  * chat but hangs or rejects tool requests breaks the agent turn in exactly that way. The result is
  * an outcome class only: no provider text, headers, request content or credentials leave this file.
  */
-import { z } from 'zod';
 import { classifyProviderError, createUserMessage, type ProviderErrorKind } from '@zhin.js/ai';
 import { ProviderError, type InferenceClient } from '@zhin.js/ai/provider';
 import { InferenceAuthenticationError } from './credentials.js';
@@ -26,7 +25,7 @@ export interface InferenceProbeResult {
 const PROBE_TOOL = Object.freeze({
   name: 'zhin_connectivity_probe',
   description: 'Connectivity check. Do not call this tool; reply with the single word OK.',
-  parameters: z.object({}),
+  inputJsonSchema: { type: 'object', properties: {} },
 });
 
 export async function probeLanguageProfile(input: Readonly<{

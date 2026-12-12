@@ -20,6 +20,8 @@ export interface SchedulePromptAssemblerInput {
 export interface SchedulePromptAssembly {
   systemPrompt: string;
   userPrompt: string;
+  /** Per-run dynamic context (such as current wall-clock time), placed after the cache breakpoint. */
+  scenePrompt?: string;
 }
 
 function formatTime(now: Date, timeZone?: string): string {
@@ -53,7 +55,6 @@ export function assembleSchedulePrompt(input: SchedulePromptAssemblerInput): Sch
   ].join('\n');
   const runtime = [
     '# 执行上下文',
-    `当前时间: ${formatTime(input.now ?? new Date(), input.timeZone)}`,
     `任务 ID: ${input.jobId}`,
     `创建者: ${creator}`,
   ].join('\n');
@@ -84,5 +85,6 @@ export function assembleSchedulePrompt(input: SchedulePromptAssemblerInput): Sch
       output,
     ].filter((value): value is string => Boolean(value)).join('\n\n'),
     userPrompt: input.prompt.trim(),
+    scenePrompt: `当前时间: ${formatTime(input.now ?? new Date(), input.timeZone)}`,
   };
 }

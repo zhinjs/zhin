@@ -7,12 +7,16 @@
  * values, and does not import any IM layer (ADR 0054): it calls the running instance's routes.
  */
 import { Command } from 'commander';
-import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { environmentReferencesIn, parseEnvUri } from '@zhin.js/plugin-runtime';
-import { createConfigDocument } from '@zhin.js/runtime';
+import { atomicWriteFile, createConfigDocument } from '@zhin.js/runtime';
 import { findConfigFile } from '@zhin.js/gateway/project';
 import { hostGet, hostPost, loadHostHttpConfig, type HostFetchResult, type HostHttpConfig } from '../utils/host-http.js';
 import { normalizedTrigger, pendingAmbientTriggerKeys, retiredAmbientTriggerValues, type AmbientJudgeView } from '../utils/ambient-judge-check.js';
+import { migrateProjectAiConfig } from '../libs/ai-config-migrate.js';
+import { createUsageCommand } from './usage.js';
+import { createTraceCommand } from './trace.js';
 
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
@@ -423,66 +427,182 @@ async function requireLocal(root: string): Promise<HostHttpConfig | undefined> {
   return client;
 }
 
-const accountCommand = new Command('account').description('管理引用 Host 环境变量的模型账号（仅本机）');
+function createAccountCommand(): Command {
+  const accountCommand = new Command('account').description('管理引用 Host 环境变量的模型账号（仅本机）');
 
-accountCommand.command('list')
-  .description('列出 Host 模型账号：id、名称、服务、引用的环境变量名（不含值）与状态')
-  .option('--json', '以 JSON 输出')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (options: { json?: boolean; cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runAccountList({ client, json: options.json });
-  });
+  accountCommand.command('list')
+    .description('列出 Host 模型账号：id、名称、服务、引用的环境变量名（不含值）与状态')
+    .option('--json', '以 JSON 输出')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { json?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runAccountList({ client, json: options.json });
+    });
 
-accountCommand.command('add')
-  .description('新增 Host API Key 账号，从 Host 环境变量读取密钥（不回显值）')
-  .requiredOption('--service <service>', '已有服务的 id 或名称，或内置服务类型（如 openai、deepseek，使用官方地址）')
-  .requiredOption('--env <NAME>', '环境变量名（如 OPENAI_API_KEY）')
-  .option('--name <label>', '名称：用于账号；新建服务时也用作服务名称（不写时服务名用驱动名，如 Anthropic）')
-  .option('--test', '添加后立即做一次连接测试')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (options: { service: string; env: string; name?: string; test?: boolean; cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runAccountAdd({ client, service: options.service, env: options.env, name: options.name, test: options.test });
-  });
+  accountCommand.command('add')
+    .description('新增 Host API Key 账号，从 Host 环境变量读取密钥（不回显值）')
+    .requiredOption('--service <service>', '已有服务的 id 或名称，或内置服务类型（如 openai、deepseek，使用官方地址）')
+    .requiredOption('--env <NAME>', '环境变量名（如 OPENAI_API_KEY）')
+    .option('--name <label>', '名称：用于账号；新建服务时也用作服务名称（不写时服务名用驱动名，如 Anthropic）')
+    .option('--test', '添加后立即做一次连接测试')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { service: string; env: string; name?: string; test?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runAccountAdd({ client, service: options.service, env: options.env, name: options.name, test: options.test });
+    });
 
-accountCommand.command('rename-env')
-  .description('修改 Host 账号引用的环境变量名（账号身份不变，只换取值来源）')
-  .argument('<account>', '账号 id 或名称')
-  .argument('<OLD>', '当前引用的变量名')
-  .argument('<NEW>', '新的变量名')
-  .option('--reauthorize', '新变量的值与原凭据不同时，确认清除旧凭据并按新变量重新授权')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (account: string, from: string, to: string, options: { reauthorize?: boolean; cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runRenameEnv({ client, account, from, to, reauthorize: options.reauthorize });
-  });
+  accountCommand.command('rename-env')
+    .description('修改 Host 账号引用的环境变量名（账号身份不变，只换取值来源）')
+    .argument('<account>', '账号 id 或名称')
+    .argument('<OLD>', '当前引用的变量名')
+    .argument('<NEW>', '新的变量名')
+    .option('--reauthorize', '新变量的值与原凭据不同时，确认清除旧凭据并按新变量重新授权')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (account: string, from: string, to: string, options: { reauthorize?: boolean; cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runRenameEnv({ client, account, from, to, reauthorize: options.reauthorize });
+    });
 
-accountCommand.command('test')
-  .description('对账号做一次带工具的最小对话请求，成功时顺带激活凭据')
-  .argument('<account>', '账号 id')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (account: string, options: { cwd?: string }) => {
-    const client = await requireLocal(options.cwd ?? process.cwd());
-    if (client) await runAccountTest({ client, account });
-  });
+  accountCommand.command('test')
+    .description('对账号做一次带工具的最小对话请求，成功时顺带激活凭据')
+    .argument('<account>', '账号 id')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (account: string, options: { cwd?: string }) => {
+      const client = await requireLocal(options.cwd ?? process.cwd());
+      if (client) await runAccountTest({ client, account });
+    });
 
-const purposesCommand = new Command('purposes').description('模型用途（本机）');
+  return accountCommand;
+}
 
-purposesCommand.command('revert')
-  .description('回退一次配置迁移：ambient-judge 把插话判断恢复为迁移前的旧写法（降级到旧版本前运行）')
-  .argument('<migration>', '迁移名：ambient-judge')
-  .option('--cwd <dir>', '项目根目录（默认当前目录）')
-  .action(async (migration: string, options: { cwd?: string }) => {
-    if (migration !== 'ambient-judge') {
-      console.error(`未知的迁移：${migration}（可回退：ambient-judge）`);
-      process.exitCode = 1;
-      return;
+function createPurposesCommand(): Command {
+  const purposesCommand = new Command('purposes').description('模型用途（本机）');
+
+  purposesCommand.command('revert')
+    .description('回退一次配置迁移：ambient-judge 把插话判断恢复为迁移前的旧写法（降级到旧版本前运行）')
+    .argument('<migration>', '迁移名：ambient-judge')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (migration: string, options: { cwd?: string }) => {
+      if (migration !== 'ambient-judge') {
+        console.error(`未知的迁移：${migration}（可回退：ambient-judge）`);
+        process.exitCode = 1;
+        return;
+      }
+      const root = options.cwd ?? process.cwd();
+      const client = await requireLocal(root);
+      const configFile = findConfigFile(root);
+      if (client) await runRevertAmbientJudge({ client, ...(configFile ? { configPath: join(root, configFile) } : {}) });
+    });
+
+  return purposesCommand;
+}
+
+export interface RunMigrateConfigOptions {
+  readonly cwd?: string;
+  readonly write?: boolean;
+  readonly json?: boolean;
+  readonly outputFile?: string;
+  readonly output?: AiOutput;
+}
+
+/** `zhin ai migrate-config`: preview (dry-run) or write Layer 1/2 orthogonal AI config migration. */
+export async function runMigrateConfig(options: RunMigrateConfigOptions = {}): Promise<boolean> {
+  const output = options.output ?? processOutput;
+  const root = resolve(options.cwd ?? process.cwd());
+  try {
+    const result = await migrateProjectAiConfig(root, { write: Boolean(options.write) });
+    let outputPath: string | undefined;
+    if (options.outputFile) {
+      outputPath = resolve(root, options.outputFile);
+      await mkdir(dirname(outputPath), { recursive: true });
+      await atomicWriteFile(outputPath, result.migratedYaml, { mode: 0o600 });
     }
-    const root = options.cwd ?? process.cwd();
-    const client = await requireLocal(root);
-    const configFile = findConfigFile(root);
-    if (client) await runRevertAmbientJudge({ client, ...(configFile ? { configPath: join(root, configFile) } : {}) });
-  });
 
-export const aiCommand = new Command('ai').description('模型服务管理（本机）').addCommand(accountCommand).addCommand(purposesCommand);
+    if (options.json) {
+      output.log(JSON.stringify({
+        mode: options.write ? 'write' : 'dry-run',
+        ...(outputPath ? { outputPath } : {}),
+        migratedYaml: result.migratedYaml,
+        summary: result.summary,
+        ...(result.backupPath ? { backupPath: result.backupPath } : {}),
+      }, null, 2));
+      return true;
+    }
+
+    if (!result.hasConfig) {
+      output.log('未找到 zhin.config.yml 或 ai.plan.yml，无需迁移。');
+      if (outputPath) output.log(`已写入空配置预览到：${outputPath}`);
+      return true;
+    }
+
+    const { beforeLeafCount, afterLeafCount, deprecations, movedFiles } = result.summary;
+    const delta = beforeLeafCount - afterLeafCount;
+    const pct = beforeLeafCount > 0 && delta > 0
+      ? `（精简 ${((delta / beforeLeafCount) * 100).toFixed(1)}%）`
+      : '';
+
+    output.log(options.write ? '✓ AI 配置迁移已完成' : '[dry-run] AI 配置迁移预览（未修改原文件）');
+    output.log(`配置叶子数：${beforeLeafCount} -> ${afterLeafCount}${pct}`);
+    if (result.backupPath) output.log(`已备份原配置：${result.backupPath}`);
+    if (result.configPath && options.write) output.log(`已更新配置文件：${result.configPath}`);
+    if (outputPath) output.log(`已写入预览 YAML：${outputPath}`);
+    if (movedFiles.length > 0) {
+      output.log('已归档文件：');
+      for (const moved of movedFiles) output.log(`  · ${moved}`);
+    }
+    if (deprecations.length > 0) {
+      output.log(`迁移与废弃项（${deprecations.length}）：`);
+      for (const item of deprecations) output.log(`  · ${item}`);
+    } else {
+      output.log('未检测到需要迁移的旧版 AI 配置项。');
+    }
+
+    if (!options.write && !outputPath) {
+      output.log('');
+      output.log('--- 迁移后 YAML 预览 ---');
+      output.log(result.migratedYaml.trimEnd());
+      output.log('--- 预览结束 ---');
+      output.log('运行 zhin ai migrate-config --write 确认写入并备份原文件。');
+    }
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (options.json) {
+      output.error(JSON.stringify({ error: message }));
+    } else {
+      output.error(`AI 配置迁移失败：${message}`);
+    }
+    process.exitCode = 1;
+    return false;
+  }
+}
+
+function createMigrateConfigCommand(): Command {
+  return new Command('migrate-config')
+    .description('将分散的旧版 AI 配置（zhin.config.yml / ai.plan.yml）迁移为正交的 Layer 1/2 结构（默认 dry-run 预览）')
+    .option('--write', '写入迁移后的配置并备份原配置到 .zhin/backups/')
+    .option('--json', '以机器可读 JSON 输出迁移报告')
+    .option('--output <file>', '将预览 YAML 写入指定文件')
+    .option('--cwd <dir>', '项目根目录（默认当前目录）')
+    .action(async (options: { write?: boolean; json?: boolean; output?: string; cwd?: string }) => {
+      await runMigrateConfig({
+        write: options.write,
+        json: options.json,
+        outputFile: options.output,
+        cwd: options.cwd,
+      });
+    });
+}
+
+export function createAiCommand(options?: Readonly<{ agentCommand?: Command }>): Command {
+  return new Command('ai')
+    .description('AI 管理：模型服务、用量、追踪与 Agent 能力')
+    .addCommand(createAccountCommand())
+    .addCommand(createPurposesCommand())
+    .addCommand(createMigrateConfigCommand())
+    .addCommand(createUsageCommand())
+    .addCommand(createTraceCommand())
+    .addCommand(options?.agentCommand ?? new Command('agent').description('查看 Agent 能力 / Inspect Agent capabilities'));
+}
+
+export const aiCommand = createAiCommand();

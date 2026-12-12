@@ -146,4 +146,27 @@ In the Console, the object page at every level has a **Roles** tab (needs `iam.m
 
 When granting in chat, the grantor needs at least the granted role at the target scope; `owner` can only be granted or revoked by an `owner` at a higher level. `role list` shows the roles effective in this conversation and their sources.
 
-For plugin authors — declaring levels, conversation fields and reading effective configuration (`context.configFor` / `context.isEnabledFor`) — see [definePlugin](../authoring/define-plugin.md#layered-config), [ADR 0050](../../adr/0050-layered-feature-config.md) and [ADR 0055](../../adr/0055-conversation-feature-config.md).
+## Scheduled Tasks Hub, Dashboard, and Database Studio {#console-ops-enhancements}
+
+Alongside the object tree's layered features and chat roles, Console provides dedicated operations views for scheduled tasks, host telemetry, and database inspection:
+
+### Scheduled Tasks Hub (`/ops/schedules`)
+
+Available at `/ops/schedules` (and via the top-level `/schedules` navigation shortcut), it manages both plugin in-memory jobs and persistent scheduled tasks in one place:
+
+- **Health overview**: 4 top KPI cards summarize total jobs, active/enabled count, persistent jobs, and recent execution status.
+- **All four execution modes**: creation and inline editing support `agent`, `template`, `tool`, and `webhook` (see [Four execution modes for persistent scheduled tasks](../ai/agent.md#schedule-execution-modes); `template` mode supports [Message Template Placeholders](../reference/message-templates.md)).
+- **Schedule & delivery setup**: visual Cron presets alongside raw expression editing, a platform-grouped 3-level delivery target cascade (Platform → Account / Endpoint → Conversation), and a multi-select tools dropdown for `agent` mode.
+- **Inline edits & one-off runs**: edit jobs in place (`schedule:update`) or trigger an immediate one-off run (`schedule:run`) without altering the existing schedule.
+
+### Dashboard disk & host telemetry
+
+The `system:status` endpoint reports real filesystem disk usage under `disk` (`totalBytes`, `freeBytes`, `usedBytes`, `mount`, sampled via `fs.statfsSync` on the working directory) alongside hostname, CPU, and load-average metrics rendered on the Dashboard.
+
+### Database Studio
+
+Inspect project database schemas and rows directly in the browser, with one-click CSV / JSON export (powered by `DataTable`, see [Page shell and components](../authoring/console-pages.md#page-shell)) and a side drawer for viewing and editing individual records.
+
+::: tip For plugin authors
+To declare supported configuration levels and conversation-level fields, or read effective configuration (`context.configFor` / `context.isEnabledFor`), see [definePlugin](../authoring/define-plugin.md#layered-config), [ADR 0050](../../adr/0050-layered-feature-config.md), and [ADR 0055](../../adr/0055-conversation-feature-config.md).
+:::

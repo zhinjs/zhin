@@ -788,4 +788,85 @@ describe('verified login completion belongs to the exact account incarnation', (
     expect(adapter.revision).toBe(revision); expect(adapter.getEndpoint(target.instanceId)).toBe(endpoint);
     expect(repository.state?.endpoints[0].config.token).toBeUndefined(); expect(endpoint.stopped).not.toHaveBeenCalled(); await adapter.dispose();
   });
+
+  it('rotates a revoked credential in place when persisted platformUserId matches the new verified identity', async () => {
+    const adapter = new VerifiedAdapter();
+    const repository = new Repository();
+    const { endpoints } = await (async () => {
+      const r = await create(repository, adapter);
+      return await adapter.add(adapter.revision, { endpointId: 'tg', config: { token: 'revoked' } });
+    })();
+    const target = endpoints[0]!;
+    repository.state = {
+      ...repository.state!,
+      revision: repository.state!.revision + 1,
+      endpoints: repository.state!.endpoints.map(record => ({ ...record, platformUserId: '12345' })),
+    };
+    // Reload into a fresh adapter so `target.desired.platformUserId` is restored from persistence.
+    await adapter.dispose();
+    const restored = new VerifiedAdapter();
+    await create(repository, restored);
+    restored.identify
+      .mockRejectedValueOnce(new Error('401 Unauthorized'))
+      .mockResolvedValueOnce('["telegram","12345"]');
+
+    const result = await restored.patchConfiguration(target.instanceId, restored.revision, { token: 'fresh-token' });
+    expect(result.endpoints[0]!.instanceId).toBe(target.instanceId);
+    expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
+
+    restored.identify
+      .mockRejectedValueOnce(new Error('401 Unauthorized'))
+      .mockResolvedValueOnce('["telegram","99999"]');
+    await expect(restored.patchConfiguration(target.instanceId, restored.revision, { token: 'wrong-bot-token' }))
+      .rejects.toMatchObject({ code: 'unsupported' });
+    expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
+    await restored.dispose();
+  });
+
+  it('rotates a revoked credential in place using the active endpoint selfUserId when platformUserId was not persisted', async () => {
+    const adapter = new VerifiedAdapter();
+    const repository = new Repository();
+    await create(repository, adapter);
+    const saved = await adapter.add(adapter.revision, { endpointId: 'tg', config: { token: 'revoked' } });
+    const target = saved.endpoints[0]!;
+    await adapter.start(target.instanceId, adapter.revision);
+    adapter.getEndpoint(target.instanceId)![endpointSpec].reportSelfUserId('12345');
+
+    adapter.identify
+      .mockRejectedValueOnce(new Error('401 Unauthorized'))
+      .mockResolvedValueOnce('telegram:12345');
+
+    const result = await adapter.patchConfiguration(target.instanceId, adapter.revision, { token: 'fresh-token' });
+    expect(result.endpoints[0]!.instanceId).toBe(target.instanceId);
+    expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
+    await adapter.dispose();
+  });
+
+  it('falls back to the active endpoint selfUserId when persisted platformUserId is blank whitespace', async () => {
+    const adapter = new VerifiedAdapter();
+    const repository = new Repository();
+    await create(repository, adapter);
+    const saved = await adapter.add(adapter.revision, { endpointId: 'tg', config: { token: 'revoked' } });
+    const target = saved.endpoints[0]!;
+    repository.state = {
+      ...repository.state!,
+      revision: repository.state!.revision + 1,
+      endpoints: repository.state!.endpoints.map(record => ({ ...record, platformUserId: '   ' })),
+    };
+    await adapter.dispose();
+
+    const restored = new VerifiedAdapter();
+    await create(repository, restored);
+    await restored.start(target.instanceId, restored.revision);
+    restored.getEndpoint(target.instanceId)![endpointSpec].reportSelfUserId('12345');
+
+    restored.identify
+      .mockRejectedValueOnce(new Error('401 Unauthorized'))
+      .mockResolvedValueOnce('telegram:12345');
+
+    const result = await restored.patchConfiguration(target.instanceId, restored.revision, { token: 'fresh-token' });
+    expect(result.endpoints[0]!.instanceId).toBe(target.instanceId);
+    expect(repository.state?.endpoints[0]!.config).toMatchObject({ token: 'fresh-token' });
+    await restored.dispose();
+  });
 });

@@ -208,6 +208,64 @@ describe('schedule tools empty-plan and unattended hints (#1250 b33)', () => {
       expect(result.persistent[0]).toMatchObject({ id: 'gone', agent: '其他 Agent', agent_missing: true });
       expect(JSON.stringify(result.persistent[0])).not.toContain('deleted');
     });
+
+    it('schedule_list includes resolved delivery target and warnings cleanly while preserving existing fields', async () => {
+      const value = {
+        ...manager(async () => [
+          {
+            id: 'ok-im',
+            enabled: true,
+            schedule: { kind: 'workday', cron: '0 0 9 * * *' },
+            action: { kind: 'agent', prompt: 'morning' },
+            notify: { channel: 'im', target: { channel: 'im', scene: { platform: 'qq', endpointKey: 'bot', sceneId: 'u1', kind: 'private' } } },
+            createdAt: 1,
+            updatedAt: 1,
+            state: {},
+          },
+          {
+            id: 'bad-ha',
+            enabled: true,
+            schedule: { kind: 'at', atMs: 1 },
+            action: { kind: 'agent', prompt: 'ring' },
+            notify: { channel: 'ha', target: 'phone_1' },
+            createdAt: 1,
+            updatedAt: 1,
+            state: {},
+          },
+        ]),
+        endpointLookup: (_platform: string, key: string) => (key === 'bot' ? { available: true, name: '主号' } : null),
+      } as ScheduleManager;
+
+      const result = await tool(value, 'schedule_list').execute({}, context) as { persistent: Record<string, unknown>[] };
+      expect(result.persistent[0]).toMatchObject({
+        type: 'persistent',
+        id: 'ok-im',
+        prompt: 'morning',
+        enabled: true,
+        target: {
+          channel: 'im',
+          resolved: true,
+          platform: 'qq',
+          endpointKey: 'bot',
+          endpointName: '主号',
+          kind: 'private',
+          targetId: 'u1',
+          endpointAvailable: true,
+        },
+      });
+      expect((result.persistent[0]!.target as { display: string }).display).toContain('主号(bot)');
+      expect(result.persistent[1]).toMatchObject({
+        type: 'persistent',
+        id: 'bad-ha',
+        target: {
+          channel: 'ha',
+          resolved: false,
+          reason: 'incomplete_target',
+          targetId: 'phone_1',
+        },
+      });
+      expect((result.persistent[1]!.target as { display: string }).display).toContain('⚠');
+    });
   });
 });
 

@@ -1,5 +1,6 @@
 import { defaultCreateImap, defaultCreateSmtp, type EmailImapTransport, type EmailSmtpTransport } from './transport.js';
 import type { ResolvedEmailConfig } from './protocol.js';
+import { collectEmailSecrets } from './sdk-logger.js';
 
 export interface EmailIdentityTransports {
   readonly createSmtp?: typeof defaultCreateSmtp;
@@ -16,9 +17,18 @@ export async function identifyEmailConfiguration(config: ResolvedEmailConfig, si
   let closed: Promise<void> | undefined;
   try {
     signal.throwIfAborted();
-    smtp = (transports.createSmtp ?? defaultCreateSmtp)(config.smtp);
+    const transportLogOptions = {
+      logLevel: config.logLevel,
+      endpointId: config.id,
+      secrets: collectEmailSecrets(config.smtp, config.imap),
+    };
+    smtp = transports.createSmtp
+      ? transports.createSmtp(config.smtp)
+      : defaultCreateSmtp(config.smtp, transportLogOptions);
     await abortableAuthentication(smtp.verify(), signal); signal.throwIfAborted();
-    imap = (transports.createImap ?? defaultCreateImap)(config.imap);
+    imap = transports.createImap
+      ? transports.createImap(config.imap)
+      : defaultCreateImap(config.imap, transportLogOptions);
     const connection = imap;
     closed = new Promise<void>(resolve => { connection.on('close', () => resolve()); });
     await new Promise<void>((resolve, reject) => {

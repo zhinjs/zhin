@@ -36,10 +36,13 @@ export class IpadWechatLoginReporter {
 
   connecting(): void { this.#current()?.step('connect', '正在连接微信'); }
 
-  qrCode(png: Uint8Array): void {
+  qrCode(png: Uint8Array, expiresAt?: number): void {
     const flow = this.#current();
     if (!flow) return;
     const image = `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
+    const validExpiresAt = typeof expiresAt === 'number' && Number.isFinite(expiresAt) && expiresAt > 0
+      ? expiresAt
+      : undefined;
     void flow.challenge({
       kind: 'qrcode',
       title: '微信扫码登录',
@@ -47,7 +50,12 @@ export class IpadWechatLoginReporter {
         short: '用手机微信扫描二维码，并在手机上确认登录。',
         steps: ['打开手机微信，扫描二维码', '在手机上点「登录」确认', '确认后会自动继续，无需在此操作'],
       },
-      media: { qrImage: image },
+      media: {
+        qrImage: image,
+        refreshable: true,
+        ...(validExpiresAt !== undefined ? { expiresAt: validExpiresAt } : {}),
+      },
+      ...(validExpiresAt !== undefined ? { expiresAt: validExpiresAt } : {}),
       actions: [],
     }, { timeoutMs: 0 }).catch(() => undefined);
   }

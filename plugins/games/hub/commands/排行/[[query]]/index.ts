@@ -7,6 +7,7 @@ import {
   type LeaderboardEntry,
   type GameIndex,
 } from '@zhin.js/game-kit';
+import { gameHubScopeStore } from '../../../src/scope-tracker.js';
 
 function formatLeaderboard(index: GameIndex, gameId: string, entries: LeaderboardEntry[], locale: Locale, menu?: string): string {
   const g = index.get(gameId);
@@ -25,7 +26,7 @@ export default defineCommand({
   preferredAliasI18n: { en: 'game ranking' },
   description: '查看本群某游戏排行榜', descriptionI18n: { en: "View this group's leaderboard for a game" },
   params: { query: { type: 'string', default: '' } },
-  async execute({ input, params, project, locale, formatCommand }) {
+  async execute({ input, params, project, has, use, locale, formatCommand }) {
     const index = project<GameIndex>(gameFeatureId);
     const query = String(params.query ?? '').trim();
     const games = index.list();
@@ -46,7 +47,13 @@ export default defineCommand({
       gameId = hit.id;
     }
     const message = gamePlayerFromInput(input, { locale, formatCommand });
-    const board = await index.getLeaderboard(gameId, channelKey(message));
+    const scope = channelKey(message);
+    if (has?.(gameHubScopeStore)) {
+      const tracker = use(gameHubScopeStore);
+      tracker.recordChannel(scope);
+      tracker.recordPlayer(message.sender.id, message.sender.name);
+    }
+    const board = await index.getLeaderboard(gameId, scope);
     return formatLeaderboard(index, gameId, board, locale, formatCommand?.('games'));
   },
 });

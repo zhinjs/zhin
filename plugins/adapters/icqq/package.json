@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-icqq",
-  "version": "1.2.8",
+  "version": "1.2.11",
   "description": "ICQQ adapter: in-process @icqqjs/icqq client for QQ groups, private chats, temporary sessions and guild channels.",
   "keywords": [
     "zhin.js",
@@ -57,8 +57,10 @@
     "@zhin.js/adapter": "workspace:^",
     "@zhin.js/agent": "workspace:^",
     "@zhin.js/command": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
     "@zhin.js/prompt-section": "workspace:^",
+    "react": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
@@ -71,7 +73,13 @@
     "@zhin.js/command": {
       "optional": true
     },
+    "@zhin.js/console-ui": {
+      "optional": true
+    },
     "@zhin.js/prompt-section": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     },
     "zhin.js": {
@@ -82,6 +90,7 @@
     "@icqqjs/icqq": "^1.12.2",
     "@types/node": "^26.1.2",
     "@zhin.js/agent": "workspace:*",
+    "@zhin.js/console-ui": "workspace:*",
     "@zhin.js/prompt-section": "workspace:*",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",

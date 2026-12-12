@@ -1749,3 +1749,101 @@ describe('AgentRuntime.ownsLease (#1250 第 85 批)', () => {
     }
   });
 });
+
+describe('turn trace persistence failures (#1250)', () => {
+  it('warns with turnId, sessionKey, and error when saving the turn trace rejects asynchronously without failing the turn', async () => {
+    const fixture = await createFixture();
+    const warn = vi.spyOn(getLogger('AgentRuntime'), 'warn').mockImplementation(() => undefined);
+    const save = vi.fn(async () => { throw new Error('disk full'); });
+    const store = new SnapshotStore(stateWithEngine(fixture.snapshot, async function* () { yield terminalEvent(); }));
+    const runtime = new AgentRuntime({
+      coordinator: new AgentTurnCoordinator(),
+      turnTraceStore: { save, list: async () => [], latest: async () => undefined, find: async () => undefined },
+    });
+    runtime.attach(store);
+    try {
+      const outcome = await runtime.execute(fixture.child, externalRequest('trace-reject'), selection([]));
+      expect(outcome.status).toBe('completed');
+      expect(save).toHaveBeenCalledTimes(1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0]![0]);
+      expect(line).toContain('turn_trace_persist');
+      expect(line).toContain('status: failed');
+      expect(line).toContain('turnId: turn-trace-reject');
+      expect(line).toContain('sessionKey: mcp:stateless');
+      expect(line).toContain('error: disk full');
+    } finally {
+      warn.mockRestore();
+      await fixture.mcp.stop();
+      await store.close();
+    }
+  });
+
+  it('warns and stays non-fatal when turnTraceStore.save throws synchronously or when warn transport fails', async () => {
+    const fixture = await createFixture();
+    const warn = vi.spyOn(getLogger('AgentRuntime'), 'warn').mockImplementation(() => {
+      throw new Error('logger transport broken');
+    });
+    const save = vi.fn((() => { throw new Error('sync write error'); }) as unknown as () => Promise<void>);
+    const store = new SnapshotStore(stateWithEngine(fixture.snapshot, async function* () { yield terminalEvent(); }));
+    const runtime = new AgentRuntime({
+      coordinator: new AgentTurnCoordinator(),
+      turnTraceStore: { save, list: async () => [], latest: async () => undefined, find: async () => undefined },
+    });
+    runtime.attach(store);
+    try {
+      const outcome = await runtime.execute(fixture.child, externalRequest('trace-sync-throw'), selection([]));
+      expect(outcome.status).toBe('completed');
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain('error: sync write error');
+    } finally {
+      warn.mockRestore();
+      await fixture.mcp.stop();
+      await store.close();
+    }
+  });
+
+  it('warns with the sub-turn turnId and sessionKey when a deferred sub-agent trace save rejects after the root turn ends', async () => {
+    const { captureSubTurnTracing } = await import('../../src/trace/turn-trace-registry.js');
+    const fixture = await createFixture();
+    const warn = vi.spyOn(getLogger('AgentRuntime'), 'warn').mockImplementation(() => undefined);
+    let saveCalls = 0;
+    const save = vi.fn(async () => {
+      saveCalls += 1;
+      if (saveCalls === 2) throw new Error('sub-turn archive unavailable');
+    });
+    let subTurn: ReturnType<NonNullable<ReturnType<typeof captureSubTurnTracing>>['open']> | undefined;
+    const store = new SnapshotStore(stateWithEngine(fixture.snapshot, async function* ({ turn }) {
+      subTurn = captureSubTurnTracing(turn.identity.turnId)?.open({
+        turnId: 'turn-sub-1',
+        sessionKey: 'sub:session:1',
+      });
+      yield terminalEvent();
+    }));
+    const runtime = new AgentRuntime({
+      coordinator: new AgentTurnCoordinator(),
+      turnTraceStore: { save, list: async () => [], latest: async () => undefined, find: async () => undefined },
+    });
+    runtime.attach(store);
+    try {
+      const outcome = await runtime.execute(fixture.child, externalRequest('trace-sub-parent'), selection([]));
+      expect(outcome.status).toBe('completed');
+      expect(subTurn).toBeDefined();
+      subTurn!.close({ status: 'completed' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0]![0]);
+      expect(line).toContain('turn_trace_persist');
+      expect(line).toContain('turnId: turn-sub-1');
+      expect(line).toContain('sessionKey: sub:session:1');
+      expect(line).toContain('error: sub-turn archive unavailable');
+    } finally {
+      warn.mockRestore();
+      await fixture.mcp.stop();
+      await store.close();
+    }
+  });
+});

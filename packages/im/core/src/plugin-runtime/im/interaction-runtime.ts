@@ -206,7 +206,7 @@ export class RuntimeInteractionCoordinator<Admission = never> {
   readonly #router: RuntimeInteractiveRouter<Admission>;
   readonly #claims = new Map<string, UserInteractionClaim>();
   readonly #buttons = new JsxButtonRegistry();
-  readonly #pendingFallbackIncarnations = new Map<string, PluginIncarnationRef>();
+  readonly #pendingFallbackIncarnations = new Map<string, { readonly incarnation: PluginIncarnationRef; readonly expiresAt: number }>();
   readonly #markPrompt: ((message: MessageRef) => void) | undefined;
   readonly #exitNotices = new Map<string, number>();
   /** Action payload → owner of the ended prompt it belonged to (insertion order = oldest first). */
@@ -250,7 +250,13 @@ export class RuntimeInteractionCoordinator<Admission = never> {
     ttlMsOrContext?: number | RememberFallbackContext | PluginIncarnationRef,
   ): Record<string, string> {
     const pendingKey = `${generation}:${conversationRefKey(conversation)}`;
-    const pendingIncarnation = this.#pendingFallbackIncarnations.get(pendingKey);
+    const pendingEntry = this.#pendingFallbackIncarnations.get(pendingKey);
+    const pendingIncarnation = pendingEntry && pendingEntry.expiresAt > Date.now()
+      ? pendingEntry.incarnation
+      : undefined;
+    if (pendingEntry && !pendingIncarnation) {
+      this.#pendingFallbackIncarnations.delete(pendingKey);
+    }
     if (ttlMsOrContext === undefined && pendingIncarnation) {
       return this.#router.rememberFallback(conversation, generation, map, { incarnation: pendingIncarnation });
     }
@@ -293,8 +299,15 @@ export class RuntimeInteractionCoordinator<Admission = never> {
       node: snapshot.tree.get(request.requester),
       ...(signal ? { signal } : {}),
     };
+    const now = Date.now();
+    for (const [existingKey, existing] of this.#pendingFallbackIncarnations) {
+      if (existing.expiresAt <= now || !isPluginIncarnationAlive(existing.incarnation, snapshot)) {
+        this.#pendingFallbackIncarnations.delete(existingKey);
+      }
+    }
     const key = `${snapshot.generation}:${conversationRefKey(request.conversation)}`;
-    this.#pendingFallbackIncarnations.set(key, incarnation);
+    this.#pendingFallbackIncarnations.delete(key);
+    this.#pendingFallbackIncarnations.set(key, { incarnation, expiresAt: now + 60 * 60 * 1000 });
     if (this.#pendingFallbackIncarnations.size > 256) {
       const oldest = this.#pendingFallbackIncarnations.keys().next().value;
       if (oldest !== undefined) this.#pendingFallbackIncarnations.delete(oldest);

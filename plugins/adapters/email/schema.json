@@ -143,6 +143,22 @@
             "type": "string",
             "description": "Email bot name"
           },
+          "logLevel": {
+            "type": "string",
+            "enum": [
+              "off",
+              "error",
+              "warn",
+              "info",
+              "debug"
+            ],
+            "description": "SMTP（Nodemailer）/ IMAP 传输日志级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of SMTP (Nodemailer) / IMAP transport log lines."
+              }
+            }
+          },
           "nickname": {
             "type": [
               "string",
@@ -184,6 +200,23 @@
       "x-i18n": {
         "en": {
           "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+        }
+      }
+    },
+    "logLevel": {
+      "type": "string",
+      "enum": [
+        "off",
+        "error",
+        "warn",
+        "info",
+        "debug"
+      ],
+      "default": "off",
+      "description": "SMTP（Nodemailer）/ IMAP 传输日志级别（默认 off）",
+      "x-i18n": {
+        "en": {
+          "description": "Level of SMTP (Nodemailer) / IMAP transport log lines (default off)."
         }
       }
     },

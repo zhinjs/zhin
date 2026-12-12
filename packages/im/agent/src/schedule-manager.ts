@@ -9,9 +9,11 @@ import {
 import { formatDateTime } from '@zhin.js/plugin-runtime';
 import {
   addScheduleJob,
+  describeScheduleDeliveryTarget,
   generateScheduleJobId,
   parseScheduleAddFromToolArgs,
   parseScheduleUpdateFromToolArgs,
+  type ScheduleEndpointLookup,
   type ScheduleInvocationContext,
 } from './assistant/schedule-job-service.js';
 import { ADMIN_APPROVABLE_TOOL_TAG } from './security/admin-approvable.js';
@@ -98,6 +100,7 @@ export interface ScheduleManager {
    * accepts no `agent`.
    */
   agents?: () => readonly string[];
+  endpointLookup?: ScheduleEndpointLookup | null;
   previewTask?: (
     prompt: string,
     context: ScheduleInvocationContext,
@@ -166,6 +169,7 @@ export function createScheduleTools(manager: ScheduleManager): readonly Schedule
                 label: job.label,
                 enabled: job.enabled,
                 notify: job.notify,
+                target: describeScheduleDeliveryTarget(job.notify, manager.endpointLookup),
                 createdAt: job.createdAt,
                 state: job.state,
               }))

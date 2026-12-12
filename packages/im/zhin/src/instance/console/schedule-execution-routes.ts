@@ -45,20 +45,28 @@ export function registerScheduleExecutionRoutes({ http, base, snapshots }: Sched
     if (value !== null && !value.trim()) throw new InvalidHistoryQuery('jobId 不能为空');
     return value ?? undefined;
   };
-  http.route('GET', `${base}/assistant/executions`, guarded(async (store, url) => {
+  const listExecutionsHandler = guarded(async (store, url) => {
     let before: ScheduleHistoryCursor | undefined;
     try { before = decodeCursor(url.searchParams.get('cursor')); }
     catch { throw new InvalidHistoryQuery('执行记录游标无效'); }
     const page = await store.page({ jobId: job(url), before, limit: parseBoundedInteger(url.searchParams.get('limit'), 100, 1, 500) });
     return { runs: page.runs, recordingHealth: page.recordingHealth, nextCursor: page.nextCursor ? Buffer.from(JSON.stringify(page.nextCursor)).toString('base64url') : null };
-  }), { summary: 'List scheduled execution history', tags: ['assistant'] });
-  http.route('GET', `${base}/assistant/execution`, guarded(async (store, url) => {
+  });
+  for (const path of [`${base}/schedules/executions`, `${base}/assistant/executions`]) {
+    http.route('GET', path, listExecutionsHandler, { summary: 'List scheduled execution history', tags: ['assistant'] });
+  }
+  const readExecutionHandler = guarded(async (store, url) => {
     const runId = url.searchParams.get('runId');
     if (!runId?.trim()) throw new InvalidHistoryQuery('请提供有效的 runId');
     return store.read({ runId, jobId: job(url) });
-  }), { summary: 'Read one scheduled execution and its attempts', tags: ['assistant'] });
-  http.route('POST', `${base}/assistant/executions/cleanup`, guarded(store => store.cleanup()),
-    { summary: 'Delete expired inactive execution history', tags: ['assistant'] });
+  });
+  for (const path of [`${base}/schedules/execution`, `${base}/assistant/execution`]) {
+    http.route('GET', path, readExecutionHandler, { summary: 'Read one scheduled execution and its attempts', tags: ['assistant'] });
+  }
+  const cleanupExecutionsHandler = guarded(store => store.cleanup());
+  for (const path of [`${base}/schedules/executions/cleanup`, `${base}/assistant/executions/cleanup`]) {
+    http.route('POST', path, cleanupExecutionsHandler, { summary: 'Delete expired inactive execution history', tags: ['assistant'] });
+  }
 }
 
 class InvalidHistoryQuery extends Error {}

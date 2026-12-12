@@ -73,6 +73,22 @@ Telegram 尚未配置端点时，也可使用 `.env` 中的 `TELEGRAM_TOKEN` / `
 `plugins/adapters/onebot11/tests/`、`plugins/adapters/napcat/tests/` 和
 `packages/im/adapter/tests/`；这些证据不等同于真实平台验收。
 
+## 其他 Advanced 离线覆盖
+
+Slack 与飞书 / Lark 仍是 Advanced，没有 `stabilityCandidate`，下表只记录仓库里已经自动化的离线证据。
+它不表示实机矩阵通过，也不改变上面四列的实机结论或 `scripts/adapter-meta.mjs` 的档位。
+
+| 项目 | Slack | 飞书 / Lark |
+| --- | --- | --- |
+| 入站归一与出站 | Socket Mode 与 HTTP Events 的频道消息、交互回调；mrkdwn / Block Kit 转换；`chat.postMessage` 回执 | 长连接与 Webhook（加密信封与明文）；文本入站；回复走 `/im/v1/messages` |
+| 故障反馈 | 未确认回执不重发；HTTP 500 / 断连为 unknown，429 为 rejected | HTTP 408/500/502/503 与上传传输失败（含未返回 key）保持 unknown 且不自动重发；401/403/429 或非零平台 code（含上传 230001）为 rejected |
+| 生命周期 | Socket 重连后旧回调不入站、关闭后不再 ACK；双账号入站与回复隔离；关闭期间的 HTTP 回调不入站；停机后路径 404 | 长连接重连后旧回调不入站；关闭期间的 Webhook 不入站、也不留到下次 open；双账号入站与回复隔离；停机后路径 404 |
+| Webhook | 签名、`url_verification`、交互 payload；错误签名不进入另一个应用 | 加密与明文、签名、`url_verification`、过期时间戳、verification token；错误签名或密钥不串到另一个应用 |
+| 框架共享契约 | 传输 open 与 generation 未准入分开；候选消息在 open 后只发布一次，回滚丢弃。同一 `channel:ts` 在两个应用上各自入站 | 长连接把传输 open 与 generation 未准入分开。Webhook 在未准入时仍返回成功且不入站，open 后只发布一次，回滚丢弃。两个应用各自去重 |
+
+具体断言在 `plugins/adapters/slack/tests/`（含 `offline-contracts.test.ts`）和
+`plugins/adapters/lark/tests/`（含 `offline-contracts.test.ts`）。这些证据不等同于真实平台验收。
+
 ## 升档前仍需取得的证据
 
 - 在专用测试账号/会话验证私聊与群聊文本、引用、图片、撤回及支持的交互段；记录平台限制。

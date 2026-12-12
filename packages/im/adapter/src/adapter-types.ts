@@ -189,6 +189,7 @@ export interface EndpointChildView<E extends AnyEndpoint = AnyEndpoint> {
   readonly startFailure?: EndpointStartFailure;
   readonly startPhase?: EndpointStartPhase;
   readonly nextRetryAt?: number;
+  readonly connectedAt?: number;
 }
 
 /** Originating operation retained by a scoped semantic port. */

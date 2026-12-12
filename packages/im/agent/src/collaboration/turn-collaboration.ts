@@ -186,6 +186,7 @@ export async function startTurnCollaboration(input: TurnCollaborationInput): Pro
     await background.tell(collaborationStoppedLine(turn.input.locale), AbortSignal.timeout(BACKGROUND_DELIVERY_TIMEOUT_MS));
   };
   const entryName = directory.entry.name;
+  const engagementStop = new AbortController();
   const runner = createActorTurnRunner({
     host: input.host,
     core: input.core,
@@ -206,6 +207,7 @@ export async function startTurnCollaboration(input: TurnCollaborationInput): Pro
     interactiveRun: input.interactiveRun,
     imageInspectionBudget: input.imageInspectionBudget,
     provenance: input.provenance,
+    engagementSignal: engagementStop.signal,
     onEscalate,
     onVenueTell,
     onToolCalled,
@@ -305,10 +307,14 @@ export async function startTurnCollaboration(input: TurnCollaborationInput): Pro
       // human in its reply; otherwise one short localized line closes the request, now or when the
       // running entry turn ends.
       logger.warn(`collaboration stopped by the guard (${notice.code}): ${notice.reason}`);
+      if (!engagementStop.signal.aborted) engagementStop.abort(notice.reason);
       if (outcomes.stopped()) await announceStop();
     }),
     // The delegation reservation lives as long as the engagement (the host bounds both).
-    ...(delegation ? { onClosed: () => { void delegation.release().catch(() => undefined); } } : {}),
+    onClosed: () => {
+      if (!engagementStop.signal.aborted) engagementStop.abort('engagement_closed');
+      if (delegation) void delegation.release().catch(() => undefined);
+    },
   });
   // #1250: results the root turn's waiting `delegate` calls read count as answered only once its reply
   // reached the human; a failed, timed-out, superseded or stopped root turn lets them wake the entry agent.

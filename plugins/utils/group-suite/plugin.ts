@@ -81,6 +81,8 @@ export default definePlugin<GroupSuiteConfig>({
         keywordState: () => context.resources.has(databaseHostToken)
           ? context.resources.use(databaseHostToken).state
           : undefined,
+        config: () => context.config.get(),
+        configFor: target => context.configFor(target as Parameters<typeof context.configFor>[0]),
       }),
     };
   },

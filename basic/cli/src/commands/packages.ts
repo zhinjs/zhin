@@ -255,11 +255,18 @@ packagesCommand
 
 packagesCommand
   .command('remove <name>')
-  .description('移除已安装包')
-  .option('-l, --local', '从项目 .zhin/packages/ 移除')
+  .description('移除已安装的 zhin-package 技能包（仅管理技能包，非 npm 插件依赖；卸载 npm 插件 / 适配器请用 zhin uninstall plugin|adapter）')
+  .option('-l, --local', '从项目 .zhin/packages/ 移除技能包')
   .action((name: string, opts: { local?: boolean }) => {
     const ok = removeZhinPackage(name, { local: opts.local });
-    console.log(ok ? `✅ 已移除 ${name}` : `ℹ️ 未找到 ${name}`);
+    if (ok) {
+      console.log(`✅ 已移除技能包 ${name}`);
+      return;
+    }
+    const scopeHint = opts.local ? '项目 .zhin/packages/' : '全局 ~/.zhin/packages/';
+    logger.error(`未找到已安装的 zhin-package 技能包: ${name}（检查范围：${scopeHint}）`);
+    logger.info(`提示：zhin packages remove 仅管理 zhin-package 技能包，不卸载 npm 插件依赖。如果你要卸载 npm 插件或适配器，请改用：\n  zhin uninstall plugin ${name}\n  zhin uninstall adapter ${name}`);
+    process.exitCode = 1;
   });
 
 packagesCommand
@@ -293,8 +300,8 @@ packagesCommand
 
 packagesCommand
   .command('update [source]')
-  .description('更新包（重新 install）')
-  .option('-l, --local', '项目本地')
+  .description('更新已安装的 zhin-package 技能包（仅管理技能包，重新 install；更新 npm 插件或项目依赖请用 zhin update）')
+  .option('-l, --local', '仅更新项目本地 .zhin/packages/ 中的技能包')
   .action((source: string | undefined, opts: { local?: boolean }) => {
     const root = resolvePackagesRoot(!!opts.local);
     const lock = readLock(root);
@@ -302,13 +309,20 @@ packagesCommand
       ? lock.packages.filter(p => p.name === source || p.source === source)
       : lock.packages;
     if (targets.length === 0) {
-      console.log('ℹ️ 无匹配包');
+      const scopeHint = opts.local ? '项目 .zhin/packages/' : '全局 ~/.zhin/packages/';
+      if (source) {
+        logger.error(`未找到已安装的 zhin-package 技能包: ${source}（检查范围：${scopeHint}）`);
+        logger.info(`提示：zhin packages update 仅管理 zhin-package 技能包，不更新 npm 插件依赖。如果你要更新 npm 插件或项目依赖，请改用：\n  zhin update ${source}`);
+        process.exitCode = 1;
+        return;
+      }
+      logger.info(`ℹ️ 没有已安装的 zhin-package 技能包（检查范围：${scopeHint}）；如要更新 npm 插件或项目依赖，请改用 zhin update`);
       return;
     }
     for (const pkg of targets) {
       removeZhinPackage(pkg.name, { local: pkg.local });
       installZhinPackage(pkg.source, { local: pkg.local });
-      console.log(`✅ 已更新 ${pkg.name}`);
+      console.log(`✅ 已更新技能包 ${pkg.name}`);
     }
   });
 

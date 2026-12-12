@@ -8,6 +8,12 @@ import { isMediaRef, type ConversationRef, type Segment } from '@zhin.js/im-cont
 import { bodyFromItemList } from './weixin-inbound.js';
 import { DEFAULT_API_BASE_URL, DEFAULT_CDN_BASE_URL } from './ilink-meta.js';
 import type { WeixinMessage } from './ilink-types.js';
+import {
+  DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL,
+  isWeixinIlinkSdkLogLevel,
+  WEIXIN_ILINK_SDK_LOG_LEVELS,
+  type WeixinIlinkSdkLogLevel,
+} from './ilink-logger.js';
 
 /** One expanded Weixin iLink endpoint configuration produced by AdapterIndex. */
 export interface WeixinIlinkEndpointConfig extends EndpointProfileConfiguration {
@@ -18,6 +24,8 @@ export interface WeixinIlinkEndpointConfig extends EndpointProfileConfiguration 
   readonly longPollTimeoutMs?: number;
   readonly botToken?: string;
   readonly dataDir?: string;
+  /** Level of weixin-ilink protocol logs (`off` / `error` / `warn` / `info` / `debug`, default `warn`). */
+  readonly logLevel?: WeixinIlinkSdkLogLevel;
 }
 
 export interface ResolvedWeixinIlinkConfig {
@@ -29,6 +37,7 @@ export interface ResolvedWeixinIlinkConfig {
   readonly longPollTimeoutMs: number;
   readonly botToken?: string;
   readonly dataDir: string;
+  readonly logLevel?: WeixinIlinkSdkLogLevel;
 }
 
 export interface WeixinWireSegment {
@@ -60,6 +69,10 @@ export function resolveWeixinIlinkConfig(
     ? config.botToken.trim() || undefined
     : undefined;
   const dataDir = config.dataDir?.trim() || 'data/weixin-ilink';
+  if (config.logLevel !== undefined && !isWeixinIlinkSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`Weixin iLink logLevel must be one of ${WEIXIN_ILINK_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_WEIXIN_ILINK_SDK_LOG_LEVEL;
   // No throw here: missing botToken is resolved later by resolveCredentials()
   // (sidecar credentials file / QR login) during endpoint.start().
   return {
@@ -71,6 +84,7 @@ export function resolveWeixinIlinkConfig(
     longPollTimeoutMs: config.longPollTimeoutMs ?? DEFAULT_LONG_POLL_TIMEOUT_MS,
     botToken,
     dataDir,
+    logLevel,
   };
 }
 

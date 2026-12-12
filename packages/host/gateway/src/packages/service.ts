@@ -29,12 +29,14 @@ import { createInstallAllowlist, type InstallAllowlist, type MarketCatalogEntry 
 import { InstallOutputRelay, streamEvents } from '../onboarding/install.js';
 import { createStreamingPackageManager, detectPackageManager, type PackageManagerOutput } from '../onboarding/package-manager.js';
 import { dependenciesInPlace, IGNORED_BUILDS_OUTPUT_LIMIT, parseIgnoredBuilds } from '../onboarding/ignored-builds.js';
+import { packageNotFoundFailure } from '../onboarding/package-not-found.js';
 import { PluginDeclarationError, PluginEnablementError, PluginManagementOperationError, PluginManagementWorkflow, type PluginManagementOptions } from '../plugin-management/workflow.js';
 import { InstanceStartError, type InstanceFailure, type InstancePluginApplyResult, type InstanceState, type InstanceStatus, type InstanceStopOptions } from '../supervisor/instance-supervisor.js';
 import type { InstanceLogLine } from '../supervisor/instance-logs.js';
 import { authorizePackages, gatewayPrincipalAllows, type GatewayPackageAction, type GatewayPrincipal } from './authorization.js';
 import { GatewayError } from './errors.js';
 import { declaredDependencyNames } from './declared.js';
+import { notInstalledMessage, uninstallPresence, type UninstallPresenceState } from '../plugin-management/not-installed.js';
 import { ProjectFileSnapshot } from './snapshot.js';
 import { formatOverrideChanges, isZhinPackageName, pinZhinOverrides, readZhinOverrides, releaseZhinOverrides } from '../plugin-management/zhin-overrides.js';
 
@@ -55,7 +57,9 @@ export interface PackageTransactionInstance {
 
 /** The part of `PluginManagementWorkflow` (`PluginManagementPort`) a transaction uses. */
 export interface PackageWorkflowPort {
-  inspect(request: string): Promise<{ readonly declared: boolean }>;
+  inspect(request: string): Promise<{ readonly declared: boolean; readonly installed?: boolean; readonly packageName?: string }>;
+  /** What an uninstall would remove (declared instance, resolved package, config section); preferred over `inspect`. */
+  planUninstall?(request: string, options?: { readonly dependencies?: 'skip' }): Promise<UninstallPresenceState>;
   install(spec: string, expectedRevision?: string, expectedProjectRevision?: string, options?: { readonly enable?: boolean }): Promise<unknown>;
   uninstall(request: string, expectedRevision?: string, expectedProjectRevision?: string, options?: { readonly removeDependency?: boolean }): Promise<unknown>;
   update(request: string, targetVersion: string): Promise<unknown>;
@@ -68,6 +72,8 @@ export interface PackageWorkflowPort {
   setEnabled?(request: string, enabled: boolean): Promise<unknown>;
   /** Why toggling this instance in a running instance must restart it; `undefined` → in place. */
   hotToggleBlocker?(instanceKey: string, startedAt?: number): Promise<{ readonly reason: GatewayPluginRestartReason; readonly detail: string } | undefined>;
+  /** Clears cached configuration, manifest, and resolver state after external mutations. */
+  invalidateCaches?(): void;
 }
 
 /**
@@ -217,7 +223,11 @@ export class GatewayPackageService {
           ? ['message', 'stdout', 'stderr'].map(key => Reflect.get(error, key)).filter((value): value is string => typeof value === 'string').join('\n')
           : String(error);
         const ignored = parseIgnoredBuilds(`${captured}\n${detail}`);
-        if (!ignored || !await dependenciesInPlace(root, args)) throw error;
+        if (!ignored || !await dependenciesInPlace(root, args)) {
+          // #1250: "the registry has no such package" instead of only "pnpm add exited with code 1"
+          // (only for an add: a rollback install, update or remove keeps the manager's own error).
+          throw packageNotFoundFailure(args, `${captured}\n${detail}`, error);
+        }
         this.#ignoredBuilds ??= new Set();
         for (const name of ignored) this.#ignoredBuilds.add(name);
       }
@@ -405,12 +415,35 @@ export class GatewayPackageService {
   }
 
   uninstall(packages: readonly unknown[], options: GatewayUninstallOptions): Promise<GatewayPackageTransactionResult> {
+    // #1250 uninstall-unknown-package-reports-success: a name that is neither a dependency nor a
+    // declared plugin is refused under the lock, before the instance is stopped.
     return this.#transaction('uninstall', packages, options, async (ctx, authorized) => {
       for (const item of authorized) {
         if (options.removeDependency === false) await ctx.workflow.uninstall(item.name, undefined, undefined, { removeDependency: false });
         else await ctx.workflow.uninstall(item.name);
       }
-    });
+    }, undefined, authorized => this.#refuseUnknownUninstall(authorized));
+  }
+
+  /**
+   * Refuses an uninstall of a name nobody depends on or declares (package name or instanceKey): it
+   * would "succeed" without changing anything, after a needless instance restart.
+   */
+  async #refuseUnknownUninstall(authorized: readonly GatewayAuthorizedPackage[]): Promise<void> {
+    const dependencies = await declaredDependencyNames(this.#root);
+    const unknown: string[] = [];
+    for (const item of authorized) {
+      if (dependencies.has(item.name)) continue;
+      // An unreadable project is left to the workflow, which reports its own error. Resolving from
+      // node_modules does not count (a hoisted transitive dependency resolves too): the same rule as
+      // the workflow and the CLI (`uninstallPresence`), on the resolved package name and the name as written.
+      const plan = this.#workflow.planUninstall
+        ? this.#workflow.planUninstall(item.name, { dependencies: 'skip' })
+        : this.#workflow.inspect(item.name);
+      const known = await plan.then(state => uninstallPresence(item.name, state, dependencies) !== undefined, () => true);
+      if (!known) unknown.push(item.name);
+    }
+    if (unknown.length) throw new GatewayError('invalid_input', notInstalledMessage(unknown));
   }
 
   /**
@@ -431,7 +464,15 @@ export class GatewayPackageService {
         ? readZhinOverrides(this.#root)
         : undefined;
       const syncing = overrides?.entries.some(entry => entry.class.kind === 'sync') === true;
-      const release = overrides && syncing ? await releaseZhinOverrides(this.#root, overrides) : undefined;
+      let release: Awaited<ReturnType<typeof releaseZhinOverrides>> | undefined;
+      if (overrides && syncing) {
+        ctx.workflow.invalidateCaches?.();
+        try {
+          release = await releaseZhinOverrides(this.#root, overrides);
+        } finally {
+          ctx.workflow.invalidateCaches?.();
+        }
+      }
       if (packages === 'all') await ctx.run(['update', ...recursive]);
       else {
         const ranged = authorized.filter(item => item.version === undefined).map(item => item.name);
@@ -447,7 +488,13 @@ export class GatewayPackageService {
       const say = (line: string, stream: 'stdout' | 'stderr' = 'stdout') => this.#relay.output(stream, `${line}\n`);
       // `name@x.y.z` the user asked for: an override must not pin it back (#1250).
       const requested = packages === 'all' ? [] : authorized.flatMap(item => item.version !== undefined && isZhinPackageName(item.name) ? [{ name: item.name, version: item.version }] : []);
-      const synced = await pinZhinOverrides(this.#root, overrides, { ...(release ? { release } : {}), requested });
+      ctx.workflow.invalidateCaches?.();
+      let synced: Awaited<ReturnType<typeof pinZhinOverrides>>;
+      try {
+        synced = await pinZhinOverrides(this.#root, overrides, { ...(release ? { release } : {}), requested });
+      } finally {
+        ctx.workflow.invalidateCaches?.();
+      }
       for (const line of formatOverrideChanges(synced.changes)) say(`同步 overrides：${line}`);
       for (const line of synced.manual) say(line, 'stderr');
       if (!syncing || !synced.written) return;
@@ -527,7 +574,14 @@ export class GatewayPackageService {
     const before = this.#instanceState();
     const wasRunning = instance !== undefined && RUNNING_STATES.has(instance.state);
     const startAfter = instance !== undefined && (options.startInstance ?? wasRunning);
-    const run = (args: readonly string[]) => this.#packageManager(args, this.#root, this.#relay.output);
+    const run = async (args: readonly string[]): Promise<void> => {
+      this.#workflow.invalidateCaches?.();
+      try {
+        await this.#packageManager(args, this.#root, this.#relay.output);
+      } finally {
+        this.#workflow.invalidateCaches?.();
+      }
+    };
     // Rollback log tails only show what this transaction's instances printed.
     const logMark = instance?.logs?.tail(1).at(-1)?.seq ?? -1;
     // A declaration only writes the configuration file: no package manager, no reinstall on rollback.
@@ -594,7 +648,12 @@ export class GatewayPackageService {
           if (!untouched && instance && instance.state !== 'stopped') await instance.stop({ reason: 'packages:rollback' });
           if (mutated && snapshot) {
             enter('restore-files');
-            await snapshot.restore();
+            this.#workflow.invalidateCaches?.();
+            try {
+              await snapshot.restore();
+            } finally {
+              this.#workflow.invalidateCaches?.();
+            }
             if (!configOnly) {
               enter('reinstall');
               await run(snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
@@ -811,3 +870,4 @@ async function isPnpmWorkspace(root: string): Promise<boolean> {
     return false;
   }
 }
+

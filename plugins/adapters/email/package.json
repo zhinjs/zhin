@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/adapter-email",
-  "version": "1.1.39",
+  "version": "1.1.42",
   "type": "module",
   "description": "Email adapter: sends over SMTP and polls IMAP, turning a mailbox into a chat channel.",
   "keywords": [
@@ -25,22 +25,37 @@
   },
   "dependencies": {
     "@zhin.js/adapter": "workspace:*",
+    "@zhin.js/client": "workspace:*",
     "@zhin.js/console-contract": "workspace:*",
+    "@zhin.js/console-protocol": "workspace:*",
     "@zhin.js/core": "workspace:*",
     "@zhin.js/feature-kit": "workspace:*",
     "@zhin.js/im-contract": "workspace:*",
     "@zhin.js/logger": "workspace:*",
     "@zhin.js/page": "workspace:*",
     "imap": "^0.8.19",
+    "lucide-react": "^1.16.0",
     "mailparser": "^3.9.14",
     "nodemailer": "^10.1.4"
   },
   "peerDependencies": {
     "@zhin.js/adapter": "workspace:^",
+    "@zhin.js/console-ui": "workspace:^",
     "@zhin.js/core": "workspace:^",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "zhin.js": "workspace:^"
   },
   "peerDependenciesMeta": {
+    "@zhin.js/console-ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
     "zhin.js": {
       "optional": true
     }
@@ -50,6 +65,12 @@
     "@types/mailparser": "^3.4.6",
     "@types/node": "^26.1.2",
     "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@zhin.js/console-ui": "workspace:*",
+    "@zhin.js/pagemanager": "workspace:*",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
     "zhin.js": "workspace:*"

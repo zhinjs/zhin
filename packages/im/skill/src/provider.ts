@@ -51,6 +51,7 @@ const skillFiles: SourceConvention = {
   async load(source, context) {
     return {
       markdown: await context.host.readText(source.source),
+      sourceFile: source.source,
       privateToolNames: privateToolNames(source.localName, await privateToolDirectories(
         context,
         dirname(source.source),

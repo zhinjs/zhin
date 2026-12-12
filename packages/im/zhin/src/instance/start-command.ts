@@ -7,7 +7,7 @@ import type { StructuredDatabase } from '@zhin.js/database';
 import { assertNoPendingInstanceMigration } from '@zhin.js/gateway/project';
 import { assertNotLegacyConfig } from '@zhin.js/gateway/project';
 import { access, readFile } from 'node:fs/promises';
-import { PluginManagementActivity } from '@zhin.js/gateway/plugin-management';
+import type { PluginManagementActivity } from '@zhin.js/gateway/plugin-management';
 import { join, relative, resolve } from 'node:path';
 import chalk from 'chalk';
 import open from 'open';
@@ -64,8 +64,6 @@ import {
   HostSelfChanges,
   composeHostConsoleRpc,
   defineWorkspaceConversationTable,
-  installConsoleIam,
-  installHostConsoleTerminal,
   listMcpServerStatus,
   RuntimeFailureJournal,
   startRuntimeFailureSync,
@@ -106,6 +104,7 @@ import { DEFAULT_SHUTDOWN_BUDGET_MS, installProcessLifecycle, nodeProcessLifecyc
 import { installProcessRejectionHandler } from './process-rejections.js';
 import { createBridgedHttpHost, openInstanceControlChannel, type BridgedHttpHost } from '@zhin.js/host-http/bridge';
 import { installPluginApplyChannel, PLUGIN_APPLY_FEATURE } from './plugin-apply-channel.js';
+import { startupReport } from './startup-report.js';
 import { createProviderDisplayIndex } from './inference/provider-display.js';
 import {
   ProjectEnvironmentFileSource,
@@ -200,13 +199,21 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   await assertNoPendingInstanceMigration(options.root);
   // Fail before any I/O-heavy setup with the exact v1 → v2 migration steps.
   await assertNotLegacyConfig(options.root);
-  const pluginManagementActivity = new PluginManagementActivity();
+  let activePluginOps = 0;
+  const pluginManagementActivity = {
+    get active(): boolean { return activePluginOps > 0; },
+    async run<T>(operation: () => Promise<T>): Promise<T> {
+      activePluginOps += 1;
+      try { return await operation(); }
+      finally { activePluginOps -= 1; }
+    },
+  } as unknown as PluginManagementActivity;
   const parsed = parseStartOptions(options.args);
   // Gateway control channel (ADR 0054 §3): present when the supervisor spawned this instance.
   const controlChannel = openInstanceControlChannel();
   if (!controlChannel && options.standaloneHttp !== true && !parsed.standalone) throw new InstanceGatewayRequiredError();
   const restartSupported = controlChannel !== undefined && !parsed.once;
-  ensureTypeScriptSpecifierRemap();
+  if (!parsed.noWatch && !parsed.once) ensureTypeScriptSpecifierRemap();
   const packageManifest = JSON.parse(await readFile(join(options.root, 'package.json'), 'utf8'));
   if (Array.isArray(packageManifest.zhin?.plugins) && packageManifest.zhin.plugins.length) throw new Error('Legacy package.json zhin.plugins detected; run zhin migrate instances');
   const environmentSource = new ProjectEnvironmentFileSource(options.root, parsed.environment);
@@ -388,21 +395,25 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   // §7, ADR 0059); this instance only authorizes the forwarded principal and never opens that
   // file. A standalone (dev / test) instance has no gateway, so it opens gateway.db itself on a
   // connection of its own (never through the DatabaseHost) — no process isolation there.
-  const consoleIam = bridgedHttpHost ? undefined : installConsoleIam(httpHost, {
-    configStore: consoleConfigurationStore,
-    projectRoot: options.root,
-    projectDatabase: async () => databaseConfig,
-    apiBase: httpConfig.apiBase,
-    logger: getLogger('console'),
-    requestRestart: () => { void requestProcessRestart('database'); },
-  });
-  const consoleTerminal = bridgedHttpHost ? undefined : installHostConsoleTerminal(httpHost, {
-    config: readConsoleTerminalConfig(hostConfig),
-    projectRoot: options.root,
-    base: httpConfig.apiBase ?? '/api',
-    iam: () => consoleIam?.service,
-    logger: getLogger('console'),
-  });
+  const consoleIam = bridgedHttpHost
+    ? undefined
+    : (await import('@zhin.js/gateway/iam')).installConsoleIam(httpHost, {
+        configStore: consoleConfigurationStore,
+        projectRoot: options.root,
+        projectDatabase: async () => databaseConfig,
+        apiBase: httpConfig.apiBase,
+        logger: getLogger('console'),
+        requestRestart: () => { void requestProcessRestart('database'); },
+      });
+  const consoleTerminal = bridgedHttpHost
+    ? undefined
+    : (await import('@zhin.js/gateway/terminal')).installHostConsoleTerminal(httpHost, {
+        config: readConsoleTerminalConfig(hostConfig),
+        projectRoot: options.root,
+        base: httpConfig.apiBase ?? '/api',
+        iam: () => consoleIam?.service,
+        logger: getLogger('console'),
+      });
   const consoleIamService = () => consoleIam?.service;
   const currentSnapshot = () => {
     const lease = host.runtime.snapshots.acquire();
@@ -818,7 +829,10 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
       startup.warn(`offline: ${offlineFailed.join(', ')}`);
     }
   } else {
-    options.writeOutput(`${JSON.stringify({ started: true, ...snapshot }, null, 2)}\n`);
+    // #1250 instance-startup-json-in-logs: under the gateway one log line; JSON for --once / standalone.
+    const report = startupReport(snapshot, { supervised: controlChannel !== undefined, once: parsed.once });
+    if (report.kind === 'log') getLogger('setup').info(report.line);
+    else options.writeOutput(report.text);
   }
   bridgedHttpHost?.publishRoutes(snapshot.generation);
   // #1250: plugin enable / disable from the gateway applies in this generation, no restart.

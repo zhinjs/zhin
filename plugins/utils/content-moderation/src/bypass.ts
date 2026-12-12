@@ -11,20 +11,34 @@ export interface BypassInput {
   readonly subject?: PermissionSubject;
 }
 
+export interface WhitelistOverlay {
+  readonly addedUserIds?: ReadonlySet<string>;
+  readonly addedConversationIds?: ReadonlySet<string>;
+  readonly removedUserIds?: ReadonlySet<string>;
+  readonly removedConversationIds?: ReadonlySet<string>;
+}
+
 export function shouldBypassInbound(
   config: ModerationConfig,
   input: BypassInput,
+  overlay?: WhitelistOverlay,
 ): boolean {
   if (!config.enabled || !config.inbound.enabled) return true;
 
   const sender = input.sender?.trim();
   if (sender) {
-    if (config.inbound.whitelist.userIds.includes(sender)) return true;
+    const inConfig = config.inbound.whitelist.userIds.includes(sender)
+      && !overlay?.removedUserIds?.has(sender);
+    const inRuntime = Boolean(overlay?.addedUserIds?.has(sender));
+    if (inConfig || inRuntime) return true;
     const subject = input.subject;
     if (subject && config.inbound.bypass.some(permit => checkBuiltinPermit(permit, subject))) return true;
   }
 
-  if (config.inbound.whitelist.conversationIds.includes(input.conversationId)) {
+  const inConvConfig = config.inbound.whitelist.conversationIds.includes(input.conversationId)
+    && !overlay?.removedConversationIds?.has(input.conversationId);
+  const inConvRuntime = Boolean(overlay?.addedConversationIds?.has(input.conversationId));
+  if (inConvConfig || inConvRuntime) {
     return true;
   }
 

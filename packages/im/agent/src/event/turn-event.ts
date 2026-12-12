@@ -196,7 +196,7 @@ export interface TurnEndEvent {
    * reply (if any) is the failure text, not model output. `kind` is the failure class (`network`,
    * `server`, `timeout`, ... or `unknown`); `service` the display name of the selected model's account.
    */
-  modelFailure?: Readonly<{ kind: string; message: string; service?: string }>;
+  modelFailure?: Readonly<{ kind: string; message: string; service?: string; provider?: string; model?: string }>;
   /**
    * #1250 `scheduled-delivery-counts-as-background`: set by the turn engine when no recorded source
    * (tool result, background message, perception, scheduled prompt, delegated report) reached the model

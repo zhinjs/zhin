@@ -9,8 +9,10 @@ import {
   extractPluginName,
   previewEnablePlugin,
   resolvePluginNameForEnable,
+  installCommand,
   stripNpmVersion,
 } from '../src/commands/install.js';
+import { setCliFlags } from '../src/utils/cli-flags.js';
 
 const tmpRoots: string[] = [];
 
@@ -167,5 +169,30 @@ describe('directInstallResult', () => {
     const lines = ['1 个包没有装上目标版本（registry 的 latest，或你指定的版本）：', '  - zhin.js 1.11.1 发布不足 24 小时…'];
     expect(directInstallResult('zhin.js@1.11.0', { shortfalls: [{}], locale: 'zh-CN', lines })).toEqual({ done: false, head: '! 依赖安装部分完成：zhin.js@1.11.0', details: lines });
     expect(directInstallResult('zhin.js@1.11.0', { shortfalls: [{}], locale: 'en', lines }).head).toBe('! Dependency installed, partly done: zhin.js@1.11.0');
+  });
+});
+
+describe('install diagnostics (#1250 install-failure-debug-lines)', () => {
+  it('prints the internal detect / install lines only with --verbose', async () => {
+    const root = await makeTempProject();
+    await fs.writeJson(path.join(root, 'package.json'), { name: 'bot', dependencies: {} });
+    await fs.writeFile(path.join(root, 'zhin.config.yml'), 'configVersion: 2\nplugins: {}\n');
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const printed: string[] = [];
+    const capture = (...args: unknown[]) => { printed.push(args.map(String).join(' ')); return true; };
+    for (const method of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, method).mockImplementation(capture);
+    vi.spyOn(process.stdout, 'write').mockImplementation(capture as never);
+    vi.spyOn(process.stderr, 'write').mockImplementation(capture as never);
+    const diagnostics = () => printed.filter(line => /cmd: install/u.test(line));
+    try {
+      await installCommand.parseAsync(['node', 'install', 'left-pad', '--dry-run']);
+      expect(printed.join('\n')).toContain('dry-run');
+      expect(diagnostics()).toEqual([]);
+      setCliFlags({ verbose: true });
+      await installCommand.parseAsync(['node', 'install', 'left-pad', '--dry-run']);
+      expect(diagnostics()).toHaveLength(2);
+    } finally {
+      setCliFlags({ verbose: false });
+    }
   });
 });

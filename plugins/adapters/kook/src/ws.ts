@@ -9,6 +9,8 @@ import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import { Client, WebsocketReceiver } from 'kook-client';
 import { createKookStreamSocket } from './stream-proxy.js';
 import { createEndpointLifecycle, type EndpointTransportState } from 'zhin.js/adapter';
+import { getAdapterLogger } from '@zhin.js/logger';
+import { bridgeKookSdkLogger, DEFAULT_KOOK_SDK_LOG_LEVEL, isKookSdkLogLevel } from './sdk-logger.js';
 import {
   type KookInboundMessage,
   type ResolvedKookConfig,
@@ -78,7 +80,14 @@ export class RuntimeKookClient extends Client {
   #initialized = false;
   #connectionAttempt = 0;
   constructor(config: ConstructorParameters<typeof Client>[0], lifecycleOptions: Parameters<typeof createEndpointLifecycle>[0] = { name: 'kook' }, apiProxy?: KookApiProxy) {
-    super({ ...config, autoReconnect: false, handleProcessErrors: false } as ConstructorParameters<typeof Client>[0]);
+    const effectiveLogLevel = isKookSdkLogLevel(config.logLevel) ? config.logLevel : DEFAULT_KOOK_SDK_LOG_LEVEL;
+    super({ ...config, logLevel: 'off', autoReconnect: false, handleProcessErrors: false } as ConstructorParameters<typeof Client>[0]);
+    this.config.logLevel = effectiveLogLevel;
+    this.logger = bridgeKookSdkLogger(
+      getAdapterLogger('kook', lifecycleOptions.name ?? 'kook'),
+      effectiveLogLevel,
+      [config.token, config.verify_token, config.encrypt_key],
+    ) as unknown as typeof this.logger;
     this.#lifecycle = createEndpointLifecycle(lifecycleOptions);
     if (apiProxy) {
       this.#apiAgent = createKookApiAgent(apiProxy);

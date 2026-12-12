@@ -616,7 +616,7 @@ export default function Feeds() {
 A page that writes its own `<h1>`, `PageHeader` or `PluginPage` breaks the rule (`zhin plugin check` reports it). The full component list is in the [`@zhin.js/console-ui` README](https://github.com/zhinjs/zhin/blob/main/packages/console/ui/README.md); its layout components and content blocks switch layout by the width of **their own container** (container queries, not the viewport):
 
 - **Page and sections**: `PageShell` `width` tells reading / form pages (`reading`, 60rem) from data pages (`data`, 80rem = 1280px, the default) and full-width pages (`full`, i.e. `definePage({ fullWidth: true })`); sections use `Section` (an `<h2>` title, one description, section actions), card grids `Grid` (`auto-fit`, `min` is the narrowest column), statistics `StatGrid` + `StatCard` (two per row in a narrow container; `StatCard` takes a unit, a badge and a footer such as a progress meter), list + detail `ListDetail` (side by side from 90rem, otherwise the detail opens in a side sheet).
-- **Tables**: below 40rem of its own width `Table` turns every row into a card, each cell labelled with its column; `priority="secondary"` columns are left out of the cards, and nothing scrolls sideways.
+- **Tables and export**: below 40rem of its own width, `Table` turns every row into a card with each cell labelled by its column; `priority="secondary"` columns are omitted from cards so nothing scrolls sideways. `DataTable` from `@zhin.js/client` includes one-click **CSV** (UTF-8 BOM, RFC 4180) and **JSON** (2-space indented) export enabled by default, configurable via `exportable` and `exportFilename`, and exports the pure helpers `formatTableCsv` and `formatTableJson` for custom reuse.
 - **Actions**: header actions go through `usePageChrome({ menuActions, moreActions })` or `PageActions` (folded into 「更多」 below 40rem), row actions through `RowActions` (one labelled main action, the rest in the `MoreMenu`); every action has a visible label, and dangerous ones are outline buttons with a confirmation dialog.
 - **Overlays and touch**: selects, popovers and dialogs are bottom drawers at phone width; interactive controls are at least 44px there (checkboxes, radios, switches and inline links get a larger hit area with `.console-touch`).
 - **Status**: `StatusBadge` (alias `StatusDot`) is a dot and a word in five tones, `ok` / `warn` / `danger` / `neutral` / `progress`; `Badge` is a light pill (versions, counts, "enabled").
@@ -738,7 +738,7 @@ From the page you can:
 
 - see the adapter's running endpoints from Host `endpoint.list` and run `endpoint.test` for connectivity;
 - read the owning Adapter’s account directory and runtime state from `plugin.<pluginId>.status`, with sensitive fields masked;
-- manage accounts through `endpoint-add` / `endpoint-update` / `endpoint-start` / `endpoint-stop` / `endpoint-remove` / `endpoint-replace`; Host persistence uses CAS and leaves startup files and `.env` unchanged;
+- add, edit, and delete accounts via unified modal dialogs in `AdapterConsolePage`, backed by `endpoint-add` / `endpoint-update` / `endpoint-start` / `endpoint-stop` / `endpoint-remove` / `endpoint-replace`; Host persistence uses CAS and leaves startup files and `.env` unchanged;
 - consume LoginAssist tasks from `login.list` with `login.submit` / `login.cancel` (QR code, slider, SMS, device confirmation);
 - render adapter-specific actions from `status.actions` (for example QQ QR binding and public/private selection).
 
@@ -814,10 +814,11 @@ flowchart LR
 ```
 
 - **Pure Blueprint (`.ts`)**: Node evaluates only the pure-data blueprint descriptor, **completely skipping `esbuild` bundling and `.bundle.js` artifacts**. `GET /console/api/pages` embeds the `blueprint` JSON directly in the page manifest, and `renderConsoleShell` (in `@zhin.js/pagemanager`) renders stat cards, filter forms, action bars, and tables in the browser via `createBlueprintPage` from `@zhin.js/client`. Blueprint modules are stripped of types one by one with esbuild `transform` (no bundling); page `meta` is parsed with TypeScript in a short-lived worker thread that ends after about 2 seconds idle, so a long-running instance does not keep the TypeScript compiler loaded.
-- **Heavy-Interaction Static Assets (`.tsx`)**: Only `pages/*/index.tsx` (such as `plugins/adapters/sandbox`) uses static `.bundle.js` mounting or `TypeScriptClientBuilder` bundling; the Node process never calls `import()` on browser React code at runtime. Bare imports on `ALLOWED_ESM_CANONICAL` (`react`, `react-dom`, etc.) are rewritten to `/esm/<enc>.mjs` so the entire Console shares a single React instance.
+- **Heavy-Interaction Static Assets (`.tsx`)**: only `pages/*/index.tsx` (such as `plugins/adapters/sandbox`) uses static `.bundle.js` mounting or `TypeScriptClientBuilder` bundling; the Node process never calls `import()` on browser React code at runtime. Bare imports on `ALLOWED_ESM_CANONICAL` (`react`, `react-dom`, etc.) are rewritten to `/esm/<enc>.mjs` so the entire Console shares a single React instance. After import rewriting, `@zhin.js/pagemanager` hashes the final emitted bundle content to produce `<owner>-<name>-<hash>.js` (pruning stale bundles), pairing with `/assets/client/*`'s `immutable` cache headers for automatic cache busting.
 - **Routes and Shell**: The Console shell renderer lives in `@zhin.js/pagemanager` (`packages/console/pagemanager/src/shell/page-renderer.ts`) and is wired by `packages/im/zhin/src/instance/console/host.ts`. `GET /console` is the page index, `GET /console/api/pages` returns the page manifest, and other paths match pages and serve the Console shell; no match returns 404, insufficient permission 403.
 
 ## Next steps
 
 - [Convention directories](./conventions.md): where other capabilities go.
-- [Console](../console/index.md): what Console itself can do.
+- [Console overview](../console/index.md): what Console itself can do.
+- [Features and Layered Configuration](../console/features.md): layered config, Scheduled Tasks Hub, and Database Studio.

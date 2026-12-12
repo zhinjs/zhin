@@ -9,27 +9,51 @@ import {
   type PluginConsoleRpcJson,
   type Token,
 } from 'zhin.js';
-import type { ModerationEngine } from './engine.js';
+import type {
+  ModerationEngine,
+  ModerationReviewRecord,
+  ModerationViolationStats,
+  ModerationWhitelistItem,
+} from './engine.js';
 import { moderationEngineToken } from './runtime.js';
 
 export const MODERATION_CONSOLE_PAGE = 'index';
 export const MODERATION_READ_PERMISSION = 'content-moderation:read';
+export const MODERATION_WRITE_PERMISSION = 'content-moderation:write';
 
-export interface ModerationProviderStatusRow {
+export type ModerationProviderStatusRow = {
   readonly id: string;
   readonly type: string;
   readonly enabled: boolean;
   readonly onError: string;
-}
+};
 
-export interface ModerationConsoleStatus {
+export type ModerationRulesSummary = {
+  readonly onError: string;
+  readonly maskChar: string;
+  readonly inboundEnabled: boolean;
+  readonly outboundEnabled: boolean;
+  readonly outboundBypass: boolean;
+  readonly bypassPermits: readonly string[];
+  readonly actions: Readonly<Record<string, readonly string[]>>;
+  readonly groupModerationCount: number;
+};
+
+export type ModerationConsoleStatus = {
   readonly enabled: boolean;
   readonly sensitivity: string;
   readonly providersCount: number;
   readonly whitelistCount: number;
   readonly pendingReviewsCount: number;
   readonly providers: readonly ModerationProviderStatusRow[];
-}
+  readonly reviewQueue?: readonly ModerationReviewRecord[];
+  readonly whitelist?: {
+    readonly userIds: readonly ModerationWhitelistItem[];
+    readonly conversationIds: readonly ModerationWhitelistItem[];
+  };
+  readonly stats?: ModerationViolationStats;
+  readonly rules?: ModerationRulesSummary;
+};
 
 export interface ModerationCheckTextResult {
   readonly passed: boolean;
@@ -191,6 +215,54 @@ async function handleCheckText(
   } as unknown as PluginConsoleRpcJson;
 }
 
+export function buildModerationConsoleStatus(engine: ModerationEngine): ModerationConsoleStatus {
+  const config = engine.config;
+  const providers = buildProviderRows(engine);
+  const whitelist = engine.getWhitelistDetails();
+  const whitelistCount = whitelist.userIds.length + whitelist.conversationIds.length;
+  const pendingReviewsCount = engine.pendingReviewsCount;
+  const reviewQueue = engine.listReviewQueue();
+  const stats = engine.getStats();
+
+  const rules: ModerationRulesSummary = {
+    onError: config.onError,
+    maskChar: config.maskChar,
+    inboundEnabled: config.inbound.enabled,
+    outboundEnabled: config.outbound.enabled,
+    outboundBypass: config.outbound.bypass,
+    bypassPermits: [...config.inbound.bypass],
+    actions: { ...config.actions },
+    groupModerationCount: config.groupModeration.length,
+  };
+
+  return {
+    enabled: Boolean(config?.enabled ?? true),
+    sensitivity: engine.sensitivity ?? (config?.onError === 'closed' ? 'strict' : 'medium'),
+    providersCount: providers.length,
+    whitelistCount,
+    pendingReviewsCount,
+    providers,
+    reviewQueue,
+    whitelist,
+    stats,
+    rules,
+  };
+}
+
+function parseWhitelistTarget(input: PluginConsoleRpcInput): {
+  readonly targetType: 'user' | 'conversation';
+  readonly targetId: string;
+} {
+  if (input.targetType !== 'user' && input.targetType !== 'conversation') {
+    throw new PluginConsoleRpcError('invalid_input', '白名单目标类型必须是 user 或 conversation');
+  }
+  const targetId = typeof input.targetId === 'string' ? input.targetId.trim() : '';
+  if (!targetId) {
+    throw new PluginConsoleRpcError('invalid_input', '白名单目标 ID 不能为空');
+  }
+  return { targetType: input.targetType, targetId };
+}
+
 export function createModerationConsoleRpc(
   defaultEngine?: ModerationEngine,
 ): PluginConsoleRpc {
@@ -202,31 +274,97 @@ export function createModerationConsoleRpc(
   };
 
   const rpc = definePluginConsoleRpc({
+    permissions: [
+      { id: MODERATION_WRITE_PERMISSION, level: 'operate', description: '审核队列处置与白名单管理' },
+    ],
     status: {
       page: MODERATION_CONSOLE_PAGE,
       requiredPermissions: [MODERATION_READ_PERMISSION],
       handler(_input, call): PluginConsoleRpcJson {
         const engine = resolveEngine(call, defaultEngine);
-        const config = engine.config;
-        const providers = buildProviderRows(engine);
-        const whitelistCount =
-          (config?.inbound?.whitelist?.userIds?.length ?? 0) +
-          (config?.inbound?.whitelist?.conversationIds?.length ?? 0);
-        const pendingReviewsCount =
-          engine.pendingReviewsCount ?? engine.groupReviewQueue?.pendingCount ?? 0;
-
-        return {
-          enabled: Boolean(config?.enabled ?? true),
-          sensitivity: engine.sensitivity ?? (config?.onError === 'closed' ? 'strict' : 'medium'),
-          providersCount: providers.length,
-          whitelistCount,
-          pendingReviewsCount,
-          providers: providers as unknown as PluginConsoleRpcJson,
-        };
+        return buildModerationConsoleStatus(engine) as unknown as PluginConsoleRpcJson;
       },
     },
     actions: {
       'check-text': checkMethod,
+      approve: {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const engine = resolveEngine(call, defaultEngine);
+          const id = typeof input.id === 'string' ? input.id.trim() : '';
+          if (!id) {
+            throw new PluginConsoleRpcError('invalid_input', '审核条目 ID 不能为空');
+          }
+          const addToWhitelist = input.addToWhitelist === true;
+          const result = await engine.resolveReviewItem(id, 'approve', { addToWhitelist });
+          if (!result.found) {
+            throw new PluginConsoleRpcError('not_found', `未找到待审核条目: ${id}`);
+          }
+          return {
+            ok: true,
+            id,
+            decision: 'approve',
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
+      reject: {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        async handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): Promise<PluginConsoleRpcJson> {
+          const engine = resolveEngine(call, defaultEngine);
+          const id = typeof input.id === 'string' ? input.id.trim() : '';
+          if (!id) {
+            throw new PluginConsoleRpcError('invalid_input', '审核条目 ID 不能为空');
+          }
+          const result = await engine.resolveReviewItem(id, 'reject');
+          if (!result.found) {
+            throw new PluginConsoleRpcError('not_found', `未找到待审核条目: ${id}`);
+          }
+          return {
+            ok: true,
+            id,
+            decision: 'reject',
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
+      'whitelist-add': {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
+          const engine = resolveEngine(call, defaultEngine);
+          const { targetType, targetId } = parseWhitelistTarget(input);
+          const added = engine.addWhitelist(targetType, targetId);
+          return {
+            ok: true,
+            added,
+            targetType,
+            targetId,
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
+      'whitelist-remove': {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
+          const engine = resolveEngine(call, defaultEngine);
+          const { targetType, targetId } = parseWhitelistTarget(input);
+          const removed = engine.removeWhitelist(targetType, targetId);
+          if (!removed) {
+            throw new PluginConsoleRpcError('not_found', `白名单中不存在: ${targetId}`);
+          }
+          return {
+            ok: true,
+            removed,
+            targetType,
+            targetId,
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
     },
   });
 

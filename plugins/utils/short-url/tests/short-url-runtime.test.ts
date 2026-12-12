@@ -175,11 +175,36 @@ describe('@zhin.js/plugin-short-url Console actions', () => {
     }
   });
 
-  it('the page offers no custom code field and no click counter', async () => {
-    const page = (await import('../pages/index/index.ts')).default as unknown as () => unknown;
+  it('the page offers modal create & expand actions with no custom code field and no click counter', async () => {
+    const page = (await import('../pages/index/index.ts')).default as unknown as {
+      (): unknown;
+      spec?: { actions?: readonly { name: string; modal?: boolean; display?: string }[] };
+    };
     const blueprint = JSON.stringify(page());
     expect(blueprint).toContain('totalCount');
     expect(blueprint).toContain('shortUrl');
+    expect(blueprint).toContain('expand');
     expect(blueprint).not.toMatch(/clicks|totalClicks|Custom Code|自定义短码/i);
+    expect(page.spec?.actions?.find(a => a.name === 'create')).toMatchObject({ modal: true, display: 'dialog' });
+    expect(page.spec?.actions?.find(a => a.name === 'expand')).toMatchObject({ modal: true, display: 'dialog' });
+  });
+
+  it('expand Console action follows public redirects and rejects invalid URLs', async () => {
+    const fetchMock = vi.fn(async (url: string) => (url === 'https://93.184.216.34/short'
+      ? new Response(null, { status: 301, headers: { location: 'https://93.184.216.34/target' } })
+      : new Response('ok')));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const rpc = await consoleRpc();
+      await expect(invoke(rpc, 'expand', { url: 'ftp://example.com' })).rejects.toThrow('请提供有效的 HTTP/HTTPS 链接');
+      await expect(invoke(rpc, 'expand', { url: 'http://127.0.0.1:8080/admin' })).rejects.toThrow('还原失败');
+      const expanded = await invoke(rpc, 'expand', { url: 'https://93.184.216.34/short' });
+      expect(expanded).toMatchObject({
+        url: 'https://93.184.216.34/short',
+        resolvedUrl: 'https://93.184.216.34/target',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -76,6 +76,16 @@ describe('findKeepRecentStartIndex', () => {
       }
     }
   });
+
+  it('excludes an oversized older message from the kept suffix instead of returning 0', () => {
+    const messages: AgentMessage[] = [
+      createUserMessage('会议纪要：'.concat('讨论了发布计划和回归测试的安排。'.repeat(400))),
+      { role: 'assistant', content: [{ type: 'text', text: '结论：发布推迟到下周三。' }] } as AssistantMessage,
+      createUserMessage('结论是什么来着？'),
+    ];
+    const startIdx = findKeepRecentStartIndex(messages, 200, 1);
+    expect(startIdx).toBe(1);
+  });
 });
 
 describe('repairAgentMessagesForLlm', () => {

@@ -142,9 +142,19 @@ export function buildTurnContextBlocks(input: TurnContextEnvelopeInput): TextCon
         address?.parent?.kind, address?.parent?.id, address?.threadId ?? origin.threadId,
       ])).digest('hex');
       const state = display?.contextState;
-      blocks.push(createPromptContextBlock(`session-rules:${scope}`, state?.conversation?.rules
-        ? `Session rules (conversation data):\n${JSON.stringify(state.conversation.rules, null, 2)}`
-        : 'Session rules: unknown.'));
+      const rules = state?.conversation?.rules;
+      const rawRules: unknown = rules;
+      const hasRules = Array.isArray(rawRules)
+        ? rawRules.length > 0
+        : typeof rawRules === 'string'
+          ? rawRules.trim().length > 0
+          : Boolean(rawRules && typeof rawRules === 'object' && Object.keys(rawRules).length > 0);
+      if (hasRules) {
+        blocks.push(createPromptContextBlock(
+          `session-rules:${scope}`,
+          `Session rules (conversation data):\n${JSON.stringify(rules, null, 2)}`,
+        ));
+      }
     } else {
       blocks.push(createPromptContextBlock('session-identity', formatSessionContextLine(input.turn)));
     }
@@ -190,17 +200,18 @@ export function buildTurnContextBlocks(input: TurnContextEnvelopeInput): TextCon
   if (input.turn?.origin.kind === 'im') {
     const { origin, principal, session } = input.turn;
     const fileMemory = getFileMemoryContext(undefined, origin.platform, session.key).trim();
-    const memoryScope = JSON.stringify([
-      process.cwd(), session.key, principal.subjectId,
-      origin.platform, origin.endpoint, origin.scope, origin.sceneId,
-      origin.conversation?.endpoint.adapter, origin.conversation?.endpoint.id,
-      origin.conversation?.kind, origin.conversation?.id,
-      origin.conversation?.parent?.kind, origin.conversation?.parent?.id,
-      origin.conversation?.threadId ?? origin.threadId,
-    ]);
-    const memoryKey = `file-memory:${createHash('sha256').update(memoryScope).digest('hex')}`;
-    blocks.push(createPromptContextBlock(memoryKey, fileMemory
-      ? `Memory snapshot:\n${fileMemory}` : 'Memory snapshot: not supplied for this turn.'));
+    if (fileMemory) {
+      const memoryScope = JSON.stringify([
+        process.cwd(), session.key, principal.subjectId,
+        origin.platform, origin.endpoint, origin.scope, origin.sceneId,
+        origin.conversation?.endpoint.adapter, origin.conversation?.endpoint.id,
+        origin.conversation?.kind, origin.conversation?.id,
+        origin.conversation?.parent?.kind, origin.conversation?.parent?.id,
+        origin.conversation?.threadId ?? origin.threadId,
+      ]);
+      const memoryKey = `file-memory:${createHash('sha256').update(memoryScope).digest('hex')}`;
+      blocks.push(createPromptContextBlock(memoryKey, `Memory snapshot:\n${fileMemory}`));
+    }
   }
   if (input.activeSkillBlocks?.length) blocks.push(...input.activeSkillBlocks);
   else if (input.activeSkillsContext?.trim()) blocks.push(createPromptContextBlock('active-skills', input.activeSkillsContext.trim()));

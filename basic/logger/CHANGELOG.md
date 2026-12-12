@@ -1,5 +1,11 @@
 # @zhin.js/logger
 
+## 1.3.2
+
+### Patch Changes
+
+- 48d337a: Support configuring and live-updating per-account `commandPrefix` across all adapters (with DB-persisted desired config taking precedence over YAML at runtime without restarting transports) and expose configurable upstream protocol `logLevel` with redacted `@zhin.js/logger` bridging across all 8 SDK-backed adapters (`icqq`, `kook`, `qq`, `lark`, `slack`, `discord`, `email`, `weixin-ilink`).
+
 ## 1.3.1
 
 ### Patch Changes

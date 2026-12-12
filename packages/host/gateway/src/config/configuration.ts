@@ -10,7 +10,7 @@ import {
   rootPluginId,
   type RuntimeConfigDocument,
 } from '@zhin.js/plugin-runtime';
-import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore } from '@zhin.js/runtime';
+import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS, readApplicationPluginDeclaration, parsePluginConfigSchema, withFrameworkPluginConfigFields, createEnvStore, type ConfigFileDocument, type EnvStore, type NodePackageResolver } from '@zhin.js/runtime/config';
 import { loadRuntimeEnvironmentLayers } from '../project/environment.js';
 import { readPluginPackageMap } from './plugin-package-map.js';
 import { assertUnambiguousConfigKey, configKeyPatch, configKeyRemovePatch, flattenConfigDocument } from './configuration-projection.js';
@@ -29,7 +29,7 @@ import {
   planSecretExternalization, SECRET_ENVIRONMENT_WRITE_REQUIRED, SecretEnvironmentWriteRequiredError, secretEnvironmentWriteRequiredMessage,
   writeSecretAssignments,
 } from './secret-storage.js';
-import type { LiteralConfigSecret } from '@zhin.js/runtime';
+import type { LiteralConfigSecret } from '@zhin.js/runtime/config';
 import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import {
   assertChatConfigurationAccess, assertChatConfigurationScope, assertChatValueHasNoEnvironmentReference, assertChatOptionalLeaf, chatConfigurationLeaves, chatHostRoots, chatLeafTypes,
@@ -44,7 +44,7 @@ import {
   readPath,
   resolvePatchScope,
 } from './configuration-patch.js';
-import { maskConfigValue, REDACTED_CONFIG_VALUE } from './configuration-redaction.js';
+import { maskConfigValue, maskedAnyValue, REDACTED_CONFIG_VALUE } from './configuration-redaction.js';
 
 export interface ChatConfigurationField {
   readonly path: readonly string[];
@@ -122,6 +122,7 @@ export class ConsoleConfigurationStore {
     readonly projectRoot: string;
     readonly document: ConfigFileDocument;
     readonly configDeclarations?: () => ReadonlyMap<string, Readonly<Record<string, unknown>>> | Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>>;
+    readonly packageResolver?: () => Promise<NodePackageResolver>;
     readonly environmentName?: string | (() => string);
     readonly environmentForPlugin?: (pluginName: string) => Pick<EnvStore, 'has'> | undefined;
     readonly applyConfiguration?: (expectedRevision?: string) => Promise<ConsoleConfigApplication>;
@@ -130,7 +131,7 @@ export class ConsoleConfigurationStore {
   }) {
     this.#projectRoot = options.projectRoot;
     this.#document = options.document;
-    this.#schemas = new PluginSchemaCatalog(options.projectRoot, options.configDeclarations);
+    this.#schemas = new PluginSchemaCatalog(options.projectRoot, options.configDeclarations, options.packageResolver);
     const environmentName = options.environmentName;
     this.#environmentName = typeof environmentName === 'function' ? environmentName : () => environmentName ?? (process.env.NODE_ENV === 'production' ? 'production' : 'development');
     this.#environmentForPlugin = options.environmentForPlugin;
@@ -475,7 +476,7 @@ export class ConsoleConfigurationStore {
       const path = Object.freeze([...(request.path ?? [])]);
       const reveal = request.reveal === true;
       const value = path.length ? readPath(document, path) : document;
-      if (value === undefined) return Object.freeze({ revision, path, exists: false, redacted: !reveal });
+      if (value === undefined) return Object.freeze({ revision, path, exists: false, redacted: false });
       // Only a verbatim whole-document reply needs its own copy; masking builds new values.
       if (reveal) return Object.freeze({ revision, path, exists: true, value: path.length ? value : structuredClone(document), redacted: false });
       let masked: unknown;
@@ -490,7 +491,8 @@ export class ConsoleConfigurationStore {
             : maskConfigValue(schema, [key], document[key], { unknownSchema: 'redact' })] as const;
         })));
       }
-      return Object.freeze({ revision, path, exists: true, value: masked, redacted: true });
+      // `redacted` only when a value was actually masked: an ordinary read has nothing to reveal (#1250).
+      return Object.freeze({ revision, path, exists: true, value: masked, redacted: maskedAnyValue(masked, value) });
     });
   }
 

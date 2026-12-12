@@ -98,7 +98,15 @@ function initialRecord(run: ScheduleRunContext, ownerStartedAt: number): Schedul
   const destination = notify.channel === 'ha' ? { channel: notify.channel, service: notify.service, target: notify.target } : notify;
   return { version: 1, ownerStartedAt, runId: run.runId, jobId: run.jobId, label, source: run.source,
     queuedAt: run.queuedAt, scheduledAt: run.scheduledAt, status: 'queued', attemptCount: 0,
-    job: { id, label, locale, createdBy, action: { ...action, prompt: withoutInlineImages(action.prompt) }, notify: destination }, attempts: [] };
+    job: {
+      id, label, locale, createdBy,
+      action: 'prompt' in action
+        ? { ...action, prompt: withoutInlineImages(action.prompt) }
+        : action.kind === 'template'
+          ? { ...action, template: withoutInlineImages(action.template) }
+          : action,
+      notify: destination,
+    }, attempts: [] };
 }
 const withoutInlineImages = (text: string): string => text.replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+/giu, '[inline image omitted]');
 function resultStatus(result: ScheduleHistoryResult): ScheduleHistoryStatus { return result.status ?? (result.success ? 'succeeded' : 'failed'); }

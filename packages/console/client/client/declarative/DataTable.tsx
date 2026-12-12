@@ -27,7 +27,7 @@ import {
   type DeclarativeColumnType,
   type DeclarativeI18nText,
 } from './model.js';
-import { renderSmartValue, type CopyState } from './values.js';
+import { isImageDataUri, renderSmartValue, type CopyState } from './values.js';
 
 export const TABLE_PAGE_SIZE = 15;
 
@@ -64,6 +64,7 @@ export interface DataTableColumn<TRow = Record<string, unknown>> {
   readonly label: DeclarativeI18nText;
   readonly icon?: React.ReactNode;
   readonly type?: DeclarativeColumnType;
+  readonly kind?: DeclarativeColumnType;
   readonly align?: 'left' | 'center' | 'right';
   /**
    * @deprecated Ignored since ADR 0063 P2: a narrow container shows cards instead of a sideways
@@ -104,6 +105,97 @@ export interface DataTableProps<TRow = Record<string, unknown>> {
   readonly responsiveStack?: boolean;
   /** Dictionary for column labels and texts (declarative pages pass theirs). */
   readonly dictionary?: Readonly<Record<string, string>>;
+  /** 是否开启一键导出 CSV / JSON（默认开启）。 */
+  readonly exportable?: boolean;
+  /** 导出文件名（不含扩展名，默认 `'table-data'`）。 */
+  readonly exportFilename?: string;
+}
+
+export interface ExportCsvColumn {
+  readonly key: string;
+  readonly label?: DeclarativeI18nText;
+}
+
+function defaultColumnLabel(column: ExportCsvColumn): string {
+  const { label } = column;
+  if (typeof label === 'string') return label;
+  if (label && typeof label === 'object') {
+    return label['zh-CN'] ?? label.zh ?? label.en ?? column.key;
+  }
+  return column.key;
+}
+
+function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let text: string;
+  if (value instanceof Date) {
+    text = value.toISOString();
+  } else if (typeof value === 'object') {
+    try {
+      text = JSON.stringify(value);
+    } catch {
+      text = String(value);
+    }
+  } else {
+    text = String(value);
+  }
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+/**
+ * Format table columns and rows as UTF-8 BOM CSV (RFC 4180).
+ * Pure helper exported for unit testing and reuse.
+ */
+export function formatTableCsv<TRow extends Record<string, unknown>>(
+  columns: readonly ExportCsvColumn[],
+  rows: readonly TRow[],
+  resolveLabel?: (column: ExportCsvColumn) => string,
+): string {
+  const header = columns
+    .map(column => escapeCsvCell(resolveLabel ? resolveLabel(column) : defaultColumnLabel(column)))
+    .join(',');
+  const lines = rows.map(row =>
+    columns
+      .map(column => escapeCsvCell(resolveDataPath(row, column.key)))
+      .join(','),
+  );
+  return `\uFEFF${[header, ...lines].join('\r\n')}`;
+}
+
+/**
+ * Format table rows as 2-space pretty JSON.
+ * Pure helper exported for unit testing and reuse.
+ */
+export function formatTableJson<TRow>(rows: readonly TRow[]): string {
+  return JSON.stringify(rows, null, 2);
+}
+
+function triggerFileDownload(content: string, filename: string, mimeType: string): void {
+  try {
+    if (typeof document === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return;
+    if (typeof URL.createObjectURL !== 'function' || typeof document.createElement !== 'function') return;
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+      document.body?.appendChild?.(link);
+      link.click?.();
+      link.remove?.();
+    } finally {
+      URL.revokeObjectURL?.(url);
+    }
+  } catch {
+    // download unavailable (Node / jsdom / restricted environment)
+  }
 }
 
 type SortState = { readonly key: string; readonly dir: 'asc' | 'desc' } | undefined;
@@ -125,7 +217,9 @@ function matches(row: Record<string, unknown>, columns: readonly { readonly key:
     if (value === null || value === undefined) return false;
     if (Array.isArray(value)) return value.map(String).join(' ').toLowerCase().includes(query);
     if (typeof value === 'object') return false;
-    return String(value).toLowerCase().includes(query);
+    const text = String(value);
+    if (isImageDataUri(text)) return false;
+    return text.toLowerCase().includes(query);
   });
 }
 
@@ -194,6 +288,8 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
   rowActions,
   renderExpandedRow,
   dictionary,
+  exportable = true,
+  exportFilename = 'table-data',
 }: DataTableProps<TRow>) {
   const { locale, t } = useLocale(dictionary);
   const [query, setQuery] = useState('');
@@ -280,6 +376,16 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
   const hasRowActions = Boolean(rowActions && rowActions.length > 0);
   const columnSpan = columns.length + (isSelectable ? 1 : 0) + (renderExpandedRow ? 1 : 0) + (hasRowActions ? 1 : 0);
   const showSearch = searchable && (rows.length >= 3 || view.query.length > 0);
+  const canExport = exportable !== false && view.rows.length > 0;
+  const exportBaseName = (exportFilename || 'table-data').replace(/\.(csv|json)$/i, '') || 'table-data';
+  const handleExportCsv = () => {
+    const csv = formatTableCsv(columns, view.rows, column => label(column as DataTableColumn<TRow>));
+    triggerFileDownload(csv, `${exportBaseName}.csv`, 'text/csv;charset=utf-8');
+  };
+  const handleExportJson = () => {
+    const json = formatTableJson(view.rows);
+    triggerFileDownload(json, `${exportBaseName}.json`, 'application/json;charset=utf-8');
+  };
 
   const table = (
     <Table>
@@ -297,7 +403,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
           {renderExpandedRow ? <TableHead aria-label={t('展开详情')} /> : null}
           {columns.map(column => {
             const sorted = sort?.key === column.key ? sort.dir : undefined;
-            const canSort = column.sortable !== false && rows.length >= 2;
+            const canSort = column.sortable !== false && column.type !== 'image' && column.kind !== 'image' && rows.length >= 2;
             return (
               <TableHead
                 key={column.key}
@@ -347,7 +453,7 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
 
   return (
     <ContentStack gap="tight" data-data-table="">
-      {showSearch || actions ? (
+      {showSearch || actions || canExport ? (
         <ContentStack direction="row" gap="tight" justify="between" align="center">
           <ContentStack direction="row" gap="tight" align="center">
             {showSearch ? (
@@ -363,7 +469,21 @@ export function DataTable<TRow extends Record<string, unknown> = Record<string, 
               {view.query ? t('共 {0} / {1} 条', view.total, rows.length) : t('共 {0} 条', rows.length)}
             </span>
           </ContentStack>
-          {actions ? <ContentStack direction="row" gap="tight" align="center">{actions}</ContentStack> : null}
+          {actions || canExport ? (
+            <ContentStack direction="row" gap="tight" align="center">
+              {actions}
+              {canExport ? (
+                <>
+                  <Button type="button" variant="outline" size="sm" data-export-csv="" onClick={handleExportCsv}>
+                    {t('导出 CSV')}
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" data-export-json="" onClick={handleExportJson}>
+                    {t('导出 JSON')}
+                  </Button>
+                </>
+              ) : null}
+            </ContentStack>
+          ) : null}
         </ContentStack>
       ) : null}
 

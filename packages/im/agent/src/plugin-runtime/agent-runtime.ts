@@ -1,15 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { agentOperationResourcesToken, createAgentOperationFactory } from './operation-resources.js';
 import type { TurnEvent } from '../event/turn-event.js';
 import { hostProtectedPathsToken, type HostProtectedPaths } from '../security/host-config-paths.js';
 import { AgentUsageCollector, agentUsageStoreToken, type AgentUsageStore } from '../security/usage-store.js';
-import { formatCompact, getLogger } from '@zhin.js/logger';
+import { escapeLogText, formatCompact, getLogger } from '@zhin.js/logger';
 import { logTurnUsage, type UsageLogContext } from '../trace/turn-usage-log.js';
 import { readLeasedRootResource, createToken, type PluginId, type SnapshotLease, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import { applyTurnTrust } from '../security/trust-level.js';
 import type { JournalStore } from '@zhin.js/ai/journal-store';
 import { PersistentTurnJournal } from '../journal/persistent-turn-journal.js';
 import { recordFinalReply, type TurnDeliveryStore } from '../journal/turn-delivery.js';
-import { TurnTraceCollector } from '../trace/turn-trace.js';
+import { TurnTraceCollector, type TurnTrace } from '../trace/turn-trace.js';
 import { createTracingJournal, registerTurnTrace } from '../trace/turn-trace-registry.js';
 import { createJournalFeed } from '../turn/journal-feed.js';
 import type { TurnTraceStore } from '../trace/turn-trace-store.js';
@@ -40,6 +41,14 @@ import { TurnSupersededError } from '../turn/prompt-controller.js';
 import { createConversationReferenceCapability } from '../tool/conversation-reference-tool.js';
 import { drainAgentTurnDecisionObservations, getAgentTurnInferenceSnapshot, runWithAgentDecisionTurn } from './decision-runtime.js';
 import type { AgentDecisionRuntime } from '../decision/types.js';
+import type { ChatRole } from '@zhin.js/core';
+import type { ScheduleJobCreator, ScheduleJobProvenance } from '../assistant/types.js';
+import { createScheduleSecurityContext } from '../schedule-domain/security-harness.js';
+import type { ApprovalPort } from '../session/approval-port.js';
+import type { InjectionGuardConfig } from '../security/provenance.js';
+import type { ToolHardGateConfig } from '../security/tool-hard-gate.js';
+import { createScheduleCapabilityPlan } from './schedule-capability-plan.js';
+import { scheduleTurnExecutionProfile } from './host/schedule-turn-profile.js';
 
 abstract class SnapshotAttachedRuntime {
   protected snapshots?: SnapshotReader;
@@ -269,6 +278,7 @@ export interface AgentCapabilitySelection {
 
 export class AgentRuntime extends SnapshotAttachedRuntime {
   readonly #ingress = new CapabilityIngress();
+  readonly #logger = getLogger('AgentRuntime');
   readonly #usageLogger = getLogger('ai.usage');
 
   #usageStoreMissingWarned = false;
@@ -305,6 +315,138 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     const lease = this.requireSnapshots().acquire();
     try {
       return await this.executeLeased(lease, owner, request, selection, observe);
+    } finally {
+      lease.release();
+    }
+  }
+
+  /**
+   * Invokes a registered tool directly without invoking an LLM (used by deterministic `tool`
+   * schedule actions). Runs under a fixed generation lease and respects TurnToolRuntime safety.
+   */
+  async invokeToolDirect(
+    owner: PluginId,
+    toolName: string,
+    args: Record<string, unknown>,
+    options: Readonly<{
+      jobId: string;
+      locale?: import('@zhin.js/plugin-runtime').Locale;
+      signal?: AbortSignal;
+      workspaceRoot: string;
+      createdBy?: Readonly<{
+        userId: string;
+        name?: string;
+        roles: readonly string[];
+        chat?: ScheduleJobCreator['chat'];
+      }>;
+      provenance?: ScheduleJobProvenance;
+      security?: Readonly<{
+        execPreset?: 'readonly' | 'network';
+        allowedDomains?: readonly string[];
+      }>;
+      unattendedReview?: ApprovalPort;
+      injectionGuard?: InjectionGuardConfig;
+      hardGate?: ToolHardGateConfig;
+      allowedTools?: readonly string[];
+    }>,
+  ): Promise<{ ok: boolean; output?: unknown; error?: string }> {
+    const snapshots = this.requireSnapshots();
+    const lease = snapshots.acquire();
+    try {
+      const turnId = randomUUID();
+      const signal = options.signal ?? new AbortController().signal;
+      const security = createScheduleSecurityContext(
+        options.security?.execPreset ?? 'readonly',
+        [...(options.security?.allowedDomains ?? [])],
+      );
+      const createdBy = normalizeDirectScheduleCreator(options.createdBy);
+      const request: TurnRequest = {
+        identity: { traceId: turnId, turnId },
+        origin: { kind: 'schedule', jobId: options.jobId },
+        intent: { kind: 'new' },
+        principal: {
+          subjectId: options.createdBy?.userId ?? 'schedule',
+          ...(options.createdBy?.name ? { displayName: options.createdBy.name } : {}),
+          roles: [...(options.createdBy?.roles ?? [])],
+        },
+        input: { text: '', locale: options.locale },
+        session: { key: `schedule:${options.jobId}` },
+        policy: {
+          permissions: [],
+          unattended: true,
+          network: {
+            enabled: true,
+            httpsOnly: true,
+            allowedDomains: [...security.allowedDomains],
+          },
+          shell: { preset: security.execPreset },
+          filesystem: { workspaceRoot: options.workspaceRoot },
+        },
+        execution: scheduleTurnExecutionProfile({
+          executionPlan: { prompt: '', tools: [toolName], confirmed: true },
+          createdBy,
+          ...(options.provenance ? { provenance: options.provenance } : {}),
+          preview: false,
+          security,
+        }),
+        signal,
+        ports: {
+          ...(options.unattendedReview ? { unattendedReview: options.unattendedReview } : {}),
+        },
+      };
+      if (options.allowedTools && !options.allowedTools.includes(toolName)) {
+        return { ok: false, error: `工具不在允许执行列表中: ${toolName}` };
+      }
+      const discovered = await this.#ingress.read({
+        snapshot: lease.value,
+        owner,
+        isActive: () => lease.active,
+        turn: request,
+        operation: createAgentOperationFactory({
+          lease,
+          snapshots,
+          request,
+          signal,
+          port: readLeasedRootResource(snapshots, lease, agentOperationResourcesToken),
+          isActive: () => lease.active,
+        }),
+      });
+      const trust = applyTurnTrust(request, discovered.tools);
+      const plan = createScheduleCapabilityPlan({
+        prompt: '',
+        executionPlan: { prompt: '', tools: [toolName], confirmed: true },
+        tools: trust.tools,
+        skills: discovered.skills,
+      });
+      const target = plan.capabilities.find(tool => tool.name === toolName);
+      if (!target) {
+        return { ok: false, error: `工具不存在或当前不可用: ${toolName}` };
+      }
+      const turnRequest = trust.restricted
+        ? Object.freeze({ ...request, policy: trust.policy })
+        : request;
+      const capabilities = Object.freeze({
+        ...discovered,
+        tools: plan.capabilities,
+      });
+      const turn = createIngressTurn(lease.value, turnRequest, capabilities, undefined, undefined, []);
+      const runtime = new TurnToolRuntime(turn, plan.capabilities, {
+        ...(options.injectionGuard ? { injectionGuard: options.injectionGuard } : {}),
+        ...(options.hardGate ? { hardGate: options.hardGate } : {}),
+      });
+      const outcome = await runtime.execute(toolName, args, randomUUID());
+      if (outcome.status === 'completed') {
+        return { ok: true, output: outcome.output };
+      }
+      if (outcome.status === 'denied') {
+        return { ok: false, error: `工具调用被策略拒绝 (${outcome.policy}): ${outcome.reason}` };
+      }
+      if (outcome.status === 'cancelled') {
+        return { ok: false, error: `工具调用已取消: ${outcome.reason}` };
+      }
+      return { ok: false, error: outcome.error };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
     } finally {
       lease.release();
     }
@@ -426,7 +568,7 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
         : undefined;
       releaseTrace = trace ? registerTurnTrace(trace, {
         // Background sub-agent turns can finish after this trace was saved (#1250).
-        save: snapshot => { void this.options.turnTraceStore?.save(snapshot).catch(() => undefined); },
+        save: snapshot => { this.#persistTrace(snapshot); },
       }) : undefined;
       activeTrace = trace;
       if (trace && models) trace.note({ kind: 'model_selection', selection: traceModelSelection(models, specialist) });
@@ -517,8 +659,29 @@ export class AgentRuntime extends SnapshotAttachedRuntime {
     trace.finalize();
     const snapshot = trace.snapshot();
     logTurnUsage(this.#usageLogger, snapshot, context);
+    this.#persistTrace(snapshot);
+  }
+
+  #persistTrace(snapshot: TurnTrace): void {
+    const store = this.options.turnTraceStore;
+    if (!store) return;
+    const logFailure = (error: unknown): void => {
+      try {
+        this.#logger.warn(formatCompact({
+          op: 'turn_trace_persist',
+          status: 'failed',
+          turnId: snapshot.turn_id,
+          sessionKey: snapshot.session_key,
+          error: escapeLogText(error instanceof Error ? (error.message || error.name) : String(error)),
+        }));
+      } catch { /* Transport failure cannot change delivery. */ }
+    };
     // Fire-and-forget: a slow or failing trace write must not delay the reply.
-    void this.options.turnTraceStore?.save(snapshot).catch(() => undefined);
+    try {
+      void Promise.resolve(store.save(snapshot)).catch(logFailure);
+    } catch (error) {
+      logFailure(error);
+    }
   }
 }
 
@@ -680,4 +843,25 @@ function resolveJournalStore(snapshot: import('@zhin.js/plugin-runtime').Runtime
     throw new Error('Agent Turn JournalStore is not installed for this generation');
   }
   return store as JournalStore;
+}
+
+function normalizeDirectScheduleCreator(
+  createdBy: Readonly<{
+    userId: string;
+    name?: string;
+    roles: readonly string[];
+    chat?: ScheduleJobCreator['chat'];
+  }> | undefined,
+): ScheduleJobCreator | undefined {
+  if (!createdBy) return undefined;
+  const roles = createdBy.roles.filter(
+    (role): role is ChatRole | 'user' =>
+      role === 'owner' || role === 'admin' || role === 'trusted' || role === 'user',
+  );
+  return {
+    userId: createdBy.userId,
+    ...(createdBy.name ? { name: createdBy.name } : {}),
+    roles,
+    ...(createdBy.chat ? { chat: createdBy.chat } : {}),
+  };
 }

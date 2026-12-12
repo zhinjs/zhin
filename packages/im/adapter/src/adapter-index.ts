@@ -130,6 +130,10 @@ export interface AdapterEndpointSummary extends AdapterDescriptor {
   readonly startFailure?: EndpointStartFailure;
   /** Epoch milliseconds of the next automatic start retry. */
   readonly nextRetryAt?: number;
+  readonly nickname?: string;
+  readonly avatarUrl?: string;
+  /** Epoch milliseconds when this endpoint last transitioned to connected. */
+  readonly connectedAt?: number;
 }
 
 /** Immutable connection data. SDK and executable framework ports remain lease-scoped. */
@@ -164,6 +168,7 @@ interface AdapterRecord extends AdapterDescriptor {
   readonly startFailure?: EndpointStartFailure;
   readonly startPhase?: EndpointStartPhase;
   readonly nextRetryAt?: number;
+  readonly connectedAt?: number;
 }
 
 /** Concrete receiver and originating lifetime captured before creating port closures. */
@@ -200,6 +205,7 @@ export class AdapterIndex {
   readonly #selfStanding = new Map<string, SelfStandingEntry>();
   /** In-flight lookups; an entry's identity marks the lookup still current (invalidation removes it). */
   readonly #selfStandingInflight = new Map<string, { promise?: Promise<PlatformStanding | undefined> }>();
+  readonly #connectedAt = new Map<CapabilityId, { at: number; connected: boolean; epochConnectedAt?: number }>();
   readonly [generationAdmissionSource]: readonly [GenerationAdmissionGate];
 
   private constructor({ adapters, admission, ownerAliases, configurations, slots }: AdapterIndexConstruction) {
@@ -392,37 +398,91 @@ export class AdapterIndex {
     return this.#order.map(({ endpoint: _endpoint,
       started: _started, open: _open, stopped: _stopped,
       startAttempted: _startAttempted, startAttempt: _startAttempt, startFailure: _startFailure,
-      startPhase: _startPhase, nextRetryAt: _nextRetryAt, segments: _segments, adapterName: _adapterName,
+      startPhase: _startPhase, nextRetryAt: _nextRetryAt, connectedAt: _connectedAt,
+      segments: _segments, adapterName: _adapterName,
       profile: _profile, capabilityResolver: _resolver,
       ...descriptor }) => Object.freeze(descriptor));
   }
 
   /** Endpoint rows for Console `endpoint.list` / `endpoint.info`. */
   describe(): readonly AdapterEndpointSummary[] {
-    return Object.freeze(this.#order.map((record) => Object.freeze({
-      id: record.id,
-      owner: record.owner,
-      // Console 展示用 live name（如 ICQQ uin、sandbox bot 名），缺省回退 slot localName
-      name: endpointLiveName(record.endpoint) ?? record.name,
-      source: record.source,
-      capabilities: record.capabilities,
-      operations: record.operations,
-      admitted: record.open && !record.stopped,
-      transportState: record.stopped ? 'stopped' : (record.endpoint ? endpointRuntimeOf(record.endpoint).transportState : undefined) ?? 'unknown',
-      eventDiagnostics: (record.endpoint ? endpointRuntimeOf(record.endpoint).eventDiagnostics : undefined) ?? Object.freeze({ buffered: 0, dropped: 0, dispatchFailures: 0 }),
-      connected: endpointConnected(record),
-      status: endpointConnected(record) ? 'online' as const : 'offline' as const,
-      phase: endpointPhase(record),
-      managementCapabilities: listEndpointManagementCapabilities(record.endpoint ? endpointRuntimeOf(record.endpoint) : undefined),
-      startAttempt: record.startAttempt,
-      ...(record.startFailure && !endpointConnected(record) ? { startFailure: record.startFailure } : {}),
-      ...(record.nextRetryAt !== undefined ? { nextRetryAt: record.nextRetryAt } : {}),
-    })));
+    const records = this.#order;
+    if (this.#connectedAt.size > records.length) {
+      const activeIds = new Set(records.map((record) => record.id));
+      for (const id of this.#connectedAt.keys()) {
+        if (!activeIds.has(id)) this.#connectedAt.delete(id);
+      }
+    }
+    return Object.freeze(records.map((record) => {
+      const connected = endpointConnected(record);
+      const connectedAt = this.#resolveConnectedAt(record, connected);
+      const profileSummary = this.#peekProfileSummary(record.id);
+      return Object.freeze({
+        id: record.id,
+        owner: record.owner,
+        // Console 展示用 live name（如 ICQQ uin、sandbox bot 名），缺省回退 slot localName
+        name: endpointLiveName(record.endpoint) ?? record.name,
+        source: record.source,
+        capabilities: record.capabilities,
+        operations: record.operations,
+        admitted: record.open && !record.stopped,
+        transportState: record.stopped ? 'stopped' : (record.endpoint ? endpointRuntimeOf(record.endpoint).transportState : undefined) ?? 'unknown',
+        eventDiagnostics: (record.endpoint ? endpointRuntimeOf(record.endpoint).eventDiagnostics : undefined) ?? Object.freeze({ buffered: 0, dropped: 0, dispatchFailures: 0 }),
+        connected,
+        status: connected ? 'online' as const : 'offline' as const,
+        phase: endpointPhase(record),
+        managementCapabilities: listEndpointManagementCapabilities(record.endpoint ? endpointRuntimeOf(record.endpoint) : undefined),
+        startAttempt: record.startAttempt,
+        ...(record.startFailure && !connected ? { startFailure: record.startFailure } : {}),
+        ...(record.nextRetryAt !== undefined ? { nextRetryAt: record.nextRetryAt } : {}),
+        ...(profileSummary.nickname !== undefined ? { nickname: profileSummary.nickname } : {}),
+        ...(profileSummary.avatarUrl !== undefined ? { avatarUrl: profileSummary.avatarUrl } : {}),
+        ...(connectedAt !== undefined ? { connectedAt } : {}),
+      });
+    }));
+  }
+
+  #resolveConnectedAt(record: AdapterRecord, connected: boolean): number | undefined {
+    const previous = this.#connectedAt.get(record.id);
+    if (!connected) {
+      if (previous?.connected) {
+        this.#connectedAt.set(record.id, { at: 0, connected: false, epochConnectedAt: record.connectedAt });
+      }
+      return undefined;
+    }
+    if (previous?.connected && previous.epochConnectedAt === record.connectedAt) return previous.at;
+    const epochChanged = previous === undefined || previous.epochConnectedAt !== record.connectedAt;
+    const at = epochChanged && record.connectedAt !== undefined ? record.connectedAt : Date.now();
+    this.#connectedAt.set(record.id, { at, connected: true, epochConnectedAt: record.connectedAt });
+    return at;
+  }
+
+  #peekProfileSummary(id: CapabilityId): Readonly<{ nickname?: string; avatarUrl?: string }> {
+    try {
+      const values = this.#profile(id)?.peek().values;
+      if (!values) return {};
+      const nickname = typeof values.nickname === 'string' && values.nickname.length > 0 ? values.nickname : undefined;
+      const avatarUrl = typeof values.avatar === 'string' && values.avatar.length > 0 ? values.avatar : undefined;
+      return {
+        ...(nickname !== undefined ? { nickname } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+      };
+    } catch {
+      return {};
+    }
   }
 
   /** @internal See {@link Adapter.startFailureReason}: host startup report only. */
   startFailureReason(id: CapabilityId): string | undefined {
     return this.adapterForEndpoint(id)?.startFailureReason(id);
+  }
+
+  /** @internal Explicit command prefix from persisted account configuration, or `undefined` to fall back to YAML. */
+  configuredCommandPrefix(id: CapabilityId): string | undefined {
+    const adapter = this.adapterForEndpoint(id);
+    const child = adapter?.find(id);
+    if (!adapter || !child || adapter.revision === null) return undefined;
+    return adapter.configuredCommandPrefix(child.desired.instanceId);
   }
 
   /** One snapshot-owned selector contract for Core, Console and plugin callers. */
@@ -882,6 +942,7 @@ function projectRecord(adapter: AdapterInstance, child: EndpointChildView): Adap
     ...(child.startFailure ? { startFailure: child.startFailure } : {}),
     ...(child.startPhase ? { startPhase: child.startPhase } : {}),
     ...(child.nextRetryAt !== undefined ? { nextRetryAt: child.nextRetryAt } : {}),
+    ...(child.connectedAt !== undefined ? { connectedAt: child.connectedAt } : {}),
   };
 }
 

@@ -1,19 +1,18 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { AgentTool } from '../types.js';
 import type { LlmTool } from './types/tool.js';
-import { jsonSchemaToZod, toolInputJsonSchema } from './json-schema-zod.js';
+import { toolInputJsonSchema } from './json-schema-validate.js';
 
-export { jsonSchemaToZod, toolInputJsonSchema } from './json-schema-zod.js';
+export { toolInputJsonSchema, validateJsonSchema } from './json-schema-validate.js';
 
 /**
- * `@zhin.js/ai` AgentTool → LlmTool for agentLoop transport. The provider gets the
- * tool's JSON Schema as written (`inputJsonSchema`); the zod form validates arguments.
+ * `@zhin.js/ai` AgentTool → LlmTool for agentLoop transport.
+ * Uses pure JSON Schema directly without pulling `zod` into runtime memory.
  */
 export function agentToolToLlmTool(tool: AgentTool): LlmTool {
   return {
     name: tool.name,
     description: tool.description,
-    parameters: jsonSchemaToZod(tool.parameters),
     inputJsonSchema: toolInputJsonSchema(tool.parameters),
   };
 }

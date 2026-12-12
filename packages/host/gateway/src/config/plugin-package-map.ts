@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { createConfigDocument, readApplicationPluginDeclaration } from '@zhin.js/runtime';
+import { createConfigDocument, readApplicationPluginDeclaration } from '@zhin.js/runtime/config';
 import { findConfigFile } from '../project/config-file.js';
 
 /** Reads only the application's instance declaration authority. */

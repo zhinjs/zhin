@@ -7,6 +7,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMediaRef, type MediaRef, type ConversationKind, type ConversationRef } from '@zhin.js/im-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { mrkdwnToMarkdown } from './mrkdwn-to-markdown.js';
+import { DEFAULT_SLACK_SDK_LOG_LEVEL, isSlackSdkLogLevel, SLACK_SDK_LOG_LEVELS, type SlackSdkLogLevel } from './sdk-logger.js';
 
 const logger = getLogger('slack');
 
@@ -33,6 +34,8 @@ export interface SlackEndpointConfig extends EndpointProfileConfiguration {
   readonly socketMode?: boolean;
   readonly webhookPath?: string;
   readonly clientPingTimeout?: number;
+  /** Level of the Slack SDK's own log lines (default `warn`). */
+  readonly logLevel?: SlackSdkLogLevel;
 }
 
 export interface ResolvedSlackConfig {
@@ -48,6 +51,7 @@ export interface ResolvedSlackConfig {
   readonly appToken?: string;
   readonly webhookPath: string;
   readonly clientPingTimeout: number;
+  readonly logLevel?: SlackSdkLogLevel;
 }
 
 export interface SlackEventEnvelope {
@@ -147,6 +151,10 @@ export function resolveSlackConfig(config: SlackEndpointConfig): ResolvedSlackCo
   const appToken = mode === 'socket'
     ? requiredEndpointField(config.appToken, 'appToken')
     : config.appToken?.trim();
+  if (config.logLevel !== undefined && !isSlackSdkLogLevel(config.logLevel)) {
+    throw new TypeError(`Slack logLevel must be one of ${SLACK_SDK_LOG_LEVELS.join(', ')}`);
+  }
+  const logLevel = config.logLevel ?? DEFAULT_SLACK_SDK_LOG_LEVEL;
 
   return {
     ...(config.webApiProxy ? { webApiProxy: config.webApiProxy } : {}),
@@ -163,6 +171,7 @@ export function resolveSlackConfig(config: SlackEndpointConfig): ResolvedSlackCo
       config.webhookPath ?? '/slack/events',
     ),
     clientPingTimeout: config.clientPingTimeout ?? 15_000,
+    logLevel,
   };
 }
 

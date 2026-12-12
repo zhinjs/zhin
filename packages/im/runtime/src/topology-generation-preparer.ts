@@ -45,6 +45,7 @@ import {
 import {
   addCapabilitySlot,
   featureSetupAliases,
+  featureSetupNormalizers,
   mergeSetupCapabilities,
 } from './setup-capabilities.js';
 import {
@@ -126,7 +127,11 @@ export class TopologyGenerationPreparer {
       },
       this.isolation,
     );
-    plugins.installSetupFeatureAliases(featureSetupAliases(featureTopology.providers.values()), featureTopology.rootsByFeature);
+    plugins.installSetupFeatureAliases(
+      featureSetupAliases(featureTopology.providers.values()),
+      featureTopology.rootsByFeature,
+      featureSetupNormalizers(featureTopology.providers.values()),
+    );
     for (const [owner, view] of this.configUpdates?.config ?? []) plugins.config.set(owner, Object.freeze(view ?? {}));
     const setupRoots = collapseRoots([
       ...plan.addedPluginRoots,

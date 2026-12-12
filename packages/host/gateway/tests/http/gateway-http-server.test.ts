@@ -671,9 +671,9 @@ describe.runIf(process.platform !== 'win32')('GatewayHttpServer local requests (
       }));
       const local = createLocalGatewayFetch({ root });
       // Forwarded to the instance with the owner principal (the instance authorizes it).
-      const jobs = await local('http://127.0.0.1:1/api/assistant/jobs?limit=2');
+      const jobs = await local('http://127.0.0.1:1/api/schedules?limit=2');
       expect(jobs.status).toBe(200);
-      expect(await jobs.json()).toMatchObject({ from: 'instance', path: '/api/assistant/jobs' });
+      expect(await jobs.json()).toMatchObject({ from: 'instance', path: '/api/schedules' });
       expect(transport.requests.at(-1)!.context.principal).toMatchObject({ kind: 'user', userId: 'local', roles: ['owner'] });
       expect(new URL(transport.requests.at(-1)!.request.url).search).toBe('?limit=2');
       // Console RPC keeps its split: gateway.* answered by the gateway, the rest forwarded.
@@ -717,12 +717,12 @@ describe.runIf(process.platform !== 'win32')('GatewayHttpServer local requests (
       // viewer lacks ops.restart: the token's own permissions apply.
       const denied = await post('viewer-token', { type: 'gateway.instance.restart', requestId: 'r1' });
       expect(denied.status).toBe(403);
-      const forwarded = await local('http://x/api/assistant/jobs', { headers: new Headers({ Authorization: 'Bearer viewer-token' }) });
+      const forwarded = await local('http://x/api/schedules', { headers: new Headers({ Authorization: 'Bearer viewer-token' }) });
       expect(forwarded.status).toBe(200);
       expect(transport.requests.at(-1)!.context.principal).toMatchObject({ kind: 'user', roles: ['viewer'] });
       expect(transport.requests.at(-1)!.context.principal).not.toMatchObject({ userId: 'local' });
       // An invalid token is refused, never upgraded to the local owner.
-      expect((await local('http://x/api/assistant/jobs', { headers: { authorization: 'Bearer wrong' } })).status).toBe(401);
+      expect((await local('http://x/api/schedules', { headers: { authorization: 'Bearer wrong' } })).status).toBe(401);
     } finally {
       await control.close();
       await rm(root, { recursive: true, force: true });

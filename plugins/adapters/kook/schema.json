@@ -48,7 +48,13 @@
         "mark",
         "off"
       ],
-      "default": "info"
+      "default": "info",
+      "description": "KOOK SDK 自身日志的级别（默认 info）；收发消息原文仅在 debug 及以下输出",
+      "x-i18n": {
+        "en": {
+          "description": "Level of the KOOK SDK's own log lines (default info); per-message dumps appear only at debug or below."
+        }
+      }
     },
     "endpoints": {
       "type": "array",
@@ -107,7 +113,13 @@
               "fatal",
               "mark",
               "off"
-            ]
+            ],
+            "description": "KOOK SDK 自身日志的级别",
+            "x-i18n": {
+              "en": {
+                "description": "Level of the KOOK SDK's own log lines."
+              }
+            }
           },
           "commandPrefix": {
             "type": "string"

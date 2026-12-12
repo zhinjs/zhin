@@ -112,6 +112,57 @@ describe('UserInteraction via ImRuntime', () => {
     }
   });
 
+  it('clears numbered text fallbacks after an interaction times out so later group messages are never hijacked as expired', async () => {
+    vi.useFakeTimers();
+    const router = new RuntimeInteractiveRouter({ numberingScope: 'conversation' });
+    const interactions = new RuntimeInteractionCoordinator(router);
+    const conversation = { endpoint: { adapter: 'test', id: 'main' }, kind: 'group' as const, id: 'room' };
+    const sent: unknown[] = [];
+    const reply = vi.fn(async (content: unknown) => {
+      sent.push(content);
+      const payloads = [...new Set([...JSON.stringify(content).matchAll(/zhin:ask:[^"\\]+/gu)].map(match => match[0]))];
+      if (payloads.length) {
+        router.rememberFallback(conversation, 1, Object.fromEntries(payloads.map((payload, index) => [String(index + 1), payload])));
+      }
+      return { status: 'sent' as const };
+    });
+    try {
+      const asked = interactions.create({
+        conversation,
+        generation: 1,
+        sender: { id: 'owner' },
+        $reply: reply,
+      }).ask({
+        type: 'select',
+        title: '操作确认',
+        answeredBy: 'anyone',
+        timeout: 1_000,
+        options: [
+          { label: '拒绝', value: 'deny' },
+          { label: '允许一次', value: 'once' },
+        ],
+      });
+      const settled = asked.catch(error => error);
+      await vi.advanceTimersByTimeAsync(1_200);
+      expect(await settled).toMatchObject({ name: 'UserInteractionTimeoutError' });
+
+      // Immediately after timeout AND 30 minutes later, an unrelated user typing "1" in the group
+      // must NOT be hijacked with "交互已过期或不可用，请重新发起。".
+      for (const delayMs of [1_000, 30 * 60_000]) {
+        vi.advanceTimersByTime(delayMs);
+        const bystanderReply = vi.fn(async () => ({ status: 'sent' as const }));
+        const bystanderMessage = new Message(
+          { conversation, content: '1', sender: { id: 'bystander' } },
+          { generation: 1, reply: bystanderReply },
+        );
+        await expect(interactions.dispatch(bystanderMessage)).resolves.toBe(false);
+        expect(bystanderReply).not.toHaveBeenCalled();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ignores bare numeric messages in group chats when checking expired fallbacks', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
     const router = new RuntimeInteractiveRouter(100);

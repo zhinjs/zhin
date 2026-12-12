@@ -16,7 +16,7 @@ import {
   type GithubInboundComment,
   type ResolvedGithubConfig,
 } from './protocol.js';
-import { registerGithubWebhookRoutes } from './webhook.js';
+import { registerGithubWebhookRoutes, type GithubWebhookEventRecord } from './webhook.js';
 import { WorkspaceManager } from './workspace-manager.js';
 import { lookupGithubOauthAccessToken } from './oauth-users.js';
 
@@ -51,6 +51,12 @@ export class GithubEndpoint extends GhClient implements Endpoint {
   #routeReleases: HttpRouteRegistration[] = [];
   #open = false;
   #started = false;
+  #webhookEvents: GithubWebhookEventRecord[] = [];
+  #webhookReceivedCount = 0;
+  #webhookSuccessCount = 0;
+  #webhookFailureCount = 0;
+  #webhookInvalidSignatureCount = 0;
+  #lastWebhookAt: number | null = null;
 
   constructor(options: GithubEndpointOptions) {
     super({ host: options.config.host, appAuth: { appId: options.config.appId, privateKey: options.config.privateKey } });
@@ -128,12 +134,17 @@ export class GithubEndpoint extends GhClient implements Endpoint {
     return String(r.data.id);
   }
 
-  /** Test / internal: admit a parsed comment when open. */
-  admit(comment: GithubInboundComment, nativeEvent: unknown = comment): void {
-    if (!this.#open) return;
+  /** Test / internal: admit a parsed comment when open; returns whether it was admitted. */
+  admit(comment: GithubInboundComment, nativeEvent: unknown = comment): boolean {
+    if (!this.#open) return false;
+    const botUser = this.#options.config.botLogin
+      || this.getBotLogin()
+      || this.authenticatedUser;
+    if (botUser && comment.sender === botUser) return false;
     void this[endpointSpec].events.run(() => this.#admitComment(comment, nativeEvent)).catch(error => {
       this.#logger.warn(formatCompact({ op: 'github_gateway_receive_failed', error: error instanceof Error ? error.message : String(error) }));
     });
+    return true;
   }
 
   #admitComment(comment: GithubInboundComment, nativeEvent: unknown = comment): void {
@@ -179,6 +190,43 @@ export class GithubEndpoint extends GhClient implements Endpoint {
         error: error instanceof Error ? error.message : String(error),
       }));
     });
+  }
+
+  recordWebhookEvent(record: GithubWebhookEventRecord): void {
+    const sanitized: GithubWebhookEventRecord = {
+      ...record,
+      ...(record.detail ? { detail: this.safeReason(record.detail) } : {}),
+    };
+    this.#webhookReceivedCount += 1;
+    this.#lastWebhookAt = sanitized.timestamp;
+    if (sanitized.outcome === 'invalid_signature') {
+      this.#webhookInvalidSignatureCount += 1;
+    }
+    if (sanitized.statusCode >= 200 && sanitized.statusCode < 300 && sanitized.outcome !== 'dispatch_failed') {
+      this.#webhookSuccessCount += 1;
+    } else {
+      this.#webhookFailureCount += 1;
+    }
+    this.#webhookEvents.unshift(sanitized);
+    if (this.#webhookEvents.length > 50) {
+      this.#webhookEvents.length = 50;
+    }
+  }
+
+  getWebhookDiagnostics() {
+    return {
+      webhookPath: this.#options.config.webhookPath,
+      secretConfigured: Boolean(this.#options.config.webhookSecret),
+      routeRegistered: this.#routeReleases.length > 0,
+      stats: {
+        total: this.#webhookReceivedCount,
+        succeeded: this.#webhookSuccessCount,
+        failed: this.#webhookFailureCount,
+        invalidSignature: this.#webhookInvalidSignatureCount,
+        lastEventAt: this.#lastWebhookAt,
+      },
+      recentEvents: this.#webhookEvents.map((item) => ({ ...item })),
+    };
   }
 }
 

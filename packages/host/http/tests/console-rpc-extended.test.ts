@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   dispatchExtendedConsoleRpc,
+  normalizeImDeliveryTarget,
   type ConsoleRpcExtendedCtx,
 } from '../src/console-rpc-extended/index.js';
 import { authorizeConsoleRpc } from '../src/access-control.js';
@@ -210,9 +211,6 @@ describe('dispatchExtendedConsoleRpc', () => {
       await expect(
         dispatchExtendedConsoleRpc('schedule:list', {}, makeCtx()),
       ).resolves.toEqual({ error: '调度服务未配置（scheduleHost 未挂载）' });
-      await expect(
-        dispatchExtendedConsoleRpc('cron:list', {}, makeCtx()),
-      ).resolves.toEqual({ error: '调度服务未配置（scheduleHost 未挂载）' });
     });
 
     it('lists memory jobs from ScheduleHost and keeps persistent empty', async () => {
@@ -226,7 +224,7 @@ describe('dispatchExtendedConsoleRpc', () => {
         },
       });
       await expect(
-        dispatchExtendedConsoleRpc('cron:list', {}, ctx),
+        dispatchExtendedConsoleRpc('schedule:list', {}, ctx),
       ).resolves.toEqual({
         data: {
           memory: [
@@ -292,16 +290,16 @@ describe('dispatchExtendedConsoleRpc', () => {
 
     it('rejects invalid create requests before writing to the persistent engine', async () => {
       const engine = { listJobs: vi.fn(), addJob: vi.fn(), removeJob: vi.fn(), pauseJob: vi.fn(), resumeJob: vi.fn() };
-      expect(await dispatchExtendedConsoleRpc('cron:add', { cronExpression: '99 99 * * * *', prompt: 'fixture' }, makeCtx({ resolveScheduleEngine: () => engine }))).toMatchObject({ error: expect.stringContaining('Cron 表达式无效') });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '99 99 * * * *', prompt: 'fixture' }, makeCtx({ resolveScheduleEngine: () => engine }))).toMatchObject({ error: expect.stringContaining('Cron 表达式无效') });
       expect(engine.addJob).not.toHaveBeenCalled();
     });
 
-    it('requires endpoint.operate on the delivery account for a cron:add target (#1250)', async () => {
+    it('requires endpoint.operate on the delivery account for a schedule:add target (#1250)', async () => {
       const engine = { listJobs: vi.fn(), addJob: vi.fn(async (job: unknown) => job), removeJob: vi.fn(), pauseJob: vi.fn(), resumeJob: vi.fn() };
       const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'sandbox' && endpoint === 'bot-a');
       const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
       const scene = (endpointKey: string) => ({ channel: 'im', scene: { platform: 'sandbox', endpointKey, sceneId: 'g1', kind: 'group' } });
-      const add = (target: unknown) => dispatchExtendedConsoleRpc('cron:add', { cronExpression: '0 0 9 * * *', prompt: 'p', context: { target } }, ctx);
+      const add = (target: unknown) => dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', prompt: 'p', context: { target } }, ctx);
 
       expect(await add(scene('bot-b'))).toMatchObject({ error: expect.stringContaining('endpoint.operate') });
       expect(await add('sandbox:bot-b:group:g1')).toMatchObject({ error: expect.stringContaining('endpoint.operate') });
@@ -312,22 +310,22 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(await add('sandbox:bot-a:group:g1')).toMatchObject({ data: { success: true } });
       expect(canOperateEndpoint).toHaveBeenCalledWith('sandbox', 'bot-a');
       // No target: ops.schedule.write (checked by the permission map) is enough.
-      expect(await dispatchExtendedConsoleRpc('cron:add', { cronExpression: '0 0 9 * * *', prompt: 'p' }, ctx)).toMatchObject({ data: { success: true } });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', prompt: 'p' }, ctx)).toMatchObject({ data: { success: true } });
       expect(engine.addJob).toHaveBeenCalledTimes(3);
     });
 
     it('validates the actual six-field scheduler grammar without creating tasks', async () => {
       const ctx = makeCtx({ fullScope: false });
-      expect(await dispatchExtendedConsoleRpc('cron:validate', { cronExpression: '0 0 9 * * *' }, ctx)).toEqual({ data: { valid: true } });
-      expect(await dispatchExtendedConsoleRpc('cron:validate', { cronExpression: '0 9 * * *' }, ctx)).toMatchObject({ data: { valid: false } });
-      expect(await dispatchExtendedConsoleRpc('cron:validate', { cronExpression: '99 99 * * * *' }, ctx)).toMatchObject({ data: { valid: false } });
+      expect(await dispatchExtendedConsoleRpc('schedule:validate', { cronExpression: '0 0 9 * * *' }, ctx)).toEqual({ data: { valid: true } });
+      expect(await dispatchExtendedConsoleRpc('schedule:validate', { cronExpression: '0 9 * * *' }, ctx)).toMatchObject({ data: { valid: false } });
+      expect(await dispatchExtendedConsoleRpc('schedule:validate', { cronExpression: '99 99 * * * *' }, ctx)).toMatchObject({ data: { valid: false } });
     });
 
-    it('cron:add stores a configured Agent, rejects an unknown one and lists the Agents (#1250 b52)', async () => {
+    it('schedule:add stores a configured Agent, rejects an unknown one and lists the Agents (#1250 b52)', async () => {
       const engine = { listJobs: vi.fn().mockResolvedValue([]), addJob: vi.fn(async (job: unknown) => job), removeJob: vi.fn(),
         pauseJob: vi.fn(), resumeJob: vi.fn(), listAgents: () => ['zhin', 'news'] };
       const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine });
-      const add = (agent?: unknown) => dispatchExtendedConsoleRpc('cron:add',
+      const add = (agent?: unknown) => dispatchExtendedConsoleRpc('schedule:add',
         { cronExpression: '0 0 9 * * *', prompt: 'p', ...(agent === undefined ? {} : { agent }) }, ctx);
       expect(await add('ghost')).toEqual({ error: 'Agent 不存在：ghost。可用的 Agent：zhin、news',
         data: { code: 'schedule_agent_not_found', agent: 'ghost', available: ['zhin', 'news'] } });
@@ -340,11 +338,11 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(await dispatchExtendedConsoleRpc('schedule:list', {}, ctx)).toMatchObject({ data: { agents: ['zhin', 'news'] } });
       // An engine of an older Agent package only accepts the default.
       const older = { ...engine, listAgents: undefined };
-      expect(await dispatchExtendedConsoleRpc('cron:add', { cronExpression: '0 0 9 * * *', prompt: 'p', agent: 'news' },
+      expect(await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', prompt: 'p', agent: 'news' },
         makeCtx({ resolveScheduleEngine: () => older }))).toMatchObject({ error: expect.stringContaining('可用的 Agent：zhin') });
     });
 
-    it('lists each persistent job\'s Agent and changes it with cron:set-agent (#1250 b52)', async () => {
+    it('lists each persistent job\'s Agent and changes it with schedule:set-agent (#1250 b52)', async () => {
       const rows = [{ id: 'p1', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'agent', prompt: 'x', agent: 'news' } },
         { id: 'hb', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'heartbeat', prompt: 'x' } }];
       const engine = { listJobs: vi.fn().mockResolvedValue(rows), addJob: vi.fn(), removeJob: vi.fn(), pauseJob: vi.fn(), resumeJob: vi.fn(),
@@ -353,7 +351,7 @@ describe('dispatchExtendedConsoleRpc', () => {
       const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as { data: { persistent: Record<string, unknown>[] } };
       expect(listed.data.persistent[0]).toMatchObject({ id: 'p1', agent: 'news' });
       expect(listed.data.persistent[1]).not.toHaveProperty('agent');
-      const set = (data: Record<string, unknown>) => dispatchExtendedConsoleRpc('cron:set-agent', data, ctx);
+      const set = (data: Record<string, unknown>) => dispatchExtendedConsoleRpc('schedule:set-agent', data, ctx);
       expect(await set({ id: 'p1', agent: 'zhin' })).toMatchObject({ data: { success: true } });
       expect(engine.setJobAgent).toHaveBeenLastCalledWith('p1', 'zhin');
       expect(await set({ id: 'p1', agent: null })).toMatchObject({ data: { success: true } });
@@ -364,11 +362,11 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(await set({ id: 'ghost', agent: 'news' })).toEqual({ error: '任务不存在: ghost' });
       expect(await set({ id: 'hb', agent: 'news' })).toMatchObject({ error: expect.stringContaining('心跳任务') });
       expect(engine.setJobAgent).toHaveBeenCalledTimes(2);
-      expect(await dispatchExtendedConsoleRpc('cron:set-agent', { id: 'p1', agent: 'news' },
+      expect(await dispatchExtendedConsoleRpc('schedule:set-agent', { id: 'p1', agent: 'news' },
         makeCtx({ resolveScheduleEngine: () => ({ ...engine, setJobAgent: undefined }) }))).toMatchObject({ data: { code: 'unsupported' } });
     });
 
-    it('cron:set-agent needs endpoint.operate on the job\'s delivery account, like cron:add (#1250 b52)', async () => {
+    it('schedule:set-agent needs endpoint.operate on the job\'s delivery account, like schedule:add (#1250 b52)', async () => {
       const scene = (endpointKey: string) => ({ channel: 'im', scene: { platform: 'sandbox', endpointKey, sceneId: 'g1', kind: 'group' } });
       const rows = [
         { id: 'a', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'im', target: scene('bot-a') } },
@@ -379,7 +377,7 @@ describe('dispatchExtendedConsoleRpc', () => {
         listAgents: () => ['zhin', 'news'], setJobAgent: vi.fn(async (id: string, agent?: string) => ({ id, agent })) };
       const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'sandbox' && endpoint === 'bot-a');
       const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
-      const set = (id: string) => dispatchExtendedConsoleRpc('cron:set-agent', { id, agent: 'news' }, ctx);
+      const set = (id: string) => dispatchExtendedConsoleRpc('schedule:set-agent', { id, agent: 'news' }, ctx);
       expect(await set('b')).toEqual({
         error: '没有向该账号投递的权限：需要 sandbox / bot-b 上的 endpoint.operate',
         data: { code: 'schedule_target_forbidden', status: 403 },
@@ -390,7 +388,7 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(engine.setJobAgent.mock.calls.map(call => call[0])).toEqual(['a', 'quiet']);
     });
 
-    it('cron:resume needs endpoint.operate on the job\'s delivery account; pause and remove do not (#1250 b55)', async () => {
+    it('schedule:resume needs endpoint.operate on the job\'s delivery account; pause and remove do not (#1250 b55)', async () => {
       const scene = (endpointKey: string) => ({ channel: 'im', scene: { platform: 'sandbox', endpointKey, sceneId: 'g1', kind: 'group' } });
       const rows = [
         { id: 'a', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'im', target: scene('bot-a') } },
@@ -402,28 +400,28 @@ describe('dispatchExtendedConsoleRpc', () => {
       const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'sandbox' && endpoint === 'bot-a');
       const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
       const run = (type: string, id: string) => dispatchExtendedConsoleRpc(type, { id }, ctx);
-      expect(await run('cron:resume', 'b')).toEqual({
+      expect(await run('schedule:resume', 'b')).toEqual({
         error: '没有向该账号投递的权限：需要 sandbox / bot-b 上的 endpoint.operate',
         data: { code: 'schedule_target_forbidden', status: 403 },
       });
       expect(engine.resumeJob).not.toHaveBeenCalled();
-      expect(await run('cron:resume', 'ghost')).toEqual({ error: '任务不存在: ghost' });
-      expect(await run('cron:resume', 'a')).toEqual({ data: { success: true } });
-      expect(await run('cron:resume', 'quiet')).toEqual({ data: { success: true } });
+      expect(await run('schedule:resume', 'ghost')).toEqual({ error: '任务不存在: ghost' });
+      expect(await run('schedule:resume', 'a')).toEqual({ data: { success: true } });
+      expect(await run('schedule:resume', 'quiet')).toEqual({ data: { success: true } });
       expect(engine.resumeJob.mock.calls.map(call => call[0])).toEqual(['a', 'quiet']);
       // Pausing and removing stop deliveries: ops.schedule.write (the permission map) is enough.
-      expect(await run('cron:pause', 'b')).toEqual({ data: { success: true } });
-      expect(await run('cron:remove', 'b')).toEqual({ data: { success: true } });
+      expect(await run('schedule:pause', 'b')).toEqual({ data: { success: true } });
+      expect(await run('schedule:remove', 'b')).toEqual({ data: { success: true } });
       // A trusted in-process caller (no endpoint check) resumes anything.
-      expect(await dispatchExtendedConsoleRpc('cron:resume', { id: 'b' }, makeCtx({ resolveScheduleEngine: () => engine })))
+      expect(await dispatchExtendedConsoleRpc('schedule:resume', { id: 'b' }, makeCtx({ resolveScheduleEngine: () => engine })))
         .toEqual({ data: { success: true } });
     });
 
-    it('cron:set-agent passes on the scheduler\'s refusal of a profile routine with its code (#1250 b52)', async () => {
+    it('schedule:set-agent passes on the scheduler\'s refusal of a profile routine with its code (#1250 b52)', async () => {
       const engine = { listJobs: vi.fn().mockResolvedValue([{ id: 'assistant-profile-morning-brief', source: 'profile', action: { kind: 'agent', prompt: 'x' } }]),
         addJob: vi.fn(), removeJob: vi.fn(), pauseJob: vi.fn(), resumeJob: vi.fn(), listAgents: () => ['zhin', 'news'],
         setJobAgent: vi.fn(async () => { throw Object.assign(new Error('请在 Profile 文件中该 routine 的 agent 字段修改'), { code: 'schedule_agent_profile' }); }) };
-      expect(await dispatchExtendedConsoleRpc('cron:set-agent', { id: 'assistant-profile-morning-brief', agent: 'news' },
+      expect(await dispatchExtendedConsoleRpc('schedule:set-agent', { id: 'assistant-profile-morning-brief', agent: 'news' },
         makeCtx({ resolveScheduleEngine: () => engine }))).toEqual({
         error: '请在 Profile 文件中该 routine 的 agent 字段修改', data: { code: 'schedule_agent_profile' } });
     });
@@ -445,8 +443,685 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(older.data.persistent[0]).not.toHaveProperty('agentMissing');
     });
 
-    it('cron write ops report 未接线 without a schedule engine', async () => {
-      for (const type of ['cron:add', 'cron:set-agent', 'cron:remove', 'cron:pause', 'cron:resume']) {
+    it('surfaces tools in schedule:list and accepts optional tools in schedule:add', async () => {
+      const rows = [
+        { id: 'p1', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'agent', prompt: 'x', tools: ['weather', 'search'] } },
+        { id: 'p2', schedule: { cron: '0 0 10 * * *' }, action: { kind: 'agent', prompt: 'y' }, executionPlan: { prompt: 'y', tools: ['news'] } },
+        { id: 'p3', schedule: { cron: '0 0 11 * * *' }, action: { kind: 'agent', prompt: 'z' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(async (job: unknown) => job),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+      };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine });
+      const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { persistent: Record<string, unknown>[] };
+      };
+      expect(listed.data.persistent[0]).toMatchObject({ id: 'p1', tools: ['weather', 'search'] });
+      expect(listed.data.persistent[1]).toMatchObject({ id: 'p2', tools: ['news'] });
+      expect(listed.data.persistent[2]).not.toHaveProperty('tools');
+
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *', prompt: 'p', tools: [' weather ', '', 'weather', 'news'],
+      }, ctx)).toMatchObject({ data: { success: true } });
+      expect(engine.addJob.mock.calls[0]![0]).toMatchObject({
+        action: { kind: 'agent', prompt: 'p', tools: ['weather', 'news'] },
+        executionPlan: { prompt: 'p', tools: ['weather', 'news'], confirmed: true },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *', prompt: 'p', tools: 'weather',
+      }, ctx)).toMatchObject({ error: expect.stringContaining('tools') });
+    });
+
+    it('schedule:update validates fields, checks permissions on existing & new targets, and updates job', async () => {
+      const scene = (endpointKey: string) => ({ channel: 'im', scene: { platform: 'sandbox', endpointKey, sceneId: 'g1', kind: 'group' } });
+      const rows = [
+        { id: 'a', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'agent', prompt: 'old' }, notify: { channel: 'im', target: scene('bot-a') } },
+        { id: 'b', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'agent', prompt: 'old' }, notify: { channel: 'im', target: scene('bot-b') } },
+        { id: 'hb', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'heartbeat', prompt: 'hb' }, notify: { channel: 'silent' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+        listAgents: () => ['zhin', 'news'],
+        updateJob: vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, ...patch })),
+      };
+      const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'sandbox' && endpoint === 'bot-a');
+      const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
+
+      // Validation errors
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {}, ctx)).toEqual({ error: 'id is required' });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'a' }, ctx)).toMatchObject({ error: expect.stringContaining('没有要修改的字段') });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'a', cronExpression: '99 99 * * * *' }, ctx)).toMatchObject({ error: expect.stringContaining('Cron 表达式无效') });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'a', agent: 'ghost' }, ctx)).toMatchObject({ data: { code: 'schedule_agent_not_found' } });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'hb', agent: 'news' }, ctx)).toMatchObject({ data: { code: 'schedule_agent_heartbeat' } });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'missing', label: 'x' }, ctx)).toEqual({ error: '任务不存在: missing' });
+
+      // Existing target permission check
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'b', label: 'new' }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 sandbox / bot-b 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      // New target permission check
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'a', context: { target: scene('bot-b') } }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 sandbox / bot-b 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(engine.updateJob).not.toHaveBeenCalled();
+
+      // Successful update
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'a',
+        cronExpression: '0 30 8 * * *',
+        prompt: 'new prompt',
+        label: 'Morning',
+        agent: 'news',
+        tools: ['weather'],
+        context: { target: scene('bot-a') },
+      }, ctx)).toMatchObject({
+        data: {
+          success: true,
+          job: {
+            id: 'a',
+            cronExpression: '0 30 8 * * *',
+            prompt: 'new prompt',
+            label: 'Morning',
+            agent: 'news',
+            tools: ['weather'],
+            notify: { channel: 'im', target: scene('bot-a') },
+          },
+        },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'a', agent: null }, ctx)).toMatchObject({
+        data: { success: true, job: { id: 'a', agent: null } },
+      });
+
+      // Unsupported older engine
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'a', label: 'x' },
+        makeCtx({ resolveScheduleEngine: () => ({ ...engine, updateJob: undefined }) }))).toMatchObject({ data: { code: 'unsupported' } });
+    });
+
+    it('schedule:run checks target permission, handles missing job and triggers immediate run', async () => {
+      const scene = (endpointKey: string) => ({ channel: 'im', scene: { platform: 'sandbox', endpointKey, sceneId: 'g1', kind: 'group' } });
+      const rows = [
+        { id: 'a', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'im', target: scene('bot-a') } },
+        { id: 'b', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'im', target: scene('bot-b') } },
+        { id: 'quiet', action: { kind: 'agent', prompt: 'x' }, notify: { channel: 'silent' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+        runJob: vi.fn(async (id: string) => ({ ok: true, runId: `run-${id}` })),
+      };
+      const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'sandbox' && endpoint === 'bot-a');
+      const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
+
+      expect(await dispatchExtendedConsoleRpc('schedule:run', {}, ctx)).toEqual({ error: 'id is required' });
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'ghost' }, ctx)).toEqual({ error: '任务不存在: ghost' });
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'b' }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 sandbox / bot-b 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(engine.runJob).not.toHaveBeenCalled();
+
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'a' }, ctx)).toEqual({
+        data: { success: true, id: 'a', runId: 'run-a' },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'quiet' }, ctx)).toEqual({
+        data: { success: true, id: 'quiet', runId: 'run-quiet' },
+      });
+      expect(engine.runJob).toHaveBeenCalledTimes(2);
+
+      // Unsupported older engine
+      expect(await dispatchExtendedConsoleRpc('schedule:run', { id: 'a' },
+        makeCtx({ resolveScheduleEngine: () => ({ ...engine, runJob: undefined }) }))).toMatchObject({ data: { code: 'unsupported' } });
+    });
+
+    it('supports zero-LLM action kinds (template, tool, webhook) in list, add, update, and run', async () => {
+      const rows = [
+        { id: 't1', schedule: { cron: '0 0 9 * * *' }, action: { kind: 'template', template: '早安 {{date}} <card>Hi</card>' }, notify: { channel: 'silent' } },
+        { id: 'tl1', schedule: { cron: '0 0 10 * * *' }, action: { kind: 'tool', tool: 'weather', args: { city: 'Beijing' } }, notify: { channel: 'silent' } },
+        { id: 'wh1', schedule: { cron: '0 0 11 * * *' }, action: { kind: 'webhook', url: 'https://example.com/hook', method: 'POST', headers: { 'X-Key': '1' }, body: '{"ok":true}' }, notify: { channel: 'silent' } },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(async (job: unknown) => job),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+        updateJob: vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, ...patch })),
+        runJob: vi.fn(async (id: string) => ({ ok: true, runId: `run-${id}` })),
+      };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine });
+
+      // schedule:list exposes actionKind and kind-specific fields
+      const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { persistent: Record<string, unknown>[] };
+      };
+      expect(listed.data.persistent[0]).toMatchObject({ id: 't1', actionKind: 'template', template: '早安 {{date}} <card>Hi</card>' });
+      expect(listed.data.persistent[1]).toMatchObject({ id: 'tl1', actionKind: 'tool', tool: 'weather', toolArgs: { city: 'Beijing' } });
+      expect(listed.data.persistent[2]).toMatchObject({
+        id: 'wh1',
+        actionKind: 'webhook',
+        webhook: { url: 'https://example.com/hook', method: 'POST', headers: { 'X-Key': '***' }, body: '{"ok":true}' },
+      });
+
+      // schedule:add validation & creation for each deterministic kind
+      expect(await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', actionKind: 'template' }, ctx)).toEqual({ error: 'template is required' });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', actionKind: 'tool' }, ctx)).toEqual({ error: 'tool is required' });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', actionKind: 'webhook', webhook: { url: 'ftp://bad.example' } }, ctx))
+        .toMatchObject({ error: expect.stringContaining('http://') });
+
+      await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', actionKind: 'template', template: 'Hi {{date}}' }, ctx);
+      expect(engine.addJob.mock.calls[0]![0]).toMatchObject({ action: { kind: 'template', template: 'Hi {{date}}' } });
+
+      await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', actionKind: 'tool', tool: 'weather', toolArgs: { city: 'Shanghai' } }, ctx);
+      expect(engine.addJob.mock.calls[1]![0]).toMatchObject({ action: { kind: 'tool', tool: 'weather', args: { city: 'Shanghai' } } });
+
+      await dispatchExtendedConsoleRpc('schedule:add', { cronExpression: '0 0 9 * * *', actionKind: 'webhook', webhook: { url: 'https://example.com/ping', method: 'get' } }, ctx);
+      expect(engine.addJob.mock.calls[2]![0]).toMatchObject({ action: { kind: 'webhook', url: 'https://example.com/ping', method: 'GET' } });
+
+      // schedule:update works for deterministic kinds and rejects missing required field when switching kind
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 't1', actionKind: 'tool' }, ctx)).toEqual({ error: 'tool is required' });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 't1', template: 'Updated {{label}}' }, ctx))
+        .toMatchObject({ data: { success: true, job: { id: 't1', template: 'Updated {{label}}' } } });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'tl1', actionKind: 'webhook', webhook: { url: 'https://example.com/v2', method: 'PUT' } }, ctx))
+        .toMatchObject({ data: { success: true, job: { id: 'tl1', actionKind: 'webhook', webhook: { url: 'https://example.com/v2', method: 'PUT' } } } });
+
+      // schedule:run works for all deterministic kinds
+      for (const id of ['t1', 'tl1', 'wh1']) {
+        expect(await dispatchExtendedConsoleRpc('schedule:run', { id }, ctx)).toEqual({ data: { success: true, id, runId: `run-${id}` } });
+      }
+    });
+
+    it('redacts sensitive webhook headers case-insensitively in schedule:list while preserving benign headers', async () => {
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue([
+          {
+            id: 'wh-redact',
+            schedule: { cron: '0 0 12 * * *' },
+            action: {
+              kind: 'webhook',
+              url: 'https://example.com/hook',
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer secret-jwt',
+                'proxy-authorization': 'Basic abc',
+                Cookie: 'sid=123',
+                'Set-Cookie': 'sid=456',
+                'X-Api-Key': 'key-1',
+                'API-KEY': 'key-2',
+                'x-auth-token': 'tok-1',
+                'X-Custom-Token': 'tok-2',
+                'X-Webhook-Secret': 'sec-1',
+                'X-User-Password': 'pwd-1',
+                'Content-Type': 'application/json',
+                'X-Source': 'zhin',
+              },
+            },
+            notify: { channel: 'silent' },
+          },
+        ]),
+      };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine as never });
+      const listed = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { persistent: Array<{ webhook?: { headers?: Record<string, string> } }> };
+      };
+      expect(listed.data.persistent[0]?.webhook?.headers).toEqual({
+        Authorization: '***',
+        'proxy-authorization': '***',
+        Cookie: '***',
+        'Set-Cookie': '***',
+        'X-Api-Key': '***',
+        'API-KEY': '***',
+        'x-auth-token': '***',
+        'X-Custom-Token': '***',
+        'X-Webhook-Secret': '***',
+        'X-User-Password': '***',
+        'Content-Type': 'application/json',
+        'X-Source': 'zhin',
+      });
+    });
+
+    it('normalizes canonical, Console, flat and string IM delivery targets and rejects incomplete ones', () => {
+      const canonical = {
+        channel: 'im',
+        scene: {
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          senderId: 'user1',
+          parent: { kind: 'guild' as const, sceneId: 'guild1' },
+        },
+        threadId: 'thread-1',
+        quoteId: 'quote-1',
+      };
+      expect(normalizeImDeliveryTarget(canonical)).toEqual({ target: canonical });
+
+      // Real Console payload: missing channel, scene.sceneType instead of kind, plus redundant flat keys
+      const consoleTarget = {
+        platform: 'icqq',
+        botId: '8596238',
+        endpointId: '8596238',
+        sceneType: 'group',
+        sceneId: '742600824',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '8596238',
+          sceneType: 'group',
+          sceneId: '742600824',
+        },
+      };
+      expect(normalizeImDeliveryTarget(consoleTarget)).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'icqq',
+            endpointKey: '8596238',
+            sceneId: '742600824',
+            kind: 'group',
+          },
+        },
+      });
+
+      // Top-level flat payload without nested scene (botId / endpointId + sceneType + optional fields)
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        botId: '8596238',
+        sceneType: 'private',
+        sceneId: '10001',
+        threadId: 't-2',
+        quoteId: 'q-2',
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'icqq',
+            endpointKey: '8596238',
+            sceneId: '10001',
+            kind: 'private',
+          },
+          threadId: 't-2',
+          quoteId: 'q-2',
+        },
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'sandbox',
+        endpointId: 'bot-a',
+        kind: 'group',
+        sceneId: 'g1',
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'sandbox',
+            endpointKey: 'bot-a',
+            sceneId: 'g1',
+            kind: 'group',
+          },
+        },
+      });
+
+      // Colon-delimited spec string (sceneId may itself contain ':')
+      expect(normalizeImDeliveryTarget('qq:bot1:channel:guild:sub')).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'guild:sub',
+            kind: 'channel',
+          },
+        },
+      });
+
+      // Incomplete or invalid payloads
+      expect(normalizeImDeliveryTarget({ channel: 'im' })).toMatchObject({
+        error: expect.stringContaining('scene.endpointKey'),
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        sceneType: 'group',
+        sceneId: '742600824',
+      })).toMatchObject({
+        error: expect.stringContaining('scene.endpointKey'),
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        botId: '8596238',
+        sceneType: 'group',
+        sceneId: '',
+      })).toMatchObject({
+        error: expect.stringContaining('scene.sceneId'),
+      });
+      expect(normalizeImDeliveryTarget({ channel: 'webhook', scene: { platform: 'icqq', endpointKey: '1', sceneId: '2', kind: 'group' } })).toMatchObject({
+        error: expect.stringContaining('channel'),
+      });
+      expect(normalizeImDeliveryTarget('sandbox:bot-a')).toMatchObject({
+        error: expect.stringContaining('endpointKey'),
+      });
+
+      // Unsupported scene.kind (both string spec and object shapes)
+      for (const badKind of ['guild', 'room', 'dm', 'GROUP']) {
+        expect(normalizeImDeliveryTarget(`qq:bot1:${badKind}:ch1`)).toMatchObject({
+          error: expect.stringContaining('scene.kind'),
+        });
+        expect(normalizeImDeliveryTarget({
+          channel: 'im',
+          scene: { platform: 'qq', endpointKey: 'bot1', sceneId: 'ch1', kind: badKind },
+        })).toMatchObject({
+          error: expect.stringContaining('scene.kind'),
+        });
+        expect(normalizeImDeliveryTarget({
+          platform: 'icqq',
+          botId: '8596238',
+          sceneType: badKind,
+          sceneId: '742600824',
+        })).toMatchObject({
+          error: expect.stringContaining('scene.kind'),
+        });
+      }
+      expect(normalizeImDeliveryTarget({
+        platform: 'icqq',
+        botId: '8596238',
+        kind: 123,
+        sceneId: '742600824',
+      })).toMatchObject({
+        error: expect.stringContaining('scene.kind'),
+      });
+
+      // Valid optional/null parent and legacy channel -> guild normalization
+      expect(normalizeImDeliveryTarget({
+        channel: 'im',
+        scene: {
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          parent: null,
+        },
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'ch1',
+            kind: 'channel',
+          },
+        },
+      });
+      expect(normalizeImDeliveryTarget({
+        platform: 'qq',
+        endpointKey: 'bot1',
+        sceneId: 'ch1',
+        kind: 'channel',
+        parent: { type: 'channel', id: 'guild-2' },
+      })).toEqual({
+        target: {
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'ch1',
+            kind: 'channel',
+            parent: { kind: 'guild', sceneId: 'guild-2' },
+          },
+        },
+      });
+
+      // Invalid parent objects (both top-level and nested inside scene) must be rejected explicitly
+      const invalidParents: unknown[] = [
+        'guild-1',
+        123,
+        ['guild', 'g1'],
+        {},
+        { sceneId: 'g1' },
+        { kind: 'private', sceneId: 'u1' },
+        { kind: 'room', sceneId: 'r1' },
+        { kind: 123, sceneId: 'g1' },
+        { kind: 'guild' },
+        { kind: 'guild', sceneId: '' },
+        { type: 'channel', id: '   ' },
+      ];
+      for (const badParent of invalidParents) {
+        expect(normalizeImDeliveryTarget({
+          channel: 'im',
+          scene: {
+            platform: 'qq',
+            endpointKey: 'bot1',
+            sceneId: 'ch1',
+            kind: 'channel',
+            parent: badParent,
+          },
+        })).toMatchObject({
+          error: expect.stringContaining('scene.parent'),
+        });
+        expect(normalizeImDeliveryTarget({
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          parent: badParent,
+        })).toMatchObject({
+          error: expect.stringContaining('scene.parent'),
+        });
+      }
+      expect(normalizeImDeliveryTarget({
+        channel: 'im',
+        scene: {
+          platform: 'qq',
+          endpointKey: 'bot1',
+          sceneId: 'ch1',
+          kind: 'channel',
+          parent: { kind: 'guild', sceneId: 'g1' },
+        },
+        parent: { kind: 'private', sceneId: 'u1' },
+      })).toMatchObject({
+        error: expect.stringContaining('scene.parent'),
+      });
+    });
+
+    it('normalizes real Console context.target in schedule:add and schedule:update and enforces endpoint.operate', async () => {
+      const consoleTarget = {
+        platform: 'icqq',
+        botId: '8596238',
+        endpointId: '8596238',
+        sceneType: 'group',
+        sceneId: '742600824',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '8596238',
+          sceneType: 'group',
+          sceneId: '742600824',
+        },
+      };
+      const expectedCanonicalTarget = {
+        channel: 'im',
+        scene: {
+          platform: 'icqq',
+          endpointKey: '8596238',
+          sceneId: '742600824',
+          kind: 'group',
+        },
+      };
+      const flatAllowedTarget = {
+        platform: 'icqq',
+        botId: '8596238',
+        sceneType: 'group',
+        sceneId: '742600824',
+      };
+      const flatForbiddenTarget = {
+        platform: 'icqq',
+        endpointId: '9999999',
+        sceneType: 'group',
+        sceneId: '742600824',
+      };
+
+      const rows = [
+        {
+          id: 'job-1',
+          schedule: { cron: '0 0 9 * * *' },
+          action: { kind: 'agent', prompt: 'old' },
+          notify: { channel: 'im', target: expectedCanonicalTarget },
+        },
+        {
+          id: 'legacy-forbidden',
+          schedule: { cron: '0 0 9 * * *' },
+          action: { kind: 'agent', prompt: 'old' },
+          notify: { channel: 'im', target: flatForbiddenTarget },
+        },
+      ];
+      const engine = {
+        listJobs: vi.fn().mockResolvedValue(rows),
+        addJob: vi.fn(async (job: unknown) => job),
+        removeJob: vi.fn(),
+        pauseJob: vi.fn(),
+        resumeJob: vi.fn(),
+        updateJob: vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, ...patch })),
+      };
+      const canOperateEndpoint = vi.fn((adapter: string, endpoint: string) => adapter === 'icqq' && endpoint === '8596238');
+      const ctx = makeCtx({ resolveScheduleEngine: () => engine, canOperateEndpoint });
+
+      // schedule:add with real Console target
+      const added = await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: consoleTarget },
+      }, ctx);
+      expect(added).toMatchObject({
+        data: {
+          success: true,
+          job: {
+            notify: { channel: 'im', target: expectedCanonicalTarget },
+          },
+        },
+      });
+      expect(canOperateEndpoint).toHaveBeenCalledWith('icqq', '8596238');
+
+      // schedule:update with real Console target
+      const updated = await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        cronExpression: '0 30 9 * * *',
+        prompt: '早报',
+        context: { target: consoleTarget },
+      }, ctx);
+      expect(updated).toMatchObject({
+        data: {
+          success: true,
+          job: {
+            id: 'job-1',
+            notify: { channel: 'im', target: expectedCanonicalTarget },
+          },
+        },
+      });
+      expect(engine.updateJob).toHaveBeenLastCalledWith('job-1', expect.objectContaining({
+        notify: { channel: 'im', target: expectedCanonicalTarget },
+      }));
+
+      // schedule:add & schedule:update with flat Console target (allowed vs forbidden)
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: flatAllowedTarget },
+      }, ctx)).toMatchObject({
+        data: {
+          success: true,
+          job: { notify: { channel: 'im', target: expectedCanonicalTarget } },
+        },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: flatForbiddenTarget },
+      }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 icqq / 9999999 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: { target: flatForbiddenTarget },
+      }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 icqq / 9999999 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'legacy-forbidden',
+        label: 'rename',
+      }, ctx)).toEqual({
+        error: '没有向该账号投递的权限：需要 icqq / 9999999 上的 endpoint.operate',
+        data: { code: 'schedule_target_forbidden', status: 403 },
+      });
+
+      // Incomplete target is rejected before mutating
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: { target: { platform: 'icqq', sceneType: 'group', sceneId: '742600824' } },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.endpointKey'),
+      });
+      // Unsupported kind and invalid nested/flat parent are rejected in schedule:add and schedule:update
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: { target: 'icqq:8596238:room:742600824' },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.kind'),
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: { target: { platform: 'icqq', botId: '8596238', kind: 'guild', sceneId: '742600824' } },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.kind'),
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:add', {
+        cronExpression: '0 0 9 * * *',
+        prompt: '早报',
+        context: {
+          target: {
+            channel: 'im',
+            scene: {
+              platform: 'icqq',
+              endpointKey: '8596238',
+              sceneId: '742600824',
+              kind: 'channel',
+              parent: { kind: 'private', sceneId: '10001' },
+            },
+          },
+        },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.parent'),
+      });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', {
+        id: 'job-1',
+        context: {
+          target: {
+            platform: 'icqq',
+            endpointKey: '8596238',
+            sceneId: '742600824',
+            kind: 'channel',
+            parent: { kind: 'guild' },
+          },
+        },
+      }, ctx)).toMatchObject({
+        error: expect.stringContaining('scene.parent'),
+      });
+      expect(engine.addJob).toHaveBeenCalledTimes(2);
+      expect(engine.updateJob).toHaveBeenCalledTimes(1);
+    });
+
+    it('schedule write ops report 未接线 without a schedule engine', async () => {
+      for (const type of ['schedule:add', 'schedule:update', 'schedule:run', 'schedule:set-agent', 'schedule:remove', 'schedule:pause', 'schedule:resume']) {
         const full = await dispatchExtendedConsoleRpc(type, {}, makeCtx());
         expect(full).toHaveProperty('error');
         expect((full as { error: string }).error).toContain('未接线');

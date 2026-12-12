@@ -1,4 +1,4 @@
-import type { Dispose } from '@zhin.js/plugin-runtime';
+import type { CollectedCapabilityEntry, Dispose } from '@zhin.js/plugin-runtime';
 import type { ClientModuleRequest } from '@zhin.js/feature-kit';
 import type { ModuleRuntime, ModuleWatchRoot } from '@zhin.js/runtime';
 import type { ClientModuleLoader } from './types.js';
@@ -12,6 +12,10 @@ export class ClientBuildModuleRuntime implements ModuleRuntime {
 
   load<T = unknown>(source: string): Promise<T> {
     return this.server.load<T>(source);
+  }
+
+  getAmbientCapabilities(moduleNamespace: object): readonly CollectedCapabilityEntry[] | undefined {
+    return this.server.getAmbientCapabilities?.(moduleNamespace);
   }
 
   loadClientModule<T = unknown>(source: string, request: ClientModuleRequest): Promise<T> {
