@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import {
   SnapshotStore,
   childPluginId,
@@ -32,7 +32,25 @@ import { DouyinLiveAdapter } from '../src/adapter.js';
 import { createDouyinLiveConsoleRpc, type DouyinLiveWorkbenchResponse } from '../src/console.js';
 import { douyinLiveConsoleSpec } from '../src/console-spec.js';
 import DouyinLiveWorkbenchPage, { meta } from '../pages/index/index.js';
-import { callPluginRpc, extractDouyinWebRid } from '../pages/index/rpc.js';
+import { DOUYIN_LIVE_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
+import {
+  buildDouyinLiveSaveValues,
+  callPluginRpc,
+  emptyDouyinLiveFormValues,
+  extractDouyinWebRid,
+  importDouyinLiveEndpoint,
+  mergeDouyinLiveRooms,
+  normalizeDouyinLiveDrift,
+  normalizeDouyinLiveStatus,
+  normalizeDouyinLiveWorkbench,
+  normalizeEndpointSummaries,
+  testDouyinLiveEndpoint,
+  writebackDouyinLiveEndpoints,
+} from '../pages/index/rpc.js';
+import {
+  DouyinLiveAccountForm,
+  validateDouyinLiveForm,
+} from '../pages/index/DouyinLiveAccountForm.js';
 
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(path.resolve(__dirname, '../package.json'));
@@ -40,6 +58,37 @@ const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/p
 const { renderToString } = consoleUiRequire('react-dom/server') as {
   renderToString: (element: React.ReactElement) => string;
 };
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+
+function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToString(
+    React.createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(DouyinLiveWorkbenchPage, props),
+      ),
+    ),
+  );
+}
+
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  const tagRe = /<\/?button\b[^>]*>/giu;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(depth).toBe(0);
+      depth += 1;
+    }
+  }
+  expect(depth).toBe(0);
+}
 
 const cleanupCallbacks: Array<() => Promise<void>> = [];
 
@@ -276,13 +325,189 @@ describe('douyin-live console workbench', () => {
     expect(dispatchEvent).toHaveBeenCalled();
   });
 
-  it('satisfies metadata, package.json, and UI static safety contracts', () => {
+  it('calls endpoint.test, endpoint-drift RPCs and merges normalizers defensively', async () => {
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: { body?: string }) => {
+        const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+        requests.push({ url: String(input), body });
+        if (body.type === 'endpoint.test') {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                success: true,
+                data: {
+                  adapter: 'douyin-live',
+                  endpointKey: 'douyin-live~dy-1',
+                  reachable: true,
+                  connected: true,
+                  status: 'online',
+                  transportState: 'open',
+                  phase: 'ready',
+                  latencyMs: 18,
+                  message: 'Endpoint 已连接',
+                },
+              }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ success: true, data: { ok: true } }),
+        };
+      }),
+    );
+
+    const probe = await testDouyinLiveEndpoint('douyin-live', 'douyin-live~dy-1');
+    expect(probe.connected).toBe(true);
+    expect(probe.latencyMs).toBe(18);
+    expect(requests[0]?.url).toBe('/api/console/request');
+    expect(requests[0]?.body).toMatchObject({
+      type: 'endpoint.test',
+      adapter: 'douyin-live',
+      endpointKey: 'douyin-live~dy-1',
+    });
+
+    await importDouyinLiveEndpoint('root/douyin-live', {
+      id: 'dy-yaml',
+      start: false,
+      expectedGeneration: 1,
+      expectedRevision: 2,
+    });
+    await writebackDouyinLiveEndpoints('root/douyin-live', {
+      ids: ['dy-1'],
+      expectedGeneration: 1,
+    });
+    expect(requests[1]?.url).toBe('/api/console/request');
+    expect(requests[1]?.body).toMatchObject({
+      type: 'plugin.root/douyin-live.endpoint-import',
+      data: { id: 'dy-yaml', start: false, expectedGeneration: 1, expectedRevision: 2 },
+    });
+    expect(requests[2]?.body).toMatchObject({
+      type: 'plugin.root/douyin-live.endpoint-writeback',
+      data: { ids: ['dy-1'], expectedGeneration: 1 },
+    });
+
+    const drift = normalizeDouyinLiveDrift({
+      authority: 'snapshot',
+      canImport: true,
+      canWriteback: true,
+      entries: [
+        { id: 'dy-console-only', kind: 'snapshot_only', origin: 'console', fields: [] },
+        { id: 'dy-yaml', kind: 'config_only', fields: [{ path: 'roomId' }] },
+      ],
+    });
+    expect(drift.hasDivergence).toBe(true);
+    expect(drift.entries.find((e) => e.id === 'dy-yaml')?.fields).toEqual(['roomId']);
+
+    const status = normalizeDouyinLiveStatus({
+      adapterKey: 'douyin-live',
+      configured: [{ id: 'dy-1', instanceId: 'inst-d1', values: { roomId: '123456789012' } }],
+      runtime: {
+        adapterId: 'douyin-live',
+        generation: 1,
+        revision: 2,
+        canManage: true,
+        endpoints: [
+          {
+            instanceId: 'inst-d1',
+            canonicalId: 'douyin-live~dy-1',
+            endpointId: 'dy-1',
+            desiredEnabled: true,
+            started: true,
+          },
+        ],
+      },
+    });
+    const wb = normalizeDouyinLiveWorkbench({
+      endpoints: [
+        {
+          id: 'dy-1',
+          instanceId: 'inst-d1',
+          desiredEnabled: true,
+          started: true,
+          open: true,
+          stopped: false,
+          startPhase: 'ready',
+          startAttempt: 1,
+          startFailure: null,
+          roomId: '123456789012',
+          internalRoomId: '7400000000000000002',
+          hasCookie: true,
+          hasTtwid: true,
+          canSign: true,
+          signerUrl: 'https://signer.example.com/sign',
+          signerHost: 'signer.example.com',
+          sendMode: 'off',
+          maxLength: 50,
+          maxChunks: 2,
+          minSendIntervalSec: 5,
+          commandPrefix: '/',
+        },
+      ],
+    });
+    const summaries = normalizeEndpointSummaries({
+      endpoints: [
+        {
+          id: 'douyin-live~dy-1',
+          name: 'dy-1',
+          adapter: 'douyin-live',
+          connected: true,
+          status: 'online',
+          messageStats: { sent: 0, received: 256 },
+        },
+      ],
+    });
+    const merged = mergeDouyinLiveRooms(status, wb, summaries);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.canonicalId).toBe('douyin-live~dy-1');
+    expect(merged[0]?.summary?.messageStats).toEqual({ sent: 0, received: 256 });
+
+    const payload = buildDouyinLiveSaveValues({
+      ...emptyDouyinLiveFormValues(),
+      id: 'dy-1',
+      roomId: 'https://live.douyin.com/123456789012',
+      cookie: 'ttwid=guest123;',
+      signerUrl: 'https://signer.example.com/sign',
+      sendMode: 'off',
+      maxLength: '60',
+      maxChunks: '3',
+      minSendIntervalSec: '8',
+    });
+    expect(payload.roomId).toBe('123456789012');
+    expect(payload.cookie).toBe('ttwid=guest123;');
+    expect(payload.signerUrl).toBe('https://signer.example.com/sign');
+    expect(
+      validateDouyinLiveForm(emptyDouyinLiveFormValues(), DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN']),
+    ).toBe(DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'].validationIdRequired);
+    expect(
+      validateDouyinLiveForm(
+        { ...emptyDouyinLiveFormValues(), id: 'dy-1', roomId: 'bad-id' },
+        DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'],
+      ),
+    ).toBe(DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'].validationRoomIdRequired);
+    expect(
+      validateDouyinLiveForm(
+        { ...emptyDouyinLiveFormValues(), id: 'dy-1', roomId: '123456', signerUrl: 'ftp://invalid' },
+        DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'],
+      ),
+    ).toBe(DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'].validationSignerUrlInvalid);
+  });
+
+  it('satisfies metadata, package.json, and UI static safety contracts', async () => {
     expect(meta.requiredPermissions).toEqual(['douyin-live:read']);
     expect((meta as unknown as Record<string, unknown>).section).toBeUndefined();
     expect(meta.keywords?.['zh-CN']).not.toContain(meta.title);
     expect(meta.keywords?.en).not.toContain(meta.titleI18n?.en);
     expect(douyinLiveConsoleSpec.readPermission).toBe('douyin-live:read');
     expect(douyinLiveConsoleSpec.writePermission).toBe('douyin-live:write');
+
+    expect(Object.keys(DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN']).sort()).toEqual(
+      Object.keys(DOUYIN_LIVE_WORKBENCH_MESSAGES.en).sort(),
+    );
 
     const pkgPath = path.resolve(__dirname, '../package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
@@ -294,125 +519,267 @@ describe('douyin-live console workbench', () => {
     expect(pkg.dependencies['@zhin.js/page']).toBeDefined();
     expect(pkg.zhin.features.some((f) => f.package === '@zhin.js/page')).toBe(true);
 
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (raw: string) => unknown[];
+    };
+    const classLiteralRe = /\bclassName="([^"]+)"/gu;
+
     const pageDir = path.resolve(__dirname, '../pages/index');
+    expect(fs.existsSync(path.join(pageDir, 'index.ts'))).toBe(false);
     const files = fs.readdirSync(pageDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
     for (const file of files) {
       const content = fs.readFileSync(path.join(pageDir, file), 'utf8');
       expect(content).not.toMatch(/Math\.random/u);
       expect(content).not.toMatch(/node:/u);
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
-      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
+      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog|style)\b/u);
       expect(content).not.toMatch(/max-w-[2-7]xl/u);
+
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        expect(classifyClassList(match[1]), `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
     }
   });
 
-  it('renders cleanly via React renderToString with empty {}, null, and populated multi-room payloads', () => {
-    const emptyHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(DouyinLiveWorkbenchPage, {
-          initialStatus: {},
-          initialWorkbench: {},
-          initialDrift: {},
-        }),
-      ),
-    );
-    expect(emptyHtml).toContain('zhin-dylive-wb');
-    expect(emptyHtml).toContain('console-stat-card');
+  it('renders Wave 2C workbench cleanly with empty {}, null, populated multi-room, probe, and English locale', () => {
+    for (const emptyProps of [
+      { initialStatus: {}, initialWorkbench: {}, initialEndpoints: {}, initialDrift: {} },
+      { initialStatus: null, initialWorkbench: null, initialEndpoints: null, initialDrift: null },
+    ]) {
+      const html = renderWorkbench(emptyProps);
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="amber"');
+      expect(html).toContain('data-slot="workbench-metrics"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      assertNoNestedButtons(html);
+    }
 
-    const nullHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(DouyinLiveWorkbenchPage, {
-          initialStatus: null,
-          initialWorkbench: null,
-          initialDrift: null,
-        }),
-      ),
-    );
-    expect(nullHtml).toContain('zhin-dylive-wb');
-
-    const populatedHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(DouyinLiveWorkbenchPage, {
-          initialStatus: {
-            runtime: {
-              generation: 1,
-              revision: 2,
-              activeEndpoints: 1,
-              startedEndpoints: 1,
-              endpoints: [],
+    const populatedHtml = renderWorkbench({
+      initialStatus: {
+        adapterKey: 'douyin-live',
+        displayName: '抖音直播弹幕',
+        docsUrl: 'https://zhin.js.org/adapters/douyin-live',
+        canAdd: true,
+        canRemove: true,
+        configured: [
+          { id: 'dy-1', instanceId: 'inst-d1', values: { roomId: '123456789012', sendMode: 'direct' } },
+          { id: 'dy-2', instanceId: 'inst-d2', values: { roomId: '987654321098', sendMode: 'off' } },
+        ],
+        runtime: {
+          adapterId: 'douyin-live',
+          generation: 1,
+          revision: 2,
+          needsMigration: true,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [
+            {
+              instanceId: 'inst-d1',
+              canonicalId: 'douyin-live~dy-1',
+              endpointId: 'dy-1',
+              desiredEnabled: true,
+              started: true,
             },
+            {
+              instanceId: 'inst-d2',
+              canonicalId: 'douyin-live~dy-2',
+              endpointId: 'dy-2',
+              desiredEnabled: false,
+              started: false,
+            },
+          ],
+        },
+      },
+      initialWorkbench: {
+        defaults: {
+          sendMode: 'off',
+          maxLength: 50,
+          maxChunks: 2,
+          minSendIntervalSec: 5,
+          signerUrl: null,
+        },
+        endpoints: [
+          {
+            id: 'dy-1',
+            instanceId: 'inst-d1',
+            desiredEnabled: true,
+            started: true,
+            open: true,
+            stopped: false,
+            startPhase: 'ready',
+            startAttempt: 1,
+            startFailure: null,
+            roomId: '123456789012',
+            internalRoomId: '7400000000000000002',
+            hasCookie: true,
+            hasTtwid: true,
+            canSign: true,
+            signerUrl: 'https://signer.example.com/sign',
+            signerHost: 'signer.example.com',
+            sendMode: 'direct',
+            maxLength: 50,
+            maxChunks: 2,
+            minSendIntervalSec: 5,
+            commandPrefix: '/',
           },
-          initialWorkbench: {
-            defaults: {
+          {
+            id: 'dy-2',
+            instanceId: 'inst-d2',
+            desiredEnabled: false,
+            started: false,
+            open: false,
+            stopped: true,
+            startPhase: null,
+            startAttempt: 0,
+            startFailure: null,
+            roomId: '987654321098',
+            internalRoomId: null,
+            hasCookie: false,
+            hasTtwid: false,
+            canSign: false,
+            signerUrl: null,
+            signerHost: null,
+            sendMode: 'off',
+            maxLength: 50,
+            maxChunks: 2,
+            minSendIntervalSec: 5,
+            commandPrefix: '',
+          },
+        ],
+        generatedAt: Date.now(),
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            id: 'douyin-live~dy-1',
+            adapter: 'douyin-live',
+            connected: true,
+            status: 'online',
+            messageStats: { sent: 0, received: 512 },
+          },
+        ],
+      },
+      initialDrift: {
+        authority: 'snapshot',
+        canImport: true,
+        canWriteback: true,
+        entries: [{ id: 'dy-yaml', kind: 'config_only' }],
+      },
+      initialTestFeedback: {
+        'inst-d1': {
+          accountKey: 'inst-d1',
+          instanceId: 'inst-d1',
+          endpointKey: 'douyin-live~dy-1',
+          ok: true,
+          reachable: true,
+          connected: true,
+          latencyMs: 18,
+          phase: 'online',
+          transportState: 'open',
+          message: 'Endpoint 已连接',
+          testedAt: Date.now(),
+        },
+      },
+    });
+    expect(populatedHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(populatedHtml).toContain('role="switch"');
+    expect(populatedHtml).toContain('/scope/douyin-live/dy-1');
+    expect(populatedHtml).toContain('7400000000000000002');
+    expect(populatedHtml).toContain('signer.example.com');
+    expect(populatedHtml).toContain('18 ms');
+    expect(populatedHtml).toContain('Endpoint 已连接');
+    expect(populatedHtml).toContain('not_implemented');
+    expect(populatedHtml).toContain(DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'].migrationConfirmAction);
+    expect(populatedHtml).toContain(DOUYIN_LIVE_WORKBENCH_MESSAGES['zh-CN'].driftWritebackBtn);
+    assertNoNestedButtons(populatedHtml);
+
+    const enHtml = renderWorkbench(
+      {
+        localeOverride: 'en',
+        initialStatus: {
+          adapterKey: 'douyin-live',
+          configured: [{ id: 'dy-en', instanceId: 'inst-den', values: { roomId: '123456789012' } }],
+          runtime: {
+            adapterId: 'douyin-live',
+            generation: 1,
+            revision: 1,
+            canManage: true,
+            endpoints: [
+              {
+                instanceId: 'inst-den',
+                canonicalId: 'douyin-live~dy-en',
+                endpointId: 'dy-en',
+                desiredEnabled: true,
+                started: true,
+              },
+            ],
+          },
+        },
+        initialWorkbench: {
+          endpoints: [
+            {
+              id: 'dy-en',
+              instanceId: 'inst-den',
+              desiredEnabled: true,
+              started: true,
+              open: true,
+              stopped: false,
+              startPhase: 'ready',
+              startAttempt: 1,
+              startFailure: null,
+              roomId: '123456789012',
+              internalRoomId: '7400000000000000002',
+              hasCookie: true,
+              hasTtwid: true,
+              canSign: true,
+              signerUrl: 'https://signer.example.com/sign',
+              signerHost: 'signer.example.com',
               sendMode: 'off',
               maxLength: 50,
               maxChunks: 2,
               minSendIntervalSec: 5,
-              signerUrl: null,
+              commandPrefix: '',
             },
-            endpoints: [
-              {
-                id: 'dy-1',
-                instanceId: 'inst-d1',
-                desiredEnabled: true,
-                started: true,
-                open: true,
-                stopped: false,
-                startPhase: 'ready',
-                startAttempt: 1,
-                startFailure: null,
-                roomId: '123456789012',
-                internalRoomId: '7400000000000000002',
-                hasCookie: true,
-                hasTtwid: true,
-                canSign: true,
-                signerUrl: 'https://signer.example.com/sign',
-                signerHost: 'signer.example.com',
-                sendMode: 'off',
-                maxLength: 50,
-                maxChunks: 2,
-                minSendIntervalSec: 5,
-                commandPrefix: '/',
-              },
-              {
-                id: 'dy-2',
-                instanceId: 'inst-d2',
-                desiredEnabled: false,
-                started: false,
-                open: false,
-                stopped: true,
-                startPhase: null,
-                startAttempt: 0,
-                startFailure: null,
-                roomId: '987654321098',
-                internalRoomId: null,
-                hasCookie: false,
-                hasTtwid: false,
-                canSign: false,
-                signerUrl: null,
-                signerHost: null,
-                sendMode: 'off',
-                maxLength: 50,
-                maxChunks: 2,
-                minSendIntervalSec: 5,
-                commandPrefix: '',
-              },
-            ],
-            generatedAt: Date.now(),
+          ],
+        },
+      },
+      'en',
+    );
+    expect(enHtml).toContain(DOUYIN_LIVE_WORKBENCH_MESSAGES.en.heroTitle);
+    expect(enHtml.replace(/&amp;/gu, '&')).toContain(DOUYIN_LIVE_WORKBENCH_MESSAGES.en.pipelineTitle);
+    expect(enHtml).toContain('7400000000000000002');
+    assertNoNestedButtons(enHtml);
+
+    const formHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(DouyinLiveAccountForm, {
+          mode: 'edit',
+          values: {
+            ...emptyDouyinLiveFormValues(),
+            id: 'dy-1',
+            roomId: '123456789012',
+            sendMode: 'off',
           },
-          initialDrift: {},
+          onChange: () => undefined,
+          onSubmit: () => undefined,
+          submitting: false,
+          error: 'web_rid 格式不正确',
+          originalId: 'dy-1',
+          submitLabel: '保存修改',
+          idPrefix: 'test-dy',
         }),
       ),
     );
-    expect(populatedHtml).toContain('/scope/douyin-live/dy-1');
-    expect(populatedHtml).toContain('/scope/douyin-live/dy-2');
-    expect(populatedHtml).toContain('7400000000000000002');
-    expect(populatedHtml).toContain('signer.example.com');
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('web_rid 格式不正确');
+    expect(formHtml).toContain('123456789012');
+    assertNoNestedButtons(formHtml);
   });
 });

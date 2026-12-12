@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PluginConsoleRpcError, type PluginConsoleRpcCall } from 'zhin.js';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import {
   CalendarAuthService,
   calendarRuntimeToken,
@@ -283,6 +284,48 @@ describe('Calendar Console RPC & TSX Workbench', () => {
       .rejects.toBeInstanceOf(PluginConsoleRpcError);
   });
 
+  it('updates local events and rejects unsupported remote updates via update RPC', async () => {
+    const runtime = { config: { timezone: 'Asia/Shanghai' }, provider: undefined, auth: undefined } as unknown as CalendarRuntime;
+    const rpc = createCalendarConsoleRpc();
+    const created = await rpc.methods.get('create')!.handler(
+      { title: 'Initial Review', date: '2026-12-20', time: '14:00', location: 'Room A' },
+      createCall(runtime),
+    ) as { id: string };
+
+    const updated = await rpc.methods.get('update')!.handler(
+      { id: created.id, title: 'Updated Review', date: '2026-12-21', time: '15:30', allDay: false, location: 'Room B' },
+      createCall(runtime),
+    ) as { ok: boolean; item: { title: string; date: string; time: string; location?: string } };
+    expect(updated.ok).toBe(true);
+    expect(updated.item).toMatchObject({
+      title: 'Updated Review',
+      date: '2026-12-21',
+      time: '15:30',
+      location: 'Room B',
+    });
+
+    const remoteRuntime: CalendarRuntime = {
+      config: makeConfig(),
+      provider: {
+        name: 'google',
+        listEvents: async () => [
+          { id: 'remote-1', title: 'Remote Sync', start: '2026-12-22T10:00:00+08:00' },
+        ],
+        createEvent: async (input) => ({ id: 'l-1', title: input.title, start: input.start.toISOString() }),
+      },
+      auth: {} as CalendarRuntime['auth'],
+    };
+    await rpc.methods.get('sync')!.handler({ scope: 'all' }, createCall(remoteRuntime));
+    await expect(
+      Promise.resolve().then(() =>
+        rpc.methods.get('update')!.handler(
+          { id: 'remote-1', title: 'Attempt Edit', date: '2026-12-22', time: '11:00' },
+          createCall(remoteRuntime),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'unsupported' });
+  });
+
   it('exports TSX workbench metadata, renders schedule groups without raw controls, and compiles cleanly', async () => {
     expect(meta).toMatchObject({
       title: '日历日程',
@@ -312,7 +355,13 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     const html = renderToStaticMarkup(
       React.createElement(CalendarPage, { initialStatus: synced.status, initialEvents: synced }),
     );
-    expect(html).toContain('console-stat-card');
+    expect(html).toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-tone="emerald"');
+    expect(html).toContain('data-slot="master-detail-workbench"');
+    expect(html).toContain('data-slot="bot-rail-item"');
+    expect(html).toContain('今日日期');
+    expect(html).toContain('今日农历');
+    expect(html).toContain('节气提示');
     expect(html).toContain('Architecture Review');
     expect(html).toContain('Google Calendar');
 
@@ -323,6 +372,10 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     expect(source).not.toContain("value: 'weekly'");
     expect(source.match(/variant="destructive"/gu)).toHaveLength(1);
     expect(extractPageMetadata(source, pagePath)).toMatchObject({ title: '日历日程', icon: 'Calendar' });
+
+    const uiReport = checkPluginPageUi(pkgRoot);
+    expect(uiReport.findings).toEqual([]);
+    expect(uiReport.directiveProblems).toEqual([]);
 
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-cal-client-build-'));
     try {
@@ -341,5 +394,21 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     } finally {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
+  });
+
+  it('renders CalendarPage safely with empty {} or null initial payload', () => {
+    const emptyHtml = renderToStaticMarkup(
+      React.createElement(CalendarPage, { initialStatus: {} as never, initialEvents: {} as never }),
+    );
+    expect(emptyHtml).toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).toContain('data-slot="master-detail-workbench"');
+
+    const nullHtml = renderToStaticMarkup(
+      React.createElement(CalendarPage, { initialStatus: null as never, initialEvents: null as never }),
+    );
+    expect(nullHtml).toContain('console-loading-block');
+
+    const defaultHtml = renderToStaticMarkup(React.createElement(CalendarPage, {}));
+    expect(defaultHtml).toContain('console-loading-block');
   });
 });

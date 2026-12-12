@@ -12,10 +12,27 @@ export class WorkbenchRpcError extends Error {
 }
 
 interface ConsoleRpcEnvelope<T> {
+  readonly success?: boolean;
   readonly ok?: boolean;
   readonly result?: T;
   readonly data?: T;
+  readonly code?: string;
   readonly error?: { readonly code?: string; readonly message?: string } | string;
+}
+
+function generateRequestId(): string {
+  const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (cryptoObj && typeof cryptoObj.randomUUID === 'function') {
+    return cryptoObj.randomUUID();
+  }
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const bytes = new Uint8Array(8);
+    cryptoObj.getRandomValues(bytes);
+    let hex = '';
+    for (const b of bytes) hex += b.toString(16).padStart(2, '0');
+    return `ob12-${hex}`;
+  }
+  return `ob12-${Date.now()}`;
 }
 
 async function parseJsonText<T>(res: Response): Promise<T | undefined> {
@@ -33,13 +50,17 @@ async function parseJsonText<T>(res: Response): Promise<T | undefined> {
 }
 
 export async function callConsoleRpc<T>(
-  method: string,
+  type: string,
   params: Record<string, unknown> = {},
 ): Promise<T> {
   const res = await apiFetch('/api/console/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ method, params }),
+    body: JSON.stringify({
+      type,
+      requestId: generateRequestId(),
+      ...params,
+    }),
   });
 
   if (res.status === 401) {
@@ -48,23 +69,24 @@ export async function callConsoleRpc<T>(
   }
 
   const parsed = await parseJsonText<ConsoleRpcEnvelope<T> & T>(res);
-  if (!res.ok || parsed?.ok === false) {
+  if (!res.ok || parsed?.success === false || parsed?.ok === false) {
     const errObj = parsed && typeof parsed.error === 'object' ? parsed.error : undefined;
     const message =
       errObj?.message
-      ?? (typeof parsed?.error === 'string' ? parsed.error : undefined)
+      ?? (typeof parsed?.error === 'string' && parsed.error.trim() ? parsed.error : undefined)
       ?? `RPC failed (${res.status})`;
     const code =
       errObj?.code
+      ?? (typeof parsed?.code === 'string' && parsed.code.trim() ? parsed.code : undefined)
       ?? (res.status === 403 ? 'forbidden' : res.status === 409 ? 'conflict' : 'rpc_error');
     throw new WorkbenchRpcError(message, code, res.status);
   }
 
-  if (parsed && 'result' in parsed && parsed.result !== undefined) {
-    return parsed.result;
-  }
   if (parsed && 'data' in parsed && parsed.data !== undefined) {
     return parsed.data;
+  }
+  if (parsed && 'result' in parsed && parsed.result !== undefined) {
+    return parsed.result;
   }
   return (parsed ?? ({} as T));
 }
@@ -74,7 +96,7 @@ export async function callPluginRpc<T>(
   method: string,
   params: Record<string, unknown> = {},
 ): Promise<T> {
-  return callConsoleRpc<T>(`plugin.${pluginId}.${method}`, params);
+  return callConsoleRpc<T>(`plugin.${pluginId}.${method}`, { data: params });
 }
 
 export async function resolveAdapterPluginId(): Promise<string | undefined> {
@@ -126,6 +148,10 @@ export function navigateSpa(path: string): void {
   } catch {
     window.location.assign(path);
   }
+}
+
+export function buildScopeChatHref(endpointId: string): string {
+  return `/scope/onebot12/${encodeURIComponent(endpointId)}`;
 }
 
 export function safeArray<T>(input: unknown): readonly T[] {

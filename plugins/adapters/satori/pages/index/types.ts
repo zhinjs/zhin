@@ -30,8 +30,10 @@ export interface SatoriRuntimeEndpoint {
   readonly instanceId?: string;
   readonly canonicalId?: string;
   readonly revision?: number | null;
+  readonly desiredEnabled?: boolean;
   readonly enabled?: boolean;
   readonly started?: boolean;
+  readonly admitted?: boolean;
   readonly mode?: string;
   readonly identity?: string;
   readonly retiring?: boolean;
@@ -39,6 +41,15 @@ export interface SatoriRuntimeEndpoint {
   readonly error?: string;
   readonly status?: string;
   readonly connected?: boolean;
+  readonly startAttempt?: number;
+  readonly startPhase?: 'failed' | 'retrying';
+  readonly nextRetryAt?: number;
+  readonly startFailure?: {
+    readonly code: string;
+    readonly at: number;
+    readonly category?: string;
+    readonly message?: string;
+  };
 }
 
 export interface SatoriLastMutation {
@@ -106,6 +117,9 @@ export interface SatoriDriftFieldDiff {
 export interface SatoriDriftEntry {
   readonly id: string;
   readonly kind: 'config_only' | 'snapshot_only' | 'changed' | 'in_sync';
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
   readonly fields?: readonly SatoriDriftFieldDiff[];
 }
 
@@ -121,12 +135,29 @@ export interface SatoriDriftView {
 }
 
 export interface SatoriConnectionTestResult {
+  readonly reachable?: boolean;
   readonly connected: boolean;
   readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly status?: string;
   readonly message?: string;
 }
 
+export interface SatoriTestFeedback {
+  readonly accountKey: string;
+  readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
+  readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly message: string;
+  readonly testedAt: number;
+}
+
 export interface SatoriMutationResponse {
+  readonly message?: string;
   readonly runtime?: SatoriRuntimeView;
   readonly execution?: {
     readonly status?: string;
@@ -158,6 +189,13 @@ export interface SatoriAccountRow {
   readonly started: boolean;
   readonly connected: boolean;
   readonly statusLabel: string;
+  readonly transportState?: string;
+  readonly transportLabel?: string;
+  readonly nextRetryAt?: number;
+  readonly messageStats?: {
+    readonly sent: number;
+    readonly received: number;
+  };
   readonly error?: string;
   readonly driftKind?: SatoriDriftEntry['kind'];
   readonly driftFields: readonly string[];
@@ -187,9 +225,14 @@ export interface SatoriBannerNotice {
 }
 
 export interface SatoriWorkbenchProps {
-  readonly initialStatus?: SatoriStatusView;
-  readonly initialEndpoints?: readonly ConsoleEndpointSummary[];
-  readonly initialDrift?: SatoriDriftView;
+  readonly initialStatus?: SatoriStatusView | unknown;
+  readonly initialEndpoints?: readonly ConsoleEndpointSummary[] | unknown;
+  readonly initialDrift?: SatoriDriftView | unknown;
+  readonly initialTestFeedback?: Readonly<Record<string, SatoriTestFeedback>>;
   readonly initialPluginId?: string;
+  readonly pluginIdOverride?: string;
   readonly initialLocale?: ConsoleLocale;
+  readonly localeOverride?: ConsoleLocale;
+  readonly initialSelectedKey?: string;
+  readonly initialStageTab?: 'runtime' | 'guide';
 }

@@ -128,7 +128,10 @@ export interface ConfigWritebackResponse {
 
 export interface ConnectionTestResult {
   readonly connected?: boolean;
+  readonly reachable?: boolean;
   readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
   readonly message?: string;
 }
 
@@ -168,6 +171,14 @@ export interface Onebot12WorkbenchProps {
   readonly initialStatus?: Record<string, unknown> | AdapterConsoleStatusView | null;
   readonly initialEndpoints?: { readonly endpoints?: readonly ConsoleEndpointSummary[] } | readonly ConsoleEndpointSummary[] | null;
   readonly initialDrift?: Record<string, unknown> | EndpointConfigDriftView | null;
+  readonly initialTestFeedback?: {
+    readonly key: string;
+    readonly ok: boolean;
+    readonly message: string;
+    readonly latencyMs?: number;
+  } | null;
+  readonly initialTab?: 'runtime' | 'reference';
+  readonly localeOverride?: 'zh-CN' | 'en';
 }
 
 export interface Onebot12AccountCardModel {

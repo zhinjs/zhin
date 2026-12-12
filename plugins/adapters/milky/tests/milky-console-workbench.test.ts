@@ -1,21 +1,70 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
-import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { PageChromeProvider } from '@zhin.js/console-ui';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { milkyConsoleSpec } from '../src/console-spec.js';
 import { createMilkyConsoleRpc } from '../src/console.js';
 import MilkyConsolePage, { MilkyWorkbench, meta } from '../pages/index/index.js';
-
-(globalThis as { React?: typeof React }).React = React;
+import { MILKY_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
+import { MilkyAccountForm } from '../pages/index/MilkyAccountForm.js';
 import {
   buildMilkyAccountRows,
   buildMilkyApiPreview,
   buildMilkyEventPreview,
   buildMilkyScopeUrl,
   callConsoleRpc,
+  createEmptyMilkyForm,
   generateMilkyToken,
+  mutateMilkyAccount,
+  normalizeMilkyDrift,
+  normalizeMilkyEndpoints,
+  normalizeMilkyStatus,
+  testMilkyEndpoint,
   validateAndBuildMilkyPayload,
+  writebackMilkyConfig,
 } from '../pages/index/rpc.js';
+
+const testsDir = typeof __dirname === 'string'
+  ? __dirname
+  : path.resolve(process.cwd(), 'plugins/adapters/milky/tests');
+(globalThis as { React?: typeof React }).React = React;
+const pkgRequire = createRequire(path.resolve(testsDir, '../package.json'));
+const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+const { renderToStaticMarkup, renderToString } = consoleUiRequire('react-dom/server') as {
+  renderToStaticMarkup: (element: React.ReactElement) => string;
+  renderToString: (element: React.ReactElement) => string;
+};
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+
+function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToString(
+    createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        createElement(MilkyConsolePage, { initialLocale: locale, ...props }),
+      ),
+    ),
+  );
+}
+
+function renderStaticWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToStaticMarkup(
+    createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        createElement(MilkyWorkbench, { initialLocale: locale, ...props }),
+      ),
+    ),
+  );
+}
 
 function collectDuplicateLongTextNodes(html: string): string[] {
   const withoutCode = html
@@ -37,8 +86,29 @@ function collectDuplicateLongTextNodes(html: string): string[] {
     .map(([chunk, count]) => `${count}x "${chunk}"`);
 }
 
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  const tagRe = /<\/?button\b[^>]*>/giu;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(depth, `nested <button> detected near: ${html.slice(match.index, match.index + 80)}`).toBe(0);
+      depth += 1;
+    }
+  }
+  expect(depth).toBe(0);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 describe('Milky Console Workbench', () => {
-  it('satisfies page meta permission & keyword contracts', () => {
+  it('satisfies page meta permission & keyword contracts without section', () => {
     expect(meta.title).toBe('Milky');
     expect(meta.titleI18n?.en).toBe('Milky');
     expect(meta.requiredPermissions).toEqual(['milky:read']);
@@ -50,6 +120,30 @@ describe('Milky Console Workbench', () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       const list = keywordsMap[locale] ?? [];
       expect(list.some((item) => item.toLowerCase().includes('milky'))).toBe(false);
+    }
+  });
+
+  it('uses only Console-scale Tailwind classes, no native form controls, and zero unsafe browser patterns', async () => {
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
+    };
+    const pageDir = path.resolve(testsDir, '../pages/index');
+    const files = fs.readdirSync(pageDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    expect(files.length).toBeGreaterThanOrEqual(6);
+
+    const classLiteralRe = /className\s*=\s*["']([^"']+)["']/gu;
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(pageDir, file), 'utf8');
+      expect(content).not.toMatch(/Math\.random/u);
+      expect(content).not.toMatch(/node:/u);
+      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
+      expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
+
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        const findings = classifyClassList(match[1]);
+        expect(findings, `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
     }
   });
 
@@ -101,6 +195,15 @@ describe('Milky Console Workbench', () => {
       defaultCommandPrefix: '$',
     });
     expect(JSON.stringify(status.extra)).not.toContain('secret-token-never-expose');
+  });
+
+  it('defensively normalizes empty {}, null, and malformed inputs without throwing', () => {
+    for (const input of [{}, null, undefined, 'bad', 42]) {
+      expect(normalizeMilkyStatus(input)).toEqual({});
+      expect(normalizeMilkyEndpoints(input)).toEqual([]);
+      expect(normalizeMilkyDrift(input)).toEqual({});
+      expect(buildMilkyAccountRows(input as never, input as never, input as never)).toEqual([]);
+    }
   });
 
   it('generates tokens via crypto.getRandomValues and validates 4 transport modes + identity replace', () => {
@@ -163,9 +266,45 @@ describe('Milky Console Workbench', () => {
     expect(replaceWithMask.ok).toBe(false);
   });
 
-  it('parses RPC responses via res.text() + JSON.parse cleanly', async () => {
-    const fetchMock = vi.fn(async () => new Response('bad-gateway', { status: 502 }));
+  it('parses RPC responses safely and sends canonical Console envelopes for endpoint.test and plugin actions', async () => {
+    const calls: Array<{ type: string; body: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      calls.push({ type: String(body.type ?? ''), body });
+      return new Response(JSON.stringify({ success: true, data: { reachable: true, connected: true, latencyMs: 13 } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
     vi.stubGlobal('fetch', fetchMock);
+
+    const testResult = await testMilkyEndpoint('milky~bot-1');
+    expect(testResult.connected).toBe(true);
+    expect(calls[0]?.body).toMatchObject({
+      type: 'endpoint.test',
+      adapter: 'milky',
+      endpointKey: 'milky~bot-1',
+    });
+
+    await mutateMilkyAccount('root/milky', 'import', {
+      id: 'bot-1',
+      start: true,
+      expectedGeneration: 2,
+      expectedRevision: 5,
+      confirmMigration: true,
+    });
+    expect(calls[1]?.body).toMatchObject({
+      type: 'plugin.root/milky.endpoint-import',
+      data: { id: 'bot-1', start: true, expectedGeneration: 2, expectedRevision: 5, confirmMigration: true },
+    });
+
+    await writebackMilkyConfig('root/milky', ['bot-1'], 2);
+    expect(calls[2]?.body).toMatchObject({
+      type: 'plugin.root/milky.endpoint-writeback',
+      data: { ids: ['bot-1'], expectedGeneration: 2 },
+    });
+
+    fetchMock.mockResolvedValueOnce(new Response('bad-gateway', { status: 502 }));
     await expect(callConsoleRpc('plugin.root/milky.status', {})).rejects.toThrow(/bad-gateway/u);
 
     fetchMock.mockResolvedValueOnce(
@@ -173,41 +312,39 @@ describe('Milky Console Workbench', () => {
     );
     const res = await callConsoleRpc<{ displayName: string }>('plugin.root/milky.status', {});
     expect(res.displayName).toBe('Milky');
-    vi.unstubAllGlobals();
   });
 
-  it('mounts safely with empty {} payloads via React renderToString without duplicate text nodes', () => {
+  it('mounts safely with empty {} and null payloads using WorkbenchHero(cyan), PipelineFlow, and MasterDetailWorkbench', () => {
     for (const locale of ['zh-CN', 'en'] as const) {
-      const ssr = renderToString(
-        createElement(
-          PageChromeProvider,
-          null,
-          createElement(MilkyWorkbench, {
-            initialStatus: {},
-            initialEndpoints: [],
-            initialDrift: {},
-            initialLocale: locale,
-          }),
-        ),
-      );
-      expect(ssr.length).toBeGreaterThan(200);
+      for (const emptyProps of [
+        { initialStatus: {}, initialEndpoints: {}, initialDrift: {} },
+        { initialStatus: null, initialEndpoints: null, initialDrift: null },
+      ]) {
+        const ssr = renderWorkbench(emptyProps, locale);
+        expect(ssr).toContain('data-slot="workbench-hero"');
+        expect(ssr).toContain('data-tone="cyan"');
+        expect(ssr).toContain('data-slot="workbench-metrics"');
+        expect(ssr).toContain('data-slot="pipeline-flow"');
+        expect(ssr).toContain('data-slot="master-detail-workbench"');
+        expect(ssr.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+        assertNoNestedButtons(ssr);
 
-      const staticHtml = renderToStaticMarkup(
-        createElement(MilkyWorkbench, {
-          initialStatus: {},
-          initialEndpoints: [],
-          initialDrift: {},
-          initialLocale: locale,
-        }),
-      );
-      expect(collectDuplicateLongTextNodes(staticHtml)).toEqual([]);
+        const staticHtml = renderStaticWorkbench(emptyProps, locale);
+        expect(collectDuplicateLongTextNodes(staticHtml)).toEqual([]);
+        assertNoNestedButtons(staticHtml);
+      }
     }
 
     const bareDefaultHtml = renderToString(createElement(MilkyConsolePage));
     expect(bareDefaultHtml.length).toBeGreaterThan(100);
+    assertNoNestedButtons(bareDefaultHtml);
   });
 
-  it('renders populated multi-account workbench with /scope/milky/<id> links and zero duplicate text', () => {
+  it('renders populated multi-account workbench, rail switches, probe results, capability matrix, and tab 2 guide without duplicates', () => {
+    expect(Object.keys(MILKY_WORKBENCH_MESSAGES.en).sort()).toEqual(
+      Object.keys(MILKY_WORKBENCH_MESSAGES['zh-CN']).sort(),
+    );
+
     const status = {
       adapterKey: 'milky',
       displayName: 'Milky',
@@ -258,18 +395,18 @@ describe('Milky Console Workbench', () => {
           {
             endpointId: 'milky-ws',
             instanceId: 'inst-1',
-            canonicalId: 'milky:milky-ws',
+            canonicalId: 'milky~milky-ws',
             identity: 'qq:10001',
-            enabled: true,
+            desiredEnabled: true,
             started: true,
             connected: true,
           },
           {
             endpointId: 'milky-wss',
             instanceId: 'inst-2',
-            canonicalId: 'milky:milky-wss',
+            canonicalId: 'milky~milky-wss',
             identity: 'qq:10002',
-            enabled: false,
+            desiredEnabled: false,
             started: false,
             connected: false,
             error: 'Reverse WS token rejected',
@@ -288,7 +425,20 @@ describe('Milky Console Workbench', () => {
       ],
     };
 
-    const rows = buildMilkyAccountRows(status, [], drift);
+    const endpoints = [
+      {
+        id: 'milky~milky-ws',
+        endpoint: { id: 'milky~milky-ws', adapter: 'milky' },
+        name: 'milky-ws',
+        adapter: 'milky',
+        connected: true,
+        status: 'online',
+        transportState: 'open',
+        messageStats: { sent: 22, received: 58 },
+      },
+    ];
+
+    const rows = buildMilkyAccountRows(status, endpoints, drift);
     expect(rows).toHaveLength(2);
     expect(rows[0]?.chatUrl).toBe('/scope/milky/milky-ws');
     expect(rows[1]?.chatUrl).toBe('/scope/milky/milky-wss');
@@ -296,21 +446,90 @@ describe('Milky Console Workbench', () => {
     expect(rows[1]?.commandPrefix).toBe('');
 
     for (const locale of ['zh-CN', 'en'] as const) {
-      const html = renderToStaticMarkup(
-        createElement(
-          PageChromeProvider,
-          null,
-          createElement(MilkyWorkbench, {
-            initialStatus: status,
-            initialEndpoints: [],
-            initialDrift: drift,
-            initialLocale: locale,
-          }),
-        ),
+      const htmlFirst = renderStaticWorkbench(
+        {
+          initialStatus: status,
+          initialEndpoints: endpoints,
+          initialDrift: drift,
+          initialTestFeedback: {
+            'inst-1': {
+              accountKey: 'inst-1',
+              ok: true,
+              reachable: true,
+              connected: true,
+              latencyMs: 16,
+              phase: 'online',
+              transportState: 'open',
+              message: 'Endpoint 已连接',
+              testedAt: Date.now(),
+            },
+          },
+        },
+        locale,
       );
-      expect(html).toContain('/scope/milky/milky-ws');
-      expect(html).toContain('/scope/milky/milky-wss');
-      expect(collectDuplicateLongTextNodes(html)).toEqual([]);
+      expect(htmlFirst.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+      expect(htmlFirst).toContain('role="switch"');
+      expect(htmlFirst).toContain('/scope/milky/milky-ws');
+      expect(htmlFirst).toContain('16 ms');
+      expect(htmlFirst).toContain('6 / 6');
+      expect(collectDuplicateLongTextNodes(htmlFirst)).toEqual([]);
+      assertNoNestedButtons(htmlFirst);
+
+      const htmlSecond = renderStaticWorkbench(
+        {
+          initialStatus: status,
+          initialEndpoints: endpoints,
+          initialDrift: drift,
+          initialSelectedKey: 'inst-2',
+        },
+        locale,
+      );
+      expect(htmlSecond).toContain('/scope/milky/milky-wss');
+      expect(htmlSecond).toContain('/milky/event');
+      expect(collectDuplicateLongTextNodes(htmlSecond)).toEqual([]);
+      assertNoNestedButtons(htmlSecond);
+
+      const htmlGuide = renderStaticWorkbench(
+        {
+          initialStatus: status,
+          initialEndpoints: endpoints,
+          initialDrift: drift,
+          initialStageTab: 'guide',
+        },
+        locale,
+      );
+      expect(htmlGuide).toContain('milky-sse-seed');
+      expect(htmlGuide).toContain(MILKY_WORKBENCH_MESSAGES[locale].guideTitle);
+      expect(collectDuplicateLongTextNodes(htmlGuide)).toEqual([]);
+      assertNoNestedButtons(htmlGuide);
     }
+
+    const formHtml = renderToString(
+      createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        createElement(MilkyAccountForm, {
+          initialForm: {
+            ...createEmptyMilkyForm(status),
+            mode: 'edit',
+            instanceId: 'inst-1',
+            originalId: 'milky-ws',
+            id: 'milky-renamed',
+            connection: 'webhook',
+            path: '/milky/event',
+          },
+          submitting: false,
+          submitError: '表单校验错误示例',
+          requiresMigrationConfirm: true,
+          localeOverride: 'zh-CN',
+          onCancel: () => undefined,
+          onSubmit: () => undefined,
+        }),
+      ),
+    );
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('表单校验错误示例');
+    expect(formHtml).toContain('/milky/event');
+    assertNoNestedButtons(formHtml);
   });
 });

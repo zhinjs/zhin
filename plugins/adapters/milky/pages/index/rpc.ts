@@ -6,8 +6,6 @@ import {
   type ConsoleEndpointSummary,
   type ConsoleLocale,
 } from '@zhin.js/client';
-
-type AuthRequestSnapshot = Parameters<typeof handleUnauthorized>[0];
 import type {
   MilkyAccountFormState,
   MilkyAccountRow,
@@ -21,6 +19,8 @@ import type {
   MilkyStatusView,
   MilkyWritebackResponse,
 } from './types.js';
+
+type AuthRequestSnapshot = Parameters<typeof handleUnauthorized>[0];
 
 export const MILKY_CONNECTION_MODES: readonly MilkyConnectionMode[] = ['ws', 'sse', 'webhook', 'wss'] as const;
 
@@ -37,13 +37,24 @@ export class MilkyRpcError extends Error {
 }
 
 interface ConsoleRequestEnvelope<T = unknown> {
+  readonly success?: boolean;
   readonly ok?: boolean;
   readonly data?: T;
   readonly result?: T;
-  readonly error?: {
-    readonly code?: string;
-    readonly message?: string;
-  } | string;
+  readonly code?: string;
+  readonly error?:
+    | {
+        readonly code?: string;
+        readonly message?: string;
+      }
+    | string;
+}
+
+function nextRequestId(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return String(Date.now());
 }
 
 function captureAuthSnapshot(): NonNullable<AuthRequestSnapshot> {
@@ -58,28 +69,36 @@ function captureAuthSnapshot(): NonNullable<AuthRequestSnapshot> {
   return { apiBase, token };
 }
 
-function extractErrorDetails(payload: ConsoleRequestEnvelope<unknown> | null, status: number): { code: string; message: string } {
+function extractErrorDetails(
+  payload: ConsoleRequestEnvelope<unknown> | null,
+  status: number,
+): { code: string; message: string } {
   if (payload?.error) {
     if (typeof payload.error === 'string') {
-      return { code: 'rpc_error', message: payload.error };
+      return {
+        code: typeof payload.code === 'string' && payload.code ? payload.code : 'rpc_error',
+        message: payload.error,
+      };
     }
     return {
-      code: payload.error.code || `http_${status}`,
+      code: payload.error.code || (typeof payload.code === 'string' ? payload.code : '') || `http_${status}`,
       message: payload.error.message || `Request failed (${status})`,
     };
   }
   return {
-    code: status === 409 ? 'conflict' : status === 403 ? 'forbidden' : `http_${status}`,
+    code:
+      (typeof payload?.code === 'string' && payload.code)
+      || (status === 409 ? 'conflict' : status === 403 ? 'forbidden' : `http_${status}`),
     message: `Request failed (${status})`,
   };
 }
 
-export async function callConsoleRpc<T>(type: string, payload: Readonly<Record<string, unknown>> = {}): Promise<T> {
+async function sendConsoleEnvelope<T>(body: Readonly<Record<string, unknown>>): Promise<T> {
   const authSnapshot = captureAuthSnapshot();
   const res = await apiFetch('/api/console/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type, payload }),
+    body: JSON.stringify(body),
   });
 
   if (res.status === 401) {
@@ -93,11 +112,16 @@ export async function callConsoleRpc<T>(type: string, payload: Readonly<Record<s
     try {
       parsed = JSON.parse(rawText) as ConsoleRequestEnvelope<T>;
     } catch {
-      throw new MilkyRpcError('invalid_json', rawText.slice(0, 180) || `Invalid JSON (${res.status})`, res.status);
+      throw new MilkyRpcError(
+        'invalid_json',
+        rawText.slice(0, 180) || `Invalid JSON (${res.status})`,
+        res.status,
+      );
     }
   }
 
-  if (!res.ok || parsed?.ok === false || parsed?.error) {
+  const explicitFailure = parsed?.success === false || parsed?.ok === false || Boolean(parsed?.error);
+  if (!res.ok || explicitFailure) {
     const details = extractErrorDetails(parsed, res.status);
     throw new MilkyRpcError(details.code, details.message, res.status);
   }
@@ -111,6 +135,36 @@ export async function callConsoleRpc<T>(type: string, payload: Readonly<Record<s
   return (parsed ?? {}) as T;
 }
 
+export async function callConsoleRpc<T>(
+  type: string,
+  payload: Readonly<Record<string, unknown>> = {},
+): Promise<T> {
+  if (type.startsWith('plugin.')) {
+    return sendConsoleEnvelope<T>({
+      type,
+      requestId: nextRequestId(),
+      ...(Object.keys(payload).length > 0 ? { data: payload } : {}),
+    });
+  }
+  return sendConsoleEnvelope<T>({
+    type,
+    requestId: nextRequestId(),
+    ...payload,
+  });
+}
+
+export async function callPluginRpc<T>(
+  pluginId: string,
+  method: string,
+  data?: Readonly<Record<string, unknown>>,
+): Promise<T> {
+  return sendConsoleEnvelope<T>({
+    type: `plugin.${pluginId}.${method}`,
+    requestId: nextRequestId(),
+    ...(data === undefined ? {} : { data }),
+  });
+}
+
 export async function resolveMilkyPluginId(explicit?: string): Promise<string> {
   if (explicit?.trim()) return explicit.trim();
   const sync = resolveSyncPluginId();
@@ -119,11 +173,11 @@ export async function resolveMilkyPluginId(explicit?: string): Promise<string> {
 }
 
 export function fetchMilkyStatus(pluginId: string): Promise<MilkyStatusView> {
-  return callConsoleRpc<MilkyStatusView>(`plugin.${pluginId}.status`, {});
+  return callPluginRpc<MilkyStatusView>(pluginId, 'status');
 }
 
 export function fetchMilkyDrift(pluginId: string): Promise<MilkyDriftView> {
-  return callConsoleRpc<MilkyDriftView>(`plugin.${pluginId}.endpoint-drift`, {});
+  return callPluginRpc<MilkyDriftView>(pluginId, 'endpoint-drift');
 }
 
 export async function fetchMilkyEndpoints(): Promise<readonly ConsoleEndpointSummary[]> {
@@ -143,7 +197,7 @@ export function mutateMilkyAccount(
   action: 'add' | 'update' | 'replace' | 'start' | 'stop' | 'remove' | 'import',
   payload: Readonly<Record<string, unknown>>,
 ): Promise<MilkyMutationResponse> {
-  return callConsoleRpc<MilkyMutationResponse>(`plugin.${pluginId}.endpoint-${action}`, payload);
+  return callPluginRpc<MilkyMutationResponse>(pluginId, `endpoint-${action}`, payload);
 }
 
 export function writebackMilkyConfig(
@@ -151,13 +205,46 @@ export function writebackMilkyConfig(
   ids: readonly string[],
   expectedGeneration?: number,
 ): Promise<MilkyWritebackResponse> {
-  return callConsoleRpc<MilkyWritebackResponse>(`plugin.${pluginId}.endpoint-writeback`, {
+  return callPluginRpc<MilkyWritebackResponse>(pluginId, 'endpoint-writeback', {
     ids: [...ids],
     ...(expectedGeneration !== undefined ? { expectedGeneration } : {}),
   });
 }
 
-/** Generate a cryptographically random hex token (zero Math.random). */
+export function isMigrationConflict(error: unknown): boolean {
+  return error instanceof MilkyRpcError
+    && error.code === 'conflict'
+    && error.message.includes('迁移');
+}
+
+export function normalizeMilkyStatus(rawInput: unknown): MilkyStatusView {
+  if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+    return {};
+  }
+  return rawInput as MilkyStatusView;
+}
+
+export function normalizeMilkyEndpoints(rawInput: unknown): readonly ConsoleEndpointSummary[] {
+  if (Array.isArray(rawInput)) {
+    return rawInput.filter((item): item is ConsoleEndpointSummary => Boolean(item && typeof item === 'object'));
+  }
+  if (rawInput && typeof rawInput === 'object') {
+    const list = (rawInput as { readonly endpoints?: unknown }).endpoints;
+    if (Array.isArray(list)) {
+      return list.filter((item): item is ConsoleEndpointSummary => Boolean(item && typeof item === 'object'));
+    }
+  }
+  return [];
+}
+
+export function normalizeMilkyDrift(rawInput: unknown): MilkyDriftView {
+  if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+    return {};
+  }
+  return rawInput as MilkyDriftView;
+}
+
+/** Generate a cryptographically random hex token using Web Crypto CSPRNG. */
 export function generateMilkyToken(byteLength = 24): string {
   const bytes = new Uint8Array(byteLength);
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
@@ -277,16 +364,27 @@ function detectTokenState(rawToken: string): { state: MilkyAccountRow['tokenStat
   return { state: 'masked', preview: trimmed };
 }
 
+function resolveRuntimeError(
+  rt: MilkyRuntimeEndpoint | undefined,
+  summary: ConsoleEndpointSummary | undefined,
+): string | undefined {
+  if (rt?.error) return rt.error;
+  if (summary?.lastError?.message) return summary.lastError.message;
+  if (rt?.startFailure?.message) return rt.startFailure.message;
+  if (rt?.startFailure?.code) return rt.startFailure.code;
+  return undefined;
+}
+
 export function buildMilkyAccountRows(
   status: MilkyStatusView | undefined,
   endpoints: readonly ConsoleEndpointSummary[] | undefined,
   drift: MilkyDriftView | undefined,
 ): MilkyAccountRow[] {
-  const safeStatus = status && typeof status === 'object' ? status : {};
+  const safeStatus = normalizeMilkyStatus(status);
   const configuredList = Array.isArray(safeStatus.configured) ? safeStatus.configured : [];
   const runtimeEndpoints = Array.isArray(safeStatus.runtime?.endpoints) ? safeStatus.runtime.endpoints : [];
   const runningList = Array.isArray(safeStatus.running) ? safeStatus.running : [];
-  const summaryList = Array.isArray(endpoints) ? endpoints : [];
+  const summaryList = normalizeMilkyEndpoints(endpoints);
   const driftEntries = Array.isArray(drift?.entries) ? drift.entries : [];
 
   const runtimeById = new Map<string, MilkyRuntimeEndpoint>();
@@ -304,7 +402,11 @@ export function buildMilkyAccountRows(
 
   const summaryById = new Map<string, ConsoleEndpointSummary>();
   for (const item of summaryList) {
-    if (!item || (item.adapter && item.adapter !== 'milky')) continue;
+    if (!item) continue;
+    const adapter = item.endpoint?.adapter ?? item.adapter;
+    if (adapter && adapter !== 'milky' && !adapter.startsWith('milky~') && !adapter.startsWith('milky\0')) {
+      continue;
+    }
     if (item.endpoint?.id) summaryById.set(item.endpoint.id, item);
     if (item.name) summaryById.set(item.name, item);
   }
@@ -335,8 +437,9 @@ export function buildMilkyAccountRows(
     const hasPrefix = hasFieldKey(entry, 'commandPrefix');
 
     const started = Boolean(rt?.started ?? runInfo);
-    const enabled = rt?.enabled ?? true;
-    const connected = Boolean(summary?.connected ?? rt?.connected ?? (started && !rt?.error));
+    const enabled = rt?.desiredEnabled ?? rt?.enabled ?? true;
+    const error = resolveRuntimeError(rt, summary);
+    const connected = Boolean(summary?.connected ?? rt?.connected ?? (started && !error && !rt?.startPhase));
 
     rows.push({
       id,
@@ -356,7 +459,11 @@ export function buildMilkyAccountRows(
       started,
       connected,
       statusLabel: summary?.status ?? rt?.status ?? (connected ? 'online' : started ? 'connecting' : 'offline'),
-      error: rt?.error || summary?.lastError?.message,
+      ...(summary?.transportState ? { transportState: summary.transportState } : {}),
+      ...(summary?.transportLabel ? { transportLabel: summary.transportLabel } : {}),
+      ...(rt?.nextRetryAt ? { nextRetryAt: rt.nextRetryAt } : {}),
+      ...(summary?.messageStats ? { messageStats: summary.messageStats } : {}),
+      ...(error ? { error } : {}),
       driftKind: driftEntry?.kind,
       driftFields: Array.isArray(driftEntry?.fields) ? driftEntry.fields.map((item) => item.path) : [],
       chatUrl: buildMilkyScopeUrl(id),
@@ -368,6 +475,7 @@ export function buildMilkyAccountRows(
     seen.add(rt.endpointId);
     const summary = (rt.canonicalId ? summaryById.get(rt.canonicalId) : undefined) ?? summaryById.get(rt.endpointId);
     const driftEntry = driftById.get(rt.endpointId);
+    const error = resolveRuntimeError(rt, summary);
     rows.push({
       id: rt.endpointId,
       instanceId: rt.instanceId,
@@ -382,11 +490,15 @@ export function buildMilkyAccountRows(
       hasCommandPrefixOverride: false,
       tokenState: 'empty',
       rawTokenPreview: '',
-      enabled: rt.enabled ?? true,
+      enabled: rt.desiredEnabled ?? rt.enabled ?? true,
       started: Boolean(rt.started),
       connected: Boolean(summary?.connected ?? rt.connected),
       statusLabel: summary?.status ?? rt.status ?? 'offline',
-      error: rt.error || summary?.lastError?.message,
+      ...(summary?.transportState ? { transportState: summary.transportState } : {}),
+      ...(summary?.transportLabel ? { transportLabel: summary.transportLabel } : {}),
+      ...(rt.nextRetryAt ? { nextRetryAt: rt.nextRetryAt } : {}),
+      ...(summary?.messageStats ? { messageStats: summary.messageStats } : {}),
+      ...(error ? { error } : {}),
       driftKind: driftEntry?.kind,
       driftFields: Array.isArray(driftEntry?.fields) ? driftEntry.fields.map((item) => item.path) : [],
       chatUrl: buildMilkyScopeUrl(rt.endpointId),
@@ -525,7 +637,7 @@ export function validateAndBuildMilkyPayload(
     values.heartbeat_interval = String(Math.round(Number(heartbeatRaw)));
   }
   const trimmedToken = form.accessToken.trim();
-  if (trimmedToken) {
+  if (trimmedToken && trimmedToken !== '••••••') {
     values.access_token = trimmedToken;
   }
 
@@ -536,9 +648,11 @@ export function formatMilkyRpcError(error: unknown, locale: ConsoleLocale): stri
   const en = locale === 'en';
   if (error instanceof MilkyRpcError) {
     if (error.code === 'conflict') {
-      return en
-        ? 'Account state changed concurrently; refreshed automatically. Please verify and retry.'
-        : '账号清单已被其他操作更新，已自动刷新，请核对后重试。';
+      return error.message.includes('迁移')
+        ? error.message
+        : en
+          ? 'Account state changed concurrently; refreshed automatically. Please verify and retry.'
+          : '账号清单已被其他操作更新，已自动刷新，请核对后重试。';
     }
     if (error.code === 'commit_unknown') {
       return en
