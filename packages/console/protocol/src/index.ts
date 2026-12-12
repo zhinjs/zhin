@@ -692,7 +692,10 @@ export type ConsoleConfigProjectRead = Readonly<{
   path: readonly string[];
   exists: boolean;
   value?: unknown;
-  /** True when values were masked (default); false only for an explicit `reveal`. */
+  /**
+   * True when at least one value in `value` was masked; false for an explicit `reveal`, a missing
+   * path, or a masked-mode read that had nothing to mask (#1250).
+   */
   redacted: boolean;
 }>;
 
