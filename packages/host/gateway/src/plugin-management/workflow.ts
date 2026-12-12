@@ -32,6 +32,8 @@ import { officialPluginCandidates, undeclaredPluginMessage } from './plugin-cand
 import { hotToggleBlocker, type HotToggleBlocker } from './hot-toggle.js';
 import { installSavesExact } from './exact-pins.js';
 import { findConfigFile } from '../project/config-file.js';
+import { declaredDependencyNames } from '../packages/declared.js';
+import { PluginNotInstalledError } from './not-installed.js';
 
 const execute = promisify(execFile);
 type HotTogglePackageJson = Readonly<Record<string, unknown>> & { readonly zhin?: unknown };
@@ -1134,6 +1136,11 @@ export class PluginManagementWorkflow implements PluginManagementPort {
   }
 
   async uninstall(request: string, expectedRevision?: string, expectedProjectRevision?: string, options: {removeDependency?: boolean} = {}) {
+    // #1250: nothing to remove is an error, not a successful no-op (checked before taking the lock;
+    // a plan that cannot be read is reported by the locked attempt below).
+    const known = await this.planUninstall(request).then(async plan => plan.declared || plan.hasConfig || plan.installed
+      || (await declaredDependencyNames(this.#root)).has(plan.packageName), () => true);
+    if (!known) throw new PluginNotInstalledError(request);
     return this.#mutate(async completed => {
       const previous = await this.#assertRevision(expectedRevision, expectedProjectRevision);
       const plan = await this.planUninstall(request);

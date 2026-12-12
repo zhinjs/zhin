@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PluginDeclarationError, PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
+import { PluginNotInstalledError } from '../../src/plugin-management/not-installed.js';
 import { installSavesExact, isRegistryPackageRequest, projectPinsExactZhinVersions } from '../../src/plugin-management/exact-pins.js';
 
 const manifest = { protocol: 1, type: 'plugin', entry: './plugin.js', platformFeatures: false, features: [], plugins: [] };
@@ -191,5 +192,23 @@ describe('a range named in the request is kept (#1250)', () => {
     await new PluginManagementWorkflow(root, { installDependencies: async (args, projectRoot) => { calls.push(args); await packageManager(args, projectRoot); } })
       .install('reminder@^1.0.0', undefined, undefined, { enable: false });
     expect(calls).toEqual([['add', 'reminder@^1.0.0']]);
+  });
+});
+
+describe('uninstall of a name the project does not have (#1250 uninstall-unknown-package-reports-success)', () => {
+  it('is refused before anything is written', async () => {
+    const before = [await readFile(join(root, 'package.json'), 'utf8'), await readFile(join(root, 'zhin.config.json'), 'utf8')];
+    const refused = workflow().uninstall('nonexistent-pkg-xyz');
+    await expect(refused).rejects.toBeInstanceOf(PluginNotInstalledError);
+    await expect(refused).rejects.toThrow('nonexistent-pkg-xyz 没有安装');
+    expect([await readFile(join(root, 'package.json'), 'utf8'), await readFile(join(root, 'zhin.config.json'), 'utf8')]).toEqual(before);
+  });
+
+  it('still removes a declared plugin', async () => {
+    schemas.set('@acme/plugin-daily', DEFAULTED_SCHEMA);
+    await workflow().install('@acme/plugin-daily');
+    expect((await readConfig()).plugins).toHaveProperty('daily');
+    await workflow().uninstall('@acme/plugin-daily', undefined, undefined, { removeDependency: false });
+    expect((await readConfig()).plugins).not.toHaveProperty('daily');
   });
 });

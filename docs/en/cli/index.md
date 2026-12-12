@@ -390,11 +390,12 @@ After the install the CLI prints "Checking the registry's latest versions…" an
 ### uninstall: Uninstall
 
 ```bash
+zhin uninstall <name> [--remove-pkg] [--remove-dir]
 zhin uninstall plugin <name> [--remove-pkg] [--remove-dir]
 zhin uninstall adapter <name> [--remove-pkg]
 ```
 
-`name` can be an npm package name or an instanceKey; `--remove-pkg` also removes the dependency from `package.json`. When a plugin has a local directory `./plugins/<name>`, `--remove-dir` deletes it without asking (on a terminal too); without the flag a terminal is asked (default: keep) and a non-interactive run (a pipe, CI) keeps it. While `package.json` still depends on that local package (no `--remove-pkg`, or another instance still uses it) the directory is always kept, with a notice, so no dependency is left pointing at a deleted directory. While the gateway runs, the uninstall goes through it (instance stopped and started, rolled back on failure). Remove the system service with `zhin service uninstall`.
+`zhin uninstall <name>` mirrors `zhin install <name>` and detects the type: a dependency of the project or a declared plugin instance is removed as written (a package whose name contains `adapter-` counts as an adapter), otherwise the name is read as an official adapter's short name (`icqq` → `@zhin.js/adapter-icqq`); when it is neither, the CLI says "<name> is not installed" (in Chinese), exits non-zero and shows the `zhin uninstall plugin` / `adapter` forms. The `plugin` / `adapter` subcommands still work. `name` can be an npm package name or an instanceKey; a name that is not installed (neither a dependency nor a declared plugin instance) is refused with a non-zero exit, without stopping or starting the instance; `--remove-pkg` also removes the dependency from `package.json`. When a plugin has a local directory `./plugins/<name>`, `--remove-dir` deletes it without asking (on a terminal too); without the flag a terminal is asked (default: keep) and a non-interactive run (a pipe, CI) keeps it. While `package.json` still depends on that local package (no `--remove-pkg`, or another instance still uses it) the directory is always kept, with a notice, so no dependency is left pointing at a deleted directory. While the gateway runs, the uninstall goes through it (instance stopped and started, rolled back on failure). Remove the system service with `zhin service uninstall`.
 
 ### enable / disable: Turn a Plugin Instance On or Off {#enable-disable}
 

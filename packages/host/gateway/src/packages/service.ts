@@ -35,6 +35,7 @@ import type { InstanceLogLine } from '../supervisor/instance-logs.js';
 import { authorizePackages, gatewayPrincipalAllows, type GatewayPackageAction, type GatewayPrincipal } from './authorization.js';
 import { GatewayError } from './errors.js';
 import { declaredDependencyNames } from './declared.js';
+import { notInstalledMessage } from '../plugin-management/not-installed.js';
 import { ProjectFileSnapshot } from './snapshot.js';
 import { formatOverrideChanges, isZhinPackageName, pinZhinOverrides, readZhinOverrides, releaseZhinOverrides } from '../plugin-management/zhin-overrides.js';
 
@@ -55,7 +56,7 @@ export interface PackageTransactionInstance {
 
 /** The part of `PluginManagementWorkflow` (`PluginManagementPort`) a transaction uses. */
 export interface PackageWorkflowPort {
-  inspect(request: string): Promise<{ readonly declared: boolean }>;
+  inspect(request: string): Promise<{ readonly declared: boolean; readonly installed?: boolean }>;
   install(spec: string, expectedRevision?: string, expectedProjectRevision?: string, options?: { readonly enable?: boolean }): Promise<unknown>;
   uninstall(request: string, expectedRevision?: string, expectedProjectRevision?: string, options?: { readonly removeDependency?: boolean }): Promise<unknown>;
   update(request: string, targetVersion: string): Promise<unknown>;
@@ -407,12 +408,30 @@ export class GatewayPackageService {
   }
 
   uninstall(packages: readonly unknown[], options: GatewayUninstallOptions): Promise<GatewayPackageTransactionResult> {
+    // #1250 uninstall-unknown-package-reports-success: a name that is neither a dependency nor a
+    // declared plugin is refused under the lock, before the instance is stopped.
     return this.#transaction('uninstall', packages, options, async (ctx, authorized) => {
       for (const item of authorized) {
         if (options.removeDependency === false) await ctx.workflow.uninstall(item.name, undefined, undefined, { removeDependency: false });
         else await ctx.workflow.uninstall(item.name);
       }
-    });
+    }, undefined, authorized => this.#refuseUnknownUninstall(authorized));
+  }
+
+  /**
+   * Refuses an uninstall of a name nobody depends on or declares (package name or instanceKey): it
+   * would "succeed" without changing anything, after a needless instance restart.
+   */
+  async #refuseUnknownUninstall(authorized: readonly GatewayAuthorizedPackage[]): Promise<void> {
+    const dependencies = await declaredDependencyNames(this.#root);
+    const unknown: string[] = [];
+    for (const item of authorized) {
+      if (dependencies.has(item.name)) continue;
+      // An unreadable project is left to the workflow, which reports its own error.
+      const known = await this.#workflow.inspect(item.name).then(state => state.declared || state.installed === true, () => true);
+      if (!known) unknown.push(item.name);
+    }
+    if (unknown.length) throw new GatewayError('invalid_input', notInstalledMessage(unknown));
   }
 
   /**
@@ -839,3 +858,4 @@ async function isPnpmWorkspace(root: string): Promise<boolean> {
     return false;
   }
 }
+

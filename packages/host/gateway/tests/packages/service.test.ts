@@ -429,6 +429,35 @@ describe('GatewayPackageService transactions', () => {
     expect(instance.calls).toEqual([]);
   });
 
+  it('refuses to uninstall a name that is neither a dependency nor a declared plugin, without touching the instance (#1250 uninstall-unknown-package-reports-success)', async () => {
+    const calls: string[][] = [];
+    const instance = new FakeInstance('running');
+    const packages = service({ instance, pm: fakePackageManager({ calls }) });
+    const refused = packages.uninstall(['nonexistent-pkg-xyz'], { principal: owner });
+    await expect(refused).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(refused).rejects.toThrow('nonexistent-pkg-xyz 没有安装');
+    expect(calls).toEqual([]);
+    expect(instance.calls).toEqual([]);
+    // A dependency of the project still uninstalls.
+    expect(await packages.uninstall(['zod'], { principal: owner })).toMatchObject({ ok: true });
+  });
+
+  it('refuses an unknown name through a workflow port that knows nothing about it', async () => {
+    const seen: unknown[] = [];
+    const workflow: PackageWorkflowPort = {
+      inspect: async () => ({ declared: false, installed: false }),
+      install: async () => undefined,
+      uninstall: async (...args) => { seen.push(args); },
+      update: async () => undefined,
+    };
+    await expect(service({ workflow }).uninstall(['left-pad-nope'], { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(seen).toEqual([]);
+    // Declared (by package name or instanceKey) is enough, even when it is not a dependency.
+    workflow.inspect = async () => ({ declared: true });
+    await service({ workflow }).uninstall(['left-pad-nope'], { principal: owner });
+    expect(seen).toEqual([['left-pad-nope']]);
+  });
+
   it('passes removeDependency: false to the workflow on uninstall', async () => {
     const seen: unknown[] = [];
     const workflow: PackageWorkflowPort = {

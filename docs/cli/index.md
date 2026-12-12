@@ -390,11 +390,12 @@ zhin install <插件名或 git 地址> [--no-enable] [--dry-run]
 ### uninstall：卸载
 
 ```bash
+zhin uninstall <name> [--remove-pkg] [--remove-dir]
 zhin uninstall plugin <name> [--remove-pkg] [--remove-dir]
 zhin uninstall adapter <name> [--remove-pkg]
 ```
 
-`name` 可以是 npm 包名或 instanceKey；`--remove-pkg` 同时从 `package.json` 移除依赖。卸载插件时若存在本地插件目录 `./plugins/<name>`：加 `--remove-dir` 直接删除、不再询问（交互终端也一样）；不加时在交互终端里询问（默认保留），非交互环境（管道、CI）保留目录。`package.json` 仍依赖这个本地包（没加 `--remove-pkg`，或还有其他实例在用）时，目录一律保留并给出提示，以免留下指向已删目录的依赖。网关在运行时经网关执行（停启实例、失败回滚）。系统服务用 `zhin service uninstall` 卸载。
+`zhin uninstall <name>` 与 `zhin install <name>` 对称，自动判断类型：`name` 是本项目的依赖或已声明的插件实例时按写法卸载（包名含 `adapter-` 的按适配器处理），否则按官方适配器的简称（`icqq` → `@zhin.js/adapter-icqq`）查找；都不是时报「<name> 没有安装」并以非零状态退出，提示 `zhin uninstall plugin` / `adapter` 的写法。`plugin` / `adapter` 子命令照旧可用。`name` 可以是 npm 包名或 instanceKey；没有安装的名字（不是依赖、也不是已声明的插件实例）会被拒绝（退出码非零），不会停启实例；`--remove-pkg` 同时从 `package.json` 移除依赖。卸载插件时若存在本地插件目录 `./plugins/<name>`：加 `--remove-dir` 直接删除、不再询问（交互终端也一样）；不加时在交互终端里询问（默认保留），非交互环境（管道、CI）保留目录。`package.json` 仍依赖这个本地包（没加 `--remove-pkg`，或还有其他实例在用）时，目录一律保留并给出提示，以免留下指向已删目录的依赖。网关在运行时经网关执行（停启实例、失败回滚）。系统服务用 `zhin service uninstall` 卸载。
 
 ### enable / disable：启用或停用插件实例 {#enable-disable}
 
