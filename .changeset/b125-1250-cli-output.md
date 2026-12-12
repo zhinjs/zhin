@@ -3,6 +3,7 @@
 "@zhin.js/gateway": patch
 "zhin.js": patch
 "@zhin.js/plugin-qrcode": patch
+"@zhin.js/runtime": patch
 ---
 
 修复 #1250 CLI 实测报告的七处输出问题：
@@ -15,3 +16,4 @@
 - **安装失败直接说明 404**（`install-failure-debug-lines`）：`zhin install` 的 `detect | cmd: install …` 等内部行只在 `--verbose` 时输出；包管理器输出里是 registry 404（`ERR_PNPM_FETCH_404`、`E404`、`404 Not Found` 等）时报「registry 上找不到这个包（404）：`<包名>`」，经网关与直连安装都如此；只在添加包时识别（回滚的 install、update、remove 保留包管理器原来的错误），404 的不是所请求的包时说明是依赖链里某个包找不到，作用域包另提示私有包可能需要先登录 registry。
 - **Commander 自带文案改为中文**（`cli-commander-english-messages`）：缺参数、未知选项等错误保留英文开头并附中文说明与「查看用法：<命令> --help」（与未知子命令的提示同一风格），「你是不是想用」替代 `Did you mean`；帮助里的 `-h, --help`、`help [command]`、`-V, --version` 说明及「（默认：…）」「（可选值：…）」为中文，所有子命令生效。
 - 二维码工具页面合入 main 的新版声明式页面（对话框生成、图片预览列、表格排序与复制）：只有 Console 生成的记录保留图片用于预览列，聊天与 Agent 生成的记录仍不保存内容和图片。
+- `HOST_CONFIG_SCHEMA` 的类型声明改为结构类型 `HostConfigSchemaNode`，不再把整个 Host schema 内联进 `config-composer.d.ts`（154 KB → 4 KB），@zhin.js/runtime 生产安装体积回到 7 MB 预算以内；运行时的值不变。
