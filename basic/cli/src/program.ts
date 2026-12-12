@@ -32,6 +32,7 @@ import { consoleCommand } from './commands/console.js';
 import { dbCommand } from './commands/db.js';
 import { setCliFlags } from './utils/cli-flags.js';
 import { findUnknownCommand, formatUnknownCommand } from './utils/unknown-command.js';
+import { localizeCommander, VERSION_OPTION_DESCRIPTION } from './utils/commander-locale.js';
 
 // src/cli.ts 与 lib/cli.js 都在包根下一层，../package.json 就是 @zhin.js/cli 自己的清单。
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
@@ -41,7 +42,7 @@ const program = new Command();
 program
   .name('zhin')
   .description('Zhin机器人框架CLI工具')
-  .version(version)
+  .version(version, '-V, --version', VERSION_OPTION_DESCRIPTION)
   .option('--verbose', '诊断日志带时间、级别和来源前缀（写到 stderr）')
   .option('--debug', '实例返回内部错误时显示日志关联 id，并从实例日志中找出对应行')
   .hook('preAction', (root) => {
@@ -102,6 +103,9 @@ program.addCommand(useCasesCommand);
 program.addCommand(previewCommand);
 program.addCommand(consoleCommand);
 program.addCommand(dbCommand);
+
+// #1250 cli-commander-english-messages: Commander's own errors and help text in Chinese, for every command.
+localizeCommander(program);
 
 // #1250: an unknown subcommand is an error (exit 1) even with --help, where commander would
 // print the parent's help and exit 0; the message names the closest command.
