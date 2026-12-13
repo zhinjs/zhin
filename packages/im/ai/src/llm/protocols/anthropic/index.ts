@@ -6,6 +6,7 @@ import { structuredOutputMode, withStructuredOutputInstruction } from '../../bri
 import { createToolNameCodec } from '../../bridge/tool-name-wire.js';
 import { resolveEffectiveOutputTokens, type AssistantStreamEvent } from '../../llm-api-runtime.js';
 import { emitCachePlan, type AnthropicCachePlan } from '../../prompt-cache.js';
+import { anthropicModelTraits } from './model-traits.js';
 import { repairAgentMessagesForLlm } from '../../repair-agent-messages.js';
 import { appendEndpointPath } from '../../sdk-endpoints.js';
 import { isLlmAgentMessage } from '../../types/agent-message.js';
@@ -117,15 +118,30 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
   const thinkingBudget = !isMiniMax
     ? (thinkingLevel === 'low' ? 1024 : thinkingLevel === 'medium' ? 4096 : thinkingLevel === 'high' ? 8192 : undefined)
     : undefined;
-  const thinkingConfig = explicitThinking !== undefined
+  const traits = isMiniMax ? undefined : anthropicModelTraits(endpoint.modelId);
+  const legacyThinkingConfig = explicitThinking !== undefined
     ? explicitThinking
     : isMiniMax && model.reasoning && thinkingLevel !== 'off'
       ? { type: 'adaptive' }
       : thinkingBudget && maxTokens > 1024
         ? { type: 'enabled', budget_tokens: Math.min(thinkingBudget, Math.max(1024, maxTokens - 256)) }
         : undefined;
+  // Adaptive-era Claude (#1250 `anthropic-legacy-thinking-400`): `budget_tokens` is rejected and depth
+  // is `output_config.effort`; models that think by default also reject an explicit `disabled`.
+  let thinkingConfig = legacyThinkingConfig;
+  let effort: 'low' | 'medium' | 'high' | undefined;
+  if (traits?.adaptiveThinking) {
+    const wantsThinking = legacyThinkingConfig !== undefined && legacyThinkingConfig.type !== 'disabled';
+    if (wantsThinking) {
+      thinkingConfig = { type: 'adaptive' };
+      if (thinkingLevel === 'low' || thinkingLevel === 'medium' || thinkingLevel === 'high') effort = thinkingLevel;
+    } else if (traits.thinkingDefaultOn) {
+      thinkingConfig = undefined;
+      if (thinkingLevel === 'off') effort = 'low';
+    }
+  }
   const isExtendedThinkingEnabled = Boolean(
-    thinkingConfig && thinkingConfig.type !== 'disabled',
+    (thinkingConfig && thinkingConfig.type !== 'disabled') || (traits?.thinkingDefaultOn && !thinkingConfig),
   );
 
   const hasBusinessTools = Boolean(context.tools && context.tools.length > 0);
@@ -286,8 +302,9 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
     messages,
     stream,
     ...(systemPayload !== undefined ? { system: systemPayload } : {}),
-    ...(options?.temperature !== undefined && !isExtendedThinkingEnabled ? { temperature: options.temperature } : {}),
+    ...(options?.temperature !== undefined && !isExtendedThinkingEnabled && !traits?.samplingRemoved ? { temperature: options.temperature } : {}),
     ...(thinkingConfig ? { thinking: thinkingConfig } : {}),
+    ...(effort ? { output_config: { effort } } : {}),
   };
 
   const headers = buildAuthHeaders(endpoint, 'anthropic');

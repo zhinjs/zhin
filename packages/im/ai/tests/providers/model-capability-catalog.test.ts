@@ -13,6 +13,18 @@ describe('ModelCapabilityCatalog & applyModelCapabilityDefaults', () => {
     expect(Object.isFrozen(MODEL_CAPABILITY_CATALOG)).toBe(true);
   });
 
+  it.each(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-4-8', 'claude-sonnet-4-6'])(
+    'knows %s as a 1M-context thinking model (#1250 capability-catalog-claude-5)',
+    modelId => {
+      expect(inferModelCapabilities({ modelId, protocol: 'anthropic-messages' })).toMatchObject({
+        input: ['text', 'image'],
+        thinking: true,
+        contextWindow: 1_000_000,
+        maxOutputTokens: 128_000,
+      });
+    },
+  );
+
   it('infers accurate multimodal, toolCalling, streaming, and thinking capabilities across major families', () => {
     expect(inferModelCapabilities({ modelId: 'gemini-2.5-flash', protocol: 'google-generate-content' })).toMatchObject({
       input: ['text', 'image'],
