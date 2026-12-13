@@ -35,6 +35,18 @@ export interface InstanceReadyDetails {
   readonly features?: readonly string[];
 }
 
+/** Interval between `memory` samples sent to the gateway once the instance is ready. */
+export const INSTANCE_MEMORY_SAMPLE_INTERVAL_MS = 30_000;
+
+export interface InstanceControlChannelOptions {
+  /** Interval between `memory` samples; 0 disables them. Default {@link INSTANCE_MEMORY_SAMPLE_INTERVAL_MS}. */
+  readonly memorySampleIntervalMs?: number;
+  /** Tests: replaces `process.memoryUsage()`. */
+  readonly memoryUsage?: () => NodeJS.MemoryUsage;
+  /** Tests: replaces `Date.now()`. */
+  readonly now?: () => number;
+}
+
 export interface InstanceControlChannel {
   /** Announces that startup completed (carries the protocol version). */
   ready(details?: InstanceReadyDetails): void;
@@ -73,6 +85,7 @@ export function openInstanceControlChannel(
   port: InstanceIpcPort = process as unknown as InstanceIpcPort,
   pid: number = process.pid,
   environment: Readonly<Record<string, string | undefined>> = process.env,
+  options: InstanceControlChannelOptions = {},
 ): InstanceControlChannel | undefined {
   const marker = environment[INSTANCE_CHILD_ENV];
   if (!marker) return undefined;
@@ -102,8 +115,14 @@ export function openInstanceControlChannel(
     if (message.type !== 'shutdown') return;
     for (const listener of [...shutdownListeners]) listener(message.payload);
   };
+  let memoryTimer: ReturnType<typeof setInterval> | undefined;
+  const stopMemorySamples = (): void => {
+    if (memoryTimer) clearInterval(memoryTimer);
+    memoryTimer = undefined;
+  };
   const onDisconnect = (): void => {
     connected = false;
+    stopMemorySamples();
     for (const listener of [...disconnectListeners]) listener();
   };
   port.on('message', onMessage);
@@ -115,6 +134,26 @@ export function openInstanceControlChannel(
       // The callback swallows EPIPE when the gateway is already gone.
       port.send?.(message, () => undefined);
     } catch { /* channel closed */ }
+  };
+
+  const sendMemorySample = (): void => {
+    try {
+      const usage = (options.memoryUsage ?? process.memoryUsage)();
+      send({
+        type: 'memory',
+        payload: {
+          rss: usage.rss, heapUsed: usage.heapUsed, heapTotal: usage.heapTotal,
+          external: usage.external, arrayBuffers: usage.arrayBuffers, at: (options.now ?? Date.now)(),
+        },
+      });
+    } catch { /* a failed sample is skipped */ }
+  };
+  const startMemorySamples = (): void => {
+    const interval = options.memorySampleIntervalMs ?? INSTANCE_MEMORY_SAMPLE_INTERVAL_MS;
+    if (memoryTimer || interval <= 0 || closed || !connected) return;
+    // The first sample follows one interval after ready: startup peaks settle first.
+    memoryTimer = setInterval(sendMemorySample, interval);
+    memoryTimer.unref?.();
   };
 
   return {
@@ -129,6 +168,7 @@ export function openInstanceControlChannel(
           ...(details.features?.length ? { features: [...details.features] } : {}),
         },
       });
+      startMemorySamples();
     },
     send,
     hold() {
@@ -162,6 +202,7 @@ export function openInstanceControlChannel(
     close() {
       if (closed) return;
       closed = true;
+      stopMemorySamples();
       if (holds > 0) {
         holds = 0;
         port.channel?.unref?.();

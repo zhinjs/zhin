@@ -31,6 +31,13 @@ describe('loadGatewaySettings', () => {
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: 0\n'))).toEqual({});
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: "90"\n'))).toEqual({});
   });
+
+  it('reads gateway.memoryAlert in MB and ignores invalid values (#1250)', async () => {
+    expect(await loadGatewaySettings(await project('gateway:\n  memoryAlert: 768\n  readyTimeout: 90\n')))
+      .toEqual({ memoryAlertBytes: 768 * 1024 * 1024, readyTimeoutMs: 90_000 });
+    expect(await loadGatewaySettings(await project('gateway:\n  memoryAlert: 32\n'))).toEqual({});
+    expect(await loadGatewaySettings(await project('gateway:\n  memoryAlert: 1.5\n  readyTimeout: 90\n'))).toEqual({ readyTimeoutMs: 90_000 });
+  });
 });
 
 describe('open Host on a network address (ADR 0049 §1)', () => {
@@ -201,5 +208,46 @@ describe('startGateway', () => {
     await gateway.rpc({ type: 'gateway.instance.stop' }, 'local');
     await gateway.rpc({ type: 'gateway.instance.start' }, 'local');
     expect(gateway.supervisor.readyTimeoutMs).toBe(5_000);
+  }, 30_000);
+
+  it('applies only the latest of overlapping settings refreshes', async () => {
+    const root = await project('http:\n  host: 127.0.0.1\n  port: 0\n');
+    let reads = 0;
+    let slowRead: Promise<unknown> | undefined;
+    const gateway = await startGateway({
+      projectRoot: root,
+      console: false,
+      settings: async () => {
+        reads += 1;
+        if (reads === 2) {
+          // An older read that finishes after the newer one.
+          slowRead = new Promise(resolve => setTimeout(resolve, 300));
+          await slowRead;
+          return { readyTimeoutMs: 7_000, memoryAlertBytes: 100 * 1024 * 1024 };
+        }
+        return reads === 1 ? { readyTimeoutMs: 6_000 } : { readyTimeoutMs: 9_000, memoryAlertBytes: 900 * 1024 * 1024 };
+      },
+      supervisor: {
+        spawn: { command: process.execPath, args: [fixture], cwd: root, env: process.env },
+        readyTimeoutMs: 5_000,
+        shutdownBudgetMs: 300,
+        killGraceMs: 300,
+      },
+      transport: ({ supervisor }) => ({
+        get ready() { return supervisor.state === 'running'; },
+        routes: () => EMPTY_ROUTE_TABLE,
+        onRoutes: () => () => undefined,
+        fetch: async () => new Response('x'),
+        openWebSocket: async () => false,
+      }),
+    });
+    gateways.push(gateway);
+    await gateway.instanceStarted;
+    expect(gateway.supervisor.readyTimeoutMs).toBe(6_000);
+    gateway.supervisor.emit('restart-request', {} as never); // starts the slow read
+    await gateway.rpc({ type: 'gateway.instance.restart' }, 'local'); // the newer, fast read
+    await slowRead;
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(gateway.supervisor.readyTimeoutMs).toBe(9_000);
   }, 30_000);
 });

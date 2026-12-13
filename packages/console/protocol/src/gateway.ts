@@ -424,6 +424,23 @@ export interface GatewayInstanceFailure {
   readonly logTail: readonly string[];
 }
 
+/**
+ * Memory trend of the instance process, from the samples it sends the gateway every 30 s (#1250).
+ * Bytes; `at` is gateway time. `alert` is set while RSS stays above `gateway.memoryAlert`.
+ */
+export interface GatewayInstanceMemory {
+  readonly latest: Readonly<{ rss: number; heapUsed: number; heapTotal: number; external: number; arrayBuffers: number; at: number }>;
+  /** Highest RSS among this process's samples (a spike between two 30 s samples is not seen). */
+  readonly peakRss: number;
+  /** Latest RSS minus the oldest retained sample (up to one hour back). */
+  readonly rssGrowth: number;
+  readonly windowMs: number;
+  /** Oldest first, up to 120 samples. */
+  readonly samples: readonly Readonly<{ at: number; rss: number; heapUsed: number }>[];
+  readonly alertThresholdBytes?: number;
+  readonly alert?: Readonly<{ thresholdBytes: number; rss: number; since: number }>;
+}
+
 export interface GatewayInstanceStatus {
   readonly instanceId: 'default';
   readonly state: GatewayInstanceState;
@@ -435,6 +452,8 @@ export interface GatewayInstanceStatus {
   readonly lastExitSignal: string | null;
   readonly lastFailure?: GatewayInstanceFailure;
   readonly recentRestarts: number;
+  /** Absent before the first sample and on older gateways or instances. */
+  readonly memory?: GatewayInstanceMemory;
   /**
    * The gateway process itself (`role: 'gateway'`), sampled when answering (#1250). The instance's
    * own sample is `GET {base}/system/status` → `process` (`role: 'instance'`). Absent on older gateways.

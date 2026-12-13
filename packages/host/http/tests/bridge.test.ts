@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   INSTANCE_BRIDGE_PROTOCOL_VERSION,
   INSTANCE_CHILD_ENV,
@@ -94,6 +94,31 @@ describe('openInstanceControlChannel', () => {
       { type: 'ready', payload: { version: INSTANCE_BRIDGE_PROTOCOL_VERSION, pid: 42, generation: 7 } },
       { type: 'restart-request', payload: { reason: 'console' } },
     ]);
+  });
+
+  it('sends a memory sample every interval after ready and stops on close (#1250)', () => {
+    vi.useFakeTimers();
+    try {
+      const port = new FakePort();
+      const usage = { rss: 300, heapUsed: 100, heapTotal: 200, external: 5, arrayBuffers: 1 } as NodeJS.MemoryUsage;
+      const channel = openInstanceControlChannel(port, 42, CHILD_ENV, { memorySampleIntervalMs: 1_000, memoryUsage: () => usage, now: () => 7 })!;
+      vi.advanceTimersByTime(5_000);
+      expect(port.sent).toEqual([]); // nothing before ready
+      channel.ready();
+      vi.advanceTimersByTime(2_500);
+      const samples = port.sent.filter((message) => (message as { type: string }).type === 'memory');
+      expect(samples).toEqual([
+        { type: 'memory', payload: { rss: 300, heapUsed: 100, heapTotal: 200, external: 5, arrayBuffers: 1, at: 7 } },
+        { type: 'memory', payload: { rss: 300, heapUsed: 100, heapTotal: 200, external: 5, arrayBuffers: 1, at: 7 } },
+      ]);
+      expect(parseInstanceMessage(samples[0])).toEqual(samples[0]);
+      expect(parseInstanceMessage({ type: 'memory', payload: { ...usage, rss: -1, at: 7 } })).toBeUndefined();
+      channel.close();
+      vi.advanceTimersByTime(5_000);
+      expect(port.sent.filter((message) => (message as { type: string }).type === 'memory')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('delivers valid shutdown messages and ignores garbage', () => {

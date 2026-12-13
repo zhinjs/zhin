@@ -51,6 +51,11 @@ if (!env.FAKE_NO_READY) {
     const starts = env.FAKE_COUNTER_FILE ? readFileSync(env.FAKE_COUNTER_FILE, 'utf8').trim().split('\n').length : 1;
     const restartLimit = number('FAKE_RESTART_TIMES') ?? 1;
     if (restartAfter !== undefined && starts <= restartLimit) setTimeout(() => send('restart-request', { reason: 'test' }), restartAfter);
+    // FAKE_MEMORY_RSS_MB: comma-separated RSS values (MB) sent as `memory` samples right after ready.
+    for (const mb of (env.FAKE_MEMORY_RSS_MB ?? '').split(',').filter(Boolean)) {
+      const rss = Number(mb) * 1024 * 1024;
+      send('memory', { rss, heapUsed: rss / 2, heapTotal: rss / 2, external: 0, arrayBuffers: 0, at: Date.now() });
+    }
     if (env.FAKE_EXIT_AFTER_READY) { clearInterval(keepAlive); process.disconnect?.(); }
   }, number('FAKE_READY_DELAY_MS') ?? 0);
 }

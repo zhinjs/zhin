@@ -22,6 +22,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_SHUTDOWN_BUDGET_MS } from '@zhin.js/runtime/config';
 import { InstanceLogCollector, type InstanceLogLine, type InstanceLogOptions } from './instance-logs.js';
+import { InstanceMemoryTrend, type InstanceMemoryAlert, type InstanceMemoryStatus, type InstanceMemoryTrendOptions } from './memory-trend.js';
 
 export type InstanceState = 'stopped' | 'starting' | 'running' | 'stopping' | 'backoff' | 'crashed';
 
@@ -59,6 +60,8 @@ export interface InstanceStatus {
   readonly lastFailure?: InstanceFailure;
   /** Automatic restarts (crash or requested) inside the current storm window. */
   readonly recentRestarts: number;
+  /** Memory trend of the current instance process, once it sent a sample (#1250). */
+  readonly memory?: InstanceMemoryStatus;
 }
 
 export interface InstanceSpawnSpec {
@@ -103,6 +106,8 @@ export interface InstanceSupervisorOptions {
   readonly acceptedProtocolVersions?: readonly number[];
   /** HTTP bridge settings of {@link InstanceSupervisor.transport}. */
   readonly transport?: IpcInstanceTransportOptions;
+  /** History size and alert sustain of the memory trend; the threshold is {@link InstanceSupervisor.setMemoryAlert}. */
+  readonly memory?: InstanceMemoryTrendOptions;
 }
 
 export interface InstanceStopOptions {
@@ -127,6 +132,10 @@ export interface InstanceSupervisorEvents {
   'restart-request': [InstanceRestartRequestPayload];
   failure: [InstanceFailure];
   log: [InstanceLogLine];
+  /** RSS stayed above `gateway.memoryAlert` (raised once per run above it). */
+  'memory-alert': [InstanceMemoryAlert];
+  /** RSS fell back below 90 % of the threshold, or the threshold was raised or removed. */
+  'memory-alert-cleared': [Readonly<{ alert: InstanceMemoryAlert; rss: number }>];
 }
 
 export const DEFAULT_INSTANCE_READY_TIMEOUT_MS = 60_000;
@@ -205,12 +214,14 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
   #stopIntent = 0;
   /** `plugins.apply` requests waiting for their result, by id. */
   readonly #applies = new Map<string, { readonly child: ChildRecord; settle(result: InstancePluginApplyResult): void }>();
+  readonly #memory: InstanceMemoryTrend;
 
   constructor(options: InstanceSupervisorOptions) {
     super();
     this.#options = options;
     this.#readyTimeoutMs = options.readyTimeoutMs;
     this.#accepted = Object.freeze([...(options.acceptedProtocolVersions ?? [INSTANCE_BRIDGE_PROTOCOL_VERSION])]);
+    this.#memory = new InstanceMemoryTrend(options.memory);
     this.logs = new InstanceLogCollector(options.logs);
     this.transport = new IpcInstanceTransport(options.transport);
     this.logs.subscribe((line) => { this.emit('log', line); });
@@ -220,6 +231,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
 
   status(): InstanceStatus {
     const child = this.#child;
+    const memory = child ? this.#memory.status() : undefined;
     return Object.freeze({
       state: this.#state,
       ...(child?.process.pid !== undefined ? { pid: child.process.pid } : {}),
@@ -230,7 +242,16 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       lastExitSignal: this.#lastExit?.signal ?? null,
       ...(this.#lastFailure ? { lastFailure: this.#lastFailure } : {}),
       recentRestarts: this.#recentRestarts(Date.now()).length,
+      ...(memory ? { memory } : {}),
     });
+  }
+
+  /**
+   * RSS threshold in bytes (`gateway.memoryAlert`, re-read by the gateway before each start);
+   * undefined turns the alert off. Only warns: the instance is never restarted for it.
+   */
+  setMemoryAlert(bytes: number | undefined): void {
+    this.#emitMemoryChange(this.#memory.setThreshold(bytes));
   }
 
   /**
@@ -354,6 +375,8 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     }
     const child: ChildRecord = { process: processHandle, exited, resolveExited, ready: false, terminating: false };
     this.#child = child;
+    // The replacement starts with an empty memory history: status() must not show the previous process's.
+    this.#emitMemoryChange(this.#memory.reset());
     if (output === 'pipe') {
       if (processHandle.stdout) this.logs.attach(processHandle.stdout, 'stdout');
       if (processHandle.stderr) this.logs.attach(processHandle.stderr, 'stderr');
@@ -431,6 +454,10 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       child.settleStart?.();
       return;
     }
+    if (message.type === 'memory') {
+      if (child.ready) this.#emitMemoryChange(this.#memory.record(message.payload, Date.now()));
+      return;
+    }
     if (message.type === 'plugins.apply.result') {
       const pending = message.id === undefined ? undefined : this.#applies.get(message.id);
       if (pending?.child === child) pending.settle(Object.freeze({ ...message.payload }));
@@ -473,6 +500,8 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     clearTimeout(child.killTimer);
     this.logs.flush();
     this.#child = undefined;
+    // An alert of the process that just exited is over; report it so the warning is not left open.
+    this.#emitMemoryChange(this.#memory.reset());
     const expected = child.terminating;
     const exit: InstanceExit = Object.freeze({ code, signal, expected });
     this.#lastExit = exit;
@@ -571,6 +600,11 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
       signal,
       logTail: Object.freeze(this.logs.tail(FAILURE_LOG_TAIL_LINES).map((line) => line.line)),
     });
+  }
+
+  #emitMemoryChange(change: ReturnType<InstanceMemoryTrend['record']>): void {
+    if (change?.kind === 'raised') this.emit('memory-alert', change.alert);
+    else if (change?.kind === 'cleared') this.emit('memory-alert-cleared', Object.freeze({ alert: change.alert, rss: change.rss }));
   }
 
   #clearBackoff(): void {

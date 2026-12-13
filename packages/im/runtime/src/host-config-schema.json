@@ -523,6 +523,13 @@
           "default": 60,
           "description": "Seconds the instance has to report ready after a start, a restart or a dependency transaction before the start counts as failed (the transaction then rolls back). Read again before every start, restart and transaction; no gateway restart needed.",
           "x-descriptionZh": "实例启动、重启或依赖事务后报告就绪的最长秒数；超时视为启动失败（依赖事务随之回滚）。每次启动、重启与事务前重新读取，修改后无需重启网关。"
+        },
+        "memoryAlert": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1048576,
+          "description": "Instance RSS in MB above which the gateway warns: after three consecutive 30-second samples above it, the gateway log gets an instance_memory_alert line and `zhin status` / gateway.instance.status show the alert; it clears below 90 % of the value. Only a warning: the instance is not restarted. Unset: no alert (the trend is still kept). Read again before every start and restart.",
+          "x-descriptionZh": "实例常驻内存（RSS）的告警阈值，单位 MB：连续 3 次（每 30 秒采样一次）超过它时，网关日志记一条 instance_memory_alert，`zhin status` 和 gateway.instance.status 显示告警；降到阈值的 90% 以下后解除。只告警，不会重启实例。不设则不告警（仍记录趋势）。每次启动、重启前重新读取。"
         }
       }
     },
