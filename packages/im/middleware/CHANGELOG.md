@@ -1,5 +1,14 @@
 # @zhin.js/middleware
 
+## 1.1.26
+
+### Patch Changes
+
+- Updated dependencies [dd6f283]
+  - @zhin.js/plugin-runtime@1.5.2
+  - @zhin.js/feature-kit@1.1.23
+  - @zhin.js/permission@1.3.4
+
 ## 1.1.25
 
 ### Patch Changes

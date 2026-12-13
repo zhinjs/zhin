@@ -1,5 +1,20 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.13
+
+### Patch Changes
+
+- Updated dependencies [a64bb2c]
+  - @zhin.js/core@1.15.5
+  - @zhin.js/page@1.3.4
+  - @zhin.js/adapter@1.6.5
+  - @zhin.js/agent-feature@1.1.24
+  - @zhin.js/feature-kit@1.1.23
+  - @zhin.js/permission@1.3.4
+  - @zhin.js/skill@1.1.24
+  - @zhin.js/tool@1.1.29
+  - @zhin.js/adapter-onebot-events@0.0.22
+
 ## 1.2.12
 
 ### Patch Changes

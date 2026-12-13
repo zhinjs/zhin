@@ -1,5 +1,11 @@
 # @zhin.js/mcp
 
+## 1.1.37
+
+### Patch Changes
+
+- @zhin.js/tool@1.1.29
+
 ## 1.1.36
 
 ### Patch Changes
