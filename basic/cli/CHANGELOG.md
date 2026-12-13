@@ -1,5 +1,44 @@
 # @zhin.js/cli
 
+## 1.10.5
+
+### Patch Changes
+
+- dd6f283: **发布冷却不再静默；`zhin update --dry-run` 以 `latest` 标签为准**（#1250）。
+
+  - `zhin install` / `zhin update` 完成后读取 `node_modules`，把实际装上的版本与目标比较（`latest` 标签，或指定的精确版本 / dist-tag；`update` 不带包名时检查根项目声明的全部 Zhin 包，`latest` 超出声明范围时取范围内不高于它的最高版本），逐个列出没装上的包与原因：pnpm 发布冷却（`minimumReleaseAge`）时写明「发布不足 24 小时，已暂缓，当前为 …（约 … 后可安装）；需要立即升级请运行 zhin migrate」，其他包提示写 `minimumReleaseAgeExclude`，非冷却原因单独说明；项目 `locale: en` 时用英文。`update` 此时报「! update 部分完成」而不是「✓ update 完成」，退出码仍为 0（事务成功并保留，冷却是 pnpm 的有意策略）。registry 不可达时跳过检查。
+  - 脚手架（create-zhin-app）安装依赖后同样列出因冷却停在旧版本的 Zhin 包，并提示 `pnpm exec zhin migrate`。
+  - `zhin update --dry-run` 的「最新」改为 registry 的 `latest` 标签（`npm view <name> dist-tags versions`），不再把版本号最大的稳定版当成最新：高于 `latest` 的废弃版本线（如 `latest` 1.1.38 时的 5.0.1）不再显示为「超出范围」的升级建议；范围内的目标与 pnpm 一致（`latest` 在范围内就取它）。
+  - Console 的 `GET /api/marketplace/updates` 覆盖项目依赖中已安装的全部插件（以前只读已废弃的 `package.json#zhin.plugins`，Console 插件详情的「注册表 latest」因此退回显示本地版本），并在 `latest` 仍处于 pnpm 发布冷却期时附带可选字段 `releaseCooldown: { publishedAt, availableAt, minimumReleaseAge }`。
+  - `@zhin.js/scaffold-wizard` 新增共享的冷却检查 `findReleaseShortfalls` / `formatReleaseShortfalls` 等导出。
+  - 审查修正：`install` 不带版本时目标固定为 `latest`（精确版本项目、新大版本在冷却期时也会提示）；`update <包名>` 对只由工作区成员声明的包读该成员的 `node_modules`，读不到已安装版本时不判为未达标；别名、`workspace:`、`link:` 等不查询 registry。整个核对约 10 秒截止，首个查询连不上 registry 即放弃，核对前输出「正在核对 registry latest…」；提示按场景给出 `zhin stop` 后再 migrate、`--include-pinned`，或（dist-tag 安装）`minimumReleaseAgeExclude` 写法；「部分完成」标题在标准输出、明细在标准错误输出，直连安装同样处理。
+  - 冷却时长由 `@zhin.js/plugin-runtime` 新增的 `readProjectReleaseCooldown` 统一读取（`pnpm-workspace.yaml`、pnpm 10 的 `.npmrc` / `package.json#pnpm`、pnpm 11 默认 1 天），CLI、脚手架与 Console 共用；目标版本已在 `minimumReleaseAgeExclude` 中时不归因于冷却。
+  - Console `/api/marketplace/updates` 只查询以 registry 版本范围声明的依赖，跳过 `.npmrc` 指向私有 registry 的 scope，并发上限 4；`releaseCooldown` 只在 `latest` 高于已装版本时附带，发布时间优先取 `/latest` 的 `publish_time`。
+  - Console 更新检查同时遵循 `.npmrc` 默认 `registry=`（私有默认源时不查询无 scope 的插件，npmjs 与常见公共镜像视为同源），放行 dist-tag 声明的插件，整体约 15 秒截止；`minimumReleaseAgeExclude` 跨行的 `[...]` 写法可正确读取；`npm view` 关闭重试并按剩余时间设置 `--fetch-timeout`，断网时尽快失败。
+  - 机器人审查修正：`install name@=1.2.3` / `name@v1.2.3` 按精确版本、`install name@^1` 按该范围内最新版本核对；指定版本未装上时提示 `minimumReleaseAgeExclude` 而不是 `zhin migrate`；多个工作区成员声明同一包时核对已安装版本最低的那个；范围要求预发布时回退目标保留预发布；`pnpm --version` 计入核对时限；`zhin update --dry-run` 回退目标不高于 `latest`、不显示降级；脚手架按 semver 处理 `^0.0.z` 等范围并回退到范围内最新版本；Console 读取 `NPM_CONFIG_USERCONFIG` 指定的用户 `.npmrc`；`minimumReleaseAgeExclude` 比较版本时忽略构建元数据；`package.json` 为 `null` 时不再抛错。
+
+- 92fccbb: 修复 #1250 CLI 实测报告的七处输出问题：
+
+  - **卸载没有安装的包不再报成功**（`uninstall-unknown-package-reports-success`）：`zhin uninstall plugin|adapter <名字>` 的名字既不是本项目的依赖、也不是已声明或已安装的插件实例时，报「<名字> 没有安装…」并以非零状态退出；经网关时在事务锁内、停实例之前拒绝，不再停启实例。`PluginManagementWorkflow.uninstall` 同样拒绝（`PluginNotInstalledError`）。
+  - **`zhin uninstall <包名>` 自动判断类型**（`uninstall-package-arg-unknown-command`）：与 `zhin install <包名>` 对称；本项目的依赖或已声明实例按写法卸载（包名含 `adapter-` 的按适配器），否则按官方适配器简称（`icqq` → `@zhin.js/adapter-icqq`）查找；都不是时报错并给出 `zhin uninstall plugin` / `adapter` 的写法。按写法的名字与它代表的官方适配器在项目里都有且是不同的包时（如库 `icqq` 与 `@zhin.js/adapter-icqq`）报歧义、不卸载任何内容，请用 `plugin` / `adapter` 子命令写明；选适配器的规则与 `zhin uninstall adapter` 相同。「已安装」统一为 package.json 依赖里有这个包（按写法或解析后的包名）、已声明实例或有配置段（`uninstallPresence`，CLI、网关与 workflow 共用），只能从 node_modules 解析到的间接依赖不算，不再停实例、跑 remove 再回滚。`zhin uninstall help` 显示帮助。
+  - **`zhin config get` 只在确实打码时提示 `--reveal`**（`config-get-redaction-note-always`）：`config:get-project` 的 `redacted` 只在回复里有值被打码时为真（不存在的路径为假）；CLI 同时检查输出里是否有打码值，旧版 Host 也不再误报。
+  - **`zhin config set` 校验失败写到标准错误输出**（`config-set-validation-on-stdout`）：非 `--json` 模式下被拒绝的值（退出码 5）写 stderr；`--json` 仍只在 stdout 输出一个 JSON 对象。
+  - **网关托管的实例启动时写一条普通日志**（`instance-startup-json-in-logs`）：「实例已就绪：第 N 代，P 个插件，C 项能力」，不再把多行无时间戳的 JSON 写进 instance.log / `zhin logs` / Console；`--once` 与输出不是终端的 `--standalone` 照旧输出 `{ "started": true, … }`。
+  - **安装失败直接说明 404**（`install-failure-debug-lines`）：`zhin install` 的 `detect | cmd: install …` 等内部行只在 `--verbose` 时输出；包管理器输出里是 registry 404（`ERR_PNPM_FETCH_404`、`E404`、`404 Not Found` 等）时报「registry 上找不到这个包（404）：`<包名>`」，经网关与直连安装都如此；只在添加包时识别（回滚的 install、update、remove 保留包管理器原来的错误），404 的不是所请求的包时说明是依赖链里某个包找不到，作用域包另提示私有包可能需要先登录 registry。
+  - **Commander 自带文案改为中文**（`cli-commander-english-messages`）：缺参数、未知选项等错误保留英文开头并附中文说明与「查看用法：<命令> --help」（与未知子命令的提示同一风格），「你是不是想用」替代 `Did you mean`；帮助里的 `-h, --help`、`help [command]`、`-V, --version` 说明及「（默认：…）」「（可选值：…）」为中文，所有子命令生效。
+  - 二维码工具页面合入 main 的新版声明式页面（对话框生成、图片预览列、表格排序与复制）：只有 Console 生成的记录保留图片用于预览列，聊天与 Agent 生成的记录仍不保存内容和图片。
+  - `HOST_CONFIG_SCHEMA` 的类型声明改为结构类型 `HostConfigSchemaNode`，不再把整个 Host schema 内联进 `config-composer.d.ts`（154 KB → 4 KB），@zhin.js/runtime 生产安装体积回到 7 MB 预算以内；运行时的值不变。
+
+- Updated dependencies [dd6f283]
+- Updated dependencies [92fccbb]
+  - @zhin.js/scaffold-wizard@1.4.10
+  - @zhin.js/host-http@1.8.6
+  - @zhin.js/plugin-runtime@1.5.2
+  - @zhin.js/gateway@1.9.5
+  - @zhin.js/runtime@1.8.2
+  - @zhin.js/console-protocol@1.10.3
+  - @zhin.js/pagemanager@1.3.6
+
 ## 1.10.4
 
 ### Patch Changes

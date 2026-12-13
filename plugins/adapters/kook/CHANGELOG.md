@@ -1,5 +1,24 @@
 # @zhin.js/adapter-kook
 
+## 1.1.44
+
+### Patch Changes
+
+- Updated dependencies [dd6f283]
+- Updated dependencies [a64bb2c]
+- Updated dependencies [92fccbb]
+  - @zhin.js/host-http@1.8.6
+  - @zhin.js/core@1.15.5
+  - @zhin.js/console-protocol@1.10.3
+  - @zhin.js/page@1.3.4
+  - @zhin.js/adapter@1.6.5
+  - @zhin.js/agent-feature@1.1.24
+  - @zhin.js/feature-kit@1.1.23
+  - @zhin.js/permission@1.3.4
+  - @zhin.js/skill@1.1.24
+  - @zhin.js/tool@1.1.29
+  - @zhin.js/client@1.5.6
+
 ## 1.1.43
 
 ### Patch Changes

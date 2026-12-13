@@ -1,5 +1,12 @@
 # @zhin.js/plugin-bilibili
 
+## 0.2.4
+
+### Patch Changes
+
+- @zhin.js/skill@1.1.24
+- @zhin.js/tool@1.1.29
+
 ## 0.2.3
 
 ### Patch Changes
