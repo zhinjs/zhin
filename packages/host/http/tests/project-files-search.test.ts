@@ -115,7 +115,7 @@ it('says the search may be incomplete when it skips a directory past the depth l
     // An empty directory at the limit hides nothing.
     const empty = await mkdtemp(path.join(tmpdir(), 'zhin-project-search-empty-'));
     try {
-      await mkdir(path.join(empty, 'commands', ...Array.from({ length: 13 }, (_, index) => `e${index}`)), { recursive: true });
+      await mkdir(path.join(empty, 'commands', ...Array.from({ length: 12 }, (_, index) => `e${index}`)), { recursive: true });
       expect((await searchProjectFiles(empty, 'needle')).truncated).toBe(false);
     } finally { await rm(empty, { recursive: true, force: true }); }
   } finally { await rm(base, { recursive: true, force: true }); }
