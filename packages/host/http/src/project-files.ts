@@ -238,7 +238,8 @@ export async function withDependencyTransactionLock<T>(projectRoot: string, task
     return await task();
   } finally {
     await handle.close().catch(() => undefined);
-    if (await readFile(file, 'utf8').catch(() => '') === marker) await rm(file, { force: true });
+    // Best effort: a failed release must not turn a completed write into a reported failure.
+    if (await readFile(file, 'utf8').catch(() => '') === marker) await rm(file, { force: true }).catch(() => undefined);
   }
 }
 

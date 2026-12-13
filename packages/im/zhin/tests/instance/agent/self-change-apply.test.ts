@@ -16,6 +16,7 @@ import {
   createSelfChangeConfigPort,
   type SelfChangeApplyHostOptions,
 } from '../../../src/instance/self-change-apply.js';
+import { ConfigCommitRefusedError } from '../../../src/instance/console/module.js';
 import { createSelfChangeGenerationPorts, type SelfChangeReportTarget } from '@zhin.js/agent/runtime';
 
 const origin: SelfChangeOrigin = { platform: 'icqq', sceneId: 'group:1001', userId: '42', endpoint: 'bot-1' };
@@ -202,6 +203,27 @@ describe('createSelfChangeConfigPort', () => {
       .toEqual([['weather', 'r1', 2], [undefined, 'r1+', 1]]);
     expect(result).toEqual({ status: 'saved', revision: 'r1++', restartRequired: true });
     expect(await port.restore('a: 1\n', 'r9')).toEqual({ revision: 'r9!', restartRequired: false });
+  });
+
+  it('answers a commit refused by the dependency transaction lock as definitely not saved', async () => {
+    const refused = () => { throw new ConfigCommitRefusedError(new Error('dependency transaction in progress')); };
+    let calls = 0;
+    const port = createSelfChangeConfigPort({
+      readSource: async () => ({ source: '', revision: 'r1' }),
+      patch: async (request) => {
+        calls += 1;
+        if (calls === 2) refused();
+        return { status: 'saved', revision: `${request.expectedRevision}+`, restartRequired: false, paths: [], missingEnv: [], message: 'ok' } as ConsoleConfigPatchResult;
+      },
+      replaceSource: async () => refused(),
+    });
+    // `invalid` rolls the change back; `unconfirmed` would leave it waiting for a manual check.
+    expect(await port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }]).then(() => port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }])))
+      .toMatchObject({ status: 'invalid', message: expect.stringContaining('dependency transaction in progress') });
+    calls = 0;
+    expect(await port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }, { op: 'set', path: ['b', 'y'], value: 2 }]))
+      .toMatchObject({ status: 'invalid', revision: 'r1+' });
+    expect(await port.restore('', 'r1')).toEqual({ restartRequired: false, application: 'blocked' });
   });
 
   it('stops at the first section that is not saved', async () => {

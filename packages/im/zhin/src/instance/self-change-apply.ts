@@ -9,7 +9,7 @@ import type {
 } from '@zhin.js/agent';
 import type { ConsoleConfigApplicationStatus, ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
 import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS } from '@zhin.js/runtime';
-import { ConfigPatchScopeError } from './console/module.js';
+import { ConfigCommitRefusedError, ConfigPatchScopeError } from './console/module.js';
 
 /**
  * Process-owned host side of ADR 0040 §5 / §6 (slice E2): the ports a {@link import('@zhin.js/agent').SelfChangeApplier}
@@ -258,6 +258,10 @@ export function createSelfChangeConfigPort(configuration: SelfChangeConfiguratio
         } catch (error) {
           if (error instanceof ConfigDocumentConflictError || error instanceof ConfigurationSupersededError) return Object.freeze({ status: 'conflict' as const,
             message: 'Configuration source was superseded' });
+          // Refused before writing (a dependency transaction holds its lock): definitely not saved,
+          // so the change rolls back cleanly instead of waiting for a manual check.
+          if (error instanceof ConfigCommitRefusedError) return Object.freeze({ status: 'invalid' as const,
+            message: `Configuration write was refused before saving: ${error.message}`, ...(revision !== expectedRevision ? { revision } : {}) });
           if (error instanceof ConfigValidationError || error instanceof ConfigPatchScopeError) return Object.freeze({ status: 'invalid' as const,
             message: 'Configuration candidate was rejected', ...(revision !== expectedRevision ? { revision } : {}) });
           return Object.freeze({ status: 'unconfirmed' as const, message: 'Configuration save outcome is unconfirmed' });
@@ -280,8 +284,10 @@ export function createSelfChangeConfigPort(configuration: SelfChangeConfiguratio
         const application = configApplication(restored);
         return Object.freeze({ revision: restored.revision, restartRequired: restored.restartRequired, ...(application ? { application } : {}) });
       } catch (error) {
+        // A refused commit wrote nothing: the snapshot is definitely not restored (`blocked`), not unknown.
         return Object.freeze({ restartRequired: false, application: error instanceof ConfigDocumentConflictError || error instanceof ConfigurationSupersededError
-          ? 'superseded' as const : error instanceof ConfigValidationError ? 'invalid' as const : 'unconfirmed' as const });
+          ? 'superseded' as const : error instanceof ConfigValidationError ? 'invalid' as const
+          : error instanceof ConfigCommitRefusedError ? 'blocked' as const : 'unconfirmed' as const });
       }
     },
   });

@@ -6,7 +6,7 @@ export { ConsoleConfigurationStore, ConfigChatRequestRejectedError } from '@zhin
 export type { ChatConfigurationRead } from '@zhin.js/gateway/config';
 export { ConfigChatAccessError } from '@zhin.js/gateway/config';
 export { parseConfigurationPath, formatConfigurationPath } from '@zhin.js/gateway/config';
-export { ConfigPatchScopeError } from '@zhin.js/gateway/config';
+export { ConfigCommitRefusedError, ConfigPatchScopeError } from '@zhin.js/gateway/config';
 export {
   createConsoleHostModules,
   installConsoleRuntime,

@@ -472,7 +472,9 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
         context: {
           configuration: consoleConfigurationStore,
           snapshots: host.runtime.snapshots,
-          setGlobalEnabled: (instanceKey, enabled) => setProjectPluginEnabled(options.root, instanceKey, enabled),
+          // Writes `disable_plugins` in the root config: same transaction lock as the configuration store.
+          setGlobalEnabled: (instanceKey, enabled) => withDependencyTransactionLock(options.root,
+            () => setProjectPluginEnabled(options.root, instanceKey, enabled)),
           requestRestart: () => { void requestProcessRestart('chat'); },
           publishEvent: (type, data) => consoleEventHub.publish(type, data),
         },

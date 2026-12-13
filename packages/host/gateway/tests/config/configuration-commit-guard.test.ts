@@ -7,7 +7,7 @@ import {
   DEPENDENCY_TRANSACTION_LOCK_FILE,
   withDependencyTransactionLock,
 } from '@zhin.js/host-http';
-import { ConfigCommitRefusedError, ConsoleConfigurationStore } from '../../src/config/configuration.js';
+import { ConfigChatRequestRejectedError, ConfigCommitRefusedError, ConsoleConfigurationStore } from '../../src/config/configuration.js';
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -91,7 +91,7 @@ describe('configuration commits under the dependency transaction lock', () => {
     await f.holdLock();
     const before = await readFile(f.file, 'utf8');
     await expect(f.store.patchChat({ expectedRevision: revision, patches: [{ op: 'set', path: ['demo', 'label'], value: 'after' }] }))
-      .rejects.toThrow();
+      .rejects.toBeInstanceOf(ConfigChatRequestRejectedError);
     expect(await readFile(f.file, 'utf8')).toBe(before);
   });
 });
