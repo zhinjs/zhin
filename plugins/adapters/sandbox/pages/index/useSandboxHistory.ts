@@ -3,6 +3,7 @@ import type { MessageSegment, ConsoleLocale } from '@zhin.js/client';
 import { hasPlaygroundKeyboard, type PlaygroundMessage, type PlaygroundScope } from './playgroundState.js';
 import { captureSandboxRequestContext, type SandboxRequestContext } from './sandboxTransport.js';
 import { sandboxText } from './messages.js';
+import { markUnsavedHistoryMedia } from './segments/historyMedia.js';
 
 export interface SandboxHistoryBinding {
   readonly connectionId: string;
@@ -131,7 +132,8 @@ export function readSandboxHistoryPage(body: unknown, binding: SandboxHistoryBin
         || item.type === 'message.updated' && (!Number.isSafeInteger(message.revision) || Number(message.revision) <= 0)
         || message.recalled !== undefined && message.recalled !== true) fail();
       const content: MessageSegment[] = message.contentStatus === 'unavailable'
-        ? [{ type: 'text', data: { text: sandboxText(locale, '消息正文未保存') } }] : message.segments as MessageSegment[];
+        ? [{ type: 'text', data: { text: sandboxText(locale, '消息正文未保存') } }]
+        : (message.segments as MessageSegment[]).map(segment => markUnsavedHistoryMedia(segment as MessageSegment & { data: Record<string, unknown> }));
       messages.push({ id: ref.id, type: actor ? 'sent' : 'received', channelType: binding.scene.type, channelId: binding.scene.id,
         channelName: binding.scene.name, senderId: actor ? String(actor.id) : 'endpoint',
         senderName: actor ? String(actor.displayName || actor.id) : binding.scope.id, content, timestamp: message.timestamp,

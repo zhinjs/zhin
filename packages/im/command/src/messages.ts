@@ -53,6 +53,8 @@ export const commandMessages = createMessages({
   invalidParameter: { 'zh-CN': '缺少指令参数或参数不正确', en: 'Missing or invalid command parameter' },
   defaultValue: { 'zh-CN': '默认值：{value}', en: 'default: {value}' },
   dynamicValue: { 'zh-CN': '动态计算', en: 'dynamic' },
+  suggestedValues: { 'zh-CN': '建议值：{values}', en: 'suggested: {values}' },
+  valueSeparator: { 'zh-CN': '、', en: ', ' },
   noAdapter: { 'zh-CN': '命令未声明 adapter 约束', en: 'The command does not declare an adapter restriction' },
   missingEndpoint: { 'zh-CN': '未选择当前 Endpoint，无法判断命令的精确 adapter 约束', en: 'Select an Endpoint to evaluate the command’s exact adapter restriction' },
   adapterComparison: { 'zh-CN': '命令 adapter 与当前 Endpoint 声明的原生适配器精确比较；未探测在线状态', en: 'Exact comparison with the Endpoint’s declared native adapter; online status was not checked' },

@@ -83,3 +83,18 @@ export function maskConfigValue(sectionSchema: Schema | null | undefined, path: 
   }
   return maskTree(value, nodes, root, 0, hidden);
 }
+
+/**
+ * Whether masking hid anything: some value in `masked` is {@link REDACTED_CONFIG_VALUE} where
+ * `original` (the stored value at the same place) is not. A read of ordinary fields only is not
+ * "redacted", so callers do not claim values were masked when none were (#1250).
+ */
+export function maskedAnyValue(masked: unknown, original: unknown, depth = 0): boolean {
+  if (masked === REDACTED_CONFIG_VALUE) return original !== REDACTED_CONFIG_VALUE;
+  if (depth >= MAX_DEPTH || masked === null || typeof masked !== 'object') return false;
+  if (original === null || typeof original !== 'object') return true;
+  if (Array.isArray(masked)) {
+    return masked.some((item, index) => maskedAnyValue(item, (original as readonly unknown[])[index], depth + 1));
+  }
+  return Object.entries(masked).some(([key, item]) => maskedAnyValue(item, (original as Record<string, unknown>)[key], depth + 1));
+}

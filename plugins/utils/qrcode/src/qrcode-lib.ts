@@ -1,15 +1,16 @@
 import { generateQrCode } from 'zhin.js/qrcode';
+import { QR_DEFAULT_SIZE, QR_MAX_SIZE, QR_MIN_SIZE } from './constants.js';
 
 /**
  * Render `text` as a PNG data URL in this process. The content never leaves the host:
  * chat command, Agent tool and Console action all use this same local generator.
  */
-export async function buildQrDataUrl(text: string, size = 300): Promise<string> {
-  if (!Number.isInteger(size) || size < 64 || size > 1024) throw new TypeError('QR size must be an integer between 64 and 1024');
+export async function buildQrDataUrl(text: string, size = QR_DEFAULT_SIZE): Promise<string> {
+  if (!Number.isInteger(size) || size < QR_MIN_SIZE || size > QR_MAX_SIZE) throw new TypeError(`QR size must be an integer between ${QR_MIN_SIZE} and ${QR_MAX_SIZE}`);
   return (await generateQrCode(text, { width: size })).toDataUrl();
 }
 
-export async function qrImageSegment(text: string, size = 300) {
+export async function qrImageSegment(text: string, size = QR_DEFAULT_SIZE) {
   return [{ type: 'image' as const, data: { url: await buildQrDataUrl(text, size) } }];
 }
 

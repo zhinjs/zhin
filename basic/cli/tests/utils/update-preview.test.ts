@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { previewUpdate, renderUpdatePreview, splitUpdateSpec } from '../../src/utils/update-preview.js';
+import { parsePublishedRelease, previewUpdate, renderUpdatePreview, splitUpdateSpec } from '../../src/utils/update-preview.js';
 
 let root: string;
 
@@ -20,7 +20,9 @@ const published: Record<string, string[]> = {
   '@zhin.js/core': ['1.8.0', '1.9.1'],
   left: ['1.0.0'],
 };
-const lookup = async (name: string) => published[name];
+/** The `latest` dist-tags (`npm view <name> dist-tags versions`). */
+const distTags: Record<string, string> = { 'zhin.js': '2.0.0', '@zhin.js/core': '1.9.1', left: '1.0.0' };
+const lookup = async (name: string) => (published[name] ? { versions: published[name], latest: distTags[name] } : undefined);
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-update-preview-'));
@@ -165,9 +167,72 @@ describe('previewUpdate', () => {
     const lines = renderUpdatePreview(await previewUpdate(root, [], { publishedVersions: lookup }), true);
     expect(lines[0]).toContain('不会修改任何文件，也不会停止或重启实例');
     expect(lines).toContain('pnpm 工作区：zhin update 会一并更新 1 个成员（plugins/foo）。');
-    expect(lines.some(line => line.includes('zhin.js  1.4.0 → 1.4.2（^1.4.0；最新 2.0.0 超出范围，不会升级）'))).toBe(true);
+    expect(lines.some(line => line.includes('zhin.js  1.4.0 → 1.4.2（^1.4.0；latest 2.0.0 超出范围，不会升级）'))).toBe(true);
     expect(lines.some(line => line.includes('无法从 registry 查询：gone'))).toBe(true);
     expect(lines.some(line => line.startsWith('共 2 处升级') && line.includes('网关会先停止实例'))).toBe(true);
+  });
+
+  // #1250 update-preview-latest-ignores-dist-tag: an abandoned 5.x line above `latest` 1.1.38.
+  describe('the latest dist-tag decides the newest release', () => {
+    const qrcode = ['1.1.36', '1.1.37', '1.1.38', '5.0.0', '5.0.1'];
+    beforeEach(() => {
+      write('pnpm-workspace.yaml', 'allowBuilds:\n  esbuild: true\n');
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '^1.1.37' } });
+      write('node_modules/@zhin.js/plugin-qrcode/package.json', { name: '@zhin.js/plugin-qrcode', version: '1.1.37' });
+    });
+
+    it('never reports a version above latest as the newest one outside the range', async () => {
+      const preview = await previewUpdate(root, [], { publishedVersions: async () => ({ versions: qrcode, latest: '1.1.38' }) });
+      expect(preview.members[0]!.changes).toEqual([
+        { name: '@zhin.js/plugin-qrcode', range: '^1.1.37', current: '1.1.37', target: '1.1.38' },
+      ]);
+      const lines = renderUpdatePreview(preview, false);
+      expect(lines).toContain('    @zhin.js/plugin-qrcode  1.1.37 → 1.1.38（^1.1.37）');
+      expect(lines.some(line => line.includes('5.0.1'))).toBe(false);
+    });
+
+    it('resolves a range latest satisfies to latest, like pnpm, not to a higher match', async () => {
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '>=1.1.0' } });
+      const preview = await previewUpdate(root, [], { publishedVersions: async () => ({ versions: qrcode, latest: '1.1.38' }) });
+      expect(preview.members[0]!.changes).toEqual([
+        { name: '@zhin.js/plugin-qrcode', range: '>=1.1.0', current: '1.1.37', target: '1.1.38' },
+      ]);
+    });
+
+    // Review (bots): the in-range fallback stays at or below latest, and an update never moves down.
+    it('keeps the fallback at or below latest and never previews a downgrade', async () => {
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '~1.1.37 || ^5.0.0' } });
+      const above = await previewUpdate(root, [], { publishedVersions: async () => ({ versions: [...qrcode, '1.2.0'], latest: '1.2.0' }) });
+      // latest 1.2.0 is outside the range: the fallback is 1.1.38, never 5.0.1 above the tag.
+      expect(above.members[0]!.changes).toMatchObject([{ name: '@zhin.js/plugin-qrcode', current: '1.1.37', target: '1.1.38' }]);
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '*' } });
+      write('node_modules/@zhin.js/plugin-qrcode/package.json', { name: '@zhin.js/plugin-qrcode', version: '5.0.1' });
+      const down = await previewUpdate(root, [], { publishedVersions: async () => ({ versions: qrcode, latest: '1.1.38' }) });
+      expect(down.members[0]!.changes).toEqual([]);
+    });
+
+    it('names latest when it is outside the range, and nothing when the registry gives no dist-tag', async () => {
+      write('package.json', { name: 'bot', dependencies: { '@zhin.js/plugin-qrcode': '~1.1.36' } });
+      write('node_modules/@zhin.js/plugin-qrcode/package.json', { name: '@zhin.js/plugin-qrcode', version: '1.1.36' });
+      const versions = ['1.1.36', '1.1.37', '1.2.0', '5.0.1'];
+      const tagged = await previewUpdate(root, [], { publishedVersions: async () => ({ versions, latest: '1.2.0' }) });
+      expect(tagged.members[0]!.changes).toEqual([
+        { name: '@zhin.js/plugin-qrcode', range: '~1.1.36', current: '1.1.36', target: '1.1.37', latestOutsideRange: '1.2.0' },
+      ]);
+      // A plain version list carries no dist-tag: no guess from the highest version (5.0.1).
+      const untagged = await previewUpdate(root, [], { publishedVersions: async () => versions });
+      expect(untagged.members[0]!.changes).toEqual([
+        { name: '@zhin.js/plugin-qrcode', range: '~1.1.36', current: '1.1.36', target: '1.1.37' },
+      ]);
+    });
+
+    it('parses npm view dist-tags versions output', () => {
+      expect(parsePublishedRelease(JSON.stringify({ 'dist-tags': { latest: '1.1.38', next: '2.0.0-beta.1' }, versions: qrcode })))
+        .toEqual({ versions: qrcode, latest: '1.1.38' });
+      expect(parsePublishedRelease(JSON.stringify({ 'dist-tags': { latest: '1.0.0' }, versions: '1.0.0' }))).toEqual({ versions: ['1.0.0'], latest: '1.0.0' });
+      expect(parsePublishedRelease(JSON.stringify({ versions: ['1.0.0'] }))).toEqual({ versions: ['1.0.0'] });
+      expect(parsePublishedRelease('not json')).toBeUndefined();
+    });
   });
 
   // #1250 update-dry-run-hides-pinned-zhin: exact Zhin versions stay, but the preview names newer releases.

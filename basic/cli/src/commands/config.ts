@@ -10,7 +10,7 @@ import { findConfigFile } from '@zhin.js/gateway/project';
 import {
   ConsoleAuthenticationError, ConsoleConnectionError, ConsoleRequestUnconfirmedError, ConsoleRpcError, requestPluginConsole,
 } from '../plugin-management/console-client.js';
-import { parseConfigurationPath } from '@zhin.js/gateway/config';
+import { parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
 import { isCliDebug } from '../utils/cli-flags.js';
 import { createOfflineConfigurationStore, ENVIRONMENT_NAME, requireConfigFile } from '../utils/config-offline.js';
 
@@ -56,10 +56,15 @@ function evidence(outcome: Readonly<Record<string, unknown>>, unknownOutcome = f
   return parts.length ? parts.join(' ') : undefined;
 }
 
-/** `--json` prints exactly one compact JSON object; otherwise only the human-readable lines. */
-function emit(outcome: Readonly<Record<string, unknown>>, options: Options, human: string, unknownOutcome = false): void {
+/**
+ * `--json` prints exactly one compact JSON object (stdout); otherwise only the human-readable lines:
+ * on stderr for a refused value (validation failure, exit 5, #1250 config-set-validation-on-stdout),
+ * on stdout otherwise.
+ */
+function emit(outcome: Readonly<Record<string, unknown>>, options: Options, human: string, unknownOutcome = false, failed = false): void {
   if (options.json) { console.log(JSON.stringify(outcome)); return; }
-  console.log(human);
+  if (failed) console.error(human);
+  else console.log(human);
   const line = evidence(outcome, unknownOutcome);
   if (line) console.error(line);
 }
@@ -253,7 +258,8 @@ async function mutate(options: Options, patches: readonly ConsoleConfigPatchOper
         ...(result.envSecrets ? { envSecrets: result.envSecrets } : {}),
         message: '已离线保存；运行中的 Host 只有在 --watch config 或 Console「应用配置」之后才会生效' }
       : result;
-    emit(outcome, options, [...envSecretLines(outcome), result.status === 'saved' ? outcome.message as string : patchMessage(result, code)].join('\n'));
+    emit(outcome, options, [...envSecretLines(outcome), result.status === 'saved' ? outcome.message as string : patchMessage(result, code)].join('\n'),
+      false, code === CONFIG_EXIT_CODES.invalid);
     process.exitCode = code;
     return;
   }
@@ -277,7 +283,7 @@ async function mutate(options: Options, patches: readonly ConsoleConfigPatchOper
   const code = configPatchExitCode(result);
   // Every exit-6 outcome (unconfirmed write, unconfirmed application, unknown group) carries its evidence.
   emit(code === CONFIG_EXIT_CODES.unknown ? { ...result, requestId, expectedRevision } : result, options,
-    [...envSecretLines(result), patchMessage(result, code)].join('\n'), code === CONFIG_EXIT_CODES.unknown);
+    [...envSecretLines(result), patchMessage(result, code)].join('\n'), code === CONFIG_EXIT_CODES.unknown, code === CONFIG_EXIT_CODES.invalid);
   process.exitCode = code;
 }
 
@@ -309,7 +315,16 @@ function printRead(result: ConsoleConfigProjectRead, options: Options, key?: str
     throw new ConfigCommandError({ status: 'not-found', path: result.path, message: `配置项不存在：${key}` }, CONFIG_EXIT_CODES.error);
   }
   console.log(JSON.stringify(result.value, null, options.json ? undefined : 2));
-  if (!options.json && result.redacted) console.error('（敏感值已打码；需要原值请加 --reveal）');
+  // Only when the output really hides a value (#1250 config-get-redaction-note-always): an older
+  // Host reports `redacted: true` for every masked-mode read, so the value itself is checked too.
+  if (!options.json && result.redacted && containsRedactedValue(result.value)) console.error('（敏感值已打码；需要原值请加 --reveal）');
+}
+
+/** Whether a read value shows the Host's mask placeholder anywhere. */
+export function containsRedactedValue(value: unknown, depth = 0): boolean {
+  if (value === REDACTED_CONFIG_VALUE) return true;
+  if (depth > 64 || value === null || typeof value !== 'object') return false;
+  return (Array.isArray(value) ? value : Object.values(value)).some(item => containsRedactedValue(item, depth + 1));
 }
 
 /** `get|set|unset|list` go to the running Host by default; only an explicit `--offline` touches the local file. */

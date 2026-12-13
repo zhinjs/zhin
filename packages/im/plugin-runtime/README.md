@@ -2,7 +2,7 @@
 
 Zhin Plugin-first 架构的零生产依赖底座。它定义 Plugin tree、Scope、Capability Slot、
 不可变 RuntimeSnapshot、generation lease、handoff 与 RootController，不理解 IM、Agent、
-配置格式、文件发现或构建工具。
+配置格式、文件发现或构建工具。唯一例外是下文的「发布冷却读取」：一个只读、零依赖的小工具。
 
 ```ts
 import {
@@ -40,6 +40,15 @@ prepare shadow state -> validate -> handoff -> atomic commit
 任务快照包含真实任务、`revision` 与有界持久 `receipts`。创建或修改提交客户端操作 UUID 和原 `expectedRevision`；同一操作必须按相同内容幂等核对，不同内容复用 ID 或过期版本均应拒绝。回执确认的是持久命令，不是外部消息投递。未拿到响应时先只读核对，不能自动重发。服务必须携带 `generationAdmissionSource` 并参与实例退役。
 
 `PluginTaskError.message` 是可以向管理员展示的业务说明，不应含凭据或原始异常。Host 自己的输入、权限与运行代校验使用固定说明，普通异常不直接暴露。任务使用已有 `DeliveryTarget` 保留完整账号、会话、父容器与话题；`actions` 只列实际支持的操作，`unknown` 状态不能被包装成可安全重试。
+
+## 发布冷却读取（例外）
+
+`readProjectReleaseCooldown`、`parseWorkspaceReleaseSettings`、`isReleaseExcluded`、`compareReleaseVersions`
+（`src/release-cooldown-policy.ts`，#1250）读取项目的 pnpm 发布冷却（`minimumReleaseAge`）：只读
+`package.json`、`pnpm-workspace.yaml`（只认 `minimumReleaseAge` / `minimumReleaseAgeExclude` 两个顶层键的行解析）、
+项目 `.npmrc`，并查看锁文件是否存在以判断包管理器。它放在这里，是因为 CLI、脚手架与 Console Host
+（`packages/host/http`）需要同一套规则，而按架构分层它们能共同导入的包只有本包。它不参与 Plugin tree、
+generation 或任何运行时状态，也不引入生产依赖；不要在此基础上扩展通用的配置解析或文件发现。
 
 验证：`pnpm --filter @zhin.js/plugin-runtime test && pnpm --filter @zhin.js/plugin-runtime build`。
 

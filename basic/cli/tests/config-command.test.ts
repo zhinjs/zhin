@@ -434,10 +434,12 @@ it('sends HTTP_TOKEN to an explicit --host when ZHIN_CONSOLE_TOKEN is unset', as
 });
 
 it('an unknown key says there is no such setting and suggests close ones, without RPC names (#1250)', async () => {
-  const { output } = await fixture({ configVersion: 2, plugins: {}, log_level: 'info', http: { port: 18086 } });
+  const { output, errors } = await fixture({ configVersion: 2, plugins: {}, log_level: 'info', http: { port: 18086 } });
   await runHuman('set', 'htp.port', '1', '--offline');
   expect(process.exitCode).toBe(CONFIG_EXIT_CODES.invalid);
-  const text = output.mock.calls.map(call => String(call[0])).join('\n');
+  // A refused value goes to stderr in human mode (#1250 config-set-validation-on-stdout).
+  expect(output).not.toHaveBeenCalled();
+  const text = errors.mock.calls.map(call => String(call[0])).join('\n');
   expect(text).toContain('没有这个配置项，未保存');
   expect(text).toContain('htp: 没有这个配置项：htp');
   expect(text).toContain('你是不是想写：http');
@@ -445,10 +447,12 @@ it('an unknown key says there is no such setting and suggests close ones, withou
 });
 
 it('an array index past the end explains how to append, in Chinese (#1250)', async () => {
-  const { output } = await fixture({ configVersion: 2, plugins: {}, http: { port: 18086, corsOrigins: ['https://a.example'] } });
+  const { output, errors } = await fixture({ configVersion: 2, plugins: {}, http: { port: 18086, corsOrigins: ['https://a.example'] } });
   await runHuman('set', 'http.corsOrigins.3', '"https://b.example"', '--offline');
   expect(process.exitCode).toBe(CONFIG_EXIT_CODES.invalid);
-  const text = output.mock.calls.map(call => String(call[0])).join('\n');
+  // A refused value goes to stderr in human mode (#1250 config-set-validation-on-stdout).
+  expect(output).not.toHaveBeenCalled();
+  const text = errors.mock.calls.map(call => String(call[0])).join('\n');
   expect(text).toContain('http.corsOrigins.3 超出数组范围（当前有 1 项，下标 0–0）');
   expect(text).toContain("zhin config set http.corsOrigins '<JSON 数组>'");
   expect(text).not.toMatch(/out of bounds|Config path/);
@@ -512,4 +516,46 @@ it('config set sends secretStorage plain to the Host only with --plain (#1250)',
   const again = fakeHost();
   await run('set', 'http.token', 'x', '--plain');
   expect(body(again, 1)).toMatchObject({ secretStorage: 'plain' });
+});
+
+it('the redaction note appears only when the output really hides a value (#1250 config-get-redaction-note-always)', async () => {
+  const { errors } = await fixture();
+  const note = () => errors.mock.calls.map(call => String(call[0])).filter(line => line.includes('敏感值已打码'));
+  // An older Host reports `redacted: true` for every masked-mode read, even of an ordinary value.
+  fakeHost(undefined, request => ({ revision: sourceRevision, path: request.path, exists: true, value: 18086, redacted: true }));
+  await runHuman('get', 'http.port');
+  expect(note()).toEqual([]);
+  fakeHost(undefined, request => ({ revision: sourceRevision, path: request.path, exists: true, value: 18086, redacted: false }));
+  await runHuman('get', 'http.port');
+  expect(note()).toEqual([]);
+  fakeHost(undefined, request => ({ revision: sourceRevision, path: request.path, exists: true,
+    value: { port: 18086, token: '[redacted]' }, redacted: true }));
+  await runHuman('get', 'http');
+  expect(note()).toHaveLength(1);
+});
+
+it('human mode writes a refused value (validation failure, exit 5) to stderr; --json keeps stdout (#1250 config-set-validation-on-stdout)', async () => {
+  const { output, errors } = await fixture();
+  const invalid = { status: 'invalid', revision: sourceRevision, errors: [{ path: '$.http.port', message: '必须是整数' }], missingEnv: [], message: '配置校验失败' };
+  fakeHost(() => invalid);
+  await runHuman('set', 'http.port', 'abc');
+  expect(process.exitCode).toBe(CONFIG_EXIT_CODES.invalid);
+  expect(output).not.toHaveBeenCalled();
+  const stderr = errors.mock.calls.map(call => String(call[0])).join('\n');
+  expect(stderr).toContain('配置校验失败');
+  expect(stderr).toContain('http.port: 必须是整数');
+  errors.mockClear();
+  process.exitCode = undefined;
+  await run('set', 'http.port', 'abc');
+  expect(process.exitCode).toBe(CONFIG_EXIT_CODES.invalid);
+  expect(last(output)).toMatchObject({ status: 'invalid' });
+  expect(errors).not.toHaveBeenCalled();
+});
+
+it('an offline validation failure is written to stderr in human mode (#1250 config-set-validation-on-stdout)', async () => {
+  const { output, errors } = await fixture({ configVersion: 2, plugins: {}, log_level: 'info', http: { host: '127.0.0.1', port: 18086 } });
+  await runHuman('set', 'http.port', '"abc"', '--offline');
+  expect(process.exitCode).toBe(CONFIG_EXIT_CODES.invalid);
+  expect(output).not.toHaveBeenCalled();
+  expect(errors.mock.calls.map(call => String(call[0])).join('\n')).toMatch(/port/u);
 });

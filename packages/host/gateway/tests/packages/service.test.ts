@@ -323,6 +323,23 @@ describe('GatewayPackageService transactions', () => {
       const result = await service({ pm }).install(['pg'], { principal: owner });
       expect(result).toMatchObject({ ok: false });
       expect(result.ignoredBuilds).toBeUndefined();
+      // #1250 install-failure-debug-lines: the registry 404 in the output is the reported reason.
+      // `pg` was requested; `nope` is somewhere in its dependency chain.
+      expect(result.error).toBe('依赖链里有个包在 registry 上找不到（404）：nope（安装 pg 时）（pnpm add exited with code 1）');
+    });
+
+    it('names a registry 404 only for an add, not for the rollback install (#1250 b125)', async () => {
+      const calls: string[][] = [];
+      const pm: GatewayPackageManager = async (args, _projectRoot, output) => {
+        calls.push([...args]);
+        output('stderr', ' ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/nope: Not Found - 404\n');
+        throw new Error(`pnpm ${args[0]} exited with code 1`);
+      };
+      const result = await service({ pm }).install(['nope'], { principal: owner });
+      expect(calls.map(call => call[0])).toEqual(['add', 'install']);
+      expect(result).toMatchObject({ ok: false, status: 'rollbackFailed' });
+      expect(result.error).toBe('registry 上找不到这个包（404）：nope；请检查包名拼写，或用 zhin search <关键词> 查找（pnpm add exited with code 1）');
+      expect(result.rollbackError).toBe('pnpm install exited with code 1');
     });
   });
 
@@ -427,6 +444,70 @@ describe('GatewayPackageService transactions', () => {
     expect(await exists(join(root, '.zhin', 'gateway-packages.lock'))).toBe(false);
     expect(calls).toEqual([]);
     expect(instance.calls).toEqual([]);
+  });
+
+  it('refuses to uninstall a name that is neither a dependency nor a declared plugin, without touching the instance (#1250 uninstall-unknown-package-reports-success)', async () => {
+    const calls: string[][] = [];
+    const instance = new FakeInstance('running');
+    const packages = service({ instance, pm: fakePackageManager({ calls }) });
+    const refused = packages.uninstall(['nonexistent-pkg-xyz'], { principal: owner });
+    await expect(refused).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(refused).rejects.toThrow('nonexistent-pkg-xyz 没有安装');
+    expect(calls).toEqual([]);
+    expect(instance.calls).toEqual([]);
+    // A dependency of the project still uninstalls.
+    expect(await packages.uninstall(['zod'], { principal: owner })).toMatchObject({ ok: true });
+  });
+
+  it('refuses a package that only resolves from node_modules, without touching the instance (#1250 b125)', async () => {
+    const calls: string[][] = [];
+    const instance = new FakeInstance('running');
+    // A hoisted transitive dependency: present in node_modules, not in package.json.
+    await mkdir(join(root, 'node_modules', 'lodash'), { recursive: true });
+    await writeFile(join(root, 'node_modules', 'lodash', 'package.json'), JSON.stringify({ name: 'lodash', version: '4.17.21' }));
+    const refused = service({ instance, pm: fakePackageManager({ calls }) }).uninstall(['lodash'], { principal: owner });
+    await expect(refused).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(refused).rejects.toThrow('lodash 没有安装');
+    expect(calls).toEqual([]);
+    expect(instance.calls).toEqual([]);
+    await rm(join(root, 'node_modules', 'lodash'), { recursive: true, force: true });
+  });
+
+  it('decides with the uninstall plan: the resolved package name and the config section count (#1250 b125)', async () => {
+    const seen: unknown[] = [];
+    const plan = { packageName: '@acme/plugin-x', declared: false, hasConfig: false };
+    const workflow: PackageWorkflowPort = {
+      inspect: async () => ({ declared: false, installed: true }),
+      planUninstall: async () => plan,
+      install: async () => undefined,
+      uninstall: async (...args) => { seen.push(args); },
+      update: async () => undefined,
+    };
+    // `installed` alone is not enough.
+    await expect(service({ workflow }).uninstall(['x'], { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
+    // An instanceKey whose resolved package is a dependency (`zod` is one in this project).
+    plan.packageName = 'zod';
+    await service({ workflow }).uninstall(['x'], { principal: owner });
+    plan.packageName = '@acme/plugin-x';
+    plan.hasConfig = true;
+    await service({ workflow }).uninstall(['x'], { principal: owner });
+    expect(seen).toEqual([['x'], ['x']]);
+  });
+
+  it('refuses an unknown name through a workflow port that knows nothing about it', async () => {
+    const seen: unknown[] = [];
+    const workflow: PackageWorkflowPort = {
+      inspect: async () => ({ declared: false, installed: false }),
+      install: async () => undefined,
+      uninstall: async (...args) => { seen.push(args); },
+      update: async () => undefined,
+    };
+    await expect(service({ workflow }).uninstall(['left-pad-nope'], { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(seen).toEqual([]);
+    // Declared (by package name or instanceKey) is enough, even when it is not a dependency.
+    workflow.inspect = async () => ({ declared: true });
+    await service({ workflow }).uninstall(['left-pad-nope'], { principal: owner });
+    expect(seen).toEqual([['left-pad-nope']]);
   });
 
   it('passes removeDependency: false to the workflow on uninstall', async () => {

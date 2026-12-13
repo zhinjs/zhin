@@ -5,6 +5,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { logger } from '../utils/logger.js';
 import { probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
+import type { UninstallPresence } from '@zhin.js/gateway/plugin-management';
 
 /** ADR 0054 §6: with a running gateway, uninstall through it; false when no gateway runs. */
 async function uninstallViaGateway(cwd: string, name: string, removeDependency: boolean): Promise<boolean> {
@@ -77,56 +78,186 @@ async function removeLocalPluginDir(cwd: string, name: string, removeDir: boolea
   }
 }
 
+interface UninstallOptions { removePkg?: boolean; removeDir?: boolean }
+
+function requireProject(cwd: string): void {
+  if (!fs.existsSync(path.join(cwd, 'package.json'))) {
+    logger.error('当前目录不是有效的项目');
+    process.exit(1);
+  }
+}
+
+/** `zhin uninstall plugin <name>` and an auto-detected plugin. */
+async function uninstallPlugin(cwd: string, name: string, options: UninstallOptions): Promise<void> {
+  if (await uninstallViaGateway(cwd, name, options.removePkg === true)) {
+    await removeLocalPluginDir(cwd, name, options.removeDir === true);
+    return;
+  }
+  const { PluginManagementWorkflow } = await import('@zhin.js/gateway/plugin-management');
+  await new PluginManagementWorkflow(cwd).uninstall(name, undefined, undefined, {removeDependency: options.removePkg === true});
+  logger.success(`已移除插件实例 "${name}"${options.removePkg ? '（无其他引用时移除依赖）' : '（保留依赖）'}`);
+
+  // 本地插件目录（./plugins/<name>）：--remove-dir 直接删除；否则默认不删，确认后删除
+  await removeLocalPluginDir(cwd, name, options.removeDir === true);
+}
+
+/** `zhin uninstall adapter <name>` and an auto-detected adapter (`target` is the package or instance to remove). */
+async function uninstallAdapter(cwd: string, name: string, target: string, options: UninstallOptions): Promise<void> {
+  if (await uninstallViaGateway(cwd, target, options.removePkg === true)) return;
+  const { PluginManagementWorkflow } = await import('@zhin.js/gateway/plugin-management');
+  await new PluginManagementWorkflow(cwd).uninstall(target, undefined, undefined, {removeDependency: options.removePkg === true});
+  logger.success(`已移除适配器实例 "${name}"${options.removePkg ? '（无其他引用时移除依赖）' : '（保留依赖）'}`);
+}
+
+/** The official adapter package a short adapter name stands for (`icqq` → `@zhin.js/adapter-icqq`). */
+export function adapterPackageName(name: string): string {
+  return name.startsWith('@') ? name : `@zhin.js/adapter-${name.replace(/^adapter-/, '')}`;
+}
+
+/**
+ * What `zhin uninstall adapter <name>` removes: the name itself when it is a declared instance,
+ * otherwise the official adapter package it stands for. The automatic form uses the same rule.
+ */
+export function adapterUninstallTarget(name: string, declared: boolean): string {
+  return declared ? name : adapterPackageName(name);
+}
+
+export type UninstallTarget =
+  | { readonly kind: 'plugin' | 'adapter'; readonly target: string }
+  /** Both the name as written and the official adapter it could stand for are in the project. */
+  | { readonly kind: 'ambiguous'; readonly adapterPackage: string; readonly adapterArgument: string }
+  | { readonly kind: 'unknown' };
+
+/** What an uninstall plan knows about one candidate name. */
+export interface UninstallCandidate {
+  readonly packageName?: string;
+  readonly instanceKey?: string;
+  readonly declared: boolean;
+  /** `undefined` when there is nothing to uninstall under this name. */
+  readonly presence?: UninstallPresence;
+}
+
+export interface UninstallLookup {
+  /** The uninstall plan of one candidate; throws when the project cannot be read. */
+  plan(name: string): Promise<UninstallCandidate>;
+}
+
+const ADAPTER_PACKAGE = /(?:^|\/)adapter-/u;
+
+/**
+ * `zhin uninstall <name>` (#1250 uninstall-package-arg-unknown-command): the name as written
+ * (package name or instanceKey), or the official adapter it is short for. When both are in the
+ * project and are different packages the name is ambiguous (#1250 b125): guessing could remove the
+ * wrong one (a library `icqq` next to `@zhin.js/adapter-icqq`). `unknown` when the project has neither.
+ */
+export async function resolveUninstallTarget(name: string, lookup: UninstallLookup): Promise<UninstallTarget> {
+  const adapterName = !name.startsWith('@') && !name.includes('/') ? adapterPackageName(name) : undefined;
+  let literal: UninstallCandidate;
+  // An unreadable project (ambiguous instance, legacy state, …) is reported by the uninstall itself.
+  try { literal = await lookup.plan(name); } catch { return { kind: 'plugin', target: name }; }
+  let adapter: UninstallCandidate | undefined;
+  let adapterUnreadable = false;
+  if (adapterName) {
+    try { adapter = await lookup.plan(adapterName); } catch { adapterUnreadable = true; }
+  }
+  const adapterTarget = { kind: 'adapter' as const, target: adapterUninstallTarget(name, literal.declared && literal.packageName === adapterName) };
+  if (literal.presence) {
+    // The name is the adapter itself (its instanceKey), or there is no adapter to confuse it with.
+    if (adapterName && literal.packageName === adapterName) return adapterTarget;
+    if (adapter?.presence) {
+      // A config section both names map to (`icqq:`) is the adapter's: the name as written only
+      // competes with its own dependency or declaration.
+      const ownsSomething = literal.presence !== 'config' || literal.instanceKey !== adapter.instanceKey;
+      if (!ownsSomething) return adapterTarget;
+      return { kind: 'ambiguous', adapterPackage: adapterName!, adapterArgument: literal.declared ? adapterName! : name };
+    }
+    return { kind: ADAPTER_PACKAGE.test(literal.packageName ?? name) ? 'adapter' : 'plugin', target: name };
+  }
+  if (adapter?.presence) return adapterTarget;
+  if (adapterUnreadable) return { kind: 'adapter', target: adapterName! };
+  return { kind: 'unknown' };
+}
+
+/** The error for a name `zhin uninstall <name>` cannot place, with the explicit forms. */
+export function unknownUninstallTargetMessage(name: string): string[] {
+  return [
+    `${name} 没有安装（不是本项目的依赖，也不是已声明的插件实例），没有可卸载的内容`,
+    `卸载插件：zhin uninstall plugin <包名或 instanceKey>`,
+    `卸载适配器：zhin uninstall adapter <名字>（如 icqq，等同 @zhin.js/adapter-icqq）`,
+    '查看已安装的插件：zhin packages list',
+  ];
+}
+
+/** The error for a name that is both a package / instance of the project and an official adapter's short name. */
+export function ambiguousUninstallTargetMessage(name: string, target: Extract<UninstallTarget, { kind: 'ambiguous' }>): string[] {
+  return [
+    `${name} 有歧义：本项目里既有 ${name}，也有适配器 ${target.adapterPackage}，没有卸载任何内容`,
+    `卸载 ${name}：zhin uninstall plugin ${name}`,
+    `卸载适配器 ${target.adapterPackage}：zhin uninstall adapter ${target.adapterArgument}`,
+  ];
+}
+
 const pluginCommand = new Command('plugin')
   .description('卸载插件')
   .argument('<name>', '插件名称（npm 包名或 instanceKey）')
   .option('--remove-pkg', '同时从 package.json 中移除依赖')
   .option('--remove-dir', '同时删除本地插件目录 ./plugins/<name>，不再询问')
-  .action(async (name: string, options: { removePkg?: boolean; removeDir?: boolean }) => {
+  .action(async (name: string, _options: UninstallOptions, command: Command) => {
     const cwd = process.cwd();
-    const pkgPath = path.join(cwd, 'package.json');
-
-    if (!fs.existsSync(pkgPath)) {
-      logger.error('当前目录不是有效的项目');
-      process.exit(1);
-    }
-
-    if (await uninstallViaGateway(cwd, name, options.removePkg === true)) {
-      await removeLocalPluginDir(cwd, name, options.removeDir === true);
-      return;
-    }
-    const { PluginManagementWorkflow } = await import('@zhin.js/gateway/plugin-management');
-    await new PluginManagementWorkflow(cwd).uninstall(name, undefined, undefined, {removeDependency: options.removePkg === true});
-    logger.success(`已移除插件实例 "${name}"${options.removePkg ? '（无其他引用时移除依赖）' : '（保留依赖）'}`);
-
-    // 本地插件目录（./plugins/<name>）：--remove-dir 直接删除；否则默认不删，确认后删除
-    await removeLocalPluginDir(cwd, name, options.removeDir === true);
+    requireProject(cwd);
+    await uninstallPlugin(cwd, name, command.optsWithGlobals<UninstallOptions>());
   });
 
 const adapterCommand = new Command('adapter')
   .description('卸载适配器')
-  .argument('<name>', '适配器名称')
+  .argument('<name>', '适配器名称（如 icqq，或完整包名）')
   .option('--remove-pkg', '同时从 package.json 中移除依赖')
-  .action(async (name: string, options: { removePkg?: boolean }) => {
+  .action(async (name: string, _options: UninstallOptions, command: Command) => {
     const cwd = process.cwd();
-    const pkgPath = path.join(cwd, 'package.json');
-
-    if (!fs.existsSync(pkgPath)) {
-      logger.error('当前目录不是有效的项目');
-      process.exit(1);
-    }
-
+    requireProject(cwd);
     const { PluginManagementWorkflow } = await import('@zhin.js/gateway/plugin-management');
-    const workflow = new PluginManagementWorkflow(cwd);
-    const direct = await workflow.inspect(name);
-    const target = direct.declared ? name : name.startsWith('@') ? name : `@zhin.js/adapter-${name.replace(/^adapter-/, '')}`;
-    if (await uninstallViaGateway(cwd, target, options.removePkg === true)) return;
-    await workflow.uninstall(target, undefined, undefined, {removeDependency: options.removePkg === true});
-    logger.success(`已移除适配器实例 "${name}"${options.removePkg ? '（无其他引用时移除依赖）' : '（保留依赖）'}`);
-
+    const direct = await new PluginManagementWorkflow(cwd).inspect(name);
+    const target = adapterUninstallTarget(name, direct.declared);
+    await uninstallAdapter(cwd, name, target, command.optsWithGlobals<UninstallOptions>());
   });
 
 export const uninstallCommand = new Command('uninstall')
-  .description('卸载插件或适配器（系统服务请用 zhin service uninstall）')
+  .description('卸载插件或适配器：zhin uninstall <包名> 自动判断类型，也可写 zhin uninstall plugin|adapter <名字>（系统服务请用 zhin service uninstall）')
+  .argument('[name]', '插件或适配器的包名 / instanceKey（自动判断类型）')
+  .option('--remove-pkg', '同时从 package.json 中移除依赖')
+  .option('--remove-dir', '插件：同时删除本地插件目录 ./plugins/<name>，不再询问')
+  .action(async (name: string | undefined, options: UninstallOptions, command: Command) => {
+    if (!name) {
+      command.outputHelp({ error: true });
+      process.exitCode = 1;
+      return;
+    }
+    // `zhin uninstall help` is a request for help, like `zhin <command> help` elsewhere (#1250 b125).
+    if (name === 'help') {
+      command.outputHelp();
+      return;
+    }
+    const cwd = process.cwd();
+    requireProject(cwd);
+    const [{ PluginManagementWorkflow, uninstallPresence }, { declaredDependencyNames }] = await Promise.all([
+      import('@zhin.js/gateway/plugin-management'), import('@zhin.js/gateway/packages'),
+    ]);
+    const workflow = new PluginManagementWorkflow(cwd);
+    const dependencies = await declaredDependencyNames(cwd);
+    const resolved = await resolveUninstallTarget(name, {
+      plan: async candidate => {
+        const plan = await workflow.planUninstall(candidate, { dependencies: 'skip' });
+        return { ...plan, presence: uninstallPresence(candidate, plan, dependencies) };
+      },
+    });
+    if (resolved.kind === 'unknown' || resolved.kind === 'ambiguous') {
+      const lines = resolved.kind === 'unknown' ? unknownUninstallTargetMessage(name) : ambiguousUninstallTargetMessage(name, resolved);
+      for (const line of lines) process.stderr.write(`${line}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    if (resolved.kind === 'adapter') await uninstallAdapter(cwd, name, resolved.target, options);
+    else await uninstallPlugin(cwd, resolved.target, options);
+  })
   .addCommand(pluginCommand)
   .addCommand(adapterCommand);

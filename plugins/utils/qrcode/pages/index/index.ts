@@ -1,5 +1,6 @@
 import { definePage, definePageBlueprint, type DeclarativeColumnSpec } from '@zhin.js/console-contract';
 import type { QrCodeConsoleStatus, QrCodeHistoryItem } from '../../plugin.js';
+import { QR_DEFAULT_SIZE, QR_HISTORY_LIMIT, QR_MAX_SIZE, QR_MIN_SIZE } from '../../src/constants.js';
 
 export const meta = definePage({
   title: '二维码工具',
@@ -13,8 +14,8 @@ export const meta = definePage({
 export default definePageBlueprint<QrCodeConsoleStatus>({
   title: { zh: '二维码工具', en: 'QR Code' },
   description: {
-    zh: '在线生成二维码并查看近期生成记录',
-    en: 'Generate QR codes online and view recent generation history',
+    zh: `在线生成二维码并查看近期生成记录：本次运行期间最近 ${QR_HISTORY_LIMIT} 条，含聊天命令与 Agent 工具生成的（这两类只记来源、尺寸和时间，不显示内容）`,
+    en: `Generate QR codes online and view recent generations: the latest ${QR_HISTORY_LIMIT} since start, including chat commands and the Agent tool (those record only source, size and time, never the content)`,
   },
   stats: [
     {
@@ -43,9 +44,9 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
           key: 'width',
           label: { zh: '图片尺寸 (px)', en: 'Width (px)' },
           type: 'number',
-          placeholder: '280',
-          hint: { zh: '支持范围 64–1024 px', en: '64–1024 px' },
-          defaultValue: '280',
+          placeholder: String(QR_DEFAULT_SIZE),
+          hint: { zh: `支持范围 ${QR_MIN_SIZE}–${QR_MAX_SIZE} px`, en: `${QR_MIN_SIZE}–${QR_MAX_SIZE} px` },
+          defaultValue: String(QR_DEFAULT_SIZE),
         },
       ],
     },
@@ -67,8 +68,26 @@ export default definePageBlueprint<QrCodeConsoleStatus>({
       emptyText: { zh: '暂无二维码生成记录', en: 'No QR code generation history' },
       items: 'history',
       columns: [
+        // Only Console generations keep their image (chat and Agent ones would reveal their content).
         { key: 'dataUrl', label: { zh: '二维码', en: 'QR Code' }, type: 'image', kind: 'image', sortable: false },
-        { key: 'content', label: { zh: '内容', en: 'Content' }, copyable: true },
+        {
+          key: 'source',
+          label: { zh: '来源', en: 'Source' },
+          render: (value, _row, ctx) => (value === 'command'
+            ? (ctx.locale === 'en' ? 'Chat command' : '聊天命令')
+            : value === 'agent'
+              ? (ctx.locale === 'en' ? 'Agent tool' : 'Agent 工具')
+              : 'Console'),
+        },
+        {
+          key: 'content',
+          label: { zh: '内容', en: 'Content' },
+          copyable: true,
+          // Chat and Agent generations never record their content (any conversation could have made them).
+          render: (value, row, ctx) => (row.source === 'console'
+            ? String(value ?? '')
+            : (ctx.locale === 'en' ? 'Generated in chat (content not shown)' : '聊天中生成（内容不显示）')),
+        },
         { key: 'size', label: { zh: '尺寸', en: 'Size' }, type: 'number', align: 'right' },
         { key: 'createdAt', label: { zh: '生成时间', en: 'Created At' }, type: 'datetime', sortable: true },
       ] satisfies readonly DeclarativeColumnSpec<QrCodeHistoryItem, QrCodeConsoleStatus>[],

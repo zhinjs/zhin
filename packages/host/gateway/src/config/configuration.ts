@@ -44,7 +44,7 @@ import {
   readPath,
   resolvePatchScope,
 } from './configuration-patch.js';
-import { maskConfigValue, REDACTED_CONFIG_VALUE } from './configuration-redaction.js';
+import { maskConfigValue, maskedAnyValue, REDACTED_CONFIG_VALUE } from './configuration-redaction.js';
 
 export interface ChatConfigurationField {
   readonly path: readonly string[];
@@ -476,7 +476,7 @@ export class ConsoleConfigurationStore {
       const path = Object.freeze([...(request.path ?? [])]);
       const reveal = request.reveal === true;
       const value = path.length ? readPath(document, path) : document;
-      if (value === undefined) return Object.freeze({ revision, path, exists: false, redacted: !reveal });
+      if (value === undefined) return Object.freeze({ revision, path, exists: false, redacted: false });
       // Only a verbatim whole-document reply needs its own copy; masking builds new values.
       if (reveal) return Object.freeze({ revision, path, exists: true, value: path.length ? value : structuredClone(document), redacted: false });
       let masked: unknown;
@@ -491,7 +491,8 @@ export class ConsoleConfigurationStore {
             : maskConfigValue(schema, [key], document[key], { unknownSchema: 'redact' })] as const;
         })));
       }
-      return Object.freeze({ revision, path, exists: true, value: masked, redacted: true });
+      // `redacted` only when a value was actually masked: an ordinary read has nothing to reveal (#1250).
+      return Object.freeze({ revision, path, exists: true, value: masked, redacted: maskedAnyValue(masked, value) });
     });
   }
 

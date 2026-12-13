@@ -155,3 +155,28 @@ export {
 export type { TypeSafeSetupConfig } from './decisions.js';
 
 export { materializeAIConfig, materializeAIPlan } from './ai.js';
+export type {
+  FormatReleaseShortfallOptions,
+  ProjectReleaseCooldown,
+  RegistryReleaseInfo,
+  RegistryReleaseLookup,
+  ReleaseCheckItem,
+  ReleaseCheckOptions,
+  ReleaseShortfall,
+} from './release-cooldown.js';
+export {
+  DEFAULT_RELEASE_CHECK_DEADLINE_MS,
+  DEFAULT_RELEASE_COOLDOWN_MINUTES,
+  DEFAULT_RELEASE_LOOKUP_TIMEOUT_MS,
+  compareReleaseVersions,
+  findReleaseShortfalls,
+  formatReleaseShortfalls,
+  isExactReleaseVersion,
+  isReleaseExcluded,
+  isZhinReleasePackage,
+  npmRegistryReleaseLookup,
+  parseRegistryReleaseInfo,
+  readProjectReleaseCooldown,
+  releaseCheckProgress,
+  releaseShortfallHeader,
+} from './release-cooldown.js';

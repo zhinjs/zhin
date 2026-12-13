@@ -1,5 +1,19 @@
 import type { Locale } from '@zhin.js/plugin-runtime';
-import { wizardText } from '@zhin.js/scaffold-wizard';
+import {
+  compareReleaseVersions,
+  findReleaseShortfalls,
+  formatReleaseShortfalls,
+  isZhinReleasePackage,
+  npmRegistryReleaseLookup,
+  readProjectReleaseCooldown,
+  releaseCheckProgress,
+  releaseShortfallHeader,
+  wizardText,
+  type RegistryReleaseInfo,
+  type RegistryReleaseLookup,
+  type ReleaseCheckItem,
+  type ReleaseShortfall,
+} from '@zhin.js/scaffold-wizard';
 import { execSync } from 'node:child_process';
 import chalk from 'chalk';
 import path from 'path';
@@ -116,4 +130,99 @@ export async function runPostInstallDoctor(projectPath: string, locale: Locale =
     console.log(chalk.cyan(`  cd ${path.basename(projectPath)}`));
     console.log(chalk.cyan('  pnpm exec zhin doctor'));
   }
+}
+/** `x.y.z` of a version (no prerelease or build). */
+function releaseTuple(version: string): string {
+  return version.replace(/[-+].*$/u, '');
+}
+
+/**
+ * Whether `version` satisfies a scaffold range (`^x.y.z`, `~x.y.z`, `x.y.z`) the way semver does:
+ * `^0.y.z` stays within the minor, `^0.0.z` is that patch only, and a prerelease matches only a
+ * range whose base is a prerelease of the same `x.y.z`.
+ */
+function satisfiesScaffoldRange(version: string, operator: string, base: string): boolean {
+  if ((compareReleaseVersions(version, base) ?? -1) < 0) return false;
+  if (version.includes('-') && !(base.includes('-') && releaseTuple(version) === releaseTuple(base))) return false;
+  if (operator === '') return compareReleaseVersions(version, base) === 0;
+  const [major, minor, patch] = releaseTuple(base).split('.').map(Number) as [number, number, number];
+  const upper = operator === '~' ? `${major}.${minor + 1}.0`
+    : major > 0 ? `${major + 1}.0.0`
+    : minor > 0 ? `0.${minor + 1}.0`
+    : `0.0.${patch + 1}`;
+  // Below the upper bound, prereleases of it included (they sort below it).
+  return (compareReleaseVersions(version, `${upper}-0`) ?? 1) < 0;
+}
+
+/**
+ * The target of a scaffold range (`^x.y.z`, `~x.y.z`, `x.y.z`, `latest`, `*`), like pnpm resolves
+ * it: `latest` when the range admits it, else the newest published release in range not above
+ * `latest`; nothing to compare for another range.
+ */
+function scaffoldRangeTarget(range: string | undefined, info: RegistryReleaseInfo): string | undefined {
+  const latest = info.tags.latest;
+  if (!latest || range === undefined) return undefined;
+  const spec = range.trim();
+  if (spec === 'latest' || spec === '*' || spec === '') return latest;
+  const match = /^([\^~]?)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u.exec(spec);
+  if (!match) return undefined;
+  const [, operator, base] = match as unknown as [string, string, string];
+  if (satisfiesScaffoldRange(latest, operator, base)) return latest;
+  let best: string | undefined;
+  for (const version of Object.keys(info.time)) {
+    if (compareReleaseVersions(version, version) !== 0 || (compareReleaseVersions(version, latest) ?? 1) > 0) continue;
+    if (!satisfiesScaffoldRange(version, operator, base)) continue;
+    if (best === undefined || (compareReleaseVersions(version, best) ?? 0) > 0) best = version;
+  }
+  return best;
+}
+
+/**
+ * #1250 release-cooldown-invisible: after the scaffold's install, the Zhin packages pnpm installed
+ * below the registry's `latest` (within their declared range), printed with the reason —
+ * typically pnpm 11's release cooldown holding back a release younger than a day — and how to
+ * upgrade now. A registry that cannot be reached prints nothing; this never fails the scaffold.
+ */
+export async function reportScaffoldReleaseShortfalls(
+  projectPath: string,
+  locale: Locale = 'zh-CN',
+  options: {
+    readonly lookup?: RegistryReleaseLookup;
+    readonly cooldownMinutes?: number;
+    readonly now?: () => number;
+    readonly log?: (line: string) => void;
+    /** Whole-check deadline (default 10 s, as for the CLI). */
+    readonly deadlineMs?: number;
+  } = {},
+): Promise<ReleaseShortfall[]> {
+  const log = options.log ?? ((line: string) => console.log(line));
+  let rows: ReleaseShortfall[];
+  try {
+    const pkg = fs.readJsonSync(path.join(projectPath, 'package.json')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+    const declared = new Map(Object.entries({ ...pkg.devDependencies, ...pkg.dependencies }).filter(([name]) => isZhinReleasePackage(name)));
+    const items: ReleaseCheckItem[] = [...declared.keys()].map((name) => {
+      let installed: string | undefined;
+      try { installed = (fs.readJsonSync(path.join(projectPath, 'node_modules', name, 'package.json')) as { version?: string }).version; } catch { installed = undefined; }
+      return { name, installed };
+    });
+    if (!items.some(item => item.installed !== undefined)) return [];
+    log(chalk.gray(releaseCheckProgress(locale)));
+    // The same cooldown rule as the CLI and the Console (pnpm-workspace.yaml, the pinned pnpm, .npmrc for pnpm 10).
+    const cooldown = readProjectReleaseCooldown(projectPath);
+    rows = await findReleaseShortfalls(items, {
+      lookup: options.lookup ?? npmRegistryReleaseLookup(projectPath),
+      cooldownMinutes: options.cooldownMinutes ?? cooldown.minutes,
+      excludes: cooldown.excludes,
+      resolveTarget: (item, info) => scaffoldRangeTarget(declared.get(item.name), info),
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
+    });
+  } catch {
+    return [];
+  }
+  if (rows.length === 0) return rows;
+  const migrateCommand = `cd ${path.basename(projectPath)} && pnpm exec zhin migrate`;
+  log(chalk.yellow(`⚠ ${releaseShortfallHeader(rows.length, locale)}`));
+  for (const line of formatReleaseShortfalls(rows, locale, { migrateCommand, ...(options.now ? { now: options.now } : {}) })) log(chalk.yellow(`  - ${line}`));
+  return rows;
 }

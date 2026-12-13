@@ -4,3 +4,4 @@ export * from './snapshot.js';
 export * from './service.js';
 export * from './rpc.js';
 export * from './version-check.js';
+export { declaredDependencyNames } from './declared.js';
