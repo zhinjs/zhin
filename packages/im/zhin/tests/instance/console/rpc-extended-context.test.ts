@@ -85,4 +85,13 @@ describe('rpc-extended-context resolveScheduleEngine.updateJob', () => {
       });
     }
   });
+
+  it('changes the calendar with or without the cron (console#64 schedule-create-form-incomplete)', async () => {
+    const job = { id: 'j', schedule: { kind: 'solar', cron: '0 30 9 1 * 1', tz: 'Asia/Shanghai' }, action: { kind: 'template', template: 'hi' }, notify: { channel: 'silent' } };
+    const { engine, updateImpl } = makeRpcContext([job]);
+    await engine.updateJob!('j', { scheduleKind: 'workday' });
+    expect(updateImpl).toHaveBeenLastCalledWith('j', { schedule: { kind: 'workday', cron: '0 30 9 * * *', tz: 'Asia/Shanghai' } });
+    await engine.updateJob!('j', { scheduleKind: 'lunar', cronExpression: '0 0 8 15 8 *' });
+    expect(updateImpl).toHaveBeenLastCalledWith('j', { schedule: { kind: 'lunar', cron: '0 0 8 15 8 *', tz: 'Asia/Shanghai' } });
+  });
 });

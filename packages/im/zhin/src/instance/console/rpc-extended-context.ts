@@ -39,6 +39,14 @@ const CRON_SCHEDULE_KINDS: ReadonlySet<string> = new Set([
   'holiday',
 ]);
 
+/** Workday / free-day calendars pick the days: only the time of day comes from the cron (as on create). */
+function calendarCron(kind: string, cron: string): string {
+  if (kind !== 'workday' && kind !== 'freeDay') return cron;
+  let parts = cron.trim().split(/\s+/u);
+  if (parts.length === 5) parts = ['0', ...parts];
+  return parts.length === 6 ? [...parts.slice(0, 3), '*', '*', '*'].join(' ') : cron;
+}
+
 function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleEngine | null {
   const jobs = agent?.assistant?.jobs;
   if (!jobs) return null;
@@ -73,19 +81,22 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
           webhook?: { url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
           notify?: unknown;
         } = {};
-        if (patch.cronExpression !== undefined) {
+        if (patch.cronExpression !== undefined || patch.scheduleKind !== undefined) {
           const prevSchedule = existing.schedule as Record<string, unknown> | undefined;
           const prevKind = typeof prevSchedule?.kind === 'string' ? prevSchedule.kind : undefined;
           if (!prevKind || !CRON_SCHEDULE_KINDS.has(prevKind)) {
             throw Object.assign(
-              new Error(`任务 ${id} 当前计划类型（${prevKind ?? '未知'}）不是 cron 计划，不能修改 cronExpression`),
+              new Error(`任务 ${id} 当前计划类型（${prevKind ?? '未知'}）不是 cron 计划，不能修改 ${patch.cronExpression !== undefined ? 'cronExpression' : 'scheduleKind'}`),
               { code: 'schedule_invalid' as const },
             );
           }
+          // console#64 schedule-create-form-incomplete: the calendar can change with or without the cron.
+          const kind = patch.scheduleKind ?? prevKind;
+          const cron = patch.cronExpression ?? (typeof prevSchedule?.cron === 'string' ? prevSchedule.cron : '');
           update.schedule = {
             ...prevSchedule,
-            kind: prevKind,
-            cron: patch.cronExpression,
+            kind,
+            cron: calendarCron(kind, cron),
           };
         }
         if (patch.label !== undefined) update.label = patch.label.trim() ? patch.label.trim() : null;

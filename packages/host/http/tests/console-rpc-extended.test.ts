@@ -314,6 +314,27 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(engine.addJob).toHaveBeenCalledTimes(3);
     });
 
+    it('schedule:add and schedule:update take the calendar (console#64 schedule-create-form-incomplete)', async () => {
+      const engine = { listJobs: vi.fn(async () => [{ id: 'j', action: { kind: 'agent', prompt: 'p' } }]), addJob: vi.fn(async (job: unknown) => job),
+        removeJob: vi.fn(), pauseJob: vi.fn(), resumeJob: vi.fn(),
+        updateJob: vi.fn(async (_id: string, patch: unknown) => ({ id: 'j', patch })) };
+      const ctx = makeCtx({ scheduleHost: { list: () => [] }, resolveScheduleEngine: () => engine });
+      const add = (scheduleKind?: unknown, cronExpression = '0 30 9 1 * 1') => dispatchExtendedConsoleRpc('schedule:add',
+        { cronExpression, prompt: 'p', ...(scheduleKind === undefined ? {} : { scheduleKind }) }, ctx);
+      expect(await add()).toMatchObject({ data: { job: { schedule: { kind: 'solar', cron: '0 30 9 1 * 1' } } } });
+      expect(await add('lunar', '0 0 8 15 8 *')).toMatchObject({ data: { job: { schedule: { kind: 'lunar', cron: '0 0 8 15 8 *' } } } });
+      // Workday / free-day calendars choose the days: only the time of day is kept.
+      expect(await add('WORKDAY')).toMatchObject({ data: { job: { schedule: { kind: 'workday', cron: '0 30 9 * * *' } } } });
+      expect(await add('freeday')).toMatchObject({ data: { job: { schedule: { kind: 'freeDay', cron: '0 30 9 * * *' } } } });
+      expect(await add('holiday')).toMatchObject({ data: { code: 'schedule_kind_invalid' } });
+      expect(engine.addJob).toHaveBeenCalledTimes(4);
+      engine.listJobs.mockResolvedValueOnce([{ id: 'w', schedule: { kind: 'workday', cron: '0 30 9 * * *' }, action: { kind: 'agent', prompt: 'p' } }] as never);
+      expect(await dispatchExtendedConsoleRpc('schedule:list', {}, ctx)).toMatchObject({ data: { persistent: [{ id: 'w', scheduleKind: 'workday' }] } });
+      await dispatchExtendedConsoleRpc('schedule:update', { id: 'j', scheduleKind: 'workday' }, ctx);
+      expect(engine.updateJob).toHaveBeenLastCalledWith('j', { scheduleKind: 'workday' });
+      expect(await dispatchExtendedConsoleRpc('schedule:update', { id: 'j', scheduleKind: 'weekly' }, ctx)).toMatchObject({ data: { code: 'schedule_kind_invalid' } });
+    });
+
     it('validates the actual six-field scheduler grammar without creating tasks', async () => {
       const ctx = makeCtx({ fullScope: false });
       expect(await dispatchExtendedConsoleRpc('schedule:validate', { cronExpression: '0 0 9 * * *' }, ctx)).toEqual({ data: { valid: true } });

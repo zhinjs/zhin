@@ -115,6 +115,8 @@ export interface ConsoleScheduleEngine {
   /** Updates a persistent job's mutable fields in place; `null` = no such job. */
   updateJob?(id: string, patch: {
     cronExpression?: string;
+    /** New calendar (`solar` / `lunar` / `workday` / `freeDay`); the cron stays unless given too. */
+    scheduleKind?: 'solar' | 'lunar' | 'workday' | 'freeDay';
     actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
     prompt?: string;
     label?: string;

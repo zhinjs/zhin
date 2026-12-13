@@ -92,6 +92,9 @@ async function listPersistentJobs(
         id: job.id,
         label: job.label ?? job.id,
         cronExpression: (job.schedule as { cron?: string } | undefined)?.cron ?? '',
+        // console#64: the calendar, so the list and the edit form show workday / lunar tasks as such.
+        ...(typeof (job.schedule as { kind?: unknown } | undefined)?.kind === 'string'
+          ? { scheduleKind: (job.schedule as { kind: string }).kind } : {}),
         actionKind,
         prompt: typeof action.prompt === 'string' ? action.prompt : '',
         // #1250 b52: the Agent the job runs on; absent = the default Agent.
@@ -531,6 +534,31 @@ function parseWebhookField(value: unknown): { webhook: ConsoleWebhookInput } | {
   };
 }
 
+/** Calendars a Console form may pick (console#64 `schedule-create-form-incomplete`). */
+const CONSOLE_SCHEDULE_KINDS = ['solar', 'lunar', 'workday', 'freeDay'] as const;
+type ConsoleScheduleKind = typeof CONSOLE_SCHEDULE_KINDS[number];
+
+/** `scheduleKind` of a request: absent = solar; case-insensitive, canonical spelling kept (`freeDay`). */
+function scheduleKindField(value: unknown): { kind?: ConsoleScheduleKind } | { error: string; data: Record<string, unknown> } {
+  if (value === undefined || value === null || value === '') return {};
+  const lower = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  const kind = CONSOLE_SCHEDULE_KINDS.find(candidate => candidate.toLowerCase() === lower);
+  if (kind) return { kind };
+  return { error: `scheduleKind 必须是 ${CONSOLE_SCHEDULE_KINDS.join('、')} 之一`, data: { code: 'schedule_kind_invalid' } };
+}
+
+/**
+ * Workday and free-day calendars pick the days themselves: only the time of day comes from the cron, so
+ * its day, month and weekday fields become `*` (the same rule as the Agent's `schedule_add`).
+ */
+function cronForScheduleKind(kind: ConsoleScheduleKind, cron: string): string {
+  if (kind !== 'workday' && kind !== 'freeDay') return cron;
+  let parts = cron.trim().split(/\s+/u);
+  if (parts.length === 5) parts = ['0', ...parts];
+  if (parts.length !== 6) return cron;
+  return [...parts.slice(0, 3), '*', '*', '*'].join(' ');
+}
+
 export async function addSchedule(
   d: Record<string, unknown>,
   ctx: ConsoleRpcExtendedCtx,
@@ -576,6 +604,9 @@ export async function addSchedule(
     action = { kind: 'webhook', ...webhookRes.webhook };
   }
 
+  const kindField = scheduleKindField(d.scheduleKind);
+  if ('error' in kindField) return kindField;
+  const scheduleKind = kindField.kind ?? 'solar';
   try {
     parseCron(cronExpression);
   } catch (error) {
@@ -600,7 +631,7 @@ export async function addSchedule(
     id: `console-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     ...(label ? { label } : {}),
     enabled: true,
-    schedule: { kind: 'solar', cron: cronExpression },
+    schedule: { kind: scheduleKind, cron: cronForScheduleKind(scheduleKind, cronExpression) },
     action,
     ...(executionPlan ? { executionPlan } : {}),
     notify: target
@@ -654,6 +685,7 @@ export async function updateSchedule(
 
   const patch: {
     cronExpression?: string;
+    scheduleKind?: ConsoleScheduleKind;
     actionKind?: ConsoleActionKind;
     prompt?: string;
     label?: string;
@@ -675,6 +707,12 @@ export async function updateSchedule(
       return { error: `Cron 表达式无效: ${errorMessage(error)}` };
     }
     patch.cronExpression = cronExpression;
+  }
+
+  if ('scheduleKind' in d && d.scheduleKind !== undefined && d.scheduleKind !== null && d.scheduleKind !== '') {
+    const kindField = scheduleKindField(d.scheduleKind);
+    if ('error' in kindField) return kindField;
+    patch.scheduleKind = kindField.kind;
   }
 
   if ('actionKind' in d && d.actionKind !== undefined) {
