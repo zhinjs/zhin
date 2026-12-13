@@ -15,7 +15,7 @@ import {
 } from '../../src/memory/agent-db-models.js';
 import { AgentSessionStore } from '../../src/memory/agent-session-store.js';
 import { DatabaseContextRepository } from '../../src/memory/context-repository.js';
-import { indexMessageAliases } from '../../src/memory/message-alias.js';
+import { indexMessageAliases, payloadAliasIdentity } from '../../src/memory/message-alias.js';
 import { projectParticipantHeaders } from '../../src/memory/participant-header.js';
 import {
   createUserMessage,
@@ -331,12 +331,26 @@ describe('DatabaseContextRepository (sqlite)', () => {
     expect(fullReads.length).toBeGreaterThan(0);
     for (const call of fullReads) expect(tailIds).toEqual(expect.arrayContaining(idsOf(call.condition)!));
     const payloadReads = calls.filter(call => call.fields.includes('payload'));
-    for (const call of payloadReads) expect(idsOf(call.condition)!.some(id => toolIds.has(id))).toBe(false);
+    expect(payloadReads.length).toBeGreaterThan(0);
+    for (const call of payloadReads) {
+      // Older rows are read as `id, payload` only and reduced to their alias identity (see below).
+      expect(call.fields).toEqual(['id', 'payload']);
+      expect(idsOf(call.condition)!.some(id => toolIds.has(id) || tailIds.includes(id))).toBe(false);
+    }
 
     expect(loaded.messages).toHaveLength(4);
     const aliases = indexMessageAliases(loaded.messages);
     expect(aliases.idOf('m14')).toBe('u-14');
     expect(aliases.idOf('m15')).toBe('u-15');
+  });
+});
+
+describe('payloadAliasIdentity', () => {
+  it('keeps only the alias identity of a stored payload, string or parsed', () => {
+    const message = { role: 'assistant', content: [{ type: 'text', text: 'x'.repeat(1000) }], messageId: 'p1', messageIds: ['p1', null] };
+    expect(payloadAliasIdentity(JSON.stringify(message))).toEqual({ messageId: 'p1', messageIds: ['p1', null] });
+    expect(payloadAliasIdentity(message)).toEqual({ messageId: 'p1', messageIds: ['p1', null] });
+    expect(payloadAliasIdentity(JSON.stringify({ role: 'user', content: [] }))).toEqual({});
   });
 });
 
