@@ -224,18 +224,26 @@ describe('console-rest-pages logs', () => {
       count: async (where?: Record<string, unknown>) => {
         countCalls.push(where);
         if (!where) return 42;
+        // 带时间下限的只有最近错误窗口：返回不同的数，确认它确实按窗口计数。
+        if (where.timestamp !== undefined) return 3;
         return where.level === 'info' ? 40 : 1;
       },
     };
     const base = await startHost(baseCtx({ databaseHost: fakeDatabaseHost(countingModel) }));
+    const before = Date.now();
     const body = await json(await fetch(`${base}/api/logs/stats`));
     expect(body.data).toMatchObject({
       total: 42,
       byLevel: { info: 40, warn: 1, error: 1 },
+      recentErrors: { count: 3, windowHours: 24 },
       oldestTimestamp: '2026-01-01T00:00:00.000Z',
     });
     // total + info/warn/error + 最近错误五次计数全部走 count 聚合
     expect(countCalls).toHaveLength(5);
+    const recent = countCalls.find(where => where?.timestamp !== undefined) as { level: string; timestamp: { $gte: Date } };
+    expect(recent.level).toBe('error');
+    const cutoff = new Date(recent.timestamp.$gte).getTime();
+    expect(Math.abs(before - 24 * 3_600_000 - cutoff)).toBeLessThan(60_000);
   });
 
   it('DELETE /api/logs 清空日志（full scope）', async () => {

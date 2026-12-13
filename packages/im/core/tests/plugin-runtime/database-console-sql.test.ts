@@ -111,6 +111,11 @@ describe('zhin system tables in Console SQL (#1250 database-system-tables-editab
       ['DROP INDEX agent_messages_session_time', 'sqlite'],
       ['ALTER SEQUENCE chat_roles_id_seq RESTART WITH 1', 'postgres'],
       ["SELECT setval('chat_roles_id_seq', 1)", 'postgres'],
+      ["SELECT setval('public.chat_roles_id_seq', 1)", 'postgres'],
+      ['DELETE FROM ai_user_profiles', 'sqlite'],
+      ['DROP TABLE agent_schedule_migration', 'sqlite'],
+      ['DELETE FROM "SystemLog"', 'postgres'],
+      ['DELETE FROM unified_inbox_message', 'sqlite'],
     ] as const) {
       expect(() => writeConsoleStatements(sql, dialect), sql).toThrow();
     }
@@ -121,11 +126,15 @@ describe('zhin system tables in Console SQL (#1250 database-system-tables-editab
       ['UPDATE orders SET agent_id = 1', 'sqlite'],
       ['CREATE TABLE notes (id int, agent_name text)', 'postgres'],
       ['INSERT INTO agent_notes (id) VALUES (1)', 'sqlite'],
+      ["INSERT INTO notes (body) VALUES ('see chat_roles and agent_messages_session_time')", 'sqlite'],
     ] as const) {
       expect(() => writeConsoleStatements(sql, dialect), sql).not.toThrow();
     }
     expect(isSystemConsoleTable('agent_notes')).toBe(false);
     expect(isSystemConsoleTable('Chat_Roles')).toBe(true);
+    for (const table of ['ai_decision_events', 'ai_session_ops', 'SystemLog', 'unified_inbox_request']) {
+      expect(isSystemConsoleTable(table), table).toBe(true);
+    }
     expect(isProtectedConsoleTable('chat_roles')).toBe(false);
     expect(() => readOnlyConsoleStatement('SELECT * FROM chat_roles', 'sqlite')).not.toThrow();
   });

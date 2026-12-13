@@ -47,6 +47,25 @@ function calendarCron(kind: string, cron: string): string {
   return parts.length === 6 ? [...parts.slice(0, 3), '*', '*', '*'].join(' ') : cron;
 }
 
+/**
+ * Console job updates run one at a time per job: each reads the job, merges its patch into the
+ * schedule and writes it back, so two concurrent edits of different fields must not both start
+ * from the same old job (the later write would drop the earlier one's field). Keyed by the job
+ * store, since the engine adapter below is built per request.
+ */
+const jobUpdateQueues = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+function serializedJobUpdate<T>(store: object, id: string, run: () => Promise<T>): Promise<T> {
+  let queues = jobUpdateQueues.get(store);
+  if (!queues) jobUpdateQueues.set(store, queues = new Map());
+  const previous = queues.get(id) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(run);
+  const settled = next.catch(() => undefined);
+  queues.set(id, settled);
+  void settled.then(() => { if (queues!.get(id) === settled) queues!.delete(id); });
+  return next;
+}
+
 function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleEngine | null {
   const jobs = agent?.assistant?.jobs;
   if (!jobs) return null;
@@ -59,7 +78,7 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
     ...(jobs.agents ? { listAgents: () => jobs.agents!() } : {}),
     ...(jobs.setAgent ? { setJobAgent: (id: string, agent: string | undefined) => jobs.setAgent!(id, agent) } : {}),
     ...(jobs.update ? {
-      updateJob: async (id, patch) => {
+      updateJob: (id, patch) => serializedJobUpdate(jobs, id, async () => {
         const existing = (await jobs.list()).find(job => job.id === id);
         if (!existing) return null;
         if (existing.source === 'profile') {
@@ -110,7 +129,7 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
         if (patch.webhook !== undefined) update.webhook = patch.webhook;
         if (patch.notify !== undefined) update.notify = patch.notify;
         return jobs.update!(id, update);
-      },
+      }),
     } : {}),
     ...(jobs.runNow ? { runJob: (id: string) => jobs.runNow!(id) } : {}),
   };

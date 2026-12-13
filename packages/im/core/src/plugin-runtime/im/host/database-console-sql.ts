@@ -346,6 +346,12 @@ const SYSTEM_TABLES: ReadonlySet<string> = new Set([
   'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
   'conversation_event_cursors', 'conversation_events', 'engagement_board', 'engagement_events',
   'feature_conversation_overrides', 'feature_overrides', 'memory_entries',
+  // Agent persistence (packages/im/agent: announcements, control plane, decision / session events,
+  // group rules, scene members, session ops, profiles and relations).
+  'ai_announcements', 'ai_control_state', 'ai_decision_events', 'ai_group_rules', 'ai_scene_members',
+  'ai_session_events', 'ai_session_ops', 'ai_session_profiles', 'ai_user_profiles', 'ai_user_relations',
+  // Instance-owned: the Console logs page, the unified inbox (plugin-runtime).
+  'systemlog', 'unified_inbox_message', 'unified_inbox_notice', 'unified_inbox_request',
 ]);
 
 /** Whether `name` is one of zhin's own tables: readable from the Console, never writable. */
@@ -379,14 +385,17 @@ export function protectedTableIn(statement: ConsoleSqlStatement, options: { read
     if (isGatewayOwnedTable(identifier)) return identifier;
     if (!options.forRead && (isProtectedConsoleTable(identifier) || systemObjectOf(identifier) !== undefined)) return identifier;
   }
-  // A system table's sequence can be named in a literal too (`SELECT setval('chat_roles_id_seq', 1)`).
+  // A system table's sequence can be named in a literal too (`SELECT setval('chat_roles_id_seq', 1)`,
+  // `'public.chat_roles_id_seq'`, `'"chat_roles_id_seq"'`). Only a literal that is an object name
+  // counts: text that merely mentions one (`INSERT INTO notes VALUES ('see chat_roles')`) is data.
   if (!options.forRead) {
     for (const token of statement.tokens) {
       if (token.type !== 'string') continue;
-      for (const match of token.value.matchAll(/[A-Za-z_][A-Za-z0-9_$]*/g)) {
-        const object = systemObjectOf(match[0]);
-        if (object !== undefined) return object;
-      }
+      const parts = token.value.trim().split('.');
+      const last = parts[parts.length - 1]!.replace(/^"(.*)"$/u, '$1').replace(/^`(.*)`$/u, '$1');
+      if (parts.length > 2 || !/^[A-Za-z_][A-Za-z0-9_$]*$/u.test(last)) continue;
+      const object = systemObjectOf(last);
+      if (object !== undefined) return object;
     }
   }
   // `console_x` can also hide in a string literal (`SELECT * FROM pragma_table_info('console_users')`).

@@ -403,6 +403,19 @@ describe('GatewayPackageService transactions', () => {
     expect(instance.state).toBe('running');
   });
 
+  it('reinstalls the restored lockfile when the reinstall went through but the instance did not start', async () => {
+    // First start (after the install) fails, the rollback restart succeeds.
+    const instance = new FakeInstance('running', attempt => (attempt === 0 ? 'fail' : 'ready'));
+    const calls: string[][] = [];
+    await writeFile(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+    const packages = service({ instance, pm: fakePackageManager({ calls }) });
+    const result = await packages.reinstall({ principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall', failedPhase: 'start-instance' });
+    // node_modules follows the restored lockfile again, not the one the install wrote.
+    expect(calls).toEqual([['install', '--no-frozen-lockfile'], ['install', '--frozen-lockfile']]);
+    expect(instance.state).toBe('running');
+  });
+
   it('updates every workspace package (-r) when pnpm-workspace.yaml lists packages (#1250)', async () => {
     const calls: string[][] = [];
     const packages = service({ pm: fakePackageManager({ calls }) });

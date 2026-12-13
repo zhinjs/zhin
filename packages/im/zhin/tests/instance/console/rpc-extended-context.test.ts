@@ -94,4 +94,26 @@ describe('rpc-extended-context resolveScheduleEngine.updateJob', () => {
     await engine.updateJob!('j', { scheduleKind: 'lunar', cronExpression: '0 0 8 15 8 *' });
     expect(updateImpl).toHaveBeenLastCalledWith('j', { schedule: { kind: 'lunar', cron: '0 0 8 15 8 *', tz: 'Asia/Shanghai' } });
   });
+
+  it('runs concurrent edits of one job one after another, each on the job the previous one wrote', async () => {
+    const jobs = [{ id: 'j', schedule: { kind: 'solar', cron: '0 30 9 1 * 1', tz: 'Asia/Shanghai' }, action: { kind: 'template', template: 'hi' } }];
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const updateImpl = vi.fn(async (id: string, patch: { schedule?: Record<string, unknown> }) => {
+      if (updateImpl.mock.calls.length === 1) await gate;
+      if (patch.schedule) jobs[0] = { ...jobs[0]!, schedule: patch.schedule as typeof jobs[0]['schedule'] };
+      return { id, patch };
+    });
+    const { engine } = makeRpcContext(jobs, updateImpl as never);
+    const first = engine.updateJob!('j', { cronExpression: '0 0 7 1 * 1' });
+    const second = engine.updateJob!('j', { scheduleKind: 'lunar' });
+    await vi.waitFor(() => expect(updateImpl).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 10));
+    // The second edit waits for the first one's write.
+    expect(updateImpl).toHaveBeenCalledTimes(1);
+    release();
+    await Promise.all([first, second]);
+    // The calendar change keeps the cron the first edit wrote.
+    expect(updateImpl).toHaveBeenLastCalledWith('j', { schedule: { kind: 'lunar', cron: '0 0 7 1 * 1', tz: 'Asia/Shanghai' } });
+  });
 });

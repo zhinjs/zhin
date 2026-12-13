@@ -516,11 +516,13 @@ export class GatewayPackageService {
    * on the manifests as they are (for a hand-edited package.json or a broken node_modules), then
    * the instance starts again in a fresh process. Owners only.
    *
-   * A failed install or start restores the project files (the install may have rewritten the
-   * lockfile) and starts the instance again, but does not reinstall: the snapshot already holds the
-   * edited manifest the install failed on, so a frozen reinstall against the old lockfile could only
-   * fail too. node_modules is left as the failed install left it; the result says so through the
-   * failed phase and, when the instance does not come back, `restartError`.
+   * A failure restores the project files (the install may have rewritten the lockfile) and starts
+   * the instance again. A failed install is not reinstalled: the snapshot already holds the edited
+   * manifest the install failed on, so a frozen reinstall against the old lockfile could only fail
+   * too, and node_modules is left as the failed install left it (the result says so through the
+   * failed phase and, when the instance does not come back, `restartError`). A failed start after a
+   * successful install reinstalls the restored lockfile, as other transactions do, so node_modules
+   * matches the restored files.
    */
   reinstall(options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
     return this.#transaction('reinstall', 'all', { ...options, startInstance: options.startInstance ?? true }, async (ctx) => {
@@ -673,8 +675,12 @@ export class GatewayPackageService {
             } finally {
               this.#workflow.invalidateCaches?.();
             }
-            // A reinstall's snapshot is the manifest its install failed on: nothing to reinstall from.
-            if (!configOnly && operation !== 'reinstall') {
+            // A reinstall whose install failed has nothing to reinstall from: its snapshot is the
+            // manifest that install failed on. Once its install went through, though, node_modules
+            // matches the new lockfile, not the restored one, so it is reinstalled like the others.
+            // (`enter()` moves `phase` inside closures, so TypeScript still narrows it to 'snapshot'.)
+            const installFailed = (failedPhase as GatewayPackagePhase | undefined) === 'package-manager';
+            if (!configOnly && !(operation === 'reinstall' && installFailed)) {
               enter('reinstall');
               await run(snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
             }
