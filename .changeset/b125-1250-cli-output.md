@@ -4,6 +4,7 @@
 "zhin.js": patch
 "@zhin.js/plugin-qrcode": patch
 "@zhin.js/runtime": patch
+"@zhin.js/console-protocol": patch
 ---
 
 修复 #1250 CLI 实测报告的七处输出问题：
