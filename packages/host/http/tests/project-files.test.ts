@@ -279,6 +279,12 @@ it('refuses to save files a dependency transaction may roll back while its lock 
     await expect(saveProjectFile(root, 'src/link.json', 'via link')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
     expect(await readFile(path.join(root, 'package.json'), 'utf8')).toBe('original');
     await rm(path.join(root, 'package.json'));
+    // A root file that is itself a link into the project is still the file a rollback restores.
+    await writeFile(path.join(root, 'src', 'pkg.json'), 'linked');
+    await symlink(path.join(root, 'src', 'pkg.json'), path.join(root, 'package.json'));
+    await expect(saveProjectFile(root, 'package.json', 'edited')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    expect(await readFile(path.join(root, 'src', 'pkg.json'), 'utf8')).toBe('linked');
+    await rm(path.join(root, 'package.json'));
 
     await rm(lock);
     await saveProjectFile(root, 'package.json', '{"name":"edited"}');

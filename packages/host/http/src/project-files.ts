@@ -190,8 +190,8 @@ const TRANSACTION_SNAPSHOT_FILES = new Set(['package.json', ...ROOT_CONFIG_FILE_
 
 /** Error text when a save would race a dependency transaction's snapshot (and be undone by its rollback). */
 export const DEPENDENCY_TRANSACTION_BUSY_MESSAGE =
-  'A dependency transaction (install / uninstall / update) is in progress and may roll this file back; '
-  + 'save it again after the transaction finishes';
+  'A dependency transaction (install / uninstall / update) or another save of this file is in progress; '
+  + 'save it again after it finishes';
 
 /** Whether a save of this path must not race a dependency transaction. */
 export function isDependencyTransactionFile(relativePath: string): boolean {
@@ -255,11 +255,15 @@ export async function saveProjectFile(
     if (!checkedPath || checkedPath !== absPath) throw new Error(`Access denied: ${relativePath}`);
     await writeFile(checkedPath, content, 'utf8');
   };
-  // Decided on the resolved target, not the spelling: `package.json/.` or a link to the root
-  // `package.json` writes the same file a rollback restores.
-  const target = path.relative(await realpath(projectRoot), absPath);
-  if (isDependencyTransactionFile(target)) await withDependencyTransactionLock(projectRoot, write);
-  else await write();
+  // Decided on both the named path (lexically normalized: `package.json/.`; a root `package.json`
+  // that is itself a link) and the resolved target (a link elsewhere to the root `package.json`):
+  // either way the write reaches a file a rollback restores.
+  const root = await realpath(projectRoot);
+  const named = path.relative(root, path.resolve(root, relativePath));
+  const target = path.relative(root, absPath);
+  if (isDependencyTransactionFile(named) || isDependencyTransactionFile(target)) {
+    await withDependencyTransactionLock(projectRoot, write);
+  } else await write();
 }
 
 export async function listEnvFiles(
