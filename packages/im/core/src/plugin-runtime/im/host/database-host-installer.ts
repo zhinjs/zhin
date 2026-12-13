@@ -45,6 +45,7 @@ import { createDatabaseState, type StateDatabase } from './database-state.js';
 import {
   ConsoleSqlRefusal,
   isProtectedConsoleTable,
+  isSystemConsoleTable,
   readOnlyConsoleStatement,
   redactConsoleSql,
   writeConsoleStatements,
@@ -497,6 +498,13 @@ function createDatabaseConsole(
     if (!model) throw new Error(`Table '${table}' not found`);
     return model;
   };
+  /** {@link requireModel} for a Console write: zhin's own tables are read-only there (`isSystemConsoleTable`). */
+  const requireWritableModel = (table: string): RawConsoleModel => {
+    if (isSystemConsoleTable(table)) {
+      throw new ConsoleSqlRefusal('protected_table', `Table '${table}' is a zhin system table and is read-only in the Console; change it through its own commands`);
+    }
+    return requireModel(table);
+  };
   const requireSql = (): ConsoleSqlDialect => {
     if (!isStarted()) throw new Error('Database is not connected');
     if (!sqlDialect) throw new ConsoleSqlRefusal('unsupported', capabilities.reason ?? 'SQL is not supported by this database');
@@ -748,6 +756,7 @@ function createDatabaseConsole(
       name,
       columns: definitions.get(name) ?? discovered.get(name),
       ...(tableNames.has(name) ? {} : { discovered: true }),
+      ...(isSystemConsoleTable(name) ? { system: true } : {}),
     })),
     async select(table, page, pageSize, where, orderBy) {
       const model = requireModel(table);
@@ -791,7 +800,7 @@ function createDatabaseConsole(
       return { rows, total, page, pageSize, ...(order ? { orderBy: order } : {}) };
     },
     async insert(table, row) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (type === 'keyvalue') {
         if (!model.set || row.key == null) throw new Error('key is required for KV insert');
         await model.set(String(row.key), row.value);
@@ -802,7 +811,7 @@ function createDatabaseConsole(
       }
     },
     async update(table, row, where) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (type === 'keyvalue') {
         if (!model.set || where.key == null) throw new Error('key is required for KV update');
         await model.set(String(where.key), row.value);
@@ -814,7 +823,7 @@ function createDatabaseConsole(
       return await model.update(row).where(where);
     },
     async delete(table, where) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (type === 'keyvalue') {
         if (!model.deleteByKey || where.key == null) throw new Error('key is required for KV delete');
         await model.deleteByKey(String(where.key));
@@ -826,7 +835,7 @@ function createDatabaseConsole(
       return await model.delete(where);
     },
     async dropTable(table) {
-      requireModel(table);
+      requireWritableModel(table);
       await db.query(db.dialect.formatDropTable(table, true));
       db.models.delete(table);
       db.definitions.delete(table);
@@ -840,12 +849,12 @@ function createDatabaseConsole(
       return await model.get(key);
     },
     async kvSet(table, key, value, ttl) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (!model.set) throw new Error(`Table '${table}' is not a key-value bucket`);
       await model.set(key, value, ttl);
     },
     async kvDelete(table, key) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (!model.deleteByKey) throw new Error(`Table '${table}' is not a key-value bucket`);
       await model.deleteByKey(key);
     },

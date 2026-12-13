@@ -329,9 +329,23 @@ export function readStatementKind(statement: ConsoleSqlStatement, dialect: Conso
  */
 const PROTECTED_TABLE = /^(?:__zhin_persistent_state|_migrations|agent_schedule_migration|engagement_event_migrations|sqlite_\w+|pg_\w+|information_schema|mysql|performance_schema|sys)$/;
 
+/**
+ * zhin's own tables (AI accounts and model graphs, schedules, sessions, usage, chat identities and
+ * roles, conversation events, feature overrides, memory): the Console may read them, never change
+ * them — a dropped `agent_inference_credentials` disables every AI account and a hand-edited
+ * `chat_roles` row bypasses the role grant flow (#1250 / console#64 `database-system-tables-editable`).
+ * Their owners change them through their own commands and RPCs.
+ */
+const SYSTEM_TABLE = /^(?:agent_\w+|chat_(?:identities|principals|principal_console_links|roles)|conversation_events|conversation_event_cursors|engagement_events|feature_overrides|feature_conversation_overrides|memory_entries)$/;
+
+/** Whether `name` is one of zhin's own tables: readable from the Console, never writable. */
+export function isSystemConsoleTable(name: string): boolean {
+  return SYSTEM_TABLE.test(String(name).trim().toLowerCase());
+}
+
 export function isProtectedConsoleTable(name: string): boolean {
   const bare = String(name).trim().toLowerCase();
-  return isGatewayOwnedTable(bare) || PROTECTED_TABLE.test(bare);
+  return isGatewayOwnedTable(bare) || PROTECTED_TABLE.test(bare) || SYSTEM_TABLE.test(bare);
 }
 
 /**
