@@ -535,6 +535,11 @@ export interface EngagementSummary {
   readonly endedAt?: number;
   readonly status: 'open' | 'completed' | 'escalated' | 'cancelled' | 'blocked';
   readonly reason?: string;
+  /**
+   * Stable code behind `reason` (a `HarnessDenyCode` such as `pair_round_trips_exceeded`), so a reader
+   * can explain the stop in its own language instead of showing the English `reason`.
+   */
+  readonly reasonCode?: string;
   readonly actors: readonly ActorId[];
   readonly mailCount: number;
   readonly toolCallCount: number;
@@ -547,6 +552,7 @@ export interface EngagementSummary {
   }[];
   readonly escalations: readonly {
     readonly by: ActorId;
+    readonly code?: string;
     readonly reason: string;
     readonly at: number;
   }[];

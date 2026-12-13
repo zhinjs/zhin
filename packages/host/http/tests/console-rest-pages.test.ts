@@ -64,6 +64,7 @@ function fakeLogModel(initial: FakeLogRow[]) {
         const ops = cond as Record<string, unknown>;
         if ('$like' in ops) return String(value).toLowerCase().includes(String(ops.$like).replace(/^%|%$/g, '').toLowerCase());
         if ('$lt' in ops) return new Date(value as string | Date) < new Date(ops.$lt as string | Date);
+        if ('$gte' in ops) return new Date(value as string | Date) >= new Date(ops.$gte as string | Date);
         if ('$in' in ops) return (ops.$in as unknown[]).includes(value);
       }
       return value === cond;
@@ -202,9 +203,17 @@ describe('console-rest-pages logs', () => {
       data: {
         total: 3,
         byLevel: { info: 1, warn: 1, error: 1 },
+        recentErrors: { count: 0, windowHours: 24 },
         oldestTimestamp: '2026-01-01T00:00:00.000Z',
       },
     });
+  });
+
+  it('GET /api/logs/stats 另给最近 24 小时的错误数，与「需要你处理」同一窗口 (#64)', async () => {
+    const recent = { ...sampleLogs.find(row => row.level === 'error')!, id: 99, timestamp: new Date(Date.now() - 3_600_000) };
+    const base = await startHost(baseCtx({ databaseHost: fakeDatabaseHost(fakeLogModel([...sampleLogs, recent])) }));
+    const body = await json(await fetch(`${base}/api/logs/stats`));
+    expect(body.data).toMatchObject({ byLevel: { error: 2 }, recentErrors: { count: 1, windowHours: 24 } });
   });
 
   it('GET /api/logs/stats 优先使用模型 DB 侧 count 聚合', async () => {
@@ -225,8 +234,8 @@ describe('console-rest-pages logs', () => {
       byLevel: { info: 40, warn: 1, error: 1 },
       oldestTimestamp: '2026-01-01T00:00:00.000Z',
     });
-    // total + info/warn/error 四次计数全部走 count 聚合
-    expect(countCalls).toHaveLength(4);
+    // total + info/warn/error + 最近错误五次计数全部走 count 聚合
+    expect(countCalls).toHaveLength(5);
   });
 
   it('DELETE /api/logs 清空日志（full scope）', async () => {

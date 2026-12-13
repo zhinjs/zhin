@@ -494,6 +494,20 @@ describe('runtime console RPC', () => {
     expect(writes).toBe(0);
   });
 
+  it('answers a stable code when the runtime provides no Workroom Catalog (#1250)', async () => {
+    const ctx = { authScope: 'full' as const, listPages: async () => [] };
+    const read = await dispatchRuntimeConsoleRpc({ type: 'workrooms:get', requestId: 91 }, ctx);
+    expect(pickRpcReply({ type: 'workrooms:get', requestId: 91 }, read)).toMatchObject({
+      code: 'workroom_catalog_unavailable',
+    });
+    const set = await dispatchRuntimeConsoleRpc({
+      type: 'workrooms:set', requestId: 92, data: {}, expectedRevision: 'a'.repeat(64),
+    }, ctx);
+    expect(pickRpcReply({ type: 'workrooms:set', requestId: 92 }, set)).toMatchObject({
+      code: 'workroom_catalog_unavailable',
+    });
+  });
+
   it('reads and revision-checks the Workroom-only config RPC', async () => {
     const revision = 'a'.repeat(64);
     const nextRevision = 'b'.repeat(64);
