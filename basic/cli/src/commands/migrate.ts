@@ -47,6 +47,7 @@ import {
   compareInstalledVersions,
   declaredZhinDependencies,
   detectPnpmVersion,
+  pinnedPnpmVersion,
   explainVersionMismatch,
   formatInstalledVersionRows,
   configuredReleaseAge,
@@ -306,7 +307,7 @@ export function upgradePackageJson(pkgPath: string, options: UpgradePackageJsonO
   if (usesPnpm(path.dirname(pkgPath), pkg)) {
     const dir = path.dirname(pkgPath);
     const pnpmMajor = pinnedPnpmMajor(pkg);
-    const pinnedPnpm = /^pnpm@(.+)$/u.exec(String(pkg.packageManager ?? ''))?.[1];
+    const pinnedPnpm = pinnedPnpmVersion(pkg);
     if (releaseAgeGateMayApply(dir, pkg, pinnedPnpm ?? pnpmMajor)) {
       syncReleaseAgeExclusions(dir, releases, options.dryRun);
     } else {
@@ -777,7 +778,7 @@ export function reportInstalledVersions(
       console.log(chalk.red(`      未安装：在项目目录运行 pnpm install，并检查上方 pnpm 输出`));
       return;
     }
-    if (pnpmVersion === null) pnpmVersion = /^pnpm@(.+)$/u.exec(String(pkg.packageManager ?? ''))?.[1] ?? detectPnpmVersion(dir);
+    if (pnpmVersion === null) pnpmVersion = pinnedPnpmVersion(pkg) ?? detectPnpmVersion(dir);
     console.log(chalk.red(`      ${explainVersionMismatch(dir, pkg, row, pnpmVersion)}`));
   });
   console.log('');

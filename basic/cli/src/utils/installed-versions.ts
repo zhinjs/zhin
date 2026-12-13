@@ -200,7 +200,7 @@ function npmrcReleaseAge(text: string): number | undefined {
 
 /**
  * The project's own `minimumReleaseAge`, from the places the project's pnpm reads it.
- * pnpm 11+ (`pnpmMajor` >= 11) reads settings only from `pnpm-workspace.yaml` (and the user-level
+ * pnpm 11+ (major >= 11) reads settings only from `pnpm-workspace.yaml` (and the user-level
  * `config.yaml`): `.npmrc` carries only auth, registry, TLS and proxy settings and the
  * `package.json` `pnpm` field is ignored, so neither counts there. pnpm 10 and earlier, or an
  * unknown version, also read the project `.npmrc` (`minimum-release-age`) and `package.json#pnpm`.
@@ -229,8 +229,8 @@ export function configuredReleaseAge(dir: string, pkg: Record<string, any> = {},
 
 /**
  * Whether pnpm holds back fresh releases in this project: a configured `minimumReleaseAge` above 0
- * decides (read as `pnpmMajor` reads it, see `configuredReleaseAge`); without one, only
- * pnpm 11+ (whose default is one day) does — `pnpmMajor` undefined (pnpm not found) counts as no gate.
+ * decides (read as the pnpm version or major `pnpm` reads it, see `configuredReleaseAge`); without
+ * one, only pnpm 11+ (whose default is one day) does — `pnpm` undefined (pnpm not found) counts as no gate.
  */
 export function releaseAgeGateApplies(dir: string, pkg: Record<string, any>, pnpm: number | string | undefined): boolean {
   const configured = configuredReleaseAge(dir, pkg, pnpm);
@@ -246,8 +246,8 @@ function pnpmMajorOf(pnpm: number | string | undefined): number | undefined {
 
 /**
  * Whether pnpm may hold back fresh releases wherever this project installs — the question
- * `zhin migrate` asks before writing `minimumReleaseAgeExclude`. `pinnedMajor` is the pnpm major
- * `packageManager` pins: with a pin, see `releaseAgeGateApplies`. Without one, the pnpm of a
+ * `zhin migrate` asks before writing `minimumReleaseAgeExclude`. `pinned` is the pnpm version (or
+ * major) `packageManager` pins: with a pin, see `releaseAgeGateApplies`. Without one, the pnpm of a
  * deployment or CI may be 11 (default one-day gate, `pnpm-workspace.yaml` only) even when the local
  * one is 10, so the gate counts as applying when it would under pnpm 11 or under pnpm 10: only a
  * `pnpm-workspace.yaml` `minimumReleaseAge` of 0 (read by both) rules it out. A needless exclusion
@@ -256,6 +256,15 @@ function pnpmMajorOf(pnpm: number | string | undefined): number | undefined {
 export function releaseAgeGateMayApply(dir: string, pkg: Record<string, any>, pinned: number | string | undefined): boolean {
   if (pinned !== undefined) return releaseAgeGateApplies(dir, pkg, pinned);
   return releaseAgeGateApplies(dir, pkg, 11) || releaseAgeGateApplies(dir, pkg, 10);
+}
+
+/**
+ * The pnpm version `packageManager` pins (`pnpm@10.15.1` → `10.15.1`); undefined without a pin or
+ * when the pin has no `major.minor` (`pnpm@latest`, `pnpm@10`), so callers fall back as unpinned.
+ */
+export function pinnedPnpmVersion(pkg: Record<string, any>): string | undefined {
+  const pinned = /^pnpm@(v?\d+\.\d+\S*)$/u.exec(String(pkg.packageManager ?? '').trim());
+  return pinned?.[1];
 }
 
 /** pnpm version on PATH (`10.15.1`; undefined when pnpm is unavailable). */
@@ -275,7 +284,7 @@ export function detectPnpmMajor(dir: string, timeoutMs = 15_000): number | undef
 }
 
 /**
- * Why a declared Zhin release did not install, as a Chinese sentence. `pnpmMajor` decides whether
+ * Why a declared Zhin release did not install, as a Chinese sentence. `pnpm` (version or major) decides whether
  * the release-age gate applies (pnpm 11 enables it by default; earlier releases only when
  * `minimumReleaseAge` is configured).
  */

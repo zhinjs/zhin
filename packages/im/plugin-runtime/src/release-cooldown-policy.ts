@@ -152,7 +152,7 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
   // A workspace value of 0 means no gate under every pnpm: decide without asking pnpm.
   if (workspace.minutes !== undefined && workspace.minutes <= 0) return { minutes: 0, source: 'pnpm-workspace.yaml', excludes };
   // The pnpm that installs: the pinned version, else the local one (asked once, lazily).
-  const pinnedMajor = managerVersion !== undefined ? Number.parseInt(managerVersion, 10) : Number.NaN;
+  const pinnedMajor = managerVersion !== undefined ? Number.parseInt(managerVersion.replace(/^v/u, ''), 10) : Number.NaN;
   const pnpm: string | number | undefined = Number.isFinite(pinnedMajor)
     ? managerVersion
     : options.pnpmVersion?.() ?? options.pnpmMajor?.();

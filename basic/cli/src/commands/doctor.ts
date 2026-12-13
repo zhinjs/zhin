@@ -49,7 +49,7 @@ import {
 } from '../utils/runtime-state.js';
 import { nativeModuleFixCommand, probeGatewayNativeModule } from '../utils/native-build-deps.js';
 import { describePortOwner, findLegacyServiceFiles, legacyServiceFilesCheck } from '../utils/doctor-project-checks.js';
-import { compareInstalledVersions, declaredZhinDependencies, detectPnpmVersion, explainVersionMismatch, installedSatisfies } from '../utils/installed-versions.js';
+import { compareInstalledVersions, declaredZhinDependencies, detectPnpmVersion, explainVersionMismatch, pinnedPnpmVersion, installedSatisfies } from '../utils/installed-versions.js';
 import {
   createConfigDocument, fetchReadiness, formatConfigSecretPath, formatLiteralConfigSecretWarning, updateDotenvFile,
 } from '@zhin.js/runtime';
@@ -452,7 +452,7 @@ export const doctorCommand = new Command('doctor')
         const mismatched = compareInstalledVersions(cwd, declaredZhinDependencies(pkg))
           .filter(row => row.status === 'mismatch');
         if (mismatched.length > 0) {
-          const pnpmVersion = /^pnpm@(.+)$/u.exec(String(pkg.packageManager ?? ''))?.[1] ?? detectPnpmVersion(cwd);
+          const pnpmVersion = pinnedPnpmVersion(pkg) ?? detectPnpmVersion(cwd);
           results.push({
             name: 'Zhin 已安装版本',
             status: 'warn',
