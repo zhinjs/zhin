@@ -248,7 +248,23 @@ export interface InstanceAuditPayload {
   readonly entry: ConsoleAuditEntry;
 }
 
+/**
+ * Periodic memory sample of the instance process (`process.memoryUsage()`, bytes). Lets the
+ * gateway keep a trend and warn on `gateway.memoryAlert` without reading the child from outside.
+ * A gateway that does not know the type ignores it, so this needs no protocol version.
+ */
+export interface InstanceMemoryPayload {
+  readonly rss: number;
+  readonly heapUsed: number;
+  readonly heapTotal: number;
+  readonly external: number;
+  readonly arrayBuffers: number;
+  /** Epoch ms of the sample (instance clock). */
+  readonly at: number;
+}
+
 export type InstanceCatalogMessage = BridgeMessage<'catalog', InstanceCatalogPayload>;
+export type InstanceMemoryMessage = BridgeMessage<'memory', InstanceMemoryPayload>;
 export type InstanceAuditMessage = BridgeMessage<'audit', InstanceAuditPayload>;
 /** Answer to the gateway's `plugins.apply` with the same `id`. */
 export type InstancePluginApplyResultMessage = BridgeStreamMessage<'plugins.apply.result', PluginApplyResultPayload>;
@@ -257,6 +273,7 @@ export type InstanceToGatewayMessage =
   | InstanceReadyMessage
   | InstanceCatalogMessage
   | InstanceAuditMessage
+  | InstanceMemoryMessage
   | InstancePluginApplyResultMessage
   | InstanceRestartRequestMessage
   | InstanceRoutesMessage
@@ -519,6 +536,8 @@ function isOptionalRemote(value: unknown): boolean {
 }
 
 /** Validates an untrusted message received from the instance. */
+const MEMORY_FIELDS = ['rss', 'heapUsed', 'heapTotal', 'external', 'arrayBuffers', 'at'] as const;
+
 export function parseInstanceMessage(
   value: unknown,
   limits: BridgeLimits = DEFAULT_BRIDGE_LIMITS,
@@ -545,6 +564,10 @@ export function parseInstanceMessage(
     }
     case 'audit':
       return isAuditEntry(payload.entry) ? value as unknown as InstanceAuditMessage : undefined;
+    case 'memory':
+      return MEMORY_FIELDS.every((field) => isFiniteNonNegative(payload[field]))
+        ? value as unknown as InstanceMemoryMessage
+        : undefined;
     default:
       break;
   }

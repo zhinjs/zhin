@@ -154,6 +154,14 @@ export async function runGateway(input: RunGatewayOptions): Promise<number> {
   supervisor.on('failure', (failure) => {
     logger.warn(formatCompact({ op: 'instance_failure', reason: failure.reason, message: failure.message }));
   });
+  // gateway.memoryAlert (#1250): a warning in the gateway log; the instance keeps running.
+  const megabytes = (bytes: number): number => Math.round(bytes / 1024 / 1024);
+  supervisor.on('memory-alert', (alert) => {
+    logger.warn(formatCompact({ op: 'instance_memory_alert', rssMB: megabytes(alert.rss), thresholdMB: megabytes(alert.thresholdBytes), since: new Date(alert.since).toISOString() }));
+  });
+  supervisor.on('memory-alert-cleared', ({ alert, rss }) => {
+    logger.info(formatCompact({ op: 'instance_memory_alert_cleared', rssMB: megabytes(rss), thresholdMB: megabytes(alert.thresholdBytes) }));
+  });
   supervisor.on('restart-request', (request) => {
     logger.info(formatCompact({ op: 'instance_restart_request', reason: request.reason }));
   });

@@ -31,6 +31,13 @@ describe('loadGatewaySettings', () => {
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: 0\n'))).toEqual({});
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: "90"\n'))).toEqual({});
   });
+
+  it('reads gateway.memoryAlert in MB and ignores invalid values (#1250)', async () => {
+    expect(await loadGatewaySettings(await project('gateway:\n  memoryAlert: 768\n  readyTimeout: 90\n')))
+      .toEqual({ memoryAlertBytes: 768 * 1024 * 1024, readyTimeoutMs: 90_000 });
+    expect(await loadGatewaySettings(await project('gateway:\n  memoryAlert: 32\n'))).toEqual({});
+    expect(await loadGatewaySettings(await project('gateway:\n  memoryAlert: 1.5\n  readyTimeout: 90\n'))).toEqual({ readyTimeoutMs: 90_000 });
+  });
 });
 
 describe('open Host on a network address (ADR 0049 §1)', () => {

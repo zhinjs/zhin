@@ -94,6 +94,23 @@ export function describeInstance(status: GatewayInstanceStatus): string {
   return `${status.state}${parts.length ? `（${parts.join('，')}）` : ''}`;
 }
 
+function megabytes(bytes: number): string {
+  return `${Math.round(bytes / 1024 / 1024)}MB`;
+}
+
+/** One line on the instance's memory (#1250): RSS now, peak, change over the retained window, alert. */
+export function describeInstanceMemory(status: GatewayInstanceStatus): string | undefined {
+  const memory = status.state === 'running' ? status.memory : undefined;
+  if (!memory) return undefined;
+  const growth = memory.rssGrowth;
+  const parts = [`RSS ${megabytes(memory.latest.rss)}`, `堆 ${megabytes(memory.latest.heapUsed)}`, `峰值 ${megabytes(memory.peakRss)}`];
+  if (memory.windowMs >= 60_000) parts.push(`近 ${formatDuration(memory.windowMs)} ${growth >= 0 ? '+' : '-'}${megabytes(Math.abs(growth))}`);
+  const alert = memory.alert
+    ? `；⚠ 超过告警阈值 ${megabytes(memory.alert.thresholdBytes)}（gateway.memoryAlert）`
+    : '';
+  return `内存：${parts.join('，')}${alert}`;
+}
+
 export interface RenderStatusOptions {
   /**
    * The bootstrap token, from {@link consoleSetupToken}: while the Console is not initialized the
@@ -120,6 +137,8 @@ export function renderStatus(result: LocalGatewayInfoResult, now = Date.now(), o
     }
   }
   lines.push(`实例：${describeInstance(instance)}`);
+  const memory = describeInstanceMemory(instance);
+  if (memory) lines.push(`  ${memory}`);
   if (instance.lastFailure && instance.state !== 'running') {
     lines.push(`  最近失败：${instance.lastFailure.message}`);
     for (const line of instance.lastFailure.logTail.slice(-10)) lines.push(`    ${line}`);

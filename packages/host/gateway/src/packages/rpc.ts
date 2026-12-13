@@ -164,6 +164,7 @@ export function instanceStatus(status: InstanceStatus): GatewayInstanceStatus {
     lastExitSignal: status.lastExitSignal,
     ...(status.lastFailure ? { lastFailure: Object.freeze({ ...status.lastFailure }) } : {}),
     recentRestarts: status.recentRestarts,
+    ...(status.memory ? { memory: status.memory } : {}),
   });
 }
 

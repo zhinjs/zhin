@@ -396,3 +396,18 @@ describe('InstanceSupervisor stdin', () => {
     expect(output).not.toContain('stdin=hello');
   }, 20_000);
 });
+
+describe('instance memory trend (#1250)', () => {
+  it('records memory samples from the running instance and raises gateway.memoryAlert', async () => {
+    const supervisor = supervise({ FAKE_MEMORY_RSS_MB: '300,600,610,620' }, { memory: { sustainSamples: 3 } });
+    const alerts: number[] = [];
+    supervisor.on('memory-alert', (alert) => { alerts.push(alert.rss); });
+    supervisor.setMemoryAlert(500 * 1024 * 1024);
+    await supervisor.start();
+    const memory = await waitFor(() => (supervisor.status().memory?.samples.length === 4 ? supervisor.status().memory : undefined));
+    expect(memory.peakRss).toBe(620 * 1024 * 1024);
+    expect(memory.alert).toMatchObject({ thresholdBytes: 500 * 1024 * 1024, rss: 620 * 1024 * 1024 });
+    expect(alerts).toEqual([620 * 1024 * 1024]);
+  });
+});
+

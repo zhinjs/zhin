@@ -58,6 +58,7 @@ outline: [2, 3]
 | `console.loginAssist.captchaHelperUrl` | string | 否 | — | 独立源上的验证码辅助页；默认 https://zhin.js.org/login-assist/tcaptcha.html。 |
 | `gateway` | object | 否 | — | 管理网关（zhin start）：实例监管与依赖事务。 |
 | `gateway.readyTimeout` | integer | 否 | `60` | 实例启动、重启或依赖事务后报告就绪的最长秒数；超时视为启动失败（依赖事务随之回滚）。每次启动、重启与事务前重新读取，修改后无需重启网关。 |
+| `gateway.memoryAlert` | integer | 否 | — | 实例常驻内存（RSS）的告警阈值，单位 MB：连续 3 次（每 30 秒采样一次）超过它时，网关日志记一条 instance_memory_alert，`zhin status` 和 gateway.instance.status 显示告警；降到阈值的 90% 以下后解除。只告警，不会重启实例。不设则不告警（仍记录趋势）。每次启动、重启前重新读取。 |
 | `database` | object | 否 | — | Database Host 与方言连接参数。 |
 | `database.dialect` | string | 否 | — | 数据库方言。 |
 | `database.filename` | string | 否 | — | SQLite 文件路径。 |

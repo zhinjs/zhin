@@ -58,6 +58,7 @@ The authoritative contract is [`packages/im/runtime/src/host-config-schema.json`
 | `console.loginAssist.captchaHelperUrl` | string | no | — | Hosted captcha helper page on its own origin; defaults to https://zhin.js.org/login-assist/tcaptcha.html. |
 | `gateway` | object | no | — | Management gateway (zhin start): instance supervision and dependency transactions. |
 | `gateway.readyTimeout` | integer | no | `60` | Seconds the instance has to report ready after a start, a restart or a dependency transaction before the start counts as failed (the transaction then rolls back). Read again before every start, restart and transaction; no gateway restart needed. |
+| `gateway.memoryAlert` | integer | no | — | Instance RSS in MB above which the gateway warns: after three consecutive 30-second samples above it, the gateway log gets an instance_memory_alert line and `zhin status` / gateway.instance.status show the alert; it clears below 90 % of the value. Only a warning: the instance is not restarted. Unset: no alert (the trend is still kept). Read again before every start and restart. |
 | `database` | object | no | — | Database Host and dialect connection options. |
 | `database.dialect` | string | no | — | 数据库方言。 |
 | `database.filename` | string | no | — | SQLite 文件路径。 |

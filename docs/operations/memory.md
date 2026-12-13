@@ -153,13 +153,28 @@ V8 把只含 Latin-1 字符的源码存成单字节字符串，只要出现一�
 
 ### 确认实际占用
 
-`zhin status` 只显示网关和实例的 pid，不显示内存。拿到 pid 后：
+实例每 30 秒把一次 `process.memoryUsage()` 报给网关，网关保留最近一小时。`zhin status` 的实例下面会多一行「内存」，内容是当前 RSS、堆、本进程的峰值，以及这段时间里 RSS 的增减。Console 和自动化脚本可以从 `gateway.instance.status` 的 `memory` 字段读取同样的数据（包括采样历史）。实例刚启动的头 30 秒还没有样本。
+
+要更细地看，可以拿实例的 pid：
 
 - `ps -o rss,pid -p PID`（把 `PID` 换成实例的 pid）看 RSS，单位 KB；
 - `cat /proc/PID/smaps_rollup` 看 `Rss`、`Pss`、`Private_Dirty`（Linux）；
 - 在容器里看 cgroup 的 `memory.current`（cgroup v2，通常是 `/sys/fs/cgroup/memory.current`）。
 
 优先看 PSS 或 `memory.current`，不要把网关与实例的 RSS 直接相加：两者共享 Node 可执行文件的物理页。
+
+### 超过阈值时告警
+
+在配置里设 `gateway.memoryAlert`（单位 MB，整数，64 起）：
+
+```yaml
+gateway:
+  memoryAlert: 768
+```
+
+实例 RSS 连续 3 次采样（约 90 秒）都超过这个值时，网关日志会记一条 `instance_memory_alert`，`zhin status` 的内存行末尾也会标出「超过告警阈值」。RSS 降到阈值的 90% 以下后解除告警，日志记一条 `instance_memory_alert_cleared`。网关**只告警，不会重启实例**。如果需要硬上限，仍然用上面的 `--max-old-space-size` 或容器的内存限制。
+
+阈值和 `gateway.readyTimeout` 一样，会在每次启动或重启实例前重新读取，改完重启实例就生效，不用重启网关。阈值可以参考「确认实际占用」里平稳运行时的 RSS，再加上 AI 回合的峰值余量。
 
 ## 已知可优化点
 

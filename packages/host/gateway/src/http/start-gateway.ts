@@ -122,7 +122,12 @@ export async function loadGatewayHttpConfig(projectRoot: string, environment = '
 export interface GatewaySettings {
   /** `gateway.readyTimeout` (seconds) in ms; undefined: the built-in 60 s. */
   readonly readyTimeoutMs?: number;
+  /** `gateway.memoryAlert` (MB of instance RSS) in bytes; undefined: no memory alert. */
+  readonly memoryAlertBytes?: number;
 }
+
+const MEMORY_ALERT_MIN_MB = 64;
+const MEMORY_ALERT_MAX_MB = 1_048_576;
 
 /**
  * Reads the `gateway` block. An invalid value is logged and ignored (the instance rejects the
@@ -137,14 +142,24 @@ export async function loadGatewaySettings(projectRoot: string): Promise<GatewayS
   } catch {
     return {};
   }
-  if (block === undefined || block === null) return {};
-  const readyTimeout = typeof block === 'object' && !Array.isArray(block) ? (block as Record<string, unknown>).readyTimeout : undefined;
-  if (readyTimeout === undefined) return {};
-  if (typeof readyTimeout === 'number' && Number.isInteger(readyTimeout) && readyTimeout >= 1 && readyTimeout <= 3600) {
-    return Object.freeze({ readyTimeoutMs: readyTimeout * 1000 });
+  if (block === undefined || block === null || typeof block !== 'object' || Array.isArray(block)) return {};
+  const { readyTimeout, memoryAlert } = block as Record<string, unknown>;
+  const settings: { readyTimeoutMs?: number; memoryAlertBytes?: number } = {};
+  if (readyTimeout !== undefined) {
+    if (typeof readyTimeout === 'number' && Number.isInteger(readyTimeout) && readyTimeout >= 1 && readyTimeout <= 3600) {
+      settings.readyTimeoutMs = readyTimeout * 1000;
+    } else {
+      logger.warn(formatCompact({ op: 'gateway_config_invalid', key: 'gateway.readyTimeout', hint: 'integer seconds 1-3600; using 60' }));
+    }
   }
-  logger.warn(formatCompact({ op: 'gateway_config_invalid', key: 'gateway.readyTimeout', hint: 'integer seconds 1-3600; using 60' }));
-  return {};
+  if (memoryAlert !== undefined) {
+    if (typeof memoryAlert === 'number' && Number.isInteger(memoryAlert) && memoryAlert >= MEMORY_ALERT_MIN_MB && memoryAlert <= MEMORY_ALERT_MAX_MB) {
+      settings.memoryAlertBytes = memoryAlert * 1024 * 1024;
+    } else {
+      logger.warn(formatCompact({ op: 'gateway_config_invalid', key: 'gateway.memoryAlert', hint: `integer MB ${MEMORY_ALERT_MIN_MB}-${MEMORY_ALERT_MAX_MB}; alert off` }));
+    }
+  }
+  return Object.freeze(settings);
 }
 
 export async function startGateway(options: StartGatewayOptions): Promise<RunningGateway> {
@@ -160,12 +175,15 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
   let configuredReadyTimeoutMs: number | undefined;
   const refreshSettings = async (): Promise<void> => {
     if (!readSettings) return;
+    let settings: GatewaySettings;
     try {
-      configuredReadyTimeoutMs = (await readSettings()).readyTimeoutMs;
+      settings = await readSettings();
     } catch {
       return; // keep the previous value
     }
+    configuredReadyTimeoutMs = settings.readyTimeoutMs;
     supervisor.setReadyTimeout(configuredReadyTimeoutMs);
+    supervisor.setMemoryAlert(settings.memoryAlertBytes);
   };
   // Automatic restarts wait in `backoff` (crash) or for the old process to stop (`restart-request`,
   // e.g. after a config change): refresh meanwhile.

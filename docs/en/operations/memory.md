@@ -153,13 +153,28 @@ The numbers in this section come from an earlier round of measurements: settle 1
 
 ### Checking actual usage
 
-`zhin status` shows the gateway's and the instance's pid, not their memory. With the pid:
+Every 30 seconds the instance reports one `process.memoryUsage()` to the gateway, which keeps the last hour. `zhin status` shows a "内存" (memory) line under the instance: current RSS, heap used, this process's peak and how RSS changed over that time. The Console and scripts read the same data, history included, from the `memory` field of `gateway.instance.status`. There is no sample during the first 30 seconds after a start.
+
+For a closer look, take the instance's pid:
 
 - `ps -o rss,pid -p PID` (replace `PID` with the instance's pid) shows RSS in KB;
 - `cat /proc/PID/smaps_rollup` shows `Rss`, `Pss` and `Private_Dirty` (Linux);
 - inside a container, read the cgroup's `memory.current` (cgroup v2, usually `/sys/fs/cgroup/memory.current`).
 
 Prefer PSS or `memory.current`, and do not add up the gateway's and the instance's RSS: they share the physical pages of the Node executable.
+
+### Alerting above a threshold
+
+Set `gateway.memoryAlert` (MB, an integer from 64):
+
+```yaml
+gateway:
+  memoryAlert: 768
+```
+
+When the instance's RSS is above it for three samples in a row (about 90 seconds), the gateway log gets an `instance_memory_alert` line and the memory line of `zhin status` ends with the alert. Once RSS falls below 90 % of the value the alert clears and the log gets `instance_memory_alert_cleared`. The gateway **only warns; it never restarts the instance** for this. For a hard limit, keep using `--max-old-space-size` above or the container's memory limit.
+
+Like `gateway.readyTimeout`, the value is read again before every instance start and restart: restart the instance after changing it, not the gateway. Base it on the steady RSS from "Checking actual usage" plus headroom for AI-turn peaks.
 
 ## Known optimizations
 
