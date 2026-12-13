@@ -411,8 +411,8 @@ describe('GatewayPackageService transactions', () => {
     const packages = service({ instance, pm: fakePackageManager({ calls }) });
     const result = await packages.reinstall({ principal: owner });
     expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall', failedPhase: 'start-instance' });
-    // node_modules follows the restored lockfile again, not the one the install wrote.
-    expect(calls).toEqual([['install', '--no-frozen-lockfile'], ['install', '--frozen-lockfile']]);
+    // node_modules follows the restored files again (unfrozen: the restored lockfile may be stale).
+    expect(calls).toEqual([['install', '--no-frozen-lockfile'], ['install', '--no-frozen-lockfile']]);
     expect(instance.state).toBe('running');
   });
 

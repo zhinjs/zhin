@@ -521,8 +521,8 @@ export class GatewayPackageService {
    * manifest the install failed on, so a frozen reinstall against the old lockfile could only fail
    * too, and node_modules is left as the failed install left it (the result says so through the
    * failed phase and, when the instance does not come back, `restartError`). A failed start after a
-   * successful install reinstalls the restored lockfile, as other transactions do, so node_modules
-   * matches the restored files.
+   * successful install installs again on the restored files (unfrozen, as the reinstall itself), so
+   * node_modules matches what is on disk.
    */
   reinstall(options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
     return this.#transaction('reinstall', 'all', { ...options, startInstance: options.startInstance ?? true }, async (ctx) => {
@@ -676,13 +676,16 @@ export class GatewayPackageService {
               this.#workflow.invalidateCaches?.();
             }
             // A reinstall whose install failed has nothing to reinstall from: its snapshot is the
-            // manifest that install failed on. Once its install went through, though, node_modules
-            // matches the new lockfile, not the restored one, so it is reinstalled like the others.
+            // manifest that install failed on. Once its install went through, node_modules matches
+            // the new lockfile, not the restored one, so it is installed again — unfrozen, like the
+            // reinstall itself: the restored lockfile is usually the stale one a hand-edited manifest
+            // no longer matches, which a frozen install would only refuse.
             // (`enter()` moves `phase` inside closures, so TypeScript still narrows it to 'snapshot'.)
             const installFailed = (failedPhase as GatewayPackagePhase | undefined) === 'package-manager';
             if (!configOnly && !(operation === 'reinstall' && installFailed)) {
               enter('reinstall');
-              await run(snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
+              await run(operation === 'reinstall' ? ['install', '--no-frozen-lockfile']
+                : snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
             }
           }
         } catch (error) {

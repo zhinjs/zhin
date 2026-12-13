@@ -220,7 +220,13 @@ export async function searchProjectFiles(projectRoot: string, query: string): Pr
     }
     if (type !== 'directory' || visited.has(absPath)) return;
     // Deeper or unreadable directories are skipped, and the result says it may be incomplete.
-    if (depth >= FILE_SEARCH_MAX_DEPTH) { incomplete = true; return; }
+    if (depth >= FILE_SEARCH_MAX_DEPTH) {
+      try {
+        const below = await readdir(absPath, { withFileTypes: true });
+        if (below.some(entry => !FILE_MANAGER_BLOCKED.has(entry.name) && !entry.name.startsWith('.'))) incomplete = true;
+      } catch { incomplete = true; }
+      return;
+    }
     visited.add(absPath);
     if (++directories > FILE_SEARCH_DIRECTORY_LIMIT) { truncated = true; return; }
     let entries;

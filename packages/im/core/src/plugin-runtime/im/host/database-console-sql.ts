@@ -391,10 +391,10 @@ export function protectedTableIn(statement: ConsoleSqlStatement, options: { read
   if (!options.forRead) {
     for (const token of statement.tokens) {
       if (token.type !== 'string') continue;
-      const parts = token.value.trim().split('.');
-      const last = parts[parts.length - 1]!.replace(/^"(.*)"$/u, '$1').replace(/^`(.*)`$/u, '$1');
-      if (parts.length > 2 || !/^[A-Za-z_][A-Za-z0-9_$]*$/u.test(last)) continue;
-      const object = systemObjectOf(last);
+      // PostgreSQL reads `'db . schema . "name"'` too: trim and unquote each part, judge the last.
+      const parts = token.value.split('.').map(part => part.trim().replace(/^"(.*)"$/u, '$1').replace(/^`(.*)`$/u, '$1'));
+      if (!parts.every(part => /^[A-Za-z_][A-Za-z0-9_$]*$/u.test(part))) continue;
+      const object = systemObjectOf(parts[parts.length - 1]!);
       if (object !== undefined) return object;
     }
   }
