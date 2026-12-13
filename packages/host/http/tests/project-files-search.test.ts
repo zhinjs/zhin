@@ -1,0 +1,81 @@
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { buildProjectFileTree, listProjectDirectory, searchProjectFiles } from '../src/project-files.js';
+import { dispatchRuntimeConsoleRpc } from '../src/console-rpc.js';
+
+async function fixture(): Promise<{ root: string; outside: string; base: string }> {
+  const base = await mkdtemp(path.join(tmpdir(), 'zhin-project-search-'));
+  const root = path.join(base, 'project');
+  const outside = path.join(base, 'outside');
+  await mkdir(path.join(root, 'commands/a/b/c/d'), { recursive: true });
+  await mkdir(path.join(root, 'commands/node_modules'), { recursive: true });
+  await mkdir(path.join(root, 'commands/.secret'), { recursive: true });
+  await mkdir(outside);
+  await writeFile(path.join(root, 'commands/a/b/c/d/deep-target.ts'), 'x');
+  await writeFile(path.join(root, 'commands/node_modules/target-blocked.ts'), 'x');
+  await writeFile(path.join(root, 'commands/.secret/target-dot.ts'), 'x');
+  await writeFile(path.join(outside, 'target-outside.ts'), 'x');
+  await symlink(outside, path.join(root, 'commands/linked'));
+  await writeFile(path.join(root, 'plugin.ts'), 'x');
+  return { root, outside, base };
+}
+
+it('lists a directory below the initial tree depth and refuses paths outside the allowlist', async () => {
+  const { root, base } = await fixture();
+  try {
+    const top = await buildProjectFileTree(root);
+    const commands = top.find(node => node.name === 'commands');
+    // Three levels: commands/a/b, c is the cut-off leaf with no children.
+    expect(JSON.stringify(commands)).not.toContain('deep-target.ts');
+    const deep = await listProjectDirectory(root, 'commands/a/b/');
+    expect(JSON.stringify(deep)).toContain('commands/a/b/c/d/deep-target.ts');
+    expect(await listProjectDirectory(root, 'commands/node_modules')).toBeNull();
+    expect(await listProjectDirectory(root, 'commands/.secret')).toBeNull();
+    expect(await listProjectDirectory(root, 'commands/linked')).toBeNull();
+    expect(await listProjectDirectory(root, '../outside')).toBeNull();
+    expect(await listProjectDirectory(root, 'plugin.ts')).toBeNull();
+    expect(await listProjectDirectory(root, 'data')).toBeNull();
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+it('searches file names case-insensitively, skipping blocked, dot and escaping entries', async () => {
+  const { root, base } = await fixture();
+  try {
+    const result = await searchProjectFiles(root, 'TARGET');
+    expect(result.truncated).toBe(false);
+    expect(result.matches.map(match => match.path)).toEqual(['commands/a/b/c/d/deep-target.ts']);
+    expect((await searchProjectFiles(root, '  ')).matches).toEqual([]);
+    const dirs = await searchProjectFiles(root, 'b');
+    expect(dirs.matches).toContainEqual({ name: 'b', path: 'commands/a/b', type: 'directory' });
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+it('caps the search at 200 matches and says it was cut short', async () => {
+  const base = await mkdtemp(path.join(tmpdir(), 'zhin-project-search-cap-'));
+  try {
+    await mkdir(path.join(base, 'commands'), { recursive: true });
+    await Promise.all(Array.from({ length: 205 }, (_, index) => writeFile(path.join(base, 'commands', `hit-${index}.ts`), 'x')));
+    const result = await searchProjectFiles(base, 'hit-');
+    expect(result.matches).toHaveLength(200);
+    expect(result.truncated).toBe(true);
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+it('files:tree routes path and query to the Host and reports refusals with a code', async () => {
+  const calls: string[] = [];
+  const ctx = {
+    authScope: 'full' as const,
+    listPages: async () => [],
+    listProjectFiles: async () => [{ name: 'root', path: 'root', type: 'file' }],
+    listProjectDirectory: async (dir: string) => { calls.push(`dir:${dir}`); return dir === 'commands' ? [] : null; },
+    searchProjectFiles: async (query: string) => { calls.push(`q:${query}`); return { matches: [], truncated: false }; },
+  };
+  const reply = async (message: Record<string, unknown>) => (await dispatchRuntimeConsoleRpc({ type: 'files:tree', requestId: 1, ...message }, ctx))[0] as Record<string, unknown>;
+  expect((await reply({ path: 'commands' })).data).toEqual({ path: 'commands', tree: [] });
+  expect(await reply({ path: 'data' })).toMatchObject({ code: 'files_directory_invalid' });
+  expect((await reply({ query: ' foo ' })).data).toEqual({ matches: [], truncated: false });
+  expect(await reply({ query: 'x'.repeat(201) })).toMatchObject({ code: 'files_query_invalid' });
+  expect((await reply({})).data).toEqual({ tree: [{ name: 'root', path: 'root', type: 'file' }] });
+  expect(calls).toEqual(['dir:commands', 'dir:data', 'q:foo']);
+});

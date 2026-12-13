@@ -233,6 +233,10 @@ export type RuntimeConsoleRpcContext = {
   ): Promise<Readonly<{ revision: string; restartRequired: boolean }>>;
   /** Project file manager (allowlisted paths under project root). */
   listProjectFiles?(): Promise<readonly unknown[]>;
+  /** One allowed directory's subtree (`files:tree` with `path`); `null` when not an allowed directory. */
+  listProjectDirectory?(dirPath: string): Promise<readonly unknown[] | null>;
+  /** Bounded file-name search across allowed paths (`files:tree` with `query`). */
+  searchProjectFiles?(query: string): Promise<Readonly<{ matches: readonly unknown[]; truncated: boolean }>>;
   readProjectFile?(filePath: string): Promise<{ content: string; size: number }>;
   saveProjectFile?(filePath: string, content: string): Promise<void>;
   listEnvFiles?(): Promise<readonly { name: string; exists: boolean }[]>;

@@ -157,6 +157,78 @@ export async function buildProjectFileTree(projectRoot: string): Promise<FileTre
   return tree.sort(compareTreeNodes);
 }
 
+/** Most file-name matches {@link searchProjectFiles} returns. */
+export const FILE_SEARCH_LIMIT = 200;
+/** Most directories {@link searchProjectFiles} visits, so a huge tree cannot stall the Host. */
+const FILE_SEARCH_DIRECTORY_LIMIT = 2000;
+/** Deepest level {@link searchProjectFiles} descends below a top-level entry. */
+const FILE_SEARCH_MAX_DEPTH = 12;
+
+/**
+ * The subtree of one allowed directory, three levels deep, so the file page can open folders the
+ * initial tree (also three levels) cuts off. Returns `null` when the path is not an allowed
+ * directory.
+ */
+export async function listProjectDirectory(
+  projectRoot: string,
+  relativePath: string,
+): Promise<FileTreeNode[] | null> {
+  const normalized = relativePath.replace(/\\/gu, '/').replace(/^\.\//u, '').replace(/\/+$/u, '');
+  if (!normalized) return buildProjectFileTree(projectRoot);
+  const absPath = await resolveAllowedPath(projectRoot, normalized);
+  if (!absPath) return null;
+  const info = await safeStat(absPath);
+  if (!info?.isDirectory()) return null;
+  return buildDirectoryTree(projectRoot, normalized, 3);
+}
+
+export type FileSearchResult = {
+  readonly matches: readonly FileTreeNode[];
+  /** True when the limit cut the search short (more matches may exist). */
+  readonly truncated: boolean;
+};
+
+/**
+ * Case-insensitive file and directory name search across the allowed paths, skipping blocked and
+ * dot entries like the tree does. Bounded by {@link FILE_SEARCH_LIMIT} matches and a directory
+ * budget, so it reports `truncated` instead of walking a huge project.
+ */
+export async function searchProjectFiles(projectRoot: string, query: string): Promise<FileSearchResult> {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return { matches: [], truncated: false };
+  const matches: FileTreeNode[] = [];
+  let directories = 0;
+  let truncated = false;
+  const visit = async (relativePath: string, name: string, depth: number): Promise<void> => {
+    if (truncated) return;
+    const absPath = await resolveAllowedPath(projectRoot, relativePath);
+    if (!absPath) return;
+    const info = await safeStat(absPath);
+    if (!info) return;
+    const type = info.isDirectory() ? 'directory' : info.isFile() ? 'file' : undefined;
+    if (!type) return;
+    if (name.toLowerCase().includes(needle)) {
+      if (matches.length >= FILE_SEARCH_LIMIT) { truncated = true; return; }
+      matches.push({ name, path: relativePath, type });
+    }
+    if (type !== 'directory' || depth >= FILE_SEARCH_MAX_DEPTH) return;
+    if (++directories > FILE_SEARCH_DIRECTORY_LIMIT) { truncated = true; return; }
+    let entries;
+    try { entries = await readdir(absPath, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (FILE_MANAGER_BLOCKED.has(entry.name) || entry.name.startsWith('.')) continue;
+      await visit(`${relativePath}/${entry.name}`, entry.name, depth + 1);
+      if (truncated) return;
+    }
+  };
+  for (const entry of FILE_MANAGER_ALLOWED) {
+    if (entry.includes('/')) continue;
+    await visit(entry, entry, 0);
+    if (truncated) break;
+  }
+  return { matches, truncated };
+}
+
 export async function readProjectFile(
   projectRoot: string,
   relativePath: string,

@@ -111,6 +111,33 @@ export async function dispatchHostResourceConsoleRpc(
   switch (type) {
     case 'files:tree': {
       try {
+        const query = typeof message.query === 'string' ? message.query.trim() : '';
+        if (query) {
+          if (query.length > 200) {
+            emit({ requestId, error: 'query must be at most 200 characters', code: 'files_query_invalid' });
+            return true;
+          }
+          if (!ctx.searchProjectFiles) {
+            emit({ requestId, error: 'File search is not configured', code: 'files_search_unavailable' });
+            return true;
+          }
+          emit({ requestId, data: await ctx.searchProjectFiles(query) });
+          return true;
+        }
+        const dir = typeof message.path === 'string' ? message.path.trim() : '';
+        if (dir) {
+          if (!ctx.listProjectDirectory) {
+            emit({ requestId, error: 'Directory listing is not configured', code: 'files_directory_unavailable' });
+            return true;
+          }
+          const tree = await ctx.listProjectDirectory(dir);
+          if (!tree) {
+            emit({ requestId, error: `Access denied or not a directory: ${dir}`, code: 'files_directory_invalid' });
+            return true;
+          }
+          emit({ requestId, data: { path: dir, tree } });
+          return true;
+        }
         const tree = ctx.listProjectFiles ? await ctx.listProjectFiles() : [];
         emit({ requestId, data: { tree } });
       } catch (error) {

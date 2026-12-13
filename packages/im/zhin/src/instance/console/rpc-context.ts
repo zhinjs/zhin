@@ -1,5 +1,7 @@
 import {
   buildProjectFileTree,
+  listProjectDirectory,
+  searchProjectFiles,
   listEnvFiles,
   readProjectFile,
   saveProjectFile,
@@ -98,6 +100,8 @@ function createRpcContext(
     applyConfig: configuration.apply ? expectedRevision => configuration.apply!(expectedRevision) : undefined,
     pluginManagement,
     listProjectFiles: () => buildProjectFileTree(projectRoot),
+    listProjectDirectory: (dirPath) => listProjectDirectory(projectRoot, dirPath),
+    searchProjectFiles: (query) => searchProjectFiles(projectRoot, query),
     readProjectFile: (filePath: string) => readProjectFile(projectRoot, filePath),
     saveProjectFile: (filePath: string, content: string) =>
       saveProjectFile(projectRoot, filePath, content),
