@@ -77,8 +77,8 @@ export function parseWorkspaceReleaseSettings(text: string): { readonly minutes?
     }
     // Block sequence: the indented `- item` lines that follow.
     for (let next = index + 1; next < lines.length; next += 1) {
-      const item = /^(\s*)-\s*(.*)$/u.exec(lines[next]!);
-      if (item) { const entry = unquote(stripComment(item[2]!)); if (entry) excludes.push(entry); continue; }
+      const item = /^\s*-(.*)$/u.exec(lines[next]!);
+      if (item) { const entry = unquote(stripComment(item[1]!)); if (entry) excludes.push(entry); continue; }
       if (/^\s*(#.*)?$/u.test(lines[next]!)) continue;
       break;
     }
@@ -90,7 +90,7 @@ export function parseWorkspaceReleaseSettings(text: string): { readonly minutes?
 function npmrcReleaseAge(text: string): number | undefined {
   let value: number | undefined;
   for (const raw of text.split(/\r?\n/u)) {
-    const match = /^\s*(minimum-release-age|minimumReleaseAge)\s*=\s*(.*)$/u.exec(raw);
+    const match = /^\s*(minimum-release-age|minimumReleaseAge)\s*=(.*)$/u.exec(raw);
     if (match) {
       const number = Number(unquote(match[2]!));
       if (Number.isFinite(number)) value = number;
