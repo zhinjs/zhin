@@ -238,6 +238,18 @@ function payloadIdentity(payload: unknown): { messageId?: unknown; messageIds?: 
   return identity;
 }
 
+/**
+ * Only the fields alias assignment reads (`messageId`, `messageIds`) from a stored payload, so a
+ * caller can drop the payload itself and keep this light stand-in for {@link assignRowAliasMetadata}.
+ */
+export function payloadAliasIdentity(payload: unknown): { messageId?: unknown; messageIds?: unknown } {
+  const { messageId, messageIds } = payloadIdentity(payload);
+  return {
+    ...(messageId !== undefined ? { messageId } : {}),
+    ...(messageIds !== undefined ? { messageIds } : {}),
+  };
+}
+
 /** Top-level platform message id without parsing the full stored payload. */
 export function payloadMessageId(payload: unknown): string | undefined {
   const id = payloadIdentity(payload).messageId;

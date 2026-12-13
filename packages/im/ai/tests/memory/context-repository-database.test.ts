@@ -295,6 +295,49 @@ describe('DatabaseContextRepository (sqlite)', () => {
     expect(selectMsgSpy).toHaveBeenCalledTimes(1);
     expect(selectMsgSpy).toHaveBeenCalledWith('id', 'parent_id', 'role', 'timestamp');
   });
+
+  it('loads full payloads only for the context tail and keeps whole-path aliases (#1250)', async () => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const repository = new DatabaseContextRepository(messageModel, db.models.get('agent_summaries')!, sessionStore, { tailMessageLimit: 4 });
+    const bulky = 'x'.repeat(4096);
+    for (let i = 1; i <= 15; i += 1) {
+      await repository.appendMessages(sessionId, [
+        { ...createUserMessage(`question ${i}`, undefined, i * 10, { subjectId: 'user' }), messageId: `u-${i}` },
+        { role: 'toolResult', toolCallId: `call-${i}`, toolName: 'read_file', content: [{ type: 'text', text: bulky }], isError: false, timestamp: i * 10 + 1 },
+      ]);
+    }
+    const rows = await repository.loadMessageRows(sessionId);
+    const tailIds = rows.slice(-4).map(row => row.id!);
+    const toolIds = new Set(rows.filter(row => row.role === 'toolResult').map(row => row.id!));
+
+    const original = messageModel.select.bind(messageModel);
+    const calls: Array<{ fields: string[]; condition: Record<string, unknown> }> = [];
+    const spy = vi.spyOn(messageModel, 'select').mockImplementation(((...fields: string[]) => {
+      const query = original(...(fields as never[]));
+      const where = query.where.bind(query);
+      (query as { where: unknown }).where = (condition: Record<string, unknown>) => {
+        calls.push({ fields, condition });
+        return where(condition as never);
+      };
+      return query;
+    }) as never);
+
+    const loaded = await repository.loadContext(sessionId);
+    spy.mockRestore();
+
+    const idsOf = (condition: Record<string, unknown>) => (condition.id as { $in?: number[] } | undefined)?.$in;
+    const fullReads = calls.filter(call => call.fields.length === 0);
+    expect(fullReads.length).toBeGreaterThan(0);
+    for (const call of fullReads) expect(tailIds).toEqual(expect.arrayContaining(idsOf(call.condition)!));
+    const payloadReads = calls.filter(call => call.fields.includes('payload'));
+    for (const call of payloadReads) expect(idsOf(call.condition)!.some(id => toolIds.has(id))).toBe(false);
+
+    expect(loaded.messages).toHaveLength(4);
+    const aliases = indexMessageAliases(loaded.messages);
+    expect(aliases.idOf('m14')).toBe('u-14');
+    expect(aliases.idOf('m15')).toBe('u-15');
+  });
 });
 
 describe('DatabaseContextRepository persistence failures', () => {

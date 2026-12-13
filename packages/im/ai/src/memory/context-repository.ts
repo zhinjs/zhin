@@ -21,7 +21,7 @@ import {
   sortRowsChronologically,
   type SessionBranchPoint,
 } from './session-tree.js';
-import { assignRowAliasMetadata } from './message-alias.js';
+import { assignRowAliasMetadata, payloadAliasIdentity } from './message-alias.js';
 import { SessionWriteLock } from './session-write-lock.js';
 import {
   DeferredToolSnapshotCache,
@@ -232,6 +232,8 @@ function contextRevision(path: AgentMessageRow[], summaries: AgentSummaryRecord[
 }
 
 const MAX_HOT_CONTEXT_SESSIONS = 64;
+/** Ids per `$in` page when a context load reads rows by id (well under SQLite's variable limit). */
+const ROWS_BY_ID_PAGE = 200;
 
 interface CachedSessionTail {
   readonly latestRowId: number | undefined;
@@ -287,14 +289,11 @@ export class DatabaseContextRepository implements ContextRepository {
     }
 
     const summary = summaryRows.filter(row => row.branch_anchor_message_id == null).at(-1);
-    const allRows = await this.loadAllMessageRows(sessionId);
-    const pathRows = buildActivePathRows(allRows, session?.active_leaf_message_id);
-    const filtered = summary?.anchor_message_id
-      ? pathRows.filter(row => (row.id ?? 0) > summary.anchor_message_id!)
-      : pathRows;
-    const tail = filtered.length > this.config.tailMessageLimit
-      ? filtered.slice(-this.config.tailMessageLimit)
-      : filtered;
+    const { allRows, pathRows, tail } = await this.loadContextRows(
+      sessionId,
+      session?.active_leaf_message_id,
+      summary?.anchor_message_id ?? undefined,
+    );
     const branchSummaries = new Map(summaryRows
       .filter(row => row.branch_anchor_message_id != null)
       .map(row => [row.branch_anchor_message_id!, row]));
@@ -559,6 +558,74 @@ export class DatabaseContextRepository implements ContextRepository {
     } catch (err) {
       throw persistenceFailure('agent_context.exists_branch_summary', err);
     }
+  }
+
+  /**
+   * Rows a context load needs, without holding the whole session history in memory (#1250). The
+   * active path comes from tree metadata (`id`, `parent_id`, `role`, `timestamp`); full payloads are
+   * read only for the tail that becomes context. Alias numbering still spans the whole active path,
+   * so the earlier user/assistant rows are read in small pages and reduced to their alias identity
+   * (other roles carry no platform message id and are skipped). `allRows` / `pathRows` hold
+   * metadata (plus that identity) for older rows and full rows for the tail.
+   */
+  private async loadContextRows(
+    sessionId: string,
+    activeLeafId: number | null | undefined,
+    summaryAnchorId: number | undefined,
+  ): Promise<{ allRows: AgentMessageRow[]; pathRows: AgentMessageRow[]; tail: AgentMessageRow[] }> {
+    const tailOf = (rows: AgentMessageRow[]) => {
+      const filtered = summaryAnchorId ? rows.filter(row => (row.id ?? 0) > summaryAnchorId) : rows;
+      return filtered.length > this.config.tailMessageLimit ? filtered.slice(-this.config.tailMessageLimit) : filtered;
+    };
+    const treeRows = await this.selectSessionTreeMetadata(sessionId);
+    const pathMeta = buildActivePathRows(treeRows, activeLeafId);
+    if (pathMeta.some(row => typeof row.id !== 'number')) {
+      // Models that do not return ids cannot be fetched by id; read everything as before.
+      const allRows = await this.loadAllMessageRows(sessionId);
+      const pathRows = buildActivePathRows(allRows, activeLeafId);
+      return { allRows, pathRows, tail: tailOf(pathRows) };
+    }
+    const tailMeta = tailOf(pathMeta);
+    const tailIds = new Set(tailMeta.map(row => row.id as number));
+    const full = await this.selectMessageRowsByIds(sessionId, [...tailIds], []);
+    const identityIds = pathMeta
+      .filter(row => !tailIds.has(row.id as number) && (row.role === 'user' || row.role === 'assistant'))
+      .map(row => row.id as number);
+    const identities = await this.selectMessageRowsByIds(sessionId, identityIds, ['id', 'payload'], row => ({
+      ...row,
+      payload: payloadAliasIdentity(row.payload) as AgentMessageRow['payload'],
+    }));
+    const pathRows = pathMeta.map(row => full.get(row.id as number) ?? identities.get(row.id as number) ?? { ...row, payload: '' });
+    const tail = tailMeta.flatMap(row => {
+      const found = full.get(row.id as number);
+      return found ? [found] : [];
+    });
+    return { allRows: treeRows, pathRows, tail };
+  }
+
+  /** Reads rows of this session by id in pages; `reduce` lets a caller keep less than the row. */
+  private async selectMessageRowsByIds(
+    sessionId: string,
+    ids: readonly number[],
+    fields: readonly string[],
+    reduce: (row: AgentMessageRow) => AgentMessageRow = row => row,
+  ): Promise<Map<number, AgentMessageRow>> {
+    const out = new Map<number, AgentMessageRow>();
+    try {
+      for (let start = 0; start < ids.length; start += ROWS_BY_ID_PAGE) {
+        const page = ids.slice(start, start + ROWS_BY_ID_PAGE);
+        const probe = this.messageModel.select(...fields).where({ session_id: sessionId, id: { $in: page } });
+        const rows = isMessageQueryChain(probe)
+          ? await probe.orderBy('id', 'ASC').limit(page.length)
+          : await Promise.resolve(probe as PromiseLike<AgentMessageRow[]>);
+        for (const row of rows ?? []) {
+          if (typeof row.id === 'number') out.set(row.id, reduce(row));
+        }
+      }
+    } catch (err) {
+      throw persistenceFailure('agent_context.load_messages', err);
+    }
+    return out;
   }
 
   private async selectSessionTreeMetadata(sessionId: string): Promise<AgentMessageRow[]> {
