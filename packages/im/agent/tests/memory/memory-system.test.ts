@@ -54,6 +54,19 @@ describe('MemorySystem', () => {
     expect(runtime.stateCount).toBe(3);
   });
 
+  it('caps compaction states at maxSessions without an explicit eviction call (#1250 compaction-state-unbounded)', async () => {
+    const runtime = new AgentCompactionRuntime(3);
+    const host = { contextRepository: { resolveCompactionAnchorId: vi.fn(), saveSummary: vi.fn() } } as any;
+    const transport = { complete: vi.fn(), completeSimple: vi.fn() } as any;
+    for (let index = 0; index < 10; index += 1) {
+      await runtime.transformContext([], undefined, {
+        host, sessionId: `session-${index}`, transport, model: { id: 'm1' } as any, contextWindow: 128_000,
+      });
+      expect(runtime.stateCount).toBeLessThanOrEqual(3);
+    }
+    expect(runtime.stateCount).toBe(3);
+  });
+
   it('defaultMemorySystem exposes canonical session-key compaction', () => {
     expect(typeof defaultMemorySystem.compactSession).toBe('function');
   });

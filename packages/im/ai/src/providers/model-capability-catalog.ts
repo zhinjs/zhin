@@ -53,6 +53,28 @@ export const MODEL_CAPABILITY_CATALOG: readonly ModelCapabilityCatalogEntry[] = 
   },
 
   // Anthropic Claude
+  // Claude 5 / Fable / Mythos and Opus/Sonnet 4.6+: 1M context, 128K output, adaptive thinking
+  // (zhinjs/zhin#1250 `capability-catalog-claude-5`).
+  {
+    family: 'claude-5',
+    pattern: /^claude-(?:(?:opus|sonnet|haiku)-[5-9](?!\d)|fable|mythos)/iu,
+    input: TEXT_AND_IMAGE,
+    streaming: true,
+    toolCalling: true,
+    thinking: true,
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+  },
+  {
+    family: 'claude-4-6-plus',
+    pattern: /^claude-(?:opus|sonnet)-4-[6-9](?!\d)/iu,
+    input: TEXT_AND_IMAGE,
+    streaming: true,
+    toolCalling: true,
+    thinking: true,
+    contextWindow: 1_000_000,
+    maxOutputTokens: 128_000,
+  },
   {
     family: 'claude-thinking',
     pattern: /^(?:claude-(?:sonnet|opus)-4|claude-haiku-4[-.]5|claude-4|claude-3[-.]7)/iu,
@@ -414,7 +436,8 @@ export const MODEL_CAPABILITY_CATALOG: readonly ModelCapabilityCatalogEntry[] = 
 ]);
 
 function normalizeModelId(modelId: string): string {
-  return modelId.trim().replace(/^(?:[^/]+\/)+/u, '');
+  // Path prefixes (`models/…`) and dotted platform prefixes (`anthropic.`, `us.anthropic.`) are not part of the family.
+  return modelId.trim().replace(/^(?:[^/]+\/)+/u, '').replace(/^(?:[a-z0-9-]+\.)+(?=claude-)/iu, '');
 }
 
 const EXPLICIT_VISION_SUFFIX_PATTERN = /vision|-vl\d*(?:\b|[-_:])/iu;
