@@ -1088,6 +1088,12 @@ export class AmbientEngagement {
     return this.#lastSpoke.size;
   }
 
+  /** Groups each throttle map tracks (tests / diagnostics); all are bounded. */
+  get trackedGroupCounts(): Readonly<{ pending: number; judged: number; interjections: number; conversationReplies: number }> {
+    return { pending: this.#latest.size, judged: this.#lastJudged.size,
+      interjections: this.#interjections.size, conversationReplies: this.#conversationReplies.size };
+  }
+
   async consider(input: {
     readonly key: string;
     readonly botName: string;
@@ -1097,6 +1103,15 @@ export class AmbientEngagement {
   }): Promise<AmbientDecision> {
     const ticket = (this.#latest.get(input.key) ?? 0) + 1;
     this.#latest.set(input.key, ticket);
+    try {
+      return await this.#consider(input, ticket);
+    } finally {
+      // Only a pending call needs its ticket; the next message in this group starts again at 1.
+      if (this.#latest.get(input.key) === ticket) this.#latest.delete(input.key);
+    }
+  }
+
+  async #consider(input: Parameters<AmbientEngagement['consider']>[0], ticket: number): Promise<AmbientDecision> {
     await this.#sleep(this.#config.quietMs);
 
     let now: number;
@@ -1131,7 +1146,8 @@ export class AmbientEngagement {
     const recent = await input.readRecent().catch(() => []);
     if (recent.length === 0) return { kind: 'skipped', reason: 'no_context' };
     let judgment: EngagementJudgment;
-    this.#lastJudged.set(input.key, now);
+    touch(this.#lastJudged, input.key, now);
+    pruneOlderThan(this.#lastJudged, now - this.#config.judgeIntervalMs);
     try {
       const judge = input.judge ?? this.#judge;
       if (!judge) throw new Error('No engagement judgment is bound to this operation');
@@ -1153,16 +1169,42 @@ export class AmbientEngagement {
     if (gate.mode === 'shadow') return { kind: 'shadow', judgment };
     // Re-check: another burst in this group may have engaged while the judge was running.
     if (this.#latest.get(input.key) !== ticket) return { kind: 'skipped', reason: 'superseded' };
-    (inConversation ? conversationReplies : interjections).push(this.#now());
+    const engagedAt = this.#now();
+    (inConversation ? conversationReplies : interjections).push(engagedAt);
+    touch(inConversation ? this.#conversationReplies : this.#interjections, input.key, inConversation ? conversationReplies : interjections);
     this.noteSpoke(input.key);
     return { kind: 'engage', judgment };
   }
 }
 
+/**
+ * The entries of the last hour for `key`. A group with none is dropped, so these maps hold only
+ * groups that engaged within the hour, at most {@link MAX_SPOKE_ENTRIES} of them.
+ */
 function withinHour(store: Map<string, number[]>, key: string, now: number): number[] {
   const kept = (store.get(key) ?? []).filter(at => now - at < HOUR_MS);
-  store.set(key, kept);
+  if (kept.length > 0) store.set(key, kept);
+  else store.delete(key);
   return kept;
+}
+
+/** Sets `key` as the most recent entry and drops the oldest beyond {@link MAX_SPOKE_ENTRIES}. */
+function touch<V>(store: Map<string, V>, key: string, value: V): void {
+  store.delete(key);
+  store.set(key, value);
+  while (store.size > MAX_SPOKE_ENTRIES) {
+    const oldest = store.keys().next().value;
+    if (oldest === undefined) break;
+    store.delete(oldest);
+  }
+}
+
+/** Drops entries (kept in time order by {@link touch}) whose time is before `horizon`. */
+function pruneOlderThan(store: Map<string, number>, horizon: number): void {
+  for (const [key, at] of store) {
+    if (at >= horizon) break;
+    store.delete(key);
+  }
 }
 
 function nonNegative(value: number | undefined, fallback: number): number {

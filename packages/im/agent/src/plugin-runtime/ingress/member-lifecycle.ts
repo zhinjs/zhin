@@ -281,7 +281,9 @@ export class MemberLifecycle {
 
     const now = this.#now();
     const recent = (this.#sent.get(key) ?? []).filter((at) => now - at < HOUR_MS);
-    this.#sent.set(key, recent);
+    // Only groups welcomed within the hour stay; the rest would hold an empty list forever.
+    if (recent.length > 0) this.#sent.set(key, recent);
+    else this.#sent.delete(key);
     if (recent.length >= config.welcome.maxPerHour) {
       logger.info(formatCompact({ op: 'welcome_rate_limited', conv: key, maxPerHour: config.welcome.maxPerHour }));
       audit({ kind: 'member_lifecycle', outcome: 'skip', reasonCode: 'welcome_rate_limited', payload: { ...payload, maxPerHour: config.welcome.maxPerHour, sentLastHour: recent.length } });
@@ -320,6 +322,13 @@ export class MemberLifecycle {
     const rendered = await this.#render(batch, config.welcome.template, config.welcome.rulesUrl, batch.members.slice(0, MAX_WELCOME_MEMBERS_PER_MESSAGE));
     // 发送一旦尝试就计入小时上限（包括失败），避免平台抖动时反复尝试。
     recent.push(now);
+    this.#sent.delete(key);
+    this.#sent.set(key, recent);
+    while (this.#sent.size > MAX_REMEMBERED_SCENES) {
+      const oldest = this.#sent.keys().next().value;
+      if (oldest === undefined) break;
+      this.#sent.delete(oldest);
+    }
     let delivered: DeliveryOutcome;
     try {
       delivered = await this.deps.send(batch.conversation, rendered.parts);
