@@ -514,13 +514,19 @@ export class GatewayPackageService {
   /**
    * `gateway.packages.reinstall` (zhinjs/console#64 「重载依赖」): the package manager's install
    * on the manifests as they are (for a hand-edited package.json or a broken node_modules), then
-   * the instance starts again in a fresh process. A failed install or start restores the files,
-   * reinstalls and brings the previous instance back, like every transaction. Owners only.
+   * the instance starts again in a fresh process. Owners only.
+   *
+   * A failed install or start restores the project files (the install may have rewritten the
+   * lockfile) and starts the instance again, but does not reinstall: the snapshot already holds the
+   * edited manifest the install failed on, so a frozen reinstall against the old lockfile could only
+   * fail too. node_modules is left as the failed install left it; the result says so through the
+   * failed phase and, when the instance does not come back, `restartError`.
    */
   reinstall(options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
     return this.#transaction('reinstall', 'all', { ...options, startInstance: options.startInstance ?? true }, async (ctx) => {
-      // Not frozen: the usual reason to reinstall is a manifest edited by hand.
-      await ctx.run(['install']);
+      // Not frozen, also where `CI` makes pnpm default to a frozen lockfile: the usual reason to
+      // reinstall is a manifest edited by hand (translatePackageManagerArgs maps it per manager).
+      await ctx.run(['install', '--no-frozen-lockfile']);
     });
   }
 
@@ -667,7 +673,8 @@ export class GatewayPackageService {
             } finally {
               this.#workflow.invalidateCaches?.();
             }
-            if (!configOnly) {
+            // A reinstall's snapshot is the manifest its install failed on: nothing to reinstall from.
+            if (!configOnly && operation !== 'reinstall') {
               enter('reinstall');
               await run(snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
             }

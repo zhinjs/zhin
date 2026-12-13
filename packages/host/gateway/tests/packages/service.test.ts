@@ -383,7 +383,7 @@ describe('GatewayPackageService transactions', () => {
     manifest.dependencies.lodash = '^4.0.0';
     await writeFile(join(root, 'package.json'), JSON.stringify(manifest));
     expect(await packages.reinstall({ principal: owner })).toMatchObject({ ok: true, operation: 'reinstall', instance: { before: 'stopped', after: 'running' } });
-    expect(calls).toEqual([['install']]);
+    expect(calls).toEqual([['install', '--no-frozen-lockfile']]);
     expect(await exists(join(root, 'node_modules/lodash'))).toBe(true);
     expect(stopped.calls).toEqual(['start']);
     const running = new FakeInstance('running');
@@ -394,9 +394,12 @@ describe('GatewayPackageService transactions', () => {
 
   it('rolls a failed reinstall back and brings the previous instance up again', async () => {
     const instance = new FakeInstance('running');
-    const packages = service({ instance, pm: fakePackageManager({ fail: args => args[0] === 'install' && args.length === 1 }) });
+    const calls: string[][] = [];
+    const packages = service({ instance, pm: fakePackageManager({ calls, fail: args => args[0] === 'install' }) });
     const result = await packages.reinstall({ principal: owner });
-    expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall' });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall', failedPhase: 'package-manager' });
+    // Files restored, no frozen reinstall against the old lockfile (it could only fail too).
+    expect(calls).toEqual([['install', '--no-frozen-lockfile']]);
     expect(instance.state).toBe('running');
   });
 

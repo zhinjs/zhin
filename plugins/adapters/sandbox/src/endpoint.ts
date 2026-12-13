@@ -560,6 +560,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
 
   #stop(): void {
     this.#open = false;
+    this.#groups.clear();
     this[endpointSpec].reportSelfUserId(undefined);
     this.#wsHandleRelease?.();
     this.#wsHandleRelease = undefined;

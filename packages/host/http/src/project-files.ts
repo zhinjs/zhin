@@ -161,6 +161,8 @@ export async function buildProjectFileTree(projectRoot: string): Promise<FileTre
 export const FILE_SEARCH_LIMIT = 200;
 /** Most directories {@link searchProjectFiles} visits, so a huge tree cannot stall the Host. */
 const FILE_SEARCH_DIRECTORY_LIMIT = 2000;
+/** Most directory entries {@link searchProjectFiles} looks at (one huge directory must not stall it either). */
+const FILE_SEARCH_ENTRY_LIMIT = 20_000;
 /** Deepest level {@link searchProjectFiles} descends below a top-level entry. */
 const FILE_SEARCH_MAX_DEPTH = 12;
 
@@ -198,7 +200,10 @@ export async function searchProjectFiles(projectRoot: string, query: string): Pr
   if (!needle) return { matches: [], truncated: false };
   const matches: FileTreeNode[] = [];
   let directories = 0;
+  let entriesSeen = 0;
   let truncated = false;
+  // A directory reached twice (a link back to an ancestor) is searched once.
+  const visited = new Set<string>();
   const visit = async (relativePath: string, name: string, depth: number): Promise<void> => {
     if (truncated) return;
     const absPath = await resolveAllowedPath(projectRoot, relativePath);
@@ -211,12 +216,14 @@ export async function searchProjectFiles(projectRoot: string, query: string): Pr
       if (matches.length >= FILE_SEARCH_LIMIT) { truncated = true; return; }
       matches.push({ name, path: relativePath, type });
     }
-    if (type !== 'directory' || depth >= FILE_SEARCH_MAX_DEPTH) return;
+    if (type !== 'directory' || depth >= FILE_SEARCH_MAX_DEPTH || visited.has(absPath)) return;
+    visited.add(absPath);
     if (++directories > FILE_SEARCH_DIRECTORY_LIMIT) { truncated = true; return; }
     let entries;
     try { entries = await readdir(absPath, { withFileTypes: true }); } catch { return; }
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       if (FILE_MANAGER_BLOCKED.has(entry.name) || entry.name.startsWith('.')) continue;
+      if (++entriesSeen > FILE_SEARCH_ENTRY_LIMIT) { truncated = true; return; }
       await visit(`${relativePath}/${entry.name}`, entry.name, depth + 1);
       if (truncated) return;
     }
