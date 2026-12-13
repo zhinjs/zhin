@@ -20,6 +20,8 @@ export type { KookClientTransport } from '../../src/ws.js';
 
 export default defineAdapter<KookEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   // KOOK 图片上传后以原生卡片保留图文混排；KMarkdown 原生消费；
   // 原生卡片按钮经 return-val 事件进入 canonical action 链路。
   profile: {

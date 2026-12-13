@@ -17,6 +17,8 @@ export type {
 
 export default defineAdapter<EmailEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   // image/audio/video/file 段映射为邮件附件：canonical MediaRef kind=url/path
   // 作 nodemailer attachment.path（URL 由 nodemailer 拉流、path 读盘），
   // kind=base64 直发（content + encoding）；kind=file 无邮件对应概念，投递前拒绝。

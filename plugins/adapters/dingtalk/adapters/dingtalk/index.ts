@@ -12,6 +12,8 @@ export type { DingTalkEndpointOptions, DingTalkFetch } from '../../src/endpoint.
 
 export default defineAdapter<DingTalkEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   // 钉钉机器人媒体消息仅消费远程 URL；Markdown 走原生 msgtype；
   // 原生按钮需配置固定互动卡片模板，由 Stream 接收回调。
   profile: {

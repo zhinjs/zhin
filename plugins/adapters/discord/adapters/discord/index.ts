@@ -19,6 +19,8 @@ export type {
 
 export default defineAdapter<DiscordEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   operations: (context) => context.config.connection === 'interactions'
     ? ['recall']
     : ['recall', 'reaction'],
