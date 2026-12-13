@@ -157,10 +157,11 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
   // local pnpm is unknown or has another major (Corepack installs with the pinned one, not the local).
   const pinned = managerVersion !== undefined && pnpmReadsReleaseAge(managerVersion) !== undefined;
   const local: string | number | undefined = pinned ? undefined : options.pnpmVersion?.() ?? options.pnpmMajor?.();
-  const pnpm: string | number | undefined = pinned || local === undefined
-    || (managerVersion !== undefined && majorOf(local) !== majorOf(managerVersion))
-    ? managerVersion ?? local
-    : local;
+  // A pin without a major (`pnpm@latest`) says nothing: the local pnpm decides then.
+  const pinMajor = majorOf(managerVersion);
+  const pnpm: string | number | undefined = pinned
+    ? managerVersion
+    : pinMajor !== undefined && (local === undefined || majorOf(local) !== pinMajor) ? managerVersion : local;
   // pnpm reads `minimumReleaseAge` (any source) from 10.16 on.
   if (pnpmReadsReleaseAge(pnpm) === false) return { minutes: 0, source: 'pnpm-10', excludes };
   if (workspace.minutes !== undefined) return { minutes: Math.max(0, workspace.minutes), source: 'pnpm-workspace.yaml', excludes };

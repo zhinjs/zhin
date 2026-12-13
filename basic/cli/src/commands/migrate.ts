@@ -48,6 +48,7 @@ import {
   declaredZhinDependencies,
   detectPnpmVersion,
   pinnedPnpmVersion,
+  installingPnpmVersion,
   explainVersionMismatch,
   formatInstalledVersionRows,
   configuredReleaseAge,
@@ -778,7 +779,7 @@ export function reportInstalledVersions(
       console.log(chalk.red(`      未安装：在项目目录运行 pnpm install，并检查上方 pnpm 输出`));
       return;
     }
-    if (pnpmVersion === null) pnpmVersion = pinnedPnpmVersion(pkg) ?? detectPnpmVersion(dir);
+    if (pnpmVersion === null) pnpmVersion = installingPnpmVersion(pkg, () => detectPnpmVersion(dir));
     console.log(chalk.red(`      ${explainVersionMismatch(dir, pkg, row, pnpmVersion)}`));
   });
   console.log('');

@@ -270,6 +270,22 @@ export function pinnedPnpmVersion(pkg: Record<string, any>): string | undefined 
   return version !== undefined && pnpmReadsReleaseAge(version) !== undefined ? version : undefined;
 }
 
+/**
+ * The pnpm that installs this project, as far as the release cooldown cares: a deciding pin
+ * ({@link pinnedPnpmVersion}), else the local pnpm — unless `packageManager` pins another major
+ * (`pnpm@10` under a local pnpm 9 or 11), where Corepack installs with the pinned major. Same rule as
+ * `readProjectReleaseCooldown`.
+ */
+export function installingPnpmVersion(pkg: Record<string, any>, local: () => string | undefined): string | undefined {
+  const pinned = pinnedPnpmVersion(pkg);
+  if (pinned !== undefined) return pinned;
+  const pinMajor = /^pnpm@v?(\d+)(?:[.+-]|$)/u.exec(String(pkg.packageManager ?? '').trim())?.[1];
+  const version = local();
+  if (pinMajor === undefined) return version;
+  const localMajor = version === undefined ? undefined : /^v?(\d+)/u.exec(version.trim())?.[1];
+  return localMajor === pinMajor ? version : pinMajor;
+}
+
 /** pnpm version on PATH (`10.15.1`; undefined when pnpm is unavailable). */
 export function detectPnpmVersion(dir: string, timeoutMs = 15_000): string | undefined {
   try {

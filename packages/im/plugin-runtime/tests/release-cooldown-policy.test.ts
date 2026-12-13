@@ -78,6 +78,10 @@ describe('readProjectReleaseCooldown', () => {
     write('pnpm-workspace.yaml', 'packages: []\nminimumReleaseAge: 60\n');
     write('package.json', JSON.stringify({ packageManager: 'pnpm@9' }));
     expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    // A pin without a version (`pnpm@latest`) leaves the decision to the local pnpm.
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@latest' }));
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '9.15.0' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
     write('package.json', JSON.stringify({}));
     write('pnpm-workspace.yaml', 'packages: []\n');
     expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 9 })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
