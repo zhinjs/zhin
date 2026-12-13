@@ -494,7 +494,8 @@ export class AgentCompactionRuntime {
     });
 
     if (signal?.aborted) return messages;
-    if (result.summary?.trim()) {
+    // A session evicted while its compaction ran keeps no summary (the map stays within maxSessions).
+    if (result.summary?.trim() && this.#states.has(options.sessionId)) {
       this.#previousSummaries.set(options.sessionId, result.summary.trim());
     }
     if (options.persistSummary !== false && result.summary?.trim() && result.compactedCount) {
@@ -565,6 +566,13 @@ export class AgentCompactionRuntime {
     }
     const state = createAgentCompactionState();
     this.#states.set(sessionId, state);
+    // #1250 `compaction-state-unbounded`: a long-running bot sees an open-ended set of sessions; keep at
+    // most `maxSessions` states (and their summaries), dropping the least recently used first.
+    for (const oldest of this.#states.keys()) {
+      if (this.#states.size <= this.maxSessions) break;
+      this.#states.delete(oldest);
+      this.#previousSummaries.delete(oldest);
+    }
     return state;
   }
 }
