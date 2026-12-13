@@ -152,8 +152,10 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
   // A workspace value of 0 means no gate under every pnpm: decide without asking pnpm.
   if (workspace.minutes !== undefined && workspace.minutes <= 0) return { minutes: 0, source: 'pnpm-workspace.yaml', excludes };
   // The pnpm that installs: the pinned version, else the local one (asked once, lazily).
-  const pinnedMajor = managerVersion !== undefined ? Number.parseInt(managerVersion.replace(/^v/u, ''), 10) : Number.NaN;
-  const pnpm: string | number | undefined = Number.isFinite(pinnedMajor)
+  // A pin decides when it tells whether pnpm reads the setting: `pnpm@9`, `pnpm@11`, `pnpm@10.15.1`.
+  // `pnpm@10` cannot tell 10.15 from 10.16, so the local pnpm is asked as for an unpinned project.
+  const pinned = managerVersion !== undefined && pnpmReadsReleaseAge(managerVersion) !== undefined;
+  const pnpm: string | number | undefined = pinned
     ? managerVersion
     : options.pnpmVersion?.() ?? options.pnpmMajor?.();
   // pnpm reads `minimumReleaseAge` (any source) from 10.16 on.

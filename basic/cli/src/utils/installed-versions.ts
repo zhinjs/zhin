@@ -263,7 +263,7 @@ export function releaseAgeGateMayApply(dir: string, pkg: Record<string, any>, pi
  * when the pin has no `major.minor` (`pnpm@latest`, `pnpm@10`), so callers fall back as unpinned.
  */
 export function pinnedPnpmVersion(pkg: Record<string, any>): string | undefined {
-  const pinned = /^pnpm@(v?\d+\.\d+\S*)$/u.exec(String(pkg.packageManager ?? '').trim());
+  const pinned = /^pnpm@(v?\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)(?:\+[0-9A-Za-z.-]+)?$/u.exec(String(pkg.packageManager ?? '').trim());
   return pinned?.[1];
 }
 

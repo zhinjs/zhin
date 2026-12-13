@@ -62,6 +62,13 @@ describe('readProjectReleaseCooldown', () => {
     expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
     // A bare major 10 cannot tell 10.15 from 10.16: the setting counts.
     expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 10 })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    // A partial pin that cannot tell (`pnpm@10`) asks the local pnpm; one that can (`pnpm@9`) decides.
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@10' }));
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.15.1' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@9' }));
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    write('package.json', JSON.stringify({}));
     write('pnpm-workspace.yaml', 'packages: []\n');
     expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 9 })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
   });
