@@ -3,7 +3,7 @@
  *
  * - Adaptive era (Opus/Sonnet 4.6 and later, every Claude 5 model, Fable, Mythos): extended thinking is
  *   `{ type: 'adaptive' }` plus `output_config.effort`; `budget_tokens` is deprecated (4.6) or rejected.
- * - Sampling removed (Opus 4.7 and later, Claude 5, Fable, Mythos): `temperature` / `top_p` / `top_k` return 400.
+ * - Sampling removed (Opus/Sonnet 4.7 and later, Claude 5, Fable, Mythos): `temperature` / `top_p` / `top_k` return 400.
  * - Thinking on by default (Claude 5, Fable, Mythos): omitting `thinking` still thinks, some reject
  *   `{ type: 'disabled' }`, and forced `tool_choice` (`any` / `tool`) is rejected.
  *
@@ -30,7 +30,7 @@ function baseModelId(modelId: string): string {
 }
 
 const CLAUDE_FIVE_PLUS = /^claude-(?:(?:opus|sonnet|haiku)-[5-9](?!\d)|(?:fable|mythos)(?:-|$))/u;
-const OPUS_47_PLUS = /^claude-opus-4-[7-9](?!\d)/u;
+const FOUR_SEVEN_PLUS = /^claude-(?:opus|sonnet)-4-[7-9](?!\d)/u;
 const FOUR_SIX = /^claude-(?:opus|sonnet)-4-6(?!\d)/u;
 
 export function anthropicModelTraits(modelId: string | undefined): AnthropicModelTraits {
@@ -39,7 +39,7 @@ export function anthropicModelTraits(modelId: string | undefined): AnthropicMode
   if (CLAUDE_FIVE_PLUS.test(id)) {
     return { adaptiveThinking: true, samplingRemoved: true, thinkingDefaultOn: true };
   }
-  if (OPUS_47_PLUS.test(id)) {
+  if (FOUR_SEVEN_PLUS.test(id)) {
     return { adaptiveThinking: true, samplingRemoved: true, thinkingDefaultOn: false };
   }
   if (FOUR_SIX.test(id)) {

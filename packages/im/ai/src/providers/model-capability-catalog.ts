@@ -436,7 +436,8 @@ export const MODEL_CAPABILITY_CATALOG: readonly ModelCapabilityCatalogEntry[] = 
 ]);
 
 function normalizeModelId(modelId: string): string {
-  return modelId.trim().replace(/^(?:[^/]+\/)+/u, '');
+  // Path prefixes (`models/…`) and dotted platform prefixes (`anthropic.`, `us.anthropic.`) are not part of the family.
+  return modelId.trim().replace(/^(?:[^/]+\/)+/u, '').replace(/^(?:[a-z0-9-]+\.)+(?=claude-)/iu, '');
 }
 
 const EXPLICIT_VISION_SUFFIX_PATTERN = /vision|-vl\d*(?:\b|[-_:])/iu;

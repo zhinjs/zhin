@@ -494,7 +494,8 @@ export class AgentCompactionRuntime {
     });
 
     if (signal?.aborted) return messages;
-    if (result.summary?.trim()) {
+    // A session evicted while its compaction ran keeps no summary (the map stays within maxSessions).
+    if (result.summary?.trim() && this.#states.has(options.sessionId)) {
       this.#previousSummaries.set(options.sessionId, result.summary.trim());
     }
     if (options.persistSummary !== false && result.summary?.trim() && result.compactedCount) {

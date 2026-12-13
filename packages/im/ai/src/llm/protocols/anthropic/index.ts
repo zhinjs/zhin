@@ -131,13 +131,16 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
   let thinkingConfig = legacyThinkingConfig;
   let effort: 'low' | 'medium' | 'high' | undefined;
   if (traits?.adaptiveThinking) {
-    const wantsThinking = legacyThinkingConfig !== undefined && legacyThinkingConfig.type !== 'disabled';
+    const level = thinkingLevel === 'low' || thinkingLevel === 'medium' || thinkingLevel === 'high' ? thinkingLevel : undefined;
+    const explicitOff = explicitThinking?.type === 'disabled';
+    // Adaptive thinking needs no budget, so a requested level applies even when max_tokens is small.
+    const wantsThinking = explicitThinking !== undefined ? !explicitOff : level !== undefined;
     if (wantsThinking) {
       thinkingConfig = { type: 'adaptive' };
-      if (thinkingLevel === 'low' || thinkingLevel === 'medium' || thinkingLevel === 'high') effort = thinkingLevel;
+      effort = level;
     } else if (traits.thinkingDefaultOn) {
       thinkingConfig = undefined;
-      if (thinkingLevel === 'off') effort = 'low';
+      if (thinkingLevel === 'off' || explicitOff) effort = 'low';
     }
   }
   const isExtendedThinkingEnabled = Boolean(
