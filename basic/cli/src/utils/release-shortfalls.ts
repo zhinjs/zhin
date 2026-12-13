@@ -34,7 +34,7 @@ import {
 import { semver } from '../plugin-check/semver.js';
 import { projectDisplayLocale } from './cli-locale.js';
 import { isExactVersionSpecifier, isNonRegistrySpecifier } from './dependency-specifiers.js';
-import { detectPnpmMajor, isZhinPackage, readInstalledPackageVersion } from './installed-versions.js';
+import { detectPnpmVersion, isZhinPackage, readInstalledPackageVersion } from './installed-versions.js';
 import { listWorkspacePackageDirs } from './workspace-packages.js';
 
 export type { ReleaseShortfall } from '@zhin.js/scaffold-wizard';
@@ -103,11 +103,13 @@ export function splitRequestedSpec(spec: string): { readonly name: string; reado
 }
 
 /**
- * The project's release cooldown (shared rule, `readProjectReleaseCooldown`); pnpm is asked only
- * when nothing else decides, for at most `detectTimeoutMs`.
+ * The project's release cooldown (shared rule, `readProjectReleaseCooldown`); without a
+ * `packageManager` pin the local pnpm is asked for its version, for at most `detectTimeoutMs`.
  */
 export function projectReleaseCooldown(root: string, pnpmMajor?: number, detectTimeoutMs?: number): ProjectReleaseCooldown {
-  return readProjectReleaseCooldown(root, { pnpmMajor: () => pnpmMajor ?? detectPnpmMajor(root, detectTimeoutMs) });
+  return readProjectReleaseCooldown(root, pnpmMajor !== undefined
+    ? { pnpmMajor: () => pnpmMajor }
+    : { pnpmVersion: () => detectPnpmVersion(root, detectTimeoutMs) });
 }
 
 /** {@link projectReleaseCooldown} in minutes. */
