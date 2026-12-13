@@ -202,7 +202,8 @@ export function isDependencyTransactionFile(relativePath: string): boolean {
 /**
  * Takes the dependency transaction lock for the duration of a save, so a transaction can neither
  * start (snapshot) nor roll back while the file is written, and a save during a transaction is
- * refused instead of being silently overwritten by the rollback.
+ * refused instead of being silently overwritten by the rollback. Same protocol as the gateway's
+ * package service: exclusive create, `{ pid, nonce }` marker, removed only by its owner.
  */
 async function withDependencyTransactionLock<T>(projectRoot: string, task: () => Promise<T>): Promise<T> {
   const file = path.join(projectRoot, DEPENDENCY_TRANSACTION_LOCK_FILE);
@@ -210,17 +211,31 @@ async function withDependencyTransactionLock<T>(projectRoot: string, task: () =>
   let handle;
   try { handle = await open(file, 'wx', 0o600); }
   catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-      throw new Error(DEPENDENCY_TRANSACTION_BUSY_MESSAGE, { cause: error });
-    }
-    throw error;
+    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+    let message = DEPENDENCY_TRANSACTION_BUSY_MESSAGE;
+    try {
+      const previous = JSON.parse(await readFile(file, 'utf8')) as { pid: number };
+      try { process.kill(previous.pid, 0); }
+      catch (probe) {
+        if (probe instanceof Error && 'code' in probe && probe.code === 'ESRCH') {
+          message = `${DEPENDENCY_TRANSACTION_BUSY_MESSAGE} (the process ${previous.pid} holding ${DEPENDENCY_TRANSACTION_LOCK_FILE} has exited; `
+            + 'delete that file once no install is running, then retry)';
+        }
+      }
+    } catch { /* an incomplete lock is not safe to take over */ }
+    throw new Error(message, { cause: error });
   }
   const marker = JSON.stringify({ pid: process.pid, nonce: randomUUID() });
+  try { await handle.writeFile(marker); }
+  catch (error) {
+    await handle.close().catch(() => undefined);
+    await rm(file, { force: true });
+    throw error;
+  }
   try {
-    await handle.writeFile(marker);
     return await task();
   } finally {
-    await handle.close();
+    await handle.close().catch(() => undefined);
     if (await readFile(file, 'utf8').catch(() => '') === marker) await rm(file, { force: true });
   }
 }
@@ -236,10 +251,14 @@ export async function saveProjectFile(
   const write = async (): Promise<void> => {
     await mkdir(path.dirname(absPath), { recursive: true });
     const checkedPath = await resolveAllowedPath(projectRoot, relativePath);
-    if (!checkedPath) throw new Error(`Access denied: ${relativePath}`);
+    // A target that moved since the lock decision (a link swapped meanwhile) is refused.
+    if (!checkedPath || checkedPath !== absPath) throw new Error(`Access denied: ${relativePath}`);
     await writeFile(checkedPath, content, 'utf8');
   };
-  if (isDependencyTransactionFile(relativePath)) await withDependencyTransactionLock(projectRoot, write);
+  // Decided on the resolved target, not the spelling: `package.json/.` or a link to the root
+  // `package.json` writes the same file a rollback restores.
+  const target = path.relative(await realpath(projectRoot), absPath);
+  if (isDependencyTransactionFile(target)) await withDependencyTransactionLock(projectRoot, write);
   else await write();
 }
 

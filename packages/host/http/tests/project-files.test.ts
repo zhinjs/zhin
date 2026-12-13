@@ -271,11 +271,30 @@ it('refuses to save files a dependency transaction may roll back while its lock 
     expect(await readFile(lock, 'utf8')).toContain('transaction');
     await saveProjectFile(root, 'README.md', 'readme');
     await saveProjectFile(root, 'src/package.json', '{}');
+    // Other spellings of the root file, and links to it, are decided on the resolved target.
+    await expect(saveProjectFile(root, 'package.json/', 'trailing')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await expect(saveProjectFile(root, 'package.json/.', 'dot')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await writeFile(path.join(root, 'package.json'), 'original');
+    await symlink(path.join(root, 'package.json'), path.join(root, 'src', 'link.json'));
+    await expect(saveProjectFile(root, 'src/link.json', 'via link')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    expect(await readFile(path.join(root, 'package.json'), 'utf8')).toBe('original');
+    await rm(path.join(root, 'package.json'));
 
     await rm(lock);
     await saveProjectFile(root, 'package.json', '{"name":"edited"}');
     expect(await readFile(path.join(root, 'package.json'), 'utf8')).toBe('{"name":"edited"}');
     // The save released the lock it took.
     await expect(readFile(lock)).rejects.toThrow();
+
+    // A failed write releases the lock too.
+    await rm(path.join(root, 'zhin.config.yml'), { force: true });
+    await mkdir(path.join(root, 'zhin.config.yml'));
+    await expect(saveProjectFile(root, 'zhin.config.yml', 'plugins: []')).rejects.toThrow();
+    await expect(readFile(lock)).rejects.toThrow();
+
+    // A lock left by an exited process says so instead of claiming a transaction is running.
+    await writeFile(lock, JSON.stringify({ pid: 2 ** 22 + 12345, nonce: 'stale' }));
+    await expect(saveProjectFile(root, 'package.json', '{}')).rejects.toThrow('has exited');
+    expect(await readFile(lock, 'utf8')).toContain('stale');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
