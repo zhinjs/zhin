@@ -39,6 +39,7 @@ describe('InstanceMemoryTrend', () => {
     trend.setThreshold(500 * MB);
     expect(trend.record(sample(600), 1)?.kind).toBe('raised');
     expect(trend.setThreshold(550 * MB)).toBeUndefined(); // still above
+    expect(trend.status()!.alert?.thresholdBytes).toBe(550 * MB); // reports the limit now in force
     expect(trend.setThreshold(800 * MB)).toMatchObject({ kind: 'cleared', rss: 600 * MB });
     expect(trend.status()!.alertThresholdBytes).toBe(800 * MB);
     trend.setThreshold(500 * MB);
@@ -51,7 +52,8 @@ describe('InstanceMemoryTrend', () => {
     const trend = new InstanceMemoryTrend({ sustainSamples: 1 });
     trend.setThreshold(500 * MB);
     trend.record(sample(600), 1);
-    trend.reset();
+    expect(trend.reset()).toMatchObject({ kind: 'cleared', rss: 600 * MB, alert: { thresholdBytes: 500 * MB } });
+    expect(trend.reset()).toBeUndefined();
     expect(trend.status()).toBeUndefined();
     expect(trend.thresholdBytes).toBe(500 * MB);
   });

@@ -153,7 +153,7 @@ V8 把只含 Latin-1 字符的源码存成单字节字符串，只要出现一�
 
 ### 确认实际占用
 
-实例每 30 秒把一次 `process.memoryUsage()` 报给网关，网关保留最近一小时。`zhin status` 的实例下面会多一行「内存」，内容是当前 RSS、堆、本进程的峰值，以及这段时间里 RSS 的增减。Console 和自动化脚本可以从 `gateway.instance.status` 的 `memory` 字段读取同样的数据（包括采样历史）。实例刚启动的头 30 秒还没有样本。
+实例每 30 秒把一次 `process.memoryUsage()` 报给网关，网关保留最近一小时。`zhin status` 的实例下面会多一行「内存」，内容是当前 RSS、堆、本进程采样到的最高 RSS（两次采样之间的短暂尖峰看不到），以及这段时间里 RSS 的增减。Console 和自动化脚本可以从 `gateway.instance.status` 的 `memory` 字段读取同样的数据（包括采样历史）。实例刚启动的头 30 秒还没有样本。
 
 要更细地看，可以拿实例的 pid：
 

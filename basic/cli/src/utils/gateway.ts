@@ -103,7 +103,7 @@ export function describeInstanceMemory(status: GatewayInstanceStatus): string | 
   const memory = status.state === 'running' ? status.memory : undefined;
   if (!memory) return undefined;
   const growth = memory.rssGrowth;
-  const parts = [`RSS ${megabytes(memory.latest.rss)}`, `堆 ${megabytes(memory.latest.heapUsed)}`, `峰值 ${megabytes(memory.peakRss)}`];
+  const parts = [`RSS ${megabytes(memory.latest.rss)}`, `堆 ${megabytes(memory.latest.heapUsed)}`, `采样峰值 ${megabytes(memory.peakRss)}`];
   if (memory.windowMs >= 60_000) parts.push(`近 ${formatDuration(memory.windowMs)} ${growth >= 0 ? '+' : '-'}${megabytes(Math.abs(growth))}`);
   const alert = memory.alert
     ? `；⚠ 超过告警阈值 ${megabytes(memory.alert.thresholdBytes)}（gateway.memoryAlert）`

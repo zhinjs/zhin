@@ -153,7 +153,7 @@ The numbers in this section come from an earlier round of measurements: settle 1
 
 ### Checking actual usage
 
-Every 30 seconds the instance reports one `process.memoryUsage()` to the gateway, which keeps the last hour. `zhin status` shows a "内存" (memory) line under the instance: current RSS, heap used, this process's peak and how RSS changed over that time. The Console and scripts read the same data, history included, from the `memory` field of `gateway.instance.status`. There is no sample during the first 30 seconds after a start.
+Every 30 seconds the instance reports one `process.memoryUsage()` to the gateway, which keeps the last hour. `zhin status` shows a "内存" (memory) line under the instance: current RSS, heap used, the highest RSS sampled for this process (a brief spike between two samples is not seen) and how RSS changed over that time. The Console and scripts read the same data, history included, from the `memory` field of `gateway.instance.status`. There is no sample during the first 30 seconds after a start.
 
 For a closer look, take the instance's pid:
 

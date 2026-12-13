@@ -430,6 +430,7 @@ export interface GatewayInstanceFailure {
  */
 export interface GatewayInstanceMemory {
   readonly latest: Readonly<{ rss: number; heapUsed: number; heapTotal: number; external: number; arrayBuffers: number; at: number }>;
+  /** Highest RSS among this process's samples (a spike between two 30 s samples is not seen). */
   readonly peakRss: number;
   /** Latest RSS minus the oldest retained sample (up to one hour back). */
   readonly rssGrowth: number;

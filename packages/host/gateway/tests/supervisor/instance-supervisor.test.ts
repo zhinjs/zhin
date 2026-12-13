@@ -408,6 +408,12 @@ describe('instance memory trend (#1250)', () => {
     expect(memory.peakRss).toBe(620 * 1024 * 1024);
     expect(memory.alert).toMatchObject({ thresholdBytes: 500 * 1024 * 1024, rss: 620 * 1024 * 1024 });
     expect(alerts).toEqual([620 * 1024 * 1024]);
+    // The process ends: its alert is reported as cleared and its history is not kept.
+    const cleared: number[] = [];
+    supervisor.on('memory-alert-cleared', ({ rss }) => { cleared.push(rss); });
+    await supervisor.stop();
+    expect(cleared).toEqual([620 * 1024 * 1024]);
+    expect(supervisor.status().memory).toBeUndefined();
   });
 });
 

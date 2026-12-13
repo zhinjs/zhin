@@ -26,7 +26,7 @@ export interface InstanceMemoryAlert {
 
 export interface InstanceMemoryStatus {
   readonly latest: InstanceMemorySample;
-  /** Highest RSS of the current instance process. */
+  /** Highest RSS among the samples of the current instance process (spikes between samples are not seen). */
   readonly peakRss: number;
   /** RSS of the latest sample minus the oldest retained one (bytes; negative when it shrank). */
   readonly rssGrowth: number;
@@ -77,7 +77,12 @@ export class InstanceMemoryTrend {
     this.#overSince = undefined;
     this.#overCount = 0;
     const active = this.#alert;
-    if (!active || (next !== undefined && (this.#samples.at(-1)?.rss ?? 0) > next)) return undefined;
+    if (!active) return undefined;
+    if (next !== undefined && (this.#samples.at(-1)?.rss ?? 0) > next) {
+      // Still above the new limit: keep the alert, but report the limit now in force.
+      this.#alert = Object.freeze({ ...active, thresholdBytes: next });
+      return undefined;
+    }
     this.#alert = undefined;
     return { kind: 'cleared', alert: active, rss: this.#samples.at(-1)?.rss ?? active.rss };
   }
@@ -113,13 +118,19 @@ export class InstanceMemoryTrend {
     return { kind: 'cleared', alert: active, rss: sample.rss };
   }
 
-  /** A new instance process starts with an empty history (the threshold stays). */
-  reset(): void {
+  /**
+   * The instance process exited or is being replaced: start an empty history (the threshold stays).
+   * Returns the active alert as cleared, so it is not left open in the log.
+   */
+  reset(): InstanceMemoryTrendChange | undefined {
+    const active = this.#alert;
+    const lastRss = this.#samples.at(-1)?.rss;
     this.#samples = [];
     this.#peakRss = 0;
     this.#overSince = undefined;
     this.#overCount = 0;
     this.#alert = undefined;
+    return active ? { kind: 'cleared', alert: active, rss: lastRss ?? active.rss } : undefined;
   }
 
   status(): InstanceMemoryStatus | undefined {

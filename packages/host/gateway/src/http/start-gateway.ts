@@ -173,14 +173,18 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
   // gateway.readyTimeout is re-read before each start and transaction (ADR 0054 §4).
   const readSettings = options.settings === false ? undefined : options.settings ?? (() => loadGatewaySettings(options.projectRoot));
   let configuredReadyTimeoutMs: number | undefined;
+  // Refreshes can overlap (backoff, restart-request, start): only the latest read is applied.
+  let refreshSeq = 0;
   const refreshSettings = async (): Promise<void> => {
     if (!readSettings) return;
+    const seq = ++refreshSeq;
     let settings: GatewaySettings;
     try {
       settings = await readSettings();
     } catch {
       return; // keep the previous value
     }
+    if (seq !== refreshSeq) return; // a newer refresh started meanwhile; it applies its own read
     configuredReadyTimeoutMs = settings.readyTimeoutMs;
     supervisor.setReadyTimeout(configuredReadyTimeoutMs);
     supervisor.setMemoryAlert(settings.memoryAlertBytes);

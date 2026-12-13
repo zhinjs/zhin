@@ -13,7 +13,7 @@ const memory = (alert = false) => ({
 
 describe('describeInstanceMemory', () => {
   it('summarises RSS, heap, peak and growth, and names the alert', () => {
-    expect(describeInstanceMemory({ ...base, memory: memory() })).toBe('内存：RSS 512MB，堆 200MB，峰值 600MB，近 30m0s +40MB');
+    expect(describeInstanceMemory({ ...base, memory: memory() })).toBe('内存：RSS 512MB，堆 200MB，采样峰值 600MB，近 30m0s +40MB');
     expect(describeInstanceMemory({ ...base, memory: memory(true) })).toContain('⚠ 超过告警阈值 500MB（gateway.memoryAlert）');
   });
 

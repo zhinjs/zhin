@@ -375,6 +375,8 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     }
     const child: ChildRecord = { process: processHandle, exited, resolveExited, ready: false, terminating: false };
     this.#child = child;
+    // The replacement starts with an empty memory history: status() must not show the previous process's.
+    this.#emitMemoryChange(this.#memory.reset());
     if (output === 'pipe') {
       if (processHandle.stdout) this.logs.attach(processHandle.stdout, 'stdout');
       if (processHandle.stderr) this.logs.attach(processHandle.stderr, 'stderr');
@@ -444,7 +446,6 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
         return;
       }
       child.ready = true;
-      this.#memory.reset();
       this.#ready = message.payload;
       this.#noteGeneration(message.payload.generation);
       this.#startedAt = Date.now();
@@ -499,6 +500,8 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
     clearTimeout(child.killTimer);
     this.logs.flush();
     this.#child = undefined;
+    // An alert of the process that just exited is over; report it so the warning is not left open.
+    this.#emitMemoryChange(this.#memory.reset());
     const expected = child.terminating;
     const exit: InstanceExit = Object.freeze({ code, signal, expected });
     this.#lastExit = exit;
