@@ -19,7 +19,7 @@ import {
   DatabaseConversationEventStore,
   type ConversationDbModel,
 } from '@zhin.js/im-contract';
-import { createConsoleEventHub, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
+import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
 import {
   defineInboxTables,
   DEFAULT_ROOT_CONFIG_FILE_NAME,
@@ -389,6 +389,10 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
       await host.runtime.whenConfigurationReady();
       return host.runtime.configurationSchemas;
     },
+    // A dependency transaction snapshots the root config file and restores it on rollback while
+    // this instance keeps running (hot-apply path): commit under its lock, so a Console / chat /
+    // self-change write made during the transaction is refused instead of silently undone.
+    commitGuard: commit => withDependencyTransactionLock(options.root, commit),
   });
   // Console access control (ADR 0049) and the terminal (ADR 0051) belong to the gateway, which
   // keeps the accounts in its own .zhin/gateway.db and authenticates every request (ADR 0054 §3 /

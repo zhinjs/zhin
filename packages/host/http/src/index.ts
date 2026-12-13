@@ -141,6 +141,7 @@ export {
   saveProjectFile,
   DEPENDENCY_TRANSACTION_LOCK_FILE,
   DEPENDENCY_TRANSACTION_BUSY_MESSAGE,
+  withDependencyTransactionLock,
   type FileTreeNode,
 } from './project-files.js';
 export {
