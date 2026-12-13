@@ -1,7 +1,8 @@
 import { createMessages, resolveLocale, type Locale } from 'zhin.js/i18n';
 import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, type EndpointSendRequest,
   type EndpointStreaming, type EndpointStreamRequest, type EndpointMessageStream, type EndpointStreamAcknowledgement,
-  type EndpointControl, type AdapterConsoleSpeakerPort } from 'zhin.js/adapter';
+  type EndpointControl, type AdapterConsoleSpeakerPort, type EndpointManagement, type EndpointManagementRequest,
+  createEndpointOperation } from 'zhin.js/adapter';
 /**
  * SandboxWsEndpoint — WebSocket lifecycle and OutboundMessageService bridge for /sandbox.
  */
@@ -29,6 +30,9 @@ import { join } from 'node:path';
 import { SandboxMediaStore } from './media-store.js';
 import { mountSandboxMediaRoutes, sandboxMediaActor } from './media-routes.js';
 import { SANDBOX_MEDIA_PUBLIC_PREFIX, isSandboxMediaPath } from './media-url.js';
+
+/** Most group conversations `listGroups` remembers per endpoint. */
+const SANDBOX_GROUP_LIST_LIMIT = 200;
 
 /**
  * 多个 Sandbox endpoint 共用同一个 HTTP Host 时，同 path 的所有 WS listener 都会被回调（入站重复、
@@ -464,11 +468,26 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
       close: () => this.#close(), stop: () => this.#stop(),
       send: request => this.#send(request),
       control: this.#control(),
+      management: Object.freeze<EndpointManagement>({
+        // console#64: the groups pages opened here, so pickers (群聊插话 → 只在这些群) can offer them.
+        listGroups: async (request: EndpointManagementRequest = {}) =>
+          createEndpointOperation(request).run(() => [...this.#groups.values()]),
+      }),
       ...(options.defaults.streaming ? { streaming: Object.freeze<EndpointStreaming>({ mode: 'native',
         minIntervalMs: options.defaults.streamingIntervalMs, supports: request => this.#supportsStream(request),
         open: request => this.#openStream(request) }) } : {}),
       get transportState() { return readTransportState(); },
     });
+  }
+
+  /** Group conversations seen on this endpoint (subscribed or written to), most recent last; capped. */
+  readonly #groups = new Map<string, { readonly group_id: string; readonly name: string }>();
+
+  #noteGroup(conversation: { readonly type?: unknown; readonly id?: unknown } | undefined): void {
+    if (conversation?.type !== 'group' || typeof conversation.id !== 'string' || !conversation.id || conversation.id.length > 200) return;
+    this.#groups.delete(conversation.id);
+    this.#groups.set(conversation.id, Object.freeze({ group_id: conversation.id, name: conversation.id }));
+    if (this.#groups.size > SANDBOX_GROUP_LIST_LIMIT) this.#groups.delete(this.#groups.keys().next().value!);
   }
 
   /** Every WebSocket path this endpoint serves while started (`path` is the first of them). */
@@ -776,6 +795,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
             if (frame.retain) subscription.retained ??= new Map();
             else subscription.retained = undefined;
             focusSandboxScene(subscription, frame.conversation, true);
+            this.#noteGroup(frame.conversation);
             subscription.scoped = true;
             socket.send(JSON.stringify({
               type: 'subscribed', id: frame.conversation.id, conversation: frame.conversation,
@@ -825,6 +845,7 @@ export class SandboxWsEndpoint extends SandboxClient<SandboxConnection> implemen
           }));
           const scene: SandboxConversation = { type: conversation.kind as SandboxConversation['type'], id: sceneId };
           focusSandboxScene(subscription, scene, false);
+          this.#noteGroup(scene);
           const messageId = parsed.messageId ?? randomUUID();
           this.#broadcast(this.#subscribers(scene, true), JSON.stringify({
             ...scene, conversation: scene, direction: 'inbound', senderId,
