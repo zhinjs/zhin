@@ -529,6 +529,8 @@ export interface ConsoleEndpointSummary {
   readonly loginStep?: Readonly<{ index: number; total: number; title: string }>;
   /** ADR 0058: the Adapter's login declaration (absent = no Console login actions). */
   readonly login?: ConsoleAdapterLoginDeclaration;
+  /** ADR 0058 P5: a `credential` account whose last start failed authentication (fix the configured token, then restart). */
+  readonly loginFailure?: Readonly<{ code: 'credential_invalid'; next: 'relogin' }>;
   readonly pendingRequestCount?: number;
   readonly pendingNoticeCount?: number;
   readonly operations?: readonly ConsoleEndpointOperation[];
