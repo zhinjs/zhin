@@ -17,7 +17,7 @@ export interface ProjectReleaseCooldown {
   /**
    * Where {@link minutes} comes from: `pnpm-workspace.yaml`, `.npmrc` / `package.json` (pnpm 10 and
    * earlier only), `pnpm-default` (pnpm 11+, or pnpm not pinned and not known), `pnpm-10` (pnpm 10
-   * or earlier without a setting), `not-pnpm` (another package manager).
+   * or earlier without a setting, or a pnpm before 10.16 that has none), `not-pnpm` (another package manager).
    */
   readonly source: 'pnpm-workspace.yaml' | '.npmrc' | 'package.json' | 'pnpm-default' | 'pnpm-10' | 'not-pnpm';
   /** `pnpm-workspace.yaml#minimumReleaseAgeExclude` entries. */
@@ -100,15 +100,18 @@ function npmrcReleaseAge(text: string): number | undefined {
 }
 
 const OTHER_LOCKFILES = ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
+/** First pnpm release that reads `minimumReleaseAge`. */
+const MINIMUM_RELEASE_AGE_PNPM = '10.16.0';
 
 /**
  * The project's release cooldown as its pnpm reads it:
  * 1. a `packageManager` other than pnpm (or, without one, an npm / yarn / bun lockfile and no
  *    `pnpm-lock.yaml`): no gate;
- * 2. `pnpm-workspace.yaml#minimumReleaseAge` (read by pnpm 10 and 11);
- * 3. pnpm 10 or earlier (pinned, else `options.pnpmMajor`): the project `.npmrc`
+ * 2. a pnpm without the setting (pinned below 10.16, or `options.pnpmMajor` below 10): no gate;
+ * 3. `pnpm-workspace.yaml#minimumReleaseAge` (read by pnpm 10.16+ and 11);
+ * 4. pnpm 10 (pinned, else `options.pnpmMajor`): the project `.npmrc`
  *    (`minimum-release-age`), then `package.json#pnpm.minimumReleaseAge`, else no gate;
- * 4. otherwise pnpm 11's one-day default.
+ * 5. otherwise pnpm 11's one-day default.
  * User-level and global pnpm settings are not read.
  */
 export function readProjectReleaseCooldown(projectRoot: string, options: ProjectReleaseCooldownOptions = {}): ProjectReleaseCooldown {
@@ -126,9 +129,14 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
     && OTHER_LOCKFILES.some(file => fs.existsSync(path.join(projectRoot, file)))) {
     return { minutes: 0, source: 'not-pnpm', excludes };
   }
+  // pnpm reads `minimumReleaseAge` (any source) from 10.16 on; a pin below that has no gate.
+  if (managerVersion !== undefined && (compareReleaseVersions(managerVersion, MINIMUM_RELEASE_AGE_PNPM) ?? 0) < 0) {
+    return { minutes: 0, source: 'pnpm-10', excludes };
+  }
   if (workspace.minutes !== undefined) return { minutes: Math.max(0, workspace.minutes), source: 'pnpm-workspace.yaml', excludes };
   const pinned = managerVersion !== undefined ? Number.parseInt(managerVersion, 10) : Number.NaN;
   const major = Number.isFinite(pinned) ? pinned : options.pnpmMajor?.();
+  if (major !== undefined && major < 10) return { minutes: 0, source: 'pnpm-10', excludes };
   if (major !== undefined && major < 11) {
     const fromNpmrc = npmrcReleaseAge(readText(path.join(projectRoot, '.npmrc')) ?? '');
     if (fromNpmrc !== undefined) return { minutes: Math.max(0, fromNpmrc), source: '.npmrc', excludes };

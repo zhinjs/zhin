@@ -45,6 +45,20 @@ describe('readProjectReleaseCooldown', () => {
     expect(asked).toBe(0);
   });
 
+  it('has no gate for a pnpm that predates minimumReleaseAge, whatever the project sets', () => {
+    write('pnpm-workspace.yaml', 'minimumReleaseAge: 60\n');
+    write('.npmrc', 'minimum-release-age=120\n');
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@9.15.0+sha512.abc' }));
+    expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@10.15.1' }));
+    expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    write('package.json', JSON.stringify({ packageManager: 'pnpm@10.16.0' }));
+    expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    write('pnpm-workspace.yaml', 'packages: []\n');
+    write('package.json', JSON.stringify({}));
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 9 })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+  });
+
   it('has no gate for other package managers', () => {
     write('package.json', JSON.stringify({ packageManager: 'npm@10.9.0' }));
     expect(readProjectReleaseCooldown(root).minutes).toBe(0);
