@@ -816,6 +816,12 @@ describe('console-rest-pages introspection', () => {
       const byOwner = await json(await fetch(`${base}/api/introspection/commands?filter=${filter}`));
       expect((byOwner.data as { items: unknown[] }).items).toEqual([expect.objectContaining({ pattern: 'remind', pluginInstance: 'reminder' })]);
     }
+
+    // console#64: owner counts cover every matching row, and `plugin=` keeps one plugin's rows.
+    expect((body.data as { owners?: unknown }).owners).toEqual(expect.arrayContaining([expect.objectContaining({ count: 1 })]));
+    const owner = ((body.data as { owners: Array<{ owner: string }> }).owners)[0]!.owner;
+    const onePlugin = await json(await fetch(`${base}/api/introspection/commands?plugin=${encodeURIComponent(owner)}`));
+    expect(onePlugin.data).toMatchObject({ plugin: owner, total: 1 });
   });
 
   it('GET /api/introspection/endpoints 来自 ctx.getEndpoints', async () => {
