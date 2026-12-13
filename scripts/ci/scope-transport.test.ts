@@ -94,11 +94,12 @@ describe('bounded PR scope transport', () => {
     const commands = readFileSync(f.env.CI_SCOPE_CAPTURE, 'utf8').trim().split('\n').map(line => JSON.parse(line)) as {
       args: string[]; base: string; head: string; expandedScope: boolean;
     }[];
-    expect(commands).toHaveLength(19);
+    expect(commands).toHaveLength(20);
     expect(commands.every(command => command.base === f.base && command.head === f.head && !command.expandedScope)).toBe(true);
     expect(commands.find(command => command.args.includes('turbo'))?.args).toEqual([
       'exec', 'turbo', 'run', 'build', '--cache-dir=.turbo/cache', '--filter=@fixture/app...', '--filter=@fixture/other...',
     ]);
+    expect(commands.find(command => command.args[0] === 'check:bundle-integrity')?.args).toEqual(['check:bundle-integrity', '--skip-unbuilt']);
     expect(commands.find(command => command.args.includes('vitest'))?.args).toEqual([
       'exec', 'vitest', 'run', ...f.tests, '--shard=2/4', '--maxWorkers=2', '--passWithNoTests',
     ]);

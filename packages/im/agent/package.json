@@ -126,7 +126,7 @@
     "lib"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs --copy src/prompt/prompts=lib/prompt/prompts && tsc --emitDeclarationOnly",
     "test": "vitest run --root ../../.. packages/im/agent/tests",
     "eval": "vitest run --config evals/vitest.config.ts",
     "eval:nightly": "vitest run --config evals/nightly/vitest.config.ts",
@@ -172,6 +172,7 @@
     "@types/he": "^1.2.3",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.1.2",
+    "esbuild": "^0.28.1",
     "rimraf": "^6.1.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",

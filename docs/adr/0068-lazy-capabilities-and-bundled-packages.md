@@ -4,7 +4,7 @@ sidebar: false
 
 # ADR 0068：约定目录能力按清单惰性加载，官方包发布时打包成少量文件
 
-状态：提议（草案，待所有者拍板第 6 节的开放问题）。依据：zhinjs/zhin#1250 用户反馈 `eager-load-all-capabilities`（生产实例常驻约 600MB；42 个插件、913 个约定目录文件在启动时全部加载；官方包按文件发布，`@zhin.js/agent` 一个包 541 个文件）。核对基线：`feat` 分支 `9916ecd64`。本文只是方案，不改任何源码。
+状态：提议（草案，待所有者拍板第 6 节的开放问题）。2026-12-13 所有者决定先只做 P1：`@zhin.js/agent` 已改为 esbuild 打包（`scripts/bundle-package.mjs`，检查 `check:bundle-integrity`）；带 AI 的 minimal-bot（`measure-instance-memory.mjs --after-turn`，各 3 次）已加载模块 2353 → 1870、agent 包文件 549 → 66、GC 后堆 69.3 → 67.5MB，RSS 在噪声内（约 226MB）。P2 及以后待定。依据：zhinjs/zhin#1250 用户反馈 `eager-load-all-capabilities`（生产实例常驻约 600MB；42 个插件、913 个约定目录文件在启动时全部加载；官方包按文件发布，`@zhin.js/agent` 一个包 541 个文件）。核对基线：`feat` 分支 `9916ecd64`。本文只是方案，不改任何源码。
 
 关联：[ADR 0040](./0040-controlled-self-change.md)（受控自我进化：试跑要求「装配成功、声明的指令 / 工具可被发现」，生效后做健康检查）、[ADR 0054](./0054-management-gateway.md)（网关监管实例，`zhin.js/instance` 是装配根）、#1250 `metadata-worker`（Console 页面元数据放进短命 worker，先例见下文）。
 
