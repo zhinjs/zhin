@@ -153,15 +153,18 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
   if (workspace.minutes !== undefined && workspace.minutes <= 0) return { minutes: 0, source: 'pnpm-workspace.yaml', excludes };
   // The pnpm that installs: the pinned version, else the local one (asked once, lazily).
   // A pin decides when it tells whether pnpm reads the setting: `pnpm@9`, `pnpm@11`, `pnpm@10.15.1`.
-  // `pnpm@10` cannot tell 10.15 from 10.16, so the local pnpm is asked as for an unpinned project.
+  // `pnpm@10` cannot tell 10.15 from 10.16, so the local pnpm is asked; the pin still stands when the
+  // local pnpm is unknown or has another major (Corepack installs with the pinned one, not the local).
   const pinned = managerVersion !== undefined && pnpmReadsReleaseAge(managerVersion) !== undefined;
-  const pnpm: string | number | undefined = pinned
-    ? managerVersion
-    : options.pnpmVersion?.() ?? options.pnpmMajor?.();
+  const local: string | number | undefined = pinned ? undefined : options.pnpmVersion?.() ?? options.pnpmMajor?.();
+  const pnpm: string | number | undefined = pinned || local === undefined
+    || (managerVersion !== undefined && majorOf(local) !== majorOf(managerVersion))
+    ? managerVersion ?? local
+    : local;
   // pnpm reads `minimumReleaseAge` (any source) from 10.16 on.
   if (pnpmReadsReleaseAge(pnpm) === false) return { minutes: 0, source: 'pnpm-10', excludes };
   if (workspace.minutes !== undefined) return { minutes: Math.max(0, workspace.minutes), source: 'pnpm-workspace.yaml', excludes };
-  const major = pnpm === undefined ? undefined : Number.parseInt(String(pnpm).replace(/^v/u, ''), 10);
+  const major = majorOf(pnpm);
   if (major !== undefined && Number.isFinite(major) && major < 11) {
     const fromNpmrc = npmrcReleaseAge(readText(path.join(projectRoot, '.npmrc')) ?? '');
     if (fromNpmrc !== undefined) return { minutes: Math.max(0, fromNpmrc), source: '.npmrc', excludes };
@@ -170,6 +173,12 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
     return { minutes: 0, source: 'pnpm-10', excludes };
   }
   return { minutes: DEFAULT_RELEASE_COOLDOWN_MINUTES, source: 'pnpm-default', excludes };
+}
+
+function majorOf(version: string | number | undefined): number | undefined {
+  if (version === undefined) return undefined;
+  const major = Number.parseInt(String(version).trim().replace(/^v/u, ''), 10);
+  return Number.isFinite(major) ? major : undefined;
 }
 
 const EXACT_VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u;

@@ -66,6 +66,16 @@ describe('readProjectReleaseCooldown', () => {
     write('package.json', JSON.stringify({ packageManager: 'pnpm@10' }));
     expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.15.1' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
     expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    // The pin still stands when the local pnpm is unknown (Console, scaffold) or has another major.
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '11.0.0' })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    write('pnpm-workspace.yaml', 'packages: []\n');
+    fs.rmSync(path.join(root, '.npmrc'), { force: true });
+    expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '11.0.0' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    write('.npmrc', 'minimum-release-age=30\n');
+    expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 30, source: '.npmrc' });
+    fs.rmSync(path.join(root, '.npmrc'));
+    write('pnpm-workspace.yaml', 'packages: []\nminimumReleaseAge: 60\n');
     write('package.json', JSON.stringify({ packageManager: 'pnpm@9' }));
     expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
     write('package.json', JSON.stringify({}));

@@ -9,7 +9,12 @@ describe('pinnedPnpmVersion (#1250)', () => {
     expect(pinnedPnpmVersion({ packageManager: 'pnpm@v10.16' })).toBe('v10.16');
   });
 
-  it('is undefined for partial, non-pnpm or malformed pins, so no raw text reaches the terminal', () => {
+  it('reads a bare major that decides on its own (pnpm 9 never reads minimumReleaseAge, 11 always does)', () => {
+    expect(pinnedPnpmVersion({ packageManager: 'pnpm@9' })).toBe('9');
+    expect(pinnedPnpmVersion({ packageManager: 'pnpm@11' })).toBe('11');
+  });
+
+  it('is undefined for undecidable (`pnpm@10`), non-pnpm or malformed pins, so no raw text reaches the terminal', () => {
     expect(pinnedPnpmVersion({ packageManager: 'pnpm@10' })).toBeUndefined();
     expect(pinnedPnpmVersion({ packageManager: 'pnpm@latest' })).toBeUndefined();
     expect(pinnedPnpmVersion({ packageManager: 'npm@10.9.0' })).toBeUndefined();

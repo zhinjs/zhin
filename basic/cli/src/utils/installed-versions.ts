@@ -259,12 +259,15 @@ export function releaseAgeGateMayApply(dir: string, pkg: Record<string, any>, pi
 }
 
 /**
- * The pnpm version `packageManager` pins (`pnpm@10.15.1` → `10.15.1`); undefined without a pin or
- * when the pin has no `major.minor` (`pnpm@latest`, `pnpm@10`), so callers fall back as unpinned.
+ * The pnpm version `packageManager` pins (`pnpm@10.15.1` → `10.15.1`, `pnpm@9` → `9`); undefined
+ * without a pin, or when the pin cannot tell whether pnpm reads `minimumReleaseAge` (`pnpm@latest`,
+ * `pnpm@10`), so callers ask the local pnpm as for an unpinned project — the same rule as
+ * `readProjectReleaseCooldown`.
  */
 export function pinnedPnpmVersion(pkg: Record<string, any>): string | undefined {
-  const pinned = /^pnpm@(v?\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)(?:\+[0-9A-Za-z.-]+)?$/u.exec(String(pkg.packageManager ?? '').trim());
-  return pinned?.[1];
+  const pinned = /^pnpm@(v?\d+(?:\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)?)(?:\+[0-9A-Za-z.-]+)?$/u.exec(String(pkg.packageManager ?? '').trim());
+  const version = pinned?.[1];
+  return version !== undefined && pnpmReadsReleaseAge(version) !== undefined ? version : undefined;
 }
 
 /** pnpm version on PATH (`10.15.1`; undefined when pnpm is unavailable). */
