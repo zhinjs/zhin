@@ -9,7 +9,7 @@ import type {
   DatabaseHostSchemaPlan,
   DatabaseHostTableSchema,
 } from '@zhin.js/plugin-runtime';
-import { isProtectedConsoleTable, type ConsoleSqlDialect } from './database-console-sql.js';
+import { isProtectedConsoleTable, isSystemConsoleTable, type ConsoleSqlDialect } from './database-console-sql.js';
 
 export class ConsoleSchemaRefusal extends Error {
   constructor(readonly code: 'invalid' | 'unsupported' | 'protected_table' | 'not_found' | 'confirm_required', message: string) {
@@ -186,7 +186,7 @@ export function quoteConsoleIdentifier(dialect: ConsoleSqlDialect, name: string)
 function newName(value: unknown, what: string): string {
   const name = typeof value === 'string' ? value.trim() : '';
   if (!NEW_NAME.test(name)) throw new ConsoleSchemaRefusal('invalid', `${what} must match [A-Za-z_][A-Za-z0-9_]* (max 63 characters)`);
-  if (isProtectedConsoleTable(name) || name.toLowerCase().startsWith('__zhin_')) {
+  if (isProtectedConsoleTable(name) || isSystemConsoleTable(name) || name.toLowerCase().startsWith('__zhin_')) {
     throw new ConsoleSchemaRefusal('protected_table', `Name '${name}' is reserved`);
   }
   return name;
@@ -288,6 +288,7 @@ export async function planConsoleSchemaChange(input: unknown, context: SchemaPla
 
   const table = existingName(raw.table, 'table');
   if (isProtectedConsoleTable(table)) throw new ConsoleSchemaRefusal('protected_table', `Table '${table}' is protected and cannot be changed from the Console`);
+  if (isSystemConsoleTable(table)) throw new ConsoleSchemaRefusal('protected_table', `Table '${table}' is a zhin system table and is read-only in the Console; change it through its own commands`);
   if (!context.hasTable(table)) throw new ConsoleSchemaRefusal('not_found', `Table '${table}' not found`);
   const current = await context.describe(table);
   const column = (name: string) => current.columns.find(entry => entry.name === name);

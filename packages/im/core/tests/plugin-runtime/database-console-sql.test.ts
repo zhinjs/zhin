@@ -1,5 +1,7 @@
 import {
   ConsoleSqlRefusal,
+  isProtectedConsoleTable,
+  isSystemConsoleTable,
   readOnlyConsoleStatement,
   splitConsoleSql,
   writeConsoleStatements,
@@ -98,5 +100,33 @@ describe('Console schema DDL rendering', () => {
     await expect(planConsoleSchemaChange({ kind: 'drop-column', table: 't', column: 'id' }, context('pg'))).rejects.toThrow(/primary key/);
     await expect(planConsoleSchemaChange({ kind: 'truncate', table: 't' }, context('pg'))).rejects.toThrow(/Unknown/);
     await expect(planConsoleSchemaChange({ kind: 'drop-index', table: 't', name: 'PRIMARY' }, context('mysql'))).rejects.toThrow(/Primary key/);
+  });
+});
+
+describe('zhin system tables in Console SQL (#1250 database-system-tables-editable)', () => {
+  it('refuses writes to a system table, its indexes and its sequences', () => {
+    for (const [sql, dialect] of [
+      ['DELETE FROM chat_roles', 'sqlite'],
+      ['UPDATE "Memory_Entries" SET content = 1', 'postgres'],
+      ['DROP INDEX agent_messages_session_time', 'sqlite'],
+      ['ALTER SEQUENCE chat_roles_id_seq RESTART WITH 1', 'postgres'],
+      ["SELECT setval('chat_roles_id_seq', 1)", 'postgres'],
+    ] as const) {
+      expect(() => writeConsoleStatements(sql, dialect), sql).toThrow();
+    }
+  });
+
+  it('leaves user tables and columns that only look alike alone', () => {
+    for (const [sql, dialect] of [
+      ['UPDATE orders SET agent_id = 1', 'sqlite'],
+      ['CREATE TABLE notes (id int, agent_name text)', 'postgres'],
+      ['INSERT INTO agent_notes (id) VALUES (1)', 'sqlite'],
+    ] as const) {
+      expect(() => writeConsoleStatements(sql, dialect), sql).not.toThrow();
+    }
+    expect(isSystemConsoleTable('agent_notes')).toBe(false);
+    expect(isSystemConsoleTable('Chat_Roles')).toBe(true);
+    expect(isProtectedConsoleTable('chat_roles')).toBe(false);
+    expect(() => readOnlyConsoleStatement('SELECT * FROM chat_roles', 'sqlite')).not.toThrow();
   });
 });

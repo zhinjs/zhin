@@ -334,18 +334,39 @@ const PROTECTED_TABLE = /^(?:__zhin_persistent_state|_migrations|agent_schedule_
  * roles, conversation events, feature overrides, memory): the Console may read them, never change
  * them — a dropped `agent_inference_credentials` disables every AI account and a hand-edited
  * `chat_roles` row bypasses the role grant flow (#1250 / console#64 `database-system-tables-editable`).
- * Their owners change them through their own commands and RPCs.
+ * Their owners change them through their own commands and RPCs. Named one by one: a user table or
+ * column such as `agent_notes` / `agent_id` stays the user's.
  */
-const SYSTEM_TABLE = /^(?:agent_\w+|chat_(?:identities|principals|principal_console_links|roles)|conversation_events|conversation_event_cursors|engagement_events|feature_overrides|feature_conversation_overrides|memory_entries)$/;
+const SYSTEM_TABLES: ReadonlySet<string> = new Set([
+  'agent_inference_credentials', 'agent_inference_graphs', 'agent_inference_migrations', 'agent_inference_mutations',
+  'agent_messages', 'agent_sessions', 'agent_summaries',
+  'agent_schedule_attempts', 'agent_schedule_jobs', 'agent_schedule_runs',
+  'agent_task_prompts', 'agent_tasks', 'agent_turn_checkpoints', 'agent_turn_continuations',
+  'agent_usage_calls', 'agent_usage_turns',
+  'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
+  'conversation_event_cursors', 'conversation_events', 'engagement_board', 'engagement_events',
+  'feature_conversation_overrides', 'feature_overrides', 'memory_entries',
+]);
 
 /** Whether `name` is one of zhin's own tables: readable from the Console, never writable. */
 export function isSystemConsoleTable(name: string): boolean {
-  return SYSTEM_TABLE.test(String(name).trim().toLowerCase());
+  return SYSTEM_TABLES.has(String(name).trim().toLowerCase());
+}
+
+/**
+ * The system table `name` belongs to: the table itself or one of its indexes and sequences, which
+ * are named after it (`agent_messages_session_time`, `chat_roles_id_seq`).
+ */
+function systemObjectOf(name: string): string | undefined {
+  const bare = String(name).trim().toLowerCase();
+  if (SYSTEM_TABLES.has(bare)) return bare;
+  for (const table of SYSTEM_TABLES) if (bare.startsWith(`${table}_`)) return bare;
+  return undefined;
 }
 
 export function isProtectedConsoleTable(name: string): boolean {
   const bare = String(name).trim().toLowerCase();
-  return isGatewayOwnedTable(bare) || PROTECTED_TABLE.test(bare) || SYSTEM_TABLE.test(bare);
+  return isGatewayOwnedTable(bare) || PROTECTED_TABLE.test(bare);
 }
 
 /**
@@ -356,7 +377,17 @@ export function isProtectedConsoleTable(name: string): boolean {
 export function protectedTableIn(statement: ConsoleSqlStatement, options: { readonly forRead: boolean }): string | undefined {
   for (const identifier of statement.identifiers) {
     if (isGatewayOwnedTable(identifier)) return identifier;
-    if (!options.forRead && isProtectedConsoleTable(identifier)) return identifier;
+    if (!options.forRead && (isProtectedConsoleTable(identifier) || systemObjectOf(identifier) !== undefined)) return identifier;
+  }
+  // A system table's sequence can be named in a literal too (`SELECT setval('chat_roles_id_seq', 1)`).
+  if (!options.forRead) {
+    for (const token of statement.tokens) {
+      if (token.type !== 'string') continue;
+      for (const match of token.value.matchAll(/[A-Za-z_][A-Za-z0-9_$]*/g)) {
+        const object = systemObjectOf(match[0]);
+        if (object !== undefined) return object;
+      }
+    }
   }
   // `console_x` can also hide in a string literal (`SELECT * FROM pragma_table_info('console_users')`).
   for (const token of statement.tokens) {
