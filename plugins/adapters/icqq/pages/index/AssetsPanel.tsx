@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ export interface AssetsPanelProps {
   readonly accounts: readonly IcqqAssetAccount[];
   readonly totalFriends: number;
   readonly totalGroups: number;
+  readonly selectedEndpointId?: string;
 }
 
 interface FlatGroupRow {
@@ -41,20 +42,29 @@ function roleBadge(role: IcqqAssetGroup['role']) {
   return <Badge variant="neutral">成员</Badge>;
 }
 
-export function AssetsPanel({ accounts, totalFriends, totalGroups }: AssetsPanelProps) {
-  const [accountFilter, setAccountFilter] = useState<string>('all');
+export function AssetsPanel({ accounts, totalFriends, totalGroups, selectedEndpointId }: AssetsPanelProps) {
+  const safeAccounts: readonly IcqqAssetAccount[] = Array.isArray(accounts) ? accounts : [];
+  const [viewMode, setViewMode] = useState<'groups' | 'accounts'>('groups');
+  const [accountFilter, setAccountFilter] = useState<string>(selectedEndpointId || 'all');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [query, setQuery] = useState<string>('');
 
+  useEffect(() => {
+    if (!selectedEndpointId) return;
+    if (safeAccounts.some((acc) => acc.endpointId === selectedEndpointId)) {
+      setAccountFilter(selectedEndpointId);
+    }
+  }, [selectedEndpointId, safeAccounts]);
+
   const accountOptions = useMemo(
     () => [
-      { value: 'all', label: `全部账号 (${accounts.length})` },
-      ...accounts.map((account) => ({
+      { value: 'all', label: `全部账号 (${safeAccounts.length})` },
+      ...safeAccounts.map((account) => ({
         value: account.endpointId,
         label: account.nickname ? `${account.endpointId} (${account.nickname})` : account.endpointId,
       })),
     ],
-    [accounts],
+    [safeAccounts],
   );
 
   const roleOptions = useMemo(
@@ -67,12 +77,16 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups }: AssetsPanel
     [],
   );
 
+  const scopedAccounts = useMemo(
+    () => (accountFilter === 'all' ? safeAccounts : safeAccounts.filter((acc) => acc.endpointId === accountFilter)),
+    [safeAccounts, accountFilter],
+  );
+
   const filteredRows = useMemo<FlatGroupRow[]>(() => {
     const q = query.trim().toLowerCase();
     const rows: FlatGroupRow[] = [];
-    for (const account of accounts) {
-      if (accountFilter !== 'all' && account.endpointId !== accountFilter) continue;
-      for (const group of account.groups) {
+    for (const account of scopedAccounts) {
+      for (const group of account.groups ?? []) {
         if (roleFilter !== 'all' && group.role !== roleFilter) continue;
         if (
           q
@@ -86,111 +100,145 @@ export function AssetsPanel({ accounts, totalFriends, totalGroups }: AssetsPanel
       }
     }
     return rows;
-  }, [accounts, accountFilter, roleFilter, query]);
+  }, [scopedAccounts, roleFilter, query]);
+
+  const scopedFriendCount = useMemo(
+    () => (accountFilter === 'all' ? totalFriends : scopedAccounts.reduce((acc, item) => acc + (item.friendCount ?? 0), 0)),
+    [accountFilter, scopedAccounts, totalFriends],
+  );
+
+  const scopedGroupCount = useMemo(
+    () => (accountFilter === 'all' ? totalGroups : scopedAccounts.reduce((acc, item) => acc + (item.groupCount ?? 0), 0)),
+    [accountFilter, scopedAccounts, totalGroups],
+  );
 
   return (
     <ContentStack gap="section">
       <Section
-        title="账号资产与入站审批直达"
-        description={`已汇总 ${accounts.length} 个账号共 ${totalFriends} 位好友与 ${totalGroups} 个群聊；点击可直达对应账号的会话与加群/好友审批箱。`}
-      >
-        {accounts.length === 0 ? (
-          <EmptyState
-            icon={IconUsers as never}
-            title="暂无可统计的 ICQQ 账号"
-            description="请先添加并登录 ICQQ 账号，在线后将自动同步好友与群成员角色统计。"
-          />
-        ) : (
-          <Grid min="18rem">
-            {accounts.map((account) => (
-              <RecordCard
-                key={account.endpointId}
-                title={
-                  <div className="zhin-icqq-pills">
-                    <CodeText>{account.endpointId}</CodeText>
-                    {account.nickname && <span>{account.nickname}</span>}
-                    <StatusBadge status={account.online ? 'ok' : 'neutral'}>
-                      {account.online ? '在线' : '离线'}
-                    </StatusBadge>
-                  </div>
-                }
-                fields={[
-                  { key: 'friends', label: '好友数', value: account.online ? `${account.friendCount} 位` : '离线待同步' },
-                  { key: 'groups', label: '已加群', value: account.online ? `${account.groupCount} 个` : '离线待同步' },
-                ]}
-                actions={
-                  <div className="zhin-icqq-row-actions">
-                    <Button asChild variant="outline" size="sm">
-                      <a
-                        className="console-touch"
-                        href={account.chatUrl}
-                        onClick={(e) => { e.preventDefault(); navigateSpa(account.chatUrl); }}
-                      >
-                        <IconMessage />
-                        进入聊天
-                      </a>
-                    </Button>
-                    <Button asChild variant="soft" size="sm">
-                      <a
-                        className="console-touch"
-                        href={account.approvalUrl}
-                        onClick={(e) => { e.preventDefault(); navigateSpa(account.approvalUrl); }}
-                      >
-                        <IconShield />
-                        入站审批
-                      </a>
-                    </Button>
-                  </div>
-                }
-              />
-            ))}
-          </Grid>
-        )}
-      </Section>
-
-      <Section
-        title="群聊目录与角色分布"
-        description="支持按账号、群号、群名称及 Bot 群内权限筛选。"
+        title="群聊与好友资产"
+        description={`当前范围共 ${scopedGroupCount} 个群聊与 ${scopedFriendCount} 位好友，可一键进入群会话、群管或加群/好友审批。`}
+        actions={
+          <div className="zhin-icqq-row-actions">
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === 'groups' ? 'outline' : 'soft'}
+              aria-pressed={viewMode === 'groups'}
+              onClick={() => setViewMode('groups')}
+            >
+              群聊目录 ({filteredRows.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === 'accounts' ? 'outline' : 'soft'}
+              aria-pressed={viewMode === 'accounts'}
+              onClick={() => setViewMode('accounts')}
+            >
+              好友与会话入口 ({scopedAccounts.length})
+            </Button>
+          </div>
+        }
       >
         <ContentStack gap="stack">
           <div className="zhin-icqq-toolbar">
             <div className="zhin-icqq-filter-group">
-              <div className="zhin-icqq-search-box">
-                <Input
-                  aria-label="搜索群号或群名称"
-                  value={query}
-                  placeholder="搜索群名称或群号…"
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
+              {viewMode === 'groups' && (
+                <div className="zhin-icqq-search-box">
+                  <Input
+                    aria-label="搜索群号或群名称"
+                    value={query}
+                    placeholder="搜索群名称或群号…"
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+              )}
               <div className="zhin-icqq-select-box">
                 <SelectField
-                  aria-label="按账号筛选群列表"
+                  aria-label="按账号筛选资产"
                   options={accountOptions}
                   value={accountFilter}
                   onValueChange={setAccountFilter}
                 />
               </div>
-              <div className="zhin-icqq-select-box">
-                <SelectField
-                  aria-label="按群角色筛选"
-                  options={roleOptions}
-                  value={roleFilter}
-                  onValueChange={setRoleFilter}
-                />
-              </div>
+              {viewMode === 'groups' && (
+                <div className="zhin-icqq-select-box">
+                  <SelectField
+                    aria-label="按群角色筛选"
+                    options={roleOptions}
+                    value={roleFilter}
+                    onValueChange={setRoleFilter}
+                  />
+                </div>
+              )}
             </div>
-            <Badge variant="neutral">显示 {filteredRows.length} 个群</Badge>
+            <div className="zhin-icqq-pills">
+              <Badge variant="neutral">群聊 {filteredRows.length}</Badge>
+              <Badge variant="info">好友 {scopedFriendCount}</Badge>
+            </div>
           </div>
 
-          {filteredRows.length === 0 ? (
+          {viewMode === 'accounts' ? (
+            scopedAccounts.length === 0 ? (
+              <EmptyState
+                icon={IconUsers as never}
+                title="暂无可查看的好友资产"
+                description="添加并上线 QQ 账号后，将自动汇总好友规模与私聊审批直达入口。"
+              />
+            ) : (
+              <Grid min="18rem">
+                {scopedAccounts.map((account) => (
+                  <RecordCard
+                    key={account.endpointId}
+                    title={
+                      <div className="zhin-icqq-pills">
+                        <CodeText>{account.endpointId}</CodeText>
+                        {account.nickname && <span>{account.nickname}</span>}
+                        <StatusBadge status={account.online ? 'ok' : 'neutral'}>
+                          {account.online ? '在线' : '离线'}
+                        </StatusBadge>
+                      </div>
+                    }
+                    fields={[
+                      { key: 'friends', label: '好友数', value: account.online ? `${account.friendCount} 位` : '离线待同步' },
+                      { key: 'groups', label: '已加群', value: account.online ? `${account.groupCount} 个` : '离线待同步' },
+                    ]}
+                    actions={
+                      <div className="zhin-icqq-row-actions">
+                        <Button asChild variant="outline" size="sm">
+                          <a
+                            className="console-touch"
+                            href={account.chatUrl}
+                            onClick={(e) => { e.preventDefault(); navigateSpa(account.chatUrl); }}
+                          >
+                            <IconMessage />
+                            进入聊天
+                          </a>
+                        </Button>
+                        <Button asChild variant="soft" size="sm">
+                          <a
+                            className="console-touch"
+                            href={account.approvalUrl}
+                            onClick={(e) => { e.preventDefault(); navigateSpa(account.approvalUrl); }}
+                          >
+                            <IconShield />
+                            入站审批
+                          </a>
+                        </Button>
+                      </div>
+                    }
+                  />
+                ))}
+              </Grid>
+            )
+          ) : filteredRows.length === 0 ? (
             <EmptyState
               icon={IconUsers as never}
-              title={totalGroups === 0 ? '当前暂无在线群聊资产' : '没有符合筛选条件的群'}
+              title={scopedGroupCount === 0 ? '当前范围暂无在线群聊' : '没有符合筛选条件的群聊'}
               description={
-                totalGroups === 0
-                  ? '当账号成功上线后，SDK 会同步群列表、成员规模与机器人群内角色。'
-                  : '尝试清空搜索关键词或切换筛选范围。'
+                scopedGroupCount === 0
+                  ? '账号上线后将自动同步已加入群聊、成员数与 Bot 权限角色。'
+                  : '请清空搜索词或切换账号/角色过滤条件。'
               }
             />
           ) : (

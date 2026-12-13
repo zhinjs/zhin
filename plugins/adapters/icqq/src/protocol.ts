@@ -1,7 +1,11 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import {
+  resolveAdapterNotifyTarget,
+  type AdapterNotifyTarget,
+  type EndpointProfileConfiguration,
+  type ResolvedAdapterNotifyTarget,
+} from 'zhin.js/adapter';
 import type { MessageElem, Sendable, ShareElem } from '@icqqjs/icqq';
 import { isMediaRef, type ConversationRef, type PlatformStanding } from '@zhin.js/im-contract';
-import { resolveAdapterNotifyTarget, type AdapterNotifyTarget, type ResolvedAdapterNotifyTarget } from 'zhin.js/adapter';
 import type { MessageSegment, SendContent } from "zhin.js";
 import { resolveIcqqMediaFile } from "./cq-message.js";
 import { DEFAULT_ICQQ_SDK_LOG_LEVEL, ICQQ_SDK_LOG_LEVELS, isIcqqSdkLogLevel, type IcqqSdkLogLevel } from "./sdk-logger.js";

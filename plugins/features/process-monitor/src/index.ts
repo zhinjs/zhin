@@ -10,13 +10,18 @@ export {
 } from './monitor.js';
 export type {
   NotifyChannel,
+  ProcessMonitorAlertPolicy,
   ProcessMonitorConfig,
   ProcessMonitorConsoleSnapshot,
   ProcessMonitorEventEntry,
+  ProcessMonitorHeapSpace,
+  ProcessMonitorHeapStats,
   ProcessMonitorNotifyChannelAttempt,
   ProcessMonitorNotifyChannelStatus,
   ProcessMonitorNotifyTestResult,
   ProcessMonitorOptions,
+  ProcessMonitorPolicyPatch,
+  ProcessMonitorResourceUsage,
   ProcessMonitorStatusSnapshot,
   ProcessState,
   ProcessStartupEvent,

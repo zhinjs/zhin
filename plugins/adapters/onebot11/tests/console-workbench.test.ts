@@ -1,15 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { rootPluginId, type PluginConsoleRpcCall } from 'zhin.js';
 import type { AdapterConsoleResources } from 'zhin.js/adapter';
 import definition from '../adapters/onebot11/index.js';
+import { Onebot11AccountDialog, Onebot11AccountForm } from '../pages/index/AccountDialog.js';
+import { ONEBOT11_WORKBENCH_DICTIONARY } from '../pages/index/i18n.js';
 import Onebot11ConsolePage, { meta } from '../pages/index/index.js';
 import {
   WorkbenchRpcError,
+  buildScopeChatHref,
   callConsoleRpc,
   callPluginRpc,
   generateSecureToken,
@@ -19,20 +23,67 @@ import { createOnebot11ConsoleRpc } from '../src/console.js';
 import { onebot11ConsoleSpec } from '../src/console-spec.js';
 import { runtimeCommandFixture } from '../../napcat/tests/runtime-command-fixture.js';
 
+const testsDir = typeof __dirname === 'string'
+  ? __dirname
+  : path.resolve(process.cwd(), 'plugins/adapters/onebot11/tests');
 (globalThis as { React?: typeof React }).React = React;
+const pkgRequire = createRequire(path.resolve(testsDir, '../package.json'));
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
 
 function findDuplicateLeafTexts(html: string): string[] {
-  const withoutPreCode = html
-    .replace(/<pre\b[\s\S]*?<\/pre>/giu, '')
-    .replace(/<code\b[\s\S]*?<\/code>/giu, '');
-  const matches = withoutPreCode.match(/>([^<>]{16,})</gu) ?? [];
+  const textChunks: string[] = [];
+  const skippedTags = new Set(['style', 'code', 'pre']);
+  let skipDepth = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) break;
+    if (skipDepth === 0 && lt > pos) {
+      const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+      if (chunk.length >= 16) textChunks.push(chunk);
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    const closing = rawTag.startsWith('/');
+    const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+    const selfClosing = rawTag.endsWith('/');
+    if (skippedTags.has(nameToken) && !selfClosing) {
+      skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+    }
+    pos = gt + 1;
+  }
   const counts = new Map<string, number>();
-  for (const m of matches) {
-    const text = m.slice(1, -1).replace(/\s+/gu, ' ').trim();
-    if (text.length < 16) continue;
-    counts.set(text, (counts.get(text) ?? 0) + 1);
+  for (const chunk of textChunks) {
+    counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
   }
   return [...counts.entries()].filter(([, n]) => n > 1).map(([t]) => t);
+}
+
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) break;
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    const closing = rawTag.startsWith('/');
+    const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+    const selfClosing = rawTag.endsWith('/');
+    if (nameToken === 'button' && !selfClosing) {
+      if (closing) {
+        depth -= 1;
+        expect(depth).toBeGreaterThanOrEqual(0);
+      } else {
+        expect(depth, `nested <button> detected near index ${lt}`).toBe(0);
+        depth += 1;
+      }
+    }
+    pos = gt + 1;
+  }
+  expect(depth).toBe(0);
 }
 
 afterEach(() => {
@@ -41,7 +92,7 @@ afterEach(() => {
 });
 
 describe('OneBot 11 Console Workbench', () => {
-  it('satisfies metadata contract and client-only isolation rules', () => {
+  it('satisfies metadata contract, client-only isolation, and Console-scale Tailwind rules', async () => {
     expect(meta.requiredPermissions).toEqual(['onebot11:read']);
     expect((meta as { section?: unknown }).section).toBeUndefined();
     expect(meta.keywords?.['zh-CN']?.length).toBeGreaterThan(0);
@@ -51,14 +102,26 @@ describe('OneBot 11 Console Workbench', () => {
       (meta.titleI18n?.en ?? meta.title).toLowerCase(),
     );
 
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
+    };
+
     const pagesDir = path.resolve(process.cwd(), 'plugins/adapters/onebot11/pages/index');
     const files = fs.readdirSync(pagesDir);
     expect(files).not.toContain('index.ts');
+    const classLiteralRe = /className\s*=\s*["']([^"']+)["']/gu;
     for (const file of files) {
       const content = fs.readFileSync(path.join(pagesDir, file), 'utf8');
       expect(content).not.toMatch(/\bMath\.random\b/u);
       expect(content).not.toMatch(/from\s+['"]node:/u);
       expect(content).not.toContain('AdapterConsolePage');
+      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
+      expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
+
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        expect(classifyClassList(match[1]!), `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
     }
 
     const rpcSource = fs.readFileSync(path.join(pagesDir, 'rpc.ts'), 'utf8');
@@ -69,13 +132,43 @@ describe('OneBot 11 Console Workbench', () => {
     expect(rpcSource).toContain('JSON.parse');
   });
 
-  it('generates CSPRNG tokens via crypto.getRandomValues and parses RPC responses safely', async () => {
+  it('generates CSPRNG tokens via crypto.getRandomValues and sends canonical Console RPC envelopes', async () => {
     const token = generateSecureToken(24);
     expect(token).toMatch(/^[0-9a-f]{48}$/u);
     expect(previewCallbackUrl('/onebot/v11/ws')).toBe('ws://127.0.0.1:8086/onebot/v11/ws');
+    expect(buildScopeChatHref('llonebot#1')).toBe('/scope/onebot11/llonebot%231');
 
     vi.stubGlobal('crypto', {});
     expect(() => generateSecureToken()).toThrow(/crypto\.getRandomValues/u);
+
+    const calls: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        calls.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+        return new Response(JSON.stringify({ success: true, data: { connected: true, latencyMs: 8 } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+
+    const testRes = await callConsoleRpc<{ connected?: boolean }>('endpoint.test', {
+      adapter: 'onebot11',
+      endpointKey: 'root:onebot11:llonebot',
+    });
+    expect(testRes.connected).toBe(true);
+    expect(calls[0]).toMatchObject({
+      type: 'endpoint.test',
+      adapter: 'onebot11',
+      endpointKey: 'root:onebot11:llonebot',
+    });
+
+    await callPluginRpc('root/onebot11', 'endpoint-writeback', { ids: ['llonebot'] });
+    expect(calls[1]).toMatchObject({
+      type: 'plugin.root/onebot11.endpoint-writeback',
+      data: { ids: ['llonebot'] },
+    });
 
     vi.stubGlobal(
       'fetch',
@@ -180,103 +273,222 @@ describe('OneBot 11 Console Workbench', () => {
     expect(replaceRes.runtime.endpoints.some((e) => e.endpointId === 'ob11-reverse')).toBe(true);
   });
 
-  it('renders cleanly via renderToString with empty {}, null, no props, and populated state without duplicate text', () => {
+  it('mounts safely with empty {}, null, and no props using indigo WorkbenchHero, 4-step PipelineFlow, and MasterDetailWorkbench', () => {
     const bareHtml = renderToString(React.createElement(Onebot11ConsolePage));
     expect(bareHtml).toContain('zhin-onebot11-wb');
-    expect(bareHtml).toContain('console-stat-card');
+    expect(bareHtml).toContain('data-slot="workbench-hero"');
+    expect(bareHtml).toContain('data-tone="indigo"');
+    expect(bareHtml).toContain('data-slot="workbench-metrics"');
+    expect(bareHtml).toContain('data-slot="pipeline-flow"');
+    expect(bareHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+    expect(bareHtml).toContain('data-slot="master-detail-workbench"');
+    assertNoNestedButtons(bareHtml);
     expect(findDuplicateLeafTexts(bareHtml)).toEqual([]);
 
-    const emptyHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(Onebot11ConsolePage, {
-          initialStatus: {},
-          initialEndpoints: {},
-          initialDrift: {},
-        }),
-      ),
-    );
-    expect(emptyHtml).toContain('zhin-onebot11-wb');
-    expect(findDuplicateLeafTexts(emptyHtml)).toEqual([]);
+    for (const emptyProps of [
+      { initialStatus: {}, initialEndpoints: {}, initialDrift: {} },
+      { initialStatus: null, initialEndpoints: null, initialDrift: null },
+    ]) {
+      const html = renderToString(
+        React.createElement(
+          ConsoleUiI18nProvider,
+          { locale: 'zh-CN' },
+          React.createElement(
+            PageChromeProvider,
+            { store: createPageChromeStore() },
+            React.createElement(Onebot11ConsolePage, emptyProps),
+          ),
+        ),
+      );
+      expect(html).toContain('zhin-onebot11-wb');
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="indigo"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('/onebot/v11/ws');
+      assertNoNestedButtons(html);
+      expect(findDuplicateLeafTexts(html)).toEqual([]);
+    }
+  });
 
-    const nullHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(Onebot11ConsolePage, {
-          initialStatus: null,
-          initialEndpoints: null,
-          initialDrift: null,
-        }),
-      ),
-    );
-    expect(nullHtml).toContain('zhin-onebot11-wb');
-
-    const populatedHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(Onebot11ConsolePage, {
-          initialStatus: {
-            canRemove: true,
-            runtime: {
-              adapterId: 'onebot11:default',
-              generation: 1,
-              revision: 2,
-              needsMigration: false,
-              canManage: true,
-              canMigrate: false,
-              canUpdate: true,
-              canReplace: true,
-              mutableFields: ['connection', 'url', 'path'],
-              identityFields: ['id'],
-              endpoints: [
-                {
-                  instanceId: 'ob11-1',
-                  endpointId: 'llonebot',
-                  canonicalId: 'root:onebot11:llonebot',
-                  desiredEnabled: true,
-                  epoch: 1,
-                  started: true,
-                  admitted: true,
-                  startAttempt: 0,
-                },
-                {
-                  instanceId: 'ob11-2',
-                  endpointId: 'lagrange',
-                  canonicalId: 'root:onebot11:lagrange',
-                  desiredEnabled: false,
-                  epoch: 1,
-                  started: false,
-                  admitted: false,
-                  startAttempt: 0,
-                },
-              ],
+  it('renders populated MasterDetail rail, BotRailItem Switch, inline probe, /scope/onebot11 link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
+    const populatedProps = {
+      initialStatus: {
+        canRemove: true,
+        runtime: {
+          adapterId: 'onebot11:default',
+          generation: 1,
+          revision: 2,
+          needsMigration: true,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          mutableFields: ['connection', 'url', 'path'],
+          identityFields: ['id'],
+          endpoints: [
+            {
+              instanceId: 'ob11-1',
+              endpointId: 'llonebot',
+              canonicalId: 'root:onebot11:llonebot',
+              desiredEnabled: true,
+              epoch: 1,
+              started: true,
+              admitted: true,
+              startAttempt: 0,
             },
-            configured: [
-              { id: 'llonebot', instanceId: 'ob11-1', values: { connection: 'ws', url: 'ws://127.0.0.1:3001', access_token: '••••••' } },
-              { id: 'lagrange', instanceId: 'ob11-2', values: { connection: 'wss', path: '/onebot/v11/ws' } },
-            ],
+            {
+              instanceId: 'ob11-2',
+              endpointId: 'lagrange',
+              canonicalId: 'root:onebot11:lagrange',
+              desiredEnabled: false,
+              epoch: 1,
+              started: false,
+              admitted: false,
+              startAttempt: 0,
+            },
+          ],
+        },
+        configured: [
+          {
+            id: 'llonebot',
+            instanceId: 'ob11-1',
+            values: { connection: 'ws', url: 'ws://127.0.0.1:3001', heartbeat_interval: '28000', reconnect_interval: '4000', access_token: '••••••' },
           },
-          initialEndpoints: {
-            endpoints: [
-              { endpoint: { id: 'root:onebot11:llonebot', adapter: 'onebot11' }, name: 'llonebot', adapter: 'onebot11', connected: true, status: 'online' },
-            ],
+          {
+            id: 'lagrange',
+            instanceId: 'ob11-2',
+            values: { connection: 'wss', path: '/onebot/v11/ws' },
           },
-          initialDrift: {
-            authority: 'snapshot',
-            revision: 2,
-            canImport: true,
-            canWriteback: true,
-            entries: [{ id: 'legacy-ob11', kind: 'config_only' }],
-            unverified: [],
+        ],
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            endpoint: { id: 'root:onebot11:llonebot', adapter: 'onebot11' },
+            name: 'llonebot',
+            adapter: 'onebot11',
+            connected: true,
+            status: 'online',
+            messageStats: { sent: 9, received: 27 },
           },
+        ],
+      },
+      initialDrift: {
+        authority: 'snapshot',
+        revision: 2,
+        canImport: true,
+        canWriteback: true,
+        entries: [{ id: 'legacy-ob11', kind: 'config_only' }],
+        unverified: [],
+      },
+      initialTestFeedback: {
+        'ob11-1:1': {
+          connected: true,
+          reachable: true,
+          latencyMs: 9,
+          phase: 'online',
+          transportState: 'open',
+          message: 'Bearer Token 校验通过',
+        },
+      },
+    };
+
+    const zhHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(
+          PageChromeProvider,
+          { store: createPageChromeStore() },
+          React.createElement(Onebot11ConsolePage, populatedProps),
+        ),
+      ),
+    );
+    expect(zhHtml).toContain('data-tone="indigo"');
+    expect(zhHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(zhHtml).toContain('role="switch"');
+    expect(zhHtml).toContain('/scope/onebot11/llonebot');
+    expect(zhHtml).toContain('lagrange');
+    expect(zhHtml).toContain('9 ms');
+    expect(zhHtml).toContain('Bearer Token 校验通过');
+    expect(zhHtml).toContain('28000 ms');
+    expect(zhHtml).toContain('4000 ms');
+    expect(zhHtml).toContain('legacy-ob11');
+    assertNoNestedButtons(zhHtml);
+    expect(findDuplicateLeafTexts(zhHtml)).toEqual([]);
+
+    const enRefHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'en' },
+        React.createElement(
+          PageChromeProvider,
+          { store: createPageChromeStore() },
+          React.createElement(Onebot11ConsolePage, {
+            ...populatedProps,
+            localeOverride: 'en',
+            initialTab: 'reference',
+          }),
+        ),
+      ),
+    );
+    expect(enRefHtml).toContain(ONEBOT11_WORKBENCH_DICTIONARY['协议客户端配置参考']);
+    expect(enRefHtml).toContain('/onebot/v11/ws');
+    expect(enRefHtml).toContain('Import &amp; Start');
+    assertNoNestedButtons(enRefHtml);
+    expect(findDuplicateLeafTexts(enRefHtml)).toEqual([]);
+
+    const formHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(Onebot11AccountForm, {
+          formId: 'test-ob11-form',
+          mode: 'edit',
+          values: {
+            id: 'ob11-renamed',
+            connection: 'wss',
+            url: 'ws://127.0.0.1:3001',
+            path: '/onebot/v11/ws',
+            access_token: '••••••',
+            reconnect_interval: '5000',
+            heartbeat_interval: '30000',
+            commandPrefix: '',
+          },
+          originalId: 'llonebot',
+          hadToken: true,
+          busy: false,
+          error: '校验错误示例',
+          t: (zh) => zh,
+          onChange: () => undefined,
+          onClearError: () => undefined,
+          onSetLocalError: () => undefined,
+          onSubmitForm: async () => undefined,
         }),
       ),
     );
-    expect(populatedHtml).toContain('/scope/onebot11/llonebot');
-    expect(populatedHtml).toContain('/scope/onebot11/lagrange');
-    expect(findDuplicateLeafTexts(populatedHtml)).toEqual([]);
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('校验错误示例');
+    expect(formHtml).toContain('endpoint-replace');
+    expect(formHtml).toContain('/onebot/v11/ws');
+    assertNoNestedButtons(formHtml);
+
+    expect(() =>
+      renderToString(
+        React.createElement(
+          ConsoleUiI18nProvider,
+          { locale: 'zh-CN' },
+          React.createElement(Onebot11AccountDialog, {
+            open: false,
+            onOpenChange: () => undefined,
+            editor: undefined,
+            busy: false,
+            t: (zh) => zh,
+            onSubmit: async () => undefined,
+          }),
+        ),
+      ),
+    ).not.toThrow();
   });
 });

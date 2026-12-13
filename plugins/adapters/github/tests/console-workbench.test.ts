@@ -50,7 +50,10 @@ import {
   type GithubWebhookEventRecord,
 } from '../src/webhook.js';
 import { scanManagedWorkspaces } from '../src/workspace-manager.js';
-import GithubWorkbenchPage from '../pages/index/index.js';
+import GithubWorkbenchPage, { meta as githubPageMeta } from '../pages/index/index.js';
+import { buildScopeChatHref } from '../pages/index/GithubWorkbench.js';
+import { AccountDialog } from '../pages/index/AccountDialog.js';
+import { SubscriptionDialog } from '../pages/index/SubscriptionDialog.js';
 
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(import.meta.url);
@@ -1058,7 +1061,10 @@ describe('github Console RPC compatibility & operations workbench', () => {
         }),
       ),
     );
-    expect(emptyHtml).toContain('console-stat-card');
+    expect(emptyHtml).toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).toContain('data-tone="indigo"');
+    expect(emptyHtml).toContain('data-slot="pipeline-flow"');
+    expect(emptyHtml).toContain('data-slot="master-detail-workbench"');
     expect(emptyHtml).toContain('zhin-github-wb');
 
     const nullHtml = renderToStaticMarkup(
@@ -1072,7 +1078,293 @@ describe('github Console RPC compatibility & operations workbench', () => {
         }),
       ),
     );
-    expect(nullHtml).toContain('console-stat-card');
+    expect(nullHtml).toContain('data-slot="workbench-hero"');
+    expect(nullHtml).toContain('data-slot="pipeline-flow"');
+    expect(nullHtml).toContain('data-slot="master-detail-workbench"');
     expect(nullHtml).toContain('zhin-github-wb');
+  });
+
+  it('renders flagship Hero, 4-step PipelineFlow, Master-Detail Rail + Subscription Wall without duplicate texts or nested buttons', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(GithubWorkbenchPage, {
+          initialStatus: {
+            adapterKey: 'github',
+            displayName: 'GitHub',
+            page: 'index',
+            canAdd: true,
+            canRemove: true,
+            configStore: true,
+            fields: githubConsoleSpec.fields as any,
+            running: [{ id: 'gh-main' }],
+            configured: [
+              { id: 'gh-main', instanceId: 'inst-1', values: { app_id: '1001', commandPrefix: '#' } },
+              { id: 'gh-oss', instanceId: 'inst-2', values: { app_id: '1002' } },
+            ],
+            runtime: {
+              adapterId: 'github',
+              generation: 1,
+              revision: 3,
+              needsMigration: false,
+              canManage: true,
+              canMigrate: true,
+              canUpdate: true,
+              canReplace: true,
+              mutableFields: ['webhook_secret'],
+              identityFields: ['id', 'app_id', 'host'],
+              endpoints: [
+                {
+                  instanceId: 'inst-1',
+                  canonicalId: 'github:gh-main',
+                  endpointId: 'gh-main',
+                  revision: 3,
+                  desiredEnabled: true,
+                  epoch: 1,
+                  started: true,
+                  admitted: true,
+                  startAttempt: 1,
+                },
+                {
+                  instanceId: 'inst-2',
+                  canonicalId: 'github:gh-oss',
+                  endpointId: 'gh-oss',
+                  revision: 3,
+                  desiredEnabled: false,
+                  epoch: 1,
+                  started: false,
+                  admitted: false,
+                  startAttempt: 0,
+                },
+              ],
+            },
+          },
+          initialWorkbench: {
+            defaults: {
+              host: null,
+              webhookPath: '/webhooks/github',
+              webhookSecretConfigured: true,
+              botLogin: 'zhin-bot[bot]',
+              autoReplyRepos: ['zhinjs/zhin'],
+              workspaceRoot: './data/github-workspaces',
+            },
+            endpoints: [
+              {
+                id: 'gh-main',
+                instanceId: 'inst-1',
+                desiredEnabled: true,
+                started: true,
+                open: true,
+                stopped: false,
+                startPhase: null,
+                startAttempt: 1,
+                startFailure: null,
+                botUser: 'zhin-bot[bot]',
+                appId: '1001',
+                appSlug: 'zhin-bot',
+                clientIdConfigured: true,
+                host: null,
+                webhookPath: '/webhooks/github',
+                webhookSecretConfigured: true,
+                workspaceRoot: './data/github-workspaces',
+                botLogin: 'zhin-bot[bot]',
+                autoReplyRepos: ['zhinjs/zhin'],
+                lastSyncTime: Date.now() - 30_000,
+                lastSyncError: null,
+                rateLimit: {
+                  limit: 5000,
+                  remaining: 4820,
+                  resetAt: Date.now() + 1_200_000,
+                  resource: 'core',
+                  updatedAt: Date.now(),
+                },
+                installations: [
+                  {
+                    id: 1001,
+                    accountLogin: 'zhinjs',
+                    accountType: 'Organization',
+                    targetType: 'Organization',
+                    tokenStatus: 'valid',
+                    tokenExpiresAt: Date.now() + 3_000_000,
+                    repoCount: 2,
+                    repos: [
+                      { fullName: 'zhinjs/zhin', private: false, defaultBranch: 'main' },
+                      { fullName: 'zhinjs/console', private: true, defaultBranch: 'develop' },
+                    ],
+                  },
+                ],
+                webhook: {
+                  webhookPath: '/webhooks/github',
+                  secretConfigured: true,
+                  routeRegistered: true,
+                  stats: {
+                    total: 12,
+                    succeeded: 11,
+                    failed: 1,
+                    invalidSignature: 0,
+                    lastEventAt: Date.now() - 5_000,
+                  },
+                  recentEvents: [],
+                },
+                workspaces: [],
+              },
+            ],
+            subscriptions: [
+              {
+                id: 1,
+                repo: 'zhinjs/zhin',
+                events: ['push', 'pull_request', 'issue'],
+                target_id: '123456',
+                target_type: 'group',
+                adapter: 'icqq',
+                endpoint: 'bot-main',
+              },
+              {
+                id: 2,
+                repo: 'zhinjs/console',
+                events: ['star', 'fork'],
+                target_id: '987654',
+                target_type: 'channel',
+                adapter: 'qq',
+                endpoint: 'qq-main',
+              },
+            ],
+            subscriptionsTotal: 2,
+            oauthUsers: [],
+            oauthUsersTotal: 0,
+            workspaces: [],
+            rateLimit: {
+              limit: 5000,
+              remaining: 4820,
+              resetAt: Date.now() + 1_200_000,
+              resource: 'core',
+              updatedAt: Date.now(),
+            },
+            databaseReady: true,
+            generatedAt: Date.now(),
+          },
+          initialDrift: null,
+        }),
+      ),
+    );
+
+    // Hero & PipelineFlow
+    expect(html).toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-tone="indigo"');
+    expect(html).toContain('4820 / 5000');
+    expect(html).toContain('data-slot="pipeline-flow"');
+    expect(html.match(/console-wb-pipeline-step\b/gu)?.length).toBeGreaterThanOrEqual(4);
+    expect(html.match(/console-wb-pipeline-connector/gu)).toHaveLength(3);
+
+    // MasterDetail & BotRailItem
+    expect(html).toContain('data-slot="master-detail-workbench"');
+    expect(html).toContain('data-slot="bot-rail-item"');
+    expect(html).toContain('gh-main');
+    expect(html).toContain('gh-oss');
+    expect(html).toContain('role="switch"');
+
+    // Scope link & Subscription Wall
+    expect(html).toContain('/scope/github/gh-main');
+    expect(buildScopeChatHref('org/bot#1')).toBe('/scope/github/org%2Fbot%231');
+    expect(html).toContain('zhinjs/zhin');
+    expect(html).toContain('zhinjs/console');
+    expect(html).toContain('icqq / bot-main');
+    expect(html).toContain('group:123456');
+
+    // No nested <button> inside <button>
+    expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+
+    // No duplicate visible long text nodes (>= 16 chars outside <style>/<code>/<pre>)
+    const textChunks: string[] = [];
+    const skippedTags = new Set(['style', 'code', 'pre']);
+    let skipDepth = 0;
+    let pos = 0;
+    while (pos < html.length) {
+      const lt = html.indexOf('<', pos);
+      if (lt === -1) break;
+      if (skipDepth === 0 && lt > pos) {
+        const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+        if (chunk.length >= 16) textChunks.push(chunk);
+      }
+      const gt = html.indexOf('>', lt + 1);
+      if (gt === -1) break;
+      const rawTag = html.slice(lt + 1, gt).trim();
+      const closing = rawTag.startsWith('/');
+      const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+      const selfClosing = rawTag.endsWith('/');
+      if (skippedTags.has(nameToken) && !selfClosing) {
+        skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+      }
+      pos = gt + 1;
+    }
+    const counts = new Map<string, number>();
+    for (const chunk of textChunks) {
+      counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
+    }
+    const duplicates = [...counts.entries()].filter(([, n]) => n > 1);
+    expect(duplicates).toEqual([]);
+  });
+
+  it('mounts AccountDialog and SubscriptionDialog via WorkbenchDrawer cleanly and preserves page metadata contract', () => {
+    expect(githubPageMeta.requiredPermissions).toEqual(['github:read']);
+    expect((githubPageMeta as { section?: unknown }).section).toBeUndefined();
+    expect(githubPageMeta.fullWidth).toBe(true);
+    const zhKeywords = Array.isArray(githubPageMeta.keywords)
+      ? githubPageMeta.keywords
+      : (githubPageMeta.keywords?.['zh-CN'] ?? []);
+    const enKeywords = Array.isArray(githubPageMeta.keywords)
+      ? githubPageMeta.keywords
+      : (githubPageMeta.keywords?.en ?? []);
+    expect(zhKeywords.map((k) => k.toLowerCase())).not.toContain('github');
+    expect(enKeywords.map((k) => k.toLowerCase())).not.toContain('github');
+
+    expect(() =>
+      renderToStaticMarkup(
+        React.createElement(AccountDialog, {
+          open: false,
+          onOpenChange: () => undefined,
+          locale: 'zh-CN',
+          pluginId: 'github',
+          fields: githubConsoleSpec.fields as any,
+          defaults: {
+            host: null,
+            webhookPath: '/webhooks/github',
+            workspaceRoot: './data/github-workspaces',
+            botLogin: null,
+            autoReplyRepos: [],
+          },
+          initialState: {
+            mode: 'add',
+            id: 'github-main',
+            values: {},
+          },
+          busy: false,
+          onSubmit: async () => undefined,
+        }),
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      renderToStaticMarkup(
+        React.createElement(SubscriptionDialog, {
+          open: false,
+          onOpenChange: () => undefined,
+          locale: 'en',
+          pluginId: 'github',
+          authorizedRepos: ['zhinjs/zhin'],
+          initialSubscription: {
+            id: 7,
+            repo: 'zhinjs/zhin',
+            events: ['push', 'pull_request'],
+            target_id: '123456',
+            target_type: 'group',
+            adapter: 'icqq',
+            endpoint: 'bot-main',
+          },
+          onSaved: async () => undefined,
+        }),
+      ),
+    ).not.toThrow();
   });
 });

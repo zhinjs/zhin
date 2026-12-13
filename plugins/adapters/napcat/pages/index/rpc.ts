@@ -12,10 +12,19 @@ export class WorkbenchRpcError extends Error {
 }
 
 interface ConsoleRpcEnvelope<T> {
+  readonly success?: boolean;
   readonly ok?: boolean;
   readonly result?: T;
   readonly data?: T;
+  readonly code?: string;
   readonly error?: { readonly code?: string; readonly message?: string } | string;
+}
+
+function nextRequestId(): string {
+  if (typeof globalThis !== 'undefined' && typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return String(Date.now());
 }
 
 async function parseJsonText<T>(res: Response): Promise<T | undefined> {
@@ -32,14 +41,11 @@ async function parseJsonText<T>(res: Response): Promise<T | undefined> {
   }
 }
 
-export async function callConsoleRpc<T>(
-  method: string,
-  params: Record<string, unknown> = {},
-): Promise<T> {
+async function sendConsoleRpc<T>(payload: Readonly<Record<string, unknown>>): Promise<T> {
   const res = await apiFetch('/api/console/request', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ method, params }),
+    body: JSON.stringify(payload),
   });
 
   if (res.status === 401) {
@@ -48,33 +54,50 @@ export async function callConsoleRpc<T>(
   }
 
   const parsed = await parseJsonText<ConsoleRpcEnvelope<T> & T>(res);
-  if (!res.ok || parsed?.ok === false) {
+  const failed = !res.ok || parsed?.success === false || parsed?.ok === false;
+  if (failed) {
     const errObj = parsed && typeof parsed.error === 'object' ? parsed.error : undefined;
     const message =
       errObj?.message
-      ?? (typeof parsed?.error === 'string' ? parsed.error : undefined)
+      ?? (typeof parsed?.error === 'string' && parsed.error.trim() ? parsed.error : undefined)
       ?? `RPC failed (${res.status})`;
     const code =
       errObj?.code
+      ?? (typeof parsed?.code === 'string' && parsed.code.trim() ? parsed.code : undefined)
       ?? (res.status === 403 ? 'forbidden' : res.status === 409 ? 'conflict' : 'rpc_error');
     throw new WorkbenchRpcError(message, code, res.status);
   }
 
-  if (parsed && 'result' in parsed && parsed.result !== undefined) {
-    return parsed.result;
-  }
   if (parsed && 'data' in parsed && parsed.data !== undefined) {
     return parsed.data;
   }
+  if (parsed && 'result' in parsed && parsed.result !== undefined) {
+    return parsed.result;
+  }
   return (parsed ?? ({} as T));
+}
+
+export async function callConsoleRpc<T>(
+  type: string,
+  data: Readonly<Record<string, unknown>> = {},
+): Promise<T> {
+  return sendConsoleRpc<T>({
+    type,
+    requestId: nextRequestId(),
+    ...data,
+  });
 }
 
 export async function callPluginRpc<T>(
   pluginId: string,
   method: string,
-  params: Record<string, unknown> = {},
+  data?: Readonly<Record<string, unknown>>,
 ): Promise<T> {
-  return callConsoleRpc<T>(`plugin.${pluginId}.${method}`, params);
+  return sendConsoleRpc<T>({
+    type: `plugin.${pluginId}.${method}`,
+    requestId: nextRequestId(),
+    ...(data === undefined ? {} : { data }),
+  });
 }
 
 export async function resolveAdapterPluginId(): Promise<string | undefined> {
@@ -104,6 +127,10 @@ export function previewCallbackUrl(path: string, kind: 'ws' | 'http'): string {
   }
   const baseProtocol = kind === 'ws' ? 'ws:' : 'http:';
   return `${baseProtocol}//127.0.0.1:8086${cleanPath}`;
+}
+
+export function buildScopeChatHref(endpointId: string): string {
+  return `/scope/napcat/${encodeURIComponent(endpointId)}`;
 }
 
 export async function copyTextSafe(value: string): Promise<boolean> {

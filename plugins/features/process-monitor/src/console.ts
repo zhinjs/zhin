@@ -72,6 +72,23 @@ export function createProcessMonitorConsoleRpc(
           return await active.testNotify();
         },
       },
+      'update-policy': {
+        page: PROCESS_MONITOR_CONSOLE_PAGE,
+        requiredPermissions: [PROCESS_MONITOR_WRITE_PERMISSION],
+        handler(input, call) {
+          const active = readMonitorFromCall(call, monitor);
+          active.updatePolicy({
+            ...(typeof input.enabled === 'boolean' ? { enabled: input.enabled } : {}),
+            ...(typeof input.notifyOnStart === 'boolean' ? { notifyOnStart: input.notifyOnStart } : {}),
+            ...(typeof input.notifyOnRestart === 'boolean' ? { notifyOnRestart: input.notifyOnRestart } : {}),
+            ...(typeof input.notifyOnCrash === 'boolean' ? { notifyOnCrash: input.notifyOnCrash } : {}),
+            ...(typeof input.heapWarnPercent === 'number' ? { heapWarnPercent: input.heapWarnPercent } : {}),
+            ...(typeof input.rssWarnMb === 'number' ? { rssWarnMb: input.rssWarnMb } : {}),
+            ...(typeof input.eventLoopWarnMs === 'number' ? { eventLoopWarnMs: input.eventLoopWarnMs } : {}),
+          });
+          return buildReadOnlySnapshot(active);
+        },
+      },
     },
   });
 }

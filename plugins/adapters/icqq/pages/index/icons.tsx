@@ -24,6 +24,26 @@ function Svg({ className, strokeWidth = '1.75', children }: IconProps & { readon
   );
 }
 
+export function IconQqBrand({ className, strokeWidth }: IconProps) {
+  return (
+    <Svg className={className} strokeWidth={strokeWidth}>
+      <path d="M12 3c-3.8 0-6.5 2.7-6.5 6.4 0 1.4.3 2.5.7 3.4-.9 1.2-1.5 2.6-1.5 3.9 0 .9.5 1.4 1.2 1.2.6-.2 1.2-.8 1.7-1.6.9 1.1 2.4 1.8 4.4 1.8s3.5-.7 4.4-1.8c.5.8 1.1 1.4 1.7 1.6.7.2 1.2-.3 1.2-1.2 0-1.3-.6-2.7-1.5-3.9.4-.9.7-2 .7-3.4C18.5 5.7 15.8 3 12 3z" />
+      <path d="M9.5 18.2c-.8.7-1.5 1.7-1.5 2.3 0 .4.5.5 1.3.5h5.4c.8 0 1.3-.1 1.3-.5 0-.6-.7-1.6-1.5-2.3" />
+      <path d="M9.8 9.2h.01" />
+      <path d="M14.2 9.2h.01" />
+    </Svg>
+  );
+}
+
+export function IconCheckCircle({ className, strokeWidth }: IconProps) {
+  return (
+    <Svg className={className} strokeWidth={strokeWidth}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 12 2 2 4-4" />
+    </Svg>
+  );
+}
+
 export function IconPlus({ className, strokeWidth }: IconProps) {
   return <Svg className={className} strokeWidth={strokeWidth}><path d="M5 12h14" /><path d="M12 5v14" /></Svg>;
 }

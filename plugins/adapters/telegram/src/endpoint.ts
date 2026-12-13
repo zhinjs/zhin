@@ -133,18 +133,19 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
     this.#logger = getAdapterLogger('telegram', options.config.id);
     this.#lifecycle = createEndpointLifecycle({ name: options.config.id, reconnect: false });
     this.#options = options;
-    const endpoint = this;
-    this[endpointSpec] = createEndpointSpecification(this, {
+    const hooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
-      get name() { return options.config.id; }, get transportState() { return endpoint.#transportState; },
+      get name() { return options.config.id; },
       control: this.#control, content: this.#content, management: this.#management,
       streaming: options.config.streaming !== false ? createTelegramStreaming(() => this, options.config.streamingIntervalMs) : undefined,
       profile: createTelegramSelfProfile({ client: this,
         current: () => this.#botName === undefined ? {} : { nickname: this.#botName },
         nicknameChanged: nickname => { this.#botName = nickname; },
       }),
-    });
+    };
+    Object.defineProperty(hooks, 'transportState', { get: () => this.#transportState, enumerable: true });
+    this[endpointSpec] = createEndpointSpecification(this, hooks);
   }
 
   /** Used by webhook handler. */

@@ -8,6 +8,7 @@ import { parseCommandDefinition } from 'zhin.js/command';
 import { parseAgentToolDefinition } from '@zhin.js/tool';
 import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import plugin from '../plugin.ts';
 import statusCommand from '../commands/process-status/index.ts';
 import statusTool from '../skills/process-monitor/tools/process-status/index.ts';
@@ -308,9 +309,33 @@ describe('@zhin.js/process-monitor runtime', () => {
         React.createElement(pageComponent, { initialData: snapshot }),
       ),
     );
-    expect(html).toContain('console-stat-card');
-    expect(html).toContain('https://hooks.example.com/notify?***');
+    expect(html).toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-tone="cyan"');
+    expect(html).toContain('data-slot="workbench-metrics"');
     expect(html).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b(?![^>]*console-)/u);
+
+    const eventLoopHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(pageComponent, { initialData: snapshot, initialTab: 'eventloop' }),
+      ),
+    );
+    expect(eventLoopHtml).toContain('事件循环利用率');
+    expect(eventLoopHtml).toContain('data-slot="table"');
+
+    const diagHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(pageComponent, { initialData: snapshot, initialTab: 'diagnostics' }),
+      ),
+    );
+    expect(diagHtml).toContain('https://hooks.example.com/notify?***');
+
+    const uiReport = checkPluginPageUi(path.join(import.meta.dirname, '..'));
+    expect(uiReport.findings).toEqual([]);
+    expect(uiReport.directiveProblems).toEqual([]);
 
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-pm-client-build-'));
     try {
@@ -335,16 +360,35 @@ describe('@zhin.js/process-monitor runtime', () => {
     }
   });
 
+  it('updates runtime alert policy via update-policy Console RPC', () => {
+    const monitor = new ProcessMonitor({ enabled: true, notifyOnStart: true });
+    const rpc = createProcessMonitorConsoleRpc(monitor);
+    const updateMethod = rpc.methods.get('update-policy');
+    expect(updateMethod).toBeDefined();
+    expect(updateMethod?.requiredPermissions).toContain('process-monitor:write');
+    const updated = updateMethod?.handler(
+      { enabled: false, notifyOnCrash: false, heapWarnPercent: 75, rssWarnMb: 512, eventLoopWarnMs: 25 },
+      { signal: new AbortController().signal },
+    ) as Record<string, unknown>;
+    expect(updated.healthy).toBe(false);
+    expect(updated.notifyConfig).toMatchObject({ enabled: false, notifyOnCrash: false });
+    expect(updated.alertPolicy).toEqual({ heapWarnPercent: 75, rssWarnMb: 512, eventLoopWarnMs: 25 });
+  });
+
   it('renders ProcessMonitorWorkbench safely with empty {} or null payload', () => {
-    const emptyHtml = renderToStaticMarkup(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(pageComponent, { initialData: {} }),
-      ),
-    );
-    expect(emptyHtml).toContain('console-stat-card');
-    expect(emptyHtml).toContain('0 / 0');
+    for (const initialTab of ['resources', 'eventloop', 'diagnostics'] as const) {
+      const emptyHtml = renderToStaticMarkup(
+        React.createElement(
+          PageChromeProvider,
+          { store: createPageChromeStore() },
+          React.createElement(pageComponent, { initialData: {}, initialTab }),
+        ),
+      );
+      expect(emptyHtml).toContain('data-slot="workbench-hero"');
+      if (initialTab === 'resources' || initialTab === 'diagnostics') {
+        expect(emptyHtml).toContain('0 / 0');
+      }
+    }
 
     const nullHtml = renderToStaticMarkup(
       React.createElement(

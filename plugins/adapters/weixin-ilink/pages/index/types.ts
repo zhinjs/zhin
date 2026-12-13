@@ -3,9 +3,10 @@ import type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleConnectionTest,
   AdapterConsoleFieldView,
-  AdapterConsoleRuntimeEndpoint,
   AdapterConsoleStatus,
 } from '@zhin.js/client';
+
+export type AdapterConsoleRuntimeEndpoint = NonNullable<AdapterConsoleStatus['runtime']>['endpoints'][number];
 import type {
   ConsoleEndpointSummary,
   ConsoleLoginChallenge,
@@ -66,6 +67,7 @@ export interface WeixinNormalizedStatus {
   readonly configured: readonly AdapterConsoleConfiguredEndpoint[];
   readonly needsMigration: boolean;
   readonly canManage: boolean;
+  readonly canMigrate: boolean;
   readonly canUpdate: boolean;
   readonly canReplace: boolean;
   readonly generation?: number;
@@ -88,9 +90,29 @@ export interface WeixinAccountFormValues {
 }
 
 export interface WeixinTestFeedback {
-  readonly instanceId: string;
+  readonly endpointId: string;
   readonly ok: boolean;
   readonly message: string;
+}
+
+export interface WeixinConfigDriftEntry {
+  readonly id: string;
+  readonly kind: 'missing_in_directory' | 'missing_in_config' | 'changed';
+  readonly fields?: readonly string[];
+}
+
+export interface WeixinConfigDriftView {
+  readonly inSync: boolean;
+  readonly configPath?: string;
+  readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly entries: readonly WeixinConfigDriftEntry[];
+}
+
+export interface WeixinPageNotice {
+  readonly id: number;
+  readonly kind: 'ok' | 'warn' | 'error';
+  readonly text: string;
 }
 
 export type {
@@ -98,7 +120,6 @@ export type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleConnectionTest,
   AdapterConsoleFieldView,
-  AdapterConsoleRuntimeEndpoint,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
   ConsoleLoginChallenge,

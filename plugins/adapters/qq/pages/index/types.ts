@@ -3,7 +3,6 @@ import type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleConnectionTest,
   AdapterConsoleFieldView,
-  AdapterConsoleRuntimeEndpoint,
   AdapterConsoleStatus,
 } from '@zhin.js/client';
 import type { ConsoleEndpointSummary } from '@zhin.js/console-protocol';
@@ -14,7 +13,7 @@ export type QqConnectionMode = 'websocket' | 'webhook' | 'middleware';
 
 export type QqCommandPrefixMode = 'inherit' | 'none' | 'custom';
 
-export type QqRuntimeEndpoint = AdapterConsoleRuntimeEndpoint;
+export type QqRuntimeEndpoint = NonNullable<AdapterConsoleStatus['runtime']>['endpoints'][number];
 
 export interface QqEndpointProfile {
   readonly id: string;
@@ -80,6 +79,7 @@ export interface QqNormalizedStatus {
   readonly canRemove: boolean;
   readonly configured: readonly AdapterConsoleConfiguredEndpoint[];
   readonly needsMigration: boolean;
+  readonly canMigrate: boolean;
   readonly canManage: boolean;
   readonly canUpdate: boolean;
   readonly canReplace: boolean;
@@ -111,10 +111,35 @@ export interface QqEndpointFormValues {
 }
 
 export interface QqTestFeedback {
-  readonly instanceId: string;
+  readonly accountKey: string;
   readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
   readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
   readonly message: string;
+  readonly testedAt: number;
+}
+
+export type QqDriftKind = 'config_only' | 'snapshot_only' | 'changed';
+
+export interface QqDriftEntry {
+  readonly id: string;
+  readonly kind: QqDriftKind;
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
+  readonly fields: readonly string[];
+}
+
+export interface QqDriftStatus {
+  readonly authority: 'snapshot' | 'config';
+  readonly entries: readonly QqDriftEntry[];
+  readonly unverifiedIds: readonly string[];
+  readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
 }
 
 export type {
@@ -122,7 +147,6 @@ export type {
   AdapterConsoleConfiguredEndpoint,
   AdapterConsoleConnectionTest,
   AdapterConsoleFieldView,
-  AdapterConsoleRuntimeEndpoint,
   AdapterConsoleStatus,
   ConsoleEndpointSummary,
   QqBotKind,

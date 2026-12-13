@@ -1,25 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
+  AlertDescription,
   Button,
   Checkbox,
   ContentStack,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  ErrorAlert,
   FormField,
   Grid,
   Input,
   SearchableSelectField,
   SelectField,
+  WorkbenchDrawer,
 } from '@zhin.js/console-ui';
 import { pickText } from './i18n.js';
 import { callConsoleRpc, callPluginRpc, describeConsoleError } from './rpc.js';
 import type {
   GithubEventType,
+  GithubSubscriptionSummary,
   RemoteEndpointListItem,
   RemoteInboxConversationItem,
   WorkbenchLocale,
@@ -34,13 +31,14 @@ const ALL_EVENTS: ReadonlyArray<{ value: GithubEventType; zh: string; en: string
   { value: 'unstar', zh: 'Unstar 取消标星', en: 'Unstars' },
 ];
 
-interface SubscriptionDialogProps {
+export interface SubscriptionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   locale: WorkbenchLocale;
   pluginId: string;
   authorizedRepos: readonly string[];
   defaultRepo?: string;
+  initialSubscription?: GithubSubscriptionSummary | null;
   onSaved: (message: string) => Promise<void> | void;
 }
 
@@ -51,6 +49,7 @@ export function SubscriptionDialog({
   pluginId,
   authorizedRepos,
   defaultRepo,
+  initialSubscription,
   onSaved,
 }: SubscriptionDialogProps) {
   const [repo, setRepo] = useState('');
@@ -68,16 +67,44 @@ export function SubscriptionDialog({
     () => (Array.isArray(authorizedRepos) ? authorizedRepos : []),
     [authorizedRepos],
   );
-  const initialDefaultsRef = useRef({ defaultRepo, authorizedRepos: safeAuthorizedRepos });
-  initialDefaultsRef.current = { defaultRepo, authorizedRepos: safeAuthorizedRepos };
+  const initialDefaultsRef = useRef({
+    defaultRepo,
+    authorizedRepos: safeAuthorizedRepos,
+    initialSubscription,
+  });
+  initialDefaultsRef.current = {
+    defaultRepo,
+    authorizedRepos: safeAuthorizedRepos,
+    initialSubscription,
+  };
 
   useEffect(() => {
     if (!open) return;
-    const { defaultRepo: initDefaultRepo, authorizedRepos: initAuthorizedRepos } = initialDefaultsRef.current;
-    setRepo(initDefaultRepo ?? initAuthorizedRepos[0] ?? '');
-    setEvents(['push', 'issue', 'pull_request']);
-    setTargetType('group');
-    setTargetId('');
+    const {
+      defaultRepo: initDefaultRepo,
+      authorizedRepos: initAuthorizedRepos,
+      initialSubscription: initSub,
+    } = initialDefaultsRef.current;
+
+    if (initSub) {
+      setRepo(initSub.repo ?? '');
+      setEvents(
+        Array.isArray(initSub.events) && initSub.events.length > 0
+          ? [...initSub.events]
+          : ['push', 'issue', 'pull_request'],
+      );
+      setAdapter(initSub.adapter ?? '');
+      setEndpoint(initSub.endpoint ?? '');
+      setTargetType(initSub.target_type || 'group');
+      setTargetId(initSub.target_id ?? '');
+    } else {
+      setRepo(initDefaultRepo ?? initAuthorizedRepos[0] ?? '');
+      setEvents(['push', 'issue', 'pull_request']);
+      setAdapter('');
+      setEndpoint('');
+      setTargetType('group');
+      setTargetId('');
+    }
     setError(null);
 
     const controller = new AbortController();
@@ -108,10 +135,12 @@ export function SubscriptionDialog({
       setRemoteEndpoints(eps);
       setRecentConversations(convs);
 
-      const firstNonGithub = eps.find((item) => (item.endpoint?.adapter ?? item.adapter) !== 'github') ?? eps[0];
-      if (firstNonGithub) {
-        setAdapter(firstNonGithub.endpoint?.adapter ?? firstNonGithub.adapter ?? '');
-        setEndpoint(firstNonGithub.name ?? firstNonGithub.endpoint?.id ?? '');
+      if (!initSub) {
+        const firstNonGithub = eps.find((item) => (item.endpoint?.adapter ?? item.adapter) !== 'github') ?? eps[0];
+        if (firstNonGithub) {
+          setAdapter(firstNonGithub.endpoint?.adapter ?? firstNonGithub.adapter ?? '');
+          setEndpoint(firstNonGithub.name ?? firstNonGithub.endpoint?.id ?? '');
+        }
       }
     });
 
@@ -181,7 +210,13 @@ export function SubscriptionDialog({
   };
 
   const handleSubmit = async () => {
-    if (!repo.trim()) {
+    const cleanRepo = repo.trim();
+    const cleanAdapter = adapter.trim();
+    const cleanEndpoint = endpoint.trim();
+    const cleanTargetId = targetId.trim();
+    const cleanTargetType = targetType.trim() || 'group';
+
+    if (!cleanRepo) {
       setError(pickText(locale, '请填写要订阅的仓库（如 owner/repo）', 'Repository is required (owner/repo)'));
       return;
     }
@@ -189,7 +224,7 @@ export function SubscriptionDialog({
       setError(pickText(locale, '请至少勾选一个需要推送的事件类型', 'Select at least one event type'));
       return;
     }
-    if (!adapter.trim() || !endpoint.trim() || !targetId.trim()) {
+    if (!cleanAdapter || !cleanEndpoint || !cleanTargetId) {
       setError(pickText(locale, '请完整填写目标 Adapter、Endpoint 与会话 ID', 'Target adapter, endpoint, and conversation ID are required'));
       return;
     }
@@ -198,17 +233,30 @@ export function SubscriptionDialog({
     setError(null);
     try {
       const result = await callPluginRpc<{ updated?: boolean }>(pluginId, 'subscription-add', {
-        repo: repo.trim(),
+        repo: cleanRepo,
         events,
-        adapter: adapter.trim(),
-        endpoint: endpoint.trim(),
-        target_type: targetType.trim() || 'group',
-        target_id: targetId.trim(),
+        adapter: cleanAdapter,
+        endpoint: cleanEndpoint,
+        target_type: cleanTargetType,
+        target_id: cleanTargetId,
       });
+
+      const editedTargetChanged =
+        initialSubscription &&
+        initialSubscription.id > 0 &&
+        (initialSubscription.repo !== cleanRepo ||
+          initialSubscription.adapter !== cleanAdapter ||
+          initialSubscription.endpoint !== cleanEndpoint ||
+          initialSubscription.target_id !== cleanTargetId);
+
+      if (editedTargetChanged) {
+        await callPluginRpc(pluginId, 'subscription-remove', { id: initialSubscription.id }).catch(() => undefined);
+      }
+
       await onSaved(
-        result?.updated
-          ? pickText(locale, `已更新仓库 ${repo.trim()} 的事件订阅`, `Updated subscription for ${repo.trim()}`)
-          : pickText(locale, `已新增仓库 ${repo.trim()} 的跨群订阅`, `Added subscription for ${repo.trim()}`),
+        initialSubscription || result?.updated
+          ? pickText(locale, `已更新仓库 ${cleanRepo} 的事件订阅`, `Updated subscription for ${cleanRepo}`)
+          : pickText(locale, `已新增仓库 ${cleanRepo} 的跨群订阅`, `Added subscription for ${cleanRepo}`),
       );
       onOpenChange(false);
     } catch (err) {
@@ -219,200 +267,209 @@ export function SubscriptionDialog({
   };
 
   const selectedEndpointKey = adapter && endpoint ? `${adapter}\u0000${endpoint}` : '';
+  const isEditing = Boolean(initialSubscription);
+
+  const drawerFooter = (
+    <ContentStack direction="row" gap="tight" justify="end" align="center">
+      <Button type="button" variant="secondary" disabled={submitting} onClick={() => onOpenChange(false)}>
+        {pickText(locale, '取消', 'Cancel')}
+      </Button>
+      <Button type="button" variant="primary" loading={submitting} onClick={() => void handleSubmit()}>
+        {isEditing
+          ? pickText(locale, '保存订阅更改', 'Update Subscription')
+          : pickText(locale, '保存订阅规则', 'Save Subscription')}
+      </Button>
+    </ContentStack>
+  );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {pickText(locale, '新增跨群仓库事件订阅', 'Add Repository Subscription')}
-          </DialogTitle>
-          <DialogDescription>
-            {pickText(
-              locale,
-              '把指定 GitHub 仓库的 Push / Issue / PR / Star 等事件路由到目标 IM 群聊或私聊会话（写入 github_subscriptions）。',
-              'Route repository events into an IM group, channel, or DM session (stored in github_subscriptions).',
-            )}
-          </DialogDescription>
-        </DialogHeader>
-
-        <ContentStack gap="stack">
-          <FormField
-            label={pickText(locale, 'GitHub 仓库 (owner/repo)', 'Repository (owner/repo)')}
-            required
-            htmlFor="gh-sub-repo"
-          >
-            <ContentStack gap="tight">
-              {repoSelectOptions.length > 0 ? (
-                <SearchableSelectField
-                  options={repoSelectOptions}
-                  value={safeAuthorizedRepos.includes(repo) ? repo : ''}
-                  searchPlaceholder={pickText(locale, '从已授权仓库搜索选择…', 'Search authorized repos…')}
-                  emptyText={pickText(locale, '没有匹配的授权仓库，可在下方手动输入', 'No matching repo; enter manually below')}
-                  onValueChange={(val) => setRepo(val)}
-                />
-              ) : null}
-              <Input
-                id="gh-sub-repo"
-                value={repo}
-                disabled={submitting}
-                placeholder="zhinjs/zhin"
-                onChange={(e) => setRepo(e.target.value)}
-              />
-            </ContentStack>
-          </FormField>
-
-          <FormField
-            label={pickText(locale, '订阅事件类型', 'Subscribed Events')}
-            required
-            hint={
-              <ContentStack direction="row" gap="tight">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEvents(ALL_EVENTS.map((item) => item.value))}
-                >
-                  {pickText(locale, '全选', 'Select All')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEvents(['push', 'issue', 'pull_request'])}
-                >
-                  {pickText(locale, '恢复常用', 'Reset Default')}
-                </Button>
-              </ContentStack>
-            }
-          >
-            <Grid min="11rem">
-              {ALL_EVENTS.map((item) => {
-                const checked = events.includes(item.value);
-                const checkboxId = `gh-sub-ev-${item.value}`;
-                return (
-                  <label key={item.value} htmlFor={checkboxId} className="flex items-center gap-2 cursor-pointer">
-                    <Checkbox
-                      id={checkboxId}
-                      checked={checked}
-                      disabled={submitting}
-                      onCheckedChange={(val) => toggleEvent(item.value, val === true)}
-                    />
-                    <span className="text-body">{pickText(locale, item.zh, item.en)}</span>
-                  </label>
-                );
-              })}
-            </Grid>
-          </FormField>
-
-          {recentOptions.length > 0 ? (
-            <FormField
-              label={pickText(locale, '快速填充最近活跃会话（可选）', 'Quick-Fill from Recent Sessions (Optional)')}
-              hint={pickText(locale, '从运行时最近交互过的会话一键填入目标参数', 'Pick a recent conversation to auto-fill')}
-            >
+    <WorkbenchDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      size="wide"
+      title={
+        isEditing
+          ? pickText(locale, `编辑仓库订阅：${initialSubscription?.repo ?? ''}`, `Edit Subscription: ${initialSubscription?.repo ?? ''}`)
+          : pickText(locale, '新增跨群仓库事件订阅', 'Add Repository Subscription')
+      }
+      description={pickText(
+        locale,
+        '把指定 GitHub 仓库的 Push / Issue / PR / Star 等事件路由到目标 IM 群聊或私聊会话（写入 github_subscriptions）。',
+        'Route repository events into an IM group, channel, or DM session (stored in github_subscriptions).',
+      )}
+      footer={drawerFooter}
+    >
+      <ContentStack gap="stack">
+        <FormField
+          label={pickText(locale, 'GitHub 仓库 (owner/repo)', 'Repository (owner/repo)')}
+          required
+          htmlFor="gh-sub-repo"
+        >
+          <ContentStack gap="tight">
+            {repoSelectOptions.length > 0 ? (
               <SearchableSelectField
-                options={recentOptions.map((item) => ({
-                  value: item.value,
-                  label: item.label,
-                  description: item.description,
-                }))}
-                value=""
-                searchPlaceholder={pickText(locale, '搜索群号、会话名或适配器…', 'Search conversation…')}
-                onValueChange={handlePickRecent}
+                options={repoSelectOptions}
+                value={safeAuthorizedRepos.includes(repo) ? repo : ''}
+                searchPlaceholder={pickText(locale, '从已授权仓库搜索选择…', 'Search authorized repos…')}
+                emptyText={pickText(locale, '没有匹配的授权仓库，可在下方手动输入', 'No matching repo; enter manually below')}
+                onValueChange={(val) => setRepo(val)}
               />
-            </FormField>
-          ) : null}
+            ) : null}
+            <Input
+              id="gh-sub-repo"
+              value={repo}
+              disabled={submitting}
+              placeholder="zhinjs/zhin"
+              onChange={(e) => setRepo(e.target.value)}
+            />
+          </ContentStack>
+        </FormField>
 
-          {endpointOptions.length > 0 ? (
-            <FormField
-              label={pickText(locale, '目标在线 Endpoint 预设', 'Target Online Endpoint Preset')}
-            >
-              <SelectField
-                options={endpointOptions.map((item) => ({ value: item.value, label: item.label }))}
-                value={endpointOptions.some((o) => o.value === selectedEndpointKey) ? selectedEndpointKey : ''}
-                onValueChange={(val) => {
-                  const chosen = endpointOptions.find((item) => item.value === val);
-                  if (chosen) {
-                    setAdapter(chosen.adapter);
-                    setEndpoint(chosen.endpoint);
-                  }
-                }}
-              />
-            </FormField>
-          ) : null}
-
+        <FormField
+          label={pickText(locale, '订阅事件类型', 'Subscribed Events')}
+          required
+          hint={
+            <ContentStack direction="row" gap="tight">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setEvents(ALL_EVENTS.map((item) => item.value))}
+              >
+                {pickText(locale, '全选事件', 'Select All')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEvents(['push', 'issue', 'pull_request'])}
+              >
+                {pickText(locale, '恢复常用', 'Reset Default')}
+              </Button>
+            </ContentStack>
+          }
+        >
           <Grid min="11rem">
-            <FormField
-              label={pickText(locale, '目标平台 (adapter)', 'Adapter')}
-              required
-              htmlFor="gh-sub-adapter"
-            >
-              <Input
-                id="gh-sub-adapter"
-                value={adapter}
-                disabled={submitting}
-                placeholder="icqq / qq / sandbox"
-                onChange={(e) => setAdapter(e.target.value)}
-              />
-            </FormField>
-
-            <FormField
-              label={pickText(locale, '机器人实例 (endpoint)', 'Endpoint ID')}
-              required
-              htmlFor="gh-sub-endpoint"
-            >
-              <Input
-                id="gh-sub-endpoint"
-                value={endpoint}
-                disabled={submitting}
-                placeholder="bot-1"
-                onChange={(e) => setEndpoint(e.target.value)}
-              />
-            </FormField>
-
-            <FormField
-              label={pickText(locale, '会话类型', 'Target Type')}
-              required
-            >
-              <SelectField
-                value={targetType}
-                disabled={submitting}
-                options={[
-                  { value: 'group', label: pickText(locale, '群聊 (group)', 'Group') },
-                  { value: 'channel', label: pickText(locale, '频道 (channel)', 'Channel') },
-                  { value: 'private', label: pickText(locale, '私聊 (private)', 'Private') },
-                ]}
-                onValueChange={setTargetType}
-              />
-            </FormField>
-
-            <FormField
-              label={pickText(locale, '目标会话 ID (target_id)', 'Target Session ID')}
-              required
-              htmlFor="gh-sub-target-id"
-            >
-              <Input
-                id="gh-sub-target-id"
-                value={targetId}
-                disabled={submitting}
-                placeholder="123456789"
-                onChange={(e) => setTargetId(e.target.value)}
-              />
-            </FormField>
+            {ALL_EVENTS.map((item) => {
+              const checked = events.includes(item.value);
+              const checkboxId = `gh-sub-ev-${item.value}`;
+              return (
+                <label key={item.value} htmlFor={checkboxId} className="flex min-h-touch items-center gap-2 cursor-pointer">
+                  <Checkbox
+                    id={checkboxId}
+                    checked={checked}
+                    disabled={submitting}
+                    onCheckedChange={(val) => toggleEvent(item.value, val === true)}
+                  />
+                  <span className="text-body">{pickText(locale, item.zh, item.en)}</span>
+                </label>
+              );
+            })}
           </Grid>
+        </FormField>
 
-          {error ? <ErrorAlert error={error} /> : null}
-        </ContentStack>
+        {recentOptions.length > 0 ? (
+          <FormField
+            label={pickText(locale, '快速填充最近活跃会话（可选）', 'Quick-Fill from Recent Sessions (Optional)')}
+            hint={pickText(locale, '从运行时最近交互过的会话一键填入目标参数', 'Pick a recent conversation to auto-fill')}
+          >
+            <SearchableSelectField
+              options={recentOptions.map((item) => ({
+                value: item.value,
+                label: item.label,
+                description: item.description,
+              }))}
+              value=""
+              searchPlaceholder={pickText(locale, '搜索群号、会话名或适配器…', 'Search conversation…')}
+              onValueChange={handlePickRecent}
+            />
+          </FormField>
+        ) : null}
 
-        <DialogFooter>
-          <Button type="button" variant="secondary" disabled={submitting} onClick={() => onOpenChange(false)}>
-            {pickText(locale, '取消', 'Cancel')}
-          </Button>
-          <Button type="button" variant="primary" loading={submitting} onClick={() => void handleSubmit()}>
-            {pickText(locale, '保存订阅规则', 'Save Subscription')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        {endpointOptions.length > 0 ? (
+          <FormField
+            label={pickText(locale, '目标在线 Endpoint 预设', 'Target Online Endpoint Preset')}
+          >
+            <SelectField
+              options={endpointOptions.map((item) => ({ value: item.value, label: item.label }))}
+              value={endpointOptions.some((o) => o.value === selectedEndpointKey) ? selectedEndpointKey : ''}
+              onValueChange={(val) => {
+                const chosen = endpointOptions.find((item) => item.value === val);
+                if (chosen) {
+                  setAdapter(chosen.adapter);
+                  setEndpoint(chosen.endpoint);
+                }
+              }}
+            />
+          </FormField>
+        ) : null}
+
+        <Grid min="11rem">
+          <FormField
+            label={pickText(locale, '目标平台 (adapter)', 'Adapter')}
+            required
+            htmlFor="gh-sub-adapter"
+          >
+            <Input
+              id="gh-sub-adapter"
+              value={adapter}
+              disabled={submitting}
+              placeholder="icqq / qq / sandbox"
+              onChange={(e) => setAdapter(e.target.value)}
+            />
+          </FormField>
+
+          <FormField
+            label={pickText(locale, '机器人实例 (endpoint)', 'Endpoint ID')}
+            required
+            htmlFor="gh-sub-endpoint"
+          >
+            <Input
+              id="gh-sub-endpoint"
+              value={endpoint}
+              disabled={submitting}
+              placeholder="bot-1"
+              onChange={(e) => setEndpoint(e.target.value)}
+            />
+          </FormField>
+
+          <FormField
+            label={pickText(locale, '会话类型', 'Target Type')}
+            required
+          >
+            <SelectField
+              value={targetType}
+              disabled={submitting}
+              options={[
+                { value: 'group', label: pickText(locale, '群聊 (group)', 'Group') },
+                { value: 'channel', label: pickText(locale, '频道 (channel)', 'Channel') },
+                { value: 'private', label: pickText(locale, '私聊 (private)', 'Private') },
+              ]}
+              onValueChange={setTargetType}
+            />
+          </FormField>
+
+          <FormField
+            label={pickText(locale, '目标会话 ID (target_id)', 'Target Session ID')}
+            required
+            htmlFor="gh-sub-target-id"
+          >
+            <Input
+              id="gh-sub-target-id"
+              value={targetId}
+              disabled={submitting}
+              placeholder="123456789"
+              onChange={(e) => setTargetId(e.target.value)}
+            />
+          </FormField>
+        </Grid>
+
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+      </ContentStack>
+    </WorkbenchDrawer>
   );
 }

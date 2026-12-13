@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import {
   SnapshotStore,
@@ -38,12 +38,24 @@ import type { WeChatMpFetch } from '../src/client.js';
 import { WeChatMpEndpoint } from '../src/endpoint.js';
 import { resolveWeChatMpConfig, type WeChatMpEndpointConfig } from '../src/protocol.js';
 import WechatMpWorkbenchPage, { meta } from '../pages/index/index.js';
+import { WECHAT_MP_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
 import {
+  buildWechatMpSaveValues,
   callPluginRpc,
+  emptyWechatMpFormValues,
   generateEncodingAESKey,
   generateVerificationToken,
+  importWechatMpEndpoint,
+  mergeWechatMpAccounts,
+  normalizeEndpointSummaries,
   normalizeWebhookPathClient,
+  normalizeWechatMpDrift,
+  normalizeWechatMpStatus,
+  normalizeWechatMpWorkbench,
+  testWechatMpEndpoint,
+  writebackWechatMpEndpoints,
 } from '../pages/index/rpc.js';
+import { validateWechatMpForm, WechatMpAccountForm } from '../pages/index/WechatMpAccountForm.js';
 
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(path.resolve(__dirname, '../package.json'));
@@ -51,6 +63,7 @@ const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/p
 const { renderToString } = consoleUiRequire('react-dom/server') as {
   renderToString: (element: React.ReactElement) => string;
 };
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
 
 const cleanupCallbacks: Array<() => Promise<void>> = [];
 
@@ -61,6 +74,36 @@ afterEach(async () => {
     await close();
   }
 });
+
+function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToString(
+    React.createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(WechatMpWorkbenchPage, props),
+      ),
+    ),
+  );
+}
+
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  const tagRe = /<\/?button\b[^>]*>/giu;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(depth, `nested <button> detected near: ${html.slice(match.index, match.index + 80)}`).toBe(0);
+      depth += 1;
+    }
+  }
+  expect(depth).toBe(0);
+}
 
 class InMemoryEndpointRepository implements EndpointDesiredRepository {
   readonly state = new Map<CapabilityId, EndpointDesiredSnapshot>();
@@ -239,7 +282,6 @@ describe('wechat-mp console workbench', () => {
       tokenActive: true,
     });
 
-    // Updating non-secret path/replyMode works with CAS revision
     const updated = await fixture.rpc.methods.get('endpoint-update')!.handler(
       {
         id: 'wx-main',
@@ -261,7 +303,6 @@ describe('wechat-mp console workbench', () => {
       });
     });
 
-    // Stale CAS revision triggers conflict
     await expect(
       fixture.rpc.methods.get('endpoint-update')!.handler(
         {
@@ -274,7 +315,6 @@ describe('wechat-mp console workbench', () => {
       ),
     ).rejects.toMatchObject({ code: 'conflict' });
 
-    // Rotating appSecret must use endpoint-replace
     const statusBefore = await fixture.rpc.methods.get('status')!.handler({}, call) as {
       runtime: { endpoints: Array<{ id: string; instanceId: string }> };
     };
@@ -301,7 +341,61 @@ describe('wechat-mp console workbench', () => {
     expect(JSON.stringify(wbAfterReplace)).not.toContain('wx_new_secret_never_leak');
   });
 
-  it('parses RPC responses via res.text() + JSON.parse, handles 401 unauthorized, and generates secure keys', async () => {
+  it('defensively normalizes empty {}, null, and malformed inputs and builds endpoint.test / drift payloads', async () => {
+    for (const input of [{}, null, undefined, 'bad', 42]) {
+      const status = normalizeWechatMpStatus(input);
+      expect(status.adapterKey).toBe('wechat-mp');
+      expect(status.runtimeEndpoints).toEqual([]);
+      expect(status.configured).toEqual([]);
+      const wb = normalizeWechatMpWorkbench(input);
+      expect(wb.endpoints).toEqual([]);
+      expect(normalizeEndpointSummaries(input)).toEqual([]);
+      expect(normalizeWechatMpDrift(input)).toEqual({
+        authority: 'config',
+        entries: [],
+        unverifiedIds: [],
+        canImport: false,
+        canWriteback: false,
+        hasDivergence: false,
+      });
+    }
+
+    const consoleOnlyDrift = normalizeWechatMpDrift({
+      authority: 'snapshot',
+      canImport: true,
+      canWriteback: true,
+      entries: [{ id: 'console-mp', kind: 'snapshot_only', origin: 'console' }],
+    });
+    expect(consoleOnlyDrift.hasDivergence).toBe(false);
+
+    const diverged = normalizeWechatMpDrift({
+      authority: 'snapshot',
+      canImport: true,
+      canWriteback: true,
+      entries: [{ id: 'yaml-mp', kind: 'config_only', desiredEnabled: true }],
+    });
+    expect(diverged.hasDivergence).toBe(true);
+
+    const merged = mergeWechatMpAccounts(
+      normalizeWechatMpStatus({
+        configured: [{ id: 'wx-a', instanceId: 'inst-a', values: { appId: 'wx111', path: '/wechat/a' } }],
+        runtime: {
+          generation: 1,
+          revision: 2,
+          endpoints: [
+            { instanceId: 'inst-a', canonicalId: 'wechat-mp~wx-a', endpointId: 'wx-a', desiredEnabled: true, started: true },
+            { instanceId: 'inst-rm', canonicalId: 'wechat-mp~wx-rm', endpointId: 'wx-rm', desiredEnabled: false, started: false, removed: true },
+          ],
+        },
+      }),
+      normalizeWechatMpWorkbench({}),
+      normalizeEndpointSummaries({
+        endpoints: [{ id: 'wechat-mp~wx-a', endpoint: { id: 'wechat-mp~wx-a', adapter: 'wechat-mp' }, name: 'wx-a', adapter: 'wechat-mp', connected: true, status: 'online' }],
+      }),
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.id).toBe('wx-a');
+
     const token = generateVerificationToken();
     const aes = generateEncodingAESKey();
     expect(token).toMatch(/^[A-Za-z0-9]{32}$/u);
@@ -337,28 +431,92 @@ describe('wechat-mp console workbench', () => {
     expect(storage.has('zhin_api_token')).toBe(false);
     expect(dispatchEvent).toHaveBeenCalled();
 
+    const calls: Array<{ type: string; body: Record<string, unknown> }> = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        text: async () => JSON.stringify({ success: true, data: { ok: true } }),
-      })),
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        calls.push({ type: String(body.type ?? ''), body });
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ success: true, data: { reachable: true, connected: true, latencyMs: 9 } }),
+        };
+      }),
     );
-    await expect(callPluginRpc<{ ok: boolean }>('wechat-mp', 'status', {})).resolves.toEqual({ ok: true });
+
+    const probe = await testWechatMpEndpoint('wechat-mp', 'wechat-mp~wx-a');
+    expect(probe.connected).toBe(true);
+    expect(calls[0]?.body).toMatchObject({
+      type: 'endpoint.test',
+      adapter: 'wechat-mp',
+      endpointKey: 'wechat-mp~wx-a',
+    });
+
+    await importWechatMpEndpoint('root/wechat-mp', {
+      id: 'yaml-mp',
+      start: true,
+      expectedGeneration: 1,
+      expectedRevision: 2,
+      confirmMigration: true,
+    });
+    expect(calls[1]?.body).toMatchObject({
+      type: 'plugin.root/wechat-mp.endpoint-import',
+      data: { id: 'yaml-mp', start: true, expectedGeneration: 1, expectedRevision: 2, confirmMigration: true },
+    });
+
+    await writebackWechatMpEndpoints('root/wechat-mp', {
+      ids: ['wx-a'],
+      expectedGeneration: 1,
+    });
+    expect(calls[2]?.body).toMatchObject({
+      type: 'plugin.root/wechat-mp.endpoint-writeback',
+      data: { ids: ['wx-a'], expectedGeneration: 1 },
+    });
+
+    const formValues = {
+      ...emptyWechatMpFormValues(),
+      id: 'wx-save',
+      appId: 'wx123456',
+      appSecret: '${WX_SECRET}',
+      token: 'tok123',
+      encryptMode: 'secure' as const,
+      encodingAESKey: aes,
+      replyMode: 'passive' as const,
+      passiveReplyTimeoutMs: '4200',
+    };
+    expect(validateWechatMpForm(formValues, 'add', WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
+    expect(buildWechatMpSaveValues(formValues)).toMatchObject({
+      appId: 'wx123456',
+      appSecret: '${WX_SECRET}',
+      token: 'tok123',
+      encryptMode: 'secure',
+      encrypt: 'true',
+      encodingAESKey: aes,
+      replyMode: 'passive',
+      passiveReplyTimeoutMs: '4200',
+    });
   });
 
-  it('satisfies metadata and UI static safety contracts', () => {
+  it('satisfies metadata, Console-scale Tailwind classes, and UI static safety contracts', async () => {
     expect(meta.requiredPermissions).toEqual(['wechat-mp:read']);
     expect((meta as unknown as Record<string, unknown>).section).toBeUndefined();
     expect(meta.keywords?.['zh-CN']).not.toContain(meta.title);
     expect(meta.keywords?.en).not.toContain(meta.titleI18n?.en);
     expect(wechatMpConsoleSpec.readPermission).toBe('wechat-mp:read');
     expect(wechatMpConsoleSpec.writePermission).toBe('wechat-mp:write');
+    expect(Object.keys(WECHAT_MP_WORKBENCH_MESSAGES.en).sort()).toEqual(
+      Object.keys(WECHAT_MP_WORKBENCH_MESSAGES['zh-CN']).sort(),
+    );
+
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
+    };
 
     const pageDir = path.resolve(__dirname, '../pages/index');
     expect(fs.existsSync(path.join(pageDir, 'index.ts'))).toBe(false);
     const files = fs.readdirSync(pageDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    const classLiteralRe = /className\s*=\s*["']([^"']+)["']/gu;
     for (const file of files) {
       const content = fs.readFileSync(path.join(pageDir, file), 'utf8');
       expect(content).not.toMatch(/Math\.random/u);
@@ -366,112 +524,230 @@ describe('wechat-mp console workbench', () => {
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
       expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
       expect(content).not.toMatch(/max-w-[2-7]xl/u);
+
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        expect(classifyClassList(match[1]), `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
     }
   });
 
-  it('renders cleanly via React renderToString with empty {}, null, and populated multi-account payloads', () => {
-    const emptyHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(WechatMpWorkbenchPage, {
-          initialStatus: {},
-          initialWorkbench: {},
-          initialDrift: {},
-        }),
-      ),
-    );
-    expect(emptyHtml).toContain('zhin-wxmp-wb');
-    expect(emptyHtml).toContain('console-stat-card');
+  it('renders Wave 2C workbench cleanly with empty {}, null, populated multi-account, probe, and English locale', () => {
+    for (const emptyProps of [
+      { initialStatus: {}, initialWorkbench: {}, initialEndpoints: {}, initialDrift: {} },
+      { initialStatus: null, initialWorkbench: null, initialEndpoints: null, initialDrift: null },
+    ]) {
+      const html = renderWorkbench(emptyProps);
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="emerald"');
+      expect(html).toContain('data-slot="workbench-metrics"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      assertNoNestedButtons(html);
+    }
 
-    const nullHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(WechatMpWorkbenchPage, {
-          initialStatus: null,
-          initialWorkbench: null,
-          initialDrift: null,
-        }),
-      ),
-    );
-    expect(nullHtml).toContain('zhin-wxmp-wb');
+    const populatedHtml = renderWorkbench({
+      initialStatus: {
+        adapterKey: 'wechat-mp',
+        displayName: '微信公众号',
+        docsUrl: 'https://zhin.js.org/adapters/wechat-mp',
+        canAdd: true,
+        canRemove: true,
+        configured: [
+          { id: 'wx-alpha', instanceId: 'inst-1', values: { appId: 'wxalpha111', path: '/wechat/alpha', encryptMode: 'secure' } },
+          { id: 'wx-beta', instanceId: 'inst-2', values: { appId: 'wxbeta222', path: '/wechat/beta', encryptMode: 'plain' } },
+        ],
+        runtime: {
+          adapterId: 'wechat-mp',
+          generation: 2,
+          revision: 3,
+          needsMigration: true,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [
+            { instanceId: 'inst-1', canonicalId: 'wechat-mp~wx-alpha', endpointId: 'wx-alpha', desiredEnabled: true, started: true, admitted: true },
+            { instanceId: 'inst-2', canonicalId: 'wechat-mp~wx-beta', endpointId: 'wx-beta', desiredEnabled: false, started: false, admitted: true },
+          ],
+        },
+      },
+      initialWorkbench: {
+        defaults: {
+          path: '/wechat/webhook',
+          encrypt: false,
+          encryptMode: 'plain',
+          replyMode: 'passive',
+          passiveReplyTimeoutMs: 4500,
+        },
+        endpoints: [
+          {
+            id: 'wx-alpha',
+            instanceId: 'inst-1',
+            desiredEnabled: true,
+            started: true,
+            open: true,
+            stopped: false,
+            startPhase: 'ready',
+            startAttempt: 1,
+            startFailure: null,
+            appId: 'wxalpha111',
+            path: '/wechat/alpha',
+            encrypt: true,
+            encryptMode: 'secure',
+            replyMode: 'passive',
+            passiveReplyTimeoutMs: 4500,
+            commandPrefix: '/',
+            encodingAESKeyConfigured: true,
+            tokenActive: true,
+            tokenExpired: false,
+          },
+          {
+            id: 'wx-beta',
+            instanceId: 'inst-2',
+            desiredEnabled: false,
+            started: false,
+            open: false,
+            stopped: true,
+            startPhase: null,
+            startAttempt: 0,
+            startFailure: null,
+            appId: 'wxbeta222',
+            path: '/wechat/beta',
+            encrypt: false,
+            encryptMode: 'plain',
+            replyMode: 'customer_service',
+            passiveReplyTimeoutMs: 4000,
+            commandPrefix: '',
+            encodingAESKeyConfigured: false,
+            tokenActive: false,
+            tokenExpired: true,
+          },
+        ],
+        generatedAt: Date.now(),
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            id: 'wechat-mp~wx-alpha',
+            endpoint: { id: 'wechat-mp~wx-alpha', adapter: 'wechat-mp' },
+            name: 'wx-alpha',
+            adapter: 'wechat-mp',
+            connected: true,
+            status: 'online',
+            messageStats: { sent: 21, received: 54 },
+          },
+        ],
+      },
+      initialDrift: {
+        authority: 'snapshot',
+        canImport: true,
+        canWriteback: true,
+        entries: [{ id: 'wx-yaml', kind: 'config_only' }],
+      },
+      initialTestFeedback: {
+        'inst-1': {
+          accountKey: 'inst-1',
+          instanceId: 'inst-1',
+          endpointKey: 'wechat-mp~wx-alpha',
+          ok: true,
+          reachable: true,
+          connected: true,
+          latencyMs: 11,
+          phase: 'online',
+          transportState: 'open',
+          message: 'Endpoint 已连接',
+          testedAt: Date.now(),
+        },
+      },
+    });
 
-    const populatedHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(WechatMpWorkbenchPage, {
-          initialStatus: {
-            runtime: {
-              generation: 2,
-              revision: 3,
-              activeEndpoints: 2,
-              startedEndpoints: 2,
-              endpoints: [],
-            },
-          },
-          initialWorkbench: {
-            defaults: {
-              path: '/wechat/webhook',
-              encrypt: false,
-              encryptMode: 'plain',
-              replyMode: 'passive',
-              passiveReplyTimeoutMs: 4500,
-            },
-            endpoints: [
-              {
-                id: 'wx-alpha',
-                instanceId: 'inst-1',
-                desiredEnabled: true,
-                started: true,
-                open: true,
-                stopped: false,
-                startPhase: 'ready',
-                startAttempt: 1,
-                startFailure: null,
-                appId: 'wxalpha111',
-                path: '/wechat/alpha',
-                encrypt: true,
-                encryptMode: 'secure',
-                replyMode: 'passive',
-                passiveReplyTimeoutMs: 4500,
-                commandPrefix: '/',
-                encodingAESKeyConfigured: true,
-                tokenActive: true,
-                tokenExpired: false,
-              },
-              {
-                id: 'wx-beta',
-                instanceId: 'inst-2',
-                desiredEnabled: true,
-                started: false,
-                open: false,
-                stopped: true,
-                startPhase: null,
-                startAttempt: 0,
-                startFailure: null,
-                appId: 'wxbeta222',
-                path: '/wechat/beta',
-                encrypt: false,
-                encryptMode: 'plain',
-                replyMode: 'customer_service',
-                passiveReplyTimeoutMs: 4000,
-                commandPrefix: '',
-                encodingAESKeyConfigured: false,
-                tokenActive: false,
-                tokenExpired: true,
-              },
-            ],
-            generatedAt: Date.now(),
-          },
-          initialDrift: {},
-        }),
-      ),
-    );
+    expect(populatedHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(populatedHtml).toContain('role="switch"');
     expect(populatedHtml).toContain('/scope/wechat-mp/wx-alpha');
-    expect(populatedHtml).toContain('/scope/wechat-mp/wx-beta');
     expect(populatedHtml).toContain('wxalpha111');
     expect(populatedHtml).toContain('wxbeta222');
+    expect(populatedHtml).toContain('11 ms');
+    expect(populatedHtml).toContain('Endpoint 已连接');
+    expect(populatedHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'].migrationConfirmAction);
+    expect(populatedHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'].driftWritebackBtn);
+    assertNoNestedButtons(populatedHtml);
+
+    const enHtml = renderWorkbench(
+      {
+        localeOverride: 'en',
+        initialStatus: {
+          adapterKey: 'wechat-mp',
+          configured: [{ id: 'wx-en', instanceId: 'inst-en', values: { appId: 'wxen123' } }],
+          runtime: {
+            adapterId: 'wechat-mp',
+            generation: 1,
+            revision: 1,
+            canManage: true,
+            endpoints: [{ instanceId: 'inst-en', canonicalId: 'wechat-mp~wx-en', endpointId: 'wx-en', desiredEnabled: true, started: true }],
+          },
+        },
+        initialWorkbench: {
+          endpoints: [
+            {
+              id: 'wx-en',
+              instanceId: 'inst-en',
+              desiredEnabled: true,
+              started: true,
+              open: true,
+              stopped: false,
+              startPhase: 'ready',
+              startAttempt: 1,
+              startFailure: null,
+              appId: 'wxen123',
+              path: '/wechat/en',
+              encrypt: true,
+              encryptMode: 'compatible',
+              replyMode: 'passive',
+              passiveReplyTimeoutMs: 4500,
+              commandPrefix: '',
+              encodingAESKeyConfigured: true,
+              tokenActive: true,
+              tokenExpired: false,
+            },
+          ],
+        },
+      },
+      'en',
+    );
+    expect(enHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES.en.heroTitle);
+    expect(enHtml.replace(/&amp;/gu, '&')).toContain(WECHAT_MP_WORKBENCH_MESSAGES.en.pipelineTitle);
+    expect(enHtml).toContain('/wechat/en');
+    assertNoNestedButtons(enHtml);
+
+    const formHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(WechatMpAccountForm, {
+          mode: 'edit',
+          values: {
+            ...emptyWechatMpFormValues(),
+            id: 'wx-alpha',
+            appId: 'wxalpha111',
+            path: '/wechat/alpha',
+            encryptMode: 'secure',
+          },
+          onChange: () => undefined,
+          onSubmit: () => undefined,
+          submitting: false,
+          error: '表单校验提示',
+          originalId: 'wx-alpha',
+          originalAppId: 'wxalpha111',
+          submitLabel: '保存修改',
+          idPrefix: 'test-wx',
+        }),
+      ),
+    );
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('表单校验提示');
+    expect(formHtml).toContain('/wechat/alpha');
+    assertNoNestedButtons(formHtml);
   });
 });

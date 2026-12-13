@@ -1,12 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
-import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { PageChromeProvider } from '@zhin.js/console-ui';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { satoriConsoleSpec } from '../src/console-spec.js';
 import { createSatoriConsoleRpc } from '../src/console.js';
 import SatoriConsolePage, { SatoriWorkbench, meta } from '../pages/index/index.js';
-
-(globalThis as { React?: typeof React }).React = React;
+import { SATORI_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
+import { SatoriAccountForm } from '../pages/index/SatoriAccountForm.js';
 import {
   buildSatoriAccountRows,
   buildSatoriApiPreview,
@@ -14,12 +16,58 @@ import {
   buildSatoriWebhookPreview,
   buildSatoriWsPreview,
   callConsoleRpc,
+  createEmptySatoriForm,
   generateSatoriToken,
+  mutateSatoriAccount,
+  normalizeSatoriDrift,
+  normalizeSatoriEndpoints,
+  normalizeSatoriStatus,
+  testSatoriEndpoint,
   validateAndBuildSatoriPayload,
+  writebackSatoriConfig,
 } from '../pages/index/rpc.js';
 
+const testsDir = typeof __dirname === 'string'
+  ? __dirname
+  : path.resolve(process.cwd(), 'plugins/adapters/satori/tests');
+(globalThis as { React?: typeof React }).React = React;
+const pkgRequire = createRequire(path.resolve(testsDir, '../package.json'));
+const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+const { renderToStaticMarkup, renderToString } = consoleUiRequire('react-dom/server') as {
+  renderToStaticMarkup: (element: React.ReactElement) => string;
+  renderToString: (element: React.ReactElement) => string;
+};
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+
+function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToString(
+    createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        createElement(SatoriConsolePage, { initialLocale: locale, ...props }),
+      ),
+    ),
+  );
+}
+
+function renderStaticWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToStaticMarkup(
+    createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        createElement(SatoriWorkbench, { initialLocale: locale, ...props }),
+      ),
+    ),
+  );
+}
+
 function collectDuplicateLongTextNodes(html: string): string[] {
-  // Strip <pre>...</pre> and <code>...</code> blocks matching layout-audit.mjs exclusions.
   const withoutCode = html
     .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/giu, ' ')
     .replace(/<code\b[^>]*>[\s\S]*?<\/code>/giu, ' ')
@@ -39,8 +87,29 @@ function collectDuplicateLongTextNodes(html: string): string[] {
     .map(([chunk, count]) => `${count}x "${chunk}"`);
 }
 
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  const tagRe = /<\/?button\b[^>]*>/giu;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(depth, `nested <button> detected near: ${html.slice(match.index, match.index + 80)}`).toBe(0);
+      depth += 1;
+    }
+  }
+  expect(depth).toBe(0);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 describe('Satori Console Workbench', () => {
-  it('satisfies page meta permission & keyword contracts', () => {
+  it('satisfies page meta permission & keyword contracts without section', () => {
     expect(meta.title).toBe('Satori');
     expect(meta.titleI18n?.en).toBe('Satori');
     expect(meta.requiredPermissions).toEqual(['satori:read']);
@@ -52,6 +121,30 @@ describe('Satori Console Workbench', () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       const list = keywordsMap[locale] ?? [];
       expect(list.some((item) => item.toLowerCase().includes('satori'))).toBe(false);
+    }
+  });
+
+  it('uses only Console-scale Tailwind classes, no native form controls, and zero unsafe browser patterns', async () => {
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
+    };
+    const pageDir = path.resolve(testsDir, '../pages/index');
+    const files = fs.readdirSync(pageDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    expect(files.length).toBeGreaterThanOrEqual(6);
+
+    const classLiteralRe = /className\s*=\s*["']([^"']+)["']/gu;
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(pageDir, file), 'utf8');
+      expect(content).not.toMatch(/Math\.random/u);
+      expect(content).not.toMatch(/node:/u);
+      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
+      expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
+
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        const findings = classifyClassList(match[1]);
+        expect(findings, `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
     }
   });
 
@@ -96,6 +189,15 @@ describe('Satori Console Workbench', () => {
       defaultCommandPrefix: '#',
     });
     expect(JSON.stringify(status.extra)).not.toContain('secret-should-not-leak');
+  });
+
+  it('defensively normalizes empty {}, null, and malformed inputs without throwing', () => {
+    for (const input of [{}, null, undefined, 'bad', 42]) {
+      expect(normalizeSatoriStatus(input)).toEqual({});
+      expect(normalizeSatoriEndpoints(input)).toEqual([]);
+      expect(normalizeSatoriDrift(input)).toEqual({});
+      expect(buildSatoriAccountRows(input as never, input as never, input as never)).toEqual([]);
+    }
   });
 
   it('generates tokens using crypto.getRandomValues and validates identity-replace + empty commandPrefix', () => {
@@ -155,9 +257,45 @@ describe('Satori Console Workbench', () => {
     expect(maskedReplace.ok).toBe(false);
   });
 
-  it('parses RPC responses safely via res.text() and JSON.parse and rejects malformed payloads', async () => {
-    const fetchMock = vi.fn(async () => new Response('not-json', { status: 502 }));
+  it('parses RPC responses safely and sends canonical Console envelopes for endpoint.test and plugin actions', async () => {
+    const calls: Array<{ type: string; body: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      calls.push({ type: String(body.type ?? ''), body });
+      return new Response(JSON.stringify({ success: true, data: { reachable: true, connected: true, latencyMs: 11 } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
     vi.stubGlobal('fetch', fetchMock);
+
+    const testResult = await testSatoriEndpoint('satori~bot-1');
+    expect(testResult.connected).toBe(true);
+    expect(calls[0]?.body).toMatchObject({
+      type: 'endpoint.test',
+      adapter: 'satori',
+      endpointKey: 'satori~bot-1',
+    });
+
+    await mutateSatoriAccount('root/satori', 'import', {
+      id: 'bot-1',
+      start: true,
+      expectedGeneration: 2,
+      expectedRevision: 5,
+      confirmMigration: true,
+    });
+    expect(calls[1]?.body).toMatchObject({
+      type: 'plugin.root/satori.endpoint-import',
+      data: { id: 'bot-1', start: true, expectedGeneration: 2, expectedRevision: 5, confirmMigration: true },
+    });
+
+    await writebackSatoriConfig('root/satori', ['bot-1'], 2);
+    expect(calls[2]?.body).toMatchObject({
+      type: 'plugin.root/satori.endpoint-writeback',
+      data: { ids: ['bot-1'], expectedGeneration: 2 },
+    });
+
+    fetchMock.mockResolvedValueOnce(new Response('not-json', { status: 502 }));
     await expect(callConsoleRpc('plugin.root/satori.status', {})).rejects.toThrow(/not-json/u);
 
     fetchMock.mockResolvedValueOnce(
@@ -165,41 +303,39 @@ describe('Satori Console Workbench', () => {
     );
     const res = await callConsoleRpc<{ displayName: string }>('plugin.root/satori.status', {});
     expect(res.displayName).toBe('Satori');
-    vi.unstubAllGlobals();
   });
 
-  it('mounts safely with empty {} payloads via React renderToString without duplicate text nodes', () => {
+  it('mounts safely with empty {} and null payloads using WorkbenchHero(indigo), PipelineFlow, and MasterDetailWorkbench', () => {
     for (const locale of ['zh-CN', 'en'] as const) {
-      const ssr = renderToString(
-        createElement(
-          PageChromeProvider,
-          null,
-          createElement(SatoriWorkbench, {
-            initialStatus: {},
-            initialEndpoints: [],
-            initialDrift: {},
-            initialLocale: locale,
-          }),
-        ),
-      );
-      expect(ssr.length).toBeGreaterThan(200);
+      for (const emptyProps of [
+        { initialStatus: {}, initialEndpoints: {}, initialDrift: {} },
+        { initialStatus: null, initialEndpoints: null, initialDrift: null },
+      ]) {
+        const ssr = renderWorkbench(emptyProps, locale);
+        expect(ssr).toContain('data-slot="workbench-hero"');
+        expect(ssr).toContain('data-tone="indigo"');
+        expect(ssr).toContain('data-slot="workbench-metrics"');
+        expect(ssr).toContain('data-slot="pipeline-flow"');
+        expect(ssr).toContain('data-slot="master-detail-workbench"');
+        expect(ssr.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+        assertNoNestedButtons(ssr);
 
-      const staticHtml = renderToStaticMarkup(
-        createElement(SatoriWorkbench, {
-          initialStatus: {},
-          initialEndpoints: [],
-          initialDrift: {},
-          initialLocale: locale,
-        }),
-      );
-      expect(collectDuplicateLongTextNodes(staticHtml)).toEqual([]);
+        const staticHtml = renderStaticWorkbench(emptyProps, locale);
+        expect(collectDuplicateLongTextNodes(staticHtml)).toEqual([]);
+        assertNoNestedButtons(staticHtml);
+      }
     }
 
     const bareDefaultHtml = renderToString(createElement(SatoriConsolePage));
     expect(bareDefaultHtml.length).toBeGreaterThan(100);
+    assertNoNestedButtons(bareDefaultHtml);
   });
 
-  it('renders populated multi-account workbench with /scope/satori/<id> links and zero duplicate text', () => {
+  it('renders populated multi-account workbench, rail switches, probe results, capability matrix, and tab 2 guide without duplicates', () => {
+    expect(Object.keys(SATORI_WORKBENCH_MESSAGES.en).sort()).toEqual(
+      Object.keys(SATORI_WORKBENCH_MESSAGES['zh-CN']).sort(),
+    );
+
     const status = {
       adapterKey: 'satori',
       displayName: 'Satori',
@@ -251,16 +387,16 @@ describe('Satori Console Workbench', () => {
           {
             endpointId: 'chronocat-main',
             instanceId: 'inst-1',
-            canonicalId: 'satori:chronocat-main',
-            enabled: true,
+            canonicalId: 'satori~chronocat-main',
+            desiredEnabled: true,
             started: true,
             connected: true,
           },
           {
             endpointId: 'koishi-webhook',
             instanceId: 'inst-2',
-            canonicalId: 'satori:koishi-webhook',
-            enabled: false,
+            canonicalId: 'satori~koishi-webhook',
+            desiredEnabled: false,
             started: false,
             connected: false,
             error: 'Webhook handshake timeout',
@@ -279,7 +415,20 @@ describe('Satori Console Workbench', () => {
       ],
     };
 
-    const rows = buildSatoriAccountRows(status, [], drift);
+    const endpoints = [
+      {
+        id: 'satori~chronocat-main',
+        endpoint: { id: 'satori~chronocat-main', adapter: 'satori' },
+        name: 'chronocat-main',
+        adapter: 'satori',
+        connected: true,
+        status: 'online',
+        transportState: 'open',
+        messageStats: { sent: 12, received: 34 },
+      },
+    ];
+
+    const rows = buildSatoriAccountRows(status, endpoints, drift);
     expect(rows).toHaveLength(2);
     expect(rows[0]?.chatUrl).toBe('/scope/satori/chronocat-main');
     expect(rows[1]?.chatUrl).toBe('/scope/satori/koishi-webhook');
@@ -287,21 +436,94 @@ describe('Satori Console Workbench', () => {
     expect(rows[1]?.commandPrefix).toBe('');
 
     for (const locale of ['zh-CN', 'en'] as const) {
-      const html = renderToStaticMarkup(
-        createElement(
-          PageChromeProvider,
-          null,
-          createElement(SatoriWorkbench, {
-            initialStatus: status,
-            initialEndpoints: [],
-            initialDrift: drift,
-            initialLocale: locale,
-          }),
-        ),
+      const htmlFirst = renderStaticWorkbench(
+        {
+          initialStatus: status,
+          initialEndpoints: endpoints,
+          initialDrift: drift,
+          initialTestFeedback: {
+            'inst-1': {
+              accountKey: 'inst-1',
+              ok: true,
+              reachable: true,
+              connected: true,
+              latencyMs: 14,
+              phase: 'online',
+              transportState: 'open',
+              message: 'Endpoint 已连接',
+              testedAt: Date.now(),
+            },
+          },
+        },
+        locale,
       );
-      expect(html).toContain('/scope/satori/chronocat-main');
-      expect(html).toContain('/scope/satori/koishi-webhook');
-      expect(collectDuplicateLongTextNodes(html)).toEqual([]);
+      expect(htmlFirst.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+      expect(htmlFirst).toContain('role="switch"');
+      expect(htmlFirst).toContain('/scope/satori/chronocat-main');
+      expect(htmlFirst).toContain('14 ms');
+      expect(htmlFirst).toContain('6 / 6');
+      expect(collectDuplicateLongTextNodes(htmlFirst)).toEqual([]);
+      assertNoNestedButtons(htmlFirst);
+
+      const htmlSecond = renderStaticWorkbench(
+        {
+          initialStatus: status,
+          initialEndpoints: endpoints,
+          initialDrift: drift,
+          initialSelectedKey: 'inst-2',
+        },
+        locale,
+      );
+      expect(htmlSecond).toContain('/scope/satori/koishi-webhook');
+      expect(htmlSecond).toContain('/satori/webhook');
+      expect(collectDuplicateLongTextNodes(htmlSecond)).toEqual([]);
+      assertNoNestedButtons(htmlSecond);
+
+      const htmlGuide = renderStaticWorkbench(
+        {
+          initialStatus: status,
+          initialEndpoints: endpoints,
+          initialDrift: drift,
+          initialStageTab: 'guide',
+        },
+        locale,
+      );
+      expect(htmlGuide).toContain('legacy-bot');
+      expect(htmlGuide).toContain(SATORI_WORKBENCH_MESSAGES[locale].guideTitle);
+      expect(collectDuplicateLongTextNodes(htmlGuide)).toEqual([]);
+      assertNoNestedButtons(htmlGuide);
     }
+
+    const formHtml = renderToString(
+      createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        createElement(SatoriAccountForm, {
+          initialForm: {
+            ...createEmptySatoriForm(status),
+            mode: 'edit',
+            instanceId: 'inst-1',
+            originalId: 'chronocat-main',
+            originalPlatform: 'chronocat',
+            originalUserId: '123456',
+            id: 'chronocat-main',
+            platform: 'onebot',
+            userId: '123456',
+            connection: 'webhook',
+            path: '/satori/webhook',
+          },
+          submitting: false,
+          submitError: '表单校验错误示例',
+          requiresMigrationConfirm: true,
+          localeOverride: 'zh-CN',
+          onCancel: () => undefined,
+          onSubmit: () => undefined,
+        }),
+      ),
+    );
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('表单校验错误示例');
+    expect(formHtml).toContain('/satori/webhook');
+    assertNoNestedButtons(formHtml);
   });
 });

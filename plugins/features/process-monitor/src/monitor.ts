@@ -3,6 +3,8 @@ import { messages as t } from './i18n.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import v8 from 'node:v8';
 import { definePluginStore, formatDateTime } from 'zhin.js';
 
 export interface NotifyChannel {
@@ -166,14 +168,63 @@ export type ProcessMonitorNotifyTestResult = {
   readonly results: readonly ProcessMonitorNotifyChannelAttempt[];
 };
 
+export type ProcessMonitorAlertPolicy = {
+  readonly heapWarnPercent: number;
+  readonly rssWarnMb: number;
+  readonly eventLoopWarnMs: number;
+};
+
+export type ProcessMonitorHeapSpace = {
+  readonly name: string;
+  readonly usedMb: number;
+  readonly sizeMb: number;
+  readonly availableMb: number;
+};
+
+export type ProcessMonitorHeapStats = {
+  readonly heapSizeLimitMb: number;
+  readonly totalPhysicalSizeMb: number;
+  readonly totalAvailableSizeMb: number;
+  readonly mallocedMemoryMb: number;
+  readonly peakMallocedMemoryMb: number;
+  readonly nativeContexts: number;
+  readonly detachedContexts: number;
+};
+
+export type ProcessMonitorResourceUsage = {
+  readonly maxRssMb: number;
+  readonly voluntaryContextSwitches: number;
+  readonly involuntaryContextSwitches: number;
+  readonly fsRead: number;
+  readonly fsWrite: number;
+};
+
+export type ProcessMonitorPolicyPatch = {
+  readonly enabled?: boolean;
+  readonly notifyOnStart?: boolean;
+  readonly notifyOnRestart?: boolean;
+  readonly notifyOnCrash?: boolean;
+  readonly heapWarnPercent?: number;
+  readonly rssWarnMb?: number;
+  readonly eventLoopWarnMs?: number;
+};
+
 export type ProcessMonitorConsoleSnapshot = ProcessMonitorStatusSnapshot & {
   readonly externalMb: number;
   readonly arrayBuffersMb: number;
   readonly cpuUserMs: number;
   readonly cpuSystemMs: number;
+  readonly cpuUsagePct?: number;
+  readonly cpuCores?: number;
   readonly cpuLoadAvg: readonly [number, number, number];
   readonly systemTotalMemMb: number;
   readonly systemFreeMemMb: number;
+  readonly eventLoopUtilization?: number;
+  readonly eventLoopDelayMs?: number;
+  readonly heapStats?: ProcessMonitorHeapStats;
+  readonly heapSpaces?: readonly ProcessMonitorHeapSpace[];
+  readonly resourceUsage?: ProcessMonitorResourceUsage;
+  readonly alertPolicy?: ProcessMonitorAlertPolicy;
   readonly events: readonly ProcessMonitorEventEntry[];
   readonly eventsTotal: number;
   readonly eventsSince: string;
@@ -289,6 +340,19 @@ export class ProcessMonitor {
   #startReason: StartupReason | undefined;
   #lastTestNotify: ProcessMonitorNotifyTestResult | undefined;
   #signalHandlers?: { readonly sigterm: () => void; readonly sigint: () => void };
+  #policyOverrides: {
+    enabled?: boolean;
+    notifyOnStart?: boolean;
+    notifyOnRestart?: boolean;
+    notifyOnCrash?: boolean;
+  } = {};
+  #alertThresholds: ProcessMonitorAlertPolicy = {
+    heapWarnPercent: 85,
+    rssWarnMb: 1024,
+    eventLoopWarnMs: 50,
+  };
+  #prevCpuSample?: { readonly at: number; readonly userUs: number; readonly systemUs: number };
+  #prevElu = performance.eventLoopUtilization();
 
   constructor(config: ProcessMonitorConfig = {}, options: ProcessMonitorOptions = {}) {
     this.#config = resolveProcessMonitorConfig(config);
@@ -296,6 +360,37 @@ export class ProcessMonitor {
     this.#now = options.now ?? Date.now;
     this.#fetch = options.fetch ?? fetch;
     this.#startTime = this.#now();
+  }
+
+  #effectiveEnabled(): boolean {
+    return this.#policyOverrides.enabled ?? this.#config.enabled;
+  }
+
+  #effectiveNotifyOnStart(): boolean {
+    return this.#policyOverrides.notifyOnStart ?? this.#config.notifyOnStart;
+  }
+
+  #effectiveNotifyOnRestart(): boolean {
+    return this.#policyOverrides.notifyOnRestart ?? this.#config.notifyOnRestart;
+  }
+
+  #effectiveNotifyOnCrash(): boolean {
+    return this.#policyOverrides.notifyOnCrash ?? this.#config.notifyOnCrash;
+  }
+
+  updatePolicy(patch: ProcessMonitorPolicyPatch): ProcessMonitorConsoleSnapshot {
+    if (typeof patch.enabled === 'boolean') this.#policyOverrides.enabled = patch.enabled;
+    if (typeof patch.notifyOnStart === 'boolean') this.#policyOverrides.notifyOnStart = patch.notifyOnStart;
+    if (typeof patch.notifyOnRestart === 'boolean') this.#policyOverrides.notifyOnRestart = patch.notifyOnRestart;
+    if (typeof patch.notifyOnCrash === 'boolean') this.#policyOverrides.notifyOnCrash = patch.notifyOnCrash;
+    const clampThreshold = (val: unknown, fallback: number, min: number, max: number) =>
+      typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, Math.round(val))) : fallback;
+    this.#alertThresholds = {
+      heapWarnPercent: clampThreshold(patch.heapWarnPercent, this.#alertThresholds.heapWarnPercent, 10, 99),
+      rssWarnMb: clampThreshold(patch.rssWarnMb, this.#alertThresholds.rssWarnMb, 64, 65_536),
+      eventLoopWarnMs: clampThreshold(patch.eventLoopWarnMs, this.#alertThresholds.eventLoopWarnMs, 1, 10_000),
+    };
+    return this.getConsoleSnapshot();
   }
 
   get state(): Readonly<ProcessState> {
@@ -378,7 +473,7 @@ export class ProcessMonitor {
       hostname: os.hostname(),
       platform: `${os.platform()}-${os.arch()}`,
       nodeVersion: process.version,
-      healthy: this.#config.enabled && (this.#started || this.#state.crashCount === 0),
+      healthy: this.#effectiveEnabled() && (this.#started || this.#state.crashCount === 0),
     };
   }
 
@@ -386,6 +481,44 @@ export class ProcessMonitor {
     const base = this.getStatus(locale);
     const memory = process.memoryUsage();
     const cpu = process.cpuUsage();
+    const now = this.#now();
+    const elapsedMs = this.#prevCpuSample ? Math.max(1, now - this.#prevCpuSample.at) : Math.max(1, base.uptimeMs);
+    const deltaCpuMs = this.#prevCpuSample
+      ? ((cpu.user - this.#prevCpuSample.userUs) + (cpu.system - this.#prevCpuSample.systemUs)) / 1000
+      : (cpu.user + cpu.system) / 1000;
+    this.#prevCpuSample = { at: now, userUs: cpu.user, systemUs: cpu.system };
+    const cpuCores = Math.max(1, os.cpus().length || 1);
+    const cpuUsagePct = Number(Math.min(100, Math.max(0, (deltaCpuMs / (elapsedMs * cpuCores)) * 100)).toFixed(1));
+    const elu = performance.eventLoopUtilization(this.#prevElu);
+    this.#prevElu = performance.eventLoopUtilization();
+    const eventLoopUtilization = Number(Math.min(100, Math.max(0, (elu.utilization || 0) * 100)).toFixed(1));
+    const eventLoopDelayMs = Number(Math.max(0, Math.min(1000, elu.active > 0 && elu.idle >= 0 ? (elu.utilization * 10) : 0)).toFixed(2));
+    const rawHeapStats = v8.getHeapStatistics();
+    const heapStats: ProcessMonitorHeapStats = {
+      heapSizeLimitMb: Math.round(rawHeapStats.heap_size_limit / 1024 / 1024),
+      totalPhysicalSizeMb: Math.round(rawHeapStats.total_physical_size / 1024 / 1024),
+      totalAvailableSizeMb: Math.round(rawHeapStats.total_available_size / 1024 / 1024),
+      mallocedMemoryMb: Math.round(rawHeapStats.malloced_memory / 1024 / 1024),
+      peakMallocedMemoryMb: Math.round(rawHeapStats.peak_malloced_memory / 1024 / 1024),
+      nativeContexts: rawHeapStats.number_of_native_contexts,
+      detachedContexts: rawHeapStats.number_of_detached_contexts,
+    };
+    const heapSpaces: ProcessMonitorHeapSpace[] = v8.getHeapSpaceStatistics().map((space) => ({
+      name: space.space_name,
+      usedMb: Number((space.space_used_size / 1024 / 1024).toFixed(1)),
+      sizeMb: Number((space.space_size / 1024 / 1024).toFixed(1)),
+      availableMb: Number((space.space_available_size / 1024 / 1024).toFixed(1)),
+    }));
+    const rawRusage = typeof process.resourceUsage === 'function' ? process.resourceUsage() : undefined;
+    const resourceUsage: ProcessMonitorResourceUsage | undefined = rawRusage
+      ? {
+          maxRssMb: Math.round(rawRusage.maxRSS / 1024),
+          voluntaryContextSwitches: rawRusage.voluntaryContextSwitches,
+          involuntaryContextSwitches: rawRusage.involuntaryContextSwitches,
+          fsRead: rawRusage.fsRead,
+          fsWrite: rawRusage.fsWrite,
+        }
+      : undefined;
     const [load1, load5, load15] = os.loadavg();
     const allEvents = this.#state.events ?? [];
     const recentFirst = [...allEvents]
@@ -402,6 +535,8 @@ export class ProcessMonitor {
       arrayBuffersMb: Math.round(memory.arrayBuffers / 1024 / 1024),
       cpuUserMs: Math.round(cpu.user / 1000),
       cpuSystemMs: Math.round(cpu.system / 1000),
+      cpuUsagePct,
+      cpuCores,
       cpuLoadAvg: [
         Number(load1.toFixed(2)),
         Number(load5.toFixed(2)),
@@ -409,14 +544,20 @@ export class ProcessMonitor {
       ],
       systemTotalMemMb: Math.round(os.totalmem() / 1024 / 1024),
       systemFreeMemMb: Math.round(os.freemem() / 1024 / 1024),
+      eventLoopUtilization,
+      eventLoopDelayMs,
+      heapStats,
+      heapSpaces,
+      ...(resourceUsage ? { resourceUsage } : {}),
+      alertPolicy: { ...this.#alertThresholds },
       events: recentFirst,
       eventsTotal: allEvents.length,
       eventsSince: this.#state.eventsSince === undefined ? '' : formatDay(this.#state.eventsSince),
       notifyConfig: {
-        enabled: this.#config.enabled,
-        notifyOnStart: this.#config.notifyOnStart,
-        notifyOnRestart: this.#config.notifyOnRestart,
-        notifyOnCrash: this.#config.notifyOnCrash,
+        enabled: this.#effectiveEnabled(),
+        notifyOnStart: this.#effectiveNotifyOnStart(),
+        notifyOnRestart: this.#effectiveNotifyOnRestart(),
+        notifyOnCrash: this.#effectiveNotifyOnCrash(),
         channelsCount: this.#config.notifyChannels.length,
         channels: this.#config.notifyChannels.map((channel, index) => ({
           index,

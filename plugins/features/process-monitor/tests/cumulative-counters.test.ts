@@ -136,6 +136,7 @@ describe('process monitor: this run vs cumulative (#1250)', () => {
     expect(snapshot.events[0]?.reason).toBe('crash');
 
     const html = renderToStaticMarkup(React.createElement(page, { initialData: snapshot }));
+    expect(html).toContain('data-slot="workbench-hero"');
     expect(html).toContain('本次运行时长');
     expect(html).toContain(snapshot.uptimeI18n['zh-CN']);
     expect(html).toContain('历史累计运行');
@@ -143,6 +144,9 @@ describe('process monitor: this run vs cumulative (#1250)', () => {
     expect(html).toContain('自 2026-01-02');
     expect(html).toContain('重启 / 崩溃计数');
     expect(html).toContain('5 / 3');
-    expect(html).toContain('console-timeline');
+
+    const diagHtml = renderToStaticMarkup(React.createElement(page, { initialData: snapshot, initialTab: 'diagnostics' }));
+    expect(diagHtml).toContain('5 / 3');
+    expect(diagHtml).toContain('console-timeline');
   });
 });

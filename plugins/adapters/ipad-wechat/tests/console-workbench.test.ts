@@ -1,9 +1,19 @@
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ConsoleUiI18nProvider,
+  PageChromeProvider,
+  createPageChromeStore,
+} from '@zhin.js/console-ui';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
+import { AccountList } from '../pages/index/AccountList.js';
+import { QrLoginPanel } from '../pages/index/QrLoginPanel.js';
 import {
   SnapshotStore,
   createCapabilitySlot,
@@ -27,6 +37,46 @@ import { IpadWechatAdapter } from '../src/adapter.js';
 import { createIpadWechatConsoleRpc } from '../src/console.js';
 import { ipadWechatConsoleSpec } from '../src/console-spec.js';
 import type { IpadClient, IpadSdk, LoginStep, RunOptions, RunResult } from '../src/sdk.js';
+import IpadWechatWorkbenchPage, { meta as ipadWechatPageMeta } from '../pages/index/index.js';
+import {
+  accountStatusMeta,
+  buildAccountViews,
+  normalizeDrift,
+  normalizeStatus,
+  sortAccountsForRail,
+} from '../pages/index/workbench.js';
+
+const consoleUiRequire = createRequire(
+  path.resolve(import.meta.dirname, '../../../../packages/console/ui/package.json'),
+);
+(globalThis as { React?: typeof React }).React = React;
+const { renderToStaticMarkup } = consoleUiRequire('react-dom/server') as {
+  renderToStaticMarkup: (element: React.ReactElement) => string;
+};
+
+/**
+ * Strips `<style>...</style>` blocks with linear index scanning so SSR markup tests
+ * never rely on `<style...>` regular expressions.
+ */
+function stripStyleBlocks(html: string): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  const lower = html.toLowerCase();
+  while (cursor < html.length) {
+    const start = lower.indexOf('<style', cursor);
+    if (start === -1) {
+      parts.push(html.slice(cursor));
+      break;
+    }
+    if (start > cursor) {
+      parts.push(html.slice(cursor, start));
+    }
+    const closeStart = lower.indexOf('</style>', start);
+    if (closeStart === -1) break;
+    cursor = closeStart + '</style>'.length;
+  }
+  return parts.join('');
+}
 
 const tempDirs: string[] = [];
 async function makeTempDir(): Promise<string> {
@@ -378,5 +428,274 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(qrEnMatch?.[1]).toBeTruthy();
     expect(listEnMatch?.[1]).toBeTruthy();
     expect(qrEnMatch![1]).not.toBe(listEnMatch![1]);
+  });
+
+  it('uses @zhin.js/console-ui workbench primitives, clean .js imports, and passes static UI rules 1-6', () => {
+    const pagesDir = path.resolve(import.meta.dirname, '../pages/index');
+    const files = readdirSync(pagesDir).filter((file) => /\.(?:ts|tsx)$/u.test(file));
+    expect(files).toContain('index.tsx');
+    expect(files).not.toContain('index.ts');
+
+    const indexSource = readFileSync(path.join(pagesDir, 'index.tsx'), 'utf8');
+    const listSource = readFileSync(path.join(pagesDir, 'AccountList.tsx'), 'utf8');
+    const qrSource = readFileSync(path.join(pagesDir, 'QrLoginPanel.tsx'), 'utf8');
+    const dialogsSource = readFileSync(path.join(pagesDir, 'AccountDialogs.tsx'), 'utf8');
+    const stylesSource = readFileSync(path.join(pagesDir, 'styles.ts'), 'utf8');
+    const iconsSource = readFileSync(path.join(pagesDir, 'icons.tsx'), 'utf8');
+
+    expect(iconsSource).toContain('strokeWidth={strokeWidth}');
+
+    const forbiddenNative = /<(?:button|input|select|textarea|table|dialog)\b/u;
+    const offScaleSpacing = /\b(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|gap|gap-x|gap-y)-0\.5\b/u;
+    const relativeImport = /from\s+['"](\.[^'"]+)['"]/gu;
+    for (const file of files) {
+      const content = readFileSync(path.join(pagesDir, file), 'utf8');
+      expect(forbiddenNative.test(content), `${file} contains a forbidden native HTML control`).toBe(false);
+      expect(offScaleSpacing.test(content), `${file} contains forbidden 0.5 spacing`).toBe(false);
+      for (const match of content.matchAll(relativeImport)) {
+        expect(match[1]?.endsWith('.js'), `${file} relative import "${match[1]}" must use .js`).toBe(true);
+      }
+    }
+
+    // Workbench primitives wired cleanly
+    expect(indexSource).toContain('WorkbenchHero');
+    expect(indexSource).toContain('tone="emerald"');
+    expect(indexSource).toContain('MasterDetailWorkbench');
+    expect(indexSource).not.toContain('StatGrid');
+    expect(listSource).toContain('BotRailItem');
+    expect(qrSource).toContain('QrStageCard');
+    expect(dialogsSource).toContain('WorkbenchDrawer');
+    expect(dialogsSource).toContain('size="wide"');
+    expect(dialogsSource).toContain('<Alert variant="destructive">');
+    expect(dialogsSource).toContain('ConfirmDialog');
+
+    // Operational RPC capabilities & chat deep-link preserved
+    expect(indexSource).toContain("'endpoint.test'");
+    expect(indexSource).toContain('endpoint-drift');
+    expect(indexSource).toContain('endpoint-import');
+    expect(indexSource).toContain('endpoint-writeback');
+
+    // Metadata rules
+    expect(ipadWechatPageMeta.requiredPermissions).toEqual(['ipad-wechat:read']);
+    expect((ipadWechatPageMeta as { section?: unknown }).section).toBeUndefined();
+    const keywords = ipadWechatPageMeta.keywords;
+    expect(Boolean(keywords) && !(keywords instanceof Array)).toBe(true);
+    if (keywords && !(keywords instanceof Array)) {
+      expect(keywords['zh-CN']).not.toContain(ipadWechatPageMeta.title);
+      expect(keywords.en).not.toContain('iPad WeChat');
+    }
+
+    // Static page UI rules 1-6
+    const report = checkPluginPageUi(path.resolve(import.meta.dirname, '..'));
+    expect(report.findings).toEqual([]);
+    expect(report.directiveProblems).toEqual([]);
+
+    // No raw pixel spacing or font sizing in styles.ts
+    expect(stylesSource).not.toMatch(/\b(?:padding|gap|border-radius|font-size)\s*:\s*\d+px/u);
+  });
+
+  it('normalizes empty/null status and drift payloads, derives status badges, and orders pending login items first', () => {
+    expect(normalizeStatus(null).configured).toEqual([]);
+    expect(normalizeStatus({}).configured).toEqual([]);
+
+    expect(normalizeDrift(null)).toEqual({
+      inSync: true,
+      hasDrift: false,
+      canImport: false,
+      canWriteback: false,
+      entries: [],
+    });
+    expect(normalizeDrift({
+      inSync: false,
+      configPath: 'zhin.config.yml',
+      canImport: true,
+      canWriteback: true,
+      entries: [{ id: 'ipad-1', kind: 'changed', fields: ['apiUrl', 'commandPrefix'] }],
+    })).toEqual({
+      inSync: false,
+      hasDrift: true,
+      configPath: 'zhin.config.yml',
+      canImport: true,
+      canWriteback: true,
+      entries: [{ id: 'ipad-1', kind: 'changed', fields: ['apiUrl', 'commandPrefix'] }],
+    });
+    expect(normalizeDrift({
+      hasDrift: true,
+      entries: [{ id: 'ipad-legacy', state: 'missing_in_config' }],
+    })).toEqual({
+      inSync: false,
+      hasDrift: true,
+      canImport: false,
+      canWriteback: false,
+      entries: [{ id: 'ipad-legacy', kind: 'missing_in_config' }],
+    });
+
+    const status = normalizeStatus({
+      configured: [
+        { id: 'ipad-offline', instanceId: 'i1', values: { protocol: 'ipad' } },
+        { id: 'ipad-pending', instanceId: 'i2', values: { protocol: 'ipad' } },
+        { id: 'ipad-online', instanceId: 'i3', values: { protocol: 'ipad' } },
+      ],
+      runtime: {
+        adapterId: 'ipad-wechat',
+        generation: 2,
+        revision: 1,
+        endpoints: [
+          { instanceId: 'i1', canonicalId: 'ipad-offline', endpointId: 'ipad-offline', revision: 1, desiredEnabled: false, epoch: 1, started: false, admitted: false },
+          { instanceId: 'i2', canonicalId: 'ipad-pending', endpointId: 'ipad-pending', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: false, startPhase: 'awaiting_assist' },
+          { instanceId: 'i3', canonicalId: 'ipad-online', endpointId: 'ipad-online', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+        ],
+      },
+    });
+    const views = buildAccountViews(
+      status,
+      [
+        { name: 'ipad-online', adapter: 'ipad-wechat', endpoint: { adapter: 'ipad-wechat', id: 'ipad-online' }, connected: true, status: 'online', phase: 'online' } as never,
+      ],
+      [],
+      [],
+    );
+    const ordered = sortAccountsForRail(views);
+    expect(ordered.map((item) => item.id)).toEqual(['ipad-pending', 'ipad-online', 'ipad-offline']);
+
+    const mockI18n = { locale: 'zh-CN' as const, t: (key: string) => key };
+    expect(accountStatusMeta(ordered[0]!, mockI18n)).toMatchObject({ kind: 'progress', railTone: 'warning', pulse: true });
+    expect(accountStatusMeta(ordered[1]!, mockI18n)).toMatchObject({ kind: 'ok', railTone: 'online', pulse: true });
+    expect(accountStatusMeta(ordered[2]!, mockI18n)).toMatchObject({ kind: 'neutral', railTone: 'idle', pulse: false });
+  });
+
+  it('renders empty workbench and populated QR/online stages via SSR safely without throwing', () => {
+    const store = createPageChromeStore();
+    const emptyMarkup = renderToStaticMarkup(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(
+          PageChromeProvider,
+          { store },
+          React.createElement(IpadWechatWorkbenchPage),
+        ),
+      ),
+    );
+    const emptyHtml = stripStyleBlocks(emptyMarkup);
+    expect(emptyHtml).toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).toContain('data-tone="emerald"');
+    expect(emptyHtml).toContain('微信 iPad 扫码工作台');
+    expect(emptyHtml).toContain('等待接入微信号');
+    expect(emptyHtml).toContain('协议签名');
+    expect(emptyHtml).toContain('正在加载账号与二维码状态…');
+
+    const mockI18n = { locale: 'zh-CN' as const, t: (key: string) => key };
+    const status = normalizeStatus({
+      configured: [
+        { id: 'ipad-pending', instanceId: 'i-p', values: { protocol: 'ipad' } },
+        { id: 'ipad-online', instanceId: 'i-o', values: { protocol: 'ipad' } },
+      ],
+      runtime: {
+        adapterId: 'ipad-wechat',
+        generation: 1,
+        revision: 1,
+        endpoints: [
+          { instanceId: 'i-p', canonicalId: 'ipad-pending', endpointId: 'ipad-pending', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: false, startPhase: 'awaiting_assist' },
+          { instanceId: 'i-o', canonicalId: 'ipad-online', endpointId: 'ipad-online', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+        ],
+      },
+    });
+    const populatedAccounts = sortAccountsForRail(buildAccountViews(
+      status,
+      [{ name: 'ipad-online', adapter: 'ipad-wechat', endpoint: { adapter: 'ipad-wechat', id: 'ipad-online' }, connected: true, status: 'online', phase: 'online', nickname: 'iPad Bot' } as never],
+      [{
+        id: 'flow-ssr-1',
+        revision: 1,
+        adapter: 'ipad-wechat',
+        endpointKey: 'ipad-pending',
+        state: 'active',
+        currentStep: 'scan',
+        steps: [{
+          id: 'scan',
+          kind: 'qr',
+          title: '等待扫码确认',
+          status: 'active',
+          taskId: 'task-ssr-1',
+          challenge: {
+            kind: 'qr',
+            title: 'iPad 微信扫码登录',
+            expiresAt: Date.now() + 120_000,
+            media: { qrImage: 'data:image/png;base64,iVBORw0KGgo=', expiresAt: Date.now() + 120_000 },
+          },
+        }],
+      } as never],
+      [],
+    ));
+
+    const railMarkup = stripStyleBlocks(renderToStaticMarkup(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(AccountList, {
+          accounts: populatedAccounts,
+          totalCount: populatedAccounts.length,
+          selectedId: 'ipad-pending',
+          canWrite: true,
+          busyId: null,
+          onSelectAccount: () => undefined,
+          onToggleStart: () => undefined,
+          onResetFilter: () => undefined,
+          i18n: mockI18n,
+        }),
+      ),
+    ));
+    expect(railMarkup).toContain('data-slot="bot-rail-item"');
+    expect(railMarkup).toContain('ipad-pending');
+    expect(railMarkup).toContain('iPad Bot');
+
+    const qrStageMarkup = stripStyleBlocks(renderToStaticMarkup(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(QrLoginPanel, {
+          accounts: populatedAccounts,
+          selectedAccount: populatedAccounts[0] ?? null,
+          canWrite: true,
+          canAdd: true,
+          busyId: null,
+          testingId: null,
+          testFeedback: undefined,
+          onRefreshQr: () => undefined,
+          onCancelQr: () => undefined,
+          onStartAccount: () => undefined,
+          onTestConnection: () => undefined,
+          onEdit: () => undefined,
+          onOpenAdd: () => undefined,
+          i18n: mockI18n,
+        }),
+      ),
+    ));
+    expect(qrStageMarkup).toContain('data-slot="qr-stage-card"');
+    expect(qrStageMarkup).toContain('console-wb-qr-frame');
+
+    const onlineStageMarkup = stripStyleBlocks(renderToStaticMarkup(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(QrLoginPanel, {
+          accounts: populatedAccounts,
+          selectedAccount: populatedAccounts[1] ?? null,
+          canWrite: true,
+          canAdd: true,
+          busyId: null,
+          testingId: null,
+          testFeedback: undefined,
+          onRefreshQr: () => undefined,
+          onCancelQr: () => undefined,
+          onStartAccount: () => undefined,
+          onTestConnection: () => undefined,
+          onEdit: () => undefined,
+          onOpenAdd: () => undefined,
+          i18n: mockI18n,
+        }),
+      ),
+    ));
+    expect(onlineStageMarkup).toContain('/scope/ipad-wechat/ipad-online');
   });
 });

@@ -1,5 +1,5 @@
 import { definePage } from '@zhin.js/console-contract';
-import { QqWorkbench } from './QqWorkbench.js';
+import { QqWorkbench, type QqWorkbenchProps } from './QqWorkbench.js';
 
 export const meta = definePage({
   title: 'QQ',
@@ -13,6 +13,6 @@ export const meta = definePage({
   },
 });
 
-export default function QqPage() {
-  return <QqWorkbench />;
+export default function QqPage(props: QqWorkbenchProps = {}) {
+  return <QqWorkbench {...props} />;
 }

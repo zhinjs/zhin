@@ -23,6 +23,7 @@ export {
 export type {
   ModerationReviewRecord,
   ModerationReviewStatus,
+  ModerationRuntimeRuleWord,
   ModerationViolationStats,
   ModerationWhitelistItem,
 } from './engine.js';

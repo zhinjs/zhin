@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   Alert,
   AlertDescription,
   Badge,
   Banner,
+  BotRailItem,
   Button,
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
   Chip,
@@ -19,14 +21,13 @@ import {
   Grid,
   Input,
   KeyValueList,
-  MiniRingGauge,
+  MasterDetailWorkbench,
+  PipelineFlow,
   ProgressMeter,
   Section,
-  SelectField,
   Skeleton,
-  StatCard,
-  StatGrid,
   StatusDot,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -37,22 +38,30 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  Tile,
+  WorkbenchHero,
   usePageChrome,
+  type BotRailItemStatus,
+  type PipelineStep,
 } from '@zhin.js/console-ui';
 import { AccountDialog, type AccountDialogEditorState } from './AccountDialog.js';
 import { pickText, useLocale } from './i18n.js';
 import {
+  ActivityIcon,
   BellRingIcon,
   CheckIcon,
   CopyIcon,
+  FolderGitIcon,
   GaugeIcon,
   GitBranchIcon,
   GithubMarkIcon,
+  MessageSquareIcon,
   PencilIcon,
   PlayIcon,
   PlusIcon,
   RefreshIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   SquareIcon,
   TrashIcon,
   UnlinkIcon,
@@ -60,6 +69,7 @@ import {
 } from './icons.js';
 import {
   buildWebhookCallbackUrl,
+  callConsoleRpc,
   callPluginRpc,
   copyText,
   describeConsoleError,
@@ -70,6 +80,7 @@ import {
 import { githubWorkbenchStyles } from './styles.js';
 import { SubscriptionDialog } from './SubscriptionDialog.js';
 import type {
+  AdapterConsoleConnectionTest,
   AdapterConsoleStatusResponse,
   AdapterDriftReport,
   AdapterMutationResult,
@@ -111,6 +122,33 @@ type ConfirmState =
       run: () => Promise<void>;
     };
 
+interface EndpointTestState {
+  readonly endpointId: string;
+  readonly result: AdapterConsoleConnectionTest;
+  readonly testedAt: number;
+}
+
+export function buildScopeChatHref(endpointId: string): string {
+  return `/scope/github/${encodeURIComponent(endpointId)}`;
+}
+
+function handleScopeLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>): void {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  if (typeof window === 'undefined') return;
+  event.preventDefault();
+  window.history.pushState(null, '', href);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
 function tokenStatusBadge(
   status: GitHubInstallationSummary['tokenStatus'],
   locale: WorkbenchLocale,
@@ -139,9 +177,9 @@ function webhookOutcomeBadge(
     case 'invalid_signature':
       return { label: pickText(locale, '签名无效', 'Bad Signature'), tone: 'danger' };
     case 'bad_request':
-      return { label: pickText(locale, '请求格式异常', 'Bad Request'), tone: 'warn' };
+      return { label: pickText(locale, '请求异常', 'Bad Request'), tone: 'warn' };
     case 'unconfigured':
-      return { label: pickText(locale, '未配置 Secret', 'Unconfigured'), tone: 'warn' };
+      return { label: pickText(locale, '未配 Secret', 'Unconfigured'), tone: 'warn' };
     case 'dispatch_failed':
       return { label: pickText(locale, '分发失败', 'Dispatch Failed'), tone: 'danger' };
   }
@@ -166,6 +204,47 @@ function accountStateDisplay(
     return { label: pickText(locale, '启动中', 'Starting'), tone: 'progress' };
   }
   return { label: pickText(locale, '已停止', 'Stopped'), tone: 'neutral' };
+}
+
+function toRailStatus(
+  state: ReturnType<typeof accountStateDisplay>,
+): BotRailItemStatus {
+  switch (state.tone) {
+    case 'ok':
+      return { label: state.label, tone: 'online', pulse: true };
+    case 'progress':
+      return { label: state.label, tone: 'warning', pulse: true };
+    case 'warn':
+      return { label: state.label, tone: 'warning', pulse: false };
+    case 'danger':
+      return { label: state.label, tone: 'danger', pulse: false };
+    default:
+      return { label: state.label, tone: 'idle', pulse: false };
+  }
+}
+
+function eventChipPresentation(event: string): { label: string; tone?: 1 | 2 | 3 | 4 | 5 } {
+  switch (event) {
+    case 'pull_request':
+      return { label: 'PR', tone: 1 };
+    case 'issue':
+      return { label: 'Issue', tone: 4 };
+    case 'push':
+      return { label: 'Push', tone: 3 };
+    case 'release':
+      return { label: 'Release', tone: 2 };
+    case 'review':
+    case 'pull_request_review':
+      return { label: 'Review', tone: 5 };
+    case 'star':
+      return { label: 'Star', tone: 5 };
+    case 'fork':
+      return { label: 'Fork', tone: 2 };
+    case 'unstar':
+      return { label: 'Unstar' };
+    default:
+      return { label: event };
+  }
 }
 
 export default function GithubWorkbench({
@@ -193,21 +272,23 @@ export default function GithubWorkbench({
   const [loading, setLoading] = useState(!hasInitialPayload);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [pollInterval, setPollInterval] = useState(0);
 
-  const [activeTab, setActiveTab] = useState('accounts');
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<string>('subscriptions');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [endpointTest, setEndpointTest] = useState<EndpointTestState | null>(null);
 
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [editorState, setEditorState] = useState<AccountDialogEditorState | null>(null);
 
   const [subscriptionDialogOpen, setSubscriptionDialogOpen] = useState(false);
   const [subscriptionDefaultRepo, setSubscriptionDefaultRepo] = useState<string | undefined>(undefined);
+  const [editingSubscription, setEditingSubscription] = useState<GithubSubscriptionSummary | null>(null);
 
   const [repoFilter, setRepoFilter] = useState('');
-  const [selectedEndpointFilter, setSelectedEndpointFilter] = useState<string>('all');
+  const [onlySelectedAccountRepos, setOnlySelectedAccountRepos] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
   const latestStatusRef = useRef<AdapterConsoleStatusResponse | null>(null);
@@ -274,6 +355,10 @@ export default function GithubWorkbench({
     () => (Array.isArray(runtime?.endpoints) ? runtime.endpoints : []),
     [runtime],
   );
+  const visibleRuntimeEndpoints = useMemo(
+    () => runtimeEndpoints.filter((item) => !item.removed),
+    [runtimeEndpoints],
+  );
   const workbenchEndpoints = useMemo(
     () => (Array.isArray(workbench?.endpoints) ? workbench.endpoints : []),
     [workbench],
@@ -338,8 +423,25 @@ export default function GithubWorkbench({
     [rawDefaults],
   );
 
+  const selectedAccount = useMemo(() => {
+    if (visibleRuntimeEndpoints.length === 0) return undefined;
+    return (
+      visibleRuntimeEndpoints.find(
+        (item) => item.endpointId === selectedEndpointId || item.instanceId === selectedEndpointId,
+      ) ?? visibleRuntimeEndpoints[0]
+    );
+  }, [visibleRuntimeEndpoints, selectedEndpointId]);
+
+  const selectedWb = selectedAccount ? workbenchByInstance.get(selectedAccount.instanceId) : undefined;
+  const selectedCfg = selectedAccount ? (configuredByInstance.get(selectedAccount.instanceId) ?? {}) : {};
+
   const canAdd = Boolean(runtime?.canManage && status?.canAdd);
   const canSyncAny = workbenchEndpoints.some((ep) => ep.started);
+
+  // Register page title with shell chrome without duplicating Hero actions.
+  usePageChrome({
+    title: status?.displayName ?? 'GitHub',
+  });
 
   const runRuntimeMutation = useCallback(
     async (
@@ -415,7 +517,7 @@ export default function GithubWorkbench({
   const openAddDialog = useCallback(() => {
     setEditorState({
       mode: 'add',
-      id: workbenchEndpoints.length === 0 ? 'github-main' : `github-${workbenchEndpoints.length + 1}`,
+      id: visibleRuntimeEndpoints.length === 0 ? 'github-main' : `github-${visibleRuntimeEndpoints.length + 1}`,
       values: {
         host: defaults.host ?? '',
         webhook_path: defaults.webhookPath,
@@ -425,7 +527,7 @@ export default function GithubWorkbench({
       },
     });
     setAccountDialogOpen(true);
-  }, [workbenchEndpoints.length, defaults]);
+  }, [visibleRuntimeEndpoints.length, defaults]);
 
   const openEditDialog = useCallback(
     (rt: AdapterRuntimeEndpointView, wb?: GithubEndpointWorkbenchView) => {
@@ -508,6 +610,7 @@ export default function GithubWorkbench({
         {
           onCommitted: async (addRes) => {
             setAccountDialogOpen(false);
+            setSelectedEndpointId(params.id);
             if (params.startAfterAdd) {
               await startAddedEndpoint(addRes, params.id);
             }
@@ -529,6 +632,7 @@ export default function GithubWorkbench({
       {
         onCommitted: () => {
           setAccountDialogOpen(false);
+          setSelectedEndpointId(params.id);
         },
       },
     );
@@ -544,6 +648,42 @@ export default function GithubWorkbench({
       setNotice({
         kind: 'error',
         message: describeConsoleError(error, locale, pickText(locale, '验证 App 凭据', 'Verify App')),
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleTestConnection = async (endpointId: string) => {
+    setBusyKey(`test:${endpointId}`);
+    try {
+      const result = await callConsoleRpc<AdapterConsoleConnectionTest>('endpoint.test', {
+        adapter: 'github',
+        endpointKey: endpointId,
+      });
+      setEndpointTest({
+        endpointId,
+        result,
+        testedAt: Date.now(),
+      });
+      setNotice({
+        kind: result.connected ? 'ok' : 'error',
+        message: result.connected
+          ? pickText(
+              locale,
+              `连通测试通过：${endpointId}${result.latencyMs !== undefined ? `（${result.latencyMs} ms）` : ''}`,
+              `Connectivity passed: ${endpointId}${result.latencyMs !== undefined ? ` (${result.latencyMs} ms)` : ''}`,
+            )
+          : pickText(
+              locale,
+              `连通测试未通过：${result.message ?? '端点当前离线'}`,
+              `Connectivity failed: ${result.message ?? 'Endpoint offline'}`,
+            ),
+      });
+    } catch (error) {
+      setNotice({
+        kind: 'error',
+        message: describeConsoleError(error, locale, pickText(locale, '测试端点连通性', 'Test connection')),
       });
     } finally {
       setBusyKey(null);
@@ -687,19 +827,9 @@ export default function GithubWorkbench({
     }
   };
 
-  const totalAccounts = runtimeEndpoints.filter((e) => !e.removed).length;
+  const totalAccounts = visibleRuntimeEndpoints.length;
   const runningCount = workbenchEndpoints.filter((e) => e.started && e.open).length;
   const webhookSecretCount = workbenchEndpoints.filter((e) => e.webhookSecretConfigured).length;
-  const allInstallations = useMemo(() => {
-    const items: Array<{ endpointId: string; installation: GitHubInstallationSummary }> = [];
-    for (const ep of workbenchEndpoints) {
-      if (selectedEndpointFilter !== 'all' && ep.id !== selectedEndpointFilter) continue;
-      for (const inst of Array.isArray(ep.installations) ? ep.installations : []) {
-        items.push({ endpointId: ep.id, installation: inst });
-      }
-    }
-    return items;
-  }, [workbenchEndpoints, selectedEndpointFilter]);
 
   const authorizedRepoList = useMemo(() => {
     const set = new Set<string>();
@@ -718,26 +848,77 @@ export default function GithubWorkbench({
     0,
   );
   const totalRepos = authorizedRepoList.length;
-  const latestSyncTime = workbenchEndpoints.reduce<number | null>(
-    (max, ep) => (ep.lastSyncTime && (!max || ep.lastSyncTime > max) ? ep.lastSyncTime : max),
-    null,
-  );
   const totalWebhookEvents = workbenchEndpoints.reduce((sum, ep) => sum + (ep.webhook?.stats?.total ?? 0), 0);
   const totalInvalidSigs = workbenchEndpoints.reduce((sum, ep) => sum + (ep.webhook?.stats?.invalidSignature ?? 0), 0);
 
+  const selectedAccountRepoSet = useMemo(() => {
+    const set = new Set<string>();
+    if (!selectedWb) return set;
+    for (const inst of Array.isArray(selectedWb.installations) ? selectedWb.installations : []) {
+      for (const repo of Array.isArray(inst.repos) ? inst.repos : []) {
+        set.add(repo.fullName.toLowerCase());
+      }
+    }
+    return set;
+  }, [selectedWb]);
+
+  const selectedAccountAutoReplySet = useMemo(
+    () =>
+      new Set(
+        (Array.isArray(selectedWb?.autoReplyRepos) ? selectedWb.autoReplyRepos : []).map((r) =>
+          r.toLowerCase(),
+        ),
+      ),
+    [selectedWb],
+  );
+
+  const displayedInstallations = useMemo(() => {
+    const items: Array<{ endpointId: string; installation: GitHubInstallationSummary }> = [];
+    const targetEndpoints = selectedWb ? [selectedWb] : workbenchEndpoints;
+    for (const ep of targetEndpoints) {
+      for (const inst of Array.isArray(ep.installations) ? ep.installations : []) {
+        items.push({ endpointId: ep.id, installation: inst });
+      }
+    }
+    return items;
+  }, [selectedWb, workbenchEndpoints]);
+
+  const filteredSubscriptions = useMemo(() => {
+    const query = repoFilter.trim().toLowerCase();
+    return workbenchSubscriptions.filter((sub) => {
+      if (onlySelectedAccountRepos && selectedAccountRepoSet.size > 0) {
+        if (!selectedAccountRepoSet.has(sub.repo.toLowerCase())) return false;
+      }
+      if (!query) return true;
+      return (
+        sub.repo.toLowerCase().includes(query) ||
+        sub.adapter.toLowerCase().includes(query) ||
+        sub.endpoint.toLowerCase().includes(query) ||
+        sub.target_id.toLowerCase().includes(query)
+      );
+    });
+  }, [workbenchSubscriptions, repoFilter, onlySelectedAccountRepos, selectedAccountRepoSet]);
+
   const combinedWebhookEvents = useMemo(() => {
     const list: Array<{ endpointId: string; record: GithubWebhookEventRecord }> = [];
-    for (const ep of workbenchEndpoints) {
-      if (selectedEndpointFilter !== 'all' && ep.id !== selectedEndpointFilter) continue;
+    const targetEndpoints = selectedWb ? [selectedWb] : workbenchEndpoints;
+    for (const ep of targetEndpoints) {
       for (const record of Array.isArray(ep.webhook?.recentEvents) ? ep.webhook.recentEvents : []) {
         list.push({ endpointId: ep.id, record });
       }
     }
     list.sort((a, b) => b.record.timestamp - a.record.timestamp);
     return list.slice(0, 50);
-  }, [workbenchEndpoints, selectedEndpointFilter]);
+  }, [selectedWb, workbenchEndpoints]);
 
-  const rateLimit = workbench?.rateLimit ?? null;
+  const activeWorkspaces = useMemo(() => {
+    if (selectedWb && Array.isArray(selectedWb.workspaces) && selectedWb.workspaces.length > 0) {
+      return selectedWb.workspaces;
+    }
+    return workbenchWorkspaces;
+  }, [selectedWb, workbenchWorkspaces]);
+
+  const rateLimit = selectedWb?.rateLimit ?? workbench?.rateLimit ?? null;
   const ratePct = rateLimit && rateLimit.limit > 0
     ? Math.round((rateLimit.remaining / rateLimit.limit) * 100)
     : null;
@@ -755,47 +936,17 @@ export default function GithubWorkbench({
     [driftEntries],
   );
 
-  const headerActions = useMemo(
-    () => (
-      <ContentStack direction="row" gap="tight" align="center">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!canSyncAny || busyKey !== null}
-          loading={busyKey === 'sync:all'}
-          onClick={() => void handleSyncInstallations()}
-        >
-          <RefreshIcon />
-          {pickText(locale, '同步 Installations', 'Sync Installations')}
-        </Button>
-        {canAdd ? (
-          <Button type="button" variant="primary" disabled={busyKey !== null} onClick={openAddDialog}>
-            <PlusIcon />
-            {pickText(locale, '连接 GitHub App', 'Connect GitHub App')}
-          </Button>
-        ) : null}
-      </ContentStack>
-    ),
-    [canSyncAny, canAdd, busyKey, locale, handleSyncInstallations, openAddDialog],
-  );
+  const openCreateSubscription = useCallback((defaultRepo?: string) => {
+    setEditingSubscription(null);
+    setSubscriptionDefaultRepo(defaultRepo);
+    setSubscriptionDialogOpen(true);
+  }, []);
 
-  const inShell = usePageChrome({
-    title: status?.displayName ?? 'GitHub',
-    description: pickText(
-      locale,
-      'GitHub App 运维工作台 · Installations 授权仓库、Webhook 验签诊断与跨群订阅管理',
-      'GitHub App Operations Workbench · Installations, Webhook Diagnostics & Repo Subscriptions',
-    ),
-    actions: headerActions,
-    refresh: {
-      onRefresh: () => loadAll(true),
-      onAutoRefresh: () => loadAll(false),
-      updatedAt,
-      intervalMs: pollInterval,
-      onIntervalChange: setPollInterval,
-      refreshing,
-    },
-  });
+  const openEditSubscription = useCallback((sub: GithubSubscriptionSummary) => {
+    setEditingSubscription(sub);
+    setSubscriptionDefaultRepo(sub.repo);
+    setSubscriptionDialogOpen(true);
+  }, []);
 
   const handleConfirmExecute = async () => {
     if (!confirmState) return;
@@ -840,43 +991,120 @@ export default function GithubWorkbench({
 
   if (loading && !status) {
     return (
-      <div className="zhin-github-wb">
+      <div className="zhin-github-wb console-cq">
         <style>{githubWorkbenchStyles}</style>
         <ContentStack gap="section">
-          <Skeleton className="h-24 w-full" />
-          <Grid min="14rem">
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-32 w-full rounded-card" />
+          <Skeleton className="h-24 w-full rounded-card" />
+          <Grid min="16rem">
+            <Skeleton className="h-48 w-full rounded-card" />
+            <Skeleton className="h-48 w-full rounded-card" />
           </Grid>
         </ContentStack>
       </div>
     );
   }
 
+  // Active pipeline view metrics (scoped to selected account or global defaults).
+  const activeWebhookPath = selectedWb?.webhookPath ?? selectedCfg.webhook_path ?? defaults.webhookPath;
+  const activeCallbackUrl = buildWebhookCallbackUrl(activeWebhookPath);
+  const activeSecretConfigured = selectedWb
+    ? selectedWb.webhookSecretConfigured
+    : defaults.webhookSecretConfigured;
+  const activeRouteRegistered = Boolean(selectedWb?.webhook?.routeRegistered);
+  const activeOnline = Boolean(selectedWb?.started && selectedWb?.open);
+  const activeInvalidSigs = selectedWb ? (selectedWb.webhook?.stats?.invalidSignature ?? 0) : totalInvalidSigs;
+  const activeTotalEvents = selectedWb ? (selectedWb.webhook?.stats?.total ?? 0) : totalWebhookEvents;
+  const activeAutoReplyCount = selectedWb
+    ? (Array.isArray(selectedWb.autoReplyRepos) ? selectedWb.autoReplyRepos.length : 0)
+    : defaults.autoReplyRepos.length;
+
+  const pipelineSteps: PipelineStep[] = [
+    {
+      id: 'events',
+      icon: <GitBranchIcon />,
+      title: pickText(locale, 'GitHub 仓库事件', 'GitHub Repo Events'),
+      subtitle:
+        totalRepos > 0
+          ? pickText(
+              locale,
+              `已发现 ${totalRepos} 个仓库 · ${totalInstallations} 安装`,
+              `${totalRepos} repos · ${totalInstallations} installs`,
+            )
+          : pickText(locale, 'PR / Issue / Push / Review 触发', 'PR / Issue / Push / Review triggers'),
+      value:
+        selectedAccountRepoSet.size > 0
+          ? pickText(locale, `当前实例授权 ${selectedAccountRepoSet.size} 仓库`, `${selectedAccountRepoSet.size} repos in scope`)
+          : pickText(locale, '等待同步仓库权限', 'Awaiting repo sync'),
+      status: totalRepos > 0 ? 'ready' : totalAccounts > 0 ? 'active' : 'idle',
+    },
+    {
+      id: 'webhook-url',
+      icon: <WebhookIcon />,
+      title: pickText(locale, 'Webhook 回调地址', 'Webhook Callback URL'),
+      subtitle: activeRouteRegistered
+        ? pickText(locale, 'HttpHost 接收路由已挂载', 'HttpHost route mounted')
+        : pickText(locale, '填回 GitHub App Webhook URL', 'Target URL for GitHub App'),
+      value: <CodeText className="gh-mono-break">{activeCallbackUrl}</CodeText>,
+      status: activeRouteRegistered ? 'ready' : activeOnline ? 'active' : 'idle',
+      action: (
+        <Button
+          type="button"
+          variant="white"
+          size="sm"
+          onClick={() => void handleCopy('pipeline-wh-url', activeCallbackUrl)}
+        >
+          {copiedId === 'pipeline-wh-url' ? <CheckIcon /> : <CopyIcon />}
+          {copiedId === 'pipeline-wh-url'
+            ? pickText(locale, '已复制地址', 'Copied')
+            : pickText(locale, '复制回调地址', 'Copy URL')}
+        </Button>
+      ),
+    },
+    {
+      id: 'hmac',
+      icon: <ShieldCheckIcon />,
+      title: pickText(locale, 'HMAC-SHA256 验签', 'HMAC-SHA256 Verify'),
+      subtitle: activeSecretConfigured
+        ? pickText(
+            locale,
+            `X-Hub-Signature-256 校验 · 拦截 ${activeInvalidSigs}`,
+            `Signature guard · ${activeInvalidSigs} invalid`,
+          )
+        : pickText(locale, '未配 Secret（当前仅 API 出站）', 'Secret unset (API-only outbound)'),
+      value: activeSecretConfigured
+        ? pickText(locale, '签名密钥就绪', 'Secret Armed')
+        : pickText(locale, '未配置签名密钥', 'Secret Missing'),
+      status: activeInvalidSigs > 0 ? 'warning' : activeSecretConfigured ? 'ready' : totalAccounts > 0 ? 'warning' : 'idle',
+    },
+    {
+      id: 'dispatch',
+      icon: <SparklesIcon />,
+      title: pickText(locale, 'Zhin 机器人与 AI 处理', 'Zhin Bot & AI Dispatch'),
+      subtitle: pickText(
+        locale,
+        `订阅规则 ${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length} · 自动回复 ${activeAutoReplyCount}`,
+        `${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length} rules · ${activeAutoReplyCount} auto-reply`,
+      ),
+      value: activeOnline
+        ? pickText(locale, `累计处理 ${activeTotalEvents} 次投递`, `${activeTotalEvents} events handled`)
+        : pickText(locale, '启动账号后分发事件', 'Start bot to dispatch'),
+      status: activeOnline ? 'active' : 'idle',
+    },
+  ];
+
+  const selectedState = selectedAccount ? accountStateDisplay(selectedAccount, selectedWb, locale) : null;
+  const selectedAuthMode = selectedWb?.appId || selectedCfg.app_id
+    ? 'App'
+    : (selectedCfg.token ? 'PAT' : 'App');
+  const activeEndpointTest = selectedAccount && endpointTest?.endpointId === selectedAccount.endpointId
+    ? endpointTest
+    : null;
+
   return (
-    <div className="zhin-github-wb">
+    <div className="zhin-github-wb console-cq">
       <style>{githubWorkbenchStyles}</style>
       <ContentStack gap="section">
-        {!inShell ? (
-          <ContentStack direction="row" align="center" justify="between">
-            <ContentStack direction="row" align="center" gap="tight">
-              <GithubMarkIcon className="size-5 text-primary" />
-              <span className="text-section font-semibold">
-                {pickText(locale, 'GitHub 运维工作台', 'GitHub Operations Workbench')}
-              </span>
-            </ContentStack>
-            <ContentStack direction="row" gap="tight" align="center">
-              <Button type="button" variant="secondary" loading={refreshing} onClick={() => void loadAll(true)}>
-                <RefreshIcon />
-                {pickText(locale, '刷新', 'Refresh')}
-              </Button>
-              {headerActions}
-            </ContentStack>
-          </ContentStack>
-        ) : null}
-
         {loadError ? <ErrorAlert error={loadError} onRetry={() => void loadAll(true)} /> : null}
 
         {notice ? (
@@ -903,7 +1131,7 @@ export default function GithubWorkbench({
                     kind: 'confirm-migration',
                     ids: configuredEntries.map((item) => item.id),
                     run: async () => {
-                      const first = runtimeEndpoints.find((ep) => !ep.removed && !ep.retiring);
+                      const first = visibleRuntimeEndpoints[0];
                       if (first) {
                         await runRuntimeMutation(
                           'update',
@@ -958,1015 +1186,1309 @@ export default function GithubWorkbench({
           </Banner>
         ) : null}
 
-        <StatGrid label={pickText(locale, 'GitHub 运维核心指标', 'GitHub Operations Metrics')}>
-          <StatCard
-            icon={<GithubMarkIcon />}
-            label={pickText(locale, 'GitHub App 实例', 'App Instances')}
-            value={`${runningCount} / ${totalAccounts}`}
-            badge={
-              <StatusDot tone={runningCount > 0 ? 'ok' : totalAccounts > 0 ? 'warn' : 'neutral'}>
-                {runningCount > 0
-                  ? pickText(locale, '在线', 'Online')
-                  : totalAccounts > 0
-                    ? pickText(locale, '未连接', 'Idle')
-                    : pickText(locale, '未接入', 'Empty')}
-              </StatusDot>
-            }
-            sub={pickText(
-              locale,
-              `Webhook 验签已配 ${webhookSecretCount} / ${totalAccounts}`,
-              `Webhook HMAC: ${webhookSecretCount} / ${totalAccounts}`,
-            )}
-          />
-          <StatCard
-            icon={<GitBranchIcon />}
-            label={pickText(locale, '授权仓库', 'Authorized Repos')}
-            value={totalRepos}
-            unit={pickText(locale, '个', 'repos')}
-            badge={<Badge variant="info">{totalInstallations} {pickText(locale, '安装', 'inst')}</Badge>}
-            sub={
-              latestSyncTime
-                ? pickText(locale, `上次同步：${formatTimestamp(latestSyncTime, locale)}`, `Synced: ${formatTimestamp(latestSyncTime, locale)}`)
-                : pickText(locale, '尚未执行同步', 'Not synced yet')
-            }
-            onOpen={() => setActiveTab('installations')}
-          />
-          <StatCard
-            icon={<BellRingIcon />}
-            label={pickText(locale, '跨群仓库订阅', 'Repo Subscriptions')}
-            value={workbench?.subscriptionsTotal ?? workbenchSubscriptions.length}
-            badge={<Badge variant="secondary">{workbench?.oauthUsersTotal ?? workbenchOauthUsers.length} OAuth</Badge>}
-            sub={pickText(
-              locale,
-              `共 ${workbenchWorkspaces.length} 个本地托管工作区`,
-              `${workbenchWorkspaces.length} cloned workspace(s)`,
-            )}
-            onOpen={() => setActiveTab('subscriptions')}
-          />
-          <StatCard
-            icon={rateLimit ? <GaugeIcon /> : <WebhookIcon />}
-            label={rateLimit ? 'GitHub API Rate Limit' : pickText(locale, 'Webhook 事件诊断', 'Webhook Events')}
-            value={rateLimit ? `${rateLimit.remaining}` : totalWebhookEvents}
-            unit={rateLimit ? `/ ${rateLimit.limit}` : pickText(locale, '条', 'events')}
-            aside={
-              ratePct !== null ? (
-                <MiniRingGauge percent={ratePct} tone={ratePct > 30 ? 'success' : 'warning'} />
-              ) : undefined
-            }
-            tone={!rateLimit && totalInvalidSigs > 0 ? 'danger' : undefined}
-            sub={
-              rateLimit
+        {/* ── 1. Top WorkbenchHero (tone="indigo") ──────────────────────── */}
+        <WorkbenchHero
+          tone="indigo"
+          icon={<GithubMarkIcon />}
+          title={pickText(locale, 'GitHub 开发者集成工作台', 'GitHub Integration Workbench')}
+          subtitle={pickText(
+            locale,
+            '统一管理 GitHub App 凭据、Webhook 验签链路、仓库事件订阅与托管工作区',
+            'Orchestrate GitHub App auth, HMAC webhook verification, repo subscriptions & managed workspaces',
+          )}
+          status={
+            runningCount > 0
+              ? {
+                  label: pickText(locale, `${runningCount} 个实例在线`, `${runningCount} Live`),
+                  tone: 'online',
+                  pulse: true,
+                }
+              : totalAccounts > 0
+                ? {
+                    label: pickText(locale, '待连接启动', 'Standby'),
+                    tone: 'warning',
+                    pulse: false,
+                  }
+                : {
+                    label: pickText(locale, '等待接入', 'Idle'),
+                    tone: 'idle',
+                    pulse: false,
+                  }
+          }
+          badges={
+            <>
+              <Badge variant="outline">
+                {webhookSecretCount > 0
+                  ? pickText(locale, `HMAC 已启用 (${webhookSecretCount})`, `HMAC Armed (${webhookSecretCount})`)
+                  : pickText(locale, 'API 出站模式', 'API-Only Mode')}
+              </Badge>
+              {updatedAt ? (
+                <Badge variant="secondary" className="gh-tabular">
+                  {pickText(locale, `同步于 ${formatTimestamp(updatedAt, locale)}`, `Synced ${formatTimestamp(updatedAt, locale)}`)}
+                </Badge>
+              ) : null}
+            </>
+          }
+          actions={
+            <>
+              <Button
+                type="button"
+                variant="white"
+                size="sm"
+                loading={refreshing}
+                onClick={() => void loadAll(true)}
+              >
+                <RefreshIcon />
+                {pickText(locale, '刷新', 'Refresh')}
+              </Button>
+              <Button
+                type="button"
+                variant="white"
+                size="sm"
+                disabled={!canSyncAny || busyKey !== null}
+                loading={busyKey === 'sync:all'}
+                onClick={() => void handleSyncInstallations()}
+              >
+                <GitBranchIcon />
+                {pickText(locale, '同步仓库', 'Sync Repos')}
+              </Button>
+              {canAdd ? (
+                <Button type="button" variant="primary" size="sm" disabled={busyKey !== null} onClick={openAddDialog}>
+                  <PlusIcon />
+                  {pickText(locale, '连接 GitHub 账号', 'Connect GitHub Account')}
+                </Button>
+              ) : null}
+            </>
+          }
+          metrics={[
+            {
+              label: pickText(locale, '已连接账号', 'Connected Accounts'),
+              value: `${runningCount} / ${totalAccounts}`,
+              hint:
+                totalAccounts > 0
+                  ? pickText(locale, `${webhookSecretCount} 个配齐验签`, `${webhookSecretCount} HMAC ready`)
+                  : pickText(locale, '尚未接入实例', 'No accounts yet'),
+              tone: runningCount > 0 ? 'success' : totalAccounts > 0 ? 'warning' : 'default',
+            },
+            {
+              label: pickText(locale, '监听仓库数', 'Monitored Repos'),
+              value: totalRepos,
+              hint: pickText(
+                locale,
+                `${totalInstallations} 安装 · ${workbenchWorkspaces.length} 工作区`,
+                `${totalInstallations} installs · ${workbenchWorkspaces.length} clones`,
+              ),
+              tone: totalRepos > 0 ? 'primary' : 'default',
+            },
+            {
+              label: pickText(locale, 'Webhook 订阅', 'Webhook Subscriptions'),
+              value: workbench?.subscriptionsTotal ?? workbenchSubscriptions.length,
+              hint: pickText(
+                locale,
+                `${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length} 位 OAuth 绑定`,
+                `${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length} OAuth users`,
+              ),
+              tone: (workbench?.subscriptionsTotal ?? workbenchSubscriptions.length) > 0 ? 'primary' : 'default',
+            },
+            {
+              label: pickText(locale, 'API 限额状态', 'API Quota'),
+              value: rateLimit ? `${rateLimit.remaining} / ${rateLimit.limit}` : totalWebhookEvents,
+              hint: rateLimit
                 ? pickText(
                     locale,
-                    `重置倒计时：${formatTimeRemaining(rateLimit.resetAt, locale)}`,
-                    `Resets in ${formatTimeRemaining(rateLimit.resetAt, locale)}`,
+                    `重置于 ${formatTimeRemaining(rateLimit.resetAt, locale)}`,
+                    `Resets ${formatTimeRemaining(rateLimit.resetAt, locale)}`,
                   )
-                : pickText(locale, `无效签名拦截 ${totalInvalidSigs} 次`, `${totalInvalidSigs} invalid signature(s)`)
-            }
-            onOpen={() => setActiveTab('diagnostics')}
-          />
-        </StatGrid>
+                : pickText(locale, `入站投递 ${totalWebhookEvents} 条`, `${totalWebhookEvents} deliveries`),
+              tone:
+                ratePct !== null
+                  ? ratePct > 30
+                    ? 'success'
+                    : 'warning'
+                  : totalInvalidSigs > 0
+                    ? 'danger'
+                    : 'default',
+            },
+          ]}
+        />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="accounts">
-              {pickText(locale, `App 账号 (${totalAccounts})`, `App Accounts (${totalAccounts})`)}
-            </TabsTrigger>
-            <TabsTrigger value="installations">
-              {pickText(locale, `Installations 与仓库 (${totalRepos})`, `Installations & Repos (${totalRepos})`)}
-            </TabsTrigger>
-            <TabsTrigger value="subscriptions">
-              {pickText(
-                locale,
-                `订阅与 OAuth (${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length}/${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length})`,
-                `Subscriptions & OAuth (${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length}/${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length})`,
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="diagnostics">
-              {pickText(locale, 'Webhook 与工作区', 'Webhook & Workspaces')}
-            </TabsTrigger>
-          </TabsList>
+        {/* ── 2. Top PipelineFlow (4-Node Event Chain) ─────────────────── */}
+        <PipelineFlow
+          title={pickText(locale, 'Webhook 事件接收与处理链路', 'Webhook Event Pipeline')}
+          description={
+            selectedAccount
+              ? pickText(
+                  locale,
+                  `观测实例 ${selectedAccount.endpointId} 的入站验签与 AI 分发拓扑`,
+                  `Live inbound topology for ${selectedAccount.endpointId}`,
+                )
+              : pickText(
+                  locale,
+                  '仓库事件经回调地址与 HMAC-SHA256 验签后路由至 Zhin IM 与 AI 助手',
+                  'Repository events flow through signed webhook callbacks into Zhin IM & AI dispatch',
+                )
+          }
+          actions={
+            <Badge variant={activeOnline ? 'success' : 'secondary'}>
+              {activeOnline ? pickText(locale, '链路在线', 'Pipeline Live') : pickText(locale, '待激活', 'Standby')}
+            </Badge>
+          }
+          steps={pipelineSteps}
+        />
 
-          {/* ── Tab 1: App Accounts & Onboarding ─────────────────────────── */}
-          <TabsContent value="accounts">
-            <ContentStack gap="section">
-              {runtimeEndpoints.filter((item) => !item.removed).length === 0 ? (
-                <Section
-                  title={pickText(locale, '接入第一个 GitHub App 机器人', 'Connect Your First GitHub App Bot')}
-                  description={pickText(
-                    locale,
-                    'GitHub 适配器已改为由本工作台直接接管 App 接入、私钥验证与运行配置。',
-                    'Manage GitHub App onboarding, PEM key verification, and webhook routing directly here.',
-                  )}
-                >
-                  <div className="gh-hero-surface">
-                    <ContentStack gap="stack">
-                      <div className="gh-step-grid">
-                        <div className="gh-step-card">
-                          <ContentStack gap="tight">
-                            <Badge variant="info">Step 1</Badge>
-                            <strong>{pickText(locale, '创建 GitHub App 并生成私钥', 'Create App & Private Key')}</strong>
-                            <p className="text-label text-muted-foreground">
-                              {pickText(
-                                locale,
-                                '在 GitHub Developer Settings 中创建 App，授予 Issues / Pull requests / Contents 读写权限并下载 .pem 文件。',
-                                'Create a GitHub App with Issues/PRs/Contents permissions and download the .pem private key.',
-                              )}
-                            </p>
-                          </ContentStack>
-                        </div>
-                        <div className="gh-step-card">
-                          <ContentStack gap="tight">
-                            <Badge variant="info">Step 2</Badge>
-                            <strong>{pickText(locale, '上传 .pem 私钥并一键验证', 'Upload .pem & Verify')}</strong>
-                            <p className="text-label text-muted-foreground">
-                              {pickText(
-                                locale,
-                                '点击下方「连接 GitHub App」，填入 App ID 并上传私钥，保存前即可直接测试凭据与发现组织仓库。',
-                                'Upload the .pem file inside the onboarding modal and test credentials before saving.',
-                              )}
-                            </p>
-                          </ContentStack>
-                        </div>
-                        <div className="gh-step-card">
-                          <ContentStack gap="tight">
-                            <Badge variant="info">Step 3</Badge>
-                            <strong>{pickText(locale, '填回 Webhook URL 与 Secret', 'Configure Webhook')}</strong>
-                            <p className="text-label text-muted-foreground">
-                              {pickText(
-                                locale,
-                                '将下方的回调 URL 与生成的 Webhook Secret 填入 GitHub App 设置，即可实时接收评论与仓库事件。',
-                                'Copy the callback URL below and HMAC secret into GitHub App webhook settings.',
-                              )}
-                            </p>
-                          </ContentStack>
-                        </div>
-                      </div>
+        {/* ── 3. Main MasterDetailWorkbench (Rail + Stage) ─────────────── */}
+        <MasterDetailWorkbench
+          railWidth="default"
+          railHeader={
+            <ContentStack direction="row" align="center" justify="between">
+              <ContentStack direction="row" align="center" gap="tight">
+                <GithubMarkIcon className="size-4 text-primary" />
+                <span className="text-md font-medium">
+                  {pickText(locale, 'GitHub 集成账号', 'GitHub Accounts')}
+                </span>
+              </ContentStack>
+              <Badge variant="secondary" className="gh-tabular">
+                {totalAccounts}
+              </Badge>
+            </ContentStack>
+          }
+          rail={
+            visibleRuntimeEndpoints.length === 0 ? (
+              <EmptyState
+                compact
+                illustration="record"
+                title={pickText(locale, '左栏暂无 GitHub 实例', 'No GitHub Accounts Added')}
+                description={pickText(
+                  locale,
+                  '点击顶部「连接 GitHub 账号」完成 App 接入，即可在此切换实例与启停开关。',
+                  'Click Connect GitHub Account above to add an App instance and toggle its runtime state.',
+                )}
+              />
+            ) : (
+              <ContentStack gap="tight">
+                {visibleRuntimeEndpoints.map((rt) => {
+                  const wb = workbenchByInstance.get(rt.instanceId);
+                  const cfg = configuredByInstance.get(rt.instanceId) ?? {};
+                  const state = accountStateDisplay(rt, wb, locale);
+                  const railStatus = toRailStatus(state);
+                  const authMode = wb?.appId || cfg.app_id ? 'App' : (cfg.token ? 'PAT' : 'App');
+                  const wbInstallations = Array.isArray(wb?.installations) ? wb.installations : [];
+                  const orgLogins = wbInstallations
+                    .map((inst) => inst.accountLogin)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .join(', ');
+                  const epRepoSet = new Set<string>();
+                  for (const inst of wbInstallations) {
+                    for (const repo of Array.isArray(inst.repos) ? inst.repos : []) {
+                      epRepoSet.add(repo.fullName.toLowerCase());
+                    }
+                  }
+                  const accountSubCount =
+                    epRepoSet.size > 0
+                      ? workbenchSubscriptions.filter((sub) => epRepoSet.has(sub.repo.toLowerCase())).length
+                      : visibleRuntimeEndpoints.length === 1
+                        ? workbenchSubscriptions.length
+                        : 0;
 
-                      <div className="gh-url-box">
-                        <ContentStack gap="tight">
-                          <span className="text-label font-medium">
-                            {pickText(locale, '默认 Webhook Payload URL', 'Default Webhook Payload URL')}
-                          </span>
-                          <CodeText className="gh-mono-break">{buildWebhookCallbackUrl(defaults.webhookPath)}</CodeText>
-                        </ContentStack>
-                        <ContentStack direction="row" gap="tight">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              void handleCopy('default-wh-url', buildWebhookCallbackUrl(defaults.webhookPath))
+                  const subtitleText =
+                    orgLogins ||
+                    wb?.botUser ||
+                    wb?.botLogin ||
+                    cfg.bot_login ||
+                    wb?.host ||
+                    cfg.host ||
+                    'github.com';
+
+                  return (
+                    <BotRailItem
+                      key={rt.instanceId}
+                      icon={<GithubMarkIcon />}
+                      title={rt.endpointId}
+                      subtitle={subtitleText}
+                      status={railStatus}
+                      badge={<Badge variant="info">{authMode}</Badge>}
+                      badgeCount={accountSubCount}
+                      selected={selectedAccount?.instanceId === rt.instanceId}
+                      disabled={Boolean(rt.retiring)}
+                      onClick={() => setSelectedEndpointId(rt.endpointId)}
+                      actions={
+                        runtime?.canManage ? (
+                          <Switch
+                            checked={Boolean(rt.desiredEnabled)}
+                            disabled={busyKey !== null || Boolean(rt.retiring)}
+                            aria-label={
+                              rt.desiredEnabled
+                                ? pickText(locale, `停用 ${rt.endpointId}`, `Stop ${rt.endpointId}`)
+                                : pickText(locale, `启用 ${rt.endpointId}`, `Start ${rt.endpointId}`)
                             }
-                          >
-                            {copiedId === 'default-wh-url' ? <CheckIcon /> : <CopyIcon />}
-                            {copiedId === 'default-wh-url'
-                              ? pickText(locale, '已复制', 'Copied')
-                              : pickText(locale, '复制回调地址', 'Copy URL')}
-                          </Button>
-                          {canAdd ? (
-                            <Button type="button" variant="primary" size="sm" onClick={openAddDialog}>
-                              <PlusIcon />
-                              {pickText(locale, '添加 GitHub App', 'Add GitHub App')}
-                            </Button>
-                          ) : null}
-                        </ContentStack>
-                      </div>
+                            onCheckedChange={(checked) =>
+                              void runRuntimeMutation(
+                                checked ? 'start' : 'stop',
+                                { instanceId: rt.instanceId },
+                                checked
+                                  ? pickText(locale, `已启动 ${rt.endpointId}`, `Started ${rt.endpointId}`)
+                                  : pickText(locale, `已停止 ${rt.endpointId}`, `Stopped ${rt.endpointId}`),
+                              )
+                            }
+                          />
+                        ) : undefined
+                      }
+                    />
+                  );
+                })}
+              </ContentStack>
+            )
+          }
+          railFooter={
+            <ContentStack direction="row" align="center" justify="between">
+              <span className="text-xs text-muted-foreground gh-tabular">
+                {pickText(locale, `${runningCount} 在线 / ${totalAccounts} 总计`, `${runningCount} live / ${totalAccounts} total`)}
+              </span>
+              {canAdd ? (
+                <Button type="button" variant="secondary" size="sm" disabled={busyKey !== null} onClick={openAddDialog}>
+                  <PlusIcon />
+                  {pickText(locale, '添加', 'Add')}
+                </Button>
+              ) : null}
+            </ContentStack>
+          }
+          stage={
+            <ContentStack gap="stack">
+              {selectedAccount && selectedState ? (
+                <div className="gh-stage-head">
+                  <div className="gh-stage-identity">
+                    <Tile tone={activeOnline ? 4 : 'neutral'} size="md">
+                      <GithubMarkIcon />
+                    </Tile>
+                    <ContentStack gap="tight">
+                      <ContentStack direction="row" align="center" gap="tight">
+                        <span className="text-xl font-medium">{selectedAccount.endpointId}</span>
+                        <StatusDot tone={selectedState.tone}>{selectedState.label}</StatusDot>
+                        <Badge variant="info">{selectedAuthMode}</Badge>
+                        {selectedWb?.host || selectedCfg.host ? (
+                          <Badge variant="outline">{selectedWb?.host ?? selectedCfg.host}</Badge>
+                        ) : null}
+                      </ContentStack>
+                      <span className="text-label text-muted-foreground">
+                        {selectedWb?.botUser || selectedWb?.botLogin || selectedCfg.bot_login || 'GitHub App'}
+                        {selectedWb?.appId || selectedCfg.app_id ? ` · App #${selectedWb?.appId ?? selectedCfg.app_id}` : ''}
+                      </span>
                     </ContentStack>
                   </div>
-                </Section>
-              ) : (
-                <Section
-                  title={pickText(locale, 'GitHub App 实例与连接管理', 'GitHub App Accounts & Connections')}
-                  description={pickText(
-                    locale,
-                    '支持多账号独立启停、凭据验证、Webhook 回调地址复制与仓库白名单配置。',
-                    'Control start/stop lifecycle, verify App credentials, copy webhook endpoints, and manage repo policies.',
-                  )}
-                  actions={
-                    canAdd ? (
-                      <Button type="button" variant="secondary" size="sm" onClick={openAddDialog}>
-                        <PlusIcon />
-                        {pickText(locale, '新增 App 账号', 'New App Account')}
+
+                  <ContentStack direction="row" gap="tight" align="center">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={busyKey !== null}
+                      loading={busyKey === `verify:${selectedAccount.endpointId}`}
+                      onClick={() => void handleVerifyLiveEndpoint(selectedAccount.endpointId)}
+                    >
+                      <ShieldCheckIcon />
+                      {pickText(locale, '验证凭据', 'Verify')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!selectedWb?.started || busyKey !== null}
+                      loading={busyKey === `sync:${selectedAccount.endpointId}`}
+                      onClick={() => void handleSyncInstallations(selectedAccount.endpointId)}
+                    >
+                      <RefreshIcon />
+                      {pickText(locale, '同步安装', 'Sync')}
+                    </Button>
+                    {runtime?.canManage ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busyKey !== null || Boolean(selectedAccount.retiring)}
+                        onClick={() => openEditDialog(selectedAccount, selectedWb)}
+                      >
+                        <PencilIcon />
+                        {pickText(locale, '配置', 'Configure')}
                       </Button>
-                    ) : null
+                    ) : null}
+                    <Button asChild variant="secondary" size="sm">
+                      <a
+                        href={buildScopeChatHref(selectedAccount.endpointId)}
+                        onClick={(e) => handleScopeLinkClick(buildScopeChatHref(selectedAccount.endpointId), e)}
+                      >
+                        <MessageSquareIcon />
+                        {pickText(locale, '进入对话', 'Open Chat')}
+                      </a>
+                    </Button>
+                  </ContentStack>
+                </div>
+              ) : null}
+
+              {selectedAccount && (selectedWb?.startFailure || selectedAccount.startFailure) ? (
+                <ErrorAlert
+                  error={
+                    selectedWb?.startFailure?.message ||
+                    selectedAccount.startFailure?.message ||
+                    pickText(locale, '启动失败，请检查 App ID / Private Key', 'Start failed')
                   }
-                >
-                  <Grid min="22rem">
-                    {runtimeEndpoints
-                      .filter((item) => !item.removed)
-                      .map((rt) => {
-                        const wb = workbenchByInstance.get(rt.instanceId);
-                        const cfg = configuredByInstance.get(rt.instanceId) ?? {};
-                        const state = accountStateDisplay(rt, wb, locale);
-                        const webhookPath = wb?.webhookPath ?? cfg.webhook_path ?? defaults.webhookPath;
-                        const callbackUrl = buildWebhookCallbackUrl(webhookPath);
-                        const wbInstallations = Array.isArray(wb?.installations) ? wb.installations : [];
-                        const wbAutoReplyRepos = Array.isArray(wb?.autoReplyRepos) ? wb.autoReplyRepos : [];
-                        const repoCount = wbInstallations.reduce((s, i) => s + (i.repoCount ?? 0), 0);
-                        const copyKey = `wh-${rt.instanceId}`;
+                  onRetry={
+                    runtime?.canManage
+                      ? () =>
+                          void runRuntimeMutation(
+                            'start',
+                            { instanceId: selectedAccount.instanceId },
+                            pickText(locale, `已重新发起启动 ${selectedAccount.endpointId}`, `Starting ${selectedAccount.endpointId}`),
+                          )
+                      : undefined
+                  }
+                />
+              ) : null}
 
-                        return (
-                          <Card
-                            key={rt.instanceId}
-                            className="gh-account-card"
-                            data-online={wb?.started && wb?.open ? 'true' : undefined}
+              {selectedWb?.lastSyncError ? (
+                <Alert variant="warning">
+                  <AlertDescription>
+                    {pickText(
+                      locale,
+                      `最近同步警告：${selectedWb.lastSyncError}`,
+                      `Last sync warning: ${selectedWb.lastSyncError}`,
+                    )}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <TabsList>
+                  <TabsTrigger value="subscriptions">
+                    {pickText(
+                      locale,
+                      `仓库订阅墙 (${filteredSubscriptions.length})`,
+                      `Repo Wall (${filteredSubscriptions.length})`,
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="diagnostics">
+                    {pickText(locale, 'Webhook 与连接诊断', 'Webhook & Diagnostics')}
+                  </TabsTrigger>
+                  <TabsTrigger value="overview">
+                    {pickText(locale, '账号概览与快捷操作', 'Overview & Actions')}
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* ── Tab 1: Repository Subscription Wall & Authorized Repos ── */}
+                <TabsContent value="subscriptions">
+                  <ContentStack gap="section">
+                    {!workbench?.databaseReady ? (
+                      <Banner tone="warn">
+                        {pickText(locale, '数据库尚未启动，订阅与 OAuth 数据暂不可用', 'Database not ready')}
+                      </Banner>
+                    ) : null}
+
+                    <Section
+                      title={pickText(locale, '跨群仓库订阅墙', 'Repo Subscription Wall')}
+                      description={pickText(
+                        locale,
+                        '把仓库的 Push、PR、Issue 与 Star 动态精准路由到指定 IM 群聊或私聊频道。',
+                        'Route Push, PR, Issue, and Star events from repositories into target IM chats.',
+                      )}
+                      actions={
+                        <ContentStack direction="row" gap="tight" align="center">
+                          {selectedAccountRepoSet.size > 0 ? (
+                            <Chip
+                              pressed={onlySelectedAccountRepos}
+                              onPressedChange={setOnlySelectedAccountRepos}
+                            >
+                              {pickText(locale, '仅当前账号仓库', 'Selected Account Only')}
+                            </Chip>
+                          ) : null}
+                          <Input
+                            value={repoFilter}
+                            placeholder={pickText(locale, '搜索仓库或会话…', 'Filter repo or target…')}
+                            onChange={(e) => setRepoFilter(e.target.value)}
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={!workbench?.databaseReady}
+                            onClick={() => openCreateSubscription(authorizedRepoList[0])}
                           >
-                            <CardHeader>
-                              <ContentStack direction="row" align="start" justify="between">
-                                <ContentStack gap="tight">
-                                  <CardTitle>
-                                    <ContentStack direction="row" align="center" gap="tight">
-                                      <span>{rt.endpointId}</span>
-                                      {wb?.host || cfg.host ? (
-                                        <Badge variant="outline">{wb?.host ?? cfg.host}</Badge>
-                                      ) : null}
-                                    </ContentStack>
-                                  </CardTitle>
-                                  <CardDescription>
-                                    {wb?.botUser || wb?.botLogin || cfg.bot_login || 'GitHub App'}
-                                  </CardDescription>
-                                </ContentStack>
-                                <StatusDot tone={state.tone}>{state.label}</StatusDot>
-                              </ContentStack>
-                            </CardHeader>
-
-                            <CardContent>
-                              <ContentStack gap="stack">
-                                <div className="gh-url-box">
-                                  <ContentStack gap="tight">
-                                    <ContentStack direction="row" align="center" gap="tight">
-                                      <WebhookIcon className="size-4 text-primary" />
-                                      <Badge variant={wb?.webhookSecretConfigured ? 'success' : 'warning'}>
-                                        {wb?.webhookSecretConfigured
-                                          ? pickText(locale, 'HMAC-SHA256 已配置', 'HMAC Configured')
-                                          : pickText(locale, '仅 API 模式 (无 Secret)', 'API Only (No Secret)')}
-                                      </Badge>
-                                      {wb?.webhook?.routeRegistered ? (
-                                        <Badge variant="info">{pickText(locale, '路由已挂载', 'Route Active')}</Badge>
-                                      ) : null}
-                                    </ContentStack>
-                                    <CodeText className="gh-mono-break">{callbackUrl}</CodeText>
-                                  </ContentStack>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => void handleCopy(copyKey, callbackUrl)}
+                            <PlusIcon />
+                            {pickText(locale, '一键新增订阅', 'Add Rule')}
+                          </Button>
+                        </ContentStack>
+                      }
+                    >
+                      {filteredSubscriptions.length === 0 ? (
+                        <EmptyState
+                          illustration="record"
+                          title={pickText(locale, '仓库事件订阅墙待配置', 'Subscription Wall Is Empty')}
+                          description={pickText(
+                            locale,
+                            '点击右侧按钮创建首条订阅规则，即可在群内实时接收仓库提交与评审通知。',
+                            'Create your first rule to stream repository commits and reviews directly into IM conversations.',
+                          )}
+                          action={
+                            workbench?.databaseReady
+                              ? {
+                                  label: pickText(locale, '创建首条仓库订阅', 'Create First Rule'),
+                                  variant: 'soft',
+                                  onSelect: () => openCreateSubscription(authorizedRepoList[0]),
+                                }
+                              : undefined
+                          }
+                          presets={
+                            workbench?.databaseReady && authorizedRepoList.length > 0 ? (
+                              <>
+                                {authorizedRepoList.slice(0, 4).map((repoName) => (
+                                  <Chip
+                                    key={repoName}
+                                    tone={4}
+                                    onClick={() => openCreateSubscription(repoName)}
                                   >
-                                    {copiedId === copyKey ? <CheckIcon /> : <CopyIcon />}
-                                    {copiedId === copyKey ? pickText(locale, '已复制', 'Copied') : pickText(locale, '复制', 'Copy')}
-                                  </Button>
-                                </div>
+                                    + {repoName}
+                                  </Chip>
+                                ))}
+                              </>
+                            ) : undefined
+                          }
+                        />
+                      ) : (
+                        <Grid min="20rem">
+                          {filteredSubscriptions.map((sub) => {
+                            const repoLower = sub.repo.toLowerCase();
+                            const isAutoReply =
+                              selectedAccountAutoReplySet.has('*') ||
+                              selectedAccountAutoReplySet.has(repoLower);
+                            const isAuthorizedBySelected = selectedAccountRepoSet.has(repoLower);
+                            const evList = Array.isArray(sub.events) ? sub.events : [];
 
-                                <KeyValueList
-                                  columns={2}
-                                  items={[
-                                    {
-                                      label: 'App ID',
-                                      value: <CodeText>{wb?.appId || cfg.app_id || '—'}</CodeText>,
-                                    },
-                                    {
-                                      label: pickText(locale, 'Installations / 仓库', 'Installations / Repos'),
-                                      value: `${wbInstallations.length} / ${repoCount}`,
-                                    },
-                                    {
-                                      label: pickText(locale, '自动回复仓库', 'Auto-Reply Repos'),
-                                      value:
-                                        wbAutoReplyRepos.length > 0
-                                          ? wbAutoReplyRepos.join(', ')
-                                          : cfg.auto_reply_repos || pickText(locale, '未限制 / 仅 @提及', 'Default (@mention)'),
-                                    },
-                                    {
-                                      label: pickText(locale, '工作区目录', 'Workspace Root'),
-                                      value: <CodeText className="gh-mono-break">{wb?.workspaceRoot ?? defaults.workspaceRoot}</CodeText>,
-                                    },
-                                  ]}
-                                />
+                            return (
+                              <Card key={sub.id}>
+                                <CardHeader>
+                                  <ContentStack direction="row" align="start" justify="between">
+                                    <ContentStack gap="tight">
+                                      <CardTitle>
+                                        <ContentStack direction="row" align="center" gap="tight">
+                                          <GitBranchIcon className="size-4 text-primary" />
+                                          <CodeText className="gh-mono-break">{sub.repo}</CodeText>
+                                        </ContentStack>
+                                      </CardTitle>
+                                    </ContentStack>
+                                    <ContentStack direction="row" gap="tight">
+                                      {isAuthorizedBySelected ? (
+                                        <Badge variant="success">{pickText(locale, '已授权', 'Authorized')}</Badge>
+                                      ) : null}
+                                      {isAutoReply ? (
+                                        <Badge variant="info">{pickText(locale, 'AI 自动回复', 'Auto-Reply')}</Badge>
+                                      ) : null}
+                                    </ContentStack>
+                                  </ContentStack>
+                                </CardHeader>
 
-                                {wb?.startFailure || rt.startFailure ? (
-                                  <ErrorAlert
-                                    error={
-                                      wb?.startFailure?.message ||
-                                      rt.startFailure?.message ||
-                                      pickText(locale, '启动失败，请检查 App ID / Private Key', 'Start failed')
-                                    }
-                                    onRetry={
-                                      runtime?.canManage
-                                        ? () =>
-                                            void runRuntimeMutation(
-                                              'start',
-                                              { instanceId: rt.instanceId },
-                                              pickText(locale, `已重新发起启动 ${rt.endpointId}`, `Starting ${rt.endpointId}`),
-                                            )
-                                        : undefined
-                                    }
-                                  />
-                                ) : null}
+                                <CardContent>
+                                  <ContentStack gap="stack">
+                                    <div className="gh-chip-wrap">
+                                      {evList.map((ev) => {
+                                        const pres = eventChipPresentation(ev);
+                                        return (
+                                          <Badge
+                                            key={ev}
+                                            variant={pres.tone ? 'info' : 'secondary'}
+                                            tone={pres.tone}
+                                          >
+                                            {pres.label}
+                                          </Badge>
+                                        );
+                                      })}
+                                    </div>
 
-                                {wb?.lastSyncError ? (
-                                  <Alert variant="warning">
-                                    <AlertDescription>
-                                      {pickText(locale, `最近同步警告：${wb.lastSyncError}`, `Last sync warning: ${wb.lastSyncError}`)}
-                                    </AlertDescription>
-                                  </Alert>
-                                ) : null}
+                                    <div className="gh-sub-route-box">
+                                      <ContentStack direction="row" align="center" gap="tight">
+                                        <BellRingIcon className="size-4 text-primary" />
+                                        <Badge variant="outline">
+                                          {sub.adapter} / {sub.endpoint}
+                                        </Badge>
+                                      </ContentStack>
+                                      <CodeText className="gh-mono-break">
+                                        {sub.target_type}:{sub.target_id}
+                                      </CodeText>
+                                    </div>
+                                  </ContentStack>
+                                </CardContent>
 
+                                <CardFooter>
+                                  <ContentStack direction="row" gap="tight" justify="end" className="w-full">
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      size="sm"
+                                      disabled={!workbench?.databaseReady}
+                                      onClick={() => openEditSubscription(sub)}
+                                    >
+                                      <PencilIcon />
+                                      {pickText(locale, '编辑', 'Edit')}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="danger-text"
+                                      size="sm"
+                                      onClick={() =>
+                                        setConfirmState({ kind: 'remove-subscription', subscription: sub })
+                                      }
+                                    >
+                                      <TrashIcon />
+                                      {pickText(locale, '删除', 'Delete')}
+                                    </Button>
+                                  </ContentStack>
+                                </CardFooter>
+                              </Card>
+                            );
+                          })}
+                        </Grid>
+                      )}
+                    </Section>
+
+                    <Section
+                      title={pickText(locale, 'App Installations 与授权仓库', 'App Installations & Authorized Repos')}
+                      description={pickText(
+                        locale,
+                        '查看当前 GitHub App 已安装组织、Token 缓存状态与可访问仓库清单。',
+                        'Inspect installed organizations, token cache status, and accessible repositories.',
+                      )}
+                      actions={
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={!canSyncAny || busyKey !== null}
+                          loading={busyKey === 'sync:all'}
+                          onClick={() => void handleSyncInstallations(selectedAccount?.endpointId)}
+                        >
+                          <RefreshIcon />
+                          {pickText(locale, '同步授权清单', 'Sync Installations')}
+                        </Button>
+                      }
+                    >
+                      {displayedInstallations.length === 0 ? (
+                        <EmptyState
+                          illustration="generic"
+                          compact
+                          title={pickText(locale, '尚未发现授权组织与仓库', 'No Installations Discovered')}
+                          description={pickText(
+                            locale,
+                            '启动任意 GitHub 实例后执行同步仓库，即可查看授权仓库并一键创建推送订阅。',
+                            'Start a GitHub instance and sync repos to browse authorized repositories and subscribe.',
+                          )}
+                        />
+                      ) : (
+                        <Grid min="22rem">
+                          {displayedInstallations.map(({ endpointId, installation }) => {
+                            const query = repoFilter.trim().toLowerCase();
+                            const instRepos = Array.isArray(installation.repos) ? installation.repos : [];
+                            const filteredRepos = query
+                              ? instRepos.filter(
+                                  (repo) =>
+                                    repo.fullName.toLowerCase().includes(query) ||
+                                    installation.accountLogin.toLowerCase().includes(query),
+                                )
+                              : instRepos;
+                            if (
+                              query &&
+                              filteredRepos.length === 0 &&
+                              !installation.accountLogin.toLowerCase().includes(query)
+                            ) {
+                              return null;
+                            }
+                            const badge = tokenStatusBadge(installation.tokenStatus, locale);
+                            const epObj = workbenchEndpoints.find((item) => item.id === endpointId);
+                            const autoSet = new Set(
+                              (Array.isArray(epObj?.autoReplyRepos) ? epObj.autoReplyRepos : []).map((item) =>
+                                item.toLowerCase(),
+                              ),
+                            );
+
+                            return (
+                              <Card key={`${endpointId}:${installation.id}`}>
+                                <CardHeader>
+                                  <ContentStack direction="row" align="start" justify="between">
+                                    <ContentStack gap="tight">
+                                      <CardTitle>
+                                        <ContentStack direction="row" align="center" gap="tight">
+                                          <span>{installation.accountLogin}</span>
+                                          <Badge variant="outline">{installation.accountType}</Badge>
+                                        </ContentStack>
+                                      </CardTitle>
+                                      <CardDescription>
+                                        {pickText(
+                                          locale,
+                                          `实例 ${endpointId} · #${installation.id} · ${installation.repoCount} 仓库`,
+                                          `Instance ${endpointId} · #${installation.id} · ${installation.repoCount} repos`,
+                                        )}
+                                      </CardDescription>
+                                    </ContentStack>
+                                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                                  </ContentStack>
+                                </CardHeader>
+                                <CardContent>
+                                  <ContentStack gap="stack">
+                                    {installation.tokenExpiresAt ? (
+                                      <span className="text-label text-muted-foreground gh-tabular">
+                                        {pickText(locale, 'Token 到期：', 'Token TTL: ')}
+                                        <CodeText>
+                                          {formatTimestamp(installation.tokenExpiresAt, locale)} ({formatTimeRemaining(installation.tokenExpiresAt, locale)})
+                                        </CodeText>
+                                      </span>
+                                    ) : null}
+
+                                    {installation.syncError ? (
+                                      <Alert variant="warning">
+                                        <AlertDescription>{installation.syncError}</AlertDescription>
+                                      </Alert>
+                                    ) : null}
+
+                                    {filteredRepos.length === 0 ? (
+                                      <span className="text-label text-muted-foreground">
+                                        {pickText(locale, '没有匹配的授权仓库', 'No matching repositories')}
+                                      </span>
+                                    ) : (
+                                      <Table density="compact">
+                                        <TableHeader>
+                                          <TableRow>
+                                            <TableHead>{pickText(locale, '仓库', 'Repository')}</TableHead>
+                                            <TableHead priority="secondary">{pickText(locale, '可见性', 'Visibility')}</TableHead>
+                                            <TableHead>{pickText(locale, '订阅', 'Action')}</TableHead>
+                                          </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                          {filteredRepos.map((repo) => {
+                                            const autoReply =
+                                              autoSet.has('*') || autoSet.has(repo.fullName.toLowerCase());
+                                            return (
+                                              <TableRow key={repo.fullName}>
+                                                <TableCell>
+                                                  <ContentStack direction="row" align="center" gap="tight">
+                                                    <CodeText>{repo.fullName}</CodeText>
+                                                    {autoReply ? (
+                                                      <Badge variant="info">{pickText(locale, '自动回复', 'Auto-Reply')}</Badge>
+                                                    ) : null}
+                                                  </ContentStack>
+                                                </TableCell>
+                                                <TableCell priority="secondary">
+                                                  <ContentStack direction="row" gap="tight">
+                                                    <Badge variant={repo.private ? 'warning' : 'secondary'}>
+                                                      {repo.private ? 'Private' : 'Public'}
+                                                    </Badge>
+                                                    {repo.defaultBranch ? (
+                                                      <Badge variant="outline">{repo.defaultBranch}</Badge>
+                                                    ) : null}
+                                                  </ContentStack>
+                                                </TableCell>
+                                                <TableCell>
+                                                  <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    disabled={!workbench?.databaseReady}
+                                                    onClick={() => openCreateSubscription(repo.fullName)}
+                                                  >
+                                                    <BellRingIcon />
+                                                    {pickText(locale, '订阅事件', 'Subscribe')}
+                                                  </Button>
+                                                </TableCell>
+                                              </TableRow>
+                                            );
+                                          })}
+                                        </TableBody>
+                                      </Table>
+                                    )}
+                                  </ContentStack>
+                                </CardContent>
+                              </Card>
+                            );
+                          })}
+                        </Grid>
+                      )}
+                    </Section>
+                  </ContentStack>
+                </TabsContent>
+
+                {/* ── Tab 2: Webhook Diagnostics, endpoint.test, Rate Limit & Workspaces ── */}
+                <TabsContent value="diagnostics">
+                  <ContentStack gap="section">
+                    <Grid min="20rem">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>
+                            {pickText(locale, 'Webhook 端点与连通测试', 'Webhook Endpoint & Connectivity')}
+                          </CardTitle>
+                          <CardDescription>
+                            {pickText(
+                              locale,
+                              '检查当前实例 Webhook 回调挂载、HMAC 验签计数并执行实时端点连通探活。',
+                              'Inspect mounted webhook callback, HMAC verification stats, and run live connectivity checks.',
+                            )}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <ContentStack gap="stack">
+                            <div className="gh-url-box">
+                              <ContentStack gap="tight">
+                                <span className="text-label text-muted-foreground">
+                                  {pickText(locale, '回调端点 URL', 'Webhook Payload URL')}
+                                </span>
+                                <CodeText className="gh-mono-break">{activeCallbackUrl}</CodeText>
+                              </ContentStack>
+                              <Button
+                                type="button"
+                                variant="white"
+                                size="sm"
+                                onClick={() => void handleCopy('diag-wh-url', activeCallbackUrl)}
+                              >
+                                {copiedId === 'diag-wh-url' ? <CheckIcon /> : <CopyIcon />}
+                                {copiedId === 'diag-wh-url'
+                                  ? pickText(locale, '已复制', 'Copied')
+                                  : pickText(locale, '复制', 'Copy')}
+                              </Button>
+                            </div>
+
+                            <KeyValueList
+                              columns={2}
+                              items={[
+                                {
+                                  label: pickText(locale, '签名保护', 'HMAC Status'),
+                                  value: (
+                                    <Badge variant={activeSecretConfigured ? 'success' : 'warning'}>
+                                      {activeSecretConfigured
+                                        ? pickText(locale, 'HMAC 已验签', 'HMAC Armed')
+                                        : pickText(locale, '未配 Secret', 'No Secret')}
+                                    </Badge>
+                                  ),
+                                },
+                                {
+                                  label: pickText(locale, '路由挂载', 'Route Mount'),
+                                  value: (
+                                    <Badge variant={activeRouteRegistered ? 'info' : 'secondary'}>
+                                      {activeRouteRegistered
+                                        ? pickText(locale, '已挂载监听', 'Active')
+                                        : pickText(locale, '未挂载', 'Inactive')}
+                                    </Badge>
+                                  ),
+                                },
+                                {
+                                  label: pickText(locale, '总投递 / 成功', 'Total / OK'),
+                                  value: (
+                                    <span className="gh-tabular">
+                                      {activeTotalEvents} / {selectedWb?.webhook?.stats?.succeeded ?? 0}
+                                    </span>
+                                  ),
+                                },
+                                {
+                                  label: pickText(locale, '无效签名拦截', 'Invalid Signatures'),
+                                  value: <span className="gh-tabular">{activeInvalidSigs}</span>,
+                                },
+                              ]}
+                            />
+
+                            {selectedAccount ? (
+                              <ContentStack gap="tight">
                                 <ContentStack direction="row" gap="tight" align="center">
                                   <Button
                                     type="button"
                                     variant="secondary"
                                     size="sm"
                                     disabled={busyKey !== null}
-                                    loading={busyKey === `verify:${rt.endpointId}`}
-                                    onClick={() => void handleVerifyLiveEndpoint(rt.endpointId)}
+                                    loading={busyKey === `test:${selectedAccount.endpointId}`}
+                                    onClick={() => void handleTestConnection(selectedAccount.endpointId)}
                                   >
-                                    <ShieldCheckIcon />
-                                    {pickText(locale, '验证凭据', 'Verify')}
+                                    <ActivityIcon />
+                                    {pickText(locale, '测试连通性', 'Test Connection')}
                                   </Button>
                                   <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    disabled={!wb?.started || busyKey !== null}
-                                    loading={busyKey === `sync:${rt.endpointId}`}
-                                    onClick={() => void handleSyncInstallations(rt.endpointId)}
+                                    disabled={busyKey !== null}
+                                    loading={busyKey === `verify:${selectedAccount.endpointId}`}
+                                    onClick={() => void handleVerifyLiveEndpoint(selectedAccount.endpointId)}
                                   >
-                                    <RefreshIcon />
-                                    {pickText(locale, '同步安装', 'Sync')}
+                                    <ShieldCheckIcon />
+                                    {pickText(locale, '验证 App 凭据', 'Verify Credentials')}
                                   </Button>
-                                  {runtime?.canManage ? (
-                                    <>
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={busyKey !== null || rt.retiring}
-                                        onClick={() =>
-                                          void runRuntimeMutation(
-                                            rt.desiredEnabled ? 'stop' : 'start',
-                                            { instanceId: rt.instanceId },
-                                            rt.desiredEnabled
-                                              ? pickText(locale, `已停止 ${rt.endpointId}`, `Stopped ${rt.endpointId}`)
-                                              : pickText(locale, `已启动 ${rt.endpointId}`, `Started ${rt.endpointId}`),
-                                          )
-                                        }
-                                      >
-                                        {rt.desiredEnabled ? <SquareIcon /> : <PlayIcon />}
-                                        {rt.desiredEnabled
-                                          ? pickText(locale, '停止', 'Stop')
-                                          : pickText(locale, '启动', 'Start')}
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={busyKey !== null || rt.retiring}
-                                        onClick={() => openEditDialog(rt, wb)}
-                                      >
-                                        <PencilIcon />
-                                        {pickText(locale, '配置', 'Configure')}
-                                      </Button>
-                                      {status?.canRemove ? (
-                                        <Button
-                                          type="button"
-                                          variant="destructive-outline"
-                                          size="sm"
-                                          disabled={busyKey !== null || rt.retiring}
-                                          onClick={() =>
-                                            setConfirmState({
-                                              kind: 'remove-account',
-                                              endpointId: rt.endpointId,
-                                              instanceId: rt.instanceId,
-                                            })
-                                          }
-                                        >
-                                          <TrashIcon />
-                                          {pickText(locale, '删除', 'Remove')}
-                                        </Button>
+                                </ContentStack>
+
+                                {activeEndpointTest ? (
+                                  <div
+                                    className="gh-test-result"
+                                    data-state={activeEndpointTest.result.connected ? 'ok' : 'error'}
+                                  >
+                                    <ContentStack gap="tight">
+                                      <ContentStack direction="row" align="center" gap="tight">
+                                        <span className="text-label font-medium">
+                                          {activeEndpointTest.result.connected
+                                            ? pickText(locale, '端点在线可达', 'Endpoint Reachable')
+                                            : pickText(locale, '端点连接异常', 'Endpoint Unreachable')}
+                                        </span>
+                                        {activeEndpointTest.result.latencyMs !== undefined ? (
+                                          <Badge variant="outline" className="gh-tabular">
+                                            {activeEndpointTest.result.latencyMs} ms
+                                          </Badge>
+                                        ) : null}
+                                        {activeEndpointTest.result.phase ? (
+                                          <Badge variant="secondary">{activeEndpointTest.result.phase}</Badge>
+                                        ) : null}
+                                      </ContentStack>
+                                      {activeEndpointTest.result.message ? (
+                                        <span className="text-xs">{activeEndpointTest.result.message}</span>
                                       ) : null}
-                                    </>
-                                  ) : null}
-                                </ContentStack>
+                                    </ContentStack>
+                                    <span className="text-xs gh-tabular">
+                                      {formatTimestamp(activeEndpointTest.testedAt, locale)}
+                                    </span>
+                                  </div>
+                                ) : null}
                               </ContentStack>
-                            </CardContent>
-                          </Card>
-                        );
-                      })}
-                  </Grid>
-                </Section>
-              )}
-            </ContentStack>
-          </TabsContent>
-
-          {/* ── Tab 2: Installations & Authorized Repos ─────────────────── */}
-          <TabsContent value="installations">
-            <Section
-              title={pickText(locale, 'App Installations 与授权仓库视图', 'App Installations & Authorized Repositories')}
-              description={pickText(
-                locale,
-                '展示每个已安装组织/用户的 Installation Token 状态与当前可访问仓库，支持一键手动同步与直接创建事件订阅。',
-                'Inspect Installation Token state and authorized repositories across organizations and user accounts.',
-              )}
-              actions={
-                <ContentStack direction="row" gap="tight" align="center">
-                  {workbenchEndpoints.length > 1 ? (
-                    <SelectField
-                      value={selectedEndpointFilter}
-                      options={[
-                        { value: 'all', label: pickText(locale, '全部账号', 'All Accounts') },
-                        ...workbenchEndpoints.map((ep) => ({ value: ep.id, label: ep.id })),
-                      ]}
-                      onValueChange={setSelectedEndpointFilter}
-                    />
-                  ) : null}
-                  <Input
-                    value={repoFilter}
-                    placeholder={pickText(locale, '筛选组织或仓库名…', 'Filter owner or repo…')}
-                    onChange={(e) => setRepoFilter(e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={!canSyncAny || busyKey !== null}
-                    loading={busyKey === 'sync:all'}
-                    onClick={() => void handleSyncInstallations()}
-                  >
-                    <RefreshIcon />
-                    {pickText(locale, '立即同步', 'Sync Now')}
-                  </Button>
-                </ContentStack>
-              }
-            >
-              {allInstallations.length === 0 ? (
-                <EmptyState
-                  illustration="record"
-                  title={pickText(locale, '暂无已发现的 App Installations', 'No Installations Discovered')}
-                  description={
-                    canSyncAny
-                      ? pickText(locale, '点击「立即同步」从 GitHub App 拉取最新安装列表与仓库权限。', 'Click Sync Now to fetch installations and repos from GitHub.')
-                      : pickText(locale, '请先在「App 账号」页签接入并启动至少一个 GitHub App。', 'Connect and start a GitHub App instance first.')
-                  }
-                  action={
-                    canSyncAny
-                      ? {
-                          label: pickText(locale, '同步 Installations', 'Sync Installations'),
-                          variant: 'primary',
-                          onSelect: () => void handleSyncInstallations(),
-                        }
-                      : canAdd
-                        ? {
-                            label: pickText(locale, '连接 GitHub App', 'Connect GitHub App'),
-                            variant: 'primary',
-                            onSelect: openAddDialog,
-                          }
-                        : undefined
-                  }
-                />
-              ) : (
-                <Grid min="22rem">
-                  {allInstallations.map(({ endpointId, installation }) => {
-                    const query = repoFilter.trim().toLowerCase();
-                    const instRepos = Array.isArray(installation.repos) ? installation.repos : [];
-                    const filteredRepos = query
-                      ? instRepos.filter(
-                          (repo) =>
-                            repo.fullName.toLowerCase().includes(query) ||
-                            installation.accountLogin.toLowerCase().includes(query),
-                        )
-                      : instRepos;
-                    if (query && filteredRepos.length === 0 && !installation.accountLogin.toLowerCase().includes(query)) {
-                      return null;
-                    }
-                    const badge = tokenStatusBadge(installation.tokenStatus, locale);
-                    const epObj = workbenchEndpoints.find((item) => item.id === endpointId);
-                    const autoSet = new Set(
-                      (Array.isArray(epObj?.autoReplyRepos) ? epObj.autoReplyRepos : []).map((item) => item.toLowerCase()),
-                    );
-
-                    return (
-                      <Card key={`${endpointId}:${installation.id}`}>
-                        <CardHeader>
-                          <ContentStack direction="row" align="start" justify="between">
-                            <ContentStack gap="tight">
-                              <CardTitle>
-                                <ContentStack direction="row" align="center" gap="tight">
-                                  <span>{installation.accountLogin}</span>
-                                  <Badge variant="outline">{installation.accountType}</Badge>
-                                </ContentStack>
-                              </CardTitle>
-                              <CardDescription>
-                                {pickText(
-                                  locale,
-                                  `实例 ${endpointId} · Installation #${installation.id} · ${installation.repoCount} 个仓库`,
-                                  `Instance ${endpointId} · Installation #${installation.id} · ${installation.repoCount} repos`,
-                                )}
-                              </CardDescription>
-                            </ContentStack>
-                            <Badge variant={badge.variant}>{badge.label}</Badge>
-                          </ContentStack>
-                        </CardHeader>
-                        <CardContent>
-                          <ContentStack gap="stack">
-                            {installation.tokenExpiresAt ? (
-                              <span className="text-label text-muted-foreground">
-                                {pickText(
-                                  locale,
-                                  `Token 有效期至 ${formatTimestamp(installation.tokenExpiresAt, locale)}（剩余 ${formatTimeRemaining(installation.tokenExpiresAt, locale)}）`,
-                                  `Token expires ${formatTimestamp(installation.tokenExpiresAt, locale)} (${formatTimeRemaining(installation.tokenExpiresAt, locale)})`,
-                                )}
-                              </span>
                             ) : null}
-
-                            {installation.syncError ? (
-                              <Alert variant="warning">
-                                <AlertDescription>{installation.syncError}</AlertDescription>
-                              </Alert>
-                            ) : null}
-
-                            {filteredRepos.length === 0 ? (
-                              <span className="text-label text-muted-foreground">
-                                {pickText(locale, '没有匹配的授权仓库', 'No matching repositories')}
-                              </span>
-                            ) : (
-                              <Table density="compact">
-                                <TableHeader>
-                                  <TableRow>
-                                    <TableHead>{pickText(locale, '仓库名称', 'Repository')}</TableHead>
-                                    <TableHead priority="secondary">{pickText(locale, '属性', 'Visibility')}</TableHead>
-                                    <TableHead>{pickText(locale, '操作', 'Action')}</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  {filteredRepos.map((repo) => {
-                                    const autoReply = autoSet.has('*') || autoSet.has(repo.fullName.toLowerCase());
-                                    return (
-                                      <TableRow key={repo.fullName}>
-                                        <TableCell>
-                                          <ContentStack direction="row" align="center" gap="tight">
-                                            <CodeText>{repo.fullName}</CodeText>
-                                            {autoReply ? (
-                                              <Badge variant="info">{pickText(locale, '自动回复', 'Auto-Reply')}</Badge>
-                                            ) : null}
-                                          </ContentStack>
-                                        </TableCell>
-                                        <TableCell priority="secondary">
-                                          <ContentStack direction="row" gap="tight">
-                                            <Badge variant={repo.private ? 'warning' : 'secondary'}>
-                                              {repo.private ? 'Private' : 'Public'}
-                                            </Badge>
-                                            {repo.defaultBranch ? <Badge variant="outline">{repo.defaultBranch}</Badge> : null}
-                                          </ContentStack>
-                                        </TableCell>
-                                        <TableCell>
-                                          <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            disabled={!workbench?.databaseReady}
-                                            onClick={() => {
-                                              setSubscriptionDefaultRepo(repo.fullName);
-                                              setSubscriptionDialogOpen(true);
-                                            }}
-                                          >
-                                            <BellRingIcon />
-                                            {pickText(locale, '订阅事件', 'Subscribe')}
-                                          </Button>
-                                        </TableCell>
-                                      </TableRow>
-                                    );
-                                  })}
-                                </TableBody>
-                              </Table>
-                            )}
                           </ContentStack>
                         </CardContent>
                       </Card>
-                    );
-                  })}
-                </Grid>
-              )}
-            </Section>
-          </TabsContent>
 
-          {/* ── Tab 3: Cross-group Subscriptions & OAuth Users ───────────── */}
-          <TabsContent value="subscriptions">
-            <ContentStack gap="section">
-              {!workbench?.databaseReady ? (
-                <Banner tone="warn">
-                  {pickText(locale, '数据库尚未启动，订阅与 OAuth 数据暂不可用', 'Database not ready')}
-                </Banner>
-              ) : null}
-
-              <Section
-                title={pickText(locale, '跨群仓库订阅 (github_subscriptions)', 'Cross-Group Repo Subscriptions')}
-                description={pickText(
-                  locale,
-                  '配置仓库事件（push / pull_request / issue / star / fork / unstar）向任意 IM 群聊或私聊投递。',
-                  'Manage repository event subscriptions pushed to IM conversations.',
-                )}
-                actions={
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={!workbench?.databaseReady}
-                    onClick={() => {
-                      setSubscriptionDefaultRepo(undefined);
-                      setSubscriptionDialogOpen(true);
-                    }}
-                  >
-                    <PlusIcon />
-                    {pickText(locale, '新增订阅规则', 'Add Subscription')}
-                  </Button>
-                }
-              >
-                {workbenchSubscriptions.length === 0 ? (
-                  <EmptyState
-                    illustration="tasks"
-                    compact
-                    title={pickText(locale, '暂无跨群仓库订阅', 'No Repository Subscriptions')}
-                    description={pickText(
-                      locale,
-                      '点击右上角「新增订阅规则」或在聊天中对机器人使用 github subscribe 工具添加。',
-                      'Add a subscription here or via the github_subscribe tool in chat.',
-                    )}
-                    action={
-                      workbench?.databaseReady
-                        ? {
-                            label: pickText(locale, '新增仓库订阅', 'Add Subscription'),
-                            variant: 'soft',
-                            onSelect: () => {
-                              setSubscriptionDefaultRepo(undefined);
-                              setSubscriptionDialogOpen(true);
-                            },
-                          }
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{pickText(locale, 'GitHub 仓库', 'Repository')}</TableHead>
-                        <TableHead>{pickText(locale, '订阅事件', 'Events')}</TableHead>
-                        <TableHead>{pickText(locale, '投递通道', 'IM Channel')}</TableHead>
-                        <TableHead priority="secondary">{pickText(locale, '目标会话', 'Target Session')}</TableHead>
-                        <TableHead>{pickText(locale, '操作', 'Actions')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {workbenchSubscriptions.map((sub) => (
-                        <TableRow key={sub.id}>
-                          <TableCell>
-                            <CodeText>{sub.repo}</CodeText>
-                          </TableCell>
-                          <TableCell>
-                            <div className="gh-chip-wrap">
-                              {(Array.isArray(sub.events) ? sub.events : []).map((ev) => (
-                                <Badge key={ev} variant="info">
-                                  {ev}
-                                </Badge>
-                              ))}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline">
-                              {sub.adapter} / {sub.endpoint}
-                            </Badge>
-                          </TableCell>
-                          <TableCell priority="secondary">
-                            <CodeText>
-                              {sub.target_type}:{sub.target_id}
-                            </CodeText>
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              type="button"
-                              variant="danger-text"
-                              size="sm"
-                              onClick={() =>
-                                setConfirmState({ kind: 'remove-subscription', subscription: sub })
-                              }
-                            >
-                              <TrashIcon />
-                              {pickText(locale, '删除', 'Delete')}
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Section>
-
-              <Section
-                title={pickText(locale, 'GitHub OAuth 用户绑定 (github_oauth_users)', 'OAuth Account Bindings')}
-                description={pickText(
-                  locale,
-                  '展示已在聊天中通过 Device Flow（/gh bind）完成授权的 IM 用户映射；控制台不暴露任何 Access Token。',
-                  'IM users who completed GitHub OAuth device flow (/gh bind). Tokens are never exposed.',
-                )}
-              >
-                {workbenchOauthUsers.length === 0 ? (
-                  <EmptyState
-                    illustration="generic"
-                    compact
-                    title={pickText(locale, '暂无 OAuth 绑定用户', 'No OAuth Users Bound')}
-                    description={pickText(
-                      locale,
-                      '用户在 IM 群聊或私聊中使用 GitHub 绑定工具授权后，会出现在此列表中并支持随时解绑。',
-                      'Bound users appear here once someone completes /gh bind in chat.',
-                    )}
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{pickText(locale, 'IM 平台', 'Platform')}</TableHead>
-                        <TableHead>{pickText(locale, 'IM 用户 ID', 'Platform UID')}</TableHead>
-                        <TableHead>{pickText(locale, 'GitHub 账号', 'GitHub Login')}</TableHead>
-                        <TableHead priority="secondary">{pickText(locale, '绑定时间', 'Bound At')}</TableHead>
-                        <TableHead>{pickText(locale, '操作', 'Actions')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {workbenchOauthUsers.map((user) => (
-                        <TableRow key={user.id || `${user.platform}:${user.platform_uid}`}>
-                          <TableCell>
-                            <Badge variant="secondary">{user.platform}</Badge>
-                          </TableCell>
-                          <TableCell>
-                            <CodeText>{user.platform_uid}</CodeText>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="success">@{user.github_login}</Badge>
-                          </TableCell>
-                          <TableCell priority="secondary">
-                            {formatTimestamp(user.created_at, locale)}
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              type="button"
-                              variant="danger-text"
-                              size="sm"
-                              onClick={() => setConfirmState({ kind: 'oauth-unbind', user })}
-                            >
-                              <UnlinkIcon />
-                              {pickText(locale, '解绑', 'Unbind')}
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Section>
-            </ContentStack>
-          </TabsContent>
-
-          {/* ── Tab 4: Webhook Diagnostics, Rate Limit & Workspaces ───── */}
-          <TabsContent value="diagnostics">
-            <ContentStack gap="section">
-              <Section
-                title={pickText(locale, 'Webhook 验签配置与速率限制', 'Webhook Diagnostics & API Rate Limit')}
-                description={pickText(
-                  locale,
-                  '核对每个实例的 HMAC-SHA256 验签状态、HTTP 路由挂载情况以及当前 GitHub REST API 配额。',
-                  'Inspect HMAC-SHA256 webhook verification status, mounted routes, and GitHub API rate limit.',
-                )}
-              >
-                <Grid min="20rem">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>{pickText(locale, 'Webhook 接收与验签健康度', 'Webhook Endpoint Health')}</CardTitle>
-                      <CardDescription>
-                        {pickText(locale, '实时统计最近入站 Webhook 签名校验与分发结果', 'Delivery and signature check counters')}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <ContentStack gap="stack">
-                        <div className="gh-url-box">
-                          <ContentStack gap="tight">
-                            <span className="text-label text-muted-foreground">
-                              {pickText(locale, '当前默认接收路由', 'Default Webhook URL')}
-                            </span>
-                            <CodeText className="gh-mono-break">{buildWebhookCallbackUrl(defaults.webhookPath)}</CodeText>
-                          </ContentStack>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void handleCopy('diag-wh-url', buildWebhookCallbackUrl(defaults.webhookPath))}
-                          >
-                            {copiedId === 'diag-wh-url' ? <CheckIcon /> : <CopyIcon />}
-                          </Button>
-                        </div>
-
-                        {workbenchEndpoints.length > 0 ? (
-                          <KeyValueList
-                            columns={2}
-                            items={workbenchEndpoints.map((ep) => ({
-                              label: ep.id,
-                              value: (
-                                <ContentStack direction="row" gap="tight" align="center">
-                                  <Badge variant={ep.webhook?.secretConfigured ? 'success' : 'warning'}>
-                                    {ep.webhook?.secretConfigured
-                                      ? pickText(locale, 'HMAC 已验签', 'HMAC On')
-                                      : pickText(locale, '未配 Secret', 'No Secret')}
-                                  </Badge>
-                                  <CodeText>{ep.webhook?.webhookPath ?? defaults.webhookPath}</CodeText>
-                                </ContentStack>
-                              ),
-                              hint: pickText(
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>
+                            <ContentStack direction="row" align="center" gap="tight">
+                              <GaugeIcon className="size-4 text-primary" />
+                              <span>GitHub API Rate Limit</span>
+                            </ContentStack>
+                          </CardTitle>
+                          <CardDescription>
+                            {pickText(
+                              locale,
+                              '来自 GitHub 响应头与 /rate_limit 的实时余量',
+                              'Live quota captured from GitHub headers & /rate_limit',
+                            )}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          {rateLimit ? (
+                            <ContentStack gap="stack">
+                              <ProgressMeter
+                                value={rateLimit.remaining}
+                                max={rateLimit.limit || 5000}
+                                tone={ratePct !== null && ratePct > 25 ? 'success' : 'warning'}
+                                showValue
+                                label="GitHub API Rate Limit"
+                              />
+                              <KeyValueList
+                                columns={2}
+                                items={[
+                                  {
+                                    label: pickText(locale, '剩余配额', 'Remaining'),
+                                    value: (
+                                      <span className="gh-tabular">
+                                        {rateLimit.remaining} / {rateLimit.limit}
+                                      </span>
+                                    ),
+                                  },
+                                  {
+                                    label: pickText(locale, '配额重置', 'Reset In'),
+                                    value: (
+                                      <span className="gh-tabular">
+                                        {formatTimeRemaining(rateLimit.resetAt, locale)}
+                                      </span>
+                                    ),
+                                  },
+                                  {
+                                    label: pickText(locale, '资源池', 'Resource'),
+                                    value: rateLimit.resource ?? 'core',
+                                  },
+                                  {
+                                    label: pickText(locale, '观测时间', 'Observed At'),
+                                    value: (
+                                      <span className="gh-tabular">
+                                        {formatTimestamp(rateLimit.updatedAt, locale)}
+                                      </span>
+                                    ),
+                                  },
+                                ]}
+                              />
+                            </ContentStack>
+                          ) : (
+                            <EmptyState
+                              illustration="generic"
+                              compact
+                              title={pickText(locale, '尚未采集 API 配额快照', 'No Rate Limit Snapshot Yet')}
+                              description={pickText(
                                 locale,
-                                `接收 ${ep.webhook?.stats?.total ?? 0} · 成功 ${ep.webhook?.stats?.succeeded ?? 0} · 失败/验签错 ${ep.webhook?.stats?.failed ?? 0}`,
-                                `Total ${ep.webhook?.stats?.total ?? 0} · OK ${ep.webhook?.stats?.succeeded ?? 0} · Fail ${ep.webhook?.stats?.failed ?? 0}`,
-                              ),
-                            }))}
-                          />
-                        ) : (
-                          <span className="text-label text-muted-foreground">
-                            {pickText(locale, '尚未运行 GitHub App 实例', 'No endpoint instances running')}
-                          </span>
-                        )}
-                      </ContentStack>
-                    </CardContent>
-                  </Card>
+                                '执行一次「验证 App 凭据」或「测试连通性」后，会自动读取响应头中的剩余限额与重置时间。',
+                                'Run Verify Credentials or Test Connection to capture live REST API quota headers.',
+                              )}
+                            />
+                          )}
+                        </CardContent>
+                      </Card>
+                    </Grid>
 
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>GitHub API Rate Limit</CardTitle>
-                      <CardDescription>
-                        {pickText(locale, '来自 GitHub 响应头与 /rate_limit 的实时余量', 'Live quota captured from GitHub headers & /rate_limit')}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      {rateLimit ? (
-                        <ContentStack gap="stack">
-                          <ProgressMeter
-                            value={rateLimit.remaining}
-                            max={rateLimit.limit || 5000}
-                            tone={ratePct !== null && ratePct > 25 ? 'success' : 'warning'}
-                            showValue
-                            label="GitHub API Rate Limit"
-                          />
-                          <KeyValueList
-                            columns={2}
-                            items={[
-                              {
-                                label: pickText(locale, '剩余配额', 'Remaining'),
-                                value: `${rateLimit.remaining} / ${rateLimit.limit}`,
-                              },
-                              {
-                                label: pickText(locale, '配额重置', 'Reset In'),
-                                value: formatTimeRemaining(rateLimit.resetAt, locale),
-                              },
-                              {
-                                label: pickText(locale, '资源池', 'Resource'),
-                                value: rateLimit.resource ?? 'core',
-                              },
-                              {
-                                label: pickText(locale, '观测时间', 'Observed At'),
-                                value: formatTimestamp(rateLimit.updatedAt, locale),
-                              },
-                            ]}
-                          />
-                        </ContentStack>
+                    <Section
+                      title={pickText(locale, '近期入站 Webhook 投递记录', 'Recent Webhook Deliveries')}
+                      description={pickText(
+                        locale,
+                        '展示最近 50 条入站 Webhook 投递的来源仓库、事件类型与签名/分发处理结果。',
+                        'Last 50 webhook deliveries received by running endpoints (sanitized summary).',
+                      )}
+                    >
+                      {combinedWebhookEvents.length === 0 ? (
+                        <EmptyState
+                          illustration="logs"
+                          compact
+                          title={pickText(locale, '暂未捕获入站 Webhook 投递', 'No Webhook Deliveries Captured')}
+                          description={pickText(
+                            locale,
+                            '将回调 URL 与 HMAC Secret 写入 GitHub App 后，最新入站投递与验签结果会实时呈现于此。',
+                            'Once GitHub sends signed POST deliveries to your callback URL, real-time verification logs appear here.',
+                          )}
+                        />
                       ) : (
+                        <Table density="compact">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>{pickText(locale, '时间', 'Time')}</TableHead>
+                              <TableHead>{pickText(locale, '事件', 'Event')}</TableHead>
+                              <TableHead>{pickText(locale, '来源仓库', 'Repository')}</TableHead>
+                              <TableHead priority="secondary">{pickText(locale, '触发者', 'Sender')}</TableHead>
+                              <TableHead priority="secondary">{pickText(locale, '实例 / Delivery', 'Instance')}</TableHead>
+                              <TableHead>{pickText(locale, '结果', 'Outcome')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {combinedWebhookEvents.map(({ endpointId, record }) => {
+                              const outcome = webhookOutcomeBadge(record.outcome, locale);
+                              return (
+                                <TableRow key={`${endpointId}:${record.id}`}>
+                                  <TableCell className="gh-tabular">
+                                    {formatTimestamp(record.timestamp, locale)}
+                                  </TableCell>
+                                  <TableCell>
+                                    <CodeText>
+                                      {record.action ? `${record.event}.${record.action}` : record.event}
+                                    </CodeText>
+                                  </TableCell>
+                                  <TableCell>{record.repo ? <CodeText>{record.repo}</CodeText> : '—'}</TableCell>
+                                  <TableCell priority="secondary">{record.sender || '—'}</TableCell>
+                                  <TableCell priority="secondary">
+                                    <ContentStack direction="row" gap="tight" align="center">
+                                      <Badge variant="outline">{endpointId}</Badge>
+                                      {record.deliveryId ? <CodeText>{record.deliveryId.slice(0, 8)}</CodeText> : null}
+                                    </ContentStack>
+                                  </TableCell>
+                                  <TableCell>
+                                    <StatusDot tone={outcome.tone}>
+                                      {outcome.label} ({record.statusCode})
+                                    </StatusDot>
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </Section>
+
+                    <Section
+                      title={pickText(locale, '托管 Git 工作区 (workspace_root)', 'Managed Git Workspaces')}
+                      description={
+                        <ContentStack direction="row" align="center" gap="tight">
+                          <FolderGitIcon className="size-4 text-primary" />
+                          <span>{pickText(locale, '托管目录：', 'Workspace root: ')}</span>
+                          <CodeText>{selectedWb?.workspaceRoot ?? defaults.workspaceRoot}</CodeText>
+                        </ContentStack>
+                      }
+                    >
+                      {activeWorkspaces.length === 0 ? (
                         <EmptyState
                           illustration="generic"
                           compact
-                          title={pickText(locale, '尚未采集到 Rate Limit 数据', 'No Rate Limit Data Yet')}
+                          title={pickText(locale, '工作区尚无本地克隆仓库', 'No Managed Clones Yet')}
                           description={pickText(
                             locale,
-                            '执行「验证 App 凭据」或「同步 Installations」后自动更新实时配额。',
-                            'Verify credentials or sync installations to capture rate limit headers.',
+                            '当机器人执行代码任务克隆目标仓库时，本地目录路径与当前分支状态会自动纳入托管视图。',
+                            'Repositories cloned by the bot under workspace_root will appear here with branch metadata.',
                           )}
                         />
+                      ) : (
+                        <Table density="compact">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>{pickText(locale, '仓库', 'Repository')}</TableHead>
+                              <TableHead>{pickText(locale, '当前分支', 'Branch')}</TableHead>
+                              <TableHead priority="secondary">{pickText(locale, '本地路径', 'Local Path')}</TableHead>
+                              <TableHead priority="secondary">{pickText(locale, '最近变更', 'Updated')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {activeWorkspaces.map((ws) => (
+                              <TableRow key={ws.path}>
+                                <TableCell>
+                                  <CodeText>{ws.repo}</CodeText>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="info" tone={4}>{ws.branch || 'detached'}</Badge>
+                                </TableCell>
+                                <TableCell priority="secondary">
+                                  <CodeText className="gh-mono-break">{ws.path}</CodeText>
+                                </TableCell>
+                                <TableCell priority="secondary" className="gh-tabular">
+                                  {formatTimestamp(ws.updatedAt, locale)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
                       )}
-                    </CardContent>
-                  </Card>
-                </Grid>
-              </Section>
-
-              <Section
-                title={pickText(locale, '近期收到的 Webhook 事件摘要', 'Recent Webhook Deliveries')}
-                description={pickText(
-                  locale,
-                  '展示最近 50 条入站 Webhook 投递的来源仓库、事件类型与签名/分发处理结果（内存摘要，不含私钥或密钥）。',
-                  'Last 50 webhook deliveries received by running endpoints (sanitized summary).',
-                )}
-              >
-                {combinedWebhookEvents.length === 0 ? (
-                  <EmptyState
-                    illustration="logs"
-                    compact
-                    title={pickText(locale, '近期尚未收到 Webhook 请求', 'No Recent Webhook Events')}
-                    description={pickText(
-                      locale,
-                      '在 GitHub App 设置好 Payload URL 与 Webhook Secret 后，新投递的事件会实时显示在此处。',
-                      'Once GitHub sends webhook events to your configured URL, summaries will appear here.',
-                    )}
-                  />
-                ) : (
-                  <Table density="compact">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{pickText(locale, '时间', 'Time')}</TableHead>
-                        <TableHead>{pickText(locale, '事件类型', 'Event')}</TableHead>
-                        <TableHead>{pickText(locale, '来源仓库', 'Repository')}</TableHead>
-                        <TableHead priority="secondary">{pickText(locale, '触发者', 'Sender')}</TableHead>
-                        <TableHead priority="secondary">{pickText(locale, '实例 / Delivery', 'Instance')}</TableHead>
-                        <TableHead>{pickText(locale, '处理结果', 'Outcome')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {combinedWebhookEvents.map(({ endpointId, record }) => {
-                        const outcome = webhookOutcomeBadge(record.outcome, locale);
-                        return (
-                          <TableRow key={`${endpointId}:${record.id}`}>
-                            <TableCell>{formatTimestamp(record.timestamp, locale)}</TableCell>
-                            <TableCell>
-                              <CodeText>
-                                {record.action ? `${record.event}.${record.action}` : record.event}
-                              </CodeText>
-                            </TableCell>
-                            <TableCell>{record.repo ? <CodeText>{record.repo}</CodeText> : '—'}</TableCell>
-                            <TableCell priority="secondary">{record.sender || '—'}</TableCell>
-                            <TableCell priority="secondary">
-                              <ContentStack direction="row" gap="tight" align="center">
-                                <Badge variant="outline">{endpointId}</Badge>
-                                {record.deliveryId ? <CodeText>{record.deliveryId.slice(0, 8)}</CodeText> : null}
-                              </ContentStack>
-                            </TableCell>
-                            <TableCell>
-                              <StatusDot tone={outcome.tone}>
-                                {outcome.label} ({record.statusCode})
-                              </StatusDot>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                )}
-              </Section>
-
-              <Section
-                title={pickText(locale, '托管 Git 工作区概览 (workspace_root)', 'Managed Git Workspaces')}
-                description={
-                  <ContentStack direction="row" align="center" gap="tight">
-                    <span>{pickText(locale, '当前默认目录：', 'Default root: ')}</span>
-                    <CodeText>{defaults.workspaceRoot}</CodeText>
+                    </Section>
                   </ContentStack>
-                }
-              >
-                {workbenchWorkspaces.length === 0 ? (
-                  <EmptyState
-                    illustration="generic"
-                    compact
-                    title={pickText(locale, '工作区目录中尚无克隆仓库', 'No Cloned Workspaces Found')}
-                    description={pickText(
-                      locale,
-                      '当机器人处理代码任务或调用 WorkspaceManager 克隆仓库时，本地仓库目录与当前分支会显示在此处。',
-                      'Repositories cloned under workspace_root will appear here with their current branch.',
-                    )}
-                  />
-                ) : (
-                  <Table density="compact">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{pickText(locale, '仓库', 'Repository')}</TableHead>
-                        <TableHead>{pickText(locale, '当前分支', 'Branch')}</TableHead>
-                        <TableHead priority="secondary">{pickText(locale, '本地路径', 'Local Path')}</TableHead>
-                        <TableHead priority="secondary">{pickText(locale, '最近变更', 'Updated')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {workbenchWorkspaces.map((ws) => (
-                        <TableRow key={ws.path}>
-                          <TableCell>
-                            <CodeText>{ws.repo}</CodeText>
-                          </TableCell>
-                          <TableCell>
-                            <Chip tone={4}>{ws.branch || 'detached'}</Chip>
-                          </TableCell>
-                          <TableCell priority="secondary">
-                            <CodeText className="gh-mono-break">{ws.path}</CodeText>
-                          </TableCell>
-                          <TableCell priority="secondary">
-                            {formatTimestamp(ws.updatedAt, locale)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Section>
+                </TabsContent>
+
+                {/* ── Tab 3: Account Overview, Quick Actions & OAuth Bindings ── */}
+                <TabsContent value="overview">
+                  <ContentStack gap="section">
+                    <Section
+                      title={pickText(locale, '账号身份摘要与快捷操作', 'Account Identity & Quick Actions')}
+                      description={pickText(
+                        locale,
+                        '核查当前选中实例的身份凭据、指令前缀与权限范围，并一键进入专属对话或管理操作。',
+                        'Inspect credentials, command prefix, permission scope, and jump directly into account chat or editing.',
+                      )}
+                    >
+                      {!selectedAccount ? (
+                        <EmptyState
+                          illustration="record"
+                          title={pickText(locale, '请选择或接入一个 GitHub 账号', 'Select or Connect an Account')}
+                          description={pickText(
+                            locale,
+                            '从左侧账号栏任选一个集成实例，即可查看身份凭据摘要、打开 /scope 会话或调整指令前缀。',
+                            'Pick an account in the left rail to inspect identity permissions, jump to scope chat, or edit settings.',
+                          )}
+                          action={
+                            canAdd
+                              ? {
+                                  label: pickText(locale, '接入新实例', 'Add Instance'),
+                                  variant: 'soft',
+                                  onSelect: openAddDialog,
+                                }
+                              : undefined
+                          }
+                        />
+                      ) : (
+                        <Card>
+                          <CardHeader>
+                            <ContentStack direction="row" align="center" justify="between">
+                              <ContentStack gap="tight">
+                                <CardTitle>{selectedAccount.endpointId}</CardTitle>
+                                <CardDescription>
+                                  {pickText(
+                                    locale,
+                                    `认证模式：${selectedAuthMode} · 所属主机：${selectedWb?.host || selectedCfg.host || 'github.com'}`,
+                                    `Auth: ${selectedAuthMode} · Host: ${selectedWb?.host || selectedCfg.host || 'github.com'}`,
+                                  )}
+                                </CardDescription>
+                              </ContentStack>
+                              {selectedState ? <StatusDot tone={selectedState.tone}>{selectedState.label}</StatusDot> : null}
+                            </ContentStack>
+                          </CardHeader>
+                          <CardContent>
+                            <KeyValueList
+                              columns={2}
+                              items={[
+                                {
+                                  label: 'App ID',
+                                  value: <CodeText>{selectedWb?.appId || selectedCfg.app_id || '—'}</CodeText>,
+                                },
+                                {
+                                  label: pickText(locale, 'Bot 登录名', 'Bot Login'),
+                                  value: (
+                                    <CodeText>
+                                      {selectedWb?.botUser || selectedWb?.botLogin || selectedCfg.bot_login || '—'}
+                                    </CodeText>
+                                  ),
+                                },
+                                {
+                                  label: pickText(locale, '指令前缀', 'Command Prefix'),
+                                  value: (
+                                    <CodeText>
+                                      {selectedCfg.commandPrefix || pickText(locale, '网关默认', 'Gateway default')}
+                                    </CodeText>
+                                  ),
+                                },
+                                {
+                                  label: pickText(locale, '权限与模式', 'Permissions & Mode'),
+                                  value: (
+                                    <ContentStack direction="row" gap="tight">
+                                      <Badge variant="info">github:read</Badge>
+                                      <Badge variant="info">github:write</Badge>
+                                      <Badge variant={selectedWb?.webhookSecretConfigured ? 'success' : 'secondary'}>
+                                        {selectedWb?.webhookSecretConfigured ? 'Webhook' : 'API-Only'}
+                                      </Badge>
+                                    </ContentStack>
+                                  ),
+                                },
+                                {
+                                  label: pickText(locale, '自动回复仓库', 'Auto-Reply Repos'),
+                                  value:
+                                    Array.isArray(selectedWb?.autoReplyRepos) && selectedWb.autoReplyRepos.length > 0
+                                      ? selectedWb.autoReplyRepos.join(', ')
+                                      : selectedCfg.auto_reply_repos || pickText(locale, '仅 @提及触发', '@mention only'),
+                                },
+                                {
+                                  label: pickText(locale, '托管工作区路径', 'Workspace Root'),
+                                  value: (
+                                    <CodeText className="gh-mono-break">
+                                      {selectedWb?.workspaceRoot ?? defaults.workspaceRoot}
+                                    </CodeText>
+                                  ),
+                                },
+                              ]}
+                            />
+                          </CardContent>
+                          <CardFooter>
+                            <ContentStack direction="row" gap="tight" align="center" justify="between" className="w-full">
+                              <ContentStack direction="row" gap="tight" align="center">
+                                <Button asChild variant="secondary" size="sm">
+                                  <a
+                                    href={buildScopeChatHref(selectedAccount.endpointId)}
+                                    onClick={(e) => handleScopeLinkClick(buildScopeChatHref(selectedAccount.endpointId), e)}
+                                  >
+                                    <MessageSquareIcon />
+                                    {pickText(locale, '打开 /scope 对话工作区', 'Open /scope Chat')}
+                                  </a>
+                                </Button>
+                                {runtime?.canManage ? (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={busyKey !== null || Boolean(selectedAccount.retiring)}
+                                      onClick={() => openEditDialog(selectedAccount, selectedWb)}
+                                    >
+                                      <PencilIcon />
+                                      {pickText(locale, '编辑账号配置', 'Edit Account')}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={busyKey !== null || Boolean(selectedAccount.retiring)}
+                                      onClick={() =>
+                                        void runRuntimeMutation(
+                                          selectedAccount.desiredEnabled ? 'stop' : 'start',
+                                          { instanceId: selectedAccount.instanceId },
+                                          selectedAccount.desiredEnabled
+                                            ? pickText(locale, `已停止 ${selectedAccount.endpointId}`, `Stopped ${selectedAccount.endpointId}`)
+                                            : pickText(locale, `已启动 ${selectedAccount.endpointId}`, `Started ${selectedAccount.endpointId}`),
+                                        )
+                                      }
+                                    >
+                                      {selectedAccount.desiredEnabled ? <SquareIcon /> : <PlayIcon />}
+                                      {selectedAccount.desiredEnabled
+                                        ? pickText(locale, '停止实例', 'Stop')
+                                        : pickText(locale, '启动实例', 'Start')}
+                                    </Button>
+                                  </>
+                                ) : null}
+                              </ContentStack>
+
+                              {runtime?.canManage && status?.canRemove ? (
+                                <Button
+                                  type="button"
+                                  variant="destructive-outline"
+                                  size="sm"
+                                  disabled={busyKey !== null || Boolean(selectedAccount.retiring)}
+                                  onClick={() =>
+                                    setConfirmState({
+                                      kind: 'remove-account',
+                                      endpointId: selectedAccount.endpointId,
+                                      instanceId: selectedAccount.instanceId,
+                                    })
+                                  }
+                                >
+                                  <TrashIcon />
+                                  {pickText(locale, '删除账号', 'Remove Account')}
+                                </Button>
+                              ) : null}
+                            </ContentStack>
+                          </CardFooter>
+                        </Card>
+                      )}
+                    </Section>
+
+                    <Section
+                      title={pickText(locale, 'GitHub OAuth 成员绑定 (github_oauth_users)', 'OAuth Account Bindings')}
+                      description={pickText(
+                        locale,
+                        '展示已在聊天中通过 Device Flow（/gh bind）完成授权的 IM 用户映射；控制台不暴露任何 Access Token。',
+                        'IM users who completed GitHub OAuth device flow (/gh bind). Tokens are never exposed.',
+                      )}
+                    >
+                      {workbenchOauthUsers.length === 0 ? (
+                        <EmptyState
+                          illustration="generic"
+                          compact
+                          title={pickText(locale, '暂无 IM 成员完成 OAuth 绑定', 'No OAuth User Bindings')}
+                          description={pickText(
+                            locale,
+                            '群成员在聊天内通过 /gh bind 完成设备流授权后，其 GitHub 登录映射会统一列在这里供核查与解绑。',
+                            'IM members who authorize via /gh bind device flow appear here for review or unbinding.',
+                          )}
+                        />
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>{pickText(locale, 'IM 平台', 'Platform')}</TableHead>
+                              <TableHead>{pickText(locale, 'IM 用户 ID', 'Platform UID')}</TableHead>
+                              <TableHead>{pickText(locale, 'GitHub 账号', 'GitHub Login')}</TableHead>
+                              <TableHead priority="secondary">{pickText(locale, '绑定时间', 'Bound At')}</TableHead>
+                              <TableHead>{pickText(locale, '操作', 'Actions')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {workbenchOauthUsers.map((user) => (
+                              <TableRow key={user.id || `${user.platform}:${user.platform_uid}`}>
+                                <TableCell>
+                                  <Badge variant="secondary">{user.platform}</Badge>
+                                </TableCell>
+                                <TableCell>
+                                  <CodeText>{user.platform_uid}</CodeText>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="success">@{user.github_login}</Badge>
+                                </TableCell>
+                                <TableCell priority="secondary" className="gh-tabular">
+                                  {formatTimestamp(user.created_at, locale)}
+                                </TableCell>
+                                <TableCell>
+                                  <Button
+                                    type="button"
+                                    variant="danger-text"
+                                    size="sm"
+                                    onClick={() => setConfirmState({ kind: 'oauth-unbind', user })}
+                                  >
+                                    <UnlinkIcon />
+                                    {pickText(locale, '解绑', 'Unbind')}
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </Section>
+                  </ContentStack>
+                </TabsContent>
+              </Tabs>
             </ContentStack>
-          </TabsContent>
-        </Tabs>
+          }
+        />
 
         <AccountDialog
           open={accountDialogOpen}
@@ -1988,6 +2510,7 @@ export default function GithubWorkbench({
           pluginId={pluginId}
           authorizedRepos={authorizedRepoList}
           defaultRepo={subscriptionDefaultRepo}
+          initialSubscription={editingSubscription}
           onSaved={async (message) => {
             setNotice({ kind: 'ok', message });
             await loadAll(false);

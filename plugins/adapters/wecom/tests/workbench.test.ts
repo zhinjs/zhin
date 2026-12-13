@@ -1,9 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { extractPageMetadata } from '../../../../packages/console/pagemanager/src/client-build/static-metadata.js';
-import { WecomAdapter } from '../src/adapter.js';
-import { wecomConsoleSpec } from '../src/console-spec.js';
-import { getAesKey } from '../src/protocol.js';
+import WecomWorkbenchPage, { meta as wecomPageMeta } from '../pages/index/index.js';
+import { WECOM_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
+import { WecomAccountForm } from '../pages/index/WecomAccountForm.js';
+import {
+  importWecomEndpoint,
+  testWecomEndpointConnection,
+  writebackWecomEndpoints,
+} from '../pages/index/workbench.js';
 import {
   buildWecomCallbackUrl,
   createEmptyWecomForm,
@@ -15,12 +24,19 @@ import {
   generateWecomToken,
   isLocalOrPrivateOrigin,
   isValidWecomEncodingAESKey,
+  normalizeWecomDrift,
+  normalizeWecomEndpointSummaries,
+  normalizeWecomStatus,
   validateAndBuildWecomAddPayload,
   validateAndBuildWecomEditPayload,
   WECOM_WORKBENCH_DICTIONARY,
   wecomChatHref,
   type WecomRpcRuntime,
 } from '../pages/index/workbench-model.js';
+
+import { WecomAdapter } from '../src/adapter.js';
+import { wecomConsoleSpec } from '../src/console-spec.js';
+import { getAesKey } from '../src/protocol.js';
 
 const t = (zh: string, ...values: readonly (string | number)[]) =>
   zh.replace(/\{(\d+)\}/g, (match, index) => String(values[Number(index)] ?? match));
@@ -58,15 +74,42 @@ describe('wecom custom workbench contract & static gates', () => {
     expect(meta.keywords?.en?.map((item) => item.toLowerCase())).not.toContain(meta.titleI18n?.en?.toLowerCase());
   });
 
-  it('uses console-ui controls exclusively without native elements, Math.random, or extra destructive buttons', () => {
-    const tsx = readPageSource('../pages/index/index.tsx');
-    const model = readPageSource('../pages/index/workbench-model.ts');
-    const wrapper = readPageSource('../pages/index/workbench.ts');
+  it('uses console-ui controls and valid Tailwind scale classes across all workbench files without native controls or Math.random', async () => {
+    const pageDir = path.resolve(import.meta.dirname, '../pages/index');
+    const files = readdirSync(pageDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    expect(files.length).toBeGreaterThanOrEqual(6);
 
-    expect(tsx).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
-    expect(`${tsx}\n${model}\n${wrapper}`).not.toContain('Math.random');
-    expect(tsx.match(/variant="destructive"/gu)).toHaveLength(1);
-    expect(tsx).toMatch(/<ConfirmDialog[\s\S]*?variant="destructive"/u);
+    const pkgRequire = createRequire(path.resolve(import.meta.dirname, '../package.json'));
+    const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (value: string) => { token: string; finding: { rule: string; message: string } }[];
+    };
+
+    const classLiteralRe = /className\s*=\s*["']([^"']+)["']/gu;
+    const sources: string[] = [];
+    for (const file of files) {
+      const content = readFileSync(path.join(pageDir, file), 'utf8');
+      sources.push(content);
+      expect(content).not.toMatch(/<(?:button|input|select|textarea|table|dialog|h1)\b/u);
+      expect(content).not.toMatch(/Math\.random/u);
+      expect(content).not.toMatch(/node:/u);
+      expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        expect(classifyClassList(match[1]), `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
+    }
+
+    const combined = sources.join('\n');
+    const workbenchTsx = readPageSource('../pages/index/WecomWorkbench.tsx');
+    expect(wecomPageMeta.requiredPermissions).toEqual(['wecom:read']);
+    expect(combined).not.toMatch(/<Button[^>]*variant="destructive"/u);
+    expect(workbenchTsx).toMatch(/<ConfirmDialog[\s\S]*?variant="destructive"/u);
+    expect(workbenchTsx).toContain('WorkbenchHero');
+    expect(workbenchTsx).toContain('PipelineFlow');
+    expect(workbenchTsx).toContain('MasterDetailWorkbench');
+    expect(workbenchTsx).toContain('BotRailItem');
+    expect(workbenchTsx).toContain('WorkbenchDrawer');
   });
 
   it('provides English translations for primary workbench strings', () => {
@@ -233,5 +276,312 @@ describe('wecom workbench RPC & crypto helpers', () => {
       t,
     );
     expect(replaceMissingRes.ok).toBe(false);
+  });
+});
+
+function extractTextAndButtonAudit(html: string): {
+  readonly duplicateChunks: readonly [string, number][];
+  readonly nestedButtons: boolean;
+  readonly unbalancedButtons: boolean;
+} {
+  const skippedTags = new Set(['style', 'code', 'pre']);
+  let skipDepth = 0;
+  let buttonDepth = 0;
+  let nestedButtons = false;
+  let unbalancedButtons = false;
+  const counts = new Map<string, number>();
+
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) {
+      if (skipDepth === 0 && pos < html.length) {
+        const tail = html.slice(pos).replace(/\s+/gu, ' ').trim();
+        if (tail.length >= 16) counts.set(tail, (counts.get(tail) ?? 0) + 1);
+      }
+      break;
+    }
+    if (skipDepth === 0 && lt > pos) {
+      const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+      if (chunk.length >= 16) counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    if (rawTag && !rawTag.startsWith('!') && !rawTag.startsWith('?')) {
+      const closing = rawTag.startsWith('/');
+      const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+      const selfClosing = rawTag.endsWith('/');
+      if (skippedTags.has(nameToken) && !selfClosing) {
+        skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+      }
+      if (nameToken === 'button' && !selfClosing) {
+        if (closing) {
+          buttonDepth -= 1;
+          if (buttonDepth < 0) {
+            unbalancedButtons = true;
+            buttonDepth = 0;
+          }
+        } else {
+          if (buttonDepth > 0) nestedButtons = true;
+          buttonDepth += 1;
+        }
+      }
+    }
+    pos = gt + 1;
+  }
+  if (buttonDepth !== 0) unbalancedButtons = true;
+
+  const duplicateChunks = [...counts.entries()].filter(([, n]) => n > 1);
+  return { duplicateChunks, nestedButtons, unbalancedButtons };
+}
+
+describe('wecom workbench SSR, drift normalizers, and endpointKey RPC contract', () => {
+  const pkgRequire = createRequire(import.meta.url);
+  const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/package.json'));
+  const { renderToString } = consoleUiRequire('react-dom/server') as {
+    renderToString: (element: React.ReactElement) => string;
+  };
+  (globalThis as { React?: typeof React }).React = React;
+
+  function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+    return renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale },
+        React.createElement(
+          PageChromeProvider,
+          { store: createPageChromeStore() },
+          React.createElement(WecomWorkbenchPage, { ...props, localeOverride: locale }),
+        ),
+      ),
+    );
+  }
+
+  it('normalizes empty, null, and populated status, summaries, and drift payloads safely', () => {
+    const emptyStatus = normalizeWecomStatus({});
+    expect(emptyStatus.configured).toEqual([]);
+    expect(emptyStatus.runtime).toBeUndefined();
+    expect(normalizeWecomStatus(null).configured).toEqual([]);
+    expect(normalizeWecomEndpointSummaries(null)).toEqual([]);
+    expect(normalizeWecomEndpointSummaries({})).toEqual([]);
+
+    const emptyDrift = normalizeWecomDrift(null);
+    expect(emptyDrift.authority).toBe('config');
+    expect(emptyDrift.entries).toEqual([]);
+
+    const drift = normalizeWecomDrift({
+      authority: 'snapshot',
+      entries: [
+        { id: 'wc-corp', kind: 'changed', fields: [{ path: 'token' }, 'encodingAESKey'] },
+        { id: 'wc-cfg', kind: 'config_only' },
+      ],
+      unverified: [{ id: 'wc-legacy' }],
+      canImport: true,
+      canWriteback: true,
+    });
+    expect(drift.authority).toBe('snapshot');
+    expect(drift.entries).toHaveLength(2);
+    expect(drift.entries[0]?.fields).toEqual(['token', 'encodingAESKey']);
+    expect(drift.unverifiedIds).toEqual(['wc-legacy']);
+    expect(drift.hasDivergence).toBe(true);
+  });
+
+  it('sends endpointKey in endpoint.test RPC and invokes endpoint-import / endpoint-writeback', async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ success: true, data: { ok: true, latencyMs: 14 } }),
+      } as unknown as Response;
+    });
+
+    await testWecomEndpointConnection('wecom', 'wc-corp', fetcher);
+    await importWecomEndpoint('wecom', { id: 'wc-cfg', start: true, expectedRevision: 2 }, fetcher);
+    await writebackWecomEndpoints('wecom', { ids: ['wc-corp'], expectedGeneration: 1 }, fetcher);
+
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toMatchObject({ type: 'endpoint.test', adapter: 'wecom', endpointKey: 'wc-corp' });
+    expect(calls[1]).toMatchObject({
+      type: 'plugin.wecom.endpoint-import',
+      data: { id: 'wc-cfg', start: true, expectedRevision: 2 },
+    });
+    expect(calls[2]).toMatchObject({
+      type: 'plugin.wecom.endpoint-writeback',
+      data: { ids: ['wc-corp'], expectedGeneration: 1 },
+    });
+  });
+
+  it('renders WecomAccountForm cleanly with Alert error and zero nested buttons', () => {
+    const html = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(WecomAccountForm, {
+          mode: 'add',
+          values: createEmptyWecomForm([]),
+          autoStart: true,
+          locale: 'zh-CN',
+          msg: WECOM_WORKBENCH_MESSAGES['zh-CN'],
+          submitting: false,
+          error: 'CorpID invalid',
+          onChange: () => undefined,
+          onAutoStartChange: () => undefined,
+          onValidationError: () => undefined,
+          onSubmit: async () => undefined,
+          onCancel: () => undefined,
+        }),
+      ),
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('CorpID invalid');
+    const audit = extractTextAndButtonAudit(html);
+    expect(audit.nestedButtons).toBe(false);
+    expect(audit.unbalancedButtons).toBe(false);
+  });
+
+  it('renders cleanly on empty {} / null initial props in zh-CN and en without duplicate text or nested buttons', () => {
+    for (const locale of ['zh-CN', 'en'] as const) {
+      const emptyHtml = renderWorkbench({ initialStatus: {}, initialEndpoints: {}, initialDrift: {} }, locale);
+      const nullHtml = renderWorkbench({ initialStatus: null, initialEndpoints: null, initialDrift: null }, locale);
+      expect(emptyHtml).toContain('console-wb-hero');
+      expect(nullHtml).toContain('console-wb-hero');
+
+      const auditEmpty = extractTextAndButtonAudit(emptyHtml);
+      expect(auditEmpty.nestedButtons).toBe(false);
+      expect(auditEmpty.unbalancedButtons).toBe(false);
+      expect(auditEmpty.duplicateChunks, `${locale} empty duplicate text`).toEqual([]);
+
+      const auditNull = extractTextAndButtonAudit(nullHtml);
+      expect(auditNull.nestedButtons).toBe(false);
+      expect(auditNull.unbalancedButtons).toBe(false);
+      expect(auditNull.duplicateChunks, `${locale} null duplicate text`).toEqual([]);
+    }
+  });
+
+  it('renders populated WeCom accounts across Tab 1 and Tab 2 in zh-CN and en cleanly', () => {
+    const populatedProps = {
+      pluginId: 'wecom',
+      initialStatus: {
+        canAdd: true,
+        canRemove: true,
+        configStore: true,
+        configured: [
+          {
+            id: 'wc-corp',
+            instanceId: 'wecom:wc-corp',
+            values: {
+              corpId: 'ww1122334455',
+              agentId: '1000002',
+              agentSecret: '••••••',
+              token: '••••••',
+              encodingAESKey: '••••••',
+              webhookPath: '/wecom/corp',
+              apiBaseUrl: 'https://qyapi.weixin.qq.com',
+            },
+          },
+          {
+            id: 'wc-backup',
+            instanceId: 'wecom:wc-backup',
+            values: {
+              corpId: 'ww9988776655',
+              agentId: '1000009',
+              agentSecret: '',
+              token: '',
+              encodingAESKey: '',
+              webhookPath: '/wecom/backup',
+            },
+          },
+        ],
+        runtime: {
+          adapterId: 'wecom',
+          generation: 3,
+          revision: 2,
+          needsMigration: true,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [
+            {
+              endpointId: 'wc-corp',
+              canonicalId: 'wc-corp',
+              instanceId: 'wecom:wc-corp',
+              started: true,
+              desiredEnabled: true,
+              admitted: true,
+            },
+            {
+              endpointId: 'wc-backup',
+              canonicalId: 'wc-backup',
+              instanceId: 'wecom:wc-backup',
+              started: false,
+              desiredEnabled: false,
+              admitted: false,
+            },
+          ],
+        },
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            endpoint: { adapter: 'wecom', id: 'wc-corp' },
+            name: 'wc-corp',
+            status: 'online',
+            connected: true,
+            phase: 'online',
+            messageStats: { sent: 9, received: 14 },
+          },
+        ],
+      },
+      initialDrift: {
+        authority: 'snapshot',
+        entries: [
+          { id: 'wc-corp', kind: 'changed', fields: [{ path: 'webhookPath' }] },
+          { id: 'wc-cfg', kind: 'config_only' },
+        ],
+        unverified: [{ id: 'wc-legacy' }],
+        canImport: true,
+        canWriteback: true,
+      },
+      initialTestFeedback: {
+        'wecom:wc-corp': {
+          accountKey: 'wecom:wc-corp',
+          instanceId: 'wecom:wc-corp',
+          endpointKey: 'wc-corp',
+          ok: true,
+          reachable: true,
+          connected: true,
+          latencyMs: 19,
+          phase: 'online',
+          transportState: 'callback-ready',
+          message: 'AccessToken fetched OK',
+          testedAt: 1730000005000,
+        },
+      },
+    };
+
+    for (const locale of ['zh-CN', 'en'] as const) {
+      const runtimeHtml = renderWorkbench({ ...populatedProps, initialTab: 'runtime' }, locale);
+      expect(runtimeHtml).toContain('wc-corp');
+      expect(runtimeHtml).toContain('/scope/wecom/');
+      expect(runtimeHtml).toContain('19 ms');
+      expect(runtimeHtml).toContain('AccessToken fetched OK');
+      expect(runtimeHtml).toContain(locale === 'en' ? 'WeCom Bot Workbench' : '企业微信机器人工作台');
+      const runtimeAudit = extractTextAndButtonAudit(runtimeHtml);
+      expect(runtimeAudit.nestedButtons).toBe(false);
+      expect(runtimeAudit.unbalancedButtons).toBe(false);
+      expect(runtimeAudit.duplicateChunks, `${locale} runtime duplicate text`).toEqual([]);
+
+      const guideHtml = renderWorkbench({ ...populatedProps, initialTab: 'guide' }, locale);
+      expect(guideHtml).toContain('https://work.weixin.qq.com/wework_admin/frame');
+      expect(guideHtml).toContain('wc-cfg');
+      const guideAudit = extractTextAndButtonAudit(guideHtml);
+      expect(guideAudit.nestedButtons).toBe(false);
+      expect(guideAudit.unbalancedButtons).toBe(false);
+      expect(guideAudit.duplicateChunks, `${locale} guide duplicate text`).toEqual([]);
+    }
   });
 });

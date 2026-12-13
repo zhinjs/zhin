@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import {
   SnapshotStore,
   childPluginId,
@@ -32,11 +32,26 @@ import { BilibiliLiveAdapter } from '../src/adapter.js';
 import { createBilibiliLiveConsoleRpc, type BilibiliLiveWorkbenchResponse } from '../src/console.js';
 import { bilibiliLiveConsoleSpec } from '../src/console-spec.js';
 import BilibiliLiveWorkbenchPage, { meta } from '../pages/index/index.js';
+import { BILIBILI_LIVE_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
 import {
+  buildBilibiliLiveSaveValues,
   callPluginRpc,
+  emptyBilibiliLiveFormValues,
   extractBilibiliCookieParts,
   extractRoomIdInput,
+  importBilibiliLiveEndpoint,
+  mergeBilibiliLiveRooms,
+  normalizeBilibiliLiveDrift,
+  normalizeBilibiliLiveStatus,
+  normalizeBilibiliLiveWorkbench,
+  normalizeEndpointSummaries,
+  testBilibiliLiveEndpoint,
+  writebackBilibiliLiveEndpoints,
 } from '../pages/index/rpc.js';
+import {
+  BilibiliLiveAccountForm,
+  validateBilibiliLiveForm,
+} from '../pages/index/BilibiliLiveAccountForm.js';
 
 (globalThis as { React?: typeof React }).React = React;
 const pkgRequire = createRequire(path.resolve(__dirname, '../package.json'));
@@ -44,6 +59,37 @@ const consoleUiRequire = createRequire(pkgRequire.resolve('@zhin.js/console-ui/p
 const { renderToString } = consoleUiRequire('react-dom/server') as {
   renderToString: (element: React.ReactElement) => string;
 };
+const tailwindClassesPath = pkgRequire.resolve('@zhin.js/console-ui/tailwind-classes');
+
+function renderWorkbench(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'en' = 'zh-CN'): string {
+  return renderToString(
+    React.createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(BilibiliLiveWorkbenchPage, props),
+      ),
+    ),
+  );
+}
+
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  const tagRe = /<\/?button\b[^>]*>/giu;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(depth).toBe(0);
+      depth += 1;
+    }
+  }
+  expect(depth).toBe(0);
+}
 
 const cleanupCallbacks: Array<() => Promise<void>> = [];
 
@@ -262,13 +308,193 @@ describe('bilibili-live console workbench', () => {
     expect(dispatchEvent).toHaveBeenCalled();
   });
 
-  it('satisfies metadata and UI static safety contracts', () => {
+  it('calls endpoint.test, endpoint-drift RPCs and merges normalizers defensively', async () => {
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: { body?: string }) => {
+        const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+        requests.push({ url: String(input), body });
+        if (body.type === 'endpoint.test') {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                success: true,
+                data: {
+                  adapter: 'bilibili-live',
+                  endpointKey: 'bilibili-live~bili-1',
+                  reachable: true,
+                  connected: true,
+                  status: 'online',
+                  transportState: 'open',
+                  phase: 'ready',
+                  latencyMs: 14,
+                  message: 'Endpoint 已连接',
+                },
+              }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ success: true, data: { ok: true } }),
+        };
+      }),
+    );
+
+    const probe = await testBilibiliLiveEndpoint('bilibili-live', 'bilibili-live~bili-1');
+    expect(probe.connected).toBe(true);
+    expect(probe.latencyMs).toBe(14);
+    expect(requests[0]?.url).toBe('/api/console/request');
+    expect(requests[0]?.body).toMatchObject({
+      type: 'endpoint.test',
+      adapter: 'bilibili-live',
+      endpointKey: 'bilibili-live~bili-1',
+    });
+
+    await importBilibiliLiveEndpoint('root/bilibili-live', {
+      id: 'bili-yaml',
+      start: false,
+      expectedGeneration: 1,
+      expectedRevision: 2,
+    });
+    await writebackBilibiliLiveEndpoints('root/bilibili-live', {
+      ids: ['bili-1'],
+      expectedGeneration: 1,
+    });
+    expect(requests[1]?.url).toBe('/api/console/request');
+    expect(requests[1]?.body).toMatchObject({
+      type: 'plugin.root/bilibili-live.endpoint-import',
+      data: { id: 'bili-yaml', start: false, expectedGeneration: 1, expectedRevision: 2 },
+    });
+    expect(requests[2]?.body).toMatchObject({
+      type: 'plugin.root/bilibili-live.endpoint-writeback',
+      data: { ids: ['bili-1'], expectedGeneration: 1 },
+    });
+
+    const drift = normalizeBilibiliLiveDrift({
+      authority: 'snapshot',
+      canImport: true,
+      canWriteback: true,
+      entries: [
+        { id: 'bili-console-only', kind: 'snapshot_only', origin: 'console', fields: [] },
+        { id: 'bili-yaml', kind: 'config_only', fields: [{ path: 'roomId' }] },
+      ],
+    });
+    expect(drift.hasDivergence).toBe(true);
+    expect(drift.entries.find((e) => e.id === 'bili-yaml')?.fields).toEqual(['roomId']);
+
+    const status = normalizeBilibiliLiveStatus({
+      adapterKey: 'bilibili-live',
+      configured: [{ id: 'bili-1', instanceId: 'inst-b1', values: { roomId: '214' } }],
+      runtime: {
+        adapterId: 'bilibili-live',
+        generation: 1,
+        revision: 2,
+        canManage: true,
+        endpoints: [
+          {
+            instanceId: 'inst-b1',
+            canonicalId: 'bilibili-live~bili-1',
+            endpointId: 'bili-1',
+            desiredEnabled: true,
+            started: true,
+          },
+        ],
+      },
+    });
+    const wb = normalizeBilibiliLiveWorkbench({
+      endpoints: [
+        {
+          id: 'bili-1',
+          instanceId: 'inst-b1',
+          desiredEnabled: true,
+          started: true,
+          open: true,
+          stopped: false,
+          startPhase: 'ready',
+          startAttempt: 1,
+          startFailure: null,
+          roomId: '214',
+          resolvedRoomId: '21452505',
+          selfUid: '10086',
+          selfNickname: 'StreamerBot',
+          selfAvatar: null,
+          canWrite: true,
+          hasSessdata: true,
+          hasBiliJct: true,
+          hasBuvid3: false,
+          sendMode: 'direct',
+          maxLength: 20,
+          maxChunks: 2,
+          minSendIntervalSec: 5,
+          commandPrefix: '/',
+          apiBaseUrl: 'https://api.bilibili.com',
+          liveApiBaseUrl: 'https://api.live.bilibili.com',
+          circuitBreaker: null,
+        },
+      ],
+    });
+    const summaries = normalizeEndpointSummaries({
+      endpoints: [
+        {
+          id: 'bilibili-live~bili-1',
+          name: 'bili-1',
+          adapter: 'bilibili-live',
+          connected: true,
+          status: 'online',
+          messageStats: { sent: 9, received: 42 },
+        },
+      ],
+    });
+    const merged = mergeBilibiliLiveRooms(status, wb, summaries);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.canonicalId).toBe('bilibili-live~bili-1');
+    expect(merged[0]?.summary?.messageStats).toEqual({ sent: 9, received: 42 });
+
+    const payload = buildBilibiliLiveSaveValues({
+      ...emptyBilibiliLiveFormValues(),
+      id: 'bili-1',
+      roomId: 'https://live.bilibili.com/214',
+      sessdata: 's_123',
+      biliJct: 'j_456',
+      sendMode: 'direct',
+      maxLength: '30',
+      maxChunks: '3',
+      minSendIntervalSec: '6',
+    });
+    expect(payload.roomId).toBe('214');
+    expect(payload.sessdata).toBe('s_123');
+    expect(payload.biliJct).toBe('j_456');
+    expect(
+      validateBilibiliLiveForm(emptyBilibiliLiveFormValues(), BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN']),
+    ).toBe(BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN'].validationIdRequired);
+    expect(
+      validateBilibiliLiveForm(
+        { ...emptyBilibiliLiveFormValues(), id: 'b1', roomId: 'abc' },
+        BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN'],
+      ),
+    ).toBe(BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN'].validationRoomIdRequired);
+  });
+
+  it('satisfies metadata and UI static safety contracts', async () => {
     expect(meta.requiredPermissions).toEqual(['bilibili-live:read']);
     expect((meta as unknown as Record<string, unknown>).section).toBeUndefined();
     expect(meta.keywords?.['zh-CN']).not.toContain(meta.title);
     expect(meta.keywords?.en).not.toContain(meta.titleI18n?.en);
     expect(bilibiliLiveConsoleSpec.readPermission).toBe('bilibili-live:read');
     expect(bilibiliLiveConsoleSpec.writePermission).toBe('bilibili-live:write');
+
+    expect(Object.keys(BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN']).sort()).toEqual(
+      Object.keys(BILIBILI_LIVE_WORKBENCH_MESSAGES.en).sort(),
+    );
+
+    const { classifyClassList } = (await import(tailwindClassesPath)) as {
+      classifyClassList: (raw: string) => unknown[];
+    };
+    const classLiteralRe = /\bclassName="([^"]+)"/gu;
 
     const pageDir = path.resolve(__dirname, '../pages/index');
     expect(fs.existsSync(path.join(pageDir, 'index.ts'))).toBe(false);
@@ -278,126 +504,270 @@ describe('bilibili-live console workbench', () => {
       expect(content).not.toMatch(/Math\.random/u);
       expect(content).not.toMatch(/node:/u);
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
-      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
+      expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog|style)\b/u);
       expect(content).not.toMatch(/max-w-[2-7]xl/u);
+
+      let match: RegExpExecArray | null;
+      while ((match = classLiteralRe.exec(content)) !== null) {
+        expect(classifyClassList(match[1]), `${file}: invalid className "${match[1]}"`).toEqual([]);
+      }
     }
   });
 
-  it('renders cleanly via React renderToString with empty {}, null, and populated multi-room payloads', () => {
-    const emptyHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(BilibiliLiveWorkbenchPage, {
-          initialStatus: {},
-          initialWorkbench: {},
-          initialDrift: {},
-        }),
-      ),
-    );
-    expect(emptyHtml).toContain('zhin-blive-wb');
-    expect(emptyHtml).toContain('console-stat-card');
+  it('renders Wave 2C workbench cleanly with empty {}, null, populated multi-room, probe, and English locale', () => {
+    for (const emptyProps of [
+      { initialStatus: {}, initialWorkbench: {}, initialEndpoints: {}, initialDrift: {} },
+      { initialStatus: null, initialWorkbench: null, initialEndpoints: null, initialDrift: null },
+    ]) {
+      const html = renderWorkbench(emptyProps);
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="cyan"');
+      expect(html).toContain('data-slot="workbench-metrics"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      assertNoNestedButtons(html);
+    }
 
-    const nullHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(BilibiliLiveWorkbenchPage, {
-          initialStatus: null,
-          initialWorkbench: null,
-          initialDrift: null,
-        }),
-      ),
-    );
-    expect(nullHtml).toContain('zhin-blive-wb');
-
-    const populatedHtml = renderToString(
-      React.createElement(
-        PageChromeProvider,
-        { store: createPageChromeStore() },
-        React.createElement(BilibiliLiveWorkbenchPage, {
-          initialStatus: {
-            runtime: {
-              generation: 1,
-              revision: 2,
-              activeEndpoints: 1,
-              startedEndpoints: 1,
-              endpoints: [],
+    const populatedHtml = renderWorkbench({
+      initialStatus: {
+        adapterKey: 'bilibili-live',
+        displayName: 'B 站直播间',
+        docsUrl: 'https://zhin.js.org/adapters/bilibili-live',
+        canAdd: true,
+        canRemove: true,
+        configured: [
+          { id: 'bili-1', instanceId: 'inst-b1', values: { roomId: '214', sendMode: 'direct' } },
+          { id: 'bili-2', instanceId: 'inst-b2', values: { roomId: '998877', sendMode: 'off' } },
+        ],
+        runtime: {
+          adapterId: 'bilibili-live',
+          generation: 1,
+          revision: 2,
+          needsMigration: true,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [
+            {
+              instanceId: 'inst-b1',
+              canonicalId: 'bilibili-live~bili-1',
+              endpointId: 'bili-1',
+              desiredEnabled: true,
+              started: true,
+            },
+            {
+              instanceId: 'inst-b2',
+              canonicalId: 'bilibili-live~bili-2',
+              endpointId: 'bili-2',
+              desiredEnabled: false,
+              started: false,
+            },
+          ],
+        },
+      },
+      initialWorkbench: {
+        defaults: {
+          sendMode: 'direct',
+          maxLength: 20,
+          maxChunks: 2,
+          minSendIntervalSec: 5,
+        },
+        endpoints: [
+          {
+            id: 'bili-1',
+            instanceId: 'inst-b1',
+            desiredEnabled: true,
+            started: true,
+            open: true,
+            stopped: false,
+            startPhase: 'ready',
+            startAttempt: 1,
+            startFailure: null,
+            roomId: '214',
+            resolvedRoomId: '21452505',
+            selfUid: '10086',
+            selfNickname: 'StreamerBot',
+            selfAvatar: null,
+            canWrite: true,
+            hasSessdata: true,
+            hasBiliJct: true,
+            hasBuvid3: false,
+            sendMode: 'direct',
+            maxLength: 20,
+            maxChunks: 2,
+            minSendIntervalSec: 5,
+            commandPrefix: '/',
+            apiBaseUrl: 'https://api.bilibili.com',
+            liveApiBaseUrl: 'https://api.live.bilibili.com',
+            circuitBreaker: {
+              code: 10030,
+              message: '发送频率过高，触发熔断',
             },
           },
-          initialWorkbench: {
-            defaults: {
+          {
+            id: 'bili-2',
+            instanceId: 'inst-b2',
+            desiredEnabled: false,
+            started: false,
+            open: false,
+            stopped: true,
+            startPhase: null,
+            startAttempt: 0,
+            startFailure: null,
+            roomId: '998877',
+            resolvedRoomId: null,
+            selfUid: null,
+            selfNickname: null,
+            selfAvatar: null,
+            canWrite: false,
+            hasSessdata: false,
+            hasBiliJct: false,
+            hasBuvid3: false,
+            sendMode: 'off',
+            maxLength: 20,
+            maxChunks: 2,
+            minSendIntervalSec: 5,
+            commandPrefix: '',
+            apiBaseUrl: 'https://api.bilibili.com',
+            liveApiBaseUrl: 'https://api.live.bilibili.com',
+            circuitBreaker: null,
+          },
+        ],
+        generatedAt: Date.now(),
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            id: 'bilibili-live~bili-1',
+            adapter: 'bilibili-live',
+            connected: true,
+            status: 'online',
+            messageStats: { sent: 12, received: 148 },
+          },
+        ],
+      },
+      initialDrift: {
+        authority: 'snapshot',
+        canImport: true,
+        canWriteback: true,
+        entries: [{ id: 'bili-yaml', kind: 'config_only' }],
+      },
+      initialTestFeedback: {
+        'inst-b1': {
+          accountKey: 'inst-b1',
+          instanceId: 'inst-b1',
+          endpointKey: 'bilibili-live~bili-1',
+          ok: true,
+          reachable: true,
+          connected: true,
+          latencyMs: 14,
+          phase: 'online',
+          transportState: 'open',
+          message: 'Endpoint 已连接',
+          testedAt: Date.now(),
+        },
+      },
+    });
+    expect(populatedHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(populatedHtml).toContain('role="switch"');
+    expect(populatedHtml).toContain('/scope/bilibili-live/bili-1');
+    expect(populatedHtml).toContain('21452505');
+    expect(populatedHtml).toContain('10030');
+    expect(populatedHtml).toContain('14 ms');
+    expect(populatedHtml).toContain('Endpoint 已连接');
+    expect(populatedHtml).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN'].migrationConfirmAction);
+    expect(populatedHtml).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES['zh-CN'].driftWritebackBtn);
+    assertNoNestedButtons(populatedHtml);
+
+    const enHtml = renderWorkbench(
+      {
+        localeOverride: 'en',
+        initialStatus: {
+          adapterKey: 'bilibili-live',
+          configured: [{ id: 'bili-en', instanceId: 'inst-ben', values: { roomId: '214' } }],
+          runtime: {
+            adapterId: 'bilibili-live',
+            generation: 1,
+            revision: 1,
+            canManage: true,
+            endpoints: [
+              {
+                instanceId: 'inst-ben',
+                canonicalId: 'bilibili-live~bili-en',
+                endpointId: 'bili-en',
+                desiredEnabled: true,
+                started: true,
+              },
+            ],
+          },
+        },
+        initialWorkbench: {
+          endpoints: [
+            {
+              id: 'bili-en',
+              instanceId: 'inst-ben',
+              desiredEnabled: true,
+              started: true,
+              open: true,
+              stopped: false,
+              startPhase: 'ready',
+              startAttempt: 1,
+              startFailure: null,
+              roomId: '214',
+              resolvedRoomId: '21452505',
+              selfUid: '10086',
+              selfNickname: 'StreamerEn',
+              selfAvatar: null,
+              canWrite: true,
+              hasSessdata: true,
+              hasBiliJct: true,
+              hasBuvid3: false,
               sendMode: 'direct',
               maxLength: 20,
               maxChunks: 2,
               minSendIntervalSec: 5,
+              commandPrefix: '',
+              apiBaseUrl: 'https://api.bilibili.com',
+              liveApiBaseUrl: 'https://api.live.bilibili.com',
+              circuitBreaker: null,
             },
-            endpoints: [
-              {
-                id: 'bili-1',
-                instanceId: 'inst-b1',
-                desiredEnabled: true,
-                started: true,
-                open: true,
-                stopped: false,
-                startPhase: 'ready',
-                startAttempt: 1,
-                startFailure: null,
-                roomId: '214',
-                resolvedRoomId: '21452505',
-                selfUid: '10086',
-                selfNickname: 'StreamerBot',
-                selfAvatar: null,
-                canWrite: true,
-                hasSessdata: true,
-                hasBiliJct: true,
-                hasBuvid3: false,
-                sendMode: 'direct',
-                maxLength: 20,
-                maxChunks: 2,
-                minSendIntervalSec: 5,
-                commandPrefix: '/',
-                apiBaseUrl: 'https://api.bilibili.com',
-                liveApiBaseUrl: 'https://api.live.bilibili.com',
-                circuitBreaker: null,
-              },
-              {
-                id: 'bili-2',
-                instanceId: 'inst-b2',
-                desiredEnabled: false,
-                started: false,
-                open: false,
-                stopped: true,
-                startPhase: null,
-                startAttempt: 0,
-                startFailure: null,
-                roomId: '998877',
-                resolvedRoomId: null,
-                selfUid: null,
-                selfNickname: null,
-                selfAvatar: null,
-                canWrite: false,
-                hasSessdata: false,
-                hasBiliJct: false,
-                hasBuvid3: false,
-                sendMode: 'off',
-                maxLength: 20,
-                maxChunks: 2,
-                minSendIntervalSec: 5,
-                commandPrefix: '',
-                apiBaseUrl: 'https://api.bilibili.com',
-                liveApiBaseUrl: 'https://api.live.bilibili.com',
-                circuitBreaker: null,
-              },
-            ],
-            generatedAt: Date.now(),
+          ],
+        },
+      },
+      'en',
+    );
+    expect(enHtml).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES.en.heroTitle);
+    expect(enHtml.replace(/&amp;/gu, '&')).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES.en.pipelineTitle);
+    expect(enHtml).toContain('21452505');
+    assertNoNestedButtons(enHtml);
+
+    const formHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(BilibiliLiveAccountForm, {
+          mode: 'edit',
+          values: {
+            ...emptyBilibiliLiveFormValues(),
+            id: 'bili-1',
+            roomId: '214',
+            sendMode: 'direct',
           },
-          initialDrift: {},
+          onChange: () => undefined,
+          onSubmit: () => undefined,
+          submitting: false,
+          error: '房间号格式不正确',
+          originalId: 'bili-1',
+          submitLabel: '保存修改',
+          idPrefix: 'test-bili',
         }),
       ),
     );
-    expect(populatedHtml).toContain('/scope/bilibili-live/bili-1');
-    expect(populatedHtml).toContain('/scope/bilibili-live/bili-2');
-    expect(populatedHtml).toContain('21452505');
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('房间号格式不正确');
+    expect(formHtml).toContain('214');
+    assertNoNestedButtons(formHtml);
   });
 });

@@ -6,6 +6,7 @@ import {
   handleUnauthorized,
   resolvePluginId,
   resolveSyncPluginId,
+  translate,
   type AdapterConsoleConfiguredEndpoint,
   type AdapterConsoleConnectionTest,
   type AdapterConsoleFieldView,
@@ -124,13 +125,68 @@ export const EMAIL_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
     'Manage Email accounts, provider presets (IMAP/SMTP), transport log levels, and polling settings',
   '添加邮箱账号': 'Add Email Account',
   '添加账号': 'Add Account',
+  '刷新状态': 'Refresh',
+  '邮件通道在线': 'Mailboxes Live',
+  '通道异常': 'Attention',
+  '正在握手': 'Handshaking',
+  '等待接入': 'Standby',
+  '附件解析 ({0})': 'Attachments ({0})',
+  '共 {0} 个邮箱': 'of {0} total',
+  '运行实例': 'Active Mailboxes',
+  'IMAP 监听中': 'IMAP Polling',
+  'TLS 加密': 'TLS Protected',
+  'IMAP TLS / SSL': 'IMAP TLS / SSL',
+  '自动落盘': 'Saved to Disk',
+
+  '邮件收发处理流水线': 'Email Inbound & Outbound Pipeline',
+  '覆盖主流邮箱服务商预设、IMAP 收件轮询、TLS 授权码鉴权与 SMTP 自动回复链路':
+    'End-to-end provider presets, IMAP mailbox polling, TLS app password auth, and SMTP auto-reply',
+  '邮件服务商': 'Mail Provider',
+  'Gmail / QQ / 163 / 飞书 / Outlook': 'Gmail / QQ / 163 / Feishu / Outlook',
+  '5 家内置预设': '5 Built-in Presets',
+  'IMAP 收件轮询': 'IMAP Polling',
+  'INBOX 定时拉取未读邮件': 'Periodic unread fetch',
+  '{0} · 每 {1}ms': '{0} · {1}ms',
+  'TLS 授权码鉴权': 'TLS App Password Auth',
+  '独立应用专用授权码校验': 'App password TLS check',
+  '凭据已就绪': 'Credentials Ready',
+  '待补全密码': 'Password Missing',
+  'TLS 通道保护': 'TLS Transport',
+  'SMTP 自动回复': 'SMTP Auto-Reply',
+  '保留邮件主题与线索引用': 'Thread-aware SMTP reply',
+
+  '邮箱实例列表': 'Mailbox Accounts',
+  '暂无邮箱': 'No Mailboxes',
+  '从下方或预设添加': 'Add mailbox below',
+  '待配置邮箱': 'Email unset',
+  '启停邮箱 {0}': 'Toggle mailbox {0}',
+  '运行态与连通探针': 'Runtime & Probe',
+  '服务商预设与配置同步': 'Presets & Drift Sync',
+  '尚未配置邮箱通道': 'No Email Account Configured',
+  '添加一个 IMAP + SMTP 邮箱后即可在此查看运行态、运行 endpoint.test 探针并进入对话。':
+    'Add an IMAP + SMTP mailbox to inspect runtime state, run endpoint.test probes, and open channel chat.',
+  '运行探针': 'Test Probe',
+  '探针检测通过': 'Probe Passed',
+  '探针检测异常': 'Probe Failed',
+  '阶段': 'Phase',
+  'TLS 与 SNI': 'TLS & SNI',
+  'IMAP 轮询策略': 'IMAP Polling Policy',
+  '配置漂移与文档入口': 'Config Drift & Documentation',
+  '在此同步持久化目录与 zhin.config.yml 的差异，或查阅 Email 适配器详细部署文档。':
+    'Reconcile snapshot state with zhin.config.yml or inspect the Email adapter documentation.',
+  '当前运行时目录与配置文件保持一致。': 'Runtime directory and config file are in sync.',
+  '检测到运行时与配置文件存在 {0} 项差异，可执行导入或写回操作。':
+    'Detected {0} divergence entries between runtime snapshot and config file.',
+  '从配置导入': 'Import Config',
+  '从配置导入完成': 'Imported configured mailboxes',
+  '查看适配器文档': 'Adapter Docs',
+
   '常见邮箱服务商快捷预设与授权码指引': 'Provider Presets & App Password Guide',
   '选择邮箱服务商即可查看对应 SMTP/IMAP 参数与授权码开启步骤，支持一键带入创建表单':
     'Inspect verified SMTP/IMAP host/port settings and authorization code steps, or pre-fill a new account with one click',
   '使用此预设添加邮箱': 'Use Preset to Add Account',
   '应用预设填充主机与端口': 'Apply Provider Preset',
   '自定义 / 保持当前': 'Custom',
-  'Authorization / App Password Hint': 'Authorization / App Password Hint',
   '授权码与安全认证提示': 'Authorization Code & Security Hint',
   'SMTP 发信配置': 'SMTP Outbound',
   'IMAP 收信配置': 'IMAP Inbound',
@@ -138,8 +194,6 @@ export const EMAIL_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
   '已配置邮箱': 'Configured Mailboxes',
   '在线邮箱': 'Online Mailboxes',
   '启用附件下载': 'Attachments Enabled',
-  '当前暂无邮箱账号，请先选择一个服务商预设或手动配置 IMAP + SMTP':
-    'No Email accounts configured yet. Choose a provider preset or add IMAP + SMTP credentials to start.',
   'SMTP 发信': 'SMTP Outbound',
   'IMAP 收信': 'IMAP Inbound',
   '命令前缀': 'Command Prefix',
@@ -207,7 +261,6 @@ export const EMAIL_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
   '首次在 Console 写操作需要把 zhin.config.yml 中的历史账号迁移到持久化账号目录；原身份与会话历史会保留。':
     'First runtime write migrates YAML-defined accounts into the persistent directory while preserving identities and history.',
   '确认迁移并继续': 'Confirm Migration',
-  '连接测试结果': 'Connection Test Result',
   '关闭': 'Close',
   '写回配置文件': 'Write back to config',
   '写回成功': 'Written back to config',
@@ -229,6 +282,8 @@ export const EMAIL_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
 export interface EmailAccountView {
   readonly id: string;
   readonly instanceId?: string;
+  readonly canonicalId?: string;
+  readonly desiredEnabled: boolean;
   readonly configuredValues: Readonly<Record<string, string>>;
   readonly preset?: EmailProviderPreset;
   readonly smtpHost: string;
@@ -265,6 +320,37 @@ export interface EmailDriftInfo {
   readonly entries: readonly { readonly id: string; readonly state: string }[];
 }
 
+export type EmailDriftKind = 'config_only' | 'snapshot_only' | 'changed';
+
+export interface EmailDriftEntry {
+  readonly id: string;
+  readonly kind: EmailDriftKind;
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
+  readonly fields: readonly string[];
+}
+
+export interface EmailDriftReport {
+  readonly authority: 'config' | 'snapshot';
+  readonly entries: readonly EmailDriftEntry[];
+  readonly canImport: boolean;
+  readonly canWriteback: boolean;
+  readonly hasDivergence: boolean;
+}
+
+export interface EmailProbeFeedback {
+  readonly accountId: string;
+  readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
+  readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly message: string;
+  readonly testedAt: number;
+}
+
 export class MigrationDeferredError extends Error {
   constructor() {
     super('Migration confirmation required');
@@ -279,6 +365,14 @@ export interface RuntimeEndpointMetadata extends BaseRuntimeEndpoint {
   readonly startPhase?: 'failed' | 'retrying';
   readonly nextRetryAt?: number;
   readonly startFailure?: Readonly<{ readonly code?: string; readonly message?: string; readonly at?: number }>;
+}
+
+export function createEmailTranslator(locale: ConsoleLocale): PluginUiText {
+  return {
+    locale,
+    t: (zh: string, ...values: readonly unknown[]) =>
+      translate(locale, EMAIL_DICTIONARY, zh, ...(values as readonly (string | number)[])),
+  };
 }
 
 function nextRequestId(): string {
@@ -366,6 +460,29 @@ export async function testEmailEndpointConnection(
     adapter: EMAIL_ADAPTER_KEY,
     endpointKey,
   });
+}
+
+export async function importEmailEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input);
+}
+
+export async function writebackEmailEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+): Promise<{ readonly message?: string }> {
+  return callPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input);
 }
 
 export async function resolveEmailPluginId(explicitPluginId?: string): Promise<string> {
@@ -477,11 +594,69 @@ export function normalizeDrift(raw: unknown): EmailDriftInfo {
   const rawEntries = Array.isArray(r.entries) ? r.entries : [];
   const entries = rawEntries
     .map((entry) => asRecord(entry))
-    .filter((entry) => typeof entry.id === 'string' && typeof entry.state === 'string')
-    .map((entry) => ({ id: String(entry.id), state: String(entry.state) }));
+    .map((entry) => {
+      const id = typeof entry.id === 'string' ? entry.id : '';
+      const state = typeof entry.kind === 'string'
+        ? entry.kind
+        : typeof entry.state === 'string'
+          ? entry.state
+          : '';
+      return id && state ? { id, state } : null;
+    })
+    .filter((entry): entry is { readonly id: string; readonly state: string } => entry !== null);
   return {
     hasDrift: r.hasDrift === true || entries.length > 0,
     entries,
+  };
+}
+
+const EMAIL_DRIFT_KINDS = new Set<EmailDriftKind>(['config_only', 'snapshot_only', 'changed']);
+
+export function normalizeDriftReport(raw: unknown): EmailDriftReport {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      authority: 'config',
+      entries: [],
+      canImport: false,
+      canWriteback: false,
+      hasDivergence: false,
+    };
+  }
+  const rec = asRecord(raw);
+  const authority = rec.authority === 'snapshot' ? 'snapshot' : 'config';
+  const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
+  const entries: EmailDriftEntry[] = [];
+  for (const item of rawEntries) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = asRecord(item);
+    const id = typeof entry.id === 'string' ? entry.id : '';
+    const kindCandidate = typeof entry.kind === 'string' ? entry.kind : entry.state;
+    if (!id || typeof kindCandidate !== 'string' || !EMAIL_DRIFT_KINDS.has(kindCandidate as EmailDriftKind)) {
+      continue;
+    }
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields
+          .map((field) => (field && typeof field === 'object' ? (field as { path?: unknown }).path : undefined))
+          .filter((path): path is string => typeof path === 'string' && path.length > 0)
+      : [];
+    entries.push({
+      id,
+      kind: kindCandidate as EmailDriftKind,
+      ...(typeof entry.instanceId === 'string' ? { instanceId: entry.instanceId } : {}),
+      ...(typeof entry.desiredEnabled === 'boolean' ? { desiredEnabled: entry.desiredEnabled } : {}),
+      ...(typeof entry.origin === 'string' ? { origin: entry.origin } : {}),
+      fields,
+    });
+  }
+  const hasDivergence = entries.some(
+    (entry) => !(entry.kind === 'snapshot_only' && entry.origin === 'console'),
+  );
+  return {
+    authority,
+    entries,
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    hasDivergence,
   };
 }
 
@@ -522,7 +697,9 @@ export function buildAccountViews(
   }
   const runtimeMap = new Map<string, RuntimeEndpointMetadata>();
   for (const rt of (status.runtime?.endpoints ?? []) as readonly RuntimeEndpointMetadata[]) {
-    runtimeMap.set(rt.endpointId, rt);
+    if (!rt.removed) {
+      runtimeMap.set(rt.endpointId, rt);
+    }
   }
   const runningMap = new Map<string, { id: string; mode?: string }>();
   for (const r of status.running ?? []) {
@@ -530,7 +707,8 @@ export function buildAccountViews(
   }
   const summaryMap = new Map<string, ConsoleEndpointSummary>();
   for (const ep of summaries) {
-    summaryMap.set(ep.endpoint?.id || ep.name, ep);
+    const key = ep.endpoint?.id || ep.name;
+    if (key) summaryMap.set(key, ep);
   }
 
   const allIds = new Set<string>([
@@ -544,12 +722,13 @@ export function buildAccountViews(
   for (const id of allIds) {
     const cfg = configuredMap.get(id);
     const rt = runtimeMap.get(id);
-    const summary = summaryMap.get(id);
+    const summary = summaryMap.get(id) ?? (rt?.canonicalId ? summaryMap.get(rt.canonicalId) : undefined);
     const configuredValues = cfg?.values ?? {};
 
     const smtpHost = configuredValues['smtp.host'] ?? '';
     const imapHost = configuredValues['imap.host'] ?? '';
     const running = rt?.started ?? summary?.connected ?? runningMap.has(id);
+    const desiredEnabled = rt?.desiredEnabled ?? running;
     const online = summary?.status === 'online' || rt?.admitted === true;
     const phase: ConsoleEndpointPhase =
       summary?.phase ??
@@ -566,6 +745,8 @@ export function buildAccountViews(
     list.push({
       id,
       ...(cfg?.instanceId ?? rt?.instanceId ? { instanceId: cfg?.instanceId ?? rt?.instanceId } : {}),
+      ...(rt?.canonicalId ? { canonicalId: rt.canonicalId } : {}),
+      desiredEnabled,
       configuredValues,
       preset: detectEmailPreset(smtpHost, imapHost),
       smtpHost,

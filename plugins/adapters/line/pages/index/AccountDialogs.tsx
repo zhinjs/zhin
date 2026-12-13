@@ -7,20 +7,13 @@ import {
   Button,
   CodeText,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  ContentStack,
   Disclosure,
   FormField,
   Grid,
-  InlineCode,
   Input,
-  KeyValueList,
-  StatusDot,
   Switch,
+  WorkbenchDrawer,
 } from '@zhin.js/console-ui';
 import {
   DEFAULT_API_BASE_URL,
@@ -30,7 +23,6 @@ import {
   defaultPreviewOrigin,
   errorText,
   fieldText,
-  type ConnectionTestResult,
   type LineAccountView,
 } from './workbench.js';
 
@@ -47,7 +39,17 @@ export interface AccountEditorSubmitPayload {
   readonly autoStart?: boolean;
 }
 
-export interface AccountEditorDialogProps {
+export interface LineAccountFormProps {
+  readonly kind: 'add' | 'edit';
+  readonly account?: LineAccountView;
+  readonly status: AdapterConsoleStatus;
+  readonly onSubmit: (payload: AccountEditorSubmitPayload) => Promise<void>;
+  readonly onCancel?: () => void;
+  readonly initialError?: string | null;
+  readonly i18n: PluginUiText;
+}
+
+export interface AccountEditorDrawerProps {
   readonly mode: AccountEditorMode;
   readonly status: AdapterConsoleStatus;
   readonly onClose: () => void;
@@ -68,28 +70,92 @@ function isEnvReference(value: string | undefined): boolean {
   return /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/u.test(value.trim());
 }
 
-export function AccountEditorDialog({
-  mode,
+function buildPrefillValues(
+  kind: 'add' | 'edit',
+  account: LineAccountView | undefined,
+  fields: readonly AdapterConsoleFieldView[],
+): Record<string, string> {
+  if (kind === 'add' || !account) {
+    return { webhookPath: DEFAULT_WEBHOOK_PATH };
+  }
+  const prefill: Record<string, string> = {};
+  const src = account.configuredValues ?? {};
+  for (const field of fields) {
+    const raw = src[field.key];
+    if (field.secret || field.env) {
+      if (isEnvReference(raw)) {
+        prefill[field.key] = raw!;
+      }
+      continue;
+    }
+    if (Object.hasOwn(src, field.key)) {
+      prefill[field.key] = raw ?? '';
+    }
+  }
+  if (!Object.hasOwn(prefill, 'webhookPath')) {
+    prefill.webhookPath = account.webhookPath || DEFAULT_WEBHOOK_PATH;
+  }
+  if (!Object.hasOwn(prefill, 'apiBaseUrl') && Object.hasOwn(src, 'apiBaseUrl')) {
+    prefill.apiBaseUrl = src.apiBaseUrl ?? '';
+  }
+  if (!Object.hasOwn(prefill, 'commandPrefix') && Object.hasOwn(src, 'commandPrefix')) {
+    prefill.commandPrefix = src.commandPrefix ?? '';
+  }
+  return prefill;
+}
+
+export function LineAccountForm({
+  kind,
+  account,
   status,
-  onClose,
   onSubmit,
+  onCancel,
+  initialError = null,
   i18n,
-}: AccountEditorDialogProps) {
+}: LineAccountFormProps) {
   const { locale, t } = i18n;
   const baseId = useId();
-  const [accountId, setAccountId] = useState('');
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [initialValues, setInitialValues] = useState<Record<string, string>>({});
+  const isEdit = kind === 'edit' && Boolean(account);
+
+  const [accountId, setAccountId] = useState(() => (isEdit && account ? account.id : ''));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    buildPrefillValues(kind, account, status.fields ?? []),
+  );
+  const [initialValues, setInitialValues] = useState<Record<string, string>>(() =>
+    isEdit ? buildPrefillValues(kind, account, status.fields ?? []) : {},
+  );
   const [touchedCommandPrefix, setTouchedCommandPrefix] = useState(false);
-  const [autoStart, setAutoStart] = useState(true);
+  const [autoStart, setAutoStart] = useState(() => !isEdit);
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(initialError);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    setFormError(initialError);
+  }, [initialError]);
+
+  useEffect(() => {
+    setTouchedCommandPrefix(false);
+    setSubmitting(false);
+    setCopiedUrl(false);
+    const nextPrefill = buildPrefillValues(kind, account, status.fields ?? []);
+    if (kind === 'edit' && account) {
+      setAccountId(account.id);
+      setValues(nextPrefill);
+      setInitialValues(nextPrefill);
+      setAutoStart(false);
+    } else {
+      setAccountId('');
+      setValues(nextPrefill);
+      setInitialValues({});
+      setAutoStart(true);
+    }
+  }, [account, kind, status.fields]);
 
   const fieldMap = useMemo(() => {
     const map = new Map<string, AdapterConsoleFieldView>();
@@ -99,56 +165,7 @@ export function AccountEditorDialog({
     return map;
   }, [status.fields]);
 
-  useEffect(() => {
-    if (!mode.open) {
-      setFormError(null);
-      setSubmitting(false);
-      setCopiedUrl(false);
-      return;
-    }
-    setFormError(null);
-    setSubmitting(false);
-    setTouchedCommandPrefix(false);
-    setCopiedUrl(false);
-
-    if (mode.kind === 'add') {
-      setAccountId('');
-      setValues({ webhookPath: DEFAULT_WEBHOOK_PATH });
-      setInitialValues({});
-      setAutoStart(true);
-    } else {
-      const prefill: Record<string, string> = {};
-      const src = mode.account.configuredValues ?? {};
-      for (const field of status.fields ?? []) {
-        const raw = src[field.key];
-        if (field.secret || field.env) {
-          if (isEnvReference(raw)) {
-            prefill[field.key] = raw!;
-          }
-          continue;
-        }
-        if (Object.hasOwn(src, field.key)) {
-          prefill[field.key] = raw ?? '';
-        }
-      }
-      if (!Object.hasOwn(prefill, 'webhookPath')) {
-        prefill.webhookPath = mode.account.webhookPath || DEFAULT_WEBHOOK_PATH;
-      }
-      if (!Object.hasOwn(prefill, 'apiBaseUrl') && Object.hasOwn(src, 'apiBaseUrl')) {
-        prefill.apiBaseUrl = src.apiBaseUrl ?? '';
-      }
-      if (!Object.hasOwn(prefill, 'commandPrefix') && Object.hasOwn(src, 'commandPrefix')) {
-        prefill.commandPrefix = src.commandPrefix ?? '';
-      }
-      setAccountId(mode.account.id);
-      setValues(prefill);
-      setInitialValues(prefill);
-      setAutoStart(false);
-    }
-  }, [mode, status.fields]);
-
-  const isEdit = mode.open && mode.kind === 'edit';
-  const originalId = isEdit ? mode.account.id : '';
+  const originalId = isEdit && account ? account.id : '';
   const trimmedId = accountId.trim();
   const identityChanged = isEdit && trimmedId !== '' && trimmedId !== originalId;
 
@@ -177,7 +194,7 @@ export function AccountEditorDialog({
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mode.open || submitting) return;
+    if (submitting) return;
     setFormError(null);
 
     if (!trimmedId) {
@@ -259,15 +276,15 @@ export function AccountEditorDialog({
     try {
       await onSubmit({
         kind: targetKind,
-        ...(isEdit && mode.account.instanceId ? { instanceId: mode.account.instanceId } : {}),
+        ...(isEdit && account?.instanceId ? { instanceId: account.instanceId } : {}),
         id: trimmedId,
         values: submitValues,
         ...(targetKind === 'add' ? { autoStart } : {}),
       });
-      onClose();
+      onCancel?.();
     } catch (error) {
       if (error instanceof MigrationDeferredError) {
-        onClose();
+        onCancel?.();
         return;
       }
       setFormError(errorText(error, i18n));
@@ -280,135 +297,127 @@ export function AccountEditorDialog({
     fieldText(fieldMap.get(key), locale, 'label') || t(fallbackZh);
 
   return (
-    <Dialog open={mode.open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
-      <DialogContent className="overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t('编辑 LINE 账号') : t('新增 LINE 账号')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('配置 LINE Messaging API 频道密钥、长效访问令牌与 Webhook 回调路径')}
-          </DialogDescription>
-        </DialogHeader>
+    <form onSubmit={(e) => void handleFormSubmit(e)}>
+      <ContentStack gap="stack">
+        {formError ? (
+          <Alert variant="destructive" role="alert">
+            <AlertCircle className="size-4" aria-hidden="true" />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
 
-        <form onSubmit={(e) => void handleFormSubmit(e)} className="space-y-4">
-          {formError ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          ) : null}
+        {identityChanged ? (
+          <Alert variant="warning">
+            <AlertCircle className="size-4" aria-hidden="true" />
+            <AlertDescription>
+              {t('检测到修改了账号 ID：保存将执行「替换账号」，请重新填写完整的 Channel Secret 与 Channel Access Token，新实例不会继承旧会话状态')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-          {identityChanged ? (
-            <Alert variant="warning">
-              <AlertCircle className="size-4" aria-hidden="true" />
-              <AlertDescription>
-                {t('检测到修改了账号 ID：保存将执行「替换账号」，请重新填写完整的 Channel Secret 与 Channel Access Token，新实例不会继承旧会话状态')}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          <Grid min="16rem">
-            <FormField label={t('账号 ID')} required htmlFor={`${baseId}-id`}>
-              <Input
-                id={`${baseId}-id`}
-                value={accountId}
-                placeholder="line-main"
-                disabled={isEdit && !status.runtime?.canReplace}
-                onChange={(e) => setAccountId(e.target.value)}
-              />
-            </FormField>
-
-            <FormField
-              label={renderFieldLabel('webhookPath', 'Webhook 路径')}
-              hint={fieldText(fieldMap.get('webhookPath'), locale, 'description')}
-              htmlFor={`${baseId}-webhookPath`}
-            >
-              <Input
-                id={`${baseId}-webhookPath`}
-                value={values.webhookPath ?? ''}
-                placeholder={DEFAULT_WEBHOOK_PATH}
-                onChange={(e) => setFieldValue('webhookPath', e.target.value)}
-              />
-            </FormField>
-          </Grid>
-
-          <FormField
-            label={renderFieldLabel('channelSecret', 'Channel Secret')}
-            required={!isEdit}
-            hint={
-              isEdit
-                ? t('留空保留原频道密钥；支持填写 ${ENV_VAR} 引用环境变量')
-                : fieldText(fieldMap.get('channelSecret'), locale, 'description')
-            }
-            htmlFor={`${baseId}-channelSecret`}
-          >
+        <Grid min="16rem">
+          <FormField label={t('账号 ID')} required htmlFor={`${baseId}-id`}>
             <Input
-              id={`${baseId}-channelSecret`}
-              type="password"
-              autoComplete="off"
-              value={values.channelSecret ?? ''}
-              placeholder={isEdit ? '••••••' : '32 位 Channel Secret'}
-              onChange={(e) => setFieldValue('channelSecret', e.target.value)}
+              id={`${baseId}-id`}
+              value={accountId}
+              placeholder="line-main"
+              disabled={isEdit && !status.runtime?.canReplace}
+              onChange={(e) => setAccountId(e.target.value)}
             />
           </FormField>
 
           <FormField
-            label={renderFieldLabel('channelAccessToken', 'Channel Access Token')}
-            required={!isEdit}
-            hint={
-              isEdit
-                ? t('留空保留原访问令牌；变更后会校验 /v2/bot/info 身份，支持 ${ENV_VAR}')
-                : fieldText(fieldMap.get('channelAccessToken'), locale, 'description')
-            }
-            htmlFor={`${baseId}-channelAccessToken`}
+            label={renderFieldLabel('webhookPath', 'Webhook 路径')}
+            hint={fieldText(fieldMap.get('webhookPath'), locale, 'description')}
+            htmlFor={`${baseId}-webhookPath`}
           >
             <Input
-              id={`${baseId}-channelAccessToken`}
-              type="password"
-              autoComplete="off"
-              value={values.channelAccessToken ?? ''}
-              placeholder={isEdit ? '••••••' : 'Channel Access Token'}
-              onChange={(e) => setFieldValue('channelAccessToken', e.target.value)}
+              id={`${baseId}-webhookPath`}
+              value={values.webhookPath ?? ''}
+              placeholder={DEFAULT_WEBHOOK_PATH}
+              onChange={(e) => setFieldValue('webhookPath', e.target.value)}
             />
           </FormField>
+        </Grid>
 
-          <FormField
-            label={t('命令前缀')}
-            hint={t('可选：配置命令前缀（如 /、#），留空继承全局默认；编辑时清空可设为无前缀')}
-            htmlFor={`${baseId}-commandPrefix`}
+        <FormField
+          label={renderFieldLabel('channelSecret', 'Channel Secret')}
+          required={!isEdit}
+          hint={
+            isEdit
+              ? t('留空保留原频道密钥；支持填写 ${ENV_VAR} 引用环境变量')
+              : fieldText(fieldMap.get('channelSecret'), locale, 'description')
+          }
+          htmlFor={`${baseId}-channelSecret`}
+        >
+          <Input
+            id={`${baseId}-channelSecret`}
+            type="password"
+            autoComplete="off"
+            value={values.channelSecret ?? ''}
+            placeholder={isEdit ? '••••••' : '32 位 Channel Secret'}
+            onChange={(e) => setFieldValue('channelSecret', e.target.value)}
+          />
+        </FormField>
+
+        <FormField
+          label={renderFieldLabel('channelAccessToken', 'Channel Access Token')}
+          required={!isEdit}
+          hint={
+            isEdit
+              ? t('留空保留原访问令牌；变更后会校验 /v2/bot/info 身份，支持 ${ENV_VAR}')
+              : fieldText(fieldMap.get('channelAccessToken'), locale, 'description')
+          }
+          htmlFor={`${baseId}-channelAccessToken`}
+        >
+          <Input
+            id={`${baseId}-channelAccessToken`}
+            type="password"
+            autoComplete="off"
+            value={values.channelAccessToken ?? ''}
+            placeholder={isEdit ? '••••••' : 'Channel Access Token'}
+            onChange={(e) => setFieldValue('channelAccessToken', e.target.value)}
+          />
+        </FormField>
+
+        <FormField
+          label={t('命令前缀')}
+          hint={t('可选：配置命令前缀（如 /、#），留空继承全局默认；编辑时清空可设为无前缀')}
+          htmlFor={`${baseId}-commandPrefix`}
+        >
+          <Input
+            id={`${baseId}-commandPrefix`}
+            value={values.commandPrefix ?? ''}
+            placeholder="/ "
+            onChange={(e) => setFieldValue('commandPrefix', e.target.value)}
+          />
+        </FormField>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-sub p-3 bg-sunken">
+          <CodeText className="min-w-0 flex-1 break-all">{dialogWebhookPreview}</CodeText>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleCopyWebhook()}
+            className="console-touch"
           >
-            <Input
-              id={`${baseId}-commandPrefix`}
-              value={values.commandPrefix ?? ''}
-              placeholder="/ "
-              onChange={(e) => setFieldValue('commandPrefix', e.target.value)}
-            />
-          </FormField>
+            {copiedUrl ? (
+              <>
+                <Check className="size-4" aria-hidden="true" />
+                {t('已复制')}
+              </>
+            ) : (
+              <>
+                <Copy className="size-4" aria-hidden="true" />
+                {t('复制回调地址')}
+              </>
+            )}
+          </Button>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2 border p-2 bg-sunken">
-            <CodeText className="min-w-0 flex-1 break-all">{dialogWebhookPreview}</CodeText>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleCopyWebhook()}
-            >
-              {copiedUrl ? (
-                <>
-                  <Check className="size-4" aria-hidden="true" />
-                  {t('已复制')}
-                </>
-              ) : (
-                <>
-                  <Copy className="size-4" aria-hidden="true" />
-                  {t('复制回调地址')}
-                </>
-              )}
-            </Button>
-          </div>
-
-          <Disclosure summary={t('高级 API 连接与代理设置')}>
+        <Disclosure summary={t('高级 API 连接与代理设置')}>
+          <div className="pt-2">
             <FormField
               label={renderFieldLabel('apiBaseUrl', 'API Base URL')}
               hint={t('默认 https://api.line.me；仅调试或私有代理场景需要修改')}
@@ -421,38 +430,86 @@ export function AccountEditorDialog({
                 onChange={(e) => setFieldValue('apiBaseUrl', e.target.value)}
               />
             </FormField>
-          </Disclosure>
+          </div>
+        </Disclosure>
 
-          {!isEdit ? (
-            <div className="flex items-center justify-between gap-4 rounded-3 border p-3">
-              <label htmlFor={`${baseId}-autostart`} className="text-body font-medium cursor-pointer">
-                {t('保存后立即启动连接')}
-              </label>
-              <Switch
-                id={`${baseId}-autostart`}
-                checked={autoStart}
-                onCheckedChange={setAutoStart}
-              />
-            </div>
-          ) : null}
+        {!isEdit ? (
+          <div className="flex items-center justify-between gap-4 rounded-sub bg-sunken p-3">
+            <label htmlFor={`${baseId}-autostart`} className="text-body font-medium cursor-pointer">
+              {t('保存后立即启动连接')}
+            </label>
+            <Switch
+              id={`${baseId}-autostart`}
+              checked={autoStart}
+              onCheckedChange={setAutoStart}
+            />
+          </div>
+        ) : null}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
+        <ContentStack direction="row" gap="tight" justify="end" wrap className="pt-2">
+          {onCancel ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onCancel}
+              disabled={submitting}
+              className="console-touch"
+            >
               {t('取消')}
             </Button>
-            <Button type="submit" variant="primary" loading={submitting}>
-              {isEdit
-                ? identityChanged
-                  ? t('确认替换并保存')
-                  : t('保存更改')
-                : autoStart
-                  ? t('保存并启动')
-                  : t('创建账号')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            loading={submitting}
+            disabled={submitting}
+            className="console-touch"
+          >
+            {isEdit
+              ? identityChanged
+                ? t('确认替换并保存')
+                : t('保存更改')
+              : autoStart
+                ? t('保存并启动')
+                : t('创建账号')}
+          </Button>
+        </ContentStack>
+      </ContentStack>
+    </form>
+  );
+}
+
+export function AccountEditorDrawer({
+  mode,
+  status,
+  onClose,
+  onSubmit,
+  i18n,
+}: AccountEditorDrawerProps) {
+  const { t } = i18n;
+  const isEdit = mode.open && mode.kind === 'edit';
+
+  return (
+    <WorkbenchDrawer
+      open={mode.open}
+      onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}
+      size="wide"
+      title={isEdit ? t('编辑 LINE 账号') : t('新增 LINE 账号')}
+      description={t('配置 LINE Messaging API 频道密钥、长效访问令牌与 Webhook 回调路径')}
+    >
+      {mode.open ? (
+        <LineAccountForm
+          kind={mode.kind}
+          account={mode.kind === 'edit' ? mode.account : undefined}
+          status={status}
+          onSubmit={onSubmit}
+          onCancel={onClose}
+          i18n={i18n}
+        />
+      ) : null}
+    </WorkbenchDrawer>
   );
 }
 
@@ -510,63 +567,5 @@ export function MigrationConfirmDialog({
       cancelLabel={t('取消')}
       onConfirm={onConfirm}
     />
-  );
-}
-
-export interface ConnectionTestDialogProps {
-  readonly state: { readonly accountId: string; readonly result: ConnectionTestResult } | null;
-  readonly onClose: () => void;
-  readonly i18n: PluginUiText;
-}
-
-export function ConnectionTestDialog({
-  state,
-  onClose,
-  i18n,
-}: ConnectionTestDialogProps) {
-  const { locale, t } = i18n;
-  const result = state?.result;
-  return (
-    <Dialog open={state !== null} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {t('连接测试结果')}
-            {state ? <InlineCode>{state.accountId}</InlineCode> : null}
-          </DialogTitle>
-        </DialogHeader>
-        {result ? (
-          <div className="space-y-4">
-            <StatusDot tone={result.reachable || result.connected ? 'ok' : 'danger'}>
-              {result.connected
-                ? (locale === 'en' ? 'Connected' : '已连接在线')
-                : result.reachable
-                  ? (locale === 'en' ? 'Reachable' : '接口可达')
-                  : (locale === 'en' ? 'Failed' : '测试失败')}
-            </StatusDot>
-            <KeyValueList
-              columns={1}
-              items={[
-                { label: locale === 'en' ? 'Message' : '结果说明', value: result.message || result.status || '—' },
-                ...(result.phase
-                  ? [{ label: locale === 'en' ? 'Phase' : '运行阶段', value: result.phase }]
-                  : []),
-                ...(result.transportState
-                  ? [{ label: locale === 'en' ? 'Transport' : '链路状态', value: result.transportState }]
-                  : []),
-                ...(result.latencyMs !== undefined
-                  ? [{ label: locale === 'en' ? 'Latency' : '耗时', value: `${result.latencyMs} ms` }]
-                  : []),
-              ]}
-            />
-          </div>
-        ) : null}
-        <DialogFooter>
-          <Button type="button" variant="primary" onClick={onClose}>
-            {t('关闭')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

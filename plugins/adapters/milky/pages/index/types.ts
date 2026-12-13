@@ -30,8 +30,10 @@ export interface MilkyRuntimeEndpoint {
   readonly instanceId?: string;
   readonly canonicalId?: string;
   readonly revision?: number | null;
+  readonly desiredEnabled?: boolean;
   readonly enabled?: boolean;
   readonly started?: boolean;
+  readonly admitted?: boolean;
   readonly mode?: string;
   readonly identity?: string;
   readonly retiring?: boolean;
@@ -39,6 +41,15 @@ export interface MilkyRuntimeEndpoint {
   readonly error?: string;
   readonly status?: string;
   readonly connected?: boolean;
+  readonly startAttempt?: number;
+  readonly startPhase?: 'failed' | 'retrying';
+  readonly nextRetryAt?: number;
+  readonly startFailure?: {
+    readonly code: string;
+    readonly at: number;
+    readonly category?: string;
+    readonly message?: string;
+  };
 }
 
 export interface MilkyLastMutation {
@@ -105,6 +116,9 @@ export interface MilkyDriftFieldDiff {
 export interface MilkyDriftEntry {
   readonly id: string;
   readonly kind: 'config_only' | 'snapshot_only' | 'changed' | 'in_sync';
+  readonly instanceId?: string;
+  readonly desiredEnabled?: boolean;
+  readonly origin?: string;
   readonly fields?: readonly MilkyDriftFieldDiff[];
 }
 
@@ -120,12 +134,29 @@ export interface MilkyDriftView {
 }
 
 export interface MilkyConnectionTestResult {
+  readonly reachable?: boolean;
   readonly connected: boolean;
   readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly status?: string;
   readonly message?: string;
 }
 
+export interface MilkyTestFeedback {
+  readonly accountKey: string;
+  readonly ok: boolean;
+  readonly reachable: boolean;
+  readonly connected: boolean;
+  readonly latencyMs?: number;
+  readonly phase?: string;
+  readonly transportState?: string;
+  readonly message: string;
+  readonly testedAt: number;
+}
+
 export interface MilkyMutationResponse {
+  readonly message?: string;
   readonly runtime?: MilkyRuntimeView;
   readonly execution?: {
     readonly status?: string;
@@ -157,6 +188,13 @@ export interface MilkyAccountRow {
   readonly started: boolean;
   readonly connected: boolean;
   readonly statusLabel: string;
+  readonly transportState?: string;
+  readonly transportLabel?: string;
+  readonly nextRetryAt?: number;
+  readonly messageStats?: {
+    readonly sent: number;
+    readonly received: number;
+  };
   readonly error?: string;
   readonly driftKind?: MilkyDriftEntry['kind'];
   readonly driftFields: readonly string[];
@@ -183,9 +221,14 @@ export interface MilkyBannerNotice {
 }
 
 export interface MilkyWorkbenchProps {
-  readonly initialStatus?: MilkyStatusView;
-  readonly initialEndpoints?: readonly ConsoleEndpointSummary[];
-  readonly initialDrift?: MilkyDriftView;
+  readonly initialStatus?: MilkyStatusView | unknown;
+  readonly initialEndpoints?: readonly ConsoleEndpointSummary[] | unknown;
+  readonly initialDrift?: MilkyDriftView | unknown;
+  readonly initialTestFeedback?: Readonly<Record<string, MilkyTestFeedback>>;
   readonly initialPluginId?: string;
+  readonly pluginIdOverride?: string;
   readonly initialLocale?: ConsoleLocale;
+  readonly localeOverride?: ConsoleLocale;
+  readonly initialSelectedKey?: string;
+  readonly initialStageTab?: 'runtime' | 'guide';
 }

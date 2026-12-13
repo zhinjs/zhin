@@ -13,6 +13,7 @@ import {
   Switch,
 } from '@zhin.js/console-ui';
 import { useLocale } from '@zhin.js/client';
+import { IconCheck, IconCopy } from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';
 import {
   ALL_QQ_INTENTS,
@@ -94,7 +95,7 @@ export function QqAccountForm({
   replaceLabel,
   idPrefix,
 }: QqAccountFormProps) {
-  const { locale } = useLocale(QQ_WORKBENCH_MESSAGES);
+  const { locale } = useLocale();
   const msg = QQ_WORKBENCH_MESSAGES[locale];
   const [copiedUrl, setCopiedUrl] = useState(false);
 
@@ -235,15 +236,15 @@ export function QqAccountForm({
               value={values.botKind}
               onValueChange={handleKindChange}
               options={[
-                { value: 'public', label: locale === 'en' ? 'Public Bot (public)' : '公域机器人 (public)' },
-                { value: 'private', label: locale === 'en' ? 'Private Bot (private)' : '私域机器人 (private)' },
+                { value: 'public', label: msg.kindPublicLabel },
+                { value: 'private', label: msg.kindPrivateLabel },
               ]}
             />
           </FormField>
         </Grid>
 
         {(values.mode === 'webhook' || values.mode === 'middleware') ? (
-          <ContentStack gap="tight" className="rounded-lg border p-4">
+          <ContentStack gap="tight" className="rounded-sub bg-sunken p-4">
             <FormField label={msg.formWebhookPathLabel} htmlFor={`${idPrefix}-webhook-path`}>
               <Input
                 id={`${idPrefix}-webhook-path`}
@@ -258,10 +259,13 @@ export function QqAccountForm({
                 <CodeText className="break-all">{webhookPreview}</CodeText>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="white"
+                  size="sm"
                   onClick={() => void handleCopyWebhook()}
                   disabled={submitting}
+                  className="console-touch"
                 >
+                  {copiedUrl ? <IconCheck /> : <IconCopy />}
                   {copiedUrl ? msg.formCopiedUrl : msg.formCopyUrl}
                 </Button>
               </ContentStack>
@@ -275,8 +279,10 @@ export function QqAccountForm({
               <Button
                 type="button"
                 variant="secondary"
+                size="sm"
                 onClick={() => onChange({ ...values, intents: [...presetsForQqKind(values.botKind)] })}
                 disabled={submitting}
+                className="console-touch"
               >
                 {msg.formIntentsPresetSync}
               </Button>
@@ -289,10 +295,11 @@ export function QqAccountForm({
                     key={item.id}
                     type="button"
                     variant={selected ? 'secondary' : 'outline'}
+                    size="sm"
                     aria-pressed={selected}
                     onClick={() => toggleIntent(item.id)}
                     disabled={submitting}
-                    className="justify-start text-left"
+                    className="justify-start text-left console-touch"
                   >
                     <span className="truncate">{selected ? `✓ ${locale === 'en' ? item.labelEn : item.labelZh}` : (locale === 'en' ? item.labelEn : item.labelZh)}</span>
                   </Button>
@@ -355,9 +362,9 @@ export function QqAccountForm({
           </FormField>
         ) : null}
 
-        <ContentStack direction="row" gap="stack" align="center" justify="between" className="rounded-lg border p-3">
+        <ContentStack direction="row" gap="stack" align="center" justify="between" className="rounded-sub bg-sunken p-3">
           <ContentStack gap="tight" className="min-w-0">
-            <span className="text-sm font-medium">{msg.formSandboxLabel}</span>
+            <span className="text-sm font-medium text-foreground">{msg.formSandboxLabel}</span>
             <span className="text-xs text-muted-foreground">{msg.formSandboxDesc}</span>
           </ContentStack>
           <Switch
@@ -373,7 +380,7 @@ export function QqAccountForm({
         <Disclosure summary={msg.formAdvancedSummary}>
           <ContentStack gap="stack" className="pt-2">
             <ContentStack direction="row" gap="stack" align="center" justify="between">
-              <span className="text-sm font-medium">{msg.formStreamingLabel}</span>
+              <span className="text-sm font-medium text-foreground">{msg.formStreamingLabel}</span>
               <Switch
                 id={`${idPrefix}-streaming`}
                 aria-label={msg.formStreamingLabel}
@@ -438,13 +445,13 @@ export function QqAccountForm({
           </ContentStack>
         </Disclosure>
 
-        <ContentStack direction="row" gap="tight" justify="end" wrap>
+        <ContentStack direction="row" gap="tight" justify="end" wrap className="pt-2">
           {onCancel ? (
-            <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
+            <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting} className="console-touch">
               {msg.dialogCancel}
             </Button>
           ) : null}
-          <Button type="submit" variant="primary" loading={submitting} disabled={submitting}>
+          <Button type="submit" variant="primary" loading={submitting} disabled={submitting} className="console-touch">
             {effectiveOp === 'replace' && replaceLabel ? replaceLabel : submitLabel}
           </Button>
         </ContentStack>

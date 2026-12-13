@@ -132,6 +132,17 @@ export interface AdapterMutationResult {
   runtime: AdapterConsoleRuntimeView;
 }
 
+export interface AdapterConsoleConnectionTest {
+  reachable?: boolean;
+  connected: boolean;
+  status?: string;
+  transportState?: string;
+  phase?: string;
+  pendingLogin?: boolean;
+  latencyMs?: number;
+  message?: string;
+}
+
 export interface RemoteEndpointListItem {
   adapter: string;
   name?: string;

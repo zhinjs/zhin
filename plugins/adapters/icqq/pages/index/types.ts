@@ -99,6 +99,8 @@ export interface IcqqConfigDriftEntry {
 export interface IcqqConfigDriftView {
   readonly inSync?: boolean;
   readonly configPath?: string;
+  readonly canImport?: boolean;
+  readonly canWriteback?: boolean;
   readonly entries?: readonly IcqqConfigDriftEntry[];
 }
 

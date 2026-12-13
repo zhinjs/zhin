@@ -12,9 +12,11 @@ import {
 import type {
   ModerationEngine,
   ModerationReviewRecord,
+  ModerationRuntimeRuleWord,
   ModerationViolationStats,
   ModerationWhitelistItem,
 } from './engine.js';
+import { isAction, type Action, type Severity } from './types.js';
 import { moderationEngineToken } from './runtime.js';
 
 export const MODERATION_CONSOLE_PAGE = 'index';
@@ -53,6 +55,7 @@ export type ModerationConsoleStatus = {
   };
   readonly stats?: ModerationViolationStats;
   readonly rules?: ModerationRulesSummary;
+  readonly runtimeWords?: readonly ModerationRuntimeRuleWord[];
 };
 
 export interface ModerationCheckTextResult {
@@ -231,9 +234,10 @@ export function buildModerationConsoleStatus(engine: ModerationEngine): Moderati
     outboundEnabled: config.outbound.enabled,
     outboundBypass: config.outbound.bypass,
     bypassPermits: [...config.inbound.bypass],
-    actions: { ...config.actions },
+    actions: { ...engine.effectiveActions() },
     groupModerationCount: config.groupModeration.length,
   };
+  const runtimeWords = engine.listRuntimeRuleWords();
 
   return {
     enabled: Boolean(config?.enabled ?? true),
@@ -246,6 +250,7 @@ export function buildModerationConsoleStatus(engine: ModerationEngine): Moderati
     whitelist,
     stats,
     rules,
+    ...(runtimeWords.length > 0 ? { runtimeWords } : {}),
   };
 }
 
@@ -361,6 +366,79 @@ export function createModerationConsoleRpc(
             removed,
             targetType,
             targetId,
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
+      'rule-word-add': {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
+          const engine = resolveEngine(call, defaultEngine);
+          const word = typeof input.word === 'string' ? input.word.trim() : '';
+          if (!word) {
+            throw new PluginConsoleRpcError('invalid_input', '规则词不能为空');
+          }
+          const rawSev = input.severity;
+          const severity: Exclude<Severity, 'pass'> =
+            rawSev === 'low' || rawSev === 'medium' || rawSev === 'high' || rawSev === 'critical'
+              ? rawSev
+              : 'high';
+          const added = engine.addRuntimeRuleWord(word, severity);
+          return {
+            ok: true,
+            added,
+            word,
+            severity,
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
+      'rule-word-remove': {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
+          const engine = resolveEngine(call, defaultEngine);
+          const word = typeof input.word === 'string' ? input.word.trim() : '';
+          if (!word) {
+            throw new PluginConsoleRpcError('invalid_input', '规则词不能为空');
+          }
+          const removed = engine.removeRuntimeRuleWord(word);
+          if (!removed) {
+            throw new PluginConsoleRpcError('not_found', `运行时规则词库中不存在: ${word}`);
+          }
+          return {
+            ok: true,
+            removed,
+            word,
+            status: buildModerationConsoleStatus(engine),
+          } as unknown as PluginConsoleRpcJson;
+        },
+      },
+      'rule-actions-update': {
+        page: MODERATION_CONSOLE_PAGE,
+        requiredPermissions: [MODERATION_WRITE_PERMISSION],
+        handler(input: PluginConsoleRpcInput, call: PluginConsoleRpcCall): PluginConsoleRpcJson {
+          const engine = resolveEngine(call, defaultEngine);
+          const rawSeverity = input.severity;
+          if (
+            rawSeverity !== 'pass'
+            && rawSeverity !== 'low'
+            && rawSeverity !== 'medium'
+            && rawSeverity !== 'high'
+            && rawSeverity !== 'critical'
+          ) {
+            throw new PluginConsoleRpcError('invalid_input', '无效的严重等级');
+          }
+          const actions: Action[] = Array.isArray(input.actions) ? input.actions.filter(isAction) : [];
+          if (actions.length === 0) {
+            throw new PluginConsoleRpcError('invalid_input', '处置动作链不能为空');
+          }
+          engine.updateSeverityActions(rawSeverity, actions);
+          return {
+            ok: true,
+            severity: rawSeverity,
+            actions,
             status: buildModerationConsoleStatus(engine),
           } as unknown as PluginConsoleRpcJson;
         },

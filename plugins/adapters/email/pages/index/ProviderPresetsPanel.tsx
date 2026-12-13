@@ -15,7 +15,6 @@ import {
   Grid,
   InlineCode,
   KeyValueList,
-  Section,
 } from '@zhin.js/console-ui';
 import {
   EMAIL_PROVIDER_PRESETS,
@@ -42,10 +41,16 @@ export function ProviderPresetsPanel({
   const authNote = locale === 'en' ? activePreset.authNoteEn : activePreset.authNote;
 
   return (
-    <Section
-      title={t('常见邮箱服务商快捷预设与授权码指引')}
-      description={t('选择邮箱服务商即可查看对应 SMTP/IMAP 参数与授权码开启步骤，支持一键带入创建表单')}
-    >
+    <ContentStack gap="stack">
+      <ContentStack gap="tight">
+        <span className="text-md font-medium text-foreground">
+          {t('常见邮箱服务商快捷预设与授权码指引')}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {t('选择邮箱服务商即可查看对应 SMTP/IMAP 参数与授权码开启步骤，支持一键带入创建表单')}
+        </span>
+      </ContentStack>
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,6 +66,7 @@ export function ProviderPresetsPanel({
                   size="sm"
                   variant={preset.id === activePreset.id ? 'primary' : 'outline'}
                   onClick={() => setSelectedPresetId(preset.id)}
+                  className="console-touch"
                 >
                   {locale === 'en' ? preset.labelEn : preset.label}
                 </Button>
@@ -72,7 +78,7 @@ export function ProviderPresetsPanel({
         <CardContent>
           <ContentStack gap="stack">
             <Grid min="16rem">
-              <div className="space-y-2 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-body font-medium">{t('SMTP 发信配置')}</span>
                   <Badge variant={activePreset.smtpSecure ? 'success' : 'info'}>
@@ -88,7 +94,7 @@ export function ProviderPresetsPanel({
                 />
               </div>
 
-              <div className="space-y-2 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-body font-medium">{t('IMAP 收信配置')}</span>
                   <Badge variant={activePreset.imapTls ? 'success' : 'neutral'}>
@@ -120,6 +126,7 @@ export function ProviderPresetsPanel({
                   variant="soft"
                   size="sm"
                   onClick={() => onApplyPreset(activePreset)}
+                  className="console-touch"
                 >
                   <Plus className="size-4" aria-hidden="true" />
                   {t('使用此预设添加邮箱')}
@@ -129,6 +136,6 @@ export function ProviderPresetsPanel({
           </ContentStack>
         </CardContent>
       </Card>
-    </Section>
+    </ContentStack>
   );
 }

@@ -4,7 +4,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import { ConsoleUiI18nProvider, PageChromeProvider, createPageChromeStore } from '@zhin.js/console-ui';
 import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
+import { ESLint } from 'eslint';
+import tsParser from '@typescript-eslint/parser';
+import consoleUiEslint from '@zhin.js/console-ui/eslint';
 import { rootPluginId } from 'zhin.js';
 import { defineAdapter } from 'zhin.js/adapter';
 import type { PluginConsoleRpcCall } from '@zhin.js/plugin-runtime';
@@ -20,12 +24,11 @@ import { createSlackConsoleRpc } from '../src/console.js';
 import { slackConsoleSpec } from '../src/console-spec.js';
 import SlackWorkbenchPage, { meta as pageMeta } from '../pages/index/index.js';
 import {
-  AccountEditorDialog,
-  ConnectionTestDialog,
+  AccountEditorDrawer,
   DeleteAccountDialog,
   MigrationConfirmDialog,
+  SlackAccountForm,
 } from '../pages/index/AccountDialogs.js';
-import { AccountList } from '../pages/index/AccountList.js';
 import { OnboardingGuidePanel } from '../pages/index/OnboardingGuidePanel.js';
 import {
   SLACK_ADAPTER_KEY,
@@ -34,11 +37,15 @@ import {
   buildAccountViews,
   buildWebhookUrl,
   callPluginRpc,
+  createSlackTranslator,
+  importSlackEndpoint,
   normalizeDrift,
+  normalizeDriftReport,
   normalizeEndpointSummaries,
   normalizeLogLevel,
   normalizeStatus,
   testSlackEndpointConnection,
+  writebackSlackEndpoints,
 } from '../pages/index/workbench.js';
 
 const temporary: string[] = [];
@@ -46,11 +53,70 @@ const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pagesDir = join(packageRoot, 'pages/index');
 const pageSource = join(pagesDir, 'index.tsx');
 
-const noopI18n = {
-  locale: 'zh-CN' as const,
-  t: (text: string, ...args: readonly unknown[]) =>
-    text.replace(/\{(\d+)\}/gu, (_m, i) => String(args[Number(i)] ?? '')),
-};
+const noopI18n = createSlackTranslator('zh-CN');
+
+function renderWorkbench(
+  props: Record<string, unknown> = {},
+  locale: 'zh-CN' | 'en' = 'zh-CN',
+): string {
+  return renderToString(
+    React.createElement(
+      ConsoleUiI18nProvider,
+      { locale },
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(SlackWorkbenchPage, props),
+      ),
+    ),
+  );
+}
+
+function assertNoNestedButtons(html: string): void {
+  let depth = 0;
+  const tagRe = /<\/?button\b[^>]*>/giu;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth -= 1;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    } else {
+      expect(depth, `nested <button> detected near: ${html.slice(match.index, match.index + 80)}`).toBe(0);
+      depth += 1;
+    }
+  }
+  expect(depth).toBe(0);
+}
+
+function findDuplicateVisibleTexts(html: string): Array<[string, number]> {
+  const textChunks: string[] = [];
+  const skippedTags = new Set(['style', 'code', 'pre', 'script']);
+  let skipDepth = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) break;
+    if (skipDepth === 0 && lt > pos) {
+      const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+      if (chunk.length >= 16) textChunks.push(chunk);
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    const closing = rawTag.startsWith('/');
+    const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+    const selfClosing = rawTag.endsWith('/');
+    if (skippedTags.has(nameToken) && !selfClosing) {
+      skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+    }
+    pos = gt + 1;
+  }
+  const counts = new Map<string, number>();
+  for (const chunk of textChunks) {
+    counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n > 1);
+}
 
 class MockProbeSlackAdapter extends SlackAdapter {
   constructor(context: ConstructorParameters<typeof SlackAdapter>[0]) {
@@ -84,8 +150,8 @@ describe('slack console workbench', () => {
       requiredPermissions: ['slack:read'],
     });
     expect(metadata.section).toBeUndefined();
-    expect(metadata.keywords?.['zh-CN']).not.toContain(metadata.title);
-    expect(metadata.keywords?.en).not.toContain(metadata.titleI18n?.en);
+    expect(metadata.keywords?.['zh-CN']?.map((k) => k.toLowerCase())).not.toContain(metadata.title.toLowerCase());
+    expect(metadata.keywords?.en?.map((k) => k.toLowerCase())).not.toContain(metadata.titleI18n?.en?.toLowerCase());
 
     const project = await mkdtemp(join(tmpdir(), 'zhin-slack-page-build-'));
     temporary.push(project);
@@ -233,7 +299,7 @@ describe('slack console workbench', () => {
     }
   });
 
-  it('defensively normalizes empty {} or partial RPC payloads without throwing', () => {
+  it('defensively normalizes empty {} or null RPC payloads without throwing', () => {
     const emptyStatus = normalizeStatus({});
     expect(emptyStatus).toMatchObject({
       adapterKey: 'slack',
@@ -251,6 +317,18 @@ describe('slack console workbench', () => {
       hasDrift: true,
       entries: [{ id: 'ws', state: 'snapshot_only' }],
     });
+    expect(normalizeDriftReport(null)).toEqual({
+      authority: 'config',
+      entries: [],
+      canImport: false,
+      canWriteback: false,
+      hasDivergence: false,
+    });
+    expect(normalizeDriftReport({
+      authority: 'snapshot',
+      canWriteback: true,
+      entries: [{ id: 'console-app', kind: 'snapshot_only', origin: 'console' }],
+    }).hasDivergence).toBe(false);
     expect(normalizeLogLevel('unknown')).toBe('warn');
     expect(normalizeLogLevel('debug')).toBe('debug');
     expect(buildAccountViews(emptyStatus, [])).toEqual([]);
@@ -283,7 +361,7 @@ describe('slack console workbench', () => {
         revision: 2,
         canManage: true,
         endpoints: [
-          { endpointId: 'ws-http', instanceId: 'inst-slack-1', started: true, admitted: true },
+          { endpointId: 'ws-http', instanceId: 'inst-slack-1', canonicalId: 'slack~ws-http', desiredEnabled: true, started: true, admitted: true },
         ],
       },
     });
@@ -305,6 +383,7 @@ describe('slack console workbench', () => {
     expect(accounts).toHaveLength(1);
     expect(accounts[0]).toMatchObject({
       id: 'ws-http',
+      canonicalId: 'slack~ws-http',
       mode: 'http',
       webhookPath: '/slack/hook',
       logLevel: 'debug',
@@ -347,12 +426,45 @@ describe('slack console workbench', () => {
       adapter: 'slack',
       endpointKey: 'ws1',
     });
+
+    await importSlackEndpoint('slack', {
+      id: 'ws1',
+      start: true,
+      expectedGeneration: 1,
+      expectedRevision: 2,
+      confirmMigration: true,
+    });
+    expect(JSON.parse(String((fetchMock.mock.calls[2]?.[1] as RequestInit).body))).toMatchObject({
+      type: 'plugin.slack.endpoint-import',
+      data: { id: 'ws1', start: true, expectedGeneration: 1, expectedRevision: 2, confirmMigration: true },
+    });
+
+    await writebackSlackEndpoints('slack', { ids: ['ws1'], expectedGeneration: 1 });
+    expect(JSON.parse(String((fetchMock.mock.calls[3]?.[1] as RequestInit).body))).toMatchObject({
+      type: 'plugin.slack.endpoint-writeback',
+      data: { ids: ['ws1'], expectedGeneration: 1 },
+    });
   });
 
-  it('mounts cleanly with empty {} payloads (plugin-ui-audit empty-mount regression)', () => {
+  it('mounts safely with empty {} and null payloads across all workbench primitives', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
 
-    expect(() => renderToString(React.createElement(SlackWorkbenchPage, {}))).not.toThrow();
+    expect(() => renderWorkbench({})).not.toThrow();
+
+    for (const emptyProps of [
+      { initialStatus: {}, initialEndpoints: {}, initialDrift: {} },
+      { initialStatus: null, initialEndpoints: null, initialDrift: null },
+    ]) {
+      const html = renderWorkbench(emptyProps);
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="indigo"');
+      expect(html).toContain('data-slot="workbench-metrics"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      assertNoNestedButtons(html);
+      expect(findDuplicateVisibleTexts(html)).toEqual([]);
+    }
 
     const emptyStatus = normalizeStatus({});
     const accounts = buildAccountViews(emptyStatus, []);
@@ -360,23 +472,7 @@ describe('slack console workbench', () => {
       renderToString(React.createElement(OnboardingGuidePanel, { accounts, i18n: noopI18n })),
     ).not.toThrow();
     expect(() =>
-      renderToString(React.createElement(AccountList, {
-        accounts,
-        selectedId: null,
-        canWrite: false,
-        canRemove: false,
-        busyId: null,
-        onSelectAccount: () => {},
-        onToggleStart: () => {},
-        onTestConnection: () => {},
-        onEdit: () => {},
-        onDelete: () => {},
-        onOpenAdd: () => {},
-        i18n: noopI18n,
-      })),
-    ).not.toThrow();
-    expect(() =>
-      renderToString(React.createElement(AccountEditorDialog, {
+      renderToString(React.createElement(AccountEditorDrawer, {
         mode: { open: false },
         status: emptyStatus,
         onClose: () => {},
@@ -400,18 +496,134 @@ describe('slack console workbench', () => {
         i18n: noopI18n,
       })),
     ).not.toThrow();
-    expect(() =>
-      renderToString(React.createElement(ConnectionTestDialog, {
-        state: null,
-        onClose: () => {},
-        i18n: noopI18n,
-      })),
-    ).not.toThrow();
 
     expect(SLACK_DICTIONARY['Slack 应用']).toBe('Slack App');
   });
 
-  it('passes console-ui scale/control hygiene and keeps keywords, crypto, and RPC hygiene', async () => {
+  it('renders populated Socket/Events accounts, BotRailItem, inline endpoint.test probe, /scope/slack link, and zero duplicate texts in zh-CN & en', () => {
+    const populatedProps = {
+      initialStatus: {
+        adapterKey: 'slack',
+        displayName: 'Slack',
+        docsUrl: 'https://zhin.js.org/adapters/slack',
+        configStore: true,
+        canAdd: true,
+        canRemove: true,
+        fields: slackConsoleSpec.fields,
+        configured: [
+          {
+            id: 'ws-socket',
+            instanceId: 'inst-1',
+            values: {
+              socketMode: 'true',
+              token: '••••••',
+              appToken: '••••••',
+              logLevel: 'info',
+              streaming: 'true',
+              streamingIntervalMs: '1000',
+              commandPrefix: '!',
+            },
+          },
+          {
+            id: 'ws-events',
+            instanceId: 'inst-2',
+            values: {
+              socketMode: 'false',
+              webhookPath: '/slack/events-corp',
+              token: '••••••',
+              signingSecret: '••••••',
+              logLevel: 'debug',
+            },
+          },
+        ],
+        runtime: {
+          adapterId: 'slack',
+          generation: 2,
+          revision: 5,
+          needsMigration: true,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          endpoints: [
+            { instanceId: 'inst-1', canonicalId: 'slack~ws-socket', endpointId: 'ws-socket', desiredEnabled: true, started: true, admitted: true },
+            { instanceId: 'inst-2', canonicalId: 'slack~ws-events', endpointId: 'ws-events', desiredEnabled: false, started: false, admitted: false },
+          ],
+        },
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            adapter: 'slack',
+            name: 'ws-socket',
+            status: 'online',
+            phase: 'online',
+            connected: true,
+            endpoint: { id: 'ws-socket', name: 'ws-socket' },
+          },
+        ],
+      },
+      initialDrift: {
+        authority: 'snapshot',
+        canImport: true,
+        canWriteback: true,
+        entries: [{ id: 'ws-yaml', kind: 'config_only', desiredEnabled: false }],
+      },
+      initialTestFeedback: {
+        'ws-socket': {
+          accountId: 'ws-socket',
+          ok: true,
+          reachable: true,
+          connected: true,
+          latencyMs: 14,
+          phase: 'online',
+          transportState: 'connected',
+          message: 'auth.test verified T_TEAM1',
+          testedAt: Date.now(),
+        },
+      },
+    };
+
+    const zhHtml = renderWorkbench(populatedProps, 'zh-CN');
+    expect(zhHtml).toContain('data-slot="workbench-hero"');
+    expect(zhHtml).toContain('data-tone="indigo"');
+    expect(zhHtml).toContain('data-slot="pipeline-flow"');
+    expect(zhHtml).toContain('data-slot="master-detail-workbench"');
+    expect(zhHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(zhHtml).toContain('role="switch"');
+    expect(zhHtml).toContain('/scope/slack/ws-socket');
+    expect(zhHtml).toContain('14 ms');
+    expect(zhHtml).toContain('auth.test verified T_TEAM1');
+    expect(zhHtml).toContain('Signing Secret');
+    assertNoNestedButtons(zhHtml);
+    expect(findDuplicateVisibleTexts(zhHtml)).toEqual([]);
+
+    const enHtml = renderWorkbench({ ...populatedProps, localeOverride: 'en' }, 'en');
+    expect(enHtml).toContain('Slack App Workbench');
+    expect(enHtml).toContain('Copy Request URL');
+    expect(enHtml).toContain('auth.test verified T_TEAM1');
+    assertNoNestedButtons(enHtml);
+    expect(findDuplicateVisibleTexts(enHtml)).toEqual([]);
+
+    const formHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(SlackAccountForm, {
+          kind: 'add',
+          status: normalizeStatus(populatedProps.initialStatus),
+          onSubmit: async () => {},
+          initialError: 'Bot Token 校验失败示例',
+          i18n: noopI18n,
+        }),
+      ),
+    );
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('Bot Token 校验失败示例');
+    assertNoNestedButtons(formHtml);
+  });
+
+  it('passes console-ui scale/control hygiene, ESLint rules, and keeps keywords, crypto, and RPC hygiene', async () => {
     const entries = await readdir(pagesDir);
     const sources = await Promise.all(
       entries
@@ -426,6 +638,7 @@ describe('slack console workbench', () => {
       expect(code, file).not.toContain('AdapterConsolePage');
       expect(code, file).not.toContain('createAdapterConsolePage');
       expect(code, file).not.toMatch(/\bMath\.random\b/u);
+      expect(code, file).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
       if (file.endsWith('.tsx')) {
         expect(code, file).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
         for (const match of code.matchAll(/className="([^"]+)"/gu)) {
@@ -444,7 +657,21 @@ describe('slack console workbench', () => {
     expect(workbenchCode).toContain('resolvePluginId(');
 
     expect(pageMeta.section).toBeUndefined();
-    expect(pageMeta.keywords?.['zh-CN']).not.toContain(pageMeta.title);
-    expect(pageMeta.keywords?.en).not.toContain(pageMeta.titleI18n?.en);
+    expect(pageMeta.keywords?.['zh-CN']?.map((k) => k.toLowerCase())).not.toContain(pageMeta.title.toLowerCase());
+    expect(pageMeta.keywords?.en?.map((k) => k.toLowerCase())).not.toContain(pageMeta.titleI18n?.en?.toLowerCase());
+
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ['**/*.tsx'],
+          languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } },
+          ...consoleUiEslint.configs.recommended,
+        },
+      ],
+    });
+    const results = await eslint.lintFiles([join(pagesDir, '*.tsx')]);
+    const violations = results.flatMap((r) => r.messages);
+    expect(violations).toEqual([]);
   });
 });

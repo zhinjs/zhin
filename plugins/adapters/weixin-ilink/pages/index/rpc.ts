@@ -13,6 +13,8 @@ import type {
   WeixinAccountFormValues,
   WeixinAccountHealthProfile,
   WeixinCommandPrefixMode,
+  WeixinConfigDriftEntry,
+  WeixinConfigDriftView,
   WeixinConsoleQrStatus,
   WeixinIlinkHealthSnapshot,
   WeixinIlinkSdkLogLevel,
@@ -47,6 +49,12 @@ const LOG_LEVELS: ReadonlySet<WeixinIlinkSdkLogLevel> = new Set([
   'debug',
 ]);
 
+const DRIFT_KINDS: ReadonlySet<WeixinConfigDriftEntry['kind']> = new Set([
+  'missing_in_directory',
+  'missing_in_config',
+  'changed',
+]);
+
 interface ConsoleEnvelope {
   readonly success?: boolean;
   readonly error?: unknown;
@@ -67,26 +75,33 @@ async function sendConsoleRequest<T>(payload: Readonly<Record<string, unknown>>)
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const text = await res.text();
+  const text = await res.text().catch(() => '');
   let parsed: ConsoleEnvelope | null = null;
   if (text.trim()) {
     try {
-      parsed = JSON.parse(text) as ConsoleEnvelope;
+      const candidate = JSON.parse(text) as unknown;
+      if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+        parsed = candidate as ConsoleEnvelope;
+      }
     } catch {
-      throw new PluginRpcError(
-        res.ok ? '服务端返回了非 JSON 响应' : `HTTP ${res.status}`,
-        'invalid_response',
-        res.status,
-      );
+      parsed = null;
     }
   }
   if (!res.ok || !parsed?.success) {
-    const message = typeof parsed?.error === 'string' && parsed.error.trim()
-      ? parsed.error
-      : `HTTP ${res.status}`;
-    const code = typeof parsed?.code === 'string' && parsed.code.trim()
-      ? parsed.code
-      : 'failed';
+    const trimmed = text.trim();
+    const fallbackText = !parsed && trimmed && !trimmed.startsWith('<') ? trimmed.slice(0, 200) : '';
+    const message = (typeof parsed?.error === 'string' && parsed.error.trim())
+      || (res.status === 401 ? '登录凭证已失效，请重新登录' : '')
+      || fallbackText
+      || `HTTP ${res.status}`;
+    const code = (typeof parsed?.code === 'string' && parsed.code.trim())
+      || (res.status === 401
+        ? 'unauthorized'
+        : res.status === 403
+          ? 'forbidden'
+          : res.ok && !parsed
+            ? 'invalid_response'
+            : 'failed');
     throw new PluginRpcError(message, code, res.status);
   }
   return parsed.data as T;
@@ -158,6 +173,7 @@ export function normalizeWeixinStatus(rawInput: unknown): WeixinNormalizedStatus
     configured,
     needsMigration: runtime?.needsMigration === true,
     canManage: runtime?.canManage === true,
+    canMigrate: runtime?.canMigrate === true,
     canUpdate: runtime?.canUpdate === true,
     canReplace: runtime?.canReplace === true,
     ...(typeof runtime?.generation === 'number' ? { generation: runtime.generation } : {}),
@@ -165,6 +181,39 @@ export function normalizeWeixinStatus(rawInput: unknown): WeixinNormalizedStatus
     runtimeEndpoints,
     qr,
     raw,
+  };
+}
+
+export function normalizeWeixinDrift(rawInput: unknown): WeixinConfigDriftView {
+  if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+    return { inSync: true, canImport: false, canWriteback: false, entries: [] };
+  }
+  const rec = rawInput as Record<string, unknown>;
+  const rawEntries = Array.isArray(rec.entries) ? rec.entries : [];
+  const entries: WeixinConfigDriftEntry[] = [];
+  for (const item of rawEntries) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.id !== 'string' || !entry.id) continue;
+    const kind = typeof entry.kind === 'string' && DRIFT_KINDS.has(entry.kind as WeixinConfigDriftEntry['kind'])
+      ? (entry.kind as WeixinConfigDriftEntry['kind'])
+      : undefined;
+    if (!kind) continue;
+    const fields = Array.isArray(entry.fields)
+      ? entry.fields.filter((f): f is string => typeof f === 'string')
+      : undefined;
+    entries.push({
+      id: entry.id,
+      kind,
+      ...(fields?.length ? { fields } : {}),
+    });
+  }
+  return {
+    inSync: rec.inSync === false ? false : entries.length === 0,
+    ...(typeof rec.configPath === 'string' && rec.configPath ? { configPath: rec.configPath } : {}),
+    canImport: rec.canImport === true,
+    canWriteback: rec.canWriteback === true,
+    entries,
   };
 }
 
@@ -251,16 +300,23 @@ export function mergeWeixinAccounts(
   summaries: readonly ConsoleEndpointSummary[],
   flows: readonly ConsoleLoginFlow[],
 ): readonly WeixinMergedAccount[] {
+  if (!status || typeof status !== 'object') return [];
+  const safeHealth = healthMap && typeof healthMap === 'object' ? healthMap : {};
+  const safeSummaries = Array.isArray(summaries) ? summaries : [];
+  const safeFlows = Array.isArray(flows) ? flows : [];
+
   const configuredByInstance = new Map<string, AdapterConsoleConfiguredEndpoint>();
   const configuredById = new Map<string, AdapterConsoleConfiguredEndpoint>();
-  for (const cfg of status.configured) {
+  for (const cfg of status.configured ?? []) {
+    if (!cfg || typeof cfg.id !== 'string') continue;
     if (cfg.instanceId) configuredByInstance.set(cfg.instanceId, cfg);
     configuredById.set(cfg.id, cfg);
   }
 
-  const ilinkSummaries = summaries.filter((item) => {
+  const ilinkSummaries = safeSummaries.filter((item) => {
     const adapter = item.endpoint?.adapter ?? item.adapter;
-    return adapter === 'weixin-ilink' || adapter.startsWith('weixin-ilink~') || adapter.startsWith('weixin-ilink\0');
+    return adapter === 'weixin-ilink'
+      || (typeof adapter === 'string' && (adapter.startsWith('weixin-ilink~') || adapter.startsWith('weixin-ilink\0')));
   });
   const summaryById = new Map<string, ConsoleEndpointSummary>();
   for (const item of ilinkSummaries) {
@@ -269,13 +325,14 @@ export function mergeWeixinAccounts(
   }
 
   const flowByKey = new Map<string, ConsoleLoginFlow>();
-  for (const flow of flows) {
+  for (const flow of safeFlows) {
     const prev = flowByKey.get(flow.endpointKey);
     if (!prev || flow.revision > prev.revision) flowByKey.set(flow.endpointKey, flow);
   }
 
-  if (status.runtimeEndpoints.length > 0) {
-    return status.runtimeEndpoints
+  const runtimeEndpoints = Array.isArray(status.runtimeEndpoints) ? status.runtimeEndpoints : [];
+  if (runtimeEndpoints.length > 0) {
+    return runtimeEndpoints
       .filter(ep => !ep.removed)
       .map((ep) => {
         const cfg = configuredByInstance.get(ep.instanceId) ?? configuredById.get(ep.endpointId);
@@ -287,24 +344,48 @@ export function mergeWeixinAccounts(
           started: ep.started,
           admitted: ep.admitted,
           values: cfg?.values ?? {},
-          health: healthMap[ep.instanceId],
+          health: safeHealth[ep.instanceId],
           summary: summaryById.get(ep.endpointId) ?? summaryById.get(ep.canonicalId),
           loginFlow: flowByKey.get(ep.endpointId) ?? flowByKey.get(ep.canonicalId),
         };
       });
   }
 
-  return status.configured.map(cfg => ({
+  return (status.configured ?? []).map(cfg => ({
     id: cfg.id,
     ...(cfg.instanceId ? { instanceId: cfg.instanceId } : {}),
     desiredEnabled: Boolean(summaryById.get(cfg.id)?.connected),
     started: Boolean(summaryById.get(cfg.id)?.connected),
     admitted: true,
     values: cfg.values ?? {},
-    ...(cfg.instanceId ? { health: healthMap[cfg.instanceId] } : {}),
+    ...(cfg.instanceId ? { health: safeHealth[cfg.instanceId] } : {}),
     summary: summaryById.get(cfg.id),
     loginFlow: flowByKey.get(cfg.id),
   }));
+}
+
+export function sortWeixinAccountsForRail(
+  accounts: readonly WeixinMergedAccount[],
+  qrTargetInstanceId?: string,
+  qrActive?: boolean,
+): readonly WeixinMergedAccount[] {
+  return [...accounts].sort((a, b) => {
+    const aPending = (qrActive && qrTargetInstanceId && a.instanceId === qrTargetInstanceId)
+      || a.loginFlow?.state === 'active'
+      || a.health?.pollingState === 'logging_in'
+      ? 1
+      : 0;
+    const bPending = (qrActive && qrTargetInstanceId && b.instanceId === qrTargetInstanceId)
+      || b.loginFlow?.state === 'active'
+      || b.health?.pollingState === 'logging_in'
+      ? 1
+      : 0;
+    if (aPending !== bPending) return bPending - aPending;
+    const aOnline = a.summary?.connected ? 1 : 0;
+    const bOnline = b.summary?.connected ? 1 : 0;
+    if (aOnline !== bOnline) return bOnline - aOnline;
+    return 0;
+  });
 }
 
 export function emptyWeixinFormValues(): WeixinAccountFormValues {
@@ -360,7 +441,7 @@ export function formValuesFromWeixinAccount(account: WeixinMergedAccount): Weixi
 
 export function buildWeixinEndpointValues(
   form: WeixinAccountFormValues,
-  operation: 'add' | 'update' | 'replace',
+  _operation: 'add' | 'update' | 'replace',
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {
     logLevel: form.logLevel,
@@ -381,8 +462,29 @@ export function buildWeixinEndpointValues(
 }
 
 export async function testWeixinEndpoint(
-  pluginId: string,
-  instanceId: string,
+  endpointId: string,
 ): Promise<AdapterConsoleConnectionTest> {
-  return callPluginRpc<AdapterConsoleConnectionTest>(pluginId, 'endpoint-test', { instanceId });
+  return callConsoleRpc<AdapterConsoleConnectionTest>('endpoint.test', {
+    adapter: 'weixin-ilink',
+    endpointKey: endpointId,
+  });
+}
+
+export function formatCountdownSec(expiresAt: number | undefined, nowMs: number): number | undefined {
+  if (!expiresAt || !Number.isFinite(expiresAt)) return undefined;
+  return Math.max(0, Math.ceil((expiresAt - nowMs) / 1000));
+}
+
+export function navigateSpa(href: string): void {
+  if (typeof window === 'undefined') return;
+  if (href.startsWith('http://') || href.startsWith('https://')) {
+    window.open(href, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  try {
+    window.history.pushState(null, '', href);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  } catch {
+    window.location.assign(href);
+  }
 }

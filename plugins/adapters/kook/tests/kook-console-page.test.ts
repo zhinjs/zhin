@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rootPluginId } from 'zhin.js';
 import { OwnedAdapterDirectory } from 'zhin.js/adapter';
@@ -27,11 +28,18 @@ function resolveFirst(id: string): string {
   });
 }
 
-async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
+async function renderPageVariantsInSingleBundle(pageEntry: string): Promise<{
+  readonly noPropsHtml: string;
+  readonly emptyObjHtml: string;
+  readonly nullPropsHtml: string;
+  readonly populatedHtml: string;
+  readonly formHtml: string;
+}> {
   const esbuildPath = resolveFirst('esbuild');
   const esbuild = require(esbuildPath) as typeof import('esbuild');
   const reactDir = path.dirname(resolveFirst('react/package.json'));
   const reactDomDir = path.dirname(resolveFirst('react-dom/package.json'));
+  const formEntry = path.join(path.dirname(pageEntry), 'KookAccountForm.tsx');
 
   const built = await esbuild.build({
     stdin: {
@@ -40,10 +48,136 @@ async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
         import { renderToStaticMarkup } from 'react-dom/server';
         import { PageChromeProvider } from '@zhin.js/console-ui';
         import Page from ${JSON.stringify(pageEntry)};
-        export function renderEmpty(): string {
-          return renderToStaticMarkup(
-            React.createElement(PageChromeProvider, null, React.createElement(Page)),
+        import { KookAccountForm } from ${JSON.stringify(formEntry)};
+
+        export function renderVariants() {
+          const wrap = (node: React.ReactElement) =>
+            renderToStaticMarkup(React.createElement(PageChromeProvider, null, node));
+
+          const populatedProps = {
+            pluginIdOverride: 'kook',
+            initialStatus: {
+              adapterKey: 'kook',
+              displayName: 'KOOK',
+              canAdd: true,
+              canRemove: true,
+              configStore: true,
+              fields: [
+                { key: 'logLevel', type: 'string', options: [
+                  { value: 'trace', label: '追踪 (trace)' },
+                  { value: 'debug', label: '调试 (debug)' },
+                  { value: 'info', label: '信息 (info)' },
+                  { value: 'warn', label: '警告 (warn)' },
+                  { value: 'error', label: '错误 (error)' },
+                  { value: 'fatal', label: '致命 (fatal)' },
+                  { value: 'silent', label: '静默 (silent)' },
+                  { value: 'off', label: '关闭 (off)' },
+                ] },
+              ],
+              configured: [
+                {
+                  id: 'kook-ws',
+                  instanceId: 'inst-ws',
+                  values: {
+                    connection: 'websocket',
+                    token: '••••••',
+                    logLevel: 'trace',
+                    commandPrefix: '#',
+                    'apiProxy.port': '7890',
+                    'streamProxy.port': '7891',
+                    'streamProxy.serverName': 'gateway.kookapp.cn',
+                  },
+                },
+                {
+                  id: 'kook-hook',
+                  instanceId: 'inst-hook',
+                  values: {
+                    connection: 'webhook',
+                    token: '••••••',
+                    verify_token: '••••••',
+                    encrypt_key: '••••••',
+                    webhookPath: '/kook/hook',
+                    logLevel: 'warn',
+                  },
+                },
+              ],
+              runtime: {
+                adapterId: 'kook',
+                generation: 2,
+                revision: 5,
+                canManage: true,
+                canMigrate: true,
+                canUpdate: true,
+                canReplace: true,
+                needsMigration: false,
+                mutableFields: ['token', 'logLevel'],
+                identityFields: ['id'],
+                endpoints: [
+                  { instanceId: 'inst-ws', canonicalId: 'kook-ws', endpointId: 'kook-ws', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+                  { instanceId: 'inst-hook', canonicalId: 'kook-hook', endpointId: 'kook-hook', revision: 1, desiredEnabled: false, epoch: 1, started: false, admitted: false },
+                ],
+              },
+            },
+            initialEndpoints: {
+              endpoints: [
+                {
+                  adapter: 'kook',
+                  name: 'kook-ws',
+                  status: 'online',
+                  connected: true,
+                  phase: 'online',
+                  transportState: 'open',
+                  messageStats: { sent: 12, received: 34 },
+                  endpoint: { id: 'kook-ws', adapter: 'kook' },
+                },
+              ],
+            },
+            initialDrift: {
+              authority: 'snapshot',
+              canImport: true,
+              canWriteback: true,
+              hasDivergence: true,
+              entries: [{ id: 'kook-yaml', kind: 'config_only' }],
+            },
+            initialTestFeedback: {
+              'kook-ws': {
+                connected: true,
+                latencyMs: 18,
+                message: 'KOOK Gateway OK',
+                checkedAt: Date.now(),
+              },
+            },
+          };
+
+          const formHtml = wrap(
+            React.createElement(KookAccountForm, {
+              editor: {
+                mode: 'add',
+                id: 'kook-new',
+                values: { connection: 'webhook', webhookPath: '/kook/hook', logLevel: 'info' },
+                originalValues: {},
+                disablePrefix: false,
+                baseGeneration: 1,
+                baseRevision: 1,
+              },
+              error: 'Verify Token missing',
+              locale: 'zh-CN',
+              fieldLookup: new Map(),
+              onSave: () => {},
+              onCancel: () => {},
+              onCopyUrl: () => {},
+              onChange: () => {},
+              t: (zh: string) => zh,
+            }),
           );
+
+          return {
+            noPropsHtml: wrap(React.createElement(Page)),
+            emptyObjHtml: wrap(React.createElement(Page, {})),
+            nullPropsHtml: wrap(React.createElement(Page, null)),
+            populatedHtml: wrap(React.createElement(Page, populatedProps)),
+            formHtml,
+          };
         }
       `,
       resolveDir: path.dirname(pageEntry),
@@ -70,7 +204,7 @@ async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
   });
 
   const code = built.outputFiles?.[0]?.text ?? '';
-  const mod: { exports: { renderEmpty?: () => string } } = { exports: {} };
+  const mod: { exports: { renderVariants?: () => ReturnType<typeof renderPageVariantsInSingleBundle> extends Promise<infer R> ? R : never } } = { exports: {} };
   const contextRequire = createRequire(pageEntry);
   const fn = vm.runInThisContext(
     `(function(exports, require, module, __filename, __dirname) { ${code} \n})`,
@@ -83,7 +217,37 @@ async function renderPageInSingleBundle(pageEntry: string): Promise<string> {
     dirname: string,
   ) => void;
   fn(mod.exports, contextRequire, mod, pageEntry, path.dirname(pageEntry));
-  return mod.exports.renderEmpty ? mod.exports.renderEmpty() : '';
+  return mod.exports.renderVariants!();
+}
+
+function findDuplicateVisibleLongText(html: string): [string, number][] {
+  const textChunks: string[] = [];
+  const skippedTags = new Set(['style', 'code', 'pre']);
+  let skipDepth = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) break;
+    if (skipDepth === 0 && lt > pos) {
+      const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+      if (chunk.length >= 16) textChunks.push(chunk);
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    const closing = rawTag.startsWith('/');
+    const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+    const selfClosing = rawTag.endsWith('/');
+    if (skippedTags.has(nameToken) && !selfClosing) {
+      skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+    }
+    pos = gt + 1;
+  }
+  const counts = new Map<string, number>();
+  for (const chunk of textChunks) {
+    counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n > 1);
 }
 
 async function bundleAndLoadModule<T = Record<string, unknown>>(entryFile: string): Promise<T> {
@@ -176,18 +340,71 @@ describe('KOOK custom TSX console workbench', () => {
     expect(combined).toContain('resolvePluginId');
     expect(combined).toContain('useLocale');
     expect(combined).toContain('/scope/kook/');
+    expect(combined).toContain('WorkbenchDrawer');
+    expect(combined).toContain('WorkbenchHero');
+    expect(combined).toContain('PipelineFlow');
+    expect(combined).toContain('MasterDetailWorkbench');
+    expect(combined).toContain('BotRailItem');
     expect(combined).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
+
+    for (const name of files.filter((f) => f.endsWith('.tsx'))) {
+      const code = await readFile(path.join(pagesDir, name), 'utf8');
+      for (const match of code.matchAll(/className="([^"]+)"/gu)) {
+        for (const cls of match[1]!.split(/\s+/u).filter(Boolean)) {
+          expect(classifyClass(cls), `${name}:${cls}`).toBeNull();
+        }
+      }
+    }
 
     const uiAudit = checkPluginPageUi(pluginRoot);
     expect(uiAudit.findings).toEqual([]);
     expect(uiAudit.directiveProblems).toEqual([]);
   });
 
-  it('mounts and renders cleanly when status RPC returns empty {}', async () => {
-    const html = await renderPageInSingleBundle(path.join(pagesDir, 'index.tsx'));
-    expect(html).toContain('KOOK');
-    expect(html).toContain('WebSocket');
-    expect(html).toContain('Webhook');
+  it('mounts cleanly for empty/null props and renders KOOK emerald WorkbenchHero, 4-step PipelineFlow, MasterDetailWorkbench, 8-level logs & proxies', async () => {
+    const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml } =
+      await renderPageVariantsInSingleBundle(path.join(pagesDir, 'index.tsx'));
+
+    for (const html of [noPropsHtml, emptyObjHtml, nullPropsHtml]) {
+      expect(html).toContain('KOOK');
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="emerald"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('WebSocket');
+      expect(html).toContain('Webhook');
+      expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+      expect(findDuplicateVisibleLongText(html)).toEqual([]);
+    }
+
+    expect(populatedHtml).toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).toContain('data-tone="emerald"');
+    expect(populatedHtml).toContain('data-slot="workbench-metrics"');
+    expect(populatedHtml).toContain('tabular-nums');
+    expect(populatedHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+    expect(populatedHtml.match(/class="console-wb-pipeline-connector"/gu)).toHaveLength(3);
+    expect(populatedHtml).toContain('KOOK 开发者中心');
+    expect(populatedHtml).toContain('WebSocket / Webhook');
+    expect(populatedHtml).toContain('Token &amp; EncryptKey');
+    expect(populatedHtml).toContain('频道与私聊响应');
+    expect(populatedHtml).toContain('data-slot="bot-rail-item"');
+    expect(populatedHtml).toContain('kook-ws');
+    expect(populatedHtml).toContain('kook-hook');
+    expect(populatedHtml).toContain('role="switch"');
+    expect(populatedHtml).toContain('/scope/kook/kook-ws');
+    expect(populatedHtml).toContain('KOOK Gateway OK');
+    expect(populatedHtml).toContain('18');
+    expect(populatedHtml).toContain('127.0.0.1:7890');
+    expect(populatedHtml).toContain('127.0.0.1:7891');
+    for (const lv of KOOK_SDK_LOG_LEVELS) {
+      expect(populatedHtml).toContain(lv);
+    }
+    expect(populatedHtml).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+    expect(findDuplicateVisibleLongText(populatedHtml)).toEqual([]);
+
+    expect(formHtml).toContain('role="alert"');
+    expect(formHtml).toContain('Verify Token missing');
+    expect(formHtml).toContain('console-touch');
   });
 
   it('defensively normalizes {} status, handles 401/non-JSON responses, generates CSPRNG secrets, and validates forms', async () => {

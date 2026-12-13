@@ -1,5 +1,12 @@
 # @zhin.js/plugin-calendar
 
+## 0.1.33
+
+### Patch Changes
+
+- 4c73725: feat(adapters,plugins): upgrade remaining 8 protocol/live adapters and 4 heavy plugins (process-monitor, lottery, content-moderation, calendar) to the high-craft @zhin.js/console-ui Workbench Kit
+  - @zhin.js/client@1.5.5
+
 ## 0.1.32
 
 ### Patch Changes

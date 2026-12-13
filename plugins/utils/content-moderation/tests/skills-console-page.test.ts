@@ -8,6 +8,7 @@ import { parseAgentToolDefinition } from '@zhin.js/tool';
 import { PluginConsoleRpcError } from 'zhin.js';
 import { SnapshotStore, rootPluginId } from 'zhin.js/plugin-runtime';
 import { TypeScriptClientBuilder, extractPageMetadata } from '@zhin.js/pagemanager/client-build';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import {
   buildModerationConsoleStatus,
   createModerationConsoleRpc,
@@ -289,6 +290,36 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
       expect(approvedRes.status.whitelist?.userIds.some((w) => w.id === 'user-bad' && w.source === 'runtime')).toBe(true);
       expect(shouldBypassInbound(engine.config, { sender: 'user-bad', conversationId: 'g-other' }, engine.getWhitelistOverlay())).toBe(true);
 
+      // Rule words & severity actions RPCs update status and live dry-run scanning
+      const addRuleRes = (await rpc.methods.get('rule-word-add')!.handler(
+        { word: 'runtimepromo', severity: 'critical' },
+        callContext,
+      )) as { ok: boolean; status: ModerationConsoleStatus };
+      expect(addRuleRes.ok).toBe(true);
+      expect(addRuleRes.status.runtimeWords).toEqual([{ word: 'runtimepromo', severity: 'critical' }]);
+
+      const dryRunRuntime = (await rpc.methods.get('check-text')!.handler(
+        { text: 'this includes runtimepromo link' },
+        callContext,
+      )) as unknown as ModerationCheckTextResult;
+      expect(dryRunRuntime.passed).toBe(false);
+      expect(dryRunRuntime.severity).toBe('critical');
+      expect(dryRunRuntime.hits).toEqual(['runtimepromo']);
+
+      const updateActionsRes = (await rpc.methods.get('rule-actions-update')!.handler(
+        { severity: 'low', actions: ['log', 'reply'] },
+        callContext,
+      )) as { ok: boolean; status: ModerationConsoleStatus };
+      expect(updateActionsRes.ok).toBe(true);
+      expect(updateActionsRes.status.rules?.actions.low).toEqual(['log', 'reply']);
+
+      const removeRuleRes = (await rpc.methods.get('rule-word-remove')!.handler(
+        { word: 'runtimepromo' },
+        callContext,
+      )) as { ok: boolean; status: ModerationConsoleStatus };
+      expect(removeRuleRes.ok).toBe(true);
+      expect(removeRuleRes.status.runtimeWords).toBeUndefined();
+
       // Whitelist add / remove rejects unknown targetType with invalid_input
       await expect(
         Promise.resolve().then(() => rpc.methods.get('whitelist-add')!.handler({ targetType: 'group', targetId: 'g-bad' }, callContext)),
@@ -316,7 +347,11 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
     const engine = createConfiguredEngine();
     const status = buildModerationConsoleStatus(engine);
     const html = renderToStaticMarkup(React.createElement(Page, { initialData: status }));
-    expect(html).toContain('console-stat-card');
+    expect(html).toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-tone="indigo"');
+    expect(html).toContain('data-slot="pipeline-flow"');
+    expect(html).toContain('data-slot="master-detail-workbench"');
+    expect(html).toContain('data-slot="bot-rail-item"');
     expect(html).toContain('high');
 
     const rpc = createModerationConsoleRpc(engine);
@@ -364,6 +399,10 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
     expect(source.match(/variant="destructive"/gu)).toHaveLength(1);
     expect(extractPageMetadata(source, pagePath)).toMatchObject({ title: '内容审核', icon: 'ShieldAlert' });
 
+    const uiReport = checkPluginPageUi(pkgRoot);
+    expect(uiReport.findings).toEqual([]);
+    expect(uiReport.directiveProblems).toEqual([]);
+
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-cm-client-build-'));
     try {
       const builder = new TypeScriptClientBuilder({
@@ -388,7 +427,8 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
       const emptyHtml = renderToStaticMarkup(
         React.createElement(Page, { initialData: {}, initialTab }),
       );
-      expect(emptyHtml).toContain('console-stat-card');
+      expect(emptyHtml).toContain('data-slot="workbench-hero"');
+      expect(emptyHtml).toContain('data-slot="pipeline-flow"');
     }
 
     const nullHtml = renderToStaticMarkup(

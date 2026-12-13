@@ -1,11 +1,15 @@
 import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { classifyClass } from '@zhin.js/console-ui/tailwind-classes';
+import { PageChromeProvider } from '@zhin.js/console-ui';
 import { rootPluginId } from 'zhin.js';
 import { defineAdapter } from 'zhin.js/adapter';
 import type { PluginConsoleRpcCall } from '@zhin.js/plugin-runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import { createAdapterHarness } from '../../test-utils/endpoint.js';
 import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js';
 import { TelegramAdapter } from '../src/adapter.js';
@@ -13,7 +17,6 @@ import { createTelegramConsoleRpc } from '../src/console.js';
 import { telegramConsoleSpec } from '../src/console-spec.js';
 import TelegramWorkbenchPage, { meta as pageMeta } from '../pages/index/index.js';
 import { AccountEditorDialog, ConnectionTestDialog, DeleteAccountDialog, MigrationConfirmDialog } from '../pages/index/AccountDialogs.js';
-import { AccountList } from '../pages/index/AccountList.js';
 import { OnboardingGuidePanel } from '../pages/index/OnboardingGuidePanel.js';
 import {
   TELEGRAM_ADAPTER_KEY,
@@ -29,7 +32,38 @@ import {
   testTelegramEndpointConnection,
 } from '../pages/index/workbench.js';
 
+const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pagesDirUrl = new URL('../pages/index/', import.meta.url);
+
+function findDuplicateVisibleLongText(html: string): [string, number][] {
+  const textChunks: string[] = [];
+  const skippedTags = new Set(['style', 'code', 'pre']);
+  let skipDepth = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt === -1) break;
+    if (skipDepth === 0 && lt > pos) {
+      const chunk = html.slice(pos, lt).replace(/\s+/gu, ' ').trim();
+      if (chunk.length >= 16) textChunks.push(chunk);
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = html.slice(lt + 1, gt).trim();
+    const closing = rawTag.startsWith('/');
+    const nameToken = (closing ? rawTag.slice(1) : rawTag).split(/[\s/]/u, 1)[0]?.toLowerCase() ?? '';
+    const selfClosing = rawTag.endsWith('/');
+    if (skippedTags.has(nameToken) && !selfClosing) {
+      skipDepth = closing ? Math.max(0, skipDepth - 1) : skipDepth + 1;
+    }
+    pos = gt + 1;
+  }
+  const counts = new Map<string, number>();
+  for (const chunk of textChunks) {
+    counts.set(chunk, (counts.get(chunk) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n > 1);
+}
 
 const noopI18n = {
   locale: 'zh-CN' as const,
@@ -290,31 +324,127 @@ describe('telegram console workbench', () => {
     });
   });
 
-  it('mounts cleanly with empty {} payloads (plugin-ui-audit empty-mount regression)', () => {
+  it('mounts cleanly for empty/null props and renders cyan WorkbenchHero, 4-step PipelineFlow, MasterDetailWorkbench, Streaming & Proxy summary', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
 
-    expect(() => renderToString(React.createElement(TelegramWorkbenchPage, {}))).not.toThrow();
+    const renderPage = (props?: Record<string, unknown> | null) =>
+      renderToString(
+        React.createElement(
+          PageChromeProvider,
+          null,
+          React.createElement(TelegramWorkbenchPage as React.ComponentType<any>, props),
+        ),
+      );
+
+    for (const variant of [undefined, {}, null]) {
+      const html = renderPage(variant);
+      expect(html).toContain('Telegram');
+      expect(html).toContain('data-slot="workbench-hero"');
+      expect(html).toContain('data-tone="cyan"');
+      expect(html).toContain('data-slot="pipeline-flow"');
+      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+      expect(findDuplicateVisibleLongText(html)).toEqual([]);
+    }
+
+    const populatedHtml = renderPage({
+      pluginId: 'telegram',
+      initialStatus: {
+        adapterKey: 'telegram',
+        displayName: 'Telegram Bot',
+        canAdd: true,
+        canRemove: true,
+        configStore: true,
+        configured: [
+          {
+            id: 'tg-poll',
+            instanceId: 'inst-poll',
+            values: {
+              polling: 'true',
+              token: '••••••',
+              streaming: 'true',
+              streamingIntervalMs: '800',
+              apiBaseUrl: 'https://tg-proxy.example.com',
+              commandPrefix: '!',
+            },
+          },
+          {
+            id: 'tg-webhook',
+            instanceId: 'inst-hook',
+            values: {
+              polling: 'false',
+              token: '••••••',
+              'webhook.domain': 'https://tg.example.com',
+              'webhook.path': '/telegram/hook',
+              'webhook.secretToken': '••••••',
+              streaming: 'false',
+            },
+          },
+        ],
+        runtime: {
+          adapterId: 'telegram',
+          generation: 3,
+          revision: 6,
+          canManage: true,
+          canMigrate: true,
+          canUpdate: true,
+          canReplace: true,
+          needsMigration: false,
+          endpoints: [
+            { instanceId: 'inst-poll', canonicalId: 'tg-poll', endpointId: 'tg-poll', revision: 1, desiredEnabled: true, epoch: 1, started: true, admitted: true },
+            { instanceId: 'inst-hook', canonicalId: 'tg-webhook', endpointId: 'tg-webhook', revision: 1, desiredEnabled: false, epoch: 1, started: false, admitted: false },
+          ],
+        },
+      },
+      initialEndpoints: {
+        endpoints: [
+          {
+            adapter: 'telegram',
+            name: 'tg-poll',
+            status: 'online',
+            connected: true,
+            phase: 'online',
+            transportState: 'open',
+            transportLabel: 'Long Polling',
+            endpoint: { id: 'tg-poll', adapter: 'telegram' },
+          },
+        ],
+      },
+      initialDrift: { entries: [{ id: 'tg-yaml', kind: 'config_only' }] },
+      initialTestFeedback: {
+        'tg-poll': {
+          connected: true,
+          latencyMs: 14,
+          message: 'Telegram Bot API OK',
+        },
+      },
+    });
+
+    expect(populatedHtml).toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).toContain('data-tone="cyan"');
+    expect(populatedHtml).toContain('data-slot="workbench-metrics"');
+    expect(populatedHtml).toContain('tabular-nums');
+    expect(populatedHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+    expect(populatedHtml.match(/class="console-wb-pipeline-connector"/gu)).toHaveLength(3);
+    expect(populatedHtml).toContain('@BotFather');
+    expect(populatedHtml).toContain('Long Polling / HTTPS Webhook');
+    expect(populatedHtml).toContain('Secret Token 校验');
+    expect(populatedHtml).toContain('群组与私聊响应');
+    expect(populatedHtml).toContain('data-slot="bot-rail-item"');
+    expect(populatedHtml).toContain('tg-poll');
+    expect(populatedHtml).toContain('tg-webhook');
+    expect(populatedHtml).toContain('role="switch"');
+    expect(populatedHtml).toContain('/scope/telegram/tg-poll');
+    expect(populatedHtml).toContain('Telegram Bot API OK');
+    expect(populatedHtml).toContain('800 ms');
+    expect(populatedHtml).toContain('https://tg-proxy.example.com');
+    expect(populatedHtml).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
+    expect(findDuplicateVisibleLongText(populatedHtml)).toEqual([]);
 
     const emptyStatus = normalizeStatus({});
     const accounts = buildAccountViews(emptyStatus, []);
     expect(() =>
       renderToString(React.createElement(OnboardingGuidePanel, { accounts, i18n: noopI18n })),
-    ).not.toThrow();
-    expect(() =>
-      renderToString(React.createElement(AccountList, {
-        accounts,
-        selectedId: null,
-        canWrite: false,
-        canRemove: false,
-        busyId: null,
-        onSelectAccount: () => {},
-        onToggleStart: () => {},
-        onTestConnection: () => {},
-        onEdit: () => {},
-        onDelete: () => {},
-        onOpenAdd: () => {},
-        i18n: noopI18n,
-      })),
     ).not.toThrow();
     expect(() =>
       renderToString(React.createElement(AccountEditorDialog, {
@@ -361,7 +491,15 @@ describe('telegram console workbench', () => {
     );
 
     expect(entries).not.toContain('index.ts');
+    expect(entries).not.toContain('AccountList.tsx');
     expect(entries).toContain('index.tsx');
+
+    const combined = sources.map((s) => s.code).join('\n');
+    expect(combined).toContain('WorkbenchDrawer');
+    expect(combined).toContain('WorkbenchHero');
+    expect(combined).toContain('PipelineFlow');
+    expect(combined).toContain('MasterDetailWorkbench');
+    expect(combined).toContain('BotRailItem');
 
     for (const { file, code } of sources) {
       expect(code, file).not.toContain('AdapterConsolePage');
@@ -376,6 +514,10 @@ describe('telegram console workbench', () => {
         }
       }
     }
+
+    const uiAudit = checkPluginPageUi(pluginRoot);
+    expect(uiAudit.findings).toEqual([]);
+    expect(uiAudit.directiveProblems).toEqual([]);
 
     const workbenchCode = sources.find((s) => s.file === 'workbench.ts')?.code ?? '';
     expect(workbenchCode).toContain('res.text()');

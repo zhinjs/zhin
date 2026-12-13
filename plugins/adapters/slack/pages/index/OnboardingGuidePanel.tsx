@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, Link2, Radio } from 'lucide-react';
 import type { PluginUiText } from '@zhin.js/client';
 import {
@@ -16,7 +16,6 @@ import {
   FormField,
   Grid,
   Input,
-  Section,
   Segmented,
 } from '@zhin.js/console-ui';
 import {
@@ -48,12 +47,17 @@ export function OnboardingGuidePanel({
     () => selectedWebhookPath || DEFAULT_WEBHOOK_PATH,
   );
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (selectedWebhookPath) {
       setPreviewPath(selectedWebhookPath);
     }
   }, [selectedWebhookPath]);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
 
   const fullCallbackUrl = buildWebhookUrl(previewOrigin, previewPath);
 
@@ -62,7 +66,8 @@ export function OnboardingGuidePanel({
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(fullCallbackUrl);
         setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
       }
     } catch {
       // Clipboard API unavailable; CodeText remains selectable.
@@ -70,10 +75,14 @@ export function OnboardingGuidePanel({
   };
 
   return (
-    <Section
-      title={t('双轨接入与回调预览')}
-      description={t('按步骤完成 Slack App 配置，实时生成并复制 Event Subscriptions 回调地址')}
-      actions={
+    <ContentStack gap="stack">
+      <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
+        <ContentStack gap="tight">
+          <span className="text-md font-medium text-foreground">{t('双轨接入与回调预览')}</span>
+          <span className="text-sm text-muted-foreground">
+            {t('按步骤完成 Slack App 配置，实时生成并复制 Event Subscriptions 回调地址')}
+          </span>
+        </ContentStack>
         <Segmented
           aria-label={t('接入模式指引')}
           value={guideMode}
@@ -83,8 +92,8 @@ export function OnboardingGuidePanel({
             { value: 'http', label: t('Events API') },
           ]}
         />
-      }
-    >
+      </ContentStack>
+
       <Grid min="22rem">
         <Card>
           <CardHeader>
@@ -103,7 +112,7 @@ export function OnboardingGuidePanel({
           </CardHeader>
           <CardContent>
             <ContentStack gap="stack">
-              <div className="space-y-1 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-1">
                 <p className="text-body font-medium">
                   {t('步骤 1 · 创建 Slack App 并获取 Bot Token (xoxb-)')}
                 </p>
@@ -112,7 +121,7 @@ export function OnboardingGuidePanel({
                 </p>
               </div>
 
-              <div className="space-y-1 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-1">
                 <p className="text-body font-medium">
                   {guideMode === 'socket'
                     ? t('步骤 2 · 开启 Socket Mode（免公网推荐）')
@@ -125,10 +134,10 @@ export function OnboardingGuidePanel({
                 </p>
               </div>
 
-              <div className="space-y-1 rounded-3 border p-3">
+              <div className="rounded-sub bg-sunken p-3 flex flex-col gap-1">
                 <p className="text-body font-medium">{t('步骤 3 · 设置日志级别与验证对话')}</p>
                 <p className="text-label text-muted-foreground">
-                  {t('按需选择 Slack SDK 日志级别（error / warn / info / debug）与命令前缀，保存启动后点击账号卡上的「进入对话」直达工作区测试。')}
+                  {t('按需选择 Slack SDK 日志级别（error / warn / info / debug）与命令前缀，保存启动后点击工作台顶部的「进入对话」直达工作区测试。')}
                 </p>
               </div>
             </ContentStack>
@@ -174,13 +183,14 @@ export function OnboardingGuidePanel({
                 </FormField>
               </Grid>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3 border p-3 bg-sunken">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-sub p-3 bg-sunken">
                 <CodeText className="min-w-0 flex-1 break-all">{fullCallbackUrl}</CodeText>
                 <Button
                   type="button"
                   variant={copied ? 'secondary' : 'primary'}
                   size="sm"
                   onClick={() => void handleCopy()}
+                  className="console-touch"
                 >
                   {copied ? (
                     <>
@@ -199,6 +209,6 @@ export function OnboardingGuidePanel({
           </CardContent>
         </Card>
       </Grid>
-    </Section>
+    </ContentStack>
   );
 }

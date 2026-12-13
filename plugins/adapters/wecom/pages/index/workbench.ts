@@ -2,10 +2,13 @@ import {
   apiFetch,
   handleUnauthorized,
   PluginRpcError,
+  resolvePluginId,
+  resolveSyncPluginId,
   type AdapterConsoleConnectionTest,
   type ConsoleEndpointSummary,
 } from '@zhin.js/client';
 import {
+  WECOM_ADAPTER_KEY,
   executeConsoleRpc,
   type WecomConsoleTextParams,
   type WecomRpcFetcher,
@@ -57,10 +60,51 @@ export function testWecomEndpointConnection(
 ): Promise<AdapterConsoleConnectionTest> {
   return executeConsoleRpc<AdapterConsoleConnectionTest>(
     'endpoint.test',
-    { adapter, endpoint },
+    { adapter: adapter || WECOM_ADAPTER_KEY, endpointKey: endpoint },
     createRuntime(fetcher),
     { customFetch: Boolean(fetcher) },
   );
+}
+
+export function importWecomEndpoint(
+  pluginId: string,
+  input: {
+    readonly id: string;
+    readonly start?: boolean;
+    readonly expectedGeneration?: number;
+    readonly expectedRevision: number | null;
+    readonly confirmMigration?: boolean;
+  },
+  fetcher?: WecomRpcFetcher,
+): Promise<{ readonly message?: string }> {
+  return callWecomPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-import', input, fetcher);
+}
+
+export function writebackWecomEndpoints(
+  pluginId: string,
+  input: {
+    readonly ids: readonly string[];
+    readonly expectedGeneration?: number;
+  },
+  fetcher?: WecomRpcFetcher,
+): Promise<{ readonly message?: string }> {
+  return callWecomPluginRpc<{ readonly message?: string }>(pluginId, 'endpoint-writeback', input, fetcher);
+}
+
+export async function resolveWecomPluginId(explicitPluginId?: string): Promise<string> {
+  const syncFallback = resolveSyncPluginId(explicitPluginId);
+  const resolved = await resolvePluginId({
+    ...(explicitPluginId ? { pluginId: explicitPluginId } : {}),
+    adapter: WECOM_ADAPTER_KEY,
+    fallback: syncFallback || WECOM_ADAPTER_KEY,
+  });
+  return resolved || syncFallback || WECOM_ADAPTER_KEY;
+}
+
+export function navigateTo(href: string): void {
+  if (typeof window === 'undefined') return;
+  window.history.pushState(null, '', href);
+  window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
 export function describeWecomRpcError(
