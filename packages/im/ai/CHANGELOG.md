@@ -1,5 +1,12 @@
 # @zhin.js/ai
 
+## 1.9.6
+
+### Patch Changes
+
+- Updated dependencies [dd6f283]
+  - @zhin.js/plugin-runtime@1.5.2
+
 ## 1.9.5
 
 ### Patch Changes

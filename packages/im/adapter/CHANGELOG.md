@@ -1,5 +1,13 @@
 # @zhin.js/adapter
 
+## 1.6.5
+
+### Patch Changes
+
+- Updated dependencies [dd6f283]
+  - @zhin.js/plugin-runtime@1.5.2
+  - @zhin.js/feature-kit@1.1.23
+
 ## 1.6.4
 
 ### Patch Changes

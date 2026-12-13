@@ -1,5 +1,23 @@
 # @zhin.js/agent
 
+## 1.11.5
+
+### Patch Changes
+
+- Updated dependencies [dd6f283]
+- Updated dependencies [a64bb2c]
+  - @zhin.js/plugin-runtime@1.5.2
+  - @zhin.js/core@1.15.5
+  - @zhin.js/adapter@1.6.5
+  - @zhin.js/agent-feature@1.1.24
+  - @zhin.js/ai@1.9.6
+  - @zhin.js/feature-kit@1.1.23
+  - @zhin.js/mcp-feature@1.2.3
+  - @zhin.js/permission@1.3.4
+  - @zhin.js/prompt-section@1.1.23
+  - @zhin.js/skill@1.1.24
+  - @zhin.js/tool@1.1.29
+
 ## 1.11.4
 
 ### Patch Changes
