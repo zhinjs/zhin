@@ -9,8 +9,8 @@
  * 2. every source file with runtime code under `src/` is reachable from some `exports` entry (a
  *    file nothing imports would silently disappear from the published package), unless
  *    scripts/bundle-integrity-allowlist.json lists it with a reason;
- * 3. `lib/` holds exactly the files this build produces (no stale per-file `tsc` output), and
- *    every `exports` subpath has both its `.js` and its `.d.ts`;
+ * 3. `lib/` holds exactly the files this build produces (no stale per-file `tsc` output), every
+ *    `exports` subpath has both its `.js` and its `.d.ts`, and every `--copy` asset was copied;
  * 4. no output imports a path under `src/`;
  * 5. every `exports` subpath imports in a fresh Node process and exposes the same export names as
  *    a per-file `tsc` build of the same sources.
@@ -139,6 +139,12 @@ async function checkPackage(packageDir) {
   }
   for (const file of expected) {
     if (!actual.includes(file)) problems.push(`${BUNDLE_OUT_DIR}/${file} is missing (rebuild the package)`);
+  }
+  const build = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')).scripts?.build ?? '';
+  for (const [, from, to] of build.matchAll(/--copy[ =](\S+?)=(\S+)/gu)) {
+    const source = listFiles(path.join(packageDir, from));
+    const copied = new Set(listFiles(path.join(packageDir, to)));
+    for (const file of source) if (!copied.has(file)) problems.push(`${to}/${file} is missing (--copy ${from}=${to})`);
   }
   for (const entry of entries) {
     if (!actual.includes(`${entry.out}.d.ts`)) problems.push(`exports["${entry.subpath}"] has no ${BUNDLE_OUT_DIR}/${entry.out}.d.ts`);
