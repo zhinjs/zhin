@@ -10,6 +10,7 @@ import {
   compareReleaseVersions,
   isReleaseExcluded,
   parseWorkspaceReleaseSettings,
+  pnpmReadsReleaseAge,
   readProjectReleaseCooldown,
 } from '../src/release-cooldown-policy.js';
 
@@ -54,9 +55,27 @@ describe('readProjectReleaseCooldown', () => {
     expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 0, source: 'pnpm-10' });
     write('package.json', JSON.stringify({ packageManager: 'pnpm@10.16.0' }));
     expect(readProjectReleaseCooldown(root)).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
-    write('pnpm-workspace.yaml', 'packages: []\n');
+    // Unpinned: the local pnpm decides, even when the workspace sets a value.
     write('package.json', JSON.stringify({}));
     expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 9 })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.15.1' })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+    expect(readProjectReleaseCooldown(root, { pnpmVersion: () => '10.16.2' })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    // A bare major 10 cannot tell 10.15 from 10.16: the setting counts.
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 10 })).toMatchObject({ minutes: 60, source: 'pnpm-workspace.yaml' });
+    write('pnpm-workspace.yaml', 'packages: []\n');
+    expect(readProjectReleaseCooldown(root, { pnpmMajor: () => 9 })).toMatchObject({ minutes: 0, source: 'pnpm-10' });
+  });
+
+  it('tells which pnpm versions read minimumReleaseAge', () => {
+    expect(pnpmReadsReleaseAge('9.15.0+sha512.abc')).toBe(false);
+    expect(pnpmReadsReleaseAge('v10.15.1')).toBe(false);
+    expect(pnpmReadsReleaseAge('10.15')).toBe(false);
+    expect(pnpmReadsReleaseAge(9)).toBe(false);
+    expect(pnpmReadsReleaseAge('10.16.0')).toBe(true);
+    expect(pnpmReadsReleaseAge('11')).toBe(true);
+    expect(pnpmReadsReleaseAge(10)).toBeUndefined();
+    expect(pnpmReadsReleaseAge('latest')).toBeUndefined();
+    expect(pnpmReadsReleaseAge(undefined)).toBeUndefined();
   });
 
   it('has no gate for other package managers', () => {

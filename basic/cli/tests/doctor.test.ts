@@ -427,11 +427,26 @@ describe('doctor: gateway native dependency node-pty (#1250)', () => {
 });
 
 describe('doctor: installed Zhin versions match package.json (#1250)', () => {
+  it('does not blame the release cooldown under a pnpm before 10.16', async () => {
+    const { output, directory } = await runDoctor(dir => {
+      fs.mkdirSync(path.join(dir, 'node_modules', 'zhin.js'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'node_modules', 'zhin.js', 'package.json'), JSON.stringify({ name: 'zhin.js', version: '0.9.0' }));
+      fs.writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), 'minimumReleaseAge: 1440\n');
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'doctor-run', private: true, packageManager: 'pnpm@10.15.1', dependencies: { 'zhin.js': '^1.0.0' } }));
+    });
+    try {
+      expect(output).toContain('Zhin 已安装版本: zhin.js 已安装 0.9.0');
+      expect(output).not.toContain('minimumReleaseAgeExclude');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it('warns when node_modules holds a version outside the declared range, with the cause and fix', async () => {
     const { output, directory } = await runDoctor(dir => {
       fs.mkdirSync(path.join(dir, 'node_modules', 'zhin.js'), { recursive: true });
       fs.writeFileSync(path.join(dir, 'node_modules', 'zhin.js', 'package.json'), JSON.stringify({ name: 'zhin.js', version: '0.9.0' }));
       fs.writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), 'minimumReleaseAge: 1440\n');
+      // pnpm reads minimumReleaseAge from 10.16 on: pin one so the local pnpm does not decide.
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'doctor-run', private: true, packageManager: 'pnpm@10.16.0', dependencies: { 'zhin.js': '^1.0.0' } }));
     });
     try {
       expect(output).toContain('Zhin 已安装版本: zhin.js 已安装 0.9.0，不满足 package.json 声明的 ^1.0.0');
