@@ -18,7 +18,7 @@ export interface InstanceMemorySample {
 /** RSS stayed above the threshold for {@link InstanceMemoryTrendOptions.sustainSamples} samples. */
 export interface InstanceMemoryAlert {
   readonly thresholdBytes: number;
-  /** RSS of the latest sample while the alert is active. */
+  /** RSS of the latest sample while the alert is active (in status; a `memory-alert` event carries the value at raise time). */
   readonly rss: number;
   /** Gateway time of the first sample of the run above the threshold. */
   readonly since: number;

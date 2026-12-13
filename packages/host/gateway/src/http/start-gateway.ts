@@ -178,8 +178,10 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     let settings: GatewaySettings;
     try {
       settings = await readSettings();
-    } catch {
-      return; // keep the previous value
+    } catch (error) {
+      // Keep the previous values, but say so: otherwise a broken config goes unnoticed.
+      logger.warn(formatCompact({ op: 'gateway_settings_refresh_failed', error: error instanceof Error ? error.message : String(error), hint: 'keeping the previous gateway.* settings' }));
+      return;
     }
     if (seq !== refreshSeq) return; // a newer refresh started meanwhile; it applies its own read
     configuredReadyTimeoutMs = settings.readyTimeoutMs;

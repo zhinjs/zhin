@@ -132,7 +132,10 @@ export interface InstanceSupervisorEvents {
   'restart-request': [InstanceRestartRequestPayload];
   failure: [InstanceFailure];
   log: [InstanceLogLine];
-  /** RSS stayed above `gateway.memoryAlert` (raised once per run above it). */
+  /**
+   * RSS stayed above `gateway.memoryAlert` (raised once per run above it). The payload is a snapshot
+   * at raise time; the current RSS of the active alert is in {@link InstanceSupervisor.status}.
+   */
   'memory-alert': [InstanceMemoryAlert];
   /** RSS fell back below 90 % of the threshold, or the threshold was raised or removed. */
   'memory-alert-cleared': [Readonly<{ alert: InstanceMemoryAlert; rss: number }>];
