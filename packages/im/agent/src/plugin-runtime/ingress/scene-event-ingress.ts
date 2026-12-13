@@ -217,7 +217,13 @@ export class SceneEventWake {
       return;
     }
     this.#pending.delete(key);
+    this.#lastWake.delete(key);
     this.#lastWake.set(key, now);
+    // Entries older than the minimum interval no longer delay a wake; drop them (time order).
+    for (const [entry, at] of this.#lastWake) {
+      if (at + this.#minIntervalMs > now) break;
+      if (entry !== key) this.#lastWake.delete(entry);
+    }
     this.#running.add(key);
     const items = [...scene.items].sort((left, right) => left.sequence - right.sequence);
     try {

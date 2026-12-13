@@ -108,6 +108,9 @@ interface IProfileStore {
 // 内存实现
 // ============================================================================
 
+/** In-memory mode only (no database): users kept, least recently written dropped first. */
+const MAX_MEMORY_PROFILE_USERS = 10_000;
+
 class MemoryProfileStore implements IProfileStore {
   private data: Map<string, Map<string, string>> = new Map();
 
@@ -122,9 +125,15 @@ class MemoryProfileStore implements IProfileStore {
   }
 
   async set(userId: string, key: string, value: string): Promise<void> {
-    let map = this.data.get(userId);
-    if (!map) { map = new Map(); this.data.set(userId, map); }
+    const map = this.data.get(userId) ?? new Map<string, string>();
     map.set(key, value);
+    this.data.delete(userId);
+    this.data.set(userId, map);
+    while (this.data.size > MAX_MEMORY_PROFILE_USERS) {
+      const oldest = this.data.keys().next().value;
+      if (oldest === undefined) break;
+      this.data.delete(oldest);
+    }
   }
 
   async delete(userId: string, key: string): Promise<boolean> {

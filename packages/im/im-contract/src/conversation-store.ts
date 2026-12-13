@@ -96,7 +96,15 @@ export class MemoryConversationEventStore implements ConversationEventStore {
       this.#events.delete(oldest);
     }
     if (event.type === 'message.interaction_answered') {
-      this.#answered.add(messageRefKey(event.message));
+      const key = messageRefKey(event.message);
+      this.#answered.delete(key);
+      this.#answered.add(key);
+      // Bounded like the events: lookups only ask about messages whose events are still retained.
+      while (this.#answered.size > MAX_MEMORY_EVENTS) {
+        const oldest = this.#answered.values().next().value;
+        if (oldest === undefined) break;
+        this.#answered.delete(oldest);
+      }
       return Object.freeze({ appended: true, sequence });
     }
     const ref = eventMessageRef(event);

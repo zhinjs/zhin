@@ -679,6 +679,11 @@ export class DatabaseContextRepository implements ContextRepository {
 }
 
 const MAX_MEMORY_CONTEXT_SESSIONS = 512;
+/**
+ * Rows kept per session in memory mode (`ai.sessions.useDatabase: false`). Oldest rows go first;
+ * the active path is walked from its leaf, so it only loses ancestors far beyond any context tail.
+ */
+const MAX_MEMORY_ROWS_PER_SESSION = 2_000;
 
 export class MemoryContextRepository implements ContextRepository {
   private readonly messages = new Map<string, AgentMessageRow[]>();
@@ -782,6 +787,7 @@ export class MemoryContextRepository implements ContextRepository {
         lastId = row.id;
         list.push(row);
       }
+      if (list.length > MAX_MEMORY_ROWS_PER_SESSION) list.splice(0, list.length - MAX_MEMORY_ROWS_PER_SESSION);
       this.messages.delete(sessionId);
       this.messages.set(sessionId, list);
       this.evictOldestSessionIfNeeded();

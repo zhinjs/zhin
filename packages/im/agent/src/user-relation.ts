@@ -260,6 +260,9 @@ function keyOf(platform: string, userId: string): string {
   return `${platform}\u0000${userId}`;
 }
 
+/** In-memory mode only (no database): people kept, least recently written dropped first. */
+const MAX_MEMORY_RELATIONS = 10_000;
+
 class MemoryRelationBackend implements IRelationBackend {
   private readonly data = new Map<string, UserRelationRecord>();
   async load(platform: string, userId: string) {
@@ -267,7 +270,14 @@ class MemoryRelationBackend implements IRelationBackend {
     return found ? { ...found, notes: [...found.notes], toneHints: [...found.toneHints], recentScenes: [...found.recentScenes] } : null;
   }
   async save(record: UserRelationRecord) {
-    this.data.set(keyOf(record.platform, record.userId), { ...record });
+    const key = keyOf(record.platform, record.userId);
+    this.data.delete(key);
+    this.data.set(key, { ...record });
+    while (this.data.size > MAX_MEMORY_RELATIONS) {
+      const oldest = this.data.keys().next().value;
+      if (oldest === undefined) break;
+      this.data.delete(oldest);
+    }
   }
   dispose() { this.data.clear(); }
 }
@@ -498,7 +508,13 @@ export class UserRelationStore {
     const now = this.now();
     const list = (this.recentActive.get(key) ?? []).filter((item) => item.userId !== userId && now - item.at < RECENT_ACTIVE_TTL_MS);
     list.push({ platform, userId, at: now });
+    this.recentActive.delete(key);
     this.recentActive.set(key, list.slice(-RECENT_ACTIVE_PER_SCENE));
+    // Scenes are kept in activity order; a scene whose newest entry expired has nothing to offer.
+    for (const [scene, entries] of this.recentActive) {
+      if (scene === key || now - (entries.at(-1)?.at ?? 0) < RECENT_ACTIVE_TTL_MS) break;
+      this.recentActive.delete(scene);
+    }
   }
 
   /** 同场景最近活跃的其他人（新→旧），默认最多 2 个。 */

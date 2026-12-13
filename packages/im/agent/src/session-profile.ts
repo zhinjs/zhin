@@ -439,6 +439,9 @@ function clone(record: SessionProfileRecord): SessionProfileRecord {
   };
 }
 
+/** In-memory mode only (no database): scenes kept, least recently written dropped first. */
+const MAX_MEMORY_SESSION_PROFILES = 5_000;
+
 class MemorySessionBackend implements SessionBackend {
   private readonly data = new Map<string, SessionProfileRecord>();
   async load(platform: string, sceneKey: string) {
@@ -446,7 +449,14 @@ class MemorySessionBackend implements SessionBackend {
     return found ? clone(found) : null;
   }
   async save(record: SessionProfileRecord) {
-    this.data.set(`${record.platform}\u0000${record.sceneKey}`, clone(record));
+    const key = `${record.platform}\u0000${record.sceneKey}`;
+    this.data.delete(key);
+    this.data.set(key, clone(record));
+    while (this.data.size > MAX_MEMORY_SESSION_PROFILES) {
+      const oldest = this.data.keys().next().value;
+      if (oldest === undefined) break;
+      this.data.delete(oldest);
+    }
   }
   dispose() { this.data.clear(); }
 }
