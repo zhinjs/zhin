@@ -28,6 +28,8 @@ describe('loadGatewaySettings', () => {
   it('reads gateway.readyTimeout in seconds and ignores invalid values', async () => {
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: 180\n'))).toEqual({ readyTimeoutMs: 180_000 });
     expect(await loadGatewaySettings(await project('http:\n  port: 0\n'))).toEqual({});
+    // Unreadable (e.g. caught mid-write): throws, so the gateway keeps the values it has.
+    await expect(loadGatewaySettings(await project('gateway: [unclosed\n'))).rejects.toThrow();
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: 0\n'))).toEqual({});
     expect(await loadGatewaySettings(await project('gateway:\n  readyTimeout: "90"\n'))).toEqual({});
   });

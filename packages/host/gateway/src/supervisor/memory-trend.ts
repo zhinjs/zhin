@@ -18,7 +18,7 @@ export interface InstanceMemorySample {
 /** RSS stayed above the threshold for {@link InstanceMemoryTrendOptions.sustainSamples} samples. */
 export interface InstanceMemoryAlert {
   readonly thresholdBytes: number;
-  /** RSS of the sample that raised (or last confirmed) the alert. */
+  /** RSS of the latest sample while the alert is active. */
   readonly rss: number;
   /** Gateway time of the first sample of the run above the threshold. */
   readonly since: number;
@@ -78,8 +78,8 @@ export class InstanceMemoryTrend {
     this.#overCount = 0;
     const active = this.#alert;
     if (!active) return undefined;
-    if (next !== undefined && (this.#samples.at(-1)?.rss ?? 0) > next) {
-      // Still above the new limit: keep the alert, but report the limit now in force.
+    if (next !== undefined && (this.#samples.at(-1)?.rss ?? 0) >= next * CLEAR_RATIO) {
+      // Not below the new limit's clear level (same rule as record()): keep the alert, with the limit now in force.
       this.#alert = Object.freeze({ ...active, thresholdBytes: next });
       return undefined;
     }
@@ -113,7 +113,11 @@ export class InstanceMemoryTrend {
     this.#overSince = undefined;
     this.#overCount = 0;
     const active = this.#alert;
-    if (!active || sample.rss >= threshold * CLEAR_RATIO) return undefined;
+    if (!active) return undefined;
+    if (sample.rss >= threshold * CLEAR_RATIO) {
+      this.#alert = Object.freeze({ ...active, rss: sample.rss }); // still active: show the current RSS
+      return undefined;
+    }
     this.#alert = undefined;
     return { kind: 'cleared', alert: active, rss: sample.rss };
   }
