@@ -131,17 +131,14 @@ const MEMORY_ALERT_MAX_MB = 1_048_576;
 
 /**
  * Reads the `gateway` block. An invalid value is logged and ignored (the instance rejects the
- * config on its own); like {@link loadGatewayHttpConfig}, it never keeps the gateway down.
+ * config on its own). A file that cannot be read or parsed (e.g. caught mid-write) throws, so the
+ * caller keeps the values it has instead of treating every setting as removed; the gateway's
+ * refresh catches it, so it never keeps the gateway down.
  */
 export async function loadGatewaySettings(projectRoot: string): Promise<GatewaySettings> {
   const file = findConfigFile(projectRoot);
   if (!file) return {};
-  let block: unknown;
-  try {
-    block = (await createConfigDocument(join(projectRoot, file)).read()).document.gateway;
-  } catch {
-    return {};
-  }
+  const block: unknown = (await createConfigDocument(join(projectRoot, file)).read()).document.gateway;
   if (block === undefined || block === null || typeof block !== 'object' || Array.isArray(block)) return {};
   const { readyTimeout, memoryAlert } = block as Record<string, unknown>;
   const settings: { readyTimeoutMs?: number; memoryAlertBytes?: number } = {};
@@ -181,8 +178,10 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
     let settings: GatewaySettings;
     try {
       settings = await readSettings();
-    } catch {
-      return; // keep the previous value
+    } catch (error) {
+      // Keep the previous values, but say so: otherwise a broken config goes unnoticed.
+      logger.warn(formatCompact({ op: 'gateway_settings_refresh_failed', error: error instanceof Error ? error.message : String(error), hint: 'keeping the previous gateway.* settings' }));
+      return;
     }
     if (seq !== refreshSeq) return; // a newer refresh started meanwhile; it applies its own read
     configuredReadyTimeoutMs = settings.readyTimeoutMs;
