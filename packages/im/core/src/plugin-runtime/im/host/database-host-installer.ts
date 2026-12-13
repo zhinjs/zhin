@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   Registry,
@@ -235,6 +235,7 @@ export function createDatabaseHost(config: DatabaseHostConfig, internal: Databas
       ttlMs: internal.consoleProbeTtlMs ?? CONSOLE_CREDENTIAL_TTL_MS,
       now: internal.now ?? Date.now,
     },
+    databaseDisplayName(config.dialect, connectionConfig),
   );
   const modelOf = (name: string): DatabaseHostModel | undefined => {
     if (!started) return undefined;
@@ -465,6 +466,21 @@ interface ConsoleSqlOptions {
   readonly now: () => number;
 }
 
+/**
+ * The database's name for the Console page title (console#64 `database-subtitle-copy`): an SQLite
+ * file's base name (never its directory), else the configured `database`. Undefined when neither is a
+ * plain short name; credentials and hosts are never read.
+ */
+function databaseDisplayName(dialect: string, connection: Readonly<Record<string, unknown>>): string | undefined {
+  const raw = dialect === 'sqlite' ? connection.filename : connection.database;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (dialect === 'sqlite' && (trimmed === ':memory:' || trimmed.startsWith('file:'))) return trimmed === ':memory:' ? ':memory:' : undefined;
+  const name = dialect === 'sqlite' ? basename(trimmed.replace(/\\/g, '/')) : trimmed;
+  return name.length <= 128 && !/[\u0000-\u001f]/u.test(name) ? name : undefined;
+}
+
 function createDatabaseConsole(
   db: RawDatabase,
   configuredDialect: string,
@@ -472,6 +488,7 @@ function createDatabaseConsole(
   tableNames: Set<string>,
   definitions: Map<string, Record<string, unknown>>,
   sqlOptions: ConsoleSqlOptions,
+  displayName?: string,
 ): { port: DatabaseHostConsole; refreshDiscovered(): Promise<void>; refreshRawSql(): Promise<void>; stopConsoleSql(): Promise<void> } {
   const type = databaseType(configuredDialect);
   const sqlDialect: ConsoleSqlDialect | undefined = type === 'related' && SQL_DIALECTS.has(configuredDialect)
@@ -748,6 +765,7 @@ function createDatabaseConsole(
     info: () => ({
       dialect: configuredDialect,
       type,
+      ...(displayName ? { name: displayName } : {}),
       tables: listed(),
       connected: isStarted(),
       capabilities: currentCapabilities(),

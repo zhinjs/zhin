@@ -212,6 +212,8 @@ export interface DatabaseHostConsole {
   info(): {
     readonly dialect: string;
     readonly type: DatabaseHostType;
+    /** SQLite file base name or the configured database name, for the page title (no path, no host). */
+    readonly name?: string;
     readonly tables: readonly string[];
     readonly connected: boolean;
     readonly capabilities?: DatabaseHostConsoleCapabilities;

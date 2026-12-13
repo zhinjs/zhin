@@ -392,3 +392,19 @@ describe('Console database: zhin system tables are read-only (#1250 database-sys
     }
   });
 });
+
+describe('Console database: db:info names the database (console#64 database-subtitle-copy)', () => {
+  it('gives the SQLite file base name, never its directory', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'zhin-db-console-name-'));
+    const host = createDatabaseHost({ dialect: 'sqlite', filename: join(directory, 'bot.db') });
+    await host.start();
+    try {
+      const info = host.console!.info();
+      expect(info.name).toBe('bot.db');
+      expect(JSON.stringify(info)).not.toContain(directory);
+    } finally {
+      await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
