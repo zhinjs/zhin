@@ -511,6 +511,19 @@ export class GatewayPackageService {
     }, undefined, precheck);
   }
 
+  /**
+   * `gateway.packages.reinstall` (zhinjs/console#64 「重载依赖」): the package manager's install
+   * on the manifests as they are (for a hand-edited package.json or a broken node_modules), then
+   * the instance starts again in a fresh process. A failed install or start restores the files,
+   * reinstalls and brings the previous instance back, like every transaction. Owners only.
+   */
+  reinstall(options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
+    return this.#transaction('reinstall', 'all', { ...options, startInstance: options.startInstance ?? true }, async (ctx) => {
+      // Not frozen: the usual reason to reinstall is a manifest edited by hand.
+      await ctx.run(['install']);
+    });
+  }
+
   /** {@link install} / {@link uninstall} / {@link update} as an async iterator of its events. */
   stream(operation: GatewayPackageOperation, packages: readonly unknown[] | 'all', options: GatewayInstallOptions): AsyncIterableIterator<GatewayPackageEvent> & { readonly result: Promise<GatewayPackageTransactionResult> } {
     return streamEvents<GatewayPackageEvent, GatewayPackageTransactionResult>(emit => {

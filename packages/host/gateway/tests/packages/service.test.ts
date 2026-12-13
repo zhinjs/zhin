@@ -375,6 +375,31 @@ describe('GatewayPackageService transactions', () => {
     expect(instance.calls.filter(call => call === 'start')).toHaveLength(5);
   });
 
+  it('reinstalls the current manifests and starts the instance in a fresh process (console#64)', async () => {
+    const calls: string[][] = [];
+    const stopped = new FakeInstance('stopped');
+    const packages = service({ instance: stopped, pm: fakePackageManager({ calls }) });
+    const manifest = await readJson(join(root, 'package.json'));
+    manifest.dependencies.lodash = '^4.0.0';
+    await writeFile(join(root, 'package.json'), JSON.stringify(manifest));
+    expect(await packages.reinstall({ principal: owner })).toMatchObject({ ok: true, operation: 'reinstall', instance: { before: 'stopped', after: 'running' } });
+    expect(calls).toEqual([['install']]);
+    expect(await exists(join(root, 'node_modules/lodash'))).toBe(true);
+    expect(stopped.calls).toEqual(['start']);
+    const running = new FakeInstance('running');
+    await service({ instance: running }).reinstall({ principal: owner, startInstance: false });
+    expect(running.calls).toEqual(['stop']);
+    await expect(service().reinstall({ principal: admin })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('rolls a failed reinstall back and brings the previous instance up again', async () => {
+    const instance = new FakeInstance('running');
+    const packages = service({ instance, pm: fakePackageManager({ fail: args => args[0] === 'install' && args.length === 1 }) });
+    const result = await packages.reinstall({ principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall' });
+    expect(instance.state).toBe('running');
+  });
+
   it('updates every workspace package (-r) when pnpm-workspace.yaml lists packages (#1250)', async () => {
     const calls: string[][] = [];
     const packages = service({ pm: fakePackageManager({ calls }) });

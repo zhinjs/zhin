@@ -72,6 +72,12 @@ export function authorizePackages(
     throw new GatewayError('forbidden', `需要 ${CONSOLE_PERMISSIONS.PLUGIN_MANAGE} 权限`);
   }
   const owner = isGatewayOwner(principal);
+  if (operation === 'reinstall') {
+    // Runs every dependency's install scripts again, like updating all of them: owners only.
+    if (requests !== 'all') throw new GatewayError('invalid_input', 'reinstall 作用于全部依赖，不能指定包');
+    if (!owner) throw new GatewayError('forbidden', '只有所有者可以重装全部依赖');
+    return Object.freeze([]);
+  }
   if (requests === 'all') {
     if (operation !== 'update') throw new GatewayError('invalid_input', '只有 update 可以作用于全部依赖');
     if (!owner) throw new GatewayError('forbidden', '只有所有者可以更新全部依赖');
