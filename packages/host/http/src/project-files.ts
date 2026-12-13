@@ -1,5 +1,7 @@
-import { access, lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { access, lstat, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { ROOT_CONFIG_FILE_NAMES } from '@zhin.js/plugin-runtime';
 
 /** Align with Remote Console file manager (paths relative to project root). */
 export const FILE_MANAGER_ALLOWED = Object.freeze([
@@ -174,6 +176,55 @@ export async function readProjectFile(
   return { content, size: info.size };
 }
 
+/**
+ * Lock file (relative to the project root) a gateway dependency transaction holds from its file
+ * snapshot until its rollback has restored the files. The gateway's package service creates it.
+ */
+export const DEPENDENCY_TRANSACTION_LOCK_FILE = '.zhin/gateway-packages.lock';
+
+/**
+ * Project files a dependency transaction snapshots and restores on rollback that the file manager
+ * can also write: the root `package.json` and the root configuration file.
+ */
+const TRANSACTION_SNAPSHOT_FILES = new Set(['package.json', ...ROOT_CONFIG_FILE_NAMES]);
+
+/** Error text when a save would race a dependency transaction's snapshot (and be undone by its rollback). */
+export const DEPENDENCY_TRANSACTION_BUSY_MESSAGE =
+  'A dependency transaction (install / uninstall / update) is in progress and may roll this file back; '
+  + 'save it again after the transaction finishes';
+
+/** Whether a save of this path must not race a dependency transaction. */
+export function isDependencyTransactionFile(relativePath: string): boolean {
+  const normalized = relativePath.replace(/\\/gu, '/').replace(/^\.\//u, '');
+  return !normalized.includes('/') && TRANSACTION_SNAPSHOT_FILES.has(normalized.toLowerCase());
+}
+
+/**
+ * Takes the dependency transaction lock for the duration of a save, so a transaction can neither
+ * start (snapshot) nor roll back while the file is written, and a save during a transaction is
+ * refused instead of being silently overwritten by the rollback.
+ */
+async function withDependencyTransactionLock<T>(projectRoot: string, task: () => Promise<T>): Promise<T> {
+  const file = path.join(projectRoot, DEPENDENCY_TRANSACTION_LOCK_FILE);
+  await mkdir(path.dirname(file), { recursive: true });
+  let handle;
+  try { handle = await open(file, 'wx', 0o600); }
+  catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+      throw new Error(DEPENDENCY_TRANSACTION_BUSY_MESSAGE, { cause: error });
+    }
+    throw error;
+  }
+  const marker = JSON.stringify({ pid: process.pid, nonce: randomUUID() });
+  try {
+    await handle.writeFile(marker);
+    return await task();
+  } finally {
+    await handle.close();
+    if (await readFile(file, 'utf8').catch(() => '') === marker) await rm(file, { force: true });
+  }
+}
+
 export async function saveProjectFile(
   projectRoot: string,
   relativePath: string,
@@ -182,10 +233,14 @@ export async function saveProjectFile(
   assertNotDotenv(relativePath);
   const absPath = await resolveAllowedPath(projectRoot, relativePath);
   if (!absPath) throw new Error(`Access denied: ${relativePath}`);
-  await mkdir(path.dirname(absPath), { recursive: true });
-  const checkedPath = await resolveAllowedPath(projectRoot, relativePath);
-  if (!checkedPath) throw new Error(`Access denied: ${relativePath}`);
-  await writeFile(checkedPath, content, 'utf8');
+  const write = async (): Promise<void> => {
+    await mkdir(path.dirname(absPath), { recursive: true });
+    const checkedPath = await resolveAllowedPath(projectRoot, relativePath);
+    if (!checkedPath) throw new Error(`Access denied: ${relativePath}`);
+    await writeFile(checkedPath, content, 'utf8');
+  };
+  if (isDependencyTransactionFile(relativePath)) await withDependencyTransactionLock(projectRoot, write);
+  else await write();
 }
 
 export async function listEnvFiles(

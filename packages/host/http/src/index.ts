@@ -139,6 +139,8 @@ export {
   listEnvFiles,
   readProjectFile,
   saveProjectFile,
+  DEPENDENCY_TRANSACTION_LOCK_FILE,
+  DEPENDENCY_TRANSACTION_BUSY_MESSAGE,
   type FileTreeNode,
 } from './project-files.js';
 export {
