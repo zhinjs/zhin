@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import chalk from 'chalk';
 import { Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import { pnpmReadsReleaseAge } from '@zhin.js/plugin-runtime';
 import { semver } from '../plugin-check/semver.js';
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml';
@@ -199,13 +200,16 @@ function npmrcReleaseAge(text: string): number | undefined {
 
 /**
  * The project's own `minimumReleaseAge`, from the places the project's pnpm reads it.
- * pnpm 11+ (`pnpmMajor` >= 11) reads settings only from `pnpm-workspace.yaml` (and the user-level
+ * pnpm 11+ (major >= 11) reads settings only from `pnpm-workspace.yaml` (and the user-level
  * `config.yaml`): `.npmrc` carries only auth, registry, TLS and proxy settings and the
  * `package.json` `pnpm` field is ignored, so neither counts there. pnpm 10 and earlier, or an
  * unknown version, also read the project `.npmrc` (`minimum-release-age`) and `package.json#pnpm`.
- * Undefined when none sets a number (user-level and global pnpm settings are not read).
+ * A pnpm before 10.16 reads none of them (`pnpmReadsReleaseAge`). `pnpm` is a version (`10.15.1`)
+ * or a major. Undefined when none sets a number (user-level and global pnpm settings are not read).
  */
-export function configuredReleaseAge(dir: string, pkg: Record<string, any> = {}, pnpmMajor?: number): ConfiguredReleaseAge | undefined {
+export function configuredReleaseAge(dir: string, pkg: Record<string, any> = {}, pnpm?: number | string): ConfiguredReleaseAge | undefined {
+  if (pnpmReadsReleaseAge(pnpm) === false) return undefined;
+  const pnpmMajor = pnpmMajorOf(pnpm);
   const doc = readWorkspace(dir);
   const fromWorkspace = doc ? doc.get('minimumReleaseAge') : undefined;
   if (fromWorkspace !== undefined && fromWorkspace !== null && Number.isFinite(Number(fromWorkspace))) {
@@ -225,50 +229,90 @@ export function configuredReleaseAge(dir: string, pkg: Record<string, any> = {},
 
 /**
  * Whether pnpm holds back fresh releases in this project: a configured `minimumReleaseAge` above 0
- * decides (read as `pnpmMajor` reads it, see `configuredReleaseAge`); without one, only
- * pnpm 11+ (whose default is one day) does — `pnpmMajor` undefined (pnpm not found) counts as no gate.
+ * decides (read as the pnpm version or major `pnpm` reads it, see `configuredReleaseAge`); without
+ * one, only pnpm 11+ (whose default is one day) does — `pnpm` undefined (pnpm not found) counts as no gate.
  */
-export function releaseAgeGateApplies(dir: string, pkg: Record<string, any>, pnpmMajor: number | undefined): boolean {
-  const configured = configuredReleaseAge(dir, pkg, pnpmMajor);
-  return configured ? configured.minutes > 0 : (pnpmMajor ?? 0) >= 11;
+export function releaseAgeGateApplies(dir: string, pkg: Record<string, any>, pnpm: number | string | undefined): boolean {
+  const configured = configuredReleaseAge(dir, pkg, pnpm);
+  return configured ? configured.minutes > 0 : (pnpmMajorOf(pnpm) ?? 0) >= 11;
+}
+
+/** The major of a pnpm version (`10.15.1`, `v9`) or major number; undefined when unknown. */
+function pnpmMajorOf(pnpm: number | string | undefined): number | undefined {
+  if (pnpm === undefined) return undefined;
+  const major = Number.parseInt(String(pnpm).trim().replace(/^v/u, ''), 10);
+  return Number.isFinite(major) ? major : undefined;
 }
 
 /**
  * Whether pnpm may hold back fresh releases wherever this project installs — the question
- * `zhin migrate` asks before writing `minimumReleaseAgeExclude`. `pinnedMajor` is the pnpm major
- * `packageManager` pins: with a pin, see `releaseAgeGateApplies`. Without one, the pnpm of a
+ * `zhin migrate` asks before writing `minimumReleaseAgeExclude`. `pinned` is the pnpm version (or
+ * major) `packageManager` pins: with a pin, see `releaseAgeGateApplies`. Without one, the pnpm of a
  * deployment or CI may be 11 (default one-day gate, `pnpm-workspace.yaml` only) even when the local
  * one is 10, so the gate counts as applying when it would under pnpm 11 or under pnpm 10: only a
  * `pnpm-workspace.yaml` `minimumReleaseAge` of 0 (read by both) rules it out. A needless exclusion
  * is a dead entry; a missing one keeps the old release installed.
  */
-export function releaseAgeGateMayApply(dir: string, pkg: Record<string, any>, pinnedMajor: number | undefined): boolean {
-  if (pinnedMajor !== undefined) return releaseAgeGateApplies(dir, pkg, pinnedMajor);
+export function releaseAgeGateMayApply(dir: string, pkg: Record<string, any>, pinned: number | string | undefined): boolean {
+  if (pinned !== undefined) return releaseAgeGateApplies(dir, pkg, pinned);
   return releaseAgeGateApplies(dir, pkg, 11) || releaseAgeGateApplies(dir, pkg, 10);
 }
 
-/** pnpm major version on PATH (undefined when pnpm is unavailable). */
-export function detectPnpmMajor(dir: string, timeoutMs = 15_000): number | undefined {
+/**
+ * The pnpm version `packageManager` pins (`pnpm@10.15.1` → `10.15.1`, `pnpm@9` → `9`); undefined
+ * without a pin, or when the pin cannot tell whether pnpm reads `minimumReleaseAge` (`pnpm@latest`,
+ * `pnpm@10`), so callers ask the local pnpm as for an unpinned project — the same rule as
+ * `readProjectReleaseCooldown`.
+ */
+export function pinnedPnpmVersion(pkg: Record<string, any>): string | undefined {
+  const pinned = /^pnpm@(v?\d+(?:\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)?)(?:\+[0-9A-Za-z.-]+)?$/u.exec(String(pkg.packageManager ?? '').trim());
+  const version = pinned?.[1];
+  return version !== undefined && pnpmReadsReleaseAge(version) !== undefined ? version : undefined;
+}
+
+/**
+ * The pnpm that installs this project, as far as the release cooldown cares: a deciding pin
+ * ({@link pinnedPnpmVersion}), else the local pnpm — unless `packageManager` pins another major
+ * (`pnpm@10` under a local pnpm 9 or 11), where Corepack installs with the pinned major. Same rule as
+ * `readProjectReleaseCooldown`.
+ */
+export function installingPnpmVersion(pkg: Record<string, any>, local: () => string | undefined): string | undefined {
+  const pinned = pinnedPnpmVersion(pkg);
+  if (pinned !== undefined) return pinned;
+  const pinMajor = /^pnpm@v?(\d+)(?:[.+-]|$)/u.exec(String(pkg.packageManager ?? '').trim())?.[1];
+  const version = local();
+  if (pinMajor === undefined) return version;
+  const localMajor = version === undefined ? undefined : /^v?(\d+)/u.exec(version.trim())?.[1];
+  return localMajor === pinMajor ? version : pinMajor;
+}
+
+/** pnpm version on PATH (`10.15.1`; undefined when pnpm is unavailable). */
+export function detectPnpmVersion(dir: string, timeoutMs = 15_000): string | undefined {
   try {
     const output = execFileSync('pnpm', ['--version'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, timeoutMs), shell: process.platform === 'win32' });
-    const major = Number.parseInt(output.trim(), 10);
-    return Number.isFinite(major) ? major : undefined;
+    const version = output.trim();
+    return /^\d+/u.test(version) ? version : undefined;
   } catch {
     return undefined;
   }
 }
 
+/** pnpm major version on PATH (undefined when pnpm is unavailable). */
+export function detectPnpmMajor(dir: string, timeoutMs = 15_000): number | undefined {
+  return pnpmMajorOf(detectPnpmVersion(dir, timeoutMs));
+}
+
 /**
- * Why a declared Zhin release did not install, as a Chinese sentence. `pnpmMajor` decides whether
+ * Why a declared Zhin release did not install, as a Chinese sentence. `pnpm` (version or major) decides whether
  * the release-age gate applies (pnpm 11 enables it by default; earlier releases only when
  * `minimumReleaseAge` is configured).
  */
-export function explainVersionMismatch(dir: string, pkg: Record<string, any>, row: InstalledVersionRow, pnpmMajor: number | undefined): string {
+export function explainVersionMismatch(dir: string, pkg: Record<string, any>, row: InstalledVersionRow, pnpm: number | string | undefined): string {
   const override = pkg.pnpm?.overrides?.[row.name] ?? pkg.overrides?.[row.name] ?? pkg.resolutions?.[row.name];
   if (typeof override === 'string') {
     return `package.json 的 overrides 把 ${row.name} 固定为 ${override}，与声明的 ${row.declared} 冲突：改为相同范围或删除该 override，再运行 pnpm install`;
   }
-  if (releaseAgeGateApplies(dir, pkg, pnpmMajor)) {
+  if (releaseAgeGateApplies(dir, pkg, pnpm)) {
     return `pnpm 的 minimumReleaseAge（新发布版本的冷却期，pnpm 11 默认 1 天）可能拦下了 ${row.name} 的新版本：在 ${WORKSPACE_FILE} 的 minimumReleaseAgeExclude 中加入 "${row.name}@<版本>"（zhin migrate 会自动补齐），或等冷却期过后再运行 pnpm install`;
   }
   return `pnpm install 没有把 ${row.name} 更新到声明的 ${row.declared}：检查上方 pnpm 输出（lockfile、registry 镜像同步），然后运行 pnpm install`;

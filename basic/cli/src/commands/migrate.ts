@@ -19,6 +19,7 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import path, { join, resolve } from 'path';
 import { execSync } from 'child_process';
+import { pnpmReadsReleaseAge } from '@zhin.js/plugin-runtime';
 import { formatCompact } from '@zhin.js/logger';
 import { logger } from '../utils/logger.js';
 import {
@@ -45,7 +46,9 @@ import { isExactVersionSpecifier, isLocalDependencySpecifier, isPinnedSpecifier 
 import {
   compareInstalledVersions,
   declaredZhinDependencies,
-  detectPnpmMajor,
+  detectPnpmVersion,
+  pinnedPnpmVersion,
+  installingPnpmVersion,
   explainVersionMismatch,
   formatInstalledVersionRows,
   configuredReleaseAge,
@@ -305,14 +308,17 @@ export function upgradePackageJson(pkgPath: string, options: UpgradePackageJsonO
   if (usesPnpm(path.dirname(pkgPath), pkg)) {
     const dir = path.dirname(pkgPath);
     const pnpmMajor = pinnedPnpmMajor(pkg);
-    if (releaseAgeGateMayApply(dir, pkg, pnpmMajor)) {
+    const pinnedPnpm = pinnedPnpmVersion(pkg);
+    if (releaseAgeGateMayApply(dir, pkg, pinnedPnpm ?? pnpmMajor)) {
       syncReleaseAgeExclusions(dir, releases, options.dryRun);
     } else {
       // #1250 migrate-runs-installed-old-cli: older CLIs (1.9.x) wrote the exclusions here too.
       if (pruneReleaseAgeExclusions(dir, options.dryRun).length > 0) options.yamlChanged?.add('pnpm-workspace.yaml');
       if (releases.size > 0 && fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'))) {
-        const configured = configuredReleaseAge(dir, pkg, pnpmMajor);
-        console.log(chalk.gray(configured
+        const configured = configuredReleaseAge(dir, pkg, pinnedPnpm ?? pnpmMajor);
+        console.log(chalk.gray(pnpmReadsReleaseAge(pinnedPnpm) === false
+          ? `  · packageManager 固定的 pnpm ${pinnedPnpm} 不读取 minimumReleaseAge（pnpm 10.16 起才支持），不写 minimumReleaseAgeExclude`
+          : configured
           ? `  · ${configured.source} 的 minimumReleaseAge 为 ${configured.minutes}（不拦新版本），不写 minimumReleaseAgeExclude`
           : `  · 项目未设置 minimumReleaseAge${pnpmMajor === undefined ? '' : `（packageManager 固定的 pnpm ${pnpmMajor} 默认不启用）`}，不写 minimumReleaseAgeExclude`));
       }
@@ -763,7 +769,7 @@ export function reportInstalledVersions(
   if (rows.length === 0) return false;
   console.log(chalk.bold('  实际安装的版本（node_modules）：'));
   const lines = formatInstalledVersionRows(rows);
-  let pnpmMajor: number | undefined | null = null;
+  let pnpmVersion: string | undefined | null = null;
   let behind = false;
   rows.forEach((row, index) => {
     console.log(lines[index]);
@@ -773,8 +779,8 @@ export function reportInstalledVersions(
       console.log(chalk.red(`      未安装：在项目目录运行 pnpm install，并检查上方 pnpm 输出`));
       return;
     }
-    if (pnpmMajor === null) pnpmMajor = detectPnpmMajor(dir);
-    console.log(chalk.red(`      ${explainVersionMismatch(dir, pkg, row, pnpmMajor)}`));
+    if (pnpmVersion === null) pnpmVersion = installingPnpmVersion(pkg, () => detectPnpmVersion(dir));
+    console.log(chalk.red(`      ${explainVersionMismatch(dir, pkg, row, pnpmVersion)}`));
   });
   console.log('');
   return behind;

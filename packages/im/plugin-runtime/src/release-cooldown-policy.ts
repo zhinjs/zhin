@@ -17,7 +17,7 @@ export interface ProjectReleaseCooldown {
   /**
    * Where {@link minutes} comes from: `pnpm-workspace.yaml`, `.npmrc` / `package.json` (pnpm 10 and
    * earlier only), `pnpm-default` (pnpm 11+, or pnpm not pinned and not known), `pnpm-10` (pnpm 10
-   * or earlier without a setting), `not-pnpm` (another package manager).
+   * or earlier without a setting, or a pnpm before 10.16 that has none), `not-pnpm` (another package manager).
    */
   readonly source: 'pnpm-workspace.yaml' | '.npmrc' | 'package.json' | 'pnpm-default' | 'pnpm-10' | 'not-pnpm';
   /** `pnpm-workspace.yaml#minimumReleaseAgeExclude` entries. */
@@ -26,9 +26,15 @@ export interface ProjectReleaseCooldown {
 
 export interface ProjectReleaseCooldownOptions {
   /**
-   * The pnpm major on this machine, asked only when `packageManager` pins no pnpm and the
-   * workspace file sets nothing. Omitted (or undefined): treated as possibly pnpm 11 — a
-   * deployment or CI may run it.
+   * The pnpm version on this machine (`pnpm --version`), asked once when `packageManager` pins no
+   * pnpm version. Omitted (or undefined): {@link pnpmMajor} is asked instead.
+   */
+  readonly pnpmVersion?: () => string | undefined;
+  /**
+   * The pnpm major on this machine, asked only when `packageManager` pins no pnpm version and
+   * {@link pnpmVersion} gives none. Omitted (or undefined): treated as possibly pnpm 11 — a
+   * deployment or CI may run it. A bare major cannot tell pnpm 10.0–10.15 (no setting) from
+   * 10.16+, so pnpm 10 counts as reading it.
    */
   readonly pnpmMajor?: () => number | undefined;
 }
@@ -102,13 +108,30 @@ function npmrcReleaseAge(text: string): number | undefined {
 const OTHER_LOCKFILES = ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
 
 /**
+ * Whether a pnpm version reads `minimumReleaseAge` (pnpm 10.16 and later). `false` only when the
+ * version is known to predate it (`9.15.0`, `10.15.1`, `9`, a major below 10); undefined when the
+ * version is unknown or too partial to tell (`10`, `latest`). Build metadata and a leading `v` are
+ * ignored; a 10.16 pre-release counts as reading it.
+ */
+export function pnpmReadsReleaseAge(version: string | number | undefined): boolean | undefined {
+  if (version === undefined) return undefined;
+  const match = /^v?(\d+)(?:\.(\d+))?/u.exec(String(version).trim());
+  if (!match) return undefined;
+  const major = Number(match[1]);
+  if (major !== 10) return major > 10;
+  return match[2] === undefined ? undefined : Number(match[2]) >= 16;
+}
+
+/**
  * The project's release cooldown as its pnpm reads it:
  * 1. a `packageManager` other than pnpm (or, without one, an npm / yarn / bun lockfile and no
  *    `pnpm-lock.yaml`): no gate;
- * 2. `pnpm-workspace.yaml#minimumReleaseAge` (read by pnpm 10 and 11);
- * 3. pnpm 10 or earlier (pinned, else `options.pnpmMajor`): the project `.npmrc`
+ * 2. a pnpm that predates the setting (pinned, else the local `options.pnpmVersion` /
+ *    `options.pnpmMajor`, below 10.16 — see {@link pnpmReadsReleaseAge}): no gate;
+ * 3. `pnpm-workspace.yaml#minimumReleaseAge` (read by pnpm 10.16+ and 11);
+ * 4. pnpm 10 (pinned, else local): the project `.npmrc`
  *    (`minimum-release-age`), then `package.json#pnpm.minimumReleaseAge`, else no gate;
- * 4. otherwise pnpm 11's one-day default.
+ * 5. otherwise pnpm 11's one-day default.
  * User-level and global pnpm settings are not read.
  */
 export function readProjectReleaseCooldown(projectRoot: string, options: ProjectReleaseCooldownOptions = {}): ProjectReleaseCooldown {
@@ -126,10 +149,24 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
     && OTHER_LOCKFILES.some(file => fs.existsSync(path.join(projectRoot, file)))) {
     return { minutes: 0, source: 'not-pnpm', excludes };
   }
+  // A workspace value of 0 means no gate under every pnpm: decide without asking pnpm.
+  if (workspace.minutes !== undefined && workspace.minutes <= 0) return { minutes: 0, source: 'pnpm-workspace.yaml', excludes };
+  // The pnpm that installs: the pinned version, else the local one (asked once, lazily).
+  // A pin decides when it tells whether pnpm reads the setting: `pnpm@9`, `pnpm@11`, `pnpm@10.15.1`.
+  // `pnpm@10` cannot tell 10.15 from 10.16, so the local pnpm is asked; the pin still stands when the
+  // local pnpm is unknown or has another major (Corepack installs with the pinned one, not the local).
+  const pinned = managerVersion !== undefined && pnpmReadsReleaseAge(managerVersion) !== undefined;
+  const local: string | number | undefined = pinned ? undefined : options.pnpmVersion?.() ?? options.pnpmMajor?.();
+  // A pin without a major (`pnpm@latest`) says nothing: the local pnpm decides then.
+  const pinMajor = majorOf(managerVersion);
+  const pnpm: string | number | undefined = pinned
+    ? managerVersion
+    : pinMajor !== undefined && (local === undefined || majorOf(local) !== pinMajor) ? managerVersion : local;
+  // pnpm reads `minimumReleaseAge` (any source) from 10.16 on.
+  if (pnpmReadsReleaseAge(pnpm) === false) return { minutes: 0, source: 'pnpm-10', excludes };
   if (workspace.minutes !== undefined) return { minutes: Math.max(0, workspace.minutes), source: 'pnpm-workspace.yaml', excludes };
-  const pinned = managerVersion !== undefined ? Number.parseInt(managerVersion, 10) : Number.NaN;
-  const major = Number.isFinite(pinned) ? pinned : options.pnpmMajor?.();
-  if (major !== undefined && major < 11) {
+  const major = majorOf(pnpm);
+  if (major !== undefined && Number.isFinite(major) && major < 11) {
     const fromNpmrc = npmrcReleaseAge(readText(path.join(projectRoot, '.npmrc')) ?? '');
     if (fromNpmrc !== undefined) return { minutes: Math.max(0, fromNpmrc), source: '.npmrc', excludes };
     const fromPackage = Number(manifest.pnpm?.minimumReleaseAge);
@@ -137,6 +174,12 @@ export function readProjectReleaseCooldown(projectRoot: string, options: Project
     return { minutes: 0, source: 'pnpm-10', excludes };
   }
   return { minutes: DEFAULT_RELEASE_COOLDOWN_MINUTES, source: 'pnpm-default', excludes };
+}
+
+function majorOf(version: string | number | undefined): number | undefined {
+  if (version === undefined) return undefined;
+  const major = Number.parseInt(String(version).trim().replace(/^v/u, ''), 10);
+  return Number.isFinite(major) ? major : undefined;
 }
 
 const EXACT_VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u;

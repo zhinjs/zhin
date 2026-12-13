@@ -49,7 +49,7 @@ import {
 } from '../utils/runtime-state.js';
 import { nativeModuleFixCommand, probeGatewayNativeModule } from '../utils/native-build-deps.js';
 import { describePortOwner, findLegacyServiceFiles, legacyServiceFilesCheck } from '../utils/doctor-project-checks.js';
-import { compareInstalledVersions, declaredZhinDependencies, detectPnpmMajor, explainVersionMismatch, installedSatisfies } from '../utils/installed-versions.js';
+import { compareInstalledVersions, declaredZhinDependencies, detectPnpmVersion, explainVersionMismatch, installingPnpmVersion, installedSatisfies } from '../utils/installed-versions.js';
 import {
   createConfigDocument, fetchReadiness, formatConfigSecretPath, formatLiteralConfigSecretWarning, updateDotenvFile,
 } from '@zhin.js/runtime';
@@ -452,12 +452,12 @@ export const doctorCommand = new Command('doctor')
         const mismatched = compareInstalledVersions(cwd, declaredZhinDependencies(pkg))
           .filter(row => row.status === 'mismatch');
         if (mismatched.length > 0) {
-          const pnpmMajor = detectPnpmMajor(cwd);
+          const pnpmVersion = installingPnpmVersion(pkg, () => detectPnpmVersion(cwd));
           results.push({
             name: 'Zhin 已安装版本',
             status: 'warn',
             message: mismatched.map(row => `${row.name} 已安装 ${row.after}，不满足 package.json 声明的 ${row.declared}`).join('；'),
-            fix: `${explainVersionMismatch(cwd, pkg, mismatched[0]!, pnpmMajor)}；修复后运行 pnpm install`,
+            fix: `${explainVersionMismatch(cwd, pkg, mismatched[0]!, pnpmVersion)}；修复后运行 pnpm install`,
           });
         }
       } catch {
