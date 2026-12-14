@@ -1,0 +1,20 @@
+.changeset/fix-icqq-whole-mute-and-qq-avatar.md
+  h_6f5e45c41d0910 1-5
+plugins/adapters/icqq/pages/index/index.tsx
+  h_6f5e45c41d0910 331-351,1848-1853
+plugins/adapters/icqq/pages/index/styles.ts
+  h_6f5e45c41d0910 297-304
+plugins/adapters/icqq/src/endpoint.ts
+  h_6f5e45c41d0910 482-486
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a6343b9d98992c58f446f51500ba6bd16ae672da",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
