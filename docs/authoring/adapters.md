@@ -174,6 +174,8 @@ SDK 的 `emit/on/off` 与原生方法保持原合同。通过 `AdapterRegistry` 
 | `delivery` | `send`、`proactive`、`passiveWindow`、`rateLimitPerMinute`、`mediaMaxBytes`、`spool`、`requiresMessageSeq` |
 | `prompt` | `auto`（自动生成平台说明）、`text`（适配器自定义文本） |
 
+**`messaging.quote`**：声明后，该会话类型里出站的 canonical `reply` 段（`data.message_id`）必须发成平台原生的引用回复。它会出现在端点行的 `kinds.<private|group|channel>.quote` 上；Console 只在声明了的会话类型里发真引用（`endpoint.send_message` 的 `replyTo`），定时任务保存的引用目标也只在这里生效。平台只有话题回复（如 Slack 的 thread）或评论楼回复时不要声明。
+
 **`messaging.inboundTextAuthoredBySender`（ADR 0067 D8）**：声明本适配器入站的每个 `text` 段都是发送者亲笔写的——转发、引用、卡片、合并转发、inline bot 结果都表示为非文本段（`forward`、`json`、媒体等）、`replyTo`，或在入站消息上加 `forwarded: true` 标记；纯文本视图 `content` 与文本段一致，不往里拼 embed 标题、贴纸名、文件名之类的占位文字。只有声明了它的适配器，核心才会为私聊入站消息记下「原文证据」，让发起人自己更早的原文消息在下一回合不计外部内容来源；没声明一律按外部内容处理（失败关闭）。逐项核实入站转换后再声明；平台给不出转发标记、或把卡片 / 文件名转成文本的适配器不要声明。目前声明的有 sandbox、telegram（转发、`via_bot`、自动转发、跨会话引用带 `forwarded`）、onebot11、napcat、discord。
 
 声明这一位之前逐项核实（有一项做不到就不要声明）：
