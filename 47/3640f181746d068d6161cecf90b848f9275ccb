@@ -1,0 +1,68 @@
+.changeset/fix-audit-console-workbench-pages.md
+  h_6f5e45c41d0910 1-28
+packages/console/client/client/adapter-console/AdapterConsolePage.tsx
+  h_6f5e45c41d0910 322-323,331,336-337,1282-1284,1290,1748
+packages/console/client/client/agent-trace/TraceArchivePage.tsx
+  h_6f5e45c41d0910 1,45-57,60-71,73-75,78-89,91-102
+packages/console/client/client/workroom/WorkroomRunsPage.tsx
+  h_6f5e45c41d0910 1,14-23,26,34,37,45,49,54-56,71-80,83,87-88,98,101,109,115,120-122,137-146,149,157,160,168,172,177-179
+plugins/adapters/dingtalk/pages/index/DingtalkWorkbench.tsx
+  h_6f5e45c41d0910 201,272,908
+plugins/adapters/discord/pages/index/DiscordWorkbench.tsx
+  h_6f5e45c41d0910 311,320,336,340,349,363,366
+plugins/adapters/email/pages/index/EmailWorkbench.tsx
+  h_6f5e45c41d0910 176,231,810
+plugins/adapters/icqq/pages/index/index.tsx
+  h_6f5e45c41d0910 391-401,407,422,448,453,458-459,482,484,486,488,490,806
+plugins/adapters/ipad-wechat/pages/index/index.tsx
+  h_6f5e45c41d0910 62,105,148,152,191,282,329,403,412,516,810,832
+plugins/adapters/ipad-wechat/pages/index/workbench.ts
+  h_6f5e45c41d0910 6,281-288
+plugins/adapters/ipad-wechat/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 44,478,589,704-722
+plugins/adapters/lark/pages/index/LarkWorkbench.tsx
+  h_6f5e45c41d0910 196,288,952
+plugins/adapters/line/pages/index/LineWorkbench.tsx
+  h_6f5e45c41d0910 182,243,810
+plugins/adapters/qq/pages/index/QqWorkbench.tsx
+  h_6f5e45c41d0910 281,288,294,300,307,315,318
+plugins/adapters/sandbox/pages/index/agentTrace.ts
+  h_6f5e45c41d0910 4,450,454,465,467
+plugins/adapters/sandbox/pages/index/chatIdentity.ts
+  h_6f5e45c41d0910 1,75,77,79,82
+plugins/adapters/sandbox/pages/index/composerCommands.ts
+  h_6f5e45c41d0910 2,80,86
+plugins/adapters/sandbox/pages/index/conversationRecovery.ts
+  h_6f5e45c41d0910 2,80,84,137,142
+plugins/adapters/sandbox/pages/index/sandboxTransport.ts
+  h_6f5e45c41d0910 1-2,45-98,183-188,190-195
+plugins/adapters/sandbox/pages/index/segments/cards.tsx
+  h_6f5e45c41d0910 35,94
+plugins/adapters/sandbox/pages/index/segments/media.tsx
+  h_6f5e45c41d0910 61
+plugins/adapters/sandbox/pages/index/useSandboxHistory.ts
+  h_6f5e45c41d0910 4,49,53
+plugins/adapters/sandbox/pages/index/workspaceDirectory.ts
+  h_6f5e45c41d0910 2,33,40,60-61,65
+plugins/adapters/sandbox/tests/sandbox-ws-url.test.ts
+  h_6f5e45c41d0910 1-7,72-113
+plugins/adapters/slack/pages/index/SlackWorkbench.tsx
+  h_6f5e45c41d0910 189,251,850
+plugins/adapters/telegram/pages/index/TelegramWorkbench.tsx
+  h_6f5e45c41d0910 151,207,626,701
+plugins/adapters/wecom/pages/index/WecomWorkbench.tsx
+  h_6f5e45c41d0910 192,277,908
+plugins/utils/calendar/pages/index/index.tsx
+  h_6f5e45c41d0910 177,188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "473640f181746d068d6161cecf90b848f9275ccb",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
