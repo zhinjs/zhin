@@ -10,7 +10,15 @@ type IcqqProfileClient = Pick<Client,
 export function createIcqqSelfProfile(client: IcqqProfileClient): EndpointProfile {
   return Object.freeze<EndpointProfile>({
     writableFields: Object.freeze(['nickname', 'gender', 'signature', 'bio', 'avatar']),
-    get current() { return client.isOnline() ? { nickname: client.nickname } : {}; },
+    get current() {
+      if (!client.isOnline()) return {};
+      return {
+        nickname: client.nickname,
+        ...(Number.isSafeInteger(client.uin) && client.uin > 0
+          ? { avatar: `https://q1.qlogo.cn/g?b=qq&nk=${client.uin}&s=100` }
+          : {}),
+      };
+    },
     async read({ signal }) {
       const raw = await createEndpointOperation({ signal }).prepare(() => client.getProfile(client.uin));
       const profile: SelfProfile = {
