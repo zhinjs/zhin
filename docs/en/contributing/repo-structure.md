@@ -21,7 +21,7 @@ Cloning this repo for the first time, the 20-odd top-level directories can feel 
 | `plugins/games/` | Game plugins (blackjack, guess-number, idiom-chain, rps, tic-tac-toe, etc.) |
 | `plugins/services/` | Service plugins (e.g. `activity-feedback`) |
 | `plugins/utils/` | Utility plugins (rss, repeater, lottery, music, qrcode, short-url, code-runner, etc.) |
-| `examples/` | Reference implementations, tiered by complexity: `single-file-bot` (a single `bot.ts`) -> `minimal-bot` (Stable convention directories, IM only) -> `full-bot` (L4) -> `test-bot` (maintainer kitchen sink, not a user template) |
+| `examples/` | Reference implementations, tiered by complexity: `single-file-bot` (a single `plugin.ts`) -> `minimal-bot` (Stable convention directories, IM only) -> `full-bot` (L4) -> `test-bot` (maintainer kitchen sink, not a user template) |
 | `deploy/` | Deployment examples (e.g. `huggingface/`) |
 | `scripts/` | Harness CI gate scripts and build/publish helpers (`check-*.mjs`, `run-*.mjs`, `sync-*.mjs`) |
 | `tests/` | Cross-package contract tests, doc/config alignment tests, snapshots (`contracts/`, `docs/`, `snapshots/`) |

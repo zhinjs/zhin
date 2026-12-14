@@ -42,7 +42,7 @@
 
 ## Start in 10 Lines
 
-One file (`bot.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/bot.ts)):
+One file (`plugin.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
 
 ```ts
 import { command } from 'zhin.js'
@@ -146,7 +146,7 @@ export default defineAgentTool<{ city: string }>({
 
 ### 3. Leak-Free Hot Reload & Multi-Platform `configVersion: 2`
 
-Your project's `package.json#zhin.entry` points to `plugin.ts` (or `bot.ts` in single-file bots), while mounted adapters, child plugins, and per-instance settings all live cleanly in `zhin.config.yml`:
+Your project's `package.json#zhin.entry` always points to `plugin.ts` (even in single-file bots), while mounted adapters, child plugins, and per-instance settings all live cleanly in `zhin.config.yml`:
 
 ```yaml
 # zhin.config.yml

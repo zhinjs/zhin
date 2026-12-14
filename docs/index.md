@@ -10,7 +10,7 @@ layout: home
 </ZhinTerminal>
 
 <ZhinRolePaths heading="从眼下的需求开始" intro="不用先学完整套概念，挑一个目标直接动手。" :items="[
-  { eyebrow: '单文件起步', title: '10 行跑起来', description: '一个 bot.ts 写命令，不要配置文件、数据库或模型 Key。', href: '/getting-started/#start-simple', action: '看 10 行示例' },
+  { eyebrow: '单文件起步', title: '10 行跑起来', description: '一个 plugin.ts 写命令，不要配置文件、数据库或模型 Key。', href: '/getting-started/#start-simple', action: '看 10 行示例' },
   { eyebrow: '多平台 Bot', title: '搭建多平台机器人', description: '用 npm create zhin-app 创建项目，支持热重载、互动卡片与 20+ 平台。', href: '/getting-started/', action: '快速开始' },
   { eyebrow: '按需 AI', title: '接入 AI 助手', description: '运行 npx zhin setup --ai，填一个 API Key 即可聊天和调用工具。', href: '/ai/', action: '接入 AI' },
   { eyebrow: '网页后台', title: '部署与网页管理', description: '在浏览器 Remote Console 里管理多群、开关功能和查看消息。', href: '/customer/', action: '运营指南' },

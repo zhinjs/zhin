@@ -9,7 +9,7 @@ The fastest way to read Zhin code is to run a working example. The repo's `examp
 
 | Example | Look here to see… | Start | Try it in |
 |------|------|------|------|
-| [single-file-bot](#single-file-bot-one-bot-ts-is-a-bot) | The shortest possible bot: a single `bot.ts` | `pnpm --filter single-file-bot dev` | Console Sandbox |
+| [single-file-bot](#single-file-bot-one-plugin-ts-is-a-bot) | The shortest possible bot: a single `plugin.ts` | `pnpm --filter single-file-bot dev` | Console Sandbox |
 | [minimal-bot](#minimal-bot-the-smallest-convention-directory-project) | The smallest project using convention directories, no AI | `pnpm dev` at repo root | Terminal |
 | [capabilities-bot](#capabilities-bot-common-capabilities-in-one-plugin) | How one plugin uses config, database, schedules, and tools | `pnpm --filter capabilities-bot dev` | Console Sandbox |
 | [full-bot](#full-bot-a-complete-reference-with-ai) | A complete project with AI, semantic memory, and MCP | `pnpm dev:full` | Sandbox, NapCat, KOOK |
@@ -27,9 +27,9 @@ Except for minimal-bot, an example's `pnpm dev` is `zhin start --foreground --wa
 The first time the Console connects to an example, its database has no owner yet: use the example's bootstrap token (`http.token`, given below) to finish the setup wizard and create the owner account, then sign in with that account; the bootstrap token stops working at once. You can also run `pnpm exec zhin console init` in the example directory. See [Console setup and onboarding](../console/onboarding.md).
 :::
 
-## single-file-bot: One bot.ts Is a Bot
+## single-file-bot: One plugin.ts Is a Bot
 
-No `commands/` or other directories: register commands directly in the plugin entry's `setup({ addCommand })`. Good for demos, one-off scripts, or showing someone how short startup can be.
+In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`. No `commands/` or other directories: register commands directly in a single `plugin.ts`. Good for demos, one-off scripts, or showing someone how short startup can be.
 
 ```bash
 pnpm --filter single-file-bot dev
@@ -39,8 +39,8 @@ Open [Console](https://console.zhin.dev) and set API Base to `http://127.0.0.1:8
 
 ```text
 single-file-bot/
-├── bot.ts              # definePlugin + addCommand('hello')
-├── package.json        # zhin.entry -> ./bot.ts; plugins -> sandbox
+├── plugin.ts           # single-file command registration (command('hello', ...))
+├── package.json        # zhin.entry -> ./plugin.ts; plugins -> sandbox
 └── zhin.config.yml     # sandbox commandPrefix: '/'
 ```
 
@@ -107,7 +107,7 @@ pnpm dev                # or pnpm dev:full at the repo root
 ## test-bot: for maintainer regression
 
 ::: warning Not a starter template
-Don't copy it as the start of a new project. Use `npm create zhin-app`, [single-file-bot](#single-file-bot-one-bot-ts-is-a-bot), or [minimal-bot](#minimal-bot-the-smallest-convention-directory-project) instead.
+Don't copy it as the start of a new project. Use `npm create zhin-app`, [single-file-bot](#single-file-bot-one-plugin-ts-is-a-bot), or [minimal-bot](#minimal-bot-the-smallest-convention-directory-project) instead.
 :::
 
 It mounts 20+ platform adapters (Sandbox, ICQQ x5, QQ Official, Slack, Discord, Telegram, KOOK, DingTalk, Lark, WeCom, LINE, Email, GitHub…) and every feature plugin (game center, lottery, group-suite, rss, code-runner, and more) for maintainers' multi-platform regression testing.

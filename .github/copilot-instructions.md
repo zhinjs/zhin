@@ -48,7 +48,7 @@ export default defineCommand({
 });
 ```
 
-单文件 demo：`examples/single-file-bot/bot.ts`（`setup({ addCommand })`）。
+单文件 demo：`examples/single-file-bot/plugin.ts`（`command(...)` 或 `setup({ addCommand })`）。
 
 ## 约定目录
 

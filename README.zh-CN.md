@@ -42,7 +42,7 @@
 
 ## 10 行代码跑起来
 
-只需一个 `bot.ts`，不要配置文件、不要数据库、不要模型 Key（[完整示例](./examples/single-file-bot/bot.ts)）：
+只需一个 `plugin.ts`，不要配置文件、不要数据库、不要模型 Key（[完整示例](./examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
 
 ```ts
 import { command } from 'zhin.js'
@@ -146,7 +146,7 @@ export default defineAgentTool<{ city: string }>({
 
 ### 3. 不断线热重载与多平台 `configVersion: 2` 配置
 
-`package.json#zhin.entry` 指向 `plugin.ts`（单文件 Bot 为 `bot.ts`）；挂载哪些适配器与子插件实例、以及每个实例的配置，统一写在 `zhin.config.yml` 中：
+`package.json#zhin.entry` 统一指向 `plugin.ts`（单文件 Bot 也不例外）；挂载哪些适配器与子插件实例、以及每个实例的配置，统一写在 `zhin.config.yml` 中：
 
 ```yaml
 # zhin.config.yml
