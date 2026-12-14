@@ -402,3 +402,165 @@ export function projectParticipantHeaders(messages: AgentMessage[], options?: He
   }
   return changed ? out : messages;
 }
+
+const PARTICIPANT_HEADER_KEYS = new Set([
+  'id',
+  'parts',
+  'user_id',
+  'name',
+  'role',
+  'origin',
+  'group_nickname',
+  'group_title',
+  'mute_time',
+  'reply_to',
+  'date',
+  'time',
+]);
+
+const LEAKED_HEADER_STREAM_HEADS = ['[id:', '[user_id:', '[quote ', '[parts:'];
+
+function isLeakedParticipantHeaderTag(tag: string): boolean {
+  if (!tag.startsWith('[') || !tag.endsWith(']')) return false;
+  let body = tag.slice(1, -1).trim();
+  if (!body) return false;
+  let isQuote = false;
+  if (/^quote\s+/u.test(body)) {
+    isQuote = true;
+    body = body.replace(/^quote\s+/u, '');
+  }
+  const hasTrailingSemicolon = body.endsWith(';');
+  const trimmedBody = hasTrailingSemicolon ? body.slice(0, -1) : body;
+  if (!trimmedBody) return false;
+  let hasUserId = false;
+  let hasId = false;
+  let hasParts = false;
+  let idValue = '';
+  for (const rawEntry of trimmedBody.split(';')) {
+    const entry = rawEntry.trim();
+    if (!entry) return false;
+    const colon = entry.indexOf(':');
+    if (colon <= 0) return false;
+    const key = entry.slice(0, colon).trim();
+    const value = entry.slice(colon + 1).trim();
+    if (!PARTICIPANT_HEADER_KEYS.has(key) || !value) return false;
+    if (key === 'user_id') hasUserId = true;
+    else if (key === 'id') {
+      hasId = true;
+      idValue = value;
+    } else if (key === 'parts') {
+      hasParts = true;
+    }
+  }
+  if (hasUserId) return true;
+  if (isQuote && hasId) return true;
+  return hasId && (hasParts || (hasTrailingSemicolon && /^m\d+$/u.test(idValue)));
+}
+
+function updateFenceState(
+  line: string,
+  state: { char: '`' | '~' | null; len: number },
+): boolean {
+  const trimmed = line.trimStart();
+  if (!state.char) {
+    const open = /^(`{3,}|~{3,})/u.exec(trimmed);
+    if (open) {
+      state.char = open[1]![0] as '`' | '~';
+      state.len = open[1]!.length;
+      return true;
+    }
+    return false;
+  }
+  const close = new RegExp(`^${state.char}{${state.len},}[ \\t]*\\r?\\n?$`, 'u');
+  if (close.test(trimmed)) {
+    state.char = null;
+    state.len = 0;
+  }
+  return true;
+}
+
+/**
+ * Strips internal participant/quote header markup (`[id:...;user_id:...;]`, `[user_id:...;]`,
+ * `[quote id:...;user_id:...;]`) echoed by the model at the start of a reply or standalone lines,
+ * while preserving normal bracketed text and fenced code blocks.
+ */
+export function stripLeakedParticipantHeaders(text: string): string {
+  if (!text.includes('[')) return text;
+  const lines = text.split(/(?<=\n)/u);
+  const fence: { char: '`' | '~' | null; len: number } = { char: null, len: 0 };
+  const out: string[] = [];
+  let changed = false;
+  let droppedLeadingLine = false;
+  let droppedLastLineWithoutEol = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (updateFenceState(line, fence)) {
+      droppedLeadingLine = false;
+      droppedLastLineWithoutEol = false;
+      out.push(line);
+      continue;
+    }
+    const eolMatch = /\r?\n$/u.exec(line);
+    const eol = eolMatch ? eolMatch[0] : '';
+    const body = eol ? line.slice(0, -eol.length) : line;
+
+    let rest = body;
+    let lineStripped = false;
+    while (true) {
+      const lead = /^[ \t]*(\[[^[\]\r\n]+\])/u.exec(rest);
+      if (!lead || !isLeakedParticipantHeaderTag(lead[1]!)) break;
+      rest = rest.slice(lead[0].length).replace(/^[ \t]+/u, '');
+      lineStripped = true;
+    }
+
+    if (!lineStripped) {
+      if (droppedLeadingLine && /^[ \t]*$/u.test(body)) {
+        changed = true;
+        continue;
+      }
+      droppedLeadingLine = false;
+      droppedLastLineWithoutEol = false;
+      out.push(line);
+      continue;
+    }
+
+    changed = true;
+    if (rest.length === 0) {
+      if (out.length === 0) droppedLeadingLine = true;
+      droppedLastLineWithoutEol = i === lines.length - 1 && eol === '';
+      continue;
+    }
+    droppedLeadingLine = false;
+    droppedLastLineWithoutEol = false;
+    out.push(rest + eol);
+  }
+
+  if (!changed) return text;
+  if (droppedLastLineWithoutEol && out.length > 0) {
+    out[out.length - 1] = out[out.length - 1]!.replace(/\r?\n$/u, '');
+  }
+  return out.join('');
+}
+
+/**
+ * Streaming variant of {@link stripLeakedParticipantHeaders}: also holds back an unfinished
+ * leading bracket tag on the last line that could still become a leaked participant header.
+ */
+export function stripLeakedParticipantHeadersInStream(text: string, complete: boolean): string {
+  const stripped = stripLeakedParticipantHeaders(text);
+  if (complete || !stripped.includes('[')) return stripped;
+  const lines = stripped.split(/(?<=\n)/u);
+  const fence: { char: '`' | '~' | null; len: number } = { char: null, len: 0 };
+  for (let i = 0; i < lines.length - 1; i++) {
+    updateFenceState(lines[i]!, fence);
+  }
+  if (fence.char) return stripped;
+  const lastLine = lines.at(-1) ?? '';
+  const trimmedTail = lastLine.trimStart();
+  if (!trimmedTail.startsWith('[') || trimmedTail.includes(']') || trimmedTail.length > 320) {
+    return stripped;
+  }
+  const pending = LEAKED_HEADER_STREAM_HEADS.some(head => head.startsWith(trimmedTail) || trimmedTail.startsWith(head));
+  return pending ? stripped.slice(0, stripped.length - lastLine.length) : stripped;
+}

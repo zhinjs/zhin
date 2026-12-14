@@ -1,4 +1,4 @@
-import { parsePartialJson } from '@zhin.js/ai';
+import { parsePartialJson, stripLeakedParticipantHeadersInStream } from '@zhin.js/ai';
 import type { AiOutboundSegmentProfile } from '@zhin.js/core';
 import type { ReplyStreamSnapshot } from '@zhin.js/core/runtime';
 import type { Segment } from '@zhin.js/im-contract';
@@ -102,19 +102,20 @@ function validateSegment(value: unknown, profile?: AiOutboundSegmentProfile): Se
   } catch { return undefined; }
 }
 
-/** Never publish the beginning of markup the final decoder would reject. */
+/** Never publish the beginning of markup the final decoder would reject or leaked participant headers. */
 function publicTextPrefix(text: string): string | undefined {
   if (TOOL_CALL_MARKUP.test(text)) return undefined;
-  let end = text.length;
-  if (/[\uD800-\uDBFF]$/.test(text)) end -= 1;
-  const start = text.lastIndexOf('<');
+  const cleaned = stripLeakedParticipantHeadersInStream(text, false);
+  let end = cleaned.length;
+  if (/[\uD800-\uDBFF]$/.test(cleaned)) end -= 1;
+  const start = cleaned.lastIndexOf('<');
   if (start >= 0) {
-    const tail = text.slice(start).toLowerCase();
+    const tail = cleaned.slice(start).toLowerCase();
     const names = ['invoke', 'tool_call', 'tool_calls', 'function_call', 'function_calls', 'antml:'];
     if (names.some(name => (`<${name}`).startsWith(tail) || (`</${name}`).startsWith(tail))
       || /^<[｜|]{1,2}\s*(?:d(?:s(?:m(?:l)?)?)?)?$/iu.test(tail)) end = Math.min(end, start);
   }
-  return text.slice(0, end);
+  return cleaned.slice(0, end);
 }
 
 /** Locate a closed root string field; partial-JSON repair cannot prove its closing quote existed. */
