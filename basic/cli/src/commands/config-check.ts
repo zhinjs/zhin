@@ -8,6 +8,7 @@ import {
   type ConfigIssue,
 } from '../utils/config-check.js';
 import { saveConfig } from '@zhin.js/gateway/project';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/host-http';
 import { logger } from '../utils/logger.js';
 import { loadRuntimeEnvironmentLayers } from '@zhin.js/gateway/project';
 
@@ -45,14 +46,24 @@ export const configCheckCommand = new Command('check')
     };
 
     let result = await runConfigCheck(cwd, env);
+    /** Set when `--fix` was refused because a dependency transaction holds its lock (file unchanged). */
+    let fixError: string | undefined;
 
     if (options.fix && result.configFile && Object.keys(result.config).length > 0) {
       const { config: fixed, fixes } = applyConfigFixes(result.config, cwd);
       if (fixes.length > 0) {
-        await saveConfig(path.join(cwd, result.configFile), fixed, result.config);
-        result.fixesApplied = fixes;
-        result = await runConfigCheck(cwd, env);
-        result.fixesApplied = fixes;
+        // A running dependency transaction would restore the file on rollback: refuse rather than be undone.
+        try {
+          await withDependencyTransactionLock(cwd, () => saveConfig(path.join(cwd, result.configFile!), fixed, result.config));
+        } catch (error) {
+          if (!(error instanceof Error && error.message.startsWith(DEPENDENCY_TRANSACTION_BUSY_MESSAGE))) throw error;
+          fixError = `未自动修复，配置文件未修改：${error.message}`;
+        }
+        if (!fixError) {
+          result.fixesApplied = fixes;
+          result = await runConfigCheck(cwd, env);
+          result.fixesApplied = fixes;
+        }
       } else {
         logger.info('未发现可自动修复的配置项');
       }
@@ -62,17 +73,23 @@ export const configCheckCommand = new Command('check')
 
     if (options.json) {
       console.log(JSON.stringify({
-        success: summary.exitCode === 0,
+        success: summary.exitCode === 0 && !fixError,
         configFile: result.configFile,
         fixesApplied: result.fixesApplied,
+        ...(fixError ? { fixError } : {}),
         summary,
         issues: result.issues,
       }, null, 2));
       if (summary.exitCode !== 0) process.exit(summary.exitCode);
+      if (fixError) process.exitCode = 1;
       return;
     }
 
     console.log(chalk.bold('\n🔍 Zhin 配置检查\n'));
+    if (fixError) {
+      logger.error(fixError);
+      process.exitCode = 1;
+    }
     if (result.configFile) {
       console.log(`${chalk.gray('文件:')} ${result.configFile}`);
     }

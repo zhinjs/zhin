@@ -10,6 +10,7 @@
  */
 import { access, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import { isDeepStrictEqual } from 'node:util';
 import { atomicWriteFile, YamlConfigDocument } from '@zhin.js/runtime';
 import { Document, isMap, isNode, isScalar, parseDocument } from 'yaml';
@@ -1893,27 +1894,31 @@ export async function migrateProjectAiConfig(
 
   if (options.write && (changed || !configState.exists)) {
     const targetConfigPath = configState.path;
-    if (configState.exists) {
-      const backupsDir = join(root, '.zhin', 'backups');
-      await mkdir(backupsDir, { recursive: true, mode: 0o700 });
-      backupPath = await resolveConfigBackupPath(backupsDir, basename(targetConfigPath));
-      await atomicWriteFile(backupPath, configState.source, { mode: 0o600 });
-      if (!parsedConfig.isEmpty) {
-        const yamlDoc = new YamlConfigDocument(targetConfigPath);
-        const snapshot = await yamlDoc.read();
-        const prepared = await yamlDoc.prepareReplacement(snapshot.revision, migratedYaml);
-        await prepared.commit();
+    // A failing dependency transaction restores the root config file on rollback: write it under
+    // the transaction's lock, so a running transaction refuses the migration instead of undoing it.
+    await withDependencyTransactionLock(root, async () => {
+      if (configState.exists) {
+        const backupsDir = join(root, '.zhin', 'backups');
+        await mkdir(backupsDir, { recursive: true, mode: 0o700 });
+        backupPath = await resolveConfigBackupPath(backupsDir, basename(targetConfigPath));
+        await atomicWriteFile(backupPath, configState.source, { mode: 0o600 });
+        if (!parsedConfig.isEmpty) {
+          const yamlDoc = new YamlConfigDocument(targetConfigPath);
+          const snapshot = await yamlDoc.read();
+          const prepared = await yamlDoc.prepareReplacement(snapshot.revision, migratedYaml);
+          await prepared.commit();
+        } else {
+          await atomicWriteFile(
+            targetConfigPath,
+            migratedYaml,
+            configState.mode !== undefined ? { mode: configState.mode } : {},
+          );
+        }
       } else {
-        await atomicWriteFile(
-          targetConfigPath,
-          migratedYaml,
-          configState.mode !== undefined ? { mode: configState.mode } : {},
-        );
+        await mkdir(dirname(targetConfigPath), { recursive: true });
+        await atomicWriteFile(targetConfigPath, migratedYaml);
       }
-    } else {
-      await mkdir(dirname(targetConfigPath), { recursive: true });
-      await atomicWriteFile(targetConfigPath, migratedYaml);
-    }
+    });
 
     if (planState.exists) {
       movedFiles.push(await archivePlanFile(root, planState.path));

@@ -9,6 +9,7 @@ import { createTsxModuleLoader } from '@zhin.js/gateway/project';
 import { loadAiConfigUtils } from '@zhin.js/gateway/config';
 import { hostModelOwnerId } from '@zhin.js/plugin-runtime';
 import { ConsoleConfigurationStore } from '@zhin.js/gateway/config';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 
 export function requireConfigFile(root: string): string {
   const name = findConfigFile(root);
@@ -69,5 +70,8 @@ export function createOfflineConfigurationStore(root: string, environment: strin
     document,
     environmentName: environment,
     validateConfiguration: async candidate => { await validateOfflineConfiguration(root, candidate, environment); },
+    // A running dependency transaction restores the root config file on rollback: a save made
+    // meanwhile is refused (ConfigCommitRefusedError) instead of being silently undone.
+    commitGuard: commit => withDependencyTransactionLock(root, commit),
   });
 }

@@ -15,7 +15,8 @@ import {
   scrubSecret,
   type ConsoleCredentialDialect,
 } from '@zhin.js/database';
-import { ConsoleConfigurationStore } from '../config/configuration.js';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { ConfigCommitRefusedError, ConsoleConfigurationStore } from '../config/configuration.js';
 import { readEnvFile, writeEnvFile } from '../config/environment-files.js';
 import { upsertDotenv } from '../iam/setup-service.js';
 import { IAM_TABLES } from '../iam/tables.js';
@@ -113,13 +114,24 @@ export async function setupConsoleRole(options: SetupConsoleRoleOptions): Promis
   const store = new ConsoleConfigurationStore({
     projectRoot,
     document: createConfigDocument(join(projectRoot, findConfigFile(projectRoot) ?? DEFAULT_ROOT_CONFIG_FILE_NAME)),
+    // Never write the root config file while a dependency transaction may roll it back.
+    commitGuard: commit => withDependencyTransactionLock(projectRoot, commit),
   });
   const document = await store.readDocument();
   const block = document.database && typeof document.database === 'object' && !Array.isArray(document.database)
     ? document.database as Record<string, unknown>
     : { dialect };
   // Local owner CLI (`zhin db console-role`): may write `.env`.
-  await store.setKey('database', { ...block, console: { ...ENV_REFERENCE } }, { environmentWrite: true });
+  try {
+    await store.setKey('database', { ...block, console: { ...ENV_REFERENCE } }, { environmentWrite: true });
+  } catch (error) {
+    // `.env` keeps the credentials just written (the password lives only there); a rerun after
+    // the transaction writes the reference.
+    if (error instanceof ConfigCommitRefusedError) {
+      throw new ConsoleRoleError('unavailable', `受限账号凭据已写入 .env，但配置文件未修改（${error.message}）；依赖事务结束后重新运行 zhin db console-role`, { cause: error });
+    }
+    throw error;
+  }
   return Object.freeze({
     dialect,
     user,

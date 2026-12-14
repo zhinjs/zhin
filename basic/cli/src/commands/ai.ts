@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { environmentReferencesIn, parseEnvUri } from '@zhin.js/plugin-runtime';
 import { atomicWriteFile, createConfigDocument } from '@zhin.js/runtime';
 import { findConfigFile } from '@zhin.js/gateway/project';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import { hostGet, hostPost, loadHostHttpConfig, type HostFetchResult, type HostHttpConfig } from '../utils/host-http.js';
 import { normalizedTrigger, pendingAmbientTriggerKeys, retiredAmbientTriggerValues, type AmbientJudgeView } from '../utils/ambient-judge-check.js';
 import { migrateProjectAiConfig } from '../libs/ai-config-migrate.js';
@@ -238,7 +239,8 @@ async function writeAmbientYml(configPath: string, values: Readonly<Record<strin
     if (present) overwritten.push(key);
   }
   if (previous.size) {
-    await (await config.prepare(snapshot, [...previous.keys()].map(key => ({ op: 'set' as const, path: ['ai', 'trigger', 'ambient', key], value: values[key] })))).commit();
+    const prepared = await config.prepare(snapshot, [...previous.keys()].map(key => ({ op: 'set' as const, path: ['ai', 'trigger', 'ambient', key], value: values[key] })));
+    await commitRootConfig(configPath, () => prepared.commit());
   }
   return { previous, overwritten };
 }
@@ -248,9 +250,18 @@ async function undoAmbientYml(configPath: string, previous: ReadonlyMap<string, 
   if (!previous.size) return;
   const config = createConfigDocument(configPath);
   const snapshot = await config.read();
-  await (await config.prepare(snapshot, [...previous].map(([key, value]) => value === undefined
+  const prepared = await config.prepare(snapshot, [...previous].map(([key, value]) => value === undefined
     ? { op: 'remove' as const, path: ['ai', 'trigger', 'ambient', key] }
-    : { op: 'set' as const, path: ['ai', 'trigger', 'ambient', key], value }))).commit();
+    : { op: 'set' as const, path: ['ai', 'trigger', 'ambient', key], value }));
+  await commitRootConfig(configPath, () => prepared.commit());
+}
+
+/**
+ * Commits the root config file under the dependency transaction lock: a running transaction
+ * restores that file on rollback, so a write meanwhile is refused instead of silently undone.
+ */
+function commitRootConfig<T>(configPath: string, commit: () => Promise<T>): Promise<T> {
+  return withDependencyTransactionLock(dirname(configPath), commit);
 }
 
 type RevertResponse = { status: 'reverted'; graphRevision: number; yml?: Record<string, unknown>; lost?: string[] }
