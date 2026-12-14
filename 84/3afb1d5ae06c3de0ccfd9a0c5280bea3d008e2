@@ -1,0 +1,16 @@
+packages/im/ai/src/llm/model-fallback.ts
+  h_6f5e45c41d0910 59,600
+packages/im/ai/src/llm/provider-resilience.ts
+  h_6f5e45c41d0910 237-244,714-716
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "843afb1d5ae06c3de0ccfd9a0c5280bea3d008e2",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
