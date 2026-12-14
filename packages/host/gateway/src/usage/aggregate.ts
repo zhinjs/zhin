@@ -212,6 +212,8 @@ export interface UsageStatsTokens {
   readonly cacheWriteTokens: number;
   /** cacheReadTokens / inputTokens, 0..1 (0 without input). */
   readonly cacheShare: number;
+  /** Highest single-call cacheReadTokens / inputTokens in this bucket, 0..1 (0 without input). */
+  readonly peakCacheShare: number;
 }
 
 export interface UsageStats {
@@ -517,8 +519,8 @@ export function sessionAddressOf(key: string): { platform?: string; scope?: stri
   return platform ? { platform } : {};
 }
 
-interface Tally { calls: number; input: number; output: number; cache: number; cacheWrite: number }
-const tally = (): Tally => ({ calls: 0, input: 0, output: 0, cache: 0, cacheWrite: 0 });
+interface Tally { calls: number; input: number; output: number; cache: number; cacheWrite: number; peakCacheShare: number }
+const tally = (): Tally => ({ calls: 0, input: 0, output: 0, cache: 0, cacheWrite: 0, peakCacheShare: 0 });
 
 /** One reply that claimed a lookup without any tool call, with the model call that wrote it. */
 export interface TraceLookupClaim {
@@ -557,6 +559,7 @@ function tokens(t: Tally): UsageStatsTokens {
     cacheReadTokens: t.cache,
     cacheWriteTokens: t.cacheWrite,
     cacheShare: t.input > 0 ? Math.min(1, t.cache / t.input) : 0,
+    peakCacheShare: t.peakCacheShare,
   };
 }
 
@@ -748,12 +751,16 @@ async function aggregateUsage(
         const output = num(call?.completion_tokens) ?? 0;
         const cache = num(call?.cache_read_tokens) ?? 0;
         const cacheWrite = num(call?.cache_write_tokens) ?? 0;
-        if (prompt > 0) callShares.push(Math.min(1, cache / prompt));
+        const callShare = prompt > 0 ? Math.min(1, cache / prompt) : 0;
+        if (prompt > 0) callShares.push(callShare);
         const recorded = typeof call?.provider === 'string' && call.provider ? call.provider : 'unknown';
         const model = typeof call?.model === 'string' && call.model ? call.model : 'unknown';
         const at = num(call?.started_at) ?? num(call?.at) ?? startedAt;
 
-        for (const t of [total, session, agentRow, purposeRow]) { t.calls++; t.input += prompt; t.output += output; t.cache += cache; t.cacheWrite += cacheWrite; }
+        for (const t of [total, session, agentRow, purposeRow]) {
+          t.calls++; t.input += prompt; t.output += output; t.cache += cache; t.cacheWrite += cacheWrite;
+          if (callShare > t.peakCacheShare) t.peakCacheShare = callShare;
+        }
         if (totalsOnly) continue;
         // One row per (service, model): `services:` and `accounts:` ids of the same service merge.
         const service = resolve(recorded);
@@ -765,6 +772,7 @@ async function aggregateUsage(
           providerIds: new Set<string>(), profiles: new Set<string>(), unprofiled: 0,
         };
         m.calls++; m.input += prompt; m.output += output; m.cache += cache; m.cacheWrite += cacheWrite;
+        if (callShare > m.peakCacheShare) m.peakCacheShare = callShare;
         m.providerIds.add(recorded);
         const profile = profileOfCall(recorded, model, candidates);
         if (profile) m.profiles.add(profile); else m.unprofiled++;
@@ -774,6 +782,7 @@ async function aggregateUsage(
         const slot = buckets.get(bucketStartOf(at, bucket, timeZone)) ?? buckets.get(bucketStartOf(startedAt, bucket, timeZone));
         if (slot) {
           slot.calls++; slot.input += prompt; slot.output += output; slot.cache += cache; slot.cacheWrite += cacheWrite;
+          if (callShare > slot.peakCacheShare) slot.peakCacheShare = callShare;
           slot.byModel[modelKey] = (slot.byModel[modelKey] ?? 0) + prompt;
         }
       }
