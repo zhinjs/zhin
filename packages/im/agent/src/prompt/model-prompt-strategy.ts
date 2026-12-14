@@ -1,182 +1,74 @@
+import {
+  resolveHarnessProfile,
+  type HarnessProfile,
+  type HarnessProfileSetting,
+} from '@zhin.js/ai';
+
 export interface ModelPromptStrategy {
   readonly family: string;
+  readonly harnessProfile: HarnessProfile;
   readonly contextWindowThreshold: number;
   readonly preferConcise: boolean;
   readonly detailedToolInstructions: boolean;
   readonly detailedSecurityRules: boolean;
+  readonly strictToolGrounding: boolean;
   readonly maxPromptChars: number;
   readonly style: 'concise' | 'balanced' | 'detailed';
 }
 
 export const DEFAULT_STRATEGY: ModelPromptStrategy = Object.freeze({
   family: 'unknown',
+  harnessProfile: 'standard',
   contextWindowThreshold: 128000,
   preferConcise: true,
   detailedToolInstructions: true,
   detailedSecurityRules: true,
+  strictToolGrounding: false,
   maxPromptChars: 80000,
   style: 'balanced',
 });
 
-const MODEL_STRATEGIES: ReadonlyArray<readonly [pattern: RegExp, strategy: Partial<ModelPromptStrategy>]> = [
-  [/gpt-?5/i, {
-    family: 'gpt-5',
-    contextWindowThreshold: 200000,
-    preferConcise: false,
-    maxPromptChars: 100000,
-    style: 'detailed',
-  }],
-  [/gpt-?4o/i, {
-    family: 'gpt-4o',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    maxPromptChars: 80000,
-    style: 'balanced',
-  }],
-  [/claude.*opus/i, {
-    family: 'claude-opus',
-    contextWindowThreshold: 200000,
-    preferConcise: false,
-    maxPromptChars: 100000,
-    style: 'detailed',
-  }],
-  [/claude.*sonnet/i, {
-    family: 'claude-sonnet',
-    contextWindowThreshold: 200000,
-    preferConcise: true,
-    maxPromptChars: 80000,
-    style: 'balanced',
-  }],
-  [/claude.*haiku/i, {
-    family: 'claude-haiku',
+const STRATEGY_BY_HARNESS_PROFILE: Readonly<Record<HarnessProfile, Omit<ModelPromptStrategy, 'family'>>> = Object.freeze({
+  minimal: Object.freeze({
+    harnessProfile: 'minimal',
     contextWindowThreshold: 200000,
     preferConcise: true,
     detailedToolInstructions: false,
-    detailedSecurityRules: false,
+    detailedSecurityRules: true,
+    strictToolGrounding: false,
+    maxPromptChars: 80000,
+    style: 'concise',
+  }),
+  standard: Object.freeze({
+    harnessProfile: 'standard',
+    contextWindowThreshold: 128000,
+    preferConcise: true,
+    detailedToolInstructions: true,
+    detailedSecurityRules: true,
+    strictToolGrounding: false,
+    maxPromptChars: 80000,
+    style: 'balanced',
+  }),
+  guided: Object.freeze({
+    harnessProfile: 'guided',
+    contextWindowThreshold: 32768,
+    preferConcise: true,
+    detailedToolInstructions: true,
+    detailedSecurityRules: true,
+    strictToolGrounding: true,
     maxPromptChars: 40000,
-    style: 'concise',
-  }],
-  [/deepseek/i, {
-    family: 'deepseek',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    detailedSecurityRules: false,
-    maxPromptChars: 60000,
-    style: 'balanced',
-  }],
-  [/mimo/i, {
-    family: 'mimo',
-    contextWindowThreshold: 32768,
-    preferConcise: true,
-    detailedToolInstructions: false,
-    detailedSecurityRules: false,
-    maxPromptChars: 24000,
-    style: 'concise',
-  }],
-  [/nemotron/i, {
-    family: 'nemotron',
-    contextWindowThreshold: 32768,
-    preferConcise: true,
-    detailedSecurityRules: false,
-    maxPromptChars: 24000,
-    style: 'concise',
-  }],
-  [/glm/i, {
-    family: 'glm',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    detailedSecurityRules: false,
-    maxPromptChars: 60000,
-    style: 'balanced',
-  }],
-  [/agnes/i, {
-    family: 'agnes',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    maxPromptChars: 60000,
-    style: 'balanced',
-  }],
-  [/step[- ]?\d/i, {
-    family: 'step',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    maxPromptChars: 60000,
-    style: 'balanced',
-  }],
-  [/magistral/i, {
-    family: 'magistral',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    maxPromptChars: 60000,
-    style: 'balanced',
-  }],
-  [/codestral/i, {
-    family: 'codestral',
-    contextWindowThreshold: 32768,
-    preferConcise: true,
-    detailedSecurityRules: false,
-    maxPromptChars: 24000,
-    style: 'concise',
-  }],
-  [/gemini/i, {
-    family: 'gemini',
-    contextWindowThreshold: 1000000,
-    preferConcise: false,
-    maxPromptChars: 100000,
     style: 'detailed',
-  }],
-  [/qwen/i, {
-    family: 'qwen',
-    contextWindowThreshold: 128000,
-    preferConcise: true,
-    detailedSecurityRules: false,
-    maxPromptChars: 60000,
-    style: 'balanced',
-  }],
-  [/llama/i, {
-    family: 'llama',
-    contextWindowThreshold: 8192,
-    preferConcise: true,
-    detailedToolInstructions: false,
-    detailedSecurityRules: false,
-    maxPromptChars: 30000,
-    style: 'concise',
-  }],
-  [/gemma/i, {
-    family: 'gemma',
-    contextWindowThreshold: 8192,
-    preferConcise: true,
-    detailedToolInstructions: false,
-    detailedSecurityRules: false,
-    maxPromptChars: 30000,
-    style: 'concise',
-  }],
-  [/intern/i, {
-    family: 'intern',
-    contextWindowThreshold: 32768,
-    preferConcise: true,
-    detailedToolInstructions: false,
-    detailedSecurityRules: false,
-    maxPromptChars: 24000,
-    style: 'concise',
-  }],
-  [/flux|schnell/i, {
-    family: 'flux',
-    contextWindowThreshold: 4096,
-    preferConcise: true,
-    detailedToolInstructions: false,
-    detailedSecurityRules: false,
-    maxPromptChars: 8000,
-    style: 'concise',
-  }],
-];
+  }),
+});
 
-export function resolveModelStrategy(modelId: string): ModelPromptStrategy {
-  const root = modelId.includes('/') ? modelId.slice(modelId.indexOf('/') + 1) : modelId;
-  for (const [pattern, partial] of MODEL_STRATEGIES) {
-    if (pattern.test(root)) {
-      return { ...DEFAULT_STRATEGY, ...partial };
-    }
-  }
-  return DEFAULT_STRATEGY;
+export function resolveModelStrategy(
+  modelId: string,
+  harnessProfileOverride?: HarnessProfileSetting,
+): ModelPromptStrategy {
+  const resolution = resolveHarnessProfile(modelId, harnessProfileOverride);
+  const preset = STRATEGY_BY_HARNESS_PROFILE[resolution.effectiveProfile];
+  return Object.freeze({
+    family: resolution.family,
+    ...preset,
+  });
 }

@@ -6,6 +6,7 @@ import type { ImageGenerationDefaults } from '../image-generation.js';
 import type { GeminiContextCacheConfig } from '../llm/gemini-context-cache.js';
 import type { SdkFamily } from './sdk-family.js';
 import type { ModelDefinition } from '../provider/types.js';
+import type { HarnessProfileSetting } from './model-benchmark-catalog.js';
 
 // Same persisted-address contract as the personal model network boundary.
 const authenticationParameters = new Set([
@@ -147,6 +148,8 @@ const imageGenerationShape = ls.strictObject({
 export const modelParameterShape = ls.strictObject({
   temperature: ls.number().optional(), maxOutputTokens: ls.number().int().positive().optional(),
   thinkingLevel: ls.enum(['off', 'low', 'medium', 'high']).optional(),
+  harnessProfile: ls.enum(['auto', 'minimal', 'standard', 'guided']).optional()
+    .describe('Prompt & tool-guidance weight: auto (benchmark-recommended), minimal (frontier models), standard (balanced), or guided (extra tool/grounding rules for weaker models). Security rules are never downgraded.'),
   requestTimeoutMs: budget.optional(), maxRetries: ls.number().int().nonnegative().optional(),
   firstChunkTimeoutMs: budget.optional(), chunkTimeoutMs: budget.optional(),
   safetySettings: ls.array(ls.strictObject({ category: ls.string(), threshold: ls.string() })).optional(),
@@ -156,6 +159,7 @@ export interface StandardModelParameters {
   readonly temperature?: number;
   readonly maxOutputTokens?: number;
   readonly thinkingLevel?: 'off' | 'low' | 'medium' | 'high';
+  readonly harnessProfile?: HarnessProfileSetting;
   readonly requestTimeoutMs?: number;
   readonly maxRetries?: number;
   readonly firstChunkTimeoutMs?: number;

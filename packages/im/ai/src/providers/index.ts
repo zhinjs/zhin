@@ -14,6 +14,18 @@ export {
   type ModelCapabilityCatalogEntry,
   type InferModelCapabilitiesInput,
 } from './model-capability-catalog.js';
+export {
+  MODEL_BENCHMARK_CATALOG,
+  MODEL_BENCHMARK_SNAPSHOT_DATE,
+  normalizeHarnessProfileSetting,
+  resolveHarnessProfile,
+  type HarnessProfile,
+  type HarnessProfileSetting,
+  type ModelBenchmarkSource,
+  type ModelBenchmarkScores,
+  type ModelBenchmarkCatalogEntry,
+  type ModelBenchmarkResolution,
+} from './model-benchmark-catalog.js';
 
 import { openAiProvider, anthropicProvider, googleProvider, deepSeekProvider, miniMaxProvider, ollamaProvider, openAiCompatibleProvider, cloudflareProvider } from './api-key.js';
 import { codexProvider, claudeSubscriptionProvider, openCodeGoProvider, openCodeZenProvider } from './subscriptions.js';
