@@ -710,6 +710,7 @@ export function createResilientCompletionPort(
       const message = await base[call](model, context, {
         ...streamOptions,
         signal,
+        callerSignal,
         maxRetries: 0,
         requestTimeoutMs: 0,
         onResponseStart: () => {

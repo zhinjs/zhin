@@ -26,7 +26,11 @@ export function wireConversation(
   const wire = parent && typeof parent === 'object'
     ? parent as { readonly type?: unknown; readonly id?: unknown }
     : undefined;
-  const parentKind = wire?.type === 'group' || wire?.type === 'channel' ? wire.type : undefined;
+  const parentKind = wire?.type === 'group'
+    ? 'group'
+    : wire?.type === 'channel' || wire?.type === 'guild'
+      ? 'channel'
+      : undefined;
   const parentId = typeof wire?.id === 'string' && wire.id ? wire.id : undefined;
   return {
     kind,

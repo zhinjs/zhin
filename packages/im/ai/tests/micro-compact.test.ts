@@ -25,11 +25,13 @@ vi.mock('@zhin.js/logger', async (importOriginal) => {
 
 import {
   microCompactMessages,
+  microCompactAgentMessages,
   COMPACTABLE_TOOLS,
   CLEARED_MESSAGE,
   DEFAULT_KEEP_RECENT_TOOL_RESULTS,
 } from '../src/compaction/index.js';
 import type { ChatMessage } from '../src/types.js';
+import type { AgentMessage, ToolResultMessage } from '../src/llm/types/agent-message.js';
 
 const msg = (role: ChatMessage['role'], content: string, extra?: Partial<ChatMessage>): ChatMessage => ({
   role,
@@ -143,5 +145,35 @@ describe('COMPACTABLE_TOOLS', () => {
     for (const tool of expected) {
       expect(COMPACTABLE_TOOLS.has(tool)).toBe(true);
     }
+  });
+});
+
+describe('microCompactAgentMessages', () => {
+  const toolResult = (id: string, text: string, toolName = 'read_file'): ToolResultMessage => ({
+    role: 'toolResult',
+    toolCallId: id,
+    toolName,
+    content: [{ type: 'text', text }],
+    isError: false,
+    timestamp: 1,
+  });
+
+  it('skips already-cleared toolResult messages instead of reporting false compaction', () => {
+    const messages: AgentMessage[] = [
+      { role: 'user', content: [{ type: 'text', text: 'check files' }], timestamp: 1 },
+      toolResult('tc1', 'x'.repeat(500)),
+      toolResult('tc2', 'y'.repeat(500)),
+      ...Array.from({ length: 6 }, (_, i) => toolResult(`recent-${i}`, 'z'.repeat(100))),
+    ];
+
+    const first = microCompactAgentMessages(messages, { keepRecentToolResults: 6 });
+    expect(first.didCompact).toBe(true);
+    expect(first.clearedCount).toBe(2);
+    expect(first.savedTokens).toBeGreaterThan(0);
+
+    const second = microCompactAgentMessages(first.messages, { keepRecentToolResults: 6 });
+    expect(second.didCompact).toBe(false);
+    expect(second.clearedCount).toBe(0);
+    expect(second.savedTokens).toBe(0);
   });
 });

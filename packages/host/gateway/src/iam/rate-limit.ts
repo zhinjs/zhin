@@ -4,6 +4,8 @@ export interface LoginRateLimitOptions {
   readonly maxFailures?: number;
   readonly windowMs?: number;
   readonly maxLockMs?: number;
+  readonly maxBuckets?: number;
+  readonly pruneIntervalMs?: number;
   readonly now?: () => number;
 }
 
@@ -18,12 +20,17 @@ export class LoginRateLimiter {
   readonly #max: number;
   readonly #window: number;
   readonly #maxLock: number;
+  readonly #maxBuckets: number;
+  readonly #pruneIntervalMs: number;
   readonly #now: () => number;
+  #lastPruneAt = -Infinity;
 
   constructor(options: LoginRateLimitOptions = {}) {
     this.#max = options.maxFailures ?? 5;
     this.#window = options.windowMs ?? 15 * 60_000;
     this.#maxLock = options.maxLockMs ?? 24 * 60 * 60_000;
+    this.#maxBuckets = Math.max(1, options.maxBuckets ?? 10_000);
+    this.#pruneIntervalMs = Math.max(0, options.pruneIntervalMs ?? 60_000);
     this.#now = options.now ?? Date.now;
   }
 
@@ -41,7 +48,8 @@ export class LoginRateLimiter {
   fail(keys: readonly string[]): void {
     const now = this.#now();
     for (const key of keys) {
-      const bucket = this.#buckets.get(key) ?? { failures: [], lockedUntil: 0, lockouts: 0 };
+      const existing = this.#buckets.get(key);
+      const bucket = existing ?? { failures: [], lockedUntil: 0, lockouts: 0 };
       bucket.failures = bucket.failures.filter(at => now - at < this.#window);
       bucket.failures.push(now);
       if (bucket.failures.length >= this.#max) {
@@ -50,9 +58,16 @@ export class LoginRateLimiter {
         bucket.lockouts += 1;
         bucket.failures = [];
       }
+      if (existing) this.#buckets.delete(key);
       this.#buckets.set(key, bucket);
     }
-    if (this.#buckets.size > 10_000) this.#prune(now);
+    if (this.#buckets.size > this.#maxBuckets) {
+      if (now - this.#lastPruneAt >= this.#pruneIntervalMs) {
+        this.#prune(now);
+        this.#lastPruneAt = now;
+      }
+      this.#evictToCap();
+    }
   }
 
   succeed(keys: readonly string[]): void {
@@ -62,6 +77,14 @@ export class LoginRateLimiter {
   #prune(now: number): void {
     for (const [key, bucket] of this.#buckets) {
       if (bucket.lockedUntil <= now && bucket.failures.every(at => now - at >= this.#window)) this.#buckets.delete(key);
+    }
+  }
+
+  #evictToCap(): void {
+    while (this.#buckets.size > this.#maxBuckets) {
+      const oldest = this.#buckets.keys().next().value;
+      if (oldest === undefined) break;
+      this.#buckets.delete(oldest);
     }
   }
 }

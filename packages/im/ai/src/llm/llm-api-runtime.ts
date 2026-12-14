@@ -23,6 +23,12 @@ export interface StreamOptions {
    * A resilience wrapper consumes it and passes zero downstream with its own signal. */
   requestTimeoutMs?: number;
   signal?: AbortSignal;
+  /**
+   * Caller's own cancellation signal preserved by `provider-resilience` before combining it with
+   * per-attempt timeout signals, so a fallback layer below can switch on `no_response` using the
+   * caller's signal instead of the expired attempt signal.
+   */
+  callerSignal?: AbortSignal;
   temperature?: number;
   maxTokens?: number;
   sessionId?: string;

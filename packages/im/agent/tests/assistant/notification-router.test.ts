@@ -66,34 +66,38 @@ describe('NotificationRouter', () => {
     expect(parseJobNotify(notify)).toEqual(privateTarget);
   });
 
-  it('resolveEffectiveNotify 优先 notify 并合并 defaults target', () => {
-    const notify = resolveEffectiveNotify(
-      {
-        channel: 'im',
-        target: {
-          channel: 'im',
-          scene: {
-            platform: 'icqq',
-            endpointKey: '1',
-            sceneId: 's2',
-            kind: 'private',
-          },
-        },
-      },
-      privateTarget,
-    );
-    expect(notify).toEqual({
-      channel: 'im',
+  it('resolveEffectiveNotify 已有完整 IM target 时直接返回，不混入 defaults 的可选字段', () => {
+    const explicitTarget = {
+      channel: 'im' as const,
       target: {
-        channel: 'im',
+        channel: 'im' as const,
         scene: {
           platform: 'icqq',
           endpointKey: '1',
           sceneId: 's2',
-          kind: 'private',
+          kind: 'private' as const,
         },
       },
-    });
+    };
+    const defaultsWithOptionals = {
+      channel: 'im' as const,
+      target: {
+        channel: 'im' as const,
+        scene: {
+          platform: 'discord',
+          endpointKey: 'bot-default',
+          sceneId: 'chan-default',
+          kind: 'channel' as const,
+          senderId: 'default-sender',
+          parent: { kind: 'channel' as const, id: 'guild-default' },
+        },
+        threadId: 'thread-default',
+        quoteId: 'quote-default',
+      },
+    };
+    const notify = resolveEffectiveNotify(explicitTarget, defaultsWithOptionals);
+    expect(notify).toBe(explicitTarget);
+    expect(notify).toEqual(explicitTarget);
   });
 
   it('silent 通道不调用 sendMessage', async () => {
