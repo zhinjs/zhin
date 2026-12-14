@@ -9,6 +9,7 @@ import { createGenerationAdmissionGate, generationAdmissionSource, PluginTaskErr
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';
 import { fetchFeed, stripHtml, type FeedItem, type RssConfig } from './feed.js';
 import { formatNewItems } from './poll.js';
+import { feedText } from './literal.js';
 import { isRssQuietMinute, parseQuietHours, LocalizedQuietHoursError, type RssQuietHours } from './quiet-hours.js';
 
 export const ADMIN_RSS_STATE_KEY = 'admin-rss/v1';
@@ -222,7 +223,7 @@ export class AdministratorRssTasks implements PluginTaskProvider {
     try { enabled = this.#enabledFor(claimed.target); } catch { enabled = true; }
     if (!enabled) { state = 'scheduled'; detail = taskDetail('featureDisabled'); }
     else try {
-      const id = await this.#outbound.sendTarget!(claimed.target, content, { locale: resolveLocale(claimed.locale) });
+      const id = await this.#outbound.sendTarget!(claimed.target, feedText(content), { locale: resolveLocale(claimed.locale) });
       if (id) { state = 'scheduled'; detail = taskDetail('delivered'); }
     } catch (error) {
       if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }

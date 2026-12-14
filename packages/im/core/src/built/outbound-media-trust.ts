@@ -140,12 +140,19 @@ const MEDIA_SEGMENT_TYPES = new Set(['image', 'audio', 'video', 'file']);
 /** Wire field names adapters read as a media source inside extension / nested segments. */
 const MEDIA_SOURCE_KEYS = new Set(['file', 'path', 'url', 'src', 'image', 'thumb', 'audio', 'video', 'file_path']);
 const MAX_NESTED_DEPTH = 8;
+/**
+ * OneBot implementations (NapCat, go-cqhttp, …) parse a string message — including a forward node's
+ * string `content` — as CQ codes, so `[CQ:image,file=file:///…]` there is media from a local path that
+ * the checks above never see. An untrusted string field of a platform / extension segment must not
+ * carry one.
+ */
+const CQ_CODE = /\[CQ:/iu;
 
 /** Media nested inside another segment (forward nodes, extension payloads, platform fields). */
-async function nestedMediaAllowed(value: unknown, trust: OutboundMediaTrust, wireFields: boolean, depth = 0): Promise<boolean> {
+async function nestedMediaAllowed(value: unknown, trust: OutboundMediaTrust, wireFields: boolean, depth = 0, cqText = wireFields): Promise<boolean> {
   if (depth > MAX_NESTED_DEPTH) return false;
   if (Array.isArray(value)) {
-    for (const item of value) if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1)) return false;
+    for (const item of value) if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1, cqText)) return false;
     return true;
   }
   if (!value || typeof value !== 'object') return true;
@@ -154,12 +161,17 @@ async function nestedMediaAllowed(value: unknown, trust: OutboundMediaTrust, wir
     // A nested ref cannot be rewritten to its authorized canonical path: untrusted local paths never pass.
     return (await checkUntrustedMediaRef(value, { ...trust, authorizePath: undefined })).allowed;
   }
+  // A nested segment (a forward node's `content` items) that is text is sent as text, never parsed as
+  // a CQ code; the media-source check keeps the caller's view, so a `type` field cannot switch it off.
+  const nestedType = (value as { type?: unknown }).type;
+  const cqFields = typeof nestedType === 'string' ? wireFields && !NON_MEDIA_TYPES.has(nestedType) : cqText;
   for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
     if (typeof field === 'string') {
       if (wireFields && MEDIA_SOURCE_KEYS.has(key) && field && !isRemoteSourceString(field)) return false;
+      if (cqFields && CQ_CODE.test(field)) return false;
       continue;
     }
-    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1)) return false;
+    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqFields)) return false;
   }
   return true;
 }

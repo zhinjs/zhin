@@ -1,3 +1,5 @@
+import { reminderText } from '../src/literal.js';
+import { literalText } from './literal-text.js';
 import { createTestEventGateway } from '../../../adapters/test-utils/endpoint.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -98,7 +100,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       const tasks = await f.service.list({ senderId: 'alice', target: f.conversation });
       expect(tasks[0]).toMatchObject({ locale: 'en', text: 'Ship the report', nextRunAt: now + 600_000 });
       clock.mockReturnValue(now + 600_000); await f.service.tick();
-      expect(f.outbound.sendTarget).toHaveBeenCalledWith(f.conversation, '⏰ Reminder: Ship the report', { locale: 'en' });
+      expect(f.outbound.sendTarget).toHaveBeenCalledWith(f.conversation, reminderText('⏰ Reminder: Ship the report'), { locale: 'en' });
       const incomplete = f.receive('!remind create');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('When should I remind you?'));
       await f.receive('cancel'); await incomplete;
@@ -265,7 +267,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       await f.receive('写周报');
       await vi.waitFor(() => expect(rendered(f.sent)).toContain('确认创建'));
       await f.receive('确认'); await pending;
-      expect(f.added).toHaveBeenCalledTimes(1); expect(f.added.mock.calls[0]![1]).toBe('写周报');
+      expect(f.added).toHaveBeenCalledTimes(1); expect(literalText(f.added.mock.calls[0]![1])).toBe('写周报');
     } finally { await f.close(); }
   });
 
@@ -284,7 +286,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
       expect(content.map(segment => segment.data.text ?? '').join('')).toContain(text);
       expect(rendered(f.sent)).toContain('2027-01-16 09:00:00');
       await f.receive('确认'); await pending;
-      expect(f.added.mock.calls[0]![1]).toBe(text);
+      expect(literalText(f.added.mock.calls[0]![1])).toBe(text);
     } finally { await f.close(); }
   });
 
@@ -440,13 +442,13 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
     const f = await fixture();
     try {
       await f.receive('/remind create --help'); expect(rendered(f.sent)).toContain('when'); expect(rendered(f.sent)).not.toContain('什么时候');
-      const result = await f.index.execute('remind create 10分钟后 正文'); expect(result).toContain('真实聊天'); expect(f.added).not.toHaveBeenCalled();
+      const result = await f.index.execute('remind create 10分钟后 正文'); expect(literalText(result)).toContain('真实聊天'); expect(f.added).not.toHaveBeenCalled();
       const reply = vi.fn(async () => ({ status: 'sent' }));
       const source = { conversation: f.conversation, content: 'remind create 10分钟后 正文', sender: { id: 'alice' }, $reply: reply };
       const noInteraction = await f.index.dispatch({ input: source.content, source });
-      expect(noInteraction.value).toContain('真实聊天'); expect(reply).not.toHaveBeenCalled();
+      expect(literalText(noInteraction.value)).toContain('真实聊天'); expect(reply).not.toHaveBeenCalled();
       const noSender = await f.index.dispatch({ input: source.content, source: { ...source, sender: { id: '' } } });
-      expect(noSender.value).toContain('真实聊天'); expect(f.added).not.toHaveBeenCalled();
+      expect(literalText(noSender.value)).toContain('真实聊天'); expect(f.added).not.toHaveBeenCalled();
     } finally { await f.close(); }
   });
 });

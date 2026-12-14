@@ -1,3 +1,4 @@
+import { literalText } from './literal-text.js';
 import { randomUUID } from 'node:crypto';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import type { PluginTaskProvider } from '../../../../packages/im/plugin-runtime/src/index.js';
@@ -35,7 +36,7 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     const s = await setup(); const { f, provider, load } = s;
     await createQuiet(provider); await createTask(provider, 'https://example.test/normal'); await f.tick();
     s.at('2026-10-20T14:00:00Z'); load.mockResolvedValue(items('one', 'baseline')); await f.tick();
-    expect(f.send).toHaveBeenCalledTimes(1); expect(f.send.mock.calls[0]![1]).not.toContain('静默摘要');
+    expect(f.send).toHaveBeenCalledTimes(1); expect(literalText(f.send.mock.calls[0]![1])).not.toContain('静默摘要');
     load.mockResolvedValue(items('two', 'one', 'baseline')); await f.tick(); await f.tick();
     const pending = (await book(f)).tasks.find(task => task.quiet)!.pending!;
     expect(pending.count).toBe(2); expect(pending.items.map(item => item.title)).toEqual(['Article one', 'Article two']);
@@ -47,13 +48,13 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     s.at('2026-10-21T00:00:00Z'); const before = f.send.mock.calls.length; await f.tick();
     expect(f.send).toHaveBeenCalledTimes(before + 1);
     expect(f.send.mock.calls.at(-1)![0]).toEqual(target);
-    expect(f.send.mock.calls.at(-1)![1]).toContain('累计检测到 2 条更新');
+    expect(literalText(f.send.mock.calls.at(-1)![1])).toContain('累计检测到 2 条更新');
     expect(load).toHaveBeenCalledTimes(fetched + 1); // Only the separate immediate task fetches.
     expect((await book(f)).tasks.find(task => task.quiet)!.pending).toBeNull();
     await f.tick(); expect(f.send).toHaveBeenCalledTimes(before + 1);
     load.mockResolvedValue(items('three', 'two', 'one', 'baseline')); await f.tick();
-    expect(f.send.mock.calls.at(-1)![1]).toContain('Article three');
-    expect(f.send.mock.calls.at(-1)![1]).not.toContain('Article two');
+    expect(literalText(f.send.mock.calls.at(-1)![1])).toContain('Article three');
+    expect(literalText(f.send.mock.calls.at(-1)![1])).not.toContain('Article two');
   });
 
   it('atomically discards pending on pause and resumes with a fresh non-sending baseline', async () => {
@@ -63,8 +64,8 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     await changeTask(provider, 'resume'); s.at('2026-10-21T00:00:00Z'); await f.tick();
     expect(f.send).not.toHaveBeenCalled(); expect((await book(f)).tasks[0]!.pending).toBeNull();
     load.mockResolvedValue(items('after-resume', 'while-paused')); await f.tick();
-    expect(f.send).toHaveBeenCalledTimes(1); expect(f.send.mock.calls[0]![1]).toContain('after-resume');
-    expect(f.send.mock.calls[0]![1]).not.toContain('while-paused');
+    expect(f.send).toHaveBeenCalledTimes(1); expect(literalText(f.send.mock.calls[0]![1])).toContain('after-resume');
+    expect(literalText(f.send.mock.calls[0]![1])).not.toContain('while-paused');
   });
 
   it('respects the actual instance maxItems when a queued digest has more sampled articles', async () => {
@@ -72,7 +73,7 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     s.load.mockResolvedValue(items('two', 'three', 'one', 'baseline')); await s.f.tick();
     expect((await book(s.f)).tasks[0]!.pending!.items).toHaveLength(3);
     s.at('2026-10-21T00:00:00Z'); await s.f.tick();
-    const text = String(s.f.send.mock.calls[0]![1]);
+    const text = String(literalText(s.f.send.mock.calls[0]![1]));
     expect(text).toContain('累计检测到 3 条更新'); expect(text).toContain('Article one');
     expect(text).not.toContain('Article two'); expect(text).not.toContain('Article three'); expect(text).toContain('仅展示 1 条短明细');
   });
@@ -86,7 +87,7 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     expect(cleared.tasks[0]!.parameters).toEqual({ url: 'https://example.test/quiet' });
     expect((await book(f)).tasks[0]!.quiet).toBeUndefined(); expect((await book(f)).tasks[0]!.pending).toBeNull();
     await changeTask(provider, 'resume'); await f.tick(); s.load.mockResolvedValue(items('after-edit')); await f.tick();
-    expect(f.send).toHaveBeenCalledTimes(1); expect(f.send.mock.calls[0]![1]).not.toContain('静默摘要');
+    expect(f.send).toHaveBeenCalledTimes(1); expect(literalText(f.send.mock.calls[0]![1])).not.toContain('静默摘要');
   });
 
   it.each([null, 'ambiguous', 'rejected'] as const)('keeps %s summary outcomes stopped across restart without retrying', async outcome => {
@@ -170,7 +171,7 @@ describe.skipIf(!sqliteAvailable)('RSS quiet digest through real owner Runtime a
     const before = await provider.read();
     await expect(createQuiet(provider, { ...target, threadId: 'x'.repeat(54_000) })).rejects.toMatchObject({ code: 'invalid_input' });
     expect(await provider.read()).toEqual(before);
-    s.at('2026-10-21T00:00:00Z'); await f.tick(); expect(f.send.mock.calls[0]![1]).toContain('至少 10000 条更新');
+    s.at('2026-10-21T00:00:00Z'); await f.tick(); expect(literalText(f.send.mock.calls[0]![1])).toContain('至少 10000 条更新');
     expect(new TextEncoder().encode(JSON.stringify(await book(f))).length).toBeLessThanOrEqual(60 * 1024);
   });
 

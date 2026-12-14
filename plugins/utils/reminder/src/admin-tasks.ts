@@ -7,6 +7,7 @@ import { PluginTaskError, createGenerationAdmissionGate, generationAdmissionSour
   type PluginTaskProvider, type PluginTaskSnapshot } from 'zhin.js/plugin-runtime';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import type { ReminderConfig } from './config.js';
+import { reminderText } from './literal.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime, parseReminderInstant } from './timing.js';
 
 export const ADMIN_REMINDER_STATE_KEY = 'admin-reminders/v1';
@@ -161,7 +162,7 @@ export class AdministratorReminderTasks implements PluginTaskProvider {
       // ADR 0050 / 0055: switched off for the target account / conversation, so nothing is sent.
       state = task.intervalMs === null ? 'failed' : 'scheduled'; detail = taskDetail('featureDisabled');
     } else try {
-      const id = await this.outbound.sendTarget!(task.target, t(resolveLocale(task.locale), 'notification', { text: task.text }), { locale: resolveLocale(task.locale) });
+      const id = await this.outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale), 'notification', { text: task.text })), { locale: resolveLocale(task.locale) });
       if (id) { state = task.intervalMs === null ? 'succeeded' : 'scheduled'; detail = taskDetail('delivered'); }
     } catch (error) {
       if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') { state = 'failed'; detail = taskDetail('rejected'); }

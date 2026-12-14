@@ -1,5 +1,6 @@
 import { DataMigrationError, TargetMigrationScopes } from 'zhin.js/plugin-runtime';
 import { createSubscriptionTargetMigration, subscriptionMigrationScope } from './src/target-migration.js';
+import { feedText } from './src/literal.js';
 import { projectLocaleToken, resolveLocale, type Locale } from 'zhin.js/i18n';
 import {
   definePlugin,
@@ -92,7 +93,7 @@ export default definePlugin<RssConfig>({
         if (!outbound.sendTarget) throw new Error('Canonical subscription delivery requires an exact-target Outbound Host');
         // ADR 0050 / 0055: pushes are not messages, so the plugin checks its own switch per target conversation.
         if (!context.isEnabledFor({ conversation: input.target })) return;
-        const run = async () => { await outbound.sendTarget!(input.target!, input.content, { locale: input.locale }); };
+        const run = async () => { await outbound.sendTarget!(input.target!, feedText(input.content), { locale: input.locale }); };
         if (migrationScopes) await migrationScopes.run({ scope: subscriptionMigrationScope(input), run });
         else await run();
       };

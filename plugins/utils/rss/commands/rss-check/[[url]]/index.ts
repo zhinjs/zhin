@@ -5,6 +5,7 @@ import { getRssSubs } from '../../../src/db-store.js';
 import { resolveRssConfig, type RssConfig } from '../../../src/feed.js';
 import { checkSubscriptions } from '../../../src/poll.js';
 import { rssRuntimeToken } from '../../../src/runtime.js';
+import { feedText } from '../../../src/literal.js';
 
 export default defineCommand<RssConfig>({
   description: '手动触发检查 RSS 更新', descriptionI18n: { en: "Check RSS feeds for updates now" },
@@ -37,6 +38,6 @@ export default defineCommand<RssConfig>({
     }
 
     const result = await checkSubscriptions(runtime, { urls, locale });
-    return result.text;
+    return feedText(result.text);
   },
 });

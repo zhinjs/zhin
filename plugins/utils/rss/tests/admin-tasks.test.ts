@@ -1,3 +1,4 @@
+import { literalText } from './literal-text.js';
 import { extractChannelInfo, subscriptionScope } from '../src/channel.js';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -38,9 +39,9 @@ describe.skipIf(!sqliteAvailable)('administrator RSS through real Runtime and SQ
     await f.restart('en');
     expect((await f.state().get<AdministratorRssBook>(ADMIN_RSS_STATE_KEY))!.tasks[0]!.locale).toBe('zh-CN');
     load.mockResolvedValue(items('new', 'base')); await f.tick();
-    expect(f.send.mock.calls[0]![1]).toContain('新内容');
+    expect(literalText(f.send.mock.calls[0]![1])).toContain('新内容');
     expect(f.send.mock.calls[0]![3]).toEqual({ locale: 'zh-CN' });
-    expect(f.send.mock.calls[0]![1]).not.toContain('new items');
+    expect(literalText(f.send.mock.calls[0]![1])).not.toContain('new items');
   });
 
   it('pins notification language across SQLite reopen and keeps request locale outside mutation identity', async () => {
@@ -57,9 +58,9 @@ describe.skipIf(!sqliteAvailable)('administrator RSS through real Runtime and SQ
     await f.tick(); await f.restart('zh-CN');
     expect((await f.provider()!.read({ locale: 'en' })).tasks[0]!.detail).toContain('Baseline established');
     load.mockResolvedValue(items('new-item', 'baseline')); await f.tick();
-    expect(f.send.mock.calls[0]![1]).toContain('new items');
+    expect(literalText(f.send.mock.calls[0]![1])).toContain('new items');
     expect(f.send.mock.calls[0]![3]).toEqual({ locale: 'en' });
-    expect(f.send.mock.calls[0]![1]).not.toContain('新文章');
+    expect(literalText(f.send.mock.calls[0]![1])).not.toContain('新文章');
     expect((await f.state().get<AdministratorRssBook>(ADMIN_RSS_STATE_KEY))!.tasks[0]!.locale).toBe('en');
   });
 
@@ -72,24 +73,24 @@ describe.skipIf(!sqliteAvailable)('administrator RSS through real Runtime and SQ
     load.mockResolvedValue(items('new-one', 'before-create')); await f.tick();
     expect(f.send).toHaveBeenCalledTimes(1); expect(f.send.mock.calls[0]![0]).toEqual(target);
     expect(f.send.mock.calls[0]![2]).toBe(childPluginId(rootPluginId(), 'alpha'));
-    expect(f.send.mock.calls[0]![1]).toContain('Article new-one'); expect(f.send.mock.calls[0]![1]).not.toContain('Article before-create');
+    expect(literalText(f.send.mock.calls[0]![1])).toContain('Article new-one'); expect(literalText(f.send.mock.calls[0]![1])).not.toContain('Article before-create');
     snapshot = await changeTask(provider, 'pause'); expect(snapshot.tasks[0]!.actions).toEqual(['update', 'resume', 'cancel']);
     load.mockResolvedValue(items('while-paused', 'new-one')); const before = load.mock.calls.length; await f.tick(); expect(load).toHaveBeenCalledTimes(before);
     await changeTask(provider, 'resume'); await f.tick(); expect(f.send).toHaveBeenCalledTimes(1);
     load.mockResolvedValue(items('after-resume', 'while-paused')); await f.tick();
-    expect(f.send).toHaveBeenCalledTimes(2); expect(f.send.mock.calls[1]![1]).toContain('Article after-resume');
-    expect(f.send.mock.calls[1]![1]).not.toContain('while-paused');
+    expect(f.send).toHaveBeenCalledTimes(2); expect(literalText(f.send.mock.calls[1]![1])).toContain('Article after-resume');
+    expect(literalText(f.send.mock.calls[1]![1])).not.toContain('while-paused');
     expect((await provider.read()).tasks[0]!.state).toBe('scheduled'); expect(f.active.size).toBe(4);
   });
 
   it('keeps administrator tasks and cursors separate from chat tables, list, remove and other instances', async () => {
     mockFeed('old'); const f = await setup(); const provider = f.provider()!;
     const created = await createTask(provider); await f.tick();
-    expect(await f.chat(list)).toContain('没有订阅'); expect(await f.chat(remove, { url: 'https://example.test/feed.xml' })).toContain('未找到');
+    expect(literalText(await f.chat(list))).toContain('没有订阅'); expect(literalText(await f.chat(remove, { url: 'https://example.test/feed.xml' }))).toContain('未找到');
     expect(await getRssSubs(f.rss().db)!.select()).toEqual([]); expect(await getRssSeen(f.rss().db)!.select()).toEqual([]);
     expect((await f.provider('beta')!.read()).tasks).toEqual([]);
     await getRssSubs(f.rss().db)!.insert({ url: 'https://example.test/feed.xml', feed_title: 'Chat feed', ...subscriptionScope(extractChannelInfo({ conversation: { endpoint: { adapter: 'sandbox', id: 'chat-account' }, kind: 'group', id: 'chat' } })!), creator_id: 'alice', creator_name: 'Alice', created_at: new Date().toISOString() });
-    expect(await f.chat(remove, { url: 'https://example.test/feed.xml' })).toContain('已取消');
+    expect(literalText(await f.chat(remove, { url: 'https://example.test/feed.xml' }))).toContain('已取消');
     expect((await provider.read()).tasks[0]!.id).toBe(created.tasks[0]!.id);
     await expect(changeTask(f.provider('beta')!, 'cancel', created.tasks[0]!.id)).rejects.toMatchObject({ code: 'not_found' });
     expect(f.send).not.toHaveBeenCalled();

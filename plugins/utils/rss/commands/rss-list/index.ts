@@ -4,6 +4,7 @@ import { channelSourceError, extractChannelInfo, subscriptionScope } from '../..
 import { getRssSubs } from '../../src/db-store.js';
 import { resolveRssConfig, type RssConfig } from '../../src/feed.js';
 import { rssRuntimeToken } from '../../src/runtime.js';
+import { feedText } from '../../src/literal.js';
 
 export default defineCommand<RssConfig>({
   description: '查看当前会话的所有 RSS 订阅', descriptionI18n: { en: "List this conversation's RSS subscriptions" },
@@ -30,6 +31,6 @@ export default defineCommand<RssConfig>({
       return `${i + 1}. ${title}\n   ${String(r.url ?? '')}`;
     });
 
-    return t(locale, 'list', { count: rows.length, max: cfg.maxPerGroup, items: lines.join('\n') });
+    return feedText(t(locale, 'list', { count: rows.length, max: cfg.maxPerGroup, items: lines.join('\n') }));
   },
 });

@@ -1,3 +1,4 @@
+import { literalText } from './literal-text.js';
 import { extractChannelInfo, subscriptionScope } from '../src/channel.js';
 /**
  * Regression tests for the "no such column: id" bug: the real sqlite tables
@@ -134,7 +135,7 @@ describe.skipIf(!DatabaseSync)('rss against real sqlite (no id column)', () => {
         ...commandContext(runtime),
         params: { url: 'https://example.com/feed.xml' },
       });
-      expect(String(result)).toContain('已取消订阅');
+      expect(String(literalText(result))).toContain('已取消订阅');
       expect(await Subs.select().where({ url: 'https://example.com/feed.xml' })).toEqual([]);
     } finally {
       db.close();
