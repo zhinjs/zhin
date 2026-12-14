@@ -152,6 +152,12 @@ interface EndpointRuntimeContext {
 export class EndpointRuntime {
   constructor(private readonly context: EndpointRuntimeContext) {}
 
+  warmProfiles(): void {
+    this.#withLease((snapshot) => {
+      requireAdapters(snapshot).warmProfiles();
+    }, undefined);
+  }
+
   list(): readonly EndpointRuntimeSummary[] {
     const flows = this.#loginFlows();
     return this.#withLease<readonly EndpointRuntimeSummary[]>((snapshot) =>

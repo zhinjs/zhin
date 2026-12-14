@@ -16,13 +16,22 @@ function fixture() {
 describe('ICQQ own account profile', () => {
   it('reads only supported self facts, preserving known empty signatures and live nickname', async () => {
     const { client, port, signal } = fixture();
-    expect(port.current).toEqual({ nickname: 'Login name' });
+    expect(port.current).toEqual({
+      nickname: 'Login name',
+      avatar: 'https://q1.qlogo.cn/g?b=qq&nk=123&s=100',
+    });
     expect(await port.read({ signal })).toEqual({ nickname: 'Current name', gender: 'female', age: 24,
       signature: '', avatar: 'https://example.com/avatar.jpg' });
     expect(client.getProfile).toHaveBeenCalledExactlyOnceWith(123);
-    expect(port.current).toEqual({ nickname: 'Login name' });
+    expect(port.current).toEqual({
+      nickname: 'Login name',
+      avatar: 'https://q1.qlogo.cn/g?b=qq&nk=123&s=100',
+    });
     client.nickname = 'Native event name';
-    expect(port.current).toEqual({ nickname: 'Native event name' });
+    expect(port.current).toEqual({
+      nickname: 'Native event name',
+      avatar: 'https://q1.qlogo.cn/g?b=qq&nk=123&s=100',
+    });
   });
 
   it('does not claim supported birthday, age or interests writes', async () => {
@@ -50,7 +59,10 @@ describe('ICQQ own account profile', () => {
     expect(client.setGender).toHaveBeenCalledExactlyOnceWith(2);
     client.setNickname.mockResolvedValue(false);
     expect(await port.write!({ signal, change: { field: 'nickname', value: 'Rejected' } })).toMatchObject({ status: 'rejected' });
-    expect(port.current).toEqual({ nickname: 'Login name' });
+    expect(port.current).toEqual({
+      nickname: 'Login name',
+      avatar: 'https://q1.qlogo.cn/g?b=qq&nk=123&s=100',
+    });
     expect(await port.write!({ signal, change: { field: 'gender', value: 'other' } })).toMatchObject({ status: 'rejected' });
     expect(client.setGender).toHaveBeenCalledTimes(1);
   });
@@ -58,7 +70,10 @@ describe('ICQQ own account profile', () => {
   it('updates the live SDK nickname only after acknowledgement and keeps avatar input out of facts', async () => {
     const { client, port, signal } = fixture();
     await port.write!({ signal, change: { field: 'nickname', value: 'New name' } });
-    expect(port.current).toEqual({ nickname: 'New name' });
+    expect(port.current).toEqual({
+      nickname: 'New name',
+      avatar: 'https://q1.qlogo.cn/g?b=qq&nk=123&s=100',
+    });
     expect(await port.write!({ signal, change: { field: 'avatar', value: { kind: 'url', value: 'https://example.com/new.jpg' } } })).toEqual({ status: 'updated' });
     expect(client.setAvatar).toHaveBeenCalledExactlyOnceWith('https://example.com/new.jpg');
   });
