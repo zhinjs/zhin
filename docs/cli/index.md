@@ -586,7 +586,7 @@ zhin send <scene_id> [content...] [-s private|group|channel] [-a <adapter>] [-e 
 
 `scene_id` 私聊时是用户 ID，群聊时是群号；不传 `content` 时从标准输入读一行。只有一个适配器时可省略 `-a`，否则必须指定；`-e` 指定账号 ID，省略时用该适配器下第一个在线账号。
 
-内容按纯文本发送：`${…}` 模板路径不展开。直接调用 `POST /api/message/send`（或 Console RPC `endpoint.send_message`）时，`content` 只能是字符串或消息段 `{ type, data }`（可放在数组里）；原始负载、组件调用和 JSX 对象会被拒绝（HTTP 返回 400）。媒体只能用 http(s) 链接、限长的内联数据或平台文件令牌，本机文件路径会被替换成「未发送」提示。
+内容按纯文本发送：`${…}` 模板路径不展开。直接调用 `POST /api/message/send`（或 Console RPC `endpoint.send_message`）时，`content` 只能是字符串或消息段 `{ type, data }`（可放在数组里，`type` 限 text / at / mention / face / image / video / audio / record / file）；原始负载、组件调用和 JSX 对象会被拒绝（HTTP 返回 400）。媒体只能用 http(s) 链接、限长的内联数据或平台文件令牌，本机文件路径会被替换成「未发送」提示。
 
 发送失败时显示具体原因（例如 Sandbox 会话没有打开、账号未连接、平台拒绝）。实例内部出错时只显示「实例内部错误」；加 `--debug` 会显示日志关联 id，并从 `zhin logs` 的最近 1000 行里找出那一行。
 

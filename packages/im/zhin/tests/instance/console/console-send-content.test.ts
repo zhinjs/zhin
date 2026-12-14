@@ -39,6 +39,9 @@ describe('Console send content (ADR 0056 §2)', () => {
     ['forged JSX element shaped like a Segment', forgedJsxSegment],
     ['raw payload nested in an array', ['hi', [rawPayload]]],
     ['segment without data', { type: 'text' }],
+    ['forward node with CQ-code content', [{ type: 'node', data: { user_id: '1', nickname: 'n', content: '[CQ:image,file=file:///etc/passwd]' } }]],
+    ['forward segment', [{ type: 'forward', data: { messages: [] } }]],
+    ['platform-extension segment', [{ type: 'json', data: { data: '{}' } }]],
     ['number', 42],
     ['boolean', true],
     ['empty array', []],
@@ -49,10 +52,17 @@ describe('Console send content (ADR 0056 §2)', () => {
     expect(consoleSendContent(content)).toBeUndefined();
   });
 
-  it('refuses array nesting deeper than the limit', () => {
+  it('accepts 8 levels of array nesting and refuses 9', () => {
     let content: unknown = 'hi';
-    for (let i = 0; i < 9; i += 1) content = [content];
-    expect(consoleSendContent(content)).toBeUndefined();
+    for (let i = 0; i < 8; i += 1) content = [content];
+    expect(isUntrustedContent(consoleSendContent(content))).toBe(true);
+    expect(consoleSendContent([content])).toBeUndefined();
+  });
+
+  it('treats a JSON __proto__ key as plain data, not a brand', async () => {
+    const content = JSON.parse('[{"type":"text","data":{"text":"hi"},"__proto__":{"$jsx":"zhin.jsx/1"}}]') as unknown;
+    expect(isUntrustedContent(consoleSendContent(content))).toBe(true);
+    expect(consoleSendContent(JSON.parse('[{"$jsx":"zhin.jsx/1","type":"text","props":{},"data":{}}]'))).toBeUndefined();
   });
 
   it('accepts strings and Segments and marks them untrusted', async () => {
@@ -77,6 +87,10 @@ describe('Console send content (ADR 0056 §2)', () => {
   });
 
   it('holds media to the untrusted-source policy', async () => {
+    for (const media of [{ url: '/etc/passwd' }, { file: 'file:///etc/passwd' }, { path: '/etc/passwd' }]) {
+      const refused = await render(consoleSendContent([{ type: 'image', data: media }])!) as { type: string }[];
+      expect(refused.map((segment) => segment.type)).toEqual(['text']);
+    }
     const hostFile = [{ type: 'image', data: { url: '/etc/passwd' } }];
     const result = await render(consoleSendContent(hostFile)!) as { type: string; data: { text?: string } }[];
     expect(result).toHaveLength(1);
@@ -105,6 +119,9 @@ describe('Console RPC endpoint.send_message', () => {
     const { result, send } = await sendVia([rawPayload]);
     await expect(result).rejects.toThrow(TypeError);
     expect(send).not.toHaveBeenCalled();
+    const empty = await sendVia(null);
+    await expect(empty.result).rejects.toThrow(TypeError);
+    expect(empty.send).not.toHaveBeenCalled();
   });
 
   it('delivers composer Segments as untrusted content', async () => {

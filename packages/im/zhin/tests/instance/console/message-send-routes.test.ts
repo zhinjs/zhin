@@ -35,6 +35,13 @@ it('delivers through the ImRuntime endpoint send port', async () => {
   });
 });
 
+it('delivers composer Segments as untrusted content', async () => {
+  const f = await start();
+  const content = [{ type: 'text', data: { text: 'hi ' } }, { type: 'image', data: { url: 'https://example.com/a.png' } }];
+  expect((await f.post({ ...valid, content })).status).toBe(200);
+  expect(f.send.mock.calls[0]![0]).toMatchObject({ content: untrustedContent(content, { source: 'console:send' }) });
+});
+
 it('defaults the conversation kind to private', async () => {
   const f = await start();
   const { type: _type, ...body } = valid;
@@ -61,6 +68,7 @@ it.each([
   [{ ...valid, content: { $content: 'zhin.component-call/1', name: 'c', props: {} } }],
   [{ ...valid, content: [{ $jsx: 'zhin.jsx/1', type: 'c', props: {}, data: {} }] }],
   [{ ...valid, content: 42 }],
+  [{ ...valid, content: [{ type: 'node', data: { content: '[CQ:image,file=file:///etc/passwd]' } }] }],
 ])('rejects an invalid body %#', async (body) => {
   const f = await start();
   expect((await f.post(body)).status).toBe(400);
