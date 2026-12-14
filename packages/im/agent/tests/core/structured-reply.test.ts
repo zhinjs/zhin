@@ -12,6 +12,7 @@ import { formatToolCallsForUser } from '../../src/core/tool-calls-user-format.js
 import { decodeStructuredReply, REACTION_SEGMENT_TYPE, structuredReplyInstruction } from '../../src/outbound/structured-reply.js';
 import { publishOutboundElements } from '../../src/media/media-publisher.js';
 import { renderAgentOutput, splitOutputMessages } from '../../src/outbound/agent-output.js';
+import { sanitizeAssistantReply } from '../../src/core/text-sanitize.js';
 import { OutboundLeakInspector, guardReplyPort } from '../../src/security/outbound-leak-guard.js';
 import { wireMockLlmApi, assistantTextReply, assistantToolCallReply } from '../helpers/mock-llm-api.js';
 import type { TurnEvent } from '../../src/event/turn-event.js';
@@ -498,5 +499,29 @@ describe('reaction instruction pacing', () => {
     } as never);
     expect(text).toContain('Most replies have none');
     expect(text).toContain('only occasionally');
+  });
+});
+
+describe('leaked participant header sanitization', () => {
+  it('strips leaked participant headers from decoded structured replies (text and markdown)', () => {
+    const raw = JSON.stringify({
+      messages: [
+        { segments: [{ type: 'text', data: { text: '[id:m302;user_id:8596238;]\n打包好了，趁凉吃，Heat 一下就不叫凉菜了。跑了我可不负责追' } }] },
+        { segments: [{ type: 'markdown', data: { content: '[id:m12;user_id:8596238;name:小智;time:16:30;] **你好**' } }] },
+        { segments: [{ type: 'text', data: { text: '[通知] 明天开会' } }] },
+      ],
+    });
+    const out = decodeStructuredReply(raw);
+    expect(out).toEqual([
+      { type: 'message', segments: [{ type: 'text', data: { text: '打包好了，趁凉吃，Heat 一下就不叫凉菜了。跑了我可不负责追' } }] },
+      { type: 'message', segments: [{ type: 'markdown', data: { content: '**你好**' } }] },
+      { type: 'message', segments: [{ type: 'text', data: { text: '[通知] 明天开会' } }] },
+    ]);
+  });
+
+  it('strips leaked participant headers in sanitizeAssistantReply while preserving normal brackets', () => {
+    expect(sanitizeAssistantReply('[id:m302;user_id:8596238;]\n打包好了，趁凉吃')).toBe('打包好了，趁凉吃');
+    expect(sanitizeAssistantReply('[quote id:m301;user_id:12345;] 你好')).toBe('你好');
+    expect(sanitizeAssistantReply('[1] 方案一')).toBe('[1] 方案一');
   });
 });

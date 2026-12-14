@@ -5,6 +5,8 @@ import {
   factsFromBot,
   parseParticipantHeader,
   projectParticipantHeaders,
+  stripLeakedParticipantHeaders,
+  stripLeakedParticipantHeadersInStream,
 } from '../../src/memory/participant-header.js';
 import { projectPromptContext } from '../../src/memory/prompt-context.js';
 import { normalizeUserMessageForStorage } from '../../src/memory/user-message-presentation.js';
@@ -238,5 +240,46 @@ describe('participant headers (ADR 0041)', () => {
     expect(((normalizeUserMessageForStorage(short).message) as UserMessage).content[0]).toMatchObject({ text: 'hello' });
     const foreign = { ...user, content: [{ type: 'text' as const, text: '[id:x;user_id:99999;time:09:00:00.000;]\nhello' }] };
     expect(((normalizeUserMessageForStorage(foreign).message) as UserMessage).content[0]).toMatchObject({ text: foreign.content[0]!.text });
+  });
+});
+
+describe('stripLeakedParticipantHeaders', () => {
+  it('strips exact leaked short header followed by newline (production regression)', () => {
+    const raw = '[id:m302;user_id:8596238;]\n打包好了，趁凉吃，Heat 一下就不叫凉菜了。跑了我可不负责追';
+    expect(stripLeakedParticipantHeaders(raw)).toBe('打包好了，趁凉吃，Heat 一下就不叫凉菜了。跑了我可不负责追');
+  });
+
+  it('strips full header with name/time/role and optional trailing semicolon', () => {
+    expect(stripLeakedParticipantHeaders('[id:m12;user_id:8596238;name:小智;time:16:30;] 你好')).toBe('你好');
+    expect(stripLeakedParticipantHeaders('[id:m12;user_id:8596238;name:小智;role:admin;time:16:30]\n你好')).toBe('你好');
+    expect(stripLeakedParticipantHeaders('[user_id:8596238;] 收到')).toBe('收到');
+    expect(stripLeakedParticipantHeaders('[user_id:8596238]\r\n收到')).toBe('收到');
+  });
+
+  it('strips multiple consecutive leaked headers and quote headers', () => {
+    expect(stripLeakedParticipantHeaders('[id:m302;user_id:8596238;]\n[quote id:m301;user_id:12345;time:16:29;]\n打包好了')).toBe('打包好了');
+    expect(stripLeakedParticipantHeaders('[id:m302;user_id:8596238;] [quote id:m301;user_id:12345;] 打包好了')).toBe('打包好了');
+    expect(stripLeakedParticipantHeaders('[id:m302;user_id:8596238;]\n\n打包好了')).toBe('打包好了');
+    expect(stripLeakedParticipantHeaders('第一段\n[id:m303;user_id:8596238;]\n第二段')).toBe('第一段\n第二段');
+    expect(stripLeakedParticipantHeaders('第一段\n[id:m303;user_id:8596238;]')).toBe('第一段');
+  });
+
+  it('preserves normal human brackets and fenced code blocks untouched', () => {
+    expect(stripLeakedParticipantHeaders('[通知] 明天开会')).toBe('[通知] 明天开会');
+    expect(stripLeakedParticipantHeaders('[1] 方案一')).toBe('[1] 方案一');
+    expect(stripLeakedParticipantHeaders('[OK] 已完成')).toBe('[OK] 已完成');
+    expect(stripLeakedParticipantHeaders('[TODO: fix] 稍后处理')).toBe('[TODO: fix] 稍后处理');
+    const fenced = '```\n[id:m302;user_id:8596238;]\nhello\n```';
+    expect(stripLeakedParticipantHeaders(fenced)).toBe(fenced);
+  });
+
+  it('holds back unfinished header prefix while streaming and releases normal brackets', () => {
+    expect(stripLeakedParticipantHeadersInStream('[', false)).toBe('');
+    expect(stripLeakedParticipantHeadersInStream('[id:m302;user_id:8596', false)).toBe('');
+    expect(stripLeakedParticipantHeadersInStream('[id:m302;user_id:8596238;]', false)).toBe('');
+    expect(stripLeakedParticipantHeadersInStream('[id:m302;user_id:8596238;]\n打包', false)).toBe('打包');
+    expect(stripLeakedParticipantHeadersInStream('[通', false)).toBe('[通');
+    expect(stripLeakedParticipantHeadersInStream('[1] 方案一', false)).toBe('[1] 方案一');
+    expect(stripLeakedParticipantHeadersInStream('[id:m302;user_id:8596', true)).toBe('[id:m302;user_id:8596');
   });
 });
