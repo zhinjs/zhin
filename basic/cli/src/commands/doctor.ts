@@ -30,7 +30,7 @@ import {
 } from '@zhin.js/scaffold-wizard';
 import { logger } from '../utils/logger.js';
 import { probeGateway } from '../utils/gateway.js';
-import { DEFAULT_HTTP_PORT, InvalidHttpPortError, resolveHttpConfig, withDependencyTransactionLock } from '@zhin.js/host-http';
+import { DEFAULT_HTTP_PORT, InvalidHttpPortError, resolveHttpConfig, DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/host-http';
 import { diagnoseGatewayStorage } from '../utils/gateway-storage-check.js';
 import { CREATE_PROJECT_COMMAND, conflictingConfigMessage, locateProjectRoot, notAProjectMessage, rerunAtRoot } from '../utils/project-root.js';
 import { diagnosePromptCache } from '../utils/prompt-cache-check.js';
@@ -1232,6 +1232,15 @@ export function bootstrapTokenEnvLines(): string {
  * `package.json` and the root config file are restored by a failing dependency transaction's
  * rollback: write them under its lock, so a running transaction refuses the fix instead of undoing it.
  */
-function mergeManifestDependencies(cwd: string, deps: Parameters<typeof mergeDependenciesIntoPackageJson>[1]): ReturnType<typeof mergeDependenciesIntoPackageJson> {
-  return withDependencyTransactionLock(cwd, () => mergeDependenciesIntoPackageJson(cwd, deps));
+async function mergeManifestDependencies(cwd: string, deps: Parameters<typeof mergeDependenciesIntoPackageJson>[1]): Promise<boolean> {
+  try {
+    return await withDependencyTransactionLock(cwd, () => mergeDependenciesIntoPackageJson(cwd, deps));
+  } catch (error) {
+    // Refused (package.json unchanged): say why here, so the check that asked for the fix goes on
+    // instead of reporting an unreadable configuration.
+    if (!(error instanceof Error && error.message.startsWith(DEPENDENCY_TRANSACTION_BUSY_MESSAGE))) throw error;
+    logger.warn(`未写入 package.json（${Object.keys(deps).join(', ')}）：${error.message}`);
+    process.exitCode = 1;
+    return false;
+  }
 }
