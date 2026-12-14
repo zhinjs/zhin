@@ -1,0 +1,18 @@
+.changeset/usage-peak-cache-share.md
+  h_6f5e45c41d0910 1-5
+packages/host/gateway/src/usage/aggregate.ts
+  h_6f5e45c41d0910 215-216,522-523,562,754-755,760-763,775,785
+packages/im/zhin/tests/instance/console/usage-stats-rpc.test.ts
+  h_6f5e45c41d0910 58,61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bc0f3d24169325b647ff3a337b7b6b1426e10f78",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
