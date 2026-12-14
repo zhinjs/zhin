@@ -1,0 +1,16 @@
+plugins/adapters/icqq/src/icqq-inbound.ts
+  h_6f5e45c41d0910 407-409
+plugins/adapters/icqq/tests/icqq-inbound.test.ts
+  h_6f5e45c41d0910 507-509,511,514,517-523
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "477ab84907da9fa04ba878cf64a0490d5462fd8e",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
