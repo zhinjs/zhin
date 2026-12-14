@@ -39,6 +39,21 @@ const CRON_SCHEDULE_KINDS: ReadonlySet<string> = new Set([
   'holiday',
 ]);
 
+const CALENDAR_DAY_KINDS: ReadonlySet<string> = new Set([
+  'workday',
+  'freeDay',
+  'holiday',
+]);
+
+function normalizeCalendarCron(kind: string, cron: string): string {
+  const trimmed = cron.trim();
+  if (!CALENDAR_DAY_KINDS.has(kind)) return trimmed;
+  const parts = trimmed.split(/\s+/u);
+  if (parts.length === 5) return `0 ${parts[0]} ${parts[1]} * * *`;
+  if (parts.length === 6) return `${parts[0]} ${parts[1]} ${parts[2]} * * *`;
+  return trimmed;
+}
+
 function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleEngine | null {
   const jobs = agent?.assistant?.jobs;
   if (!jobs) return null;
@@ -73,19 +88,34 @@ function resolveScheduleEngine(agent: AgentConsolePort | null): ConsoleScheduleE
           webhook?: { url: string; method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string };
           notify?: unknown;
         } = {};
-        if (patch.cronExpression !== undefined) {
+        if (patch.cronExpression !== undefined || patch.scheduleKind !== undefined) {
           const prevSchedule = existing.schedule as Record<string, unknown> | undefined;
           const prevKind = typeof prevSchedule?.kind === 'string' ? prevSchedule.kind : undefined;
           if (!prevKind || !CRON_SCHEDULE_KINDS.has(prevKind)) {
             throw Object.assign(
-              new Error(`任务 ${id} 当前计划类型（${prevKind ?? '未知'}）不是 cron 计划，不能修改 cronExpression`),
+              new Error(`任务 ${id} 当前计划类型（${prevKind ?? '未知'}）不是 cron 计划，不能修改计划表达式或日历类型`),
+              { code: 'schedule_invalid' as const },
+            );
+          }
+          const nextKind = patch.scheduleKind ?? prevKind;
+          if (!CRON_SCHEDULE_KINDS.has(nextKind)) {
+            throw Object.assign(
+              new Error(`任务 ${id} 的目标计划类型（${nextKind}）无效`),
+              { code: 'schedule_invalid' as const },
+            );
+          }
+          const rawCron = patch.cronExpression ?? (typeof prevSchedule?.cron === 'string' ? prevSchedule.cron : '');
+          const nextCron = normalizeCalendarCron(nextKind, rawCron);
+          if (!nextCron) {
+            throw Object.assign(
+              new Error(`任务 ${id} 缺少有效的 cron 表达式`),
               { code: 'schedule_invalid' as const },
             );
           }
           update.schedule = {
             ...prevSchedule,
-            kind: prevKind,
-            cron: patch.cronExpression,
+            kind: nextKind,
+            cron: nextCron,
           };
         }
         if (patch.label !== undefined) update.label = patch.label.trim() ? patch.label.trim() : null;
