@@ -22,6 +22,12 @@ import {
   invalidProjectPatchOperations,
 } from './console-rpc-handlers.js';
 
+/**
+ * Stable code for a runtime that provides no Workroom Catalog (#1250 workroom-catalog-raw-error):
+ * the Console explains it instead of showing the developer text.
+ */
+const WORKROOM_CATALOG_UNAVAILABLE_CODE = 'workroom_catalog_unavailable' as const;
+
 
 /**
  * Console RPC 请求结构：未锚定 endpoint 的会话地址（结构对齐
@@ -227,6 +233,10 @@ export type RuntimeConsoleRpcContext = {
   ): Promise<Readonly<{ revision: string; restartRequired: boolean }>>;
   /** Project file manager (allowlisted paths under project root). */
   listProjectFiles?(): Promise<readonly unknown[]>;
+  /** One allowed directory's subtree (`files:tree` with `path`); `null` when not an allowed directory. */
+  listProjectDirectory?(dirPath: string): Promise<readonly unknown[] | null>;
+  /** Bounded file-name search across allowed paths (`files:tree` with `query`). */
+  searchProjectFiles?(query: string): Promise<Readonly<{ matches: readonly unknown[]; truncated: boolean }>>;
   readProjectFile?(filePath: string): Promise<{ content: string; size: number }>;
   saveProjectFile?(filePath: string, content: string): Promise<void>;
   listEnvFiles?(): Promise<readonly { name: string; exists: boolean }[]>;
@@ -439,7 +449,7 @@ export async function dispatchRuntimeConsoleRpc(
     case 'workrooms:get': {
       try {
         if (!ctx.readWorkroomCatalog) {
-          emit({ requestId, error: 'Workroom Catalog read is not configured' });
+          emit({ requestId, error: 'Workroom Catalog read is not configured', code: WORKROOM_CATALOG_UNAVAILABLE_CODE });
           return payloads;
         }
         emit({ requestId, data: await ctx.readWorkroomCatalog() });
@@ -451,7 +461,7 @@ export async function dispatchRuntimeConsoleRpc(
     case 'workrooms:set': {
       try {
         if (!ctx.setWorkroomCatalog) {
-          emit({ requestId, error: 'Workroom Catalog write is not configured' });
+          emit({ requestId, error: 'Workroom Catalog write is not configured', code: WORKROOM_CATALOG_UNAVAILABLE_CODE });
           return payloads;
         }
         const expectedRevision = typeof message.expectedRevision === 'string'

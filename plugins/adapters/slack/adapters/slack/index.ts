@@ -12,6 +12,8 @@ export type { SlackEndpointOptions, SlackSocketLike, SlackWebClientLike } from '
 
 export default defineAdapter<SlackEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   // 媒体段（canonical MediaRef）：kind=url 直发（image 走 attachment image_url，
   // 其余拉取后上传）；kind=base64 解码后经 files.uploadV2 上传；kind=path 读盘上传；
   // kind=file 无 Slack 对应物，丢弃留痕。Block Kit 原生按钮承载交互段。

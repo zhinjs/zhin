@@ -403,7 +403,7 @@ export function createHarness(options: HarnessOptions): Harness {
     const snapshot = options.ledger.close(state.engagement.rootGrantId);
     await record(state.engagement.id, 'engagement_closed', {
       status: state.frozen ? 'escalated' : 'completed',
-      ...(state.frozen ? { reason: state.frozen.reason } : {}),
+      ...(state.frozen ? { code: state.frozen.code, reason: state.frozen.reason } : {}),
       budget: snapshot.ok ? { spent: snapshot.value.spent, granted: snapshot.value.granted } : null,
     });
     await options.journal.compact?.(state.engagement.id).catch(reportError);

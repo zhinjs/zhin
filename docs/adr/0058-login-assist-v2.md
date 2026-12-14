@@ -4,7 +4,7 @@ sidebar: false
 
 # ADR 0058：登录辅助 v2——每个账号一条登录流程，挑战带引导材料，提交后能看到真实结果
 
-状态：Accepted（2026-11-13），P1、P2（icqq）已实施；P2 的真实账号端到端测试尚未完成。已知限制：icqq SDK 直接写控制台的终端二维码与旧版 237 分支的 `console.log(proto)` 不经日志脱敏（见 icqq README「登录」）
+状态：Accepted（2026-11-13），P1、P2（icqq）已实施；P5 的声明与 Console 提示已实施（令牌类适配器声明 `credential`，napcat、onebot11/12、milky、satori 声明 `external`），令牌类账号启动因鉴权失败（`lastError.category === 'auth'`）时由账号行的 `loginFailure: { code: 'credential_invalid', next: 'relogin' }` 上报（核心按声明统一推导，适配器不用各自打开流程）；qq 绑定复用挑战卡片尚未实施；P2 的真实账号端到端测试尚未完成。已知限制：icqq SDK 直接写控制台的终端二维码与旧版 237 分支的 `console.log(proto)` 不经日志脱敏（见 icqq README「登录」）
 
 关联：ADR 0044（适配器能力画像）、ADR 0049（Console 访问控制与审计）、ADR 0054（管理网关与实例）、ADR 0057（配置与状态存放）。
 

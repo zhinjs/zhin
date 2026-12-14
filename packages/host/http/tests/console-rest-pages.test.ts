@@ -64,6 +64,7 @@ function fakeLogModel(initial: FakeLogRow[]) {
         const ops = cond as Record<string, unknown>;
         if ('$like' in ops) return String(value).toLowerCase().includes(String(ops.$like).replace(/^%|%$/g, '').toLowerCase());
         if ('$lt' in ops) return new Date(value as string | Date) < new Date(ops.$lt as string | Date);
+        if ('$gte' in ops) return new Date(value as string | Date) >= new Date(ops.$gte as string | Date);
         if ('$in' in ops) return (ops.$in as unknown[]).includes(value);
       }
       return value === cond;
@@ -202,9 +203,17 @@ describe('console-rest-pages logs', () => {
       data: {
         total: 3,
         byLevel: { info: 1, warn: 1, error: 1 },
+        recentErrors: { count: 0, windowHours: 24 },
         oldestTimestamp: '2026-01-01T00:00:00.000Z',
       },
     });
+  });
+
+  it('GET /api/logs/stats 另给最近 24 小时的错误数，与「需要你处理」同一窗口 (#64)', async () => {
+    const recent = { ...sampleLogs.find(row => row.level === 'error')!, id: 99, timestamp: new Date(Date.now() - 3_600_000) };
+    const base = await startHost(baseCtx({ databaseHost: fakeDatabaseHost(fakeLogModel([...sampleLogs, recent])) }));
+    const body = await json(await fetch(`${base}/api/logs/stats`));
+    expect(body.data).toMatchObject({ byLevel: { error: 2 }, recentErrors: { count: 1, windowHours: 24 } });
   });
 
   it('GET /api/logs/stats 优先使用模型 DB 侧 count 聚合', async () => {
@@ -215,18 +224,26 @@ describe('console-rest-pages logs', () => {
       count: async (where?: Record<string, unknown>) => {
         countCalls.push(where);
         if (!where) return 42;
+        // 带时间下限的只有最近错误窗口：返回不同的数，确认它确实按窗口计数。
+        if (where.timestamp !== undefined) return 3;
         return where.level === 'info' ? 40 : 1;
       },
     };
     const base = await startHost(baseCtx({ databaseHost: fakeDatabaseHost(countingModel) }));
+    const before = Date.now();
     const body = await json(await fetch(`${base}/api/logs/stats`));
     expect(body.data).toMatchObject({
       total: 42,
       byLevel: { info: 40, warn: 1, error: 1 },
+      recentErrors: { count: 3, windowHours: 24 },
       oldestTimestamp: '2026-01-01T00:00:00.000Z',
     });
-    // total + info/warn/error 四次计数全部走 count 聚合
-    expect(countCalls).toHaveLength(4);
+    // total + info/warn/error + 最近错误五次计数全部走 count 聚合
+    expect(countCalls).toHaveLength(5);
+    const recent = countCalls.find(where => where?.timestamp !== undefined) as { level: string; timestamp: { $gte: Date } };
+    expect(recent.level).toBe('error');
+    const cutoff = new Date(recent.timestamp.$gte).getTime();
+    expect(Math.abs(before - 24 * 3_600_000 - cutoff)).toBeLessThan(60_000);
   });
 
   it('DELETE /api/logs 清空日志（full scope）', async () => {
@@ -807,6 +824,12 @@ describe('console-rest-pages introspection', () => {
       const byOwner = await json(await fetch(`${base}/api/introspection/commands?filter=${filter}`));
       expect((byOwner.data as { items: unknown[] }).items).toEqual([expect.objectContaining({ pattern: 'remind', pluginInstance: 'reminder' })]);
     }
+
+    // console#64: owner counts cover every matching row, and `plugin=` keeps one plugin's rows.
+    expect((body.data as { owners?: unknown }).owners).toEqual(expect.arrayContaining([expect.objectContaining({ count: 1 })]));
+    const owner = ((body.data as { owners: Array<{ owner: string }> }).owners)[0]!.owner;
+    const onePlugin = await json(await fetch(`${base}/api/introspection/commands?plugin=${encodeURIComponent(owner)}`));
+    expect(onePlugin.data).toMatchObject({ plugin: owner, total: 1 });
   });
 
   it('GET /api/introspection/endpoints 来自 ctx.getEndpoints', async () => {

@@ -99,6 +99,14 @@ describe('dispatchGatewayRpc', () => {
     expect(await dispatch({ type: GATEWAY_RPC.UNINSTALL, data: { packages: ['pg'] } }, testUser('operator'))).toMatchObject({ ok: false, error: { code: 'forbidden' } });
   });
 
+  it('dispatches gateway.packages.reinstall for owners only (console#64)', async () => {
+    const { dispatch, instance } = setup();
+    expect(await dispatch({ type: GATEWAY_RPC.REINSTALL, data: {} }, testUser('admin'))).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await dispatch({ type: GATEWAY_RPC.REINSTALL, data: { startInstance: 'yes' } }, testUser('owner'))).toMatchObject({ ok: false, error: { code: 'invalid_input' } });
+    expect(instance.calls).toEqual([]);
+    expect(await dispatch({ type: GATEWAY_RPC.REINSTALL, data: {} }, testUser('owner'))).toMatchObject({ ok: true, data: { operation: 'reinstall' } });
+  });
+
   it('returns structured schema errors and missing environment variables for a refused declaration', async () => {
     const errors = [{ path: '$.endpoints.0.id', message: '缺少必填项' }];
     const packages = new GatewayPackageService({ projectRoot: root, hasOwner: () => true, instance: new FakeSupervisor(), stableMs: 0, packageManager: async () => undefined,

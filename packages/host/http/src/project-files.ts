@@ -138,6 +138,7 @@ export function isProjectPathAllowed(relativePath: string): boolean {
 
 export async function buildProjectFileTree(projectRoot: string): Promise<FileTreeNode[]> {
   const tree: FileTreeNode[] = [];
+  const budget: TreeBudget = { remaining: FILE_TREE_ENTRY_LIMIT };
   for (const entry of FILE_MANAGER_ALLOWED) {
     if (entry.includes('/')) continue;
     const absPath = await resolveAllowedPath(projectRoot, entry);
@@ -150,13 +151,105 @@ export async function buildProjectFileTree(projectRoot: string): Promise<FileTre
         name: entry,
         path: entry,
         type: 'directory',
-        children: await buildDirectoryTree(projectRoot, entry, 3),
+        children: await buildDirectoryTree(projectRoot, entry, 3, budget),
       });
     } else if (info.isFile()) {
       tree.push({ name: entry, path: entry, type: 'file' });
     }
   }
   return tree.sort(compareTreeNodes);
+}
+
+/** Most file-name matches {@link searchProjectFiles} returns. */
+export const FILE_SEARCH_LIMIT = 200;
+/** Most directories {@link searchProjectFiles} visits, so a huge tree cannot stall the Host. */
+const FILE_SEARCH_DIRECTORY_LIMIT = 2000;
+/** Most directory entries {@link searchProjectFiles} looks at (one huge directory must not stall it either). */
+const FILE_SEARCH_ENTRY_LIMIT = 20_000;
+/** Deepest level {@link searchProjectFiles} descends below a top-level entry. */
+const FILE_SEARCH_MAX_DEPTH = 12;
+
+/**
+ * The subtree of one allowed directory, three levels deep, so the file page can open folders the
+ * initial tree (also three levels) cuts off. Returns `null` when the path is not an allowed
+ * directory.
+ */
+export async function listProjectDirectory(
+  projectRoot: string,
+  relativePath: string,
+): Promise<FileTreeNode[] | null> {
+  let normalized = relativePath.replace(/\\/gu, '/').replace(/^\.\//u, '');
+  // Trailing slashes trimmed without a `/\/+$/` scan (polynomial on long runs of '/').
+  let end = normalized.length;
+  while (end > 0 && normalized.charCodeAt(end - 1) === 47) end -= 1;
+  normalized = normalized.slice(0, end);
+  if (!normalized) return buildProjectFileTree(projectRoot);
+  const absPath = await resolveAllowedPath(projectRoot, normalized);
+  if (!absPath) return null;
+  const info = await safeStat(absPath);
+  if (!info?.isDirectory()) return null;
+  return buildDirectoryTree(projectRoot, normalized, 3, { remaining: FILE_TREE_ENTRY_LIMIT }, true);
+}
+
+export type FileSearchResult = {
+  readonly matches: readonly FileTreeNode[];
+  /** True when a limit cut the search short or a directory was skipped (too deep, unreadable): more matches may exist. */
+  readonly truncated: boolean;
+};
+
+/**
+ * Case-insensitive file and directory name search across the allowed paths, skipping blocked and
+ * dot entries like the tree does. Bounded by {@link FILE_SEARCH_LIMIT} matches and a directory
+ * budget, so it reports `truncated` instead of walking a huge project.
+ */
+export async function searchProjectFiles(projectRoot: string, query: string): Promise<FileSearchResult> {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return { matches: [], truncated: false };
+  const matches: FileTreeNode[] = [];
+  let directories = 0;
+  let entriesSeen = 0;
+  let truncated = false;
+  let incomplete = false;
+  // A directory reached twice (a link back to an ancestor) is searched once.
+  const visited = new Set<string>();
+  const visit = async (relativePath: string, name: string, depth: number): Promise<void> => {
+    if (truncated) return;
+    const absPath = await resolveAllowedPath(projectRoot, relativePath);
+    if (!absPath) return;
+    const info = await safeStat(absPath);
+    if (!info) return;
+    const type = info.isDirectory() ? 'directory' : info.isFile() ? 'file' : undefined;
+    if (!type) return;
+    if (name.toLowerCase().includes(needle)) {
+      if (matches.length >= FILE_SEARCH_LIMIT) { truncated = true; return; }
+      matches.push({ name, path: relativePath, type });
+    }
+    if (type !== 'directory' || visited.has(absPath)) return;
+    // Deeper or unreadable directories are skipped, and the result says it may be incomplete.
+    if (depth >= FILE_SEARCH_MAX_DEPTH) {
+      try {
+        const below = await readdir(absPath, { withFileTypes: true });
+        if (below.some(entry => !FILE_MANAGER_BLOCKED.has(entry.name) && !entry.name.startsWith('.'))) incomplete = true;
+      } catch { incomplete = true; }
+      return;
+    }
+    visited.add(absPath);
+    if (++directories > FILE_SEARCH_DIRECTORY_LIMIT) { truncated = true; return; }
+    let entries;
+    try { entries = await readdir(absPath, { withFileTypes: true }); } catch { incomplete = true; return; }
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (FILE_MANAGER_BLOCKED.has(entry.name) || entry.name.startsWith('.')) continue;
+      if (++entriesSeen > FILE_SEARCH_ENTRY_LIMIT) { truncated = true; return; }
+      await visit(`${relativePath}/${entry.name}`, entry.name, depth + 1);
+      if (truncated) return;
+    }
+  };
+  for (const entry of FILE_MANAGER_ALLOWED) {
+    if (entry.includes('/')) continue;
+    await visit(entry, entry, 0);
+    if (truncated) break;
+  }
+  return { matches, truncated: truncated || incomplete };
 }
 
 export async function readProjectFile(
@@ -325,34 +418,52 @@ async function resolveContainedPath(
   }
 }
 
+/**
+ * Most entries one tree or directory listing looks at. Past it, directories keep `children: []`,
+ * which the file page already reads as "not listed yet" (as at the depth limit) and lists on its
+ * own when opened, so a high fan-out directory cannot make one request walk the whole project. A
+ * listed directory with more direct entries than this shows the first ones by name.
+ */
+export const FILE_TREE_ENTRY_LIMIT = 5000;
+
+type TreeBudget = { remaining: number };
+
 async function buildDirectoryTree(
   projectRoot: string,
   relativePath: string,
   maxDepth: number,
+  budget: TreeBudget = { remaining: FILE_TREE_ENTRY_LIMIT },
+  /** The directory a listing asked for: past the budget it keeps what was read (the cap). */
+  requested = false,
 ): Promise<FileTreeNode[]> {
-  if (maxDepth <= 0) return [];
+  if (maxDepth <= 0 || budget.remaining <= 0) return [];
   const absDir = await resolveAllowedPath(projectRoot, relativePath);
   if (!absDir) return [];
   const info = await safeStat(absDir);
   if (!info?.isDirectory()) return [];
-  const entries = await readdir(absDir, { withFileTypes: true });
-  const result: FileTreeNode[] = [];
+  const entries = (await readdir(absDir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
+  // This level first, then the subdirectories while the budget lasts.
+  const level: { name: string; path: string; type: 'file' | 'directory' }[] = [];
   for (const entry of entries) {
     if (FILE_MANAGER_BLOCKED.has(entry.name) || entry.name.startsWith('.')) continue;
+    if (budget.remaining <= 0) {
+      // A directory read only in part would look complete to the page: leave it cut off instead.
+      if (!requested) return [];
+      break;
+    }
+    budget.remaining -= 1;
     const childRelative = relativePath ? `${relativePath}/${entry.name}` : entry.name;
     const childPath = await resolveAllowedPath(projectRoot, childRelative);
     if (!childPath) continue;
     const childInfo = await safeStat(childPath);
-    if (childInfo?.isDirectory()) {
-      result.push({
-        name: entry.name,
-        path: childRelative,
-        type: 'directory',
-        children: await buildDirectoryTree(projectRoot, childRelative, maxDepth - 1),
-      });
-    } else if (childInfo?.isFile()) {
-      result.push({ name: entry.name, path: childRelative, type: 'file' });
-    }
+    if (childInfo?.isDirectory()) level.push({ name: entry.name, path: childRelative, type: 'directory' });
+    else if (childInfo?.isFile()) level.push({ name: entry.name, path: childRelative, type: 'file' });
+  }
+  const result: FileTreeNode[] = [];
+  for (const node of level) {
+    result.push(node.type === 'directory'
+      ? { ...node, children: await buildDirectoryTree(projectRoot, node.path, maxDepth - 1, budget) }
+      : node);
   }
   return result.sort(compareTreeNodes);
 }

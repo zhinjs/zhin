@@ -20,6 +20,8 @@ export type {
 
 export default defineAdapter<QqEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   operations: ['recall', 'reaction'],
   // 媒体 url 直发，base64/path 由 SDK formatMediaData 物化走 /files 上传；
   // markdown/keyboard 原生按钮承载交互段。

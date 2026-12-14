@@ -511,6 +511,27 @@ export class GatewayPackageService {
     }, undefined, precheck);
   }
 
+  /**
+   * `gateway.packages.reinstall` (zhinjs/console#64 「重载依赖」): the package manager's install
+   * on the manifests as they are (for a hand-edited package.json or a broken node_modules), then
+   * the instance starts again in a fresh process. Owners only.
+   *
+   * A failure restores the project files (the install may have rewritten the lockfile) and starts
+   * the instance again. A failed install is not reinstalled: the snapshot already holds the edited
+   * manifest the install failed on, so a frozen reinstall against the old lockfile could only fail
+   * too, and node_modules is left as the failed install left it (the result says so through the
+   * failed phase and, when the instance does not come back, `restartError`). A failed start after a
+   * successful install installs again on the restored files (unfrozen, as the reinstall itself), so
+   * node_modules matches what is on disk.
+   */
+  reinstall(options: GatewayTransactionOptions): Promise<GatewayPackageTransactionResult> {
+    return this.#transaction('reinstall', 'all', { ...options, startInstance: options.startInstance ?? true }, async (ctx) => {
+      // Not frozen, also where `CI` makes pnpm default to a frozen lockfile: the usual reason to
+      // reinstall is a manifest edited by hand (translatePackageManagerArgs maps it per manager).
+      await ctx.run(['install', '--no-frozen-lockfile']);
+    });
+  }
+
   /** {@link install} / {@link uninstall} / {@link update} as an async iterator of its events. */
   stream(operation: GatewayPackageOperation, packages: readonly unknown[] | 'all', options: GatewayInstallOptions): AsyncIterableIterator<GatewayPackageEvent> & { readonly result: Promise<GatewayPackageTransactionResult> } {
     return streamEvents<GatewayPackageEvent, GatewayPackageTransactionResult>(emit => {
@@ -654,9 +675,17 @@ export class GatewayPackageService {
             } finally {
               this.#workflow.invalidateCaches?.();
             }
-            if (!configOnly) {
+            // A reinstall whose install failed has nothing to reinstall from: its snapshot is the
+            // manifest that install failed on. Once its install went through, node_modules matches
+            // the new lockfile, not the restored one, so it is installed again — unfrozen, like the
+            // reinstall itself: the restored lockfile is usually the stale one a hand-edited manifest
+            // no longer matches, which a frozen install would only refuse.
+            // (`enter()` moves `phase` inside closures, so TypeScript still narrows it to 'snapshot'.)
+            const installFailed = (failedPhase as GatewayPackagePhase | undefined) === 'package-manager';
+            if (!configOnly && !(operation === 'reinstall' && installFailed)) {
               enter('reinstall');
-              await run(snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
+              await run(operation === 'reinstall' ? ['install', '--no-frozen-lockfile']
+                : snapshot.hasLockfile ? ['install', '--frozen-lockfile'] : ['install']);
             }
           }
         } catch (error) {

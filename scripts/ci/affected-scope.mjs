@@ -9,7 +9,11 @@ import { comparison, writeOutputs } from './validation-plan.mjs';
 export function affectedScope({ changed, packages, tests, testSources = {} }) {
   const ownerOf = file => packages.filter(pkg => file.startsWith(`${pkg.dir}/`)).sort((a, b) => b.dir.length - a.dir.length)[0];
   const all = changed.some(file => /^tests\/(?!docs\/)/.test(file) || !ownerOf(file) && !/^(?:docs\/|\.github\/|scripts\/|tests\/|\.changeset\/|README|LICENSE|\.gitignore)/.test(file));
-  const affected = new Set(all ? packages.map(pkg => pkg.name) : changed.flatMap(file => ownerOf(file)?.name ?? []));
+  // A package is also affected by repository files its build script runs (e.g. scripts/bundle-package.mjs, ADR 0068).
+  const affected = new Set(all ? packages.map(pkg => pkg.name) : [
+    ...changed.flatMap(file => ownerOf(file)?.name ?? []),
+    ...packages.filter(pkg => pkg.buildInputs?.some(file => changed.includes(file))).map(pkg => pkg.name),
+  ]);
   let grew = true;
   while (grew) {
     grew = false;
@@ -52,7 +56,10 @@ export function readScope(root, base, head) {
   const graph = readWorkspaceGraph();
   const packages = [...graph.values()].map(pkg => {
     const manifest = JSON.parse(readFileSync(join(root, pkg.dir, 'package.json'), 'utf8'));
-    return { ...pkg, dependencies: [...new Set([
+    const buildInputs = [...(manifest.scripts?.build ?? '').matchAll(/(?:^|\s)((?:\.\.?\/)+[^\s&|;]+\.[cm]?js)(?=\s|$)/g)]
+      .map(match => normalize(join(pkg.dir, match[1])).replaceAll('\\', '/'))
+      .filter(file => !file.startsWith(`${pkg.dir}/`));
+    return { ...pkg, buildInputs, dependencies: [...new Set([
       ...pkg.dependencies, ...Object.keys(manifest.devDependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {}),
       ...(manifest.zhin?.features ?? []).map(feature => feature.package),
     ])] };

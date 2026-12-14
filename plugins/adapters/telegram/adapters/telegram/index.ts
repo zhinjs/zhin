@@ -12,6 +12,8 @@ export type { TelegramEndpointOptions, TelegramFetch } from '../../src/endpoint.
 
 export default defineAdapter<TelegramEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   // 媒体 url / file_id 直发，base64 / 本地路径经 multipart attach:// 上传物化；
   // inline keyboard 原生按钮承载交互段。
   profile: {

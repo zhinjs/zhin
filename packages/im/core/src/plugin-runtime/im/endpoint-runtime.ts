@@ -80,6 +80,12 @@ export interface EndpointRuntimeSummary {
   readonly loginStep?: Readonly<{ index: number; total: number; title: string }>;
   /** ADR 0058: the Adapter's login declaration (absent = no Console login actions). */
   readonly login?: AdapterLoginDeclaration;
+  /**
+   * ADR 0058 P5: a `credential` account whose last start was refused as an authentication failure
+   * (`lastError.category === 'auth'`, e.g. HTTP 401 / invalid token) reports `credential_invalid`:
+   * the token or key in its configuration must be fixed, then the account restarted.
+   */
+  readonly loginFailure?: Readonly<{ code: 'credential_invalid'; next: 'relogin' }>;
   readonly nickname?: string;
   readonly avatarUrl?: string;
   /** Epoch milliseconds when this endpoint last transitioned to connected. */
@@ -586,10 +592,10 @@ function startFacts(row: AdapterEndpointSummary): Pick<EndpointRuntimeSummary, '
 
 function loginFacts(
   flows: readonly LoginFlowSnapshot[],
-  row: { readonly id: CapabilityId | string; readonly name: string },
+  row: { readonly id: CapabilityId | string; readonly name: string; readonly connected?: boolean; readonly startFailure?: AdapterEndpointSummary['startFailure'] },
   adapter: string,
   declaration: AdapterLoginDeclaration | undefined,
-): Pick<EndpointRuntimeSummary, 'pendingLogin' | 'loginStep' | 'login'> {
+): Pick<EndpointRuntimeSummary, 'pendingLogin' | 'loginStep' | 'login' | 'loginFailure'> {
   const flow = loginFlowOf(flows, row, adapter);
   const unfinished = !!flow && (flow.state === 'active' || flow.state === 'expired');
   const index = unfinished && flow.currentStep ? flow.steps.findIndex((step) => step.id === flow.currentStep) : -1;
@@ -597,5 +603,9 @@ function loginFacts(
     pendingLogin: unfinished && !!flow.activeTaskId,
     ...(index >= 0 ? { loginStep: Object.freeze({ index: index + 1, total: flow!.steps.length, title: flow!.steps[index]!.title }) } : {}),
     ...(declaration ? { login: declaration } : {}),
+    ...(declaration?.mode === 'credential' && !row.connected && row.startFailure?.category === 'auth'
+      ? { loginFailure: CREDENTIAL_INVALID } : {}),
   };
 }
+
+const CREDENTIAL_INVALID = Object.freeze({ code: 'credential_invalid', next: 'relogin' } as const);

@@ -13,6 +13,8 @@ export type { WecomEndpointOptions, WecomFetch } from '../../src/endpoint.js';
 
 export default defineAdapter<WecomEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 令牌 / 密钥类账号：凭据写在配置里，Zhin 不发起交互登录（ADR 0058 §9）。
+  login: { mode: 'credential' },
   // image 段全部经 /cgi-bin/media/upload 物化为 media_id（url 下载后上传、
   // base64/path 直接上传、file 引用直用 media_id）；无卡片交互面，交互段降级纯文本。
   profile: {

@@ -233,6 +233,13 @@ describe('affected PR scope', () => {
     expect(sourceChange.tests).toContain(selected);
     expect(sourceChange.tests).not.toContain('packages/other/tests/c.test.ts');
   });
+  it('builds packages whose build script runs a changed repository script', () => {
+    const bundled = packages.map(pkg => pkg.name === 'other' ? { ...pkg, buildInputs: ['scripts/bundle-package.mjs'] } : pkg);
+    const scope = affectedScope({ changed: ['scripts/bundle-package.mjs'], packages: bundled, tests });
+    expect(scope.all).toBe(false);
+    expect(scope.builds).toEqual(['other']);
+    expect(scope.tests).toContain('packages/other/tests/c.test.ts');
+  });
   it('covers dynamic workflow/doc contracts and global toolchain changes conservatively', () => {
     expect(affectedScope({ changed: ['.github/workflows/ci.yml'], packages, tests }).tests).toEqual(['scripts/ci/plan.test.ts', 'tests/docs/workflow.test.ts']);
     const global = affectedScope({ changed: ['pnpm-lock.yaml'], packages, tests });

@@ -206,7 +206,7 @@ describe('harness: collaboration', () => {
 
   it('denies an ask back to an actor that is waiting, and escalates instead of deadlocking', async () => {
     let bobOutcome: unknown;
-    const { harness, escalations } = setup([ceiling('alice', ALL), ceiling('bob', ALL)], {
+    const { harness, journal, escalations } = setup([ceiling('alice', ALL), ceiling('bob', ALL)], {
       alice: async (mail, h) => {
         const outcome = await h.send('alice', mail, { kind: 'ask', to: 'bob', text: 'Who owns this?' });
         return { status: 'completed', content: outcome.ok ? outcome.reply?.content : 'denied' };
@@ -216,10 +216,15 @@ describe('harness: collaboration', () => {
         return { status: 'completed', content: 'not me' };
       },
     });
-    await harness.open({ principal: master, entry: 'alice', body: humanBody('who?'), budget: BUDGET });
+    const opened = await harness.open({ principal: master, entry: 'alice', body: humanBody('who?'), budget: BUDGET });
+    if (!opened.ok) throw new Error('open failed');
     await harness.idle();
     expect(bobOutcome).toMatchObject({ ok: false, code: 'wait_cycle', escalated: true });
     expect(escalations.map((notice) => notice.code)).toEqual(['wait_cycle']);
+    // #1250: the stop keeps its stable code, so the Console can explain it instead of echoing English.
+    const summary = await journal.summarize(opened.engagement.id);
+    expect(summary).toMatchObject({ status: 'escalated', reasonCode: 'wait_cycle' });
+    expect(summary?.escalations[0]).toMatchObject({ code: 'wait_cycle' });
   });
 
   it('rejects a grant larger than the delegator has left', async () => {

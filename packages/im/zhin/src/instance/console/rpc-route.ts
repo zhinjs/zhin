@@ -282,6 +282,9 @@ export function registerConsoleRpcRoute(options: RegisterConsoleRpcRouteOptions)
         return reply(400, {
           success: false,
           error: match.error,
+          // The stable code (`workroom_catalog_unavailable`, `env-write-required`, …) is what the Console
+          // reads; without it only the developer text arrived (#1250 workroom-catalog-raw-error).
+          ...(typeof match.code === 'string' && match.code ? { code: match.code } : {}),
           ...(match.data !== undefined ? { data: match.data } : {}),
           requestId: match.requestId,
         });

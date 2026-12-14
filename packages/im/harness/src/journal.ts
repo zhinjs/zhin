@@ -209,6 +209,7 @@ export function summarizeEngagementEvents(
   let endedAt: number | undefined;
   let closedStatus: EngagementSummary['status'] | undefined;
   let reason: string | undefined;
+  let reasonCode: string | undefined;
   let toolCallCount = 0;
 
   const actors: ActorId[] = [];
@@ -228,6 +229,7 @@ export function summarizeEngagementEvents(
   }> = [];
   const escalations: Array<{
     readonly by: ActorId;
+    readonly code?: string;
     readonly reason: string;
     readonly at: number;
   }> = [];
@@ -400,7 +402,8 @@ export function summarizeEngagementEvents(
               : '';
         addActor(by);
         const escReason = typeof payload.reason === 'string' ? payload.reason : '';
-        escalations.push({ by, reason: escReason, at: record.at });
+        const escCode = typeof payload.code === 'string' && payload.code ? payload.code : undefined;
+        escalations.push({ by, ...(escCode !== undefined ? { code: escCode } : {}), reason: escReason, at: record.at });
         break;
       }
 
@@ -448,6 +451,9 @@ export function summarizeEngagementEvents(
         if (typeof payload.reason === 'string') {
           reason = payload.reason;
         }
+        if (typeof payload.code === 'string' && payload.code) {
+          reasonCode = payload.code;
+        }
         if (isPlainRecord(payload.budget) && isPlainRecord(payload.budget.spent)) {
           closedSpent = payload.budget.spent as Partial<BudgetAmounts>;
         } else if (isPlainRecord(payload.consumed)) {
@@ -479,8 +485,12 @@ export function summarizeEngagementEvents(
         ? 'escalated'
         : 'open');
 
-  if (reason === undefined && escalations.length > 0) {
-    reason = escalations[escalations.length - 1]?.reason;
+  const lastEscalation = escalations[escalations.length - 1];
+  if (reason === undefined && lastEscalation !== undefined) {
+    reason = lastEscalation.reason;
+  }
+  if (reasonCode === undefined && lastEscalation?.code !== undefined && reason === lastEscalation.reason) {
+    reasonCode = lastEscalation.code;
   }
 
   const boardEntries = reconstructBoardFromEvents(records);
@@ -498,6 +508,7 @@ export function summarizeEngagementEvents(
     ...(endedAt !== undefined ? { endedAt } : {}),
     status,
     ...(reason !== undefined ? { reason } : {}),
+    ...(reasonCode !== undefined ? { reasonCode } : {}),
     actors,
     mailCount: seenMailIds.size + anonymousMailCount,
     toolCallCount,

@@ -100,6 +100,7 @@ Sandbox 验收同时用已安装的 CLI 在工作区子包预演和执行 `migra
 | Plugin Spec（`pnpm check:plugin`） | 插件符合标准规范；官方插件页面 UI 门禁（ADR 0063 第 1–6 条，名单 `scripts/plugin-ui-gate.json`） |
 | Plugin UI Audit（`pnpm check:plugin-ui-audit`） | 官方插件页面的 Playwright 全项审计门禁（ADR 0063；审计工具未就绪时跳过） |
 | Plugin Capability Publish（`pnpm check:plugin-capability-publish`） | 插件能力目录发布清单（files、prepublishOnly、peer 依赖） |
+| Bundle Integrity（`pnpm check:bundle-integrity`，check:all 里带 `--build`） | 用 `scripts/bundle-package.mjs` 打包发布的官方包（ADR 0068）：源文件只进一个输出、有运行时代码的源文件都能从 exports 到达（例外登记在 `scripts/bundle-integrity-allowlist.json`）、`lib/` 无残留、exports 子路径可导入且导出名与逐文件 `tsc` 一致 |
 | Publish Repository（`pnpm check:publish-repository`） | 可发布包 `repository.url` 匹配 github.com/zhinjs/zhin（npm provenance） |
 | Agent Tool Schema（`pnpm check:agent-tool-schema`） | `tools` inputSchema 与 defineAgentTool/execute 类型一致 |
 | Skill Authoring Boundaries（`pnpm check:skill-authoring-boundaries`） | Skill 统一使用 `skills/<name>/SKILL.md`，并显式挂载 Feature |
