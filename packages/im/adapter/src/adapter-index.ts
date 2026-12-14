@@ -420,7 +420,7 @@ export class AdapterIndex {
     return Object.freeze(records.map((record) => {
       const connected = endpointConnected(record);
       const connectedAt = this.#resolveConnectedAt(record, connected);
-      const profileSummary = this.#peekProfileSummary(record.id, connected);
+      const profileSummary = this.#peekProfileSummary(record.id);
       return Object.freeze({
         id: record.id,
         owner: record.owner,
@@ -461,15 +461,34 @@ export class AdapterIndex {
     return at;
   }
 
-  #peekProfileSummary(id: CapabilityId, connected: boolean): Readonly<{ nickname?: string; avatarUrl?: string }> {
+  /** Trigger non-blocking background `profile.read()` for connected endpoints whose platform profile is still unread. */
+  warmProfiles(): void {
+    const records = this.#order;
+    if (this.#profileWarmup.size > records.length) {
+      const activeIds = new Set(records.map((record) => record.id));
+      for (const id of this.#profileWarmup.keys()) {
+        if (!activeIds.has(id)) this.#profileWarmup.delete(id);
+      }
+    }
+    for (const record of records) {
+      if (!endpointConnected(record)) continue;
+      try {
+        const profile = this.#profile(record.id);
+        if (!profile) continue;
+        if (profile.peek().platformStatus === 'unread') {
+          this.#warmProfile(record.id, profile);
+        }
+      } catch {
+        // Non-fatal: profile warmup is best-effort for Console overview display.
+      }
+    }
+  }
+
+  #peekProfileSummary(id: CapabilityId): Readonly<{ nickname?: string; avatarUrl?: string }> {
     try {
       const profile = this.#profile(id);
       if (!profile) return {};
-      const snapshot = profile.peek();
-      if (connected && snapshot.platformStatus === 'unread') {
-        this.#warmProfile(id, profile);
-      }
-      const values = snapshot.values;
+      const values = profile.peek().values;
       const nickname = typeof values.nickname === 'string' && values.nickname.length > 0 ? values.nickname : undefined;
       const avatarUrl = typeof values.avatar === 'string' && values.avatar.length > 0 ? values.avatar : undefined;
       return {
