@@ -19,6 +19,7 @@ import {
   DatabaseConversationEventStore,
   type ConversationDbModel,
 } from '@zhin.js/im-contract';
+import { waitForDependencyTransaction } from './dependency-transaction-wait.js';
 import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
 import {
   defineInboxTables,
@@ -435,6 +436,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
     configuration: consoleConfigurationStore,
     configFile,
     restartSupported,
+    // Config commits take the dependency transaction lock; start a change only once it is free.
+    waitForConfigWrites: () => waitForDependencyTransaction(options.root),
   });
   // #1250: command route conflicts are skipped by the Command index; say so once per conflict.
   const commandConflictLog = new CommandConflictLog(fields => getLogger('command').warn(formatCompact(fields)));

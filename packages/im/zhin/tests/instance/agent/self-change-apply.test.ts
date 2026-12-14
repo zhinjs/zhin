@@ -97,6 +97,27 @@ describe('HostSelfChangeApply ports', () => {
     expect(during).toMatchObject({ ok: false, error: expect.stringContaining('1 runtime error') });
   });
 
+  it('waits until config writes are possible before applying or recovering a change', async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const host = new HostSelfChangeApply(hostOptions({
+      waitForConfigWrites: async () => { order.push('wait'); await gate; order.push('free'); },
+    }));
+    host.bind({
+      apply: async id => { order.push(`apply ${id}`); },
+      recover: async () => { order.push('recover'); return 0; },
+      resumeApproved: async () => undefined,
+    }, async () => []);
+    const recovered = host.started();
+    const applied = host.apply('chg_1');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(order).toEqual(['wait']);
+    release();
+    await Promise.all([recovered, applied]);
+    expect(order).toEqual(['wait', 'free', 'recover', 'wait', 'free', 'apply chg_1']);
+  });
+
   it('after a restart counts every error of this process', async () => {
     const host = new HostSelfChangeApply(hostOptions());
     const health = host.ports(noGeneration).health;
@@ -205,44 +226,24 @@ describe('createSelfChangeConfigPort', () => {
     expect(await port.restore('a: 1\n', 'r9')).toEqual({ revision: 'r9!', restartRequired: false });
   });
 
-  it('waits for the dependency transaction lock, then saves', async () => {
+  it('answers a commit refused by the dependency transaction lock as definitely not saved', async () => {
     const refused = () => { throw new ConfigCommitRefusedError(new Error('dependency transaction in progress')); };
-    let patchCalls = 0;
-    let restoreCalls = 0;
-    const slept: number[] = [];
+    let calls = 0;
     const port = createSelfChangeConfigPort({
       readSource: async () => ({ source: '', revision: 'r1' }),
       patch: async (request) => {
-        patchCalls += 1;
-        // Second section refused twice while a transaction holds the lock, then saved.
-        if (request.expectedRevision === 'r1+' && patchCalls <= 3) refused();
-        return { status: 'saved', revision: `${request.expectedRevision}+`, restartRequired: false, paths: [], missingEnv: [], message: 'ok' } as ConsoleConfigPatchResult;
-      },
-      replaceSource: async (_source, expectedRevision) => {
-        restoreCalls += 1;
-        if (restoreCalls === 1) refused();
-        return { revision: `${expectedRevision}!`, restartRequired: false };
-      },
-    }, { sleep: async ms => { slept.push(ms); } });
-    expect(await port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }, { op: 'set', path: ['b', 'y'], value: 2 }]))
-      .toEqual({ status: 'saved', revision: 'r1++', restartRequired: false });
-    expect(await port.restore('', 'r9')).toEqual({ revision: 'r9!', restartRequired: false });
-    expect(slept).toEqual([250, 500, 250]);
-  });
-
-  it('answers a commit still refused after the wait as definitely not saved', async () => {
-    const refused = () => { throw new ConfigCommitRefusedError(new Error('dependency transaction in progress')); };
-    const port = createSelfChangeConfigPort({
-      readSource: async () => ({ source: '', revision: 'r1' }),
-      patch: async (request) => {
-        if (request.expectedRevision === 'r1+') refused();
+        calls += 1;
+        if (calls === 2) refused();
         return { status: 'saved', revision: `${request.expectedRevision}+`, restartRequired: false, paths: [], missingEnv: [], message: 'ok' } as ConsoleConfigPatchResult;
       },
       replaceSource: async () => refused(),
-    }, { refusedCommitWaitMs: 0 });
+    });
     // `invalid` rolls the change back; `unconfirmed` would leave it waiting for a manual check.
-    expect(await port.patch('r1', [{ op: 'set', path: ['b', 'y'], value: 1 }, { op: 'set', path: ['c', 'z'], value: 2 }]))
-      .toMatchObject({ status: 'invalid', revision: 'r1+', message: expect.stringContaining('dependency transaction in progress') });
+    expect(await port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }]).then(() => port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }])))
+      .toMatchObject({ status: 'invalid', message: expect.stringContaining('dependency transaction in progress') });
+    calls = 0;
+    expect(await port.patch('r1', [{ op: 'set', path: ['a', 'x'], value: 1 }, { op: 'set', path: ['b', 'y'], value: 2 }]))
+      .toMatchObject({ status: 'invalid', revision: 'r1+' });
     expect(await port.restore('', 'r1')).toEqual({ restartRequired: false, application: 'blocked' });
   });
 

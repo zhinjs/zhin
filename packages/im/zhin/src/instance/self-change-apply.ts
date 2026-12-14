@@ -48,6 +48,13 @@ export interface SelfChangeApplyHostOptions {
    * that need a restart, and the applier rolls back instead of restarting.
    */
   readonly restartSupported?: boolean;
+  /**
+   * Resolves when the root config can be written: no gateway dependency transaction holds its lock.
+   * Awaited before an apply, `recover()` and the approved leftovers start, so a change is not started
+   * (files written, config intent persisted) only to have its config commit refused, and a restart the
+   * transaction itself performs does not race the resumed changes.
+   */
+  readonly waitForConfigWrites?: () => Promise<void>;
 }
 
 /** What the Agent generation contributes: the control plane and the IM. */
@@ -140,6 +147,7 @@ export class HostSelfChangeApply {
     return this.#run(async () => {
       const applier = this.#applier;
       if (!applier) throw new Error(`no Agent generation is bound to apply change ${id}`);
+      await this.#options.waitForConfigWrites?.();
       this.#errorBaseline.set(id, this.#errors);
       try {
         await applier.apply(id);
@@ -161,6 +169,7 @@ export class HostSelfChangeApply {
     const applier = this.#applier;
     const listApproved = this.#listApproved;
     return this.#run(async () => {
+      await this.#options.waitForConfigWrites?.();
       await applier.recover();
       // One failing leftover must not strand the rest until the next start; every error is surfaced at the end.
       const failures: unknown[] = [];
@@ -223,44 +232,13 @@ export class HostSelfChangeApply {
   }
 }
 
-/** How long a self-change waits for a dependency transaction to release its lock before giving up. */
-export const DEFAULT_REFUSED_COMMIT_WAIT_MS = 10 * 60_000;
-
-export interface SelfChangeConfigPortOptions {
-  /** Wait for a commit refused by the dependency transaction lock (default {@link DEFAULT_REFUSED_COMMIT_WAIT_MS}). */
-  readonly refusedCommitWaitMs?: number;
-  /** Test seam for the retry delay. */
-  readonly sleep?: (ms: number) => Promise<void>;
-}
-
 /**
  * `configPatch` → Console `config:patch`, one request per top-level section: Host sections use the Host
  * allowlist, every other section is scoped to its plugin instance. Revisions chain; the first non-`saved`
  * result stops. Saved/application evidence is preserved; an unknown outcome or
  * superseded source cannot authorize another apply or a snapshot overwrite.
  */
-export function createSelfChangeConfigPort(
-  configuration: SelfChangeConfigurationSource,
-  options: SelfChangeConfigPortOptions = {},
-): SelfChangeConfigPort {
-  const waitMs = options.refusedCommitWaitMs ?? DEFAULT_REFUSED_COMMIT_WAIT_MS;
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms).unref?.(); }));
-  /**
-   * A commit refused by the dependency transaction lock saved nothing; the transaction (package
-   * manager, instance restart, stable window) holds it for a while. Wait for it instead of failing
-   * the change: a refusal mid-way through a multi-section patch, or while a transaction restarts
-   * this instance and `recover()` / `resumeApproved()` run, would otherwise roll back or stop.
-   */
-  const whenUnlocked = async <T>(write: () => Promise<T>): Promise<T> => {
-    const deadline = Date.now() + waitMs;
-    for (let delay = 250; ; delay = Math.min(delay * 2, 5_000)) {
-      try { return await write(); }
-      catch (error) {
-        if (!(error instanceof ConfigCommitRefusedError) || Date.now() + delay > deadline) throw error;
-        await sleep(delay);
-      }
-    }
-  };
+export function createSelfChangeConfigPort(configuration: SelfChangeConfigurationSource): SelfChangeConfigPort {
   return Object.freeze({
     async read() {
       const source = await configuration.readSource();
@@ -283,14 +261,14 @@ export function createSelfChangeConfigPort(
         let result: ConsoleConfigPatchResult;
         try {
           // Agent self-change holds no `.env` authority: secret literals are refused (`env-write-required`, #1250).
-          result = await whenUnlocked(() => configuration.patch({
+          result = await configuration.patch({
             ...(host ? {} : { instanceKey: section }), expectedRevision: revision, patches: group,
-          }));
+          });
         } catch (error) {
           if (error instanceof ConfigDocumentConflictError || error instanceof ConfigurationSupersededError) return Object.freeze({ status: 'conflict' as const,
             message: 'Configuration source was superseded' });
-          // Still refused after waiting (a dependency transaction holds its lock): definitely not
-          // saved, so the change rolls back instead of waiting for a manual check.
+          // Refused before writing (a dependency transaction holds its lock): definitely not saved,
+          // so the change rolls back cleanly instead of waiting for a manual check.
           if (error instanceof ConfigCommitRefusedError) return Object.freeze({ status: 'invalid' as const,
             message: `Configuration write was refused before saving: ${error.message}`, ...(revision !== expectedRevision ? { revision } : {}) });
           if (error instanceof ConfigValidationError || error instanceof ConfigPatchScopeError) return Object.freeze({ status: 'invalid' as const,
@@ -311,7 +289,7 @@ export function createSelfChangeConfigPort(
     },
     async restore(source: string, expectedRevision: string) {
       try {
-        const restored = await whenUnlocked(() => configuration.replaceSource(source, expectedRevision));
+        const restored = await configuration.replaceSource(source, expectedRevision);
         const application = configApplication(restored);
         return Object.freeze({ revision: restored.revision, restartRequired: restored.restartRequired, ...(application ? { application } : {}) });
       } catch (error) {
