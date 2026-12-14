@@ -9,11 +9,11 @@ layout: home
 <span>✔ Bot started — open http://127.0.0.1:8068/sandbox to chat immediately (no account or model key needed)</span>
 </ZhinTerminal>
 
-<ZhinRolePaths heading="Where do you want to start?" intro="You don't need to learn the whole architecture upfront. Pick a goal — each path fits in one sitting." :items="[
-  { eyebrow: 'STEP 1 · 30s RUN', title: 'Run your first bot', description: 'Zero platform accounts or API keys — get your first reply in the local /sandbox or Remote Console.', href: '/en/getting-started/', action: '10-min Quick Start' },
-  { eyebrow: 'STEP 2 · BUILD', title: 'Write commands, cards & AI tools', description: 'Commands, cross-platform JSX button cards, middleware, cron jobs, and AI tools — drop a file in a folder and save to hot-reload.', href: '/en/authoring/define-plugin', action: 'Plugin Authoring' },
-  { eyebrow: 'STEP 3 · SHIP', title: 'Connect platforms & go live', description: 'Run npx zhin setup --adapters for QQ / WeChat / Lark / Discord and deploy to production.', href: '/en/adapters/', action: 'Choose an adapter' },
-  { eyebrow: 'NO-CODE · OPERATE', title: 'Operators & group owners', description: 'Read messages, edit form settings, configure welcomes & reminders, and approve risky actions in Console.', href: '/en/customer/', action: 'Operator Guide' },
+<ZhinRolePaths heading="Progressive Adoption: L0 to L3, Without Rewriting" intro="Like Vue, you don't need the whole stack on day one. Start with one file and opt into each layer only when your bot needs it." :items="[
+  { eyebrow: 'L0 · SINGLE FILE', title: '10–26 lines, zero config', description: 'Write one bot.ts with command() — zero config file, zero database, zero AI dependencies.', href: '/en/getting-started/#progressive-adoption', action: 'See the L0 → L3 ladder' },
+  { eyebrow: 'L1 · IM BOT (<10MB)', title: 'Convention folders & JSX cards', description: 'Start with npm create zhin-app, commands/ auto-discovery, hot reload, and interactive cards — no AI deps.', href: '/en/getting-started/', action: '10-min Quick Start' },
+  { eyebrow: 'L2 · OPT-IN AI (1 KEY)', title: 'Add AI & tools on demand', description: 'Run npx zhin setup --ai or Console 1-click Quick Setup for harnessProfile and tools/<name>/index.ts.', href: '/en/ai/', action: 'Add AI on demand' },
+  { eyebrow: 'L3 · GOVERNANCE', title: 'Remote Console & guardrails', description: 'Manage multi-account fallback routing, 3-dimension chat roles, tool approval guardrails, and audit logs.', href: '/en/customer/', action: 'Operator Guide' },
 ]" />
 
 <ZhinFeatureGrid heading="Why Zhin.js" :features="[

@@ -9,11 +9,11 @@ layout: home
 <span>✔ Bot 已启动 —— 打开 http://127.0.0.1:8068/sandbox 立即开聊（无需平台账号或模型 Key）</span>
 </ZhinTerminal>
 
-<ZhinRolePaths heading="你想从哪里开始？" intro="无需先读完整套架构。挑一个眼下的目标，每条路径都能在一次会话内走完。" :items="[
-  { eyebrow: 'STEP 1 · 30s RUN', title: '跑通第一个 Bot', description: '不需要平台账号和模型 Key，在本地 /sandbox 或 Remote Console 收到第一条回复。', href: '/getting-started/', action: '10 分钟快速开始' },
-  { eyebrow: 'STEP 2 · BUILD', title: '编写命令、卡片与 AI 工具', description: '命令、跨平台 JSX 按钮卡片、中间件、定时任务、AI 工具——放进约定目录即刻热重载生效。', href: '/authoring/define-plugin', action: '进入插件开发' },
-  { eyebrow: 'STEP 3 · SHIP', title: '接入真实平台并上线', description: '用 npx zhin setup --adapters 接入 QQ / 微信 / 飞书 / Discord 等平台，完成生产部署。', href: '/adapters/', action: '选择平台适配器' },
-  { eyebrow: 'NO-CODE · OPERATE', title: '运营与群主（无代码）', description: '在浏览器 Console 里收发消息、表单化改配置、配置群欢迎与提醒、审批高风险动作。', href: '/customer/', action: '打开运营指南' },
+<ZhinRolePaths heading="渐进式采用：从 L0 到 L3，按需长大" intro="像 Vue 一样，无需一口气学完整套架构。从单个文件起步，按需要逐级开启能力，前面写的代码无需重写。" :items="[
+  { eyebrow: 'L0 · 单文件零配置', title: '10–26 行跑起第一个命令', description: '只写一个 bot.ts，用 command() 注册命令——零配置文件、零数据库、零 AI 依赖。', href: '/getting-started/#progressive-adoption', action: '查看 L0 → L3 路径' },
+  { eyebrow: 'L1 · 轻量 IM Bot (<10MB)', title: '约定目录 + 跨平台 JSX 卡片', description: 'npm create zhin-app 起步，commands/ 自动发现、热重载与互动卡片，不含 AI 依赖。', href: '/getting-started/', action: '10 分钟快速开始' },
+  { eyebrow: 'L2 · 按需接入 AI (1 Key)', title: '1 个 API Key 开启 Agent 与工具', description: '运行 npx zhin setup --ai 或在 Console 一键接入，启用 harnessProfile 与 tools/<name>/index.ts。', href: '/ai/', action: '按需开启 AI' },
+  { eyebrow: 'L3 · 多群运营与生产治理', title: 'Remote Console 与三维度鉴权', description: '在 console.zhin.dev 管理多账号降级路由、三维度聊天角色、工具审批护栏与审计日志。', href: '/customer/', action: '进入运营与治理' },
 ]" />
 
 <ZhinFeatureGrid />

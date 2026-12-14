@@ -40,6 +40,36 @@
 
 > **不写代码，只想管好群和 Bot？** 直接阅读 [运营与群管指南](./docs/customer/index.md) 或体验 [在线 Demo](https://demo.zhin.dev)。用 TypeScript 写命令、插件与 AI 工具？直接看下方快速开始或 [插件开发指南](./docs/authoring/define-plugin.md)。
 
+## 渐进式上手：从小做起，无需推倒重写（`L0 → L3`）
+
+像 Vue 一样，Zhin.js 可以按需渐进采用。从 10–26 行的单文件、零配置起步，只在需要时逐级引入约定目录、AI 或浏览器治理——前面写过的代码无需推倒重写。
+
+| 阶段 | 起点 | 新增能力 | 下一步 |
+|------|------|----------|--------|
+| **L0 · 单文件零配置** | 一个 10–26 行的 `bot.ts`，只用 `command()` | 零配置文件、零数据库、零 AI 依赖，直接验证想法 | [`examples/single-file-bot/bot.ts`](./examples/single-file-bot/bot.ts) |
+| **L1 · 轻量 IM Bot（`<10MB`）** | `npm create zhin-app` + `commands/` 约定目录 | 跨平台 JSX 互动卡片、中间件、定时任务、热重载，不含任何 AI 依赖 | [快速开始](./docs/getting-started/index.md) · [IM Bot 路径](./docs/paths/im-bot.md) |
+| **L2 · 按需接入 AI（1 个 API Key）** | `npx zhin setup --ai`（或 Console 一键快速接入） | 基准驱动的 `harnessProfile`、`tools/<name>/index.ts`、记忆与 MCP | [AI 总览](./docs/ai/index.md) · [AI Agent 路径](./docs/paths/ai-agent.md) |
+| **L3 · 多群运营与生产治理** | Remote Console（[console.zhin.dev](https://console.zhin.dev)） | 多账号降级路由、三维度聊天角色、工具审批护栏与审计日志 | [运营指南](./docs/customer/index.md) · [Console 管理路径](./docs/paths/console.md) |
+
+**10 行代码体验 L0**（完整 26 行示例见 [`examples/single-file-bot/bot.ts`](./examples/single-file-bot/bot.ts)）：
+
+```ts
+import { command } from 'zhin.js'
+
+command('hello', () => 'Hello from Zhin! 👋', { description: '打招呼' })
+
+command(
+  '问候',
+  async ({ prompt }) => {
+    const name = await prompt('怎么称呼你？')
+    return name ? `你好，${name}！很高兴认识你` : '已取消输入'
+  },
+  { description: '交互式输入示例' },
+)
+```
+
+准备进入 **L1**？用下面的 30 秒脚手架生成约定目录项目——在 L0 用 `command()` 写的逻辑可以直接演进为 `commands/<name>/index.ts` 与 `definePlugin()`，不必重来。
+
 ## 30 秒快速开始
 
 不需要任何平台账号，也不需要模型 Key（要求 Node.js **≥22.19.0** 与 pnpm 9+）：

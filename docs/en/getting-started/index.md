@@ -4,6 +4,35 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 
 > Not sure what Zhin.js is for yet? Spend 5 minutes on [What is Zhin.js](./introduction.md) first.
 
+## Progressive adoption ladder (`L0 → L3`) {#progressive-adoption}
+
+Like Vue, Zhin.js is designed to be adopted incrementally: start with a single 10–26 line file, and opt into convention folders, AI, or production governance only when you need them — without rewriting earlier code.
+
+| Level | Starting point | Core capabilities | Next step |
+| --- | --- | --- | --- |
+| **L0 · Single File (Zero Config)** | One 10–26 line `bot.ts` (`command()`) | Zero config file, zero database, zero AI — validate an idea immediately | [single-file-bot](../examples/index.md#single-file-bot-one-bot-ts-is-a-bot) · [`bot.ts` source](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts) |
+| **L1 · Lightweight IM Bot (`<10MB`)** | `npm create zhin-app` + `commands/` convention folders | Cross-platform JSX cards, middleware, schedules, hot reload — no AI deps (steps 1–5 below) | [IM Bot path](../paths/im-bot.md) · [First plugin](./first-plugin.md) |
+| **L2 · Add AI On Demand (1 API Key)** | `npx zhin setup --ai` (or Console 1-click Quick Setup) | Benchmark-driven `harnessProfile`, `tools/<name>/index.ts`, memory & MCP | [AI overview](../ai/index.md) · [AI Agent path](../paths/ai-agent.md) |
+| **L3 · Multi-Group & Production Governance** | Remote Console ([console.zhin.dev](https://console.zhin.dev)) | Multi-account fallback routing, 3-dimension chat roles, tool approval guardrails & audit logs | [Operator guide](../customer/index.md) · [Console path](../paths/console.md) |
+
+Want to see **L0 single-file** first? The full 26-line example lives in [`examples/single-file-bot/bot.ts`](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts):
+
+```ts
+import { command } from 'zhin.js';
+
+command('hello', () => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
+command(
+  'greet',
+  async ({ prompt }) => {
+    const name = await prompt('What should I call you?');
+    return name ? `Nice to meet you, ${name}!` : 'Cancelled';
+  },
+  { description: 'Interactive prompt example' },
+);
+```
+
+Below, we start from **L1 (`npm create zhin-app`)** to get a hot-reloading Sandbox project running in 10 minutes, then add commands, JSX cards, and an L2 AI tool in step 5.
+
 ## Before you start
 
 - Node.js `>=22.19.0`, for scaffolded projects and the compiled IM library alike (`@zhin.js/ai` depends on undici 8, which needs it).
@@ -151,16 +180,6 @@ npx zhin doctor
 ```
 
 Doctor checks Node, pnpm, ports, `HTTP_TOKEN`, CORS, and the project manifest. When Console cannot connect, check the API Base printed by this project instead of assuming a default port.
-
-## Choose the next outcome
-
-| Need | Shape | Continue with |
-| --- | --- | --- |
-| Validate an idea | one `bot.ts` file | [Examples](../examples/) |
-| Build commands, cards, and notifications | Root plugin + convention directories | [IM Bot path](../paths/im-bot.md) |
-| Extract a reusable / publishable plugin package | `plugins/<name>` child plugin | [First plugin](./first-plugin.md) |
-| Add models and tools | Agent Features | [AI Agent path](../paths/ai-agent.md) |
-| Operate multiple accounts | HTTP Host + Remote Console | [Console path](../paths/console.md) |
 
 ## Install tiers
 
