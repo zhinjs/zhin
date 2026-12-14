@@ -1,35 +1,4 @@
 {
   "defaultReleaseType": "patch",
-  "approvedNonPatchReleases": [
-    {
-      "package": "@zhin.js/im-contract",
-      "type": "minor",
-      "version": "1.4.0",
-      "reason": "所有者已批准（2026-12-14，引用改为真回复，zhinjs/zhin#1521）：`EndpointKindCapabilities` 新增可选字段 `quote`。1.3.4 已发布，本次为 1.4.0。"
-    },
-    {
-      "package": "@zhin.js/adapter",
-      "type": "minor",
-      "version": "1.7.0",
-      "reason": "所有者已批准（2026-12-14，引用改为真回复，zhinjs/zhin#1521）：`endpointKindCapabilities()` 输出新增 `quote`（读 `messaging.quote`）。1.6.6 已发布，本次为 1.7.0。"
-    },
-    {
-      "package": "@zhin.js/core",
-      "type": "minor",
-      "version": "1.16.0",
-      "reason": "所有者已批准（2026-12-14，引用改为真回复，zhinjs/zhin#1521）：端点行新增 `kinds`，`RuntimeEndpointSendInput` 新增可选 `replyTo`，导出 `EndpointRuntimeKindFeatures`。1.15.6 已发布，本次为 1.16.0。"
-    },
-    {
-      "package": "@zhin.js/console-protocol",
-      "type": "minor",
-      "version": "1.11.0",
-      "reason": "所有者已批准（2026-12-14，引用改为真回复，zhinjs/zhin#1521）：`ConsoleEndpointSummary` 新增可选 `kinds`，导出 `ConsoleEndpointKindFeatures`；`endpoint.send_message` 接受 `replyTo`。1.10.4 已发布，本次为 1.11.0。"
-    },
-    {
-      "package": "@zhin.js/host-http",
-      "type": "minor",
-      "version": "1.9.0",
-      "reason": "所有者已批准（2026-12-14，引用改为真回复，zhinjs/zhin#1521）：导出的 `RuntimeEndpointSendInput` 新增可选 `replyTo`。1.8.8 已发布，本次为 1.9.0。"
-    }
-  ]
+  "approvedNonPatchReleases": []
 }
