@@ -22,6 +22,8 @@ export interface ShortUrlConsoleStatus {
   readonly items: readonly ShortUrlRecord[];
 }
 
+export const MAX_STORE_ENTRIES = 500;
+
 export default definePlugin({
   name: 'short-url',
   capabilityGraph: definePluginCapabilityGraph({
@@ -66,6 +68,7 @@ export default definePlugin({
             }
             // The code is whatever the service issued; it is never invented locally.
             const code = new URL(shortUrl).pathname.replace(/^\/+/u, '') || shortUrl;
+            store.delete(code);
             store.set(code, {
               id: code,
               code,
@@ -73,6 +76,11 @@ export default definePlugin({
               shortUrl,
               createdAt: new Date().toISOString(),
             });
+            while (store.size > MAX_STORE_ENTRIES) {
+              const oldest = store.keys().next().value;
+              if (oldest === undefined) break;
+              store.delete(oldest);
+            }
             return {
               message: `短链接已创建：${shortUrl}`,
               code,

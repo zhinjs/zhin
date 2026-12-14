@@ -110,7 +110,12 @@ export function registerConsoleRoutes(options: RegisterConsoleRoutesOptions): vo
   registerConsoleRestPages(http, {
     fullScope: true,
     projectRoot,
-    getEndpoints: im ? () => im.endpoints.list() : undefined,
+    getEndpoints: im
+      ? () => {
+          im.endpoints.warmProfiles?.();
+          return im.endpoints.list();
+        }
+      : undefined,
     acquireAgentRuntime: createAgentRuntimeLeaseResolver(projectRoot, snapshots, options.agentInsights),
     isKnownConversationSession: databaseHost
       ? (sessionKey) => isKnownConversationSession(databaseHost, sessionKey)

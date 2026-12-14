@@ -17,7 +17,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import schema from '../schema.json' with { type: 'json' };
 import { parseCommandDefinition } from 'zhin.js/command';
 import { pluginConsoleRpcToken } from 'zhin.js';
-import plugin from '../plugin.ts';
+import plugin, { MAX_STORE_ENTRIES } from '../plugin.ts';
 import shortenCommand from '../commands/shorten/[url]/index.ts';
 import expandCommand from '../commands/expand/[url]/index.ts';
 import { expandUrl, isValidUrl } from '../src/short-url-lib.js';
@@ -203,6 +203,26 @@ describe('@zhin.js/plugin-short-url Console actions', () => {
         url: 'https://93.184.216.34/short',
         resolvedUrl: 'https://93.184.216.34/target',
       });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('caps in-memory store size and evicts oldest entries beyond MAX_STORE_ENTRIES', async () => {
+    let seq = 0;
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ shorturl: `https://is.gd/c${++seq}` })));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const rpc = await consoleRpc();
+      const total = MAX_STORE_ENTRIES + 5;
+      for (let i = 0; i < total; i++) {
+        await invoke(rpc, 'create', { url: `https://example.com/${i}` });
+      }
+      const status = await invoke(rpc, 'status');
+      expect(status.totalCount).toBe(MAX_STORE_ENTRIES);
+      expect(status.items).toHaveLength(MAX_STORE_ENTRIES);
+      expect(status.items[0].code).toBe('c6');
+      expect(status.items[MAX_STORE_ENTRIES - 1].code).toBe(`c${total}`);
     } finally {
       vi.unstubAllGlobals();
     }

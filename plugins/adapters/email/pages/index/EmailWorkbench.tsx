@@ -173,6 +173,7 @@ export function EmailWorkbench(props: EmailWorkbenchProps = {}) {
   );
   const [drift, setDrift] = useState<EmailDriftReport>(() => normalizeDriftReport(props.initialDrift ?? {}));
   const [loading, setLoading] = useState(!hasInitialSnapshot);
+  const [hasLoaded, setHasLoaded] = useState(hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -227,6 +228,7 @@ export function EmailWorkbench(props: EmailWorkbenchProps = {}) {
           : [];
         const nextAccounts = buildAccountViews(nextStatus, summaries);
         setStatus(nextStatus);
+        setHasLoaded(true);
         setAccounts(nextAccounts);
         setDrift(driftRes.status === 'fulfilled' ? normalizeDriftReport(driftRes.value) : normalizeDriftReport({}));
       }
@@ -805,7 +807,7 @@ export function EmailWorkbench(props: EmailWorkbenchProps = {}) {
         <Banner tone="neutral">{actionNotice}</Banner>
       ) : null}
 
-      {!canWrite && status.configStore === false ? (
+      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
         <Banner tone="neutral">{t('权限不足或仅只读查看：无法修改账号配置')}</Banner>
       ) : null}
 

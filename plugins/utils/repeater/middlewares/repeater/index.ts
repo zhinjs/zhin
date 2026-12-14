@@ -21,12 +21,13 @@ export default defineMiddleware<Message, RepeaterConfig>({
     const result = engine.tick({
       conversation: context.input.conversation,
       content: context.input.content,
+      segments: context.input.segments,
       sender: context.input.sender,
       metadata: context.input.metadata,
     }, config);
 
     if (result.action === 'repeat') {
-      await context.input.$reply(result.content);
+      await context.input.$reply(result.segments?.length ? [...result.segments] : result.content);
       return;
     }
     await next();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../console-utils/remoteApi.js';
 import { buildWaterfall, formatTime, toQueryTime, type TraceDetail } from './traceView.js';
 import WorkroomRunsPage from '../workroom/WorkroomRunsPage.js';
@@ -42,26 +42,64 @@ export default function TraceArchivePage() {
     return params;
   }, [since, until]);
 
-  const run = useCallback(async (work: () => Promise<void>) => {
-    setError('');
-    try { await work(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+  const mountedRef = useRef(true);
+  const sessionsSeqRef = useRef(0);
+  const turnsSeqRef = useRef(0);
+  const detailSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      sessionsSeqRef.current += 1;
+      turnsSeqRef.current += 1;
+      detailSeqRef.current += 1;
+    };
   }, []);
 
-  const loadSessions = useCallback(() => run(async () => {
-    setSessions(await getJson<SessionRow[]>(`/api/agent/trace-archive/sessions?${window}`));
-  }), [run, window]);
+  const loadSessions = useCallback(async () => {
+    const seq = ++sessionsSeqRef.current;
+    setError('');
+    try {
+      const rows = await getJson<SessionRow[]>(`/api/agent/trace-archive/sessions?${window}`);
+      if (!mountedRef.current || seq !== sessionsSeqRef.current) return;
+      setSessions(rows);
+    } catch (err) {
+      if (!mountedRef.current || seq !== sessionsSeqRef.current) return;
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [window]);
 
-  const openSession = useCallback((key: string) => run(async () => {
+  const openSession = useCallback(async (key: string) => {
+    const seq = ++turnsSeqRef.current;
+    detailSeqRef.current += 1;
     setSession(key);
     setDetail(null);
-    const params = new URLSearchParams(window);
-    params.set('sessionKey', key);
-    setTurns(await getJson<TurnRow[]>(`/api/agent/trace-archive/turns?${params}`));
-  }), [run, window]);
+    setError('');
+    try {
+      const params = new URLSearchParams(window);
+      params.set('sessionKey', key);
+      const rows = await getJson<TurnRow[]>(`/api/agent/trace-archive/turns?${params}`);
+      if (!mountedRef.current || seq !== turnsSeqRef.current) return;
+      setTurns(rows);
+    } catch (err) {
+      if (!mountedRef.current || seq !== turnsSeqRef.current) return;
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [window]);
 
-  const openTurn = useCallback((turnId: string) => run(async () => {
-    setDetail(await getJson<TraceDetail>(`/api/agent/trace-archive/turn?turnId=${encodeURIComponent(turnId)}`));
-  }), [run]);
+  const openTurn = useCallback(async (turnId: string) => {
+    const seq = ++detailSeqRef.current;
+    setError('');
+    try {
+      const next = await getJson<TraceDetail>(`/api/agent/trace-archive/turn?turnId=${encodeURIComponent(turnId)}`);
+      if (!mountedRef.current || seq !== detailSeqRef.current) return;
+      setDetail(next);
+    } catch (err) {
+      if (!mountedRef.current || seq !== detailSeqRef.current) return;
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
 
   useEffect(() => { void loadSessions(); }, [loadSessions]);
   useEffect(() => { if (initialTurn) void openTurn(initialTurn); }, [initialTurn, openTurn]);

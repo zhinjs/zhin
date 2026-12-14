@@ -41,6 +41,7 @@ import IpadWechatWorkbenchPage, { meta as ipadWechatPageMeta } from '../pages/in
 import {
   accountStatusMeta,
   buildAccountViews,
+  callPluginRpc,
   normalizeDrift,
   normalizeStatus,
   sortAccountsForRail,
@@ -474,6 +475,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(indexSource).toContain('endpoint-drift');
     expect(indexSource).toContain('endpoint-import');
     expect(indexSource).toContain('endpoint-writeback');
+    expect(indexSource).not.toMatch(/callConsoleRpc\s*(?:<[^>]*>)?\s*\(\s*`plugin\./u);
 
     // Metadata rules
     expect(ipadWechatPageMeta.requiredPermissions).toEqual(['ipad-wechat:read']);
@@ -584,6 +586,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(emptyHtml).toContain('等待接入微信号');
     expect(emptyHtml).toContain('协议签名');
     expect(emptyHtml).toContain('正在加载账号与二维码状态…');
+    expect(emptyHtml).not.toContain('权限不足或仅只读查看：无法修改账号配置');
 
     const mockI18n = { locale: 'zh-CN' as const, t: (key: string) => key };
     const status = normalizeStatus({
@@ -697,5 +700,24 @@ describe('ipad-wechat console workbench backend & contracts', () => {
       ),
     ));
     expect(onlineStageMarkup).toContain('/scope/ipad-wechat/ipad-online');
+  });
+
+  it('wraps plugin.<id>.* payloads in { data } via callPluginRpc', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ success: true, data: { ok: true } }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { origin: 'http://localhost:8086' } });
+    vi.stubGlobal('localStorage', { getItem: () => null, removeItem: () => undefined });
+    try {
+      const payload = { id: 'wx-1', values: { dataDir: 'data/wx-1' }, expectedGeneration: 1, expectedRevision: 0 };
+      const res = await callPluginRpc<{ ok: boolean }>('root/ipad-wechat', 'endpoint-add', payload);
+      expect(res).toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const init = fetchMock.mock.calls[0]![1]!;
+      const body = JSON.parse(String(init.body)) as { type?: string; data?: unknown };
+      expect(body.type).toBe('plugin.root/ipad-wechat.endpoint-add');
+      expect(body.data).toEqual(payload);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

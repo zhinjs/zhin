@@ -1,5 +1,34 @@
 # @zhin.js/ai
 
+## 1.9.7
+
+### Patch Changes
+
+- 8e5b96f: 修复当前 Claude 模型的请求兼容与压缩状态增长（#1250 `anthropic-legacy-thinking-400`、`capability-catalog-claude-5`、`compaction-state-unbounded`）：
+
+  - 原生 Anthropic 编码器对 Opus/Sonnet 4.6 及以后、Claude 5、Fable、Mythos 改发 `thinking: { type: 'adaptive' }` 与 `output_config.effort`，不再发会被拒的 `budget_tokens`；默认开着思考的模型不再强制 `tool_choice`（结构化输出改走提示词），Opus 4.7 及以后不再发 `temperature`。
+  - 能力目录补上 Claude 5 系列与 Opus/Sonnet 4.6+：1M 上下文、128K 输出、支持思考。
+  - 压缩状态按 `maxSessions` 淘汰最久未用的会话，不再随会话数无限增长。
+
+- 231516f: AI 回合加载会话上下文时不再把整段历史读进内存。之前每次写入消息都会让热缓存失效，所以每个回合都要读出最多 10000 行完整消息，最后只用尾部几十行。现在先用元数据（`id`、`parent_id`、`role`、`timestamp`）算出活动路径，只读取尾部那些行的完整内容。别名编号仍按整条活动路径计算：较早的用户和助手消息分页读取，只保留 `messageId` / `messageIds`；工具结果等其他角色不再读取正文。没有返回 id 的模型仍按原方式整段读取。
+- 89790c2: Fix 8 core/AI/scheduler/console-host audit bugs:
+  - Validate `schedule_kind` and `cron` before persisting jobs in `schedule_add`
+  - Return complete IM notify targets directly in `resolveEffectiveNotify` without merging optional fields from defaults
+  - Switch immediately to fallback on first `no_response` timeout using the caller signal
+  - Merge consecutive `user` (with `tool_result` before text/image) and `assistant` messages in native Anthropic request encoding
+  - Guard `getFollowUpMessages` against aborted turns and process follow-up batches iteratively in `agentLoop`
+  - Map `parent.type === 'guild'` to `kind: 'channel'` in `wireConversation`
+  - Enforce a hard bucket cap and rate-limited pruning in `LoginRateLimiter`
+  - Skip already-cleared `toolResult` messages in `microCompactAgentMessages`
+- bd3f014: 给几处只增不减的进程内状态加上上限：
+
+  - `ai.sessions.useDatabase: false` 时，内存版上下文仓库每个会话最多保留 2000 行（最旧的先丢），用户画像、关系和场景画像的内存版分别最多保留 10000、10000、5000 条（最久没写入的先丢）。
+  - 非关系型数据库（memory / mongodb / redis）下一直使用的内存版会话事件仓库，“已回答的交互”集合和事件一样最多保留 10000 条。
+  - 群聊插话的节流表：判断结束就删除该群的待处理票据，超过判断间隔的判断时间、一小时内没有记录的插话和回复都会删除，各表最多 4096 个群。欢迎语的小时计数、场景唤醒时间和“最近活跃的人”也会删除已过期的群。
+
+- Updated dependencies [24171f6]
+  - @zhin.js/plugin-runtime@1.5.3
+
 ## 1.9.6
 
 ### Patch Changes

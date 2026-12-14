@@ -1,5 +1,26 @@
 # @zhin.js/adapter-github
 
+## 1.1.45
+
+### Patch Changes
+
+- f384383: fix(adapter-github): use @zhin.js/client apiFetch without credentials:include to avoid cross-origin CORS failures on /api/console/request, resolve webhook preview against getApiBase(), and avoid false database-not-ready banner when workbench payload has not loaded
+- Updated dependencies [47d35d5]
+- Updated dependencies [473640f]
+- Updated dependencies [89790c2]
+- Updated dependencies [6bc62fe]
+- Updated dependencies [bd3f014]
+  - @zhin.js/adapter@1.6.6
+  - @zhin.js/core@1.15.6
+  - @zhin.js/client@1.5.7
+  - @zhin.js/host-http@1.8.7
+  - @zhin.js/im-contract@1.3.4
+  - @zhin.js/page@1.3.5
+  - @zhin.js/agent-feature@1.1.25
+  - @zhin.js/feature-kit@1.1.24
+  - @zhin.js/skill@1.1.25
+  - @zhin.js/tool@1.1.30
+
 ## 1.1.44
 
 ### Patch Changes

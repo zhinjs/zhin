@@ -328,6 +328,27 @@ export function sortAccountsForRail(
   });
 }
 
+function QqAccountAvatar({ uin, label }: { uin?: string; label: string }) {
+  const [failed, setFailed] = useState(false);
+  const cleanUin = typeof uin === 'string' ? uin.trim() : '';
+  useEffect(() => {
+    setFailed(false);
+  }, [cleanUin]);
+  if (!/^\d{5,15}$/u.test(cleanUin) || failed) {
+    return <IconQqBrand />;
+  }
+  return (
+    <img
+      src={`https://q1.qlogo.cn/g?b=qq&nk=${cleanUin}&s=100`}
+      alt={label}
+      className="zhin-icqq-rail-avatar"
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export default function IcqqWorkbenchPage() {
   const [pluginId, setPluginId] = useState<string>('root/icqq');
   const [stageTab, setStageTab] = useState<string>('stage');
@@ -367,12 +388,23 @@ export default function IcqqWorkbenchPage() {
   const [migrationConfirmed, setMigrationConfirmed] = useState<boolean>(false);
 
   const generationRef = useRef(0);
+  const mountedRef = useRef(true);
+  const pluginIdRef = useRef(pluginId);
+  pluginIdRef.current = pluginId;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      generationRef.current += 1;
+    };
+  }, []);
 
   const pushNotice = useCallback((kind: PageNotice['kind'], text: string) => {
     setNotice({ id: Date.now(), kind, text });
   }, []);
 
-  const refreshAll = useCallback(async (targetPluginId = pluginId, background = false) => {
+  const refreshAll = useCallback(async (targetPluginId = pluginIdRef.current, background = false) => {
     const seq = ++generationRef.current;
     if (background) setRefreshing(true);
     else setLoading(true);
@@ -387,7 +419,7 @@ export default function IcqqWorkbenchPage() {
         consoleRpc<{ tasks?: readonly LegacyLoginTask[] }>('login.list'),
         pluginRpc<IcqqConfigDriftView>(targetPluginId, 'endpoint-drift'),
       ]);
-      if (seq !== generationRef.current) return;
+      if (!mountedRef.current || seq !== generationRef.current) return;
 
       const [statusRes, opsRes, assetsRes, epRes, flowRes, legacyRes, driftRes] = results;
       if (statusRes.status === 'fulfilled' && statusRes.value) setStatus(statusRes.value);
@@ -413,17 +445,18 @@ export default function IcqqWorkbenchPage() {
       }
       setLastUpdated(Date.now());
     } finally {
-      if (seq === generationRef.current) {
+      if (mountedRef.current && seq === generationRef.current) {
         setLoading(false);
         setRefreshing(false);
       }
     }
-  }, [pluginId]);
+  }, []);
 
   useEffect(() => {
     let active = true;
     void resolveIcqqPluginId().then((resolved) => {
-      if (!active) return;
+      if (!active || !mountedRef.current) return;
+      pluginIdRef.current = resolved;
       setPluginId(resolved);
       void refreshAll(resolved, false);
     });
@@ -446,14 +479,15 @@ export default function IcqqWorkbenchPage() {
   }, [mergedFlows, legacyTasks]);
 
   // Poll faster during interactive QR / slider / SMS login challenges.
+  // Regular polling when idle is owned by RefreshControl / usePageChrome.
   useEffect(() => {
-    if (intervalMs <= 0 && activeLoginCount === 0) return;
-    const ms = activeLoginCount > 0 ? 3_000 : intervalMs;
+    if (activeLoginCount === 0) return;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void refreshAll(pluginId, true);
-    }, ms);
+    }, 3_000);
     return () => clearInterval(timer);
-  }, [activeLoginCount, intervalMs, pluginId, refreshAll]);
+  }, [activeLoginCount, pluginId, refreshAll]);
 
   useEffect(() => {
     if (activeLoginCount === 0) return;
@@ -769,7 +803,7 @@ export default function IcqqWorkbenchPage() {
         adapter: 'icqq',
         endpointKey,
       });
-      if (res?.flow) {
+      if (mountedRef.current && res?.flow) {
         setFullFlowsById((prev) => ({ ...prev, [res.flow!.id]: res.flow! }));
       }
     } catch {
@@ -1824,7 +1858,12 @@ export default function IcqqWorkbenchPage() {
                 return (
                   <BotRailItem
                     key={account.endpointId}
-                    icon={<IconQqBrand />}
+                    icon={
+                      <QqAccountAvatar
+                        uin={account.uin || account.endpointId}
+                        label={account.nickname || `QQ ${account.endpointId}`}
+                      />
+                    }
                     title={account.nickname || `QQ ${account.endpointId}`}
                     subtitle={account.endpointId}
                     status={{ tone: badge.railTone, pulse: badge.pulse, label: badge.label }}

@@ -296,8 +296,6 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
 
   const { state, data: queriedData, error, lastSuccessAt, refreshing, refresh, mutate } = usePluginData<LotteryConsoleStatus>(
     'status',
-    undefined,
-    { pollMs },
   );
   const data = queriedData ?? initialData;
 

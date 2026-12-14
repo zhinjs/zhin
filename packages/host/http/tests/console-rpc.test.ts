@@ -286,6 +286,31 @@ describe('runtime console RPC', () => {
       conversation: { kind: 'private', id: '10001', parent: { kind: 'group', id: 'g1' } },
       content: [{ type: 'text', data: { text: 'hi' } }],
     }]);
+
+    sent.length = 0;
+    const guildReply = await dispatchRuntimeConsoleRpc(
+      {
+        type: 'endpoint.send_message',
+        requestId: 64,
+        data: {
+          adapter: 'sandbox',
+          endpointKey: 'bot',
+          id: 'chan-1',
+          type: 'channel',
+          content: 'hi guild',
+          parent: { type: 'guild', id: 'guild-42' },
+        },
+      },
+      ctx,
+    );
+    expect(pickRpcReply({ type: 'endpoint.send_message', requestId: 64 }, guildReply))
+      .toMatchObject({ requestId: 64, data: { messageId: 'msg-1' } });
+    expect(sent).toEqual([{
+      adapter: 'sandbox',
+      endpointKey: 'bot',
+      conversation: { kind: 'channel', id: 'chan-1', parent: { kind: 'channel', id: 'guild-42' } },
+      content: 'hi guild',
+    }]);
   });
 
   it('endpoint.send_message reports a classified failure reason instead of a generic message (#1250)', async () => {

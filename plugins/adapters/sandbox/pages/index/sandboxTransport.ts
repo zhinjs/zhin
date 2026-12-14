@@ -1,3 +1,5 @@
+import { apiFetch, handleUnauthorized, resolveApiUrl } from '@zhin.js/client';
+
 /** Same storage keys as `@zhin.js/client` remoteApi. */
 
 export function getSandboxApiBase(): string {
@@ -38,6 +40,60 @@ export interface SandboxRequestContext {
 /** Capture once for a request owner; credentials stay in its closure, never UI state or storage. */
 export function captureSandboxRequestContext(): SandboxRequestContext {
   return Object.freeze({ apiBase: getSandboxApiBase(), headers: Object.freeze(getSandboxAuthHeaders()) });
+}
+
+/**
+ * Resolves an API path against an explicit `apiBase` (preserving any reverse-proxy base path prefix)
+ * or falls back to `@zhin.js/client`'s `resolveApiUrl()`.
+ */
+export function resolveSandboxApiUrl(path: string, apiBase?: string): URL {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (apiBase !== undefined) {
+    const trimmed = apiBase.replace(/\/+$/u, '');
+    const base = trimmed || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+    return new URL(`${base}${normalizedPath}`);
+  }
+  const resolved = resolveApiUrl(normalizedPath);
+  if (/^https?:\/\//iu.test(resolved)) return new URL(resolved);
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+  return new URL(`${origin}${resolved.startsWith('/') ? resolved : `/${resolved}`}`);
+}
+
+function bearerTokenFromHeaders(headers: Readonly<Record<string, string>>): string | null {
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === 'authorization') {
+      const match = /^Bearer\s+(.+)$/iu.exec(value.trim());
+      return match?.[1]?.trim() || null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Routes Sandbox HTTP calls through `@zhin.js/client`'s `apiFetch` (or pinned `SandboxRequestContext`
+ * headers with matching `handleUnauthorized` 401 handling so a stale host cannot leak a newer token).
+ */
+export async function sandboxApiFetch(
+  url: string | URL,
+  init?: RequestInit,
+  context?: SandboxRequestContext,
+): Promise<Response> {
+  if (context) {
+    const headers = init?.headers
+      ? { ...context.headers, ...Object.fromEntries(new Headers(init.headers).entries()) }
+      : context.headers;
+    const res = await fetch(url, { ...init, headers });
+    if (res.status === 401) {
+      handleUnauthorized({ apiBase: context.apiBase, token: bearerTokenFromHeaders(context.headers) });
+    }
+    return res;
+  }
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Authorization')) {
+    const auth = getSandboxAuthHeaders();
+    if (auth.Authorization) headers.set('Authorization', auth.Authorization);
+  }
+  return apiFetch(url, { ...init, headers });
 }
 
 /** The path one Sandbox account on a Host serves (the earliest still running); every account also serves `/sandbox/<id>`. */
@@ -124,10 +180,19 @@ export function writeSandboxWsPath(apiBase: string, path: string | undefined): v
 export function buildSandboxWebSocketUrl(base?: string, path: string = SANDBOX_DEFAULT_WS_PATH): string {
   const apiBase = (base ?? getSandboxApiBase()).replace(/\/+$/u, '');
   const origin = apiBase || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
-  let wsUrl = new URL(isSandboxWsPath(path) ? path : SANDBOX_DEFAULT_WS_PATH, `${origin}/`);
+  const baseUrl = new URL(`${origin}/`);
+  const basePrefix = baseUrl.pathname.replace(/\/+$/u, '');
+  const safePath = isSandboxWsPath(path) ? path : SANDBOX_DEFAULT_WS_PATH;
+  const expectedPath = `${basePrefix}${safePath}`;
+  const defaultPath = `${basePrefix}${SANDBOX_DEFAULT_WS_PATH}`;
+  let wsUrl = new URL(expectedPath, baseUrl.origin);
   const resolved = wsUrl.pathname;
-  if (resolved !== path || (resolved !== SANDBOX_DEFAULT_WS_PATH && !resolved.startsWith(`${SANDBOX_DEFAULT_WS_PATH}/`))) {
-    wsUrl = new URL(SANDBOX_DEFAULT_WS_PATH, `${origin}/`);
+  if (
+    wsUrl.origin !== baseUrl.origin
+    || resolved !== expectedPath
+    || (resolved !== defaultPath && !resolved.startsWith(`${defaultPath}/`))
+  ) {
+    wsUrl = new URL(defaultPath, baseUrl.origin);
   }
   wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
   const token = getSandboxBearerToken();

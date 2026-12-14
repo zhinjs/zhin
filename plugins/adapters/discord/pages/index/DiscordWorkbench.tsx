@@ -308,6 +308,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
   const [now, setNow] = useState(() => Date.now());
 
   const mountedRef = useRef(true);
+  const fetchSeqRef = useRef(0);
   const pluginIdRef = useRef<string | undefined>(pluginIdOverride);
 
   usePageChrome({ title: status.displayName || 'Discord' });
@@ -316,6 +317,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      fetchSeqRef.current += 1;
     };
   }, []);
 
@@ -331,10 +333,11 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
   }, [notice]);
 
   const loadAll = useCallback(async (explicit = false) => {
+    const seq = ++fetchSeqRef.current;
     if (explicit) setRefreshing(true);
     try {
       const resolvedId = pluginIdRef.current ?? (await resolveDiscordPluginId());
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       pluginIdRef.current = resolvedId;
       setPluginId(resolvedId);
 
@@ -343,7 +346,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
         callDiscordConsoleRpc<unknown>('endpoint.list').catch(() => ({ endpoints: [] })),
         resolvedId ? callDiscordPluginRpc<unknown>(resolvedId, 'endpoint-drift').catch(() => undefined) : Promise.resolve(undefined),
       ]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
 
       const normalizedStatus = normalizeDiscordStatus(rawStatus);
       setStatus(normalizedStatus);
@@ -357,10 +360,10 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
         setInviteAppId((cur) => cur || firstAppId);
       }
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       setLoadError(describeMutationError(error, t));
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && seq === fetchSeqRef.current) {
         setLoading(false);
         setRefreshing(false);
       }

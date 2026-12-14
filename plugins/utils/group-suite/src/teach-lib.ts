@@ -225,23 +225,15 @@ export async function teachAdd(
   const { type: ctxType, id: ctxId } = resolveContextKey(input);
   const sender = resolveSender(input);
 
-  if (ctxType === 'group') {
-    const existing = (await QA.select().where({
-      context_type: ctxType,
-      context_id: ctxId,
-    })) as Record<string, unknown>[];
-    if (existing.length >= cfg.teachMaxPerGroup) {
-      return t(input.locale, 'teachLimit', { limit: cfg.teachMaxPerGroup });
-    }
-  }
-
+  const isRegex = regex ? 1 : 0;
   const duplicate = (await QA.select().where({
     question,
     context_type: ctxType,
     context_id: ctxId,
+    is_regex: isRegex,
   })) as Record<string, unknown>[];
 
-  if (duplicate.length > 0 && !regex) {
+  if (duplicate.length > 0) {
     hintLegacyPlaceholders('teach', input.conversation?.endpoint.id ?? '', answer);
     await QA.update({ answer, updated_at: ts() }).where(
       qaWhereKey(duplicate[0] as {
@@ -253,6 +245,16 @@ export async function teachAdd(
     );
     // The stored answer is a template for the auto-reply, but quoted here it is shown as written.
     return echoReply(mark => t(input.locale, 'teachUpdated', { question: mark(question), answer: mark(answer) }));
+  }
+
+  if (ctxType === 'group') {
+    const existing = (await QA.select().where({
+      context_type: ctxType,
+      context_id: ctxId,
+    })) as Record<string, unknown>[];
+    if (existing.length >= cfg.teachMaxPerGroup) {
+      return t(input.locale, 'teachLimit', { limit: cfg.teachMaxPerGroup });
+    }
   }
 
   hintLegacyPlaceholders('teach', input.conversation?.endpoint.id ?? '', answer);
@@ -346,9 +348,13 @@ export async function tryTeachReply(
 
   const cooldownKey = JSON.stringify([matched.question, ctxType, ctxId, matched.is_regex ?? 0]);
   const cooldowns = runtime.teachCooldowns;
+  const now = Date.now();
   const last = cooldowns.get(cooldownKey);
-  if (last && Date.now() - last < cfg.teachCooldownMs) return null;
-  cooldowns.set(cooldownKey, Date.now());
+  if (last !== undefined && now - last < cfg.teachCooldownMs) return null;
+  for (const [k, timestamp] of cooldowns) {
+    if (now - timestamp >= cfg.teachCooldownMs) cooldowns.delete(k);
+  }
+  cooldowns.set(cooldownKey, now);
 
   const QA = getTeachModel(runtime.db);
   if (QA) {

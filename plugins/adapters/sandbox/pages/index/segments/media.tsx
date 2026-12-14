@@ -58,7 +58,7 @@ export const renderImage: SandboxSegmentRenderer = (data, { locale, resolveHoste
     // lgtm[js/xss,js/client-side-unvalidated-url-redirection]
     <a key={key} href={src} target="_blank" rel="noreferrer" className="sandbox-media-link">
       {/* lgtm[js/xss,js/client-side-unvalidated-url-redirection] */}
-      <img src={src} alt={alt} className="sandbox-media-image" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+      <img src={src} alt={alt} referrerPolicy="no-referrer" className="sandbox-media-image" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
     </a>
   );
 };

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageSegment, ConsoleLocale } from '@zhin.js/client';
 import { hasPlaygroundKeyboard, type PlaygroundMessage, type PlaygroundScope } from './playgroundState.js';
-import { captureSandboxRequestContext, type SandboxRequestContext } from './sandboxTransport.js';
+import { captureSandboxRequestContext, resolveSandboxApiUrl, sandboxApiFetch, type SandboxRequestContext } from './sandboxTransport.js';
 import { sandboxText } from './messages.js';
 import { markUnsavedHistoryMedia } from './segments/historyMedia.js';
 
@@ -46,11 +46,11 @@ export function useSandboxHistory(
     setState({ key: read.key, loading: true, hasMore: read.hasMore, error: null });
     read.pending = (async () => {
       try {
-        const url = new URL('/api/conversations/history', `${read.context.apiBase}/`);
+        const url = resolveSandboxApiUrl('/api/conversations/history', read.context.apiBase);
         url.searchParams.set('connectionId', read.binding.connectionId);
         url.searchParams.set('sessionKey', read.binding.sessionKey);
         if (before !== undefined) url.searchParams.set('beforeSequence', String(before));
-        const response = await fetch(url, { headers: read.context.headers, signal: read.controller.signal, cache: 'no-store' });
+        const response = await sandboxApiFetch(url, { signal: read.controller.signal, cache: 'no-store' }, read.context);
         if (!active(read)) return;
         const body: unknown = await response.json();
         if (!active(read)) return;

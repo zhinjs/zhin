@@ -309,11 +309,12 @@ export async function* agentLoop(
 
   yield { type: 'agent_start' };
 
-  let iterationLimit = maxIterations;
-  for (let iteration = 0; ; iteration++) {
-    if (config.nextIterationLimit) iterationLimit = config.nextIterationLimit(iteration, iterationLimit);
-    if (iteration >= iterationLimit) break;
-    if (signal?.aborted) break;
+  while (!signal?.aborted) {
+    let iterationLimit = maxIterations;
+    for (let iteration = 0; ; iteration++) {
+      if (config.nextIterationLimit) iterationLimit = config.nextIterationLimit(iteration, iterationLimit);
+      if (iteration >= iterationLimit) break;
+      if (signal?.aborted) break;
 
     yield { type: 'turn_start' };
 
@@ -479,7 +480,7 @@ export async function* agentLoop(
 
     yield { type: 'turn_end', message: assistant, toolResults };
 
-    const steering = config.getSteeringMessages ? await config.getSteeringMessages() : [];
+    const steering = !signal?.aborted && config.getSteeringMessages ? await config.getSteeringMessages() : [];
     if (steering.length > 0) {
       messages.push(...steering);
       emitted.push(...steering);
@@ -492,22 +493,11 @@ export async function* agentLoop(
     }
   }
 
-  if (config.getFollowUpMessages) {
-    while (true) {
-      const batch = await config.getFollowUpMessages();
-      if (batch.length === 0) break;
-      for await (const event of agentLoop(batch, {
-        systemPrompt: initialContext.systemPrompt,
-        systemPromptCacheBreakpoint: initialContext.systemPromptCacheBreakpoint,
-        messages,
-        tools,
-      }, config, signal)) {
-        yield event;
-        if (event.type === 'message_end') {
-          emitted.push(event.message);
-        }
-      }
-    }
+    if (signal?.aborted || !config.getFollowUpMessages) break;
+    const batch = await config.getFollowUpMessages();
+    if (batch.length === 0) break;
+    messages.push(...batch);
+    emitted.push(...batch);
   }
 
   // 事件不可变：发出去的快照不回看本地数组（生成器恢复后本地仍会继续 push）

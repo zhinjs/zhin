@@ -38,8 +38,13 @@ export default defineMiddleware<Message>({
       return;
     }
 
-    const num = parseInt(raw, 10);
-    if (isNaN(num) || num < 1 || num > pending.results.length) {
+    if (!/^\d+$/u.test(raw)) {
+      await next();
+      return;
+    }
+
+    const num = Number(raw);
+    if (!Number.isSafeInteger(num) || num < 1 || num > pending.results.length) {
       await next();
       return;
     }

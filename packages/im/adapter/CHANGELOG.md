@@ -1,5 +1,16 @@
 # @zhin.js/adapter
 
+## 1.6.6
+
+### Patch Changes
+
+- 47d35d5: feat(adapter,core,zhin,adapter-icqq): expose explicit non-blocking `warmProfiles()` called from Console endpoint list/get routes (keeping `AdapterIndex.describe()` side-effect-free) so Dashboard Overview displays real platform bot avatars across all adapters, and expose QQ avatar URL synchronously on ICQQ `selfProfile.current`
+- Updated dependencies [24171f6]
+- Updated dependencies [bd3f014]
+  - @zhin.js/plugin-runtime@1.5.3
+  - @zhin.js/im-contract@1.3.4
+  - @zhin.js/feature-kit@1.1.24
+
 ## 1.6.5
 
 ### Patch Changes

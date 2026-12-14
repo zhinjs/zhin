@@ -1,5 +1,15 @@
 # @zhin.js/plugin-qrcode
 
+## 1.1.43
+
+### Patch Changes
+
+- Updated dependencies [47d35d5]
+  - @zhin.js/core@1.15.6
+  - @zhin.js/page@1.3.5
+  - @zhin.js/skill@1.1.25
+  - @zhin.js/tool@1.1.30
+
 ## 1.1.42
 
 ### Patch Changes

@@ -248,11 +248,10 @@ export function inspectCqString(input: string): CqStringProvenance {
 }
 
 /** 字符串上报格式下的原始 CQ 串；数组格式返回 undefined。 */
-function cqStringSource(ev: OneBot11Event): string | undefined {
+function cqStringSource(ev: { readonly message?: unknown; readonly raw_message?: unknown }): string | undefined {
   if (Array.isArray(ev.message)) return undefined;
   // 字符串上报格式（post_message_format: "string"）下 message 实为 CQ 串，类型仍按数组声明。
-  const message: unknown = ev.message;
-  if (typeof message === 'string') return message;
+  if (typeof ev.message === 'string') return ev.message;
   return typeof ev.raw_message === 'string' ? ev.raw_message : undefined;
 }
 
@@ -320,17 +319,29 @@ export function extractQuoteId(ev: OneBot11Event): string | undefined {
   return undefined;
 }
 
-/** 扫描 message 段中的 at，qq 等于本机 uin（self_id）即视为被 @；`qq:'all'`（@全体）不算。 */
+const CQ_AT_CODE_RE = /\[CQ:at((?:,[A-Za-z_][\w.-]*=[^,[\]]*)*)\]/g;
+
+/** 扫描 message 段（或 CQ 字符串）中的 at，qq 等于本机 uin（self_id）即视为被 @；`qq:'all'`（@全体）不算。 */
 export function isOneBot11BotMentioned(input: {
   readonly selfId: string | undefined;
-  readonly message?: readonly OneBot11Segment[];
+  readonly message?: readonly OneBot11Segment[] | string;
+  readonly raw_message?: string;
 }): boolean {
-  if (!input.selfId || !Array.isArray(input.message)) return false;
-  return input.message.some((seg) => {
-    if (seg?.type !== 'at' || seg.data?.qq == null) return false;
-    const qq = String(seg.data.qq);
-    return qq !== 'all' && qq === input.selfId;
-  });
+  if (!input.selfId) return false;
+  if (Array.isArray(input.message)) {
+    return input.message.some((seg) => {
+      if (seg?.type !== 'at' || seg.data?.qq == null) return false;
+      const qq = String(seg.data.qq);
+      return qq !== 'all' && qq === input.selfId;
+    });
+  }
+  const source = cqStringSource(input);
+  if (!source) return false;
+  for (const match of source.matchAll(CQ_AT_CODE_RE)) {
+    const qq = /,qq=([^,]+)/.exec(match[1] ?? '')?.[1]?.trim();
+    if (qq && qq !== 'all' && qq === input.selfId) return true;
+  }
+  return false;
 }
 
 /** Inbound fields extracted from an event for gateway.receive (ws / wss 两个 endpoint 共用). */
@@ -352,7 +363,7 @@ export function formatInboundMetadata(
   const selfId = ev.self_id != null ? String(ev.self_id) : undefined;
   const nickname = senderNickname(ev);
   const quoteId = extractQuoteId(ev);
-  const mentioned = isOneBot11BotMentioned({ selfId, message: ev.message });
+  const mentioned = isOneBot11BotMentioned({ selfId, message: ev.message, raw_message: ev.raw_message });
   const segments = Array.isArray(ev.message) ? toCanonicalSegments(ev.message) : undefined;
   return {
     metadata: Object.freeze({

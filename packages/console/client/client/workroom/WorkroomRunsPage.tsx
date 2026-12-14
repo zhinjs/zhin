@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AGENT_COLLABORATION_RPC,
   type ConsoleEngagementDetail,
@@ -11,8 +11,19 @@ export function useEngagements(limit = 50) {
   const [engagements, setEngagements] = useState<readonly ConsoleEngagementSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  const seqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      seqRef.current += 1;
+    };
+  }, []);
 
   const reload = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     setError('');
     try {
@@ -20,8 +31,10 @@ export function useEngagements(limit = 50) {
         AGENT_COLLABORATION_RPC.ENGAGEMENTS_LIST,
         { limit },
       );
+      if (!mountedRef.current || seq !== seqRef.current) return;
       setEngagements(result?.engagements ?? []);
     } catch {
+      if (!mountedRef.current || seq !== seqRef.current) return;
       try {
         const res = await apiFetch(`/api/agent/engagements?limit=${encodeURIComponent(String(limit))}`);
         const body = await res.json() as {
@@ -29,14 +42,18 @@ export function useEngagements(limit = 50) {
           error?: string;
           data?: { engagements?: readonly ConsoleEngagementSummary[] };
         };
+        if (!mountedRef.current || seq !== seqRef.current) return;
         if (!res.ok || !body.success) throw new Error(body.error ?? `HTTP ${res.status}`);
         setEngagements(body.data?.engagements ?? []);
       } catch (err) {
+        if (!mountedRef.current || seq !== seqRef.current) return;
         setError(err instanceof Error ? err.message : String(err));
         setEngagements([]);
       }
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   }, [limit]);
 
@@ -51,11 +68,24 @@ export function useEngagementDetail(engagementId: string | null) {
   const [detail, setDetail] = useState<ConsoleEngagementDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  const seqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      seqRef.current += 1;
+    };
+  }, []);
 
   const reload = useCallback(async (targetId?: string | null) => {
+    const seq = ++seqRef.current;
     const id = (targetId ?? engagementId ?? '').trim();
     if (!id) {
       setDetail(null);
+      setError('');
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -65,8 +95,10 @@ export function useEngagementDetail(engagementId: string | null) {
         AGENT_COLLABORATION_RPC.ENGAGEMENTS_GET,
         { engagementId: id },
       );
+      if (!mountedRef.current || seq !== seqRef.current) return;
       setDetail(result);
     } catch {
+      if (!mountedRef.current || seq !== seqRef.current) return;
       try {
         const res = await apiFetch(`/api/agent/engagements/${encodeURIComponent(id)}`);
         const body = await res.json() as {
@@ -74,16 +106,20 @@ export function useEngagementDetail(engagementId: string | null) {
           error?: string;
           data?: ConsoleEngagementDetail;
         };
+        if (!mountedRef.current || seq !== seqRef.current) return;
         if (!res.ok || !body.success || !body.data) {
           throw new Error(body.error ?? `HTTP ${res.status}`);
         }
         setDetail(body.data);
       } catch (err) {
+        if (!mountedRef.current || seq !== seqRef.current) return;
         setError(err instanceof Error ? err.message : String(err));
         setDetail(null);
       }
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   }, [engagementId]);
 
@@ -98,8 +134,19 @@ export function useVenues() {
   const [venues, setVenues] = useState<readonly ConsoleVenueDefinition[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  const seqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      seqRef.current += 1;
+    };
+  }, []);
 
   const reload = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     setError('');
     try {
@@ -107,8 +154,10 @@ export function useVenues() {
         AGENT_COLLABORATION_RPC.VENUES_LIST,
         {},
       );
+      if (!mountedRef.current || seq !== seqRef.current) return;
       setVenues(result?.venues ?? []);
     } catch {
+      if (!mountedRef.current || seq !== seqRef.current) return;
       try {
         const res = await apiFetch('/api/agent/venues');
         const body = await res.json() as {
@@ -116,14 +165,18 @@ export function useVenues() {
           error?: string;
           data?: { venues?: readonly ConsoleVenueDefinition[] };
         };
+        if (!mountedRef.current || seq !== seqRef.current) return;
         if (!res.ok || !body.success) throw new Error(body.error ?? `HTTP ${res.status}`);
         setVenues(body.data?.venues ?? []);
       } catch (err) {
+        if (!mountedRef.current || seq !== seqRef.current) return;
         setError(err instanceof Error ? err.message : String(err));
         setVenues([]);
       }
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

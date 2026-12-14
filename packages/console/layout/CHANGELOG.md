@@ -1,5 +1,13 @@
 # @zhin.js/layout
 
+## 1.1.29
+
+### Patch Changes
+
+- Updated dependencies [24171f6]
+  - @zhin.js/plugin-runtime@1.5.3
+  - @zhin.js/feature-kit@1.1.24
+
 ## 1.1.28
 
 ### Patch Changes

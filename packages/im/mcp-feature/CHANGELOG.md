@@ -1,5 +1,13 @@
 # @zhin.js/mcp-feature
 
+## 1.2.4
+
+### Patch Changes
+
+- Updated dependencies [24171f6]
+  - @zhin.js/plugin-runtime@1.5.3
+  - @zhin.js/feature-kit@1.1.24
+
 ## 1.2.3
 
 ### Patch Changes

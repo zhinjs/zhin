@@ -126,9 +126,17 @@ function createRpcContext(
       const validation = await configuration.validatePluginConfig(target.instanceKey, config[target.instanceKey]);
       return { pluginName: target.instanceKey, packageName: target.packageName, planScope: 'package', plan: plan ?? null, validation, state: await pluginManagement?.inspect?.(target.instanceKey) ?? null };
     },
-    listEndpoints: im ? async () => im.endpoints.list() : undefined,
+    listEndpoints: im
+      ? async () => {
+          im.endpoints.warmProfiles?.();
+          return im.endpoints.list();
+        }
+      : undefined,
     getEndpoint: im
-      ? async (adapter: string, endpointKey: string) => im.endpoints.get(adapter, endpointKey)
+      ? async (adapter: string, endpointKey: string) => {
+          im.endpoints.warmProfiles?.();
+          return im.endpoints.get(adapter, endpointKey);
+        }
       : undefined,
     sendEndpointMessage: im
       ? async (input: RuntimeEndpointSendInput) => im.endpoints.send(input)

@@ -148,6 +148,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
     initialDrift !== undefined ? normalizeDrift(initialDrift) : { hasDrift: false, entries: [] },
   );
   const [loading, setLoading] = useState(!hasInitialSnapshot);
+  const [hasLoaded, setHasLoaded] = useState(hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -203,6 +204,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
           : [];
         const nextAccounts = buildAccountViews(nextStatus, summaries);
         setStatus(nextStatus);
+        setHasLoaded(true);
         setAccounts(nextAccounts);
         setDrift(driftRes.status === 'fulfilled' ? normalizeDrift(driftRes.value) : { hasDrift: false, entries: [] });
       }
@@ -621,7 +623,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
         badges={(
           <>
             <Badge variant="outline">Long Polling / Webhook</Badge>
-            {!canWrite && status.configStore === false ? (
+            {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
               <Badge variant="neutral">{t('只读模式')}</Badge>
             ) : null}
           </>
@@ -696,7 +698,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
         <Banner tone="neutral">{actionNotice}</Banner>
       ) : null}
 
-      {!canWrite && status.configStore === false ? (
+      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
         <Banner tone="neutral">{t('权限不足或仅只读查看：无法修改账号配置')}</Banner>
       ) : null}
 

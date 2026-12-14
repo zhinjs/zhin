@@ -55,9 +55,11 @@ describe('buildUsageStats', () => {
     const s = await buildUsageStats(dir, range());
     expect(s.totals).toMatchObject({ turns: 2, calls: 3, inputTokens: 4200, outputTokens: 7, cacheReadTokens: 500, cacheWriteTokens: 10 });
     expect(s.totals.cacheShare).toBeCloseTo(500 / 4200);
+    expect(s.totals.peakCacheShare).toBeCloseTo(0.5);
     expect(s.totals.cacheShareByCall).toEqual({ p50: 0, p90: 0.5 });
     expect(s.byModel.map(m => [m.provider, m.model, m.inputTokens])).toEqual([['openai', 'mini', 3000], ['gemini', 'flash', 1200]]);
-    expect(s.byModel[1]).toMatchObject({ calls: 2, cacheReadTokens: 500, cacheShare: 500 / 1200 });
+    expect(s.byModel[1]).toMatchObject({ calls: 2, cacheReadTokens: 500, cacheShare: 500 / 1200, peakCacheShare: 0.5 });
+    expect(s.byModel[0]).toMatchObject({ calls: 1, cacheReadTokens: 0, cacheShare: 0, peakCacheShare: 0 });
     expect(s.bySession[0]).toMatchObject({ sessionKey: 'icqq:1:group:42', platform: 'icqq', scope: 'group', sceneId: '42', turns: 1, calls: 2, inputTokens: 4000 });
     expect(s.segments).toEqual({ history: 5, fixed: 3, user: 3 });
     expect(s.malformedLines).toBe(2);

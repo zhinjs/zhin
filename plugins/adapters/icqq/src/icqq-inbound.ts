@@ -364,6 +364,7 @@ export function icqqElementsToSegments(
 ): MessageSegment[] | null {
   if (!elements?.length) return null;
   const out: MessageSegment[] = [];
+  let lastBfaceLabel: string | undefined;
 
   for (const el of elements) {
     if (!el || typeof el !== "object") continue;
@@ -371,10 +372,18 @@ export function icqqElementsToSegments(
     switch (type) {
       case "text":
         if (el.text != null && el.text !== "") {
-          out.push({ type: "text", data: { text: String(el.text) } });
+          const text = String(el.text);
+          // QQ 协议常在 bface 旁附带一条同文案的降级 text（如 "[动画表情]"），避免拼出重复占位。
+          if (lastBfaceLabel !== undefined && text === lastBfaceLabel) {
+            lastBfaceLabel = undefined;
+            break;
+          }
+          lastBfaceLabel = undefined;
+          out.push({ type: "text", data: { text } });
         }
         break;
       case "at": {
+        lastBfaceLabel = undefined;
         const atId = String(el.qq ?? el.user_id ?? "");
         const name =
           typeof el.name === "string"
@@ -391,9 +400,13 @@ export function icqqElementsToSegments(
         break;
       }
       case "face":
+        lastBfaceLabel = undefined;
         out.push({ type: "face", data: { id: Number(el.id) } });
         break;
       case "bface": {
+        const label = el.text ? String(el.text) : "";
+        const prev = out[out.length - 1];
+        const prevDuplicate = Boolean(label) && prev?.type === "text" && prev.data?.text === label;
         // ICQQ 的原创表情 file 是两个 MD5 加包编号，不是本地文件路径。
         const file = typeof el.file === "string" ? el.file : "";
         if (/^[a-f\d]{64}\d+$/i.test(file)) {
@@ -403,8 +416,15 @@ export function icqqElementsToSegments(
             data: { media: { kind: "url", value: `https://gxh.vip.qq.com/club/item/parcel/item/${md5.slice(0, 2)}/${md5}/raw300.gif`, mime_type: "image/gif" } },
           });
         }
-        // 保留标签：下载或识图失败时仍能读懂表情的文字含义。
-        if (el.text) out.push({ type: "text", data: { text: String(el.text) } });
+        // 保留标签：下载或识图失败时仍能读懂表情的文字含义；若紧邻前一条已是同文案则不再重复追加。
+        if (label) {
+          if (!prevDuplicate) {
+            out.push({ type: "text", data: { text: label } });
+          }
+          lastBfaceLabel = label;
+        } else {
+          lastBfaceLabel = undefined;
+        }
         break;
       }
       case "image": {

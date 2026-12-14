@@ -206,6 +206,7 @@ export class AdapterIndex {
   /** In-flight lookups; an entry's identity marks the lookup still current (invalidation removes it). */
   readonly #selfStandingInflight = new Map<string, { promise?: Promise<PlatformStanding | undefined> }>();
   readonly #connectedAt = new Map<CapabilityId, { at: number; connected: boolean; epochConnectedAt?: number }>();
+  readonly #profileWarmup = new Map<CapabilityId, { inFlight: boolean; retryAfter: number }>();
   readonly [generationAdmissionSource]: readonly [GenerationAdmissionGate];
 
   private constructor({ adapters, admission, ownerAliases, configurations, slots }: AdapterIndexConstruction) {
@@ -407,10 +408,13 @@ export class AdapterIndex {
   /** Endpoint rows for Console `endpoint.list` / `endpoint.info`. */
   describe(): readonly AdapterEndpointSummary[] {
     const records = this.#order;
-    if (this.#connectedAt.size > records.length) {
+    if (this.#connectedAt.size > records.length || this.#profileWarmup.size > records.length) {
       const activeIds = new Set(records.map((record) => record.id));
       for (const id of this.#connectedAt.keys()) {
         if (!activeIds.has(id)) this.#connectedAt.delete(id);
+      }
+      for (const id of this.#profileWarmup.keys()) {
+        if (!activeIds.has(id)) this.#profileWarmup.delete(id);
       }
     }
     return Object.freeze(records.map((record) => {
@@ -457,10 +461,34 @@ export class AdapterIndex {
     return at;
   }
 
+  /** Trigger non-blocking background `profile.read()` for connected endpoints whose platform profile is still unread. */
+  warmProfiles(): void {
+    const records = this.#order;
+    if (this.#profileWarmup.size > records.length) {
+      const activeIds = new Set(records.map((record) => record.id));
+      for (const id of this.#profileWarmup.keys()) {
+        if (!activeIds.has(id)) this.#profileWarmup.delete(id);
+      }
+    }
+    for (const record of records) {
+      if (!endpointConnected(record)) continue;
+      try {
+        const profile = this.#profile(record.id);
+        if (!profile) continue;
+        if (profile.peek().platformStatus === 'unread') {
+          this.#warmProfile(record.id, profile);
+        }
+      } catch {
+        // Non-fatal: profile warmup is best-effort for Console overview display.
+      }
+    }
+  }
+
   #peekProfileSummary(id: CapabilityId): Readonly<{ nickname?: string; avatarUrl?: string }> {
     try {
-      const values = this.#profile(id)?.peek().values;
-      if (!values) return {};
+      const profile = this.#profile(id);
+      if (!profile) return {};
+      const values = profile.peek().values;
       const nickname = typeof values.nickname === 'string' && values.nickname.length > 0 ? values.nickname : undefined;
       const avatarUrl = typeof values.avatar === 'string' && values.avatar.length > 0 ? values.avatar : undefined;
       return {
@@ -470,6 +498,26 @@ export class AdapterIndex {
     } catch {
       return {};
     }
+  }
+
+  #warmProfile(id: CapabilityId, profile: SelfProfilePort): void {
+    const now = Date.now();
+    const state = this.#profileWarmup.get(id);
+    if (state?.inFlight || (state && now < state.retryAfter)) return;
+    const entry = { inFlight: true, retryAfter: 0 };
+    this.#profileWarmup.set(id, entry);
+    void profile.read({ signal: AbortSignal.timeout(8_000) })
+      .then(() => {
+        if (this.#profileWarmup.get(id) === entry) {
+          this.#profileWarmup.delete(id);
+        }
+      })
+      .catch(() => {
+        if (this.#profileWarmup.get(id) === entry) {
+          entry.inFlight = false;
+          entry.retryAfter = Date.now() + 60_000;
+        }
+      });
   }
 
   /** @internal See {@link Adapter.startFailureReason}: host startup report only. */

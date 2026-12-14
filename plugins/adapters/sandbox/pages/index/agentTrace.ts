@@ -1,7 +1,7 @@
 import { formatConversationSessionKey } from '@zhin.js/console-protocol';
 import type { ConsoleLocale } from '@zhin.js/client';
 import { sandboxText } from './messages.js';
-import { getSandboxApiBase, getSandboxAuthHeaders } from './sandboxTransport.js';
+import { resolveSandboxApiUrl, sandboxApiFetch } from './sandboxTransport.js';
 
 export type SandboxScope = 'private' | 'group' | 'channel';
 
@@ -447,12 +447,11 @@ export function presentTraceEvent(event: AgentTraceEvent, locale: ConsoleLocale 
 }
 
 export async function fetchAgentTrace(sessionKey: string, afterSequence = 0, locale: ConsoleLocale = 'zh-CN', signal?: AbortSignal): Promise<AgentTraceSnapshot> {
-  const base = getSandboxApiBase() || window.location.origin;
-  const url = new URL('/api/agent/traces', `${base}/`);
+  const url = resolveSandboxApiUrl('/api/agent/traces');
   url.searchParams.set('sessionKey', sessionKey);
   url.searchParams.set('limit', '300');
   if (afterSequence > 0) url.searchParams.set('after', String(afterSequence));
-  const response = await fetch(url, { headers: getSandboxAuthHeaders(), signal });
+  const response = await sandboxApiFetch(url, { signal });
   const body = await response.json().catch(() => ({})) as { success?: boolean; data?: AgentTraceSnapshot; error?: string };
   if (!response.ok || body.success === false || !body.data || !Array.isArray(body.data.events)) {
     throw new Error(response.status === 503
@@ -463,10 +462,9 @@ export async function fetchAgentTrace(sessionKey: string, afterSequence = 0, loc
 }
 
 export async function cancelAgentTask(sessionKey: string, locale: ConsoleLocale = 'zh-CN'): Promise<boolean> {
-  const base = getSandboxApiBase() || window.location.origin;
-  const response = await fetch(new URL('/api/agent/tasks/cancel', `${base}/`), {
+  const response = await sandboxApiFetch(resolveSandboxApiUrl('/api/agent/tasks/cancel'), {
     method: 'POST',
-    headers: { ...getSandboxAuthHeaders(), 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ sessionKey }),
   });
   const body = await response.json().catch(() => ({})) as {
