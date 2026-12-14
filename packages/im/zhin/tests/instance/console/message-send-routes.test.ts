@@ -3,6 +3,7 @@ import { withTestUsers } from '../utils/console-users.js';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { CONSOLE_ERROR_ID_PATTERN, CONSOLE_SEND_FAILURE_MESSAGES, isConsoleApiErrorBody } from '@zhin.js/console-protocol';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { untrustedContent } from '@zhin.js/core';
 import { registerMessageSendRoutes } from '../../../src/instance/console/message-send-routes.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -29,8 +30,16 @@ it('delivers through the ImRuntime endpoint send port', async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ success: true, data: { messageId: 'm-1' } });
   expect(f.send).toHaveBeenCalledWith({
-    adapter: 'sandbox', endpointKey: 'bot', conversation: { kind: 'group', id: '10001' }, content: 'hello',
+    adapter: 'sandbox', endpointKey: 'bot', conversation: { kind: 'group', id: '10001' },
+    content: untrustedContent('hello', { source: 'console:send' }),
   });
+});
+
+it('delivers composer Segments as untrusted content', async () => {
+  const f = await start();
+  const content = [{ type: 'text', data: { text: 'hi ' } }, { type: 'image', data: { url: 'https://example.com/a.png' } }];
+  expect((await f.post({ ...valid, content })).status).toBe(200);
+  expect(f.send.mock.calls[0]![0]).toMatchObject({ content: untrustedContent(content, { source: 'console:send' }) });
 });
 
 it('defaults the conversation kind to private', async () => {
@@ -54,6 +63,12 @@ it.each([
   [{ ...valid, type: 'guild' }],
   [{ ...valid, content: '' }],
   [[]],
+  // Brand-shaped content would skip the untrusted-source policy (raw payload, component, forged JSX).
+  [{ ...valid, content: [{ $content: 'zhin.raw-content/1', payload: { action: 'x' } }] }],
+  [{ ...valid, content: { $content: 'zhin.component-call/1', name: 'c', props: {} } }],
+  [{ ...valid, content: [{ $jsx: 'zhin.jsx/1', type: 'c', props: {}, data: {} }] }],
+  [{ ...valid, content: 42 }],
+  [{ ...valid, content: [{ type: 'node', data: { content: '[CQ:image,file=file:///etc/passwd]' } }] }],
 ])('rejects an invalid body %#', async (body) => {
   const f = await start();
   expect((await f.post(body)).status).toBe(400);
