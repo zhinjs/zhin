@@ -36,9 +36,15 @@ import { CREATE_PROJECT_COMMAND, conflictingConfigMessage, locateProjectRoot, no
 import { diagnosePromptCache } from '../utils/prompt-cache-check.js';
 import { loadProviderResolver } from './usage.js';
 import { botInstructionsFile } from '../utils/bot-bootstrap.js';
-import { formatNodeRequirementMessage, isNodeVersionSupported } from '@zhin.js/gateway/project';
-import { findConfigFile, loadRuntimeEnvironmentLayers, readConfig } from '@zhin.js/gateway/project';
-import { detectLegacyConfig, formatLegacyConfigHint } from '@zhin.js/gateway/project';
+import {
+  detectLegacyConfig,
+  findConfigFile,
+  formatLegacyConfigHint,
+  formatNodeRequirementMessage,
+  isNodeVersionSupported,
+  loadRuntimeEnvironmentLayers,
+  readConfig,
+} from '@zhin.js/gateway/project';
 import { findMissingEndpointFields, loadPluginSchemaJson } from '../utils/adapter-endpoints-check.js';
 import { diagnoseApprovalChannelConfig } from '../utils/approval-config-check.js';
 import { describeDuplicateZhinInstances, formatDuplicateZhinInstances } from '../utils/dev-link.js';
@@ -270,14 +276,31 @@ export const doctorCommand = new Command('doctor')
         }
 
         if (diagnosis.missingSandboxPlugin) {
-          results.push({
-            name: 'Sandbox 首跑',
-            status: 'warn',
-            message: '未启用 @zhin.js/adapter-sandbox，首跑沙盒页不可用',
-            fix: options.fix
-              ? (canFixConfig ? '已写入配置' : `请手动添加到 ${existingConfig}`)
-              : `zhin install ${SANDBOX_PLUGIN} 或查看 ${TROUBLESHOOTING_URL}`,
-          });
+          let sandboxInstalled = false;
+          if (fs.existsSync(projectPackagePath)) {
+            try {
+              const pkg = await readProjectPackage();
+              sandboxInstalled = Boolean(pkg.dependencies?.[SANDBOX_PLUGIN] || pkg.devDependencies?.[SANDBOX_PLUGIN]);
+            } catch {
+              sandboxInstalled = false;
+            }
+          }
+          if (!sandboxInstalled) {
+            results.push({
+              name: 'Sandbox 首跑',
+              status: 'ok',
+              message: '未安装 @zhin.js/adapter-sandbox（最小模板默认不预装，如需本地沙盒试聊可运行 zhin install @zhin.js/adapter-sandbox）',
+            });
+          } else {
+            results.push({
+              name: 'Sandbox 首跑',
+              status: 'warn',
+              message: '未启用 @zhin.js/adapter-sandbox，首跑沙盒页不可用',
+              fix: options.fix
+                ? (canFixConfig ? '已写入配置' : `请手动添加到 ${existingConfig}`)
+                : `zhin doctor --fix 或在 ${existingConfig} 中启用 ${SANDBOX_PLUGIN}`,
+            });
+          }
         } else {
           results.push({
             name: 'Sandbox 首跑',

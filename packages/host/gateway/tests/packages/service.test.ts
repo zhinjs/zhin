@@ -646,12 +646,12 @@ describe('GatewayPackageService authorization matrix', () => {
 });
 
 describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () => {
-  const SANDBOX = '@zhin.js/adapter-sandbox';
+  const ADAPTER = '@zhin.js/adapter-telegram';
   const schema = { type: 'object', required: ['endpoints'], properties: { endpoints: { type: 'array', items: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } } } };
   const readConfig = () => readJson(join(root, 'zhin.config.json'));
 
   function realService(instance: FakeInstance, calls: string[][] = []) {
-    const pm = fakePackageManager({ calls, plugins: { [SANDBOX]: schema } });
+    const pm = fakePackageManager({ calls, plugins: { [ADAPTER]: schema } });
     return new GatewayPackageService({
       projectRoot: root, instance, packageManager: pm, hasOwner: () => true, readyTimeoutMs: 200, stableMs: 30,
     });
@@ -659,10 +659,10 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
 
   it('installs an adapter whose schema needs an account without declaring it, and the transaction succeeds', async () => {
     const instance = new FakeInstance('running');
-    const result = await realService(instance).install([SANDBOX], { principal: owner });
+    const result = await realService(instance).install([ADAPTER], { principal: owner });
     expect(result).toMatchObject({ ok: true, status: 'succeeded', instance: { after: 'running' } });
-    expect(result.needsConfiguration).toEqual([{ name: SANDBOX, instanceKey: 'sandbox', missing: ['endpoints'], missingEnv: [] }]);
-    expect((await readJson(join(root, 'package.json'))).dependencies[SANDBOX]).toBeTruthy();
+    expect(result.needsConfiguration).toEqual([{ name: ADAPTER, instanceKey: 'telegram', missing: ['endpoints'], missingEnv: [] }]);
+    expect((await readJson(join(root, 'package.json'))).dependencies[ADAPTER]).toBeTruthy();
     expect(await readConfig()).toEqual({ configVersion: 2, plugins: {} });
     expect(instance.calls).toEqual(['stop', 'start']);
   });
@@ -671,14 +671,14 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
     const instance = new FakeInstance('running');
     const calls: string[][] = [];
     const subject = realService(instance, calls);
-    await subject.install([SANDBOX], { principal: owner });
+    await subject.install([ADAPTER], { principal: owner });
     const events: GatewayPackageEvent[] = [];
-    const result = await subject.declare({ package: SANDBOX, config: { endpoints: [{ id: 'bot' }] } }, { principal: admin, onEvent: event => events.push(event) });
-    expect(result).toMatchObject({ ok: true, status: 'succeeded', operation: 'declare', packages: [{ name: SANDBOX, spec: SANDBOX, source: 'adapter' }] });
+    const result = await subject.declare({ package: ADAPTER, config: { endpoints: [{ id: 'bot' }] } }, { principal: admin, onEvent: event => events.push(event) });
+    expect(result).toMatchObject({ ok: true, status: 'succeeded', operation: 'declare', packages: [{ name: ADAPTER, spec: ADAPTER, source: 'adapter' }] });
     expect(result.needsConfiguration).toBeUndefined();
     expect(events.filter(event => event.type === 'phase').map(event => (event as { phase: string }).phase))
       .toEqual(['snapshot', 'stop-instance', 'configure', 'start-instance', 'done']);
-    expect(await readConfig()).toEqual({ configVersion: 2, plugins: { sandbox: SANDBOX }, sandbox: { endpoints: [{ id: 'bot' }] } });
+    expect(await readConfig()).toEqual({ configVersion: 2, plugins: { telegram: ADAPTER }, telegram: { endpoints: [{ id: 'bot' }] } });
     expect(calls.map(call => call[0])).toEqual(['add']);
     expect(instance.calls).toEqual(['stop', 'start', 'stop', 'start']);
   });
@@ -686,20 +686,20 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
   it('refuses an invalid configuration before touching the instance', async () => {
     const instance = new FakeInstance('running');
     const subject = realService(instance);
-    await subject.install([SANDBOX], { principal: owner });
+    await subject.install([ADAPTER], { principal: owner });
     instance.calls.length = 0;
-    await expect(subject.declare({ package: SANDBOX, config: { endpoints: [{}] } }, { principal: owner }))
+    await expect(subject.declare({ package: ADAPTER, config: { endpoints: [{}] } }, { principal: owner }))
       .rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('$.endpoints.0.id'),
         details: { errors: [expect.objectContaining({ path: '$.endpoints.0.id', message: expect.any(String) })] } });
-    const missing = await subject.declare({ package: SANDBOX, config: { endpoints: [{ id: '${ZHIN_DECLARE_TEST_UNSET}' }] } }, { principal: owner })
+    const missing = await subject.declare({ package: ADAPTER, config: { endpoints: [{ id: '${ZHIN_DECLARE_TEST_UNSET}' }] } }, { principal: owner })
       .then(() => undefined, (error: unknown) => error);
     expect(missing).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('缺少环境变量 ZHIN_DECLARE_TEST_UNSET'),
       details: { missingEnv: ['ZHIN_DECLARE_TEST_UNSET'] } });
     expect((missing as { details: object }).details).not.toHaveProperty('errors');
-    await expect(subject.declare({ package: SANDBOX }, { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(subject.declare({ package: ADAPTER }, { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
     await expect(subject.declare({ package: 'left-pad', config: {} }, { principal: admin })).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(subject.declare({ package: `${SANDBOX}@1.0.0`, config: {} }, { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
-    await expect(subject.declare({ package: SANDBOX, config: { endpoints: [] } }, { principal: testUser('viewer') })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(subject.declare({ package: `${ADAPTER}@1.0.0`, config: {} }, { principal: owner })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(subject.declare({ package: ADAPTER, config: { endpoints: [] } }, { principal: testUser('viewer') })).rejects.toMatchObject({ code: 'forbidden' });
     expect(instance.calls).toEqual([]);
     expect((await readConfig()).plugins).toEqual({});
   });
@@ -707,11 +707,11 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
   it('keeps structured details when the configuration is refused inside the transaction', async () => {
     const instance = new FakeInstance('running');
     const subject = realService(instance);
-    await subject.install([SANDBOX], { principal: owner });
+    await subject.install([ADAPTER], { principal: owner });
     process.env.ZHIN_DECLARE_RACE = 'bot';
     try {
       // The variable exists for the preflight check and disappears before the in-transaction validation.
-      const result = await subject.declare({ package: SANDBOX, config: { endpoints: [{ id: '${ZHIN_DECLARE_RACE}' }] } }, {
+      const result = await subject.declare({ package: ADAPTER, config: { endpoints: [{ id: '${ZHIN_DECLARE_RACE}' }] } }, {
         principal: owner,
         onEvent: event => { if (event.type === 'phase' && event.phase === 'stop-instance') delete process.env.ZHIN_DECLARE_RACE; },
       });
@@ -726,10 +726,10 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
     const instance = new FakeInstance('running', attempt => (attempt === 1 ? 'fail' : 'ready'));
     const calls: string[][] = [];
     const subject = realService(instance, calls);
-    await subject.install([SANDBOX], { principal: owner });
+    await subject.install([ADAPTER], { principal: owner });
     const before = await readFile(join(root, 'zhin.config.json'), 'utf8');
     const events: GatewayPackageEvent[] = [];
-    const result = await subject.declare({ package: SANDBOX, config: { endpoints: [{ id: 'bot' }] } }, { principal: owner, onEvent: event => events.push(event) });
+    const result = await subject.declare({ package: ADAPTER, config: { endpoints: [{ id: 'bot' }] } }, { principal: owner, onEvent: event => events.push(event) });
     expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'start-instance', operation: 'declare', instance: { after: 'running' } });
     // Only this transaction's output: not the earlier runs' lines.
     expect(result.logTail).toEqual(['boom from instance']);
@@ -751,7 +751,6 @@ describe('GatewayPackageService enable / disable', () => {
       projectRoot: root, instance, packageManager: fakePackageManager({ calls, plugins: { [SANDBOX]: schema } }), hasOwner: () => true, readyTimeoutMs: 200, stableMs: 30,
     });
     await subject.install([SANDBOX], { principal: owner });
-    await subject.declare({ package: SANDBOX, config: { endpoints: [{ id: 'bot' }] } }, { principal: owner });
     instance.calls.length = 0;
     calls.length = 0;
     return subject;
@@ -814,8 +813,8 @@ describe('GatewayPackageService enable / disable', () => {
   });
 
   it('rolls the configuration back when the instance does not start after enabling', async () => {
-    // Starts: install, declare, disable, then the enable that fails.
-    const instance = new FakeInstance('running', attempt => (attempt === 3 ? 'fail' : 'ready'));
+    // Starts: install (auto-declares sandbox), disable, then the enable that fails.
+    const instance = new FakeInstance('running', attempt => (attempt === 2 ? 'fail' : 'ready'));
     const subject = await declaredService(instance);
     await subject.setEnabled({ plugin: 'sandbox' }, false, { principal: owner });
     const before = await readFile(join(root, 'zhin.config.json'), 'utf8');
@@ -904,8 +903,8 @@ describe('GatewayPackageService enable / disable', () => {
     });
 
     it('rolls the configuration back when the fallback restart does not come up', async () => {
-      // Starts: install, declare, then the fallback start that fails, then the rollback start.
-      const instance = new HotInstance('running', () => ({ outcome: 'failed', message: 'boom' }), attempt => (attempt === 2 ? 'fail' : 'ready'));
+      // Starts: install (auto-declares sandbox), then the fallback start that fails, then the rollback start.
+      const instance = new HotInstance('running', () => ({ outcome: 'failed', message: 'boom' }), attempt => (attempt === 1 ? 'fail' : 'ready'));
       const subject = await declaredService(instance);
       const before = await readFile(join(root, 'zhin.config.json'), 'utf8');
       const events: GatewayPackageEvent[] = [];

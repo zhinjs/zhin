@@ -14,6 +14,7 @@ export type CreateWith = (typeof WITH_VALUES)[number];
  */
 export interface CreateArgs {
   readonly projectName?: string;
+  readonly help: boolean;
   readonly yes: boolean;
   readonly skipInstall: boolean;
   readonly template?: NonNullable<InitOptions['template']>;
@@ -47,6 +48,7 @@ function readChoice<T extends string>(
 /** Parse arguments that remain after `readProjectLocaleArgument` removed `--locale`. */
 export function parseCreateArgs(args: readonly string[], locale?: Locale): CreateArgs {
   let projectName: string | undefined;
+  let help = false;
   let yes = false;
   let skipInstall = false;
   let template: CreateArgs['template'];
@@ -70,6 +72,10 @@ export function parseCreateArgs(args: readonly string[], locale?: Locale): Creat
     const takeValue = () => inline ?? args[++index];
 
     switch (flag) {
+      case '-h':
+      case '--help':
+        help = true;
+        break;
       case '-y':
       case '--yes':
         yes = true;
@@ -135,5 +141,5 @@ export function parseCreateArgs(args: readonly string[], locale?: Locale): Creat
     }
   }
 
-  return { projectName, yes, skipInstall, template, configFormat, devSkills, database, adapters, ai, with: extras };
+  return { projectName, help, yes, skipInstall, template, configFormat, devSkills, database, adapters, ai, with: extras };
 }

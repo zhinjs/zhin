@@ -48,7 +48,7 @@ describe('create-zhin -y 默认值（ADR 0053：最小项目）', () => {
     expect(validate(doc.sandbox), JSON.stringify(validate.errors)).toBe(true);
     expect(doc.sandbox.endpoints[0]).toMatchObject({ id: 'sandbox-bot' });
     const manifest = await fs.readJson(path.join(root, 'package.json'));
-    expect(manifest.packageManager).toBe('pnpm@11.27.1');
+    expect(manifest.packageManager).toBeUndefined();
     expect(manifest).not.toHaveProperty('pnpm');
     const workspace = parse(await fs.readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8'));
     expect(workspace).toMatchObject({
