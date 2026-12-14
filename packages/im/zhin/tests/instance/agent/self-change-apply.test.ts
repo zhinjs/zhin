@@ -118,6 +118,20 @@ describe('HostSelfChangeApply ports', () => {
     expect(order).toEqual(['wait', 'free', 'recover', 'wait', 'free', 'apply chg_1']);
   });
 
+  it('applies with the generation bound when the wait ends', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const host = new HostSelfChangeApply(hostOptions({ waitForConfigWrites: () => gate }));
+    const used: string[] = [];
+    const applier = (name: string) => ({ apply: async () => { used.push(name); }, recover: async () => 0, resumeApproved: async () => undefined });
+    host.bind(applier('old'));
+    const applied = host.apply('chg_1');
+    host.bind(applier('new'));
+    release();
+    await applied;
+    expect(used).toEqual(['new']);
+  });
+
   it('after a restart counts every error of this process', async () => {
     const host = new HostSelfChangeApply(hostOptions());
     const health = host.ports(noGeneration).health;

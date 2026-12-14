@@ -29,9 +29,10 @@ export async function waitForDependencyTransaction(
   for (let delay = 250; ; delay = Math.min(delay * 2, 5_000)) {
     let marker: string;
     try { marker = await readFile(file, 'utf8'); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-      throw error;
+    catch {
+      // ENOENT: no transaction. Any other read error (e.g. a lock created by another user): do not
+      // block or abort the caller; its commit still takes the lock and is refused if it is held.
+      return;
     }
     try {
       const { pid } = JSON.parse(marker) as { pid?: unknown };

@@ -41,6 +41,14 @@ describe('waitForDependencyTransaction', () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
+  it('does not block when the lock cannot be read', async () => {
+    const { root, lock } = await project();
+    await mkdir(lock); // EISDIR on read
+    const sleep = vi.fn(async () => undefined);
+    await expect(waitForDependencyTransaction(root, { sleep })).resolves.toBeUndefined();
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it('gives up after the timeout', async () => {
     const { root, lock } = await project();
     await writeFile(lock, JSON.stringify({ pid: process.pid, nonce: 'transaction' }));

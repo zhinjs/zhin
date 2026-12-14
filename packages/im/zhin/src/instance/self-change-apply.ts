@@ -145,9 +145,10 @@ export class HostSelfChangeApply {
   /** `onApproved`: apply one change. Serialized across generations; never throws. */
   apply(id: string, onError: (error: unknown) => void = () => undefined): Promise<void> {
     return this.#run(async () => {
+      await this.#options.waitForConfigWrites?.();
+      // Read after the wait: a hot-applied transaction may have bound a newer generation meanwhile.
       const applier = this.#applier;
       if (!applier) throw new Error(`no Agent generation is bound to apply change ${id}`);
-      await this.#options.waitForConfigWrites?.();
       this.#errorBaseline.set(id, this.#errors);
       try {
         await applier.apply(id);
@@ -166,10 +167,12 @@ export class HostSelfChangeApply {
   #recover(): Promise<void> {
     if (this.#recovered || !this.#applier) return Promise.resolve();
     this.#recovered = true;
-    const applier = this.#applier;
-    const listApproved = this.#listApproved;
     return this.#run(async () => {
       await this.#options.waitForConfigWrites?.();
+      // Read after the wait: a hot-applied transaction may have bound a newer generation meanwhile.
+      const applier = this.#applier;
+      const listApproved = this.#listApproved;
+      if (!applier) throw new Error('no Agent generation is bound to recover self-changes');
       await applier.recover();
       // One failing leftover must not strand the rest until the next start; every error is surfaced at the end.
       const failures: unknown[] = [];
