@@ -1,0 +1,20 @@
+.changeset/fix-github-workbench-cors-apifetch.md
+  h_6f5e45c41d0910 1-5
+plugins/adapters/github/pages/index/GithubWorkbench.tsx
+  h_6f5e45c41d0910 1580
+plugins/adapters/github/pages/index/rpc.ts
+  h_6f5e45c41d0910 1,20,105-106
+plugins/adapters/github/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1370-1388
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f38438366316906014ee2aa0e45809b5d99a0536",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
