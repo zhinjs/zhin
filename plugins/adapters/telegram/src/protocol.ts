@@ -655,8 +655,11 @@ function buildOutboundActions(
         break;
       }
       case 'at':
-        if (data.id) textContent += `@${appendPlain(data.name || data.id)}`;
+      case 'mention': {
+        const target = data.target ?? data.id;
+        if (target) textContent += `@${appendPlain(data.name || target)}`;
         break;
+      }
       case 'reply': {
         const id = Number(data.id ?? data.message_id);
         if (Number.isFinite(id)) replyTo = id;

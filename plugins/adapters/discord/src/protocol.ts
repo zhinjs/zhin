@@ -421,8 +421,11 @@ export function formatOutboundBody(payload: unknown): DiscordOutboundBody {
         content += String(data.content ?? data.text ?? '');
         break;
       case 'at':
-        content += `<@${String(data.id ?? '')}>`;
+      case 'mention': {
+        const target = data.target ?? data.id;
+        if (target != null && String(target)) content += `<@${String(target)}>`;
         break;
+      }
       case 'channel_mention':
         content += `<#${String(data.id ?? '')}>`;
         break;

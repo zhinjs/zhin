@@ -387,6 +387,7 @@ export class WeixinIlinkClient extends EventEmitter {
     return runWithIlinkLogger(this.#sdkLogger, async () => {
       if (signal) { this.setExecutionSignal(signal); signal.throwIfAborted(); }
       if (this.#started) return;
+      this.#disconnecting = undefined;
       this.#started = true;
       try {
         // QR 登录最长 8 分钟：stop() 必须能打断
@@ -466,7 +467,15 @@ export class WeixinIlinkClient extends EventEmitter {
     });
   }
 
-  protected disconnectTransport(): Promise<void> { return this.#disconnecting ??= runWithIlinkLogger(this.#sdkLogger, () => this.#disconnectNative()); }
+  protected disconnectTransport(): Promise<void> {
+    if (!this.#disconnecting) {
+      const disconnecting = runWithIlinkLogger(this.#sdkLogger, () => this.#disconnectNative()).finally(() => {
+        if (this.#disconnecting === disconnecting) this.#disconnecting = undefined;
+      });
+      this.#disconnecting = disconnecting;
+    }
+    return this.#disconnecting;
+  }
 
   async #disconnectNative(): Promise<void> {
     this.#open = false;
@@ -476,10 +485,13 @@ export class WeixinIlinkClient extends EventEmitter {
     this.#activeLoginFlow = undefined;
     this.#loginAbort?.abort();
     this.#pollAbort?.abort();
+    const pollPromise = this.#pollPromise;
     try {
-      await this.#pollPromise;
+      await pollPromise;
     } catch {
       /* poll loop exit */
+    } finally {
+      if (this.#pollPromise === pollPromise) this.#pollPromise = undefined;
     }
     this.#stopMediaSweep();
     // 防抖中的 context token 落盘，避免 stop 丢尾部写入
@@ -531,52 +543,69 @@ export class WeixinIlinkClient extends EventEmitter {
 
     const outboundDir = this.#state.mediaDirectory('outbound');
     const wire = formatOutboundSegments(payload);
+    const tempFiles: string[] = [];
     const operation = createEndpointOperation({ signal });
-    const materialized = await operation.prepare(() => materializeOutboundMedia(wire, outboundDir, signal, this.#options.fetchMedia));
-    const segments = Array.isArray(materialized) ? materialized : [materialized];
-    let lastId = '';
-    let pendingText = '';
+    try {
+      const materialized = await operation.prepare(() => materializeOutboundMedia(wire, outboundDir, signal, this.#options.fetchMedia, tempFiles));
+      const segments = Array.isArray(materialized) ? materialized : [materialized];
+      let lastId = '';
+      let pendingText = '';
 
-    for (const raw of segments) {
-      if (typeof raw === 'string') {
-        pendingText += raw;
-        continue;
-      }
-      if (typeof raw !== 'object' || raw === null || !('type' in raw)) continue;
-      const seg = raw as WeixinWireSegment;
-      if (seg.type === 'text' || seg.type === 'markdown') {
-        pendingText += String((seg.data as { text?: string } | undefined)?.text ?? '');
-        continue;
-      }
-
-      const filePath = segmentLocalPath(seg);
-      if (filePath && fs.existsSync(filePath)) {
-        // 微信限制：单条消息不能图文混排 → 先单独发文本，再发纯媒体
-        if (pendingText.trim()) {
-          const textResult = await operation.run(() => this.sendText(target, pendingText, { signal }));
-          pendingText = '';
-          lastId = textResult.messageId;
+      for (const raw of segments) {
+        if (typeof raw === 'string') {
+          pendingText += raw;
+          continue;
         }
-        const result = await operation.run(() => this.#sendMediaRequest({ to: target, filePath, signal }));
+        if (typeof raw !== 'object' || raw === null || !('type' in raw)) continue;
+        const seg = raw as WeixinWireSegment;
+        if (seg.type === 'markdown') {
+          const data = seg.data as { content?: unknown; text?: unknown } | undefined;
+          pendingText += String(data?.content ?? data?.text ?? '');
+          continue;
+        }
+        if (seg.type === 'text') {
+          const data = seg.data as { text?: unknown; content?: unknown } | undefined;
+          pendingText += String(data?.text ?? data?.content ?? '');
+          continue;
+        }
+
+        const filePath = segmentLocalPath(seg);
+        if (filePath && fs.existsSync(filePath)) {
+          // 微信限制：单条消息不能图文混排 → 先单独发文本，再发纯媒体
+          if (pendingText.trim()) {
+            const textResult = await operation.run(() => this.sendText(target, pendingText, { signal }));
+            pendingText = '';
+            lastId = textResult.messageId;
+          }
+          const result = await operation.run(() => this.#sendMediaRequest({ to: target, filePath, signal }));
+          lastId = result.messageId;
+          continue;
+        }
+
+        if (seg.type === 'image' || seg.type === 'video' || seg.type === 'file' || seg.type === 'record') {
+          this.#logger.warn(formatCompact({
+            op: 'send',
+            skip: 'no_local_file',
+            type: seg.type,
+          }));
+        }
+      }
+
+      if (pendingText.trim()) {
+        const result = await operation.run(() => this.sendText(target, pendingText, { signal }));
         lastId = result.messageId;
-        continue;
       }
 
-      if (seg.type === 'image' || seg.type === 'video' || seg.type === 'file' || seg.type === 'record') {
-        this.#logger.warn(formatCompact({
-          op: 'send',
-          skip: 'no_local_file',
-          type: seg.type,
-        }));
+      return lastId || `weixin-ilink-${Date.now()}`;
+    } finally {
+      for (const filePath of tempFiles) {
+        try {
+          fs.unlinkSync(filePath);
+        } catch {
+          /* best-effort temp cleanup */
+        }
       }
     }
-
-    if (pendingText.trim()) {
-      const result = await operation.run(() => this.sendText(target, pendingText, { signal }));
-      lastId = result.messageId;
-    }
-
-    return lastId || `weixin-ilink-${Date.now()}`;
   }
 
   /** Test / internal: admit a parsed message when the endpoint is open. */

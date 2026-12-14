@@ -14,6 +14,13 @@ export function formatLarkCard(items: Array<string | LarkWireSegment>, locale?: 
       case 'reply': replyTo = String(data.message_id ?? '') || undefined; break;
       case 'text': elements.push({ tag: 'div', text: { tag: 'plain_text', content: String(data.text ?? data.content ?? '') } }); break;
       case 'markdown': elements.push({ tag: 'div', text: { tag: 'lark_md', content: String(data.content ?? data.text ?? '') } }); break;
+      case 'at':
+      case 'mention': {
+        const target = String(data.target ?? data.id ?? '').trim();
+        if (!target) throw unsupported();
+        elements.push({ tag: 'div', text: { tag: 'lark_md', content: `<at id=${target}></at>` } });
+        break;
+      }
       case 'image': {
         const media = data.media as { kind?: string; value?: string } | undefined;
         if (media?.kind !== 'file' || !media.value) throw unsupported();

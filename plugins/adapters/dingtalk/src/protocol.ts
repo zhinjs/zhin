@@ -288,8 +288,9 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): DingTalkS
       case 'text':
         textParts.push(String(data.content ?? data.text ?? ''));
         break;
-      case 'at': {
-        const userId = data.id ?? data.userId;
+      case 'at':
+      case 'mention': {
+        const userId = data.target ?? data.id ?? data.userId;
         if (userId) {
           atUserIds.push(String(userId));
           textParts.push(`@${String(data.name || userId)} `);
