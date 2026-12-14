@@ -76,6 +76,7 @@ async function materializeSegment(
   outboundDir: string,
   signal: AbortSignal | undefined,
   fetchMedia: OutboundMediaFetcher,
+  tempFiles?: string[],
 ): Promise<WeixinWireSegment | null> {
   signal?.throwIfAborted();
   if (!MEDIA_TYPES.has(seg.type)) return seg;
@@ -89,6 +90,7 @@ async function materializeSegment(
     case 'url': {
       try {
         const downloaded = await downloadRemoteImageToTemp(media.value, outboundDir, signal, fetchMedia);
+        tempFiles?.push(downloaded);
         return withLocalPath(seg, media, downloaded);
       } catch (err) {
         signal?.throwIfAborted();
@@ -102,17 +104,16 @@ async function materializeSegment(
         return null;
       }
     }
-    case 'base64':
-      return withLocalPath(
+    case 'base64': {
+      const filePath = writeOutboundBuffer({
+        buffer: Buffer.from(media.value, 'base64'),
+        outboundDir,
         seg,
         media,
-        writeOutboundBuffer({
-          buffer: Buffer.from(media.value, 'base64'),
-          outboundDir,
-          seg,
-          media,
-        }),
-      );
+      });
+      tempFiles?.push(filePath);
+      return withLocalPath(seg, media, filePath);
+    }
     case 'path': {
       if (!fs.existsSync(media.value)) {
         return dropMediaSegment(seg.type, 'missing_source');
@@ -146,9 +147,10 @@ export async function materializeOutboundMedia(
   outboundDir: string,
   signal?: AbortSignal,
   fetchMedia: OutboundMediaFetcher = fetchOutboundMedia,
+  tempFiles?: string[],
 ): Promise<OutboundWireContent> {
   const segments = asSegments(content);
-  const out = (await Promise.all(segments.map((seg) => materializeSegment(seg, outboundDir, signal, fetchMedia))))
+  const out = (await Promise.all(segments.map((seg) => materializeSegment(seg, outboundDir, signal, fetchMedia, tempFiles))))
     .filter((seg): seg is WeixinWireSegment => seg !== null);
   if (typeof content === 'string') {
     return out[0]?.type === 'text' ? String((out[0].data as { text?: string })?.text ?? content) : content;

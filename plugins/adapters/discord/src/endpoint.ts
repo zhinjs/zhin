@@ -1,3 +1,5 @@
+import { promises as fs } from 'node:fs';
+import nodePath from 'node:path';
 import { createDiscordRestApiAgent } from './rest-api-proxy.js';
 import { createDiscordSelfProfile, createDiscordRestSelfProfile } from './self-profile.js';
 import { DiscordRestRequestError } from './rest-request-error.js';
@@ -34,8 +36,8 @@ import {
   type PlatformStanding,
   type SelfStandingRequest,
 } from '@zhin.js/im-contract';
-import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
-import type { OutboundMediaFetcher } from '@zhin.js/core';
+import { formatCompact, getAdapterLogger, getLogger } from '@zhin.js/logger';
+import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';
 import {
   connectDiscordGatewayClient,
@@ -66,6 +68,7 @@ import {
 } from './sender-standing.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
+const restLogger = getLogger('discord');
 /** 出站 HTTP 调用统一 30s 超时。 */
 const OUTBOUND_TIMEOUT_MS = 30_000;
 export type {
@@ -358,6 +361,8 @@ export interface DiscordInteractionsEndpointOptions {
   readonly http: HttpHost;
   readonly config: ResolvedDiscordInteractionsConfig;
   readonly fetch?: typeof globalThis.fetch;
+  /** Downloads attachment URLs on this host; defaults to core `fetchOutboundMedia` (tests inject one). */
+  readonly fetchMedia?: OutboundMediaFetcher;
 }
 
 /** One Discord REST request retains the caller lifetime through response-body consumption. */
@@ -382,20 +387,32 @@ export interface DiscordDeleteMessageRequest {
 
 /** Minimal Discord REST client used when Gateway is intentionally disabled. */
 export class DiscordRestClient {
-  constructor(readonly token: string, readonly fetch: typeof globalThis.fetch = globalThis.fetch) {}
+  readonly #fetchMedia: OutboundMediaFetcher;
+
+  constructor(
+    readonly token: string,
+    readonly fetch: typeof globalThis.fetch = globalThis.fetch,
+    fetchMedia: OutboundMediaFetcher = fetchOutboundMedia,
+  ) {
+    this.#fetchMedia = fetchMedia;
+  }
 
   async request<T = unknown>({ method, path, body, signal }: DiscordRestRequest): Promise<T> {
     const deadline = AbortSignal.timeout(OUTBOUND_TIMEOUT_MS);
     const operationSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const operation = createEndpointOperation({ signal: operationSignal });
     const execute = async () => {
-      const encodedBody = body === undefined ? undefined : JSON.stringify(body);
+      const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+      const encodedBody = body === undefined ? undefined : isFormData ? body : JSON.stringify(body);
       let response: Response | undefined;
       let text: string | undefined;
       try {
         response = await this.fetch(`${DISCORD_API}${path}`, {
           method,
-          headers: { Authorization: `Bot ${this.token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+          headers: {
+            Authorization: `Bot ${this.token}`,
+            ...(body === undefined || isFormData ? {} : { 'Content-Type': 'application/json' }),
+          },
           ...(encodedBody === undefined ? {} : { body: encodedBody }),
           signal: operationSignal,
         });
@@ -409,12 +426,101 @@ export class DiscordRestClient {
     };
     return operation.run(execute);
   }
-  createMessage({ channelId, body, signal }: DiscordCreateMessageRequest): Promise<{ id?: string }> {
-    return this.request({ method: 'POST', path: `/channels/${channelId}/messages`, body, signal });
+
+  async createMessage({ channelId, body, signal }: DiscordCreateMessageRequest): Promise<{ id?: string }> {
+    const restBody = await encodeDiscordRestMessageBody(body, { signal, fetchMedia: this.#fetchMedia });
+    return this.request({ method: 'POST', path: `/channels/${channelId}/messages`, body: restBody, signal });
   }
+
   deleteMessage({ channelId, messageId, signal }: DiscordDeleteMessageRequest): Promise<void> {
     return this.request({ method: 'DELETE', path: `/channels/${channelId}/messages/${messageId}`, signal });
   }
+}
+
+function decodeDiscordBase64(value: string): Buffer {
+  const stripped = value.startsWith('base64://') ? value.slice('base64://'.length) : value;
+  const comma = stripped.startsWith('data:') ? stripped.indexOf(',') : -1;
+  return Buffer.from(comma >= 0 ? stripped.slice(comma + 1) : stripped, 'base64');
+}
+
+async function encodeDiscordRestMessageBody(
+  body: DiscordOutboundBody,
+  options: { readonly signal?: AbortSignal; readonly fetchMedia: OutboundMediaFetcher },
+): Promise<Record<string, unknown> | FormData> {
+  const payload: Record<string, unknown> = {};
+  const notices: string[] = [];
+  if (body.content) payload.content = body.content;
+  if (body.embeds?.length) payload.embeds = body.embeds;
+  if (body.components?.length) payload.components = body.components;
+  if (body.reply) {
+    payload.message_reference = {
+      message_id: body.reply.messageReference,
+      fail_if_not_exists: body.reply.failIfNotExists,
+    };
+  }
+
+  const resolvedFiles: Array<{ readonly name: string; readonly bytes: Uint8Array }> = [];
+  for (const file of body.files ?? []) {
+    if (file.base64) {
+      resolvedFiles.push({
+        name: file.name || 'attachment',
+        bytes: decodeDiscordBase64(file.base64),
+      });
+    } else if (file.file) {
+      try {
+        const bytes = await fs.readFile(file.file);
+        resolvedFiles.push({
+          name: file.name || nodePath.basename(file.file),
+          bytes,
+        });
+      } catch {
+        restLogger.warn(formatCompact({
+          op: 'discord_outbound_media_dropped',
+          reason: 'missing_source',
+          name: file.name,
+        }));
+      }
+    } else if (file.url) {
+      try {
+        const { bytes } = await options.fetchMedia(file.url, {
+          ...(options.signal ? { signal: options.signal } : {}),
+          source: 'discord',
+        });
+        resolvedFiles.push({
+          name: file.name || 'attachment',
+          bytes,
+        });
+      } catch (error) {
+        if (!isOutboundMediaRefused(error)) throw error;
+        notices.push(outboundMediaNotice('file'));
+      }
+    } else {
+      restLogger.warn(formatCompact({
+        op: 'discord_outbound_media_dropped',
+        reason: 'missing_source',
+        name: file.name,
+      }));
+    }
+  }
+
+  if (notices.length) {
+    payload.content = [typeof payload.content === 'string' ? payload.content : undefined, ...notices]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  if (resolvedFiles.length === 0) return payload;
+
+  payload.attachments = resolvedFiles.map((file, index) => ({ id: index, filename: file.name }));
+  const form = new FormData();
+  form.append('payload_json', JSON.stringify(payload));
+  for (let index = 0; index < resolvedFiles.length; index++) {
+    const file = resolvedFiles[index]!;
+    const bytes = new Uint8Array(file.bytes.byteLength);
+    bytes.set(file.bytes);
+    form.append(`files[${index}]`, new Blob([bytes]), file.name);
+  }
+  return form;
 }
 
 const APP_PERMISSIONS_TTL_MS = 10 * 60_000;
@@ -440,7 +546,7 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
   });
 
   constructor(options: DiscordInteractionsEndpointOptions) {
-    super(options.config.token, options.fetch ?? globalThis.fetch);
+    super(options.config.token, options.fetch ?? globalThis.fetch, options.fetchMedia);
     this.#logger = getAdapterLogger('discord', options.config.id);
     this.#options = options;
     this.#fetch = options.fetch ?? globalThis.fetch;

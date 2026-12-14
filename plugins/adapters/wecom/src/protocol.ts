@@ -196,7 +196,7 @@ export function extractEncryptFromXml(xml: string): string | null {
 export function parseXmlMessage(xml: string): WecomMessage | null {
   try {
     const get = (tag: string): string | undefined => {
-      const m = xml.match(new RegExp(`<${tag}><!\\[CDATA\\[([^\\[\\]]*)\\]\\]><\\/${tag}>`))
+      const m = xml.match(new RegExp(`<${tag}><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/${tag}>`))
         || xml.match(new RegExp(`<${tag}>([^<]*)<\\/${tag}>`));
       return m ? m[1] : undefined;
     };
@@ -207,7 +207,7 @@ export function parseXmlMessage(xml: string): WecomMessage | null {
       rawXml: xml,
       ToUserName: get('ToUserName') || '',
       FromUserName: get('FromUserName') || '',
-      CreateTime: Number(get('CreateTime') || Date.now()),
+      CreateTime: Number(get('CreateTime') || Math.floor(Date.now() / 1000)),
       MsgType: msgType,
       MsgId: get('MsgId'),
       AgentID: get('AgentID'),
@@ -304,8 +304,9 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): WecomSend
       case 'text':
         textParts.push(String(data.content ?? data.text ?? ''));
         break;
-      case 'at': {
-        const userId = data.id ?? data.userId;
+      case 'at':
+      case 'mention': {
+        const userId = data.target ?? data.id ?? data.userId;
         if (userId) textParts.push(`<@${userId}>`);
         break;
       }

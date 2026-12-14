@@ -393,10 +393,13 @@ export function formatOutboundBody(payload: unknown, locale?: Locale): LarkSendB
         textParts.push(String(data.content ?? data.text ?? ''));
         break;
       case 'at':
+      case 'mention': {
+        const target = data.target ?? data.id ?? '';
         textParts.push(
-          `<at user_id="${String(data.id ?? '')}">${String(data.name || data.id || '')}</at>`,
+          `<at user_id="${String(target)}">${String(data.name || target)}</at>`,
         );
         break;
+      }
       case 'image':
         if (!media) {
           // image_key 唯一来源：canonical MediaRef kind=file（endpoint 上传物化产物或调用方既有平台引用）

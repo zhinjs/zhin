@@ -27,26 +27,33 @@ function projectMarkdown(markdown: ProjectedText): ProjectedText {
   const wrapped = (tag: string, value: ProjectedText): ProjectedText => join([
     literal(`<${tag}>`), value, literal(`</${tag.split(' ')[0]}>`),
   ]);
+  const formatEmphasis = (input: ProjectedText): ProjectedText => {
+    let formatted = input;
+    for (const [pattern, tag] of [[/\*\*([^*\n]+)\*\*/g, 'b'], [/__([^_\n]+)__/g, 'b'], [/~~([^~\n]+)~~/g, 's']] as const) {
+      formatted = replace(formatted, pattern, (_match, group) => wrapped(tag, group(1)));
+    }
+    for (const pattern of [/(^|[^*])\*([^*\n]+)\*/g, /(^|[^_])_([^_\n]+)_/g]) {
+      formatted = replace(formatted, pattern, (_match, group) => join([group(1), wrapped('i', group(2))]));
+    }
+    return formatted;
+  };
   let value = fencedCode(markdown, code => protect(code), literal);
   value = replace(value, /`([^`\n]+)`/g, (_match, group) => protect(wrapped('code', escape(group(1)))));
   value = escape(value);
   value = replace(value, /!\[([^\[\]]*)\]\(([^()\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (_match, group) => group(1));
   value = replace(value, /\[([^\[\]]+)\]\(([^()\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (_match, group) => {
     const label = group(1), href = group(2);
-    return isSafeTelegramHref(href.text) ? join([literal('<a href="'), href, literal('">'), label, literal('</a>')]) : label;
+    return isSafeTelegramHref(href.text)
+      ? protect(join([literal('<a href="'), href, literal('">'), formatEmphasis(label), literal('</a>')]))
+      : label;
   });
   value = replace(value, /^#{1,6}\s+(.+)$/gm, (_match, group) => wrapped('b', group(1)));
   value = replace(value, /^&gt;\s?(.*)$/gm, (_match, group) => wrapped('blockquote', group(1)));
   value = replace(value, /^\s*[-+*]\s+(.+)$/gm, (_match, group) => join([
     literal('• ', group(0).source?.find(position => position >= 0)), group(1),
   ]));
-  for (const [pattern, tag] of [[/\*\*([^*\n]+)\*\*/g, 'b'], [/__([^_\n]+)__/g, 'b'], [/~~([^~\n]+)~~/g, 's']] as const) {
-    value = replace(value, pattern, (_match, group) => wrapped(tag, group(1)));
-  }
-  for (const pattern of [/(^|[^*])\*([^*\n]+)\*/g, /(^|[^_])_([^_\n]+)_/g]) {
-    value = replace(value, pattern, (_match, group) => join([group(1), wrapped('i', group(2))]));
-  }
-  for (let index = 0; index < fragments.length; index++) {
+  value = formatEmphasis(value);
+  for (let index = fragments.length - 1; index >= 0; index--) {
     value = replace(value, new RegExp(`\uE000${index}\uE001`), () => fragments[index]!);
   }
   return value;
