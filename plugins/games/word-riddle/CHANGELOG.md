@@ -1,5 +1,13 @@
 # @zhin.js/plugin-word-riddle
 
+## 1.1.43
+
+### Patch Changes
+
+- Updated dependencies [47d35d5]
+  - @zhin.js/core@1.15.6
+  - @zhin.js/game-kit@1.2.7
+
 ## 1.1.42
 
 ### Patch Changes

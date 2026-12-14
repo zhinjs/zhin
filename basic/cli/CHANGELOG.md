@@ -1,5 +1,37 @@
 # @zhin.js/cli
 
+## 1.10.6
+
+### Patch Changes
+
+- 24171f6: **pnpm 10.16 以前不再误报发布冷却**（#1250，zhinjs/zhin#1488、zhinjs/zhin#1490 的 Sourcery 审查）：`minimumReleaseAge` 从 pnpm 10.16 起才生效。
+
+  - 判断用的 pnpm 版本：先看 `packageManager` 固定的版本；没有固定时用本机 `pnpm --version` 的完整版本号。
+  - 判断出的版本早于 10.16（如 pnpm 9、10.15）时，`pnpm-workspace.yaml`、`.npmrc`、`package.json#pnpm` 里的 `minimumReleaseAge` 都不算数：`zhin install` / `zhin update` 不再把没装上的版本说成「发布冷却暂缓」，`zhin doctor` 与 `zhin migrate` 的版本不一致说明也不再归咎于冷却，`zhin migrate` 不写 `minimumReleaseAgeExclude`，并说明原因。
+  - 工作区 `minimumReleaseAge: 0` 照旧直接判定为没有冷却，不询问 pnpm。
+  - 新增 `pnpmReadsReleaseAge(version)`，供 CLI 与其他调用方共用这条规则。
+
+- 6bc62fe: 网关现在会记录实例的内存趋势，并可在超过阈值时告警：
+
+  - 实例每 30 秒通过控制通道发送一次 `memory` 样本（`process.memoryUsage()`）。旧网关不认识这个消息会直接忽略，不需要升级协议版本。
+  - 网关保留最近一小时（120 个样本）。`gateway.instance.status` 新增 `memory` 字段，包含当前值、峰值、窗口内的 RSS 增减、采样历史和告警状态；`zhin status` 的实例下面多一行内存摘要。
+  - 新增配置 `gateway.memoryAlert`（MB）：RSS 连续 3 次采样都超过它时，网关日志记 `instance_memory_alert`，`zhin status` 标出告警；降到 90% 以下后解除。只告警，不会重启实例。
+
+- 60f7a08: Memory alert follow-ups: an unreadable or half-written config no longer clears `gateway.memoryAlert` (the gateway keeps its current settings), raising the threshold during an alert uses the same 90 % clear rule as samples do, an active alert shows the latest RSS, and `zhin status` no longer prints "-0MB".
+- Updated dependencies [24171f6]
+- Updated dependencies [a401463]
+- Updated dependencies [89790c2]
+- Updated dependencies [6bc62fe]
+- Updated dependencies [60f7a08]
+- Updated dependencies [bc0f3d2]
+  - @zhin.js/plugin-runtime@1.5.3
+  - @zhin.js/scaffold-wizard@1.4.11
+  - @zhin.js/host-http@1.8.7
+  - @zhin.js/gateway@1.9.6
+  - @zhin.js/console-protocol@1.10.4
+  - @zhin.js/runtime@1.8.3
+  - @zhin.js/pagemanager@1.3.7
+
 ## 1.10.5
 
 ### Patch Changes

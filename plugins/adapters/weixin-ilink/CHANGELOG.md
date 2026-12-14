@@ -1,5 +1,30 @@
 # @zhin.js/adapter-weixin-ilink
 
+## 1.2.8
+
+### Patch Changes
+
+- f6bf939: Fix 9 IM adapter protocol bugs:
+
+  - `weixin-ilink`: read canonical `markdown` `data.content`, reset `#disconnecting` and `#pollPromise` across reconnect cycles, and clean up materialized outbound temp files in a `finally` block.
+  - `wecom`: match XML CDATA non-greedily so brackets/JSON/Markdown links parse intact, and use Unix seconds for `CreateTime` fallback.
+  - `discord`, `telegram`, `lark`, `dingtalk`, `wecom`: support canonical outbound `mention` segments (`data.target ?? data.id`), including Lark cards/markdown and DingTalk `at.atUserIds`.
+  - `telegram`: protect generated `<a>` tags in `markdownToTelegramHtml` before running emphasis regexes so URLs with `_`, `*`, or `~` are not corrupted.
+  - `discord`: map `reply` to `message_reference` and upload `files` via `multipart/form-data` (fetching URLs via `fetchOutboundMedia`) in `DiscordRestClient.createMessage`.
+  - `onebot11`: detect `[CQ:at,qq=<selfId>]` mentions in CQ string mode in `isOneBot11BotMentioned` (excluding `qq=all`).
+
+- Updated dependencies [47d35d5]
+- Updated dependencies [473640f]
+- Updated dependencies [6bc62fe]
+- Updated dependencies [bd3f014]
+  - @zhin.js/adapter@1.6.6
+  - @zhin.js/core@1.15.6
+  - @zhin.js/client@1.5.7
+  - @zhin.js/console-protocol@1.10.4
+  - @zhin.js/im-contract@1.3.4
+  - @zhin.js/page@1.3.5
+  - @zhin.js/feature-kit@1.1.24
+
 ## 1.2.7
 
 ### Patch Changes

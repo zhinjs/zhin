@@ -1,5 +1,34 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.14
+
+### Patch Changes
+
+- 47d35d5: feat(adapter,core,zhin,adapter-icqq): expose explicit non-blocking `warmProfiles()` called from Console endpoint list/get routes (keeping `AdapterIndex.describe()` side-effect-free) so Dashboard Overview displays real platform bot avatars across all adapters, and expose QQ avatar URL synchronously on ICQQ `selfProfile.current`
+- 473640f: Fix 6 console and plugin workbench page bugs:
+
+  - Wrap `plugin.<id>.*` RPC payloads in `{ data }` via `pluginRpc` in `ipad-wechat` workbench so all account mutations succeed.
+  - Add `referrerPolicy="no-referrer"` to external `<img>` tags in `AdapterConsolePage` (with `onError` monogram fallback) and Sandbox media/card segments.
+  - Eliminate double-polling across `icqq`, `process-monitor`, `calendar`, `lottery`, and `content-moderation` workbenches.
+  - Guard read-only/permission banners with `hasLoaded && !loadError` across 8 adapter workbenches so initial load and RPC errors do not display misleading permission banners.
+  - Route Sandbox HTTP requests through `@zhin.js/client`'s `apiFetch`/`resolveApiUrl` and preserve reverse-proxy base path prefixes in `buildSandboxWebSocketUrl`.
+  - Guard async fetches with monotonic sequence counters and unmount invalidation in `WorkroomRunsPage`, `TraceArchivePage`, `DiscordWorkbench`, `QqWorkbench`, and `icqq` workbench.
+
+- a6343b9: fix(adapter-icqq): ignore unverified loadGL shutup_time_whole sentinel (update_time === 0) to prevent false whole-group mute badges, and display real QQ avatars in the workbench account rail with graceful fallback
+- f757517: fix(repeater,adapter-icqq): fingerprint and replay repeatable message segments (text/face/image) instead of matching fallback placeholder text like `[动画表情]`, and deduplicate adjacent companion `[动画表情]` text segments on ICQQ `bface` messages
+- Updated dependencies [47d35d5]
+- Updated dependencies [bd3f014]
+  - @zhin.js/adapter@1.6.6
+  - @zhin.js/core@1.15.6
+  - @zhin.js/im-contract@1.3.4
+  - @zhin.js/page@1.3.5
+  - @zhin.js/agent-feature@1.1.25
+  - @zhin.js/feature-kit@1.1.24
+  - @zhin.js/permission@1.3.5
+  - @zhin.js/skill@1.1.25
+  - @zhin.js/tool@1.1.30
+  - @zhin.js/adapter-onebot-events@0.0.23
+
 ## 1.2.13
 
 ### Patch Changes

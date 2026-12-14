@@ -1,5 +1,13 @@
 # @zhin.js/plugin-repeater
 
+## 1.1.43
+
+### Patch Changes
+
+- f757517: fix(repeater,adapter-icqq): fingerprint and replay repeatable message segments (text/face/image) instead of matching fallback placeholder text like `[动画表情]`, and deduplicate adjacent companion `[动画表情]` text segments on ICQQ `bface` messages
+- Updated dependencies [47d35d5]
+  - @zhin.js/core@1.15.6
+
 ## 1.1.42
 
 ### Patch Changes
