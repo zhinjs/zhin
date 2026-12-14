@@ -1,5 +1,39 @@
 # @zhin.js/cli
 
+## 1.10.8
+
+### Patch Changes
+
+- 548bcaa: Fix four new-user onboarding friction points:
+
+  - Support `-h` / `--help` in `create-zhin-app` with localized usage text and exit code 0.
+  - Remove hardcoded `packageManager` from generated user `package.json` to avoid Corepack version-mismatch prompts.
+  - Avoid false `Sandbox 首跑` warnings in `zhin doctor` on fresh minimal projects that have not installed `@zhin.js/adapter-sandbox`.
+  - Auto-enable `@zhin.js/adapter-sandbox` with default `{ endpoints: [{ id: 'sandbox-bot' }] }` config during `zhin install`.
+
+- 8a24f9a: 网关和 CLI 自己写根配置文件 / `package.json` 的入口也持有依赖事务锁：Console 初始化向导保存数据库、`zhin config set|unset --offline`、`zhin console` 本地管理、`zhin db console-role`、`zhin config check --fix`、`zhin doctor --fix`、`zhin setup`、`zhin onboard`（重置）、`zhin ai migrate --write`、`zhin ai purposes revert ambient-judge`。依赖事务进行中这些写入会被拒绝并提示稍后再试（文件不变，向导保存数据库时 `.env` 也还原），不再被事务失败回滚的旧快照静默覆盖。
+  两个保存同时拿锁时，后到的一方最多等 2 秒再写，不再直接被拒绝；依赖事务持有的锁仍然立即拒绝。
+- Updated dependencies [73c5227]
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [86fac5e]
+- Updated dependencies [763c74c]
+- Updated dependencies [105ef01]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [1b9ac0f]
+- Updated dependencies [8f962db]
+- Updated dependencies [548bcaa]
+- Updated dependencies [8a24f9a]
+- Updated dependencies [466a747]
+- Updated dependencies [0135611]
+  - @zhin.js/host-http@1.8.9
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/console-protocol@1.10.5
+  - @zhin.js/gateway@1.9.8
+  - @zhin.js/runtime@1.8.4
+  - @zhin.js/pagemanager@1.3.8
+  - @zhin.js/scaffold-wizard@1.4.12
+
 ## 1.10.7
 
 ### Patch Changes

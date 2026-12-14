@@ -1,5 +1,16 @@
 # @zhin.js/ai
 
+## 1.9.8
+
+### Patch Changes
+
+- bf1cfd5: Add benchmark-driven `harnessProfile` (`auto | minimal | standard | guided`) catalog, prompt strategy integration, per-profile override support, and Console benchmark metadata projection.
+- 853b6ff: feat(ai,agent): implement Phase 2 of benchmark-driven harnessProfile (tool schema intuitiveness, minimal mode prompt/tool trimming, guided tool validation steering)
+- eea6c17: Strip leaked internal participant headers (`[id:...;user_id:...;]`, `[user_id:...;]`, `[quote id:...;user_id:...;]`) from outbound assistant replies across both non-streaming and progressive streaming delivery paths while preserving normal bracketed text and fenced code blocks.
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+  - @zhin.js/plugin-runtime@1.5.4
+
 ## 1.9.7
 
 ### Patch Changes

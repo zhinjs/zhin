@@ -1,5 +1,18 @@
 # @zhin.js/plugin-rss
 
+## 1.1.33
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- 4e08abd: RSS 推送和命令回复里的订阅源标题、条目、错误信息，以及提醒插件（聊天提醒和 Console 管理员提醒）的提醒正文，改为按不可信内容（`untrustedContent`）字面量发送：其中的 `${process…}`、`${os…}` 等写法不再被出站模板展开。不可信内容里扩展段、转发节点的字符串字段如果带 CQ 码（`[CQ:…]`），现在会被拒绝并替换为提示，避免 OneBot 实现把字符串 `content` 当 CQ 码解析、绕过媒体来源检查。
+- Updated dependencies [8f962db]
+- Updated dependencies [853b6ff]
+  - @zhin.js/im-contract@1.3.5
+  - @zhin.js/tool@1.1.31
+  - @zhin.js/page@1.3.6
+  - @zhin.js/skill@1.1.26
+
 ## 1.1.32
 
 ### Patch Changes

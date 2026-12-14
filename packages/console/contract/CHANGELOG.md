@@ -1,5 +1,14 @@
 # @zhin.js/contract
 
+## 1.1.39
+
+### Patch Changes
+
+- Updated dependencies [763c74c]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+  - @zhin.js/console-protocol@1.10.5
+
 ## 1.1.38
 
 ### Patch Changes

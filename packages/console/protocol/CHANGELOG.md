@@ -1,5 +1,18 @@
 # @zhin.js/console-protocol
 
+## 1.10.5
+
+### Patch Changes
+
+- 763c74c: New gateway transaction `gateway.packages.reinstall` (zhinjs/console#64 「重载依赖」): runs the package manager's `install` on the current manifests, then starts the instance in a fresh process (`startInstance` defaults to true). The install is never frozen (also under `CI`). A failed install or start restores the project files and starts the instance again; it does not reinstall, because the snapshot already holds the manifest the install failed on. Owners only, like updating every dependency.
+- 7c0c5d4: ADR 0058 P5: an account whose adapter declares `login: { mode: 'credential' }` and whose last start was refused as an authentication failure (`lastError.category === 'auth'`) now carries `loginFailure: { code: 'credential_invalid', next: 'relogin' }` on its endpoint row, so the Console can tell the person to fix the configured token instead of waiting for a login step.
+- 8f962db: Console quote becomes a native quote-reply where the platform has one.
+
+  - `EndpointKindCapabilities.quote` (optional): the Endpoint sends a canonical `reply` segment as its native quote-reply in that conversation kind (`messaging.quote`).
+  - Endpoint rows (`ImRuntime.endpoints.list()` / `get()`, Console `endpoint.list` / `endpoint.info`) carry `kinds: { private?, group?, channel?: { quote } }` (`ConsoleEndpointKindFeatures`).
+  - `endpoint.send_message` and `RuntimeEndpointSendInput` take an optional `replyTo: { messageId }`. The Host puts a `reply` segment in front of the content only where the Endpoint declares `messaging.quote` for that kind; elsewhere the send fails with `outbound_unsupported` before anything reaches the platform. Content that already has a `reply` segment plus `replyTo` is refused (`invalid_payload`). The send still goes through the outbound renderer, middleware and Endpoint.
+  - Scheduled-task notifications now honour their saved `quoteId` (it was stored but never sent): it becomes a quote-reply where the Endpoint has one, and is left out elsewhere instead of failing the notification.
+
 ## 1.10.4
 
 ### Patch Changes

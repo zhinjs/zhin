@@ -1,5 +1,11 @@
 # @zhin.js/components
 
+## 1.2.4
+
+### Patch Changes
+
+- @zhin.js/jsx@1.1.20
+
 ## 1.2.3
 
 ### Patch Changes

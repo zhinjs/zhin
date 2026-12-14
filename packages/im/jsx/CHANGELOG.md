@@ -1,5 +1,12 @@
 # @zhin.js/jsx
 
+## 1.1.20
+
+### Patch Changes
+
+- Updated dependencies [8f962db]
+  - @zhin.js/im-contract@1.3.5
+
 ## 1.1.19
 
 ### Patch Changes

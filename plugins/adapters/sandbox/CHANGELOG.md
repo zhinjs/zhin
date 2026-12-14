@@ -1,5 +1,38 @@
 # @zhin.js/adapter-process
 
+## 1.3.13
+
+### Patch Changes
+
+- 70fc901: The Sandbox endpoint lists the group conversations opened on it (`endpoint.groups`), so the Console's 「群聊插话 → 只在这些群」 picker can offer Sandbox groups (console#64 `ambient-picker-stale-and-sandbox`).
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- 4e7eb8a: 修复 Sandbox 会话工作区布局：
+  - 消息列表改为占满聊天面板全宽并与顶部栏、输入框对齐，单条消息气泡保持舒适的最大宽度（`min(calc(100% - 44px), 76%)`），内联历史错误提示条同步按全宽对齐。
+  - 修复工作区根容器高度超出 Console 外壳导致的双滚动条问题，按宿主容器剩余高度自适应且 `min-height: 0; overflow: hidden`。
+  - 精简空状态引导文案。
+- Updated dependencies [73c5227]
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [86fac5e]
+- Updated dependencies [763c74c]
+- Updated dependencies [105ef01]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+- Updated dependencies [853b6ff]
+- Updated dependencies [8a24f9a]
+- Updated dependencies [466a747]
+- Updated dependencies [0135611]
+- Updated dependencies [4e08abd]
+- Updated dependencies [b074f02]
+  - @zhin.js/host-http@1.8.9
+  - @zhin.js/core@1.15.7
+  - @zhin.js/client@1.5.8
+  - @zhin.js/console-protocol@1.10.5
+  - @zhin.js/im-contract@1.3.5
+  - @zhin.js/adapter@1.6.7
+  - @zhin.js/page@1.3.6
+  - @zhin.js/feature-kit@1.1.25
+
 ## 1.3.12
 
 ### Patch Changes

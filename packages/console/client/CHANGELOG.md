@@ -1,5 +1,16 @@
 # @zhin.js/client
 
+## 1.5.8
+
+### Patch Changes
+
+- 9042cfe: `db:info` adds an optional `name`: the SQLite file's base name or the configured database name (never a path, host or credential), so the Console database page can title itself 「bot.db（SQLite）」 (console#64 `database-subtitle-copy`).
+- Updated dependencies [763c74c]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+  - @zhin.js/console-protocol@1.10.5
+  - @zhin.js/contract@1.1.39
+
 ## 1.5.7
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @zhin.js/service-activity-feedback
 
+## 1.1.47
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- Updated dependencies [280913a]
+- Updated dependencies [8f962db]
+- Updated dependencies [bf1cfd5]
+- Updated dependencies [853b6ff]
+- Updated dependencies [eea6c17]
+- Updated dependencies [f34922b]
+  - @zhin.js/agent@1.11.7
+
 ## 1.1.46
 
 ### Patch Changes

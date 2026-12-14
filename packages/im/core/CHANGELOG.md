@@ -1,5 +1,40 @@
 # @zhin.js/core
 
+## 1.15.7
+
+### Patch Changes
+
+- bc73e6a: **Console 数据库页里 zhin 自己的表改为只读**（#1250 / zhinjs/console#64 `database-system-tables-editable`）：AI 账号凭据与模型用途（`agent_inference_*`）、定时任务、会话与用量（其他 `agent_*`）、聊天身份与角色（`chat_identities`、`chat_principals`、`chat_principal_console_links`、`chat_roles`）、会话事件、协作事件、功能覆盖和记忆表，Agent 的持久化表（`ai_*`）、系统日志 `SystemLog` 和统一收件箱 `unified_inbox_*`，按表名逐个列出（用户自己的 `agent_notes` 表或 `agent_id` 列不受影响），Console 仍可查看（未在本次运行声明的也照常列出），但新增、编辑、删除记录、删表、改结构和写入 SQL（包括它们的索引和序列）一律拒绝，提示「zhin system table … read-only」。`db:tables` 的表行新增可选字段 `system: true`，Console 据此隐藏写操作。
+
+  Console RPC 的 HTTP 错误回复现在带上分派器给出的稳定 `code`（如 `workroom_catalog_unavailable`、`env-write-required`），Console 不再只拿到英文开发者文本。
+
+- 9042cfe: `db:info` adds an optional `name`: the SQLite file's base name or the configured database name (never a path, host or credential), so the Console database page can title itself 「bot.db（SQLite）」 (console#64 `database-subtitle-copy`).
+- 7c0c5d4: ADR 0058 P5: an account whose adapter declares `login: { mode: 'credential' }` and whose last start was refused as an authentication failure (`lastError.category === 'auth'`) now carries `loginFailure: { code: 'credential_invalid', next: 'relogin' }` on its endpoint row, so the Console can tell the person to fix the configured token instead of waiting for a login step.
+- 8f962db: Console quote becomes a native quote-reply where the platform has one.
+
+  - `EndpointKindCapabilities.quote` (optional): the Endpoint sends a canonical `reply` segment as its native quote-reply in that conversation kind (`messaging.quote`).
+  - Endpoint rows (`ImRuntime.endpoints.list()` / `get()`, Console `endpoint.list` / `endpoint.info`) carry `kinds: { private?, group?, channel?: { quote } }` (`ConsoleEndpointKindFeatures`).
+  - `endpoint.send_message` and `RuntimeEndpointSendInput` take an optional `replyTo: { messageId }`. The Host puts a `reply` segment in front of the content only where the Endpoint declares `messaging.quote` for that kind; elsewhere the send fails with `outbound_unsupported` before anything reaches the platform. Content that already has a `reply` segment plus `replyTo` is refused (`invalid_payload`). The send still goes through the outbound renderer, middleware and Endpoint.
+  - Scheduled-task notifications now honour their saved `quoteId` (it was stored but never sent): it becomes a quote-reply where the Endpoint has one, and is left out elsewhere instead of failing the notification.
+
+- 853b6ff: feat(ai,agent): implement Phase 2 of benchmark-driven harnessProfile (tool schema intuitiveness, minimal mode prompt/tool trimming, guided tool validation steering)
+- 4e08abd: RSS 推送和命令回复里的订阅源标题、条目、错误信息，以及提醒插件（聊天提醒和 Console 管理员提醒）的提醒正文，改为按不可信内容（`untrustedContent`）字面量发送：其中的 `${process…}`、`${os…}` 等写法不再被出站模板展开。不可信内容里扩展段、转发节点的字符串字段如果带 CQ 码（`[CQ:…]`），现在会被拒绝并替换为提示，避免 OneBot 实现把字符串 `content` 当 CQ 码解析、绕过媒体来源检查。
+- b074f02: 修复 Agent 主动消息（定时任务、ask_user、self-change 报告等）被发成「[object Object]」：`endpoints.send` 现在原样放行 untrusted 包装、单个 Segment、ComponentCall 和 JSX，只把其余原始值转成字符串。
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [8f962db]
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/im-contract@1.3.5
+  - @zhin.js/adapter@1.6.7
+  - @zhin.js/command@1.5.6
+  - @zhin.js/component@1.2.6
+  - @zhin.js/feature-kit@1.1.25
+  - @zhin.js/handler@1.1.27
+  - @zhin.js/middleware@1.1.28
+  - @zhin.js/permission@1.3.6
+  - @zhin.js/schedule-feature@1.1.25
+  - @zhin.js/jsx@1.1.20
+
 ## 1.15.6
 
 ### Patch Changes

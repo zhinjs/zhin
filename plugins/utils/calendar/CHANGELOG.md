@@ -1,5 +1,25 @@
 # @zhin.js/plugin-calendar
 
+## 0.1.37
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- Updated dependencies [73c5227]
+- Updated dependencies [9042cfe]
+- Updated dependencies [86fac5e]
+- Updated dependencies [105ef01]
+- Updated dependencies [8f962db]
+- Updated dependencies [853b6ff]
+- Updated dependencies [8a24f9a]
+- Updated dependencies [466a747]
+- Updated dependencies [0135611]
+  - @zhin.js/host-http@1.8.9
+  - @zhin.js/client@1.5.8
+  - @zhin.js/tool@1.1.31
+  - @zhin.js/page@1.3.6
+  - @zhin.js/skill@1.1.26
+
 ## 0.1.36
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @zhin.js/component
 
+## 1.2.6
+
+### Patch Changes
+
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/feature-kit@1.1.25
+
 ## 1.2.5
 
 ### Patch Changes
