@@ -40,6 +40,30 @@
 
 > **Running a bot without writing code?** Jump to the [Operator & Group Admin Guide](./docs/en/customer/index.md) or try the [Live Demo](https://demo.zhin.dev). Building plugins or adapters in TypeScript? Start right below or browse [Plugin Authoring](./docs/en/authoring/define-plugin.md).
 
+## Start in 10 Lines
+
+One file (`bot.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/bot.ts)):
+
+```ts
+import { command } from 'zhin.js'
+
+command('hello', () => 'Hello from Zhin! 👋', { description: 'Say hello' })
+
+command(
+  'greet',
+  async ({ prompt }) => {
+    const name = await prompt('What should I call you?')
+    return name ? `Nice to meet you, ${name}!` : 'Cancelled'
+  },
+  { description: 'Interactive prompt example' },
+)
+```
+
+Grow only when you need to:
+- **More commands & platforms** → `npm create zhin-app` (`<10MB` IM core · [Quick start](./docs/en/getting-started/index.md))
+- **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](./docs/en/ai/index.md))
+- **Manage groups in a browser** → [Remote Console](https://console.zhin.dev) ([Operator guide](./docs/en/customer/index.md))
+
 ## 30-Second Quick Start
 
 No platform account and no model key required (Node.js **≥22.19.0**, pnpm 9+):

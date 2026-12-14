@@ -9,11 +9,11 @@ layout: home
 <span>✔ Bot started — open http://127.0.0.1:8068/sandbox to chat immediately (no account or model key needed)</span>
 </ZhinTerminal>
 
-<ZhinRolePaths heading="Where do you want to start?" intro="You don't need to learn the whole architecture upfront. Pick a goal — each path fits in one sitting." :items="[
-  { eyebrow: 'STEP 1 · 30s RUN', title: 'Run your first bot', description: 'Zero platform accounts or API keys — get your first reply in the local /sandbox or Remote Console.', href: '/en/getting-started/', action: '10-min Quick Start' },
-  { eyebrow: 'STEP 2 · BUILD', title: 'Write commands, cards & AI tools', description: 'Commands, cross-platform JSX button cards, middleware, cron jobs, and AI tools — drop a file in a folder and save to hot-reload.', href: '/en/authoring/define-plugin', action: 'Plugin Authoring' },
-  { eyebrow: 'STEP 3 · SHIP', title: 'Connect platforms & go live', description: 'Run npx zhin setup --adapters for QQ / WeChat / Lark / Discord and deploy to production.', href: '/en/adapters/', action: 'Choose an adapter' },
-  { eyebrow: 'NO-CODE · OPERATE', title: 'Operators & group owners', description: 'Read messages, edit form settings, configure welcomes & reminders, and approve risky actions in Console.', href: '/en/customer/', action: 'Operator Guide' },
+<ZhinRolePaths heading="Start With What You Need" intro="No need to learn everything upfront — pick a goal and go." :items="[
+  { eyebrow: 'SINGLE FILE', title: 'Start in 10 lines', description: 'Write commands in one bot.ts — no config file, database, or API key.', href: '/en/getting-started/#start-simple', action: 'See 10-line example' },
+  { eyebrow: 'MULTI-PLATFORM', title: 'Build a multi-platform bot', description: 'Scaffold with npm create zhin-app for hot reload, JSX cards, and 20+ platforms.', href: '/en/getting-started/', action: 'Quick Start' },
+  { eyebrow: 'OPT-IN AI', title: 'Add an AI assistant', description: 'Run npx zhin setup --ai and paste one API key to chat and call tools.', href: '/en/ai/', action: 'Add AI' },
+  { eyebrow: 'WEB CONSOLE', title: 'Deploy & manage in browser', description: 'Manage groups, toggle features, and inspect chats in Remote Console.', href: '/en/customer/', action: 'Operator Guide' },
 ]" />
 
 <ZhinFeatureGrid heading="Why Zhin.js" :features="[

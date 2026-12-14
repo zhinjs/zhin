@@ -9,11 +9,11 @@ layout: home
 <span>✔ Bot 已启动 —— 打开 http://127.0.0.1:8068/sandbox 立即开聊（无需平台账号或模型 Key）</span>
 </ZhinTerminal>
 
-<ZhinRolePaths heading="你想从哪里开始？" intro="无需先读完整套架构。挑一个眼下的目标，每条路径都能在一次会话内走完。" :items="[
-  { eyebrow: 'STEP 1 · 30s RUN', title: '跑通第一个 Bot', description: '不需要平台账号和模型 Key，在本地 /sandbox 或 Remote Console 收到第一条回复。', href: '/getting-started/', action: '10 分钟快速开始' },
-  { eyebrow: 'STEP 2 · BUILD', title: '编写命令、卡片与 AI 工具', description: '命令、跨平台 JSX 按钮卡片、中间件、定时任务、AI 工具——放进约定目录即刻热重载生效。', href: '/authoring/define-plugin', action: '进入插件开发' },
-  { eyebrow: 'STEP 3 · SHIP', title: '接入真实平台并上线', description: '用 npx zhin setup --adapters 接入 QQ / 微信 / 飞书 / Discord 等平台，完成生产部署。', href: '/adapters/', action: '选择平台适配器' },
-  { eyebrow: 'NO-CODE · OPERATE', title: '运营与群主（无代码）', description: '在浏览器 Console 里收发消息、表单化改配置、配置群欢迎与提醒、审批高风险动作。', href: '/customer/', action: '打开运营指南' },
+<ZhinRolePaths heading="从眼下的需求开始" intro="不用先学完整套概念，挑一个目标直接动手。" :items="[
+  { eyebrow: '单文件起步', title: '10 行跑起来', description: '一个 bot.ts 写命令，不要配置文件、数据库或模型 Key。', href: '/getting-started/#start-simple', action: '看 10 行示例' },
+  { eyebrow: '多平台 Bot', title: '搭建多平台机器人', description: '用 npm create zhin-app 创建项目，支持热重载、互动卡片与 20+ 平台。', href: '/getting-started/', action: '快速开始' },
+  { eyebrow: '按需 AI', title: '接入 AI 助手', description: '运行 npx zhin setup --ai，填一个 API Key 即可聊天和调用工具。', href: '/ai/', action: '接入 AI' },
+  { eyebrow: '网页后台', title: '部署与网页管理', description: '在浏览器 Remote Console 里管理多群、开关功能和查看消息。', href: '/customer/', action: '运营指南' },
 ]" />
 
 <ZhinFeatureGrid />

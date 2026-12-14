@@ -4,6 +4,29 @@
 
 > 还不清楚 Zhin.js 是做什么的？先花 5 分钟读 [Zhin.js 是什么](./introduction.md)。
 
+## 10 行代码先看看 {#start-simple}
+
+只想快速验证想法？一个 `bot.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)）：
+
+```ts
+import { command } from 'zhin.js';
+
+command('hello', () => 'Hello from single-file-bot! 👋', { description: '打招呼' });
+command(
+  '问候',
+  async ({ prompt }) => {
+    const name = await prompt('怎么称呼你？');
+    return name ? `你好，${name}！很高兴认识你` : '已取消输入';
+  },
+  { description: '交互式输入示例' },
+);
+```
+
+需要时再按需扩展：
+- **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
+- **接入大模型** → `npx zhin setup --ai`（填一个 Key 即可聊 · [AI 总览](../ai/index.md)）
+- **多群管理与网页后台** → [Remote Console](https://console.zhin.dev)（按需打开 · [运营指南](../customer/index.md)）
+
 ## 开始前
 
 - 脚手架项目与编译后的 IM 库都需要 Node.js `>=22.19.0`（`@zhin.js/ai` 依赖的 undici 8 要求该版本）。
@@ -151,16 +174,6 @@ npx zhin doctor
 ```
 
 Doctor 会检查 Node、pnpm、端口、`HTTP_TOKEN`、CORS 和项目清单。连接失败时先看终端打印的 API Base，不要默认套用其他项目的端口。
-
-## 项目如何长大
-
-| 当前需要 | 推荐形态 | 下一步 |
-| --- | --- | --- |
-| 验证一个想法 | 单文件 `bot.ts` | [single-file-bot](../examples/index.md#single-file-bot-一个-bot-ts-就是机器人) |
-| 做命令、卡片与定时通知 | Root 插件 + 约定目录 | [IM Bot 路径](../paths/im-bot.md) |
-| 把功能抽成可复用/可发布的插件包 | `plugins/<name>` 子插件 | [编写第一个插件](./first-plugin.md) |
-| 增加模型与工具 | 挂载 Agent Features | [AI Agent 路径](../paths/ai-agent.md) |
-| 多账号与生产运维 | HTTP Host + Remote Console | [Console 管理路径](../paths/console.md) |
 
 ## Install tiers
 

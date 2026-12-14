@@ -4,6 +4,29 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 
 > Not sure what Zhin.js is for yet? Spend 5 minutes on [What is Zhin.js](./introduction.md) first.
 
+## Start in 10 lines {#start-simple}
+
+Just testing an idea? One `bot.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)):
+
+```ts
+import { command } from 'zhin.js';
+
+command('hello', () => 'Hello from single-file-bot! 👋', { description: 'Say hello' });
+command(
+  'greet',
+  async ({ prompt }) => {
+    const name = await prompt('What should I call you?');
+    return name ? `Nice to meet you, ${name}!` : 'Cancelled';
+  },
+  { description: 'Interactive prompt example' },
+);
+```
+
+Grow only when you need to:
+- **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))
+- **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](../ai/index.md))
+- **Manage groups in a browser** → [Remote Console](https://console.zhin.dev) ([Operator guide](../customer/index.md))
+
 ## Before you start
 
 - Node.js `>=22.19.0`, for scaffolded projects and the compiled IM library alike (`@zhin.js/ai` depends on undici 8, which needs it).
@@ -151,16 +174,6 @@ npx zhin doctor
 ```
 
 Doctor checks Node, pnpm, ports, `HTTP_TOKEN`, CORS, and the project manifest. When Console cannot connect, check the API Base printed by this project instead of assuming a default port.
-
-## Choose the next outcome
-
-| Need | Shape | Continue with |
-| --- | --- | --- |
-| Validate an idea | one `bot.ts` file | [Examples](../examples/) |
-| Build commands, cards, and notifications | Root plugin + convention directories | [IM Bot path](../paths/im-bot.md) |
-| Extract a reusable / publishable plugin package | `plugins/<name>` child plugin | [First plugin](./first-plugin.md) |
-| Add models and tools | Agent Features | [AI Agent path](../paths/ai-agent.md) |
-| Operate multiple accounts | HTTP Host + Remote Console | [Console path](../paths/console.md) |
 
 ## Install tiers
 
