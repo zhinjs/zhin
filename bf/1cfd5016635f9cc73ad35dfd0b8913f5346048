@@ -1,0 +1,40 @@
+.changeset/feat-benchmark-harness-profile.md
+  h_6f5e45c41d0910 1-6
+packages/im/agent/src/plugin-runtime/inference/management.ts
+  h_6f5e45c41d0910 32-41,255,265,385-393,414-417,424,426,437
+packages/im/agent/src/prompt/assembly.ts
+  h_6f5e45c41d0910 1,159-160,180,222
+packages/im/agent/src/prompt/model-aware-builder.ts
+  h_6f5e45c41d0910 1,8-15,51-53,55-64,74-82
+packages/im/agent/src/prompt/model-prompt-strategy.ts
+  h_6f5e45c41d0910 1-6,9,14,21,26,31-33,37-39,41-43,46-49,51-53,56-59,61-62,64-73
+packages/im/agent/src/prompt/system-prompt.ts
+  h_6f5e45c41d0910 9,106-107,724-726,737-745,807
+packages/im/agent/tests/prompt/harness-profile.test.ts
+  h_6f5e45c41d0910 1-141
+packages/im/agent/tests/prompt/model-aware-language.test.ts
+  h_6f5e45c41d0910 5
+packages/im/agent/tests/prompt/segments/segment-registry.test.ts
+  h_6f5e45c41d0910 111
+packages/im/ai/src/index.ts
+  h_6f5e45c41d0910 196-207
+packages/im/ai/src/providers/index.ts
+  h_6f5e45c41d0910 17-28
+packages/im/ai/src/providers/model-benchmark-catalog.ts
+  h_6f5e45c41d0910 1-375
+packages/im/ai/src/providers/schema.ts
+  h_6f5e45c41d0910 9,151-152,162
+packages/im/ai/tests/providers/model-benchmark-catalog.test.ts
+  h_6f5e45c41d0910 1-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf1cfd5016635f9cc73ad35dfd0b8913f5346048",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
