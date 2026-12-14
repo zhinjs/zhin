@@ -170,6 +170,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
     const [traceNotice, setTraceNotice] = useState<string | null>(null)
     const [cancellationFeedback, setCancellationFeedback] = useState<{ kind: 'error' | 'status'; message: string } | null>(null)
     const messagesEndRef = useRef<HTMLDivElement>(null)
+    const shellRef = useRef<HTMLElement>(null)
     const wsRef = useRef<WebSocket | null>(null)
     const connectionRef = useRef<{ protocol?: string; connectionId?: string; ownerId?: string; canExecute: boolean }>({ canExecute: false })
     const editorRef = useRef<RichTextEditorRef>(null)
@@ -1169,6 +1170,35 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         )
     ), [canExecute, locale, props.renderConversationDetails, sessionKey, showConversationDetails])
     const hosted = usePageChrome({ actions: chromeActions })
+    useEffect(() => {
+        const shell = shellRef.current
+        if (!shell || typeof window === 'undefined') return
+        const host = shell.closest<HTMLElement>('#console-main-content, .console-main')
+        const inner = shell.closest<HTMLElement>('.console-main-inner')
+        const updateHeight = () => {
+            const shellRect = shell.getBoundingClientRect()
+            const hostRect = host?.getBoundingClientRect()
+            const hostBottom = hostRect ? hostRect.bottom : window.innerHeight
+            const hostPaddingBottom = host ? (Number.parseFloat(window.getComputedStyle(host).paddingBottom) || 0) : 0
+            const innerPaddingBottom = inner ? (Number.parseFloat(window.getComputedStyle(inner).paddingBottom) || 0) : 0
+            const topAtZeroScroll = host ? shellRect.top + host.scrollTop : shellRect.top
+            const available = Math.floor(hostBottom - hostPaddingBottom - topAtZeroScroll - innerPaddingBottom)
+            if (Number.isFinite(available) && available > 0) {
+                shell.style.setProperty('--sb-shell-height', `${Math.max(240, available)}px`)
+            }
+        }
+        updateHeight()
+        window.addEventListener('resize', updateHeight)
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(updateHeight) : null
+        if (observer) {
+            if (host) observer.observe(host)
+            if (inner && inner !== host) observer.observe(inner)
+        }
+        return () => {
+            window.removeEventListener('resize', updateHeight)
+            observer?.disconnect()
+        }
+    }, [hosted])
     const connectionDot = (
         <span className={cn("agent-playground-connection", connected && "is-online")} role="img"
             aria-label={connected ? sandboxText(locale, "Sandbox WebSocket 已连接") : sandboxText(locale, "正在重连 Sandbox WebSocket")}
@@ -1184,7 +1214,7 @@ export default function Sandbox(props: SandboxPageProps = {}) {
         </Alert>
     )
     return (
-        <section className={cn("zhin-sandbox agent-playground-shell", showInspector && "has-inspector", hosted && "is-hosted")}>
+        <section ref={shellRef} className={cn("zhin-sandbox agent-playground-shell", showInspector && "has-inspector", hosted && "is-hosted")}>
             <style>{`${workspaceStyles}
 ${sandboxStyles}`}</style>
             <nav className={cn("channel-sidebar agent-playground-sessions", showChannelList && "show")} aria-label={sandboxText(locale, "会话列表")}>
@@ -1409,7 +1439,7 @@ ${sandboxStyles}`}</style>
                         ) : channelMessages.length === 0 ? (
                             <div className="agent-playground-empty">
                                 <span className="agent-playground-empty-mark"><Sparkles size={24} /></span>
-                                <div><h2>{sandboxText(locale, "开始一次可观察的 Agent 运行")}</h2><p>{sandboxText(locale, "发送任务后，回复、工具调用、Token 与异常会在同一会话上下文中关联。")}</p></div>
+                                <div><h2>{sandboxText(locale, "开始新对话")}</h2><p>{sandboxText(locale, "输入消息或点下方示例开始。")}</p></div>
                                 <div className="agent-playground-prompts">
                                     <ListItemButton onClick={() => runPrompt(sandboxText(locale, "介绍当前 Agent 可以使用的能力，并给出三个具体示例。"))}>{sandboxText(locale, "探索可用能力")}</ListItemButton>
                                     <ListItemButton onClick={() => runPrompt(sandboxText(locale, "用 Markdown 表格总结当前运行环境，并附上一段 TypeScript 示例代码。"))}>{sandboxText(locale, "测试富文本输出")}</ListItemButton>
