@@ -13,8 +13,8 @@ export const meta = definePage({
 export default definePageBlueprint<ReminderConsoleSnapshot>({
   title: { zh: '持久提醒', en: 'Reminders' },
   description: {
-    zh: '查看全部状态的个人提醒任务（待触发、已完成、失败、已取消）与运行配额状态。',
-    en: 'Personal reminders across all states (pending, completed, failed, cancelled) and runtime quotas.',
+    zh: '个人提醒任务与配额概览',
+    en: 'Personal reminders and runtime quotas',
   },
   stats: [
     {
@@ -67,8 +67,8 @@ export default definePageBlueprint<ReminderConsoleSnapshot>({
           type: 'conversation',
           required: true,
           hint: {
-            zh: '从机器人账号的最近会话中选择；找不到时用「手动填写（高级）」输入群号或用户 ID',
-            en: 'Pick one of the bot’s recent conversations, or use “Enter manually (advanced)” for a group or user ID',
+            zh: '选择最近会话，或手动填写群号 / 用户 ID',
+            en: 'Pick a recent conversation or enter a group/user ID manually',
           },
         },
       ],

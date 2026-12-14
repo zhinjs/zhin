@@ -922,7 +922,7 @@ export default function Onebot11Workbench(props: Onebot11WorkbenchProps = {}) {
           tone="indigo"
           icon={<Bot />}
           title={t('OneBot 11 桥接工作台')}
-          subtitle={t('管理 OneBot v11 正向 WebSocket 与反向 WS（LLOneBot / Lagrange / Shamrock）桥接链路。')}
+          subtitle={t('OneBot v11 连接与账号管理')}
           status={heroStatus}
           badges={(
             <>

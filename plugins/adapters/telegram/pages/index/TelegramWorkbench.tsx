@@ -618,7 +618,7 @@ export default function TelegramWorkbench(rawProps: TelegramWorkbenchProps = {})
         tone="cyan"
         icon={<Send />}
         title={t('Telegram 机器人工作台')}
-        subtitle={t('BotFather 双模通道、HTTPS Webhook 验签与流式草稿工作台')}
+        subtitle={t('Telegram 机器人连接与状态管理')}
         status={heroStatus}
         badges={(
           <>

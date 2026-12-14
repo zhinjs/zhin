@@ -3,7 +3,7 @@ import type { ConsoleLocale } from '@zhin.js/console-protocol';
 export const DISCORD_MESSAGES: Readonly<Record<string, string>> = {
   'Discord 机器人': 'Discord Bots',
   'Discord 机器人工作台': 'Discord Bot Workbench',
-  'Discord 双模网关拓扑、Gateway Intents 矩阵与 Interactions 验签工作台': 'Dual-mode Gateway Intents matrix, Interactions verification, and bot topology',
+  'Discord 机器人连接与状态管理': 'Discord bot connections and status',
   '刷新状态': 'Refresh',
   '正在加载 Discord 账号…': 'Loading Discord accounts…',
   '添加 Discord 机器人': 'Add Discord Bot',

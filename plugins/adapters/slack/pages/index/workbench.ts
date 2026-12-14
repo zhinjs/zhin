@@ -28,8 +28,7 @@ export const SLACK_LOG_LEVEL_VALUES: readonly SlackSdkLogLevel[] = ['error', 'wa
 export const SLACK_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   'Slack 应用': 'Slack App',
   'Slack 应用工作台': 'Slack App Workbench',
-  '管理 Slack Workspace 应用凭证、Socket Mode 长连接与 Events API 验签流水线':
-    'Manage Slack Workspace credentials, Socket Mode tunnels, and Events API verification pipelines',
+  'Slack 应用凭证与连接管理': 'Slack app credentials and connections',
   '添加 Slack 应用': 'Add Slack App',
   '添加应用': 'Add App',
   '刷新状态': 'Refresh',

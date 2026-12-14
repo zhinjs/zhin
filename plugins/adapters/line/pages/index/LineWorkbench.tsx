@@ -732,7 +732,7 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
         tone="emerald"
         icon={<MessageCircle className="size-4" />}
         title={t('LINE Messaging API 工作台')}
-        subtitle={t('管理 LINE Messaging API 频道账号、Webhook 签名密钥、访问令牌与回调路径配置')}
+        subtitle={t('LINE 频道账号与 Webhook 管理')}
         status={heroStatus}
         badges={(
           <>

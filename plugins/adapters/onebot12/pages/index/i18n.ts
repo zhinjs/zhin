@@ -1,8 +1,7 @@
 export const ONEBOT12_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   'OneBot 12': 'OneBot 12',
   'OneBot 12 桥接工作台': 'OneBot 12 Bridge Workbench',
-  '统一管理 OneBot v12 多平台实现（正向 WS、反向 WS 与 HTTP Webhook）。':
-    'Manage multi-platform OneBot v12 bridges across Forward WS, Reverse WS, and HTTP Webhook.',
+  'OneBot v12 多平台连接与账号管理': 'OneBot v12 bridges and accounts',
   '添加账号': 'Add Bridge',
   '刷新状态': 'Refresh',
   '官方文档': 'Documentation',

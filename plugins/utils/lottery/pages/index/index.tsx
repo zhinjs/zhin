@@ -521,8 +521,8 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
         title={isZh ? '彩票分析工作台' : 'Lottery Analysis Workbench'}
         subtitle={
           isZh
-            ? '分彩种开奖同步、号球可视化分布、统计加权模拟选号与回测命中率追踪'
-            : 'Official draw sync, ball visualization, weighted number simulator, and backtest tracking'
+            ? '开奖同步、模拟选号与历史回测'
+            : 'Draw sync, number simulator, and backtest tracking'
         }
         status={heroStatus}
         badges={(
@@ -678,7 +678,7 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
                 <CardHeader>
                   <CardTitle>{isZh ? '号码球视觉对比' : 'Draw & Pick Ball Showcase'}</CardTitle>
                   <CardDescription>
-                    {isZh ? '对比最新官方开奖号码与今日统计推荐号码' : 'Compare latest official draw balls with today statistical recommendation'}
+                    {isZh ? '最新开奖号码与今日统计推荐对比' : 'Latest draw vs today’s recommendation'}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -757,7 +757,7 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
                       <div>
                         <CardTitle>{isZh ? '模拟选号生成器' : 'Simulated Pick Generator'}</CardTitle>
                         <CardDescription>
-                          {isZh ? '按彩种规则生成本地演示号码组合，不写入真实记录' : 'Generate local simulated tickets by game rule without mutating reports'}
+                          {isZh ? '本地生成演示号码，不写入记录' : 'Generate local sample picks without saving'}
                         </CardDescription>
                       </div>
                     </div>
@@ -812,7 +812,7 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
                         compact
                         icon={Dices}
                         title={isZh ? '点击「模拟选号」生成演示注数' : 'Click Simulate to preview tickets'}
-                        description={isZh ? '支持按历史出现频次权重或纯随机策略即时生成彩球组合。' : 'Supports frequency-weighted or uniform random number generation.'}
+                        description={isZh ? '支持按频次权重或随机生成演示号码。' : 'Generate frequency-weighted or random sample picks.'}
                       />
                     )}
                   </ContentStack>
@@ -830,7 +830,7 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
                     <div>
                       <CardTitle>{isZh ? '彩种规则与打分权重' : 'Game Rules & Model Weights'}</CardTitle>
                       <CardDescription>
-                        {isZh ? '开奖号码池规则及当前频率 / 遗漏 / 趋势自适应权重' : 'Official pool rules and adaptive scoring weights'}
+                        {isZh ? '号池规则与当前自适应权重' : 'Pool rules and adaptive weights'}
                       </CardDescription>
                     </div>
                   </div>
@@ -968,7 +968,7 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
                   <div>
                     <CardTitle>{isZh ? '每日推荐与回测报告' : 'Daily Reports & Backtest'}</CardTitle>
                     <CardDescription>
-                      {isZh ? '按日期倒序展示模型准确率汇总与历史推荐记录' : 'Recent daily predictions and holdout backtest summaries'}
+                      {isZh ? '历史推荐与回测准确率汇总' : 'Daily predictions and backtest summaries'}
                     </CardDescription>
                   </div>
                 </div>
@@ -1015,7 +1015,7 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
                     <EmptyState
                       icon={History}
                       title={isZh ? '暂无每日推荐报告' : 'No daily reports recorded'}
-                      description={isZh ? '点击「生成今日推荐」运行完整统计回测流水线。' : 'Run recommendation generation to store your first report.'}
+                      description={isZh ? '点击「生成今日推荐」生成首份报告。' : 'Click Generate Today to create the first report.'}
                     />
                   )}
 

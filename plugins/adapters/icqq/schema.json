@@ -33,7 +33,7 @@
     },
     "ver": {
       "type": "string",
-      "description": "协议版本号，仅在对应 platform 有多个版本时有效，不填则使用最新版本",
+      "description": "协议版本号（留空用最新版）",
       "x-i18n": {
         "en": {
           "description": "Protocol version, only applicable when the selected platform has multiple versions. Uses the latest when omitted."
@@ -42,7 +42,7 @@
     },
     "signApiAddr": {
       "type": "string",
-      "description": "签名服务器地址；未配置时若安装了 @icqqjs/qqsign 则自动使用本地签名",
+      "description": "签名服务器地址（可选）",
       "x-i18n": {
         "en": {
           "description": "Signing server URL. When omitted, uses local signing automatically if @icqqjs/qqsign is installed."
@@ -51,7 +51,7 @@
     },
     "dataDir": {
       "type": "string",
-      "description": "数据存储文件夹路径，默认为主模块下的 data 文件夹",
+      "description": "数据存储目录（默认 data）",
       "x-i18n": {
         "en": {
           "description": "Data directory path; defaults to the data directory under the main module."
@@ -75,7 +75,7 @@
         "base64"
       ],
       "default": "file",
-      "description": "出站媒体模式：file=落盘本地路径（默认）; base64=CQ base64:// 内联",
+      "description": "出站媒体模式（file 本地文件 / base64 内联）",
       "x-i18n": {
         "en": {
           "description": "Outbound media mode: file uses local file paths (default); base64 uses inline CQ base64:// data."
@@ -105,7 +105,7 @@
     "cacheGroupMember": {
       "type": "boolean",
       "default": true,
-      "description": "是否缓存群员列表（默认 true）；群多时（500+）会多占约 100MB+ 内存",
+      "description": "缓存群员列表（群多时内存占用较大）",
       "x-i18n": {
         "en": {
           "description": "Cache group member lists (default true). Large numbers of groups (500+) may use approximately 100 MB or more of extra memory."
@@ -154,7 +154,7 @@
         "off"
       ],
       "default": "warn",
-      "description": "ICQQ SDK 自身日志的级别（默认 warn）；它逐条打印的收发消息原文（recv from / succeed to send）只在 debug 及以下出现，且转义为单行",
+      "description": "ICQQ SDK 日志级别（默认 warn）",
       "x-i18n": {
         "en": {
           "description": "Level of the ICQQ SDK's own log lines (default warn). Its per-message lines with the message text (recv from / succeed to send) only appear at debug or below, escaped onto one line."
@@ -164,7 +164,7 @@
     "endpoints": {
       "type": "array",
       "minItems": 1,
-      "description": "多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层）",
+      "description": "多账号配置列表（id 必填，其余覆盖顶层）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -335,7 +335,7 @@
           "notify": {
             "type": "object",
             "additionalProperties": false,
-            "description": "掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话）",
+            "description": "掉线或登录失败时的通知目标会话",
             "x-i18n": {
               "en": {
                 "description": "Send outage/login notices to the master through another adapter instance (adapter/endpoint/kind/id identify the actual conversation)."
@@ -380,7 +380,7 @@
                   "string",
                   "number"
                 ],
-                "description": "master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号）",
+                "description": "目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号）",
                 "x-i18n": {
                   "en": {
                     "description": "Master conversation id on that platform (openid for QQ official, QQ number for ICQQ)."
@@ -447,14 +447,14 @@
       },
       "x-i18n": {
         "en": {
-          "description": "Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults."
+          "description": "Multi-account list (id required; other fields override top-level)."
         }
       }
     },
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空；账号可覆盖）",
       "x-i18n": {
         "en": {
           "description": "Command prefix, empty by default. Each endpoints[i] can override it."
@@ -464,7 +464,7 @@
     "notify": {
       "type": "object",
       "additionalProperties": false,
-      "description": "掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话）",
+      "description": "掉线或登录失败时的通知目标会话",
       "x-i18n": {
         "en": {
           "description": "Send outage/login notices to the master through another adapter instance (adapter/endpoint/kind/id identify the actual conversation)."
@@ -509,7 +509,7 @@
             "string",
             "number"
           ],
-          "description": "master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号）",
+          "description": "目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号）",
           "x-i18n": {
             "en": {
               "description": "Master conversation id on that platform (openid for QQ official, QQ number for ICQQ)."

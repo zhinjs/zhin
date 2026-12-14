@@ -994,7 +994,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
         tone="indigo"
         icon={<MessageCircle />}
         title={t('Discord 机器人工作台')}
-        subtitle={t('Discord 双模网关拓扑、Gateway Intents 矩阵与 Interactions 验签工作台')}
+        subtitle={t('Discord 机器人连接与状态管理')}
         status={heroStatus}
         badges={(
           <>

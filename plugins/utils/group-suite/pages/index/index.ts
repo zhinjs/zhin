@@ -18,8 +18,8 @@ export const meta = definePage({
 export default createDeclarativePage<GroupSuiteConsoleStatus>({
   title: { zh: '群管套件', en: 'Group Suite' },
   description: {
-    zh: '群签到积分排行榜、群活跃消息统计与关键词问答规则管理',
-    en: 'Group check-in leaderboard, message activity stats, and keyword Q&A rules management',
+    zh: '签到排行、群活跃统计与问答词库',
+    en: 'Check-in rankings, activity stats, and Q&A keywords',
   },
   stats: [
     {
@@ -73,8 +73,8 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
           conversationKinds: ['group'],
           required: true,
           hint: {
-            zh: '选择要应用该规则的群聊；找不到时用「手动填写（高级）」输入群号',
-            en: 'Choose the group conversation for this rule, or enter the group ID manually',
+            zh: '选择目标群聊，或手动填写群号',
+            en: 'Select a group or enter its ID manually',
           },
         },
         {

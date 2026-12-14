@@ -558,8 +558,8 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `bilibili.videos` | array&lt;string \| number&gt; | no | — | Allowed videos, using BV or av IDs. Only comments on these videos are polled; no site-wide search. |
 | `bilibili.dynamics` | array&lt;string&gt; | no | — | Allowed dynamics (posts), as dynamic IDs quoted as strings (the number in t.bilibili.com/&lt;id&gt; or bilibili.com/opus/&lt;id&gt;). Each is resolved to its comment area at startup (image post type=11 / text post type=17); dynamics that cannot be resolved are skipped. No site-wide search. |
 | `bilibili.articles` | array&lt;string \| number&gt; | no | — | Allowed articles, as cv IDs (cv123 or 123); comment area type=12. No site-wide search. |
-| `bilibili.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
-| `bilibili.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `bilibili.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
+| `bilibili.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `bilibili.endpoints[].id` | string | yes | — | Local endpoint name, not a Bilibili account ID. |
 | `bilibili.endpoints[].sessdata` | string | no | — | SESSDATA cookie, acting as your account. Reference ${BILIBILI_SESSDATA}; never commit it to the repository. |
 | `bilibili.endpoints[].biliJct` | string | no | — | bili_jct cookie (CSRF token). Reference ${BILIBILI_BILI_JCT}. |
@@ -605,26 +605,26 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `bilibili-live.roomId` | string \| number | no | — | Live room id (short or full); use your own room only. |
-| `bilibili-live.sendMode` | string: `"direct"`, `"off"` | no | `"direct"` | Outbound mode: direct (default, needs login) posts the reply as danmaku; off only listens. |
-| `bilibili-live.maxLength` | number | no | `20` | Maximum characters per danmaku (default 20; higher live levels allow more). |
-| `bilibili-live.maxChunks` | number | no | `2` | Maximum danmaku per reply (default 2); the rest is truncated. |
-| `bilibili-live.minSendIntervalSec` | number | no | `5` | Minimum seconds between two replies, at least 2; a reply sent sooner is rejected, not queued. |
+| `bilibili-live.sendMode` | string: `"direct"`, `"off"` | no | `"direct"` | Outbound mode (direct=send danmaku, off=read-only). |
+| `bilibili-live.maxLength` | number | no | `20` | Max characters per danmaku (default 20). |
+| `bilibili-live.maxChunks` | number | no | `2` | Max danmaku chunks per reply (default 2). |
+| `bilibili-live.minSendIntervalSec` | number | no | `5` | Min seconds between replies (min 2). |
 | `bilibili-live.apiBaseUrl` | string | no | `"https://api.bilibili.com"` | — |
 | `bilibili-live.liveApiBaseUrl` | string | no | `"https://api.live.bilibili.com"` | — |
-| `bilibili-live.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
-| `bilibili-live.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `bilibili-live.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
+| `bilibili-live.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `bilibili-live.endpoints[].id` | string | yes | — | Local endpoint name, not a Bilibili account ID. |
 | `bilibili-live.endpoints[].sessdata` | string | no | — | SESSDATA cookie, acting as your account. Reference ${BILIBILI_SESSDATA}; never commit it. Omit to listen anonymously. |
 | `bilibili-live.endpoints[].biliJct` | string | no | — | bili_jct cookie (csrf token) needed to send danmaku. Reference ${BILIBILI_BILI_JCT}. |
 | `bilibili-live.endpoints[].buvid3` | string | no | — | Optional buvid3 cookie; requested from the platform at startup when omitted. |
 | `bilibili-live.endpoints[].roomId` | string \| number | no | — | Live room id (short or full); use your own room only. |
-| `bilibili-live.endpoints[].sendMode` | string: `"direct"`, `"off"` | no | `"direct"` | Outbound mode: direct (default, needs login) posts the reply as danmaku; off only listens. |
-| `bilibili-live.endpoints[].maxLength` | number | no | `20` | Maximum characters per danmaku (default 20; higher live levels allow more). |
-| `bilibili-live.endpoints[].maxChunks` | number | no | `2` | Maximum danmaku per reply (default 2); the rest is truncated. |
-| `bilibili-live.endpoints[].minSendIntervalSec` | number | no | `5` | Minimum seconds between two replies, at least 2; a reply sent sooner is rejected, not queued. |
+| `bilibili-live.endpoints[].sendMode` | string: `"direct"`, `"off"` | no | `"direct"` | Outbound mode (direct=send danmaku, off=read-only). |
+| `bilibili-live.endpoints[].maxLength` | number | no | `20` | Max characters per danmaku (default 20). |
+| `bilibili-live.endpoints[].maxChunks` | number | no | `2` | Max danmaku chunks per reply (default 2). |
+| `bilibili-live.endpoints[].minSendIntervalSec` | number | no | `5` | Min seconds between replies (min 2). |
 | `bilibili-live.endpoints[].apiBaseUrl` | string | no | `"https://api.bilibili.com"` | — |
 | `bilibili-live.endpoints[].liveApiBaseUrl` | string | no | `"https://api.live.bilibili.com"` | — |
-| `bilibili-live.endpoints[].commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `bilibili-live.endpoints[].commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `bilibili-live.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `bilibili-live.endpoints[].profile` | object | no | — | Fallback account profile |
 | `bilibili-live.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -651,7 +651,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dingtalk.apiBaseUrl` | string | no | `"https://oapi.dingtalk.com"` | — |
-| `dingtalk.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `dingtalk.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `dingtalk.endpoints[].appKey` | string | yes | — | Dingtalk app key |
 | `dingtalk.endpoints[].appSecret` | string | yes | — | Dingtalk app secret |
 | `dingtalk.endpoints[].webhookPath` | string | no | — | Dingtalk webhook path |
@@ -674,7 +674,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `dingtalk.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `dingtalk.endpoints[].profile.interests` | array \| null | no | — | — |
 | `dingtalk.endpoints[].profile.bio` | string \| null | no | — | — |
-| `dingtalk.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `dingtalk.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `dingtalk.mode` | string: `"webhook"`, `"stream"` | no | `"webhook"` | — |
 | `dingtalk.cardTemplateId` | string | no | — | Stream interactive card template ID |
 | `dingtalk.cardButtonCount` | integer | no | `2` | Fixed button count in the card template |
@@ -736,7 +736,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `discord.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `discord.endpoints[].profile.interests` | array \| null | no | — | — |
 | `discord.endpoints[].profile.bio` | string \| null | no | — | — |
-| `discord.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `discord.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `discord.gatewayFaultProxyUrl` | string | no | — | Isolated acceptance only: loopback Gateway fault proxy; REST unchanged. |
 | `discord.nickname` | string \| null | no | — | Fallback account nickname |
 | `discord.profile` | object | no | — | Fallback account profile |
@@ -759,8 +759,8 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `douyin-live.maxChunks` | number | no | `2` | Maximum danmaku per reply (default 2). |
 | `douyin-live.minSendIntervalSec` | number | no | `5` | Minimum seconds between two replies, at least 2. |
 | `douyin-live.signerUrl` | string | no | — | Optional external signer (GET ?stub=&lt;X-MS-STUB&gt; returns the signature). The package ships no platform signing script; without it the socket connects unsigned and the platform may refuse. |
-| `douyin-live.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
-| `douyin-live.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `douyin-live.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
+| `douyin-live.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `douyin-live.endpoints[].id` | string | yes | — | Local endpoint name, not a Douyin account ID. |
 | `douyin-live.endpoints[].cookie` | string | no | — | Full browser cookie string. Reference ${DOUYIN_LIVE_COOKIE}; never commit it. Omit to request a guest ttwid at startup. |
 | `douyin-live.endpoints[].roomId` | string \| integer | yes | — | Live room web_rid (the number after live.douyin.com/); use your own room only. |
@@ -769,7 +769,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `douyin-live.endpoints[].maxChunks` | number | no | `2` | Maximum danmaku per reply (default 2). |
 | `douyin-live.endpoints[].minSendIntervalSec` | number | no | `5` | Minimum seconds between two replies, at least 2. |
 | `douyin-live.endpoints[].signerUrl` | string | no | — | Optional external signer (GET ?stub=&lt;X-MS-STUB&gt; returns the signature). The package ships no platform signing script; without it the socket connects unsigned and the platform may refuse. |
-| `douyin-live.endpoints[].commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `douyin-live.endpoints[].commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `douyin-live.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `douyin-live.endpoints[].profile` | object | no | — | Fallback account profile |
 | `douyin-live.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -795,7 +795,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `email.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `email.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `email.endpoints[].smtp` | object | yes | — | — |
 | `email.endpoints[].smtp.host` | string | yes | — | — |
 | `email.endpoints[].smtp.port` | number | yes | — | — |
@@ -832,7 +832,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `email.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `email.endpoints[].profile.interests` | array \| null | no | — | — |
 | `email.endpoints[].profile.bio` | string \| null | no | — | — |
-| `email.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `email.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `email.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"off"` | Level of SMTP (Nodemailer) / IMAP transport log lines (default off). |
 | `email.nickname` | string \| null | no | — | Fallback account nickname |
 | `email.profile` | object | no | — | Fallback account profile |
@@ -875,7 +875,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `github.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `github.endpoints[].profile.interests` | array \| null | no | — | — |
 | `github.endpoints[].profile.bio` | string \| null | no | — | — |
-| `github.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `github.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `github.nickname` | string \| null | no | — | Fallback account nickname |
 | `github.profile` | object | no | — | Fallback account profile |
 | `github.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -906,7 +906,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `icqq.qqnt` | boolean | no | `true` | Use the QQNT protocol (default true). |
 | `icqq.ntLogin` | boolean | no | — | Use the NT login method. |
 | `icqq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"warn"` | Level of the ICQQ SDK's own log lines (default warn). Its per-message lines with the message text (recv from / succeed to send) only appear at debug or below, escaped onto one line. |
-| `icqq.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `icqq.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `icqq.endpoints[].id` | string | yes | — | QQ uin |
 | `icqq.endpoints[].password` | string | no | — | QQ password for this endpoint. |
 | `icqq.endpoints[].platform` | number: `1`, `2`, `3`, `4`, `5`, `6`, `7` | no | — | Login device platform: 1=Android, 2=aPad, 3=Watch, 4=iMac, 5=iPad, 6=Tim, 7=Custom. |
@@ -965,7 +965,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `ipad-wechat.dataDir` | string | no | `"data/ipad-wechat"` | SDK 状态根目录；每个账号使用 &lt;dataDir&gt;/accounts/&lt;实例&gt;，同一目录不能交给两个进程 |
+| `ipad-wechat.dataDir` | string | no | `"data/ipad-wechat"` | SDK 状态根目录（勿多进程共用） |
 | `ipad-wechat.loginTimeoutMs` | integer | no | `600000` | 首次扫码/恢复登录的超时 |
 | `ipad-wechat.qrPollIntervalMs` | integer | no | `1000` | 扫码状态轮询间隔 |
 | `ipad-wechat.heartbeatIntervalSeconds` | integer | no | — | 业务心跳间隔；不填使用 SDK 默认值 |
@@ -979,9 +979,9 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `ipad-wechat.verification.port` | integer | no | `8443` | — |
 | `ipad-wechat.verification.publicOrigin` | string | no | — | 手机可访问的 https 源，如 https://192.168.1.10:8443 |
 | `ipad-wechat.verification.timeoutMs` | integer | no | `600000` | 等待完成验证的时长 |
-| `ipad-wechat.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `ipad-wechat.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `ipad-wechat.endpoints[].id` | string | yes | — | 账号名（Endpoint id） |
-| `ipad-wechat.endpoints[].dataDir` | string | no | — | SDK 状态根目录；每个账号使用 &lt;dataDir&gt;/accounts/&lt;实例&gt;，同一目录不能交给两个进程 |
+| `ipad-wechat.endpoints[].dataDir` | string | no | — | SDK 状态根目录（勿多进程共用） |
 | `ipad-wechat.endpoints[].loginTimeoutMs` | integer | no | — | 首次扫码/恢复登录的超时 |
 | `ipad-wechat.endpoints[].qrPollIntervalMs` | integer | no | — | 扫码状态轮询间隔 |
 | `ipad-wechat.endpoints[].heartbeatIntervalSeconds` | integer | no | — | 业务心跳间隔；不填使用 SDK 默认值 |
@@ -1005,7 +1005,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `ipad-wechat.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `ipad-wechat.endpoints[].profile.interests` | array \| null | no | — | — |
 | `ipad-wechat.endpoints[].profile.bio` | string \| null | no | — | — |
-| `ipad-wechat.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `ipad-wechat.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `ipad-wechat.nickname` | string \| null | no | — | Fallback account nickname |
 | `ipad-wechat.profile` | object | no | — | Fallback account profile |
 | `ipad-wechat.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1033,8 +1033,8 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `juejin.notify.kind` | string: `"private"`, `"group"`, `"channel"` | no | `"private"` | Conversation type. |
 | `juejin.notify.id` | string \| number | yes | — | Conversation id: your account for a private chat, or the group id. |
 | `juejin.articles` | array&lt;string&gt; | no | — | Allowed articles: article IDs (quoted strings) or https://juejin.cn/post/&lt;id&gt; links. Only these articles are polled; there is no site-wide search. Empty means nothing is polled. |
-| `juejin.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
-| `juejin.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `juejin.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
+| `juejin.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `juejin.endpoints[].id` | string | yes | — | Local endpoint name, not a Juejin account ID. |
 | `juejin.endpoints[].cookie` | string | no | — | Full Juejin web login Cookie header (must include sessionid), acting as your account. Reference ${JUEJIN_COOKIE}; never commit it to the repository. |
 | `juejin.endpoints[].articles` | array&lt;string&gt; | no | — | Allowed articles: article IDs (quoted strings) or https://juejin.cn/post/&lt;id&gt; links. Only these articles are polled; there is no site-wide search. Empty means nothing is polled. |
@@ -1108,7 +1108,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `kook.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `kook.endpoints[].profile.interests` | array \| null | no | — | — |
 | `kook.endpoints[].profile.bio` | string \| null | no | — | — |
-| `kook.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `kook.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `kook.nickname` | string \| null | no | — | Fallback account nickname |
 | `kook.profile` | object | no | — | Fallback account profile |
 | `kook.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1129,7 +1129,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.apiBaseUrl` | string | no | — | — |
 | `lark.isFeishu` | boolean | no | `true` | — |
 | `lark.logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | no | `"error"` | Level of the Lark/Feishu SDK's own log lines (default error). |
-| `lark.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `lark.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `lark.endpoints[].appId` | string | yes | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | yes | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | no | — | Lark encrypt key |
@@ -1157,7 +1157,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `lark.endpoints[].profile.interests` | array \| null | no | — | — |
 | `lark.endpoints[].profile.bio` | string \| null | no | — | — |
-| `lark.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `lark.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `lark.mode` | string: `"webhook"`, `"websocket"` | no | `"webhook"` | — |
 | `lark.webApiProxy` | object | no | — | Disabled by default. Loopback TLS fault proxy for Feishu outbound APIs only; preserves the official Host, SNI and certificate validation. Independent of streamProxy. |
 | `lark.webApiProxy.port` | integer | yes | — | — |
@@ -1181,7 +1181,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `line.webhookPath` | string | no | `"/line/webhook"` | — |
 | `line.apiBaseUrl` | string | no | `"https://api.line.me"` | — |
-| `line.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `line.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `line.endpoints[].channelSecret` | string | yes | — | LINE channel secret |
 | `line.endpoints[].channelAccessToken` | string | yes | — | LINE channel access token |
 | `line.endpoints[].webhookPath` | string | no | — | — |
@@ -1197,7 +1197,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `line.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `line.endpoints[].profile.interests` | array \| null | no | — | — |
 | `line.endpoints[].profile.bio` | string \| null | no | — | — |
-| `line.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `line.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `line.nickname` | string \| null | no | — | Fallback account nickname |
 | `line.profile` | object | no | — | Fallback account profile |
 | `line.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1217,7 +1217,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | no | `"ws"` | ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken) |
 | `milky.reconnect_interval` | number | no | `5000` | — |
 | `milky.heartbeat_interval` | number | no | `30000` | — |
-| `milky.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `milky.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `milky.endpoints[].connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | no | — | — |
 | `milky.endpoints[].baseUrl` | string | yes | — | Milky HTTP API base URL (required); WS event path is derived as ws(s)://host/event |
 | `milky.endpoints[].path` | string | no | — | Path for webhook / reverse-wss |
@@ -1235,7 +1235,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `milky.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `milky.endpoints[].profile.interests` | array \| null | no | — | — |
 | `milky.endpoints[].profile.bio` | string \| null | no | — | — |
-| `milky.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `milky.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `milky.nickname` | string \| null | no | — | Fallback account nickname |
 | `milky.profile` | object | no | — | Fallback account profile |
 | `milky.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1256,7 +1256,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `napcat.reconnect_interval` | number | no | `5000` | — |
 | `napcat.heartbeat_interval` | number | no | `30000` | — |
 | `napcat.poll_interval` | number | no | `30000` | — |
-| `napcat.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `napcat.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `napcat.endpoints[].connection` | string: `"ws"`, `"wss"`, `"http"` | no | — | — |
 | `napcat.endpoints[].url` | string | no | — | NapCat WebSocket URL (required for connection: ws) |
 | `napcat.endpoints[].path` | string | no | — | WS path for reverse-wss |
@@ -1277,7 +1277,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `napcat.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `napcat.endpoints[].profile.interests` | array \| null | no | — | — |
 | `napcat.endpoints[].profile.bio` | string \| null | no | — | — |
-| `napcat.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `napcat.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `napcat.nickname` | string \| null | no | — | Fallback account nickname |
 | `napcat.profile` | object | no | — | Fallback account profile |
 | `napcat.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1297,7 +1297,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `onebot11.connection` | string: `"ws"`, `"wss"` | no | `"ws"` | connection: ws (forward WS client, default) or wss (reverse WS via httpHostToken) |
 | `onebot11.reconnect_interval` | number | no | `5000` | — |
 | `onebot11.heartbeat_interval` | number | no | `30000` | — |
-| `onebot11.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `onebot11.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `onebot11.endpoints[].connection` | string: `"ws"`, `"wss"` | no | — | — |
 | `onebot11.endpoints[].url` | string | no | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot11.endpoints[].path` | string | no | — | WS path for reverse-wss (connection: wss) |
@@ -1315,7 +1315,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `onebot11.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `onebot11.endpoints[].profile.interests` | array \| null | no | — | — |
 | `onebot11.endpoints[].profile.bio` | string \| null | no | — | — |
-| `onebot11.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `onebot11.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `onebot11.nickname` | string \| null | no | — | Fallback account nickname |
 | `onebot11.profile` | object | no | — | Fallback account profile |
 | `onebot11.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1356,7 +1356,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `onebot12.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `onebot12.endpoints[].profile.interests` | array \| null | no | — | — |
 | `onebot12.endpoints[].profile.bio` | string \| null | no | — | — |
-| `onebot12.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `onebot12.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `onebot12.nickname` | string \| null | no | — | Fallback account nickname |
 | `onebot12.profile` | object | no | — | Fallback account profile |
 | `onebot12.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1405,8 +1405,8 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.endpoints[].notify.parent` | object | no | — | 可选的父频道/群容器 |
 | `qq.endpoints[].notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `qq.endpoints[].notify.parent.id` | string \| number | yes | — | — |
-| `qq.endpoints[].streaming` | boolean | no | — | Publish supported replies while generating. Set false to send only complete replies. |
-| `qq.endpoints[].streamingIntervalMs` | number | no | — | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `qq.endpoints[].streaming` | boolean | no | — | Stream replies while generating (false sends only final replies). |
+| `qq.endpoints[].streamingIntervalMs` | number | no | — | Minimum interval between stream updates (ms). |
 | `qq.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `qq.endpoints[].profile` | object | no | — | Fallback account profile |
 | `qq.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1416,7 +1416,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `qq.endpoints[].profile.interests` | array \| null | no | — | — |
 | `qq.endpoints[].profile.bio` | string \| null | no | — | — |
-| `qq.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `qq.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `qq.streamProxy` | object | no | — | Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName. |
 | `qq.streamProxy.port` | integer | yes | — | — |
 | `qq.streamProxy.serverName` | string | yes | — | — |
@@ -1428,8 +1428,8 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.notify.parent` | object | no | — | 可选的父频道/群容器 |
 | `qq.notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `qq.notify.parent.id` | string \| number | yes | — | — |
-| `qq.streaming` | boolean | no | `true` | Publish supported replies while generating. Set false to send only complete replies. |
-| `qq.streamingIntervalMs` | number | no | `500` | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `qq.streaming` | boolean | no | `true` | Stream replies while generating (false sends only final replies). |
+| `qq.streamingIntervalMs` | number | no | `500` | Minimum interval between stream updates (ms). |
 | `qq.nickname` | string \| null | no | — | Fallback account nickname |
 | `qq.profile` | object | no | — | Fallback account profile |
 | `qq.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1446,12 +1446,12 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `sandbox.streaming` | boolean | no | `true` | Publish supported replies while generating. Set false to send only complete replies. |
-| `sandbox.streamingIntervalMs` | number | no | `500` | Minimum delay in milliseconds between reply updates; the first update is immediate. |
-| `sandbox.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `sandbox.streaming` | boolean | no | `true` | Stream replies while generating (false sends only final replies). |
+| `sandbox.streamingIntervalMs` | number | no | `500` | Minimum interval between stream updates (ms). |
+| `sandbox.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `sandbox.endpoints[].owner` | string | no | — | Sandbox owner user ID |
-| `sandbox.endpoints[].streaming` | boolean | no | — | Publish supported replies while generating. Set false to send only complete replies. |
-| `sandbox.endpoints[].streamingIntervalMs` | number | no | — | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `sandbox.endpoints[].streaming` | boolean | no | — | Stream replies while generating (false sends only final replies). |
+| `sandbox.endpoints[].streamingIntervalMs` | number | no | — | Minimum interval between stream updates (ms). |
 | `sandbox.endpoints[].commandPrefix` | string | no | — | — |
 | `sandbox.endpoints[].id` | string | yes | — | Sandbox bot name |
 | `sandbox.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
@@ -1463,17 +1463,17 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `sandbox.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `sandbox.endpoints[].profile.interests` | array \| null | no | — | — |
 | `sandbox.endpoints[].profile.bio` | string \| null | no | — | — |
-| `sandbox.endpoints[].media` | object | no | — | Sandbox-hosted local uploads (images, voice, files): size limits, quotas, link lifetime, public download |
-| `sandbox.endpoints[].media.ttlHours` | integer | no | `24` | Lifetime of signed links and files in hours (1–168); delete a file to revoke it earlier |
-| `sandbox.endpoints[].media.publicDownload` | boolean | no | `false` | Open signed downloads under /pub/sandbox-media (time-limited external links; a valid signature is still required). Off by default |
-| `sandbox.endpoints[].media.maxBytes` | object | no | — | Per-type byte limit of one file; hard ceiling 64 MiB (the gateway's request body limit); larger needs the gateway raised too |
+| `sandbox.endpoints[].media` | object | no | — | Sandbox upload limits, quotas, and link lifetime. |
+| `sandbox.endpoints[].media.ttlHours` | integer | no | `24` | Signed link and file lifetime in hours (1–168). |
+| `sandbox.endpoints[].media.publicDownload` | boolean | no | `false` | Allow signed downloads under /pub/sandbox-media (off by default). |
+| `sandbox.endpoints[].media.maxBytes` | object | no | — | Per-type max file size in bytes (gateway limit 64 MiB). |
 | `sandbox.endpoints[].media.maxBytes.image` | integer | no | `10485760` | Images |
 | `sandbox.endpoints[].media.maxBytes.audio` | integer | no | `20971520` | Voice / audio |
 | `sandbox.endpoints[].media.maxBytes.video` | integer | no | `33554432` | Video |
 | `sandbox.endpoints[].media.maxBytes.file` | integer | no | `33554432` | Other files |
-| `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | no | `209715200` | Bytes one uploader may hold on this endpoint; over it uploads are refused, nobody else's files are evicted |
-| `sandbox.endpoints[].media.quotaBytes` | integer | no | `524288000` | Total quota of this endpoint; over it uploads are refused |
-| `sandbox.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | no | `209715200` | Per-uploader storage quota in bytes. |
+| `sandbox.endpoints[].media.quotaBytes` | integer | no | `524288000` | Total endpoint storage quota in bytes. |
+| `sandbox.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `sandbox.nickname` | string \| null | no | — | Fallback account nickname |
 | `sandbox.profile` | object | no | — | Fallback account profile |
 | `sandbox.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1483,16 +1483,16 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `sandbox.profile.avatar` | string \| null | no | — | — |
 | `sandbox.profile.interests` | array \| null | no | — | — |
 | `sandbox.profile.bio` | string \| null | no | — | — |
-| `sandbox.media` | object | no | — | Sandbox-hosted local uploads (images, voice, files): size limits, quotas, link lifetime, public download |
-| `sandbox.media.ttlHours` | integer | no | `24` | Lifetime of signed links and files in hours (1–168); delete a file to revoke it earlier |
-| `sandbox.media.publicDownload` | boolean | no | `false` | Open signed downloads under /pub/sandbox-media (time-limited external links; a valid signature is still required). Off by default |
-| `sandbox.media.maxBytes` | object | no | — | Per-type byte limit of one file; hard ceiling 64 MiB (the gateway's request body limit); larger needs the gateway raised too |
+| `sandbox.media` | object | no | — | Sandbox upload limits, quotas, and link lifetime. |
+| `sandbox.media.ttlHours` | integer | no | `24` | Signed link and file lifetime in hours (1–168). |
+| `sandbox.media.publicDownload` | boolean | no | `false` | Allow signed downloads under /pub/sandbox-media (off by default). |
+| `sandbox.media.maxBytes` | object | no | — | Per-type max file size in bytes (gateway limit 64 MiB). |
 | `sandbox.media.maxBytes.image` | integer | no | `10485760` | Images |
 | `sandbox.media.maxBytes.audio` | integer | no | `20971520` | Voice / audio |
 | `sandbox.media.maxBytes.video` | integer | no | `33554432` | Video |
 | `sandbox.media.maxBytes.file` | integer | no | `33554432` | Other files |
-| `sandbox.media.uploaderQuotaBytes` | integer | no | `209715200` | Bytes one uploader may hold on this endpoint; over it uploads are refused, nobody else's files are evicted |
-| `sandbox.media.quotaBytes` | integer | no | `524288000` | Total quota of this endpoint; over it uploads are refused |
+| `sandbox.media.uploaderQuotaBytes` | integer | no | `209715200` | Per-uploader storage quota in bytes. |
+| `sandbox.media.quotaBytes` | integer | no | `524288000` | Total endpoint storage quota in bytes. |
 
 ### satori
 
@@ -1521,7 +1521,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `satori.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `satori.endpoints[].profile.interests` | array \| null | no | — | — |
 | `satori.endpoints[].profile.bio` | string \| null | no | — | — |
-| `satori.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `satori.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `satori.nickname` | string \| null | no | — | Fallback account nickname |
 | `satori.profile` | object | no | — | Fallback account profile |
 | `satori.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1542,7 +1542,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `slack.webhookPath` | string | no | `"/slack/events"` | — |
 | `slack.clientPingTimeout` | number | no | `15000` | Socket Mode client ping timeout (ms) |
 | `slack.logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"warn"` | Level of Slack SDK (WebClient / SocketModeClient) log lines (default warn). |
-| `slack.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `slack.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `slack.endpoints[].token` | string | yes | — | Bot User OAuth Token (xoxb-...) |
 | `slack.endpoints[].signingSecret` | string | no | — | Required for HTTP Events API (socketMode: false) |
 | `slack.endpoints[].appToken` | string | no | — | App-Level Token (xapp-...) for Socket Mode |
@@ -1568,7 +1568,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `slack.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `slack.endpoints[].profile.interests` | array \| null | no | — | — |
 | `slack.endpoints[].profile.bio` | string \| null | no | — | — |
-| `slack.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `slack.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `slack.streaming` | boolean | no | `true` | Use native streaming replies when the target supports them. |
 | `slack.streamingIntervalMs` | integer | no | `1000` | Reply stream update interval in milliseconds. |
 | `slack.nickname` | string \| null | no | — | Fallback account nickname |
@@ -1594,7 +1594,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `telegram.webhook.secretToken` | string | no | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | no | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | no | `"https://api.telegram.org"` | — |
-| `telegram.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `telegram.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `telegram.endpoints[].token` | string | yes | — | Telegram bot token |
 | `telegram.endpoints[].polling` | boolean | no | — | — |
 | `telegram.endpoints[].webhook` | object | no | — | — |
@@ -1605,8 +1605,8 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `telegram.endpoints[].apiBaseUrl` | string | no | — | — |
 | `telegram.endpoints[].commandPrefix` | string | no | — | — |
 | `telegram.endpoints[].id` | string | yes | — | Telegram bot name |
-| `telegram.endpoints[].streaming` | boolean | no | — | Publish supported replies while generating. Set false to send only complete replies. |
-| `telegram.endpoints[].streamingIntervalMs` | number | no | — | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `telegram.endpoints[].streaming` | boolean | no | — | Stream replies while generating (false sends only final replies). |
+| `telegram.endpoints[].streamingIntervalMs` | number | no | — | Minimum interval between stream updates (ms). |
 | `telegram.endpoints[].nickname` | string \| null | no | — | Fallback account nickname |
 | `telegram.endpoints[].profile` | object | no | — | Fallback account profile |
 | `telegram.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1616,9 +1616,9 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `telegram.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `telegram.endpoints[].profile.interests` | array \| null | no | — | — |
 | `telegram.endpoints[].profile.bio` | string \| null | no | — | — |
-| `telegram.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
-| `telegram.streaming` | boolean | no | `true` | Publish supported replies while generating. Set false to send only complete replies. |
-| `telegram.streamingIntervalMs` | number | no | `500` | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `telegram.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
+| `telegram.streaming` | boolean | no | `true` | Stream replies while generating (false sends only final replies). |
+| `telegram.streamingIntervalMs` | number | no | `500` | Minimum interval between stream updates (ms). |
 | `telegram.nickname` | string \| null | no | — | Fallback account nickname |
 | `telegram.profile` | object | no | — | Fallback account profile |
 | `telegram.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1640,7 +1640,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `wechat-mp.encryptMode` | string: `"plain"`, `"compatible"`, `"secure"` | no | — | Default follows encrypt: 'plain' when encrypt=false, 'compatible' when encrypt=true |
 | `wechat-mp.replyMode` | string: `"passive"`, `"customer_service"` | no | `"passive"` | — |
 | `wechat-mp.passiveReplyTimeoutMs` | number | no | `4500` | — |
-| `wechat-mp.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `wechat-mp.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `wechat-mp.endpoints[].appId` | string | yes | — | WeChat MP app ID |
 | `wechat-mp.endpoints[].appSecret` | string | yes | — | WeChat MP app secret |
 | `wechat-mp.endpoints[].token` | string | yes | — | WeChat MP callback token |
@@ -1661,7 +1661,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `wechat-mp.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `wechat-mp.endpoints[].profile.interests` | array \| null | no | — | — |
 | `wechat-mp.endpoints[].profile.bio` | string \| null | no | — | — |
-| `wechat-mp.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `wechat-mp.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `wechat-mp.nickname` | string \| null | no | — | Fallback account nickname |
 | `wechat-mp.profile` | object | no | — | Fallback account profile |
 | `wechat-mp.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1680,7 +1680,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `wecom.webhookPath` | string | no | `"/wecom/callback"` | — |
 | `wecom.apiBaseUrl` | string | no | `"https://qyapi.weixin.qq.com"` | — |
-| `wecom.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `wecom.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `wecom.endpoints[].corpId` | string | yes | — | WeCom corp ID |
 | `wecom.endpoints[].agentSecret` | string | yes | — | WeCom agent secret |
 | `wecom.endpoints[].token` | string | yes | — | WeCom callback token |
@@ -1699,7 +1699,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `wecom.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `wecom.endpoints[].profile.interests` | array \| null | no | — | — |
 | `wecom.endpoints[].profile.bio` | string \| null | no | — | — |
-| `wecom.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `wecom.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `wecom.nickname` | string \| null | no | — | Fallback account nickname |
 | `wecom.profile` | object | no | — | Fallback account profile |
 | `wecom.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1722,7 +1722,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `weixin-ilink.longPollTimeoutMs` | number | no | `35000` | — |
 | `weixin-ilink.dataDir` | string | no | `"data/weixin-ilink"` | Endpoint state root for credentials, cursors, context tokens, and media |
 | `weixin-ilink.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"warn"` | Level of Weixin iLink protocol log lines (default warn). |
-| `weixin-ilink.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults. |
+| `weixin-ilink.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
 | `weixin-ilink.endpoints[].botToken` | string | no | — | iLink bot token; omit to load endpoint state or start QR login |
 | `weixin-ilink.endpoints[].id` | string | yes | — | Weixin iLink bot name |
 | `weixin-ilink.endpoints[].botAgent` | string | no | — | — |
@@ -1741,7 +1741,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `weixin-ilink.endpoints[].profile.avatar` | string \| null | no | — | — |
 | `weixin-ilink.endpoints[].profile.interests` | array \| null | no | — | — |
 | `weixin-ilink.endpoints[].profile.bio` | string \| null | no | — | — |
-| `weixin-ilink.commandPrefix` | string | no | `""` | Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it. |
+| `weixin-ilink.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
 | `weixin-ilink.nickname` | string \| null | no | — | Fallback account nickname |
 | `weixin-ilink.profile` | object | no | — | Fallback account profile |
 | `weixin-ilink.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | no | — | — |
@@ -1764,7 +1764,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `process-monitor.notifyOnStart` | boolean | no | `true` | Notify on first startup. |
 | `process-monitor.notifyOnRestart` | boolean | no | `true` | Notify on normal restart. |
 | `process-monitor.notifyOnCrash` | boolean | no | `true` | Notify after a crash restart. |
-| `process-monitor.notifyChannels` | array&lt;object&gt; | no | `[]` | Notification channel (slice 1 supports webhook only). |
+| `process-monitor.notifyChannels` | array&lt;object&gt; | no | `[]` | Notification channels (webhook only). |
 | `process-monitor.notifyChannels[].type` | string: `"webhook"` | yes | — | Only webhook is supported for now. |
 | `process-monitor.notifyChannels[].target` | string | yes | — | Webhook URL. |
 
@@ -1814,9 +1814,9 @@ _This Schema declares no fields._
 | --- | --- | --- | --- | --- |
 | `roulette.chambers` | integer | no | `6` | Number of chambers; one of them holds the live round. |
 | `roulette.maxPlayers` | integer | no | `6` | Maximum players in one game. |
-| `roulette.turnTimeoutSeconds` | integer | no | `60` | A player who does not pull the trigger within this many seconds loses. |
-| `roulette.lobbyTimeoutSeconds` | integer | no | `300` | A lobby that has not started after this many seconds is dissolved. |
-| `roulette.muteSeconds` | integer | no | `60` | Seconds the loser is muted in groups that turned on the mute penalty (off in every group by default). |
+| `roulette.turnTimeoutSeconds` | integer | no | `60` | Turn timeout before forfeiting (seconds). |
+| `roulette.lobbyTimeoutSeconds` | integer | no | `300` | Idle lobby auto-dissolve timeout (seconds). |
+| `roulette.muteSeconds` | integer | no | `60` | Loser mute duration in seconds (off per group by default). |
 
 ### rps
 
@@ -1860,21 +1860,21 @@ _This Schema declares no fields._
 | `activity-feedback.defaults.phases.queued.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.queued.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.queued.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.queued.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.queued.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.queued.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.queued.group` | object | no | — | — |
 | `activity-feedback.defaults.phases.queued.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.queued.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.queued.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.queued.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.queued.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.queued.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.queued.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.queued.channel` | object | no | — | — |
 | `activity-feedback.defaults.phases.queued.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.queued.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.queued.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.queued.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.queued.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.queued.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.queued.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.active` | object | no | — | — |
 | `activity-feedback.defaults.phases.active.private` | object | no | — | — |
@@ -1882,21 +1882,21 @@ _This Schema declares no fields._
 | `activity-feedback.defaults.phases.active.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.active.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.active.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.active.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.active.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.active.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.active.group` | object | no | — | — |
 | `activity-feedback.defaults.phases.active.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.active.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.active.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.active.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.active.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.active.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.active.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.active.channel` | object | no | — | — |
 | `activity-feedback.defaults.phases.active.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.active.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.active.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.active.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.active.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.active.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.active.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.thinking` | object | no | — | — |
 | `activity-feedback.defaults.phases.thinking.private` | object | no | — | — |
@@ -1904,21 +1904,21 @@ _This Schema declares no fields._
 | `activity-feedback.defaults.phases.thinking.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.thinking.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.thinking.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.thinking.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.thinking.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.thinking.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.thinking.group` | object | no | — | — |
 | `activity-feedback.defaults.phases.thinking.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.thinking.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.thinking.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.thinking.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.thinking.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.thinking.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.thinking.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.thinking.channel` | object | no | — | — |
 | `activity-feedback.defaults.phases.thinking.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.thinking.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.thinking.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.thinking.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.thinking.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.thinking.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.thinking.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_start` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_start.private` | object | no | — | — |
@@ -1926,21 +1926,21 @@ _This Schema declares no fields._
 | `activity-feedback.defaults.phases.schedule_start.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_start.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_start.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_start.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_start.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_start.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_start.group` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.schedule_start.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_start.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_start.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_start.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_start.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_start.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_start.channel` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.schedule_start.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_start.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_start.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_start.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_start.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_start.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_finish` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_finish.private` | object | no | — | — |
@@ -1948,21 +1948,21 @@ _This Schema declares no fields._
 | `activity-feedback.defaults.phases.schedule_finish.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_finish.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_finish.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_finish.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_finish.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_finish.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_finish.group` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.schedule_finish.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_finish.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_finish.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_finish.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_finish.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_finish.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_finish.channel` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.schedule_finish.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_finish.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_finish.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_finish.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_finish.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_finish.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_error` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_error.private` | object | no | — | — |
@@ -1970,21 +1970,21 @@ _This Schema declares no fields._
 | `activity-feedback.defaults.phases.schedule_error.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_error.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_error.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_error.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_error.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_error.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_error.group` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.schedule_error.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_error.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_error.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_error.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_error.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_error.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.defaults.phases.schedule_error.channel` | object | no | — | — |
 | `activity-feedback.defaults.phases.schedule_error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.defaults.phases.schedule_error.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.defaults.phases.schedule_error.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.defaults.phases.schedule_error.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.defaults.phases.schedule_error.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.defaults.phases.schedule_error.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.defaults.phases.schedule_error.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms` | object | no | — | Platform overrides keyed by platform name; values use the same shape as defaults. |
 | `activity-feedback.platforms.<platform>.enabled` | boolean | no | `true` | Enable this policy layer. |
@@ -1995,21 +1995,21 @@ _This Schema declares no fields._
 | `activity-feedback.platforms.<platform>.phases.queued.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.queued.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.queued.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.queued.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.queued.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.queued.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.queued.group` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.queued.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.queued.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.queued.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.queued.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.queued.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.queued.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.queued.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.queued.channel` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.queued.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.queued.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.active` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.active.private` | object | no | — | — |
@@ -2017,21 +2017,21 @@ _This Schema declares no fields._
 | `activity-feedback.platforms.<platform>.phases.active.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.active.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.active.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.active.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.active.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.active.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.active.group` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.active.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.active.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.active.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.active.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.active.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.active.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.active.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.active.channel` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.active.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.active.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.active.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.active.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.active.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.active.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.active.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.thinking` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.thinking.private` | object | no | — | — |
@@ -2039,21 +2039,21 @@ _This Schema declares no fields._
 | `activity-feedback.platforms.<platform>.phases.thinking.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.thinking.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.thinking.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.thinking.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.thinking.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.thinking.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.thinking.group` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.thinking.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.thinking.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.thinking.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.thinking.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private` | object | no | — | — |
@@ -2061,21 +2061,21 @@ _This Schema declares no fields._
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_start.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_start.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_start.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_start.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_start.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_start.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private` | object | no | — | — |
@@ -2083,21 +2083,21 @@ _This Schema declares no fields._
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_finish.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_finish.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_finish.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_finish.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private` | object | no | — | — |
@@ -2105,21 +2105,21 @@ _This Schema declares no fields._
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_error.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_error.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_error.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_error.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel` | object | no | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.platforms.<platform>.phases.schedule_error.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.platforms.<platform>.phases.schedule_error.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints` | object | no | — | Endpoint overrides keyed by platform:endpointKey; values use the same shape as defaults. |
 | `activity-feedback.endpoints.<platform:endpointKey>.enabled` | boolean | no | `true` | Enable this policy layer. |
@@ -2130,21 +2130,21 @@ _This Schema declares no fields._
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private` | object | no | — | — |
@@ -2152,21 +2152,21 @@ _This Schema declares no fields._
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private` | object | no | — | — |
@@ -2174,21 +2174,21 @@ _This Schema declares no fields._
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private` | object | no | — | — |
@@ -2196,21 +2196,21 @@ _This Schema declares no fields._
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private` | object | no | — | — |
@@ -2218,21 +2218,21 @@ _This Schema declares no fields._
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private` | object | no | — | — |
@@ -2240,21 +2240,21 @@ _This Schema declares no fields._
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel` | object | no | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule` | object | no | — | Schedule-only start, finish, and error feedback. |
 | `activity-feedback.schedule.phases` | object | no | — | — |
@@ -2264,21 +2264,21 @@ _This Schema declares no fields._
 | `activity-feedback.schedule.phases.start.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.start.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.start.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.start.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.start.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.start.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.start.group` | object | no | — | — |
 | `activity-feedback.schedule.phases.start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.schedule.phases.start.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.start.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.start.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.start.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.start.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.start.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.start.channel` | object | no | — | — |
 | `activity-feedback.schedule.phases.start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.schedule.phases.start.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.start.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.start.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.start.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.start.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.start.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.finish` | object | no | — | — |
 | `activity-feedback.schedule.phases.finish.private` | object | no | — | — |
@@ -2286,21 +2286,21 @@ _This Schema declares no fields._
 | `activity-feedback.schedule.phases.finish.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.finish.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.finish.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.finish.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.finish.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.finish.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.finish.group` | object | no | — | — |
 | `activity-feedback.schedule.phases.finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.schedule.phases.finish.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.finish.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.finish.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.finish.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.finish.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.finish.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.finish.channel` | object | no | — | — |
 | `activity-feedback.schedule.phases.finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.schedule.phases.finish.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.finish.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.finish.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.finish.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.finish.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.finish.channel.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.error` | object | no | — | — |
 | `activity-feedback.schedule.phases.error.private` | object | no | — | — |
@@ -2308,21 +2308,21 @@ _This Schema declares no fields._
 | `activity-feedback.schedule.phases.error.private.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.error.private.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.error.private.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.error.private.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.error.private.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.error.private.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.error.group` | object | no | — | — |
 | `activity-feedback.schedule.phases.error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.schedule.phases.error.group.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.error.group.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.error.group.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.error.group.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.error.group.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.error.group.platformConfig` | object | no | — | Platform-specific options. |
 | `activity-feedback.schedule.phases.error.channel` | object | no | — | — |
 | `activity-feedback.schedule.phases.error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | no | — | How the phase is presented. |
 | `activity-feedback.schedule.phases.error.channel.emoji` | string | no | — | Reaction value for type=reaction. |
 | `activity-feedback.schedule.phases.error.channel.message` | string | no | — | Status text for type=message. |
 | `activity-feedback.schedule.phases.error.channel.autoRemove` | boolean | no | `true` | Remove the feedback after the phase stops. |
-| `activity-feedback.schedule.phases.error.channel.removeDelay` | number | no | — | Delay before removal in milliseconds; negative values are normalized to zero at runtime. |
+| `activity-feedback.schedule.phases.error.channel.removeDelay` | number | no | — | Delay before removal (ms). |
 | `activity-feedback.schedule.phases.error.channel.platformConfig` | object | no | — | Platform-specific options. |
 
 ### typesafe
@@ -2349,10 +2349,10 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `answers.dailyStable` | boolean | no | `false` | Return the same Book of Answers response when the same user asks the same question on the same day. |
-| `answers.timezone` | string | no | `"Asia/Shanghai"` | IANA timezone used by dailyStable to determine the day. |
-| `answers.quizTimeoutSeconds` | number | no | `120` | Seconds to wait for a quiz answer; the question expires afterward. |
-| `answers.enableDrivingQuiz` | boolean | no | `true` | Enable the original driving-theory quiz, for entertainment and reference only. |
+| `answers.dailyStable` | boolean | no | `false` | Same answer per user/question each day. |
+| `answers.timezone` | string | no | `"Asia/Shanghai"` | IANA timezone for dailyStable. |
+| `answers.quizTimeoutSeconds` | number | no | `120` | Quiz answer timeout (seconds). |
+| `answers.enableDrivingQuiz` | boolean | no | `true` | Enable driving-theory quiz. |
 
 ### bilibili
 
@@ -2370,7 +2370,7 @@ _This Schema declares no fields._
 | `bilibili.timeout` | number | no | `10000` | HTTP request timeout in milliseconds. |
 | `bilibili.live` | boolean | no | `true` | Poll live-stream status. |
 | `bilibili.dynamic` | boolean | no | `true` | Poll UP activity. |
-| `bilibili.cookie` | string | no | `""` | Optional Bilibili cookie for stricter rate limits. Reference ${BILIBILI_COOKIE}; do not put credentials directly in configuration. |
+| `bilibili.cookie` | string | no | `""` | Optional Bilibili cookie (prefer ${BILIBILI_COOKIE}). |
 
 ### calendar
 
@@ -2380,32 +2380,32 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `calendar.provider` | `"none"` \| `"caldav"` \| `"google"` \| `"microsoft"` | no | `"none"` | Calendar backend. Tools report that the calendar is disabled when set to none. |
-| `calendar.timezone` | string | no | `"Asia/Manila"` | IANA timezone for interpreting times without offsets and for display. |
-| `calendar.work_day_start` | string | no | `"09:00"` | Daily start time used for free-time lookups (HH:MM). |
-| `calendar.work_day_end` | string | no | `"18:00"` | Daily end time used for free-time lookups (HH:MM). |
-| `calendar.oauth_redirect_base_url` | string | no | `""` | External base URL for the chat authorization callback (such as https://bot.example.com). Uses the local address of the zhin HTTP Host when empty. |
-| `calendar.oauth_callback_path` | string | no | `"/calendar/oauth/callback"` | Authorization callback route on the zhin HTTP Host. Adjust it when a reverse proxy or tunnel forwards only some paths. |
+| `calendar.provider` | `"none"` \| `"caldav"` \| `"google"` \| `"microsoft"` | no | `"none"` | Calendar backend (none disables). |
+| `calendar.timezone` | string | no | `"Asia/Manila"` | IANA timezone for display and parsing. |
+| `calendar.work_day_start` | string | no | `"09:00"` | Daily start time (HH:MM). |
+| `calendar.work_day_end` | string | no | `"18:00"` | Daily end time (HH:MM). |
+| `calendar.oauth_redirect_base_url` | string | no | `""` | External base URL for OAuth callbacks (defaults to local HTTP host). |
+| `calendar.oauth_callback_path` | string | no | `"/calendar/oauth/callback"` | OAuth callback route path. |
 | `calendar.caldav` | object | no | — | — |
 | `calendar.caldav.enabled` | boolean | no | `false` | — |
-| `calendar.caldav.calendar_url` | string | no | `""` | Calendar collection URL. |
+| `calendar.caldav.calendar_url` | string | no | `""` | CalDAV calendar URL. |
 | `calendar.caldav.username` | string | no | `""` | — |
-| `calendar.caldav.password` | string | no | `""` | Prefer an environment-variable reference. |
+| `calendar.caldav.password` | string | no | `""` | Prefer an env var reference. |
 | `calendar.google` | object | no | — | — |
 | `calendar.google.enabled` | boolean | no | `false` | — |
 | `calendar.google.client_id` | string | no | `""` | ${GOOGLE_CALENDAR_CLIENT_ID} |
 | `calendar.google.client_secret` | string | no | `""` | ${GOOGLE_CALENDAR_CLIENT_SECRET} |
-| `calendar.google.refresh_token` | string | no | `""` | ${GOOGLE_CALENDAR_REFRESH_TOKEN}; obtain using the calendar authorization flow. |
-| `calendar.google.calendar_id` | string | no | `"primary"` | Calendar ID, primary by default; can be set to another calendar ID. |
-| `calendar.google.token_file` | string | no | `""` | Optional JSON path that persists the rotated refresh_token (such as data/calendar-google-token.json). |
+| `calendar.google.refresh_token` | string | no | `""` | ${GOOGLE_CALENDAR_REFRESH_TOKEN} (via auth google). |
+| `calendar.google.calendar_id` | string | no | `"primary"` | Calendar ID (default: primary). |
+| `calendar.google.token_file` | string | no | `""` | Optional JSON path for rotated refresh_token. |
 | `calendar.microsoft` | object | no | — | — |
 | `calendar.microsoft.enabled` | boolean | no | `false` | — |
 | `calendar.microsoft.client_id` | string | no | `""` | ${MS_GRAPH_CLIENT_ID} |
 | `calendar.microsoft.client_secret` | string | no | `""` | Optional for public clients. ${MS_GRAPH_CLIENT_SECRET} |
-| `calendar.microsoft.refresh_token` | string | no | `""` | ${MS_GRAPH_REFRESH_TOKEN}; obtain using the calendar authorization flow. |
-| `calendar.microsoft.tenant` | string | no | `"common"` | Azure tenant, common by default. |
-| `calendar.microsoft.calendar_id` | string | no | `""` | Empty, primary or me selects the default calendar; otherwise a Graph calendar ID. |
-| `calendar.microsoft.token_file` | string | no | `""` | Optional JSON path that persists the rotated refresh_token (such as data/calendar-ms-token.json). |
+| `calendar.microsoft.refresh_token` | string | no | `""` | ${MS_GRAPH_REFRESH_TOKEN} (via auth microsoft). |
+| `calendar.microsoft.tenant` | string | no | `"common"` | Azure tenant (default: common). |
+| `calendar.microsoft.calendar_id` | string | no | `""` | Calendar ID (empty for default). |
+| `calendar.microsoft.token_file` | string | no | `""` | Optional JSON path for rotated refresh_token. |
 
 ### code-runner
 
@@ -2415,9 +2415,9 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `code-runner.provider` | `"piston"` \| `"glot"` | no | `"piston"` | Backend protocol: piston (a self-hosted Piston /api/v2/execute) or glot (a glot.io-compatible /api/run). |
-| `code-runner.endpoint` | string | no | `""` | Backend URL. For piston, the full execute URL (e.g. http://127.0.0.1:2000/api/v2/execute); for glot, the run prefix (e.g. https://glot.io/api/run). Empty means not configured. ${CODE_RUNNER_ENDPOINT} is supported. |
-| `code-runner.token` | string | no | — | Optional backend token; prefer ${CODE_RUNNER_TOKEN}. Sent as the raw Authorization header for piston and as "Authorization: Token &lt;token&gt;" for glot. |
+| `code-runner.provider` | `"piston"` \| `"glot"` | no | `"piston"` | Backend protocol (piston or glot). |
+| `code-runner.endpoint` | string | no | `""` | Backend execute URL (supports ${CODE_RUNNER_ENDPOINT}). |
+| `code-runner.token` | string | no | — | Optional backend token (prefer ${CODE_RUNNER_TOKEN}). |
 
 ### content-moderation
 
@@ -2427,18 +2427,18 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `content-moderation.groupModeration` | array&lt;object&gt; | no | `[]` | Exact scope for automatic advertising/abuse moderation. Disabled when unconfigured. Requires AI, atomic persistent state and adapter group-management support. |
+| `content-moderation.groupModeration` | array&lt;object&gt; | no | `[]` | Groups for automatic ad/abuse moderation (empty disables). |
 | `content-moderation.groupModeration[].adapter` | string | yes | — | — |
 | `content-moderation.groupModeration[].endpoint` | string | yes | — | — |
 | `content-moderation.groupModeration[].account` | string | yes | — | — |
 | `content-moderation.groupModeration[].group` | string | yes | — | — |
 | `content-moderation.enabled` | boolean | no | `true` | Enable moderation. |
-| `content-moderation.onError` | string: `"open"`, `"closed"` | no | `"open"` | Default policy when a review source fails: open treats it as passed; closed treats it as critical. |
+| `content-moderation.onError` | string: `"open"`, `"closed"` | no | `"open"` | Fallback when a source fails (open=pass, closed=critical). |
 | `content-moderation.maskChar` | string | no | `"*"` | Text masking character. |
-| `content-moderation.replyTemplate` | string | no | — | Reply text for the reply action. When omitted, use the message language; explicit text is preserved. |
+| `content-moderation.replyTemplate` | string | no | — | Reply text for reply actions (auto-localized when omitted). |
 | `content-moderation.inbound` | object | no | — | — |
 | `content-moderation.inbound.enabled` | boolean | no | `true` | — |
-| `content-moderation.inbound.bypass` | array&lt;string&gt; | no | `["owner","platform:admin"]` | Senders matching any of these permit expressions skip inbound review (ADR 0056 §5 built-in DSL, the same evaluator as commands and tools). Moderation is a platform function: the default exempts the zhin owner and platform group owners / admins (platform:admin); [] reviews everyone. |
+| `content-moderation.inbound.bypass` | array&lt;string&gt; | no | `["owner","platform:admin"]` | Permit expressions exempt from inbound review (default: owner, platform:admin; [] reviews all). |
 | `content-moderation.inbound.whitelist` | object | no | — | — |
 | `content-moderation.inbound.whitelist.userIds` | array&lt;string&gt; | no | `[]` | Messages from these users are not reviewed. |
 | `content-moderation.inbound.whitelist.conversationIds` | array&lt;string&gt; | no | `[]` | Messages in these conversations are not reviewed. |
@@ -2474,19 +2474,19 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `earthquake.sources` | array&lt;string: `"cenc"`, `"usgs"`&gt; | no | `["cenc","usgs"]` | Enabled data sources in priority order. The first source supplies location text when merging the same earthquake; other sources cover a failed source. |
-| `earthquake.cencUrls` | array&lt;string&gt; | no | `["https://api.wolfx.jp/cenc_eqlist.json","https://ceic.ac.cn/data/data.json"]` | CENC catalog URLs, tried in order (primary followed by mirrors). HTTPS only, up to 5 URLs. |
+| `earthquake.sources` | array&lt;string: `"cenc"`, `"usgs"`&gt; | no | `["cenc","usgs"]` | Enabled data sources in priority order (first is primary). |
+| `earthquake.cencUrls` | array&lt;string&gt; | no | `["https://api.wolfx.jp/cenc_eqlist.json","https://ceic.ac.cn/data/data.json"]` | CENC catalog HTTPS URLs in fallback order (max 5). |
 | `earthquake.usgsFeed` | string: `"significant_hour"`, `"significant_day"`, `"4.5_hour"`, `"4.5_day"`, `"2.5_hour"`, `"2.5_day"`, `"1.0_hour"`, `"1.0_day"` | no | `"2.5_day"` | USGS GeoJSON summary feed name (minimum-magnitude_time-range). |
 | `earthquake.pollCron` | string | no | `"0 */2 * * * *"` | Subscription polling schedule (6-field cron: second, minute, hour, day, month, weekday). |
 | `earthquake.timezone` | string | no | `"Asia/Shanghai"` | IANA timezone used to display earthquake times. |
 | `earthquake.requestTimeoutMs` | number | no | `10000` | HTTP request timeout in milliseconds. |
-| `earthquake.maxRetries` | number | no | `2` | Retries for network errors, timeouts, HTTP 429 and 5xx, excluding the initial request. |
-| `earthquake.retryBaseDelayMs` | number | no | `1000` | Initial exponential-backoff delay in milliseconds; doubles for each retry with random jitter. |
-| `earthquake.retryMaxDelayMs` | number | no | `30000` | Maximum backoff or Retry-After wait in milliseconds. Longer server waits abandon this round and cool down the source. |
+| `earthquake.maxRetries` | number | no | `2` | Retries for network, timeout, 429, and 5xx errors. |
+| `earthquake.retryBaseDelayMs` | number | no | `1000` | Initial exponential backoff delay (ms). |
+| `earthquake.retryMaxDelayMs` | number | no | `30000` | Maximum backoff or Retry-After wait (ms). |
 | `earthquake.defaultMinMagnitude` | number | no | `5` | Minimum magnitude for subscriptions that do not specify one. |
 | `earthquake.queryMinMagnitude` | number | no | `3` | Minimum magnitude for earthquake queries that do not specify one. |
 | `earthquake.queryLimit` | number | no | `5` | Default number of earthquake query results. |
-| `earthquake.maxEventAgeMinutes` | number | no | `60` | Only notify about earthquakes from the last specified number of minutes, avoiding delayed or replayed old events. |
+| `earthquake.maxEventAgeMinutes` | number | no | `60` | Only notify earthquakes within this many minutes. |
 | `earthquake.pushLimit` | number | no | `3` | Maximum notification messages per conversation in one rate-limit window. |
 | `earthquake.pushWindowMinutes` | number | no | `10` | Notification rate-limit window in minutes. |
 | `earthquake.maxEventsPerMessage` | number | no | `5` | Maximum earthquakes listed in one notification; the remainder is summarized as a count. |
@@ -2508,10 +2508,10 @@ _This Schema declares no fields._
 | `group-suite.rankSize` | number | no | `10` | Number of members shown on check-in and activity leaderboards. |
 | `group-suite.teachMaxPerGroup` | number | no | `200` | Maximum question-and-answer rules stored per group. |
 | `group-suite.teachCooldownMs` | number | no | `3000` | Minimum interval between two teach commands from the same member. |
-| `group-suite.teachAllowRegex` | boolean | no | `false` | Allow members to teach regular-expression rules. Off by default: patterns run against every inbound message. Only structurally safe patterns are accepted and they are tried on messages of at most 200 characters. |
+| `group-suite.teachAllowRegex` | boolean | no | `false` | Allow regex teach rules (off by default; safe patterns only, ≤200 chars). |
 | `group-suite.teachPageSize` | number | no | `10` | Rules shown per page by teach-list. |
-| `group-suite.welcomeMessage` | string | no | `""` | Group welcome text, an outbound message template. Empty disables; ${sender.name} / ${sender.id} are the joined member, ${bot.menu} / ${bot.prefix} / ${command.*} use the sending account's command prefix. |
-| `group-suite.welcomeConversations` | array&lt;object&gt; | no | — | Exact welcome conversations. Omitted welcomes all groups; [] welcomes none. Missing parent/thread requires their absence; no wildcards. |
+| `group-suite.welcomeMessage` | string | no | `""` | Group welcome template (empty disables; supports ${sender.name}, ${sender.id}, ${bot.prefix}). |
+| `group-suite.welcomeConversations` | array&lt;object&gt; | no | — | Target groups for welcome messages (omitted=all groups, []=none). |
 | `group-suite.welcomeConversations[].endpoint` | object | yes | — | — |
 | `group-suite.welcomeConversations[].endpoint.adapter` | string | yes | — | — |
 | `group-suite.welcomeConversations[].endpoint.id` | string | yes | — | — |
@@ -2521,7 +2521,7 @@ _This Schema declares no fields._
 | `group-suite.welcomeConversations[].parent.kind` | string: `"private"`, `"group"`, `"channel"` | yes | — | — |
 | `group-suite.welcomeConversations[].parent.id` | string | yes | — | — |
 | `group-suite.welcomeConversations[].threadId` | string | no | — | — |
-| `group-suite.ephemeralKeywords` | boolean | no | `false` | Explicit volatile keywords. With false, automatic replies require Database Host at startup and keyword management requires its persistent state service when invoked. |
+| `group-suite.ephemeralKeywords` | boolean | no | `false` | Use in-memory volatile keywords instead of persistent storage. |
 
 ### ledger
 
@@ -2531,9 +2531,9 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `ledger.timezone` | string | no | `"Asia/Shanghai"` | IANA timezone used to calculate today, this week (starting Monday), this month and daily-report dates. |
-| `ledger.reportTime` | string | no | `"22:00"` | Daily ledger report time (HH:MM in timezone); sent only to users who explicitly subscribed to daily reports. |
-| `ledger.reportWhenEmpty` | boolean | no | `false` | Send a daily report even when no transactions were recorded that day. |
+| `ledger.timezone` | string | no | `"Asia/Shanghai"` | IANA timezone for stats and daily reports. |
+| `ledger.reportTime` | string | no | `"22:00"` | Daily report time (HH:MM, subscribers only). |
+| `ledger.reportWhenEmpty` | boolean | no | `false` | Send report even with no transactions. |
 
 ### link-poster
 
@@ -2585,9 +2585,9 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `nettools.cooldownSeconds` | integer | no | `10` | Per-user cooldown in seconds, shared by all nettools commands and tools (0 disables) |
+| `nettools.cooldownSeconds` | integer | no | `10` | Per-user cooldown in seconds (0 disables). |
 | `nettools.requestTimeoutMs` | integer | no | `8000` | Per-attempt timeout for each external HTTP request, in milliseconds |
-| `nettools.maxRetries` | integer | no | `2` | Retries for transient failures (network errors, timeouts, 429, 5xx) with exponential backoff and jitter |
+| `nettools.maxRetries` | integer | no | `2` | Retries for transient failures (timeout, 429, 5xx). |
 | `nettools.pingMaxNodes` | integer | no | `4` | Number of check-host.net probe nodes used by ping |
 | `nettools.pingPollIntervalMs` | integer | no | `2000` | Wait between ping result polls, in milliseconds |
 | `nettools.pingMaxPolls` | integer | no | `5` | Maximum number of ping result polls before reporting partial results |
@@ -2608,12 +2608,12 @@ _This Schema declares no fields._
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `reminder.timezone` | string | no | `"UTC"` | IANA timezone for natural reminder times and display. Absolute ISO times still require an explicit offset. |
-| `reminder.maxTasks` | number | no | `20` | Maximum active personal chat reminders per instance, separate from administrator tasks. Lowering the limit does not delete existing tasks. |
-| `reminder.adminMaxTasks` | number | no | `20` | Maximum active administrator reminders (scheduled, paused or unconfirmed) per instance. Separate from chat tasks; the two quotas are additive. |
-| `reminder.maxTasksPerSender` | number | no | `10` | Maximum tasks per sender in the same conversation. |
-| `reminder.batchSize` | number | no | `5` | Maximum tasks delivered in each scan. |
-| `reminder.missedGraceSeconds` | number | no | `15` | Skip recurring runs delayed beyond this many seconds. Missed runs during downtime are not backfilled. |
+| `reminder.timezone` | string | no | `"UTC"` | IANA timezone for natural times and display. |
+| `reminder.maxTasks` | number | no | `20` | Max active personal chat reminders per instance. |
+| `reminder.adminMaxTasks` | number | no | `20` | Max active admin reminders per instance (separate pool). |
+| `reminder.maxTasksPerSender` | number | no | `10` | Max tasks per sender per conversation. |
+| `reminder.batchSize` | number | no | `5` | Max tasks delivered per scan. |
+| `reminder.missedGraceSeconds` | number | no | `15` | Skip recurring runs delayed past this (seconds); no backfill. |
 
 ### repeater
 
@@ -2639,7 +2639,7 @@ _This Schema declares no fields._
 | `rss.maxPerGroup` | number | no | `30` | Maximum feeds per conversation. |
 | `rss.maxItems` | number | no | `5` | Maximum articles listed in one notification; the rest are counted. |
 | `rss.timeout` | number | no | `15000` | Timeout for fetching a feed. |
-| `rss.allowPrivateNetwork` | boolean | no | `false` | Allow feeds on loopback/LAN addresses (for example a self-hosted RSSHub). Refused by default because feed URLs come from chat users. |
+| `rss.allowPrivateNetwork` | boolean | no | `false` | Allow loopback/LAN feed URLs (off by default). |
 
 ### short-url
 

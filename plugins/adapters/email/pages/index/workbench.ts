@@ -121,8 +121,7 @@ export const EMAIL_PROVIDER_PRESETS: readonly EmailProviderPreset[] = Object.fre
 export const EMAIL_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   'Email': 'Email',
   'Email (IMAP + SMTP) 工作台': 'Email (IMAP + SMTP) Workbench',
-  '管理邮箱收发账号、常见邮箱服务商预设（IMAP/SMTP）、传输日志级别与轮询策略':
-    'Manage Email accounts, provider presets (IMAP/SMTP), transport log levels, and polling settings',
+  '邮箱账号与 IMAP / SMTP 管理': 'Email accounts and IMAP/SMTP settings',
   '添加邮箱账号': 'Add Email Account',
   '添加账号': 'Add Account',
   '刷新状态': 'Refresh',

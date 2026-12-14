@@ -6,17 +6,17 @@
     "streaming": {
       "type": "boolean",
       "default": true,
-      "description": "Publish supported replies while generating. Set false to send only complete replies."
+      "description": "Stream replies while generating (false sends only final replies)."
     },
     "streamingIntervalMs": {
       "type": "number",
       "minimum": 0,
       "default": 500,
-      "description": "Minimum delay in milliseconds between reply updates; the first update is immediate."
+      "description": "Minimum interval between stream updates (ms)."
     },
     "endpoints": {
       "type": "array",
-      "description": "多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层）",
+      "description": "多账号配置列表（id 必填，其余覆盖顶层）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -27,12 +27,12 @@
           },
           "streaming": {
             "type": "boolean",
-            "description": "Publish supported replies while generating. Set false to send only complete replies."
+            "description": "Stream replies while generating (false sends only final replies)."
           },
           "streamingIntervalMs": {
             "type": "number",
             "minimum": 0,
-            "description": "Minimum delay in milliseconds between reply updates; the first update is immediate."
+            "description": "Minimum interval between stream updates (ms)."
           },
           "commandPrefix": {
             "type": "string"
@@ -64,10 +64,10 @@
           },
           "media": {
             "$ref": "#/$defs/media",
-            "description": "Sandbox 托管的本地上传（图片、语音、文件）：大小上限、配额、链接有效期、公开下载",
+            "description": "Sandbox 本地上传设置（上限、配额、有效期）",
             "x-i18n": {
               "en": {
-                "description": "Sandbox-hosted local uploads (images, voice, files): size limits, quotas, link lifetime, public download"
+                "description": "Sandbox upload limits, quotas, and link lifetime."
               }
             }
           }
@@ -78,17 +78,17 @@
       },
       "x-i18n": {
         "en": {
-          "description": "Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults."
+          "description": "Multi-account list (id required; other fields override top-level)."
         }
       }
     },
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
       "x-i18n": {
         "en": {
-          "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+          "description": "Command prefix (empty by default, e.g. /; overridable per account)."
         }
       }
     },
@@ -115,10 +115,10 @@
     },
     "media": {
       "$ref": "#/$defs/media",
-      "description": "Sandbox 托管的本地上传（图片、语音、文件）：大小上限、配额、链接有效期、公开下载",
+      "description": "Sandbox 本地上传设置（上限、配额、有效期）",
       "x-i18n": {
         "en": {
-          "description": "Sandbox-hosted local uploads (images, voice, files): size limits, quotas, link lifetime, public download"
+          "description": "Sandbox upload limits, quotas, and link lifetime."
         }
       }
     }
@@ -197,30 +197,30 @@
           "minimum": 1,
           "maximum": 168,
           "default": 24,
-          "description": "签名链接与文件的有效期（小时，1–168）；到期前可删除文件来撤销",
+          "description": "签名链接与文件有效期（小时，1–168）",
           "x-i18n": {
             "en": {
-              "description": "Lifetime of signed links and files in hours (1–168); delete a file to revoke it earlier"
+              "description": "Signed link and file lifetime in hours (1–168)."
             }
           }
         },
         "publicDownload": {
           "type": "boolean",
           "default": false,
-          "description": "开放 /pub/sandbox-media 签名下载（等于生成限时外链，仍需有效签名）。默认关闭",
+          "description": "开放 /pub/sandbox-media 签名外链下载（默认关闭）",
           "x-i18n": {
             "en": {
-              "description": "Open signed downloads under /pub/sandbox-media (time-limited external links; a valid signature is still required). Off by default"
+              "description": "Allow signed downloads under /pub/sandbox-media (off by default)."
             }
           }
         },
         "maxBytes": {
           "type": "object",
           "additionalProperties": false,
-          "description": "单个文件按类型的字节上限；硬顶 64 MiB（网关请求体上限），更大需同时调整网关配置",
+          "description": "单文件大小上限（字节，网关上限 64 MiB）",
           "x-i18n": {
             "en": {
-              "description": "Per-type byte limit of one file; hard ceiling 64 MiB (the gateway's request body limit); larger needs the gateway raised too"
+              "description": "Per-type max file size in bytes (gateway limit 64 MiB)."
             }
           },
           "properties": {
@@ -279,10 +279,10 @@
           "minimum": 1,
           "maximum": 5368709120,
           "default": 209715200,
-          "description": "每个上传者在本端点可占用的字节数；超出时拒绝上传，不淘汰他人文件",
+          "description": "单上传者占用配额（字节）",
           "x-i18n": {
             "en": {
-              "description": "Bytes one uploader may hold on this endpoint; over it uploads are refused, nobody else's files are evicted"
+              "description": "Per-uploader storage quota in bytes."
             }
           }
         },
@@ -291,10 +291,10 @@
           "minimum": 1,
           "maximum": 5368709120,
           "default": 524288000,
-          "description": "本端点的总配额；超出时拒绝上传",
+          "description": "本端点总存储配额（字节）",
           "x-i18n": {
             "en": {
-              "description": "Total quota of this endpoint; over it uploads are refused"
+              "description": "Total endpoint storage quota in bytes."
             }
           }
         }

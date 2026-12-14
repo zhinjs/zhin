@@ -14,8 +14,8 @@ export const meta = definePage({
 export default definePageBlueprint<QrCodeConsoleStatus>({
   title: { zh: '二维码工具', en: 'QR Code' },
   description: {
-    zh: `在线生成二维码并查看近期生成记录：本次运行期间最近 ${QR_HISTORY_LIMIT} 条，含聊天命令与 Agent 工具生成的（这两类只记来源、尺寸和时间，不显示内容）`,
-    en: `Generate QR codes online and view recent generations: the latest ${QR_HISTORY_LIMIT} since start, including chat commands and the Agent tool (those record only source, size and time, never the content)`,
+    zh: `在线生成二维码，保留最近 ${QR_HISTORY_LIMIT} 条记录（聊天与工具生成隐藏内容）`,
+    en: `Generate QR codes and view the latest ${QR_HISTORY_LIMIT} records (chat/tool content hidden)`,
   },
   stats: [
     {

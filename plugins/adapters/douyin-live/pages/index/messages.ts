@@ -1,7 +1,7 @@
 export const DOUYIN_LIVE_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: '抖音直播弹幕工作台',
-    heroSubtitle: '管理直播间 web_rid 解析、Cookie 与游客 ttwid 态、外部签名服务及事件监听链路',
+    heroSubtitle: '抖音直播间连接与弹幕监听',
     heroStatusOnline: '弹幕监听中',
     heroStatusAttention: '建连异常',
     heroStatusStarting: '正在建连',
@@ -25,7 +25,7 @@ export const DOUYIN_LIVE_WORKBENCH_MESSAGES = {
     metricFailureHint: '需检查房间或签名',
 
     pipelineTitle: '抖音直播弹幕实时链路',
-    pipelineDefaultDesc: '展示 web_rid 解析、Cookie 与签名服务、弹幕礼物事件流及 Zhin 监听响应链路',
+    pipelineDefaultDesc: '直播间连接、鉴权与弹幕事件流',
     pipeRoomTitle: '抖音直播间',
     pipeRoomSub: 'web_rid 或 URL 提取房号',
     pipeRoomUnset: '待填直播间房号',
@@ -57,7 +57,7 @@ export const DOUYIN_LIVE_WORKBENCH_MESSAGES = {
     stageTabGuide: '接入指引与配置同步',
 
     emptyTitle: '尚未添加抖音直播间',
-    emptyDesc: '填写直播间 web_rid 即可监听弹幕、礼物与点赞事件；默认只读不发言，可选配 Cookie 与外部签名服务。',
+    emptyDesc: '填写直播间 web_rid 即可监听弹幕与礼物（默认只读）。',
     emptyGuideBtn: '查看接入指南',
 
     statusOnline: '监听中',
@@ -208,7 +208,7 @@ export const DOUYIN_LIVE_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'Douyin Live Workbench',
-    heroSubtitle: 'Manage room web_rid resolution, Cookie & guest ttwid state, external signer health, and stream intake',
+    heroSubtitle: 'Douyin live room connections and danmaku intake',
     heroStatusOnline: 'Listening',
     heroStatusAttention: 'Attention Needed',
     heroStatusStarting: 'Connecting',
@@ -232,7 +232,7 @@ export const DOUYIN_LIVE_WORKBENCH_MESSAGES = {
     metricFailureHint: 'Check room or signer',
 
     pipelineTitle: 'Douyin Live Danmaku Pipeline',
-    pipelineDefaultDesc: 'Live room web_rid intake, Cookie & signer auth, protobuf event stream, and Zhin listener dispatch',
+    pipelineDefaultDesc: 'Live room connection, auth, and event stream',
     pipeRoomTitle: 'Douyin Live Room',
     pipeRoomSub: 'Extract web_rid from URL or ID',
     pipeRoomUnset: 'Room web_rid unset',
@@ -264,7 +264,7 @@ export const DOUYIN_LIVE_WORKBENCH_MESSAGES = {
     stageTabGuide: 'Setup Guide & Sync',
 
     emptyTitle: 'No Douyin live rooms connected',
-    emptyDesc: 'Provide a live room web_rid to listen to danmaku and gift events; outbound sending stays disabled by default.',
+    emptyDesc: 'Enter a live room web_rid to listen to danmaku and gift events (read-only by default).',
     emptyGuideBtn: 'Read Setup Guide',
 
     statusOnline: 'Listening',
