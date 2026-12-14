@@ -66,7 +66,7 @@ import {
   handlerFeatureId,
 } from '@zhin.js/handler';
 import { EndpointDeliveryError, MemoryConversationEventStore, type ConversationRef, type EndpointSendResult } from '@zhin.js/im-contract';
-import { imOperationResourcesToken, type ConversationAddress, type ImOperationResourcesInput } from '../../src/plugin-runtime/im/contracts.js';
+import { imOperationResourcesToken, untrustedContent, type ConversationAddress, type ImOperationResourcesInput } from '../../src/plugin-runtime/im/contracts.js';
 import type { IngressRoute } from '../../src/plugin-runtime/im/inbound-spine.js';
 import type { RoomInboundRouteInput, RoomRouteDecision } from '../../src/plugin-runtime/im/inbound-origin.js';
 import {
@@ -2192,6 +2192,28 @@ describe('IM Runtime', () => {
       await fixture.im.endpoints.send({ adapter: row.endpoint.adapter, endpointKey: row.endpoint.id, conversation: { kind: 'private', id: 'friend' }, content: 'inline' });
       expect(sent).toHaveLength(1);
       expect((sent[0] as { conversation: unknown }).conversation).toEqual({ endpoint: row.endpoint, kind: 'private', id: 'friend' });
+    } finally { await fixture.adapters.stop(); await fixture.store.close(); }
+  });
+
+  it('sends structured content given to endpoints.send instead of stringifying it', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, {
+      adapterConfig: { endpoints: [{ id: 'inline-account' }] },
+      outboundMiddleware: (_envelope, next) => next(),
+    });
+    try {
+      const row = fixture.im.endpoints.list()[0]!;
+      const target = { adapter: row.endpoint.adapter, endpointKey: row.endpoint.id, conversation: { kind: 'private' as const, id: 'friend' } };
+      // Agent proactive sends (cron, ask_user) wrap model output in untrustedContent.
+      await fixture.im.endpoints.send({ ...target, content: untrustedContent([{ type: 'text', data: { text: 'proactive hello' } }], { source: 'agent:proactive:test' }) });
+      await fixture.im.endpoints.send({ ...target, content: { type: 'text', data: { text: 'single segment' } } });
+      await fixture.im.endpoints.send({ ...target, content: 42 });
+      expect(sent).toHaveLength(3);
+      const rendered = JSON.stringify(sent);
+      expect(rendered).not.toContain('[object Object]');
+      expect(JSON.stringify(sent[0])).toContain('proactive hello');
+      expect(JSON.stringify(sent[1])).toContain('single segment');
+      expect(JSON.stringify(sent[2])).toContain('42');
     } finally { await fixture.adapters.stop(); await fixture.store.close(); }
   });
 

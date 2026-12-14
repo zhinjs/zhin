@@ -11,6 +11,7 @@ import { ensureGlobalHome, installGlobalHomeDeps } from '../utils/global-home-in
 import { globalZhinHome } from '../utils/zhin-home.js';
 import { logger } from '../utils/logger.js';
 import { findConfigFile, prepareConfigSave, readConfig } from '@zhin.js/gateway/project';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import { installSetupDependencies, recordOnboardingSteps, setupOnboardingDeps, type SetupStepOutcomes } from './setup-onboarding.js';
 import {
   wizardText,
@@ -213,48 +214,53 @@ export const setupCommand = new Command('setup')
         decisionPlan = applyTypeSafeDecisionsToConfig({ config, setup: decisions, plan: existingPlan });
       }
 
-      // Candidate validation and the original source revision precede env/dependency writes.
-      const configTransaction = await prepareConfigSave(configPath, config);
-      await appendWizardEnvVars(cwd, wizardOptions.adapters, wizardOptions.ai, wizardOptions.database, locale);
-      if (decisions) {
-        await saveAIPlanProposal(cwd, decisionPlan!);
-        await saveTypeSafeSetupDependencies(cwd, decisions);
-        console.log(chalk.gray(options.global
-          ? wizardText(locale, "  ✓ 已配置 TypeSafe 决策服务；稍后自动安装全局实例依赖。")
-          : wizardText(locale, "  ✓ 已配置 TypeSafe 决策服务；运行 pnpm install 后启动。")));
-      }
-
       const deps = collectWizardDependencies(wizardOptions);
-      const depsChanged = await mergeDependenciesIntoPackageJson(cwd, deps);
-      const featuresChanged = await mergeFeaturesIntoPackageJson(cwd, collectWizardFeatures(wizardOptions));
-      if (depsChanged || featuresChanged) {
-        console.log(chalk.gray(options.global
-          ? wizardText(locale, "  ✓ 已更新 package.json 依赖/features 清单，稍后自动安装全局实例依赖。")
-          : wizardText(locale, "  ✓ 已更新 package.json 依赖/features 清单，请运行 pnpm install")));
-        if (wizardOptions.ai?.enabled) {
-          console.log(chalk.gray(wizardText(locale, "    AI 栈: {v0}", [formatAIDependencyHint(wizardOptions.ai.agentProvider)])));
+      // package.json and the root config file are what a dependency transaction (gateway or CLI)
+      // snapshots and restores on rollback: write them under its lock, so a running transaction
+      // makes the wizard stop here (nothing written) instead of silently undoing its result.
+      await withDependencyTransactionLock(cwd, async () => {
+        // Candidate validation and the original source revision precede env/dependency writes.
+        const configTransaction = await prepareConfigSave(configPath, config);
+        await appendWizardEnvVars(cwd, wizardOptions.adapters, wizardOptions.ai, wizardOptions.database, locale);
+        if (decisions) {
+          await saveAIPlanProposal(cwd, decisionPlan!);
+          await saveTypeSafeSetupDependencies(cwd, decisions);
+          console.log(chalk.gray(options.global
+            ? wizardText(locale, "  ✓ 已配置 TypeSafe 决策服务；稍后自动安装全局实例依赖。")
+            : wizardText(locale, "  ✓ 已配置 TypeSafe 决策服务；运行 pnpm install 后启动。")));
         }
-      }
 
-      if (wizardOptions.adapters) {
-        const notes = getAdapterSetupNotes(wizardOptions.adapters, locale);
-        if (notes.length > 0) {
-          console.log('');
-          console.log(chalk.gray(wizardText(locale, "  适配器后续步骤：")));
-          for (const note of notes) {
-            console.log(chalk.gray(`    • ${note}`));
+        const depsChanged = await mergeDependenciesIntoPackageJson(cwd, deps);
+        const featuresChanged = await mergeFeaturesIntoPackageJson(cwd, collectWizardFeatures(wizardOptions));
+        if (depsChanged || featuresChanged) {
+          console.log(chalk.gray(options.global
+            ? wizardText(locale, "  ✓ 已更新 package.json 依赖/features 清单，稍后自动安装全局实例依赖。")
+            : wizardText(locale, "  ✓ 已更新 package.json 依赖/features 清单，请运行 pnpm install")));
+          if (wizardOptions.ai?.enabled) {
+            console.log(chalk.gray(wizardText(locale, "    AI 栈: {v0}", [formatAIDependencyHint(wizardOptions.ai.agentProvider)])));
           }
         }
-      }
 
-      // 保存配置：仅在配置实际有变更时落盘（--bootstrap 等组合不再静默跳过）
-      const configChanged = JSON.stringify(config) !== configBefore;
-      if (configChanged) {
-        await configTransaction?.commit();
-        console.log('');
-        console.log(chalk.bold.green(wizardText(locale, "✅ 配置已保存")));
-        console.log(chalk.gray(wizardText(locale, "配置文件: {v0}", [formatDisplayPath(configPath)])));
-      }
+        if (wizardOptions.adapters) {
+          const notes = getAdapterSetupNotes(wizardOptions.adapters, locale);
+          if (notes.length > 0) {
+            console.log('');
+            console.log(chalk.gray(wizardText(locale, "  适配器后续步骤：")));
+            for (const note of notes) {
+              console.log(chalk.gray(`    • ${note}`));
+            }
+          }
+        }
+
+        // 保存配置：仅在配置实际有变更时落盘（--bootstrap 等组合不再静默跳过）
+        const configChanged = JSON.stringify(config) !== configBefore;
+        if (configChanged) {
+          await configTransaction?.commit();
+          console.log('');
+          console.log(chalk.bold.green(wizardText(locale, "✅ 配置已保存")));
+          console.log(chalk.gray(wizardText(locale, "配置文件: {v0}", [formatDisplayPath(configPath)])));
+        }
+      });
 
       const onboarding = setupOnboardingDeps.createService(cwd);
       await recordOnboardingSteps(onboarding, outcomes, setupOnboardingDeps.io);

@@ -18,7 +18,7 @@ const enabled = process.env.ZHIN_TEST_GATEWAY_E2E === '1' && process.platform !=
 const BOOTSTRAP_TOKEN = 'e2e-bootstrap-token-0123456789abcdef';
 const OWNER = { username: 'owner', password: 'e2e-owner-password-1' };
 const SANDBOX = '@zhin.js/adapter-sandbox';
-const SANDBOX_ENDPOINT = 'e2e-sandbox';
+const SANDBOX_ENDPOINT = 'sandbox-bot';
 const REPEATER = '@zhin.js/plugin-repeater';
 
 interface SandboxChat {
@@ -141,27 +141,28 @@ describe.skipIf(!enabled)('Console acceptance walk through the gateway (M7)', ()
 
   it('onboarding installs the sandbox adapter through the gateway and the instance loads it', async () => {
     const before = await project.status();
-    // Installing with the default (enable) keeps the adapter undeclared: its schema requires an
-    // account (`endpoints`) without a default, so the instance must not load it yet.
+    // Sandbox is a zero-secret local adapter: installing with the default (`enable: true`)
+    // auto-declares it with its default `sandbox-bot` endpoint and restarts the instance.
     const install = await project.rpc(token, 'gateway.packages.install', { packages: [SANDBOX] });
     expect(install.status, JSON.stringify(install.body)).toBe(200);
     expect(install.body.data, JSON.stringify(install.body.data)).toMatchObject({
       ok: true, status: 'succeeded', packages: [{ name: SANDBOX, source: 'adapter' }],
-      needsConfiguration: [{ name: SANDBOX, instanceKey: 'sandbox', missing: ['endpoints'], missingEnv: [] }],
     });
+    expect(install.body.data.needsConfiguration).toBeUndefined();
     expect(JSON.parse(await project.read('package.json')).dependencies[SANDBOX]).toBeTruthy();
-    expect(await project.read('zhin.config.yml')).not.toContain(SANDBOX);
-    const afterInstall = await running('instance after the package install', before.instance!.pid);
+    const configYaml = await project.read('zhin.config.yml');
+    expect(configYaml).toContain(SANDBOX);
+    expect(configYaml).toContain(SANDBOX_ENDPOINT);
+    await running('instance with the sandbox adapter', before.instance!.pid);
 
-    // …then declare it with its first account: schema-validated, written atomically, instance restarted.
-    const invalid = await project.rpc(token, 'gateway.plugins.declare', { package: SANDBOX, config: { endpoints: [{}] } });
+    // Declaring a plugin instance with invalid config is rejected before touching the instance.
+    const invalid = await project.rpc(token, 'gateway.plugins.declare', {
+      package: SANDBOX,
+      instanceKey: 'sandbox-invalid',
+      config: { endpoints: [{}] },
+    });
     expect(invalid.status, JSON.stringify(invalid.body)).toBe(400);
     expect(invalid.body, JSON.stringify(invalid.body)).toMatchObject({ success: false, code: 'invalid_input' });
-    const declared = await project.rpc(token, 'gateway.plugins.declare', { package: SANDBOX, config: { endpoints: [{ id: SANDBOX_ENDPOINT }] } });
-    expect(declared.status, JSON.stringify(declared.body)).toBe(200);
-    expect(declared.body.data, JSON.stringify(declared.body.data)).toMatchObject({ ok: true, status: 'succeeded', operation: 'declare' });
-    expect(await project.read('zhin.config.yml')).toContain(SANDBOX_ENDPOINT);
-    await running('instance with the sandbox adapter', afterInstall.instance!.pid);
 
     const endpoints = await project.rpc(token, 'endpoint.list');
     expect(endpoints.status).toBe(200);

@@ -10,6 +10,7 @@ import {
   listEnvFiles,
   readProjectFile,
   saveProjectFile,
+  withDependencyTransactionLock,
 } from '../src/project-files.js';
 
 it('edits formal plugin entries, capabilities and configuration without admitting legacy or blocked paths', async () => {
@@ -303,4 +304,35 @@ it('refuses to save files a dependency transaction may roll back while its lock 
     await expect(saveProjectFile(root, 'package.json', '{}')).rejects.toThrow('has exited');
     expect(await readFile(lock, 'utf8')).toContain('stale');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it('waits for another save holding the lock instead of refusing, but not for a transaction (#1496 review)', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'zhin-project-files-save-lock-'));
+  const lock = path.join(root, DEPENDENCY_TRANSACTION_LOCK_FILE);
+  try {
+    // Two concurrent saves are serialized: the second runs once the first has released the lock.
+    const order: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const first = withDependencyTransactionLock(root, async () => { order.push('first:start'); await held; order.push('first:end'); });
+    await vi.waitFor(async () => expect(JSON.parse(await readFile(lock, 'utf8'))).toMatchObject({ holder: 'save' }));
+    const second = withDependencyTransactionLock(root, async () => { order.push('second'); });
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(order).toEqual(['first:start']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first:start', 'first:end', 'second']);
+    await expect(readFile(lock)).rejects.toThrow();
+
+    // A transaction's lock (no `holder`) is refused at once, without running the task.
+    await writeFile(lock, JSON.stringify({ pid: process.pid, nonce: 'transaction' }));
+    const task = vi.fn(async () => undefined);
+    const started = Date.now();
+    await expect(withDependencyTransactionLock(root, task)).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(task).not.toHaveBeenCalled();
+    expect(await readFile(lock, 'utf8')).toContain('transaction');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

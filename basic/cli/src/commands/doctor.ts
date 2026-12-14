@@ -30,7 +30,7 @@ import {
 } from '@zhin.js/scaffold-wizard';
 import { logger } from '../utils/logger.js';
 import { probeGateway } from '../utils/gateway.js';
-import { DEFAULT_HTTP_PORT, InvalidHttpPortError, resolveHttpConfig } from '@zhin.js/host-http';
+import { DEFAULT_HTTP_PORT, InvalidHttpPortError, resolveHttpConfig, DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/host-http';
 import { diagnoseGatewayStorage } from '../utils/gateway-storage-check.js';
 import { CREATE_PROJECT_COMMAND, conflictingConfigMessage, locateProjectRoot, notAProjectMessage, rerunAtRoot } from '../utils/project-root.js';
 import { diagnosePromptCache } from '../utils/prompt-cache-check.js';
@@ -161,11 +161,11 @@ export const doctorCommand = new Command('doctor')
           deps[name] = scaffoldDependencyRange(name);
         }
         if (Object.keys(deps).length > 0) {
-          await mergeDependenciesIntoPackageJson(cwd, deps);
+          await mergeManifestDependencies(cwd, deps);
         }
         for (const peer of [upgrade.optionalPeers.speech, upgrade.optionalPeers.htmlRenderer]) {
           if (peer && peer.missingFromPackageJson.length > 0) {
-            await mergeDependenciesIntoPackageJson(cwd, {
+            await mergeManifestDependencies(cwd, {
               [peer.packageName]: scaffoldDependencyRange(peer.packageName),
             });
           }
@@ -436,7 +436,7 @@ export const doctorCommand = new Command('doctor')
             fix: options.fix ? '将写入 package.json' : fixCmd,
           });
           if (options.fix) {
-            const changed = await mergeDependenciesIntoPackageJson(cwd, withScaffoldVersionRanges(zhinDiagnosis.required));
+            const changed = await mergeManifestDependencies(cwd, withScaffoldVersionRanges(zhinDiagnosis.required));
             if (changed) {
               logger.info(formatCompact({
                 cmd: 'doctor',
@@ -520,7 +520,7 @@ export const doctorCommand = new Command('doctor')
                 fix: options.fix ? '将写入 package.json' : fixCmd,
               });
               if (options.fix) {
-                const changed = await mergeDependenciesIntoPackageJson(cwd, withScaffoldVersionRanges(aiDiagnosis.required));
+                const changed = await mergeManifestDependencies(cwd, withScaffoldVersionRanges(aiDiagnosis.required));
                 if (changed) {
                   logger.info(formatCompact({
                     cmd: 'doctor',
@@ -579,7 +579,7 @@ export const doctorCommand = new Command('doctor')
             fix: options.fix ? '将写入 package.json' : fixCmd,
           });
           if (options.fix && peer.missingFromPackageJson.length > 0) {
-            await mergeDependenciesIntoPackageJson(cwd, {
+            await mergeManifestDependencies(cwd, {
               [peer.packageName]: scaffoldDependencyRange(peer.packageName),
             });
           }
@@ -1147,7 +1147,7 @@ http:
   corsOrigins:
     - "${CONSOLE_URL}"
 `;
-  await fs.writeFile(path.join(cwd, 'zhin.config.yml'), configContent);
+  await withDependencyTransactionLock(cwd, () => fs.writeFile(path.join(cwd, 'zhin.config.yml'), configContent));
 }
 
 async function createMissingBootstrapFiles(cwd: string, files: string[]): Promise<void> {
@@ -1226,4 +1226,21 @@ async function restrictToOwner(file: string): Promise<void> {
 /** `.env` lines with a fresh random bootstrap token (32 bytes, base64url). */
 export function bootstrapTokenEnvLines(): string {
   return `# Console 初始化令牌：只在创建首个所有者之前有效（zhin console init 或 Console 初始化向导）\nHTTP_TOKEN=${randomBytes(32).toString('base64url')}\n`;
+}
+
+/**
+ * `package.json` and the root config file are restored by a failing dependency transaction's
+ * rollback: write them under its lock, so a running transaction refuses the fix instead of undoing it.
+ */
+async function mergeManifestDependencies(cwd: string, deps: Parameters<typeof mergeDependenciesIntoPackageJson>[1]): Promise<boolean> {
+  try {
+    return await withDependencyTransactionLock(cwd, () => mergeDependenciesIntoPackageJson(cwd, deps));
+  } catch (error) {
+    // Refused (package.json unchanged): say why here, so the check that asked for the fix goes on
+    // instead of reporting an unreadable configuration.
+    if (!(error instanceof Error && error.message.startsWith(DEPENDENCY_TRANSACTION_BUSY_MESSAGE))) throw error;
+    logger.warn(`未写入 package.json（${Object.keys(deps).join(', ')}）：${error.message}`);
+    process.exitCode = 1;
+    return false;
+  }
 }

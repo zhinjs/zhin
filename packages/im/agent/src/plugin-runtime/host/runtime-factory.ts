@@ -123,7 +123,11 @@ export function createRuntimeProactiveOutbound(
       const result = await im.endpoints.send({
         adapter: ctx.scene.platform,
         endpointKey: ctx.scene.endpointKey,
-        conversation: { kind, id: ctx.scene.sceneId },
+        conversation: {
+          kind,
+          id: ctx.scene.sceneId,
+          ...(ctx.threadId?.trim() ? { threadId: ctx.threadId.trim() } : {}),
+        },
         content,
         locale: ctx.locale,
         ...quoteReplyOf(ctx, kind),

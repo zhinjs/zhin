@@ -17,6 +17,7 @@ import { readPluginConfigurationMap } from '@zhin.js/plugin-runtime';
 import { logger } from '../utils/logger.js';
 import { nonInteractiveMessage, stdinIsInteractive } from '../utils/interactive.js';
 import { saveConfig } from '@zhin.js/gateway/project';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import {
   CREATE_PROJECT_COMMAND,
   spawnCreateProject,
@@ -244,7 +245,8 @@ async function runInProject(_checks: ReturnType<typeof checkEnvironment>): Promi
 
   if (action === 'reset' && hasExistingConfig && state) {
     const minimal = getMinimalConfig();
-    await saveConfig(state.configPath, minimal);
+    // Never while a dependency transaction may restore the file on rollback.
+    await withDependencyTransactionLock(path.dirname(state.configPath), () => saveConfig(state.configPath, minimal));
     console.log(chalk.yellow('已写入最小默认配置，接下来运行配置向导。'));
     console.log('');
   }
