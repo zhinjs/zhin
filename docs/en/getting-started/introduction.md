@@ -36,30 +36,31 @@ Keep this picture in mind — the rest of the docs zoom into one box at a time:
 
 | Part | What it is | What you do |
 | --- | --- | --- |
-| **Plugin** | Your project itself is the Root plugin; split into child plugin packages as it grows | Write `plugin.ts` (declared in `package.json#zhin.entry`); mount child plugin instances under `plugins:` in `zhin.config.yml` |
+| **Plugin** | Your project itself is a plugin; split into child plugins or install ready-made ones as it grows | Drop files into convention folders or enable packages in `zhin.config.yml` |
 | **Command** | A function that runs when a user sends `/hello` | Write `defineCommand()` in `commands/hello/index.ts` |
 | **Middleware** | An interceptor every message passes through — keyword replies, filters | Write `defineMiddleware()` in `middlewares/` |
-| **Adapter** | An npm package that connects one platform, e.g. `@zhin.js/adapter-qq` | Pick it and fill in credentials with `npx zhin setup --adapters` |
+| **Adapter** | A plugin package that connects one chat platform, e.g. `@zhin.js/adapter-qq` | Pick it and fill in credentials in Console or via `npx zhin setup --adapters` |
 | **AI Agent** (optional) | Messages that match no command go to an LLM, which can call your tools | Run `npx zhin setup --ai` and write tools in `tools/` |
-| **Console** | A browser admin UI at [console.zhin.dev](https://console.zhin.dev) | Nothing to deploy — enter your bot's address and token |
+| **Console** | A browser admin UI at [console.zhin.dev](https://console.zhin.dev) | Nothing to deploy — connect to your bot's address to manage accounts, config and logs |
 
-Exact definitions live in [Core concepts at a glance](./concepts.md).
+Plain definitions live in [Core concepts at a glance](./concepts.md).
 
 ## Three design choices
 
 1. **Small by default, add what you need.** The IM core alone is under 10MB. AI, image rendering and speech are separate packages. You can build and test everything without a model key.
 2. **Capabilities are discovered from folders.** Drop a file in `commands/`, `middlewares/`, `tools/`… and it is registered — no long list of registration calls in your entry file.
-3. **No restarts while you code.** Saving a file hot-reloads the bot. If the new code fails to load, the previous version keeps serving.
+3. **No restarts while you code.** Saving a file hot-reloads the bot; if the new code fails to load, the previous version keeps serving (see [Generation lifecycle](../concepts/generation-lifecycle.md) for how it works).
 
 ## Where to start
 
-| You are | Read first | Then |
+The documentation is organized into three tracks: **Guide**, **Develop**, and **Architecture**.
+
+| What you want to do | Read first | Then |
 | --- | --- | --- |
 | New here and want to see it run | [Quick start](./index.md) (10 minutes, no accounts or keys) | [Core concepts](./concepts.md) |
-| Writing your own features | [First plugin](./first-plugin.md) | [Commands](../authoring/commands.md) · [Conventions](../authoring/conventions.md) |
-| Connecting a real platform | [Adapters](../adapters/index.md) | [Configuration](../configuration/index.md) |
-| Adding AI | [AI overview](../ai/index.md) | [AI Agent path](../paths/ai-agent.md) |
-| Deploying to production | [Deployment and recovery](../operations/production.md) | [Troubleshooting](../troubleshooting/index.md) |
-| Curious about internals or contributing | [Layered architecture](../concepts/architecture.md) | [Contributing](../contributing/development.md) |
+| Operate bots & groups without coding | [Operator & Group Admin Guide](../customer/index.md) | [Console](../console/index.md) |
+| Connect real platforms or add AI | [Adapters](../adapters/index.md) · [AI overview](../ai/index.md) | [Deployment and recovery](../operations/production.md) |
+| Write your own commands, plugins or tools | [First plugin](./first-plugin.md) | [definePlugin overview](../authoring/define-plugin.md) · [Commands](../authoring/commands.md) |
+| Understand internals or contribute | [What zhin Is](../concepts/what-zhin-is.md) · [Layered architecture](../concepts/architecture.md) | [Development workflow](../contributing/development.md) |
 
 Don't want to install anything yet? Try the [live demo](https://demo.zhin.dev).

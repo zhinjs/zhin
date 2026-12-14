@@ -1,7 +1,3 @@
----
-sidebar: false
----
-
 # 架构决策记录（ADR）索引
 
 本目录收录 Zhin.js 的架构决策记录（Architecture Decision Records, ADR）。每份 ADR 记录一项关键架构边界、背景动机、演进取舍与代码落盘位置。
