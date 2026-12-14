@@ -113,6 +113,7 @@ export function createAssistantScheduleRuntime(
       let receipt: DeliveryReceipt | undefined;
       await proactiveOutbound.send({
         scene: notify.target.scene,
+        ...(notify.target.threadId ? { threadId: notify.target.threadId } : {}),
         source: (source ?? 'scheduled') as ProactiveSendSource,
         locale: options?.locale,
         onReceipt: value => { receipt = value; },

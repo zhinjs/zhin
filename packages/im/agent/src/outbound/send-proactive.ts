@@ -15,6 +15,8 @@ export interface ProactiveSendContext {
   scene: IMSceneRef;
   source: ProactiveSendSource;
   quoteMessageId?: string;
+  /** Platform thread/topic inside `scene` (e.g. a scheduled job created in a thread); absent = the conversation itself. */
+  threadId?: string;
   /** Optional observation of the same unified send; never a retry or delivery gate. */
   onReceipt?: (receipt: DeliveryReceipt) => void | Promise<void>;
 }

@@ -117,6 +117,7 @@ export function createRuntimeProactiveOutbound(
         conversation: {
           kind: ctx.scene.kind as 'private' | 'group' | 'channel',
           id: ctx.scene.sceneId,
+          ...(ctx.threadId?.trim() ? { threadId: ctx.threadId.trim() } : {}),
         },
         content,
         locale: ctx.locale,
