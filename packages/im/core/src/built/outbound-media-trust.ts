@@ -156,21 +156,18 @@ async function nestedMediaAllowed(
   depth = 0,
   cqText = wireFields,
   textData = false,
+  textItem = false,
 ): Promise<boolean> {
   if (depth > MAX_NESTED_DEPTH) return false;
   if (typeof value === 'string') return !(cqText && CQ_CODE.test(value));
   if (Array.isArray(value)) {
     for (const item of value) {
       // Only a real text-like segment in a list (a forward node's `content` items) has its text sent as
-      // text: the direct string fields of its `data` are never parsed as CQ codes. Anything deeper, and
-      // a `type` key anywhere else, keeps the caller's checks.
-      const textSegment = !!item && typeof item === 'object' && !Array.isArray(item)
+      // text: the direct string fields of its `data` are not CQ-checked. Every other check still runs on
+      // it, and a `type` key anywhere else changes nothing.
+      const textItem = !!item && typeof item === 'object' && !Array.isArray(item)
         && typeof (item as { type?: unknown }).type === 'string' && NON_MEDIA_TYPES.has((item as { type: string }).type);
-      if (textSegment) {
-        for (const [key, field] of Object.entries(item as Record<string, unknown>)) {
-          if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqText, key === 'data')) return false;
-        }
-      } else if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1, cqText)) return false;
+      if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1, cqText, false, textItem)) return false;
     }
     return true;
   }
@@ -187,9 +184,9 @@ async function nestedMediaAllowed(
     // A nested ref cannot be rewritten to its authorized canonical path: untrusted local paths never pass.
     return (await checkUntrustedMediaRef(value, { ...trust, authorizePath: undefined })).allowed;
   }
-  for (const field of Object.values(record)) {
+  for (const [key, field] of Object.entries(record)) {
     if (typeof field === 'string') continue;
-    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqText)) return false;
+    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqText, textItem && key === 'data')) return false;
   }
   return true;
 }

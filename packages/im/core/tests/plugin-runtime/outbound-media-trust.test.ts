@@ -135,9 +135,12 @@ describe('outbound media from untrusted sources (ADR 0056 §2)', () => {
       { type: 'node', data: { content: [{ type: 'text', data: { inner: { type: 'node', data: { content: '[CQ:image,file=/x]' } } } }] } },
       { ...image({ kind: 'url', value: 'https://a.example/x.png' }), platform: { type: 'text', data: { text: '[CQ:image,file=/x]' } } },
       { type: 'node', data: { media: { kind: 'url', value: 'https://a.example/x', file: '/etc/passwd' } } },
+      // A text-like list item is exempt only from the CQ check on its own text, never from media checks.
+      { type: 'node', data: { content: [{ type: 'text', url: '/etc/passwd', data: { text: 'x' } }] } },
+      { type: 'node', data: { content: [{ type: 'text', kind: 'path', value: '/etc/passwd' }] } },
     ];
     const result = await render(untrustedContent(nested as never, MODEL)) as Segment[];
-    expect(result.map(segment => segment.type)).toEqual(['text', 'text', 'napcat:node', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text']);
+    expect(result.map(segment => segment.type)).toEqual(['text', 'text', 'napcat:node', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text']);
     expect(String(result[0]!.data.text)).toContain('未发送');
     expect(result[2]).toEqual(nested[2]);
     // Text segments and plain strings stay text: adapters send them as text, never as CQ codes.
