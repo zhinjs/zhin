@@ -1,0 +1,20 @@
+.changeset/fix-sandbox-chat-width.md
+  h_6f5e45c41d0910 6
+plugins/adapters/sandbox/pages/index/styles.ts
+  h_6f5e45c41d0910 224-225
+plugins/adapters/sandbox/pages/index/workspaceStyles.ts
+  h_6f5e45c41d0910 735,739
+plugins/adapters/sandbox/tests/page-styles.test.ts
+  h_6f5e45c41d0910 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2f9f2b9b835d1f202e0f93a1f7fb82b7f9a64fb",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
