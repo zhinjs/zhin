@@ -4,18 +4,9 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 
 > Not sure what Zhin.js is for yet? Spend 5 minutes on [What is Zhin.js](./introduction.md) first.
 
-## Progressive adoption ladder (`L0 → L3`) {#progressive-adoption}
+## Start in 10 lines {#start-simple}
 
-Like Vue, Zhin.js is designed to be adopted incrementally: start with a single 10–26 line file, and opt into convention folders, AI, or production governance only when you need them — without rewriting earlier code.
-
-| Level | Starting point | Core capabilities | Next step |
-| --- | --- | --- | --- |
-| **L0 · Single File (Zero Config)** | One 10–26 line `bot.ts` (`command()`) | Zero config file, zero database, zero AI — validate an idea immediately | [single-file-bot](../examples/index.md#single-file-bot-one-bot-ts-is-a-bot) · [`bot.ts` source](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts) |
-| **L1 · Lightweight IM Bot (`<10MB`)** | `npm create zhin-app` + `commands/` convention folders | Cross-platform JSX cards, middleware, schedules, hot reload — no AI deps (steps 1–5 below) | [IM Bot path](../paths/im-bot.md) · [First plugin](./first-plugin.md) |
-| **L2 · Add AI On Demand (1 API Key)** | `npx zhin setup --ai` (or Console 1-click Quick Setup) | Benchmark-driven `harnessProfile`, `tools/<name>/index.ts`, memory & MCP | [AI overview](../ai/index.md) · [AI Agent path](../paths/ai-agent.md) |
-| **L3 · Multi-Group & Production Governance** | Remote Console ([console.zhin.dev](https://console.zhin.dev)) | Multi-account fallback routing, 3-dimension chat roles, tool approval guardrails & audit logs | [Operator guide](../customer/index.md) · [Console path](../paths/console.md) |
-
-Want to see **L0 single-file** first? The full 26-line example lives in [`examples/single-file-bot/bot.ts`](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts):
+Just testing an idea? One `bot.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)):
 
 ```ts
 import { command } from 'zhin.js';
@@ -31,7 +22,10 @@ command(
 );
 ```
 
-Below, we start from **L1 (`npm create zhin-app`)** to get a hot-reloading Sandbox project running in 10 minutes, then add commands, JSX cards, and an L2 AI tool in step 5.
+Grow only when you need to:
+- **More commands & platforms** → `npm create zhin-app` below (`<10MB` IM core · [IM Bot path](../paths/im-bot.md))
+- **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](../ai/index.md))
+- **Manage groups in a browser** → [Remote Console](https://console.zhin.dev) ([Operator guide](../customer/index.md))
 
 ## Before you start
 

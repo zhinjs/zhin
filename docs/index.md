@@ -9,11 +9,11 @@ layout: home
 <span>✔ Bot 已启动 —— 打开 http://127.0.0.1:8068/sandbox 立即开聊（无需平台账号或模型 Key）</span>
 </ZhinTerminal>
 
-<ZhinRolePaths heading="渐进式采用：从 L0 到 L3，按需长大" intro="像 Vue 一样，无需一口气学完整套架构。从单个文件起步，按需要逐级开启能力，前面写的代码无需重写。" :items="[
-  { eyebrow: 'L0 · 单文件零配置', title: '10–26 行跑起第一个命令', description: '只写一个 bot.ts，用 command() 注册命令——零配置文件、零数据库、零 AI 依赖。', href: '/getting-started/#progressive-adoption', action: '查看 L0 → L3 路径' },
-  { eyebrow: 'L1 · 轻量 IM Bot (<10MB)', title: '约定目录 + 跨平台 JSX 卡片', description: 'npm create zhin-app 起步，commands/ 自动发现、热重载与互动卡片，不含 AI 依赖。', href: '/getting-started/', action: '10 分钟快速开始' },
-  { eyebrow: 'L2 · 按需接入 AI (1 Key)', title: '1 个 API Key 开启 Agent 与工具', description: '运行 npx zhin setup --ai 或在 Console 一键接入，启用 harnessProfile 与 tools/<name>/index.ts。', href: '/ai/', action: '按需开启 AI' },
-  { eyebrow: 'L3 · 多群运营与生产治理', title: 'Remote Console 与三维度鉴权', description: '在 console.zhin.dev 管理多账号降级路由、三维度聊天角色、工具审批护栏与审计日志。', href: '/customer/', action: '进入运营与治理' },
+<ZhinRolePaths heading="从眼下的需求开始" intro="不用先学完整套概念，挑一个目标直接动手。" :items="[
+  { eyebrow: '单文件起步', title: '10 行跑起来', description: '一个 bot.ts 写命令，不要配置文件、数据库或模型 Key。', href: '/getting-started/#start-simple', action: '看 10 行示例' },
+  { eyebrow: '多平台 Bot', title: '搭建多平台机器人', description: '用 npm create zhin-app 创建项目，支持热重载、互动卡片与 20+ 平台。', href: '/getting-started/', action: '快速开始' },
+  { eyebrow: '按需 AI', title: '接入 AI 助手', description: '运行 npx zhin setup --ai，填一个 API Key 即可聊天和调用工具。', href: '/ai/', action: '接入 AI' },
+  { eyebrow: '网页后台', title: '部署与网页管理', description: '在浏览器 Remote Console 里管理多群、开关功能和查看消息。', href: '/customer/', action: '运营指南' },
 ]" />
 
 <ZhinFeatureGrid />

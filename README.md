@@ -40,18 +40,9 @@
 
 > **Running a bot without writing code?** Jump to the [Operator & Group Admin Guide](./docs/en/customer/index.md) or try the [Live Demo](https://demo.zhin.dev). Building plugins or adapters in TypeScript? Start right below or browse [Plugin Authoring](./docs/en/authoring/define-plugin.md).
 
-## Progressive Adoption: Start Small, Grow Without Rewriting (`L0 → L3`)
+## Start in 10 Lines
 
-Like Vue, Zhin.js is designed to be adopted incrementally. Start with a single 10–26 line file and zero config, then opt into convention folders, AI, or browser governance only when your bot needs them — without rewriting earlier code.
-
-| Level | Starting point | What it adds | Next step |
-|-------|----------------|--------------|-----------|
-| **L0 · Single File (Zero Config)** | One `bot.ts` (10–26 lines) using `command()` | Zero config file, zero database, zero AI — instant prototype | [`examples/single-file-bot/bot.ts`](./examples/single-file-bot/bot.ts) |
-| **L1 · Lightweight IM Bot (`<10MB`)** | `npm create zhin-app` + `commands/` convention folders | Cross-platform JSX cards, middleware, schedules, hot reload — no AI dependencies | [Quick start](./docs/en/getting-started/index.md) · [IM Bot path](./docs/en/paths/im-bot.md) |
-| **L2 · Add AI On Demand (1 API Key)** | `npx zhin setup --ai` (or Console 1-click Quick Setup) | Benchmark-driven `harnessProfile`, `tools/<name>/index.ts`, memory, MCP | [AI overview](./docs/en/ai/index.md) · [AI Agent path](./docs/en/paths/ai-agent.md) |
-| **L3 · Multi-Group & Production Governance** | Remote Console ([console.zhin.dev](https://console.zhin.dev)) | Multi-account fallback routing, 3-dimension chat roles, tool approval guardrails & audit logs | [Operator guide](./docs/en/customer/index.md) · [Console path](./docs/en/paths/console.md) |
-
-**L0 in 10 lines** (full 26-line example: [`examples/single-file-bot/bot.ts`](./examples/single-file-bot/bot.ts)):
+One file (`bot.ts`), no config file, no database, no AI required ([full example](./examples/single-file-bot/bot.ts)):
 
 ```ts
 import { command } from 'zhin.js'
@@ -68,7 +59,10 @@ command(
 )
 ```
 
-Ready for **L1**? Scaffold a convention-folder project in 30 seconds below — commands you write at L0 evolve directly into `commands/<name>/index.ts` and `definePlugin()` as your bot grows.
+Grow only when you need to:
+- **More commands & platforms** → `npm create zhin-app` (`<10MB` IM core · [Quick start](./docs/en/getting-started/index.md))
+- **Add AI** → `npx zhin setup --ai` (paste one API key · [AI overview](./docs/en/ai/index.md))
+- **Manage groups in a browser** → [Remote Console](https://console.zhin.dev) ([Operator guide](./docs/en/customer/index.md))
 
 ## 30-Second Quick Start
 

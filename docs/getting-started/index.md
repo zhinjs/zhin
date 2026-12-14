@@ -4,18 +4,9 @@
 
 > 还不清楚 Zhin.js 是做什么的？先花 5 分钟读 [Zhin.js 是什么](./introduction.md)。
 
-## 渐进式采用路径（L0 → L3） {#progressive-adoption}
+## 10 行代码先看看 {#start-simple}
 
-像 Vue 一样，Zhin.js 可以按需渐进采用：从 10–26 行的单文件开始，只在需要时逐级引入约定目录、AI 与生产治理，前面写的代码无需推倒重写。
-
-| 阶段 | 起点 | 核心能力 | 下一步 |
-| --- | --- | --- | --- |
-| **L0 · 单文件零配置** | 一个 10–26 行的 `bot.ts`（`command()`） | 零配置文件、零数据库、零 AI 依赖，直接验证想法 | [single-file-bot](../examples/index.md#single-file-bot-一个-bot-ts-就是机器人) · [`bot.ts` 源码](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts) |
-| **L1 · 轻量 IM Bot（`<10MB`）** | `npm create zhin-app` + `commands/` 约定目录 | 跨平台 JSX 互动卡片、中间件、定时任务、热重载，不含 AI 依赖（下方第 1–5 步） | [IM Bot 路径](../paths/im-bot.md) · [编写第一个插件](./first-plugin.md) |
-| **L2 · 按需接入 AI（1 个 API Key）** | `npx zhin setup --ai`（或 Console 一键快速接入） | 基准驱动的 `harnessProfile`、`tools/<name>/index.ts`、记忆与 MCP | [AI 总览](../ai/index.md) · [AI Agent 路径](../paths/ai-agent.md) |
-| **L3 · 多群运营与生产治理** | Remote Console（[console.zhin.dev](https://console.zhin.dev)） | 多账号降级路由、三维度聊天角色、工具审批护栏与审计日志 | [运营指南](../customer/index.md) · [Console 管理路径](../paths/console.md) |
-
-想先看 **L0 单文件**长什么样？完整 26 行示例见 [`examples/single-file-bot/bot.ts`](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)：
+只想快速验证想法？一个 `bot.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)）：
 
 ```ts
 import { command } from 'zhin.js';
@@ -31,7 +22,10 @@ command(
 );
 ```
 
-下面从 **L1（`npm create zhin-app`）** 开始，10 分钟跑通一个带热重载和 Sandbox 的标准项目，并在第 5 步体验直接加命令、JSX 卡片和 L2 AI 工具。
+需要时再按需扩展：
+- **多命令与多平台** → 下方 `npm create zhin-app`（`<10MB` 纯 IM 核心 · [IM Bot 路径](../paths/im-bot.md)）
+- **接入大模型** → `npx zhin setup --ai`（填一个 Key 即可聊 · [AI 总览](../ai/index.md)）
+- **多群管理与网页后台** → [Remote Console](https://console.zhin.dev)（按需打开 · [运营指南](../customer/index.md)）
 
 ## 开始前
 
