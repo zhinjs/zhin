@@ -2,7 +2,7 @@
   "name": "single-file-bot",
   "private": true,
   "version": "0.1.34",
-  "description": "Zhin.js single-file bot: one bot.ts is the whole bot",
+  "description": "Zhin.js single-file bot: one plugin.ts is the whole bot",
   "type": "module",
   "scripts": {
     "dev": "zhin start --foreground --watch source config",
@@ -26,7 +26,7 @@
   "zhin": {
     "protocol": 1,
     "type": "plugin",
-    "entry": "./bot.ts",
+    "entry": "./plugin.ts",
     "engine": "^1.0.0",
     "runtime": "trusted",
     "features": [],

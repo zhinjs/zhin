@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe('single-file-bot runtime contract', () => {
   it('registers hello, status, and 问候 via top-level command() without definePlugin', async () => {
-    const entryUrl = pathToFileURL(path.join(botRoot, 'bot.ts')).href;
+    const entryUrl = pathToFileURL(path.join(botRoot, 'plugin.ts')).href;
     const { entries } = await runWithPluginCollector(
       () => import(`${entryUrl}?test-collector=${Date.now()}`),
     );
@@ -58,7 +58,7 @@ describe('single-file-bot runtime contract', () => {
   });
 
   it.skipIf(!supportsNativeTypeScript())(
-    'starts RootRuntime + ImRuntime on bot.ts and projects hello, status, and 问候 into CommandIndex',
+    'starts RootRuntime + ImRuntime on plugin.ts and projects hello, status, and 问候 into CommandIndex',
     async () => {
       const im = new ImRuntime();
       const runtime = new RootRuntime({

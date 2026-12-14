@@ -6,7 +6,7 @@
     "rootDir": "."
   },
   "include": [
-    "bot.ts"
+    "plugin.ts"
   ],
   "exclude": ["lib", "node_modules"]
 }

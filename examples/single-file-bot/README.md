@@ -1,6 +1,6 @@
 # single-file-bot
 
-**一个 `bot.ts` 就是一个机器人。** 不建 `commands/`、`components/` 等任何子目录。
+**一个 `plugin.ts` 就是一个机器人。** Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`；本示例不建 `commands/`、`components/` 等任何子目录。
 
 ```ts
 import { definePlugin } from 'zhin.js';
@@ -46,13 +46,13 @@ pnpm dev          # = zhin start --foreground --watch source config
 2. Host 填 `http://127.0.0.1:8068`。本示例未配 `http.token`：创建所有者之前，本机 Host 对所有人开放，Console 会直接进入初始化向导；创建所有者账号后用它登录（Host 只监听 `127.0.0.1`）
 3. 进入 **Sandbox / 沙盒**，发送 **`/hello`** 或 **`/status`**
 
-应收到 `Hello from single-file-bot!` 一类回复。编辑 `bot.ts` 会热重载。
+应收到 `Hello from single-file-bot!` 一类回复。编辑 `plugin.ts` 会热重载。
 
 > Sandbox 默认 `commandPrefix: '/'`，所以发 `/hello`。若自己把前缀改成空字符串，发 `hello` 即可。
 
 ## 它是怎么工作的
 
-- `package.json#zhin.entry` → `./bot.ts`，`zhin start` 拉起的实例加载默认导出的 `definePlugin`
+- `package.json#zhin.entry` → `./plugin.ts`，`zhin start` 拉起的实例加载入口插件
 - 主配置 `plugins` 声明 `@zhin.js/adapter-sandbox`（可选再挂真实平台，如 `@zhin.js/adapter-icqq`）
 - `setup()` 里 `addCommand('hello', …)` 与 `commands/` 目录发现进**同一个** `CommandIndex`（冲突检查、generation 事务一致）
 
