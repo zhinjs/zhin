@@ -1,0 +1,90 @@
+.changeset/feat-harness-profile-phase2.md
+  h_6f5e45c41d0910 1-8
+packages/im/agent/src/core/agent-core-ports.ts
+  h_6f5e45c41d0910 10-11,91,288,349,356
+packages/im/agent/src/core/agent-core-run.ts
+  h_6f5e45c41d0910 146,182,334
+packages/im/agent/src/core/agent-loop-turn-setup.ts
+  h_6f5e45c41d0910 10-11,294-296,342,346,399
+packages/im/agent/src/plugin-runtime/capability-tools.ts
+  h_6f5e45c41d0910 6,23
+packages/im/agent/src/plugin-runtime/deferred-capability-plan.ts
+  h_6f5e45c41d0910 511
+packages/im/agent/src/plugin-runtime/native-announcement-tools.ts
+  h_6f5e45c41d0910 38
+packages/im/agent/src/plugin-runtime/native-bash-tool.ts
+  h_6f5e45c41d0910 245
+packages/im/agent/src/plugin-runtime/native-file-tools.ts
+  h_6f5e45c41d0910 40-41,68,88,91-94
+packages/im/agent/src/plugin-runtime/native-group-rule-tools.ts
+  h_6f5e45c41d0910 56,73-74
+packages/im/agent/src/plugin-runtime/native-image-tool.ts
+  h_6f5e45c41d0910 36-41
+packages/im/agent/src/plugin-runtime/native-image-upload-tool.ts
+  h_6f5e45c41d0910 15
+packages/im/agent/src/plugin-runtime/native-interaction-tools.ts
+  h_6f5e45c41d0910 23,27-31
+packages/im/agent/src/plugin-runtime/native-knowledge-tool.ts
+  h_6f5e45c41d0910 178,184
+packages/im/agent/src/plugin-runtime/native-local-assets-tool.ts
+  h_6f5e45c41d0910 10-17
+packages/im/agent/src/plugin-runtime/native-self-change-tools.ts
+  h_6f5e45c41d0910 79,94-96,105,111-112
+packages/im/agent/src/plugin-runtime/native-self-profile-tools.ts
+  h_6f5e45c41d0910 40,44,46
+packages/im/agent/src/plugin-runtime/native-semantic-memory-tools.ts
+  h_6f5e45c41d0910 141-143,156,160-165
+packages/im/agent/src/plugin-runtime/native-session-event-tools.ts
+  h_6f5e45c41d0910 66
+packages/im/agent/src/plugin-runtime/native-todo-tools.ts
+  h_6f5e45c41d0910 107,111-113
+packages/im/agent/src/plugin-runtime/native-web-tools.ts
+  h_6f5e45c41d0910 39,49,51-52
+packages/im/agent/src/prompt/model-aware-builder.ts
+  h_6f5e45c41d0910 19-21
+packages/im/agent/src/prompt/system-prompt.ts
+  h_6f5e45c41d0910 448-453,455,720-722,731-738,747-754
+packages/im/agent/src/resource-hub/tool-selection.ts
+  h_6f5e45c41d0910 102
+packages/im/agent/src/resource-hub/types.ts
+  h_6f5e45c41d0910 63
+packages/im/agent/src/tool/conversation-reference-tool.ts
+  h_6f5e45c41d0910 28
+packages/im/agent/src/tool/deferred-resolution.ts
+  h_6f5e45c41d0910 1,120,123-124,130,134
+packages/im/agent/tests/prompt/harness-profile-phase2.test.ts
+  h_6f5e45c41d0910 1-333
+packages/im/agent/tests/prompt/policy-rule-ownership.test.ts
+  h_6f5e45c41d0910 31,40-46
+packages/im/ai/src/index.ts
+  h_6f5e45c41d0910 20,41-44
+packages/im/ai/src/llm/agent-loop.ts
+  h_6f5e45c41d0910 80-81,191
+packages/im/ai/src/llm/index.ts
+  h_6f5e45c41d0910 91,165-168
+packages/im/ai/src/llm/tool-bridge.ts
+  h_6f5e45c41d0910 3,9-68,73-76,79,84-88
+packages/im/ai/src/llm/validate-tool-call.ts
+  h_6f5e45c41d0910 4-8,20-50,52,57-58,61-132,142-147,150,167,178
+packages/im/ai/src/types.ts
+  h_6f5e45c41d0910 109-110
+packages/im/ai/tests/llm/validate-tool-call.test.ts
+  h_6f5e45c41d0910 8-14,40,43,50-195
+packages/im/core/src/types.ts
+  h_6f5e45c41d0910 2,217-219
+packages/im/tool/src/definition.ts
+  h_6f5e45c41d0910 177-178,388-390
+packages/im/tool/src/tool-index.ts
+  h_6f5e45c41d0910 25,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "71834ea8230a63c933de2915d48b5e912132aeab",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
