@@ -1,0 +1,54 @@
+.github/copilot-instructions.md
+  h_6f5e45c41d0910 51
+AGENTS.md
+  h_6f5e45c41d0910 70
+README.md
+  h_6f5e45c41d0910 45,149
+README.zh-CN.md
+  h_6f5e45c41d0910 45,149
+docs/contributing/repo-structure.md
+  h_6f5e45c41d0910 24
+docs/en/contributing/repo-structure.md
+  h_6f5e45c41d0910 24
+docs/en/examples/index.md
+  h_6f5e45c41d0910 12,30,32,42-43,110
+docs/en/getting-started/first-plugin.md
+  h_6f5e45c41d0910 24
+docs/en/getting-started/index.md
+  h_6f5e45c41d0910 9
+docs/en/index.md
+  h_6f5e45c41d0910 13
+docs/examples/index.md
+  h_6f5e45c41d0910 12,30,32,42-43,110
+docs/getting-started/first-plugin.md
+  h_6f5e45c41d0910 24
+docs/getting-started/index.md
+  h_6f5e45c41d0910 9
+docs/index.md
+  h_6f5e45c41d0910 13
+examples/single-file-bot/README.md
+  h_6f5e45c41d0910 3,49,55
+examples/single-file-bot/package.json
+  h_6f5e45c41d0910 5,29
+examples/single-file-bot/tests/single-file-bot.test.ts
+  h_6f5e45c41d0910 28,61
+examples/single-file-bot/tsconfig.json
+  h_6f5e45c41d0910 9
+packages/im/zhin/README.md
+  h_6f5e45c41d0910 66,107
+packages/toolkit/create-zhin/template/skills/plugin-develop/SKILL.md
+  h_6f5e45c41d0910 36
+packages/toolkit/create-zhin/template/skills/plugin-init/SKILL.md
+  h_6f5e45c41d0910 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e048ffc7ee2318cef439b3fd19460ed5e0212959",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
