@@ -1,0 +1,14 @@
+tests/e2e-gateway/console-acceptance.slow.test.ts
+  h_6f5e45c41d0910 21,144-145,151,153-156,158-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68dde4de991122fbabd1c50f154cf567b27a20e8",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
