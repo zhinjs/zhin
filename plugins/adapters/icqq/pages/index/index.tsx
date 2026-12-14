@@ -328,6 +328,27 @@ export function sortAccountsForRail(
   });
 }
 
+function QqAccountAvatar({ uin, label }: { uin?: string; label: string }) {
+  const [failed, setFailed] = useState(false);
+  const cleanUin = typeof uin === 'string' ? uin.trim() : '';
+  useEffect(() => {
+    setFailed(false);
+  }, [cleanUin]);
+  if (!/^\d{5,15}$/u.test(cleanUin) || failed) {
+    return <IconQqBrand />;
+  }
+  return (
+    <img
+      src={`https://q1.qlogo.cn/g?b=qq&nk=${cleanUin}&s=100`}
+      alt={label}
+      className="zhin-icqq-rail-avatar"
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export default function IcqqWorkbenchPage() {
   const [pluginId, setPluginId] = useState<string>('root/icqq');
   const [stageTab, setStageTab] = useState<string>('stage');
@@ -1824,7 +1845,12 @@ export default function IcqqWorkbenchPage() {
                 return (
                   <BotRailItem
                     key={account.endpointId}
-                    icon={<IconQqBrand />}
+                    icon={
+                      <QqAccountAvatar
+                        uin={account.uin || account.endpointId}
+                        label={account.nickname || `QQ ${account.endpointId}`}
+                      />
+                    }
                     title={account.nickname || `QQ ${account.endpointId}`}
                     subtitle={account.endpointId}
                     status={{ tone: badge.railTone, pulse: badge.pulse, label: badge.label }}
