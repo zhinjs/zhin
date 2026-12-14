@@ -1,5 +1,24 @@
 # @zhin.js/process-monitor
 
+## 1.1.32
+
+### Patch Changes
+
+- 473640f: Fix 6 console and plugin workbench page bugs:
+
+  - Wrap `plugin.<id>.*` RPC payloads in `{ data }` via `pluginRpc` in `ipad-wechat` workbench so all account mutations succeed.
+  - Add `referrerPolicy="no-referrer"` to external `<img>` tags in `AdapterConsolePage` (with `onError` monogram fallback) and Sandbox media/card segments.
+  - Eliminate double-polling across `icqq`, `process-monitor`, `calendar`, `lottery`, and `content-moderation` workbenches.
+  - Guard read-only/permission banners with `hasLoaded && !loadError` across 8 adapter workbenches so initial load and RPC errors do not display misleading permission banners.
+  - Route Sandbox HTTP requests through `@zhin.js/client`'s `apiFetch`/`resolveApiUrl` and preserve reverse-proxy base path prefixes in `buildSandboxWebSocketUrl`.
+  - Guard async fetches with monotonic sequence counters and unmount invalidation in `WorkroomRunsPage`, `TraceArchivePage`, `DiscordWorkbench`, `QqWorkbench`, and `icqq` workbench.
+
+- Updated dependencies [473640f]
+  - @zhin.js/client@1.5.7
+  - @zhin.js/page@1.3.5
+  - @zhin.js/skill@1.1.25
+  - @zhin.js/tool@1.1.30
+
 ## 1.1.31
 
 ### Patch Changes

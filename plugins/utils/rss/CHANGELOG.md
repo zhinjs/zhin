@@ -1,5 +1,15 @@
 # @zhin.js/plugin-rss
 
+## 1.1.32
+
+### Patch Changes
+
+- Updated dependencies [bd3f014]
+  - @zhin.js/im-contract@1.3.4
+  - @zhin.js/page@1.3.5
+  - @zhin.js/skill@1.1.25
+  - @zhin.js/tool@1.1.30
+
 ## 1.1.31
 
 ### Patch Changes

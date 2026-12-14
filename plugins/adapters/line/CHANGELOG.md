@@ -1,5 +1,35 @@
 # @zhin.js/adapter-line
 
+## 1.1.45
+
+### Patch Changes
+
+- 473640f: Fix 6 console and plugin workbench page bugs:
+
+  - Wrap `plugin.<id>.*` RPC payloads in `{ data }` via `pluginRpc` in `ipad-wechat` workbench so all account mutations succeed.
+  - Add `referrerPolicy="no-referrer"` to external `<img>` tags in `AdapterConsolePage` (with `onError` monogram fallback) and Sandbox media/card segments.
+  - Eliminate double-polling across `icqq`, `process-monitor`, `calendar`, `lottery`, and `content-moderation` workbenches.
+  - Guard read-only/permission banners with `hasLoaded && !loadError` across 8 adapter workbenches so initial load and RPC errors do not display misleading permission banners.
+  - Route Sandbox HTTP requests through `@zhin.js/client`'s `apiFetch`/`resolveApiUrl` and preserve reverse-proxy base path prefixes in `buildSandboxWebSocketUrl`.
+  - Guard async fetches with monotonic sequence counters and unmount invalidation in `WorkroomRunsPage`, `TraceArchivePage`, `DiscordWorkbench`, `QqWorkbench`, and `icqq` workbench.
+
+- Updated dependencies [47d35d5]
+- Updated dependencies [473640f]
+- Updated dependencies [89790c2]
+- Updated dependencies [6bc62fe]
+- Updated dependencies [bd3f014]
+  - @zhin.js/adapter@1.6.6
+  - @zhin.js/core@1.15.6
+  - @zhin.js/client@1.5.7
+  - @zhin.js/host-http@1.8.7
+  - @zhin.js/console-protocol@1.10.4
+  - @zhin.js/im-contract@1.3.4
+  - @zhin.js/page@1.3.5
+  - @zhin.js/agent-feature@1.1.25
+  - @zhin.js/feature-kit@1.1.24
+  - @zhin.js/skill@1.1.25
+  - @zhin.js/tool@1.1.30
+
 ## 1.1.44
 
 ### Patch Changes

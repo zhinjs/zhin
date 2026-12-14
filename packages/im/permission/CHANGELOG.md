@@ -1,5 +1,12 @@
 # @zhin.js/permission
 
+## 1.3.5
+
+### Patch Changes
+
+- Updated dependencies [24171f6]
+  - @zhin.js/plugin-runtime@1.5.3
+
 ## 1.3.4
 
 ### Patch Changes

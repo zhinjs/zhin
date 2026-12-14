@@ -1,5 +1,36 @@
 # @zhin.js/gateway
 
+## 1.9.6
+
+### Patch Changes
+
+- 89790c2: Fix 8 core/AI/scheduler/console-host audit bugs:
+  - Validate `schedule_kind` and `cron` before persisting jobs in `schedule_add`
+  - Return complete IM notify targets directly in `resolveEffectiveNotify` without merging optional fields from defaults
+  - Switch immediately to fallback on first `no_response` timeout using the caller signal
+  - Merge consecutive `user` (with `tool_result` before text/image) and `assistant` messages in native Anthropic request encoding
+  - Guard `getFollowUpMessages` against aborted turns and process follow-up batches iteratively in `agentLoop`
+  - Map `parent.type === 'guild'` to `kind: 'channel'` in `wireConversation`
+  - Enforce a hard bucket cap and rate-limited pruning in `LoginRateLimiter`
+  - Skip already-cleared `toolResult` messages in `microCompactAgentMessages`
+- 6bc62fe: 网关现在会记录实例的内存趋势，并可在超过阈值时告警：
+
+  - 实例每 30 秒通过控制通道发送一次 `memory` 样本（`process.memoryUsage()`）。旧网关不认识这个消息会直接忽略，不需要升级协议版本。
+  - 网关保留最近一小时（120 个样本）。`gateway.instance.status` 新增 `memory` 字段，包含当前值、峰值、窗口内的 RSS 增减、采样历史和告警状态；`zhin status` 的实例下面多一行内存摘要。
+  - 新增配置 `gateway.memoryAlert`（MB）：RSS 连续 3 次采样都超过它时，网关日志记 `instance_memory_alert`，`zhin status` 标出告警；降到 90% 以下后解除。只告警，不会重启实例。
+
+- 60f7a08: Memory alert follow-ups: an unreadable or half-written config no longer clears `gateway.memoryAlert` (the gateway keeps its current settings), raising the threshold during an alert uses the same 90 % clear rule as samples do, an active alert shows the latest RSS, and `zhin status` no longer prints "-0MB".
+- bc0f3d2: feat(gateway): include `peakCacheShare` (highest single-call cache hit ratio) on usage aggregate totals and breakdown rows so Console can display peak cache hit rate alongside overall cache share
+- Updated dependencies [24171f6]
+- Updated dependencies [a401463]
+- Updated dependencies [89790c2]
+- Updated dependencies [6bc62fe]
+  - @zhin.js/plugin-runtime@1.5.3
+  - @zhin.js/scaffold-wizard@1.4.11
+  - @zhin.js/host-http@1.8.7
+  - @zhin.js/console-protocol@1.10.4
+  - @zhin.js/runtime@1.8.3
+
 ## 1.9.5
 
 ### Patch Changes
