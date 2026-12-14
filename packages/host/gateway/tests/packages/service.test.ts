@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ConsolePrincipal } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, DEPENDENCY_TRANSACTION_LOCK_FILE, saveProjectFile, type ConsolePrincipal } from '@zhin.js/host-http';
 import type { GatewayPackageEvent } from '@zhin.js/console-protocol';
 import {
   GatewayError,
@@ -538,6 +538,34 @@ describe('GatewayPackageService transactions', () => {
     expect((await first).ok).toBe(true);
     expect(packages.activeTransaction).toBeUndefined();
     expect((await packages.install(['zod'], { principal: owner })).ok).toBe(true);
+  });
+
+  it('refuses a file manager save of a snapshotted file during a transaction, so the rollback never overwrites it (#1496 review)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolvePromise => { release = resolvePromise; });
+    const pm = fakePackageManager({ fail: args => args[0] === 'add' });
+    const packages = service({ pm: async (args, projectRoot, output) => { if (args[0] === 'add') await gate; await pm(args, projectRoot, output); } });
+    const original = await readFile(join(root, 'package.json'), 'utf8');
+    const transaction = packages.install(['pg'], { principal: owner });
+    await vi.waitFor(async () => expect(await exists(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE))).toBe(true));
+    await expect(saveProjectFile(root, 'package.json', '{"name":"edited"}')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await expect(saveProjectFile(root, 'zhin.config.json', '{}')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    release();
+    expect((await transaction).status).toBe('rolledBack');
+    expect(await readFile(join(root, 'package.json'), 'utf8')).toBe(original);
+    expect(await exists(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE))).toBe(false);
+    // After the transaction the save goes through and releases the lock again.
+    await saveProjectFile(root, 'package.json', original.replace('"1.0.0"', '"1.0.1"'));
+    expect((await readJson(join(root, 'package.json'))).version).toBe('1.0.1');
+    expect(await exists(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE))).toBe(false);
+  });
+
+  it('refuses to start a transaction while a file manager save holds the lock', async () => {
+    const calls: string[][] = [];
+    await mkdir(join(root, '.zhin'), { recursive: true });
+    await writeFile(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE), JSON.stringify({ pid: process.pid, nonce: 'file-manager-save' }));
+    await expect(service({ pm: fakePackageManager({ calls }) }).install(['pg'], { principal: owner })).rejects.toMatchObject({ code: 'conflict' });
+    expect(calls).toEqual([]);
   });
 
   it('lists dependencies with installed versions and catalogs', async () => {

@@ -5,7 +5,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/host-http';
 import { parse as parseYaml } from 'yaml';
 import type {
   GatewayAuthorizedPackage,
@@ -141,7 +142,6 @@ export interface GatewaySetEnabledRequest {
 
 export const DEFAULT_PACKAGE_READY_TIMEOUT_MS = 60_000;
 export const DEFAULT_PACKAGE_STABLE_MS = 5_000;
-const LOCK_FILE = 'gateway-packages.lock';
 const LOG_TAIL_LINES = 50;
 const RUNNING_STATES: ReadonlySet<InstanceState> = new Set(['running', 'starting', 'backoff']);
 
@@ -791,14 +791,15 @@ export class GatewayPackageService {
 
   /** Cross-process exclusion (CLI and gateway); separate from the workflow's own lock file. */
   async #lock(): Promise<() => Promise<void>> {
-    const directory = join(this.#root, '.zhin');
-    await mkdir(directory, { recursive: true });
-    const file = join(directory, LOCK_FILE);
+    // Shared with the Console file manager: it holds the same lock while saving a file this
+    // transaction snapshots, so a rollback never overwrites a save made during the transaction.
+    const file = join(this.#root, DEPENDENCY_TRANSACTION_LOCK_FILE);
+    await mkdir(dirname(file), { recursive: true });
     let handle;
     try { handle = await open(file, 'wx', 0o600); }
     catch (error) {
       if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
-      let detail = '另一进程正在执行依赖事务';
+      let detail = '另一进程正在执行依赖事务或保存 package.json / 配置文件，请稍后重试';
       try {
         const previous = JSON.parse(await readFile(file, 'utf8')) as { pid: number };
         try { process.kill(previous.pid, 0); }

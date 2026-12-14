@@ -1,7 +1,16 @@
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildProjectFileTree, isProjectPathAllowed, listEnvFiles, readProjectFile, saveProjectFile } from '../src/project-files.js';
+import {
+  buildProjectFileTree,
+  DEPENDENCY_TRANSACTION_BUSY_MESSAGE,
+  DEPENDENCY_TRANSACTION_LOCK_FILE,
+  isDependencyTransactionFile,
+  isProjectPathAllowed,
+  listEnvFiles,
+  readProjectFile,
+  saveProjectFile,
+} from '../src/project-files.js';
 
 it('edits formal plugin entries, capabilities and configuration without admitting legacy or blocked paths', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'zhin-project-capabilities-'));
@@ -242,4 +251,56 @@ describe('dotenv files stay out of the project file manager (issue #1250)', () =
       expect(isProjectPathAllowed('knowledge/./faq.md')).toBe(true);
     });
   });
+});
+
+it('refuses to save files a dependency transaction may roll back while its lock is held (#1496 review)', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'zhin-project-files-transaction-'));
+  const lock = path.join(root, DEPENDENCY_TRANSACTION_LOCK_FILE);
+  try {
+    expect(isDependencyTransactionFile('package.json')).toBe(true);
+    expect(isDependencyTransactionFile('./zhin.config.yml')).toBe(true);
+    expect(isDependencyTransactionFile('src/package.json')).toBe(false);
+    expect(isDependencyTransactionFile('README.md')).toBe(false);
+
+    await mkdir(path.dirname(lock), { recursive: true });
+    await writeFile(lock, JSON.stringify({ pid: process.pid, nonce: 'transaction' }));
+    await expect(saveProjectFile(root, 'package.json', '{"name":"edited"}')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await expect(saveProjectFile(root, 'zhin.config.yml', 'plugins: []')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await expect(readFile(path.join(root, 'package.json'))).rejects.toThrow();
+    // The transaction's lock is left alone; files the transaction does not snapshot still save.
+    expect(await readFile(lock, 'utf8')).toContain('transaction');
+    await saveProjectFile(root, 'README.md', 'readme');
+    await saveProjectFile(root, 'src/package.json', '{}');
+    // Other spellings of the root file, and links to it, are decided on the resolved target.
+    await expect(saveProjectFile(root, 'package.json/', 'trailing')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await expect(saveProjectFile(root, 'package.json/.', 'dot')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    await writeFile(path.join(root, 'package.json'), 'original');
+    await symlink(path.join(root, 'package.json'), path.join(root, 'src', 'link.json'));
+    await expect(saveProjectFile(root, 'src/link.json', 'via link')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    expect(await readFile(path.join(root, 'package.json'), 'utf8')).toBe('original');
+    await rm(path.join(root, 'package.json'));
+    // A root file that is itself a link into the project is still the file a rollback restores.
+    await writeFile(path.join(root, 'src', 'pkg.json'), 'linked');
+    await symlink(path.join(root, 'src', 'pkg.json'), path.join(root, 'package.json'));
+    await expect(saveProjectFile(root, 'package.json', 'edited')).rejects.toThrow(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    expect(await readFile(path.join(root, 'src', 'pkg.json'), 'utf8')).toBe('linked');
+    await rm(path.join(root, 'package.json'));
+
+    await rm(lock);
+    await saveProjectFile(root, 'package.json', '{"name":"edited"}');
+    expect(await readFile(path.join(root, 'package.json'), 'utf8')).toBe('{"name":"edited"}');
+    // The save released the lock it took.
+    await expect(readFile(lock)).rejects.toThrow();
+
+    // A failed write releases the lock too.
+    await rm(path.join(root, 'zhin.config.yml'), { force: true });
+    await mkdir(path.join(root, 'zhin.config.yml'));
+    await expect(saveProjectFile(root, 'zhin.config.yml', 'plugins: []')).rejects.toThrow();
+    await expect(readFile(lock)).rejects.toThrow();
+
+    // A lock left by an exited process says so instead of claiming a transaction is running.
+    await writeFile(lock, JSON.stringify({ pid: 2 ** 22 + 12345, nonce: 'stale' }));
+    await expect(saveProjectFile(root, 'package.json', '{}')).rejects.toThrow('has exited');
+    expect(await readFile(lock, 'utf8')).toContain('stale');
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
