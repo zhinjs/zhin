@@ -732,11 +732,11 @@ export const workspaceStyles = `
 
 :where(.zhin-sandbox) .agent-playground-message-main {
   min-width: 0;
-  max-width: min(calc(100% - 3rem), 76%, 760px);
+  max-width: min(calc(100% - 3rem), 76%);
 }
 
 :where(.zhin-sandbox) .agent-playground-message.is-user .agent-playground-message-main {
-  max-width: min(calc(100% - 3rem), 76%, 760px);
+  max-width: min(calc(100% - 3rem), 76%);
 }
 
 :where(.zhin-sandbox) .agent-playground-message-meta {

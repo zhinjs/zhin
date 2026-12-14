@@ -221,8 +221,8 @@ export const sandboxStyles = `
 .zhin-sandbox .agent-playground-message.is-user { flex-direction: row-reverse; }
 .zhin-sandbox .agent-playground-message-avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border: 1px solid var(--sb-hairline); border-radius: var(--console-radius-2); background: var(--sb-surface-card); color: var(--sb-muted-fg); box-shadow: var(--console-elevation-1); }
 .zhin-sandbox .agent-playground-message.is-agent .agent-playground-message-avatar { border-color: var(--sb-bot-line); background: var(--sb-bot-bg); color: var(--sb-bot-fg); }
-.zhin-sandbox .agent-playground-message-main { min-width: 0; max-width: min(calc(100% - 44px), 76%, 760px); }
-.zhin-sandbox .agent-playground-message.is-user .agent-playground-message-main { max-width: min(calc(100% - 44px), 76%, 760px); }
+.zhin-sandbox .agent-playground-message-main { min-width: 0; max-width: min(calc(100% - 44px), 76%); }
+.zhin-sandbox .agent-playground-message.is-user .agent-playground-message-main { max-width: min(calc(100% - 44px), 76%); }
 .zhin-sandbox .agent-playground-message-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--console-space-1) var(--console-space-2); margin: 0 var(--console-space-1) calc(var(--console-space-1) * 1.5); font-size: var(--console-text-label); color: var(--sb-muted-fg); font-variant-numeric: tabular-nums; }
 .zhin-sandbox .agent-playground-message.is-user .agent-playground-message-meta { justify-content: flex-end; }
 .zhin-sandbox .agent-playground-message-meta strong { font-weight: var(--console-weight-strong); color: var(--sb-fg); }
