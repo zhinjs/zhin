@@ -503,4 +503,14 @@ describe('ICQQ sticker media', () => {
     expect(icqqElementsToSegments([{ type: 'bface', file, text: '表情' }]))
       .toEqual([{ type: 'text', data: { text: '表情' } }]);
   });
+
+  it('deduplicates companion fallback text matching bface label', () => {
+    expect(icqqElementsToSegments([
+      { type: 'bface', file: 'A'.repeat(32) + 'B'.repeat(32) + '123', text: '[动画表情]' },
+      { type: 'text', text: '[动画表情]' },
+    ])).toEqual([
+      { type: 'image', data: { media: { kind: 'url', value: `https://gxh.vip.qq.com/club/item/parcel/item/aa/${'a'.repeat(32)}/raw300.gif`, mime_type: 'image/gif' } } },
+      { type: 'text', data: { text: '[动画表情]' } },
+    ]);
+  });
 });
