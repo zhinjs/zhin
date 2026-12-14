@@ -1,0 +1,22 @@
+.changeset/dashboard-bot-avatar-warmup.md
+  h_6f5e45c41d0910 3-4,8
+packages/im/adapter/src/adapter-index.ts
+  h_6f5e45c41d0910 423,464-487,491
+packages/im/core/src/plugin-runtime/im/endpoint-runtime.ts
+  h_6f5e45c41d0910 155-160
+packages/im/zhin/src/instance/console/api-routes.ts
+  h_6f5e45c41d0910 113-118
+packages/im/zhin/src/instance/console/rpc-context.ts
+  h_6f5e45c41d0910 125-130,132-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1a6ec6fb734838bb663f2318f712cf64cb957e76",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
