@@ -1,0 +1,52 @@
+.changeset/fix-audit-im-adapters-protocols.md
+  h_6f5e45c41d0910 1-18
+plugins/adapters/dingtalk/src/protocol.ts
+  h_6f5e45c41d0910 291-293
+plugins/adapters/dingtalk/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-26
+plugins/adapters/discord/src/endpoint.ts
+  h_6f5e45c41d0910 1-2,39-40,71,364-365,390-398,405-406,412-415,429-432,434,440-525,549
+plugins/adapters/discord/src/protocol.ts
+  h_6f5e45c41d0910 424-426,428
+plugins/adapters/discord/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-133
+plugins/adapters/lark/src/cards.ts
+  h_6f5e45c41d0910 17-23
+plugins/adapters/lark/src/protocol.ts
+  h_6f5e45c41d0910 396-397,399,402
+plugins/adapters/lark/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-43
+plugins/adapters/onebot11/src/protocol.ts
+  h_6f5e45c41d0910 251,254,322-324,327-328,330-344,366
+plugins/adapters/onebot11/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-46
+plugins/adapters/telegram/src/markdown-to-html.ts
+  h_6f5e45c41d0910 30-39,46-48,55-56
+plugins/adapters/telegram/src/protocol.ts
+  h_6f5e45c41d0910 658-660,662
+plugins/adapters/telegram/tests/markdown-to-html.test.ts
+  h_6f5e45c41d0910 2,24-38
+plugins/adapters/telegram/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-22
+plugins/adapters/wecom/src/protocol.ts
+  h_6f5e45c41d0910 199,210,307-309
+plugins/adapters/wecom/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-48
+plugins/adapters/weixin-ilink/src/client.ts
+  h_6f5e45c41d0910 390,470-478,488,490,493-494,546,548-570,572-590,594-596,599-607
+plugins/adapters/weixin-ilink/src/outbound-media.ts
+  h_6f5e45c41d0910 79,93,107-110,113-116,150,153
+plugins/adapters/weixin-ilink/tests/protocol-audit-regressions.test.ts
+  h_6f5e45c41d0910 1-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f6bf939f9f0f6c9aaff8697824c73ebdd9d895ae",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
