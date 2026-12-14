@@ -1,0 +1,24 @@
+.changeset/fix-repeater-segments-and-icqq-bface.md
+  h_6f5e45c41d0910 1-6
+plugins/adapters/icqq/src/icqq-inbound.ts
+  h_6f5e45c41d0910 367,375-382,386,403,416-427
+plugins/adapters/icqq/tests/icqq-inbound.test.ts
+  h_6f5e45c41d0910 506-515
+plugins/utils/repeater/middlewares/repeater/index.ts
+  h_6f5e45c41d0910 24,30
+plugins/utils/repeater/src/engine.ts
+  h_6f5e45c41d0910 2,13,24,26,34-189,219-223,230,242-246,252-254
+plugins/utils/repeater/tests/repeater-runtime.test.ts
+  h_6f5e45c41d0910 185-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f757517931c36ac601114b7a174aacbb768bc9a6",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
