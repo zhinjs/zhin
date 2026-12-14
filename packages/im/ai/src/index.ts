@@ -511,7 +511,8 @@ export { trimFinishedToolResults, lastTurnStart, FINISHED_TOOL_RESULT_KEEP_CHARS
 export {
   projectParticipantHeaders, parseParticipantHeader, buildStoredHeader, renderParticipantHeader, shortHeaderOf,
   factsFromActor, factsFromBot, factsFromAssistantActor, mergeHeaderRoles, muteTimeFromExpiry, formatHeaderInstant,
-  renderQuoteLine, HEADER_TIME_INTERVAL_MS, QUOTE_INLINE_MAX_CHARS,
+  renderQuoteLine, stripLeakedParticipantHeaders, stripLeakedParticipantHeadersInStream,
+  HEADER_TIME_INTERVAL_MS, QUOTE_INLINE_MAX_CHARS,
   type ParticipantFacts, type BotHeaderFacts, type HeaderFormatOptions,
 } from './memory/participant-header.js';
 export {

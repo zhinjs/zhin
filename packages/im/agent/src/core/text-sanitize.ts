@@ -1,4 +1,4 @@
-import { relativizeCwdPaths, stripHallucinatedToolCalls } from '@zhin.js/ai';
+import { relativizeCwdPaths, stripHallucinatedToolCalls, stripLeakedParticipantHeaders } from '@zhin.js/ai';
 import { looksLikeInternalToolDump } from './tool-calls-user-format.js';
 
 export { stripHallucinatedToolCalls };
@@ -88,7 +88,9 @@ export function sanitizeAssistantReplyDetailed(
   options: SanitizeAssistantReplyOptions = {},
 ): { text: string; source: 'model' | 'summary' | 'empty' } {
   const cwd = options.cwd;
-  const stripped = stripHallucinatedToolCalls(stripThinkBlocks(unwrapJsonStringLayers(raw)));
+  const stripped = stripLeakedParticipantHeaders(
+    stripHallucinatedToolCalls(stripThinkBlocks(unwrapJsonStringLayers(raw))),
+  );
   const summary = options.toolSummary?.trim() ?? '';
 
   if (looksLikeInternalToolDump(stripped) && summary && !looksLikeRawToolMarkup(summary)) {
