@@ -1367,4 +1367,23 @@ describe('github Console RPC compatibility & operations workbench', () => {
       ),
     ).not.toThrow();
   });
+
+  it('uses @zhin.js/client apiFetch without credentials:include and hides database-not-ready banner before workbench loads', () => {
+    const rpcSource = fs.readFileSync(path.join(process.cwd(), 'plugins/adapters/github/pages/index/rpc.ts'), 'utf8');
+    expect(rpcSource).toContain("from '@zhin.js/client'");
+    expect(rpcSource).not.toContain("credentials: 'include'");
+
+    const emptyHtml = renderToStaticMarkup(
+      React.createElement(
+        PageChromeProvider,
+        { store: createPageChromeStore() },
+        React.createElement(GithubWorkbenchPage, {
+          initialStatus: null,
+          initialWorkbench: null,
+          initialDrift: null,
+        }),
+      ),
+    );
+    expect(emptyHtml).not.toContain('数据库尚未启动，订阅与 OAuth 数据暂不可用');
+  });
 });

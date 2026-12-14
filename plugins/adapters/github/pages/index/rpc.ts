@@ -1,4 +1,4 @@
-import { resolvePluginId } from '@zhin.js/client';
+import { apiFetch as clientApiFetch, getApiBase, resolvePluginId } from '@zhin.js/client';
 import type { WorkbenchLocale } from './types.js';
 
 export class ConsoleRpcError extends Error {
@@ -12,59 +12,12 @@ export class ConsoleRpcError extends Error {
   }
 }
 
-function getApiBase(): string {
-  if (typeof localStorage !== 'undefined') {
-    try {
-      const stored = localStorage.getItem('zhin_api_base')?.trim();
-      if (stored) return stored.replace(/\/+$/u, '');
-    } catch {
-      // ignore storage errors
-    }
-  }
-  if (typeof window === 'undefined') return '';
-  const g = window as unknown as { __ZHIN_API_BASE__?: string };
-  if (typeof g.__ZHIN_API_BASE__ === 'string') return g.__ZHIN_API_BASE__.replace(/\/+$/u, '');
-  return '';
-}
-
-function getStoredToken(): string | null {
-  if (typeof window !== 'undefined') {
-    const runtime = (window as unknown as { __ZHIN_API_TOKEN__?: string }).__ZHIN_API_TOKEN__?.trim();
-    if (runtime) return runtime;
-  }
-  if (typeof localStorage !== 'undefined') {
-    try {
-      const token =
-        localStorage.getItem('zhin_api_token') ||
-        localStorage.getItem('zhin_console_token') ||
-        localStorage.getItem('zhin.console.token');
-      if (token?.trim()) return token.trim();
-    } catch {
-      // ignore storage errors
-    }
-  }
-  if (typeof sessionStorage !== 'undefined') {
-    try {
-      const session = sessionStorage.getItem('zhin_api_token')?.trim();
-      if (session) return session;
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return null;
-}
-
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getStoredToken();
   const headers = new Headers(init?.headers);
   if (!headers.has('Content-Type') && init?.body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-  const response = await fetch(`${getApiBase()}${path}`, {
-    credentials: 'include',
+  const response = await clientApiFetch(path, {
     ...init,
     headers,
   });
@@ -149,6 +102,8 @@ export function normalizeWebhookPathClient(raw?: string): string {
 
 export function buildWebhookCallbackUrl(webhookPath?: string): string {
   const normalized = normalizeWebhookPathClient(webhookPath);
+  const base = getApiBase();
+  if (base) return `${base}${normalized}`;
   if (typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}${normalized}`;
   }

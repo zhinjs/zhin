@@ -1577,7 +1577,7 @@ export default function GithubWorkbench({
                 {/* ── Tab 1: Repository Subscription Wall & Authorized Repos ── */}
                 <TabsContent value="subscriptions">
                   <ContentStack gap="section">
-                    {!workbench?.databaseReady ? (
+                    {workbench && !workbench.databaseReady ? (
                       <Banner tone="warn">
                         {pickText(locale, '数据库尚未启动，订阅与 OAuth 数据暂不可用', 'Database not ready')}
                       </Banner>
