@@ -176,7 +176,11 @@ export async function listProjectDirectory(
   projectRoot: string,
   relativePath: string,
 ): Promise<FileTreeNode[] | null> {
-  const normalized = relativePath.replace(/\\/gu, '/').replace(/^\.\//u, '').replace(/\/+$/u, '');
+  let normalized = relativePath.replace(/\\/gu, '/').replace(/^\.\//u, '');
+  // Trailing slashes trimmed without a `/\/+$/` scan (polynomial on long runs of '/').
+  let end = normalized.length;
+  while (end > 0 && normalized.charCodeAt(end - 1) === 47) end -= 1;
+  normalized = normalized.slice(0, end);
   if (!normalized) return buildProjectFileTree(projectRoot);
   const absPath = await resolveAllowedPath(projectRoot, normalized);
   if (!absPath) return null;
