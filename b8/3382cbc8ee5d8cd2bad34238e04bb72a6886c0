@@ -1,0 +1,14 @@
+packages/im/agent/src/index.ts
+  h_6f5e45c41d0910 986
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b83382cbc8ee5d8cd2bad34238e04bb72a6886c0",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
