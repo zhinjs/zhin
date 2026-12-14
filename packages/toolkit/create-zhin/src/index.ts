@@ -20,7 +20,7 @@ import { ensurePnpmInstalled, installDependencies, reportScaffoldReleaseShortfal
 import { assertCreateNodeVersion } from './node-requirement.js';
 import { parseCreateArgs, type CreateArgs } from './args.js';
 import { renderCreateSummary, resolveCreateOptions } from './flow.js';
-import { createText } from './messages.js';
+import { createText, renderCreateHelp } from './messages.js';
 import { chooseHttpPort, describePortChoice } from './port.js';
 
 async function main() {
@@ -32,6 +32,10 @@ async function main() {
   } catch (error) {
     console.error(chalk.red(error instanceof Error ? error.message : String(error)));
     process.exit(1);
+  }
+  if (args.help) {
+    console.log(renderCreateHelp(language.locale));
+    return;
   }
   const skipInstall = args.skipInstall;
 

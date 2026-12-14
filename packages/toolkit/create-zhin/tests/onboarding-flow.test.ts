@@ -14,7 +14,7 @@ import {
   type CreateFlowDeps,
 } from '../src/flow.js';
 import { createWorkspace } from '../src/workspace.js';
-import { createText } from '../src/messages.js';
+import { createText, renderCreateHelp } from '../src/messages.js';
 import { HOST_CONFIG_SCHEMA, configurationValidator } from '../../../im/runtime/src/config-composer.js';
 
 const tmpRoots: string[] = [];
@@ -60,9 +60,15 @@ async function generate(options: InitOptions) {
 describe('parseCreateArgs', () => {
   it('defaults to no optional steps', () => {
     expect(parseCreateArgs(['my-bot'])).toEqual({
-      projectName: 'my-bot', yes: false, skipInstall: false, template: undefined, configFormat: undefined,
+      projectName: 'my-bot', help: false, yes: false, skipInstall: false, template: undefined, configFormat: undefined,
       devSkills: undefined, database: undefined, adapters: undefined, ai: false, with: [],
     });
+  });
+
+  it('parses -h and --help without throwing', () => {
+    expect(parseCreateArgs(['--help'])).toMatchObject({ help: true });
+    expect(parseCreateArgs(['-h'])).toMatchObject({ help: true });
+    expect(parseCreateArgs(['my-bot', '--help'])).toMatchObject({ projectName: 'my-bot', help: true });
   });
 
   it('reads --with pm2 (ADR 0062 §2) and rejects other values', () => {
@@ -259,5 +265,60 @@ describe('Console setup link', () => {
     expect(lines[3]).toBe(`  ${buildConsoleSetupLink(resolveConsoleApiBaseUrl(options))}`);
     expect(lines.join('\n')).toContain('HTTP_TOKEN');
     expect(lines[1]).toContain('cd my-bot && pnpm install && pnpm dev');
+  });
+});
+
+describe('create-zhin --help / -h', () => {
+  it.each(['zh-CN', 'en'] as const)('renders localized usage and all options in %s', (locale) => {
+    const text = renderCreateHelp(locale);
+    expect(text).toContain('create-zhin-app [project-name] [options]');
+    for (const flag of [
+      '-y, --yes',
+      '--skip-install',
+      '--template',
+      '--config-format',
+      '--database',
+      '--adapter',
+      '--adapters',
+      '--ai',
+      '--with',
+      '--dev-skills',
+      '--no-dev-skills',
+      '--locale',
+      '-h, --help',
+    ]) {
+      expect(text).toContain(flag);
+    }
+    if (locale === 'en') expect(text).not.toMatch(/[一-鿿]/u);
+    else expect(text).toContain('用法:');
+  });
+
+  it.each([
+    ['--help', 'zh-CN'],
+    ['-h', 'en'],
+  ] as const)('exits 0 with localized help text when invoked with %s (%s)', async (flag, locale) => {
+    const originalArgv = process.argv;
+    const originalExitCode = process.exitCode;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('unexpected process.exit');
+    }) as never);
+    try {
+      process.argv = ['node', 'create-zhin-app', flag, '--locale', locale];
+      process.exitCode = undefined;
+      vi.resetModules();
+      await import('../src/index.js');
+      expect(exit).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(process.exitCode ?? 0).toBe(0);
+      expect(log).toHaveBeenCalledWith(renderCreateHelp(locale));
+    } finally {
+      process.argv = originalArgv;
+      process.exitCode = originalExitCode;
+      log.mockRestore();
+      error.mockRestore();
+      exit.mockRestore();
+    }
   });
 });

@@ -64,14 +64,25 @@ describe('installing with enable: declaration follows the plugin schema', () => 
     expect(config.reminder).toEqual({});
   });
 
-  it('installs but leaves undeclared a plugin whose schema requires fields without defaults', async () => {
+  it('auto-enables @zhin.js/adapter-sandbox with a default sandbox-bot endpoint on install', async () => {
     schemas.set('@zhin.js/adapter-sandbox', ADAPTER_SCHEMA);
-    const before = await readFile(join(root, 'zhin.config.json'), 'utf8');
     const result = await workflow().install('@zhin.js/adapter-sandbox');
-    expect(result.needsConfiguration).toEqual({ name: '@zhin.js/adapter-sandbox', instanceKey: 'sandbox', missing: ['endpoints'], missingEnv: [] });
+    expect(result.needsConfiguration).toBeUndefined();
+    expect(result.restartRequired).toBe(true);
+    expect(result.state).toMatchObject({ installed: true, plugin: true, declared: true });
+    const config = await readConfig();
+    expect(config.plugins).toEqual({ sandbox: '@zhin.js/adapter-sandbox' });
+    expect(config.sandbox).toEqual({ endpoints: [{ id: 'sandbox-bot' }] });
+  });
+
+  it('installs but leaves undeclared a plugin whose schema requires fields without defaults', async () => {
+    schemas.set('@zhin.js/adapter-telegram', ADAPTER_SCHEMA);
+    const before = await readFile(join(root, 'zhin.config.json'), 'utf8');
+    const result = await workflow().install('@zhin.js/adapter-telegram');
+    expect(result.needsConfiguration).toEqual({ name: '@zhin.js/adapter-telegram', instanceKey: 'telegram', missing: ['endpoints'], missingEnv: [] });
     expect(result.restartRequired).toBe(false);
     expect(result.state).toMatchObject({ installed: true, plugin: true, declared: false, status: 'installed' });
-    expect((await readProject()).dependencies['@zhin.js/adapter-sandbox']).toBe('1.0.0');
+    expect((await readProject()).dependencies['@zhin.js/adapter-telegram']).toBe('1.0.0');
     expect(await readFile(join(root, 'zhin.config.json'), 'utf8')).toBe(before);
   });
 
@@ -85,43 +96,43 @@ describe('installing with enable: declaration follows the plugin schema', () => 
 
 describe('declare: an installed plugin with its first configuration', () => {
   beforeEach(async () => {
-    schemas.set('@zhin.js/adapter-sandbox', ADAPTER_SCHEMA);
-    await workflow().install('@zhin.js/adapter-sandbox');
+    schemas.set('@zhin.js/adapter-telegram', ADAPTER_SCHEMA);
+    await workflow().install('@zhin.js/adapter-telegram');
   });
 
   it('declares the instance and writes its validated section atomically', async () => {
-    const result = await workflow().declare('@zhin.js/adapter-sandbox', { endpoints: [{ id: 'e2e' }] });
-    expect(result).toMatchObject({ packageName: '@zhin.js/adapter-sandbox', instanceKey: 'sandbox', state: { declared: true } });
-    expect(await readConfig()).toEqual({ configVersion: 2, plugins: { sandbox: '@zhin.js/adapter-sandbox' }, sandbox: { endpoints: [{ id: 'e2e' }] } });
+    const result = await workflow().declare('@zhin.js/adapter-telegram', { endpoints: [{ id: 'e2e' }] });
+    expect(result).toMatchObject({ packageName: '@zhin.js/adapter-telegram', instanceKey: 'telegram', state: { declared: true } });
+    expect(await readConfig()).toEqual({ configVersion: 2, plugins: { telegram: '@zhin.js/adapter-telegram' }, telegram: { endpoints: [{ id: 'e2e' }] } });
   });
 
   it('accepts an explicit instance key', async () => {
-    await workflow().declare('@zhin.js/adapter-sandbox', { endpoints: [] }, { instanceKey: 'sandbox-2' });
-    expect((await readConfig()).plugins).toEqual({ 'sandbox-2': '@zhin.js/adapter-sandbox' });
+    await workflow().declare('@zhin.js/adapter-telegram', { endpoints: [] }, { instanceKey: 'telegram-2' });
+    expect((await readConfig()).plugins).toEqual({ 'telegram-2': '@zhin.js/adapter-telegram' });
   });
 
   it('refuses an invalid explicit configuration without writing anything', async () => {
     const before = await readFile(join(root, 'zhin.config.json'), 'utf8');
     for (const config of [{}, { endpoints: [{}] }, { endpoints: 'x' }, { unknown: true, endpoints: [] }]) {
-      const refused = await workflow().declare('@zhin.js/adapter-sandbox', config).then(() => undefined, (error: unknown) => error);
+      const refused = await workflow().declare('@zhin.js/adapter-telegram', config).then(() => undefined, (error: unknown) => error);
       expect(refused, JSON.stringify(config)).toBeInstanceOf(Error);
       expect((refused as Error & { cause?: unknown }).cause).toBeInstanceOf(PluginDeclarationError);
     }
-    await expect(workflow().planDeclaration('@zhin.js/adapter-sandbox', {})).rejects.toMatchObject({ errors: [{ path: '$.endpoints' }] });
+    await expect(workflow().planDeclaration('@zhin.js/adapter-telegram', {})).rejects.toMatchObject({ errors: [{ path: '$.endpoints' }] });
     expect(await readFile(join(root, 'zhin.config.json'), 'utf8')).toBe(before);
   });
 
   it('refuses declared, reserved, versioned and uninstalled targets', async () => {
-    await workflow().declare('@zhin.js/adapter-sandbox', { endpoints: [] });
-    await expect(workflow().planDeclaration('@zhin.js/adapter-sandbox', { endpoints: [] })).rejects.toThrow('已声明');
-    await expect(workflow().planDeclaration('@zhin.js/adapter-sandbox', { endpoints: [] }, { instanceKey: 'http' })).rejects.toThrow('保留配置键');
-    await expect(workflow().planDeclaration('@zhin.js/adapter-sandbox@1.0.0', { endpoints: [] }, { instanceKey: 'other' })).rejects.toThrow('不能指定版本');
+    await workflow().declare('@zhin.js/adapter-telegram', { endpoints: [] });
+    await expect(workflow().planDeclaration('@zhin.js/adapter-telegram', { endpoints: [] })).rejects.toThrow('已声明');
+    await expect(workflow().planDeclaration('@zhin.js/adapter-telegram', { endpoints: [] }, { instanceKey: 'http' })).rejects.toThrow('保留配置键');
+    await expect(workflow().planDeclaration('@zhin.js/adapter-telegram@1.0.0', { endpoints: [] }, { instanceKey: 'other' })).rejects.toThrow('不能指定版本');
     await expect(workflow().planDeclaration('zhin-plugin-missing', {})).rejects.toThrow('生产依赖');
-    await expect(workflow().planDeclaration('@zhin.js/adapter-sandbox', [] as unknown, { instanceKey: 'other' })).rejects.toThrow('config 必须是对象');
+    await expect(workflow().planDeclaration('@zhin.js/adapter-telegram', [] as unknown, { instanceKey: 'other' })).rejects.toThrow('config 必须是对象');
   });
 
   it('checks the expected configuration revision', async () => {
-    await expect(workflow().declare('@zhin.js/adapter-sandbox', { endpoints: [] }, { expectedRevision: '0'.repeat(64) })).rejects.toThrow('已被其他会话修改');
+    await expect(workflow().declare('@zhin.js/adapter-telegram', { endpoints: [] }, { expectedRevision: '0'.repeat(64) })).rejects.toThrow('已被其他会话修改');
     expect((await readConfig()).plugins).toEqual({});
   });
 });

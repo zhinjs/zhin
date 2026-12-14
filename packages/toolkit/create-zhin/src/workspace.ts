@@ -1,5 +1,4 @@
 import type { Locale } from '@zhin.js/plugin-runtime';
-import { wizardText } from '@zhin.js/scaffold-wizard';
 import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -15,10 +14,10 @@ import {
   getAdapterDependencies,
   getAIDependencies,
   getCreateBotBaseDependencies,
-  CREATE_BOT_PACKAGE_MANAGER,
   DEFAULT_CREATE_BOT_HTTP_PORT,
   getCreateBotPnpmWorkspaceConfig,
   withScaffoldVersionRanges,
+  wizardText,
   type AdapterSetupResult,
   type DatabaseConfig,
   type InitOptions,
@@ -135,7 +134,6 @@ export async function createWorkspace(projectPath: string, projectName: string, 
     name: projectName,
     private: true,
     version: '0.1.0',
-    packageManager: CREATE_BOT_PACKAGE_MANAGER,
     type: 'module',
     description: `${projectName} - Zhin.js Bot`,
     scripts: {

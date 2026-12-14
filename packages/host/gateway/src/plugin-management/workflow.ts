@@ -952,10 +952,11 @@ export class PluginManagementWorkflow implements PluginManagementPort {
         if (Object.hasOwn(entries, target.instanceKey) && entries[target.instanceKey] !== target.packageName) throw new Error(`Plugin instanceKey collision: ${target.instanceKey}`);
         if (!Object.hasOwn(entries, target.instanceKey)) {
           // An undeclared instance has no section yet (the declaration reader refuses one): the
-          // instance would load `{}` completed by the schema defaults. Required fields without
-          // defaults keep the plugin undeclared until it is declared with its configuration.
+          // instance would load `{}` (or its zero-secret local seed, e.g. Sandbox) completed by
+          // the schema defaults. Required fields without defaults keep the plugin undeclared until
+          // it is declared with its configuration.
           const candidate = { ...currentConfig.document, plugins: { ...entries, [target.instanceKey]: target.packageName } };
-          const validation = await configuration.store.validatePluginConfig(target.instanceKey, {}, candidate);
+          const validation = await configuration.store.validatePluginConfig(target.instanceKey, initialPluginInstallConfig(target.packageName), candidate);
           if (!validation.valid || validation.missingEnv.length) {
             needsConfiguration = Object.freeze({ name: target.packageName, instanceKey: target.instanceKey,
               missing: Object.freeze([...new Set(validation.errors.map(error => relativeConfigPath(error.path)))]),
@@ -967,7 +968,7 @@ export class PluginManagementWorkflow implements PluginManagementPort {
           const patches: import('@zhin.js/plugin-runtime').ConfigPatch[] = [];
           if (!Object.hasOwn(entries, target.instanceKey)) patches.push({op: 'set', path: ['plugins', target.instanceKey], value: target.packageName});
           // Defaults stay owned by the package schema (completed at load), not pinned in the file.
-          if (!Object.hasOwn(currentConfig.document, target.instanceKey)) patches.push({op: 'set', path: [target.instanceKey], value: {}});
+          if (!Object.hasOwn(currentConfig.document, target.instanceKey)) patches.push({op: 'set', path: [target.instanceKey], value: initialPluginInstallConfig(target.packageName)});
           if (patches.length) {
             this.#invalidateAllCaches();
             await (await configuration.document.prepare(currentConfig, patches)).commit();
@@ -1325,6 +1326,12 @@ function npmSpec(value: string) {
   if (!match?.groups) throw new Error('Plugin management accepts npm package names with an optional version/tag');
   const name = match.groups.name!;
   return { name, version: match.groups.version, spec: match.groups.version ? `${name}@${match.groups.version}` : name };
+}
+/** Initial config seed validated and written when auto-enabling a newly installed plugin. */
+function initialPluginInstallConfig(packageName: string): Record<string, unknown> {
+  // @zhin.js/adapter-sandbox is a zero-secret, local-only adapter whose schema requires `endpoints`.
+  if (packageName === '@zhin.js/adapter-sandbox') return { endpoints: [{ id: 'sandbox-bot' }] };
+  return {};
 }
 /** `$.endpoints.0.id` → `endpoints.0.id` (validation paths are rooted at the instance section). */
 function relativeConfigPath(path: string) { return path.replace(/^\$\.?/u, ''); }

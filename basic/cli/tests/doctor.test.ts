@@ -104,6 +104,41 @@ describe('doctor with the project gateway running (#1250)', () => {
   });
 });
 
+describe('doctor Sandbox 首跑 diagnostics', () => {
+  it('reports ok (no false warn) on a fresh minimal project where @zhin.js/adapter-sandbox is not installed', async () => {
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'zhin.config.json'), JSON.stringify({
+        configVersion: 2,
+        plugins: {},
+        http: { token: '${HTTP_TOKEN}', corsOrigins: ['https://console.zhin.dev'] },
+      }));
+    });
+    try {
+      expect(output).toContain('✅ Sandbox 首跑: 未安装 @zhin.js/adapter-sandbox（最小模板默认不预装，如需本地沙盒试聊可运行 zhin install @zhin.js/adapter-sandbox）');
+      expect(output).not.toContain('⚠️ Sandbox 首跑');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it('reports warn with fix hint when @zhin.js/adapter-sandbox is installed in package.json but not enabled in config', async () => {
+    const { output, directory } = await runDoctor(dir => {
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+        name: 'doctor-sandbox-disabled',
+        private: true,
+        dependencies: { 'zhin.js': '^1.0.0', '@zhin.js/adapter-sandbox': '^1.0.0' },
+      }));
+      fs.writeFileSync(path.join(dir, 'zhin.config.json'), JSON.stringify({
+        configVersion: 2,
+        plugins: {},
+        http: { token: '${HTTP_TOKEN}', corsOrigins: ['https://console.zhin.dev'] },
+      }));
+    });
+    try {
+      expect(output).toContain('⚠️ Sandbox 首跑: 未启用 @zhin.js/adapter-sandbox，首跑沙盒页不可用');
+      expect(output).toContain('zhin doctor --fix');
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+});
+
 describe('doctor console diagnostics', () => {
   it.each([
     ['--upgrade-l4 --fix', ['--upgrade-l4', '--fix']],
