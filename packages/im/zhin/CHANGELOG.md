@@ -1,5 +1,13 @@
 # zhin.js
 
+## 1.11.7
+
+### Patch Changes
+
+- 5c725e8: Support `scheduleKind` (`solar` / `workday` / `freeDay` / `holiday` / `lunar`) across Console schedule list, add, and update RPCs, including calendar cron normalization.
+- Updated dependencies [5c725e8]
+  - @zhin.js/host-http@1.8.8
+
 ## 1.11.6
 
 ### Patch Changes

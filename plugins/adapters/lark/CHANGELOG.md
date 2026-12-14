@@ -1,5 +1,12 @@
 # @zhin.js/adapter-lark
 
+## 1.1.46
+
+### Patch Changes
+
+- Updated dependencies [5c725e8]
+  - @zhin.js/host-http@1.8.8
+
 ## 1.1.45
 
 ### Patch Changes

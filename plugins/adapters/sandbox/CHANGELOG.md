@@ -1,5 +1,12 @@
 # @zhin.js/adapter-process
 
+## 1.3.12
+
+### Patch Changes
+
+- Updated dependencies [5c725e8]
+  - @zhin.js/host-http@1.8.8
+
 ## 1.3.11
 
 ### Patch Changes

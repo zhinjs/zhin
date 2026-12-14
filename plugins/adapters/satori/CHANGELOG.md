@@ -1,5 +1,12 @@
 # @zhin.js/adapter-satori
 
+## 1.1.47
+
+### Patch Changes
+
+- Updated dependencies [5c725e8]
+  - @zhin.js/host-http@1.8.8
+
 ## 1.1.46
 
 ### Patch Changes
