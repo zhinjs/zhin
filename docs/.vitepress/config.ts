@@ -17,55 +17,55 @@ function sidebarGroup(
   return { text, items, collapsed }
 }
 
-// ─── Chinese (root) sidebar ───
+// ─── Chinese (root) 3-Track sidebars ───
 
-const USE_DOC_PREFIXES = [
-  '/customer/',
+const GUIDE_PREFIXES = [
   '/getting-started/',
-  '/solutions/',
-  '/concepts/',
-  '/authoring/',
+  '/customer/',
+  '/console/',
   '/adapters/',
-  '/configuration/',
-  '/cli/',
   '/ai/',
   '/advanced/',
-  '/console/',
   '/operations/',
   '/migrations/',
-  '/troubleshooting/',
-  '/reference/',
-  '/examples/',
-  '/paths/',
+  '/solutions/',
   '/showcase/',
+  '/paths/',
+  '/troubleshooting/',
+  '/wiki/',
 ]
 
-const DEV_DOC_PREFIXES = ['/contributing/', '/target-architecture']
+const AUTHORING_PREFIXES = [
+  '/authoring/',
+  '/examples/',
+  '/configuration/',
+  '/cli/',
+  '/reference/',
+  '/getting-started/first-plugin',
+]
 
-const zhUseDocsSidebar: DefaultTheme.SidebarItem[] = [
-  sidebarGroup('运营与群管（无代码）', [
-    { text: '运营与群管指南', link: '/customer/' },
-    { text: 'Console 管理路径', link: '/paths/console' },
-    { text: '只在选定的群欢迎', link: '/solutions/group-welcome' },
-    { text: '多 Endpoint 运营', link: '/solutions/multi-endpoint-operations' },
-  ]),
-  sidebarGroup('开始', [
+const ARCHITECTURE_PREFIXES = [
+  '/concepts/',
+  '/target-architecture',
+  '/contributing/',
+  '/adr/',
+]
+
+const zhGuideSidebar: DefaultTheme.SidebarItem[] = [
+  sidebarGroup('起步', [
     { text: 'Zhin.js 是什么', link: '/getting-started/introduction' },
     { text: '快速开始（10 分钟）', link: '/getting-started/' },
     { text: '核心概念速览', link: '/getting-started/concepts' },
-    { text: '第一个插件', link: '/getting-started/first-plugin' },
+    { text: '运营与群管指南（无代码）', link: '/customer/' },
   ], false),
-  sidebarGroup('使用与配置', [
+  sidebarGroup('沙盒与控制台', [
     { text: 'Console 管理后台', link: '/console/' },
     { text: 'Console 初始化与引导', link: '/console/onboarding' },
     { text: 'Console 访问控制', link: '/console/access-control' },
     { text: '功能矩阵与三级配置', link: '/console/features' },
     { text: 'Console 运维与终端', link: '/console/operations' },
-    { text: '配置参考', link: '/configuration/' },
-    { text: '语言与本地化', link: '/configuration/localization' },
-    { text: 'CLI 命令', link: '/cli/' },
   ], false),
-  sidebarGroup('平台适配器', [
+  sidebarGroup('接入聊天平台', [
     { text: '概览与选择', link: '/adapters/' },
     sidebarGroup('Stable', [{ text: 'Sandbox', link: '/adapters/sandbox' }]),
     sidebarGroup('Advanced', [
@@ -97,59 +97,7 @@ const zhUseDocsSidebar: DefaultTheme.SidebarItem[] = [
       { text: '抖音直播弹幕', link: '/adapters/douyin-live' },
     ]),
   ]),
-  sidebarGroup('AI 能力（可选）', [
-    { text: 'AI 总览与启用', link: '/ai/' },
-    { text: 'Agent 深入', link: '/ai/agent' },
-    { text: '多 Agent 协作与场所', link: '/ai/multi-agent-harness' },
-    { text: '默认行为规范', link: '/ai/default-behavior' },
-    { text: '让 Bot 改自己', link: '/ai/self-change' },
-    { text: '模型服务与订阅账号', link: '/ai/providers' },
-    { text: '个人 Session 与模型策略', link: '/ai/model-policy' },
-    { text: 'Provider 接口升级', link: '/ai/provider-upgrade' },
-    { text: '结构化消息回复', link: '/ai/structured-replies' },
-    { text: '结构化决策', link: '/ai/structured-decisions' },
-    { text: '执行状态反馈', link: '/advanced/activity-feedback' },
-    { text: '语音', link: '/ai/speech' },
-    { text: '智能家居（HA）', link: '/advanced/assistant-home-setup' },
-  ]),
-  sidebarGroup('插件开发', [
-    { text: 'definePlugin 全景', link: '/authoring/define-plugin' },
-    { text: '约定目录', link: '/authoring/conventions' },
-    { text: '命令', link: '/authoring/commands' },
-    { text: '定制内置展示', link: '/authoring/behavior-customization' },
-    { text: '中间件与组件', link: '/authoring/middleware-components' },
-    { text: 'Agent 工具', link: '/authoring/agent-tools' },
-    { text: 'Console 页面', link: '/authoring/console-pages' },
-    { text: '模块级状态', link: '/authoring/module-state' },
-    { text: '适配器开发', link: '/authoring/adapters' },
-    { text: '端点生命周期', link: '/authoring/endpoint-lifecycle' },
-    { text: 'Host Token 总览', link: '/authoring/host-tokens' },
-    { text: '本地联调指南', link: '/authoring/local-dev' },
-    { text: '插件测试', link: '/authoring/testing' },
-    { text: '消息场景试验台', link: '/authoring/message-scenarios' },
-    { text: '插件完整交付（测试与发布）', link: '/authoring/plugin-delivery' },
-  ]),
-  sidebarGroup('上线运维', [
-    { text: '部署与恢复', link: '/operations/production' },
-    { text: '常见问题与反直觉行为', link: '/operations/gotchas' },
-    { text: '版本兼容与迁移', link: '/operations/upgrades' },
-    { text: '升级到 Console 访问控制', link: '/migrations/console-access-control' },
-    { text: '升级到管理网关', link: '/migrations/management-gateway' },
-    { text: '升级到聊天角色', link: '/migrations/chat-roles' },
-    { text: '升级：功能覆盖迁入数据库', link: '/migrations/feature-overrides' },
-    { text: '升级：Console 账号移入 .zhin/gateway.db', link: '/migrations/gateway-storage' },
-    { text: '升级：MCP 工具按聊天角色授权', link: '/migrations/mcp-tool-permit' },
-    { text: '升级：插话判断合并', link: '/migrations/ambient-judge' },
-    { text: '升级：已并入或停更的包', link: '/migrations/retired-packages' },
-    { text: '部署演示站点', link: '/operations/demo-deployment' },
-    { text: '存储与用量查询', link: '/operations/structured-storage' },
-    { text: '内存占用与测量', link: '/operations/memory' },
-    { text: '故障排查中心', link: '/troubleshooting/' },
-    { text: '消息没有回复', link: '/troubleshooting/messages' },
-    { text: '文档内容数据闭环', link: '/operations/docs-insights' },
-  ]),
-  sidebarGroup('场景与示例', [
-    { text: '示例项目', link: '/examples/' },
+  sidebarGroup('场景与功能', [
     sidebarGroup('学习路径', [
       { text: '路径总览', link: '/paths/' },
       { text: 'IM Bot', link: '/paths/im-bot' },
@@ -171,7 +119,97 @@ const zhUseDocsSidebar: DefaultTheme.SidebarItem[] = [
       { text: '多平台社区 Bot', link: '/showcase/community-bot' },
     ]),
   ]),
-  sidebarGroup('深入原理', [
+  sidebarGroup('按需开启 AI', [
+    { text: 'AI 总览与启用', link: '/ai/' },
+    { text: '模型服务与订阅账号', link: '/ai/providers' },
+    { text: 'Agent 深入', link: '/ai/agent' },
+    { text: '默认行为规范', link: '/ai/default-behavior' },
+    { text: '语音', link: '/ai/speech' },
+    sidebarGroup('进阶 AI 能力', [
+      { text: '多 Agent 协作与场所', link: '/ai/multi-agent-harness' },
+      { text: '让 Bot 改自己', link: '/ai/self-change' },
+      { text: '个人 Session 与模型策略', link: '/ai/model-policy' },
+      { text: 'Provider 接口升级', link: '/ai/provider-upgrade' },
+      { text: '结构化消息回复', link: '/ai/structured-replies' },
+      { text: '结构化决策', link: '/ai/structured-decisions' },
+      { text: '执行状态反馈', link: '/advanced/activity-feedback' },
+      { text: '智能家居（HA）', link: '/advanced/assistant-home-setup' },
+    ]),
+  ]),
+  sidebarGroup('部署与运维', [
+    { text: '部署与恢复', link: '/operations/production' },
+    { text: '常见问题与反直觉行为', link: '/operations/gotchas' },
+    { text: '故障排查中心', link: '/troubleshooting/' },
+    { text: '消息没有回复', link: '/troubleshooting/messages' },
+    sidebarGroup('存储、内存与运维工具', [
+      { text: '存储与用量查询', link: '/operations/structured-storage' },
+      { text: '内存占用与测量', link: '/operations/memory' },
+      { text: '部署演示站点', link: '/operations/demo-deployment' },
+      { text: '文档内容数据闭环', link: '/operations/docs-insights' },
+    ]),
+    sidebarGroup('版本升级与迁移', [
+      { text: '版本兼容与迁移', link: '/operations/upgrades' },
+      { text: '升级到 Console 访问控制', link: '/migrations/console-access-control' },
+      { text: '升级到管理网关', link: '/migrations/management-gateway' },
+      { text: '升级到聊天角色', link: '/migrations/chat-roles' },
+      { text: '升级：功能覆盖迁入数据库', link: '/migrations/feature-overrides' },
+      { text: '升级：Console 账号移入 .zhin/gateway.db', link: '/migrations/gateway-storage' },
+      { text: '升级：MCP 工具按聊天角色授权', link: '/migrations/mcp-tool-permit' },
+      { text: '升级：插话判断合并', link: '/migrations/ambient-judge' },
+      { text: '升级：已并入或停更的包', link: '/migrations/retired-packages' },
+    ]),
+    sidebarGroup('常见问题索引', [
+      { text: '从问题开始', link: '/wiki/' },
+      { text: '怎样确认 Bot 跑通？', link: '/wiki/notes/first-run' },
+      { text: '能力该写在哪里？', link: '/wiki/notes/plugin-entry' },
+      { text: '消息从哪里来、往哪里去？', link: '/wiki/notes/message-path' },
+      { text: '工具为什么不可用？', link: '/wiki/notes/tool-access' },
+      { text: '启动后怎样确认可用？', link: '/wiki/notes/production-ready' },
+    ]),
+  ]),
+]
+
+const zhAuthoringSidebar: DefaultTheme.SidebarItem[] = [
+  sidebarGroup('开发起步', [
+    { text: '示例项目', link: '/examples/' },
+    { text: '第一个插件', link: '/getting-started/first-plugin' },
+    { text: 'definePlugin 全景', link: '/authoring/define-plugin' },
+    { text: '约定目录', link: '/authoring/conventions' },
+  ], false),
+  sidebarGroup('核心能力开发', [
+    { text: '命令', link: '/authoring/commands' },
+    { text: '中间件与组件', link: '/authoring/middleware-components' },
+    { text: '定制内置展示', link: '/authoring/behavior-customization' },
+    { text: '模块级状态', link: '/authoring/module-state' },
+    { text: 'Console 页面', link: '/authoring/console-pages' },
+  ], false),
+  sidebarGroup('编写 AI 能力', [
+    { text: 'Agent 工具', link: '/authoring/agent-tools' },
+    { text: 'Host Token 总览', link: '/authoring/host-tokens' },
+  ]),
+  sidebarGroup('适配器开发', [
+    { text: '适配器开发', link: '/authoring/adapters' },
+    { text: '端点生命周期', link: '/authoring/endpoint-lifecycle' },
+  ]),
+  sidebarGroup('联调、测试与发布', [
+    { text: '本地联调指南', link: '/authoring/local-dev' },
+    { text: '插件测试', link: '/authoring/testing' },
+    { text: '消息场景试验台', link: '/authoring/message-scenarios' },
+    { text: '插件完整交付（测试与发布）', link: '/authoring/plugin-delivery' },
+  ]),
+  sidebarGroup('配置、CLI 与 API 参考', [
+    { text: '配置参考', link: '/configuration/' },
+    { text: '配置字段（自动生成）', link: '/configuration/generated' },
+    { text: '语言与本地化', link: '/configuration/localization' },
+    { text: 'CLI 命令', link: '/cli/' },
+    { text: 'zhin runtime start', link: '/cli/runtime' },
+    { text: 'API Reference', link: '/reference/api' },
+    { text: '消息模板占位符', link: '/reference/message-templates' },
+  ]),
+]
+
+const zhArchitectureSidebar: DefaultTheme.SidebarItem[] = [
+  sidebarGroup('核心原理与分层架构', [
     { text: '从零理解 zhin', link: '/concepts/what-zhin-is' },
     { text: '分层架构', link: '/concepts/architecture' },
     { text: '插件模型', link: '/concepts/plugin-model' },
@@ -180,76 +218,70 @@ const zhUseDocsSidebar: DefaultTheme.SidebarItem[] = [
     { text: '聊天角色', link: '/concepts/chat-roles' },
     { text: 'Generation 生命周期', link: '/concepts/generation-lifecycle' },
     { text: '能力接缝', link: '/concepts/capability-seams' },
+    { text: '目标架构（SSOT）', link: '/target-architecture' },
+  ], false),
+  sidebarGroup('架构决策记录（ADR）', [
+    { text: 'ADR 索引', link: '/adr/' },
   ]),
-  sidebarGroup('参考', [
-    { text: 'API Reference', link: '/reference/api' },
-    { text: '消息模板占位符', link: '/reference/message-templates' },
-    { text: '配置字段（自动生成）', link: '/configuration/generated' },
-    { text: 'zhin runtime start', link: '/cli/runtime' },
+  sidebarGroup('参与贡献', [
+    { text: '仓库结构', link: '/contributing/repo-structure' },
+    { text: '开发流程与门禁', link: '/contributing/development' },
+    { text: '用户体验优化路线', link: '/contributing/user-experience-roadmap' },
+    { text: 'npm 发布与可信发布', link: '/contributing/publishing' },
+    { text: '平台稳定认证', link: '/contributing/platform-acceptance' },
+    { text: '平台验收执行器', link: '/contributing/platform-acceptance-runner' },
+    { text: '代码约定', link: '/contributing/conventions' },
+    { text: '文档写作规范', link: '/contributing/writing-docs' },
+    { text: 'Public API 面', link: '/contributing/public-api-surface' },
+    { text: 'Legacy 概念迁移', link: '/contributing/legacy-concepts' },
   ]),
 ]
 
-const zhDevDocsSidebar: DefaultTheme.SidebarItem[] = [
-  { text: '目标架构（SSOT）', link: '/target-architecture' },
-  { text: '仓库结构', link: '/contributing/repo-structure' },
-  { text: '开发流程与门禁', link: '/contributing/development' },
-  { text: '用户体验优化路线', link: '/contributing/user-experience-roadmap' },
-  { text: 'npm 发布与可信发布', link: '/contributing/publishing' },
-  { text: '平台稳定认证', link: '/contributing/platform-acceptance' },
-  { text: '平台验收执行器', link: '/contributing/platform-acceptance-runner' },
-  { text: '代码约定', link: '/contributing/conventions' },
-  { text: '文档写作规范', link: '/contributing/writing-docs' },
-  { text: 'Public API 面', link: '/contributing/public-api-surface' },
-  { text: 'Legacy 概念迁移', link: '/contributing/legacy-concepts' },
-]
+// ─── English (/en/) 3-Track sidebars ───
 
-// ─── English (/en/) sidebar ───
-
-const EN_USE_DOC_PREFIXES = [
-  '/en/customer/',
+const EN_GUIDE_PREFIXES = [
   '/en/getting-started/',
-  '/en/solutions/',
-  '/en/concepts/',
-  '/en/authoring/',
+  '/en/customer/',
+  '/en/console/',
   '/en/adapters/',
-  '/en/configuration/',
-  '/en/cli/',
   '/en/ai/',
   '/en/advanced/',
-  '/en/console/',
   '/en/operations/',
   '/en/migrations/',
-  '/en/troubleshooting/',
-  '/en/reference/',
-  '/en/examples/',
-  '/en/paths/',
+  '/en/solutions/',
   '/en/showcase/',
+  '/en/paths/',
+  '/en/troubleshooting/',
+  '/en/wiki/',
 ]
 
-const EN_DEV_DOC_PREFIXES = ['/en/contributing/']
+const EN_AUTHORING_PREFIXES = [
+  '/en/authoring/',
+  '/en/examples/',
+  '/en/configuration/',
+  '/en/cli/',
+  '/en/reference/',
+  '/en/getting-started/first-plugin',
+]
 
-const enUseDocsSidebar: DefaultTheme.SidebarItem[] = [
-  sidebarGroup('Operate (No Code)', [
-    { text: 'Operator & Group Admin Guide', link: '/en/customer/' },
-    { text: 'Console Admin Path', link: '/en/paths/console' },
-    { text: 'Welcome Only Selected Groups', link: '/en/solutions/group-welcome' },
-    { text: 'Multi-Endpoint Operations', link: '/en/solutions/multi-endpoint-operations' },
-  ]),
-  sidebarGroup('Start', [
+const EN_ARCHITECTURE_PREFIXES = [
+  '/en/concepts/',
+  '/en/contributing/',
+]
+
+const enGuideSidebar: DefaultTheme.SidebarItem[] = [
+  sidebarGroup('Getting Started', [
     { text: 'What is Zhin.js', link: '/en/getting-started/introduction' },
     { text: 'Quick Start (10 min)', link: '/en/getting-started/' },
     { text: 'Core Concepts at a Glance', link: '/en/getting-started/concepts' },
-    { text: 'First Plugin', link: '/en/getting-started/first-plugin' },
+    { text: 'Operator & Group Admin Guide (No Code)', link: '/en/customer/' },
   ], false),
-  sidebarGroup('Use & Configure', [
+  sidebarGroup('Sandbox & Console', [
     { text: 'Console', link: '/en/console/' },
     { text: 'Console Setup and Onboarding', link: '/en/console/onboarding' },
     { text: 'Console Access Control', link: '/en/console/access-control' },
     { text: 'Feature Matrix and Layered Config', link: '/en/console/features' },
     { text: 'Console Operations and Terminal', link: '/en/console/operations' },
-    { text: 'Configuration', link: '/en/configuration/' },
-    { text: 'Language and Localization', link: '/en/configuration/localization' },
-    { text: 'CLI Commands', link: '/en/cli/' },
   ], false),
   sidebarGroup('Platform Adapters', [
     { text: 'Overview & Choosing', link: '/en/adapters/' },
@@ -283,59 +315,7 @@ const enUseDocsSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Douyin Live Danmaku', link: '/en/adapters/douyin-live' },
     ]),
   ]),
-  sidebarGroup('AI (Optional)', [
-    { text: 'Overview & Enabling AI', link: '/en/ai/' },
-    { text: 'Agent Deep Dive', link: '/en/ai/agent' },
-    { text: 'Multi-Agent Collaboration & Venues', link: '/en/ai/multi-agent-harness' },
-    { text: 'Default Behavior', link: '/en/ai/default-behavior' },
-    { text: 'Letting the Bot Change Itself', link: '/en/ai/self-change' },
-    { text: 'Model Services & Subscription Accounts', link: '/en/ai/providers' },
-    { text: 'Personal Sessions & Model Policy', link: '/en/ai/model-policy' },
-    { text: 'Provider Interface Upgrade', link: '/en/ai/provider-upgrade' },
-    { text: 'Structured Replies', link: '/en/ai/structured-replies' },
-    { text: 'Structured Decisions', link: '/en/ai/structured-decisions' },
-    { text: 'Activity Feedback', link: '/en/advanced/activity-feedback' },
-    { text: 'Speech', link: '/en/ai/speech' },
-    { text: 'Smart Home (HA)', link: '/en/advanced/assistant-home-setup' },
-  ]),
-  sidebarGroup('Plugin Development', [
-    { text: 'definePlugin Overview', link: '/en/authoring/define-plugin' },
-    { text: 'Convention Directories', link: '/en/authoring/conventions' },
-    { text: 'Commands', link: '/en/authoring/commands' },
-    { text: 'Customize Presentation', link: '/en/authoring/behavior-customization' },
-    { text: 'Middleware & Components', link: '/en/authoring/middleware-components' },
-    { text: 'Agent Tools', link: '/en/authoring/agent-tools' },
-    { text: 'Console Pages', link: '/en/authoring/console-pages' },
-    { text: 'Module-level State', link: '/en/authoring/module-state' },
-    { text: 'Adapter Authoring', link: '/en/authoring/adapters' },
-    { text: 'Endpoint Lifecycle', link: '/en/authoring/endpoint-lifecycle' },
-    { text: 'Host Token Reference', link: '/en/authoring/host-tokens' },
-    { text: 'Local Development Guide', link: '/en/authoring/local-dev' },
-    { text: 'Testing Plugins', link: '/en/authoring/testing' },
-    { text: 'Message Scenario Lab', link: '/en/authoring/message-scenarios' },
-    { text: 'Complete Plugin Delivery (Test & Publish)', link: '/en/authoring/plugin-delivery' },
-  ]),
-  sidebarGroup('Operations', [
-    { text: 'Deployment and Recovery', link: '/en/operations/production' },
-    { text: 'Gotchas and Counter-intuitive Behavior', link: '/en/operations/gotchas' },
-    { text: 'Compatibility and Migration', link: '/en/operations/upgrades' },
-    { text: 'Upgrading to Console Access Control', link: '/en/migrations/console-access-control' },
-    { text: 'Upgrading to the Management Gateway', link: '/en/migrations/management-gateway' },
-    { text: 'Upgrading to Chat Roles', link: '/en/migrations/chat-roles' },
-    { text: 'Upgrading: Feature Overrides Move to the Database', link: '/en/migrations/feature-overrides' },
-    { text: 'Upgrading: Console Accounts Move to .zhin/gateway.db', link: '/en/migrations/gateway-storage' },
-    { text: 'Upgrading: MCP Tools Authorized by Chat Role', link: '/en/migrations/mcp-tool-permit' },
-    { text: 'Upgrading: Interjection Judge Merge', link: '/en/migrations/ambient-judge' },
-    { text: 'Upgrading: Merged and Retired Packages', link: '/en/migrations/retired-packages' },
-    { text: 'Deploying a Demo Site', link: '/en/operations/demo-deployment' },
-    { text: 'Storage and Usage Queries', link: '/en/operations/structured-storage' },
-    { text: 'Memory Usage and Measurement', link: '/en/operations/memory' },
-    { text: 'Troubleshooting Center', link: '/en/troubleshooting/' },
-    { text: 'Find Where a Message Stopped', link: '/en/troubleshooting/messages' },
-    { text: 'Documentation Insights', link: '/en/operations/docs-insights' },
-  ]),
-  sidebarGroup('Scenarios & Examples', [
-    { text: 'Examples', link: '/en/examples/' },
+  sidebarGroup('Scenarios & Solutions', [
     sidebarGroup('Learning Paths', [
       { text: 'Path Overview', link: '/en/paths/' },
       { text: 'IM Bot', link: '/en/paths/im-bot' },
@@ -357,7 +337,98 @@ const enUseDocsSidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Multi-platform Bot', link: '/en/showcase/community-bot' },
     ]),
   ]),
-  sidebarGroup('Under the Hood', [
+  sidebarGroup('AI (Optional)', [
+    { text: 'Overview & Enabling AI', link: '/en/ai/' },
+    { text: 'Model Services & Subscription Accounts', link: '/en/ai/providers' },
+    { text: 'Agent Deep Dive', link: '/en/ai/agent' },
+    { text: 'Default Behavior', link: '/en/ai/default-behavior' },
+    { text: 'Speech', link: '/en/ai/speech' },
+    sidebarGroup('Advanced AI', [
+      { text: 'Multi-Agent Collaboration & Venues', link: '/en/ai/multi-agent-harness' },
+      { text: 'Letting the Bot Change Itself', link: '/en/ai/self-change' },
+      { text: 'Personal Sessions & Model Policy', link: '/en/ai/model-policy' },
+      { text: 'Provider Interface Upgrade', link: '/en/ai/provider-upgrade' },
+      { text: 'Structured Replies', link: '/en/ai/structured-replies' },
+      { text: 'Structured Decisions', link: '/en/ai/structured-decisions' },
+      { text: 'Activity Feedback', link: '/en/advanced/activity-feedback' },
+      { text: 'Smart Home (HA)', link: '/en/advanced/assistant-home-setup' },
+    ]),
+  ]),
+  sidebarGroup('Operations & Troubleshooting', [
+    { text: 'Deployment and Recovery', link: '/en/operations/production' },
+    { text: 'Gotchas and Counter-intuitive Behavior', link: '/en/operations/gotchas' },
+    { text: 'Troubleshooting Center', link: '/en/troubleshooting/' },
+    { text: 'Find Where a Message Stopped', link: '/en/troubleshooting/messages' },
+    sidebarGroup('Storage, Memory & Telemetry', [
+      { text: 'Storage and Usage Queries', link: '/en/operations/structured-storage' },
+      { text: 'Memory Usage and Measurement', link: '/en/operations/memory' },
+      { text: 'Deploying a Demo Site', link: '/en/operations/demo-deployment' },
+      { text: 'Documentation Insights', link: '/en/operations/docs-insights' },
+    ]),
+    sidebarGroup('Upgrades & Migrations', [
+      { text: 'Compatibility and Migration', link: '/en/operations/upgrades' },
+      { text: 'Upgrading to Console Access Control', link: '/en/migrations/console-access-control' },
+      { text: 'Upgrading to the Management Gateway', link: '/en/migrations/management-gateway' },
+      { text: 'Upgrading to Chat Roles', link: '/en/migrations/chat-roles' },
+      { text: 'Upgrading: Feature Overrides Move to the Database', link: '/en/migrations/feature-overrides' },
+      { text: 'Upgrading: Console Accounts Move to .zhin/gateway.db', link: '/en/migrations/gateway-storage' },
+      { text: 'Upgrading: MCP Tools Authorized by Chat Role', link: '/en/migrations/mcp-tool-permit' },
+      { text: 'Upgrading: Interjection Judge Merge', link: '/en/migrations/ambient-judge' },
+      { text: 'Upgrading: Merged and Retired Packages', link: '/en/migrations/retired-packages' },
+    ]),
+    sidebarGroup('Question Index (Wiki)', [
+      { text: 'Start with a question', link: '/en/wiki/' },
+      { text: 'Did the first Bot work?', link: '/en/wiki/notes/first-run' },
+      { text: 'Where does a capability go?', link: '/en/wiki/notes/plugin-entry' },
+      { text: 'Where do messages flow?', link: '/en/wiki/notes/message-path' },
+      { text: 'Why is a Tool unavailable?', link: '/en/wiki/notes/tool-access' },
+      { text: 'Is the running Bot ready?', link: '/en/wiki/notes/production-ready' },
+    ]),
+  ]),
+]
+
+const enAuthoringSidebar: DefaultTheme.SidebarItem[] = [
+  sidebarGroup('Getting Started', [
+    { text: 'Examples', link: '/en/examples/' },
+    { text: 'First Plugin', link: '/en/getting-started/first-plugin' },
+    { text: 'definePlugin Overview', link: '/en/authoring/define-plugin' },
+    { text: 'Convention Directories', link: '/en/authoring/conventions' },
+  ], false),
+  sidebarGroup('Core Capabilities', [
+    { text: 'Commands', link: '/en/authoring/commands' },
+    { text: 'Middleware & Components', link: '/en/authoring/middleware-components' },
+    { text: 'Customize Presentation', link: '/en/authoring/behavior-customization' },
+    { text: 'Module-level State', link: '/en/authoring/module-state' },
+    { text: 'Console Pages', link: '/en/authoring/console-pages' },
+  ], false),
+  sidebarGroup('AI Capabilities', [
+    { text: 'Agent Tools', link: '/en/authoring/agent-tools' },
+    { text: 'Host Token Reference', link: '/en/authoring/host-tokens' },
+  ]),
+  sidebarGroup('Adapter Authoring', [
+    { text: 'Adapter Authoring', link: '/en/authoring/adapters' },
+    { text: 'Endpoint Lifecycle', link: '/en/authoring/endpoint-lifecycle' },
+  ]),
+  sidebarGroup('Dev Loop, Testing & Publishing', [
+    { text: 'Local Development Guide', link: '/en/authoring/local-dev' },
+    { text: 'Testing Plugins', link: '/en/authoring/testing' },
+    { text: 'Message Scenario Lab', link: '/en/authoring/message-scenarios' },
+    { text: 'Complete Plugin Delivery (Test & Publish)', link: '/en/authoring/plugin-delivery' },
+  ]),
+  sidebarGroup('Config, CLI & API Reference', [
+    { text: 'Configuration', link: '/en/configuration/' },
+    { text: 'Configuration Fields (Generated)', link: '/en/configuration/generated' },
+    { text: 'Language and Localization', link: '/en/configuration/localization' },
+    { text: 'CLI Commands', link: '/en/cli/' },
+    { text: 'zhin runtime start', link: '/en/cli/runtime' },
+    { text: 'API Reference', link: '/en/reference/api' },
+    { text: 'Message Template Placeholders', link: '/en/reference/message-templates' },
+  ]),
+]
+
+// Contributor-internal pages and ADRs are maintained in Chinese only; the English sidebar links to them.
+const enArchitectureSidebar: DefaultTheme.SidebarItem[] = [
+  sidebarGroup('Core Principles & Architecture', [
     { text: 'What zhin Is', link: '/en/concepts/what-zhin-is' },
     { text: 'Layered Architecture', link: '/en/concepts/architecture' },
     { text: 'Plugin Model', link: '/en/concepts/plugin-model' },
@@ -366,46 +437,23 @@ const enUseDocsSidebar: DefaultTheme.SidebarItem[] = [
     { text: 'Chat Roles', link: '/en/concepts/chat-roles' },
     { text: 'Generation Lifecycle', link: '/en/concepts/generation-lifecycle' },
     { text: 'Capability Seam', link: '/en/concepts/capability-seams' },
+    { text: 'Target Architecture (中文)', link: '/target-architecture' },
+  ], false),
+  sidebarGroup('Architecture Decision Records (ADR)', [
+    { text: 'ADR Index (中文)', link: '/adr/' },
   ]),
-  sidebarGroup('Reference', [
-    { text: 'API Reference', link: '/en/reference/api' },
-    { text: 'Message Template Placeholders', link: '/en/reference/message-templates' },
-    { text: 'Configuration Fields (Generated)', link: '/en/configuration/generated' },
-    { text: 'zhin runtime start', link: '/en/cli/runtime' },
+  sidebarGroup('Contributing', [
+    { text: 'Repo Structure', link: '/en/contributing/repo-structure' },
+    { text: 'Development Workflow', link: '/en/contributing/development' },
+    { text: 'User Experience Roadmap (中文)', link: '/contributing/user-experience-roadmap' },
+    { text: 'npm Publishing & Trusted Publishing (中文)', link: '/contributing/publishing' },
+    { text: 'Platform Stable Certification (中文)', link: '/contributing/platform-acceptance' },
+    { text: 'Platform Acceptance Runner (中文)', link: '/contributing/platform-acceptance-runner' },
+    { text: 'Code Conventions', link: '/en/contributing/conventions' },
+    { text: 'Docs Writing Guide', link: '/en/contributing/writing-docs' },
+    { text: 'Public API Surface', link: '/en/contributing/public-api-surface' },
+    { text: 'Legacy Concept Migration', link: '/en/contributing/legacy-concepts' },
   ]),
-]
-
-// Contributor-internal pages are maintained in Chinese only; the English sidebar links to them.
-const enDevDocsSidebar: DefaultTheme.SidebarItem[] = [
-  { text: 'Target Architecture (中文)', link: '/target-architecture' },
-  { text: 'Repo Structure', link: '/en/contributing/repo-structure' },
-  { text: 'Development Workflow', link: '/en/contributing/development' },
-  { text: 'User Experience Roadmap (中文)', link: '/contributing/user-experience-roadmap' },
-  { text: 'npm Publishing & Trusted Publishing (中文)', link: '/contributing/publishing' },
-  { text: 'Platform Stable Certification (中文)', link: '/contributing/platform-acceptance' },
-  { text: 'Platform Acceptance Runner (中文)', link: '/contributing/platform-acceptance-runner' },
-  { text: 'Code Conventions', link: '/en/contributing/conventions' },
-  { text: 'Docs Writing Guide', link: '/en/contributing/writing-docs' },
-  { text: 'Public API Surface', link: '/en/contributing/public-api-surface' },
-  { text: 'Legacy Concept Migration', link: '/en/contributing/legacy-concepts' },
-]
-
-const zhWikiSidebar: DefaultTheme.SidebarItem[] = [
-  { text: '从问题开始', link: '/wiki/' },
-  { text: '怎样确认 Bot 跑通？', link: '/wiki/notes/first-run' },
-  { text: '能力该写在哪里？', link: '/wiki/notes/plugin-entry' },
-  { text: '消息从哪里来、往哪里去？', link: '/wiki/notes/message-path' },
-  { text: '工具为什么不可用？', link: '/wiki/notes/tool-access' },
-  { text: '启动后怎样确认可用？', link: '/wiki/notes/production-ready' },
-]
-
-const enWikiSidebar: DefaultTheme.SidebarItem[] = [
-  { text: 'Start with a question', link: '/en/wiki/' },
-  { text: 'Did the first Bot work?', link: '/en/wiki/notes/first-run' },
-  { text: 'Where does a capability go?', link: '/en/wiki/notes/plugin-entry' },
-  { text: 'Where do messages flow?', link: '/en/wiki/notes/message-path' },
-  { text: 'Why is a Tool unavailable?', link: '/en/wiki/notes/tool-access' },
-  { text: 'Is the running Bot ready?', link: '/en/wiki/notes/production-ready' },
 ]
 
 function mapSidebar(
@@ -432,102 +480,43 @@ export default withMermaid(defineConfig({
       description: 'AI 驱动的 TypeScript 机器人框架',
       themeConfig: {
         nav: [
-          { text: '首页', link: '/' },
-          { text: `v${zhinVersion}`, link: ZHIN_CHANGELOG_URL },
           {
-            text: '使用文档',
-            activeMatch: '^/(getting-started|solutions|concepts|examples|paths|showcase)/',
-            items: [
-              {
-                text: '快速入门',
-                items: [
-                  { text: 'Zhin.js 是什么', link: '/getting-started/introduction' },
-                  { text: '快速开始（10 分钟）', link: '/getting-started/' },
-                  { text: '核心概念速览', link: '/getting-started/concepts' },
-                  { text: '第一个插件', link: '/getting-started/first-plugin' },
-                ],
-              },
-              {
-                text: '路径与方案',
-                items: [
-                  { text: '学习路径', link: '/paths/' },
-                  { text: '解决方案', link: '/solutions/' },
-                  { text: '示例项目', link: '/examples/' },
-                  { text: '真实案例', link: '/showcase/' },
-                ],
-              },
-              {
-                text: '核心原理',
-                items: [
-                  { text: '分层架构', link: '/concepts/architecture' },
-                  { text: '插件模型', link: '/concepts/plugin-model' },
-                  { text: '消息流', link: '/concepts/message-flow' },
-                  { text: 'Generation 生命周期', link: '/concepts/generation-lifecycle' },
-                ],
-              },
-            ],
+            text: '使用指南',
+            link: '/getting-started/introduction',
+            activeMatch: '^/(getting-started(?!/first-plugin)|customer|console|ai|advanced|operations|migrations|solutions|showcase|paths|troubleshooting|wiki)/',
           },
           {
-            text: '插件开发',
-            activeMatch: '^/authoring/',
-            items: [
-              { text: 'definePlugin 全景', link: '/authoring/define-plugin' },
-              { text: '约定目录', link: '/authoring/conventions' },
-              { text: '命令开发', link: '/authoring/commands' },
-              { text: '中间件与 JSX 组件', link: '/authoring/middleware-components' },
-              { text: 'Agent 工具与 Skill', link: '/authoring/agent-tools' },
-              { text: '适配器开发', link: '/authoring/adapters' },
-              { text: '插件测试', link: '/authoring/testing' },
-              { text: '插件完整交付与发布', link: '/authoring/plugin-delivery' },
-            ],
+            text: '开发指南',
+            link: '/authoring/define-plugin',
+            activeMatch: '^/(authoring/|examples/|getting-started/first-plugin)',
           },
-          { text: '适配器', link: '/adapters/', activeMatch: '^/adapters/' },
           {
-            text: 'AI 模块',
-            activeMatch: '^/(ai|advanced)/',
-            items: [
-              { text: 'AI 总览与启用', link: '/ai/' },
-              { text: 'Agent 深入', link: '/ai/agent' },
-              { text: '模型服务与订阅账号', link: '/ai/providers' },
-              { text: '结构化决策', link: '/ai/structured-decisions' },
-              { text: '执行状态反馈', link: '/advanced/activity-feedback' },
-              { text: '语音', link: '/ai/speech' },
-            ],
+            text: '适配器',
+            link: '/adapters/',
+            activeMatch: '^/adapters/',
           },
           {
             text: '参考',
-            activeMatch: '^/(reference|configuration|cli|console|operations|troubleshooting)/',
+            activeMatch: '^/(configuration|cli|reference)/',
             items: [
-              {
-                text: '配置与 CLI',
-                items: [
-                  { text: '配置参考', link: '/configuration/' },
-                  { text: '配置字段（自动生成）', link: '/configuration/generated' },
-                  { text: '语言与本地化', link: '/configuration/localization' },
-                  { text: 'CLI 命令', link: '/cli/' },
-                  { text: 'zhin runtime start', link: '/cli/runtime' },
-                  { text: 'API Reference', link: '/reference/api' },
-                ],
-              },
-              {
-                text: 'Console 与运维',
-                items: [
-                  { text: 'Console 管理后台', link: '/console/' },
-                  { text: '生产部署与恢复', link: '/operations/production' },
-                  { text: '升级与回滚', link: '/operations/upgrades' },
-                  { text: '故障排查中心', link: '/troubleshooting/' },
-                ],
-              },
+              { text: '配置参考', link: '/configuration/' },
+              { text: 'CLI 命令', link: '/cli/' },
+              { text: 'API Reference', link: '/reference/api' },
+              { text: '消息模板', link: '/reference/message-templates' },
+              { text: '故障排查', link: '/troubleshooting/' },
             ],
           },
-          { text: '运营指南', link: '/customer/', activeMatch: '^/customer/' },
-          { text: '知识索引', link: '/wiki/', activeMatch: '^/wiki/' },
-          { text: '贡献指南', link: '/contributing/repo-structure', activeMatch: '^/contributing/' },
+          {
+            text: '架构与贡献',
+            link: '/concepts/what-zhin-is',
+            activeMatch: '^/(concepts/|target-architecture|contributing/|adr/)',
+          },
+          { text: `v${zhinVersion}`, link: ZHIN_CHANGELOG_URL },
         ],
         sidebar: {
-          ...mapSidebar(USE_DOC_PREFIXES, zhUseDocsSidebar),
-          ...mapSidebar(DEV_DOC_PREFIXES, zhDevDocsSidebar),
-          '/wiki/': zhWikiSidebar,
+          ...mapSidebar(GUIDE_PREFIXES, zhGuideSidebar),
+          ...mapSidebar(AUTHORING_PREFIXES, zhAuthoringSidebar),
+          ...mapSidebar(ARCHITECTURE_PREFIXES, zhArchitectureSidebar),
         },
         footer: {
           message: 'MIT License · <a href="/adapters/">适配器</a> · <a href="https://github.com/zhinjs/zhin">GitHub</a>',
@@ -548,103 +537,43 @@ export default withMermaid(defineConfig({
       description: 'AI-native TypeScript bot framework',
       themeConfig: {
         nav: [
-          { text: 'Home', link: '/en/' },
-          { text: `v${zhinVersion}`, link: ZHIN_CHANGELOG_URL },
           {
             text: 'Guide',
-            activeMatch: '^/en/(getting-started|solutions|concepts|examples|paths|showcase)/',
-            items: [
-              {
-                text: 'Getting Started',
-                items: [
-                  { text: 'What is Zhin.js', link: '/en/getting-started/introduction' },
-                  { text: 'Quick Start (10 min)', link: '/en/getting-started/' },
-                  { text: 'Core Concepts at a Glance', link: '/en/getting-started/concepts' },
-                  { text: 'First Plugin', link: '/en/getting-started/first-plugin' },
-                ],
-              },
-              {
-                text: 'Paths & Solutions',
-                items: [
-                  { text: 'Learning Paths', link: '/en/paths/' },
-                  { text: 'Solutions', link: '/en/solutions/' },
-                  { text: 'Examples', link: '/en/examples/' },
-                  { text: 'Showcase', link: '/en/showcase/' },
-                ],
-              },
-              {
-                text: 'Under the Hood',
-                items: [
-                  { text: 'Layered Architecture', link: '/en/concepts/architecture' },
-                  { text: 'Plugin Model', link: '/en/concepts/plugin-model' },
-                  { text: 'Message Flow', link: '/en/concepts/message-flow' },
-                  { text: 'Generation Lifecycle', link: '/en/concepts/generation-lifecycle' },
-                ],
-              },
-            ],
+            link: '/en/getting-started/introduction',
+            activeMatch: '^/en/(getting-started(?!/first-plugin)|customer|console|ai|advanced|operations|migrations|solutions|showcase|paths|troubleshooting|wiki)/',
           },
           {
-            text: 'Plugin Authoring',
-            activeMatch: '^/en/authoring/',
-            items: [
-              { text: 'definePlugin Overview', link: '/en/authoring/define-plugin' },
-              { text: 'Convention Directories', link: '/en/authoring/conventions' },
-              { text: 'Commands', link: '/en/authoring/commands' },
-              { text: 'Middleware & JSX Components', link: '/en/authoring/middleware-components' },
-              { text: 'Agent Tools & Skills', link: '/en/authoring/agent-tools' },
-              { text: 'Adapter Authoring', link: '/en/authoring/adapters' },
-              { text: 'Testing Plugins', link: '/en/authoring/testing' },
-              { text: 'Plugin Delivery & Publishing', link: '/en/authoring/plugin-delivery' },
-            ],
+            text: 'Develop',
+            link: '/en/authoring/define-plugin',
+            activeMatch: '^/en/(authoring/|examples/|getting-started/first-plugin)',
           },
-          { text: 'Adapters', link: '/en/adapters/', activeMatch: '^/en/adapters/' },
           {
-            text: 'AI Module',
-            activeMatch: '^/en/(ai|advanced)/',
-            items: [
-              { text: 'Overview & Enabling AI', link: '/en/ai/' },
-              { text: 'Agent Deep Dive', link: '/en/ai/agent' },
-              { text: 'Model Services & Subscription Accounts', link: '/en/ai/providers' },
-              { text: 'Structured Decisions', link: '/en/ai/structured-decisions' },
-              { text: 'Personal Sessions & Model Policy', link: '/en/ai/model-policy' },
-              { text: 'Activity Feedback', link: '/en/advanced/activity-feedback' },
-              { text: 'Speech', link: '/en/ai/speech' },
-            ],
+            text: 'Adapters',
+            link: '/en/adapters/',
+            activeMatch: '^/en/adapters/',
           },
           {
             text: 'Reference',
-            activeMatch: '^/en/(reference|configuration|cli|console|operations|troubleshooting)/',
+            activeMatch: '^/en/(configuration|cli|reference)/',
             items: [
-              {
-                text: 'Config & CLI',
-                items: [
-                  { text: 'Configuration', link: '/en/configuration/' },
-                  { text: 'Configuration Fields (Generated)', link: '/en/configuration/generated' },
-                  { text: 'Language and Localization', link: '/en/configuration/localization' },
-                  { text: 'CLI Commands', link: '/en/cli/' },
-                  { text: 'zhin runtime start', link: '/en/cli/runtime' },
-                  { text: 'API Reference', link: '/en/reference/api' },
-                ],
-              },
-              {
-                text: 'Console & Operations',
-                items: [
-                  { text: 'Console', link: '/en/console/' },
-                  { text: 'Production Deployment', link: '/en/operations/production' },
-                  { text: 'Upgrade and Rollback', link: '/en/operations/upgrades' },
-                  { text: 'Troubleshooting', link: '/en/troubleshooting/' },
-                ],
-              },
+              { text: 'Configuration', link: '/en/configuration/' },
+              { text: 'CLI Commands', link: '/en/cli/' },
+              { text: 'API Reference', link: '/en/reference/api' },
+              { text: 'Message Templates', link: '/en/reference/message-templates' },
+              { text: 'Troubleshooting', link: '/en/troubleshooting/' },
             ],
           },
-          { text: 'Operators', link: '/en/customer/', activeMatch: '^/en/customer/' },
-          { text: 'Wiki', link: '/en/wiki/', activeMatch: '^/en/wiki/' },
-          { text: 'Contributing', link: '/en/contributing/repo-structure', activeMatch: '^/en/contributing/' },
+          {
+            text: 'Architecture',
+            link: '/en/concepts/what-zhin-is',
+            activeMatch: '^/en/(concepts|contributing)/',
+          },
+          { text: `v${zhinVersion}`, link: ZHIN_CHANGELOG_URL },
         ],
         sidebar: {
-          ...mapSidebar(EN_USE_DOC_PREFIXES, enUseDocsSidebar),
-          ...mapSidebar(EN_DEV_DOC_PREFIXES, enDevDocsSidebar),
-          '/en/wiki/': enWikiSidebar,
+          ...mapSidebar(EN_GUIDE_PREFIXES, enGuideSidebar),
+          ...mapSidebar(EN_AUTHORING_PREFIXES, enAuthoringSidebar),
+          ...mapSidebar(EN_ARCHITECTURE_PREFIXES, enArchitectureSidebar),
         },
         footer: {
           message: 'MIT License · <a href="/en/adapters/">Adapters</a> · <a href="https://github.com/zhinjs/zhin">GitHub</a>',
