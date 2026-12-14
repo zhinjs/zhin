@@ -1,0 +1,36 @@
+.changeset/fix-new-user-onboarding-friction.md
+  h_6f5e45c41d0910 1-12
+basic/cli/src/commands/doctor.ts
+  h_6f5e45c41d0910 39-47,279-303
+basic/cli/tests/doctor.test.ts
+  h_6f5e45c41d0910 107-141
+packages/host/gateway/src/plugin-management/workflow.ts
+  h_6f5e45c41d0910 955-957,959,971,1330-1335
+packages/host/gateway/tests/packages/service.test.ts
+  h_6f5e45c41d0910 649,654,662,664-665,674,676-677,681,689,691,694,699,701-702,710,714,729,732,816-817,906-907
+packages/host/gateway/tests/plugin-management/workflow-declaration.test.ts
+  h_6f5e45c41d0910 67,70-82,85,99-100,104-106,110-111,117,121,126-129,131,135
+packages/toolkit/create-zhin/src/args.ts
+  h_6f5e45c41d0910 17,51,75-78,144
+packages/toolkit/create-zhin/src/index.ts
+  h_6f5e45c41d0910 23,36-39
+packages/toolkit/create-zhin/src/messages.ts
+  h_6f5e45c41d0910 60-99,113-117
+packages/toolkit/create-zhin/src/workspace.ts
+  h_6f5e45c41d0910 20
+packages/toolkit/create-zhin/tests/onboarding-flow.test.ts
+  h_6f5e45c41d0910 17,63,68-73,270-324
+packages/toolkit/create-zhin/tests/stable-yes.test.ts
+  h_6f5e45c41d0910 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "548bcaab4052a7264d6a4da9f92f170aa4d24061",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
