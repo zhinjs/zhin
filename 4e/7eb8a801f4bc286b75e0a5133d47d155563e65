@@ -1,0 +1,24 @@
+.changeset/fix-sandbox-chat-width.md
+  h_6f5e45c41d0910 1-8
+plugins/adapters/sandbox/pages/index/SandboxChat.tsx
+  h_6f5e45c41d0910 173,1173-1201,1217,1442
+plugins/adapters/sandbox/pages/index/messages.ts
+  h_6f5e45c41d0910 141-142
+plugins/adapters/sandbox/pages/index/styles.ts
+  h_6f5e45c41d0910 118,205,207-209,219,224-225,266,570,584,697
+plugins/adapters/sandbox/pages/index/workspaceStyles.ts
+  h_6f5e45c41d0910 26-28,701-702,735,739,1663-1664,1681-1682,1722
+plugins/adapters/sandbox/tests/page-styles.test.ts
+  h_6f5e45c41d0910 91-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4e7eb8a801f4bc286b75e0a5133d47d155563e65",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
