@@ -1,0 +1,56 @@
+.changeset/fix-audit-utils-and-games-plugins.md
+  h_6f5e45c41d0910 1-23
+plugins/games/blackjack/tests/bj-choice.test.ts
+  h_6f5e45c41d0910 72,74,90,92
+plugins/games/blackjack/tests/restart-preserves-status.test.ts
+  h_6f5e45c41d0910 1-30
+plugins/games/dice-duel/middlewares/dice-choice/index.ts
+  h_6f5e45c41d0910 65
+plugins/games/dice-duel/src/game-flow.ts
+  h_6f5e45c41d0910 72-74
+plugins/games/dice-duel/tests/dice-choice.test.ts
+  h_6f5e45c41d0910 4,71-101
+plugins/games/rps/src/game-flow.ts
+  h_6f5e45c41d0910 62-64
+plugins/games/rps/tests/restart-preserves-status.test.ts
+  h_6f5e45c41d0910 1-30
+plugins/games/tic-tac-toe/tests/game-flow.test.ts
+  h_6f5e45c41d0910 65-66,82-84
+plugins/utils/calendar/src/caldav.ts
+  h_6f5e45c41d0910 12,41-75,77-88,90-117,121,204-209,213-214,217
+plugins/utils/calendar/tests/caldav-parsing.test.ts
+  h_6f5e45c41d0910 2,46-132
+plugins/utils/content-moderation/src/redact.ts
+  h_6f5e45c41d0910 26-34,36
+plugins/utils/content-moderation/tests/redact.test.ts
+  h_6f5e45c41d0910 1-50
+plugins/utils/group-suite/src/teach-lib.ts
+  h_6f5e45c41d0910 228,233,236,250-259,351,353-357
+plugins/utils/group-suite/tests/teach-regressions.test.ts
+  h_6f5e45c41d0910 1-82
+plugins/utils/lottery/src/sync/fetch-official.ts
+  h_6f5e45c41d0910 58,77,95,110
+plugins/utils/lottery/tests/parsers/official.test.ts
+  h_6f5e45c41d0910 67-123
+plugins/utils/music/middlewares/music-selection/index.ts
+  h_6f5e45c41d0910 41-47
+plugins/utils/music/src/login/index.ts
+  h_6f5e45c41d0910 114,124,129,135,142
+plugins/utils/music/tests/audit-regressions.test.ts
+  h_6f5e45c41d0910 1-91
+plugins/utils/short-url/plugin.ts
+  h_6f5e45c41d0910 25-26,71,79-83
+plugins/utils/short-url/tests/short-url-runtime.test.ts
+  h_6f5e45c41d0910 20,210-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e03ca4c429c9e9a94d8237745605103701c13e70",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
