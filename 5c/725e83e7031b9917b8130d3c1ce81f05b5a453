@@ -1,0 +1,24 @@
+.changeset/console-schedule-kind-rpc.md
+  h_6f5e45c41d0910 1-6
+packages/host/http/src/console-rpc-extended/contracts.ts
+  h_6f5e45c41d0910 105-106,119
+packages/host/http/src/console-rpc-extended/schedule-rpc.ts
+  h_6f5e45c41d0910 2-8,100-102,477-501,576-579,618,641,694,708-713,715-719
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 646-749
+packages/im/zhin/src/instance/console/rpc-extended-context.ts
+  h_6f5e45c41d0910 42-56,91,96-111,117-118
+packages/im/zhin/tests/instance/console/rpc-extended-context.test.ts
+  h_6f5e45c41d0910 88-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c725e83e7031b9917b8130d3c1ce81f05b5a453",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
