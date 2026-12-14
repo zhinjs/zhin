@@ -404,6 +404,9 @@ export function icqqElementsToSegments(
         out.push({ type: "face", data: { id: Number(el.id) } });
         break;
       case "bface": {
+        const label = el.text ? String(el.text) : "";
+        const prev = out[out.length - 1];
+        const prevDuplicate = Boolean(label) && prev?.type === "text" && prev.data?.text === label;
         // ICQQ 的原创表情 file 是两个 MD5 加包编号，不是本地文件路径。
         const file = typeof el.file === "string" ? el.file : "";
         if (/^[a-f\d]{64}\d+$/i.test(file)) {
@@ -414,10 +417,7 @@ export function icqqElementsToSegments(
           });
         }
         // 保留标签：下载或识图失败时仍能读懂表情的文字含义；若紧邻前一条已是同文案则不再重复追加。
-        const label = el.text ? String(el.text) : "";
         if (label) {
-          const prev = out[out.length - 1];
-          const prevDuplicate = prev?.type === "text" && prev.data?.text === label;
           if (!prevDuplicate) {
             out.push({ type: "text", data: { text: label } });
           }
