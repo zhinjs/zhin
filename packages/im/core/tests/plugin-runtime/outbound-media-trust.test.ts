@@ -129,9 +129,15 @@ describe('outbound media from untrusted sources (ADR 0056 §2)', () => {
       { type: 'napcat:node', data: { type: 'text', name: 'a', uin: '1', content: '[CQ:image,file=file:///etc/passwd]' } },
       { type: 'node', data: { content: [{ type: 'node', data: { type: 'text', content: '[CQ:image,file=/etc/passwd]' } }] } },
       { type: 'node', data: { content: [{ type: 'text', data: { text: 'ok' }, content: '[CQ:image,file=/etc/passwd]' }] } },
+      // Strings in lists, fields beside a MediaRef, and anything below a text segment's own text.
+      { type: 'napcat:node', data: { content: [['[CQ:image,file=file:///etc/passwd]']] } },
+      { type: 'node', data: { kind: 'url', value: 'https://a.example/x', content: '[CQ:image,file=/etc/passwd]' } },
+      { type: 'node', data: { content: [{ type: 'text', data: { inner: { type: 'node', data: { content: '[CQ:image,file=/x]' } } } }] } },
+      { ...image({ kind: 'url', value: 'https://a.example/x.png' }), platform: { type: 'text', data: { text: '[CQ:image,file=/x]' } } },
+      { type: 'node', data: { media: { kind: 'url', value: 'https://a.example/x', file: '/etc/passwd' } } },
     ];
     const result = await render(untrustedContent(nested as never, MODEL)) as Segment[];
-    expect(result.map(segment => segment.type)).toEqual(['text', 'text', 'napcat:node', 'text', 'text', 'text']);
+    expect(result.map(segment => segment.type)).toEqual(['text', 'text', 'napcat:node', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text']);
     expect(String(result[0]!.data.text)).toContain('未发送');
     expect(result[2]).toEqual(nested[2]);
     // Text segments and plain strings stay text: adapters send them as text, never as CQ codes.

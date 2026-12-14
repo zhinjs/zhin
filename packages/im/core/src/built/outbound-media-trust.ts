@@ -149,32 +149,47 @@ const MAX_NESTED_DEPTH = 8;
 const CQ_CODE = /\[CQ:/iu;
 
 /** Media nested inside another segment (forward nodes, extension payloads, platform fields). */
-async function nestedMediaAllowed(value: unknown, trust: OutboundMediaTrust, wireFields: boolean, depth = 0, cqText = wireFields): Promise<boolean> {
+async function nestedMediaAllowed(
+  value: unknown,
+  trust: OutboundMediaTrust,
+  wireFields: boolean,
+  depth = 0,
+  cqText = wireFields,
+  textData = false,
+): Promise<boolean> {
   if (depth > MAX_NESTED_DEPTH) return false;
+  if (typeof value === 'string') return !(cqText && CQ_CODE.test(value));
   if (Array.isArray(value)) {
-    for (const item of value) if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1, cqText)) return false;
+    for (const item of value) {
+      // Only a real text-like segment in a list (a forward node's `content` items) has its text sent as
+      // text: the direct string fields of its `data` are never parsed as CQ codes. Anything deeper, and
+      // a `type` key anywhere else, keeps the caller's checks.
+      const textSegment = !!item && typeof item === 'object' && !Array.isArray(item)
+        && typeof (item as { type?: unknown }).type === 'string' && NON_MEDIA_TYPES.has((item as { type: string }).type);
+      if (textSegment) {
+        for (const [key, field] of Object.entries(item as Record<string, unknown>)) {
+          if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqText, key === 'data')) return false;
+        }
+      } else if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1, cqText)) return false;
+    }
     return true;
   }
   if (!value || typeof value !== 'object') return true;
+  const record = value as Record<string, unknown>;
+  for (const [key, field] of Object.entries(record)) {
+    if (typeof field === 'string') {
+      if (wireFields && MEDIA_SOURCE_KEYS.has(key) && field && !isRemoteSourceString(field)) return false;
+      if (cqText && !textData && CQ_CODE.test(field)) return false;
+    }
+  }
   if (isMediaRef(value)) {
     if (isTrustedMediaRef(value)) return true;
     // A nested ref cannot be rewritten to its authorized canonical path: untrusted local paths never pass.
     return (await checkUntrustedMediaRef(value, { ...trust, authorizePath: undefined })).allowed;
   }
-  // Only a real nested text-like segment (`{ type: 'text', data: {…} }` in a forward node's `content`)
-  // has its `data` sent as text, never parsed as a CQ code. A `type` key anywhere else (on a segment's
-  // own `data`, or beside other fields) changes nothing: every other string keeps the caller's checks.
-  const record = value as Record<string, unknown>;
-  const textSegment = typeof record.type === 'string' && NON_MEDIA_TYPES.has(record.type)
-    && !!record.data && typeof record.data === 'object' && !Array.isArray(record.data);
-  for (const [key, field] of Object.entries(record)) {
-    if (typeof field === 'string') {
-      if (wireFields && MEDIA_SOURCE_KEYS.has(key) && field && !isRemoteSourceString(field)) return false;
-      if (cqText && CQ_CODE.test(field)) return false;
-      continue;
-    }
-    const fieldCq = textSegment && key === 'data' ? false : cqText;
-    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, fieldCq)) return false;
+  for (const field of Object.values(record)) {
+    if (typeof field === 'string') continue;
+    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqText)) return false;
   }
   return true;
 }
