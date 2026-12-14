@@ -9,7 +9,7 @@ import type {
   CalendarProvider,
   CreateEventInput,
 } from "./types.js";
-import { dateInZone, formatInZone } from "./time.js";
+import { dateInZone, formatInZone, zonedTimeToUtc } from "./time.js";
 
 export interface CalDavOptions {
   readonly calendarUrl: string;
@@ -38,34 +38,87 @@ function toUtcStamp(date: Date): string {
     .replace(/\.\d{3}/, "");
 }
 
-function parseIcsDate(value: string): Date {
-  const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(
-    value.trim()
+function extractFieldWithParams(
+  block: string,
+  name: string,
+): { value: string; params: string } | undefined {
+  const pattern = new RegExp(`^${name}(;[^:]*)?:(.*)$`, "im");
+  const match = pattern.exec(block);
+  if (!match) return undefined;
+  return {
+    params: match[1] ?? "",
+    value: match[2]!.trim().replace(/\\n/g, "\n").replace(/\\,/g, ","),
+  };
+}
+
+function extractTzid(params: string): string | undefined {
+  const match = /(?:^|;)TZID=(?:"([^"]+)"|([^;]+))/i.exec(params);
+  const raw = (match?.[1] ?? match?.[2])?.trim();
+  return raw || undefined;
+}
+
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
   );
-  if (!match) return new Date(NaN);
-  if (!match[4]) {
-    return new Date(
-      Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-    );
+}
+
+function parseAndFormatIcsDate(
+  field: { value: string; params: string },
+  timezone: string,
+): { formatted: string; allDay: boolean } | null {
+  const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(
+    field.value.trim(),
+  );
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!isValidCalendarDate(year, month, day)) return null;
+
+  const isDateOnly = !match[4] || /(?:^|;)VALUE=DATE(?:$|;)/i.test(field.params);
+  if (isDateOnly) {
+    return {
+      formatted: `${match[1]}-${match[2]}-${match[3]} 00:00`,
+      allDay: true,
+    };
   }
-  const utc = match[7] === "Z";
-  const parts = [
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3]),
-    Number(match[4]),
-    Number(match[5]),
-    Number(match[6] ?? 0),
-  ] as const;
-  return utc ? new Date(Date.UTC(...parts)) : new Date(...parts);
+
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? 0);
+  if (hour > 23 || minute > 59 || second > 59) return null;
+
+  let date: Date;
+  if (match[7] === "Z") {
+    date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  } else {
+    const tzid = extractTzid(field.params);
+    const wall = { year, month, day, hour, minute, second };
+    try {
+      date = zonedTimeToUtc(wall, tzid ?? timezone);
+    } catch {
+      if (!tzid) return null;
+      try {
+        date = zonedTimeToUtc(wall, timezone);
+      } catch {
+        return null;
+      }
+    }
+  }
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    formatted: formatInZone(date, timezone),
+    allDay: false,
+  };
 }
 
 function extractField(block: string, name: string): string | undefined {
-  const pattern = new RegExp(`^${name}(?:;[^:]*)?:(.*)$`, "im");
-  const match = pattern.exec(block);
-  return match
-    ? match[1]!.trim().replace(/\\n/g, "\n").replace(/\\,/g, ",")
-    : undefined;
+  return extractFieldWithParams(block, name)?.value;
 }
 
 /** Returns the text content of every `<href>` element (any namespace prefix). */
@@ -148,20 +201,20 @@ export function parseCalDavEvents(
   blocks.forEach((block, index) => {
     const uid = extractField(block, "UID") ?? hrefs[index] ?? `event-${index}`;
     const summary = extractField(block, "SUMMARY") ?? "";
-    const startRaw = extractField(block, "DTSTART");
-    const endRaw = extractField(block, "DTEND") ?? startRaw;
-    if (!startRaw || !endRaw) return;
-    const start = parseIcsDate(startRaw);
-    const end = parseIcsDate(endRaw);
-    const allDay = !/T/.test(startRaw);
+    const startField = extractFieldWithParams(block, "DTSTART");
+    const endField = extractFieldWithParams(block, "DTEND") ?? startField;
+    if (!startField || !endField) return;
+    const start = parseAndFormatIcsDate(startField, timezone);
+    const end = parseAndFormatIcsDate(endField, timezone);
+    if (!start || !end) return;
     events.push({
       id: uid,
       title: summary,
-      start: formatInZone(start, timezone),
-      end: formatInZone(end, timezone),
+      start: start.formatted,
+      end: end.formatted,
       location: extractField(block, "LOCATION"),
       description: extractField(block, "DESCRIPTION"),
-      all_day: allDay,
+      all_day: start.allDay,
     });
   });
   return events;

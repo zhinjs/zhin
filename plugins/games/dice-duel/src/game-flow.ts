@@ -69,7 +69,9 @@ export async function handleChoice(
     }
 
     if (choiceId === 'restart') {
-      await services.updateSession(session.id, { status: 'aborted' });
+      if (session.status === 'active') {
+        await services.updateSession(session.id, { status: 'aborted' });
+      }
       return (await startGame(services, message)) ?? null;
     }
     if (choiceId === 'quit') {

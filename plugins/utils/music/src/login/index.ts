@@ -111,7 +111,7 @@ export class QrLoginRuntime {
     try {
       for (let i = 0; i < MAX_POLLS; i++) {
         if (session.aborted) {
-          this.#active.delete(key);
+          if (this.#active.get(key) === session) this.#active.delete(key);
           return { status: 'error', message: t(session.locale, 'loginAborted') };
         }
 
@@ -121,25 +121,25 @@ export class QrLoginRuntime {
           await onStatus(result);
         }
         if (result.status === 'confirmed') {
-          this.#active.delete(key);
+          if (this.#active.get(key) === session) this.#active.delete(key);
           if (result.cookie) await this.#credentials.set(session.source, 'cookie', result.cookie);
           return result;
         }
         if (result.status === 'expired' || result.status === 'error') {
-          this.#active.delete(key);
+          if (this.#active.get(key) === session) this.#active.delete(key);
           return result;
         }
         await this.#sleep(POLL_INTERVAL_MS);
       }
     } catch (error) {
-      this.#active.delete(key);
+      if (this.#active.get(key) === session) this.#active.delete(key);
       return {
         status: 'error',
         message: t(session.locale, 'pollError', { error: error instanceof Error ? error.message : String(error) }),
       };
     }
 
-    this.#active.delete(key);
+    if (this.#active.get(key) === session) this.#active.delete(key);
     return { status: 'expired', message: t(session.locale, 'timeout') };
   }
 

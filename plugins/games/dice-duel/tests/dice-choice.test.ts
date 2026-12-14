@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import middleware from '../middlewares/dice-choice/index.ts';
 import { createMemoryGameServices } from '@zhin.js/game-kit';
+import { handleChoice } from '../src/game-flow.js';
 import { createServices, type SessionService } from '../src/session-service.js';
 
 const replies: string[] = [];
@@ -66,5 +67,36 @@ describe('dice-duel dice-choice middleware (text fallback)', () => {
 
     expect(nextCalls).toBe(1);
     expect(replies.length).toBe(0);
+  });
+
+  it('数字 2 与 放弃 映射为 quit 并中止对局而非掷骰', async () => {
+    for (const text of ['2', '放弃']) {
+      replies.length = 0;
+      nextCalls = 0;
+      const input = makeInput(text);
+      const session = await services.createSession(input as never);
+
+      await middleware.handle(makeCtx(input), next);
+
+      expect(nextCalls).toBe(0);
+      expect(replies.length).toBe(1);
+      const updated = (await services.getById(session.id))!;
+      expect(updated.status).toBe('aborted');
+      expect(updated.round).toBe(0);
+    }
+  });
+
+  it('终局 restart 保留已完成对局状态，进行中 restart 才置为 aborted', async () => {
+    const input = makeInput('1');
+    const won = await services.createSession(input as never);
+    await services.updateSession(won.id, { status: 'won', player_wins: 2 });
+
+    await handleChoice(services, input as never, won.id, 'restart');
+    expect((await services.getById(won.id))!.status).toBe('won');
+
+    const active = (await services.getActiveForUser(won.channel_key, 'u1'))!;
+    expect(active.id).not.toBe(won.id);
+    await handleChoice(services, input as never, active.id, 'restart');
+    expect((await services.getById(active.id))!.status).toBe('aborted');
   });
 });

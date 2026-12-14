@@ -69,9 +69,9 @@ describe('blackjack bj-choice middleware (text fallback)', () => {
 
     expect(nextCalls).toBe(0);
     expect(replies.length).toBe(1);
-    // 旧局被废弃
+    // 旧局保持已完成状态
     const old = await services.getById(session.id);
-    expect(old?.status).toBe('aborted');
+    expect(old?.status).toBe('won');
     // 新局若仍在进行，必须是新的一局；若开局即自然 21 会直接结算（此时无 active 局）
     const fresh = await services.getActiveForUser(session.channel_key, 'u1');
     if (fresh) expect(fresh.id).not.toBe(session.id);
@@ -87,9 +87,9 @@ describe('blackjack bj-choice middleware (text fallback)', () => {
 
     expect(nextCalls).toBe(0);
     expect(replies.length).toBe(1);
-    // 旧局被废弃，最近一局是新局
+    // 旧局保持已完成状态，最近一局是新局
     const old = await services.getById(session.id);
-    expect(old?.status).toBe('aborted');
+    expect(old?.status).toBe('won');
     const latest = await services.getLatestForUser(session.channel_key, 'u1');
     expect(latest).not.toBeNull();
     expect(latest!.id).not.toBe(session.id);

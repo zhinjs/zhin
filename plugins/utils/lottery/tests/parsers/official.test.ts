@@ -64,3 +64,60 @@ describe('ticai parsers', () => {
     expect(draws[0]!.numbers.digits).toHaveLength(5);
   });
 });
+
+describe('official API pagination', () => {
+  it('keeps constant pageSize=30 across pages in fetchFucaiDraws', async () => {
+    const allRows = Array.from({ length: 50 }, (_, i) => ({
+      code: String(2025050 - i),
+      date: '2025-05-01(四)',
+      red: '01,02,03,04,05,06',
+      blue: '07',
+    }));
+    const seenPageSizes: string[] = [];
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const pageNo = Number(url.searchParams.get('pageNo'));
+      const pageSize = Number(url.searchParams.get('pageSize'));
+      seenPageSizes.push(url.searchParams.get('pageSize') ?? '');
+      const start = (pageNo - 1) * pageSize;
+      return {
+        ok: true,
+        json: async () => ({ state: 0, result: allRows.slice(start, start + pageSize) }),
+      } as Response;
+    };
+
+    const draws = await fetchFucaiDraws('ssq', 40, fetchImpl);
+    expect(seenPageSizes).toEqual(['30', '30']);
+    expect(draws).toHaveLength(40);
+    expect(new Set(draws.map((d) => d.issue)).size).toBe(40);
+    expect(draws[0]!.issue).toBe('2025050');
+    expect(draws[39]!.issue).toBe('2025011');
+  });
+
+  it('keeps constant pageSize=30 across pages in fetchTicaiDraws', async () => {
+    const allRows = Array.from({ length: 50 }, (_, i) => ({
+      lotteryDrawNum: String(25050 - i),
+      lotteryDrawTime: '2025-05-01 21:25:00',
+      lotteryDrawResult: '01 02 03 04 05 06 07',
+    }));
+    const seenPageSizes: string[] = [];
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const pageNo = Number(url.searchParams.get('pageNo'));
+      const pageSize = Number(url.searchParams.get('pageSize'));
+      seenPageSizes.push(url.searchParams.get('pageSize') ?? '');
+      const start = (pageNo - 1) * pageSize;
+      return {
+        ok: true,
+        json: async () => ({ success: true, value: { list: allRows.slice(start, start + pageSize) } }),
+      } as Response;
+    };
+
+    const draws = await fetchTicaiDraws('85', 40, fetchImpl);
+    expect(seenPageSizes).toEqual(['30', '30']);
+    expect(draws).toHaveLength(40);
+    expect(new Set(draws.map((d) => d.issue)).size).toBe(40);
+    expect(draws[0]!.issue).toBe('25050');
+    expect(draws[39]!.issue).toBe('25011');
+  });
+});
