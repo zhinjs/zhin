@@ -1,7 +1,11 @@
 import { createCoreReplyStream } from './progressive-reply.js';
 import { supportsIncrementalOutbound } from './inbound-spine.js';
 import type { OutboundDeliveryExecution } from './outbound-delivery-runtime.js';
+import { isJsxElement } from '@zhin.js/jsx';
 import {
+  isComponentCall,
+  isSegmentContent,
+  isUntrustedContent,
   operationEndpoint,
   type CaptureEndpointOperationInput,
   type CapturedEndpointOperation,
@@ -531,9 +535,17 @@ export function adapterTypeName(packageName: string | undefined): string | undef
   return packageName.replace(/^@[^/]+\/adapter-/, '');
 }
 
+/**
+ * Structured content passes through to the renderer, which validates it; only bare primitives are
+ * stringified. Agent proactive sends hand an `untrustedContent(...)` wrapper here, and stringifying it
+ * delivered the literal text "[object Object]".
+ */
 function normalizeConsoleContent(content: unknown): SendContent {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) return content as SendContent;
+  if (isUntrustedContent(content) || isComponentCall(content) || isSegmentContent(content) || isJsxElement(content)) {
+    return content as SendContent;
+  }
   return String(content);
 }
 
