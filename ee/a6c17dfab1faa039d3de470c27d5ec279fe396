@@ -1,0 +1,34 @@
+.changeset/fix-strip-leaked-participant-header.md
+  h_6f5e45c41d0910 1-6
+packages/im/agent/src/core/text-sanitize.ts
+  h_6f5e45c41d0910 1,91-93
+packages/im/agent/src/index.ts
+  h_6f5e45c41d0910 986-991
+packages/im/agent/src/outbound/agent-output.ts
+  h_6f5e45c41d0910 1-6,9-10
+packages/im/agent/src/outbound/structured-reply-stream.ts
+  h_6f5e45c41d0910 1,105,108-111,113,118
+packages/im/agent/src/outbound/structured-reply.ts
+  h_6f5e45c41d0910 9,320,348-359
+packages/im/agent/tests/core/structured-reply-stream.test.ts
+  h_6f5e45c41d0910 107-120
+packages/im/agent/tests/core/structured-reply.test.ts
+  h_6f5e45c41d0910 15,504-527
+packages/im/ai/src/index.ts
+  h_6f5e45c41d0910 514-515
+packages/im/ai/src/memory/participant-header.ts
+  h_6f5e45c41d0910 405-566
+packages/im/ai/tests/memory/participant-header.test.ts
+  h_6f5e45c41d0910 8-9,245-285
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eea6c17dfab1faa039d3de470c27d5ec279fe396",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
