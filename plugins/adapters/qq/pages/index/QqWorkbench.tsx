@@ -278,29 +278,33 @@ export function QqWorkbench({
   );
 
   const mountedRef = useRef(true);
+  const fetchSeqRef = useRef(0);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      fetchSeqRef.current += 1;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
   const loadAll = useCallback(async (opts?: { readonly silent?: boolean }) => {
+    const seq = ++fetchSeqRef.current;
     if (!opts?.silent) setRefreshing(true);
     try {
       const resolvedId = pluginIdOverride
         || (await resolvePluginId({ adapter: 'qq' }).catch(() => undefined))
         || 'qq';
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       const [rawStatus, rawProfiles, rawEndpoints, rawDrift] = await Promise.all([
         callPluginRpc<unknown>(resolvedId, 'status'),
         callPluginRpc<unknown>(resolvedId, 'qq-endpoint-profiles').catch(() => null),
         callConsoleRpc<unknown>('endpoint.list').catch(() => null),
         callPluginRpc<unknown>(resolvedId, 'endpoint-drift').catch(() => null),
       ]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       setPluginId(resolvedId);
       setStatus(normalizeQqStatus(rawStatus));
       if (rawProfiles) setProfiles(normalizeQqProfiles(rawProfiles));
@@ -308,10 +312,10 @@ export function QqWorkbench({
       if (rawDrift) setDrift(normalizeQqDrift(rawDrift));
       setPageError(null);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       setPageError(formatError(error));
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && seq === fetchSeqRef.current) {
         setLoading(false);
         setRefreshing(false);
       }

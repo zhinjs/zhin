@@ -206,8 +206,6 @@ export default function ContentModerationWorkbench({
 
   const { state, data: queriedData, error, lastSuccessAt, refreshing, refresh, mutate } = usePluginData<ModerationConsoleStatus>(
     'status',
-    undefined,
-    { pollMs },
   );
   const data = queriedData ?? initialData;
 

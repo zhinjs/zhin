@@ -32,7 +32,7 @@ export const renderCard: SandboxSegmentRenderer = (data, context, key) => {
     <div key={key} className="sandbox-rich-card">
       {imageSrc && (
         /* lgtm[js/xss,js/client-side-unvalidated-url-redirection] */
-        <img src={imageSrc} alt={title} className="sandbox-rich-card-image" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+        <img src={imageSrc} alt={title} referrerPolicy="no-referrer" className="sandbox-rich-card-image" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
       )}
       <div className="sandbox-rich-card-body">
         {title && <div className="sandbox-rich-card-title">{title}</div>}
@@ -91,7 +91,7 @@ export const renderShare: SandboxSegmentRenderer = (data, { locale }, key) => {
       <div className="sandbox-share-card-row">
         {imageSrc && (
           /* lgtm[js/xss,js/client-side-unvalidated-url-redirection] */
-          <img src={imageSrc} alt={title} className="sandbox-share-card-thumb" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
+          <img src={imageSrc} alt={title} referrerPolicy="no-referrer" className="sandbox-share-card-thumb" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
         )}
         <div className="sandbox-share-card-main">
           <div className="sandbox-share-card-title">

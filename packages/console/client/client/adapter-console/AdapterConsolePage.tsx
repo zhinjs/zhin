@@ -319,6 +319,8 @@ function AccountAvatarBadge({
   readonly pendingLogin: boolean;
 }) {
   const safeAvatar = sanitizeAvatarUrl(avatarUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => { setImgFailed(false); }, [safeAvatar]);
   const palette = accountAvatarPalette(seed);
   return (
     <span
@@ -326,11 +328,13 @@ function AccountAvatarBadge({
       className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center"
       style={{ position: 'relative', display: 'inline-flex', width: 40, height: 40, flexShrink: 0, alignItems: 'center', justifyContent: 'center' }}
     >
-      {safeAvatar ? (
+      {safeAvatar && !imgFailed ? (
         <img
           src={safeAvatar}
           alt=""
           loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
           className="h-10 w-10 rounded-lg border border-border object-cover"
           style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }}
         />
@@ -1275,14 +1279,15 @@ function renderFieldBlock(fields: readonly AdapterConsoleFieldView[], locale: Co
   const byGroup = new Map<string, AdapterConsoleFieldView[]>();
   for (const field of fields) {
     const group = resolveFieldDisplay(adapterKey, field, locale).group ?? '';
-    if (!byGroup.has(group)) { byGroup.set(group, []); order.push(group); }
-    byGroup.get(group)!.push(field);
+    let list = byGroup.get(group);
+    if (!list) { list = []; byGroup.set(group, list); order.push(group); }
+    list.push(field);
   }
   return (
     <Grid min="14rem">
       {order.flatMap(group => [
         ...(group ? [<FormField key={`group:${group}`} full label={<span className="console-section-title">{group}</span>} />] : []),
-        ...byGroup.get(group)!.map(render),
+        ...(byGroup.get(group) ?? []).map(render),
       ])}
     </Grid>
   );
@@ -1740,7 +1745,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
                   aria-label={t(locale, '连接模式')}
                   value={activeConnectionMode?.key ?? ''}
                   onValueChange={(key) => {
-                    const mode = platformProfile.connectionModes!.find(item => item.key === key);
+                    const mode = platformProfile.connectionModes?.find(item => item.key === key);
                     setSelectedModeKey(key);
                     if (mode?.presetValues) setAddValues((prev) => ({ ...prev, ...mode.presetValues }));
                   }}

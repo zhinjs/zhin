@@ -174,7 +174,7 @@ export default function CalendarWorkbench({
     error: statusError,
     refresh: refreshStatus,
     mutate: mutateStatus,
-  } = usePluginData<CalendarConsoleStatus>('status', undefined, { pollMs });
+  } = usePluginData<CalendarConsoleStatus>('status');
 
   const syncParams = useMemo(() => ({ scope }), [scope]);
   const {
@@ -185,7 +185,7 @@ export default function CalendarWorkbench({
     refreshing,
     refresh: refreshSync,
     mutate: mutateSync,
-  } = usePluginData<CalendarConsoleSyncResult>('sync', syncParams, { pollMs });
+  } = usePluginData<CalendarConsoleSyncResult>('sync', syncParams);
 
   const status = queriedSync?.status ?? queriedStatus ?? initialEvents?.status ?? initialStatus;
   const syncData = queriedSync ?? initialEvents;

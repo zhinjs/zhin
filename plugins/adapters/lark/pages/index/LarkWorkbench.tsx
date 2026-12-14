@@ -193,6 +193,7 @@ export function LarkWorkbench({
     normalizeLarkDrift(initialDrift),
   );
   const [loading, setLoading] = useState(!hasInitialSnapshot);
+  const [hasLoaded, setHasLoaded] = useState(hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(() =>
@@ -284,6 +285,7 @@ export function LarkWorkbench({
       if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       setPluginId(targetId);
       setStatus(normalizeLarkStatus(rawStatus));
+      setHasLoaded(true);
       setSummaries(normalizeLarkEndpointSummaries(rawEndpoints));
       setDrift(normalizeLarkDrift(rawDrift));
       setLoadError(null);
@@ -947,7 +949,7 @@ export function LarkWorkbench({
         <Banner tone="neutral">{actionNotice}</Banner>
       ) : null}
 
-      {!canWrite && status.configStore === false ? (
+      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
         <Banner tone="neutral">{msg.readOnlyBanner}</Banner>
       ) : null}
 

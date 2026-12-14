@@ -155,8 +155,6 @@ export default function ProcessMonitorWorkbench({
 
   const { state, data: queriedData, error, lastSuccessAt, refreshing, refresh, mutate } = usePluginData<ProcessMonitorConsoleSnapshot>(
     'status',
-    undefined,
-    { pollMs },
   );
   const data = queriedData ?? initialData;
 

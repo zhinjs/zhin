@@ -59,6 +59,7 @@ import {
   accountStatusMeta,
   buildAccountViews,
   callConsoleRpc,
+  callPluginRpc,
   errorText,
   isAccountPendingLogin,
   normalizeDrift,
@@ -101,6 +102,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
   const [accounts, setAccounts] = useState<readonly IpadWechatAccountView[]>([]);
   const [drift, setDrift] = useState<IpadWechatDriftInfo>(() => normalizeDrift(null));
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [intervalMs, setIntervalMs] = useState<number>(15_000);
@@ -143,11 +145,11 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
       setPluginId(targetPluginId);
 
       const [statusRes, endpointsRes, flowsRes, tasksRes, driftRes] = await Promise.allSettled([
-        callConsoleRpc(`plugin.${targetPluginId}.status`),
+        callPluginRpc(targetPluginId, 'status'),
         callConsoleRpc('endpoint.list'),
         callConsoleRpc('login.flow.list', { adapter: IPAD_WECHAT_ADAPTER_KEY }),
         callConsoleRpc('login.list'),
-        callConsoleRpc(`plugin.${targetPluginId}.endpoint-drift`),
+        callPluginRpc(targetPluginId, 'endpoint-drift'),
       ]);
 
       if (!mountedRef.current || seq !== seqRef.current) return;
@@ -186,6 +188,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
         const tasks = tasksRes.status === 'fulfilled' ? normalizeTasks(tasksRes.value) : [];
         const nextAccounts = buildAccountViews(nextStatus, summaries, hydratedFlows, tasks);
         setStatus(nextStatus);
+        setHasLoaded(true);
         setAccounts(nextAccounts);
         setDrift(driftRes.status === 'fulfilled' ? normalizeDrift(driftRes.value) : normalizeDrift(null));
         setUpdatedAt(Date.now());
@@ -276,7 +279,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
       confirmMigration = false,
     ) => {
       const exec = async (confirmed: boolean) => {
-        const res = await callConsoleRpc(`plugin.${pluginId}.${method}`, {
+        const res = await callPluginRpc(pluginId, method, {
           ...payload,
           expectedGeneration: runtime?.generation ?? 0,
           expectedRevision: runtime?.revision ?? null,
@@ -323,7 +326,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
       if (payload.autoStart) {
         const nextGen = addResult?.runtime?.generation ?? runtime?.generation ?? 0;
         const nextRev = addResult?.runtime?.revision ?? runtime?.revision ?? null;
-        await callConsoleRpc(`plugin.${pluginId}.endpoint-start`, {
+        await callPluginRpc(pluginId, 'endpoint-start', {
           id: payload.id,
           expectedGeneration: nextGen,
           expectedRevision: nextRev,
@@ -397,7 +400,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
         let nextGen = runtime?.generation ?? 0;
         let nextRev = runtime?.revision ?? null;
         if (account.running) {
-          const stopped = (await callConsoleRpc(`plugin.${pluginId}.endpoint-stop`, {
+          const stopped = (await callPluginRpc(pluginId, 'endpoint-stop', {
             ...(account.instanceId ? { instanceId: account.instanceId } : {}),
             id: account.id,
             expectedGeneration: nextGen,
@@ -406,7 +409,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
           nextGen = stopped?.runtime?.generation ?? nextGen;
           nextRev = stopped?.runtime?.revision ?? nextRev;
         }
-        await callConsoleRpc(`plugin.${pluginId}.endpoint-start`, {
+        await callPluginRpc(pluginId, 'endpoint-start', {
           ...(account.instanceId ? { instanceId: account.instanceId } : {}),
           id: account.id,
           expectedGeneration: nextGen,
@@ -510,7 +513,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     setActionNotice(null);
     setDriftBusyKey(ids.length === 1 ? `writeback:${ids[0]}` : 'writeback:all');
     try {
-      await callConsoleRpc(`plugin.${pluginId}.endpoint-writeback`, {
+      await callPluginRpc(pluginId, 'endpoint-writeback', {
         ids: [...ids],
         expectedGeneration: runtime?.generation ?? 0,
       });
@@ -804,7 +807,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
         <ErrorAlert error={actionError} onRetry={() => setActionError(null)} />
       ) : null}
 
-      {!canWrite && status.configStore === false ? (
+      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
         <Alert>
           <AlertDescription>{t('权限不足或仅只读查看：无法修改账号配置')}</AlertDescription>
         </Alert>
@@ -826,7 +829,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
                   }
                   const first = accounts[0]!;
                   setPendingMutation(() => async () => {
-                    await callConsoleRpc(`plugin.${pluginId}.endpoint-import`, {
+                    await callPluginRpc(pluginId, 'endpoint-import', {
                       id: first.id,
                       start: first.running,
                       expectedGeneration: runtime?.generation ?? 0,

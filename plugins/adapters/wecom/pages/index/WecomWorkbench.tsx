@@ -189,6 +189,7 @@ export function WecomWorkbench({
     normalizeWecomDrift(initialDrift),
   );
   const [loading, setLoading] = useState(!hasInitialSnapshot);
+  const [hasLoaded, setHasLoaded] = useState(hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(() =>
@@ -273,6 +274,7 @@ export function WecomWorkbench({
       if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       setPluginId(targetId);
       setStatus(normalizeWecomStatus(rawStatus));
+      setHasLoaded(true);
       setSummaries(normalizeWecomEndpointSummaries(rawEndpoints));
       setDrift(normalizeWecomDrift(rawDrift));
       setLoadError(null);
@@ -903,7 +905,7 @@ export function WecomWorkbench({
         <Banner tone="neutral">{actionNotice}</Banner>
       ) : null}
 
-      {!canWrite && status.configStore === false ? (
+      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
         <Banner tone="neutral">{msg.readOnlyBanner}</Banner>
       ) : null}
 

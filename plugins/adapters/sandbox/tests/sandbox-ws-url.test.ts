@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { buildSandboxWebSocketUrl, isSandboxWsPath } from '../pages/index/sandboxTransport.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildSandboxWebSocketUrl,
+  isSandboxWsPath,
+  resolveSandboxApiUrl,
+  sandboxApiFetch,
+} from '../pages/index/sandboxTransport.js';
 
 const originalWindow = globalThis.window;
 const originalLocalStorage = globalThis.localStorage;
@@ -63,5 +68,47 @@ describe('buildSandboxWebSocketUrl', () => {
       configurable: true,
     });
     expect(buildSandboxWebSocketUrl()).toBe('ws://localhost:5173/sandbox');
+  });
+
+  it('preserves reverse-proxy base path prefix in WebSocket and HTTP API URLs', () => {
+    const store: Record<string, string> = {
+      zhin_api_base: 'https://proxy.example.com/zhin/',
+      zhin_api_token: 'tok-123',
+    };
+    Object.defineProperty(globalThis, 'localStorage', { value: mockStorage(store), configurable: true });
+    Object.defineProperty(globalThis, 'window', {
+      value: { location: { origin: 'https://console.zhin.dev' } },
+      configurable: true,
+    });
+    expect(buildSandboxWebSocketUrl()).toBe('wss://proxy.example.com/zhin/sandbox?token=tok-123');
+    expect(buildSandboxWebSocketUrl(undefined, '/sandbox/bot2')).toBe('wss://proxy.example.com/zhin/sandbox/bot2?token=tok-123');
+    expect(buildSandboxWebSocketUrl(undefined, '/sandbox/..')).toBe('wss://proxy.example.com/zhin/sandbox?token=tok-123');
+    expect(resolveSandboxApiUrl('/api/agent/traces').href).toBe('https://proxy.example.com/zhin/api/agent/traces');
+    expect(resolveSandboxApiUrl('/api/conversations/history', 'https://proxy.example.com/sub/app/').href)
+      .toBe('https://proxy.example.com/sub/app/api/conversations/history');
+  });
+
+  it('routes sandboxApiFetch through apiFetch so 401 triggers zhin:auth-required', async () => {
+    const store: Record<string, string> = {
+      zhin_api_base: 'https://proxy.example.com/zhin',
+      zhin_api_token: 'expired-tok',
+    };
+    const dispatchEvent = vi.fn();
+    Object.defineProperty(globalThis, 'localStorage', { value: mockStorage(store), configurable: true });
+    Object.defineProperty(globalThis, 'window', {
+      value: { location: { origin: 'https://console.zhin.dev' }, dispatchEvent },
+      configurable: true,
+    });
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('unauthorized', { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const url = resolveSandboxApiUrl('/api/agent/traces');
+      const res = await sandboxApiFetch(url);
+      expect(res.status).toBe(401);
+      expect(store.zhin_api_token).toBeUndefined();
+      expect(dispatchEvent).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

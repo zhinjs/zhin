@@ -1,4 +1,4 @@
-import { getSandboxApiBase, getSandboxAuthHeaders, type SandboxRequestContext } from './sandboxTransport.js';
+import { resolveSandboxApiUrl, sandboxApiFetch, type SandboxRequestContext } from './sandboxTransport.js';
 
 /**
  * ADR 0060 §5.4: who a Sandbox message speaks as. The server decides from the authenticated
@@ -72,14 +72,14 @@ export function wantsAsMe(mode: SandboxSpeakerMode, consoleUser: boolean): boole
  */
 export async function ensureSandboxChatIdentity(context?: SandboxRequestContext, signal?: AbortSignal):
   Promise<{ readonly status: 'ok' } | { readonly status: 'unsupported' } | { readonly status: 'failed'; readonly message: string }> {
-  const url = new URL('/api/console/request', `${(context ? context.apiBase : getSandboxApiBase()) || window.location.origin}/`);
+  const url = resolveSandboxApiUrl('/api/console/request', context?.apiBase);
   try {
-    const response = await fetch(url, {
+    const response = await sandboxApiFetch(url, {
       method: 'POST',
-      headers: { ...(context?.headers ?? getSandboxAuthHeaders()), 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'chat-identities.simulated.ensure', data: {}, requestId: `sandbox-identity-${Date.now()}` }),
       ...(signal ? { signal } : {}),
-    });
+    }, context);
     const body = await response.json().catch(() => null) as { success?: boolean; error?: unknown; code?: unknown } | null;
     if (response.ok && body?.success) return { status: 'ok' };
     // Older Hosts refuse an RPC they do not list (`unmapped`) or answer 未知请求.

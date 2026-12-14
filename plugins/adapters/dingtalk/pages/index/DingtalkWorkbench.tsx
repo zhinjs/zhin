@@ -198,6 +198,7 @@ export function DingtalkWorkbench({
   );
   const [drift, setDrift] = useState<DingtalkDriftStatus>(() => normalizeDingtalkDrift(initialDrift ?? {}));
   const [loading, setLoading] = useState<boolean>(!hasInitialSnapshot);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -268,6 +269,7 @@ export function DingtalkWorkbench({
       } else {
         setLoadError(null);
         setStatus(normalizeStatus(statusRes.value));
+        setHasLoaded(true);
         if (endpointsRes.status === 'fulfilled') {
           setSummaries(normalizeEndpointSummaries(endpointsRes.value));
         }
@@ -903,7 +905,7 @@ export function DingtalkWorkbench({
         <Banner tone="neutral">{actionNotice}</Banner>
       ) : null}
 
-      {!canWrite && status.configStore === false ? (
+      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
         <Banner tone="neutral">{msg.readOnlyBanner}</Banner>
       ) : null}
 
