@@ -62,6 +62,6 @@ export default defineMiddleware<Message>({
     }
 
     await replyGameOperation({ session: services, player: message, reply: content => context.input.$reply(content), input: context.input,
-      run: () => handleChoice(services, message, session.id, 'roll') });
+      run: () => handleChoice(services, message, session.id, parsed.choiceId) });
   },
 });

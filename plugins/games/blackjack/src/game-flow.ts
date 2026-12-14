@@ -101,7 +101,6 @@ export async function handleChoice(
     if (session.player_id !== message.sender.id) return messages(locale, 'text5');
 
     if (session.status !== 'active' && choiceId === 'restart') {
-      await services.updateSession(session.id, { status: 'aborted' });
       return (await startGame(services, message)) ?? null;
     }
 

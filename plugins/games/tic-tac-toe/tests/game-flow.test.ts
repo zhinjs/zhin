@@ -62,7 +62,8 @@ describe('tic-tac-toe game-flow', () => {
     expect(reply).not.toBe('对局尚未结束，无法重开。');
 
     const oldAfter = (await services.session.getById(old.id))!;
-    expect(oldAfter.status).toBe('aborted');
+    expect(oldAfter.status).toBe('won');
+    expect(oldAfter.winner).toBe(1);
 
     const active = (await services.session.getActiveByChannel(CH))!;
     expect(active.id).not.toBe(old.id);
@@ -77,6 +78,9 @@ describe('tic-tac-toe game-flow', () => {
     await services.session.updateSession(old.id, { status: 'draw', winner: 0 });
 
     await restartFromTerminal(services, message, old.id);
+
+    const oldAfter = (await services.session.getById(old.id))!;
+    expect(oldAfter.status).toBe('draw');
 
     const active = (await services.session.getActiveByChannel(CH))!;
     expect(active.id).not.toBe(old.id);

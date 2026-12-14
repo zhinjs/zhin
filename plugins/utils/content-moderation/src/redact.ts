@@ -23,14 +23,17 @@ export function redactText(
     return ch.repeat(len);
   }
 
-  const chars = [...text];
-  const sorted = [...matches].sort((a, b) => a.start - b.start);
-  for (const match of sorted) {
-    const start = Math.max(0, Math.min(chars.length, match.start));
-    const end = Math.max(start, Math.min(chars.length, match.end));
-    for (let i = start; i < end; i++) chars[i] = ch;
+  const out: string[] = [];
+  let utf16Offset = 0;
+  for (const cp of text) {
+    const cpEnd = utf16Offset + cp.length;
+    const overlaps = matches.some(
+      (m) => m.start < m.end && m.start < cpEnd && m.end > utf16Offset,
+    );
+    out.push(overlaps ? ch : cp);
+    utf16Offset = cpEnd;
   }
-  return chars.join('');
+  return out.join('');
 }
 
 /**

@@ -75,7 +75,6 @@ export async function restartFromTerminal(
       playerO: session.player_o,
     });
     if (!mark) return messages(locale, 'text3');
-    await services.session.updateSession(session.id, { status: 'aborted', winner: 0 });
     // PvP 局重开仍是 PvP（原班人马），不静默降级为人机
     if (!isBotSession(session)) {
       const board = await startPvpGame(

@@ -52,11 +52,10 @@ export async function fetchFucaiDraws(
   const draws: NormalizedDraw[] = [];
   let pageNo = 1;
   while (draws.length < count) {
-    const pageSize = Math.min(PAGE_SIZE, count - draws.length);
     const params = new URLSearchParams({
       name: fucaiName,
       pageNo: String(pageNo),
-      pageSize: String(pageSize),
+      pageSize: String(PAGE_SIZE),
       systemType: 'PC',
       issueCount: '',
       issueStart: '',
@@ -75,7 +74,7 @@ export async function fetchFucaiDraws(
     const batch = (json.result ?? []).map((row) => parseFucaiRow(fucaiName, row));
     if (!batch.length) break;
     draws.push(...batch);
-    if (batch.length < pageSize) break;
+    if (batch.length < PAGE_SIZE) break;
     pageNo++;
   }
   return draws.slice(0, count);
@@ -90,11 +89,10 @@ export async function fetchTicaiDraws(
   const draws: NormalizedDraw[] = [];
   let pageNo = 1;
   while (draws.length < count) {
-    const pageSize = Math.min(PAGE_SIZE, count - draws.length);
     const params = new URLSearchParams({
       gameNo,
       provinceId: '0',
-      pageSize: String(pageSize),
+      pageSize: String(PAGE_SIZE),
       pageNo: String(pageNo),
       isVerify: '1',
     });
@@ -109,7 +107,7 @@ export async function fetchTicaiDraws(
     const batch = (json.value?.list ?? []).map((row) => parseTicaiRow(gameNo, row));
     if (!batch.length) break;
     draws.push(...batch);
-    if (batch.length < pageSize) break;
+    if (batch.length < PAGE_SIZE) break;
     pageNo++;
   }
   return draws.slice(0, count);
