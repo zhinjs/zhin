@@ -12,6 +12,7 @@ export function createNativeImageUploadToolFeature(imageAssets: ImageAssetPublis
     name: 'upload_image',
     definition: defineAgentTool<Record<string, unknown>, string>({
       description: 'Publish a workspace PNG/JPEG/GIF/WebP image (up to 25 MiB) and return its public URL. Pass file_path, never base64. Anyone with the URL can read it until storage cleanup.',
+      minimalDescription: 'Upload a workspace image file by file_path and return its public URL.',
       inputSchema: {
         type: 'object',
         properties: { file_path: { type: 'string', description: 'Image file in the authorized workspace' } },

@@ -7,6 +7,8 @@ import {
   createUserMessage,
   agentToolsToLlmTools,
   isProviderFailureMessage,
+  normalizeHarnessProfileSetting,
+  resolveHarnessProfile,
   type AgentTool,
   type Usage,
   type AgentMessage,
@@ -289,6 +291,9 @@ export async function prepareAgentLoopTurnSetup(
   }
 
   const harnessBinding = host.getTurnExecution().binding;
+  const harnessProfileSetting = input.promptRuntime?.harnessProfile
+    ?? normalizeHarnessProfileSetting(harnessBinding.profile?.parameters?.harnessProfile);
+  const effectiveHarnessProfile = resolveHarnessProfile(modelId, harnessProfileSetting).effectiveProfile;
   const harness = resolveModelHarness({ driver: harnessBinding.service.driver, serviceId: harnessBinding.service.id, modelId, config: host.config.modelHarness });
   const maxIterations = hasTools
     ? (input.maxIterations ?? resolveTurnMaxIterations({
@@ -334,10 +339,11 @@ export async function prepareAgentLoopTurnSetup(
 
   const executableTools = new ExecutableToolRegistry(agentTools);
   let initialLlmTools = directTools
-    ? agentToolsToLlmTools(agentTools)
+    ? agentToolsToLlmTools(agentTools, { harnessProfile: effectiveHarnessProfile })
     : buildLlmToolsForProvider({
         nativeDeferredTools: llmModel.nativeDeferredTools === true, catalog, apiTools: agentTools,
         alwaysLoaded: turnResidentTools(), sessionLoadedNames: deferredController?.loadedToolNames() ?? [],
+        harnessProfile: effectiveHarnessProfile,
       });
   initialLlmTools = withReplyTransition(initialLlmTools);
   if (hasTools) {
@@ -390,6 +396,7 @@ export async function prepareAgentLoopTurnSetup(
     turnResidentTools,
     refreshResolvedTools,
     harness,
+    effectiveHarnessProfile,
     maxIterations,
     explorationBudget,
     spinDetector,

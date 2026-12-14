@@ -25,7 +25,7 @@ export function createConversationReferenceCapability(
       type: 'object',
       properties: {
         reference: { type: 'string', description: 'Scoped reference key shown in the current message context, or the quoted message id / alias (m<n>)' },
-        depth: { type: 'number', description: 'Nested forward depth, maximum 2' },
+        depth: { type: 'number', minimum: 0, maximum: 2, description: 'Nested forward depth (0–2, default 1)' },
       },
       required: ['reference'],
     } satisfies ToolInputJsonObjectSchema,

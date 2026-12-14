@@ -3,9 +3,8 @@
  * 打上 snapshot generation 戳，ToolRuntime 在执行前校验戳与当前 turn 是否一致。
  */
 import type { Tool } from '@zhin.js/core';
-import { toolInputSchemaToParameters } from '@zhin.js/tool';
+import { toolInputSchemaToParameters, type ToolInvocationContext } from '@zhin.js/tool';
 import type { ToolCapability } from './capability-ingress.js';
-import type { ToolInvocationContext } from '@zhin.js/tool';
 import type { TurnIngress, TurnRequest } from '../turn/turn-ingress.js';
 import { isLocale } from '@zhin.js/plugin-runtime';
 import { toProtectedPathData } from '../security/host-config-paths.js';
@@ -21,6 +20,7 @@ export function capabilityToTool(
   return {
     name: tool.name,
     description: tool.description,
+    ...(tool.minimalDescription ? { minimalDescription: tool.minimalDescription } : {}),
     parameters: {
       type: 'object',
       properties: (parameters.properties ?? {}) as Tool['parameters']['properties'],

@@ -138,9 +138,9 @@ export function createNativeSemanticMemoryToolFeatures(
       inputSchema: Object.freeze({
         type: 'object',
         properties: Object.freeze({
-          query: Object.freeze({ type: 'string' }),
-          scope: Object.freeze({ type: 'string', enum: Object.freeze(['global', 'platform', 'session', 'user']) }),
-          limit: Object.freeze({ type: 'number', minimum: 1, maximum: 20 }),
+          query: Object.freeze({ type: 'string', description: 'Keywords or natural-language query to match against memory entries' }),
+          scope: Object.freeze({ type: 'string', enum: Object.freeze(['global', 'platform', 'session', 'user']), description: 'Optional memory scope filter; omit to search all visible scopes' }),
+          limit: Object.freeze({ type: 'number', minimum: 1, maximum: 20, description: 'Max results (1–20, default 5)' }),
         }),
         required: Object.freeze(['query']),
       }),
@@ -153,15 +153,16 @@ export function createNativeSemanticMemoryToolFeatures(
         + 'kind: user_fact (stable fact), preference, task_state (temporary, expires), episodic (a past event). '
         + 'Facts and preferences about the person you are talking to belong in scope "user" (their own memory, no approval needed); '
         + 'global, platform and session memory is shared and needs approval.',
+      minimalDescription: 'Create or update a durable semantic-memory entry in an authorized scope.',
       inputSchema: Object.freeze({
         type: 'object',
         properties: Object.freeze({
-          key: Object.freeze({ type: 'string' }),
-          content: Object.freeze({ type: 'string' }),
-          scope: Object.freeze({ type: 'string', enum: Object.freeze(['global', 'platform', 'session', 'user']) }),
-          kind: Object.freeze({ type: 'string', enum: MEMORY_ENTRY_KINDS }),
-          tags: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }), maxItems: 20 }),
-          confidence: Object.freeze({ type: 'number', minimum: 0, maximum: 1 }),
+          key: Object.freeze({ type: 'string', description: 'Stable key identifying the memory entry (e.g. "preferred_language")' }),
+          content: Object.freeze({ type: 'string', description: 'Memory content to store or update' }),
+          scope: Object.freeze({ type: 'string', enum: Object.freeze(['global', 'platform', 'session', 'user']), description: 'Storage scope: "user" for personal facts/preferences (no approval); "global", "platform", and "session" are shared and require approval' }),
+          kind: Object.freeze({ type: 'string', enum: MEMORY_ENTRY_KINDS, description: 'Entry kind: user_fact (stable fact, default), preference, task_state (temporary, expires), or episodic (past event)' }),
+          tags: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }), maxItems: 20, description: 'Up to 20 search tags' }),
+          confidence: Object.freeze({ type: 'number', minimum: 0, maximum: 1, description: '0–1 certainty score' }),
           task_id: Object.freeze({ type: 'string', description: 'Task a task_state entry belongs to.' }),
           ttl_hours: Object.freeze({ type: 'number', minimum: 0, description: 'Expiry; task_state defaults to 24h (max 168h).' }),
         }),

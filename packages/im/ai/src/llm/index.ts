@@ -88,6 +88,7 @@ export type {
 
 export {
   validateToolCall,
+  type ValidateToolCallOptions,
   toolCallFromContentBlock,
   stringParamTool,
   ToolCallValidationError,
@@ -161,6 +162,10 @@ export { assistantText, assistantAnswerText, CompletionFailureError } from './co
 export {
   agentToolToLlmTool,
   agentToolsToLlmTools,
+  condenseToolDescription,
+  resolveToolDescription,
+  MINIMAL_TOOL_DESCRIPTION_MAX_CHARS,
+  type AgentToolToLlmToolOptions,
 } from './tool-bridge.js';
 
 export { formatRedactedJson, redactValueForLog } from './redact-request-body.js';

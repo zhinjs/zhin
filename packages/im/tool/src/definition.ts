@@ -174,6 +174,8 @@ export interface AgentToolDefinition<
   /** Optional local tool name hint; convention discovery uses the directory name. */
   readonly name?: string;
   readonly description: string;
+  /** Optional 1-sentence description used when `harnessProfile === 'minimal'`. */
+  readonly minimalDescription?: string;
   readonly inputSchema?: ToolInputSchema<TInput>;
   readonly requiresApproval: ToolApproval;
   /**
@@ -383,6 +385,9 @@ export function defineAgentTool<
 ): Readonly<AgentToolDefinition<TInput, TResult, TConfig, string | undefined>> {
   const definition = normalizeDefineAgentToolArgs(first, second, third, fourth) as AgentToolAuthoringDefinition<TInput, TResult, TConfig>;
   if (typeof definition.description !== 'string' || !definition.description.trim()) throw new TypeError('Agent Tool description cannot be empty');
+  if (definition.minimalDescription !== undefined && (typeof definition.minimalDescription !== 'string' || !definition.minimalDescription.trim())) {
+    throw new TypeError('Agent Tool minimalDescription must be a non-empty string');
+  }
   if (typeof definition.execute !== 'function') {
     throw new TypeError('Agent Tool execute must be a function');
   }

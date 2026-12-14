@@ -16,6 +16,9 @@ export class ModelAwarePromptBuilder {
   }
 
   buildStyleSection(): string {
+    if (this.strategy.harnessProfile === 'minimal') {
+      return `# Style\n - ${REPLY_LANGUAGE_RULE}`;
+    }
     switch (this.strategy.style) {
       case 'concise':
         return [

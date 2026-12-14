@@ -77,6 +77,8 @@ export interface AgentLoopConfig {
   isAnswering?: () => boolean;
   /** Max LLM re-complete calls per iteration after tool mutation (default 1). */
   maxRecompletePerIteration?: number;
+  /** Emit guided schema hints & closest-tool suggestions on tool validation failure. */
+  guidedToolValidation?: boolean;
   getSteeringMessages?: () => Promise<AgentMessage[]>;
   getFollowUpMessages?: () => Promise<AgentMessage[]>;
   /** Recover history after overflow; the loop retries only a smaller projected request. */
@@ -186,7 +188,7 @@ async function executeToolCallsInTurn(options: ExecuteToolCallsOptions): Promise
     let toolCall = rawCall;
     try {
       await loadMissingTool(rawCall.name);
-      toolCall = validateToolCall(tools, rawCall);
+      toolCall = validateToolCall(tools, rawCall, { guided: config.guidedToolValidation });
     } catch (error) {
       const result = createErrorToolResult(
         rawCall,

@@ -99,6 +99,7 @@ export function normalizeTool(input: NormalizableTool, message?: Message): Agent
   const agentTool: AgentTool = {
     name: tool.name,
     description: tool.description,
+    ...(tool.minimalDescription ? { minimalDescription: tool.minimalDescription } : {}),
     parameters,
     execute: message
       ? async (args: Record<string, any>) => {

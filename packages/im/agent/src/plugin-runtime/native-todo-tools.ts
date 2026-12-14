@@ -104,12 +104,13 @@ export function createNativeTodoToolFeatures(store: TodoStore): readonly NativeT
           items: Object.freeze({
             type: 'array',
             maxItems: 100,
+            description: 'Full replacement list of session tasks (max 100)',
             items: Object.freeze({
               type: 'object',
               properties: Object.freeze({
-                title: Object.freeze({ type: 'string' }),
-                detail: Object.freeze({ type: 'string' }),
-                status: Object.freeze({ type: 'string', enum: Object.freeze(['pending', 'in-progress', 'done']) }),
+                title: Object.freeze({ type: 'string', maxLength: 500, description: 'Short task title (max 500 chars)' }),
+                detail: Object.freeze({ type: 'string', maxLength: 4_000, description: 'Optional extra task notes (max 4000 chars)' }),
+                status: Object.freeze({ type: 'string', enum: Object.freeze(['pending', 'in-progress', 'done']), description: 'Task status: pending, in-progress, or done' }),
               }),
               required: Object.freeze(['title', 'status']),
             }),

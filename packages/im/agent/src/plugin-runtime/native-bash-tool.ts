@@ -242,7 +242,7 @@ export class NativeBashToolFeature {
         properties: Object.freeze({
           command: Object.freeze({ type: 'string', description: 'Shell command to execute' }),
           cwd: Object.freeze({ type: 'string', description: 'Working directory inside the authorized workspace' }),
-          timeout: Object.freeze({ type: 'number', description: 'Timeout in milliseconds' }),
+          timeout: Object.freeze({ type: 'number', minimum: 1, description: 'Timeout in milliseconds (default 30000)' }),
         }),
         required: Object.freeze(['command']),
       }),

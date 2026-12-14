@@ -508,6 +508,7 @@ export function capabilityAsAgentTool(tool: ToolCapability): AgentTool {
   return Object.freeze({
     name: tool.name,
     description: tool.description,
+    ...(tool.minimalDescription ? { minimalDescription: tool.minimalDescription } : {}),
     parameters: modelParameters,
     source: tool.source,
     permissions: tool.permissions,

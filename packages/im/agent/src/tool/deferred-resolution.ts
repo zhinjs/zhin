@@ -1,4 +1,4 @@
-import { type AgentTool, type LlmTool, getLoadedToolNamesInLoadOrder, addSkillToSnapshot, touchToolsInSnapshot, type DeferredToolSessionSnapshot } from '@zhin.js/ai';
+import { type AgentTool, type HarnessProfile, type LlmTool, getLoadedToolNamesInLoadOrder, addSkillToSnapshot, touchToolsInSnapshot, type DeferredToolSessionSnapshot } from '@zhin.js/ai';
 import { resolveMcpConnectionFromToolName } from '@zhin.js/ai/mcp-qualified-name';
 import { agentToolToLlmTool } from '../tool-bridge.js';
 import {
@@ -117,17 +117,19 @@ export interface BuildLlmToolsOptions {
   readonly apiTools: readonly AgentTool[];
   readonly alwaysLoaded: ReadonlySet<string>;
   readonly sessionLoadedNames: readonly string[];
+  readonly harnessProfile?: HarnessProfile;
 }
 export function buildLlmToolsForProvider(input: BuildLlmToolsOptions): LlmTool[] {
-  const { catalog, apiTools, alwaysLoaded, sessionLoadedNames } = input;
+  const { catalog, apiTools, alwaysLoaded, sessionLoadedNames, harnessProfile } = input;
+  const toolOptions = harnessProfile ? { harnessProfile } : undefined;
   const loaded = new Set([...alwaysLoaded, ...sessionLoadedNames]);
   if (input.nativeDeferredTools) {
     return catalog
       .filter(item => item.source !== 'meta')
       .map(item => ({
-        ...agentToolToLlmTool(item.fullTool),
+        ...agentToolToLlmTool(item.fullTool, toolOptions),
         deferLoading: !loaded.has(item.name),
       }));
   }
-  return apiTools.map(t => agentToolToLlmTool(t));
+  return apiTools.map(t => agentToolToLlmTool(t, toolOptions));
 }

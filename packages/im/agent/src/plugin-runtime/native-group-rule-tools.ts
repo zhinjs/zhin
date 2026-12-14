@@ -53,6 +53,7 @@ export function createNativeGroupRuleToolFeatures(source: GroupRuleStoreSource):
           + '(e.g. "remind advertisers first, then mute 10 minutes"). The rule does NOT take effect: a preview card is posted '
           + 'to the group and the owner/an admin must approve it. Only the group owner or an admin may ask for a rule. '
           + 'Never mute or kick members yourself to enforce a rule.',
+        minimalDescription: 'Draft a group moderation rule for admin/owner approval in the current group.',
         inputSchema: Object.freeze({
           type: 'object',
           properties: Object.freeze({
@@ -69,8 +70,8 @@ export function createNativeGroupRuleToolFeatures(source: GroupRuleStoreSource):
               items: Object.freeze({
                 type: 'object',
                 properties: Object.freeze({
-                  action: Object.freeze({ type: 'string', enum: GROUP_RULE_ACTIONS }),
-                  duration_sec: Object.freeze({ type: 'integer', minimum: MIN_GROUP_RULE_MUTE_SEC, maximum: MAX_GROUP_RULE_MUTE_SEC }),
+                  action: Object.freeze({ type: 'string', enum: GROUP_RULE_ACTIONS, description: 'Moderation action for this offence stage' }),
+                  duration_sec: Object.freeze({ type: 'integer', minimum: MIN_GROUP_RULE_MUTE_SEC, maximum: MAX_GROUP_RULE_MUTE_SEC, description: 'Mute duration in seconds; required when action=\'mute\'' }),
                 }),
                 required: Object.freeze(['action']),
               }),
