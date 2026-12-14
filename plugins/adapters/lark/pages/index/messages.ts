@@ -1,7 +1,7 @@
 export const LARK_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: '飞书 / Lark 机器人工作台',
-    heroSubtitle: '支持国内飞书与国际 Lark 切换、WebSocket 长连接 / Webhook 双轨回调与流式卡片调度',
+    heroSubtitle: '飞书 / Lark 机器人连接与管理',
     heroStatusOnline: '通道在线',
     heroStatusAttention: '实例异常',
     heroStatusConnecting: '正在建连',
@@ -24,7 +24,7 @@ export const LARK_WORKBENCH_MESSAGES = {
     metricFailedHint: '个启动异常',
 
     pipelineTitle: '飞书开放平台消息链路',
-    pipelineDefaultDesc: '展示开放平台区域、WebSocket/Webhook 通道、AppID 验签加密与会话响应链路',
+    pipelineDefaultDesc: '飞书 / Lark 连接、鉴权与消息状态',
     pipelineModeWs: 'WebSocket 长连接',
     pipelineModeWebhook: 'Webhook 回调',
     pipelinePreviewWs: '预览长连接',
@@ -193,7 +193,7 @@ export const LARK_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'Feishu / Lark Workbench',
-    heroSubtitle: 'Dual-region CN/Global bots with WebSocket tunnels, Webhook encryption, and streaming cards',
+    heroSubtitle: 'Feishu / Lark bot connections and management',
     heroStatusOnline: 'Channel live',
     heroStatusAttention: 'Needs check',
     heroStatusConnecting: 'Connecting',
@@ -216,7 +216,7 @@ export const LARK_WORKBENCH_MESSAGES = {
     metricFailedHint: 'failed start',
 
     pipelineTitle: 'Feishu / Lark Delivery Pipeline',
-    pipelineDefaultDesc: 'Maps Open Platform region, WebSocket/Webhook transport, AppID crypto, and chat dispatch',
+    pipelineDefaultDesc: 'Feishu / Lark connection, auth, and dispatch status',
     pipelineModeWs: 'WebSocket',
     pipelineModeWebhook: 'Webhook',
     pipelinePreviewWs: 'Preview WS',

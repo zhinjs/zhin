@@ -13,8 +13,8 @@ export const meta = definePage({
 export default definePageBlueprint<ShortUrlConsoleStatus>({
   title: { zh: '短链服务', en: 'Short URL' },
   description: {
-    zh: '通过 is.gd 创建短链接、还原短链接真实地址，并查看本次运行期间创建的记录',
-    en: 'Create short links via is.gd, expand short URLs safely, and review links created in this session',
+    zh: '通过 is.gd 生成与还原短链接',
+    en: 'Create and expand short links via is.gd',
   },
   stats: [
     {

@@ -18,8 +18,8 @@ export const meta = definePage({
 export default createDeclarativePage<GameHubConsoleStatus>({
   title: { zh: '游戏大厅', en: 'Game Hub' },
   description: {
-    zh: '查看已加载小游戏清单、积分排行榜与玩家历史战绩（getUserStats）',
-    en: 'Browse registered mini-games, score leaderboards, and player stats',
+    zh: '已加载小游戏、积分排行榜与玩家战绩',
+    en: 'Mini-games, score leaderboards, and player stats',
   },
   stats: [
     {

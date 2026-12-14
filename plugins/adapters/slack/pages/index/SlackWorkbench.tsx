@@ -772,7 +772,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
         tone="indigo"
         icon={<Hash className="size-4" />}
         title={t('Slack 应用工作台')}
-        subtitle={t('管理 Slack Workspace 应用凭证、Socket Mode 长连接与 Events API 验签流水线')}
+        subtitle={t('Slack 应用凭证与连接管理')}
         status={heroStatus}
         badges={(
           <>

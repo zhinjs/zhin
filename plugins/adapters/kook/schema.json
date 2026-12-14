@@ -49,7 +49,7 @@
         "off"
       ],
       "default": "info",
-      "description": "KOOK SDK 自身日志的级别（默认 info）；收发消息原文仅在 debug 及以下输出",
+      "description": "KOOK SDK 日志级别（默认 info）",
       "x-i18n": {
         "en": {
           "description": "Level of the KOOK SDK's own log lines (default info); per-message dumps appear only at debug or below."
@@ -59,7 +59,7 @@
     "endpoints": {
       "type": "array",
       "minItems": 1,
-      "description": "多账号：每项定义一个 endpoint，id/token 必填，其余字段覆盖实例默认值",
+      "description": "多账号配置列表（id、token 必填，其余覆盖顶层）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -205,10 +205,10 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
       "x-i18n": {
         "en": {
-          "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+          "description": "Command prefix (empty by default, e.g. /; overridable per account)."
         }
       }
     },

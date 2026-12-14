@@ -445,8 +445,8 @@ export default function CalendarWorkbench({
         title={isZh ? '日历与日程工作台' : 'Calendar & Schedule Workbench'}
         subtitle={
           isZh
-            ? '聚合 CalDAV、Google Calendar、Outlook 与本地日程，融合农历节气月视图与快捷日程编辑'
-            : 'Unified CalDAV, Google, Outlook and local schedules with lunar/solar calendar and quick editing'
+            ? '多日历同步与日程管理'
+            : 'Calendar sync and schedule management'
         }
         status={heroStatus}
         badges={(
@@ -720,7 +720,7 @@ export default function CalendarWorkbench({
                     compact
                     icon={Calendar}
                     title={isZh ? '当前暂无选中日程' : 'No event selected'}
-                    description={isZh ? '点击新建日程快速安排本地或远端同步日程。' : 'Create a new schedule entry to get started.'}
+                    description={isZh ? '点击新建日程添加事件。' : 'Create an event to get started.'}
                     action={
                       <Button
                         type="button"
@@ -749,8 +749,8 @@ export default function CalendarWorkbench({
                     </CardTitle>
                     <CardDescription>
                       {isZh
-                        ? '按今天 / 本周 / 后续时间排序展示，点击任意行查看或编辑'
-                        : 'Sorted chronologically across Today, This Week, and Later'}
+                        ? '按时间排序，点击查看或编辑'
+                        : 'Sorted by time; click to view or edit'}
                     </CardDescription>
                   </div>
                   <Segmented
@@ -833,8 +833,8 @@ export default function CalendarWorkbench({
                     title={isZh ? '当前范围内暂无日程' : 'No scheduled events'}
                     description={
                       isZh
-                        ? '点击右上角「新建日程」添加，或切换到「全部日程」再刷新同步。'
-                        : 'Create an event or switch to All and sync from your configured provider.'
+                        ? '可点击「新建日程」添加，或切换范围后同步。'
+                        : 'Create an event or switch scope and sync.'
                     }
                     action={
                       <Button

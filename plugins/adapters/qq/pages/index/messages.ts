@@ -1,7 +1,7 @@
 export const QQ_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: 'QQ 官方机器人工作台',
-    heroSubtitle: '官方开放平台双模拓扑、Ed25519 验签链路与沙箱连通探针',
+    heroSubtitle: 'QQ 官方机器人连接与状态管理',
     heroStatusOnline: '网关在线',
     heroStatusAttention: '实例异常',
     heroStatusConnecting: '正在建连',
@@ -21,7 +21,7 @@ export const QQ_WORKBENCH_MESSAGES = {
     metricSandboxHint: '沙箱隔离',
 
     pipelineTitle: '开放平台双模实时链路',
-    pipelineDefaultDesc: '实时映射开放平台网关、传输通道、签名鉴权与场景响应状态',
+    pipelineDefaultDesc: 'QQ 开放平台连接、验签与消息状态',
     pipelineProdBadge: '正式生产环境',
     pipelineSandboxBadge: '沙箱调试环境',
     pipelinePreviewWs: '预览 WSS',
@@ -223,7 +223,7 @@ export const QQ_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'QQ Official Bot Workbench',
-    heroSubtitle: 'Open Platform dual-mode topology, Ed25519 verification & sandbox probe.',
+    heroSubtitle: 'QQ official bot connections and status.',
     heroStatusOnline: 'Gateway Live',
     heroStatusAttention: 'Attention',
     heroStatusConnecting: 'Connecting',
@@ -243,7 +243,7 @@ export const QQ_WORKBENCH_MESSAGES = {
     metricSandboxHint: 'Test Gateway',
 
     pipelineTitle: 'Dual-Mode Open Platform Pipeline',
-    pipelineDefaultDesc: 'Live view of QQ gateway, transport mode, signature auth & scene routing.',
+    pipelineDefaultDesc: 'QQ gateway connection, auth, and routing status.',
     pipelineProdBadge: 'Production Env',
     pipelineSandboxBadge: 'Sandbox Env',
     pipelinePreviewWs: 'Preview WSS',

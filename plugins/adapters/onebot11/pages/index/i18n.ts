@@ -1,8 +1,7 @@
 export const ONEBOT11_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   'OneBot 11': 'OneBot 11',
   'OneBot 11 桥接工作台': 'OneBot 11 Bridge Workbench',
-  '管理 OneBot v11 正向 WebSocket 与反向 WS（LLOneBot / Lagrange / Shamrock）桥接链路。':
-    'Manage OneBot v11 Forward WS and Reverse WS bridges (LLOneBot / Lagrange / Shamrock).',
+  'OneBot v11 连接与账号管理': 'OneBot v11 bridges and accounts',
   '添加账号': 'Add Bridge',
   '新增实例': 'New Bridge',
   '官方文档': 'Adapter Docs',

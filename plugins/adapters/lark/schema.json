@@ -35,7 +35,7 @@
     "endpoints": {
       "type": "array",
       "minItems": 1,
-      "description": "多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层）",
+      "description": "多账号配置列表（id 必填，其余覆盖顶层）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -119,7 +119,7 @@
                 "maximum": 65535
               }
             },
-            "description": "默认关闭；仅飞书出站API的loopback TLS故障代理，保留官方Host/SNI和证书校验，与streamProxy独立",
+            "description": "飞书出站 API 故障验收代理（可选）",
             "x-i18n": {
               "en": {
                 "description": "Disabled by default. Loopback TLS fault proxy for Feishu outbound APIs only; preserves the official Host, SNI and certificate validation. Independent of streamProxy."
@@ -182,17 +182,17 @@
       },
       "x-i18n": {
         "en": {
-          "description": "Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults."
+          "description": "Multi-account list (id required; other fields override top-level)."
         }
       }
     },
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
       "x-i18n": {
         "en": {
-          "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+          "description": "Command prefix (empty by default, e.g. /; overridable per account)."
         }
       }
     },
@@ -217,7 +217,7 @@
           "maximum": 65535
         }
       },
-      "description": "默认关闭；仅飞书出站API的loopback TLS故障代理，保留官方Host/SNI和证书校验，与streamProxy独立",
+      "description": "飞书出站 API 故障验收代理（可选）",
       "x-i18n": {
         "en": {
           "description": "Disabled by default. Loopback TLS fault proxy for Feishu outbound APIs only; preserves the official Host, SNI and certificate validation. Independent of streamProxy."

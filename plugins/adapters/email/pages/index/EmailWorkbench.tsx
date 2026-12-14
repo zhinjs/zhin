@@ -730,7 +730,7 @@ export function EmailWorkbench(props: EmailWorkbenchProps = {}) {
         tone="amber"
         icon={<Mail className="size-4" />}
         title={t('Email (IMAP + SMTP) 工作台')}
-        subtitle={t('管理邮箱收发账号、常见邮箱服务商预设（IMAP/SMTP）、传输日志级别与轮询策略')}
+        subtitle={t('邮箱账号与 IMAP / SMTP 管理')}
         status={heroStatus}
         badges={(
           <>

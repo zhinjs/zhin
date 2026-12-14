@@ -1,7 +1,7 @@
 export const WECHAT_MP_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: '微信公众号工作台',
-    heroSubtitle: '管理公众号凭证、Webhook 验签与 AES 加解密、被动与客服回复链路',
+    heroSubtitle: '微信公众号连接与回调管理',
     heroStatusOnline: '回调就绪',
     heroStatusAttention: '实例异常',
     heroStatusStarting: '正在启动',
@@ -24,7 +24,7 @@ export const WECHAT_MP_WORKBENCH_MESSAGES = {
     metricDefaultPathPrefix: '默认',
 
     pipelineTitle: 'Webhook 验签与加解密链路',
-    pipelineDefaultDesc: '展示当前公众号的回调入口、签名与 AES 加解密及出站回复策略',
+    pipelineDefaultDesc: '公众号回调、加解密与回复状态',
     pipePlatformTitle: '微信公众平台',
     pipePlatformSub: 'AppID 开发者凭证',
     pipeAppIdUnset: '待绑定 AppID',
@@ -50,7 +50,7 @@ export const WECHAT_MP_WORKBENCH_MESSAGES = {
     stageTabGuide: '接入指引与配置同步',
 
     emptyTitle: '尚未接入微信公众号',
-    emptyDesc: '在微信公众平台「开发 → 基本配置」准备好 AppID、AppSecret 与服务器校验参数后，即可在此添加首个实例。',
+    emptyDesc: '准备好公众号 AppID、AppSecret 与回调参数后即可添加账号。',
     emptyGuideBtn: '查看接入指引',
 
     statusOnline: '运行中',
@@ -203,7 +203,7 @@ export const WECHAT_MP_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'WeChat Official Account Workbench',
-    heroSubtitle: 'Manage Official Account credentials, webhook verification, AES crypto, and reply routing.',
+    heroSubtitle: 'WeChat Official Account connections and callbacks.',
     heroStatusOnline: 'Webhook Live',
     heroStatusAttention: 'Attention',
     heroStatusStarting: 'Starting',
@@ -226,7 +226,7 @@ export const WECHAT_MP_WORKBENCH_MESSAGES = {
     metricDefaultPathPrefix: 'Default',
 
     pipelineTitle: 'Webhook Verification & Crypto Pipeline',
-    pipelineDefaultDesc: 'Live mapping of Official Account entry, callback route, AES encryption, and reply mode.',
+    pipelineDefaultDesc: 'Callback route, encryption, and reply status.',
     pipePlatformTitle: 'WeChat MP Platform',
     pipePlatformSub: 'Official Account AppID',
     pipeAppIdUnset: 'AppID Unset',
@@ -252,7 +252,7 @@ export const WECHAT_MP_WORKBENCH_MESSAGES = {
     stageTabGuide: 'Setup Guide & Sync',
 
     emptyTitle: 'No Official Account Connected',
-    emptyDesc: 'Prepare AppID, AppSecret, Token, and EncodingAESKey in WeChat MP Basic Config, then add an endpoint.',
+    emptyDesc: 'Prepare AppID, AppSecret, and callback parameters to add an account.',
     emptyGuideBtn: 'View Setup Guide',
 
     statusOnline: 'Online',

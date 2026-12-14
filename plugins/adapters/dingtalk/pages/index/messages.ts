@@ -1,7 +1,7 @@
 export const DINGTALK_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: '钉钉机器人工作台',
-    heroSubtitle: '企业内部应用 Stream 长连接、Webhook 签名验签与互动卡片运维拓扑',
+    heroSubtitle: '钉钉机器人连接与状态管理',
     heroStatusOnline: '通道在线',
     heroStatusAttention: '实例异常',
     heroStatusConnecting: '正在建连',
@@ -25,7 +25,7 @@ export const DINGTALK_WORKBENCH_MESSAGES = {
     metricFailedHint: '个启动异常',
 
     pipelineTitle: '钉钉开放平台消息链路',
-    pipelineDefaultDesc: '映射开放平台应用、连接通道、AppKey 鉴权与会话响应节点',
+    pipelineDefaultDesc: '钉钉应用连接、鉴权与消息状态',
     pipelineModeStream: 'Stream 长连接',
     pipelineModeWebhook: 'Webhook 回调',
     pipelinePreviewStream: '预览 Stream',
@@ -184,7 +184,7 @@ export const DINGTALK_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'DingTalk Bot Workbench',
-    heroSubtitle: 'Enterprise app Stream tunnels, HMAC webhook verification & interactive card operations.',
+    heroSubtitle: 'DingTalk bot connections and status.',
     heroStatusOnline: 'Online',
     heroStatusAttention: 'Attention',
     heroStatusConnecting: 'Connecting',
@@ -208,7 +208,7 @@ export const DINGTALK_WORKBENCH_MESSAGES = {
     metricFailedHint: 'failed',
 
     pipelineTitle: 'DingTalk Open Platform Pipeline',
-    pipelineDefaultDesc: 'Live topology across Open Platform, transport, AppKey auth, and chat dispatch.',
+    pipelineDefaultDesc: 'DingTalk app connection, auth, and dispatch status.',
     pipelineModeStream: 'Stream Mode',
     pipelineModeWebhook: 'Webhook Mode',
     pipelinePreviewStream: 'Preview Stream',

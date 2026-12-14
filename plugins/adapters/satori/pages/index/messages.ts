@@ -1,7 +1,7 @@
 export const SATORI_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: 'Satori 多平台协议工作台',
-    heroSubtitle: 'HTTP API / WS / Webhook 双模链路、Platform + UserID 身份锁定与多平台事件路由',
+    heroSubtitle: 'Satori 协议连接与账号管理',
     heroStatusOnline: '连接在线',
     heroStatusAttention: '实例异常',
     heroStatusConnecting: '正在建连',
@@ -22,7 +22,7 @@ export const SATORI_WORKBENCH_MESSAGES = {
     metricPrefixNone: '无限制',
 
     pipelineTitle: 'Satori 协议传输与路由链路',
-    pipelineDefaultDesc: '映射协议端接入地址、实时事件通道、多登录身份过滤与 Zhin 多平台路由',
+    pipelineDefaultDesc: 'Satori 协议连接、身份与路由状态',
     pipelineStatusLive: '链路活跃',
     pipelineStatusStandby: '待连接',
     pipeEndpointTitle: 'Satori 协议端',
@@ -110,7 +110,7 @@ export const SATORI_WORKBENCH_MESSAGES = {
     capDirectoryCode: 'guild / channel / friend',
 
     emptyTitle: '尚未接入 Satori 机器人',
-    emptyDesc: '配置 Chronocat、Koishi 或其他 Satori v1 服务端点后，即可测试连通性并进入对话。',
+    emptyDesc: '填写 Satori v1 服务端点后即可连接并开始对话。',
     emptyAddBtn: '创建 Satori 连接',
 
     guideTitle: 'Satori v1 接入步骤',
@@ -201,7 +201,7 @@ export const SATORI_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'Satori Multi-Platform Workbench',
-    heroSubtitle: 'Satori v1 HTTP / WS / Webhook transport, Platform + UserID identity lock & multi-platform routing',
+    heroSubtitle: 'Satori protocol connections and accounts',
     heroStatusOnline: 'Online',
     heroStatusAttention: 'Attention',
     heroStatusConnecting: 'Connecting',
@@ -222,7 +222,7 @@ export const SATORI_WORKBENCH_MESSAGES = {
     metricPrefixNone: 'None',
 
     pipelineTitle: 'Satori Protocol & Routing Pipeline',
-    pipelineDefaultDesc: 'Live view of protocol host, event transport, login identity lock & Zhin multi-platform dispatch',
+    pipelineDefaultDesc: 'Satori connection, identity, and routing status',
     pipelineStatusLive: 'Pipeline Live',
     pipelineStatusStandby: 'Standby',
     pipeEndpointTitle: 'Satori Protocol Host',
@@ -310,7 +310,7 @@ export const SATORI_WORKBENCH_MESSAGES = {
     capDirectoryCode: 'guild / channel / friend',
 
     emptyTitle: 'No Satori Connections Yet',
-    emptyDesc: 'Register a Chronocat, Koishi, or custom Satori v1 endpoint to probe health and open chat scopes.',
+    emptyDesc: 'Add a Satori v1 endpoint to connect and start chatting.',
     emptyAddBtn: 'Add Satori Bot',
 
     guideTitle: 'Satori v1 Onboarding',

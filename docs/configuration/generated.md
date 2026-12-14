@@ -544,39 +544,39 @@ outline: [2, 3]
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `bilibili.apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
-| `bilibili.pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `bilibili.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，聊天角色 owner 用 bili-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
-| `bilibili.minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
-| `bilibili.notifications` | array&lt;string: `"reply"`, `"at"`&gt; | 否 | `[]` | 额外轮询的通知：reply=回复我的，at=@我的（需要 Cookie；收视频评论，配置了 dynamics / articles 时也收动态 / 专栏评论）。默认不开 |
-| `bilibili.notificationScope` | string: `"whitelist"`, `"all"` | 否 | `"whitelist"` | 通知入站范围：whitelist=只收 videos / dynamics / articles 白名单下的通知（默认）；all=所有视频评论通知，以及配置了 dynamics / articles 时对应种类的全部评论通知 |
-| `bilibili.dataDir` | string | 否 | `"data/bilibili"` | 本地数据目录：待审草稿与扫码登录凭据存在 &lt;dataDir&gt;/&lt;endpoint id&gt;/ 下（相对进程工作目录），重启不丢。不要放进仓库 |
-| `bilibili.notify` | object | 否 | — | 有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「评论审批」页和日志里看到 |
+| `bilibili.pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒，至少 60） |
+| `bilibili.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式（review 审批后发 / off 禁止出站） |
+| `bilibili.minSendIntervalSec` | number | 否 | `30` | 两次发送最小间隔（秒，至少 10） |
+| `bilibili.notifications` | array&lt;string: `"reply"`, `"at"`&gt; | 否 | `[]` | 额外轮询通知（reply 回复 / at @我，需 Cookie） |
+| `bilibili.notificationScope` | string: `"whitelist"`, `"all"` | 否 | `"whitelist"` | 通知范围（whitelist 仅白名单 / all 全部） |
+| `bilibili.dataDir` | string | 否 | `"data/bilibili"` | 本地数据目录（存草稿与登录凭据） |
+| `bilibili.notify` | object | 否 | — | 新草稿或登录失效时的通知目标会话（可选） |
 | `bilibili.notify.adapter` | string | 是 | — | 适配器名，如 icqq、telegram |
 | `bilibili.notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `bilibili.notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型 |
-| `bilibili.notify.id` | string \| number | 是 | — | 会话 id：私聊填你的账号，群聊填群号 |
-| `bilibili.videos` | array&lt;string \| number&gt; | 否 | — | 白名单视频：BV 号或 av 号。只轮询这些视频的评论，不做全站搜索 |
-| `bilibili.dynamics` | array&lt;string&gt; | 否 | — | 白名单动态：动态 id（t.bilibili.com/&lt;id&gt; 或 bilibili.com/opus/&lt;id&gt; 里的数字，请写成字符串）。启动时经动态详情解析出评论区（图文动态 type=11 / 文字动态 type=17），无法解析的动态会跳过。不做全站搜索 |
-| `bilibili.articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏：cv 号（cv123 或 123），评论区 type=12。不做全站搜索 |
-| `bilibili.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
-| `bilibili.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
-| `bilibili.endpoints[].id` | string | 是 | — | Endpoint 名称（本地标识，不是 B 站账号） |
-| `bilibili.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（以你的账号身份操作；请用 ${BILIBILI_SESSDATA} 注入，切勿写入仓库） |
-| `bilibili.endpoints[].biliJct` | string | 否 | — | Cookie bili_jct（csrf token；请用 ${BILIBILI_BILI_JCT} 注入） |
-| `bilibili.endpoints[].videos` | array&lt;string \| number&gt; | 否 | — | 白名单视频：BV 号或 av 号。只轮询这些视频的评论，不做全站搜索 |
-| `bilibili.endpoints[].dynamics` | array&lt;string&gt; | 否 | — | 白名单动态：动态 id（t.bilibili.com/&lt;id&gt; 或 bilibili.com/opus/&lt;id&gt; 里的数字，请写成字符串）。启动时经动态详情解析出评论区（图文动态 type=11 / 文字动态 type=17），无法解析的动态会跳过。不做全站搜索 |
-| `bilibili.endpoints[].articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏：cv 号（cv123 或 123），评论区 type=12。不做全站搜索 |
-| `bilibili.endpoints[].pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `bilibili.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，聊天角色 owner 用 bili-draft send &lt;id&gt; 审批后才发出（默认）；off=禁止出站。不提供自动直发 |
-| `bilibili.endpoints[].minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
-| `bilibili.endpoints[].notifications` | array&lt;string: `"reply"`, `"at"`&gt; | 否 | `[]` | 额外轮询的通知：reply=回复我的，at=@我的（需要 Cookie；收视频评论，配置了 dynamics / articles 时也收动态 / 专栏评论）。默认不开 |
-| `bilibili.endpoints[].notificationScope` | string: `"whitelist"`, `"all"` | 否 | `"whitelist"` | 通知入站范围：whitelist=只收 videos / dynamics / articles 白名单下的通知（默认）；all=所有视频评论通知，以及配置了 dynamics / articles 时对应种类的全部评论通知 |
-| `bilibili.endpoints[].dataDir` | string | 否 | `"data/bilibili"` | 本地数据目录：待审草稿与扫码登录凭据存在 &lt;dataDir&gt;/&lt;endpoint id&gt;/ 下（相对进程工作目录），重启不丢。不要放进仓库 |
-| `bilibili.endpoints[].notify` | object | 否 | — | 有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「评论审批」页和日志里看到 |
+| `bilibili.notify.id` | string \| number | 是 | — | 会话 ID（私聊填账号，群聊填群号） |
+| `bilibili.videos` | array&lt;string \| number&gt; | 否 | — | 白名单视频（BV / av 号） |
+| `bilibili.dynamics` | array&lt;string&gt; | 否 | — | 白名单动态 ID 列表（字符串） |
+| `bilibili.articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏（cv 号） |
+| `bilibili.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `bilibili.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `bilibili.endpoints[].id` | string | 是 | — | 账号本地标识 |
+| `bilibili.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}） |
+| `bilibili.endpoints[].biliJct` | string | 否 | — | Cookie bili_jct（建议 ${BILIBILI_BILI_JCT}） |
+| `bilibili.endpoints[].videos` | array&lt;string \| number&gt; | 否 | — | 白名单视频（BV / av 号） |
+| `bilibili.endpoints[].dynamics` | array&lt;string&gt; | 否 | — | 白名单动态 ID 列表（字符串） |
+| `bilibili.endpoints[].articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏（cv 号） |
+| `bilibili.endpoints[].pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒，至少 60） |
+| `bilibili.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式（review 审批后发 / off 禁止出站） |
+| `bilibili.endpoints[].minSendIntervalSec` | number | 否 | `30` | 两次发送最小间隔（秒，至少 10） |
+| `bilibili.endpoints[].notifications` | array&lt;string: `"reply"`, `"at"`&gt; | 否 | `[]` | 额外轮询通知（reply 回复 / at @我，需 Cookie） |
+| `bilibili.endpoints[].notificationScope` | string: `"whitelist"`, `"all"` | 否 | `"whitelist"` | 通知范围（whitelist 仅白名单 / all 全部） |
+| `bilibili.endpoints[].dataDir` | string | 否 | `"data/bilibili"` | 本地数据目录（存草稿与登录凭据） |
+| `bilibili.endpoints[].notify` | object | 否 | — | 新草稿或登录失效时的通知目标会话（可选） |
 | `bilibili.endpoints[].notify.adapter` | string | 是 | — | 适配器名，如 icqq、telegram |
 | `bilibili.endpoints[].notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `bilibili.endpoints[].notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型 |
-| `bilibili.endpoints[].notify.id` | string \| number | 是 | — | 会话 id：私聊填你的账号，群聊填群号 |
+| `bilibili.endpoints[].notify.id` | string \| number | 是 | — | 会话 ID（私聊填账号，群聊填群号） |
 | `bilibili.endpoints[].apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili.endpoints[].commandPrefix` | string | 否 | — | — |
 | `bilibili.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
@@ -604,27 +604,27 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `bilibili-live.roomId` | string \| number | 否 | — | 直播间号（短号或长号都可以）；只填你自己的直播间 |
-| `bilibili-live.sendMode` | string: `"direct"`, `"off"` | 否 | `"direct"` | 出站模式：direct=回合结束直接发弹幕（默认，需登录）；off=只听不说 |
-| `bilibili-live.maxLength` | number | 否 | `20` | 单条弹幕最多字符数（默认 20，直播等级高的账号可调大） |
-| `bilibili-live.maxChunks` | number | 否 | `2` | 一次回复最多拆成几条弹幕（默认 2），放不下的截断 |
-| `bilibili-live.minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2；不足时拒绝发送，不排队 |
+| `bilibili-live.roomId` | string \| number | 否 | — | 直播间号（短号或长号） |
+| `bilibili-live.sendMode` | string: `"direct"`, `"off"` | 否 | `"direct"` | 出站模式（direct 发弹幕 / off 只读） |
+| `bilibili-live.maxLength` | number | 否 | `20` | 单条弹幕字数上限（默认 20） |
+| `bilibili-live.maxChunks` | number | 否 | `2` | 单次回复最多拆分弹幕数（默认 2） |
+| `bilibili-live.minSendIntervalSec` | number | 否 | `5` | 两次回复最小间隔（秒，至少 2） |
 | `bilibili-live.apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili-live.liveApiBaseUrl` | string | 否 | `"https://api.live.bilibili.com"` | — |
-| `bilibili-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
-| `bilibili-live.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
-| `bilibili-live.endpoints[].id` | string | 是 | — | Endpoint 名称（本地标识，不是 B 站账号） |
-| `bilibili-live.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（以你的账号身份发弹幕；请用 ${BILIBILI_SESSDATA} 注入，切勿写入仓库）。不填则匿名只读 |
-| `bilibili-live.endpoints[].biliJct` | string | 否 | — | Cookie bili_jct（csrf token，发弹幕需要；请用 ${BILIBILI_BILI_JCT} 注入） |
-| `bilibili-live.endpoints[].buvid3` | string | 否 | — | Cookie buvid3（可选；不填时启动时向平台申请） |
-| `bilibili-live.endpoints[].roomId` | string \| number | 否 | — | 直播间号（短号或长号都可以）；只填你自己的直播间 |
-| `bilibili-live.endpoints[].sendMode` | string: `"direct"`, `"off"` | 否 | `"direct"` | 出站模式：direct=回合结束直接发弹幕（默认，需登录）；off=只听不说 |
-| `bilibili-live.endpoints[].maxLength` | number | 否 | `20` | 单条弹幕最多字符数（默认 20，直播等级高的账号可调大） |
-| `bilibili-live.endpoints[].maxChunks` | number | 否 | `2` | 一次回复最多拆成几条弹幕（默认 2），放不下的截断 |
-| `bilibili-live.endpoints[].minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2；不足时拒绝发送，不排队 |
+| `bilibili-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `bilibili-live.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `bilibili-live.endpoints[].id` | string | 是 | — | 账号本地标识 |
+| `bilibili-live.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}，留空只读） |
+| `bilibili-live.endpoints[].biliJct` | string | 否 | — | Cookie bili_jct（发弹幕必填，建议 ${BILIBILI_BILI_JCT}） |
+| `bilibili-live.endpoints[].buvid3` | string | 否 | — | Cookie buvid3（可选） |
+| `bilibili-live.endpoints[].roomId` | string \| number | 否 | — | 直播间号（短号或长号） |
+| `bilibili-live.endpoints[].sendMode` | string: `"direct"`, `"off"` | 否 | `"direct"` | 出站模式（direct 发弹幕 / off 只读） |
+| `bilibili-live.endpoints[].maxLength` | number | 否 | `20` | 单条弹幕字数上限（默认 20） |
+| `bilibili-live.endpoints[].maxChunks` | number | 否 | `2` | 单次回复最多拆分弹幕数（默认 2） |
+| `bilibili-live.endpoints[].minSendIntervalSec` | number | 否 | `5` | 两次回复最小间隔（秒，至少 2） |
 | `bilibili-live.endpoints[].apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili-live.endpoints[].liveApiBaseUrl` | string | 否 | `"https://api.live.bilibili.com"` | — |
-| `bilibili-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `bilibili-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `bilibili-live.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `bilibili-live.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `bilibili-live.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -651,7 +651,7 @@ outline: [2, 3]
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `dingtalk.apiBaseUrl` | string | 否 | `"https://oapi.dingtalk.com"` | — |
-| `dingtalk.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `dingtalk.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `dingtalk.endpoints[].appKey` | string | 是 | — | Dingtalk app key |
 | `dingtalk.endpoints[].appSecret` | string | 是 | — | Dingtalk app secret |
 | `dingtalk.endpoints[].webhookPath` | string | 否 | — | Dingtalk webhook path |
@@ -674,7 +674,7 @@ outline: [2, 3]
 | `dingtalk.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `dingtalk.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `dingtalk.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `dingtalk.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `dingtalk.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `dingtalk.mode` | string: `"webhook"`, `"stream"` | 否 | `"webhook"` | — |
 | `dingtalk.cardTemplateId` | string | 否 | — | Stream interactive card template ID |
 | `dingtalk.cardButtonCount` | integer | 否 | `2` | Fixed button count in the card template |
@@ -707,7 +707,7 @@ outline: [2, 3]
 | `discord.publicKey` | string | 否 | — | Required when connection is interactions (hex Ed25519 public key). |
 | `discord.interactionsPath` | string | 否 | `"/discord/interactions"` | POST path on httpHostToken when connection is interactions. |
 | `discord.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | 否 | `"warn"` | Discord SDK 客户端诊断日志级别（默认 warn） |
-| `discord.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项定义一个 endpoint，id/token 必填，其余字段覆盖实例默认值 |
+| `discord.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、token 必填，其余覆盖顶层） |
 | `discord.endpoints[].token` | string | 是 | — | Discord bot token |
 | `discord.endpoints[].connection` | string: `"gateway"`, `"interactions"` | 否 | — | — |
 | `discord.endpoints[].intents` | array&lt;number&gt; | 否 | — | — |
@@ -725,7 +725,7 @@ outline: [2, 3]
 | `discord.endpoints[].commandPrefix` | string | 否 | — | — |
 | `discord.endpoints[].id` | string | 是 | — | Discord bot name |
 | `discord.endpoints[].gatewayFaultProxyUrl` | string | 否 | — | Isolated acceptance only: loopback Gateway fault proxy; REST unchanged. |
-| `discord.endpoints[].restApiProxy` | object | 否 | — | Gateway测试实例REST专用故障代理：discord.com:443固定loopback TCP，保留SNI/证书校验，独立于Gateway代理 |
+| `discord.endpoints[].restApiProxy` | object | 否 | — | Discord REST 故障验收代理（可选） |
 | `discord.endpoints[].restApiProxy.port` | integer | 是 | — | — |
 | `discord.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `discord.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
@@ -736,7 +736,7 @@ outline: [2, 3]
 | `discord.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `discord.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `discord.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `discord.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `discord.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `discord.gatewayFaultProxyUrl` | string | 否 | — | Isolated acceptance only: loopback Gateway fault proxy; REST unchanged. |
 | `discord.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `discord.profile` | object | 否 | — | 账号资料兜底 |
@@ -754,22 +754,22 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `douyin-live.sendMode` | string: `"off"`, `"direct"` | 否 | `"off"` | 出站模式：off=只听不说（默认）；direct=尚未实现，发送返回 not_implemented |
-| `douyin-live.maxLength` | number | 否 | `50` | 单条弹幕最多字符数（默认 50，为后续 direct 发送预留） |
+| `douyin-live.sendMode` | string: `"off"`, `"direct"` | 否 | `"off"` | 出站模式（当前仅 off 只读） |
+| `douyin-live.maxLength` | number | 否 | `50` | 单条弹幕字数上限（默认 50） |
 | `douyin-live.maxChunks` | number | 否 | `2` | 一次回复最多拆成几条弹幕（默认 2） |
 | `douyin-live.minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2 |
-| `douyin-live.signerUrl` | string | 否 | — | 可选：外部签名服务（GET ?stub=&lt;X-MS-STUB&gt; 返回 signature）。本包不内置平台签名脚本；不填时不带签名连接，平台可能拒绝 |
-| `douyin-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
-| `douyin-live.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
-| `douyin-live.endpoints[].id` | string | 是 | — | Endpoint 名称（本地标识，不是抖音账号） |
-| `douyin-live.endpoints[].cookie` | string | 否 | — | 浏览器 Cookie 整串（请用 ${DOUYIN_LIVE_COOKIE} 注入，切勿写入仓库）。不填时启动时申请游客 ttwid |
-| `douyin-live.endpoints[].roomId` | string \| integer | 是 | — | 直播间 web_rid（live.douyin.com/ 后面的数字）；只填你自己的直播间 |
-| `douyin-live.endpoints[].sendMode` | string: `"off"`, `"direct"` | 否 | `"off"` | 出站模式：off=只听不说（默认）；direct=尚未实现，发送返回 not_implemented |
-| `douyin-live.endpoints[].maxLength` | number | 否 | `50` | 单条弹幕最多字符数（默认 50，为后续 direct 发送预留） |
+| `douyin-live.signerUrl` | string | 否 | — | 外部签名服务 URL（可选） |
+| `douyin-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `douyin-live.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `douyin-live.endpoints[].id` | string | 是 | — | 账号本地标识 |
+| `douyin-live.endpoints[].cookie` | string | 否 | — | 浏览器 Cookie（建议 ${DOUYIN_LIVE_COOKIE}，留空游客连接） |
+| `douyin-live.endpoints[].roomId` | string \| integer | 是 | — | 直播间 web_rid |
+| `douyin-live.endpoints[].sendMode` | string: `"off"`, `"direct"` | 否 | `"off"` | 出站模式（当前仅 off 只读） |
+| `douyin-live.endpoints[].maxLength` | number | 否 | `50` | 单条弹幕字数上限（默认 50） |
 | `douyin-live.endpoints[].maxChunks` | number | 否 | `2` | 一次回复最多拆成几条弹幕（默认 2） |
 | `douyin-live.endpoints[].minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2 |
-| `douyin-live.endpoints[].signerUrl` | string | 否 | — | 可选：外部签名服务（GET ?stub=&lt;X-MS-STUB&gt; 返回 signature）。本包不内置平台签名脚本；不填时不带签名连接，平台可能拒绝 |
-| `douyin-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `douyin-live.endpoints[].signerUrl` | string | 否 | — | 外部签名服务 URL（可选） |
+| `douyin-live.endpoints[].commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `douyin-live.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `douyin-live.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `douyin-live.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -795,7 +795,7 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `email.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `email.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `email.endpoints[].smtp` | object | 是 | — | — |
 | `email.endpoints[].smtp.host` | string | 是 | — | — |
 | `email.endpoints[].smtp.port` | number | 是 | — | — |
@@ -803,7 +803,7 @@ outline: [2, 3]
 | `email.endpoints[].smtp.auth` | object | 是 | — | — |
 | `email.endpoints[].smtp.auth.user` | string | 是 | — | — |
 | `email.endpoints[].smtp.auth.pass` | string | 是 | — | — |
-| `email.endpoints[].smtp.serverName` | string | 否 | — | TLS SNI 与证书主机名校验，代理场景保留原服务域名；不改变证书校验策略 |
+| `email.endpoints[].smtp.serverName` | string | 否 | — | TLS SNI 校验主机名（代理场景用） |
 | `email.endpoints[].imap` | object | 是 | — | — |
 | `email.endpoints[].imap.host` | string | 是 | — | — |
 | `email.endpoints[].imap.port` | number | 是 | — | — |
@@ -814,7 +814,7 @@ outline: [2, 3]
 | `email.endpoints[].imap.reconnectInterval` | number | 否 | `5000` | — |
 | `email.endpoints[].imap.mailbox` | string | 否 | `"INBOX"` | — |
 | `email.endpoints[].imap.markSeen` | boolean | 否 | `true` | — |
-| `email.endpoints[].imap.serverName` | string | 否 | — | TLS SNI 与证书主机名校验，代理场景保留原服务域名；不改变证书校验策略 |
+| `email.endpoints[].imap.serverName` | string | 否 | — | TLS SNI 校验主机名（代理场景用） |
 | `email.endpoints[].attachments` | object | 否 | — | — |
 | `email.endpoints[].attachments.enabled` | boolean | 否 | `false` | — |
 | `email.endpoints[].attachments.downloadPath` | string | 否 | — | — |
@@ -832,7 +832,7 @@ outline: [2, 3]
 | `email.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `email.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `email.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `email.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `email.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `email.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"off"` | SMTP（Nodemailer）/ IMAP 传输日志级别（默认 off） |
 | `email.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `email.profile` | object | 否 | — | 账号资料兜底 |
@@ -855,7 +855,7 @@ outline: [2, 3]
 | `github.auto_reply_repos` | array \| string | 否 | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
 | `github.bot_login` | string | 否 | — | Override App bot login (default {slug}[bot]) |
 | `github.workspace_root` | string | 否 | — | Managed git workspace root |
-| `github.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint |
+| `github.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表 |
 | `github.endpoints[].app_id` | string \| number | 是 | — | GitHub App ID |
 | `github.endpoints[].private_key` | string | 是 | — | GitHub App private key (PEM content or file path) |
 | `github.endpoints[].webhook_secret` | string | 否 | — | Webhook HMAC secret; enables httpHostToken POST route |
@@ -875,7 +875,7 @@ outline: [2, 3]
 | `github.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `github.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `github.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `github.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `github.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `github.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `github.profile` | object | 否 | — | 账号资料兜底 |
 | `github.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -894,19 +894,19 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `icqq.password` | string | 否 | — | QQ 密码（可选，不填则扫码登录） |
 | `icqq.platform` | number: `1`, `2`, `3`, `4`, `5`, `6`, `7` | 否 | `1` | 登录设备平台：1=Android, 2=aPad, 3=Watch, 4=iMac, 5=iPad, 6=Tim, 7=Custom |
-| `icqq.ver` | string | 否 | — | 协议版本号，仅在对应 platform 有多个版本时有效，不填则使用最新版本 |
-| `icqq.signApiAddr` | string | 否 | — | 签名服务器地址；未配置时若安装了 @icqqjs/qqsign 则自动使用本地签名 |
-| `icqq.dataDir` | string | 否 | — | 数据存储文件夹路径，默认为主模块下的 data 文件夹 |
+| `icqq.ver` | string | 否 | — | 协议版本号（留空用最新版） |
+| `icqq.signApiAddr` | string | 否 | — | 签名服务器地址（可选） |
+| `icqq.dataDir` | string | 否 | — | 数据存储目录（默认 data） |
 | `icqq.autoReconnect` | boolean | 否 | `true` | 断线后是否自动重连（默认 true） |
-| `icqq.outboundMedia` | string: `"file"`, `"base64"` | 否 | `"file"` | 出站媒体模式：file=落盘本地路径（默认）; base64=CQ base64:// 内联 |
+| `icqq.outboundMedia` | string: `"file"`, `"base64"` | 否 | `"file"` | 出站媒体模式（file 本地文件 / base64 内联） |
 | `icqq.ignoreSelf` | boolean | 否 | `true` | 群聊和频道中是否过滤自己的消息（默认 true） |
 | `icqq.resend` | boolean | 否 | `false` | 被风控时是否尝试用分片发送（默认 false） |
-| `icqq.cacheGroupMember` | boolean | 否 | `true` | 是否缓存群员列表（默认 true）；群多时（500+）会多占约 100MB+ 内存 |
+| `icqq.cacheGroupMember` | boolean | 否 | `true` | 缓存群员列表（群多时内存占用较大） |
 | `icqq.autoServer` | boolean | 否 | `true` | 是否自动选择最优服务器（默认 true） |
 | `icqq.qqnt` | boolean | 否 | `true` | 是否使用 QQNT 协议（默认 true） |
 | `icqq.ntLogin` | boolean | 否 | — | 是否使用 NT 登录方式 |
-| `icqq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"warn"` | ICQQ SDK 自身日志的级别（默认 warn）；它逐条打印的收发消息原文（recv from / succeed to send）只在 debug 及以下出现，且转义为单行 |
-| `icqq.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `icqq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"warn"` | ICQQ SDK 日志级别（默认 warn） |
+| `icqq.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `icqq.endpoints[].id` | string | 是 | — | QQ uin |
 | `icqq.endpoints[].password` | string | 否 | — | 本 endpoint 的 QQ 密码 |
 | `icqq.endpoints[].platform` | number: `1`, `2`, `3`, `4`, `5`, `6`, `7` | 否 | — | 登录设备平台：1=Android, 2=aPad, 3=Watch, 4=iMac, 5=iPad, 6=Tim, 7=Custom |
@@ -923,11 +923,11 @@ outline: [2, 3]
 | `icqq.endpoints[].ntLogin` | boolean | 否 | — | 是否使用 NT 登录方式 |
 | `icqq.endpoints[].logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | — | ICQQ SDK 自身日志的级别 |
 | `icqq.endpoints[].commandPrefix` | string | 否 | — | 本 endpoint 的命令前缀 |
-| `icqq.endpoints[].notify` | object | 否 | — | 掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话） |
+| `icqq.endpoints[].notify` | object | 否 | — | 掉线或登录失败时的通知目标会话 |
 | `icqq.endpoints[].notify.adapter` | string | 是 | — | 通知使用的适配器类型，如 qq / icqq |
 | `icqq.endpoints[].notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `icqq.endpoints[].notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型，默认 private |
-| `icqq.endpoints[].notify.id` | string \| number | 是 | — | master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号） |
+| `icqq.endpoints[].notify.id` | string \| number | 是 | — | 目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号） |
 | `icqq.endpoints[].notify.parent` | object | 否 | — | 可选的父频道/群容器 |
 | `icqq.endpoints[].notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `icqq.endpoints[].notify.parent.id` | string \| number | 是 | — | — |
@@ -940,12 +940,12 @@ outline: [2, 3]
 | `icqq.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `icqq.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `icqq.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `icqq.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀）。endpoints[i] 可逐项覆盖 |
-| `icqq.notify` | object | 否 | — | 掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话） |
+| `icqq.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空；账号可覆盖） |
+| `icqq.notify` | object | 否 | — | 掉线或登录失败时的通知目标会话 |
 | `icqq.notify.adapter` | string | 是 | — | 通知使用的适配器类型，如 qq / icqq |
 | `icqq.notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `icqq.notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型，默认 private |
-| `icqq.notify.id` | string \| number | 是 | — | master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号） |
+| `icqq.notify.id` | string \| number | 是 | — | 目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号） |
 | `icqq.notify.parent` | object | 否 | — | 可选的父频道/群容器 |
 | `icqq.notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `icqq.notify.parent.id` | string \| number | 是 | — | — |
@@ -965,30 +965,30 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `ipad-wechat.dataDir` | string | 否 | `"data/ipad-wechat"` | SDK 状态根目录；每个账号使用 &lt;dataDir&gt;/accounts/&lt;实例&gt;，同一目录不能交给两个进程 |
+| `ipad-wechat.dataDir` | string | 否 | `"data/ipad-wechat"` | SDK 状态根目录（勿多进程共用） |
 | `ipad-wechat.loginTimeoutMs` | integer | 否 | `600000` | 首次扫码/恢复登录的超时 |
 | `ipad-wechat.qrPollIntervalMs` | integer | 否 | `1000` | 扫码状态轮询间隔 |
 | `ipad-wechat.heartbeatIntervalSeconds` | integer | 否 | — | 业务心跳间隔；不填使用 SDK 默认值 |
 | `ipad-wechat.reconnect` | boolean | 否 | `true` | 长链断开后由 SDK 自动重连 |
 | `ipad-wechat.ignoreSelfMessages` | boolean | 否 | `true` | 忽略本账号在其他设备发出的消息 |
 | `ipad-wechat.downloadImages` | boolean | 否 | `true` | 收到图片时先下载到本地再分发 |
-| `ipad-wechat.verification` | object | 否 | — | 设备验证页（滑块/人脸）。仅在微信要求验证新设备时使用；不配置则登录在需要验证时失败并提示 |
+| `ipad-wechat.verification` | object | 否 | — | 新设备验证页配置（滑块 / 人脸） |
 | `ipad-wechat.verification.key` | string | 是 | — | 页面 TLS 私钥 PEM 文件路径 |
 | `ipad-wechat.verification.cert` | string | 是 | — | 页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin） |
 | `ipad-wechat.verification.host` | string | 否 | `"127.0.0.1"` | 监听地址；手机访问时用 0.0.0.0 |
 | `ipad-wechat.verification.port` | integer | 否 | `8443` | — |
 | `ipad-wechat.verification.publicOrigin` | string | 否 | — | 手机可访问的 https 源，如 https://192.168.1.10:8443 |
 | `ipad-wechat.verification.timeoutMs` | integer | 否 | `600000` | 等待完成验证的时长 |
-| `ipad-wechat.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `ipad-wechat.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `ipad-wechat.endpoints[].id` | string | 是 | — | 账号名（Endpoint id） |
-| `ipad-wechat.endpoints[].dataDir` | string | 否 | — | SDK 状态根目录；每个账号使用 &lt;dataDir&gt;/accounts/&lt;实例&gt;，同一目录不能交给两个进程 |
+| `ipad-wechat.endpoints[].dataDir` | string | 否 | — | SDK 状态根目录（勿多进程共用） |
 | `ipad-wechat.endpoints[].loginTimeoutMs` | integer | 否 | — | 首次扫码/恢复登录的超时 |
 | `ipad-wechat.endpoints[].qrPollIntervalMs` | integer | 否 | — | 扫码状态轮询间隔 |
 | `ipad-wechat.endpoints[].heartbeatIntervalSeconds` | integer | 否 | — | 业务心跳间隔；不填使用 SDK 默认值 |
 | `ipad-wechat.endpoints[].reconnect` | boolean | 否 | — | 长链断开后由 SDK 自动重连 |
 | `ipad-wechat.endpoints[].ignoreSelfMessages` | boolean | 否 | — | 忽略本账号在其他设备发出的消息 |
 | `ipad-wechat.endpoints[].downloadImages` | boolean | 否 | — | 收到图片时先下载到本地再分发 |
-| `ipad-wechat.endpoints[].verification` | object | 否 | — | 设备验证页（滑块/人脸）。仅在微信要求验证新设备时使用；不配置则登录在需要验证时失败并提示 |
+| `ipad-wechat.endpoints[].verification` | object | 否 | — | 新设备验证页配置（滑块 / 人脸） |
 | `ipad-wechat.endpoints[].verification.key` | string | 是 | — | 页面 TLS 私钥 PEM 文件路径 |
 | `ipad-wechat.endpoints[].verification.cert` | string | 是 | — | 页面 TLS 证书 PEM 文件路径（SAN 须匹配 publicOrigin） |
 | `ipad-wechat.endpoints[].verification.host` | string | 否 | `"127.0.0.1"` | 监听地址；手机访问时用 0.0.0.0 |
@@ -1005,7 +1005,7 @@ outline: [2, 3]
 | `ipad-wechat.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `ipad-wechat.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `ipad-wechat.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `ipad-wechat.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `ipad-wechat.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `ipad-wechat.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `ipad-wechat.profile` | object | 否 | — | 账号资料兜底 |
 | `ipad-wechat.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1023,30 +1023,30 @@ outline: [2, 3]
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `juejin.apiBaseUrl` | string | 否 | `"https://api.juejin.cn"` | — |
-| `juejin.pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `juejin.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，审批后才发出（默认）：Console 页面上由有 juejin:review 权限的 Console 用户审批，聊天里由当前会话生效角色为 owner 的人用 juejin-draft send &lt;id&gt; 审批，两者权限相互独立；off=禁止出站。不提供自动直发 |
-| `juejin.minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
-| `juejin.dataDir` | string | 否 | `"data/juejin"` | 本地数据目录：待审草稿存在 &lt;dataDir&gt;/&lt;endpoint id&gt;/drafts.json（权限 600，相对进程工作目录），重启不丢。不要放进仓库 |
-| `juejin.notify` | object | 否 | — | 有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「掘金评论审批」页和日志里看到 |
+| `juejin.pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒，至少 60） |
+| `juejin.sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式（review 审批后发 / off 禁止出站） |
+| `juejin.minSendIntervalSec` | number | 否 | `30` | 两次发送最小间隔（秒，至少 10） |
+| `juejin.dataDir` | string | 否 | `"data/juejin"` | 本地数据目录（存待审草稿） |
+| `juejin.notify` | object | 否 | — | 新草稿或登录失效时的通知目标会话（可选） |
 | `juejin.notify.adapter` | string | 是 | — | 适配器名，如 icqq、telegram |
 | `juejin.notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `juejin.notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型 |
-| `juejin.notify.id` | string \| number | 是 | — | 会话 id：私聊填你的账号，群聊填群号 |
-| `juejin.articles` | array&lt;string&gt; | 否 | — | 白名单文章：文章 id（请写成带引号的字符串）或 https://juejin.cn/post/&lt;id&gt; 链接。只轮询这些文章的评论，不做全站搜索；留空 = 不轮询 |
-| `juejin.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
-| `juejin.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
-| `juejin.endpoints[].id` | string | 是 | — | Endpoint 名称（本地标识，不是掘金账号） |
-| `juejin.endpoints[].cookie` | string | 否 | — | 掘金网页登录态 Cookie 整串（至少含 sessionid；以你的账号身份操作；请用 ${JUEJIN_COOKIE} 注入，切勿写入仓库） |
-| `juejin.endpoints[].articles` | array&lt;string&gt; | 否 | — | 白名单文章：文章 id（请写成带引号的字符串）或 https://juejin.cn/post/&lt;id&gt; 链接。只轮询这些文章的评论，不做全站搜索；留空 = 不轮询 |
-| `juejin.endpoints[].pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动 |
-| `juejin.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式：review=AI 回复只进草稿队列，审批后才发出（默认）：Console 页面上由有 juejin:review 权限的 Console 用户审批，聊天里由当前会话生效角色为 owner 的人用 juejin-draft send &lt;id&gt; 审批，两者权限相互独立；off=禁止出站。不提供自动直发 |
-| `juejin.endpoints[].minSendIntervalSec` | number | 否 | `30` | 审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队 |
-| `juejin.endpoints[].dataDir` | string | 否 | `"data/juejin"` | 本地数据目录：待审草稿存在 &lt;dataDir&gt;/&lt;endpoint id&gt;/drafts.json（权限 600，相对进程工作目录），重启不丢。不要放进仓库 |
-| `juejin.endpoints[].notify` | object | 否 | — | 有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「掘金评论审批」页和日志里看到 |
+| `juejin.notify.id` | string \| number | 是 | — | 会话 ID（私聊填账号，群聊填群号） |
+| `juejin.articles` | array&lt;string&gt; | 否 | — | 白名单文章 ID 或链接（留空不轮询） |
+| `juejin.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `juejin.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `juejin.endpoints[].id` | string | 是 | — | 账号本地标识 |
+| `juejin.endpoints[].cookie` | string | 否 | — | 登录 Cookie（含 sessionid，建议 ${JUEJIN_COOKIE}） |
+| `juejin.endpoints[].articles` | array&lt;string&gt; | 否 | — | 白名单文章 ID 或链接（留空不轮询） |
+| `juejin.endpoints[].pollIntervalSec` | number | 否 | `60` | 轮询间隔（秒，至少 60） |
+| `juejin.endpoints[].sendMode` | string: `"review"`, `"off"` | 否 | `"review"` | 出站模式（review 审批后发 / off 禁止出站） |
+| `juejin.endpoints[].minSendIntervalSec` | number | 否 | `30` | 两次发送最小间隔（秒，至少 10） |
+| `juejin.endpoints[].dataDir` | string | 否 | `"data/juejin"` | 本地数据目录（存待审草稿） |
+| `juejin.endpoints[].notify` | object | 否 | — | 新草稿或登录失效时的通知目标会话（可选） |
 | `juejin.endpoints[].notify.adapter` | string | 是 | — | 适配器名，如 icqq、telegram |
 | `juejin.endpoints[].notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `juejin.endpoints[].notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型 |
-| `juejin.endpoints[].notify.id` | string \| number | 是 | — | 会话 id：私聊填你的账号，群聊填群号 |
+| `juejin.endpoints[].notify.id` | string \| number | 是 | — | 会话 ID（私聊填账号，群聊填群号） |
 | `juejin.endpoints[].apiBaseUrl` | string | 否 | `"https://api.juejin.cn"` | — |
 | `juejin.endpoints[].commandPrefix` | string | 否 | — | — |
 | `juejin.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
@@ -1080,8 +1080,8 @@ outline: [2, 3]
 | `kook.timeout` | number | 否 | `10000` | — |
 | `kook.max_retry` | number | 否 | `3` | — |
 | `kook.ignore` | string: `"bot"`, `"self"` | 否 | `"bot"` | — |
-| `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"info"` | KOOK SDK 自身日志的级别（默认 info）；收发消息原文仅在 debug 及以下输出 |
-| `kook.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项定义一个 endpoint，id/token 必填，其余字段覆盖实例默认值 |
+| `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"info"` | KOOK SDK 日志级别（默认 info） |
+| `kook.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、token 必填，其余覆盖顶层） |
 | `kook.endpoints[].token` | string | 是 | — | KOOK bot token |
 | `kook.endpoints[].connection` | string: `"websocket"`, `"webhook"` | 否 | — | — |
 | `kook.endpoints[].webhookPath` | string | 否 | — | — |
@@ -1108,7 +1108,7 @@ outline: [2, 3]
 | `kook.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `kook.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `kook.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `kook.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `kook.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `kook.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `kook.profile` | object | 否 | — | 账号资料兜底 |
 | `kook.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1129,7 +1129,7 @@ outline: [2, 3]
 | `lark.apiBaseUrl` | string | 否 | — | — |
 | `lark.isFeishu` | boolean | 否 | `true` | — |
 | `lark.logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | 否 | `"error"` | 飞书 / Lark SDK 自身日志的级别（默认 error） |
-| `lark.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `lark.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `lark.endpoints[].appId` | string | 是 | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | 是 | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | 否 | — | Lark encrypt key |
@@ -1143,7 +1143,7 @@ outline: [2, 3]
 | `lark.endpoints[].streamProxy` | object | 否 | — | WSS故障验收：仅TCP固定loopback，保留TLS身份 |
 | `lark.endpoints[].streamProxy.port` | integer | 是 | — | — |
 | `lark.endpoints[].streamProxy.serverName` | string | 是 | — | — |
-| `lark.endpoints[].webApiProxy` | object | 否 | — | 默认关闭；仅飞书出站API的loopback TLS故障代理，保留官方Host/SNI和证书校验，与streamProxy独立 |
+| `lark.endpoints[].webApiProxy` | object | 否 | — | 飞书出站 API 故障验收代理（可选） |
 | `lark.endpoints[].webApiProxy.port` | integer | 是 | — | — |
 | `lark.endpoints[].streaming` | boolean | 否 | — | Use native streaming cards for progressive replies. |
 | `lark.endpoints[].streamingIntervalMs` | integer | 否 | — | Reply stream update interval in milliseconds. |
@@ -1157,9 +1157,9 @@ outline: [2, 3]
 | `lark.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `lark.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `lark.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `lark.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `lark.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `lark.mode` | string: `"webhook"`, `"websocket"` | 否 | `"webhook"` | — |
-| `lark.webApiProxy` | object | 否 | — | 默认关闭；仅飞书出站API的loopback TLS故障代理，保留官方Host/SNI和证书校验，与streamProxy独立 |
+| `lark.webApiProxy` | object | 否 | — | 飞书出站 API 故障验收代理（可选） |
 | `lark.webApiProxy.port` | integer | 是 | — | — |
 | `lark.streaming` | boolean | 否 | `true` | Use native streaming cards for progressive replies. |
 | `lark.streamingIntervalMs` | integer | 否 | `1000` | Reply stream update interval in milliseconds. |
@@ -1181,7 +1181,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `line.webhookPath` | string | 否 | `"/line/webhook"` | — |
 | `line.apiBaseUrl` | string | 否 | `"https://api.line.me"` | — |
-| `line.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `line.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `line.endpoints[].channelSecret` | string | 是 | — | LINE channel secret |
 | `line.endpoints[].channelAccessToken` | string | 是 | — | LINE channel access token |
 | `line.endpoints[].webhookPath` | string | 否 | — | — |
@@ -1197,7 +1197,7 @@ outline: [2, 3]
 | `line.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `line.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `line.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `line.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `line.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `line.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `line.profile` | object | 否 | — | 账号资料兜底 |
 | `line.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1217,7 +1217,7 @@ outline: [2, 3]
 | `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | 否 | `"ws"` | ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken) |
 | `milky.reconnect_interval` | number | 否 | `5000` | — |
 | `milky.heartbeat_interval` | number | 否 | `30000` | — |
-| `milky.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `milky.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `milky.endpoints[].connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | 否 | — | — |
 | `milky.endpoints[].baseUrl` | string | 是 | — | Milky HTTP API base URL (required); WS event path is derived as ws(s)://host/event |
 | `milky.endpoints[].path` | string | 否 | — | Path for webhook / reverse-wss |
@@ -1235,7 +1235,7 @@ outline: [2, 3]
 | `milky.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `milky.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `milky.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `milky.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `milky.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `milky.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `milky.profile` | object | 否 | — | 账号资料兜底 |
 | `milky.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1256,7 +1256,7 @@ outline: [2, 3]
 | `napcat.reconnect_interval` | number | 否 | `5000` | — |
 | `napcat.heartbeat_interval` | number | 否 | `30000` | — |
 | `napcat.poll_interval` | number | 否 | `30000` | — |
-| `napcat.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `napcat.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `napcat.endpoints[].connection` | string: `"ws"`, `"wss"`, `"http"` | 否 | — | — |
 | `napcat.endpoints[].url` | string | 否 | — | NapCat WebSocket URL (required for connection: ws) |
 | `napcat.endpoints[].path` | string | 否 | — | WS path for reverse-wss |
@@ -1277,7 +1277,7 @@ outline: [2, 3]
 | `napcat.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `napcat.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `napcat.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `napcat.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `napcat.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `napcat.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `napcat.profile` | object | 否 | — | 账号资料兜底 |
 | `napcat.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1297,7 +1297,7 @@ outline: [2, 3]
 | `onebot11.connection` | string: `"ws"`, `"wss"` | 否 | `"ws"` | connection: ws (forward WS client, default) or wss (reverse WS via httpHostToken) |
 | `onebot11.reconnect_interval` | number | 否 | `5000` | — |
 | `onebot11.heartbeat_interval` | number | 否 | `30000` | — |
-| `onebot11.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `onebot11.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `onebot11.endpoints[].connection` | string: `"ws"`, `"wss"` | 否 | — | — |
 | `onebot11.endpoints[].url` | string | 否 | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot11.endpoints[].path` | string | 否 | — | WS path for reverse-wss (connection: wss) |
@@ -1315,7 +1315,7 @@ outline: [2, 3]
 | `onebot11.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `onebot11.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `onebot11.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `onebot11.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `onebot11.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `onebot11.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `onebot11.profile` | object | 否 | — | 账号资料兜底 |
 | `onebot11.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1335,7 +1335,7 @@ outline: [2, 3]
 | `onebot12.connection` | string: `"ws"`, `"webhook"`, `"wss"` | 否 | `"ws"` | ws (default), webhook (httpHostToken POST), or wss (reverse WS via httpHostToken) |
 | `onebot12.reconnect_interval` | number | 否 | `5000` | — |
 | `onebot12.heartbeat_interval` | number | 否 | `30000` | — |
-| `onebot12.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项明确选择 platform/userId，id 为本地账号名称，其余连接字段覆盖实例默认值 |
+| `onebot12.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（需指定 id、platform、userId） |
 | `onebot12.endpoints[].connection` | string: `"ws"`, `"webhook"`, `"wss"` | 否 | — | — |
 | `onebot12.endpoints[].url` | string | 否 | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot12.endpoints[].path` | string | 否 | — | HTTP/WS path for webhook or reverse-wss |
@@ -1356,7 +1356,7 @@ outline: [2, 3]
 | `onebot12.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `onebot12.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `onebot12.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `onebot12.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `onebot12.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `onebot12.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `onebot12.profile` | object | 否 | — | 账号资料兜底 |
 | `onebot12.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1375,13 +1375,13 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `qq.mode` | string: `"websocket"`, `"webhook"`, `"middleware"` | 否 | `"websocket"` | WebSocket gateway (default). webhook/middleware use httpHostToken POST. |
 | `qq.sandbox` | boolean | 否 | `false` | — |
-| `qq.botKind` | string: `"public"`, `"private"` | 否 | `"public"` | 公域/私域：均含 GROUP_AND_C2C_EVENT；频道消息分别为 PUBLIC_GUILD_MESSAGES / GUILD_MESSAGES。未显式配置 intents 时按此展开 |
-| `qq.intents` | array&lt;string&gt; | 否 | — | WebSocket Identify intents；省略时按 botKind 自动生成（public→含 PUBLIC_GUILD_MESSAGES） |
+| `qq.botKind` | string: `"public"`, `"private"` | 否 | `"public"` | 公域 / 私域机器人类型（自动推导默认 intents） |
+| `qq.intents` | array&lt;string&gt; | 否 | — | WebSocket intents（留空按 botKind 生成） |
 | `qq.accessTokenUrl` | string | 否 | — | — |
 | `qq.gatewayUrl` | string | 否 | — | — |
 | `qq.webhookPath` | string | 否 | `"/qq/webhook"` | POST path on httpHostToken for webhook/middleware modes. |
 | `qq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"off"` | QQ 官方 SDK 自身日志的级别（默认 off） |
-| `qq.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项定义一个 endpoint，id/appid/secret 必填，其余字段覆盖实例默认值 |
+| `qq.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、appid、secret 必填，其余覆盖顶层） |
 | `qq.endpoints[].appid` | string | 是 | — | QQ official bot app ID |
 | `qq.endpoints[].secret` | string | 是 | — | QQ official bot secret |
 | `qq.endpoints[].mode` | string: `"websocket"`, `"webhook"`, `"middleware"` | 否 | — | — |
@@ -1397,16 +1397,16 @@ outline: [2, 3]
 | `qq.endpoints[].streamProxy` | object | 否 | — | Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName. |
 | `qq.endpoints[].streamProxy.port` | integer | 是 | — | — |
 | `qq.endpoints[].streamProxy.serverName` | string | 是 | — | — |
-| `qq.endpoints[].notify` | object | 否 | — | 掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话） |
+| `qq.endpoints[].notify` | object | 否 | — | 掉线或登录失败时的通知目标会话 |
 | `qq.endpoints[].notify.adapter` | string | 是 | — | 通知使用的适配器类型，如 qq / icqq |
 | `qq.endpoints[].notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `qq.endpoints[].notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型，默认 private |
-| `qq.endpoints[].notify.id` | string \| number | 是 | — | master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号） |
+| `qq.endpoints[].notify.id` | string \| number | 是 | — | 目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号） |
 | `qq.endpoints[].notify.parent` | object | 否 | — | 可选的父频道/群容器 |
 | `qq.endpoints[].notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `qq.endpoints[].notify.parent.id` | string \| number | 是 | — | — |
-| `qq.endpoints[].streaming` | boolean | 否 | — | 在支持的会话中渐进发送回复。设为 false 时仅发送完整回复。 |
-| `qq.endpoints[].streamingIntervalMs` | number | 否 | — | 后续回复更新的最小间隔（毫秒）；首段立即发送。 |
+| `qq.endpoints[].streaming` | boolean | 否 | — | 渐进流式发送回复（false 仅发送完整回复） |
+| `qq.endpoints[].streamingIntervalMs` | number | 否 | — | 流式回复更新间隔（毫秒） |
 | `qq.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `qq.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `qq.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1416,20 +1416,20 @@ outline: [2, 3]
 | `qq.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `qq.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `qq.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `qq.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `qq.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `qq.streamProxy` | object | 否 | — | Optional fixed loopback TCP fault proxy for WSS only; original gateway TLS identity must match serverName. |
 | `qq.streamProxy.port` | integer | 是 | — | — |
 | `qq.streamProxy.serverName` | string | 是 | — | — |
-| `qq.notify` | object | 否 | — | 掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话） |
+| `qq.notify` | object | 否 | — | 掉线或登录失败时的通知目标会话 |
 | `qq.notify.adapter` | string | 是 | — | 通知使用的适配器类型，如 qq / icqq |
 | `qq.notify.endpoint` | string | 是 | — | 该适配器的 endpoint id |
 | `qq.notify.kind` | string: `"private"`, `"group"`, `"channel"` | 否 | `"private"` | 会话类型，默认 private |
-| `qq.notify.id` | string \| number | 是 | — | master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号） |
+| `qq.notify.id` | string \| number | 是 | — | 目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号） |
 | `qq.notify.parent` | object | 否 | — | 可选的父频道/群容器 |
 | `qq.notify.parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `qq.notify.parent.id` | string \| number | 是 | — | — |
-| `qq.streaming` | boolean | 否 | `true` | 在支持的会话中渐进发送回复。设为 false 时仅发送完整回复。 |
-| `qq.streamingIntervalMs` | number | 否 | `500` | 后续回复更新的最小间隔（毫秒）；首段立即发送。 |
+| `qq.streaming` | boolean | 否 | `true` | 渐进流式发送回复（false 仅发送完整回复） |
+| `qq.streamingIntervalMs` | number | 否 | `500` | 流式回复更新间隔（毫秒） |
 | `qq.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `qq.profile` | object | 否 | — | 账号资料兜底 |
 | `qq.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1446,12 +1446,12 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `sandbox.streaming` | boolean | 否 | `true` | Publish supported replies while generating. Set false to send only complete replies. |
-| `sandbox.streamingIntervalMs` | number | 否 | `500` | Minimum delay in milliseconds between reply updates; the first update is immediate. |
-| `sandbox.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `sandbox.streaming` | boolean | 否 | `true` | Stream replies while generating (false sends only final replies). |
+| `sandbox.streamingIntervalMs` | number | 否 | `500` | Minimum interval between stream updates (ms). |
+| `sandbox.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `sandbox.endpoints[].owner` | string | 否 | — | Sandbox owner user ID |
-| `sandbox.endpoints[].streaming` | boolean | 否 | — | Publish supported replies while generating. Set false to send only complete replies. |
-| `sandbox.endpoints[].streamingIntervalMs` | number | 否 | — | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `sandbox.endpoints[].streaming` | boolean | 否 | — | Stream replies while generating (false sends only final replies). |
+| `sandbox.endpoints[].streamingIntervalMs` | number | 否 | — | Minimum interval between stream updates (ms). |
 | `sandbox.endpoints[].commandPrefix` | string | 否 | — | — |
 | `sandbox.endpoints[].id` | string | 是 | — | Sandbox bot name |
 | `sandbox.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
@@ -1463,17 +1463,17 @@ outline: [2, 3]
 | `sandbox.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `sandbox.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `sandbox.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `sandbox.endpoints[].media` | object | 否 | — | Sandbox 托管的本地上传（图片、语音、文件）：大小上限、配额、链接有效期、公开下载 |
-| `sandbox.endpoints[].media.ttlHours` | integer | 否 | `24` | 签名链接与文件的有效期（小时，1–168）；到期前可删除文件来撤销 |
-| `sandbox.endpoints[].media.publicDownload` | boolean | 否 | `false` | 开放 /pub/sandbox-media 签名下载（等于生成限时外链，仍需有效签名）。默认关闭 |
-| `sandbox.endpoints[].media.maxBytes` | object | 否 | — | 单个文件按类型的字节上限；硬顶 64 MiB（网关请求体上限），更大需同时调整网关配置 |
+| `sandbox.endpoints[].media` | object | 否 | — | Sandbox 本地上传设置（上限、配额、有效期） |
+| `sandbox.endpoints[].media.ttlHours` | integer | 否 | `24` | 签名链接与文件有效期（小时，1–168） |
+| `sandbox.endpoints[].media.publicDownload` | boolean | 否 | `false` | 开放 /pub/sandbox-media 签名外链下载（默认关闭） |
+| `sandbox.endpoints[].media.maxBytes` | object | 否 | — | 单文件大小上限（字节，网关上限 64 MiB） |
 | `sandbox.endpoints[].media.maxBytes.image` | integer | 否 | `10485760` | 图片 |
 | `sandbox.endpoints[].media.maxBytes.audio` | integer | 否 | `20971520` | 语音 / 音频 |
 | `sandbox.endpoints[].media.maxBytes.video` | integer | 否 | `33554432` | 视频 |
 | `sandbox.endpoints[].media.maxBytes.file` | integer | 否 | `33554432` | 其他文件 |
-| `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | 否 | `209715200` | 每个上传者在本端点可占用的字节数；超出时拒绝上传，不淘汰他人文件 |
-| `sandbox.endpoints[].media.quotaBytes` | integer | 否 | `524288000` | 本端点的总配额；超出时拒绝上传 |
-| `sandbox.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `sandbox.endpoints[].media.uploaderQuotaBytes` | integer | 否 | `209715200` | 单上传者占用配额（字节） |
+| `sandbox.endpoints[].media.quotaBytes` | integer | 否 | `524288000` | 本端点总存储配额（字节） |
+| `sandbox.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `sandbox.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `sandbox.profile` | object | 否 | — | 账号资料兜底 |
 | `sandbox.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1483,16 +1483,16 @@ outline: [2, 3]
 | `sandbox.profile.avatar` | string \| null | 否 | — | — |
 | `sandbox.profile.interests` | array \| null | 否 | — | — |
 | `sandbox.profile.bio` | string \| null | 否 | — | — |
-| `sandbox.media` | object | 否 | — | Sandbox 托管的本地上传（图片、语音、文件）：大小上限、配额、链接有效期、公开下载 |
-| `sandbox.media.ttlHours` | integer | 否 | `24` | 签名链接与文件的有效期（小时，1–168）；到期前可删除文件来撤销 |
-| `sandbox.media.publicDownload` | boolean | 否 | `false` | 开放 /pub/sandbox-media 签名下载（等于生成限时外链，仍需有效签名）。默认关闭 |
-| `sandbox.media.maxBytes` | object | 否 | — | 单个文件按类型的字节上限；硬顶 64 MiB（网关请求体上限），更大需同时调整网关配置 |
+| `sandbox.media` | object | 否 | — | Sandbox 本地上传设置（上限、配额、有效期） |
+| `sandbox.media.ttlHours` | integer | 否 | `24` | 签名链接与文件有效期（小时，1–168） |
+| `sandbox.media.publicDownload` | boolean | 否 | `false` | 开放 /pub/sandbox-media 签名外链下载（默认关闭） |
+| `sandbox.media.maxBytes` | object | 否 | — | 单文件大小上限（字节，网关上限 64 MiB） |
 | `sandbox.media.maxBytes.image` | integer | 否 | `10485760` | 图片 |
 | `sandbox.media.maxBytes.audio` | integer | 否 | `20971520` | 语音 / 音频 |
 | `sandbox.media.maxBytes.video` | integer | 否 | `33554432` | 视频 |
 | `sandbox.media.maxBytes.file` | integer | 否 | `33554432` | 其他文件 |
-| `sandbox.media.uploaderQuotaBytes` | integer | 否 | `209715200` | 每个上传者在本端点可占用的字节数；超出时拒绝上传，不淘汰他人文件 |
-| `sandbox.media.quotaBytes` | integer | 否 | `524288000` | 本端点的总配额；超出时拒绝上传 |
+| `sandbox.media.uploaderQuotaBytes` | integer | 否 | `209715200` | 单上传者占用配额（字节） |
+| `sandbox.media.quotaBytes` | integer | 否 | `524288000` | 本端点总存储配额（字节） |
 
 ### satori
 
@@ -1502,7 +1502,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `satori.connection` | string: `"ws"`, `"webhook"` | 否 | `"ws"` | ws (default) or webhook (httpHostToken POST route) |
 | `satori.heartbeat_interval` | number | 否 | `10000` | WS PING interval in milliseconds |
-| `satori.endpoints` | array&lt;object&gt; | 是 | — | 多账号：每项明确选择 platform/userId，id/baseUrl 必填，其余字段覆盖实例默认值 |
+| `satori.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、baseUrl、platform、userId 必填） |
 | `satori.endpoints[].baseUrl` | string | 是 | — | Satori SDK HTTP/WS base URL (e.g. http://127.0.0.1:5140) |
 | `satori.endpoints[].connection` | string: `"ws"`, `"webhook"` | 否 | — | — |
 | `satori.endpoints[].token` | string | 否 | — | Bearer token for API and WS IDENTIFY |
@@ -1521,7 +1521,7 @@ outline: [2, 3]
 | `satori.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `satori.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `satori.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `satori.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `satori.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `satori.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `satori.profile` | object | 否 | — | 账号资料兜底 |
 | `satori.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1542,7 +1542,7 @@ outline: [2, 3]
 | `slack.webhookPath` | string | 否 | `"/slack/events"` | — |
 | `slack.clientPingTimeout` | number | 否 | `15000` | Socket Mode client ping timeout (ms) |
 | `slack.logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"warn"` | Slack SDK（WebClient / SocketModeClient）日志的级别（默认 warn） |
-| `slack.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `slack.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `slack.endpoints[].token` | string | 是 | — | Bot User OAuth Token (xoxb-...) |
 | `slack.endpoints[].signingSecret` | string | 否 | — | Required for HTTP Events API (socketMode: false) |
 | `slack.endpoints[].appToken` | string | 否 | — | App-Level Token (xapp-...) for Socket Mode |
@@ -1555,7 +1555,7 @@ outline: [2, 3]
 | `slack.endpoints[].streamProxy` | object | 否 | — | Socket故障验收：WSS固定loopback TCP，API仍标准TLS直连 |
 | `slack.endpoints[].streamProxy.port` | integer | 是 | — | — |
 | `slack.endpoints[].streamProxy.serverName` | string | 是 | — | — |
-| `slack.endpoints[].webApiProxy` | object | 否 | — | 出站JSON Web API专用故障代理：仅slack.com:443，固定loopbackTCP，保留SNI和证书校验，与Socket代理独立；上传域名不适用 |
+| `slack.endpoints[].webApiProxy` | object | 否 | — | Slack 出站 API 故障验收代理（可选） |
 | `slack.endpoints[].webApiProxy.port` | integer | 是 | — | — |
 | `slack.endpoints[].streaming` | boolean | 否 | — | Use native streaming replies when the target supports them. |
 | `slack.endpoints[].streamingIntervalMs` | integer | 否 | — | Reply stream update interval in milliseconds. |
@@ -1568,7 +1568,7 @@ outline: [2, 3]
 | `slack.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `slack.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `slack.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `slack.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `slack.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `slack.streaming` | boolean | 否 | `true` | Use native streaming replies when the target supports them. |
 | `slack.streamingIntervalMs` | integer | 否 | `1000` | Reply stream update interval in milliseconds. |
 | `slack.nickname` | string \| null | 否 | — | 账号昵称兜底 |
@@ -1594,7 +1594,7 @@ outline: [2, 3]
 | `telegram.webhook.secretToken` | string | 否 | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | 否 | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | 否 | `"https://api.telegram.org"` | — |
-| `telegram.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `telegram.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `telegram.endpoints[].token` | string | 是 | — | Telegram bot token |
 | `telegram.endpoints[].polling` | boolean | 否 | — | — |
 | `telegram.endpoints[].webhook` | object | 否 | — | — |
@@ -1605,8 +1605,8 @@ outline: [2, 3]
 | `telegram.endpoints[].apiBaseUrl` | string | 否 | — | — |
 | `telegram.endpoints[].commandPrefix` | string | 否 | — | — |
 | `telegram.endpoints[].id` | string | 是 | — | Telegram bot name |
-| `telegram.endpoints[].streaming` | boolean | 否 | — | Publish supported replies while generating. Set false to send only complete replies. |
-| `telegram.endpoints[].streamingIntervalMs` | number | 否 | — | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `telegram.endpoints[].streaming` | boolean | 否 | — | Stream replies while generating (false sends only final replies). |
+| `telegram.endpoints[].streamingIntervalMs` | number | 否 | — | Minimum interval between stream updates (ms). |
 | `telegram.endpoints[].nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `telegram.endpoints[].profile` | object | 否 | — | 账号资料兜底 |
 | `telegram.endpoints[].profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1616,9 +1616,9 @@ outline: [2, 3]
 | `telegram.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `telegram.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `telegram.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `telegram.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
-| `telegram.streaming` | boolean | 否 | `true` | Publish supported replies while generating. Set false to send only complete replies. |
-| `telegram.streamingIntervalMs` | number | 否 | `500` | Minimum delay in milliseconds between reply updates; the first update is immediate. |
+| `telegram.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
+| `telegram.streaming` | boolean | 否 | `true` | Stream replies while generating (false sends only final replies). |
+| `telegram.streamingIntervalMs` | number | 否 | `500` | Minimum interval between stream updates (ms). |
 | `telegram.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `telegram.profile` | object | 否 | — | 账号资料兜底 |
 | `telegram.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1640,7 +1640,7 @@ outline: [2, 3]
 | `wechat-mp.encryptMode` | string: `"plain"`, `"compatible"`, `"secure"` | 否 | — | Default follows encrypt: 'plain' when encrypt=false, 'compatible' when encrypt=true |
 | `wechat-mp.replyMode` | string: `"passive"`, `"customer_service"` | 否 | `"passive"` | — |
 | `wechat-mp.passiveReplyTimeoutMs` | number | 否 | `4500` | — |
-| `wechat-mp.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `wechat-mp.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `wechat-mp.endpoints[].appId` | string | 是 | — | WeChat MP app ID |
 | `wechat-mp.endpoints[].appSecret` | string | 是 | — | WeChat MP app secret |
 | `wechat-mp.endpoints[].token` | string | 是 | — | WeChat MP callback token |
@@ -1661,7 +1661,7 @@ outline: [2, 3]
 | `wechat-mp.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `wechat-mp.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `wechat-mp.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `wechat-mp.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `wechat-mp.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `wechat-mp.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `wechat-mp.profile` | object | 否 | — | 账号资料兜底 |
 | `wechat-mp.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1680,7 +1680,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `wecom.webhookPath` | string | 否 | `"/wecom/callback"` | — |
 | `wecom.apiBaseUrl` | string | 否 | `"https://qyapi.weixin.qq.com"` | — |
-| `wecom.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `wecom.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `wecom.endpoints[].corpId` | string | 是 | — | WeCom corp ID |
 | `wecom.endpoints[].agentSecret` | string | 是 | — | WeCom agent secret |
 | `wecom.endpoints[].token` | string | 是 | — | WeCom callback token |
@@ -1699,7 +1699,7 @@ outline: [2, 3]
 | `wecom.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `wecom.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `wecom.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `wecom.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `wecom.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `wecom.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `wecom.profile` | object | 否 | — | 账号资料兜底 |
 | `wecom.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1722,7 +1722,7 @@ outline: [2, 3]
 | `weixin-ilink.longPollTimeoutMs` | number | 否 | `35000` | — |
 | `weixin-ilink.dataDir` | string | 否 | `"data/weixin-ilink"` | Endpoint state root for credentials, cursors, context tokens, and media |
 | `weixin-ilink.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"warn"` | 微信 iLink 协议日志输出级别（默认 warn） |
-| `weixin-ilink.endpoints` | array&lt;object&gt; | 是 | — | 多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层） |
+| `weixin-ilink.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `weixin-ilink.endpoints[].botToken` | string | 否 | — | iLink bot token; omit to load endpoint state or start QR login |
 | `weixin-ilink.endpoints[].id` | string | 是 | — | Weixin iLink bot name |
 | `weixin-ilink.endpoints[].botAgent` | string | 否 | — | — |
@@ -1741,7 +1741,7 @@ outline: [2, 3]
 | `weixin-ilink.endpoints[].profile.avatar` | string \| null | 否 | — | — |
 | `weixin-ilink.endpoints[].profile.interests` | array \| null | 否 | — | — |
 | `weixin-ilink.endpoints[].profile.bio` | string \| null | 否 | — | — |
-| `weixin-ilink.commandPrefix` | string | 否 | `""` | 命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖 |
+| `weixin-ilink.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
 | `weixin-ilink.nickname` | string \| null | 否 | — | 账号昵称兜底 |
 | `weixin-ilink.profile` | object | 否 | — | 账号资料兜底 |
 | `weixin-ilink.profile.gender` | string \| null: `"male"`, `"female"`, `"other"`, `"unknown"`, `null` | 否 | — | — |
@@ -1764,7 +1764,7 @@ outline: [2, 3]
 | `process-monitor.notifyOnStart` | boolean | 否 | `true` | 首次启动时通知 |
 | `process-monitor.notifyOnRestart` | boolean | 否 | `true` | 正常重启时通知 |
 | `process-monitor.notifyOnCrash` | boolean | 否 | `true` | 异常崩溃重启时通知 |
-| `process-monitor.notifyChannels` | array&lt;object&gt; | 否 | `[]` | 通知渠道（slice-1 仅 webhook 生效） |
+| `process-monitor.notifyChannels` | array&lt;object&gt; | 否 | `[]` | 通知渠道（当前仅支持 webhook） |
 | `process-monitor.notifyChannels[].type` | string: `"webhook"` | 是 | — | 目前只支持 webhook |
 | `process-monitor.notifyChannels[].target` | string | 是 | — | Webhook 地址 |
 
@@ -1814,9 +1814,9 @@ _该 Schema 没有声明字段。_
 | --- | --- | --- | --- | --- |
 | `roulette.chambers` | integer | 否 | `6` | 弹巢数量，其中一发是实弹 |
 | `roulette.maxPlayers` | integer | 否 | `6` | 单局最多玩家数 |
-| `roulette.turnTimeoutSeconds` | integer | 否 | `60` | 轮到的玩家超过这个秒数不开枪，判负 |
-| `roulette.lobbyTimeoutSeconds` | integer | 否 | `300` | 开局后超过这个秒数仍未开始，自动解散 |
-| `roulette.muteSeconds` | integer | 否 | `60` | 开启禁言惩罚的群里，输家被禁言的秒数（每个群默认关闭） |
+| `roulette.turnTimeoutSeconds` | integer | 否 | `60` | 回合超时判负（秒） |
+| `roulette.lobbyTimeoutSeconds` | integer | 否 | `300` | 等待开局超时解散（秒） |
+| `roulette.muteSeconds` | integer | 否 | `60` | 败者禁言时长（秒，群默认关闭） |
 
 ### rps
 
@@ -1860,21 +1860,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.defaults.phases.queued.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.queued.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.queued.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.queued.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.queued.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.queued.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.queued.group` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.queued.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.queued.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.queued.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.queued.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.queued.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.queued.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.queued.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.queued.channel` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.queued.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.queued.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.queued.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.queued.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.queued.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.queued.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.queued.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.active` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.active.private` | object | 否 | — | — |
@@ -1882,21 +1882,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.defaults.phases.active.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.active.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.active.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.active.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.active.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.active.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.active.group` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.active.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.active.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.active.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.active.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.active.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.active.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.active.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.active.channel` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.active.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.active.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.active.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.active.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.active.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.active.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.active.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.thinking` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.thinking.private` | object | 否 | — | — |
@@ -1904,21 +1904,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.defaults.phases.thinking.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.thinking.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.thinking.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.thinking.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.thinking.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.thinking.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.thinking.group` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.thinking.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.thinking.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.thinking.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.thinking.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.thinking.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.thinking.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.thinking.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.thinking.channel` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.thinking.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.thinking.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.thinking.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.thinking.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.thinking.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.thinking.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.thinking.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_start` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_start.private` | object | 否 | — | — |
@@ -1926,21 +1926,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.defaults.phases.schedule_start.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_start.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_start.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_start.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_start.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_start.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_start.group` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.schedule_start.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_start.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_start.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_start.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_start.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_start.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_start.channel` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.schedule_start.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_start.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_start.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_start.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_start.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_start.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_finish` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_finish.private` | object | 否 | — | — |
@@ -1948,21 +1948,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.defaults.phases.schedule_finish.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_finish.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_finish.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_finish.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_finish.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_finish.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_finish.group` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.schedule_finish.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_finish.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_finish.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_finish.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_finish.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_finish.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_finish.channel` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.schedule_finish.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_finish.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_finish.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_finish.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_finish.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_finish.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_error` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_error.private` | object | 否 | — | — |
@@ -1970,21 +1970,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.defaults.phases.schedule_error.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_error.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_error.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_error.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_error.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_error.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_error.group` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.schedule_error.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_error.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_error.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_error.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_error.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_error.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.defaults.phases.schedule_error.channel` | object | 否 | — | — |
 | `activity-feedback.defaults.phases.schedule_error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.defaults.phases.schedule_error.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.defaults.phases.schedule_error.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.defaults.phases.schedule_error.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.defaults.phases.schedule_error.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.defaults.phases.schedule_error.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.defaults.phases.schedule_error.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms` | object | 否 | — | 按平台名覆盖；值的结构与 defaults 相同。 |
 | `activity-feedback.platforms.<platform>.enabled` | boolean | 否 | `true` | 是否启用当前策略层。 |
@@ -1995,21 +1995,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.platforms.<platform>.phases.queued.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.queued.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.queued.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.queued.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.queued.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.queued.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.queued.group` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.queued.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.queued.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.queued.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.queued.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.queued.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.queued.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.queued.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.queued.channel` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.queued.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.queued.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.queued.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.active` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.active.private` | object | 否 | — | — |
@@ -2017,21 +2017,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.platforms.<platform>.phases.active.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.active.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.active.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.active.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.active.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.active.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.active.group` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.active.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.active.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.active.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.active.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.active.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.active.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.active.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.active.channel` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.active.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.active.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.active.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.active.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.active.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.active.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.active.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.thinking` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.thinking.private` | object | 否 | — | — |
@@ -2039,21 +2039,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.platforms.<platform>.phases.thinking.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.thinking.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.thinking.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.thinking.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.group` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.thinking.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.thinking.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.thinking.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.thinking.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.thinking.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.thinking.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private` | object | 否 | — | — |
@@ -2061,21 +2061,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_start.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_start.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_start.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_start.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_start.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_start.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_start.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private` | object | 否 | — | — |
@@ -2083,21 +2083,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_finish.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_finish.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_finish.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_finish.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_finish.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private` | object | 否 | — | — |
@@ -2105,21 +2105,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_error.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_error.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_error.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_error.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel` | object | 否 | — | — |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.platforms.<platform>.phases.schedule_error.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.platforms.<platform>.phases.schedule_error.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.platforms.<platform>.phases.schedule_error.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints` | object | 否 | — | 按 platform:endpointKey 覆盖；值的结构与 defaults 相同。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.enabled` | boolean | 否 | `true` | 是否启用当前策略层。 |
@@ -2130,21 +2130,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.queued.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private` | object | 否 | — | — |
@@ -2152,21 +2152,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.active.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private` | object | 否 | — | — |
@@ -2174,21 +2174,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.thinking.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private` | object | 否 | — | — |
@@ -2196,21 +2196,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_start.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private` | object | 否 | — | — |
@@ -2218,21 +2218,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_finish.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private` | object | 否 | — | — |
@@ -2240,21 +2240,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel` | object | 否 | — | — |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.endpoints.<platform:endpointKey>.phases.schedule_error.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule` | object | 否 | — | 仅用于 Schedule 的开始、完成与失败反馈。 |
 | `activity-feedback.schedule.phases` | object | 否 | — | — |
@@ -2264,21 +2264,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.schedule.phases.start.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.start.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.start.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.start.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.start.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.start.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.start.group` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.start.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.schedule.phases.start.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.start.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.start.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.start.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.start.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.start.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.start.channel` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.start.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.schedule.phases.start.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.start.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.start.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.start.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.start.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.start.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.finish` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.finish.private` | object | 否 | — | — |
@@ -2286,21 +2286,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.schedule.phases.finish.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.finish.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.finish.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.finish.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.finish.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.finish.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.finish.group` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.finish.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.schedule.phases.finish.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.finish.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.finish.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.finish.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.finish.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.finish.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.finish.channel` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.finish.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.schedule.phases.finish.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.finish.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.finish.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.finish.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.finish.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.finish.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.error` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.error.private` | object | 否 | — | — |
@@ -2308,21 +2308,21 @@ _该 Schema 没有声明字段。_
 | `activity-feedback.schedule.phases.error.private.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.error.private.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.error.private.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.error.private.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.error.private.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.error.private.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.error.group` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.error.group.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.schedule.phases.error.group.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.error.group.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.error.group.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.error.group.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.error.group.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.error.group.platformConfig` | object | 否 | — | 平台特定选项。 |
 | `activity-feedback.schedule.phases.error.channel` | object | 否 | — | — |
 | `activity-feedback.schedule.phases.error.channel.type` | string: `"reaction"`, `"message"`, `"typing"`, `"none"` | 否 | — | 该 phase 的呈现方式。 |
 | `activity-feedback.schedule.phases.error.channel.emoji` | string | 否 | — | type=reaction 时使用的回应值。 |
 | `activity-feedback.schedule.phases.error.channel.message` | string | 否 | — | type=message 时使用的状态文本。 |
 | `activity-feedback.schedule.phases.error.channel.autoRemove` | boolean | 否 | `true` | phase 停止后是否自动移除反馈。 |
-| `activity-feedback.schedule.phases.error.channel.removeDelay` | number | 否 | — | 自动移除前等待的毫秒数；负值会在运行时归一化为 0。 |
+| `activity-feedback.schedule.phases.error.channel.removeDelay` | number | 否 | — | 自动移除前等待时长（毫秒） |
 | `activity-feedback.schedule.phases.error.channel.platformConfig` | object | 否 | — | 平台特定选项。 |
 
 ### typesafe
@@ -2349,10 +2349,10 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `answers.dailyStable` | boolean | 否 | `false` | 同一用户同一天问同一个问题时，答案之书给出相同答案 |
-| `answers.timezone` | string | 否 | `"Asia/Shanghai"` | dailyStable 判断「同一天」所用的 IANA 时区 |
-| `answers.quizTimeoutSeconds` | number | 否 | `120` | 出题后等待作答的秒数，超时题目作废 |
-| `answers.enableDrivingQuiz` | boolean | 否 | `true` | 启用「科目一」交规小测（原创题面，仅供娱乐参考） |
+| `answers.dailyStable` | boolean | 否 | `false` | 同一人同日问同一问题返回相同答案 |
+| `answers.timezone` | string | 否 | `"Asia/Shanghai"` | 判定同日的 IANA 时区 |
+| `answers.quizTimeoutSeconds` | number | 否 | `120` | 答题超时时间（秒） |
+| `answers.enableDrivingQuiz` | boolean | 否 | `true` | 启用科目一交规小测 |
 
 ### bilibili
 
@@ -2370,7 +2370,7 @@ _该 Schema 没有声明字段。_
 | `bilibili.timeout` | number | 否 | `10000` | 单次 HTTP 请求超时（毫秒） |
 | `bilibili.live` | boolean | 否 | `true` | 是否轮询开播状态 |
 | `bilibili.dynamic` | boolean | 否 | `true` | 是否轮询 UP 主动态 |
-| `bilibili.cookie` | string | 否 | `""` | 可选的 B 站 Cookie（如 SESSDATA=...），风控严格时使用；请写成 ${BILIBILI_COOKIE}，不要把凭据直接写进配置 |
+| `bilibili.cookie` | string | 否 | `""` | 可选 B 站 Cookie（建议写 ${BILIBILI_COOKIE}） |
 
 ### calendar
 
@@ -2380,32 +2380,32 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `calendar.provider` | `"none"` \| `"caldav"` \| `"google"` \| `"microsoft"` | 否 | `"none"` | 日历后端；none 时工具返回未启用提示 |
-| `calendar.timezone` | string | 否 | `"Asia/Manila"` | 解释无偏移时间与展示用的 IANA 时区 |
-| `calendar.work_day_start` | string | 否 | `"09:00"` | 空闲时段计算使用的每日开始时间（HH:MM） |
-| `calendar.work_day_end` | string | 否 | `"18:00"` | 空闲时段计算使用的每日结束时间（HH:MM） |
-| `calendar.oauth_redirect_base_url` | string | 否 | `""` | 聊天授权回调的外部基础地址（如 https://bot.example.com）；留空时使用 zhin HTTP Host 的本机地址 |
-| `calendar.oauth_callback_path` | string | 否 | `"/calendar/oauth/callback"` | 聊天授权回调路由，挂在 zhin HTTP Host 上；反向代理/隧道只转发部分路径时可调整 |
+| `calendar.provider` | `"none"` \| `"caldav"` \| `"google"` \| `"microsoft"` | 否 | `"none"` | 日历后端（none 为未启用） |
+| `calendar.timezone` | string | 否 | `"Asia/Manila"` | 显示与解析用的 IANA 时区 |
+| `calendar.work_day_start` | string | 否 | `"09:00"` | 每日开始时间（HH:MM） |
+| `calendar.work_day_end` | string | 否 | `"18:00"` | 每日结束时间（HH:MM） |
+| `calendar.oauth_redirect_base_url` | string | 否 | `""` | OAuth 回调基础地址（留空用本机地址） |
+| `calendar.oauth_callback_path` | string | 否 | `"/calendar/oauth/callback"` | OAuth 回调路径 |
 | `calendar.caldav` | object | 否 | — | — |
 | `calendar.caldav.enabled` | boolean | 否 | `false` | — |
-| `calendar.caldav.calendar_url` | string | 否 | `""` | 日历 collection URL |
+| `calendar.caldav.calendar_url` | string | 否 | `""` | CalDAV 日历 URL |
 | `calendar.caldav.username` | string | 否 | `""` | — |
-| `calendar.caldav.password` | string | 否 | `""` | 建议写成环境变量引用 |
+| `calendar.caldav.password` | string | 否 | `""` | 建议用环境变量引用 |
 | `calendar.google` | object | 否 | — | — |
 | `calendar.google.enabled` | boolean | 否 | `false` | — |
 | `calendar.google.client_id` | string | 否 | `""` | ${GOOGLE_CALENDAR_CLIENT_ID} |
 | `calendar.google.client_secret` | string | 否 | `""` | ${GOOGLE_CALENDAR_CLIENT_SECRET} |
-| `calendar.google.refresh_token` | string | 否 | `""` | ${GOOGLE_CALENDAR_REFRESH_TOKEN}；用 auth google 获取 |
-| `calendar.google.calendar_id` | string | 否 | `"primary"` | 日历 ID，默认 primary；可换成其它日历的 id |
-| `calendar.google.token_file` | string | 否 | `""` | 可选：持久化轮换后的 refresh_token 的 JSON 路径（如 data/calendar-google-token.json） |
+| `calendar.google.refresh_token` | string | 否 | `""` | ${GOOGLE_CALENDAR_REFRESH_TOKEN}（经 auth google 获取） |
+| `calendar.google.calendar_id` | string | 否 | `"primary"` | 日历 ID（默认 primary） |
+| `calendar.google.token_file` | string | 否 | `""` | refresh_token 持久化 JSON 路径（可选） |
 | `calendar.microsoft` | object | 否 | — | — |
 | `calendar.microsoft.enabled` | boolean | 否 | `false` | — |
 | `calendar.microsoft.client_id` | string | 否 | `""` | ${MS_GRAPH_CLIENT_ID} |
-| `calendar.microsoft.client_secret` | string | 否 | `""` | 可选；公共客户端可留空。${MS_GRAPH_CLIENT_SECRET} |
-| `calendar.microsoft.refresh_token` | string | 否 | `""` | ${MS_GRAPH_REFRESH_TOKEN}；用 auth microsoft 获取 |
-| `calendar.microsoft.tenant` | string | 否 | `"common"` | Azure tenant，默认 common |
-| `calendar.microsoft.calendar_id` | string | 否 | `""` | 留空或 primary/me = 默认日历；否则为 Graph calendar id |
-| `calendar.microsoft.token_file` | string | 否 | `""` | 可选：持久化轮换后的 refresh_token 的 JSON 路径（如 data/calendar-ms-token.json） |
+| `calendar.microsoft.client_secret` | string | 否 | `""` | 可选（公共客户端留空）；${MS_GRAPH_CLIENT_SECRET} |
+| `calendar.microsoft.refresh_token` | string | 否 | `""` | ${MS_GRAPH_REFRESH_TOKEN}（经 auth microsoft 获取） |
+| `calendar.microsoft.tenant` | string | 否 | `"common"` | Azure 租户（默认 common） |
+| `calendar.microsoft.calendar_id` | string | 否 | `""` | 日历 ID（留空为默认日历） |
+| `calendar.microsoft.token_file` | string | 否 | `""` | refresh_token 持久化 JSON 路径（可选） |
 
 ### code-runner
 
@@ -2415,9 +2415,9 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `code-runner.provider` | `"piston"` \| `"glot"` | 否 | `"piston"` | 代码运行后端协议：piston（自建 Piston 的 /api/v2/execute）或 glot（glot.io 兼容的 /api/run） |
-| `code-runner.endpoint` | string | 否 | `""` | 代码运行后端地址。piston 填完整执行地址（如 http://127.0.0.1:2000/api/v2/execute）；glot 填 run 前缀（如 https://glot.io/api/run）。留空时命令提示未配置；可写 ${CODE_RUNNER_ENDPOINT} |
-| `code-runner.token` | string | 否 | — | 后端访问令牌（可选），建议写 ${CODE_RUNNER_TOKEN}。piston 作为 Authorization 头原样发送，glot 发送 Authorization: Token &lt;token&gt; |
+| `code-runner.provider` | `"piston"` \| `"glot"` | 否 | `"piston"` | 运行后端协议（piston / glot） |
+| `code-runner.endpoint` | string | 否 | `""` | 后端执行 URL（支持 ${CODE_RUNNER_ENDPOINT}） |
+| `code-runner.token` | string | 否 | — | 后端访问令牌（可选，建议写 ${CODE_RUNNER_TOKEN}） |
 
 ### content-moderation
 
@@ -2427,18 +2427,18 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `content-moderation.groupModeration` | array&lt;object&gt; | 否 | `[]` | 自动广告/辱骂审核的精确范围；未配置时关闭。需要 AI、原子持久状态和适配器群管支持。禁言 / 踢人交给 Agent 群规（ADR 0039），名单内的群会生成待确认的默认规则，确认前只提醒 / 警告。 |
+| `content-moderation.groupModeration` | array&lt;object&gt; | 否 | `[]` | 自动广告 / 辱骂审核群范围（留空关闭） |
 | `content-moderation.groupModeration[].adapter` | string | 是 | — | — |
 | `content-moderation.groupModeration[].endpoint` | string | 是 | — | — |
 | `content-moderation.groupModeration[].account` | string | 是 | — | — |
 | `content-moderation.groupModeration[].group` | string | 是 | — | — |
 | `content-moderation.enabled` | boolean | 否 | `true` | 总开关 |
-| `content-moderation.onError` | string: `"open"`, `"closed"` | 否 | `"open"` | 审查源失败时的全局默认策略：open=视为通过，closed=视为 critical |
+| `content-moderation.onError` | string: `"open"`, `"closed"` | 否 | `"open"` | 审查源失败策略（open 通过 / closed 拦截） |
 | `content-moderation.maskChar` | string | 否 | `"*"` | 文本打码字符 |
-| `content-moderation.replyTemplate` | string | 否 | — | reply 动作时的提示文案；省略时按本次消息语言选择默认文案，显式文本保持原样 |
+| `content-moderation.replyTemplate` | string | 否 | — | reply 动作提示文案（留空按消息语言自动选择） |
 | `content-moderation.inbound` | object | 否 | — | — |
 | `content-moderation.inbound.enabled` | boolean | 否 | `true` | — |
-| `content-moderation.inbound.bypass` | array&lt;string&gt; | 否 | `["owner","platform:admin"]` | 满足任一 permit 表达式的发送者跳过入站审查（ADR 0056 §5 内置 DSL，与命令 / 工具同一评估器）。内容审核是平台功能，默认 zhin owner 或平台群主 / 管理员（platform:admin）；[] 表示都审 |
+| `content-moderation.inbound.bypass` | array&lt;string&gt; | 否 | `["owner","platform:admin"]` | 免审发送者 permit 表达式（默认 owner、platform:admin；[] 表示全审） |
 | `content-moderation.inbound.whitelist` | object | 否 | — | — |
 | `content-moderation.inbound.whitelist.userIds` | array&lt;string&gt; | 否 | `[]` | 这些用户发送的消息不审查 |
 | `content-moderation.inbound.whitelist.conversationIds` | array&lt;string&gt; | 否 | `[]` | 这些会话中的消息不审查 |
@@ -2474,23 +2474,23 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `earthquake.sources` | array&lt;string: `"cenc"`, `"usgs"`&gt; | 否 | `["cenc","usgs"]` | 启用的数据源及优先顺序；合并同一地震时排在前面的数据源提供地点文字，某个数据源失败时由其余数据源兜底 |
-| `earthquake.cencUrls` | array&lt;string&gt; | 否 | `["https://api.wolfx.jp/cenc_eqlist.json","https://ceic.ac.cn/data/data.json"]` | CENC 地震目录地址，按顺序尝试（首个为主源，其余为备用镜像）；仅支持 HTTPS，最多 5 个 |
+| `earthquake.sources` | array&lt;string: `"cenc"`, `"usgs"`&gt; | 否 | `["cenc","usgs"]` | 启用的数据源及优先级（首个为主源，其余兜底） |
+| `earthquake.cencUrls` | array&lt;string&gt; | 否 | `["https://api.wolfx.jp/cenc_eqlist.json","https://ceic.ac.cn/data/data.json"]` | CENC 地震目录 HTTPS 地址列表（最多 5 个，按序回退） |
 | `earthquake.usgsFeed` | string: `"significant_hour"`, `"significant_day"`, `"4.5_hour"`, `"4.5_day"`, `"2.5_hour"`, `"2.5_day"`, `"1.0_hour"`, `"1.0_day"` | 否 | `"2.5_day"` | USGS GeoJSON 汇总源名称（震级下限_时间范围） |
 | `earthquake.pollCron` | string | 否 | `"0 */2 * * * *"` | 订阅轮询频率（6 段 Cron：秒 分 时 日 月 周） |
 | `earthquake.timezone` | string | 否 | `"Asia/Shanghai"` | 显示发震时刻使用的 IANA 时区 |
 | `earthquake.requestTimeoutMs` | number | 否 | `10000` | 单次 HTTP 请求超时（毫秒） |
-| `earthquake.maxRetries` | number | 否 | `2` | 网络错误、超时、429 与 5xx 的重试次数（不含首次请求） |
-| `earthquake.retryBaseDelayMs` | number | 否 | `1000` | 指数退避的首次等待（毫秒），每次重试翻倍并加入随机抖动 |
-| `earthquake.retryMaxDelayMs` | number | 否 | `30000` | 单次退避或 Retry-After 等待上限（毫秒）；服务端要求更久时本轮放弃并冷却该数据源 |
+| `earthquake.maxRetries` | number | 否 | `2` | 失败重试次数（网络错误 / 超时 / 429 / 5xx） |
+| `earthquake.retryBaseDelayMs` | number | 否 | `1000` | 首次指数退避等待（毫秒） |
+| `earthquake.retryMaxDelayMs` | number | 否 | `30000` | 单次退避等待上限（毫秒） |
 | `earthquake.defaultMinMagnitude` | number | 否 | `5` | 订阅未指定震级时使用的最小震级 |
 | `earthquake.queryMinMagnitude` | number | 否 | `3` | 「地震」查询未指定震级时使用的最小震级 |
 | `earthquake.queryLimit` | number | 否 | `5` | 「地震」查询默认列出的条数 |
-| `earthquake.maxEventAgeMinutes` | number | 否 | `60` | 只推送发震时间在此分钟数以内的地震，避免推送迟到或重放的旧事件 |
+| `earthquake.maxEventAgeMinutes` | number | 否 | `60` | 仅推送此分钟数内发生的地震 |
 | `earthquake.pushLimit` | number | 否 | `3` | 每个会话在一个限流窗口内最多推送的消息数 |
 | `earthquake.pushWindowMinutes` | number | 否 | `10` | 推送限流窗口长度（分钟） |
 | `earthquake.maxEventsPerMessage` | number | 否 | `5` | 单条推送消息最多列出的地震数，其余以数量概括 |
-| `earthquake.maxSubscriptions` | number | 否 | `100` | 本实例所有会话的订阅总数上限（每个会话最多一个订阅） |
+| `earthquake.maxSubscriptions` | number | 否 | `100` | 实例订阅总数上限（每会话最多 1 条） |
 
 ### group-suite
 
@@ -2508,10 +2508,10 @@ _该 Schema 没有声明字段。_
 | `group-suite.rankSize` | number | 否 | `10` | 签到与发言排行榜显示的人数 |
 | `group-suite.teachMaxPerGroup` | number | 否 | `200` | 每个群最多保存的问答条数 |
 | `group-suite.teachCooldownMs` | number | 否 | `3000` | 同一成员两次教学之间的最短间隔 |
-| `group-suite.teachAllowRegex` | boolean | 否 | `false` | 允许成员教学正则表达式规则。默认关闭：正则会对每条入站消息执行；只接受结构安全的表达式，并且只对不超过 200 字的消息尝试匹配。 |
+| `group-suite.teachAllowRegex` | boolean | 否 | `false` | 允许成员添加正则问答（默认关闭；仅接受安全正则，限 200 字内消息） |
 | `group-suite.teachPageSize` | number | 否 | `10` | teach-list 每页显示的问答条数 |
-| `group-suite.welcomeMessage` | string | 否 | `""` | 新成员入群时发送的文本（出站消息模板），留空则关闭；${sender.name} 与 ${sender.id} 是新成员，${bot.menu}、${bot.prefix}、${command.*} 按发送账号的命令前缀渲染。 |
-| `group-suite.welcomeConversations` | array&lt;object&gt; | 否 | — | 发送欢迎语的精确会话名单。不填写时欢迎所有群；填 [] 则不欢迎任何会话。未填写父容器或话题时只匹配没有它们的会话，不支持通配。 |
+| `group-suite.welcomeMessage` | string | 否 | `""` | 新成员入群欢迎模板（留空关闭；支持 ${sender.name}、${sender.id}、${bot.prefix}） |
+| `group-suite.welcomeConversations` | array&lt;object&gt; | 否 | — | 发送欢迎语的群名单（不填为全部群，[] 为不发送） |
 | `group-suite.welcomeConversations[].endpoint` | object | 是 | — | — |
 | `group-suite.welcomeConversations[].endpoint.adapter` | string | 是 | — | — |
 | `group-suite.welcomeConversations[].endpoint.id` | string | 是 | — | — |
@@ -2521,7 +2521,7 @@ _该 Schema 没有声明字段。_
 | `group-suite.welcomeConversations[].parent.kind` | string: `"private"`, `"group"`, `"channel"` | 是 | — | — |
 | `group-suite.welcomeConversations[].parent.id` | string | 是 | — | — |
 | `group-suite.welcomeConversations[].threadId` | string | 否 | — | — |
-| `group-suite.ephemeralKeywords` | boolean | 否 | `false` | 显式使用不持久化的临时词库。为 false 时，自动回复要求启动时有数据库服务，词库管理在使用时要求持久状态服务。 |
+| `group-suite.ephemeralKeywords` | boolean | 否 | `false` | 使用内存临时词库（不持久化） |
 
 ### ledger
 
@@ -2531,9 +2531,9 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `ledger.timezone` | string | 否 | `"Asia/Shanghai"` | 计算今日、本周（周一开始）、本月与日报日期所用的 IANA 时区 |
-| `ledger.reportTime` | string | 否 | `"22:00"` | 记账日报的发送时间（HH:MM，按 timezone）；只发给用「记账日报 开启」订阅的用户 |
-| `ledger.reportWhenEmpty` | boolean | 否 | `false` | 当天没有记账时是否仍发送日报 |
+| `ledger.timezone` | string | 否 | `"Asia/Shanghai"` | 统计与日报使用的 IANA 时区 |
+| `ledger.reportTime` | string | 否 | `"22:00"` | 日报发送时间（HH:MM，仅发给订阅用户） |
+| `ledger.reportWhenEmpty` | boolean | 否 | `false` | 无记账时是否仍发日报 |
 
 ### link-poster
 
@@ -2585,9 +2585,9 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `nettools.cooldownSeconds` | integer | 否 | `10` | 每个用户的冷却秒数，所有网络工具命令和工具共用；0 表示不限制 |
+| `nettools.cooldownSeconds` | integer | 否 | `10` | 每人冷却秒数（0 为不限制） |
 | `nettools.requestTimeoutMs` | integer | 否 | `8000` | 每次外部 HTTP 请求的超时 |
-| `nettools.maxRetries` | integer | 否 | `2` | 网络错误、超时、429 与 5xx 的重试次数（指数退避并加入随机抖动） |
+| `nettools.maxRetries` | integer | 否 | `2` | 临时失败重试次数（超时 / 429 / 5xx） |
 | `nettools.pingMaxNodes` | integer | 否 | `4` | ping 使用的 check-host.net 探测节点数 |
 | `nettools.pingPollIntervalMs` | integer | 否 | `2000` | 两次查询 ping 结果之间的等待时间 |
 | `nettools.pingMaxPolls` | integer | 否 | `5` | 超过此次数仍未完成时返回部分结果 |
@@ -2608,12 +2608,12 @@ _该 Schema 没有声明字段。_
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `reminder.timezone` | string | 否 | `"UTC"` | 解释 create 自然时间并显示提醒的 IANA 时区；ISO 绝对时间仍须显式 offset |
-| `reminder.maxTasks` | number | 否 | `20` | 每实例聊天个人提醒池的活跃任务上限；与管理员池独立，降低上限不删除既有任务 |
-| `reminder.adminMaxTasks` | number | 否 | `20` | 每实例管理员提醒池的活跃任务上限（待执行、暂停或未确认）；与聊天池独立，两池总量可达上限之和 |
-| `reminder.maxTasksPerSender` | number | 否 | `10` | 同一发送者在同一会话的任务上限 |
-| `reminder.batchSize` | number | 否 | `5` | 每次扫描最多投递的任务数 |
-| `reminder.missedGraceSeconds` | number | 否 | `15` | 周期轮次超过此延迟后跳过；停机期间不补历史轮次 |
+| `reminder.timezone` | string | 否 | `"UTC"` | 自然时间解析与显示的 IANA 时区 |
+| `reminder.maxTasks` | number | 否 | `20` | 聊天个人提醒活跃任务上限 |
+| `reminder.adminMaxTasks` | number | 否 | `20` | 管理员提醒活跃任务上限（与聊天池独立） |
+| `reminder.maxTasksPerSender` | number | 否 | `10` | 单会话每人任务上限 |
+| `reminder.batchSize` | number | 否 | `5` | 每次扫描最多投递任务数 |
+| `reminder.missedGraceSeconds` | number | 否 | `15` | 周期任务超时跳过阈值（秒，不补发） |
 
 ### repeater
 
@@ -2639,7 +2639,7 @@ _该 Schema 没有声明字段。_
 | `rss.maxPerGroup` | number | 否 | `30` | 每个会话最多订阅的 feed 数量 |
 | `rss.maxItems` | number | 否 | `5` | 一次推送最多展示的文章条数，其余只提示数量 |
 | `rss.timeout` | number | 否 | `15000` | 拉取一次 feed 的超时 |
-| `rss.allowPrivateNetwork` | boolean | 否 | `false` | 允许订阅回环/内网地址上的 feed（如自建 RSSHub）。默认拒绝，因为订阅地址来自聊天用户。 |
+| `rss.allowPrivateNetwork` | boolean | 否 | `false` | 允许订阅内网 / 回环地址（默认拒绝） |
 
 ### short-url
 

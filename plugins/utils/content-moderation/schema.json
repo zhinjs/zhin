@@ -14,7 +14,7 @@
     "groupModeration": {
       "type": "array",
       "default": [],
-      "description": "自动广告/辱骂审核的精确范围；未配置时关闭。需要 AI、原子持久状态和适配器群管支持。禁言 / 踢人交给 Agent 群规（ADR 0039），名单内的群会生成待确认的默认规则，确认前只提醒 / 警告。",
+      "description": "自动广告 / 辱骂审核群范围（留空关闭）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -81,7 +81,7 @@
         },
         "en": {
           "title": "Group moderation scope",
-          "description": "Exact scope for automatic advertising/abuse moderation. Disabled when unconfigured. Requires AI, atomic persistent state and adapter group-management support."
+          "description": "Groups for automatic ad/abuse moderation (empty disables)."
         }
       },
       "x-zhin-config": {
@@ -116,14 +116,14 @@
         "closed"
       ],
       "default": "open",
-      "description": "审查源失败时的全局默认策略：open=视为通过，closed=视为 critical",
+      "description": "审查源失败策略（open 通过 / closed 拦截）",
       "x-i18n": {
         "zh-CN": {
           "title": "审查失败策略"
         },
         "en": {
           "title": "On review error",
-          "description": "Default policy when a review source fails: open treats it as passed; closed treats it as critical."
+          "description": "Fallback when a source fails (open=pass, closed=critical)."
         }
       },
       "x-zhin-config": {
@@ -155,14 +155,14 @@
     },
     "replyTemplate": {
       "type": "string",
-      "description": "reply 动作时的提示文案；省略时按本次消息语言选择默认文案，显式文本保持原样",
+      "description": "reply 动作提示文案（留空按消息语言自动选择）",
       "x-i18n": {
         "zh-CN": {
           "title": "提示文案"
         },
         "en": {
           "title": "Reply text",
-          "description": "Reply text for the reply action. When omitted, use the message language; explicit text is preserved."
+          "description": "Reply text for reply actions (auto-localized when omitted)."
         }
       },
       "x-zhin-config": {
@@ -205,14 +205,14 @@
             "owner",
             "platform:admin"
           ],
-          "description": "满足任一 permit 表达式的发送者跳过入站审查（ADR 0056 §5 内置 DSL，与命令 / 工具同一评估器）。内容审核是平台功能，默认 zhin owner 或平台群主 / 管理员（platform:admin）；[] 表示都审",
+          "description": "免审发送者 permit 表达式（默认 owner、platform:admin；[] 表示全审）",
           "x-i18n": {
             "zh-CN": {
               "title": "免审发送者"
             },
             "en": {
               "title": "Exempt senders",
-              "description": "Senders matching any of these permit expressions skip inbound review (ADR 0056 §5 built-in DSL, the same evaluator as commands and tools). Moderation is a platform function: the default exempts the zhin owner and platform group owners / admins (platform:admin); [] reviews everyone."
+              "description": "Permit expressions exempt from inbound review (default: owner, platform:admin; [] reviews all)."
             }
           }
         },

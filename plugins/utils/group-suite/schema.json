@@ -148,11 +148,11 @@
     "teachAllowRegex": {
       "type": "boolean",
       "default": false,
-      "description": "Allow members to teach regular-expression rules. Off by default: patterns run against every inbound message. Only structurally safe patterns are accepted and they are tried on messages of at most 200 characters.",
+      "description": "Allow regex teach rules (off by default; safe patterns only, ≤200 chars).",
       "x-i18n": {
         "zh-CN": {
           "title": "允许正则问答",
-          "description": "允许成员教学正则表达式规则。默认关闭：正则会对每条入站消息执行；只接受结构安全的表达式，并且只对不超过 200 字的消息尝试匹配。"
+          "description": "允许成员添加正则问答（默认关闭；仅接受安全正则，限 200 字内消息）"
         },
         "en": {
           "title": "Allow regex rules"
@@ -182,11 +182,11 @@
       "type": "string",
       "maxLength": 2000,
       "default": "",
-      "description": "Group welcome text, an outbound message template. Empty disables; ${sender.name} / ${sender.id} are the joined member, ${bot.menu} / ${bot.prefix} / ${command.*} use the sending account's command prefix.",
+      "description": "Group welcome template (empty disables; supports ${sender.name}, ${sender.id}, ${bot.prefix}).",
       "x-i18n": {
         "zh-CN": {
           "title": "入群欢迎语",
-          "description": "新成员入群时发送的文本（出站消息模板），留空则关闭；${sender.name} 与 ${sender.id} 是新成员，${bot.menu}、${bot.prefix}、${command.*} 按发送账号的命令前缀渲染。"
+          "description": "新成员入群欢迎模板（留空关闭；支持 ${sender.name}、${sender.id}、${bot.prefix}）"
         },
         "en": {
           "title": "Welcome message"
@@ -196,11 +196,11 @@
     "welcomeConversations": {
       "type": "array",
       "maxItems": 100,
-      "description": "Exact welcome conversations. Omitted welcomes all groups; [] welcomes none. Missing parent/thread requires their absence; no wildcards.",
+      "description": "Target groups for welcome messages (omitted=all groups, []=none).",
       "x-i18n": {
         "zh-CN": {
           "title": "欢迎会话名单",
-          "description": "发送欢迎语的精确会话名单。不填写时欢迎所有群；填 [] 则不欢迎任何会话。未填写父容器或话题时只匹配没有它们的会话，不支持通配。"
+          "description": "发送欢迎语的群名单（不填为全部群，[] 为不发送）"
         },
         "en": {
           "title": "Welcome conversations"
@@ -353,11 +353,11 @@
     "ephemeralKeywords": {
       "type": "boolean",
       "default": false,
-      "description": "Explicit volatile keywords. With false, automatic replies require Database Host at startup and keyword management requires its persistent state service when invoked.",
+      "description": "Use in-memory volatile keywords instead of persistent storage.",
       "x-i18n": {
         "zh-CN": {
           "title": "临时词库",
-          "description": "显式使用不持久化的临时词库。为 false 时，自动回复要求启动时有数据库服务，词库管理在使用时要求持久状态服务。"
+          "description": "使用内存临时词库（不持久化）"
         },
         "en": {
           "title": "Volatile keywords"

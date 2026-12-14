@@ -11,7 +11,7 @@
       "type": "number",
       "minimum": 60,
       "default": 60,
-      "description": "轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动",
+      "description": "轮询间隔（秒，至少 60）",
       "x-i18n": {
         "en": {
           "description": "Polling interval in seconds, at least 60; adds 0–20% random jitter."
@@ -25,7 +25,7 @@
         "off"
       ],
       "default": "review",
-      "description": "出站模式：review=AI 回复只进草稿队列，聊天角色 owner 用 bili-draft send <id> 审批后才发出（默认）；off=禁止出站。不提供自动直发",
+      "description": "出站模式（review 审批后发 / off 禁止出站）",
       "x-i18n": {
         "en": {
           "description": "Outbound mode: review (default) queues AI replies as drafts; a holder of the chat role owner approves each send with the bili-draft send command. off disables outbound messages. Automatic direct replies are not supported."
@@ -36,7 +36,7 @@
       "type": "number",
       "minimum": 10,
       "default": 30,
-      "description": "审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队",
+      "description": "两次发送最小间隔（秒，至少 10）",
       "x-i18n": {
         "en": {
           "description": "Minimum interval between approved sends in seconds (at least 10). Sending too soon is rejected, not queued."
@@ -54,7 +54,7 @@
       },
       "uniqueItems": true,
       "default": [],
-      "description": "额外轮询的通知：reply=回复我的，at=@我的（需要 Cookie；收视频评论，配置了 dynamics / articles 时也收动态 / 专栏评论）。默认不开",
+      "description": "额外轮询通知（reply 回复 / at @我，需 Cookie）",
       "x-i18n": {
         "en": {
           "description": "Additional notifications to poll: reply (replies to me) and at (mentions). Requires cookies; video comments, plus dynamic or article comments when dynamics or articles are configured. Disabled by default."
@@ -68,7 +68,7 @@
         "all"
       ],
       "default": "whitelist",
-      "description": "通知入站范围：whitelist=只收 videos / dynamics / articles 白名单下的通知（默认）；all=所有视频评论通知，以及配置了 dynamics / articles 时对应种类的全部评论通知",
+      "description": "通知范围（whitelist 仅白名单 / all 全部）",
       "x-i18n": {
         "en": {
           "description": "Notification scope: whitelist (default) accepts only configured videos, dynamics and articles; all accepts notifications from any video, plus any dynamic or article comment when dynamics or articles are configured."
@@ -78,7 +78,7 @@
     "dataDir": {
       "type": "string",
       "default": "data/bilibili",
-      "description": "本地数据目录：待审草稿与扫码登录凭据存在 <dataDir>/<endpoint id>/ 下（相对进程工作目录），重启不丢。不要放进仓库",
+      "description": "本地数据目录（存草稿与登录凭据）",
       "x-i18n": {
         "en": {
           "description": "Local data directory. Pending drafts and QR-login credentials are stored under <dataDir>/<endpoint id>/ (relative to the working directory) and survive restarts. Keep it out of the repository."
@@ -88,7 +88,7 @@
     "notify": {
       "type": "object",
       "additionalProperties": false,
-      "description": "有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「评论审批」页和日志里看到",
+      "description": "新草稿或登录失效时的通知目标会话（可选）",
       "x-i18n": {
         "en": {
           "description": "Chat conversation to notify when a new draft arrives or the login expires (usually your private chat with the bot). Without it, drafts only appear on the Console Comment review page and in logs."
@@ -133,7 +133,7 @@
             "string",
             "number"
           ],
-          "description": "会话 id：私聊填你的账号，群聊填群号",
+          "description": "会话 ID（私聊填账号，群聊填群号）",
           "x-i18n": {
             "en": {
               "description": "Conversation id: your account for a private chat, or the group id."
@@ -155,7 +155,7 @@
           "number"
         ]
       },
-      "description": "白名单视频：BV 号或 av 号。只轮询这些视频的评论，不做全站搜索",
+      "description": "白名单视频（BV / av 号）",
       "x-i18n": {
         "en": {
           "description": "Allowed videos, using BV or av IDs. Only comments on these videos are polled; no site-wide search."
@@ -170,7 +170,7 @@
         ],
         "pattern": "^[1-9][0-9]{0,19}$"
       },
-      "description": "白名单动态：动态 id（t.bilibili.com/<id> 或 bilibili.com/opus/<id> 里的数字，请写成字符串）。启动时经动态详情解析出评论区（图文动态 type=11 / 文字动态 type=17），无法解析的动态会跳过。不做全站搜索",
+      "description": "白名单动态 ID 列表（字符串）",
       "x-i18n": {
         "en": {
           "description": "Allowed dynamics (posts), as dynamic IDs quoted as strings (the number in t.bilibili.com/<id> or bilibili.com/opus/<id>). Each is resolved to its comment area at startup (image post type=11 / text post type=17); dynamics that cannot be resolved are skipped. No site-wide search."
@@ -185,7 +185,7 @@
           "number"
         ]
       },
-      "description": "白名单专栏：cv 号（cv123 或 123），评论区 type=12。不做全站搜索",
+      "description": "白名单专栏（cv 号）",
       "x-i18n": {
         "en": {
           "description": "Allowed articles, as cv IDs (cv123 or 123); comment area type=12. No site-wide search."
@@ -195,24 +195,24 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
       "x-i18n": {
         "en": {
-          "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+          "description": "Command prefix (empty by default, e.g. /; overridable per account)."
         }
       }
     },
     "endpoints": {
       "type": "array",
       "minItems": 1,
-      "description": "多账号：一个插件实例挂多个 endpoint。每项与顶层字段同构（id 必填，其余覆盖顶层）",
+      "description": "多账号配置列表（id 必填，其余覆盖顶层）",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
-            "description": "Endpoint 名称（本地标识，不是 B 站账号）",
+            "description": "账号本地标识",
             "x-i18n": {
               "en": {
                 "description": "Local endpoint name, not a Bilibili account ID."
@@ -221,7 +221,7 @@
           },
           "sessdata": {
             "type": "string",
-            "description": "Cookie SESSDATA（以你的账号身份操作；请用 ${BILIBILI_SESSDATA} 注入，切勿写入仓库）",
+            "description": "Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}）",
             "x-i18n": {
               "en": {
                 "description": "SESSDATA cookie, acting as your account. Reference ${BILIBILI_SESSDATA}; never commit it to the repository."
@@ -230,7 +230,7 @@
           },
           "biliJct": {
             "type": "string",
-            "description": "Cookie bili_jct（csrf token；请用 ${BILIBILI_BILI_JCT} 注入）",
+            "description": "Cookie bili_jct（建议 ${BILIBILI_BILI_JCT}）",
             "x-i18n": {
               "en": {
                 "description": "bili_jct cookie (CSRF token). Reference ${BILIBILI_BILI_JCT}."
@@ -245,7 +245,7 @@
                 "number"
               ]
             },
-            "description": "白名单视频：BV 号或 av 号。只轮询这些视频的评论，不做全站搜索",
+            "description": "白名单视频（BV / av 号）",
             "x-i18n": {
               "en": {
                 "description": "Allowed videos, using BV or av IDs. Only comments on these videos are polled; no site-wide search."
@@ -260,7 +260,7 @@
               ],
               "pattern": "^[1-9][0-9]{0,19}$"
             },
-            "description": "白名单动态：动态 id（t.bilibili.com/<id> 或 bilibili.com/opus/<id> 里的数字，请写成字符串）。启动时经动态详情解析出评论区（图文动态 type=11 / 文字动态 type=17），无法解析的动态会跳过。不做全站搜索",
+            "description": "白名单动态 ID 列表（字符串）",
             "x-i18n": {
               "en": {
                 "description": "Allowed dynamics (posts), as dynamic IDs quoted as strings (the number in t.bilibili.com/<id> or bilibili.com/opus/<id>). Each is resolved to its comment area at startup (image post type=11 / text post type=17); dynamics that cannot be resolved are skipped. No site-wide search."
@@ -275,7 +275,7 @@
                 "number"
               ]
             },
-            "description": "白名单专栏：cv 号（cv123 或 123），评论区 type=12。不做全站搜索",
+            "description": "白名单专栏（cv 号）",
             "x-i18n": {
               "en": {
                 "description": "Allowed articles, as cv IDs (cv123 or 123); comment area type=12. No site-wide search."
@@ -286,7 +286,7 @@
             "type": "number",
             "minimum": 60,
             "default": 60,
-            "description": "轮询间隔（秒），最小 60，实际会加 0–20% 随机抖动",
+            "description": "轮询间隔（秒，至少 60）",
             "x-i18n": {
               "en": {
                 "description": "Polling interval in seconds, at least 60; adds 0–20% random jitter."
@@ -300,7 +300,7 @@
               "off"
             ],
             "default": "review",
-            "description": "出站模式：review=AI 回复只进草稿队列，聊天角色 owner 用 bili-draft send <id> 审批后才发出（默认）；off=禁止出站。不提供自动直发",
+            "description": "出站模式（review 审批后发 / off 禁止出站）",
             "x-i18n": {
               "en": {
                 "description": "Outbound mode: review (default) queues AI replies as drafts; a holder of the chat role owner approves each send with the bili-draft send command. off disables outbound messages. Automatic direct replies are not supported."
@@ -311,7 +311,7 @@
             "type": "number",
             "minimum": 10,
             "default": 30,
-            "description": "审批后两次真实发送的最小间隔（秒），最小 10；不足时拒绝发送，不排队",
+            "description": "两次发送最小间隔（秒，至少 10）",
             "x-i18n": {
               "en": {
                 "description": "Minimum interval between approved sends in seconds (at least 10). Sending too soon is rejected, not queued."
@@ -329,7 +329,7 @@
             },
             "uniqueItems": true,
             "default": [],
-            "description": "额外轮询的通知：reply=回复我的，at=@我的（需要 Cookie；收视频评论，配置了 dynamics / articles 时也收动态 / 专栏评论）。默认不开",
+            "description": "额外轮询通知（reply 回复 / at @我，需 Cookie）",
             "x-i18n": {
               "en": {
                 "description": "Additional notifications to poll: reply (replies to me) and at (mentions). Requires cookies; video comments, plus dynamic or article comments when dynamics or articles are configured. Disabled by default."
@@ -343,7 +343,7 @@
               "all"
             ],
             "default": "whitelist",
-            "description": "通知入站范围：whitelist=只收 videos / dynamics / articles 白名单下的通知（默认）；all=所有视频评论通知，以及配置了 dynamics / articles 时对应种类的全部评论通知",
+            "description": "通知范围（whitelist 仅白名单 / all 全部）",
             "x-i18n": {
               "en": {
                 "description": "Notification scope: whitelist (default) accepts only configured videos, dynamics and articles; all accepts notifications from any video, plus any dynamic or article comment when dynamics or articles are configured."
@@ -353,7 +353,7 @@
           "dataDir": {
             "type": "string",
             "default": "data/bilibili",
-            "description": "本地数据目录：待审草稿与扫码登录凭据存在 <dataDir>/<endpoint id>/ 下（相对进程工作目录），重启不丢。不要放进仓库",
+            "description": "本地数据目录（存草稿与登录凭据）",
             "x-i18n": {
               "en": {
                 "description": "Local data directory. Pending drafts and QR-login credentials are stored under <dataDir>/<endpoint id>/ (relative to the working directory) and survive restarts. Keep it out of the repository."
@@ -363,7 +363,7 @@
           "notify": {
             "type": "object",
             "additionalProperties": false,
-            "description": "有新草稿或登录失效时，主动发消息提醒到这个聊天会话（通常是你和机器人的私聊）。不填则只在 Console「评论审批」页和日志里看到",
+            "description": "新草稿或登录失效时的通知目标会话（可选）",
             "x-i18n": {
               "en": {
                 "description": "Chat conversation to notify when a new draft arrives or the login expires (usually your private chat with the bot). Without it, drafts only appear on the Console Comment review page and in logs."
@@ -408,7 +408,7 @@
                   "string",
                   "number"
                 ],
-                "description": "会话 id：私聊填你的账号，群聊填群号",
+                "description": "会话 ID（私聊填账号，群聊填群号）",
                 "x-i18n": {
                   "en": {
                     "description": "Conversation id: your account for a private chat, or the group id."
@@ -457,7 +457,7 @@
       },
       "x-i18n": {
         "en": {
-          "description": "Multiple accounts: mount multiple endpoints in one plugin instance. Each entry uses the top-level fields; id is required and other fields override defaults."
+          "description": "Multi-account list (id required; other fields override top-level)."
         }
       }
     },

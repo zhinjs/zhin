@@ -1,7 +1,7 @@
 export const WECOM_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: '企业微信机器人工作台',
-    heroSubtitle: '企业自建应用、API 接收回调验签与 AES-256 消息加解密运维拓扑',
+    heroSubtitle: '企业微信应用连接与回调管理',
     heroStatusOnline: '回调在线',
     heroStatusAttention: '实例异常',
     heroStatusConnecting: '等待验证',
@@ -25,7 +25,7 @@ export const WECOM_WORKBENCH_MESSAGES = {
     metricFailedHint: '个启动异常',
 
     pipelineTitle: '企业微信事件回调链路',
-    pipelineDefaultDesc: '展示管理后台、回调 URL、Token/EncodingAESKey 加解密与会话响应全链路',
+    pipelineDefaultDesc: '企业微信回调、加解密与消息状态',
     pipelineModeBadge: 'AES-256 回调',
     pipePlatformTitle: '企业微信管理后台',
     pipePlatformSub: '企业自建应用收发接口',
@@ -164,7 +164,7 @@ export const WECOM_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'WeCom Bot Workbench',
-    heroSubtitle: 'Enterprise custom apps, encrypted webhook callbacks, and AES-256 verification topology',
+    heroSubtitle: 'WeCom app connections and callbacks',
     heroStatusOnline: 'Callbacks live',
     heroStatusAttention: 'Needs check',
     heroStatusConnecting: 'Verifying',
@@ -188,7 +188,7 @@ export const WECOM_WORKBENCH_MESSAGES = {
     metricFailedHint: 'failed start',
 
     pipelineTitle: 'WeCom Callback & Crypto Pipeline',
-    pipelineDefaultDesc: 'Visualizes WeCom Admin, callback URL, Token/AESKey decryption, and corp chat dispatch',
+    pipelineDefaultDesc: 'WeCom callback, encryption, and dispatch status',
     pipelineModeBadge: 'AES-256 Webhook',
     pipePlatformTitle: 'WeCom Admin',
     pipePlatformSub: 'Enterprise app API gateway',

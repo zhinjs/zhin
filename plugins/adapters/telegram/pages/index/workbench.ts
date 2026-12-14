@@ -26,7 +26,7 @@ export const TELEGRAM_DICTIONARY: Readonly<Record<string, string>> = Object.free
   'Telegram 机器人': 'Telegram Bot',
   'Telegram Bot 工作台': 'Telegram Bot Workbench',
   'Telegram 机器人工作台': 'Telegram Bot Workbench',
-  'BotFather 双模通道、HTTPS Webhook 验签与流式草稿工作台': 'BotFather Polling / HTTPS Webhook topology, secret verification, and streaming draft control',
+  'Telegram 机器人连接与状态管理': 'Telegram bot connections and status',
   '刷新状态': 'Refresh',
   '管理 Telegram Bot API 账号、BotFather 令牌、Long Polling 与 Webhook 回调及隐私模式设置': 'Manage Telegram Bot API accounts, BotFather tokens, Long Polling / Webhook modes, and group privacy settings',
   '添加 Telegram 机器人': 'Add Telegram Bot',
