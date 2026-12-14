@@ -4,6 +4,7 @@ import { CONSOLE_SEND_FAILURE_MESSAGES } from '@zhin.js/console-protocol';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { expectedErrorResponse, internalErrorResponse } from './internal-error.js';
 import { consoleSendFailure } from './send-failure.js';
+import { CONSOLE_SEND_CONTENT_ERROR, consoleSendContent } from './console-send-content.js';
 
 const logger = getLogger('console');
 
@@ -43,12 +44,14 @@ export function registerMessageSendRoutes(options: Readonly<{
     const endpointKey = text(data.endpoint);
     const id = text(data.id);
     const kind = data.type ?? 'private';
-    const content = data.content;
     if (!adapter || !endpointKey || !id || !isConversationKind(kind)
-      || content === undefined || content === null || content === '') {
+      || data.content === undefined || data.content === null || data.content === '') {
       return expectedErrorResponse(400, 'invalid_argument',
         '参数不合法：adapter、endpoint、id、content 必填，type 只能是 private | group | channel');
     }
+    // Operator-typed content: strings and Segments only, held to the untrusted-source policy.
+    const content = consoleSendContent(data.content);
+    if (!content) return expectedErrorResponse(400, 'invalid_argument', `参数不合法：${CONSOLE_SEND_CONTENT_ERROR}`);
     try {
       const result = await im.endpoints.send({
         adapter,

@@ -15,6 +15,7 @@ import {
   type AgentConsolePort,
 } from './agent-console.js';
 import { listPages } from './entry-projection.js';
+import { CONSOLE_SEND_CONTENT_ERROR, consoleSendContent } from './console-send-content.js';
 import { createExtendedConsoleRpcContext } from './rpc-extended-context.js';
 import type {
   ConsoleRpcComposition,
@@ -139,7 +140,12 @@ function createRpcContext(
         }
       : undefined,
     sendEndpointMessage: im
-      ? async (input: RuntimeEndpointSendInput) => im.endpoints.send(input)
+      ? async (input: RuntimeEndpointSendInput) => {
+          // Operator-typed content: strings and Segments only, held to the untrusted-source policy.
+          const content = consoleSendContent(input.content);
+          if (!content) throw new TypeError(CONSOLE_SEND_CONTENT_ERROR);
+          return im.endpoints.send({ ...input, content });
+        }
       : undefined,
     requestRestart: onRestart ? () => { onRestart(); } : undefined,
     dbInfo: databaseHost

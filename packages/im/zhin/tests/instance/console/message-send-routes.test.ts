@@ -3,6 +3,7 @@ import { withTestUsers } from '../utils/console-users.js';
 import { createHttpHost } from '@zhin.js/host-http/node';
 import { CONSOLE_ERROR_ID_PATTERN, CONSOLE_SEND_FAILURE_MESSAGES, isConsoleApiErrorBody } from '@zhin.js/console-protocol';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { untrustedContent } from '@zhin.js/core';
 import { registerMessageSendRoutes } from '../../../src/instance/console/message-send-routes.js';
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -29,7 +30,8 @@ it('delivers through the ImRuntime endpoint send port', async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ success: true, data: { messageId: 'm-1' } });
   expect(f.send).toHaveBeenCalledWith({
-    adapter: 'sandbox', endpointKey: 'bot', conversation: { kind: 'group', id: '10001' }, content: 'hello',
+    adapter: 'sandbox', endpointKey: 'bot', conversation: { kind: 'group', id: '10001' },
+    content: untrustedContent('hello', { source: 'console:send' }),
   });
 });
 
@@ -54,6 +56,11 @@ it.each([
   [{ ...valid, type: 'guild' }],
   [{ ...valid, content: '' }],
   [[]],
+  // Brand-shaped content would skip the untrusted-source policy (raw payload, component, forged JSX).
+  [{ ...valid, content: [{ $content: 'zhin.raw-content/1', payload: { action: 'x' } }] }],
+  [{ ...valid, content: { $content: 'zhin.component-call/1', name: 'c', props: {} } }],
+  [{ ...valid, content: [{ $jsx: 'zhin.jsx/1', type: 'c', props: {}, data: {} }] }],
+  [{ ...valid, content: 42 }],
 ])('rejects an invalid body %#', async (body) => {
   const f = await start();
   expect((await f.post(body)).status).toBe(400);
