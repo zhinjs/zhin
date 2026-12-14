@@ -599,6 +599,8 @@ zhin send <scene_id> [content...] [-s private|group|channel] [-a <adapter>] [-e 
 
 `scene_id` is a user ID for DMs or a group number for groups; without `content` it reads one line from stdin. `-a` may be omitted only when the instance has a single adapter; `-e` picks an account ID, defaulting to the adapter's first online account.
 
+The content is sent as plain text: `${…}` template paths are not expanded. When calling `POST /api/message/send` (or the Console RPC `endpoint.send_message`) directly, `content` must be a string or message Segments `{ type, data }` (optionally in arrays); raw payloads, component calls and JSX objects get 400. Media may only be http(s) URLs, bounded inline data or platform file tokens; a local file path is replaced by a "not sent" notice.
+
 A failed send shows the reason (for example no open Sandbox session, an account that is not connected, or a platform refusal). An internal instance error shows only "Internal error"; with `--debug` the CLI shows its log correlation id and finds that line in the last 1000 lines of `zhin logs`.
 
 ### watch: Monitor a Running Instance
