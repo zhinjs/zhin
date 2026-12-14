@@ -161,17 +161,20 @@ async function nestedMediaAllowed(value: unknown, trust: OutboundMediaTrust, wir
     // A nested ref cannot be rewritten to its authorized canonical path: untrusted local paths never pass.
     return (await checkUntrustedMediaRef(value, { ...trust, authorizePath: undefined })).allowed;
   }
-  // A nested segment (a forward node's `content` items) that is text is sent as text, never parsed as
-  // a CQ code; the media-source check keeps the caller's view, so a `type` field cannot switch it off.
-  const nestedType = (value as { type?: unknown }).type;
-  const cqFields = typeof nestedType === 'string' ? wireFields && !NON_MEDIA_TYPES.has(nestedType) : cqText;
-  for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+  // Only a real nested text-like segment (`{ type: 'text', data: {…} }` in a forward node's `content`)
+  // has its `data` sent as text, never parsed as a CQ code. A `type` key anywhere else (on a segment's
+  // own `data`, or beside other fields) changes nothing: every other string keeps the caller's checks.
+  const record = value as Record<string, unknown>;
+  const textSegment = typeof record.type === 'string' && NON_MEDIA_TYPES.has(record.type)
+    && !!record.data && typeof record.data === 'object' && !Array.isArray(record.data);
+  for (const [key, field] of Object.entries(record)) {
     if (typeof field === 'string') {
       if (wireFields && MEDIA_SOURCE_KEYS.has(key) && field && !isRemoteSourceString(field)) return false;
-      if (cqFields && CQ_CODE.test(field)) return false;
+      if (cqText && CQ_CODE.test(field)) return false;
       continue;
     }
-    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqFields)) return false;
+    const fieldCq = textSegment && key === 'data' ? false : cqText;
+    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, fieldCq)) return false;
   }
   return true;
 }

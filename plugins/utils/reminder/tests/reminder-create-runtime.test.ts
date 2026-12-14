@@ -1,3 +1,4 @@
+import { isUntrustedContent } from 'zhin.js';
 import { reminderText } from '../src/literal.js';
 import { literalText } from './literal-text.js';
 import { createTestEventGateway } from '../../../adapters/test-utils/endpoint.js';
@@ -442,7 +443,7 @@ describe.skipIf(!sqliteAvailable)('remind create through actual CommandIndex, in
     const f = await fixture();
     try {
       await f.receive('/remind create --help'); expect(rendered(f.sent)).toContain('when'); expect(rendered(f.sent)).not.toContain('什么时候');
-      const result = await f.index.execute('remind create 10分钟后 正文'); expect(literalText(result)).toContain('真实聊天'); expect(f.added).not.toHaveBeenCalled();
+      const result = await f.index.execute('remind create 10分钟后 正文'); expect(isUntrustedContent(result)).toBe(true); expect(literalText(result)).toContain('真实聊天'); expect(f.added).not.toHaveBeenCalled();
       const reply = vi.fn(async () => ({ status: 'sent' }));
       const source = { conversation: f.conversation, content: 'remind create 10分钟后 正文', sender: { id: 'alice' }, $reply: reply };
       const noInteraction = await f.index.dispatch({ input: source.content, source });
