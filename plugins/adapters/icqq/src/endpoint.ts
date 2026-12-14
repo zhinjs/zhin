@@ -479,7 +479,11 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
         memberCount: Number(info.member_count ?? 0),
         maxMemberCount: Number(info.max_member_count ?? 0),
         role,
-        wholeMute: Number(info.shutup_time_whole ?? 0) > nowSec,
+        // @icqqjs/icqq's loadGL() writes `shutup_time_whole: v[9] ? 0xffffffff : 0` with `update_time: 0`,
+        // causing every normal group to appear whole-muted until group.renew() populates real info (`update_time > 0`).
+        wholeMute:
+          !(Number(info.shutup_time_whole ?? 0) === 0xffffffff && Number(info.update_time ?? 0) === 0)
+          && Number(info.shutup_time_whole ?? 0) > nowSec,
         meMuted: Number(info.shutup_time_me ?? 0) > nowSec,
         chatUrl: `/scope/icqq/${encodedEndpoint}/group:${encodedGroup}?tab=chat`,
         manageUrl: `/scope/icqq/${encodedEndpoint}/group:${encodedGroup}`,

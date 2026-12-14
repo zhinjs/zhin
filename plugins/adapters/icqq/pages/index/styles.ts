@@ -294,4 +294,12 @@ export const icqqWorkbenchStyles = `
   max-height: 10rem;
   overflow-y: auto;
 }
+
+.zhin-icqq-rail-avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--console-badge-radius);
+  object-fit: cover;
+}
 `;
