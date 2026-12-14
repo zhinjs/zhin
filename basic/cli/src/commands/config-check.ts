@@ -8,7 +8,7 @@ import {
   type ConfigIssue,
 } from '../utils/config-check.js';
 import { saveConfig } from '@zhin.js/gateway/project';
-import { withDependencyTransactionLock } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, withDependencyTransactionLock } from '@zhin.js/host-http';
 import { logger } from '../utils/logger.js';
 import { loadRuntimeEnvironmentLayers } from '@zhin.js/gateway/project';
 
@@ -51,7 +51,16 @@ export const configCheckCommand = new Command('check')
       const { config: fixed, fixes } = applyConfigFixes(result.config, cwd);
       if (fixes.length > 0) {
         // A running dependency transaction would restore the file on rollback: refuse rather than be undone.
-        await withDependencyTransactionLock(cwd, () => saveConfig(path.join(cwd, result.configFile!), fixed, result.config));
+        try {
+          await withDependencyTransactionLock(cwd, () => saveConfig(path.join(cwd, result.configFile!), fixed, result.config));
+        } catch (error) {
+          if (!(error instanceof Error && error.message.startsWith(DEPENDENCY_TRANSACTION_BUSY_MESSAGE))) throw error;
+          const message = `未自动修复，配置文件未修改：${error.message}`;
+          if (options.json) console.log(JSON.stringify({ success: false, configFile: result.configFile, fixesApplied: [], error: message }, null, 2));
+          else logger.error(message);
+          process.exitCode = 1;
+          return;
+        }
         result.fixesApplied = fixes;
         result = await runConfigCheck(cwd, env);
         result.fixesApplied = fixes;

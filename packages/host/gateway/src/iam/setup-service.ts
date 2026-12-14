@@ -8,6 +8,7 @@ import {
 } from '@zhin.js/database';
 import { expandEnvironmentValue, isWholeEnvironmentReference } from '@zhin.js/plugin-runtime';
 import type { DatabaseDialectDefinition } from '@zhin.js/scaffold-wizard';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/host-http';
 import { ConfigCommitRefusedError } from '../config/configuration.js';
 import { loadScaffoldWizard } from '../scaffold-wizard-loader.js';
 import { IamError, type ConsoleIamService, type ConsoleUserView } from './service.js';
@@ -228,8 +229,12 @@ export class ConsoleSetupService {
       // Refused before writing (a dependency transaction holds its lock, and its rollback would
       // undo the save): nothing changed, so `.env` goes back too and the caller may retry later.
       if (error instanceof ConfigCommitRefusedError) {
-        if (envBefore !== undefined) await this.#options.envFile.write(envBefore);
-        throw new IamError('conflict', `数据库配置未保存：${error.message}`);
+        let restored = true;
+        if (envBefore !== undefined) await this.#options.envFile.write(envBefore).catch(() => { restored = false; });
+        const note = restored ? '' : '（.env 未能还原，请检查其中新写入的数据库变量）';
+        // Only the lock being held is a conflict to retry; other guard failures (I/O) stay errors.
+        if (error.message.startsWith(DEPENDENCY_TRANSACTION_BUSY_MESSAGE)) throw new IamError('conflict', `数据库配置未保存：${error.message}${note}`);
+        if (!restored) throw new Error(`${error.message}${note}`, { cause: error });
       }
       throw error;
     }

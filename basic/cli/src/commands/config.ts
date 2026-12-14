@@ -11,6 +11,7 @@ import {
   ConsoleAuthenticationError, ConsoleConnectionError, ConsoleRequestUnconfirmedError, ConsoleRpcError, requestPluginConsole,
 } from '../plugin-management/console-client.js';
 import { ConfigCommitRefusedError, parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/host-http';
 import { isCliDebug } from '../utils/cli-flags.js';
 import { createOfflineConfigurationStore, ENVIRONMENT_NAME, requireConfigFile } from '../utils/config-offline.js';
 
@@ -256,7 +257,7 @@ async function mutate(options: Options, patches: readonly ConsoleConfigPatchOper
       result = await store.patchProject({ expectedRevision, patches, ...secretStorage }, { environmentWrite: true });
     } catch (error) {
       // A dependency transaction holds its lock (its rollback would undo the save): nothing was written.
-      if (error instanceof ConfigCommitRefusedError) {
+      if (error instanceof ConfigCommitRefusedError && error.message.startsWith(DEPENDENCY_TRANSACTION_BUSY_MESSAGE)) {
         throw new ConfigCommandError({ status: 'refused', message: `文件未修改：${error.message}` }, CONFIG_EXIT_CODES.error);
       }
       throw error;
