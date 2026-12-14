@@ -182,4 +182,57 @@ describe('@zhin.js/plugin-repeater', () => {
     expect(replies).toEqual([['g2', 'echo']]);
     expect(resolved).toContain('g1');
   });
+
+  it('does not confuse different stickers with identical placeholder text, and replays identical stickers as segments', async () => {
+    const engine = new RepeaterEngine();
+    const replies: unknown[] = [];
+    const makeCtx = (sender: string, url: string) => ({
+      input: {
+        conversation: { endpoint: { id: 'icqq\0im\0bot', adapter: 'icqq' }, kind: 'group', id: 'g1' },
+        content: '[动画表情]',
+        segments: [
+          { type: 'image', data: { media: { kind: 'url', value: url, mime_type: 'image/gif' } } },
+          { type: 'text', data: { text: '[动画表情]' } },
+        ],
+        sender: { id: sender },
+        metadata: {},
+        $reply: async (payload: unknown) => { replies.push(payload); },
+      },
+      config: { threshold: 2, cooldown: 5_000, maxLength: 200 },
+      has: () => false,
+      use: (token: unknown) => (token === repeaterEngineToken ? engine : undefined),
+    });
+    const next = vi.fn(async () => {});
+
+    // 两张不同动画表情（content 同为 "[动画表情]"）绝不能触发复读
+    await middleware.handle(makeCtx('u1', 'https://gxh.vip.qq.com/club/item/parcel/item/aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/raw300.gif') as never, next);
+    await middleware.handle(makeCtx('u2', 'https://gxh.vip.qq.com/club/item/parcel/item/bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/raw300.gif') as never, next);
+    expect(replies).toEqual([]);
+
+    // 再来一人发同一张 bb 表情 → 原样复读 image 段，而不是纯文本 "[动画表情]"
+    await middleware.handle(makeCtx('u3', 'https://gxh.vip.qq.com/club/item/parcel/item/bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/raw300.gif') as never, next);
+    expect(replies).toEqual([[
+      { type: 'image', data: { media: { kind: 'url', value: 'https://gxh.vip.qq.com/club/item/parcel/item/bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/raw300.gif', mime_type: 'image/gif' } } },
+    ]]);
+    engine.dispose();
+  });
+
+  it('replays identical face segments and breaks streak on non-repeatable segments', () => {
+    const engine = new RepeaterEngine();
+    const config = { ...DEFAULT_REPEATER_CONFIG, threshold: 2, cooldown: 5_000 };
+    const conv = { endpoint: { adapter: 'icqq', id: 'bot' }, kind: 'group' as const, id: 'g1' };
+
+    expect(engine.tick({ conversation: conv, content: '', segments: [{ type: 'face', data: { id: 178 } }], sender: 'a' }, config).action).toBe('next');
+    expect(engine.tick({ conversation: conv, content: '', segments: [{ type: 'face', data: { id: 178 } }], sender: 'b' }, config)).toEqual({
+      action: 'repeat',
+      content: '',
+      segments: [{ type: 'face', data: { id: 178 } }],
+    });
+
+    // 非可复读段（如 at）打断纯文本连击
+    expect(engine.tick({ conversation: conv, content: 'hi', segments: [{ type: 'text', data: { text: 'hi' } }], sender: 'a' }, config).action).toBe('next');
+    expect(engine.tick({ conversation: conv, content: '@bot hi', segments: [{ type: 'at', data: { id: 'bot' } }, { type: 'text', data: { text: 'hi' } }], sender: 'b' }, config).action).toBe('next');
+    expect(engine.tick({ conversation: conv, content: 'hi', segments: [{ type: 'text', data: { text: 'hi' } }], sender: 'c' }, config).action).toBe('next');
+    engine.dispose();
+  });
 });
