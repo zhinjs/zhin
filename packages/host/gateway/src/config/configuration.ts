@@ -66,6 +66,23 @@ export class ConfigChatRequestRejectedError extends Error {
 class ConfigCommitUnconfirmedError extends Error {
   constructor(cause: unknown) { super('Configuration commit outcome is unconfirmed', { cause }); }
 }
+/**
+ * The commit guard refused before the file was written (e.g. a dependency transaction holds its
+ * lock): nothing was saved. Carries the guard's message.
+ */
+export class ConfigCommitRefusedError extends Error {
+  readonly code = 'configuration_commit_refused';
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'ConfigCommitRefusedError';
+  }
+}
+
+/**
+ * Runs around every commit of the configuration file. It must either run `commit` or throw
+ * without running it (the write is then refused, not unconfirmed).
+ */
+export type ConfigCommitGuard = <T>(commit: () => Promise<T>) => Promise<T>;
 
 /**
  * Top-level keys a trusted project patch must not write: Plugin declarations
@@ -114,6 +131,7 @@ export class ConsoleConfigurationStore {
   readonly #applyConfiguration?: (expectedRevision?: string) => Promise<ConsoleConfigApplication>;
   readonly #readApplication?: () => ConsoleConfigApplication | undefined;
   readonly #validateConfiguration?: (document: RuntimeConfigDocument) => Promise<void>;
+  readonly #commitGuard?: ConfigCommitGuard;
   #applicationError?: 'unconfirmed' | 'superseded' | 'invalid';
   #applicationErrorAtOperationId?: string;
   #mutationTail: Promise<void> = Promise.resolve();
@@ -128,6 +146,12 @@ export class ConsoleConfigurationStore {
     readonly applyConfiguration?: (expectedRevision?: string) => Promise<ConsoleConfigApplication>;
     readonly readApplication?: () => ConsoleConfigApplication | undefined;
     readonly validateConfiguration?: (document: RuntimeConfigDocument) => Promise<void>;
+    /**
+     * Wraps each commit of the configuration file. The Zhin instance passes the gateway's
+     * dependency transaction lock here, so a transaction's rollback cannot overwrite a save made
+     * while it runs. The gateway's own transaction workflow must not pass it (it holds that lock).
+     */
+    readonly commitGuard?: ConfigCommitGuard;
   }) {
     this.#projectRoot = options.projectRoot;
     this.#document = options.document;
@@ -138,6 +162,7 @@ export class ConsoleConfigurationStore {
     this.#applyConfiguration = options.applyConfiguration;
     this.#readApplication = options.readApplication;
     this.#validateConfiguration = options.validateConfiguration;
+    this.#commitGuard = options.commitGuard;
   }
 
   readSource(): Promise<ConsoleConfigSource> {
@@ -188,7 +213,7 @@ export class ConsoleConfigurationStore {
       const prepared = await this.#document.prepareReplacement(expectedRevision, source);
       readApplicationPluginDeclaration(prepared.document);
       await this.#validatePrepared(prepared);
-      const committed = await prepared.commit();
+      const committed = await this.#commit(prepared);
       return Object.freeze({
         revision: committed.revision,
         ...await this.#applySaved(HOST_CONFIG_KEYS.some((key) => !isDeepStrictEqual(
@@ -223,7 +248,7 @@ export class ConsoleConfigurationStore {
         const prepared = await this.#document.prepare(current, patches);
         readApplicationPluginDeclaration(prepared.document);
         await this.#validatePrepared(prepared);
-        committed = await prepared.commit();
+        committed = await this.#commit(prepared);
       } catch (error) {
         await restoreEnvironment();
         throw error;
@@ -241,7 +266,7 @@ export class ConsoleConfigurationStore {
       ]);
       readApplicationPluginDeclaration(prepared.document);
       await this.#validatePrepared(prepared);
-      const committed = await prepared.commit();
+      const committed = await this.#commit(prepared);
       return this.#applySaved(HOST_CONFIG_KEYS.includes(pluginName), committed.revision);
     });
   }
@@ -423,11 +448,16 @@ export class ConsoleConfigurationStore {
             missingEnv: Object.freeze([...missingEnv].sort()), message: '配置校验失败，未保存' });
         }
         phase = 'commit';
-        if (mode === 'scoped') committed = await prepared.commit();
-        else {
-          try { committed = await prepared.commit(); }
+        if (mode === 'scoped') {
+          try { committed = await this.#commit(prepared); }
           catch (error) {
-            if (error instanceof ConfigDocumentConflictError) { phase = 'prepare'; throw error; }
+            if (error instanceof ConfigCommitRefusedError) phase = 'prepare';
+            throw error;
+          }
+        } else {
+          try { committed = await this.#commit(prepared); }
+          catch (error) {
+            if (error instanceof ConfigDocumentConflictError || error instanceof ConfigCommitRefusedError) { phase = 'prepare'; throw error; }
             throw new ConfigCommitUnconfirmedError(error);
           }
         }
@@ -766,6 +796,18 @@ export class ConsoleConfigurationStore {
     assertUnambiguousConfigKey(document, key);
     if (HOST_CONFIG_KEYS.includes(key) && (await readPluginPackageMap(this.#projectRoot, document)).has(key)) {
       throw new Error(`配置键 ${key} 同时指向 Host 与已声明插件；请在配置源码中明确编辑 ${key} 或 plugins.${key}`);
+    }
+  }
+
+  /** Commits through the guard; a guard that refuses before writing becomes {@link ConfigCommitRefusedError}. */
+  async #commit<T>(prepared: { commit(): Promise<T> }): Promise<T> {
+    if (!this.#commitGuard) return prepared.commit();
+    let started = false;
+    try {
+      return await this.#commitGuard(() => { started = true; return prepared.commit(); });
+    } catch (error) {
+      if (!started) throw new ConfigCommitRefusedError(error);
+      throw error;
     }
   }
 

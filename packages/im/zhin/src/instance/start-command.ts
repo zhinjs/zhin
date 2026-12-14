@@ -19,7 +19,8 @@ import {
   DatabaseConversationEventStore,
   type ConversationDbModel,
 } from '@zhin.js/im-contract';
-import { createConsoleEventHub, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
+import { waitForDependencyTransaction } from './dependency-transaction-wait.js';
+import { createConsoleEventHub, withDependencyTransactionLock, type HttpHost, type HttpHostAddress, type HttpHostOptions } from '@zhin.js/host-http';
 import {
   defineInboxTables,
   DEFAULT_ROOT_CONFIG_FILE_NAME,
@@ -389,6 +390,10 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
       await host.runtime.whenConfigurationReady();
       return host.runtime.configurationSchemas;
     },
+    // A dependency transaction snapshots the root config file and restores it on rollback while
+    // this instance keeps running (hot-apply path): commit under its lock, so a Console / chat /
+    // self-change write made during the transaction is refused instead of silently undone.
+    commitGuard: commit => withDependencyTransactionLock(options.root, commit),
   });
   // Console access control (ADR 0049) and the terminal (ADR 0051) belong to the gateway, which
   // keeps the accounts in its own .zhin/gateway.db and authenticates every request (ADR 0054 §3 /
@@ -431,6 +436,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
     configuration: consoleConfigurationStore,
     configFile,
     restartSupported,
+    // Config commits take the dependency transaction lock; start a change only once it is free.
+    waitForConfigWrites: () => waitForDependencyTransaction(options.root),
   });
   // #1250: command route conflicts are skipped by the Command index; say so once per conflict.
   const commandConflictLog = new CommandConflictLog(fields => getLogger('command').warn(formatCompact(fields)));
@@ -468,7 +475,9 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
         context: {
           configuration: consoleConfigurationStore,
           snapshots: host.runtime.snapshots,
-          setGlobalEnabled: (instanceKey, enabled) => setProjectPluginEnabled(options.root, instanceKey, enabled),
+          // Writes `disable_plugins` in the root config: same transaction lock as the configuration store.
+          setGlobalEnabled: (instanceKey, enabled) => withDependencyTransactionLock(options.root,
+            () => setProjectPluginEnabled(options.root, instanceKey, enabled)),
           requestRestart: () => { void requestProcessRestart('chat'); },
           publishEvent: (type, data) => consoleEventHub.publish(type, data),
         },

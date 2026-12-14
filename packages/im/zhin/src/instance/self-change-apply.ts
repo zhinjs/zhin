@@ -9,7 +9,7 @@ import type {
 } from '@zhin.js/agent';
 import type { ConsoleConfigApplicationStatus, ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
 import { ConfigDocumentConflictError, ConfigValidationError, ConfigurationSupersededError, HOST_CONFIG_KEYS } from '@zhin.js/runtime';
-import { ConfigPatchScopeError } from './console/module.js';
+import { ConfigCommitRefusedError, ConfigPatchScopeError } from './console/module.js';
 
 /**
  * Process-owned host side of ADR 0040 §5 / §6 (slice E2): the ports a {@link import('@zhin.js/agent').SelfChangeApplier}
@@ -48,6 +48,13 @@ export interface SelfChangeApplyHostOptions {
    * that need a restart, and the applier rolls back instead of restarting.
    */
   readonly restartSupported?: boolean;
+  /**
+   * Resolves when the root config can be written: no gateway dependency transaction holds its lock.
+   * Awaited before an apply, `recover()` and the approved leftovers start, so a change is not started
+   * (files written, config intent persisted) only to have its config commit refused, and a restart the
+   * transaction itself performs does not race the resumed changes.
+   */
+  readonly waitForConfigWrites?: () => Promise<void>;
 }
 
 /** What the Agent generation contributes: the control plane and the IM. */
@@ -138,6 +145,8 @@ export class HostSelfChangeApply {
   /** `onApproved`: apply one change. Serialized across generations; never throws. */
   apply(id: string, onError: (error: unknown) => void = () => undefined): Promise<void> {
     return this.#run(async () => {
+      await this.#options.waitForConfigWrites?.();
+      // Read after the wait: a hot-applied transaction may have bound a newer generation meanwhile.
       const applier = this.#applier;
       if (!applier) throw new Error(`no Agent generation is bound to apply change ${id}`);
       this.#errorBaseline.set(id, this.#errors);
@@ -158,9 +167,12 @@ export class HostSelfChangeApply {
   #recover(): Promise<void> {
     if (this.#recovered || !this.#applier) return Promise.resolve();
     this.#recovered = true;
-    const applier = this.#applier;
-    const listApproved = this.#listApproved;
     return this.#run(async () => {
+      await this.#options.waitForConfigWrites?.();
+      // Read after the wait: a hot-applied transaction may have bound a newer generation meanwhile.
+      const applier = this.#applier;
+      const listApproved = this.#listApproved;
+      if (!applier) throw new Error('no Agent generation is bound to recover self-changes');
       await applier.recover();
       // One failing leftover must not strand the rest until the next start; every error is surfaced at the end.
       const failures: unknown[] = [];
@@ -258,6 +270,10 @@ export function createSelfChangeConfigPort(configuration: SelfChangeConfiguratio
         } catch (error) {
           if (error instanceof ConfigDocumentConflictError || error instanceof ConfigurationSupersededError) return Object.freeze({ status: 'conflict' as const,
             message: 'Configuration source was superseded' });
+          // Refused before writing (a dependency transaction holds its lock): definitely not saved,
+          // so the change rolls back cleanly instead of waiting for a manual check.
+          if (error instanceof ConfigCommitRefusedError) return Object.freeze({ status: 'invalid' as const,
+            message: `Configuration write was refused before saving: ${error.message}`, ...(revision !== expectedRevision ? { revision } : {}) });
           if (error instanceof ConfigValidationError || error instanceof ConfigPatchScopeError) return Object.freeze({ status: 'invalid' as const,
             message: 'Configuration candidate was rejected', ...(revision !== expectedRevision ? { revision } : {}) });
           return Object.freeze({ status: 'unconfirmed' as const, message: 'Configuration save outcome is unconfirmed' });
@@ -280,8 +296,10 @@ export function createSelfChangeConfigPort(configuration: SelfChangeConfiguratio
         const application = configApplication(restored);
         return Object.freeze({ revision: restored.revision, restartRequired: restored.restartRequired, ...(application ? { application } : {}) });
       } catch (error) {
+        // A refused commit wrote nothing: the snapshot is definitely not restored (`blocked`), not unknown.
         return Object.freeze({ restartRequired: false, application: error instanceof ConfigDocumentConflictError || error instanceof ConfigurationSupersededError
-          ? 'superseded' as const : error instanceof ConfigValidationError ? 'invalid' as const : 'unconfirmed' as const });
+          ? 'superseded' as const : error instanceof ConfigValidationError ? 'invalid' as const
+          : error instanceof ConfigCommitRefusedError ? 'blocked' as const : 'unconfirmed' as const });
       }
     },
   });

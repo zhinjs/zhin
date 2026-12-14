@@ -297,8 +297,10 @@ export function isDependencyTransactionFile(relativePath: string): boolean {
  * start (snapshot) nor roll back while the file is written, and a save during a transaction is
  * refused instead of being silently overwritten by the rollback. Same protocol as the gateway's
  * package service: exclusive create, `{ pid, nonce }` marker, removed only by its owner.
+ * The instance's configuration store takes it around each commit of the root configuration file.
+ * Throws (without running `task`) when the lock is held.
  */
-async function withDependencyTransactionLock<T>(projectRoot: string, task: () => Promise<T>): Promise<T> {
+export async function withDependencyTransactionLock<T>(projectRoot: string, task: () => Promise<T>): Promise<T> {
   const file = path.join(projectRoot, DEPENDENCY_TRANSACTION_LOCK_FILE);
   await mkdir(path.dirname(file), { recursive: true });
   let handle;
@@ -329,7 +331,8 @@ async function withDependencyTransactionLock<T>(projectRoot: string, task: () =>
     return await task();
   } finally {
     await handle.close().catch(() => undefined);
-    if (await readFile(file, 'utf8').catch(() => '') === marker) await rm(file, { force: true });
+    // Best effort: a failed release must not turn a completed write into a reported failure.
+    if (await readFile(file, 'utf8').catch(() => '') === marker) await rm(file, { force: true }).catch(() => undefined);
   }
 }
 
