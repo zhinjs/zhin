@@ -12,7 +12,9 @@ import {
 export type { CaptureEndpointOperationInput, CapturedEndpointOperation } from './contracts.js';
 import {
   AdapterIndex,
+  activeCapabilityKinds,
   adapterFeatureId,
+  resolveStaticCapabilities,
   isAdapterIndex,
   type AdapterEndpointPhase,
   type AdapterOperation,
@@ -578,8 +580,9 @@ function withQuoteReply(
 ): SendContent {
   const messageId = typeof replyTo?.messageId === 'string' ? replyTo.messageId.trim() : '';
   if (!messageId) throw new EndpointDeliveryError('invalid_payload', 'replyTo.messageId must be a non-empty string.', 'not_sent');
-  const kind = conversation.kind as 'private' | 'group' | 'channel';
-  if (index.capabilities(id).kinds?.[kind]?.quote !== true) {
+  // The same kinds the send chain resolves (a thread section can narrow its conversation kind).
+  const profile = index.capabilityProfile(id);
+  if (!profile || resolveStaticCapabilities(profile, activeCapabilityKinds(conversation)).messaging?.quote !== true) {
     throw new EndpointDeliveryError('outbound_unsupported', `This Endpoint has no native quote-reply in ${String(conversation.kind)} conversations.`, 'not_sent');
   }
   if (Array.isArray(content) && content.some(segment => !!segment && typeof segment === 'object' && (segment as { type?: unknown }).type === 'reply')) {
