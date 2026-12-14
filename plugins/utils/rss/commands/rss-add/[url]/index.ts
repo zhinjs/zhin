@@ -6,6 +6,7 @@ import { getRssSubs } from '../../../src/db-store.js';
 import { fetchFeed, resolveRssConfig, type RssConfig } from '../../../src/feed.js';
 import { markItemsSeen } from '../../../src/poll.js';
 import { rssRuntimeToken } from '../../../src/runtime.js';
+import { feedText } from '../../../src/literal.js';
 
 export default defineCommand<RssConfig>({
   description: '订阅一个 RSS/Atom 源', descriptionI18n: { en: "Subscribe to an RSS/Atom feed" },
@@ -45,7 +46,7 @@ export default defineCommand<RssConfig>({
         feedTitle = title;
         await markItemsSeen(runtime, url, items);
       } catch (e) {
-        return t(locale, 'loadFailed', { error: (e as Error).message });
+        return feedText(t(locale, 'loadFailed', { error: (e as Error).message }));
       }
 
       await Subs.insert({
@@ -58,7 +59,7 @@ export default defineCommand<RssConfig>({
         locale,
       });
 
-      return t(locale, 'added', { feed: feedTitle || url });
+      return feedText(t(locale, 'added', { feed: feedTitle || url }));
     };
     return runtime.migrationScopes ? runtime.migrationScopes.run({ scope: subscriptionMigrationScope({ target: channel.target,
       adapterName: channel.adapterName, endpointKey: channel.endpointKey, channelType: channel.channelType, channelId: channel.channelId }), run }) : run();

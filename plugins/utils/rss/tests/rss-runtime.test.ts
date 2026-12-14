@@ -1,3 +1,5 @@
+import { isUntrustedContent } from 'zhin.js';
+import { literalText } from './literal-text.js';
 import { extractChannelInfo, subscriptionScope } from '../src/channel.js';
 import { projectLocaleToken } from 'zhin.js/i18n';
 import { describe, expect, it } from 'vitest';
@@ -86,7 +88,7 @@ describe('@zhin.js/plugin-rss runtime', () => {
     const runtime = createRuntime();
     const emptyCtx = commandContext(runtime);
     const empty = await listCommand.execute({ ...emptyCtx });
-    expect(String(empty)).toContain('没有订阅');
+    expect(String(literalText(empty))).toContain('没有订阅');
 
     const Subs = getRssSubs(runtime.db)!;
     await Subs.insert({
@@ -99,17 +101,18 @@ describe('@zhin.js/plugin-rss runtime', () => {
     });
 
     const listed = await listCommand.execute({ ...emptyCtx });
-    expect(String(listed)).toContain('Example');
-    expect(String(listed)).toContain('https://example.com/feed.xml');
+    expect(isUntrustedContent(listed)).toBe(true);
+    expect(String(literalText(listed))).toContain('Example');
+    expect(String(literalText(listed))).toContain('https://example.com/feed.xml');
 
     const removed = await removeCommand.execute({
       ...emptyCtx,
       params: { url: 'https://example.com/feed.xml' },
     });
-    expect(String(removed)).toContain('已取消订阅');
+    expect(String(literalText(removed))).toContain('已取消订阅');
 
     const after = await listCommand.execute({ ...emptyCtx });
-    expect(String(after)).toContain('没有订阅');
+    expect(String(literalText(after))).toContain('没有订阅');
   });
 
   it('rss-add rejects bad url without network', async () => {
@@ -118,13 +121,13 @@ describe('@zhin.js/plugin-rss runtime', () => {
       ...emptyCtx,
       params: { url: 'not-a-url' },
     });
-    expect(String(result)).toContain('HTTP/HTTPS');
+    expect(String(literalText(result))).toContain('HTTP/HTTPS');
   });
 
   it('rss-check with no subscriptions returns clear message', async () => {
     const emptyCtx = commandContext(createRuntime());
     const result = await checkCommand.execute({ ...emptyCtx, params: {} });
-    expect(String(result)).toContain('没有任何订阅');
+    expect(String(literalText(result))).toContain('没有任何订阅');
   });
 
   it('setup provides an owner-scoped runtime backed by databaseHostToken', async () => {

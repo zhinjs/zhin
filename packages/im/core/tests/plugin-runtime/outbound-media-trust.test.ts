@@ -119,6 +119,35 @@ describe('outbound media from untrusted sources (ADR 0056 §2)', () => {
     expect(await render(untrustedContent(fine as never, MODEL))).toEqual(fine);
   });
 
+  it('refuses CQ codes in string fields of forward nodes and extension segments', async () => {
+    // OneBot implementations parse a string message (a node's string `content` too) as CQ codes.
+    const nested = [
+      { type: 'napcat:node', data: { name: 'a', uin: '1', content: '[CQ:image,file=file:///etc/passwd]' } },
+      { type: 'node', data: { content: [{ type: 'node', data: { content: 'x[cq:record,file=/etc/passwd]' } }] } },
+      { type: 'napcat:node', data: { content: [{ type: 'text', data: { text: '[CQ:image,file=file:///etc/passwd]' } }] } },
+      // A `type` key on the segment's own data or beside other fields cannot switch the check off.
+      { type: 'napcat:node', data: { type: 'text', name: 'a', uin: '1', content: '[CQ:image,file=file:///etc/passwd]' } },
+      { type: 'node', data: { content: [{ type: 'node', data: { type: 'text', content: '[CQ:image,file=/etc/passwd]' } }] } },
+      { type: 'node', data: { content: [{ type: 'text', data: { text: 'ok' }, content: '[CQ:image,file=/etc/passwd]' }] } },
+      // Strings in lists, fields beside a MediaRef, and anything below a text segment's own text.
+      { type: 'napcat:node', data: { content: [['[CQ:image,file=file:///etc/passwd]']] } },
+      { type: 'node', data: { kind: 'url', value: 'https://a.example/x', content: '[CQ:image,file=/etc/passwd]' } },
+      { type: 'node', data: { content: [{ type: 'text', data: { inner: { type: 'node', data: { content: '[CQ:image,file=/x]' } } } }] } },
+      { ...image({ kind: 'url', value: 'https://a.example/x.png' }), platform: { type: 'text', data: { text: '[CQ:image,file=/x]' } } },
+      { type: 'node', data: { media: { kind: 'url', value: 'https://a.example/x', file: '/etc/passwd' } } },
+      // A text-like list item is exempt only from the CQ check on its own text, never from media checks.
+      { type: 'node', data: { content: [{ type: 'text', url: '/etc/passwd', data: { text: 'x' } }] } },
+      { type: 'node', data: { content: [{ type: 'text', kind: 'path', value: '/etc/passwd' }] } },
+    ];
+    const result = await render(untrustedContent(nested as never, MODEL)) as Segment[];
+    expect(result.map(segment => segment.type)).toEqual(['text', 'text', 'napcat:node', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text']);
+    expect(String(result[0]!.data.text)).toContain('未发送');
+    expect(result[2]).toEqual(nested[2]);
+    // Text segments and plain strings stay text: adapters send them as text, never as CQ codes.
+    const text = ['[CQ:at,qq=all]', { type: 'text', data: { text: '[CQ:image,file=/etc/passwd]' } }];
+    expect(await render(untrustedContent(text as never, MODEL))).toEqual(text);
+  });
+
   it('never compiles templates in untrusted text and reduces html to text', async () => {
     expect(await render(untrustedContent(['hi ${sender.name}', { type: 'text', data: { text: '${sender.id}' } }], MODEL)))
       .toEqual(['hi ${sender.name}', { type: 'text', data: { text: '${sender.id}' } }]);

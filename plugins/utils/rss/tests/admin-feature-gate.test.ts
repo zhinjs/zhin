@@ -1,3 +1,4 @@
+import { literalText, renderOutbound, TEMPLATE_PROBE } from './literal-text.js';
 import { AdministratorRssTasks, ADMIN_RSS_STATE_KEY, type AdministratorRssBook } from '../src/admin-tasks.js';
 import { resolveRssConfig } from '../src/feed.js';
 import { childPluginId, pluginTaskProviderToken, rootPluginId, SnapshotStore } from '../../../../packages/im/plugin-runtime/src/index.js';
@@ -49,9 +50,28 @@ describe('administrator RSS feature gate (ADR 0050 / 0055)', () => {
     load.mockResolvedValue(feed('new-2', 'new-1', 'base'));
     await provider.tick();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![1]).toContain('Article new-2');
-    expect(send.mock.calls[0]![1]).not.toContain('Article new-1');
+    expect(literalText(send.mock.calls[0]![1])).toContain('Article new-2');
+    expect(literalText(send.mock.calls[0]![1])).not.toContain('Article new-1');
     expect((await state.get<AdministratorRssBook>(ADMIN_RSS_STATE_KEY))!.tasks[0]).toMatchObject({ state: 'scheduled', detailKey: 'delivered' });
+    provider.stop(); await snapshots.close();
+  });
+
+  it('delivers remote feed text literal: template syntax in titles is never expanded', async () => {
+    // Reproduction: the same text sent as a plain string is compiled by the outbound chain.
+    expect(await renderOutbound(`Source ${TEMPLATE_PROBE}`)).not.toContain(TEMPLATE_PROBE);
+    const state = memoryState();
+    const send = vi.fn(async () => 'message-id');
+    const load = vi.fn().mockResolvedValue(feed('base'));
+    const provider = new AdministratorRssTasks(state as never, { send, sendTarget: send }, resolveRssConfig({}), load, 'zh-CN', () => true);
+    const snapshots = await publish(provider);
+    await createTask(provider);
+    await provider.tick(); // baseline
+    load.mockResolvedValue({ title: `Feed ${TEMPLATE_PROBE}`, items: [{ guid: 'n', title: `Item ${TEMPLATE_PROBE}`, summary: '', link: 'https://example.test/n', date: '' }] });
+    await provider.tick();
+    expect(send).toHaveBeenCalledTimes(1);
+    const rendered = JSON.stringify(await renderOutbound(send.mock.calls[0]![1]));
+    expect(rendered).toContain(`Feed ${TEMPLATE_PROBE}`);
+    expect(rendered).toContain(`Item ${TEMPLATE_PROBE}`);
     provider.stop(); await snapshots.close();
   });
 });

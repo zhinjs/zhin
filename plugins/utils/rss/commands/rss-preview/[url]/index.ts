@@ -1,5 +1,6 @@
 import { rssMessages as t } from '../../../src/i18n.js';
 import { defineCommand } from 'zhin.js/command';
+import { feedText } from '../../../src/literal.js';
 import { fetchFeed, formatFeedPreview, resolveRssConfig, type RssConfig } from '../../../src/feed.js';
 
 export default defineCommand<RssConfig>({
@@ -14,9 +15,9 @@ export default defineCommand<RssConfig>({
     const cfg = resolveRssConfig(config);
     try {
       const { title, items } = await fetchFeed(url, cfg);
-      return formatFeedPreview(title, items, locale);
+      return feedText(formatFeedPreview(title, items, locale));
     } catch (e) {
-      return t(locale, 'previewFailed', { error: (e as Error).message });
+      return feedText(t(locale, 'previewFailed', { error: (e as Error).message }));
     }
   },
 });

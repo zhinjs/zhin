@@ -1,3 +1,5 @@
+import { reminderText } from '../src/literal.js';
+import { literalText } from './literal-text.js';
 import { DatabaseSync } from 'node:sqlite';
 import { createReminderState } from '../src/storage.js';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
@@ -55,7 +57,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       await f.restart('en');
       expect((await f.service('alpha').list({ senderId: 'alice', target, locale: 'en' }))[0]!.locale).toBe('zh-CN');
       clock.mockReturnValue(start + 60_000); await [...f.active][0]!.execute();
-      expect(f.send.mock.calls.map(call => call[1])).toEqual(expect.arrayContaining(['⏰ 提醒：legacy-chat', '⏰ 提醒：legacy-admin']));
+      expect(f.send.mock.calls.map(call => literalText(call[1]))).toEqual(expect.arrayContaining(['⏰ 提醒：legacy-chat', '⏰ 提醒：legacy-admin']));
       expect(f.send.mock.calls.every(call => call[3]?.locale === 'zh-CN')).toBe(true);
     } finally { await f.runtime.stop(); await f.db.stop(); }
   });
@@ -78,7 +80,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       await f.runtime.stop(); await f.restart('zh-CN');
       expect((await f.tasks('alpha').read({ locale: 'en' })).tasks[0]!.detail).toContain('Waiting to run');
       clock.mockReturnValue(start + 60_000); await [...f.active][0]!.execute();
-      expect(f.send.mock.calls[0]![1]).toBe('⏰ Reminder: pinned language');
+      expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ Reminder: pinned language');
       expect(f.send.mock.calls[0]![3]).toEqual({ locale: 'en' });
       expect((await f.tasks('alpha').read({ locale: 'en' })).tasks[0]!.detail).toContain('Delivery confirmed');
     } finally { await f.runtime.stop(); await f.db.stop(); }
@@ -110,10 +112,10 @@ describe('persistent reminder through real Runtime discovery', () => {
         const before = f.send.mock.calls.length;
         await f.jobs[0]!.execute();
         expect(f.send.mock.calls.length - before).toBeLessThanOrEqual(1);
-        if (tick === 1) expect(f.send.mock.calls[1]![1]).toBe('⏰ 提醒：administrator-fairness');
+        if (tick === 1) expect(literalText(f.send.mock.calls[1]![1])).toBe('⏰ 提醒：administrator-fairness');
       }
-      expect(f.send.mock.calls[0]![1]).toBe('⏰ 提醒：chat-0');
-      expect(f.send.mock.calls.filter(call => call[1] === '⏰ 提醒：administrator-fairness')).toHaveLength(1);
+      expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ 提醒：chat-0');
+      expect(f.send.mock.calls.filter(call => literalText(call[1]) === '⏰ 提醒：administrator-fairness')).toHaveLength(1);
       expect((await provider.read()).tasks.find(task => task.id === created.tasks[0]!.id)!.state).toBe('succeeded');
     } finally { await f.runtime.stop(); await f.db.stop(); }
   });
@@ -146,7 +148,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       expect(f.send.mock.calls.some(call => JSON.stringify(call[0]) === JSON.stringify(target))).toBe(true);
       expect(f.send.mock.calls.some(call => JSON.stringify(call[0]) === JSON.stringify(alternate))).toBe(true);
       expect(f.send.mock.calls.every(call => call[2] === childPluginId(rootPluginId(), 'alpha'))).toBe(true);
-      expect(f.send.mock.calls.map(call => call[1])).toContain('⏰ 提醒：管理员提醒');
+      expect(f.send.mock.calls.map(call => literalText(call[1]))).toContain('⏰ 提醒：管理员提醒');
     } finally { await f.runtime.stop(); await f.db.stop(); }
   });
 
@@ -239,7 +241,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       const created = await provider.create(input);
       await expect(provider.create({ ...input, requestId: randomUUID(), expectedRevision: created.revision })).rejects.toThrow('管理员提醒池');
       await f.command('a remind after 1 chat'); clock.mockReturnValue(Date.now() + 1000);
-      await f.jobs[0]!.execute(); expect(f.send).toHaveBeenCalledTimes(1); expect(f.send.mock.calls[0]![1]).toBe('⏰ 提醒：chat');
+      await f.jobs[0]!.execute(); expect(f.send).toHaveBeenCalledTimes(1); expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ 提醒：chat');
       const transaction = f.db.transaction!.bind(f.db);
       const crash = vi.spyOn(f.db, 'transaction').mockImplementation(async callback => {
         const result = await transaction(callback);
@@ -301,7 +303,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       clock.mockReturnValue(task.nextRunAt + 600_000);
       await Promise.all([...f.active].map(job => job.execute()));
       expect(f.send).toHaveBeenCalledTimes(1);
-      expect(f.send).toHaveBeenCalledWith(target, '⏰ 提醒：hello world', childPluginId(rootPluginId(), 'alpha'), { locale: 'zh-CN' });
+      expect(f.send).toHaveBeenCalledWith(target, reminderText('⏰ 提醒：hello world'), childPluginId(rootPluginId(), 'alpha'), { locale: 'zh-CN' });
       await Promise.all([...f.active].map(job => job.execute()));
       expect(f.send).toHaveBeenCalledTimes(1);
       expect(await f.command('a remind list')).toContain('已完成');
@@ -318,7 +320,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       clock.mockReturnValue(Date.now() + 600_000);
       await f.jobs[0]!.execute();
       expect(f.send).toHaveBeenCalledTimes(1);
-      expect(f.send.mock.calls[0]![1]).toBe('⏰ 提醒：due-after-cycles');
+      expect(literalText(f.send.mock.calls[0]![1])).toBe('⏰ 提醒：due-after-cycles');
       const host = f.runtime.snapshot.resources.get(childPluginId(rootPluginId(), 'alpha'))!.get(databaseHostToken.id) as PluginDatabaseHost;
       const book = (await createReminderState(host).get<ReminderBook>(REMINDER_STATE_KEY))!;
       expect(book.tasks.filter(task => task.intervalMs !== null && task.nextRunAt > Date.now())).toHaveLength(30);
@@ -391,7 +393,7 @@ describe('persistent reminder through real Runtime discovery', () => {
       expect(await f.command('a remind create 10分钟后 新建提醒')).toContain('真实聊天');
       expect(await f.command('a remind list')).toContain('没有提醒');
       const index = f.runtime.snapshot.projections.get(commandFeatureId) as CommandIndex;
-      expect(await index.execute('a remind list')).toContain('真实会话');
+      expect(literalText(await index.execute('a remind list'))).toContain('真实会话');
       await f.command('a remind after 1 receipt-missing'); clock.mockReturnValue(Date.now() + 1000);
       f.send.mockResolvedValueOnce(null);
       await f.jobs[0]!.execute(); await f.jobs[0]!.execute(); expect(f.send).toHaveBeenCalledTimes(1);
@@ -489,7 +491,7 @@ async function fixture(settings: Record<string, unknown> = {}, persistence = tru
   const restart = async (locale: 'zh-CN' | 'en' = projectLocale) => { projectLocale = locale; runtime = makeRuntime(); await runtime.start(); };
   const command = async (text: string, source = alice): Promise<unknown> => {
     const index = runtime.snapshot.projections.get(commandFeatureId); if (!(index instanceof CommandIndex)) throw new Error('Missing CommandIndex');
-    const result = await index.dispatch({ input: text, source: { ...source, content: text } }); return result.status === 'executed' ? result.value : result;
+    const result = await index.dispatch({ input: text, source: { ...source, content: text } }); return result.status === 'executed' ? literalText(result.value) : result;
   };
   const service = (name: string): ReminderService => runtime.snapshot.resources.get(childPluginId(rootPluginId(), name))!.get(reminderServiceToken.id) as ReminderService;
   const tasks = (name: string): PluginTaskProvider => runtime.snapshot.resources.get(childPluginId(rootPluginId(), name))!.get(pluginTaskProviderToken.id) as PluginTaskProvider;

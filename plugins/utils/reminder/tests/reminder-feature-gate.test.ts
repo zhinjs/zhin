@@ -1,3 +1,4 @@
+import { literalText, renderOutbound, TEMPLATE_PROBE } from './literal-text.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,7 +47,7 @@ describe('reminder layered feature switch (ADR 0050 / 0055)', () => {
         intervalMs: null, state: 'scheduled', claimId: null, lastRunAt: null, detail: '', detailKey: 'waiting' }] });
       clock.mockReturnValue(start + 60_000);
       await f.service.tick();
-      expect(f.sendTarget.mock.calls.map(call => call[1])).toEqual(['⏰ 提醒：kept']);
+      expect(f.sendTarget.mock.calls.map(call => literalText(call[1]))).toEqual(['⏰ 提醒：kept']);
       expect(f.checked.map(target => target.id).sort()).toEqual(['off', 'off', 'off', 'on']);
       const book = await f.state.get<ReminderBook>(REMINDER_STATE_KEY);
       const byText = Object.fromEntries(book!.tasks.map(task => [task.text, task]));
@@ -55,6 +56,24 @@ describe('reminder layered feature switch (ADR 0050 / 0055)', () => {
       expect(byText.every).toMatchObject({ status: 'pending', detailKey: 'featureDisabled', nextRunAt: start + 180_000 });
       const admin = await f.state.get<AdminReminderBook>(ADMIN_REMINDER_STATE_KEY);
       expect(admin!.tasks[0]).toMatchObject({ state: 'failed', detailKey: 'featureDisabled' });
+    } finally { await f.database.stop(); }
+  });
+
+  it.skipIf(!sqliteAvailable)('delivers chat and administrator reminder text literal: template syntax is never expanded', async () => {
+    // Reproduction: the same text sent as a plain string is compiled by the outbound chain.
+    expect(await renderOutbound(`⏰ ${TEMPLATE_PROBE}`)).not.toContain(TEMPLATE_PROBE);
+    const f = await fixture(); const start = 1_800_000_000_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      await f.service.add({ senderId: 'alice', target: on }, `chat ${TEMPLATE_PROBE}`, start + 60_000, null);
+      await f.state.set(ADMIN_REMINDER_STATE_KEY, { version: 1, revision: randomUUID(), receipts: [], tasks: [{
+        id: randomUUID(), creation: 'a'.repeat(64), target: on, text: `admin ${TEMPLATE_PROBE}`, locale: 'zh-CN', createdAt: start, nextRunAt: start + 60_000,
+        intervalMs: null, state: 'scheduled', claimId: null, lastRunAt: null, detail: '', detailKey: 'waiting' }] });
+      clock.mockReturnValue(start + 60_000);
+      await f.service.tick(); await f.service.tick();
+      const rendered = await Promise.all(f.sendTarget.mock.calls.map(call => renderOutbound(call[1])));
+      expect(rendered.map(value => JSON.stringify(value)).sort()).toEqual([
+        JSON.stringify([`⏰ 提醒：admin ${TEMPLATE_PROBE}`]), JSON.stringify([`⏰ 提醒：chat ${TEMPLATE_PROBE}`])]);
     } finally { await f.database.stop(); }
   });
 });

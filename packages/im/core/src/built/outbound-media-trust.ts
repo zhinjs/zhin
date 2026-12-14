@@ -140,26 +140,53 @@ const MEDIA_SEGMENT_TYPES = new Set(['image', 'audio', 'video', 'file']);
 /** Wire field names adapters read as a media source inside extension / nested segments. */
 const MEDIA_SOURCE_KEYS = new Set(['file', 'path', 'url', 'src', 'image', 'thumb', 'audio', 'video', 'file_path']);
 const MAX_NESTED_DEPTH = 8;
+/**
+ * OneBot implementations (NapCat, go-cqhttp, …) parse a string message — including a forward node's
+ * string `content` — as CQ codes, so `[CQ:image,file=file:///…]` there is media from a local path that
+ * the checks above never see. An untrusted string field of a platform / extension segment must not
+ * carry one.
+ */
+const CQ_CODE = /\[CQ:/iu;
 
 /** Media nested inside another segment (forward nodes, extension payloads, platform fields). */
-async function nestedMediaAllowed(value: unknown, trust: OutboundMediaTrust, wireFields: boolean, depth = 0): Promise<boolean> {
+async function nestedMediaAllowed(
+  value: unknown,
+  trust: OutboundMediaTrust,
+  wireFields: boolean,
+  depth = 0,
+  cqText = wireFields,
+  textData = false,
+  textItem = false,
+): Promise<boolean> {
   if (depth > MAX_NESTED_DEPTH) return false;
+  if (typeof value === 'string') return !(cqText && CQ_CODE.test(value));
   if (Array.isArray(value)) {
-    for (const item of value) if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1)) return false;
+    for (const item of value) {
+      // Only a real text-like segment in a list (a forward node's `content` items) has its text sent as
+      // text: the direct string fields of its `data` are not CQ-checked. Every other check still runs on
+      // it, and a `type` key anywhere else changes nothing.
+      const textItem = !!item && typeof item === 'object' && !Array.isArray(item)
+        && typeof (item as { type?: unknown }).type === 'string' && NON_MEDIA_TYPES.has((item as { type: string }).type);
+      if (!await nestedMediaAllowed(item, trust, wireFields, depth + 1, cqText, false, textItem)) return false;
+    }
     return true;
   }
   if (!value || typeof value !== 'object') return true;
+  const record = value as Record<string, unknown>;
+  for (const [key, field] of Object.entries(record)) {
+    if (typeof field === 'string') {
+      if (wireFields && MEDIA_SOURCE_KEYS.has(key) && field && !isRemoteSourceString(field)) return false;
+      if (cqText && !textData && CQ_CODE.test(field)) return false;
+    }
+  }
   if (isMediaRef(value)) {
     if (isTrustedMediaRef(value)) return true;
     // A nested ref cannot be rewritten to its authorized canonical path: untrusted local paths never pass.
     return (await checkUntrustedMediaRef(value, { ...trust, authorizePath: undefined })).allowed;
   }
-  for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof field === 'string') {
-      if (wireFields && MEDIA_SOURCE_KEYS.has(key) && field && !isRemoteSourceString(field)) return false;
-      continue;
-    }
-    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1)) return false;
+  for (const [key, field] of Object.entries(record)) {
+    if (typeof field === 'string') continue;
+    if (!await nestedMediaAllowed(field, trust, wireFields, depth + 1, cqText, textItem && key === 'data')) return false;
   }
   return true;
 }

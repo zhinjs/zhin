@@ -1,3 +1,4 @@
+import { literalText } from './literal-text.js';
 import { encodeStorageIdentity } from 'zhin.js/plugin-runtime';
 import { projectLocaleToken } from 'zhin.js/i18n';
 import Parser from 'rss-parser';
@@ -165,12 +166,12 @@ describe('RSS canonical conversation addresses', () => {
       const config = { ...runtime.config, maxPerGroup: 1 };
       const first = { ...context(runtime, rssMessage('bot-a', kind, 'same-room')), config };
       const second = { ...context(runtime, rssMessage('bot-b', kind, 'same-room')), config };
-      expect(await addCommand.execute(first)).toContain('订阅成功');
-      expect(await listCommand.execute(second)).toContain('没有订阅');
-      expect(await checkCommand.execute(second)).toContain('未订阅');
-      expect(await removeCommand.execute(second)).toBe('未找到该订阅');
-      expect(await addCommand.execute(second)).toContain('订阅成功');
-      expect(await addCommand.execute(first)).toContain('无需重复添加');
+      expect(literalText(await addCommand.execute(first))).toContain('订阅成功');
+      expect(literalText(await listCommand.execute(second))).toContain('没有订阅');
+      expect(literalText(await checkCommand.execute(second))).toContain('未订阅');
+      expect(literalText(await removeCommand.execute(second))).toBe('未找到该订阅');
+      expect(literalText(await addCommand.execute(second))).toContain('订阅成功');
+      expect(literalText(await addCommand.execute(first))).toContain('无需重复添加');
       expect(await addCommand.execute({ ...first, params: { url: 'https://example.com/second.xml' } }))
         .toContain('订阅数已达上限 (1)');
       const Subs = getRssSubs(runtime.db)!;
@@ -181,9 +182,9 @@ describe('RSS canonical conversation addresses', () => {
         { endpoint: encodeStorageIdentity(rssMessage('bot-a').conversation.endpoint.id), kind, id: 'same-room', creator: '1659488338', name: '归雨' },
         { endpoint: encodeStorageIdentity(rssMessage('bot-b').conversation.endpoint.id), kind, id: 'same-room', creator: '1659488338', name: '归雨' },
       ]);
-      expect(await removeCommand.execute(first)).toContain('已取消订阅');
-      expect(await listCommand.execute(first)).toContain('没有订阅');
-      expect(await listCommand.execute(second)).toContain('Example');
+      expect(literalText(await removeCommand.execute(first))).toContain('已取消订阅');
+      expect(literalText(await listCommand.execute(first))).toContain('没有订阅');
+      expect(literalText(await listCommand.execute(second))).toContain('Example');
     },
   );
 

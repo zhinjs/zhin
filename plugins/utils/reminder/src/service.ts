@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createDeliveryTarget, formatDateTime, type DeliveryTarget, type OutboundHost, type PluginStateStore } from 'zhin.js';
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import type { ReminderConfig } from './config.js';
+import { reminderText } from './literal.js';
 import { AdministratorReminderTasks } from './admin-tasks.js';
 import { MAX_DELAY_SECONDS, nextPeriodicTime } from './timing.js';
 export { MAX_DELAY_SECONDS, parseReminderInstant } from './timing.js';
@@ -158,7 +159,7 @@ export class ReminderService {
           // recurring ones skip this run and keep their schedule for when the switch is back on.
           status = task.intervalMs === null ? 'failed' : 'pending'; detail = taskDetail(task.locale, 'featureDisabled');
         } else try {
-          const id = await this.#outbound.sendTarget!(task.target, t(resolveLocale(task.locale), 'notification', { text: task.text }), { locale: resolveLocale(task.locale) });
+          const id = await this.#outbound.sendTarget!(task.target, reminderText(t(resolveLocale(task.locale), 'notification', { text: task.text })), { locale: resolveLocale(task.locale) });
           if (id) { status = task.intervalMs === null ? 'delivered' : 'pending'; detail = taskDetail(task.locale, 'delivered'); }
         } catch (error) {
           if (error instanceof EndpointDeliveryError && error.disposition !== 'unknown') {

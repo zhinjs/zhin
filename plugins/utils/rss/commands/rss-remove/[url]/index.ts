@@ -5,6 +5,7 @@ import { channelSourceError, extractChannelInfo, subscriptionScope } from '../..
 import { getRssSubs } from '../../../src/db-store.js';
 import type { RssConfig } from '../../../src/feed.js';
 import { rssRuntimeToken } from '../../../src/runtime.js';
+import { feedText } from '../../../src/literal.js';
 
 export default defineCommand<RssConfig>({
   description: '取消一个 RSS 订阅', descriptionI18n: { en: "Unsubscribe from an RSS feed" },
@@ -35,7 +36,7 @@ export default defineCommand<RssConfig>({
         url,
         ...subscriptionScope(channel),
       });
-      return t(locale, 'removed', { feed: String(row.feed_title || url) });
+      return feedText(t(locale, 'removed', { feed: String(row.feed_title || url) }));
     };
     return runtime.migrationScopes ? runtime.migrationScopes.run({ scope: subscriptionMigrationScope({ target: channel.target,
       adapterName: channel.adapterName, endpointKey: channel.endpointKey, channelType: channel.channelType, channelId: channel.channelId }), run }) : run();
