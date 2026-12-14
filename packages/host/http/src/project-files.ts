@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { access, lstat, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ROOT_CONFIG_FILE_NAMES } from '@zhin.js/plugin-runtime';
 
 /** Align with Remote Console file manager (paths relative to project root). */
@@ -281,6 +282,10 @@ export const DEPENDENCY_TRANSACTION_LOCK_FILE = '.zhin/gateway-packages.lock';
  */
 const TRANSACTION_SNAPSHOT_FILES = new Set(['package.json', ...ROOT_CONFIG_FILE_NAMES]);
 
+/** How long a save waits for another save that holds the lock (saves are short writes). */
+const SAVE_LOCK_WAIT_MS = 2_000;
+const SAVE_LOCK_POLL_MS = 20;
+
 /** Error text when a save would race a dependency transaction's snapshot (and be undone by its rollback). */
 export const DEPENDENCY_TRANSACTION_BUSY_MESSAGE =
   'A dependency transaction (install / uninstall / update) or another save of this file is in progress; '
@@ -298,29 +303,44 @@ export function isDependencyTransactionFile(relativePath: string): boolean {
  * refused instead of being silently overwritten by the rollback. Same protocol as the gateway's
  * package service: exclusive create, `{ pid, nonce }` marker, removed only by its owner.
  * The instance's configuration store takes it around each commit of the root configuration file.
- * Throws (without running `task`) when the lock is held.
+ * Another save holding it (marker `holder: 'save'`, a short write) is waited for up to
+ * {@link SAVE_LOCK_WAIT_MS}, so two concurrent saves are serialized instead of one being refused;
+ * a transaction's lock (no `holder`) refuses at once.
+ * Throws (without running `task`) when the lock stays held.
  */
 export async function withDependencyTransactionLock<T>(projectRoot: string, task: () => Promise<T>): Promise<T> {
   const file = path.join(projectRoot, DEPENDENCY_TRANSACTION_LOCK_FILE);
   await mkdir(path.dirname(file), { recursive: true });
+  const deadline = Date.now() + SAVE_LOCK_WAIT_MS;
   let handle;
-  try { handle = await open(file, 'wx', 0o600); }
-  catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
-    let message = DEPENDENCY_TRANSACTION_BUSY_MESSAGE;
-    try {
-      const previous = JSON.parse(await readFile(file, 'utf8')) as { pid: number };
-      try { process.kill(previous.pid, 0); }
-      catch (probe) {
-        if (probe instanceof Error && 'code' in probe && probe.code === 'ESRCH') {
-          message = `${DEPENDENCY_TRANSACTION_BUSY_MESSAGE} (the process ${previous.pid} holding ${DEPENDENCY_TRANSACTION_LOCK_FILE} has exited; `
-            + 'delete that file once no install is running, then retry)';
+  for (;;) {
+    try { handle = await open(file, 'wx', 0o600); break; }
+    catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+      let message = DEPENDENCY_TRANSACTION_BUSY_MESSAGE;
+      // Unreadable: its holder is still writing the marker (or died doing so): wait, then refuse.
+      let wait = true;
+      try {
+        const previous = JSON.parse(await readFile(file, 'utf8')) as { pid: number; holder?: unknown };
+        wait = previous.holder === 'save';
+        try { process.kill(previous.pid, 0); }
+        catch (probe) {
+          if (probe instanceof Error && 'code' in probe && probe.code === 'ESRCH') {
+            wait = false;
+            message = `${DEPENDENCY_TRANSACTION_BUSY_MESSAGE} (the process ${previous.pid} holding ${DEPENDENCY_TRANSACTION_LOCK_FILE} has exited; `
+              + 'delete that file once no install is running, then retry)';
+          }
         }
+      } catch (read) {
+        // Released between the create and the read: try again.
+        if (read instanceof Error && 'code' in read && read.code === 'ENOENT') continue;
+        /* an incomplete lock is not safe to take over */
       }
-    } catch { /* an incomplete lock is not safe to take over */ }
-    throw new Error(message, { cause: error });
+      if (wait && Date.now() < deadline) { await delay(SAVE_LOCK_POLL_MS); continue; }
+      throw new Error(message, { cause: error });
+    }
   }
-  const marker = JSON.stringify({ pid: process.pid, nonce: randomUUID() });
+  const marker = JSON.stringify({ pid: process.pid, nonce: randomUUID(), holder: 'save' });
   try { await handle.writeFile(marker); }
   catch (error) {
     await handle.close().catch(() => undefined);

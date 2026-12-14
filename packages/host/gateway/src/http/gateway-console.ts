@@ -26,6 +26,7 @@ import {
   type TokenRegistry,
 } from '@zhin.js/host-http';
 import { CONSOLE_DENIAL_REASONS, IAM_RPC, ONBOARDING_RPC, type ConsoleDenialReason, type ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import type { BridgeRouteTable } from '@zhin.js/host-http/bridge';
 import { DEFAULT_ROOT_CONFIG_FILE_NAME } from '@zhin.js/plugin-runtime';
 import { createConfigDocument } from '@zhin.js/runtime/config';
@@ -330,7 +331,11 @@ export async function startGatewayConsole(options: GatewayConsoleOptions): Promi
   const configFile = join(projectRoot, findConfigFile(projectRoot) ?? DEFAULT_ROOT_CONFIG_FILE_NAME);
   const setup = new ConsoleSetupService({
     projectRoot,
-    config: new ConsoleConfigurationStore({ projectRoot, document: createConfigDocument(configFile) }),
+    // A dependency transaction (in this process or a CLI) snapshots the root config file and
+    // restores it on rollback: commit the setup wizard's write under its lock, so a save during
+    // the transaction is refused instead of silently undone.
+    config: new ConsoleConfigurationStore({ projectRoot, document: createConfigDocument(configFile),
+      commitGuard: commit => withDependencyTransactionLock(projectRoot, commit) }),
     envFile: {
       read: () => readEnvFile(projectRoot, '.env'),
       write: (content) => writeEnvFile(projectRoot, '.env', content),

@@ -16,6 +16,7 @@ import {
 import { DEFAULT_ROOT_CONFIG_FILE_NAME, expandEnvironmentValue } from '@zhin.js/plugin-runtime';
 import { createConfigDocument } from '@zhin.js/runtime';
 import { ConsoleConfigurationStore } from '@zhin.js/gateway/config';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import { readEnvFile, writeEnvFile } from '@zhin.js/gateway/config';
 import { projectEnvironment } from '@zhin.js/gateway/iam';
 import { accountInputProblem, ConsoleIamService, IamError, type ConsoleUserView, type SetupDatabaseInput, type SetupStatus } from '@zhin.js/gateway/iam';
@@ -102,7 +103,9 @@ async function projectDatabaseOf(projectRoot: string) {
 export async function openProjectConsole(projectRoot: string): Promise<ConsoleAdmin> {
   const configFile = path.join(projectRoot, findConfigFile(projectRoot) ?? DEFAULT_ROOT_CONFIG_FILE_NAME);
   const document = createConfigDocument(configFile);
-  const configStore = new ConsoleConfigurationStore({ projectRoot, document });
+  // A dependency transaction (gateway or CLI) restores the root config file on rollback: commit under its lock.
+  const configStore = new ConsoleConfigurationStore({ projectRoot, document,
+    commitGuard: commit => withDependencyTransactionLock(projectRoot, commit) });
   const store = await openGatewayStore(projectRoot);
   let iam: ConsoleIamService;
   try {
