@@ -102,6 +102,8 @@ export interface ConsoleWorkroomKnowledgeControlPort {
   }>, authenticatedPrincipal: Readonly<{ principalId: string }>): Promise<unknown>;
 }
 
+export type ConsoleScheduleKind = 'solar' | 'lunar' | 'workday' | 'freeDay' | 'holiday';
+
 export interface ConsoleScheduleEngine {
   addJob(job: Record<string, unknown>): Promise<Record<string, unknown>>;
   removeJob(id: string): Promise<boolean>;
@@ -114,6 +116,7 @@ export interface ConsoleScheduleEngine {
   setJobAgent?(id: string, agent: string | undefined): Promise<Record<string, unknown> | null>;
   /** Updates a persistent job's mutable fields in place; `null` = no such job. */
   updateJob?(id: string, patch: {
+    scheduleKind?: ConsoleScheduleKind;
     cronExpression?: string;
     actionKind?: 'agent' | 'template' | 'tool' | 'webhook';
     prompt?: string;

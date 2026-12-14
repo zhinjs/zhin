@@ -1,5 +1,11 @@
 import { parseCron } from '@zhin.js/schedule';
-import type { ConsoleRpcExtendedCtx, ConsoleScheduleEngine, ExtendedRpcResult, ScheduleJobRow } from './contracts.js';
+import type {
+  ConsoleRpcExtendedCtx,
+  ConsoleScheduleEngine,
+  ConsoleScheduleKind,
+  ExtendedRpcResult,
+  ScheduleJobRow,
+} from './contracts.js';
 import { errorMessage, strField } from './rpc-values.js';
 
 const CRON_NOT_WIRED =
@@ -91,6 +97,9 @@ async function listPersistentJobs(
       return {
         id: job.id,
         label: job.label ?? job.id,
+        scheduleKind: typeof (job.schedule as { kind?: string } | undefined)?.kind === 'string'
+          ? (job.schedule as { kind: string }).kind
+          : 'solar',
         cronExpression: (job.schedule as { cron?: string } | undefined)?.cron ?? '',
         actionKind,
         prompt: typeof action.prompt === 'string' ? action.prompt : '',
@@ -465,6 +474,31 @@ type ConsoleWebhookInput = {
 
 const VALID_ACTION_KINDS: ReadonlySet<string> = new Set(['agent', 'template', 'tool', 'webhook']);
 const VALID_WEBHOOK_METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT']);
+const CRON_SCHEDULE_KINDS: ReadonlySet<string> = new Set(['solar', 'lunar', 'workday', 'freeDay', 'holiday']);
+const CALENDAR_DAY_KINDS: ReadonlySet<string> = new Set(['workday', 'freeDay', 'holiday']);
+
+function parseScheduleKindField(value: unknown): { kind: ConsoleScheduleKind } | { error: string } {
+  if (value === undefined || value === null || value === '') return { kind: 'solar' };
+  if (typeof value !== 'string') {
+    return { error: 'scheduleKind 必须是 solar、lunar、workday、freeDay 或 holiday' };
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return { kind: 'solar' };
+  const normalized = trimmed.toLowerCase() === 'freeday' ? 'freeDay' : trimmed;
+  if (!CRON_SCHEDULE_KINDS.has(normalized)) {
+    return { error: `scheduleKind 无效：${trimmed}（必须为 solar、lunar、workday、freeDay 或 holiday）` };
+  }
+  return { kind: normalized as ConsoleScheduleKind };
+}
+
+function normalizeCronForCalendarKind(kind: ConsoleScheduleKind, cron: string): string {
+  const trimmed = cron.trim();
+  if (!CALENDAR_DAY_KINDS.has(kind)) return trimmed;
+  const parts = trimmed.split(/\s+/u);
+  if (parts.length === 5) return `0 ${parts[0]} ${parts[1]} * * *`;
+  if (parts.length === 6) return `${parts[0]} ${parts[1]} ${parts[2]} * * *`;
+  return trimmed;
+}
 
 function parseActionKindField(value: unknown): { kind: ConsoleActionKind } | { error: string } {
   if (value === undefined || value === null || value === '') return { kind: 'agent' };
@@ -539,6 +573,10 @@ export async function addSchedule(
   if (!engine) return { error: CRON_NOT_WIRED };
   const cronExpression = String(d.cronExpression ?? '').trim();
   if (!cronExpression) return { error: 'cronExpression is required' };
+  const scheduleKindRes = parseScheduleKindField(d.scheduleKind);
+  if ('error' in scheduleKindRes) return scheduleKindRes;
+  const scheduleKind = scheduleKindRes.kind;
+  const normalizedCron = normalizeCronForCalendarKind(scheduleKind, cronExpression);
   const kindRes = parseActionKindField(d.actionKind);
   if ('error' in kindRes) return kindRes;
   const actionKind = kindRes.kind;
@@ -577,7 +615,7 @@ export async function addSchedule(
   }
 
   try {
-    parseCron(cronExpression);
+    parseCron(normalizedCron);
   } catch (error) {
     return { error: `Cron 表达式无效: ${errorMessage(error)}` };
   }
@@ -600,7 +638,7 @@ export async function addSchedule(
     id: `console-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     ...(label ? { label } : {}),
     enabled: true,
-    schedule: { kind: 'solar', cron: cronExpression },
+    schedule: { kind: scheduleKind, cron: normalizedCron },
     action,
     ...(executionPlan ? { executionPlan } : {}),
     notify: target
@@ -653,6 +691,7 @@ export async function updateSchedule(
   if (!id) return { error: 'id is required' };
 
   const patch: {
+    scheduleKind?: ConsoleScheduleKind;
     cronExpression?: string;
     actionKind?: ConsoleActionKind;
     prompt?: string;
@@ -666,9 +705,18 @@ export async function updateSchedule(
     notify?: unknown;
   } = {};
 
+  if ('scheduleKind' in d && d.scheduleKind !== undefined) {
+    const scheduleKindRes = parseScheduleKindField(d.scheduleKind);
+    if ('error' in scheduleKindRes) return scheduleKindRes;
+    patch.scheduleKind = scheduleKindRes.kind;
+  }
+
   if ('cronExpression' in d && d.cronExpression !== undefined) {
-    const cronExpression = String(d.cronExpression ?? '').trim();
-    if (!cronExpression) return { error: 'cronExpression is required' };
+    const rawCron = String(d.cronExpression ?? '').trim();
+    if (!rawCron) return { error: 'cronExpression is required' };
+    const cronExpression = patch.scheduleKind
+      ? normalizeCronForCalendarKind(patch.scheduleKind, rawCron)
+      : rawCron;
     try {
       parseCron(cronExpression);
     } catch (error) {

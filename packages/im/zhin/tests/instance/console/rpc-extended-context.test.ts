@@ -85,4 +85,61 @@ describe('rpc-extended-context resolveScheduleEngine.updateJob', () => {
       });
     }
   });
+
+  it('switches scheduleKind without requiring cronExpression and normalizes calendar crons', async () => {
+    const { engine, updateImpl } = makeRpcContext([
+      {
+        id: 'solar-1',
+        schedule: { kind: 'solar', cron: '0 0 8 * * 1-5' },
+        action: { kind: 'agent', prompt: 'brief' },
+        notify: { channel: 'silent' },
+      },
+      {
+        id: 'workday-1',
+        schedule: { kind: 'workday', cron: '0 0 8 * * *' },
+        action: { kind: 'agent', prompt: 'brief' },
+        notify: { channel: 'silent' },
+      },
+    ]);
+
+    await engine.updateJob!('solar-1', { scheduleKind: 'workday' });
+    expect(updateImpl).toHaveBeenNthCalledWith(1, 'solar-1', {
+      schedule: { kind: 'workday', cron: '0 0 8 * * *' },
+    });
+
+    await engine.updateJob!('workday-1', { scheduleKind: 'solar', cronExpression: '0 30 9 * * 1-5' });
+    expect(updateImpl).toHaveBeenNthCalledWith(2, 'workday-1', {
+      schedule: { kind: 'solar', cron: '0 30 9 * * 1-5' },
+    });
+
+    await engine.updateJob!('solar-1', { scheduleKind: 'freeDay', cronExpression: '15 10 * * 0,6' });
+    expect(updateImpl).toHaveBeenNthCalledWith(3, 'solar-1', {
+      schedule: { kind: 'freeDay', cron: '0 15 10 * * *' },
+    });
+  });
+
+  it('rejects invalid target scheduleKind or switching non-cron job scheduleKind', async () => {
+    const { engine, updateImpl } = makeRpcContext([
+      {
+        id: 'solar-1',
+        schedule: { kind: 'solar', cron: '0 0 8 * * *' },
+        action: { kind: 'agent', prompt: 'brief' },
+        notify: { channel: 'silent' },
+      },
+      {
+        id: 'every-1',
+        schedule: { kind: 'every', everyMs: 60_000 },
+        action: { kind: 'template', template: 'hi' },
+        notify: { channel: 'silent' },
+      },
+    ]);
+
+    await expect(engine.updateJob!('solar-1', { scheduleKind: 'invalid' as never })).rejects.toMatchObject({
+      code: 'schedule_invalid',
+    });
+    await expect(engine.updateJob!('every-1', { scheduleKind: 'workday' })).rejects.toMatchObject({
+      code: 'schedule_invalid',
+    });
+    expect(updateImpl).not.toHaveBeenCalled();
+  });
 });
