@@ -1,5 +1,5 @@
 import type { MessageSegment, ConsoleLocale } from '@zhin.js/client';
-import { captureSandboxRequestContext, type SandboxRequestContext } from './sandboxTransport.js';
+import { captureSandboxRequestContext, resolveSandboxApiUrl, sandboxApiFetch, type SandboxRequestContext } from './sandboxTransport.js';
 
 /** `SANDBOX_SIMULATED_PREFIX` of `src/protocol.ts` (a Node module the page cannot import); a test keeps them equal. */
 export const SANDBOX_PAGE_SIMULATED_PREFIX = '~sim:';
@@ -77,11 +77,11 @@ export interface RecoveredResultPage {
 /** Read-only recovery never sends a message, answers a prompt, or retries execution. */
 async function readRecovery<T>(path: string, connectionId: string, sessionKey: string, signal?: AbortSignal, cursor?: string,
   context: SandboxRequestContext = captureSandboxRequestContext()): Promise<T | null> {
-  const url = new URL(path, `${context.apiBase || window.location.origin}/`);
+  const url = resolveSandboxApiUrl(path, context.apiBase);
   url.searchParams.set('connectionId', connectionId);
   url.searchParams.set('sessionKey', sessionKey);
   if (cursor) url.searchParams.set('cursor', cursor);
-  const response = await fetch(url, { headers: context.headers, cache: 'no-store', signal });
+  const response = await sandboxApiFetch(url, { cache: 'no-store', signal }, context);
   if (response.status === 404 || response.status === 405) return null;
   const body = await response.json() as { success?: boolean; data?: T; error?: string };
   if (!response.ok || !body.success || !body.data) throw new Error(body.error || `Conversation recovery failed (${response.status})`);
@@ -134,12 +134,12 @@ export interface ConversationOutcome {
  */
 export async function readMessageOutcome(connectionId: string, sessionKey: string, messageId: string, locale: ConsoleLocale,
   signal?: AbortSignal, context: SandboxRequestContext = captureSandboxRequestContext()): Promise<ConversationOutcome | null | undefined> {
-  const url = new URL('/api/conversations/outcomes', `${context.apiBase || window.location.origin}/`);
+  const url = resolveSandboxApiUrl('/api/conversations/outcomes', context.apiBase);
   url.searchParams.set('connectionId', connectionId);
   url.searchParams.set('sessionKey', sessionKey);
   url.searchParams.set('messageId', messageId);
   url.searchParams.set('locale', locale);
-  const response = await fetch(url, { headers: context.headers, cache: 'no-store', signal });
+  const response = await sandboxApiFetch(url, { cache: 'no-store', signal }, context);
   if (response.status === 404 || response.status === 405) return null;
   const body = await response.json() as { success?: boolean; data?: { outcomes?: readonly ConversationOutcome[] }; error?: string };
   if (!response.ok || !body.success || !body.data) throw new Error(body.error || `Outcome read failed (${response.status})`);

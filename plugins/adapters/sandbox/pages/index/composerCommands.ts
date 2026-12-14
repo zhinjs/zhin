@@ -1,5 +1,5 @@
 import type { MessageSegment } from '@zhin.js/client';
-import { getSandboxApiBase, getSandboxAuthHeaders, type SandboxRequestContext } from './sandboxTransport.js';
+import { resolveSandboxApiUrl, sandboxApiFetch, type SandboxRequestContext } from './sandboxTransport.js';
 import type { SandboxScope } from './agentTrace.js';
 import type { PlaygroundMessage } from './playgroundState.js';
 
@@ -77,13 +77,13 @@ export async function readSandboxCommandHints(
   signal?: AbortSignal,
   context?: SandboxRequestContext,
 ): Promise<SandboxCommandHints | null> {
-  const url = new URL('/api/conversations/workspaces/commands', `${(context ? context.apiBase : getSandboxApiBase()) || window.location.origin}/`);
+  const url = resolveSandboxApiUrl('/api/conversations/workspaces/commands', context?.apiBase);
   url.searchParams.set('connectionId', connectionId);
   url.searchParams.set('type', scene.type);
   url.searchParams.set('id', scene.id);
   url.searchParams.set('locale', locale);
   try {
-    const response = await fetch(url, { headers: context?.headers ?? getSandboxAuthHeaders(), signal });
+    const response = await sandboxApiFetch(url, { signal }, context);
     if (!response.ok) return null;
     const body = await response.json() as { success?: boolean; data?: Partial<SandboxCommandHints> };
     const data = body?.data;

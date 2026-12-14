@@ -3,6 +3,7 @@ import {
   getApiBase,
   getToken,
   handleUnauthorized,
+  pluginRpc,
   resolveApiUrl,
   resolvePluginId,
   resolveSyncPluginId,
@@ -275,6 +276,14 @@ export async function callConsoleRpc<T = unknown>(
     return (parsed.data ?? {}) as T;
   }
   return (parsed ?? {}) as T;
+}
+
+export async function callPluginRpc<T = unknown>(
+  pluginId: string,
+  method: string,
+  payload?: Readonly<Record<string, unknown>>,
+): Promise<T> {
+  return pluginRpc<T>(pluginId, method, payload);
 }
 
 export async function resolveIpadWechatPluginId(explicitPluginId?: string): Promise<string> {
