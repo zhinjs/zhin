@@ -8,6 +8,7 @@ import {
 } from '@zhin.js/database';
 import { expandEnvironmentValue, isWholeEnvironmentReference } from '@zhin.js/plugin-runtime';
 import type { DatabaseDialectDefinition } from '@zhin.js/scaffold-wizard';
+import { ConfigCommitRefusedError } from '../config/configuration.js';
 import { loadScaffoldWizard } from '../scaffold-wizard-loader.js';
 import { IamError, type ConsoleIamService, type ConsoleUserView } from './service.js';
 
@@ -218,11 +219,20 @@ export class ConsoleSetupService {
       }
     }
     if (await this.#matchesCurrent(block, envUpdates)) return UNCHANGED_DATABASE;
-    if (Object.keys(envUpdates).length) {
-      await this.#options.envFile.write(upsertDotenv(await this.#options.envFile.read(), envUpdates));
+    const envBefore = Object.keys(envUpdates).length ? await this.#options.envFile.read() : undefined;
+    if (envBefore !== undefined) await this.#options.envFile.write(upsertDotenv(envBefore, envUpdates));
+    try {
+      // The setup flow writes `.env` itself (bootstrap / owner): secret literals may go there too.
+      await this.#options.config.setKey('database', block, { environmentWrite: true });
+    } catch (error) {
+      // Refused before writing (a dependency transaction holds its lock, and its rollback would
+      // undo the save): nothing changed, so `.env` goes back too and the caller may retry later.
+      if (error instanceof ConfigCommitRefusedError) {
+        if (envBefore !== undefined) await this.#options.envFile.write(envBefore);
+        throw new IamError('conflict', `数据库配置未保存：${error.message}`);
+      }
+      throw error;
     }
-    // The setup flow writes `.env` itself (bootstrap / owner): secret literals may go there too.
-    await this.#options.config.setKey('database', block, { environmentWrite: true });
     const notice = prepared.dialect === 'pg' || prepared.dialect === 'mysql' ? `${SETUP_NO_MIGRATION_NOTICE}${SETUP_CONSOLE_ROLE_NOTICE}` : SETUP_NO_MIGRATION_NOTICE;
     return Object.freeze({ changed: true, restartRequired: true, notice });
   }

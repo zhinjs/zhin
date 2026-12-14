@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LOCAL_GATEWAY_RPC } from '../../src/local/protocol.js';
 import { createLocalConsoleAdmin } from '../../src/iam/local-admin.js';
+import { ConfigCommitRefusedError } from '../../src/config/configuration.js';
 import { ConsoleSetupService, SETUP_NO_MIGRATION_NOTICE } from '../../src/iam/setup-service.js';
 
 /** #1250 console-init-default-db-restart: choosing the database already in use changes nothing. */
@@ -70,5 +71,26 @@ describe('ConsoleSetupService.applyDatabase with the database in use', () => {
     const changed = await admin.handle(LOCAL_GATEWAY_RPC.CONSOLE_SETUP_DATABASE, { dialect: 'sqlite', connection: { filename: 'data/x.sqlite' } });
     expect(changed).toMatchObject({ ok: true, data: { switched: true, restarting: true, changed: true } });
     expect(switchDatabase).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ConsoleSetupService.applyDatabase refused by the config commit guard', () => {
+  it('puts .env back and answers conflict when a dependency transaction holds its lock (#1496 review)', async () => {
+    const setKey = vi.fn(async () => { throw new ConfigCommitRefusedError(new Error('transaction running')); });
+    const write = vi.fn(async (_content: string) => undefined);
+    const setup = new ConsoleSetupService({
+      projectRoot: '/project',
+      config: { readDocument: async () => ({}), setKey },
+      envFile: { read: async () => 'EXISTING=1\n', write },
+      iam: () => undefined,
+      environment: async () => ({}),
+      probe: vi.fn(async () => ({ ok: true as const, latencyMs: 1 })),
+    });
+    await expect(setup.applyDatabase({ dialect: 'mysql', connection: { host: 'db', port: 3306, user: 'bot', password: 'secret', database: 'zhin' } }))
+      .rejects.toMatchObject({ code: 'conflict', status: 409, message: expect.stringContaining('transaction running') });
+    // The secret went to .env first, then .env was restored as it was.
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[0]![0]).toContain('secret');
+    expect(write.mock.calls[1]![0]).toBe('EXISTING=1\n');
   });
 });

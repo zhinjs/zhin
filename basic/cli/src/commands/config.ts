@@ -10,7 +10,7 @@ import { findConfigFile } from '@zhin.js/gateway/project';
 import {
   ConsoleAuthenticationError, ConsoleConnectionError, ConsoleRequestUnconfirmedError, ConsoleRpcError, requestPluginConsole,
 } from '../plugin-management/console-client.js';
-import { parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
+import { ConfigCommitRefusedError, parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
 import { isCliDebug } from '../utils/cli-flags.js';
 import { createOfflineConfigurationStore, ENVIRONMENT_NAME, requireConfigFile } from '../utils/config-offline.js';
 
@@ -251,7 +251,16 @@ async function mutate(options: Options, patches: readonly ConsoleConfigPatchOper
     const store = createOfflineConfigurationStore(process.cwd(), options.environment ?? 'development');
     const { revision: expectedRevision } = await store.readProject({ path: [], reveal: true });
     // Offline: the operator edits the project's own files, `.env` included.
-    const result = await store.patchProject({ expectedRevision, patches, ...secretStorage }, { environmentWrite: true });
+    let result: Awaited<ReturnType<typeof store.patchProject>>;
+    try {
+      result = await store.patchProject({ expectedRevision, patches, ...secretStorage }, { environmentWrite: true });
+    } catch (error) {
+      // A dependency transaction holds its lock (its rollback would undo the save): nothing was written.
+      if (error instanceof ConfigCommitRefusedError) {
+        throw new ConfigCommandError({ status: 'refused', message: `文件未修改：${error.message}` }, CONFIG_EXIT_CODES.error);
+      }
+      throw error;
+    }
     const code = result.status === 'saved' ? CONFIG_EXIT_CODES.ok : configPatchExitCode(result);
     const outcome = result.status === 'saved'
       ? { status: 'saved', revision: result.revision, paths: result.paths, missingEnv: result.missingEnv, application: 'not-requested',

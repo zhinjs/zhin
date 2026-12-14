@@ -1,7 +1,8 @@
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/host-http';
 import { RootRuntime } from '@zhin.js/runtime';
 import { CONFIG_EXIT_CODES, createConfigCommand } from '../src/commands/config.js';
 import { createOfflineConfigurationStore } from '../src/utils/config-offline.js';
@@ -94,4 +95,22 @@ it('two concurrent offline writers on one revision: one saves, the other is a co
   // ...and that value belongs to the writer whose patch returned `saved`.
   expect(read).toMatchObject({ exists: true, revision: (winner as { revision: string }).revision,
     value: results[0]!.status === 'saved' ? 'debug' : 'warn' });
+});
+
+it('--offline refuses to save while a dependency transaction holds its lock, so the rollback cannot undo the save (#1496 review)', async () => {
+  const { root, file, source, output } = await fixture();
+  await mkdir(join(root, '.zhin'), { recursive: true });
+  // What the gateway's (or another CLI's) package service holds from its snapshot until its rollback has restored the files.
+  await writeFile(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE), JSON.stringify({ pid: process.pid, nonce: 'transaction' }));
+  await run('set', 'log_level', 'debug');
+  expect(last(output)).toMatchObject({ status: 'refused', message: expect.stringContaining('文件未修改') });
+  expect(process.exitCode).toBe(CONFIG_EXIT_CODES.error);
+  expect(await readFile(file, 'utf8')).toBe(source);
+  // The transaction's lock is left alone; once it is gone the save goes through and releases its own lock.
+  expect(await readFile(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE), 'utf8')).toContain('transaction');
+  await rm(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE));
+  await run('set', 'log_level', 'debug');
+  expect(process.exitCode).toBe(CONFIG_EXIT_CODES.ok);
+  expect(await readFile(file, 'utf8')).toContain('log_level: debug');
+  await expect(readFile(join(root, DEPENDENCY_TRANSACTION_LOCK_FILE))).rejects.toMatchObject({ code: 'ENOENT' });
 });

@@ -8,6 +8,7 @@ import {
   type ConfigIssue,
 } from '../utils/config-check.js';
 import { saveConfig } from '@zhin.js/gateway/project';
+import { withDependencyTransactionLock } from '@zhin.js/host-http';
 import { logger } from '../utils/logger.js';
 import { loadRuntimeEnvironmentLayers } from '@zhin.js/gateway/project';
 
@@ -49,7 +50,8 @@ export const configCheckCommand = new Command('check')
     if (options.fix && result.configFile && Object.keys(result.config).length > 0) {
       const { config: fixed, fixes } = applyConfigFixes(result.config, cwd);
       if (fixes.length > 0) {
-        await saveConfig(path.join(cwd, result.configFile), fixed, result.config);
+        // A running dependency transaction would restore the file on rollback: refuse rather than be undone.
+        await withDependencyTransactionLock(cwd, () => saveConfig(path.join(cwd, result.configFile!), fixed, result.config));
         result.fixesApplied = fixes;
         result = await runConfigCheck(cwd, env);
         result.fixesApplied = fixes;

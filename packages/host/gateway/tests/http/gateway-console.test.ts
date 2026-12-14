@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { jsonResponse, type ConsoleAuditEntry, type WsConnection } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, DEPENDENCY_TRANSACTION_LOCK_FILE, jsonResponse, type ConsoleAuditEntry, type WsConnection } from '@zhin.js/host-http';
 import {
   EMPTY_ROUTE_TABLE,
   type BridgeRouteTable,
@@ -448,6 +448,24 @@ describe('gateway Console access control without an instance (B1.4)', () => {
     const watcher = (await context.call('POST', '/auth/login', { username: 'watcher', password: PASSWORD })).body.data.token as string;
     expect((await context.rpc('onboarding.update', { step: 'finish' }, watcher)).status).toBe(403);
     expect((await context.call('GET', '/auth/me', undefined, watcher)).body.data.onboarding).toBeUndefined();
+  });
+
+  it('refuses a setup database save while a dependency transaction holds its lock, so its rollback cannot undo it (#1496 review)', async () => {
+    const context = await gatewayOnly({ token: 'setup-token' });
+    const configFile = join(context.root, 'zhin.config.yml');
+    const before = await readFile(configFile, 'utf8');
+    await mkdir(join(context.root, '.zhin'), { recursive: true });
+    // Held by a package service (this gateway's or a CLI's) from its snapshot until its rollback has restored the files.
+    await writeFile(join(context.root, DEPENDENCY_TRANSACTION_LOCK_FILE), JSON.stringify({ pid: process.pid, nonce: 'transaction' }));
+    const body = { dialect: 'sqlite', connection: { filename: 'data/other.sqlite' } };
+    const refused = await context.call('POST', '/auth/setup/database', body, 'setup-token');
+    expect(refused.status).toBe(409);
+    expect(refused.body.message ?? refused.body.error ?? JSON.stringify(refused.body)).toContain(DEPENDENCY_TRANSACTION_BUSY_MESSAGE);
+    expect(await readFile(configFile, 'utf8')).toBe(before);
+    await rm(join(context.root, DEPENDENCY_TRANSACTION_LOCK_FILE));
+    const saved = await context.call('POST', '/auth/setup/database', body, 'setup-token');
+    expect(saved.status).toBe(200);
+    expect(await readFile(configFile, 'utf8')).toContain('data/other.sqlite');
   });
 });
 
