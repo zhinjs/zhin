@@ -108,6 +108,7 @@ describe('built-in segment mapping (ADR 0041 §3)', () => {
         "§1c_workflow -> role_rules @140 required",
         "§1d_model_style -> role_rules @130 required",
         "§3_tools -> platform @120 required",
+        "§3b_harness_guidance -> role_rules @115 preferred",
         "§4_security -> system @110 required",
         "§5_error_handling -> role_rules @90 preferred",
         "§5b_editing -> role_rules @80 preferred",

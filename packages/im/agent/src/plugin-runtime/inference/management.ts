@@ -29,7 +29,16 @@ import {
   type LegacyAmbientTrigger,
 } from '@zhin.js/ai/provider';
 import { applyModelCapabilityDefaults } from '@zhin.js/ai/providers';
-import { MODEL_FALLBACK_NOTICE, modelAvailability, type ModelAvailabilityRegistry, type ModelFallbackEvent, type ModelUnavailability } from '@zhin.js/ai';
+import {
+  MODEL_FALLBACK_NOTICE,
+  modelAvailability,
+  normalizeHarnessProfileSetting,
+  resolveHarnessProfile,
+  type ModelAvailabilityRegistry,
+  type ModelBenchmarkResolution,
+  type ModelFallbackEvent,
+  type ModelUnavailability,
+} from '@zhin.js/ai';
 import { createHostDocumentCipher, parseEnvironmentReference, parseEnvUri } from '@zhin.js/plugin-runtime';
 import { InferenceAuthenticationError, InferenceCredentialStore, credentialMaterialFingerprint, environmentExpressionSource, normalizeApiKeyMaterial, type EnvironmentExpressionSource } from './credentials.js';
 import { createPersonalModelFetch } from './personal-network.js';
@@ -243,6 +252,7 @@ export interface InferenceManagementView {
   readonly services: Readonly<Record<string, ProviderService>>;
   readonly accounts: Readonly<Record<string, ProviderAccount>>;
   readonly profiles: Readonly<Record<string, ModelProfile>>;
+  readonly profileBenchmarks?: Readonly<Record<string, ModelBenchmarkResolution>>;
   readonly statuses: Readonly<Record<string, AccountStatusView>>;
   readonly deployment: readonly Readonly<{
     id: string;
@@ -252,6 +262,7 @@ export interface InferenceManagementView {
     accountIncarnation: string;
     definition: ModelDefinition;
     support?: ProviderSupportMetadata;
+    benchmark?: ModelBenchmarkResolution;
   }>[];
   readonly drivers: readonly InferenceDriverView[];
   readonly purposes?: PurposePolicy;
@@ -371,6 +382,15 @@ export class InferenceManagementService {
     const profiles = Object.fromEntries(
       Object.entries(graph.profiles).filter(([, value]) => value.ownerId === principal.ownerId)
     );
+    const profileBenchmarks = Object.fromEntries(
+      Object.entries(profiles).flatMap(([id, profile]) => {
+        const account = graph.accounts[profile.accountId];
+        const definition = account ? graph.services[account.serviceId]?.models[profile.model] : undefined;
+        if (!definition?.kinds.includes('language')) return [];
+        const setting = normalizeHarnessProfileSetting(profile.parameters?.harnessProfile);
+        return [[id, resolveHarnessProfile(profile.model, setting)] as const];
+      })
+    );
     const serviceIds = new Set(Object.values(accounts).map((account) => account.serviceId));
     const services = Object.fromEntries(
       Object.entries(graph.services).filter(
@@ -391,14 +411,19 @@ export class InferenceManagementService {
         const driver = drivers.find((candidate) =>
           candidate.id === service.driver.id && candidate.owner === service.driver.owner
           && candidate.contractVersion === service.driver.contractVersion);
+        const definition = service.models[profile.model];
+        const benchmark = definition?.kinds.includes('language')
+          ? resolveHarnessProfile(profile.model, normalizeHarnessProfileSetting(profile.parameters?.harnessProfile))
+          : undefined;
         return {
           id: profile.id,
           label: profile.label,
           model: profile.model,
           accountId: profile.accountId,
           accountIncarnation: account.incarnation,
-          definition: service.models[profile.model],
+          definition,
           ...(driver?.support ? { support: driver.support } : {}),
+          ...(benchmark ? { benchmark } : {}),
         };
       });
     return {
@@ -409,6 +434,7 @@ export class InferenceManagementService {
       services,
       accounts,
       profiles,
+      profileBenchmarks,
       statuses,
       deployment,
       drivers,

@@ -1,3 +1,4 @@
+import { normalizeHarnessProfileSetting, type HarnessProfileSetting } from '@zhin.js/ai';
 import {
   buildRichSystemPromptParts,
   buildLiteSystemPrompt,
@@ -155,6 +156,8 @@ function agentPathPromptContext(
   const bindingModel = selected.model.id;
   const providerAlias = selected.binding.account.id;
   const llmModel = selected.model;
+  const harnessProfile = options.runtime?.harnessProfile
+    ?? normalizeHarnessProfileSetting(selected.binding.profile?.parameters?.harnessProfile);
   return {
     profile: options.profile,
     config: agent.config,
@@ -174,6 +177,7 @@ function agentPathPromptContext(
     orchestratorSdk: options.modelSdk,
     agentNickname: options.runtime?.agentNickname ?? turnAgentNickname(options.turn, agent.activeBinding?.nickname),
     modelId: bindingModel,
+    harnessProfile,
     providerAlias,
     modelSdk: options.runtime?.modelSdk ?? options.modelSdk,
     contextWindow: llmModel?.contextWindow ?? agent.config.contextTokens,
@@ -215,6 +219,7 @@ export interface PromptRuntimeOverrides {
   readonly activeSkillsContext?: string;
   readonly agentNickname?: string;
   readonly modelId?: string;
+  readonly harnessProfile?: HarnessProfileSetting;
   readonly providerAlias?: string;
   readonly modelSdk?: string;
   readonly timeZone?: string;

@@ -193,6 +193,18 @@ export type {
 } from './types.js';
 
 // ── Providers ──
+export {
+  MODEL_BENCHMARK_CATALOG,
+  MODEL_BENCHMARK_SNAPSHOT_DATE,
+  normalizeHarnessProfileSetting,
+  resolveHarnessProfile,
+  type HarnessProfile,
+  type HarnessProfileSetting,
+  type ModelBenchmarkSource,
+  type ModelBenchmarkScores,
+  type ModelBenchmarkCatalogEntry,
+  type ModelBenchmarkResolution,
+} from './providers/model-benchmark-catalog.js';
 export type {
   ImageGenerateRequest,
   ImageGenerateResult,

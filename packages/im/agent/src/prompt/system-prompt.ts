@@ -6,7 +6,7 @@
  */
 
 import * as os from 'node:os';
-import type { AgentMessage, AssistantMessage, UserMessage } from '@zhin.js/ai';
+import type { AgentMessage, AssistantMessage, HarnessProfileSetting, UserMessage } from '@zhin.js/ai';
 import type { SkillRegistry } from '../resource-hub/skill-registry.js';
 import { type ZhinAgentConfig, HISTORY_CONTEXT_MARKER, CURRENT_MESSAGE_MARKER } from '../config/index.js';
 import { buildSenderRolesFilePermissionsPrompt } from '../security/file-role-policy.js';
@@ -103,6 +103,8 @@ export interface RichSystemPromptContext {
   globalContext?: string;
   /** 当前模型 id（用于模型感知提示词策略） */
   modelId?: string;
+  /** Prompt/harness weight override from ModelProfile (`auto | minimal | standard | guided`). */
+  harnessProfile?: HarnessProfileSetting;
   /** Resolved primary model configuration; retries are reported by request traces. */
   providerAlias?: string;
   modelSdk?: string;
@@ -719,7 +721,9 @@ function soulIsSceneOnly(
     title: 'Style',
     order: 130,
     retention: 'required',
-    content: (ctx) => isChatTurn(ctx) ? CHAT_STYLE_RULES : new ModelAwarePromptBuilder(ctx.modelId).buildStyleSection(),
+    content: (ctx) => isChatTurn(ctx)
+      ? CHAT_STYLE_RULES
+      : new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile).buildStyleSection(),
   },
   {
     id: '§3_tools',
@@ -729,6 +733,15 @@ function soulIsSceneOnly(
     order: 120,
     retention: 'required',
     content: (ctx) => buildOrchestrationSection(ctx.orchestratorSdk, ctx.profile),
+  },
+  {
+    id: '§3b_harness_guidance',
+    kind: 'role_rules',
+    layer: 'tools',
+    title: 'Harness Guidance',
+    order: 115,
+    retention: 'preferred',
+    content: (ctx) => new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile).buildHarnessGuidanceSection(),
   },
   {
     id: '§4_security',
@@ -791,7 +804,7 @@ function soulIsSceneOnly(
     title: 'Context Mode',
     order: 40,
     retention: 'preferred',
-    content: (ctx) => isChatTurn(ctx) ? null : new ModelAwarePromptBuilder(ctx.modelId)
+    content: (ctx) => isChatTurn(ctx) ? null : new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile)
       .buildContextModeHint(ctx.contextWindow ?? 128000),
   },
   {

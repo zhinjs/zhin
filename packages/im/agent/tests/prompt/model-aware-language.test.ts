@@ -2,7 +2,7 @@ import { CRITICAL_RULES } from '../../src/prompt/rules/critical-rules.js';
 import { ModelAwarePromptBuilder } from '../../src/prompt/model-aware-builder.js';
 
 it.each([
-  ['claude-haiku', 'concise'], ['gpt-5', 'detailed'], ['gpt-4o', 'balanced'],
+  ['gpt-5', 'concise'], ['gpt-4o', 'balanced'], ['llama-3.1-8b-instruct', 'detailed'],
 ] as const)('keeps %s style static with user requests ahead of the locale fallback', (model, style) => {
   const builder = new ModelAwarePromptBuilder(model);
   expect(builder.strategy.style).toBe(style);
