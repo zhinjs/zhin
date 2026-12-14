@@ -1,0 +1,50 @@
+.changeset/fix-audit-core-ai-scheduler-host.md
+  h_6f5e45c41d0910 1-16
+packages/host/gateway/src/iam/rate-limit.ts
+  h_6f5e45c41d0910 7-8,23-24,26,32-33,51-52,61,64-70,82-89
+packages/host/gateway/tests/iam/rate-limit.test.ts
+  h_6f5e45c41d0910 1-57
+packages/host/http/src/console-rpc-handlers.ts
+  h_6f5e45c41d0910 29-33
+packages/host/http/tests/console-rpc.test.ts
+  h_6f5e45c41d0910 289-313
+packages/im/agent/src/assistant/notification-router.ts
+  h_6f5e45c41d0910 87
+packages/im/agent/src/assistant/schedule-job-service.ts
+  h_6f5e45c41d0910 145-150,152,158-167,169
+packages/im/agent/tests/assistant/notification-router.test.ts
+  h_6f5e45c41d0910 69-71,73,78,81-100
+packages/im/agent/tests/assistant/schedule-job-service.test.ts
+  h_6f5e45c41d0910 105-132
+packages/im/ai/src/compaction/agent-micro-compact.ts
+  h_6f5e45c41d0910 56
+packages/im/ai/src/llm/agent-loop.ts
+  h_6f5e45c41d0910 312-317,483,496-500
+packages/im/ai/src/llm/llm-api-runtime.ts
+  h_6f5e45c41d0910 26-31
+packages/im/ai/src/llm/model-fallback.ts
+  h_6f5e45c41d0910 15-25,573,579,583,599-600,602-603,622-625,648-650,652-656
+packages/im/ai/src/llm/protocols/anthropic/index.ts
+  h_6f5e45c41d0910 169-186,238,256,264
+packages/im/ai/src/llm/provider-resilience.ts
+  h_6f5e45c41d0910 713
+packages/im/ai/tests/llm/agent-loop.test.ts
+  h_6f5e45c41d0910 192-279
+packages/im/ai/tests/llm/model-fallback.test.ts
+  h_6f5e45c41d0910 451,453,458,463,471-479,481-483,485-489,496,498-501,503-504,509-528,531
+packages/im/ai/tests/llm/providers/anthropic.test.ts
+  h_6f5e45c41d0910 75-138
+packages/im/ai/tests/micro-compact.test.ts
+  h_6f5e45c41d0910 28,34,150-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89790c2826a74fac8354af169d30a4ad8a5d33eb",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
