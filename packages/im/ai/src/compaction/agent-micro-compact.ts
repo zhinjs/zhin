@@ -53,6 +53,7 @@ export function microCompactAgentMessages(
     if (!toClear.includes(idx) || msg.role !== 'toolResult') return msg;
     const tr = msg as ToolResultMessage;
     if (!isCompactableToolName(tr.toolName)) return msg;
+    if (toolResultText(tr) === CLEARED_MESSAGE) return msg;
     clearedCount += 1;
     return {
       ...tr,

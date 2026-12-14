@@ -189,4 +189,92 @@ describe("agentLoop", () => {
       turn: { turnId: "turn-bob", intent: "steer", targetTurnId: "turn-alice" },
     });
   });
+
+  it("does not drain queued follow-up messages when aborted", async () => {
+    const model = runtime.model("test", "mock");
+    const controller = new AbortController();
+    controller.abort();
+    const queue = [createUserMessage("queued-follow-up")];
+    let followUpCalls = 0;
+
+    for await (const _event of runLoop(
+      createUserMessage("hello"),
+      agentContextFrom({ systemPrompt: "sys", messages: [], tools: [] }),
+      {
+        model,
+        transport: runtime,
+        getFollowUpMessages: async () => {
+          followUpCalls += 1;
+          return queue.splice(0, 1);
+        },
+      },
+      controller.signal,
+    )) {
+      // consume
+    }
+
+    expect(followUpCalls).toBe(0);
+    expect(queue).toHaveLength(1);
+  });
+
+  it("processes follow-up batches iteratively and preserves history across batches", async () => {
+    const model = runtime.model("test", "mock");
+    const seenUserTextsPerCall: string[][] = [];
+    const customRuntime = new SyntheticCompletionRuntime();
+    customRuntime.registerProvider("test", { sdk: "openai" }, ["mock"]);
+    customRuntime.registerApiProvider({
+      api: "ai-sdk",
+      stream(_model, context) {
+        const users = context.messages
+          .filter((m) => m.role === "user")
+          .map((m) => m.content.find((b) => b.type === "text")?.text ?? "");
+        seenUserTextsPerCall.push(users);
+        const message: AssistantMessage = {
+          role: "assistant",
+          content: [{ type: "text", text: `reply:${users.at(-1)}` }],
+          api: "mock",
+          provider: "test",
+          model: "mock",
+          usage: EMPTY_TOKEN_USAGE,
+          stopReason: "stop",
+          timestamp: Date.now(),
+        };
+        return createAssistantMessageEventStream(async (push) => {
+          push({ type: "done", message });
+          return message;
+        });
+      },
+    });
+
+    const batches = [
+      [createUserMessage("follow-1")],
+      [createUserMessage("follow-2")],
+    ];
+    const events: string[] = [];
+    let endMessages: unknown[] = [];
+
+    for await (const event of runLoop(
+      createUserMessage("initial"),
+      agentContextFrom({ systemPrompt: "sys", messages: [], tools: [] }),
+      {
+        model,
+        transport: customRuntime,
+        getFollowUpMessages: async () => batches.shift() ?? [],
+      },
+    )) {
+      events.push(event.type);
+      if (event.type === "agent_end") {
+        endMessages = event.messages;
+      }
+    }
+
+    expect(events.filter((e) => e === "agent_start")).toHaveLength(1);
+    expect(events.filter((e) => e === "agent_end")).toHaveLength(1);
+    expect(seenUserTextsPerCall).toEqual([
+      ["initial"],
+      ["initial", "follow-1"],
+      ["initial", "follow-1", "follow-2"],
+    ]);
+    expect(endMessages).toHaveLength(5);
+  });
 });

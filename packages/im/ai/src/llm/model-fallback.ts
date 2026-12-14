@@ -12,17 +12,17 @@
  *   credential itself was rejected (401, `UNAUTHENTICATED`, `API_KEY_*`-style
  *   codes). A plain 403 (often a gateway's content or region refusal) does not
  *   switch and does not mark the model.
- * - Timeouts of the provider attempt (the resilience per-attempt timer, first-response /
- *   first-chunk deadlines: anything `classifyProviderError` calls `timeout`, and the
- *   first-response deadline it calls `no_response`, but never a caller-supplied signal's
- *   `TimeoutError`) switch only after
- *   {@link CONSECUTIVE_TIMEOUTS_TO_SWITCH} consecutive timeouts of the same account +
- *   model within one operation; the next attempt then goes to the fallback. That switch
- *   is operation-local: one user's huge prompt must not move everyone to a paid
- *   fallback. Only when operations of {@link TIMEOUT_GLOBAL_OPERATIONS} distinct
- *   operations reach that threshold within {@link TIMEOUT_GLOBAL_WINDOW_MS} is the model
- *   skipped globally ({@link TIMEOUT_FALLBACK_COOLDOWN_MS}). A one-off timeout behaves
- *   as before (same-model retry).
+ * - Timeouts of the provider attempt (the resilience per-attempt timer, anything
+ *   `classifyProviderError` calls `timeout`, but never a caller-supplied signal's
+ *   `TimeoutError`) switch only after {@link CONSECUTIVE_TIMEOUTS_TO_SWITCH} consecutive
+ *   timeouts of the same account + model within one operation; the next attempt then goes
+ *   to the fallback. A first-response deadline (`no_response`, which `provider-resilience`
+ *   never retries on the same model) switches immediately on the first occurrence using the
+ *   caller's signal. That switch is operation-local: one user's huge prompt must not move
+ *   everyone to a paid fallback. Only when operations of {@link TIMEOUT_GLOBAL_OPERATIONS}
+ *   distinct operations reach that threshold within {@link TIMEOUT_GLOBAL_WINDOW_MS} is the
+ *   model skipped globally ({@link TIMEOUT_FALLBACK_COOLDOWN_MS}). A one-off whole-request
+ *   timeout behaves as before (same-model retry).
  * - Network errors and 5xx (#1250 fallback-skips-network-and-5xx) switch once the selected
  *   model's same-model retries are used up (the request `provider-resilience` would give up on,
  *   see `StreamOptions.willRetry`); a fallback in use switches when its own retries are used up.
@@ -56,6 +56,7 @@ import type { AgentMessage, AssistantMessage } from "./types/agent-message.js";
 import type { ContentBlock } from "./types/content-block.js";
 import {
   ProviderRequestError,
+  callerSignalForAttempt,
   classifyProviderError,
   createResilientCompletionPort,
   resolveProviderResilienceConfig,
@@ -570,15 +571,17 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           if (target) switchTo(target, from.from, "timeout", registry.now(), from.until);
         }
       }
+      let attemptSignal = streamOptions?.signal;
       while (true) {
         await ensureFits(context);
         const current = active;
         let streamed = false;
         const onTextDelta = streamOptions?.onTextDelta;
-        const signal = streamOptions?.signal;
+        const signal = attemptSignal;
         try {
           const message = await invoke(method, current, context, {
             ...streamOptions,
+            signal,
             ...(onTextDelta
               ? {
                   onTextDelta: (text: string) => {
@@ -594,9 +597,11 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           // An aborted signal is the caller cancelling (never switches), including a caller's own
           // `AbortSignal.timeout` (DOMException `TimeoutError`), or the resilience layer's
           // per-attempt timer, which is the provider attempt timing out and is counted below.
+          const callerSignal = callerSignalForAttempt(signal);
+          if (callerSignal?.aborted) throw error;
           const cause = signal?.aborted ? signal.reason : error;
-          // A first-response deadline (`no_response`) is a provider-attempt timeout here: it counts
-          // toward the consecutive-timeout switch like the whole-request timer.
+          // A first-response deadline (`no_response`) is never retried by `provider-resilience`,
+          // so it switches immediately on the first occurrence using the caller's signal.
           const classified = classify(cause).kind;
           const causeKind = countsAsTimeout(classified) ? "timeout" : classified;
           if (signal?.aborted && (causeKind !== "timeout" || isCallerTimeout(cause))) throw error;
@@ -615,6 +620,10 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             if (!final) throw error;
             reason = causeKind;
             until = operationSkip(current.endpoint, causeKind);
+          } else if (classified === "no_response") {
+            timeouts.delete(endpointKey(current.endpoint));
+            reason = "timeout";
+            until = operationSkip(current.endpoint, "timeout");
           } else {
             if (causeKind !== "timeout") {
               if (final) skipped(current.endpoint, causeKind, "not_switching");
@@ -637,10 +646,15 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             skipped(current.endpoint, causeKind, streamed ? "streamed" : "retry_forbidden");
             throw error;
           }
-          // The attempt's signal is gone (resilience timer): the next attempt switches.
+          // The attempt's signal is gone (resilience timer): for retried timeouts, the next
+          // attempt switches; for `no_response` (never retried), switch immediately with the
+          // caller's signal rather than the expired per-attempt signal.
           if (signal?.aborted) {
-            pending = { from: current.endpoint, ...(until !== undefined ? { until } : {}) };
-            throw error;
+            if (classified !== "no_response") {
+              pending = { from: current.endpoint, ...(until !== undefined ? { until } : {}) };
+              throw error;
+            }
+            attemptSignal = callerSignal;
           }
           const target = await advance(context);
           if (!target) {

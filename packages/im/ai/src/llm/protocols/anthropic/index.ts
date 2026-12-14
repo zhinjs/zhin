@@ -166,6 +166,24 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
   const mediaCaps = modelMediaCapabilities(model);
 
   const messages: Record<string, unknown>[] = [];
+  const pushAnthropicMessage = (role: 'user' | 'assistant', blocks: Record<string, unknown>[]): void => {
+    const prev = messages.at(-1);
+    if (prev && prev.role === role && Array.isArray(prev.content)) {
+      const combined = [...(prev.content as Record<string, unknown>[]), ...blocks];
+      if (role === 'user') {
+        const toolResults = combined.filter((b) => asRecord(b)?.type === 'tool_result');
+        const otherBlocks = combined.filter((b) => asRecord(b)?.type !== 'tool_result');
+        prev.content = [...toolResults, ...otherBlocks];
+      } else {
+        const thinking = combined.filter((b) => b.type === 'thinking' || b.type === 'redacted_thinking');
+        const text = combined.filter((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking' && b.type !== 'tool_use');
+        const toolUse = combined.filter((b) => b.type === 'tool_use');
+        prev.content = [...thinking, ...text, ...toolUse];
+      }
+      return;
+    }
+    messages.push({ role, content: blocks });
+  };
   for (const rawMsg of repaired) {
     if (isMidConversationSystem(rawMsg)) {
       continue;
@@ -217,7 +235,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
         }
       }
       if (blocks.length === 0) blocks.push({ type: 'text', text: '' });
-      messages.push({ role: 'user', content: blocks });
+      pushAnthropicMessage('user', blocks);
     } else if (msg.role === 'assistant') {
       const thinkingBlocks: Record<string, unknown>[] = [];
       const textBlocks: Record<string, unknown>[] = [];
@@ -235,7 +253,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
         }
       }
       const blocks = [...thinkingBlocks, ...textBlocks, ...toolBlocks];
-      if (blocks.length > 0) messages.push({ role: 'assistant', content: blocks });
+      if (blocks.length > 0) pushAnthropicMessage('assistant', blocks);
     } else if (msg.role === 'toolResult') {
       const item: Record<string, unknown> = {
         type: 'tool_result',
@@ -243,17 +261,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
         content: extractToolResultText(msg),
         ...(msg.isError ? { is_error: true } : {}),
       };
-      const prev = messages.at(-1);
-      if (
-        prev
-        && prev.role === 'user'
-        && Array.isArray(prev.content)
-        && prev.content.every((c) => asRecord(c)?.type === 'tool_result')
-      ) {
-        (prev.content as Record<string, unknown>[]).push(item);
-      } else {
-        messages.push({ role: 'user', content: [item] });
-      }
+      pushAnthropicMessage('user', [item]);
     }
   }
 

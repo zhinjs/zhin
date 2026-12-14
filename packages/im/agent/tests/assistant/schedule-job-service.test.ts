@@ -102,6 +102,34 @@ describe('parseScheduleAddFromToolArgs', () => {
     });
     expect(result).toEqual({ error: 'IM notify requires an IM invocation origin' });
   });
+
+  it('rejects unknown schedule_kind and invalid cron expressions in tool args and RPC', () => {
+    const badKindTool = parseScheduleAddFromToolArgs({
+      schedule_kind: 'weekly',
+      cron: '0 0 9 * * *',
+      prompt: 'report',
+    }, toolContext);
+    expect(badKindTool).toEqual({ error: expect.stringContaining('schedule_kind 无效') });
+
+    const badKindRpc = parseScheduleAddFromRpcMessage({
+      scheduleKind: 'bogus',
+      cron: '0 0 9 * * *',
+      prompt: 'report',
+      notify: { channel: 'silent' },
+    });
+    expect(badKindRpc).toEqual({ error: expect.stringContaining('schedule_kind 无效') });
+
+    for (const badCron of ['not a cron', '0 99 25 * * *', '0 0 9 * * * *']) {
+      expect(
+        parseScheduleAddFromToolArgs({ cron: badCron, prompt: 'report' }, toolContext),
+        badCron,
+      ).toEqual({ error: expect.stringContaining('cron 表达式无效') });
+      expect(
+        parseScheduleAddFromRpcMessage({ cron: badCron, prompt: 'report', notify: { channel: 'silent' } }),
+        badCron,
+      ).toEqual({ error: expect.stringContaining('cron 表达式无效') });
+    }
+  });
 });
 
 describe('parseScheduleAddFromRpcMessage', () => {

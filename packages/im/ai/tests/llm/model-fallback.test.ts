@@ -448,19 +448,19 @@ describe('review follow-ups (#1250 / #1270)', () => {
       expect(primaryCalls).toBe(2);
     });
 
-    describe('first-response deadline (no_response) counts as a timeout', () => {
+    describe('first-response deadline (no_response) switches immediately', () => {
       /** Hangs (no response headers, no stream event) for the first `hangs` calls, then answers. */
-      function silentThenAnswer(hangs: number) {
+      function silentThenAnswer(hangs: number, providerName = 'gemini') {
         let calls = 0;
         const port: LlmCompletionPort = {
           complete: (_m, _c, options) => {
             calls++;
-            if (calls > hangs) return Promise.resolve(reply('primary answer', 'gemini'));
+            if (calls > hangs) return Promise.resolve(reply(`${providerName} answer`, providerName));
             return new Promise((_resolve, reject) => {
               options?.signal?.addEventListener('abort', () => reject(options.signal!.reason), { once: true });
             });
           },
-          completeSimple: async () => reply('unused', 'gemini'),
+          completeSimple: async () => reply('unused', providerName),
         };
         return { port, calls: () => calls };
       }
@@ -468,59 +468,67 @@ describe('review follow-ups (#1250 / #1270)', () => {
         config: { firstResponseTimeoutMs: 20, requestTimeoutMs: 0, maxRetries: 2 }, sleep: async () => undefined,
       });
 
-      it(`switches after ${CONSECUTIVE_TIMEOUTS_TO_SWITCH} consecutive first-response deadlines within one operation`, async () => {
-        const target = recording('cnb');
+      it('switches immediately on the first no_response using the caller signal', async () => {
+        let fallbackSignalAborted: boolean | undefined;
+        const target: LlmCompletionPort = {
+          complete: async (_m, _c, options) => {
+            fallbackSignalAborted = options?.signal?.aborted;
+            return reply('cnb answer', 'cnb');
+          },
+          completeSimple: async () => reply('cnb answer', 'cnb'),
+        };
         const primary = silentThenAnswer(Infinity);
-        const { completion, primaryModel, events, registry } = chain(primary.port, [{ id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target.port }]);
+        const { completion, primaryModel, events, registry } = chain(primary.port, [
+          { id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target },
+        ]);
         const resilient = resilientOver(completion);
-        // no_response is never re-asked on the same model: each request is one attempt.
-        await expect(resilient.complete(primaryModel, context)).rejects.toMatchObject({ kind: 'no_response', attempts: 1 });
-        await expect(resilient.complete(primaryModel, context)).rejects.toMatchObject({ kind: 'no_response', attempts: 1 });
-        expect(target.calls).toHaveLength(0);
-        // The next request of the same operation goes to the fallback.
-        expect((await resilient.complete(primaryModel, context)).provider).toBe('cnb');
-        expect(primary.calls()).toBe(2);
+        const callerController = new AbortController();
+        const result = await resilient.complete(primaryModel, context, { signal: callerController.signal });
+        expect(result.provider).toBe('cnb');
+        expect(fallbackSignalAborted).toBe(false);
+        expect(primary.calls()).toBe(1);
         expect(events).toHaveLength(1);
         expect(events[0]).toMatchObject({ reason: 'timeout', from: { model: 'gemini-flash' }, to: { model: 'cnb-model' } });
         // One operation never skips the model for everyone.
         expect(registry.unavailable('gemini-account', 'gemini-flash')).toBeUndefined();
       });
 
-      it('a single first-response deadline does not switch', async () => {
+      it('does not switch on no_response when retryAllowed returns false', async () => {
         const target = recording('cnb');
-        const primary = silentThenAnswer(1);
-        const { completion, primaryModel, events, registry } = chain(primary.port, [{ id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target.port }]);
+        const primary = silentThenAnswer(Infinity);
+        const { completion, primaryModel, events } = chain(primary.port, [
+          { id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target.port },
+        ]);
         const resilient = resilientOver(completion);
-        await expect(resilient.complete(primaryModel, context)).rejects.toMatchObject({ kind: 'no_response' });
-        expect((await resilient.complete(primaryModel, context)).provider).toBe('gemini');
-        expect(target.calls).toHaveLength(0);
-        expect(events).toEqual([]);
-        expect(registry.list()).toEqual([]);
-      });
-
-      it('a deadline answered by the primary resets the count', async () => {
-        const target = recording('cnb');
-        let calls = 0;
-        const flaky: LlmCompletionPort = {
-          complete: (_m, _c, options) => {
-            calls++;
-            if (calls === 2) return Promise.resolve(reply('primary answer', 'gemini'));
-            return new Promise((_resolve, reject) => {
-              options?.signal?.addEventListener('abort', () => reject(options.signal!.reason), { once: true });
-            });
-          },
-          completeSimple: async () => reply('unused', 'gemini'),
-        };
-        const { completion, primaryModel, events } = chain(flaky, [{ id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target.port }]);
-        const resilient = resilientOver(completion);
-        await expect(resilient.complete(primaryModel, context)).rejects.toMatchObject({ kind: 'no_response' });
-        expect((await resilient.complete(primaryModel, context)).provider).toBe('gemini');
-        await expect(resilient.complete(primaryModel, context)).rejects.toMatchObject({ kind: 'no_response' });
+        await expect(resilient.complete(primaryModel, context, { retryAllowed: () => false }))
+          .rejects.toMatchObject({ name: 'FirstResponseTimeoutError' });
         expect(target.calls).toHaveLength(0);
         expect(events).toEqual([]);
       });
 
-      it('a caller-supplied AbortSignal.timeout is not counted', async () => {
+      it(`skips the model globally only after ${TIMEOUT_GLOBAL_OPERATIONS} distinct operations hit no_response within the window`, async () => {
+        const registry = new ModelAvailabilityRegistry({ now: () => 1_000 });
+        for (let i = 0; i < TIMEOUT_GLOBAL_OPERATIONS; i++) {
+          const target = recording('cnb');
+          const primary = silentThenAnswer(Infinity);
+          const { completion, primaryModel } = chain(
+            primary.port,
+            [{ id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target.port }],
+            registry,
+          );
+          const resilient = resilientOver(completion);
+          expect((await resilient.complete(primaryModel, context)).provider).toBe('cnb');
+          if (i < TIMEOUT_GLOBAL_OPERATIONS - 1) {
+            expect(registry.unavailable('gemini-account', 'gemini-flash')).toBeUndefined();
+          }
+        }
+        expect(registry.unavailable('gemini-account', 'gemini-flash')).toMatchObject({
+          reason: 'timeout',
+          until: 1_000 + TIMEOUT_FALLBACK_COOLDOWN_MS,
+        });
+      });
+
+      it('a caller-supplied AbortSignal.timeout is not counted and does not switch', async () => {
         const target = recording('cnb');
         const primary = silentThenAnswer(Infinity);
         const { completion, primaryModel, events } = chain(primary.port, [{ id: 'cnb', model: model('cnb-model', 'cnb-account'), port: target.port }]);

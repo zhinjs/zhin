@@ -142,23 +142,31 @@ function buildScheduleFromRecord(record: Record<string, unknown>): JobSchedule |
     return { error: '请提供 6 段 cron 表达式（秒 分 时 日 月 周）' };
   }
 
+  const kindRaw = given(kind) ? String(kind).trim() : undefined;
+  const kindArg = kindRaw === undefined ? undefined : CRON_SCHEDULE_KINDS.get(kindRaw.toLowerCase());
+  if (kindRaw !== undefined && kindArg === undefined) {
+    return { error: `schedule_kind 无效: ${kindRaw}，可选 solar | lunar | workday | freeDay | holiday | at` };
+  }
+
   const built = buildJobScheduleFromCronInput(
-    kind != null ? String(kind) : undefined,
+    kindArg,
     cron,
     record.tz != null ? String(record.tz).trim() : undefined,
   );
   if ('error' in built) return built;
 
-  if (built.kind === 'holiday') {
-    const festivals = record.festivals;
-    return {
-      ...built,
-      festivals: Array.isArray(festivals) ? festivals as FestivalName[] : undefined,
-      everyDayOfHoliday: record.every_day_of_holiday === true || record.everyDayOfHoliday === true,
-    };
-  }
+  const schedule: JobSchedule = built.kind === 'holiday'
+    ? {
+        ...built,
+        festivals: Array.isArray(record.festivals) ? record.festivals as FestivalName[] : undefined,
+        everyDayOfHoliday: record.every_day_of_holiday === true || record.everyDayOfHoliday === true,
+      }
+    : built;
 
-  return built;
+  const invalid = cronScheduleError(schedule);
+  if (invalid) return { error: invalid };
+
+  return schedule;
 }
 
 function resolveNotifyFromToolArgs(

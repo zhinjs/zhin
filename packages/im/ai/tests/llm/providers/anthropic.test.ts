@@ -72,4 +72,68 @@ describe('anthropic provider (baseline)', () => {
     expect(h.lastRequest().url).toBe('https://proxy.test/v1/messages');
     expect(h.lastRequest().headers['x-team']).toBe('zhin');
   });
+
+  it('merges consecutive user messages (tool_result before text/image) and consecutive assistant messages', async () => {
+    const h = createProviderHarness({ sdk: 'anthropic' });
+    h.reply(anthropicMessages.reply({ text: 'done' }));
+    const now = Date.now();
+    await h.complete({
+      tools: [weather],
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'first' }], timestamp: now },
+        {
+          role: 'assistant',
+          content: [{ type: 'text', text: '' }],
+          api: 'anthropic-messages',
+          provider: 'anthropic',
+          model: 'claude',
+          usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 },
+          stopReason: 'stop',
+          timestamp: now,
+        },
+        { role: 'user', content: [{ type: 'text', text: 'second' }], timestamp: now },
+        {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'part 1' }],
+          api: 'anthropic-messages',
+          provider: 'anthropic',
+          model: 'claude',
+          usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 },
+          stopReason: 'stop',
+          timestamp: now,
+        },
+        {
+          role: 'assistant',
+          content: [{ type: 'toolCall', id: 'toolu_1', name: 'get_weather', arguments: { city: '北京' } }],
+          api: 'anthropic-messages',
+          provider: 'anthropic',
+          model: 'claude',
+          usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 },
+          stopReason: 'toolCalls',
+          timestamp: now,
+        },
+        {
+          role: 'toolResult',
+          toolCallId: 'toolu_1',
+          toolName: 'get_weather',
+          content: [{ type: 'text', text: '晴' }],
+          isError: false,
+          timestamp: now,
+        },
+        {
+          role: 'user',
+          content: [{ type: 'text', text: 'steering follow-up' }],
+          timestamp: now,
+        },
+      ],
+    });
+
+    const wireMessages = h.lastRequest().body.messages as Array<{ role: string; content: Array<{ type: string; text?: string; tool_use_id?: string }> }>;
+    expect(wireMessages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(wireMessages[0]!.content.map((b) => b.text)).toEqual(['first', 'second']);
+    expect(wireMessages[1]!.content.map((b) => b.type)).toEqual(['text', 'tool_use']);
+    expect(wireMessages[2]!.content.map((b) => b.type)).toEqual(['tool_result', 'text']);
+    expect(wireMessages[2]!.content[0]!.tool_use_id).toBe('toolu_1');
+    expect(wireMessages[2]!.content[1]!.text).toBe('steering follow-up');
+  });
 });

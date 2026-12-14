@@ -71,31 +71,6 @@ function migrateImSceneEndpointKey(notify: ImJobNotify): void {
   }
 }
 
-function mergeImTargets(primary: ImJobNotify, fallback: ImJobNotify): ImJobNotify {
-  const p = primary.target;
-  const f = fallback.target;
-  return {
-    channel: 'im',
-    target: {
-      channel: 'im',
-      scene: {
-        platform: p.scene.platform || f.scene.platform,
-        endpointKey: p.scene.endpointKey || f.scene.endpointKey,
-        sceneId: p.scene.sceneId || f.scene.sceneId,
-        kind: p.scene.kind || f.scene.kind,
-        ...(p.scene.senderId ?? f.scene.senderId
-          ? { senderId: p.scene.senderId ?? f.scene.senderId }
-          : {}),
-        ...(p.scene.parent ?? f.scene.parent
-          ? { parent: p.scene.parent ?? f.scene.parent }
-          : {}),
-      },
-      ...(p.threadId ?? f.threadId ? { threadId: p.threadId ?? f.threadId } : {}),
-      ...(p.quoteId ?? f.quoteId ? { quoteId: p.quoteId ?? f.quoteId } : {}),
-    },
-  };
-}
-
 export function resolveEffectiveNotify(
   notify: JobNotify | undefined,
   defaults: JobNotify | undefined,
@@ -109,9 +84,7 @@ export function resolveEffectiveNotify(
         }
         return notify;
       }
-      if (defaults?.channel === 'im' && hasImTarget(defaults as ImJobNotify)) {
-        return mergeImTargets(im, defaults as ImJobNotify);
-      }
+      return im;
     }
     return notify;
   }
