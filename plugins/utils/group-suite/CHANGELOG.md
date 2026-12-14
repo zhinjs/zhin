@@ -1,5 +1,24 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.44
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+- Updated dependencies [853b6ff]
+- Updated dependencies [4e08abd]
+- Updated dependencies [b074f02]
+  - @zhin.js/core@1.15.7
+  - @zhin.js/tool@1.1.31
+  - @zhin.js/page@1.3.6
+  - @zhin.js/skill@1.1.26
+  - @zhin.js/jsx@1.1.20
+  - @zhin.js/components@1.2.4
+
 ## 1.1.43
 
 ### Patch Changes

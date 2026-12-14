@@ -1,5 +1,18 @@
 # @zhin.js/tool
 
+## 1.1.31
+
+### Patch Changes
+
+- 853b6ff: feat(ai,agent): implement Phase 2 of benchmark-driven harnessProfile (tool schema intuitiveness, minimal mode prompt/tool trimming, guided tool validation steering)
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [8f962db]
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/im-contract@1.3.5
+  - @zhin.js/feature-kit@1.1.25
+  - @zhin.js/permission@1.3.6
+
 ## 1.1.30
 
 ### Patch Changes

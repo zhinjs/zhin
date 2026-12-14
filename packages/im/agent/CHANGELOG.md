@@ -1,5 +1,45 @@
 # @zhin.js/agent
 
+## 1.11.7
+
+### Patch Changes
+
+- 280913a: 发布产物改为 esbuild 打包（ADR 0068 P1）：23 个 exports 子路径在同一次构建里多入口输出，共享代码进 `lib/_chunks/`，原来 604 个 JS 文件变成 83 个；声明文件仍由 `tsc --emitDeclarationOnly` 生成，公开 API 不变。带 AI 的 minimal-bot 启动后已加载模块从 2353 个降到 1870 个，堆约少 1.8MB。另外包内默认 prompts（`orchestrator.md` 等）以前没有随包发布，生产环境一直退回内置的简短编排说明；现在随包发布，与开发环境、测试一致。
+- 8f962db: Console quote becomes a native quote-reply where the platform has one.
+
+  - `EndpointKindCapabilities.quote` (optional): the Endpoint sends a canonical `reply` segment as its native quote-reply in that conversation kind (`messaging.quote`).
+  - Endpoint rows (`ImRuntime.endpoints.list()` / `get()`, Console `endpoint.list` / `endpoint.info`) carry `kinds: { private?, group?, channel?: { quote } }` (`ConsoleEndpointKindFeatures`).
+  - `endpoint.send_message` and `RuntimeEndpointSendInput` take an optional `replyTo: { messageId }`. The Host puts a `reply` segment in front of the content only where the Endpoint declares `messaging.quote` for that kind; elsewhere the send fails with `outbound_unsupported` before anything reaches the platform. Content that already has a `reply` segment plus `replyTo` is refused (`invalid_payload`). The send still goes through the outbound renderer, middleware and Endpoint.
+  - Scheduled-task notifications now honour their saved `quoteId` (it was stored but never sent): it becomes a quote-reply where the Endpoint has one, and is left out elsewhere instead of failing the notification.
+
+- bf1cfd5: Add benchmark-driven `harnessProfile` (`auto | minimal | standard | guided`) catalog, prompt strategy integration, per-profile override support, and Console benchmark metadata projection.
+- 853b6ff: feat(ai,agent): implement Phase 2 of benchmark-driven harnessProfile (tool schema intuitiveness, minimal mode prompt/tool trimming, guided tool validation steering)
+- eea6c17: Strip leaked internal participant headers (`[id:...;user_id:...;]`, `[user_id:...;]`, `[quote id:...;user_id:...;]`) from outbound assistant replies across both non-streaming and progressive streaming delivery paths while preserving normal bracketed text and fenced code blocks.
+- f34922b: Scheduled job notifications now keep the saved thread: a job created inside a thread/topic (`notify.target.threadId`) is delivered back into that thread instead of the parent conversation. `ProactiveSendContext` gains an optional `threadId`, which the runtime proactive outbound passes as `conversation.threadId`.
+- Updated dependencies [73c5227]
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+- Updated dependencies [bf1cfd5]
+- Updated dependencies [853b6ff]
+- Updated dependencies [eea6c17]
+- Updated dependencies [4e08abd]
+- Updated dependencies [b074f02]
+  - @zhin.js/harness@1.1.4
+  - @zhin.js/core@1.15.7
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/im-contract@1.3.5
+  - @zhin.js/adapter@1.6.7
+  - @zhin.js/ai@1.9.8
+  - @zhin.js/tool@1.1.31
+  - @zhin.js/agent-feature@1.1.26
+  - @zhin.js/feature-kit@1.1.25
+  - @zhin.js/mcp-feature@1.2.5
+  - @zhin.js/permission@1.3.6
+  - @zhin.js/prompt-section@1.1.25
+  - @zhin.js/skill@1.1.26
+
 ## 1.11.6
 
 ### Patch Changes

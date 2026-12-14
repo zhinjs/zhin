@@ -1,5 +1,16 @@
 # @zhin.js/plugin-game-hub
 
+## 1.1.44
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- Updated dependencies [853b6ff]
+  - @zhin.js/tool@1.1.31
+  - @zhin.js/game-kit@1.2.8
+  - @zhin.js/page@1.3.6
+  - @zhin.js/skill@1.1.26
+
 ## 1.1.43
 
 ### Patch Changes

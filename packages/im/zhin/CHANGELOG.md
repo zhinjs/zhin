@@ -1,5 +1,53 @@
 # zhin.js
 
+## 1.11.8
+
+### Patch Changes
+
+- bc73e6a: **Console 数据库页里 zhin 自己的表改为只读**（#1250 / zhinjs/console#64 `database-system-tables-editable`）：AI 账号凭据与模型用途（`agent_inference_*`）、定时任务、会话与用量（其他 `agent_*`）、聊天身份与角色（`chat_identities`、`chat_principals`、`chat_principal_console_links`、`chat_roles`）、会话事件、协作事件、功能覆盖和记忆表，Agent 的持久化表（`ai_*`）、系统日志 `SystemLog` 和统一收件箱 `unified_inbox_*`，按表名逐个列出（用户自己的 `agent_notes` 表或 `agent_id` 列不受影响），Console 仍可查看（未在本次运行声明的也照常列出），但新增、编辑、删除记录、删表、改结构和写入 SQL（包括它们的索引和序列）一律拒绝，提示「zhin system table … read-only」。`db:tables` 的表行新增可选字段 `system: true`，Console 据此隐藏写操作。
+
+  Console RPC 的 HTTP 错误回复现在带上分派器给出的稳定 `code`（如 `workroom_catalog_unavailable`、`env-write-required`），Console 不再只拿到英文开发者文本。
+
+- 86fac5e: `files:tree` accepts an optional `path` (one allowed directory's subtree, three levels deep, so the Console can open folders the initial tree cuts off) and `query` (case-insensitive file-name search across the allowed paths, at most 200 matches, with `truncated`, which is also set when a directory is skipped as too deep or unreadable). A tree or listing looks at no more than 5000 entries; directories past that come back as cut off (`children: []`), like at the depth limit, and the Console lists them when opened. Blocked, dot and escaping paths stay hidden; refusals carry `files_directory_invalid` / `files_query_invalid`.
+- 8f962db: Console quote becomes a native quote-reply where the platform has one.
+
+  - `EndpointKindCapabilities.quote` (optional): the Endpoint sends a canonical `reply` segment as its native quote-reply in that conversation kind (`messaging.quote`).
+  - Endpoint rows (`ImRuntime.endpoints.list()` / `get()`, Console `endpoint.list` / `endpoint.info`) carry `kinds: { private?, group?, channel?: { quote } }` (`ConsoleEndpointKindFeatures`).
+  - `endpoint.send_message` and `RuntimeEndpointSendInput` take an optional `replyTo: { messageId }`. The Host puts a `reply` segment in front of the content only where the Endpoint declares `messaging.quote` for that kind; elsewhere the send fails with `outbound_unsupported` before anything reaches the platform. Content that already has a `reply` segment plus `replyTo` is refused (`invalid_payload`). The send still goes through the outbound renderer, middleware and Endpoint.
+  - Scheduled-task notifications now honour their saved `quoteId` (it was stored but never sent): it becomes a quote-reply where the Endpoint has one, and is left out elsewhere instead of failing the notification.
+
+- 305688b: **Console 发消息接口只收字符串和消息段**：`POST /api/message/send`（`zhin send`）和 Console RPC `endpoint.send_message` 的 `content` 现在只接受字符串、canonical Segment（`{ type, data }`，`type` 限 text / at / mention / face / image / video / audio / record / file）及其数组，`node` / `forward` / `json` 等容器或平台扩展段同样拒绝，带 `$content` / `$jsx` 标记的对象（`zhin.raw-content/1` 原始负载、组件调用、伪造的 JSX 元素）一律以 400 / 错误拒绝，不再绕过渲染器直接交给出站中间件和 Endpoint，也不能借此以任意 props 调用已注册组件。通过校验的内容按 `untrustedContent`（来源 `console:send`）投递：媒体只能是 http(s) 链接、`data:` URL / `base64` 字段这类限长内联数据或平台文件令牌（OneBot 风格的 `base64://` 不再放行），不能引用宿主机本地文件；文本里的 `${…}` 模板路径不再展开。
+- 0135611: 实例侧配置写入（Console 配置 RPC、对话改配置和全局启停插件、自我变更回写）提交根配置文件时持有网关依赖事务锁：依赖事务进行中这些写入会被拒绝并提示稍后再试，不再被事务失败回滚的旧快照静默覆盖。
+  自我变更在依赖事务进行中（含事务重启实例时的恢复）先等事务结束再开始生效；生效途中仍被拒时按“确定未保存”回滚，不再标成需要人工核验。
+- Updated dependencies [73c5227]
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [86fac5e]
+- Updated dependencies [763c74c]
+- Updated dependencies [105ef01]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+- Updated dependencies [853b6ff]
+- Updated dependencies [8a24f9a]
+- Updated dependencies [466a747]
+- Updated dependencies [0135611]
+- Updated dependencies [4e08abd]
+- Updated dependencies [b074f02]
+  - @zhin.js/harness@1.1.4
+  - @zhin.js/host-http@1.8.9
+  - @zhin.js/core@1.15.7
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/console-protocol@1.10.5
+  - @zhin.js/im-contract@1.3.5
+  - @zhin.js/adapter@1.6.7
+  - @zhin.js/command@1.5.6
+  - @zhin.js/component@1.2.6
+  - @zhin.js/feature-kit@1.1.25
+  - @zhin.js/middleware@1.1.28
+  - @zhin.js/permission@1.3.6
+  - @zhin.js/prompt-section@1.1.25
+  - @zhin.js/schedule-feature@1.1.25
+
 ## 1.11.7
 
 ### Patch Changes

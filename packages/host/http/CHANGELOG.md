@@ -1,5 +1,32 @@
 # @zhin.js/host-http
 
+## 1.8.9
+
+### Patch Changes
+
+- 73c5227: Collaboration summaries keep the stable code behind a stop (`reasonCode`, and `code` on each escalation), the Workroom Catalog RPCs answer `workroom_catalog_unavailable` when the runtime provides none, and `/api/logs/stats` adds `recentErrors` for the same 24-hour window as the attention item `logs.errors` (#1250, #64).
+- 86fac5e: `files:tree` accepts an optional `path` (one allowed directory's subtree, three levels deep, so the Console can open folders the initial tree cuts off) and `query` (case-insensitive file-name search across the allowed paths, at most 200 matches, with `truncated`, which is also set when a directory is skipped as too deep or unreadable). A tree or listing looks at no more than 5000 entries; directories past that come back as cut off (`children: []`), like at the depth limit, and the Console lists them when opened. Blocked, dot and escaping paths stay hidden; refusals carry `files_directory_invalid` / `files_query_invalid`.
+- 105ef01: Introspection lists add `owners` (rows per owning plugin over every matching row) and accept `plugin=` to keep one plugin's rows, so the Console's plugin pills count the whole list instead of one page (console#64).
+- 8f962db: Console quote becomes a native quote-reply where the platform has one.
+
+  - `EndpointKindCapabilities.quote` (optional): the Endpoint sends a canonical `reply` segment as its native quote-reply in that conversation kind (`messaging.quote`).
+  - Endpoint rows (`ImRuntime.endpoints.list()` / `get()`, Console `endpoint.list` / `endpoint.info`) carry `kinds: { private?, group?, channel?: { quote } }` (`ConsoleEndpointKindFeatures`).
+  - `endpoint.send_message` and `RuntimeEndpointSendInput` take an optional `replyTo: { messageId }`. The Host puts a `reply` segment in front of the content only where the Endpoint declares `messaging.quote` for that kind; elsewhere the send fails with `outbound_unsupported` before anything reaches the platform. Content that already has a `reply` segment plus `replyTo` is refused (`invalid_payload`). The send still goes through the outbound renderer, middleware and Endpoint.
+  - Scheduled-task notifications now honour their saved `quoteId` (it was stored but never sent): it becomes a quote-reply where the Endpoint has one, and is left out elsewhere instead of failing the notification.
+
+- 8a24f9a: 网关和 CLI 自己写根配置文件 / `package.json` 的入口也持有依赖事务锁：Console 初始化向导保存数据库、`zhin config set|unset --offline`、`zhin console` 本地管理、`zhin db console-role`、`zhin config check --fix`、`zhin doctor --fix`、`zhin setup`、`zhin onboard`（重置）、`zhin ai migrate --write`、`zhin ai purposes revert ambient-judge`。依赖事务进行中这些写入会被拒绝并提示稍后再试（文件不变，向导保存数据库时 `.env` 也还原），不再被事务失败回滚的旧快照静默覆盖。
+  两个保存同时拿锁时，后到的一方最多等 2 秒再写，不再直接被拒绝；依赖事务持有的锁仍然立即拒绝。
+- 466a747: 依赖事务回滚不再覆盖事务期间在 Console 文件管理器里保存的 `package.json` / 根配置文件：文件管理器保存这两类文件时会持有网关依赖事务锁（`.zhin/gateway-packages.lock`），事务进行中保存会被拒绝并提示稍后重试，保存过程中也不会开始新的事务（zhin#1496 review）。
+- 0135611: 实例侧配置写入（Console 配置 RPC、对话改配置和全局启停插件、自我变更回写）提交根配置文件时持有网关依赖事务锁：依赖事务进行中这些写入会被拒绝并提示稍后再试，不再被事务失败回滚的旧快照静默覆盖。
+  自我变更在依赖事务进行中（含事务重启实例时的恢复）先等事务结束再开始生效；生效途中仍被拒时按“确定未保存”回滚，不再标成需要人工核验。
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [763c74c]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/console-protocol@1.10.5
+
 ## 1.8.8
 
 ### Patch Changes

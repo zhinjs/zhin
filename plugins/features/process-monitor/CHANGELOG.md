@@ -1,5 +1,17 @@
 # @zhin.js/process-monitor
 
+## 1.1.33
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- Updated dependencies [9042cfe]
+- Updated dependencies [853b6ff]
+  - @zhin.js/client@1.5.8
+  - @zhin.js/tool@1.1.31
+  - @zhin.js/page@1.3.6
+  - @zhin.js/skill@1.1.26
+
 ## 1.1.32
 
 ### Patch Changes

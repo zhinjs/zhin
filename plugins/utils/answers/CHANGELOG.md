@@ -1,5 +1,19 @@
 # @zhin.js/plugin-answers
 
+## 0.0.33
+
+### Patch Changes
+
+- 1b9ac0f: Trim verbose config schema descriptions and Console page copy across official plugins and shared runtime framework fields (`commandNamespace`, `disabledCommands`).
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [8f962db]
+- Updated dependencies [853b6ff]
+- Updated dependencies [4e08abd]
+- Updated dependencies [b074f02]
+  - @zhin.js/core@1.15.7
+
 ## 0.0.32
 
 ### Patch Changes

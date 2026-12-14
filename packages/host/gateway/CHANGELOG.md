@@ -1,5 +1,40 @@
 # @zhin.js/gateway
 
+## 1.9.8
+
+### Patch Changes
+
+- 763c74c: New gateway transaction `gateway.packages.reinstall` (zhinjs/console#64 「重载依赖」): runs the package manager's `install` on the current manifests, then starts the instance in a fresh process (`startInstance` defaults to true). The install is never frozen (also under `CI`). A failed install or start restores the project files and starts the instance again; it does not reinstall, because the snapshot already holds the manifest the install failed on. Owners only, like updating every dependency.
+- 548bcaa: Fix four new-user onboarding friction points:
+
+  - Support `-h` / `--help` in `create-zhin-app` with localized usage text and exit code 0.
+  - Remove hardcoded `packageManager` from generated user `package.json` to avoid Corepack version-mismatch prompts.
+  - Avoid false `Sandbox 首跑` warnings in `zhin doctor` on fresh minimal projects that have not installed `@zhin.js/adapter-sandbox`.
+  - Auto-enable `@zhin.js/adapter-sandbox` with default `{ endpoints: [{ id: 'sandbox-bot' }] }` config during `zhin install`.
+
+- 8a24f9a: 网关和 CLI 自己写根配置文件 / `package.json` 的入口也持有依赖事务锁：Console 初始化向导保存数据库、`zhin config set|unset --offline`、`zhin console` 本地管理、`zhin db console-role`、`zhin config check --fix`、`zhin doctor --fix`、`zhin setup`、`zhin onboard`（重置）、`zhin ai migrate --write`、`zhin ai purposes revert ambient-judge`。依赖事务进行中这些写入会被拒绝并提示稍后再试（文件不变，向导保存数据库时 `.env` 也还原），不再被事务失败回滚的旧快照静默覆盖。
+  两个保存同时拿锁时，后到的一方最多等 2 秒再写，不再直接被拒绝；依赖事务持有的锁仍然立即拒绝。
+- 466a747: 依赖事务回滚不再覆盖事务期间在 Console 文件管理器里保存的 `package.json` / 根配置文件：文件管理器保存这两类文件时会持有网关依赖事务锁（`.zhin/gateway-packages.lock`），事务进行中保存会被拒绝并提示稍后重试，保存过程中也不会开始新的事务（zhin#1496 review）。
+- 0135611: 实例侧配置写入（Console 配置 RPC、对话改配置和全局启停插件、自我变更回写）提交根配置文件时持有网关依赖事务锁：依赖事务进行中这些写入会被拒绝并提示稍后再试，不再被事务失败回滚的旧快照静默覆盖。
+  自我变更在依赖事务进行中（含事务重启实例时的恢复）先等事务结束再开始生效；生效途中仍被拒时按“确定未保存”回滚，不再标成需要人工核验。
+- Updated dependencies [73c5227]
+- Updated dependencies [bc73e6a]
+- Updated dependencies [9042cfe]
+- Updated dependencies [86fac5e]
+- Updated dependencies [763c74c]
+- Updated dependencies [105ef01]
+- Updated dependencies [7c0c5d4]
+- Updated dependencies [1b9ac0f]
+- Updated dependencies [8f962db]
+- Updated dependencies [8a24f9a]
+- Updated dependencies [466a747]
+- Updated dependencies [0135611]
+  - @zhin.js/host-http@1.8.9
+  - @zhin.js/plugin-runtime@1.5.4
+  - @zhin.js/console-protocol@1.10.5
+  - @zhin.js/runtime@1.8.4
+  - @zhin.js/scaffold-wizard@1.4.12
+
 ## 1.9.7
 
 ### Patch Changes
