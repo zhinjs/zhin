@@ -234,6 +234,14 @@ export class FirstResponseTimeoutError extends Error {
   }
 }
 
+/** Maps a resilience per-attempt signal back to the caller's original signal without polluting `StreamOptions`. */
+const ATTEMPT_CALLER_SIGNALS = new WeakMap<AbortSignal, AbortSignal | undefined>();
+
+/** Returns the caller's original signal for a per-attempt signal created by `createResilientCompletionPort`. */
+export function callerSignalForAttempt(signal: AbortSignal | undefined): AbortSignal | undefined {
+  return signal ? ATTEMPT_CALLER_SIGNALS.get(signal) : undefined;
+}
+
 const NETWORK_CODES = new Set([
   "ECONNRESET",
   "ECONNREFUSED",
@@ -703,6 +711,9 @@ export function createResilientCompletionPort(
         ? AbortSignal.any([callerSignal, controller.signal])
         : controller.signal
       : callerSignal;
+    if (controller && signal) {
+      ATTEMPT_CALLER_SIGNALS.set(signal, callerSignal);
+    }
     const onTextDelta = streamOptions?.onTextDelta;
     const onResponseStart = streamOptions?.onResponseStart;
     try {
@@ -710,7 +721,6 @@ export function createResilientCompletionPort(
       const message = await base[call](model, context, {
         ...streamOptions,
         signal,
-        callerSignal,
         maxRetries: 0,
         requestTimeoutMs: 0,
         onResponseStart: () => {

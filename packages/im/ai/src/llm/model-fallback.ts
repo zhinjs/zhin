@@ -56,6 +56,7 @@ import type { AgentMessage, AssistantMessage } from "./types/agent-message.js";
 import type { ContentBlock } from "./types/content-block.js";
 import {
   ProviderRequestError,
+  callerSignalForAttempt,
   classifyProviderError,
   createResilientCompletionPort,
   resolveProviderResilienceConfig,
@@ -596,7 +597,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           // An aborted signal is the caller cancelling (never switches), including a caller's own
           // `AbortSignal.timeout` (DOMException `TimeoutError`), or the resilience layer's
           // per-attempt timer, which is the provider attempt timing out and is counted below.
-          const callerSignal = streamOptions?.callerSignal;
+          const callerSignal = callerSignalForAttempt(signal);
           if (callerSignal?.aborted) throw error;
           const cause = signal?.aborted ? signal.reason : error;
           // A first-response deadline (`no_response`) is never retried by `provider-resilience`,
