@@ -88,4 +88,14 @@ describe('Sandbox page styles (ADR 0063 D13)', () => {
     );
     expect(systemDarkRule).toBeDefined();
   });
+
+  it('spans the message list across the full chat pane width while capping individual message bubbles', () => {
+    expect(sandboxStyles).toMatch(/\.zhin-sandbox \.agent-playground-message-list \{[^}]*width:\s*100%;/u);
+    expect(sandboxStyles).not.toMatch(/\.zhin-sandbox \.agent-playground-message-list \{[^}]*--console-content-reading/u);
+    expect(workspaceStyles).not.toMatch(/:where\(\.zhin-sandbox\) \.agent-playground-message-list \{[^}]*--console-content-reading/u);
+    expect(sandboxStyles).toMatch(/\.zhin-sandbox \.agent-playground-message-main \{[^}]*max-width:\s*min\(calc\(100% - 44px\), 76%\)/u);
+    expect(sandboxStyles).toMatch(/\.zhin-sandbox \.agent-playground-history-navigation p\[role=alert\] \{[^}]*width:\s*100%;/u);
+    expect(sandboxStyles).toMatch(/\.zhin-sandbox\.agent-playground-shell \{[^}]*min-height:\s*0;[^}]*overflow:\s*hidden;/u);
+    expect(sandboxStyles).toMatch(/\.zhin-sandbox\.agent-playground-shell\.is-hosted \{[^}]*var\(--console-page-header-h,/u);
+  });
 });
