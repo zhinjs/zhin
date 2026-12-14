@@ -329,17 +329,17 @@
         },
         "removeDelay": {
           "type": "number",
-          "description": "Delay before removal in milliseconds; negative values are normalized to zero at runtime.",
+          "description": "Delay before removal (ms).",
           "x-i18n": {
             "zh-CN": {
               "title": "移除延迟（毫秒）",
-              "description": "自动移除前等待的毫秒数；负值会在运行时归一化为 0。"
+              "description": "自动移除前等待时长（毫秒）"
             },
             "en": {
               "title": "Removal delay (ms)"
             }
           },
-          "x-descriptionZh": "自动移除前等待的毫秒数；负值会在运行时归一化为 0。"
+          "x-descriptionZh": "自动移除前等待时长（毫秒）"
         },
         "platformConfig": {
           "type": "object",

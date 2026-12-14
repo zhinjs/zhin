@@ -16,11 +16,11 @@
       "minimum": 0,
       "maximum": 3600,
       "default": 10,
-      "description": "Per-user cooldown in seconds, shared by all nettools commands and tools (0 disables)",
+      "description": "Per-user cooldown in seconds (0 disables).",
       "x-i18n": {
         "zh-CN": {
           "title": "冷却时间（秒）",
-          "description": "每个用户的冷却秒数，所有网络工具命令和工具共用；0 表示不限制"
+          "description": "每人冷却秒数（0 为不限制）"
         },
         "en": {
           "title": "Cooldown (seconds)"
@@ -58,11 +58,11 @@
       "minimum": 0,
       "maximum": 5,
       "default": 2,
-      "description": "Retries for transient failures (network errors, timeouts, 429, 5xx) with exponential backoff and jitter",
+      "description": "Retries for transient failures (timeout, 429, 5xx).",
       "x-i18n": {
         "zh-CN": {
           "title": "重试次数",
-          "description": "网络错误、超时、429 与 5xx 的重试次数（指数退避并加入随机抖动）"
+          "description": "临时失败重试次数（超时 / 429 / 5xx）"
         },
         "en": {
           "title": "Max retries"

@@ -63,7 +63,7 @@ pnpm dev          # zhin start --foreground：管理网关 + 实例，热重载
 
 打开终端打印的 Console 链接（`https://console.zhin.dev/?apiBaseUrl=http%3A%2F%2F127.0.0.1%3A8068#token=…`）→ 初始化向导（保持默认 SQLite，创建所有者）→「会话 → 沙盒」发 `/hello`。
 
-想看「一个 `bot.ts` 就是 bot」：仓库 [`examples/single-file-bot`](../../../examples/single-file-bot/)。完整安装与路径说明：[快速开始](https://zhin.js.org/getting-started/)。
+想看「一个 `plugin.ts` 就是 bot」：仓库 [`examples/single-file-bot`](../../../examples/single-file-bot/)。完整安装与路径说明：[快速开始](https://zhin.js.org/getting-started/)。
 
 向导可选启用 AI（去掉 `-y`，自动写入 agent 栈与 provider 依赖）。
 
@@ -104,7 +104,7 @@ ai:
 
 ## 编写插件
 
-唯一启动路径：`zhin start`（管理网关拉起实例；开发、systemd、容器用 `zhin start --foreground`）。`plugin.ts`（或单文件 `bot.ts`）必须 default-export `definePlugin()`；能力按约定目录发现。
+唯一启动路径：`zhin start`（管理网关拉起实例；开发、systemd、容器用 `zhin start --foreground`）。入口统一为 `plugin.ts`（Zhin 里一个插件配一份配置就是一个可运行的机器人）；能力按约定目录发现。
 
 ```typescript
 // plugin.ts — 装配入口

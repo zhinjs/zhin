@@ -1,8 +1,7 @@
 export const NAPCAT_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
   'NapCat': 'NapCat',
   'NapCat 桥接工作台': 'NapCat Bridge Workbench',
-  '管理 NapCatQQ 正向 WS、反向 WS 与 HTTP Webhook 多模桥接拓扑。':
-    'Manage NapCatQQ Forward WS, Reverse WS, and HTTP Webhook bridge topologies.',
+  'NapCatQQ 连接与账号管理': 'NapCatQQ bridges and accounts',
   '添加账号': 'Add Bridge',
   '新增实例': 'New Bridge',
   '官方文档': 'Adapter Docs',

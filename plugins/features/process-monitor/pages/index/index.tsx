@@ -492,8 +492,8 @@ export default function ProcessMonitorWorkbench({
         title={isZh ? '进程监控工作台' : 'Process Monitor Workbench'}
         subtitle={
           isZh
-            ? '实时资源遥测、事件循环与 GC 诊断、历史重启崩溃时间线与告警策略管理'
-            : 'Live process telemetry, event loop & GC diagnostics, restart timeline, and alert policy'
+            ? '进程资源、事件循环与重启记录'
+            : 'Process resources, event loop, and restart history'
         }
         status={heroStatus}
         badges={(
@@ -584,8 +584,8 @@ export default function ProcessMonitorWorkbench({
                       <CardTitle>{isZh ? '实时资源负载与采样趋势' : 'Live Resource Load & Sample Trends'}</CardTitle>
                       <CardDescription>
                         {isZh
-                          ? '随轮询周期累积内存与 CPU 变化轨迹，对比设定告警阈值'
-                          : 'Tracks CPU, RSS, heap, and host memory utilization against configured thresholds'}
+                          ? 'CPU、内存与告警阈值趋势'
+                          : 'CPU, memory, and alert thresholds'}
                       </CardDescription>
                     </div>
                   </div>
@@ -725,8 +725,8 @@ export default function ProcessMonitorWorkbench({
                     <CardTitle>{isZh ? '事件循环与原生资源指标' : 'Event Loop & Resource Telemetry'}</CardTitle>
                     <CardDescription>
                       {isZh
-                        ? '监控事件循环阻塞风险、原生缓冲区与系统调度切换'
-                        : 'Event loop utilization, scheduling delay, external buffers, and context switches'}
+                        ? '事件循环延迟、外部缓冲与调度切换'
+                        : 'Event loop delay, buffers, and context switches'}
                     </CardDescription>
                   </div>
                 </div>
@@ -765,8 +765,8 @@ export default function ProcessMonitorWorkbench({
                     <CardTitle>{isZh ? 'V8 堆空间分区与 GC 分布' : 'V8 Heap Spaces & GC Breakdown'}</CardTitle>
                     <CardDescription>
                       {isZh
-                        ? '新生代、老生代、代码区等 V8 内存池占用与可用容量'
-                        : 'Allocated vs used sizes across V8 new/old/code heap spaces'}
+                        ? 'V8 各堆分区已用与可用容量'
+                        : 'Used vs allocated V8 heap spaces'}
                     </CardDescription>
                   </div>
                 </div>
@@ -806,7 +806,7 @@ export default function ProcessMonitorWorkbench({
                     compact
                     icon={HardDrive}
                     title={isZh ? '暂无 V8 堆空间采样' : 'No V8 heap space metrics'}
-                    description={isZh ? '刷新实时快照后即可展示各 V8 堆分区容量明细。' : 'Refresh snapshot to inspect V8 heap spaces.'}
+                    description={isZh ? '刷新后展示 V8 堆分区明细。' : 'Refresh to load V8 heap space metrics.'}
                   />
                 )}
               </CardContent>
@@ -874,8 +874,8 @@ export default function ProcessMonitorWorkbench({
                       title={isZh ? '暂无重启或崩溃事件' : 'No restart or crash events'}
                       description={
                         isZh
-                          ? '进程运行平稳，如发生重启或异常退出将按倒序显示于此。'
-                          : 'Process has been stable. Restarts or crashes appear here in reverse chronological order.'
+                          ? '运行平稳，重启或崩溃事件会按时间倒序显示在这里。'
+                          : 'Running smoothly. Restarts or crashes appear here.'
                       }
                     />
                   )}

@@ -589,8 +589,8 @@ export default function ContentModerationWorkbench({
         title={isZh ? '内容审核工作台' : 'Content Moderation Workbench'}
         subtitle={
           isZh
-            ? '多源违禁词扫描、AI 群规语义复核队列、动态白名单与分级处置规则中心'
-            : 'Multi-source lexicon scan, AI semantic review queue, dynamic whitelist, and severity policies'
+            ? '审核队列、白名单与敏感词规则'
+            : 'Moderation queue, allowlist, and keyword rules'
         }
         status={heroStatus}
         badges={(
@@ -767,8 +767,8 @@ export default function ContentModerationWorkbench({
                         {selectedGroup
                           ? (isZh ? `当前筛选会话：${selectedGroup}` : `Filtered by conversation: ${selectedGroup}`)
                           : (isZh
-                              ? '对群聊 AI 待审条目支持一键通过、驳回拦截或加白豁免'
-                              : 'Approve, reject/recall flagged messages, or add senders to whitelist')}
+                              ? '对 AI 待审条目一键通过、驳回或加白'
+                              : 'Approve, reject, or allowlist flagged messages')}
                       </CardDescription>
                     </div>
                     <div className="zhin-cm-actions-row">
@@ -905,8 +905,8 @@ export default function ContentModerationWorkbench({
                       title={isZh ? '暂无匹配的审核记录' : 'No moderation items'}
                       description={
                         isZh
-                          ? '触发词库拦截或群聊 AI 复核的消息将实时显示在这里，供管理员快速处置。'
-                          : 'Rule hits and group AI review items appear here for operator review.'
+                          ? '命中词库或 AI 复核的消息会显示在这里。'
+                          : 'Flagged messages appear here for review.'
                       }
                     />
                   )}
@@ -922,8 +922,8 @@ export default function ContentModerationWorkbench({
                       <CardTitle>{isZh ? '免检白名单列表' : 'Whitelist Management'}</CardTitle>
                       <CardDescription>
                         {isZh
-                          ? '白名单内的用户与群聊跳过入站内容扫描与群规语义复核'
-                          : 'Whitelisted users and conversations bypass inbound scan and group review'}
+                          ? '名单内的用户与群聊跳过入站审核'
+                          : 'Allowlisted users and groups skip inbound review'}
                       </CardDescription>
                     </div>
                     <Button
@@ -1020,7 +1020,7 @@ export default function ContentModerationWorkbench({
                         <div>
                           <CardTitle>{isZh ? '规则词库与分级动作矩阵' : 'Lexicon Rules & Severity Matrix'}</CardTitle>
                           <CardDescription>
-                            {isZh ? '管理运行时自定义敏感词、处置动作链与审核源状态' : 'Manage runtime sensitive words, severity action chains, and providers'}
+                            {isZh ? '自定义敏感词、分级动作与审核源状态' : 'Custom words, severity actions, and providers'}
                           </CardDescription>
                         </div>
                       </div>
@@ -1187,7 +1187,7 @@ export default function ContentModerationWorkbench({
                       <div>
                         <CardTitle>{isZh ? '策略干跑试测 (Dry-run)' : 'Dry-run Text Check'}</CardTitle>
                         <CardDescription>
-                          {isZh ? '测试文本将命中哪些审核源及触发何种处置，不产生真实拦截记录' : 'Simulate rule matching without mutating queue stats'}
+                          {isZh ? '模拟规则命中与处置，不产生真实记录' : 'Simulate rule matches without recording events'}
                         </CardDescription>
                       </div>
                     </div>

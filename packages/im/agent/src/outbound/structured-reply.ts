@@ -6,7 +6,7 @@ import {
   type AiOutboundSegmentProfile,
   type AiOutboundSegmentType,
 } from '@zhin.js/core';
-import { registerStructuredOutputPromptText } from '@zhin.js/ai';
+import { registerStructuredOutputPromptText, stripLeakedParticipantHeaders } from '@zhin.js/ai';
 import type { Segment } from '@zhin.js/im-contract';
 import type { AgentOutputElement } from './agent-output.js';
 
@@ -317,7 +317,7 @@ export function decodeStructuredReply(
     }
   }
   const messages: AgentOutputElement[] = value.messages.filter(message => message.segments.length > 0)
-    .map(message => ({ type: 'message', segments: message.segments.map(segment => withoutEmptyModelFields(segment, profile)) }));
+    .map(message => ({ type: 'message', segments: message.segments.map(segment => sanitizeReplySegment(withoutEmptyModelFields(segment, profile))) }));
   // React first, then talk, like a person tapping a reaction before typing.
   return value.reaction
     ? [{ type: 'message', segments: [{ type: REACTION_SEGMENT_TYPE, data: { emoji: value.reaction } } as Segment] }, ...messages]
@@ -344,4 +344,16 @@ function withoutEmptyModelFields(segment: Segment, profile: AiOutboundSegmentPro
   if (!fields?.some(field => data[field] === '')) return segment;
   return { ...segment, data: Object.fromEntries(Object.entries(data)
     .filter(([field, value]) => !(fields.includes(field) && value === ''))) } as Segment;
+}
+
+/** Strip leaked internal participant headers from outbound text / markdown segments. */
+function sanitizeReplySegment(segment: Segment): Segment {
+  if (segment.type !== 'text' && segment.type !== 'markdown') return segment;
+  const field = segment.type === 'text' ? 'text' : 'content';
+  const data = segment.data as Record<string, unknown>;
+  const raw = data[field];
+  if (typeof raw !== 'string') return segment;
+  const cleaned = stripLeakedParticipantHeaders(raw);
+  if (cleaned === raw) return segment;
+  return { ...segment, data: { ...data, [field]: cleaned } } as Segment;
 }

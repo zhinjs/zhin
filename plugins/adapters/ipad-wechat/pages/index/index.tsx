@@ -752,7 +752,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
         tone="emerald"
         icon={<IconWechatIpadBrand />}
         title={t('微信 iPad 扫码工作台')}
-        subtitle={t('基于 @wchats/ipad 本地签名的个人微信调度台：实时扫码取景、新设备验证与多实例启停。')}
+        subtitle={t('个人微信扫码登录与账号管理')}
         status={heroStatus}
         actions={
           <div className="zhin-ipad-row-actions">

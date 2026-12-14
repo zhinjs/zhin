@@ -3,7 +3,7 @@ import type { ConsoleLocale } from '@zhin.js/console-protocol';
 export const KOOK_MESSAGES: Readonly<Record<string, string>> = {
   'KOOK 机器人': 'KOOK Bots',
   'KOOK 机器人工作台': 'KOOK Bot Workbench',
-  'KOOK 双模网关拓扑、EncryptKey 加密验签链路与 8 档 SDK 诊断': 'KOOK dual-mode gateway topology, EncryptKey verification & 8-level SDK diagnostics.',
+  'KOOK 机器人连接与状态管理': 'KOOK bot connections and status',
   '正在加载 KOOK 账号…': 'Loading KOOK accounts…',
   '添加 KOOK 机器人': 'Add KOOK Bot',
   '编辑 KOOK 机器人': 'Edit KOOK Bot',

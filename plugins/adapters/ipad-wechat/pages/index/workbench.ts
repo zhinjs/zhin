@@ -29,7 +29,7 @@ export const DEFAULT_QR_TIMEOUT_MS = 600_000;
 export const IPAD_WECHAT_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   '微信 iPad': 'iPad WeChat',
   '微信 iPad 扫码工作台': 'iPad WeChat QR Workbench',
-  '基于 @wchats/ipad 本地签名的个人微信调度台：实时扫码取景、新设备验证与多实例启停。': 'Personal WeChat console powered by @wchats/ipad local signing: live QR viewfinder, device verify, and multi-instance control.',
+  '个人微信扫码登录与账号管理': 'Personal WeChat QR login and accounts',
   '添加微信账号': 'Add WeChat Account',
   '立即刷新': 'Refresh',
   '同步中…': 'Syncing…',

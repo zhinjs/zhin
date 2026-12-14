@@ -6,7 +6,7 @@ This page takes you from zero to a running Zhin Bot, then shows how to drop para
 
 ## Start in 10 lines {#start-simple}
 
-Just testing an idea? One `bot.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)):
+Just testing an idea? One `plugin.ts` is enough — no config file, database, or API key ([full example](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)). In Zhin, any plugin paired with a config is a runnable bot — so the entry file is always `plugin.ts`:
 
 ```ts
 import { command } from 'zhin.js';

@@ -73,7 +73,7 @@ plugins/{name}/
         └── SKILL.md
 ```
 
-**单文件入门**（不必先拆目录）：见仓库 `examples/single-file-bot/bot.ts`——在 `setup({ addCommand })` 里注册命令。
+**单文件入门**（不必先拆目录）：见仓库 `examples/single-file-bot/plugin.ts`——在单文件里直接注册命令。
 
 **按需增加约定目录（一个文件一个能力，default export）：**
 

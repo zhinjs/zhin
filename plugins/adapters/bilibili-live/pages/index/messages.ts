@@ -1,7 +1,7 @@
 export const BILIBILI_LIVE_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: 'B 站直播弹幕工作台',
-    heroSubtitle: '管理直播间长短号解析、Cookie 鉴权遮蔽、弹幕窗口限流与风控熔断健康度',
+    heroSubtitle: 'B 站直播间连接与弹幕管理',
     heroStatusOnline: '弹幕监听中',
     heroStatusAttention: '熔断或异常',
     heroStatusStarting: '正在建连',
@@ -25,7 +25,7 @@ export const BILIBILI_LIVE_WORKBENCH_MESSAGES = {
     metricBreakerHint: '风控自动停发',
 
     pipelineTitle: 'B 站直播弹幕实时链路',
-    pipelineDefaultDesc: '展示直播间号解析、Cookie 鉴权态、限流熔断与实时弹幕互动链路',
+    pipelineDefaultDesc: '直播间连接、鉴权与弹幕限流状态',
     pipeRoomTitle: 'B 站直播间',
     pipeRoomSub: '长短号 room_init 解析',
     pipeRoomUnset: '待填直播间房号',
@@ -56,7 +56,7 @@ export const BILIBILI_LIVE_WORKBENCH_MESSAGES = {
     stageTabGuide: '接入指引与配置同步',
 
     emptyTitle: '尚未添加 B 站直播间',
-    emptyDesc: '填写直播间房号即可匿名接收弹幕流；若需发送弹幕回复，再补充 SESSDATA 与 bili_jct 凭据。',
+    emptyDesc: '填写直播间号即可匿名听弹幕，补充 Cookie 可发弹幕。',
     emptyGuideBtn: '查看接入指南',
 
     statusOnline: '监听中',
@@ -205,7 +205,7 @@ export const BILIBILI_LIVE_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'Bilibili Live Danmaku Workbench',
-    heroSubtitle: 'Manage room ID resolution, masked cookies, danmaku rate limits, and risk circuit breakers.',
+    heroSubtitle: 'Bilibili live room connections and danmaku.',
     heroStatusOnline: 'Streaming',
     heroStatusAttention: 'Attention',
     heroStatusStarting: 'Connecting',
@@ -229,7 +229,7 @@ export const BILIBILI_LIVE_WORKBENCH_MESSAGES = {
     metricBreakerHint: 'Breakers & errors',
 
     pipelineTitle: 'Bilibili Live Danmaku Pipeline',
-    pipelineDefaultDesc: 'Live flow across room resolution, cookie auth, rate-limit breaker, and danmaku dispatch.',
+    pipelineDefaultDesc: 'Room connection, cookie auth, and danmaku rate-limit status.',
     pipeRoomTitle: 'Bilibili Live Room',
     pipeRoomSub: 'Short / Full room_init',
     pipeRoomUnset: 'Room ID Unset',
@@ -260,7 +260,7 @@ export const BILIBILI_LIVE_WORKBENCH_MESSAGES = {
     stageTabGuide: 'Setup Guide & Sync',
 
     emptyTitle: 'No Bilibili Live Room Added',
-    emptyDesc: 'Enter a room ID to stream danmaku anonymously, or supply SESSDATA and bili_jct to enable danmaku replies.',
+    emptyDesc: 'Enter a room ID to listen anonymously, or add cookies to send danmaku.',
     emptyGuideBtn: 'View Setup Guide',
 
     statusOnline: 'Online',

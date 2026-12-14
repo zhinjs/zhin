@@ -6,7 +6,7 @@
 
 ## 10 行代码先看看 {#start-simple}
 
-只想快速验证想法？一个 `bot.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/bot.ts)）：
+只想快速验证想法？一个 `plugin.ts` 就够了，不需要配置文件、数据库或模型 Key（[完整示例](https://github.com/zhinjs/zhin/blob/main/examples/single-file-bot/plugin.ts)）。Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`：
 
 ```ts
 import { command } from 'zhin.js';

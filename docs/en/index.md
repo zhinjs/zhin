@@ -10,7 +10,7 @@ layout: home
 </ZhinTerminal>
 
 <ZhinRolePaths heading="Start With What You Need" intro="No need to learn everything upfront — pick a goal and go." :items="[
-  { eyebrow: 'SINGLE FILE', title: 'Start in 10 lines', description: 'Write commands in one bot.ts — no config file, database, or API key.', href: '/en/getting-started/#start-simple', action: 'See 10-line example' },
+  { eyebrow: 'SINGLE FILE', title: 'Start in 10 lines', description: 'Write commands in one plugin.ts — no config file, database, or API key.', href: '/en/getting-started/#start-simple', action: 'See 10-line example' },
   { eyebrow: 'MULTI-PLATFORM', title: 'Build a multi-platform bot', description: 'Scaffold with npm create zhin-app for hot reload, JSX cards, and 20+ platforms.', href: '/en/getting-started/', action: 'Quick Start' },
   { eyebrow: 'OPT-IN AI', title: 'Add an AI assistant', description: 'Run npx zhin setup --ai and paste one API key to chat and call tools.', href: '/en/ai/', action: 'Add AI' },
   { eyebrow: 'WEB CONSOLE', title: 'Deploy & manage in browser', description: 'Manage groups, toggle features, and inspect chats in Remote Console.', href: '/en/customer/', action: 'Operator Guide' },

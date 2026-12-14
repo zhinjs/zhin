@@ -35,8 +35,8 @@ export const meta = definePage({
 export default definePageBlueprint<RssConsoleStatus>({
   title: { zh: 'RSS 订阅', en: 'RSS Subscriptions' },
   description: {
-    zh: '管理 RSS/Atom 订阅源、轮询频率与已读缓存',
-    en: 'Manage RSS/Atom feed subscriptions, polling schedule, and seen cache',
+    zh: 'RSS/Atom 订阅源与轮询管理',
+    en: 'RSS/Atom feed subscriptions and polling',
   },
   stats: [
     {
@@ -84,8 +84,8 @@ export default definePageBlueprint<RssConsoleStatus>({
           type: 'conversation',
           required: true,
           hint: {
-            zh: '从机器人账号的最近会话中选择；找不到时用「手动填写（高级）」输入群号或用户 ID',
-            en: 'Pick one of the bot’s recent conversations, or use “Enter manually (advanced)” for a group or user ID',
+            zh: '选择最近会话，或手动填写群号 / 用户 ID',
+            en: 'Pick a recent conversation or enter a group/user ID manually',
           },
         },
       ],
@@ -94,8 +94,8 @@ export default definePageBlueprint<RssConsoleStatus>({
       name: 'pollNow',
       label: { zh: '立即轮询', en: 'Poll Now' },
       description: {
-        zh: '立即拉取所有已订阅的 RSS/Atom 源并推送新内容',
-        en: 'Fetch all subscribed RSS/Atom feeds immediately and push new items',
+        zh: '立即拉取全部订阅源并推送更新',
+        en: 'Fetch all feeds now and push updates',
       },
       variant: 'secondary',
       successMessage: { zh: '轮询完成', en: 'Poll completed' },

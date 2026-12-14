@@ -24,7 +24,7 @@
         "private"
       ],
       "default": "public",
-      "description": "公域/私域：均含 GROUP_AND_C2C_EVENT；频道消息分别为 PUBLIC_GUILD_MESSAGES / GUILD_MESSAGES。未显式配置 intents 时按此展开",
+      "description": "公域 / 私域机器人类型（自动推导默认 intents）",
       "x-i18n": {
         "en": {
           "description": "Public/private bot type. Both include GROUP_AND_C2C_EVENT; channel messages use PUBLIC_GUILD_MESSAGES or GUILD_MESSAGES respectively. Used to derive intents when they are not explicitly configured."
@@ -36,7 +36,7 @@
       "items": {
         "type": "string"
       },
-      "description": "WebSocket Identify intents；省略时按 botKind 自动生成（public→含 PUBLIC_GUILD_MESSAGES）",
+      "description": "WebSocket intents（留空按 botKind 生成）",
       "x-i18n": {
         "en": {
           "description": "WebSocket Identify intents. When omitted, derived from botKind; public includes PUBLIC_GUILD_MESSAGES."
@@ -77,7 +77,7 @@
     "endpoints": {
       "type": "array",
       "minItems": 1,
-      "description": "多账号：每项定义一个 endpoint，id/appid/secret 必填，其余字段覆盖实例默认值",
+      "description": "多账号配置列表（id、appid、secret 必填，其余覆盖顶层）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -184,7 +184,7 @@
           "notify": {
             "type": "object",
             "additionalProperties": false,
-            "description": "掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话）",
+            "description": "掉线或登录失败时的通知目标会话",
             "x-i18n": {
               "en": {
                 "description": "Send outage/login notices to the master through another adapter instance (adapter/endpoint/kind/id identify the actual conversation)."
@@ -229,7 +229,7 @@
                   "string",
                   "number"
                 ],
-                "description": "master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号）",
+                "description": "目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号）",
                 "x-i18n": {
                   "en": {
                     "description": "Master conversation id on that platform (openid for QQ official, QQ number for ICQQ)."
@@ -270,20 +270,20 @@
           },
           "streaming": {
             "type": "boolean",
-            "description": "在支持的会话中渐进发送回复。设为 false 时仅发送完整回复。",
+            "description": "渐进流式发送回复（false 仅发送完整回复）",
             "x-i18n": {
               "en": {
-                "description": "Publish supported replies while generating. Set false to send only complete replies."
+                "description": "Stream replies while generating (false sends only final replies)."
               }
             }
           },
           "streamingIntervalMs": {
             "type": "number",
             "minimum": 0,
-            "description": "后续回复更新的最小间隔（毫秒）；首段立即发送。",
+            "description": "流式回复更新间隔（毫秒）",
             "x-i18n": {
               "en": {
-                "description": "Minimum delay in milliseconds between reply updates; the first update is immediate."
+                "description": "Minimum interval between stream updates (ms)."
               }
             }
           },
@@ -324,10 +324,10 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
       "x-i18n": {
         "en": {
-          "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+          "description": "Command prefix (empty by default, e.g. /; overridable per account)."
         }
       }
     },
@@ -354,7 +354,7 @@
     "notify": {
       "type": "object",
       "additionalProperties": false,
-      "description": "掉线/登录失败时通过另一个适配器实例给 master 发通知（adapter/endpoint/kind/id 指向实际会话）",
+      "description": "掉线或登录失败时的通知目标会话",
       "x-i18n": {
         "en": {
           "description": "Send outage/login notices to the master through another adapter instance (adapter/endpoint/kind/id identify the actual conversation)."
@@ -399,7 +399,7 @@
             "string",
             "number"
           ],
-          "description": "master 在该平台上的会话 id（QQ 官方为 openid，ICQQ 为 QQ 号）",
+          "description": "目标会话 ID（QQ 官方填 openid，ICQQ 填 QQ 号）",
           "x-i18n": {
             "en": {
               "description": "Master conversation id on that platform (openid for QQ official, QQ number for ICQQ)."
@@ -441,10 +441,10 @@
     "streaming": {
       "type": "boolean",
       "default": true,
-      "description": "在支持的会话中渐进发送回复。设为 false 时仅发送完整回复。",
+      "description": "渐进流式发送回复（false 仅发送完整回复）",
       "x-i18n": {
         "en": {
-          "description": "Publish supported replies while generating. Set false to send only complete replies."
+          "description": "Stream replies while generating (false sends only final replies)."
         }
       }
     },
@@ -452,10 +452,10 @@
       "type": "number",
       "minimum": 0,
       "default": 500,
-      "description": "后续回复更新的最小间隔（毫秒）；首段立即发送。",
+      "description": "流式回复更新间隔（毫秒）",
       "x-i18n": {
         "en": {
-          "description": "Minimum delay in milliseconds between reply updates; the first update is immediate."
+          "description": "Minimum interval between stream updates (ms)."
         }
       }
     },

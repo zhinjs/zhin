@@ -2,7 +2,7 @@ export const WEIXIN_WORKBENCH_MESSAGES = {
   'zh-CN': {
     chromeTitle: '微信 iLink',
     heroTitle: '微信 iLink 扫码工作台',
-    heroSubtitle: '基于个人微信 ClawBot（iLink 长轮询协议）的扫码授权、令牌轮换与连接调度舞台。',
+    heroSubtitle: '个人微信 iLink 扫码登录与账号管理',
     refresh: '立即刷新',
     refreshing: '同步中…',
     heroAddQr: '扫码接入账号',
@@ -187,7 +187,7 @@ export const WEIXIN_WORKBENCH_MESSAGES = {
   en: {
     chromeTitle: 'Weixin iLink',
     heroTitle: 'Weixin iLink QR Workbench',
-    heroSubtitle: 'Personal WeChat ClawBot (iLink long-poll) workbench for QR onboarding, credential rotation, and live dispatch.',
+    heroSubtitle: 'Personal WeChat iLink QR login and account management.',
     refresh: 'Refresh',
     refreshing: 'Syncing…',
     heroAddQr: 'QR Onboard',

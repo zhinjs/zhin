@@ -9,7 +9,7 @@ description: "仓库自带的可运行示例：从一个文件的 Bot 到带 AI 
 
 | 示例 | 适合想看… | 启动命令 | 在哪里试 |
 |------|------|------|------|
-| [single-file-bot](#single-file-bot-一个-bot-ts-就是机器人) | 最短的 Bot 长什么样：只有一个 `bot.ts` | `pnpm --filter single-file-bot dev` | Console 的 Sandbox |
+| [single-file-bot](#single-file-bot-一个-plugin-ts-就是机器人) | 最短的 Bot 长什么样：只有一个 `plugin.ts` | `pnpm --filter single-file-bot dev` | Console 的 Sandbox |
 | [minimal-bot](#minimal-bot-约定目录的最小项目) | 按约定目录组织的最小项目，不含 AI | 仓库根 `pnpm dev` | 终端 |
 | [capabilities-bot](#capabilities-bot-一个插件用到的常见能力) | 一个插件里怎么用配置、数据库、定时任务、工具 | `pnpm --filter capabilities-bot dev` | Console 的 Sandbox |
 | [full-bot](#full-bot-带-ai-的完整参考) | 带 AI、语义记忆、MCP 的完整项目 | `pnpm dev:full` | Sandbox、NapCat、KOOK |
@@ -27,9 +27,9 @@ description: "仓库自带的可运行示例：从一个文件的 Bot 到带 AI 
 第一次用 Console 连接某个示例时，数据库里还没有所有者：用该示例的初始化令牌（`http.token`，下文分别注明）完成初始化向导、创建所有者账号，之后用账号登录，初始化令牌随即失效。也可以在示例目录运行 `pnpm exec zhin console init` 创建所有者。见 [Console 初始化与引导](../console/onboarding.md)。
 :::
 
-## single-file-bot：一个 bot.ts 就是机器人
+## single-file-bot：一个 plugin.ts 就是机器人
 
-不建 `commands/` 等目录，直接在插件入口的 `setup({ addCommand })` 里注册命令。适合 demo、一次性脚本，或者向别人展示"启动有多短"。
+Zhin 里一个插件配一份配置就是一个可运行的机器人，所以入口统一叫 `plugin.ts`。不建 `commands/` 等目录，直接在一个 `plugin.ts` 里注册命令。适合 demo、一次性脚本，或者向别人展示"启动有多短"。
 
 ```bash
 pnpm --filter single-file-bot dev
@@ -39,8 +39,8 @@ pnpm --filter single-file-bot dev
 
 ```text
 single-file-bot/
-├── bot.ts              # definePlugin + addCommand('hello')
-├── package.json        # zhin.entry → ./bot.ts；plugins → sandbox
+├── plugin.ts           # 单文件命令注册（command('hello', ...)）
+├── package.json        # zhin.entry → ./plugin.ts；plugins → sandbox
 └── zhin.config.yml     # sandbox commandPrefix: '/'
 ```
 
@@ -107,7 +107,7 @@ pnpm dev                # 或在仓库根 pnpm dev:full
 ## test-bot：维护者回归用
 
 ::: warning 这不是入门模板
-不要复制它作为新项目的起点。新项目请用 `npm create zhin-app`、[single-file-bot](#single-file-bot-一个-bot-ts-就是机器人) 或 [minimal-bot](#minimal-bot-约定目录的最小项目)。
+不要复制它作为新项目的起点。新项目请用 `npm create zhin-app`、[single-file-bot](#single-file-bot-一个-plugin-ts-就是机器人) 或 [minimal-bot](#minimal-bot-约定目录的最小项目)。
 :::
 
 它挂载了 20 多个平台适配器（Sandbox、ICQQ×5、QQ 官方、Slack、Discord、Telegram、KOOK、钉钉、飞书、企业微信、LINE、Email、GitHub……）和全部功能插件（游戏中心、lottery、group-suite、rss、code-runner 等），用于维护者做多平台回归测试。

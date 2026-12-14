@@ -1000,7 +1000,7 @@ export default function NapcatWorkbench(props: NapcatWorkbenchProps = {}) {
           tone="cyan"
           icon={<Cat />}
           title={t('NapCat 桥接工作台')}
-          subtitle={t('管理 NapCatQQ 正向 WS、反向 WS 与 HTTP Webhook 多模桥接拓扑。')}
+          subtitle={t('NapCatQQ 连接与账号管理')}
           status={heroStatus}
           badges={(
             <>

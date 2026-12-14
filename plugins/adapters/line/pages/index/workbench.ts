@@ -27,8 +27,7 @@ export type LineEndpointConfigShape = LineEndpointConfig;
 export const LINE_DICTIONARY: Readonly<Record<string, string>> = Object.freeze({
   'LINE': 'LINE',
   'LINE Messaging API 工作台': 'LINE Messaging API Workbench',
-  '管理 LINE Messaging API 频道账号、Webhook 签名密钥、访问令牌与回调路径配置':
-    'Manage LINE Messaging API channels, Channel Secret / Access Token credentials, and webhook routes',
+  'LINE 频道账号与 Webhook 管理': 'LINE channels and webhook settings',
   '添加 LINE 账号': 'Add LINE Account',
   '添加账号': 'Add Account',
   '刷新状态': 'Refresh',

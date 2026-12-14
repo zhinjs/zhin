@@ -899,7 +899,7 @@ export default function KookWorkbench({
         tone="emerald"
         icon={<Gamepad2 />}
         title={t('KOOK 机器人工作台')}
-        subtitle={t('KOOK 双模网关拓扑、EncryptKey 加密验签链路与 8 档 SDK 诊断')}
+        subtitle={t('KOOK 机器人连接与状态管理')}
         status={heroStatus}
         badges={(
           <>

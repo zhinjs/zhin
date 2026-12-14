@@ -13,7 +13,7 @@
   "properties": {
     "sources": {
       "type": "array",
-      "description": "启用的数据源及优先顺序；合并同一地震时排在前面的数据源提供地点文字，某个数据源失败时由其余数据源兜底",
+      "description": "启用的数据源及优先级（首个为主源，其余兜底）",
       "items": {
         "type": "string",
         "enum": [
@@ -33,7 +33,7 @@
         },
         "en": {
           "title": "Data sources",
-          "description": "Enabled data sources in priority order. The first source supplies location text when merging the same earthquake; other sources cover a failed source."
+          "description": "Enabled data sources in priority order (first is primary)."
         }
       },
       "x-zhin-config": {
@@ -44,7 +44,7 @@
     },
     "cencUrls": {
       "type": "array",
-      "description": "CENC 地震目录地址，按顺序尝试（首个为主源，其余为备用镜像）；仅支持 HTTPS，最多 5 个",
+      "description": "CENC 地震目录 HTTPS 地址列表（最多 5 个，按序回退）",
       "items": {
         "type": "string",
         "pattern": "^https://"
@@ -62,7 +62,7 @@
         },
         "en": {
           "title": "CENC URLs",
-          "description": "CENC catalog URLs, tried in order (primary followed by mirrors). HTTPS only, up to 5 URLs."
+          "description": "CENC catalog HTTPS URLs in fallback order (max 5)."
         }
       },
       "x-zhin-config": {
@@ -161,7 +161,7 @@
     },
     "maxRetries": {
       "type": "number",
-      "description": "网络错误、超时、429 与 5xx 的重试次数（不含首次请求）",
+      "description": "失败重试次数（网络错误 / 超时 / 429 / 5xx）",
       "default": 2,
       "minimum": 0,
       "maximum": 5,
@@ -172,7 +172,7 @@
         },
         "en": {
           "title": "Max retries",
-          "description": "Retries for network errors, timeouts, HTTP 429 and 5xx, excluding the initial request."
+          "description": "Retries for network, timeout, 429, and 5xx errors."
         }
       },
       "x-zhin-config": {
@@ -183,7 +183,7 @@
     },
     "retryBaseDelayMs": {
       "type": "number",
-      "description": "指数退避的首次等待（毫秒），每次重试翻倍并加入随机抖动",
+      "description": "首次指数退避等待（毫秒）",
       "default": 1000,
       "minimum": 100,
       "maximum": 10000,
@@ -193,7 +193,7 @@
         },
         "en": {
           "title": "Initial retry delay (ms)",
-          "description": "Initial exponential-backoff delay in milliseconds; doubles for each retry with random jitter."
+          "description": "Initial exponential backoff delay (ms)."
         }
       },
       "x-zhin-config": {
@@ -204,7 +204,7 @@
     },
     "retryMaxDelayMs": {
       "type": "number",
-      "description": "单次退避或 Retry-After 等待上限（毫秒）；服务端要求更久时本轮放弃并冷却该数据源",
+      "description": "单次退避等待上限（毫秒）",
       "default": 30000,
       "minimum": 1000,
       "maximum": 120000,
@@ -214,7 +214,7 @@
         },
         "en": {
           "title": "Max retry delay (ms)",
-          "description": "Maximum backoff or Retry-After wait in milliseconds. Longer server waits abandon this round and cool down the source."
+          "description": "Maximum backoff or Retry-After wait (ms)."
         }
       },
       "x-zhin-config": {
@@ -289,7 +289,7 @@
     },
     "maxEventAgeMinutes": {
       "type": "number",
-      "description": "只推送发震时间在此分钟数以内的地震，避免推送迟到或重放的旧事件",
+      "description": "仅推送此分钟数内发生的地震",
       "default": 60,
       "minimum": 5,
       "maximum": 1440,
@@ -299,7 +299,7 @@
         },
         "en": {
           "title": "Max event age (minutes)",
-          "description": "Only notify about earthquakes from the last specified number of minutes, avoiding delayed or replayed old events."
+          "description": "Only notify earthquakes within this many minutes."
         }
       },
       "x-zhin-config": {
@@ -375,7 +375,7 @@
     },
     "maxSubscriptions": {
       "type": "number",
-      "description": "本实例所有会话的订阅总数上限（每个会话最多一个订阅）",
+      "description": "实例订阅总数上限（每会话最多 1 条）",
       "default": 100,
       "minimum": 1,
       "maximum": 1000,

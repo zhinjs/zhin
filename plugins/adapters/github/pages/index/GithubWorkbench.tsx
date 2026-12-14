@@ -1193,8 +1193,8 @@ export default function GithubWorkbench({
           title={pickText(locale, 'GitHub 开发者集成工作台', 'GitHub Integration Workbench')}
           subtitle={pickText(
             locale,
-            '统一管理 GitHub App 凭据、Webhook 验签链路、仓库事件订阅与托管工作区',
-            'Orchestrate GitHub App auth, HMAC webhook verification, repo subscriptions & managed workspaces',
+            'GitHub App 凭据、仓库订阅与工作区管理',
+            'GitHub App credentials, repo subscriptions, and workspaces',
           )}
           status={
             runningCount > 0

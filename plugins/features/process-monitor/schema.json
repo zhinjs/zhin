@@ -90,7 +90,7 @@
     "notifyChannels": {
       "type": "array",
       "default": [],
-      "description": "通知渠道（slice-1 仅 webhook 生效）",
+      "description": "通知渠道（当前仅支持 webhook）",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -136,7 +136,7 @@
         },
         "en": {
           "title": "Notification channels",
-          "description": "Notification channel (slice 1 supports webhook only)."
+          "description": "Notification channels (webhook only)."
         }
       },
       "x-zhin-config": {

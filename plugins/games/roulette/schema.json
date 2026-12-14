@@ -58,14 +58,14 @@
       "minimum": 10,
       "maximum": 600,
       "default": 60,
-      "description": "轮到的玩家超过这个秒数不开枪，判负",
+      "description": "回合超时判负（秒）",
       "x-i18n": {
         "zh-CN": {
           "title": "回合超时（秒）"
         },
         "en": {
           "title": "Turn timeout (seconds)",
-          "description": "A player who does not pull the trigger within this many seconds loses."
+          "description": "Turn timeout before forfeiting (seconds)."
         }
       },
       "x-zhin-config": {
@@ -79,14 +79,14 @@
       "minimum": 30,
       "maximum": 3600,
       "default": 300,
-      "description": "开局后超过这个秒数仍未开始，自动解散",
+      "description": "等待开局超时解散（秒）",
       "x-i18n": {
         "zh-CN": {
           "title": "等待开局超时（秒）"
         },
         "en": {
           "title": "Lobby timeout (seconds)",
-          "description": "A lobby that has not started after this many seconds is dissolved."
+          "description": "Idle lobby auto-dissolve timeout (seconds)."
         }
       },
       "x-zhin-config": {
@@ -100,14 +100,14 @@
       "minimum": 10,
       "maximum": 3600,
       "default": 60,
-      "description": "开启禁言惩罚的群里，输家被禁言的秒数（每个群默认关闭）",
+      "description": "败者禁言时长（秒，群默认关闭）",
       "x-i18n": {
         "zh-CN": {
           "title": "禁言时长（秒）"
         },
         "en": {
           "title": "Mute duration (seconds)",
-          "description": "Seconds the loser is muted in groups that turned on the mute penalty (off in every group by default)."
+          "description": "Loser mute duration in seconds (off per group by default)."
         }
       },
       "x-zhin-config": {

@@ -32,7 +32,7 @@
     "endpoints": {
       "type": "array",
       "minItems": 1,
-      "description": "多账号：一个插件实例挂多个 endpoint",
+      "description": "多账号配置列表",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -129,10 +129,10 @@
     "commandPrefix": {
       "type": "string",
       "default": "",
-      "description": "命令前缀（默认 '' 无前缀，任意文本按命令匹配；如 '/' 要求 / 开头）。endpoints[i] 可逐项覆盖",
+      "description": "命令前缀（默认为空，如 /；账号可覆盖）",
       "x-i18n": {
         "en": {
-          "description": "Command prefix. The default empty string allows unprefixed commands; '/' requires a leading slash. Each endpoints[i] can override it."
+          "description": "Command prefix (empty by default, e.g. /; overridable per account)."
         }
       }
     },

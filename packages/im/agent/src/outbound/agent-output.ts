@@ -1,5 +1,12 @@
-import { renderToPlainText, type OutputElement } from '@zhin.js/ai';
+import {
+  renderToPlainText,
+  stripLeakedParticipantHeaders,
+  stripLeakedParticipantHeadersInStream,
+  type OutputElement,
+} from '@zhin.js/ai';
 import type { Segment } from '@zhin.js/im-contract';
+
+export { stripLeakedParticipantHeaders, stripLeakedParticipantHeadersInStream };
 
 /** IM output belongs to Agent; the reusable AI engine stays transport-neutral. */
 export type AgentOutputElement = OutputElement | {

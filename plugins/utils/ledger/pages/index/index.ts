@@ -13,8 +13,8 @@ export const meta = definePage({
 export default createDeclarativePage<LedgerConsoleSnapshot>({
   title: { zh: '记账本', en: 'Ledger' },
   description: {
-    zh: '个人记账日报订阅状态与运行配置概览。',
-    en: 'Personal expense ledger daily report subscriptions and runtime configuration.',
+    zh: '记账日报订阅与发送配置',
+    en: 'Daily ledger report subscriptions and settings',
   },
   stats: [
     {
@@ -38,13 +38,13 @@ export default createDeclarativePage<LedgerConsoleSnapshot>({
       name: 'run-daily-reports',
       label: { zh: '执行日报发送', en: 'Run Daily Reports' },
       description: {
-        zh: '立即检查并向已到点且今日未收到日报的订阅用户推送私信日报',
-        en: 'Immediately check and send daily private reports to eligible subscribers who have not yet received today’s report',
+        zh: '向今日未收到日报的到点订阅用户立即补发',
+        en: 'Send today’s report now to due subscribers',
       },
       variant: 'primary',
       confirm: {
-        zh: '确定立即执行一次记账日报发送？已到点且今日未发送的订阅用户将收到私信。',
-        en: 'Run daily ledger report delivery now? Eligible subscribers who have not yet received today’s report will be messaged.',
+        zh: '立即向到点且今日未发出的订阅用户发送日报？',
+        en: 'Send today’s daily report now to due subscribers?',
       },
       confirmLabel: { zh: '确认发送', en: 'Send Now' },
       successMessage: { zh: '日报发送任务已执行', en: 'Daily reports executed' },

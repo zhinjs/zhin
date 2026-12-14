@@ -333,15 +333,15 @@ export function withFrameworkPluginConfigFields(schema: JsonSchema, options: { r
         type: 'string',
         minLength: 1,
         pattern: '^\\S+(?: \\S+)*$',
-        description: 'Explicit command namespace prepended after the Endpoint commandPrefix.',
-        'x-descriptionZh': '显式指令命名空间；在 Endpoint commandPrefix 之后参与路由。',
+        description: 'Optional command prefix namespace.',
+        'x-descriptionZh': '命令前缀命名空间（可选）',
       },
       disabledCommands: {
         type: 'array',
         uniqueItems: true,
         items: { type: 'string', minLength: 1, pattern: '^\\S+(?: \\S+)*$' },
-        description: 'Commands of this Plugin instance to leave out of routing, by local path without commandNamespace or parameters (e.g. "fanyi", "netease login"). A parent path also disables its subcommands.',
-        'x-descriptionZh': '不注册的指令：写插件内的指令路径（不含 commandNamespace 和参数，如 fanyi、netease login），写上级路径会连同子命令一起禁用。',
+        description: 'Commands to disable by local path (e.g. "fanyi", "netease login"); disabling a parent disables its subcommands.',
+        'x-descriptionZh': '禁用的命令列表（如 fanyi、netease login；禁用上级会连带子命令）',
       },
       // ADR 0050: the reserved per adapter / endpoint override block. Since ADR 0057 §2 it is only
       // read by the one-time import into the database (the instance refuses it afterwards).

@@ -1009,7 +1009,7 @@ export default function Onebot12Workbench(props: Onebot12WorkbenchProps = {}) {
           tone="emerald"
           icon={<Bot />}
           title={t('OneBot 12 桥接工作台')}
-          subtitle={t('统一管理 OneBot v12 多平台实现（正向 WS、反向 WS 与 HTTP Webhook）。')}
+          subtitle={t('OneBot v12 多平台连接与账号管理')}
           status={heroStatus}
           badges={(
             <>

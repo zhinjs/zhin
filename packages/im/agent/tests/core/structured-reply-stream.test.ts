@@ -104,3 +104,17 @@ it('waits for a closed empty root reaction before exposing partial words', async
   const nested = textStart + '\\"reaction\\":\\"\\"';
   expect(await parser.parse(nested, 5)).toBeUndefined();
 });
+
+it('withholds partial leaked participant headers while streaming and strips complete ones', async () => {
+  const parser = createStructuredReplyStreamParser();
+  const partial = await parser.parse(textStart + '[id:m302;user_id:8596', 1);
+  expect(partial?.messages[0]?.segments[0]?.value).toEqual({ type: 'text', data: { text: '' } });
+  const headerOnly = await parser.parse(textStart + '[id:m302;user_id:8596238;]', 2);
+  expect(headerOnly?.messages[0]?.segments[0]?.value).toEqual({ type: 'text', data: { text: '' } });
+  const streamingBody = await parser.parse(textStart + '[id:m302;user_id:8596238;]\\n打包好了，趁凉吃', 3);
+  expect(streamingBody?.messages[0]?.segments[0]?.value).toEqual({ type: 'text', data: { text: '打包好了，趁凉吃' } });
+  const final = await parser.parse(textStart + '[id:m302;user_id:8596238;]\\n打包好了，趁凉吃"}}]}]}', 4, true);
+  expect(final?.messages[0]?.segments[0]?.value).toEqual({ type: 'text', data: { text: '打包好了，趁凉吃' } });
+  const normalBracket = await parser.parse(textStart + '[通知] 明天开会', 5);
+  expect(normalBracket?.messages[0]?.segments[0]?.value).toEqual({ type: 'text', data: { text: '[通知] 明天开会' } });
+});

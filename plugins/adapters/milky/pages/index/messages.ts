@@ -1,7 +1,7 @@
 export const MILKY_WORKBENCH_MESSAGES = {
   'zh-CN': {
     heroTitle: 'Milky 协议工作台',
-    heroSubtitle: 'WS / SSE / Webhook / 反向 WSS 四模事件流、Access Token 鉴权与媒体消息投递',
+    heroSubtitle: 'Milky 协议连接与账号管理',
     heroStatusOnline: '连接在线',
     heroStatusAttention: '实例异常',
     heroStatusConnecting: '正在建连',
@@ -20,7 +20,7 @@ export const MILKY_WORKBENCH_MESSAGES = {
     metricPrefixNone: '无限制',
 
     pipelineTitle: 'Milky 四模传输与媒体链路',
-    pipelineDefaultDesc: '映射协议端 HTTP API 地址、四模事件通道、Access Token 校验与富媒体回复能力',
+    pipelineDefaultDesc: 'Milky 协议连接、鉴权与消息状态',
     pipelineStatusLive: '链路活跃',
     pipelineStatusStandby: '待连接',
     pipeServerTitle: 'Milky 协议服务',
@@ -118,7 +118,7 @@ export const MILKY_WORKBENCH_MESSAGES = {
     capDirectoryCode: 'friend / group / member',
 
     emptyTitle: '尚未连接 Milky 实例',
-    emptyDesc: '填写 Milky 协议端的 HTTP Base URL 与事件接入方式后，即可探测登录态并开始聊天。',
+    emptyDesc: '填写 Milky 服务地址与接入方式即可连接。',
     emptyAddBtn: '创建 Milky 连接',
 
     guideTitle: 'Milky 四种事件接入模式',
@@ -204,7 +204,7 @@ export const MILKY_WORKBENCH_MESSAGES = {
   },
   en: {
     heroTitle: 'Milky Protocol Workbench',
-    heroSubtitle: 'WS / SSE / Webhook / Reverse WSS event streams, Access Token auth & rich media routing',
+    heroSubtitle: 'Milky protocol connections and accounts',
     heroStatusOnline: 'Online',
     heroStatusAttention: 'Attention',
     heroStatusConnecting: 'Connecting',
@@ -223,7 +223,7 @@ export const MILKY_WORKBENCH_MESSAGES = {
     metricPrefixNone: 'None',
 
     pipelineTitle: 'Milky 4-Mode Transport & Media Pipeline',
-    pipelineDefaultDesc: 'Live view of Milky API host, 4 event transports, Access Token auth & media message dispatch',
+    pipelineDefaultDesc: 'Milky connection, auth, and dispatch status',
     pipelineStatusLive: 'Pipeline Live',
     pipelineStatusStandby: 'Standby',
     pipeServerTitle: 'Milky Protocol Host',
@@ -321,7 +321,7 @@ export const MILKY_WORKBENCH_MESSAGES = {
     capDirectoryCode: 'friend / group / member',
 
     emptyTitle: 'No Milky Instances Yet',
-    emptyDesc: 'Configure your Milky Base URL and event transport to probe login health and open chat scopes.',
+    emptyDesc: 'Enter your Milky Base URL and transport mode to connect.',
     emptyAddBtn: 'Add Milky Bot',
 
     guideTitle: 'Milky 4 Transport Modes',
