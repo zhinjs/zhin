@@ -43,6 +43,11 @@ export interface EndpointKindCapabilities {
   /** The group / member lookup ports are usable (`scene.groupInfo`, `scene.memberProfile`). */
   readonly groupInfo: boolean;
   readonly memberProfile: boolean;
+  /**
+   * A canonical `reply` segment is sent as the platform's native quote-reply here
+   * (`messaging.quote`). Absent or `false` means it is not.
+   */
+  readonly quote?: boolean;
 }
 
 export type DeliveryStatus = 'sent' | 'suppressed' | 'unsupported' | 'rejected' | 'failed';

@@ -543,7 +543,16 @@ export interface ConsoleEndpointSummary {
   readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
   /** Optional contact counts reported by adapters that maintain friend/group rosters. */
   readonly contacts?: Readonly<{ readonly friends?: number; readonly groups?: number; readonly members?: number }>;
+  /**
+   * Per conversation kind, from the Adapter's capability profile. `quote`: `endpoint.send_message`
+   * accepts `replyTo: { messageId }` there and sends a native quote-reply. Absent on older Hosts:
+   * treat every kind as not supporting it.
+   */
+  readonly kinds?: ConsoleEndpointKindFeatures;
 }
+
+/** Console-facing facts of one Endpoint per conversation kind (see `ConsoleEndpointSummary.kinds`). */
+export type ConsoleEndpointKindFeatures = Readonly<Partial<Record<'private' | 'group' | 'channel', Readonly<{ quote: boolean }>>>>;
 
 export const SIDE_EVENT_NAMES = {
   ...SIDE_EVENT_PUSH,

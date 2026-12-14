@@ -16,7 +16,9 @@ import {
 export type { CaptureEndpointOperationInput, CapturedEndpointOperation } from './contracts.js';
 import {
   AdapterIndex,
+  activeCapabilityKinds,
   adapterFeatureId,
+  resolveStaticCapabilities,
   isAdapterIndex,
   type AdapterEndpointPhase,
   type AdapterOperation,
@@ -96,7 +98,12 @@ export interface EndpointRuntimeSummary {
   readonly connectedAt?: number;
   /** Process-local per-endpoint message counters since startup. */
   readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
+  /** Per conversation kind: what the Console may offer there (`quote` = native quote-reply). */
+  readonly kinds?: EndpointRuntimeKindFeatures;
 }
+
+/** Console-facing per-kind facts of an Endpoint, read from its capability profile. */
+export type EndpointRuntimeKindFeatures = Readonly<Partial<Record<'private' | 'group' | 'channel', Readonly<{ quote: boolean }>>>>;
 
 /** Login facts of one Endpoint for `login.relogin` / `login.refresh`. */
 export interface EndpointLoginAccess {
@@ -112,6 +119,12 @@ export interface RuntimeEndpointSendInput {
   readonly endpointKey: string;
   readonly conversation: ConversationAddress;
   readonly content: unknown;
+  /**
+   * Quote-reply this earlier message of the same conversation (its platform message id). Sent as a
+   * canonical `reply` segment only where the Endpoint declares `messaging.quote` for the
+   * conversation kind; elsewhere the send fails with `outbound_unsupported` and nothing is sent.
+   */
+  readonly replyTo?: Readonly<{ messageId: string }>;
 }
 
 export interface RuntimeEndpointReactionInput {
@@ -194,6 +207,7 @@ export class EndpointRuntime {
           ...(row.avatarUrl !== undefined ? { avatarUrl: row.avatarUrl } : {}),
           ...(row.connectedAt !== undefined ? { connectedAt: row.connectedAt } : {}),
           ...(messageStats !== undefined ? { messageStats } : {}),
+          ...kindFeatures(requireAdapters(snapshot), row.id),
         });
       }), Object.freeze([]));
   }
@@ -236,6 +250,7 @@ export class EndpointRuntime {
         ...(row.avatarUrl !== undefined ? { avatarUrl: row.avatarUrl } : {}),
         ...(row.connectedAt !== undefined ? { connectedAt: row.connectedAt } : {}),
         ...(messageStats !== undefined ? { messageStats } : {}),
+        ...kindFeatures(index, row.id),
       });
     }, null);
   }
@@ -351,11 +366,12 @@ export class EndpointRuntime {
         ...input.conversation,
         endpoint: { id: String(resolved), adapter: index.clientAdapter(resolved) },
       };
+      const content = normalizeConsoleContent(input.content);
       const result = await this.context.send({
         conversation,
         requester,
         locale: input.locale,
-        content: normalizeConsoleContent(input.content),
+        content: input.replyTo ? withQuoteReply(index, resolved, conversation, content, input.replyTo) : content,
       }, lease.value);
       return requireSentReceipt(result);
     } finally {
@@ -547,6 +563,46 @@ function normalizeConsoleContent(content: unknown): SendContent {
     return content as SendContent;
   }
   return String(content);
+}
+
+/** `kinds` of an Endpoint summary; left out when the profile cannot be read. */
+function kindFeatures(index: AdapterIndex, id: CapabilityId): { kinds?: EndpointRuntimeKindFeatures } {
+  let kinds: EndpointCapabilities['kinds'];
+  try { kinds = index.capabilities(id).kinds; } catch { return {}; }
+  if (!kinds) return {};
+  const features: Partial<Record<'private' | 'group' | 'channel', Readonly<{ quote: boolean }>>> = {};
+  for (const kind of ['private', 'group', 'channel'] as const) {
+    const facts = kinds[kind];
+    if (facts) features[kind] = Object.freeze({ quote: facts.quote === true });
+  }
+  return { kinds: Object.freeze(features) };
+}
+
+/**
+ * Puts a canonical `reply` segment in front of Console content. Only where the Endpoint declares a
+ * native quote-reply for this conversation kind: other platforms would drop the segment, print it as
+ * text or fail the whole message, so the send is refused before anything reaches the platform.
+ */
+function withQuoteReply(
+  index: AdapterIndex,
+  id: CapabilityId,
+  conversation: ConversationRef,
+  content: SendContent,
+  replyTo: Readonly<{ messageId: string }>,
+): SendContent {
+  const messageId = typeof replyTo?.messageId === 'string' ? replyTo.messageId.trim() : '';
+  if (!messageId) throw new EndpointDeliveryError('invalid_payload', 'replyTo.messageId must be a non-empty string.', 'not_sent');
+  // The same kinds the send chain resolves (a thread section can narrow its conversation kind).
+  const profile = index.capabilityProfile(id);
+  if (!profile || resolveStaticCapabilities(profile, activeCapabilityKinds(conversation)).messaging?.quote !== true) {
+    throw new EndpointDeliveryError('outbound_unsupported', `This Endpoint has no native quote-reply in ${String(conversation.kind)} conversations.`, 'not_sent');
+  }
+  const isReply = (segment: unknown) => !!segment && typeof segment === 'object' && (segment as { type?: unknown }).type === 'reply';
+  if (Array.isArray(content) ? content.some(isReply) : isReply(content)) {
+    throw new EndpointDeliveryError('invalid_payload', 'Use either replyTo or a reply segment, not both.', 'not_sent');
+  }
+  // Nested content is flattened by the renderer, so the original content keeps its own form.
+  return [{ type: 'reply', data: { message_id: messageId } }, content] as SendContent;
 }
 
 function requireSentReceipt(result: DeliveryReceipt): { messageId: string; receipt: DeliveryReceipt } {

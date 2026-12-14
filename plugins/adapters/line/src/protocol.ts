@@ -433,6 +433,9 @@ export function formatOutboundMessages(payload: unknown): LineReplyMessage[] {
           stickerId: String(data.sticker_id || '1'),
         });
         break;
+      case 'reply':
+        // LINE quotes by quoteToken, not by message id: a canonical reply is not shown as text.
+        break;
       default:
         messages.push(buildTextMessage(`[${item.type}]`));
     }

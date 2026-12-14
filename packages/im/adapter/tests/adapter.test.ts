@@ -1584,6 +1584,23 @@ describe('Adapter capability profile assembly (ADR 0044)', () => {
     await index.stop();
   });
 
+  it('exposes messaging.quote per conversation kind in the kinds view', async () => {
+    const slot = createCapabilitySlot({
+      owner: rootPluginId(), feature: adapterFeatureId, localName: 'quoting', source: '/adapters/quoting/index.ts',
+      definition: defineFixtureAdapter({
+        capabilities: ['outbound'],
+        profile: { default: { messaging: { quote: true } }, channel: { messaging: { quote: false } } },
+        createEndpoint: () => new TestEndpoint({ send: async () => 'id' }),
+      }),
+    });
+    const index = await createAdapterIndex([slot], snapshot([slot]));
+    const kinds = index.capabilities(slot.id).kinds!;
+    expect(kinds.private?.quote).toBe(true);
+    expect(kinds.group?.quote).toBe(true);
+    expect(kinds.channel?.quote).toBe(false);
+    await index.stop();
+  });
+
   it('a declared profile implies its operations and keeps segments as an alias', async () => {
     const slot = createCapabilitySlot({
       owner: rootPluginId(), feature: adapterFeatureId, localName: 'implied', source: '/adapters/implied/index.ts',

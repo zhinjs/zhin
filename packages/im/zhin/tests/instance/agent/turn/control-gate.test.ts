@@ -244,6 +244,17 @@ describe('proactive outbound with the control plane', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(rows(log).slice(0, 2)).toEqual([['control_gate', 'deny', 'control_emergency_stop'], ['outbound', 'skip', 'outbound_suppressed']]);
   });
+
+  it('sends a saved quote target as replyTo only where the Endpoint quotes in that kind', async () => {
+    const send = vi.fn(async (_input: unknown) => ({ messageId: 'm1' }));
+    const capabilities = vi.fn(() => ({ inbound: true, outbound: true, kinds: { group: { quote: true }, private: { quote: false } } }));
+    const outbound = createRuntimeProactiveOutbound({ endpoints: { send, capabilities } } as never);
+    const scene = { platform: 'icqq', endpointKey: '10000', sceneId: 'g1' };
+    await outbound.send({ source: 'scheduled', quoteMessageId: 'q-1', scene: { ...scene, kind: 'group' } }, 'hello');
+    await outbound.send({ source: 'scheduled', quoteMessageId: 'q-1', scene: { ...scene, kind: 'private' } }, 'hello');
+    await outbound.send({ source: 'scheduled', scene: { ...scene, kind: 'group' } }, 'hello');
+    expect(send.mock.calls.map(([input]) => (input as { replyTo?: unknown }).replyTo)).toEqual([{ messageId: 'q-1' }, undefined, undefined]);
+  });
 });
 
 // ── the model has no way to change the switches ──────────────────────────────

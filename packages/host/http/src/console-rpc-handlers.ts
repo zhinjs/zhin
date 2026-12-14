@@ -667,11 +667,17 @@ export async function dispatchHostResourceConsoleRpc(
           emit({ requestId, error: 'Endpoint send is not configured' });
           return true;
         }
+        const replyTo = recordField(data.replyTo);
+        if (data.replyTo !== undefined && (typeof replyTo?.messageId !== 'string' || !replyTo.messageId.trim())) {
+          emit({ requestId, error: 'replyTo.messageId must be a non-empty string' });
+          return true;
+        }
         const result = await ctx.sendEndpointMessage({
           adapter,
           endpointKey,
           conversation: wireConversation(channelType, channelId, data.parent),
           content,
+          ...(replyTo ? { replyTo: { messageId: (replyTo.messageId as string).trim() } } : {}),
         });
         emit({ requestId, data: { messageId: result.messageId } });
       } catch (error) {

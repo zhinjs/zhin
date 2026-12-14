@@ -943,6 +943,7 @@ export function endpointKindCapabilities(
       needsReply: section.delivery?.proactive === false,
       groupInfo: section.scene?.groupInfo === true,
       memberProfile: section.scene?.memberProfile === true,
+      quote: section.messaging?.quote === true,
     });
   }
   return Object.freeze(kinds);

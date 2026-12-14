@@ -288,6 +288,8 @@ export type RuntimeEndpointSendInput = {
   readonly endpointKey: string;
   readonly conversation: ConversationAddress;
   readonly content: unknown;
+  /** Quote-reply this platform message (only where the Endpoint declares `messaging.quote`). */
+  readonly replyTo?: Readonly<{ messageId: string }>;
 };
 
 export function pickRpcReply(
