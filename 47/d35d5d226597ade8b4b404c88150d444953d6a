@@ -1,0 +1,20 @@
+.changeset/dashboard-bot-avatar-warmup.md
+  h_6f5e45c41d0910 1-6
+packages/im/adapter/src/adapter-index.ts
+  h_6f5e45c41d0910 209,411,416-418,423,464,466-472,484-503
+plugins/adapters/icqq/src/self-profile.ts
+  h_6f5e45c41d0910 13-21
+plugins/adapters/icqq/tests/self-profile.test.ts
+  h_6f5e45c41d0910 19-22,26-29,31-34,62-65,73-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47d35d5d226597ade8b4b404c88150d444953d6a",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
