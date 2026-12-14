@@ -20,14 +20,15 @@ export function createNativeInteractionToolFeatures(): readonly NativeInteractio
     name: 'ask_user',
     definition: defineAgentTool({
       description: 'Ask the authenticated user a text, number, confirmation, or multiple-choice question and wait for the canonical reply. Use confirm/pick instead of asking in prose when the user must approve or choose; supported IM adapters render native buttons.',
+      minimalDescription: 'Ask the user a question (text, number, confirm, or pick) and wait for their reply.',
       inputSchema: Object.freeze({
         type: 'object',
         properties: Object.freeze({
-          question: Object.freeze({ type: 'string' }),
-          type: Object.freeze({ type: 'string', enum: Object.freeze(['text', 'number', 'confirm', 'pick']) }),
-          options: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
-          default_value: Object.freeze({ type: 'string' }),
-          timeout: Object.freeze({ type: 'number', description: 'Timeout in seconds (1-300)' }),
+          question: Object.freeze({ type: 'string', description: 'Question prompt shown to the user' }),
+          type: Object.freeze({ type: 'string', enum: Object.freeze(['text', 'number', 'confirm', 'pick']), description: 'Expected answer type: text (default), number, confirm, or pick' }),
+          options: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }), minItems: 2, maxItems: 20, description: '2–20 choices; required when type=\'pick\'' }),
+          default_value: Object.freeze({ type: 'string', description: 'Optional default answer if the user submits empty input' }),
+          timeout: Object.freeze({ type: 'number', minimum: 1, maximum: 300, description: 'Timeout in seconds (1–300, default 120)' }),
         }),
         required: Object.freeze(['question']),
       }),

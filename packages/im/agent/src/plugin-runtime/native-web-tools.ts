@@ -36,7 +36,7 @@ export function createNativeWebToolFeatures(
       description: 'Fetch public HTTP(S) content through the Turn network policy and return readable text.',
       inputSchema: objectSchema({
         url: { type: 'string', description: 'Absolute HTTP(S) URL' },
-        max_length: { type: 'number', description: 'Maximum returned characters' },
+        max_length: { type: 'number', minimum: 1, maximum: 200_000, description: 'Maximum returned characters (1–200000, default 20480)' },
       }, ['url']),
       requiresApproval: 'on-risk',
       readOnly: true,
@@ -46,10 +46,10 @@ export function createNativeWebToolFeatures(
       description: 'Search the public web through the Turn network policy and return titles, URLs, and snippets.',
       inputSchema: objectSchema({
         query: { type: 'string', description: 'Search query' },
-        limit: { type: 'number', description: 'Result count from 1 to 20' },
+        limit: { type: 'number', minimum: 1, maximum: 20, description: 'Result count (1–20, default 5)' },
         market: { type: 'string', description: 'Bing market such as en-US or zh-CN' },
-        allowed_domains: { type: 'array', items: { type: 'string' } },
-        blocked_domains: { type: 'array', items: { type: 'string' } },
+        allowed_domains: { type: 'array', items: { type: 'string' }, description: 'Optional allowlist of hostnames to include, e.g. ["docs.github.com"]' },
+        blocked_domains: { type: 'array', items: { type: 'string' }, description: 'Optional blocklist of hostnames to exclude' },
       }, ['query']),
       requiresApproval: 'never',
       readOnly: true,

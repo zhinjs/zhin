@@ -445,9 +445,14 @@ function isChatTurn(ctx: Pick<RichSystemPromptContext, 'profile' | 'turn'>): boo
   return ctx.turn?.origin.kind === 'im' && ctx.profile?.kind !== 'delegated';
 }
 
-/** Section content for task-agent turns only. */
+/** Effective benchmark/override harness profile resolves to `minimal`. */
+function isMinimalHarness(ctx: Pick<RichSystemPromptContext, 'modelId' | 'harnessProfile'>): boolean {
+  return new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile).strategy.harnessProfile === 'minimal';
+}
+
+/** Section content for task-agent turns only (omitted in chat turns and minimal harness profile). */
 function taskOnly(content: string): (ctx: RichSystemPromptContext) => string | null {
-  return ctx => isChatTurn(ctx) ? null : content;
+  return ctx => (isChatTurn(ctx) || isMinimalHarness(ctx)) ? null : content;
 }
 
 const STABLE_BOOTSTRAP_SCENE: BootstrapScene = Object.freeze({ kind: 'other', master: false });
@@ -712,7 +717,9 @@ function soulIsSceneOnly(
     title: 'Workflow',
     order: 140,
     retention: 'required',
-    content: (ctx) => isChatTurn(ctx) ? CHAT_WORKSPACE_TASK_RULES : WORKFLOW_RULES,
+    content: (ctx) => isMinimalHarness(ctx)
+      ? null
+      : (isChatTurn(ctx) ? CHAT_WORKSPACE_TASK_RULES : WORKFLOW_RULES),
   },
   {
     id: '§1d_model_style',
@@ -721,9 +728,14 @@ function soulIsSceneOnly(
     title: 'Style',
     order: 130,
     retention: 'required',
-    content: (ctx) => isChatTurn(ctx)
-      ? CHAT_STYLE_RULES
-      : new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile).buildStyleSection(),
+    content: (ctx) => {
+      if (isMinimalHarness(ctx)) {
+        return new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile).buildStyleSection();
+      }
+      return isChatTurn(ctx)
+        ? CHAT_STYLE_RULES
+        : new ModelAwarePromptBuilder(ctx.modelId, ctx.harnessProfile).buildStyleSection();
+    },
   },
   {
     id: '§3_tools',
@@ -732,7 +744,14 @@ function soulIsSceneOnly(
     title: 'Orchestration',
     order: 120,
     retention: 'required',
-    content: (ctx) => buildOrchestrationSection(ctx.orchestratorSdk, ctx.profile),
+    content: (ctx) => {
+      if (isMinimalHarness(ctx)) {
+        return ctx.toolSearchDeferredStats?.trim()
+          ? '# Tools\n - Use discover/load_tool/load_skill to load deferred capabilities when needed.'
+          : null;
+      }
+      return buildOrchestrationSection(ctx.orchestratorSdk, ctx.profile);
+    },
   },
   {
     id: '§3b_harness_guidance',

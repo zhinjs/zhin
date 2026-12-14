@@ -76,6 +76,7 @@ export function createNativeSelfChangeToolFeatures(sources: NativeSelfChangeTool
           + '(ai.agent.toolHardGate, execApprovalMode, masterShell) are always refused. The host trial-runs the draft right away '
           + '(syntax, default export, forbidden imports, SKILL.md, then loading it in an offline trial runtime and running the plugin\'s own tests in an isolated container); a failed trial closes it and you start a new change. '
           + 'Never write these files with other tools.',
+        minimalDescription: 'Stage a bot file or config change for host trial-run and owner approval.',
         inputSchema: Object.freeze({
           type: 'object',
           properties: Object.freeze({
@@ -90,9 +91,9 @@ export function createNativeSelfChangeToolFeatures(sources: NativeSelfChangeTool
               items: Object.freeze({
                 type: 'object',
                 properties: Object.freeze({
-                  path: Object.freeze({ type: 'string' }),
-                  content: Object.freeze({ type: 'string' }),
-                  delete: Object.freeze({ type: 'boolean' }),
+                  path: Object.freeze({ type: 'string', description: 'Target file path relative to the project root' }),
+                  content: Object.freeze({ type: 'string', description: 'Complete new UTF-8 file content (omit when delete is true)' }),
+                  delete: Object.freeze({ type: 'boolean', description: 'Set true to delete this file' }),
                 }),
                 required: Object.freeze(['path']),
               }),
@@ -101,14 +102,14 @@ export function createNativeSelfChangeToolFeatures(sources: NativeSelfChangeTool
               type: 'object',
               description: 'Field-level config edits. expected_revision is the config revision you read.',
               properties: Object.freeze({
-                expected_revision: Object.freeze({ type: 'string' }),
+                expected_revision: Object.freeze({ type: 'string', description: 'Config revision previously read from the bot config' }),
                 patches: Object.freeze({
                   type: 'array',
                   items: Object.freeze({
                     type: 'object',
                     properties: Object.freeze({
-                      op: Object.freeze({ type: 'string', enum: Object.freeze(['set', 'remove']) }),
-                      path: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+                      op: Object.freeze({ type: 'string', enum: Object.freeze(['set', 'remove']), description: 'Patch operation: "set" or "remove"' }),
+                      path: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }), description: 'Config key path segments, e.g. [\'ai\', \'locale\']' }),
                       value_json: Object.freeze({ type: 'string', description: 'JSON-encoded new value for op=set, e.g. "true", "30", "\\"zh-CN\\"".' }),
                     }),
                     required: Object.freeze(['op', 'path']),

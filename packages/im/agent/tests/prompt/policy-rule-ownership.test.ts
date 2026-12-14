@@ -28,13 +28,20 @@ describe('prompt policy rule ownership', () => {
     expect(CHAT_WORKSPACE_TASK_RULES).toContain('verify with tests/typecheck');
   });
 
-  it.each(['claude-haiku', 'gpt-5', 'gpt-4o'])('keeps %s language and detail policy in Style without format mandates', (model) => {
+  it.each(['claude-haiku', 'gpt-4o', 'llama-3.1-8b-instruct'])('keeps %s language and detail policy in Style without format mandates', (model) => {
     const style = new ModelAwarePromptBuilder(model).buildStyleSection();
     expect(style).toContain(REPLY_LANGUAGE_RULE);
     expect(style).toMatch(/complexity/iu);
     expect(style).not.toMatch(/\b\d+ (?:lines?|sentences?)\b/iu);
     expect(style).not.toContain('complex task = structured reply');
     expect(style).not.toContain('Use Markdown formatting (headings, lists, tables) for multi-part answers');
+  });
+
+  it('compresses minimal-profile Style to the reply-language rule without format mandates', () => {
+    const style = new ModelAwarePromptBuilder('gpt-5').buildStyleSection();
+    expect(style).toBe(`# Style\n - ${REPLY_LANGUAGE_RULE}`);
+    expect(style).not.toMatch(/\b\d+ (?:lines?|sentences?)\b/iu);
+    expect(style).not.toContain('complex task = structured reply');
   });
 
   it('keeps memory procedure within current rules without duplicating the Security boundary', () => {

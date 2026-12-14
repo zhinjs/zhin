@@ -37,8 +37,8 @@ export function createNativeFileToolFeatures(): readonly NativeFileToolFeature[]
       description: `Read a UTF-8 text file inside the authorized workspace with optional line slicing (at most ${MAX_READ_LINES} lines per call).`,
       inputSchema: objectSchema({
         file_path: { type: 'string', description: 'Path relative to the authorized workspace' },
-        offset: { type: 'number', description: 'Zero-based first line' },
-        limit: { type: 'number', description: 'Maximum lines to return' },
+        offset: { type: 'number', minimum: 0, description: 'Zero-based first line (default 0)' },
+        limit: { type: 'number', minimum: 1, maximum: MAX_READ_LINES, description: `Maximum lines to return (1–${MAX_READ_LINES}, default ${MAX_READ_LINES})` },
       }, ['file_path']),
       requiresApproval: 'never',
       readOnly: true,
@@ -65,7 +65,7 @@ export function createNativeFileToolFeatures(): readonly NativeFileToolFeature[]
     })),
     feature('list_dir', defineAgentTool({
       description: `List up to ${MAX_LIST_ENTRIES} entries in a directory inside the authorized workspace.`,
-      inputSchema: objectSchema({ path: { type: 'string', description: 'Directory path' } }, ['path']),
+      inputSchema: objectSchema({ path: { type: 'string', description: 'Directory path relative to workspace, e.g. \'.\'' } }, ['path']),
       requiresApproval: 'never',
       readOnly: true,
       execute: listDir,
@@ -85,12 +85,13 @@ export function createNativeFileToolFeatures(): readonly NativeFileToolFeature[]
       description: 'Search UTF-8 files by a specific regular expression inside the authorized workspace. '
         + 'Skips node_modules, .git, build output and .gitignore matches unless path points inside them. '
         + 'To view a whole file use read_file; to find files use glob or list_dir.',
+      minimalDescription: 'Search UTF-8 workspace files with a regular expression.',
       inputSchema: objectSchema({
         pattern: { type: 'string', description: 'Regular expression' },
-        path: { type: 'string', description: 'File or directory to search' },
-        include: { type: 'string', description: 'Optional file glob' },
-        ignore_case: { type: 'boolean' },
-        limit: { type: 'number', description: `Maximum matching lines (default ${DEFAULT_GREP_MATCHES}, max ${MAX_GREP_MATCHES})` },
+        path: { type: 'string', description: 'File or directory to search (defaults to workspace root)' },
+        include: { type: 'string', description: 'Optional filename/basename glob filter, e.g. "*.ts"' },
+        ignore_case: { type: 'boolean', description: 'Case-insensitive regex matching (default false)' },
+        limit: { type: 'number', minimum: 1, maximum: MAX_GREP_MATCHES, description: `Maximum matching lines (default ${DEFAULT_GREP_MATCHES}, max ${MAX_GREP_MATCHES})` },
       }, ['pattern']),
       requiresApproval: 'never',
       readOnly: true,

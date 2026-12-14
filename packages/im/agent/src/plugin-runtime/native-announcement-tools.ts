@@ -35,6 +35,7 @@ export function createNativeAnnouncementToolFeatures(source: AnnouncementStoreSo
         description: 'Create a group announcement DRAFT for operators to review in the Console. '
           + 'This never publishes anything: an operator must edit/submit/approve it before it is sent. '
           + 'Defaults to the current group; use it instead of sending a group notice directly.',
+        minimalDescription: 'Create a group announcement draft for operator approval in the Console.',
         inputSchema: Object.freeze({
           type: 'object',
           properties: Object.freeze({

@@ -37,11 +37,13 @@ export function createNativeSelfProfileToolFeatures(options: NativeSelfProfileTo
       name: 'set_self_profile',
       definition: defineAgentTool<Record<string, unknown>, unknown>({
         description: 'Update one editable field of your current account with identity approval. Check get_self_profile for editable fields. Use an explicit birthday, never one inferred from age. For avatar, supply exactly one asset_id, file_path or image_url, without base64; the image becomes your account avatar. Group cards and local persona defaults are unchanged.',
+        minimalDescription: 'Update one editable field of your current account profile (requires identity approval).',
         inputSchema: {
           type: 'object',
           properties: {
-            field: { type: 'string', enum: [...SELF_PROFILE_FIELDS] },
+            field: { type: 'string', enum: [...SELF_PROFILE_FIELDS], description: 'Editable profile field name (check get_self_profile for writable fields)' },
             value: {
+              description: 'New field value (birthday: YYYY-MM-DD; gender: male|female|other|unknown; age: non-negative integer; interests: string[]; omit for avatar)',
               anyOf: [
                 { type: 'string' },
                 { type: 'integer', minimum: 0 },

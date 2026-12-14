@@ -63,6 +63,7 @@ export function createNativeSessionEventToolFeatures(source: SessionEventStoreSo
         description: 'Schedule an event for the CURRENT group/channel so you remind the group before it and when it starts. '
           + 'Only works inside a group or channel conversation and always targets that conversation. '
           + 'The reminder is a fixed template message; it cannot be changed or cancelled from chat (operators use the Console).',
+        minimalDescription: 'Schedule a reminder event for the current group or channel.',
         inputSchema: Object.freeze({
           type: 'object',
           properties: Object.freeze({

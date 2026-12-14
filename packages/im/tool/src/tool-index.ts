@@ -22,6 +22,7 @@ export interface ToolDescriptor {
   readonly name: string;
   readonly qualifiedName: string;
   readonly description: string;
+  readonly minimalDescription?: string;
   readonly inputSchema?: ToolInputSchema;
   readonly requiresApproval: ToolApproval;
   /** Declared hard-gate risk (ADR 0036); absent means not declared. */
@@ -165,6 +166,7 @@ function toDescriptor(entry: OwnerCapabilityEntry<AgentToolDefinition>): ToolDes
     name: entry.name,
     qualifiedName: entry.qualifiedName,
     description: definition.description,
+    ...(definition.minimalDescription ? { minimalDescription: definition.minimalDescription } : {}),
     inputSchema: definition.inputSchema,
     requiresApproval: definition.requiresApproval,
     // Only declared values are copied, so existing descriptors stay unchanged.

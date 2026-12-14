@@ -1,5 +1,5 @@
 import type { MessageChannel } from './message.js';
-import type { Message } from './plugin-runtime/im/contracts.js';
+import type { Message, SendContent } from './plugin-runtime/im/contracts.js';
 import { SystemLog } from './models/system-log.js';
 import { User } from './models/user.js';
 
@@ -17,7 +17,6 @@ export type MessageElement = import('./built/segment-contract/types.js').Segment
  * 消息发送内容类型
  */
 export type { SendContent } from './plugin-runtime/im/contracts.js';
-import type { SendContent } from './plugin-runtime/im/contracts.js';
 
 /**
  * 消息发送者信息
@@ -215,6 +214,9 @@ export interface Tool<TArgs extends Record<string, any> = Record<string, any>> {
   
   /** 工具描述（供 AI 和帮助系统使用） */
   description: string;
+
+  /** 可选的一句话精简描述（`harnessProfile === 'minimal'` 时优先使用） */
+  minimalDescription?: string;
   
   /** 参数定义（JSON Schema 格式） */
   parameters: ToolParametersSchema<TArgs>;

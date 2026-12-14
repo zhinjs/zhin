@@ -175,12 +175,13 @@ export function createNativeKnowledgeToolFeature(
     name: 'knowledge_search',
     definition: defineAgentTool<Record<string, unknown>, string>({
       description: KNOWLEDGE_SEARCH_DESCRIPTION,
+      minimalDescription: 'Search the project\'s Markdown/text knowledge base for bot and project docs.',
       inputSchema: objectSchema({
         query: {
           type: 'string',
           description: 'A few distinctive keywords from the question or the index headings, separated by spaces, e.g. "添加 知识" or "deploy docker"',
         },
-        limit: { type: 'number', minimum: 1, maximum: 20 },
+        limit: { type: 'number', minimum: 1, maximum: 20, description: 'Maximum matching passages to return (1–20, default 5)' },
       }, ['query']),
       requiresApproval: 'never',
       readOnly: true,

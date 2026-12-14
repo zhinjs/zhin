@@ -60,6 +60,7 @@ export interface PropertySchema {
 export interface Tool<TArgs extends Record<string, any> = Record<string, any>> {
   name: string;
   description: string;
+  minimalDescription?: string;
   parameters: ToolParametersSchema;
   execute: (args: TArgs, message?: Message) => unknown | Promise<unknown>;
   platforms?: string[];

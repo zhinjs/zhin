@@ -106,6 +106,8 @@ export interface AgentToolExecutionContext {
 export interface AgentTool {
   name: string;
   description: string;
+  /** Optional 1-sentence description used when `harnessProfile === 'minimal'`. */
+  minimalDescription?: string;
   parameters: JsonSchema;
   execute: (
     args: Record<string, any>,

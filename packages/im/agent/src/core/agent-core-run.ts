@@ -143,7 +143,7 @@ export async function* runAgentLoopTextTurnRun(
     prepareReply, withReplyTransition, chatFailure, outputSchema, turnShellPolicy,
     execPolicyConfig, proseSystemPrompt, systemPrompt, systemPromptCacheBreakpoint,
     agentTools, deferredController, catalog, turnResidentTools, refreshResolvedTools,
-    harness, maxIterations, explorationBudget, spinDetector, executableTools,
+    harness, effectiveHarnessProfile, maxIterations, explorationBudget, spinDetector, executableTools,
   } = setup;
   let llmTools = setup.initialLlmTools;
 
@@ -179,7 +179,7 @@ export async function* runAgentLoopTextTurnRun(
     input, providerAlias, llmModel, persistentConversation, directTools,
     prepareReply, withReplyTransition, turnShellPolicy, execPolicyConfig,
     systemPrompt, outputSchema, catalog, deferredController, turnResidentTools,
-    refreshResolvedTools, harness, executableTools,
+    refreshResolvedTools, harness, harnessProfile: effectiveHarnessProfile, executableTools,
     getLlmTools: () => llmTools, setLlmTools: (next) => { llmTools = next; }, state,
   });
 
@@ -331,6 +331,7 @@ export async function* runAgentLoopTextTurnRun(
       ? () => queuedMessages(() => promptHooks.getFollowUpMessages!()) : undefined,
     ...toolHandlers,
     maxRecompletePerIteration: 1,
+    guidedToolValidation: effectiveHarnessProfile === 'guided',
     toolExecution: host.config.toolExecution ?? 'tiered',
     nextIterationLimit,
   };

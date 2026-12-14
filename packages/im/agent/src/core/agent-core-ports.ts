@@ -7,6 +7,8 @@ import {
   createResilientCompletionPort,
   resolveProviderResilienceConfig,
   type AgentTool,
+  type HarnessProfile,
+  type HarnessProfileSetting,
   type Usage,
   type AgentMessage,
   type ParsedToolCall,
@@ -86,6 +88,7 @@ export interface AgentLoopTurnInput {
     activeSkillsContext?: string;
     agentNickname?: string;
     modelId?: string;
+    harnessProfile?: HarnessProfileSetting;
     providerAlias?: string;
     /** Sender-/selection-dependent capability catalog: sent in the current message's runtime tail. */
     capabilityTail?: string;
@@ -282,6 +285,7 @@ export function createTurnCompletionRuntime<TLlmTools extends ReturnType<typeof 
   turnResidentTools: () => Set<string>;
   refreshResolvedTools: () => AgentTool[];
   harness: Readonly<{ emptyReplyRetries?: number; requestTimeoutMs?: number }>;
+  harnessProfile?: HarnessProfile;
   executableTools: ExecutableToolRegistry;
   getLlmTools: () => TLlmTools;
   setLlmTools: (next: TLlmTools) => void;
@@ -342,13 +346,14 @@ export function createTurnCompletionRuntime<TLlmTools extends ReturnType<typeof 
         });
     executableTools.replace(nextAgentTools);
     const nextLlmTools = withReplyTransition((directTools
-      ? agentToolsToLlmTools(nextAgentTools)
+      ? agentToolsToLlmTools(nextAgentTools, { harnessProfile: params.harnessProfile })
       : buildLlmToolsForProvider({
           nativeDeferredTools: llmModel.nativeDeferredTools === true,
           catalog,
           apiTools: nextAgentTools,
           alwaysLoaded: turnResidentTools(),
           sessionLoadedNames: deferredController?.loadedToolNames() ?? [],
+          harnessProfile: params.harnessProfile,
         })) as TLlmTools);
     setLlmTools(nextLlmTools);
     return nextLlmTools;
