@@ -113,6 +113,13 @@ describe('line protocol helpers', () => {
     })).toBe('[image]');
   });
 
+  it('drops a canonical reply segment instead of sending it as [reply] text', () => {
+    expect(formatOutboundMessages([
+      { type: 'reply', data: { message_id: 'm-1' } },
+      { type: 'text', data: { text: 'hi' } },
+    ])).toEqual([{ type: 'text', text: 'hi' }]);
+  });
+
   it('formats outbound string and segment payloads', () => {
     expect(formatOutboundMessages('pong')).toEqual([{ type: 'text', text: 'pong' }]);
     expect(formatOutboundMessages([

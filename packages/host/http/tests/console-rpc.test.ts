@@ -311,6 +311,31 @@ describe('runtime console RPC', () => {
       conversation: { kind: 'channel', id: 'chan-1', parent: { kind: 'channel', id: 'guild-42' } },
       content: 'hi guild',
     }]);
+
+    sent.length = 0;
+    const quoted = await dispatchRuntimeConsoleRpc(
+      { type: 'endpoint.send_message', requestId: 65, data: {
+        adapter: 'sandbox', endpointKey: 'bot', id: '10001', type: 'private', content: 'quoted', replyTo: { messageId: ' m-9 ' },
+      } },
+      ctx,
+    );
+    expect(pickRpcReply({ type: 'endpoint.send_message', requestId: 65 }, quoted))
+      .toMatchObject({ requestId: 65, data: { messageId: 'msg-1' } });
+    expect(sent).toEqual([{
+      adapter: 'sandbox', endpointKey: 'bot', conversation: { kind: 'private', id: '10001' }, content: 'quoted',
+      replyTo: { messageId: 'm-9' },
+    }]);
+
+    sent.length = 0;
+    const invalid = await dispatchRuntimeConsoleRpc(
+      { type: 'endpoint.send_message', requestId: 66, data: {
+        adapter: 'sandbox', endpointKey: 'bot', id: '10001', type: 'private', content: 'quoted', replyTo: { messageId: 7 },
+      } },
+      ctx,
+    );
+    expect(pickRpcReply({ type: 'endpoint.send_message', requestId: 66 }, invalid))
+      .toMatchObject({ requestId: 66, error: 'replyTo.messageId must be a non-empty string' });
+    expect(sent).toEqual([]);
   });
 
   it('endpoint.send_message reports a classified failure reason instead of a generic message (#1250)', async () => {

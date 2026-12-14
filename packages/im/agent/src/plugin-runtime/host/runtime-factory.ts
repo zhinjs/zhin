@@ -108,18 +108,25 @@ export function createRuntimeProactiveOutbound(
     capabilities: im.endpoints.capabilities({ adapter: scene.platform, endpointKey: scene.endpointKey }),
     kind: scene.kind as 'private' | 'group' | 'channel',
   });
+  // A saved quote target (e.g. a scheduled task's `quoteId`) is a native quote-reply where the
+  // Endpoint has one for this kind; elsewhere the message is sent without it rather than refused.
+  const quoteReplyOf = (ctx: ProactiveSendContext, kind: 'private' | 'group' | 'channel') => {
+    const messageId = ctx.quoteMessageId?.trim();
+    if (!messageId) return {};
+    const quote = im.endpoints.capabilities({ adapter: ctx.scene.platform, endpointKey: ctx.scene.endpointKey })?.kinds?.[kind]?.quote === true;
+    return quote ? { replyTo: { messageId } } : {};
+  };
   return {
     async send(ctx, content) {
       guard(ctx);
+      const kind = ctx.scene.kind as 'private' | 'group' | 'channel';
       const result = await im.endpoints.send({
         adapter: ctx.scene.platform,
         endpointKey: ctx.scene.endpointKey,
-        conversation: {
-          kind: ctx.scene.kind as 'private' | 'group' | 'channel',
-          id: ctx.scene.sceneId,
-        },
+        conversation: { kind, id: ctx.scene.sceneId },
         content,
         locale: ctx.locale,
+        ...quoteReplyOf(ctx, kind),
       });
       if (ctx.onReceipt && result.receipt) {
         try {

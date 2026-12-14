@@ -253,6 +253,9 @@ function formatInlineSegment(seg: unknown): string {
       return formatMediaSegment(item);
     case 'link':
       return `[${item.data?.text || item.data?.url || ''}](${item.data?.url || ''})`;
+    case 'reply':
+      // Issue / PR comments have no quote-reply: the marker is dropped instead of printed as `[reply]`.
+      return '';
     default:
       return String(item.data?.text ?? `[${item.type}]`);
   }

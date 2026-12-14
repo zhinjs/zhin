@@ -2140,6 +2140,42 @@ describe('IM Runtime', () => {
     await fixture.store.close();
   });
 
+  it('sends a Console replyTo as a leading reply segment only where the profile declares quote', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent, undefined, undefined, undefined, {
+      adapterProfile: { default: { messaging: { quote: true } }, channel: { messaging: { quote: false } } },
+    });
+    try {
+      const target = { adapter: 'memory', endpointKey: 'memory' };
+      expect(fixture.im.endpoints.list()[0]!.kinds).toEqual({ private: { quote: true }, group: { quote: true }, channel: { quote: false } });
+      expect(fixture.im.endpoints.get('memory', 'memory')?.kinds?.group).toEqual({ quote: true });
+      await fixture.im.endpoints.send({ ...target, conversation: { kind: 'group', id: 'room-1' }, content: 'hello', replyTo: { messageId: ' m-7 ' } });
+      const payload = (sent.at(-1) as { payload: readonly unknown[] }).payload;
+      expect([payload[0], payload[1]]).toEqual([
+        { type: 'reply', data: { message_id: 'm-7' } },
+        { type: 'text', data: { text: 'hello' } },
+      ]);
+      const before = sent.length;
+      await expect(fixture.im.endpoints.send({ ...target, conversation: { kind: 'channel', id: 'c-1' }, content: 'hello', replyTo: { messageId: 'm-7' } }))
+        .rejects.toMatchObject({ code: 'outbound_unsupported', disposition: 'not_sent' });
+      await expect(fixture.im.endpoints.send({ ...target, conversation: { kind: 'group', id: 'room-1' }, content: [{ type: 'reply', data: { message_id: 'm-1' } }], replyTo: { messageId: 'm-7' } }))
+        .rejects.toMatchObject({ code: 'invalid_payload' });
+      await expect(fixture.im.endpoints.send({ ...target, conversation: { kind: 'group', id: 'room-1' }, content: 'hello', replyTo: { messageId: ' ' } }))
+        .rejects.toMatchObject({ code: 'invalid_payload' });
+      expect(sent).toHaveLength(before);
+    } finally { await fixture.adapters.stop(); await fixture.store.close(); }
+  });
+
+  it('refuses a Console replyTo on an Endpoint without a quote declaration', async () => {
+    const sent: unknown[] = [];
+    const fixture = await createFixture([], sent);
+    try {
+      await expect(fixture.im.endpoints.send({ adapter: 'memory', endpointKey: 'memory', conversation: { kind: 'private', id: 'friend' }, content: 'hi', replyTo: { messageId: 'm-1' } }))
+        .rejects.toMatchObject({ code: 'outbound_unsupported' });
+      expect(sent).toHaveLength(0);
+    } finally { await fixture.adapters.stop(); await fixture.store.close(); }
+  });
+
   it('resolves the canonical platform identity of a root-owned expanded inline Adapter', async () => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, {
