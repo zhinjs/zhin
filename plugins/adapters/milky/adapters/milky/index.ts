@@ -25,6 +25,8 @@ export type {
 
 export default defineAdapter<MilkyEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 在协议端（NapCat、Lagrange 等）里登录，Zhin 只连接（ADR 0058 §9）。
+  login: { mode: 'external' },
   // Milky 协议资源 uri 消费 http(s):// 与 base64:// 形式；无卡片交互面，交互段降级纯文本。
   profile: {
     default: {

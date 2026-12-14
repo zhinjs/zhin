@@ -116,6 +116,8 @@ export type DatabaseType = "related" | "document" | "keyvalue";
 export interface DatabaseInfo {
   dialect: string;
   type: DatabaseType;
+  /** SQLite file base name or the configured database name (newer Hosts; never a path or host). */
+  name?: string;
   tables: string[];
 }
 

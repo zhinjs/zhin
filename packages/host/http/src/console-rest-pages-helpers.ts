@@ -38,6 +38,21 @@ const OWNER_FIELDS: ReadonlyArray<(item: unknown) => string | undefined> = [
   (item) => stringProp(item, 'pluginPackage'),
 ];
 
+/** The plugin a capability row belongs to: its package, else its instance (rows without either: none). */
+function rowOwner(row: unknown): string | undefined {
+  return stringProp(row, 'pluginPackage') ?? stringProp(row, 'pluginInstance');
+}
+
+/** `{ owner, count }` per owning plugin, most rows first. */
+function ownerCounts(rows: readonly unknown[]): Array<{ owner: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const owner = rowOwner(row);
+    if (owner) counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  return [...counts].map(([owner, count]) => ({ owner, count })).sort((a, b) => b.count - a.count || a.owner.localeCompare(b.owner));
+}
+
 // ---------------------------------------------------------------------------
 // Runtime snapshot introspection
 // ---------------------------------------------------------------------------
@@ -166,7 +181,12 @@ export function registerIntrospectionRoutes(
         const { rows, note } = await collect(introspection);
         const query = url.searchParams;
         const filter = query.get('filter')?.trim() || undefined;
-        const filtered = filterByFields([...rows], filter, fields);
+        const matched = filterByFields([...rows], filter, fields);
+        // console#64: counts per owning plugin over every matching row (not one page), and `plugin=` to
+        // keep one plugin's rows, so the Console's plugin pills count the whole list.
+        const owners = ownerCounts(matched);
+        const plugin = query.get('plugin')?.trim().slice(0, 200) || undefined;
+        const filtered = plugin ? matched.filter(row => rowOwner(row) === plugin) : matched;
         const slice = paginateItems(
           filtered,
           parsePositiveInt(query.get('page'), 1),
@@ -182,7 +202,7 @@ export function registerIntrospectionRoutes(
           : undefined);
         return jsonResponse(200, {
           success: true,
-          data: { ...slice, filter, note: degradedNote },
+          data: { ...slice, filter, ...(plugin ? { plugin } : {}), ...(owners.length ? { owners } : {}), note: degradedNote },
         });
       } catch (err) {
         logInternalError(`introspection_${kind}_failed`, err);

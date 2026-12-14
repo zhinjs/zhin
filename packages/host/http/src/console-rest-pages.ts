@@ -43,6 +43,9 @@ import {
   trimTrailingSlashes,
 } from './console-rest-pages-helpers.js';
 
+/** Hours of error logs counted as recent; matches the attention item `logs.errors` (24 by default). */
+const RECENT_ERROR_WINDOW_HOURS = 24;
+
 /** 与 basic/cli 接线方对齐的上下文约定。 */
 export interface ConsoleRestCtx {
   /** false = demo 部署：只读 GET 放行，写操作一律 403。 */
@@ -434,6 +437,7 @@ function registerLogsRoutes(
         data: {
           total: 0,
           byLevel: { info: 0, warn: 0, error: 0 },
+          recentErrors: { count: 0, windowHours: RECENT_ERROR_WINDOW_HOURS },
           oldestTimestamp: null,
         },
         note: unavailableNote,
@@ -456,6 +460,14 @@ function registerLogsRoutes(
       levelCounts[level] = await countRows({ level });
     }
 
+    // #64 error-count-windows-differ: the same window as the attention item `logs.errors`, so the home
+    // page and 「需要你处理」 agree on whether errors need a look; `byLevel.error` stays the all-time count.
+    const since = new Date(Date.now() - RECENT_ERROR_WINDOW_HOURS * 3_600_000);
+    const recentErrors = {
+      count: await countRows({ level: 'error', timestamp: { $gte: since } }),
+      windowHours: RECENT_ERROR_WINDOW_HOURS,
+    };
+
     const oldestLog = await LogModel.select('timestamp')
       .orderBy('timestamp', 'ASC')
       .limit(1);
@@ -468,7 +480,7 @@ function registerLogsRoutes(
 
     return jsonResponse(200, {
       success: true,
-      data: { total, byLevel: levelCounts, oldestTimestamp },
+      data: { total, byLevel: levelCounts, recentErrors, oldestTimestamp },
     });
   }, { summary: 'System log stats', tags: ['console', 'logs'] });
 

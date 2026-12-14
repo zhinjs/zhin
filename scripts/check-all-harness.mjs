@@ -30,6 +30,8 @@ const EXCLUSIVE_CHECKS = new Set([
   // check:install-size runs workspace builds before packing. Running it beside
   // native-import tests can expose partially rewritten lib/ modules.
   'Install Size (IM core)',
+  // check:bundle-integrity rebuilds bundled packages (lib/ is removed and rewritten).
+  'Bundle Integrity',
 ]);
 
 const checks = [
@@ -103,6 +105,11 @@ const checks = [
     name: 'Plugin UI Audit',
     command: 'pnpm check:plugin-ui-audit',
     description: '官方插件页面的 Playwright 全项审计门禁（ADR 0063；默认用 @zhin.js/client 的渲染器挂载模块，需先构建 @zhin.js/console-ui 并装好 Chromium）',
+  },
+  {
+    name: 'Bundle Integrity',
+    command: 'pnpm check:bundle-integrity --build',
+    description: '打包发布的官方包（ADR 0068）：源文件不重复、无遗漏，exports 可导入且导出名与 tsc 一致',
   },
   {
     name: 'Plugin Capability Publish',

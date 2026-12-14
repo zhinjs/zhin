@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   Registry,
@@ -45,6 +45,7 @@ import { createDatabaseState, type StateDatabase } from './database-state.js';
 import {
   ConsoleSqlRefusal,
   isProtectedConsoleTable,
+  isSystemConsoleTable,
   readOnlyConsoleStatement,
   redactConsoleSql,
   writeConsoleStatements,
@@ -234,6 +235,7 @@ export function createDatabaseHost(config: DatabaseHostConfig, internal: Databas
       ttlMs: internal.consoleProbeTtlMs ?? CONSOLE_CREDENTIAL_TTL_MS,
       now: internal.now ?? Date.now,
     },
+    databaseDisplayName(config.dialect, connectionConfig),
   );
   const modelOf = (name: string): DatabaseHostModel | undefined => {
     if (!started) return undefined;
@@ -464,6 +466,21 @@ interface ConsoleSqlOptions {
   readonly now: () => number;
 }
 
+/**
+ * The database's name for the Console page title (console#64 `database-subtitle-copy`): an SQLite
+ * file's base name (never its directory), else the configured `database`. Undefined when neither is a
+ * plain short name; credentials and hosts are never read.
+ */
+function databaseDisplayName(dialect: string, connection: Readonly<Record<string, unknown>>): string | undefined {
+  const raw = dialect === 'sqlite' ? connection.filename : connection.database;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (dialect === 'sqlite' && (trimmed === ':memory:' || trimmed.startsWith('file:'))) return trimmed === ':memory:' ? ':memory:' : undefined;
+  const name = dialect === 'sqlite' ? basename(trimmed.replace(/\\/g, '/')) : trimmed;
+  return name.length <= 128 && !/[\u0000-\u001f]/u.test(name) ? name : undefined;
+}
+
 function createDatabaseConsole(
   db: RawDatabase,
   configuredDialect: string,
@@ -471,6 +488,7 @@ function createDatabaseConsole(
   tableNames: Set<string>,
   definitions: Map<string, Record<string, unknown>>,
   sqlOptions: ConsoleSqlOptions,
+  displayName?: string,
 ): { port: DatabaseHostConsole; refreshDiscovered(): Promise<void>; refreshRawSql(): Promise<void>; stopConsoleSql(): Promise<void> } {
   const type = databaseType(configuredDialect);
   const sqlDialect: ConsoleSqlDialect | undefined = type === 'related' && SQL_DIALECTS.has(configuredDialect)
@@ -496,6 +514,13 @@ function createDatabaseConsole(
     const model = db.models.get(table);
     if (!model) throw new Error(`Table '${table}' not found`);
     return model;
+  };
+  /** {@link requireModel} for a Console write: zhin's own tables are read-only there (`isSystemConsoleTable`). */
+  const requireWritableModel = (table: string): RawConsoleModel => {
+    if (isSystemConsoleTable(table)) {
+      throw new ConsoleSqlRefusal('protected_table', `Table '${table}' is a zhin system table and is read-only in the Console; change it through its own commands`);
+    }
+    return requireModel(table);
   };
   const requireSql = (): ConsoleSqlDialect => {
     if (!isStarted()) throw new Error('Database is not connected');
@@ -740,6 +765,7 @@ function createDatabaseConsole(
     info: () => ({
       dialect: configuredDialect,
       type,
+      ...(displayName ? { name: displayName } : {}),
       tables: listed(),
       connected: isStarted(),
       capabilities: currentCapabilities(),
@@ -748,6 +774,7 @@ function createDatabaseConsole(
       name,
       columns: definitions.get(name) ?? discovered.get(name),
       ...(tableNames.has(name) ? {} : { discovered: true }),
+      ...(isSystemConsoleTable(name) ? { system: true } : {}),
     })),
     async select(table, page, pageSize, where, orderBy) {
       const model = requireModel(table);
@@ -791,7 +818,7 @@ function createDatabaseConsole(
       return { rows, total, page, pageSize, ...(order ? { orderBy: order } : {}) };
     },
     async insert(table, row) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (type === 'keyvalue') {
         if (!model.set || row.key == null) throw new Error('key is required for KV insert');
         await model.set(String(row.key), row.value);
@@ -802,7 +829,7 @@ function createDatabaseConsole(
       }
     },
     async update(table, row, where) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (type === 'keyvalue') {
         if (!model.set || where.key == null) throw new Error('key is required for KV update');
         await model.set(String(where.key), row.value);
@@ -814,7 +841,7 @@ function createDatabaseConsole(
       return await model.update(row).where(where);
     },
     async delete(table, where) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (type === 'keyvalue') {
         if (!model.deleteByKey || where.key == null) throw new Error('key is required for KV delete');
         await model.deleteByKey(String(where.key));
@@ -826,7 +853,7 @@ function createDatabaseConsole(
       return await model.delete(where);
     },
     async dropTable(table) {
-      requireModel(table);
+      requireWritableModel(table);
       await db.query(db.dialect.formatDropTable(table, true));
       db.models.delete(table);
       db.definitions.delete(table);
@@ -840,12 +867,12 @@ function createDatabaseConsole(
       return await model.get(key);
     },
     async kvSet(table, key, value, ttl) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (!model.set) throw new Error(`Table '${table}' is not a key-value bucket`);
       await model.set(key, value, ttl);
     },
     async kvDelete(table, key) {
-      const model = requireModel(table);
+      const model = requireWritableModel(table);
       if (!model.deleteByKey) throw new Error(`Table '${table}' is not a key-value bucket`);
       await model.deleteByKey(key);
     },

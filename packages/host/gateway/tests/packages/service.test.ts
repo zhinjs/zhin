@@ -375,6 +375,47 @@ describe('GatewayPackageService transactions', () => {
     expect(instance.calls.filter(call => call === 'start')).toHaveLength(5);
   });
 
+  it('reinstalls the current manifests and starts the instance in a fresh process (console#64)', async () => {
+    const calls: string[][] = [];
+    const stopped = new FakeInstance('stopped');
+    const packages = service({ instance: stopped, pm: fakePackageManager({ calls }) });
+    const manifest = await readJson(join(root, 'package.json'));
+    manifest.dependencies.lodash = '^4.0.0';
+    await writeFile(join(root, 'package.json'), JSON.stringify(manifest));
+    expect(await packages.reinstall({ principal: owner })).toMatchObject({ ok: true, operation: 'reinstall', instance: { before: 'stopped', after: 'running' } });
+    expect(calls).toEqual([['install', '--no-frozen-lockfile']]);
+    expect(await exists(join(root, 'node_modules/lodash'))).toBe(true);
+    expect(stopped.calls).toEqual(['start']);
+    const running = new FakeInstance('running');
+    await service({ instance: running }).reinstall({ principal: owner, startInstance: false });
+    expect(running.calls).toEqual(['stop']);
+    await expect(service().reinstall({ principal: admin })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('rolls a failed reinstall back and brings the previous instance up again', async () => {
+    const instance = new FakeInstance('running');
+    const calls: string[][] = [];
+    const packages = service({ instance, pm: fakePackageManager({ calls, fail: args => args[0] === 'install' }) });
+    const result = await packages.reinstall({ principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall', failedPhase: 'package-manager' });
+    // Files restored, no frozen reinstall against the old lockfile (it could only fail too).
+    expect(calls).toEqual([['install', '--no-frozen-lockfile']]);
+    expect(instance.state).toBe('running');
+  });
+
+  it('reinstalls the restored lockfile when the reinstall went through but the instance did not start', async () => {
+    // First start (after the install) fails, the rollback restart succeeds.
+    const instance = new FakeInstance('running', attempt => (attempt === 0 ? 'fail' : 'ready'));
+    const calls: string[][] = [];
+    await writeFile(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+    const packages = service({ instance, pm: fakePackageManager({ calls }) });
+    const result = await packages.reinstall({ principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', operation: 'reinstall', failedPhase: 'start-instance' });
+    // node_modules follows the restored files again (unfrozen: the restored lockfile may be stale).
+    expect(calls).toEqual([['install', '--no-frozen-lockfile'], ['install', '--no-frozen-lockfile']]);
+    expect(instance.state).toBe('running');
+  });
+
   it('updates every workspace package (-r) when pnpm-workspace.yaml lists packages (#1250)', async () => {
     const calls: string[][] = [];
     const packages = service({ pm: fakePackageManager({ calls }) });

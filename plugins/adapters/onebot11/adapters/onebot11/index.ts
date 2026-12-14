@@ -15,6 +15,8 @@ export type { OneBot11WsSocket, OneBot11WsCreateOptions } from '../../src/ws-typ
 
 export default defineAdapter<OneBot11EndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 在协议端（NapCat、Lagrange 等）里登录，Zhin 只连接（ADR 0058 §9）。
+  login: { mode: 'external' },
   // OneBot file 参数原生消费 url / base64:// 媒体；无卡片交互面，交互段降级纯文本。
   profile: {
     default: {

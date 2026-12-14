@@ -9,6 +9,7 @@
         "bin/**",
         "shared/**",
         "scripts/**",
+        "$TURBO_ROOT$/scripts/bundle-package.mjs",
         "package.json",
         "tsconfig*.json",
         "vite.config.*"

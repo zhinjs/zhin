@@ -18,6 +18,8 @@ export type {
 
 export default defineAdapter<SatoriEndpointConfig>({
   capabilities: ['inbound', 'outbound'],
+  // 在协议端（NapCat、Lagrange 等）里登录，Zhin 只连接（ADR 0058 §9）。
+  login: { mode: 'external' },
   // Satori 协议 img/file 元素消费 url 与 base64 内联数据；无卡片交互面，交互段降级纯文本。
   profile: {
     default: {

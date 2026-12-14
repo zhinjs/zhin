@@ -2198,9 +2198,18 @@ describe('IM Runtime', () => {
         lastError: { category: 'auth', message: failure.message, at: failure.at } });
       expect(row.startFailure).toEqual({ code: 'E_AUTH', at: failure.at });
       expect(fixture.im.endpoints.get(row.endpoint.adapter, row.endpoint.id)).toMatchObject({ lastError: { category: 'auth' } });
+      // ADR 0058 P5: only a `credential` account reports credential_invalid for an auth failure.
+      expect(row.loginFailure).toBeUndefined();
+      const declaration = vi.spyOn(fixture.adapters, 'loginDeclaration').mockReturnValue({ mode: 'credential' });
+      expect(fixture.im.endpoints.list()[0]!.loginFailure).toEqual({ code: 'credential_invalid', next: 'relogin' });
+      expect(fixture.im.endpoints.get(row.endpoint.adapter, row.endpoint.id)!.loginFailure).toEqual({ code: 'credential_invalid', next: 'relogin' });
+      declaration.mockReturnValue({ mode: 'external' });
+      expect(fixture.im.endpoints.list()[0]!.loginFailure).toBeUndefined();
+      declaration.mockReturnValue({ mode: 'credential' });
       // A failure recorded without a category (older Adapter) still yields a lastError from its code.
       spy.mockImplementation(() => describe().map(row => ({ ...row, startFailure: { code: 'ECONNREFUSED', at: 1 } })));
       expect(fixture.im.endpoints.list()[0]!.lastError).toEqual({ category: 'unknown', message: 'ECONNREFUSED', at: 1 });
+      expect(fixture.im.endpoints.list()[0]!.loginFailure).toBeUndefined();
     } finally { vi.restoreAllMocks(); await fixture.adapters.stop(); await fixture.store.close(); }
   });
 

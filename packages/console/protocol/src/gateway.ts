@@ -14,6 +14,8 @@ export const GATEWAY_PACKAGES_RPC = Object.freeze({
   INSTALL: 'gateway.packages.install',
   UNINSTALL: 'gateway.packages.uninstall',
   UPDATE: 'gateway.packages.update',
+  /** Re-run the package manager's install on the current manifests, then restart (zhinjs/console#64 「重载依赖」). */
+  REINSTALL: 'gateway.packages.reinstall',
 } as const);
 
 export const GATEWAY_INSTANCE_RPC = Object.freeze({
@@ -55,6 +57,7 @@ export const GATEWAY_RPC_PERMISSIONS = Object.freeze({
   'gateway.packages.install': 'plugin.manage',
   'gateway.packages.uninstall': 'plugin.manage',
   'gateway.packages.update': 'plugin.manage',
+  'gateway.packages.reinstall': 'plugin.manage',
   'gateway.instance.status': 'status.view',
   'gateway.instance.logs': 'status.view',
   'gateway.instance.start': 'ops.restart',
@@ -82,9 +85,11 @@ export type GatewayPackageOperation = 'install' | 'uninstall' | 'update';
 
 /**
  * Every gateway transaction: package operations plus the configuration-only plugin operations
- * `declare` (`gateway.plugins.declare`) and `enable` / `disable` (`gateway.plugins.enable|disable`).
+ * `declare` (`gateway.plugins.declare`) and `enable` / `disable` (`gateway.plugins.enable|disable`),
+ * and `reinstall` (`gateway.packages.reinstall`: the manager's install on the current manifests,
+ * owner only, like updating every dependency).
  */
-export type GatewayTransactionOperation = GatewayPackageOperation | 'declare' | 'enable' | 'disable';
+export type GatewayTransactionOperation = GatewayPackageOperation | 'declare' | 'enable' | 'disable' | 'reinstall';
 
 /**
  * Where an authorized package came from: an allowlist catalog, any npm name (owners only), or a

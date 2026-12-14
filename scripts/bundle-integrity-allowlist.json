@@ -1,0 +1,10 @@
+{
+  "$comment": "Source files with runtime code that no exports entry reaches (check:bundle-integrity rule 2). They were never importable from the published package (the exports map blocks deep imports); list each with why it is not an entry.",
+  "@zhin.js/agent": {
+    "src/pipeline/index.ts": "test-only barrel (tests/pipeline); not part of the public surface",
+    "src/pipeline/turn-planner.ts": "reached only through src/pipeline/index.ts (test-only)",
+    "src/pipeline/turn-runner.ts": "reached only through src/pipeline/index.ts (test-only)",
+    "src/pipeline/turn-trigger.ts": "reached only through src/pipeline/index.ts (test-only)",
+    "src/resource-hub/public-api.ts": "typedoc entry (typedoc.json); AgentResourceHub itself is exported from the package root"
+  }
+}

@@ -22,6 +22,7 @@ coverage/
 
 # Turbo
 .turbo/
+.bundle-integrity/
 # Production builds
 lib/
 # scripts/lib 是源码（harness 公共模块），不是构建产物

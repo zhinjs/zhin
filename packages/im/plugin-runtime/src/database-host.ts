@@ -66,6 +66,8 @@ export interface DatabaseHostTable {
   readonly columns?: Readonly<Record<string, unknown>>;
   /** A physical table no code declared (created from the Console or left by a removed plugin). */
   readonly discovered?: boolean;
+  /** One of zhin's own tables (AI accounts, schedules, chat roles …): the Console reads it but never changes it. */
+  readonly system?: boolean;
 }
 
 /** Explicit, additive upgrades applied before SQL models become available. */
@@ -210,6 +212,8 @@ export interface DatabaseHostConsole {
   info(): {
     readonly dialect: string;
     readonly type: DatabaseHostType;
+    /** SQLite file base name or the configured database name, for the page title (no path, no host). */
+    readonly name?: string;
     readonly tables: readonly string[];
     readonly connected: boolean;
     readonly capabilities?: DatabaseHostConsoleCapabilities;

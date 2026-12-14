@@ -329,6 +329,47 @@ export function readStatementKind(statement: ConsoleSqlStatement, dialect: Conso
  */
 const PROTECTED_TABLE = /^(?:__zhin_persistent_state|_migrations|agent_schedule_migration|engagement_event_migrations|sqlite_\w+|pg_\w+|information_schema|mysql|performance_schema|sys)$/;
 
+/**
+ * zhin's own tables (AI accounts and model graphs, schedules, sessions, usage, chat identities and
+ * roles, conversation events, feature overrides, memory): the Console may read them, never change
+ * them — a dropped `agent_inference_credentials` disables every AI account and a hand-edited
+ * `chat_roles` row bypasses the role grant flow (#1250 / console#64 `database-system-tables-editable`).
+ * Their owners change them through their own commands and RPCs. Named one by one: a user table or
+ * column such as `agent_notes` / `agent_id` stays the user's.
+ */
+const SYSTEM_TABLES: ReadonlySet<string> = new Set([
+  'agent_inference_credentials', 'agent_inference_graphs', 'agent_inference_migrations', 'agent_inference_mutations',
+  'agent_messages', 'agent_sessions', 'agent_summaries',
+  'agent_schedule_attempts', 'agent_schedule_jobs', 'agent_schedule_runs',
+  'agent_task_prompts', 'agent_tasks', 'agent_turn_checkpoints', 'agent_turn_continuations',
+  'agent_usage_calls', 'agent_usage_turns',
+  'chat_identities', 'chat_principal_console_links', 'chat_principals', 'chat_roles',
+  'conversation_event_cursors', 'conversation_events', 'engagement_board', 'engagement_events',
+  'feature_conversation_overrides', 'feature_overrides', 'memory_entries',
+  // Agent persistence (packages/im/agent: announcements, control plane, decision / session events,
+  // group rules, scene members, session ops, profiles and relations).
+  'ai_announcements', 'ai_control_state', 'ai_decision_events', 'ai_group_rules', 'ai_scene_members',
+  'ai_session_events', 'ai_session_ops', 'ai_session_profiles', 'ai_user_profiles', 'ai_user_relations',
+  // Instance-owned: the Console logs page, the unified inbox (plugin-runtime).
+  'systemlog', 'unified_inbox_message', 'unified_inbox_notice', 'unified_inbox_request',
+]);
+
+/** Whether `name` is one of zhin's own tables: readable from the Console, never writable. */
+export function isSystemConsoleTable(name: string): boolean {
+  return SYSTEM_TABLES.has(String(name).trim().toLowerCase());
+}
+
+/**
+ * The system table `name` belongs to: the table itself or one of its indexes and sequences, which
+ * are named after it (`agent_messages_session_time`, `chat_roles_id_seq`).
+ */
+function systemObjectOf(name: string): string | undefined {
+  const bare = String(name).trim().toLowerCase();
+  if (SYSTEM_TABLES.has(bare)) return bare;
+  for (const table of SYSTEM_TABLES) if (bare.startsWith(`${table}_`)) return bare;
+  return undefined;
+}
+
 export function isProtectedConsoleTable(name: string): boolean {
   const bare = String(name).trim().toLowerCase();
   return isGatewayOwnedTable(bare) || PROTECTED_TABLE.test(bare);
@@ -342,7 +383,20 @@ export function isProtectedConsoleTable(name: string): boolean {
 export function protectedTableIn(statement: ConsoleSqlStatement, options: { readonly forRead: boolean }): string | undefined {
   for (const identifier of statement.identifiers) {
     if (isGatewayOwnedTable(identifier)) return identifier;
-    if (!options.forRead && isProtectedConsoleTable(identifier)) return identifier;
+    if (!options.forRead && (isProtectedConsoleTable(identifier) || systemObjectOf(identifier) !== undefined)) return identifier;
+  }
+  // A system table's sequence can be named in a literal too (`SELECT setval('chat_roles_id_seq', 1)`,
+  // `'public.chat_roles_id_seq'`, `'"chat_roles_id_seq"'`). Only a literal that is an object name
+  // counts: text that merely mentions one (`INSERT INTO notes VALUES ('see chat_roles')`) is data.
+  if (!options.forRead) {
+    for (const token of statement.tokens) {
+      if (token.type !== 'string') continue;
+      // PostgreSQL reads `'db . schema . "name"'` too: trim and unquote each part, judge the last.
+      const parts = token.value.split('.').map(part => part.trim().replace(/^"(.*)"$/u, '$1').replace(/^`(.*)`$/u, '$1'));
+      if (!parts.every(part => /^[A-Za-z_][A-Za-z0-9_$]*$/u.test(part))) continue;
+      const object = systemObjectOf(parts[parts.length - 1]!);
+      if (object !== undefined) return object;
+    }
   }
   // `console_x` can also hide in a string literal (`SELECT * FROM pragma_table_info('console_users')`).
   for (const token of statement.tokens) {

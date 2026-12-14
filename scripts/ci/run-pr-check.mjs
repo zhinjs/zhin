@@ -11,6 +11,8 @@ const pnpm = args => run('pnpm', args);
 const mode = process.argv[2];
 if (mode === 'build') {
   if (scope.builds.length) pnpm(['exec', 'turbo', 'run', 'build', '--cache-dir=.turbo/cache', ...scope.builds.map(name => `--filter=${name}...`)]);
+  // ADR 0068: packages bundled with esbuild — verify what this job just built.
+  pnpm(['check:bundle-integrity', '--skip-unbuilt']);
   // Only workspace outputs; never node_modules or runner credentials.
   const graph = (await import('../lib/workspace-graph.mjs')).readWorkspaceGraph();
   const outputs = [...graph.values()].flatMap(pkg => ['lib', 'dist'].map(directory => `${pkg.dir}/${directory}`)).filter(path => existsSync(path));

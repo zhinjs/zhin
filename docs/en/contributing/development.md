@@ -109,6 +109,7 @@ Below are the checks grouped by responsibility (the command in parentheses can b
 | Plugin Spec (`pnpm check:plugin`) | Plugins conform to standard spec; page UI gate for official plugins (ADR 0063 rules 1–6, list `scripts/plugin-ui-gate.json`) |
 | Plugin UI Audit (`pnpm check:plugin-ui-audit`) | Full Playwright audit gate for official plugin pages (ADR 0063; skipped until the audit tool is available) |
 | Plugin Capability Publish (`pnpm check:plugin-capability-publish`) | Plugins publish their capability directories with the required files, prepublish build, and peer dependencies |
+| Bundle Integrity (`pnpm check:bundle-integrity`, with `--build` in check:all) | Official packages bundled by `scripts/bundle-package.mjs` (ADR 0068): every source file lands in one output, every source file with runtime code is reachable from `exports` (exceptions in `scripts/bundle-integrity-allowlist.json`), no stale `lib/` files, and every exports subpath imports with the same export names as a per-file `tsc` build |
 | Publish Repository (`pnpm check:publish-repository`) | Publishable packages have `repository.url` matching github.com/zhinjs/zhin (npm provenance) |
 | Agent Tool Schema (`pnpm check:agent-tool-schema`) | `tools` inputSchema matches defineAgentTool/execute types |
 | Skill Authoring Boundaries (`pnpm check:skill-authoring-boundaries`) | Skills use `skills/<name>/SKILL.md` and explicitly mount the Feature |

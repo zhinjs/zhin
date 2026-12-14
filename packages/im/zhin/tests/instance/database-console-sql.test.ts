@@ -357,3 +357,54 @@ describe('Console database: non-relational dialects', () => {
     } finally { await host.stop(); }
   });
 });
+
+describe('Console database: zhin system tables are read-only (#1250 database-system-tables-editable)', () => {
+  it('lists them as system and refuses every write while reads still work', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'zhin-db-console-system-'));
+    const host = createDatabaseHost({ dialect: 'sqlite', filename: join(directory, 'bot.db') });
+    host.define('chat_roles', { id: { type: 'integer', primary: true }, role: { type: 'text' } });
+    host.define('notes', { id: { type: 'integer', primary: true }, title: { type: 'text' } });
+    await host.start();
+    const rpc = async (message: Record<string, unknown>) => {
+      const request = { requestId: 1, ...message };
+      return pickRpcReply(request, await dispatchRuntimeConsoleRpc(request, { database: host.console } as never))!;
+    };
+    try {
+      await host.models.get('chat_roles')!.insert({ id: 1, role: 'owner' });
+      expect(host.console!.tables().find(table => table.name === 'chat_roles')).toMatchObject({ system: true });
+      expect(host.console!.tables().find(table => table.name === 'notes')).not.toHaveProperty('system');
+      expect((await rpc({ type: 'db:select', table: 'chat_roles', page: 1, pageSize: 10 })).data).toMatchObject({ total: 1 });
+      for (const message of [
+        { type: 'db:insert', table: 'chat_roles', row: { id: 2, role: 'admin' } },
+        { type: 'db:update', table: 'chat_roles', row: { role: 'admin' }, where: { id: 1 } },
+        { type: 'db:delete', table: 'chat_roles', where: { id: 1 } },
+        { type: 'db:drop-table', table: 'chat_roles' },
+      ]) {
+        const reply = await rpc(message);
+        expect(String(reply.error), JSON.stringify(message)).toContain('read-only');
+      }
+      expect((await rpc({ type: 'db:execute', sql: 'DELETE FROM chat_roles', confirm: 'x' })).error).toBeTruthy();
+      expect(await host.models.get('chat_roles')!.select()).toHaveLength(1);
+      expect((await rpc({ type: 'db:insert', table: 'notes', row: { id: 1, title: 'a' } })).data).toEqual({ success: true });
+    } finally {
+      await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Console database: db:info names the database (console#64 database-subtitle-copy)', () => {
+  it('gives the SQLite file base name, never its directory', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'zhin-db-console-name-'));
+    const host = createDatabaseHost({ dialect: 'sqlite', filename: join(directory, 'bot.db') });
+    await host.start();
+    try {
+      const info = host.console!.info();
+      expect(info.name).toBe('bot.db');
+      expect(JSON.stringify(info)).not.toContain(directory);
+    } finally {
+      await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});

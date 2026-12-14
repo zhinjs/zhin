@@ -94,6 +94,8 @@ async function handle(type: GatewayRpcType, data: Readonly<Record<string, unknow
       });
     case 'gateway.packages.update':
       return packagesOf(deps).update(packageList(data, true), { principal, ...optionalBoolean(data, 'startInstance') });
+    case 'gateway.packages.reinstall':
+      return packagesOf(deps).reinstall({ principal, ...optionalBoolean(data, 'startInstance') });
     case 'gateway.plugins.declare': {
       if (data.config !== undefined && (!data.config || typeof data.config !== 'object' || Array.isArray(data.config))) {
         throw new GatewayError('invalid_input', 'config 必须是对象');

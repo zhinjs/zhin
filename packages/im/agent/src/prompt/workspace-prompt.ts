@@ -6,10 +6,24 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PACKAGE_PROMPTS_DIR = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  'prompts',
-);
+/**
+ * 包内默认 prompts 目录。源码（`src/prompt/`）旁边就有 `prompts/`；发布产物是 esbuild 打包的
+ * （ADR 0068），本模块可能落在 `lib/_chunks/` 里，`prompts/` 由构建复制到 `lib/prompt/prompts/`，
+ * 所以先看模块旁边，再从包根找。
+ */
+function resolvePackagePromptsDir(): string {
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const besideModule = path.join(moduleDir, 'prompts');
+  if (fs.existsSync(besideModule)) return besideModule;
+  for (let dir = moduleDir; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, 'package.json'))) {
+      return path.join(dir, 'lib', 'prompt', 'prompts');
+    }
+    if (path.dirname(dir) === dir) return besideModule;
+  }
+}
+
+const PACKAGE_PROMPTS_DIR = resolvePackagePromptsDir();
 
 export type WorkspacePromptRole = 'orchestrator' | 'deferred-worker' | 'compaction';
 

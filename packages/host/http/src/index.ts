@@ -133,6 +133,8 @@ export {
 export { dispatchPluginConsoleRpc, PLUGIN_SWITCH_REQUIRES_GATEWAY } from './console-plugin-rpc.js';
 export {
   buildProjectFileTree,
+  listProjectDirectory,
+  searchProjectFiles,
   FILE_MANAGER_ALLOWED,
   FILE_MANAGER_BLOCKED,
   isProjectPathAllowed,
