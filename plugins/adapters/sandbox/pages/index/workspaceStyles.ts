@@ -23,8 +23,9 @@ export const workspaceStyles = `
   grid-template-columns: minmax(13.5rem, 15.5rem) minmax(0, 1fr);
   gap: var(--console-space-3);
   width: 100%;
-  height: calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block) - 1rem);
-  min-height: 36rem;
+  height: var(--sb-shell-height, calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block, 1.5rem) * 2));
+  max-height: 100%;
+  min-height: 0;
   overflow: hidden;
   border: 0;
   border-radius: var(--console-radius-3);
@@ -697,8 +698,8 @@ export const workspaceStyles = `
   display: flex;
   flex-direction: column;
   gap: var(--console-space-4);
-  width: min(100% - 2.25rem, calc(var(--console-content-reading) * 0.875));
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   padding: var(--console-space-5) 0 var(--console-space-6);
 }
 
@@ -731,11 +732,11 @@ export const workspaceStyles = `
 
 :where(.zhin-sandbox) .agent-playground-message-main {
   min-width: 0;
-  max-width: calc(100% - 3rem);
+  max-width: min(calc(100% - 3rem), 76%);
 }
 
 :where(.zhin-sandbox) .agent-playground-message.is-user .agent-playground-message-main {
-  max-width: min(76%, calc(var(--console-content-reading) * 0.7));
+  max-width: min(calc(100% - 3rem), 76%);
 }
 
 :where(.zhin-sandbox) .agent-playground-message-meta {
@@ -1659,8 +1660,8 @@ export const workspaceStyles = `
 
 @media (width < 48rem) {
   .agent-playground-shell:where(.zhin-sandbox) {
-    height: calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block) - 1rem);
-    min-height: 32rem;
+    height: var(--sb-shell-height, calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block, 1rem) * 2));
+    min-height: 0;
     border-radius: var(--console-radius-3);
   }
 
@@ -1677,8 +1678,8 @@ export const workspaceStyles = `
 
 @media (width < 40rem) {
   .agent-playground-shell:where(.zhin-sandbox) {
-    height: calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block) - 1rem);
-    min-height: 29rem;
+    height: var(--sb-shell-height, calc(100dvh - var(--console-header-h, 4.5rem) - var(--console-page-padding-block, 1rem) * 2));
+    min-height: 0;
     border-right: 0;
     border-left: 0;
     border-radius: 0;
@@ -1718,7 +1719,7 @@ export const workspaceStyles = `
 
   :where(.zhin-sandbox) .agent-playground-prompts { grid-template-columns: 1fr; }
   :where(.zhin-sandbox) .agent-playground-prompts button:where(:not(.console-control, [data-state])) { min-height: 2.8rem; }
-  :where(.zhin-sandbox) .agent-playground-message-list { width: calc(100% - 1rem); padding-top: var(--console-space-4); }
+  :where(.zhin-sandbox) .agent-playground-message-list { width: 100%; padding-top: var(--console-space-4); }
   :where(.zhin-sandbox) .agent-playground-message-avatar { width: 1.75rem; height: 1.75rem; }
   :where(.zhin-sandbox) .agent-playground-message-main { max-width: calc(100% - 2.35rem); }
   :where(.zhin-sandbox) .agent-playground-message.is-user .agent-playground-message-main { max-width: 84%; }
