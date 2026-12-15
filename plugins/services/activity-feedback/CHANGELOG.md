@@ -1,5 +1,11 @@
 # @zhin.js/service-activity-feedback
 
+## 1.1.49
+
+### Patch Changes
+
+- @zhin.js/agent@1.11.9
+
 ## 1.1.48
 
 ### Patch Changes

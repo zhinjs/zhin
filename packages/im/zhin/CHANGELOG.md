@@ -1,5 +1,16 @@
 # zhin.js
 
+## 1.11.10
+
+### Patch Changes
+
+- a9876f2: Support rich Console chat segments end-to-end: preserve rich `share`/`card`/`reply` metadata and bounded `data:audio/` URLs in Console segment sanitization, parse non-forward/non-reply ICQQ `json`/`light_app` rich cards into canonical `share` segments, enrich `reply` segments in `inbox.messages` with quoted `senderName` and `summary`, and preserve proper file extensions when spooling ICQQ outbound `audio`/`record`/`video` `data:` URLs.
+- Updated dependencies [a9876f2]
+- Updated dependencies [e0540e5]
+  - @zhin.js/host-http@1.8.11
+  - @zhin.js/adapter@1.6.9
+  - @zhin.js/core@1.15.9
+
 ## 1.11.9
 
 ### Patch Changes
