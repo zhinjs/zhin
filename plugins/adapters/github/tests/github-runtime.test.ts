@@ -355,6 +355,26 @@ describe('github plugin runtime adapter', () => {
     await endpoint.stop();
   });
 
+  it('reports transportState open and status online through AdapterIndex when started and opened', async () => {
+    mockGhClient();
+    const endpoint = await createEndpointHarness(() => new GithubEndpoint({
+      id: capabilityId(rootPluginId(), adapterFeature, 'github'),
+      config: resolveGithubConfig({ id: 'status-bot', app_id: 1, private_key: 'k' }),
+    }), { gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'] });
+    const readRow = () => endpoint.index.describe().find((row) => row.id === endpoint.canonicalId);
+    expect(readRow()?.connected).toBe(false);
+    expect(readRow()?.status).toBe('offline');
+    await endpoint.start();
+    endpoint.open();
+    expect(readRow()?.transportState).toBe('open');
+    expect(readRow()?.connected).toBe(true);
+    expect(readRow()?.status).toBe('online');
+    await endpoint.stop();
+    expect(readRow()?.transportState).toBe('stopped');
+    expect(readRow()?.connected).toBe(false);
+    expect(readRow()?.status).toBe('offline');
+  });
+
   it('defineAdapter exports frozen definition', () => {
     expect(defineGithubAdapter.$feature).toBe('zhin.adapter/1');
     expect(defineGithubAdapter.capabilities).toEqual(['inbound', 'outbound']);

@@ -34,7 +34,6 @@ import {
 import {
   ActionButton,
   ChoiceSelect,
-  EmptyBlock,
   ErrorBlock,
   LoadingBlock,
   NoticeBlock,
@@ -46,6 +45,7 @@ import {
 } from '../renderer/kit.js';
 import { resolvePluginId } from '../ui/plugin-id.js';
 import { usePluginRpc, useRpcResource } from '../ui/rpc.js';
+import { AdapterEmptyGuide } from './AdapterWorkbenchShell.js';
 import type {
   AdapterConsoleActionResult,
   AdapterConsoleActionView,
@@ -1539,7 +1539,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
   })() : null;
 
   const accountCards = runtime && showAccounts && rows.length > 0 ? (
-    <Grid data-adapter-accounts="">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-adapter-accounts="" data-slot="adapter-account-grid">
       {rows.map(row => {
         if (renderRow) return <div key={row.key} data-adapter-account={row.endpointId}>{renderRow(row)}</div>;
         const protocolPills = inferAccountProtocolPills(effectiveAdapterKey, row.values, runningModes.get(row.endpointId));
@@ -1647,7 +1647,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
           </div>
         );
       })}
-    </Grid>
+    </div>
   ) : null;
 
   // With `hostAccounts` the host lists and edits the accounts: every child below is gated on
@@ -1684,7 +1684,13 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
       )}
       {showAccounts && !runtime.canManage && <p className="console-form-field-hint">{t(locale, '账号配置存储不可用：当前环境只能查看，不能新增或删除账号。')}</p>}
       {showAccounts && !runtime.endpoints.length && (
-        <EmptyBlock title={t(locale, '还没有账号')} description={t(locale, status?.canAdd && runtime.canManage ? '添加平台账号后，即可在这里管理连接与登录。' : '配置的账号会显示在这里。')} />
+        <AdapterEmptyGuide
+          title={t(locale, '还没有账号')}
+          description={t(locale, status?.canAdd && runtime.canManage ? '添加平台账号后，即可在这里管理连接与登录。' : '配置的账号会显示在这里。')}
+          actionLabel={canAdd ? t(locale, '添加账号') : undefined}
+          onAction={canAdd ? toggleAdd : undefined}
+          actionDisabled={addDisabled}
+        />
       )}
       {accountCards}
       {showAccounts && runtime.lastMutation && <p role="status" className="console-form-field-hint">{t(locale, '最近操作：{0}', operationLabel(runtime.lastMutation.action, locale))} · {executionLabel(runtime.lastMutation, locale)}</p>}

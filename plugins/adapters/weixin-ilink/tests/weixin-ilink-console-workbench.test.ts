@@ -87,11 +87,12 @@ describe('weixin-ilink console workbench UI', () => {
     const stylesSource = fs.readFileSync(path.join(pageDir, 'styles.ts'), 'utf8');
     const rpcSource = fs.readFileSync(path.join(pageDir, 'rpc.ts'), 'utf8');
 
-    // Workbench primitives wired across the workspace
-    expect(workbenchSource).toContain('WorkbenchHero');
-    expect(workbenchSource).toContain('tone="emerald"');
-    expect(workbenchSource).toContain('MasterDetailWorkbench');
-    expect(workbenchSource).toContain('BotRailItem');
+    // Unified AdapterWorkbenchShell + AdapterAccountCard primitives wired across the workspace
+    expect(workbenchSource).toContain('AdapterWorkbenchShell');
+    expect(workbenchSource).toContain('AdapterAccountCard');
+    expect(workbenchSource).toContain('AdapterEmptyGuide');
+    expect(workbenchSource).not.toContain('WorkbenchHero');
+    expect(workbenchSource).not.toContain('MasterDetailWorkbench');
     expect(workbenchSource).toContain('QrStageCard');
     expect(workbenchSource).toContain('ConfirmDialog');
     expect(workbenchSource).not.toContain('StatGrid');
@@ -232,12 +233,6 @@ describe('weixin-ilink console workbench UI', () => {
       ),
     );
     const visibleHtml = stripStyleBlocks(markup);
-    expect(visibleHtml).toContain('data-slot="workbench-hero"');
-    expect(visibleHtml).toContain('data-tone="emerald"');
-    expect(visibleHtml).toContain('微信 iLink 扫码工作台');
-    expect(visibleHtml).toContain('等待接入微信号');
-    expect(visibleHtml).toContain('在线账号');
-    expect(visibleHtml).toContain('活跃轮询');
     expect(visibleHtml).toContain('正在加载微信 iLink 运维状态…');
   });
 

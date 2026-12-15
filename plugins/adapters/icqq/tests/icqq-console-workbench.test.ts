@@ -879,26 +879,25 @@ describe('ICQQ bespoke Console page contract & helpers', () => {
     const loginSource = fs.readFileSync(path.join(pageDir, 'LoginChallengeWorkbench.tsx'), 'utf8');
     const stylesSource = fs.readFileSync(path.join(pageDir, 'styles.ts'), 'utf8');
 
-    // All 6 @zhin.js/console-ui flagship workbench primitives are wired
-    expect(indexSource).toContain('WorkbenchHero');
-    expect(indexSource).toContain('tone="cyan"');
-    expect(indexSource).toContain('MasterDetailWorkbench');
-    expect(indexSource).toContain('BotRailItem');
-    expect(indexSource).toContain('PipelineFlow');
-    expect(indexSource).toContain('QrStageCard');
+    // Unified AdapterWorkbenchShell + AdapterAccountCard primitives are wired (no bloated hero/pipeline)
+    expect(indexSource).toContain('AdapterWorkbenchShell');
+    expect(indexSource).toContain('AdapterAccountCard');
+    expect(indexSource).toContain('AdapterEmptyGuide');
+    expect(indexSource).not.toContain('WorkbenchHero');
+    expect(indexSource).not.toContain('PipelineFlow');
+    expect(indexSource).not.toContain('MasterDetailWorkbench');
     expect(loginSource).toContain('QrStageCard');
     expect(formSource).toContain('WorkbenchDrawer');
     expect(formSource).toContain('size="wide"');
     expect(formSource).toContain('<Alert variant="destructive">');
     expect(indexSource).toContain('ConfirmDialog');
 
-    // Preserved operational capabilities: writeback, import, /scope/icqq/ entry, 3-perspective tabs
+    // Preserved operational capabilities: writeback, import, /scope/icqq/ entry, assets & qsign tabs
     expect(indexSource).toContain("'endpoint-writeback'");
     expect(indexSource).toContain("'endpoint-import'");
     expect(indexSource).toContain('/scope/icqq/');
-    expect(indexSource).toContain('登录舞台 & 实时状态');
-    expect(indexSource).toContain('群聊与好友资产');
-    expect(indexSource).toContain('QSign 签名链路 & 诊断');
+    expect(indexSource).toContain('资产与群组');
+    expect(indexSource).toContain('协议与 QSign 诊断');
     expect(indexSource).not.toContain('StatGrid');
 
     // Metadata contract: requiredPermissions, no section, keywords exclude title

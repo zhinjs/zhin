@@ -205,6 +205,19 @@ export {
   type AdapterConsoleToolbarControls,
 } from "./adapter-console/AdapterConsolePage.js";
 export {
+  AdapterWorkbenchShell,
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  type AdapterWorkbenchAlert,
+  type AdapterWorkbenchShellProps,
+  type AdapterAccountCardState,
+  type AdapterAccountMetric,
+  type AdapterAccountMenuItem,
+  type AdapterAccountAction,
+  type AdapterAccountCardProps,
+  type AdapterEmptyGuideProps,
+} from "./adapter-console/AdapterWorkbenchShell.js";
+export {
   createCommentReviewPage,
   ReviewResourceList,
   type CommentReviewSpec,

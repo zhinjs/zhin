@@ -257,13 +257,12 @@ describe('QQ flagship workbench SSR layout regression', () => {
       { initialStatus: null, initialProfiles: null, initialEndpoints: null, initialDrift: null },
     ]) {
       const html = renderWorkbench(emptyProps);
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="emerald"');
-      expect(html).toContain('data-slot="workbench-metrics"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-workbench-topbar"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
       expect(html).toContain('data-slot="qr-stage-card"');
-      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
       assertNoNestedButtons(html);
     }
   });
@@ -361,16 +360,14 @@ describe('QQ flagship workbench SSR layout regression', () => {
       },
     });
 
-    expect(html.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(html.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
     expect(html).toContain('role="switch"');
     expect(html).toContain('/scope/qq/qq-prod-ws');
     expect(html).toContain('14 ms');
     expect(html).toContain('Endpoint 已连接');
     expect(html).toContain(`3 / ${ALL_QQ_INTENTS.length}`);
     expect(html).toContain('GROUP_AND_C2C_EVENT');
-    expect(html).toContain('wss://api.sgroup.qq.com/websocket');
     expect(html).toContain(QQ_WORKBENCH_MESSAGES['zh-CN'].migrationConfirmAction);
-    expect(html).toContain(QQ_WORKBENCH_MESSAGES['zh-CN'].driftWritebackBtn);
     assertNoNestedButtons(html);
   });
 
@@ -439,8 +436,8 @@ describe('QQ flagship workbench SSR layout regression', () => {
       },
       'en',
     );
-    expect(enHtml).toContain(QQ_WORKBENCH_MESSAGES.en.heroTitle);
-    expect(enHtml).toContain(QQ_WORKBENCH_MESSAGES.en.pipelineTitle);
+    expect(enHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(enHtml).toContain('data-slot="adapter-account-card"');
     expect(enHtml).toContain('/qq/en-hook');
     assertNoNestedButtons(enHtml);
 

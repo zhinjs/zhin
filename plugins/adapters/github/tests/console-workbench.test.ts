@@ -1061,10 +1061,11 @@ describe('github Console RPC compatibility & operations workbench', () => {
         }),
       ),
     );
-    expect(emptyHtml).toContain('data-slot="workbench-hero"');
-    expect(emptyHtml).toContain('data-tone="indigo"');
-    expect(emptyHtml).toContain('data-slot="pipeline-flow"');
-    expect(emptyHtml).toContain('data-slot="master-detail-workbench"');
+    expect(emptyHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(emptyHtml).toContain('data-slot="adapter-workbench-topbar"');
+    expect(emptyHtml).toContain('data-slot="adapter-empty-guide"');
+    expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).not.toContain('data-slot="pipeline-flow"');
     expect(emptyHtml).toContain('zhin-github-wb');
 
     const nullHtml = renderToStaticMarkup(
@@ -1078,9 +1079,9 @@ describe('github Console RPC compatibility & operations workbench', () => {
         }),
       ),
     );
-    expect(nullHtml).toContain('data-slot="workbench-hero"');
-    expect(nullHtml).toContain('data-slot="pipeline-flow"');
-    expect(nullHtml).toContain('data-slot="master-detail-workbench"');
+    expect(nullHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(nullHtml).toContain('data-slot="adapter-empty-guide"');
+    expect(nullHtml).not.toContain('data-slot="workbench-hero"');
     expect(nullHtml).toContain('zhin-github-wb');
   });
 
@@ -1249,23 +1250,20 @@ describe('github Console RPC compatibility & operations workbench', () => {
       ),
     );
 
-    // Hero & PipelineFlow
-    expect(html).toContain('data-slot="workbench-hero"');
-    expect(html).toContain('data-tone="indigo"');
-    expect(html).toContain('4820 / 5000');
-    expect(html).toContain('data-slot="pipeline-flow"');
-    expect(html.match(/console-wb-pipeline-step\b/gu)?.length).toBeGreaterThanOrEqual(4);
-    expect(html.match(/console-wb-pipeline-connector/gu)).toHaveLength(3);
-
-    // MasterDetail & BotRailItem
-    expect(html).toContain('data-slot="master-detail-workbench"');
-    expect(html).toContain('data-slot="bot-rail-item"');
+    // Unified AdapterWorkbenchShell + AdapterAccountCard (no bloated hero or pipeline)
+    expect(html).toContain('data-slot="adapter-workbench-shell"');
+    expect(html).toContain('data-slot="adapter-workbench-topbar"');
+    expect(html).toContain('data-slot="adapter-account-grid"');
+    expect(html).toContain('data-slot="adapter-account-card"');
+    expect(html).not.toContain('data-slot="workbench-hero"');
+    expect(html).not.toContain('data-slot="pipeline-flow"');
+    expect(html).toContain('4820/5000');
     expect(html).toContain('gh-main');
     expect(html).toContain('gh-oss');
     expect(html).toContain('role="switch"');
 
-    // Scope link & Subscription Wall
-    expect(html).toContain('/scope/github/gh-main');
+    // Subscription Wall cleanly inside extraSlot below the account grid
+    expect(html).toContain('data-slot="adapter-workbench-extra"');
     expect(buildScopeChatHref('org/bot#1')).toBe('/scope/github/org%2Fbot%231');
     expect(html).toContain('zhinjs/zhin');
     expect(html).toContain('zhinjs/console');

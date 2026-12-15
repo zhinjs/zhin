@@ -4,8 +4,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -16,50 +14,48 @@ import {
   CodeText,
   ConfirmDialog,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
   Grid,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   QrStageCard,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   WorkbenchDrawer,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
   type StatusTone,
   type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
-import { PluginRpcError, resolvePluginId, useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  PluginRpcError,
+  resolvePluginId,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import {
   IconActivity,
   IconCheck,
-  IconCloud,
   IconCopy,
   IconExternalLink,
   IconKeyRound,
   IconMessage,
   IconPencil,
   IconPlay,
-  IconPlus,
   IconQqBot,
   IconQrCode,
-  IconRadio,
-  IconRefresh,
   IconShield,
   IconSliders,
   IconSquare,
   IconTrash,
-  IconWebhook,
 } from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';
 import { QqAccountForm, validateQqForm } from './QqAccountForm.js';
@@ -127,15 +123,13 @@ function accountConsoleStatus(account: QqMergedAccount): ConsoleStatus {
   return 'neutral';
 }
 
-function railStatusTone(account: QqMergedAccount): WorkbenchStatusTone {
+function qqAccountCardState(account: QqMergedAccount): AdapterAccountCardState {
   if (account.summary?.connected) return 'online';
-  if (account.summary?.lastError || account.summary?.startFailure) return 'danger';
-  if (account.desiredEnabled) return 'warning';
-  return 'idle';
-}
-
-function railStatusPulse(account: QqMergedAccount): boolean {
-  return Boolean(account.summary?.connected || account.desiredEnabled);
+  if (account.summary?.lastError || account.summary?.startFailure) return 'error';
+  if (account.desiredEnabled || account.started || account.summary?.phase === 'starting' || account.summary?.phase === 'retrying') {
+    return 'connecting';
+  }
+  return 'stopped';
 }
 
 function accountStatusLabel(account: QqMergedAccount, msg: QqMessages): string {
@@ -177,15 +171,6 @@ function resolveAccountIntents(account: QqMergedAccount, botKind: QqBotKind): re
     return account.profile.intents;
   }
   return presetsForQqKind(botKind);
-}
-
-function formatHostLabel(urlValue: string | undefined, fallback: string): string {
-  if (!urlValue?.trim()) return fallback;
-  try {
-    return new URL(urlValue.trim()).host || urlValue.trim();
-  } catch {
-    return urlValue.trim();
-  }
 }
 
 function buildScopeChatHref(endpointId: string): string {
@@ -248,7 +233,6 @@ export function QqWorkbench({
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [stageTab, setStageTab] = useState<'runtime' | 'guide'>('runtime');
-  const [previewMode, setPreviewMode] = useState<'websocket' | 'webhook'>('websocket');
   const [copiedTarget, setCopiedTarget] = useState<'pipeline' | 'stage' | null>(null);
 
   const [bindBusy, setBindBusy] = useState<boolean>(false);
@@ -738,128 +722,6 @@ export function QqWorkbench({
   const remainingSec = Math.max(0, ESTIMATED_BIND_TTL_SEC - elapsedSec);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
-  const heroStatus = useMemo(() => {
-    if (stats.online > 0) {
-      return { label: msg.heroStatusOnline, tone: 'online' as const, pulse: true };
-    }
-    if (stats.failed > 0) {
-      return { label: msg.heroStatusAttention, tone: 'warning' as const, pulse: true };
-    }
-    if (stats.starting > 0) {
-      return { label: msg.heroStatusConnecting, tone: 'warning' as const, pulse: true };
-    }
-    return { label: msg.heroStatusIdle, tone: 'idle' as const, pulse: false };
-  }, [msg, stats.failed, stats.online, stats.starting]);
-
-  const activeMode: QqConnectionMode = selectedAccount ? resolveAccountMode(selectedAccount) : previewMode;
-  const activeSandbox = selectedAccount ? resolveAccountSandbox(selectedAccount) : false;
-  const activeBotKind: QqBotKind = selectedAccount ? resolveAccountBotKind(selectedAccount) : 'public';
-  const activeProfile = selectedAccount?.profile;
-  const activeAppId = selectedAccount
-    ? (activeProfile?.appid ?? selectedAccount.values.appid ?? '—')
-    : '—';
-  const activeWebhookPath = selectedAccount
-    ? (activeProfile?.webhookPath ?? selectedAccount.values.webhookPath ?? '/qq/webhook')
-    : '/qq/webhook';
-  const activeWebhookUrl = buildWebhookPreviewUrl(origin, activeWebhookPath);
-  const activeGatewayHost = formatHostLabel(
-    selectedAccount ? (activeProfile?.gatewayUrl ?? selectedAccount.values.gatewayUrl) : undefined,
-    activeSandbox ? 'sandbox.api.sgroup.qq.com' : 'api.sgroup.qq.com',
-  );
-  const activeStreaming = selectedAccount
-    ? (activeProfile?.streaming ?? (selectedAccount.values.streaming !== 'false'))
-    : true;
-  const isHttpMode = activeMode === 'webhook' || activeMode === 'middleware';
-  const activeConnected = Boolean(selectedAccount?.summary?.connected);
-  const activeFailed = Boolean(selectedAccount?.summary?.lastError || selectedAccount?.summary?.startFailure);
-  const activeDesired = Boolean(selectedAccount?.desiredEnabled);
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const platformStatus: PipelineStepStatus = activeConnected
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : activeSandbox
-          ? 'warning'
-          : 'idle';
-    const transportStatus: PipelineStepStatus = activeConnected
-      ? 'active'
-      : activeFailed
-        ? 'danger'
-        : activeDesired
-          ? 'warning'
-          : 'idle';
-    const authStatus: PipelineStepStatus = activeAppId !== '—'
-      ? (activeConnected ? 'ready' : 'active')
-      : 'idle';
-    const dispatchStatus: PipelineStepStatus = activeConnected
-      ? 'ready'
-      : activeDesired
-        ? 'active'
-        : 'idle';
-
-    return [
-      {
-        id: 'platform',
-        icon: <IconCloud />,
-        title: msg.pipePlatformTitle,
-        subtitle: activeSandbox ? msg.pipePlatformSandbox : msg.pipePlatformProd,
-        value: activeGatewayHost,
-        status: platformStatus,
-      },
-      {
-        id: 'transport',
-        icon: isHttpMode ? <IconWebhook /> : <IconRadio />,
-        title: isHttpMode ? msg.pipeTransportWebhookTitle : msg.pipeTransportWsTitle,
-        subtitle: isHttpMode ? msg.pipeTransportWebhookSub : msg.pipeTransportWsSub,
-        value: isHttpMode ? activeWebhookUrl : 'wss://api.sgroup.qq.com/websocket',
-        status: transportStatus,
-        action: isHttpMode ? (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopyUrl(activeWebhookUrl, 'pipeline')}
-            className="console-touch"
-          >
-            {copiedTarget === 'pipeline' ? <IconCheck /> : <IconCopy />}
-            {copiedTarget === 'pipeline' ? msg.formCopiedUrl : msg.pipeCopyCallback}
-          </Button>
-        ) : undefined,
-      },
-      {
-        id: 'auth',
-        icon: <IconShield />,
-        title: msg.pipeAuthTitle,
-        subtitle: isHttpMode ? msg.pipeAuthWebhookSub : msg.pipeAuthWsSub,
-        value: activeAppId !== '—' ? `AppID ${activeAppId}` : msg.pipeAuthUnbound,
-        status: authStatus,
-      },
-      {
-        id: 'dispatch',
-        icon: <IconMessage />,
-        title: msg.pipeDispatchTitle,
-        subtitle: activeBotKind === 'private' ? msg.pipeDispatchPrivate : msg.pipeDispatchPublic,
-        value: activeStreaming ? msg.pipeDispatchStreaming : msg.pipeDispatchStandard,
-        status: dispatchStatus,
-      },
-    ];
-  }, [
-    activeAppId,
-    activeBotKind,
-    activeConnected,
-    activeDesired,
-    activeFailed,
-    activeGatewayHost,
-    activeSandbox,
-    activeStreaming,
-    activeWebhookUrl,
-    copiedTarget,
-    handleCopyUrl,
-    isHttpMode,
-    msg,
-  ]);
-
   const qrStageStatus = useMemo((): { readonly label: string; readonly tone: WorkbenchStatusTone; readonly pulse: boolean } => {
     switch (status.bind.state) {
       case 'waiting':
@@ -1138,253 +1000,85 @@ export function QqWorkbench({
     });
   }
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="emerald"
-        icon={<IconQqBot />}
-        title={msg.heroTitle}
-        subtitle={msg.heroSubtitle}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">Open Platform v2</Badge>
-            {stats.sandbox > 0 ? <Badge variant="warning">{msg.heroSandboxTag}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void loadAll()}
-              className="console-touch"
-            >
-              <IconRefresh />
-              {msg.refresh}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={openAddDrawer}
-              className="console-touch"
-            >
-              <IconPlus />
-              {msg.heroConnectButton}
-            </Button>
-          </>
-        )}
-        metrics={[
-          {
-            label: msg.metricOnline,
-            value: stats.online,
-            hint: `${msg.metricTotalPrefix} ${accounts.length} ${msg.metricTotalSuffix}`.trim(),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: msg.metricWebhook,
-            value: stats.webhook,
-            hint: msg.metricWebhookHint,
-            tone: stats.webhook > 0 ? 'primary' : 'default',
-          },
-          {
-            label: msg.metricWebsocket,
-            value: stats.websocket,
-            hint: msg.metricWebsocketHint,
-            tone: stats.websocket > 0 ? 'primary' : 'default',
-          },
-          {
-            label: msg.metricSandbox,
-            value: stats.sandbox,
-            hint: msg.metricSandboxHint,
-            tone: stats.sandbox > 0 ? 'warning' : 'default',
-          },
-        ]}
-      />
+  const statusSummary = accounts.length > 0
+    ? stats.failed > 0
+      ? `${stats.online} 在线 · ${stats.failed} 异常`
+      : `${stats.online} / ${accounts.length} 在线`
+    : msg.heroStatusIdle;
 
-      {pageError ? (
-        <ErrorAlert error={pageError} onRetry={() => void loadAll()} />
-      ) : null}
-
-      {rowError ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{rowError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {actionNotice ? (
-        <Banner tone="neutral">{actionNotice}</Banner>
-      ) : null}
-
-      {status.needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            status.canMigrate ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() => promptMigrationConfirm(handleDefaultMigrationConfirm)}
-                className="console-touch"
-              >
-                {msg.migrationConfirmAction}
-              </Button>
-            ) : undefined
+  const topAlert: AdapterWorkbenchAlert | null = pageError
+    ? {
+        tone: 'destructive',
+        message: pageError,
+        actionLabel: msg.refresh,
+        onAction: () => void loadAll(),
+      }
+    : rowError
+      ? {
+          tone: 'destructive',
+          message: rowError,
+          actionLabel: '知道了',
+          onAction: () => setRowError(null),
+        }
+      : status.needsMigration
+        ? {
+            tone: 'warning',
+            message: msg.migrationBanner,
+            actionLabel: status.canMigrate ? msg.migrationConfirmAction : undefined,
+            onAction: status.canMigrate ? () => promptMigrationConfirm(handleDefaultMigrationConfirm) : undefined,
           }
-        >
-          {msg.migrationBanner}
-        </Banner>
-      ) : null}
+        : drift.hasDivergence && status.canManage
+          ? {
+              tone: 'warning',
+              message: msg.driftBanner,
+              actionLabel: drift.canImport && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed')
+                ? msg.driftImportBtn
+                : drift.canWriteback && accounts.length > 0
+                  ? msg.driftWritebackBtn
+                  : undefined,
+              actionDisabled: driftBusy,
+              onAction: drift.canImport && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed')
+                ? () => void handleImportDrifted()
+                : drift.canWriteback && accounts.length > 0
+                  ? () => void handleWriteback()
+                  : undefined,
+            }
+          : null;
 
-      {drift.hasDivergence && status.canManage ? (
-        <Banner
-          tone="warn"
-          action={(
-            <ContentStack direction="row" gap="tight" wrap>
-              {drift.canImport && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed') ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleImportDrifted()}
-                  className="console-touch"
-                >
-                  {msg.driftImportBtn}
-                </Button>
-              ) : null}
-              {drift.canWriteback && accounts.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleWriteback()}
-                  className="console-touch"
-                >
-                  {msg.driftWritebackBtn}
-                </Button>
-              ) : null}
-            </ContentStack>
-          )}
-        >
-          {msg.driftBanner}
-        </Banner>
-      ) : null}
+  const topNotice: AdapterWorkbenchAlert | null = actionNotice
+    ? {
+        tone: 'success',
+        message: actionNotice,
+        actionLabel: '知道了',
+        onAction: () => setActionNotice(null),
+      }
+    : null;
 
-      <PipelineFlow
-        title={msg.pipelineTitle}
-        description={
-          selectedAccount
-            ? `${selectedAccount.id} · ${activeSandbox ? msg.envSandboxFull : msg.envProdFull} · ${modeLabel(activeMode, msg)}`
-            : msg.pipelineDefaultDesc
-        }
-        actions={(
-          <ContentStack direction="row" gap="tight" align="center" wrap>
-            {!selectedAccount ? (
-              <>
-                <Chip
-                  pressed={previewMode === 'websocket'}
-                  onPressedChange={() => setPreviewMode('websocket')}
-                >
-                  {msg.pipelinePreviewWs}
-                </Chip>
-                <Chip
-                  pressed={previewMode === 'webhook'}
-                  onPressedChange={() => setPreviewMode('webhook')}
-                >
-                  {msg.pipelinePreviewWebhook}
-                </Chip>
-              </>
-            ) : null}
-            <Badge variant={activeSandbox ? 'warning' : 'success'}>
-              {activeSandbox ? msg.pipelineSandboxBadge : msg.pipelineProdBadge}
-            </Badge>
-          </ContentStack>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{msg.railHeading}</span>
-            <Badge variant="neutral">{accounts.length}</Badge>
-          </div>
-        )}
-        rail={
-          accounts.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={msg.railEmptyTitle}
-              description={msg.railEmptyDesc}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {accounts.map((account) => {
-                const key = accountKey(account);
-                const mode = resolveAccountMode(account);
-                const sandbox = resolveAccountSandbox(account);
-                const appid = account.profile?.appid ?? account.values.appid ?? '—';
-                const busy = Boolean(rowBusyKey && rowBusyKey === key);
-                const isSelected = selectedKeyResolved === key;
-
-                return (
-                  <BotRailItem
-                    key={key}
-                    icon={<IconQqBot />}
-                    title={account.id}
-                    subtitle={appid !== '—' ? appid : msg.railAppIdUnset}
-                    status={{
-                      tone: railStatusTone(account),
-                      pulse: railStatusPulse(account),
-                      label: accountStatusLabel(account, msg),
-                    }}
-                    badge={(
-                      <div className="inline-flex items-center gap-1">
-                        <Badge variant={sandbox ? 'warning' : 'success'}>
-                          {sandbox ? msg.envBadgeSandbox : msg.envBadgeProd}
-                        </Badge>
-                        <Badge variant="neutral">{modeShortBadge(mode, msg)}</Badge>
-                      </div>
-                    )}
-                    actions={
-                      account.instanceId && status.canManage ? (
-                        <Switch
-                          checked={account.desiredEnabled}
-                          disabled={busy}
-                          aria-label={msg.railSwitchAria.replace('{id}', account.id)}
-                          onCheckedChange={() => void handleToggleAccount(account)}
-                        />
-                      ) : undefined
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedKey(key)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={(
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={openAddDrawer}
-            className="w-full console-touch"
-          >
-            <IconPlus />
-            {msg.railAddButton}
-          </Button>
-        )}
-        stage={(
+  return (
+    <AdapterWorkbenchShell
+      icon={<IconQqBot />}
+      title="QQ 官方机器人"
+      statusSummary={statusSummary}
+      addLabel="添加账号"
+      onAdd={openAddDrawer}
+      onRefresh={() => void loadAll()}
+      refreshing={refreshing}
+      refreshLabel={msg.refresh}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={accounts.length === 0}
+      emptyGuide={
+        <AdapterEmptyGuide
+          icon={<IconQqBot />}
+          title={msg.railEmptyTitle}
+          description={msg.railEmptyDesc}
+          actionLabel={msg.heroConnectButton}
+          onAction={openAddDrawer}
+          extra={renderQrStageCard(true)}
+        />
+      }
+      extraSlot={
+        accounts.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
@@ -1671,83 +1365,213 @@ export function QqWorkbench({
               </ContentStack>
             </TabsContent>
           </Tabs>
-        )}
-      />
-
-      <WorkbenchDrawer
-        open={Boolean(drawerState)}
-        onOpenChange={(open) => {
-          if (!open && !drawerSubmitting) setDrawerState(null);
-        }}
-        size="wide"
-        title={
-          drawerState?.mode === 'add'
-            ? msg.drawerAddTitle
-            : drawerState?.mode === 'replace'
-              ? msg.dialogReplaceTitle
-              : msg.dialogEditTitle
-        }
-        description={
-          drawerState?.mode === 'add'
-            ? msg.drawerAddDesc
-            : drawerState?.mode === 'replace'
-              ? msg.dialogReplaceDesc
-              : msg.dialogEditDesc
-        }
-      >
-        {drawerState ? (
-          <QqAccountForm
-            mode={drawerState.mode}
-            values={drawerValues}
-            onChange={setDrawerValues}
-            onSubmit={handleDrawerSubmit}
-            onCancel={() => setDrawerState(null)}
-            submitting={drawerSubmitting}
-            error={drawerError}
-            originalId={drawerState.account?.id}
-            originalAppid={drawerState.account?.profile?.appid ?? drawerState.account?.values.appid}
-            secretConfigured={Boolean(drawerState.account?.values.secret)}
-            submitLabel={
-              drawerState.mode === 'add'
-                ? msg.manualSubmitAdd
-                : drawerState.mode === 'replace'
-                  ? msg.dialogSaveReplace
-                  : msg.dialogSaveUpdate
+        ) : undefined
+      }
+      overlays={
+        <>
+          <WorkbenchDrawer
+            open={Boolean(drawerState)}
+            onOpenChange={(open) => {
+              if (!open && !drawerSubmitting) setDrawerState(null);
+            }}
+            size="wide"
+            title={
+              drawerState?.mode === 'add'
+                ? msg.drawerAddTitle
+                : drawerState?.mode === 'replace'
+                  ? msg.dialogReplaceTitle
+                  : msg.dialogEditTitle
             }
-            replaceLabel={msg.dialogSaveReplace}
-            idPrefix={drawerState.mode === 'add' ? 'qq-add' : 'qq-edit'}
+            description={
+              drawerState?.mode === 'add'
+                ? msg.drawerAddDesc
+                : drawerState?.mode === 'replace'
+                  ? msg.dialogReplaceDesc
+                  : msg.dialogEditDesc
+            }
+          >
+            {drawerState ? (
+              <QqAccountForm
+                mode={drawerState.mode}
+                values={drawerValues}
+                onChange={setDrawerValues}
+                onSubmit={handleDrawerSubmit}
+                onCancel={() => setDrawerState(null)}
+                submitting={drawerSubmitting}
+                error={drawerError}
+                originalId={drawerState.account?.id}
+                originalAppid={drawerState.account?.profile?.appid ?? drawerState.account?.values.appid}
+                secretConfigured={Boolean(drawerState.account?.values.secret)}
+                submitLabel={
+                  drawerState.mode === 'add'
+                    ? msg.manualSubmitAdd
+                    : drawerState.mode === 'replace'
+                      ? msg.dialogSaveReplace
+                      : msg.dialogSaveUpdate
+                }
+                replaceLabel={msg.dialogSaveReplace}
+                idPrefix={drawerState.mode === 'add' ? 'qq-add' : 'qq-edit'}
+              />
+            ) : null}
+          </WorkbenchDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            title={msg.deleteTitle}
+            description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
+            confirmLabel={msg.deleteConfirm}
+            cancelLabel={msg.dialogCancel}
+            variant="destructive"
+            onConfirm={handleConfirmDelete}
           />
-        ) : null}
-      </WorkbenchDrawer>
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-        title={msg.deleteTitle}
-        description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
-        confirmLabel={msg.deleteConfirm}
-        cancelLabel={msg.dialogCancel}
-        variant="destructive"
-        onConfirm={handleConfirmDelete}
-      />
+          <ConfirmDialog
+            open={Boolean(migrationPrompt)}
+            onOpenChange={(open) => {
+              if (!open) setMigrationPrompt(null);
+            }}
+            title={msg.migrationDialogTitle}
+            description={msg.migrationDialogDesc}
+            confirmLabel={msg.migrationDialogConfirm}
+            cancelLabel={msg.dialogCancel}
+            onConfirm={async () => {
+              if (migrationPrompt) {
+                await migrationPrompt.run();
+              }
+            }}
+          />
+        </>
+      }
+    >
+      {accounts.map((account) => {
+        const key = accountKey(account);
+        const mode = resolveAccountMode(account);
+        const sandbox = resolveAccountSandbox(account);
+        const appid = account.profile?.appid ?? account.values.appid ?? '';
+        const busy = Boolean(rowBusyKey && rowBusyKey === key);
+        const probing = Boolean(probeBusyKey && probeBusyKey === key);
+        const cardState = qqAccountCardState(account);
+        const statsObj = account.summary?.messageStats;
 
-      <ConfirmDialog
-        open={Boolean(migrationPrompt)}
-        onOpenChange={(open) => {
-          if (!open) setMigrationPrompt(null);
-        }}
-        title={msg.migrationDialogTitle}
-        description={msg.migrationDialogDesc}
-        confirmLabel={msg.migrationDialogConfirm}
-        cancelLabel={msg.dialogCancel}
-        onConfirm={async () => {
-          if (migrationPrompt) {
-            await migrationPrompt.run();
-          }
-        }}
-      />
-    </ContentStack>
+        const metrics: AdapterAccountMetric[] = [
+          ...(statsObj
+            ? [
+                { label: '发送 ↑', value: statsObj.sent },
+                { label: '接收 ↓', value: statsObj.received },
+              ]
+            : []),
+          { label: '连接模式', value: modeShortBadge(mode, msg) },
+          { label: '环境', value: sandbox ? msg.envBadgeSandbox : msg.envBadgeProd },
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          ...(status.canManage
+            ? [
+                {
+                  key: 'edit',
+                  label: msg.actionEdit,
+                  disabled: busy,
+                  onSelect: () => {
+                    setSelectedKey(key);
+                    openEditDrawer(account);
+                  },
+                },
+              ]
+            : []),
+          {
+            key: 'probe',
+            label: probing ? msg.actionProbing : msg.actionProbe,
+            disabled: probing,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+              void handleProbeAccount(account);
+            },
+          },
+          ...(account.instanceId && status.canManage
+            ? [
+                {
+                  key: 'delete',
+                  label: msg.actionRemove,
+                  variant: 'danger' as const,
+                  disabled: busy,
+                  onSelect: () => setDeleteTarget(account),
+                },
+              ]
+            : []),
+        ];
+
+        const errorMsg = account.summary?.lastError?.message
+          || (account.summary?.startFailure ? account.summary.startFailure.code : undefined);
+
+        return (
+          <AdapterAccountCard
+            key={key}
+            name={account.summary?.nickname || account.id}
+            subtitle={appid ? `AppID ${appid}` : msg.railAppIdUnset}
+            avatarUrl={account.summary?.avatarUrl}
+            avatarFallback="QQ"
+            state={cardState}
+            statusLabel={accountStatusLabel(account, msg)}
+            selected={selectedKeyResolved === key}
+            enabled={account.desiredEnabled}
+            toggleDisabled={busy}
+            toggleLabel={msg.railSwitchAria.replace('{id}', account.id)}
+            onToggleEnabled={
+              account.instanceId && status.canManage
+                ? () => void handleToggleAccount(account)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary="QQ 官方机器人已在线，可正常收发消息。"
+            errorMessage={errorMsg}
+            footerMeta={`${modeLabel(mode, msg)} · ${sandbox ? msg.envBadgeSandbox : msg.envBadgeProd}`}
+            secondaryAction={
+              cardState === 'error' && status.canManage
+                ? {
+                    label: msg.actionEdit,
+                    variant: 'soft',
+                    disabled: busy,
+                    onClick: () => openEditDrawer(account),
+                  }
+                : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: msg.actionChat,
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedKey(key);
+                      const href = buildScopeChatHref(account.id);
+                      if (typeof window !== 'undefined') window.location.assign(href);
+                    },
+                  }
+                : cardState === 'error' && account.instanceId && status.canManage
+                  ? {
+                      label: '重试',
+                      variant: 'primary',
+                      disabled: busy,
+                      loading: busy,
+                      onClick: () => void handleToggleAccount(account),
+                    }
+                  : cardState === 'stopped' && account.instanceId && status.canManage
+                    ? {
+                        label: msg.actionStart,
+                        variant: 'primary',
+                        disabled: busy,
+                        loading: busy,
+                        onClick: () => void handleToggleAccount(account),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

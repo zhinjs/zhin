@@ -560,39 +560,6 @@ export function SlackAccountForm({
           )}
         </Grid>
 
-        <Grid min="16rem">
-          <FormField
-            label={renderFieldLabel('logLevel', 'SDK 日志级别')}
-            hint={fieldText(fieldMap.get('logLevel'), locale, 'description')}
-            htmlFor={`${baseId}-logLevel`}
-          >
-            <SelectField
-              id={`${baseId}-logLevel`}
-              value={normalizeLogLevel(values.logLevel)}
-              onValueChange={(next) => setFieldValue('logLevel', next)}
-              options={[
-                { value: 'error', label: t('错误 (error)') },
-                { value: 'warn', label: t('警告 (warn，默认)') },
-                { value: 'info', label: t('信息 (info)') },
-                { value: 'debug', label: t('调试 (debug)') },
-              ]}
-            />
-          </FormField>
-
-          <FormField
-            label={t('命令前缀')}
-            hint={t('可选：配置命令前缀（如 /、!），留空继承全局默认；编辑时清空可设为无前缀')}
-            htmlFor={`${baseId}-commandPrefix`}
-          >
-            <Input
-              id={`${baseId}-commandPrefix`}
-              value={values.commandPrefix ?? ''}
-              placeholder="/ "
-              onChange={(e) => setFieldValue('commandPrefix', e.target.value)}
-            />
-          </FormField>
-        </Grid>
-
         {!isSocketMode ? (
           <ContentStack gap="tight" className="rounded-sub bg-sunken p-3">
             <FormField
@@ -646,9 +613,54 @@ export function SlackAccountForm({
           </div>
         ) : null}
 
-        <Disclosure summary={t('流式输出、心跳与本地代理（高级）')}>
+        <Disclosure summary={t('更多设置')}>
           <div className="pt-2">
             <Grid min="14rem">
+              <FormField
+                label={t('命令前缀')}
+                hint={t('可选：配置命令前缀（如 /、!），留空继承全局默认；编辑时清空可设为无前缀')}
+                htmlFor={`${baseId}-commandPrefix`}
+              >
+                <Input
+                  id={`${baseId}-commandPrefix`}
+                  value={values.commandPrefix ?? ''}
+                  placeholder="/"
+                  onChange={(e) => setFieldValue('commandPrefix', e.target.value)}
+                />
+              </FormField>
+
+              <FormField
+                label={renderFieldLabel('logLevel', 'SDK 日志级别')}
+                hint={fieldText(fieldMap.get('logLevel'), locale, 'description')}
+                htmlFor={`${baseId}-logLevel`}
+              >
+                <SelectField
+                  id={`${baseId}-logLevel`}
+                  value={normalizeLogLevel(values.logLevel)}
+                  onValueChange={(next) => setFieldValue('logLevel', next)}
+                  options={[
+                    { value: 'error', label: t('错误 (error)') },
+                    { value: 'warn', label: t('警告 (warn，默认)') },
+                    { value: 'info', label: t('信息 (info)') },
+                    { value: 'debug', label: t('调试 (debug)') },
+                  ]}
+                />
+              </FormField>
+
+              <FormField
+                label={t('心跳超时时间 (ms)')}
+                hint={fieldText(fieldMap.get('clientPingTimeout'), locale, 'description')}
+                htmlFor={`${baseId}-clientPingTimeout`}
+              >
+                <Input
+                  id={`${baseId}-clientPingTimeout`}
+                  type="number"
+                  value={values.clientPingTimeout ?? ''}
+                  placeholder="15000"
+                  onChange={(e) => setFieldValue('clientPingTimeout', e.target.value)}
+                />
+              </FormField>
+
               <FormField
                 label={t('流式回复 (streaming)')}
                 hint={fieldText(fieldMap.get('streaming'), locale, 'description')}
@@ -677,20 +689,6 @@ export function SlackAccountForm({
                   value={values.streamingIntervalMs ?? ''}
                   placeholder="1000"
                   onChange={(e) => setFieldValue('streamingIntervalMs', e.target.value)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('心跳超时时间 (ms)')}
-                hint={fieldText(fieldMap.get('clientPingTimeout'), locale, 'description')}
-                htmlFor={`${baseId}-clientPingTimeout`}
-              >
-                <Input
-                  id={`${baseId}-clientPingTimeout`}
-                  type="number"
-                  value={values.clientPingTimeout ?? ''}
-                  placeholder="15000"
-                  onChange={(e) => setFieldValue('clientPingTimeout', e.target.value)}
                 />
               </FormField>
 
