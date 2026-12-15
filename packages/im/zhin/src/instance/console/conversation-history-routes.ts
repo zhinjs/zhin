@@ -1,10 +1,10 @@
 import { jsonResponse } from '@zhin.js/host-http';
-import { redactChatIdentityBindText } from '@zhin.js/kernel';
 import type { ImRuntime } from '@zhin.js/core/runtime';
-import { conversationEventQueryFields, conversationRefKey, readStoredConversationEvent, type ConversationEvent, type ConversationRef, type ForwardEntry, type MessageRef, type Segment } from '@zhin.js/im-contract';
+import { conversationEventQueryFields, conversationRefKey, readStoredConversationEvent, type ConversationEvent, type ConversationRef, type MessageRef } from '@zhin.js/im-contract';
 import type { HttpHost } from '@zhin.js/host-http';
 import { encodeStorageIdentity, type DatabaseHost, type SnapshotReader } from '@zhin.js/plugin-runtime';
 import { parseConversationSessionKey } from '@zhin.js/console-protocol';
+import { projectConsoleSegment } from './console-segments.js';
 import { parseBoundSandboxSession, SandboxWorkspaceBindingError, sandboxScopeForbiddenResponse, withSandboxWorkspaceScope } from './sandbox-workspace-scope.js';
 import { noStore } from './no-store.js';
 
@@ -81,7 +81,7 @@ export function registerConversationHistoryRoutes(options: Readonly<{
             ...(item.type === 'message.created' || item.type === 'message.updated' ? { message: {
               ref: projectMessageRef(item.message.ref),
               ...(item.message.actor ? { actor: { id: item.message.actor.id, ...(item.message.actor.displayName === undefined ? {} : { displayName: item.message.actor.displayName }) } } : {}),
-              segments: item.message.segments.map(projectSegment), timestamp: item.message.timestamp,
+              segments: item.message.segments.map(projectConsoleSegment), timestamp: item.message.timestamp,
               ...(item.message.revision === undefined ? {} : { revision: item.message.revision }),
               ...(item.message.recalled ? { recalled: true } : {}),
               ...(item.message.contentStatus ? { contentStatus: item.message.contentStatus } : {}),
@@ -124,44 +124,4 @@ function projectConversation(conversation: ConversationRef): ConversationRef {
 
 function projectMessageRef(ref: MessageRef): MessageRef {
   return { conversation: projectConversation(ref.conversation), id: ref.id };
-}
-
-/** Never expose local media, base64, platform payloads, or arbitrary segment properties. */
-function projectSegment(segment: Segment): Segment {
-  const data: Readonly<Record<string, unknown>> = segment.data;
-  const strings = (...keys: string[]) => Object.fromEntries(keys.flatMap(key => typeof data[key] === 'string' ? [[key, data[key]]] : []));
-  switch (segment.type) {
-    // #1250 sandbox-transcript-shared-bind-code: records written before Core hid bind codes are hidden on replay.
-    case 'text': return { type: 'text', data: typeof data.text === 'string' ? { text: redactChatIdentityBindText(data.text) } : {} };
-    case 'markdown': return { type: 'markdown', data: strings('content', 'text') };
-    case 'tts': return { type: 'tts', data: strings('text') };
-    case 'mention': return { type: 'mention', data: strings('target', 'name') };
-    case 'reply': return { type: 'reply', data: strings('message_id') };
-    case 'face': return { type: 'face', data: { ...strings('name', 'text'), ...(['string', 'number'].includes(typeof data.id) ? { id: data.id } : {}) } };
-    case 'dice': case 'rps': return { type: segment.type, data: typeof data.result === 'number' ? { result: data.result } : {} };
-    case 'forward': return { type: 'forward', data: { ...strings('forward_id', 'title'),
-      ...(Array.isArray(data.entries) ? { entries: (data.entries as readonly ForwardEntry[]).map(entry => ({
-        ...(entry.actor ? { actor: { id: entry.actor.id, ...(entry.actor.displayName === undefined ? {} : { displayName: entry.actor.displayName }) } } : {}),
-        ...(entry.timestamp === undefined ? {} : { timestamp: entry.timestamp }), segments: entry.segments.map(projectSegment),
-      })) } : {}),
-    } };
-    case 'share': return { type: 'share', data: { ...strings('title', 'description'), ...(publicUrl(data.url) ? { url: data.url } : {}) } };
-    case 'image': case 'audio': case 'video': case 'file': {
-      const media = data.media as { kind?: unknown; value?: unknown } | undefined;
-      return { type: segment.type, data: {
-        ...strings('alt', 'name'),
-        ...(typeof data.duration === 'number' ? { duration: data.duration } : {}),
-        ...(media?.kind === 'url' && publicUrl(media.value) ? { media: { kind: 'url', value: media.value } } : {}),
-      } };
-    }
-    default: return { type: segment.type, data: {} };
-  }
-}
-
-function publicUrl(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  try {
-    const url = new URL(value);
-    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password;
-  } catch { return false; }
 }

@@ -53,4 +53,39 @@ describe("materializeOutboundBase64", () => {
     expect(out[0]).toBe(seg);
     prepared.dispose();
   });
+
+  it("file 模式支持将 file 段的 data: URL 与 base64 落盘并保留安全文件名", () => {
+    const dataUrlSeg = {
+      type: "file" as const,
+      data: {
+        name: "report.pdf",
+        media: { kind: "url", value: "data:application/pdf;base64,JVBERi0xLjQ=" },
+      },
+    };
+    const base64Seg = {
+      type: "file" as const,
+      data: {
+        filename: "../../nested/hello.txt",
+        media: { kind: "base64", value: "SGVsbG8=" },
+      },
+    };
+    const prepared = prepareIcqqOutboundMedia([dataUrlSeg, base64Seg], "file");
+    const out = prepared.content as Array<{ type: string; data: Record<string, unknown> }>;
+    const firstMedia = out[0]!.data.media as { kind: string; value: string; file_name?: string };
+    const secondMedia = out[1]!.data.media as { kind: string; value: string; file_name?: string };
+
+    expect(firstMedia.kind).toBe("path");
+    expect(firstMedia.value.endsWith("/report.pdf")).toBe(true);
+    expect(firstMedia.file_name).toBe("report.pdf");
+    expect(fs.readFileSync(firstMedia.value, "utf8")).toBe("%PDF-1.4");
+
+    expect(secondMedia.kind).toBe("path");
+    expect(secondMedia.value.endsWith("/hello.txt")).toBe(true);
+    expect(out[1]!.data.name).toBe("hello.txt");
+    expect(fs.readFileSync(secondMedia.value, "utf8")).toBe("Hello");
+
+    prepared.dispose();
+    expect(fs.existsSync(firstMedia.value)).toBe(false);
+    expect(fs.existsSync(secondMedia.value)).toBe(false);
+  });
 });

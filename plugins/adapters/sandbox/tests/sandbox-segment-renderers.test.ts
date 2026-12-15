@@ -119,6 +119,28 @@ describe('Sandbox segment renderers (ADR 0064 §2 / G6 / G7 / G10)', () => {
     expect(html).toMatch(/<button[^>]*\sdisabled=""/u);
   });
 
+  it('renders canonical forward entries with sender names and truncation', () => {
+    const html = render({
+      type: 'forward',
+      data: {
+        forward_id: 'fwd-canonical',
+        title: '团队讨论',
+        entries: [
+          { actor: { id: 'u1', displayName: 'Alice' }, segments: [{ type: 'text', data: { text: '第一条' } }] },
+          { actor: { id: 'u2', displayName: 'Bob' }, segments: [{ type: 'text', data: { text: '第二条' } }] },
+          { actor: { id: 'u3' }, segments: [{ type: 'text', data: { text: '第三条' } }] },
+          { actor: { id: 'u4', displayName: 'Dave' }, segments: [{ type: 'text', data: { text: '第四条' } }] },
+        ],
+      },
+    });
+    expect(html).toContain('团队讨论');
+    expect(html).toContain('Alice');
+    expect(html).toContain('第一条');
+    expect(html).toContain('第三条');
+    expect(html).not.toContain('第四条');
+    expect(html).toContain('4');
+  });
+
   it('mirrors the catalog in the Console client IM-visibility filter', () => {
     const examples = OUTBOUND_SEGMENT_CATALOG.map((entry) => entry.example);
     expect(segmentsForImDelivery(examples)).toEqual(examples);

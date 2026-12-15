@@ -1574,15 +1574,16 @@ describe('dispatchExtendedConsoleRpc', () => {
       const rendering = { forms: ['text'], fallbacks: ['interactive_text_policy'] };
       const base = { adapter: 'icqq', endpoint_id: 'bot', channel_id: 'friend', channel_type: 'private', sender_id: 'bot', content: 'button', created_at: 7000 };
       const result = await dispatchExtendedConsoleRpc('inbox.messages', { adapter: 'icqq', endpointKey: 'bot', channelId: 'friend', channelType: 'private' }, makeCtx({ databaseHost: makeInboxDb({ unified_inbox_message: [
-        { ...base, id: 1, platform_message_id: 'actual-id', raw: JSON.stringify({ $console: 'zhin.message-observation/1', direction: 'outbound', conversation, rendering }) },
+        { ...base, id: 1, platform_message_id: 'actual-id', raw: JSON.stringify({ $console: 'zhin.message-observation/1', direction: 'outbound', conversation, rendering, segments: [{ type: 'text', data: { text: 'hello' } }] }) },
         { ...base, id: 2, raw: null },
         { ...base, id: 3, raw: '{malformed' },
       ] }) }));
       const rows = (result as { data: { messages: Record<string, unknown>[] } }).data.messages;
-      expect(rows.find(row => row.id === 1)).toMatchObject({ platformMessageId: 'actual-id', direction: 'outbound', conversation, rendering, timestamp: 7000 });
+      expect(rows.find(row => row.id === 1)).toMatchObject({ platformMessageId: 'actual-id', direction: 'outbound', conversation, rendering, segments: [{ type: 'text', data: { text: 'hello' } }], timestamp: 7000 });
       for (const row of rows.filter(row => row.id !== 1)) {
         expect(row).not.toHaveProperty('direction');
         expect(row).not.toHaveProperty('rendering');
+        expect(row).not.toHaveProperty('segments');
       }
     });
 

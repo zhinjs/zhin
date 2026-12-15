@@ -42,6 +42,24 @@ function legacyMediaRef(data: Record<string, unknown>): MediaRef | undefined {
   const value = url ?? path ?? base64 ?? file;
   if (!value) return undefined;
 
+  const mimeType = nonEmptyString(data.mime_type) ?? nonEmptyString(data.mimeType);
+  // Legacy top-level fileName names the rendered file segment. Keep source
+  // metadata reserved for an explicit media object instead of duplicating it.
+  const fileName = nonEmptyString(data.media_file_name);
+  const size = typeof data.size === 'number' && Number.isFinite(data.size) ? data.size : undefined;
+
+  const base64Uri = (url && /^base64:\/\//iu.test(url) ? url : undefined)
+    ?? (!url && !path && !base64 && file && /^base64:\/\//iu.test(file) ? file : undefined);
+  if (base64Uri) {
+    return {
+      kind: 'base64',
+      value: base64Uri.slice('base64://'.length),
+      ...(mimeType ? { mime_type: mimeType } : {}),
+      ...(fileName ? { file_name: fileName } : {}),
+      ...(size === undefined ? {} : { size }),
+    };
+  }
+
   // `data.file` is never guessed to be a local path (#1250): on ingress it is a platform-supplied
   // field (a file name, a platform token), and a value like `/root/.env` must not become a host file
   // read. A local file is only ever an explicit `data.path` / `data.file_path` or `media.kind: 'path'`.
@@ -50,11 +68,6 @@ function legacyMediaRef(data: Record<string, unknown>): MediaRef | undefined {
       : base64 ? 'base64'
         : /^(?:[a-z][a-z0-9+.-]*:)?\/\//iu.test(value) ? 'url'
           : 'file';
-  const mimeType = nonEmptyString(data.mime_type) ?? nonEmptyString(data.mimeType);
-  // Legacy top-level fileName names the rendered file segment. Keep source
-  // metadata reserved for an explicit media object instead of duplicating it.
-  const fileName = nonEmptyString(data.media_file_name);
-  const size = typeof data.size === 'number' && Number.isFinite(data.size) ? data.size : undefined;
   return {
     kind,
     value,

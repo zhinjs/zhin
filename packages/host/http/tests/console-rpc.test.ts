@@ -338,6 +338,48 @@ describe('runtime console RPC', () => {
     expect(sent).toEqual([]);
   });
 
+  it('endpoint.resolve_forward validates arguments, supports endpointId/endpointKey, and returns entries', async () => {
+    const calls: unknown[] = [];
+    const ctx = {
+      authScope: 'full' as const,
+      listPages: async () => [],
+      resolveEndpointForward: async (input: unknown) => {
+        calls.push(input);
+        return {
+          forwardId: 'fwd-9',
+          entries: [{
+            senderId: 'u1',
+            senderName: 'Alice',
+            timestamp: 1000,
+            text: 'hello',
+            segments: [{ type: 'text', data: { text: 'hello' } }],
+          }],
+        };
+      },
+    };
+    const ok = await dispatchRuntimeConsoleRpc({
+      type: 'endpoint.resolve_forward',
+      requestId: 67,
+      data: { adapter: 'icqq', endpointId: '8596238', forwardId: 'fwd-9', sceneType: 'group', sceneId: '100' },
+    }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.resolve_forward', requestId: 67 }, ok)).toMatchObject({
+      requestId: 67,
+      data: {
+        forwardId: 'fwd-9',
+        entries: [{ senderId: 'u1', senderName: 'Alice', text: 'hello', segments: [{ type: 'text', data: { text: 'hello' } }] }],
+      },
+    });
+    expect(calls).toEqual([{ adapter: 'icqq', endpointKey: '8596238', forwardId: 'fwd-9', sceneType: 'group', sceneId: '100' }]);
+
+    const missing = await dispatchRuntimeConsoleRpc({
+      type: 'endpoint.resolve_forward',
+      requestId: 68,
+      data: { adapter: 'icqq', endpointId: '8596238' },
+    }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.resolve_forward', requestId: 68 }, missing))
+      .toMatchObject({ requestId: 68, error: 'adapter, endpointId (or endpointKey), and forwardId are required' });
+  });
+
   it('endpoint.send_message reports a classified failure reason instead of a generic message (#1250)', async () => {
     class FakeDeliveryError extends Error {
       constructor(readonly code: string, message: string, readonly disposition: string, readonly receipt?: unknown) { super(message); }

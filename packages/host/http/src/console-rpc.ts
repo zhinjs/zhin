@@ -262,6 +262,7 @@ export type RuntimeConsoleRpcContext = {
   listEndpoints?(): Promise<readonly ConsoleEndpointSummary[]>;
   getEndpoint?(adapter: string, endpointKey: string): Promise<ConsoleEndpointSummary | null>;
   sendEndpointMessage?(input: RuntimeEndpointSendInput): Promise<{ messageId: string }>;
+  resolveEndpointForward?(input: RuntimeEndpointResolveForwardInput): Promise<RuntimeEndpointResolveForwardResult>;
   /** Optional Database host surface (CLI wires DatabaseHost from plugin-runtime). */
   dbInfo?(): Promise<RuntimeDatabaseInfo> | RuntimeDatabaseInfo;
   dbTables?(): Promise<readonly string[]> | readonly string[];
@@ -290,6 +291,27 @@ export type RuntimeEndpointSendInput = {
   readonly content: unknown;
   /** Quote-reply this platform message (only where the Endpoint declares `messaging.quote`). */
   readonly replyTo?: Readonly<{ messageId: string }>;
+};
+
+export type RuntimeEndpointResolveForwardInput = {
+  readonly adapter: string;
+  readonly endpointKey: string;
+  readonly forwardId: string;
+  readonly sceneType?: string;
+  readonly sceneId?: string;
+};
+
+export type RuntimeResolvedForwardEntry = {
+  readonly senderId?: string;
+  readonly senderName?: string;
+  readonly timestamp?: number;
+  readonly text?: string;
+  readonly segments: readonly Record<string, unknown>[];
+};
+
+export type RuntimeEndpointResolveForwardResult = {
+  readonly forwardId: string;
+  readonly entries: readonly RuntimeResolvedForwardEntry[];
 };
 
 export function pickRpcReply(
