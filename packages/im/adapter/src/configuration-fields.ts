@@ -21,5 +21,22 @@ export function writeConfigurationPath(config: Record<string, unknown>, field: s
     if (!previous || typeof previous !== 'object' || Array.isArray(previous)) current[part] = {};
     current = current[part] as Record<string, unknown>;
   }
-  current[parts.at(-1)!] = value;
+  const last = parts.at(-1);
+  if (last !== undefined) current[last] = value;
+}
+
+export function deleteConfigurationPath(config: Record<string, unknown>, field: string): void {
+  const parts = field.split('.');
+  if (parts.some(part => !part || ['__proto__', 'prototype', 'constructor'].includes(part))) {
+    throw new AdapterManagementError('invalid_configuration', 'Invalid declared configuration path');
+  }
+  let current: unknown = config;
+  for (const part of parts.slice(0, -1)) {
+    if (!current || typeof current !== 'object' || Array.isArray(current) || !Object.hasOwn(current, part)) return;
+    current = (current as Record<string, unknown>)[part];
+  }
+  const last = parts.at(-1);
+  if (last !== undefined && current && typeof current === 'object' && !Array.isArray(current)) {
+    delete (current as Record<string, unknown>)[last];
+  }
 }

@@ -20,6 +20,8 @@ const EN: Record<string, string> = {
   '二维码': 'QR code',
   '保存': 'Save',
   '保存后请手动启动账号。': 'Start the account when ready after saving.',
+  '可直接保存并立即启动，或仅保存配置稍后手动启动。': 'Save and start right away, or save the configuration and start it later.',
+  '留空保持原值': 'Leave blank to keep existing value',
   '停止': 'Stop',
   '关闭未完成': 'Closure incomplete',
   '其他验证': 'Other verification',

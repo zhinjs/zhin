@@ -379,6 +379,65 @@ describe('Adapter configuration drift, import and write-back', () => {
     expect(main).toMatchObject({ instanceId: 'main', platformUserId: 'u1', config: { uin: 1, url: 'wss://new', dataDir: 'data/main' } });
   });
 
+  it('validates imported ${VAR} accounts against resolved values and reports unset env vars clearly', async () => {
+    const root = rootPluginId(), owner = childPluginId(root, 'one');
+    class TokenValidatingAdapter extends Adapter<StubEndpoint> {
+      readonly created: StubEndpoint[] = [];
+      protected override validateConfiguration(config: Readonly<Record<string, unknown>>): void {
+        if (typeof config.token !== 'string' || !config.token.trim()) throw new TypeError('requires a non-empty token');
+        if (typeof config.appToken !== 'string' || !config.appToken.trim()) throw new TypeError('requires a non-empty appToken');
+      }
+      protected createEndpoint(config: Record<string, unknown>): StubEndpoint {
+        const endpoint = new StubEndpoint(config, async () => undefined);
+        this.created.push(endpoint);
+        return endpoint;
+      }
+    }
+    const adapter = new TokenValidatingAdapter();
+    const slot = createCapabilitySlot({ owner, feature: adapterFeatureId, localName: 'strict', source: '/fixture/adapters/strict/index.ts',
+      definition: defineAdapter({ capabilities: ['inbound', 'outbound'], createAdapter: () => adapter }) });
+    const repository = new Repository();
+    repository.state.set(slot.id, { revision: 1, endpoints: [] });
+    const env: Record<string, string> = { BOT_TOKEN: 'resolved-bot-token', BOT_APP_TOKEN: 'resolved-app-token' };
+    const configFile = new ConfigFile({
+      endpoints: [
+        { id: 'ready', token: '${BOT_TOKEN}', appToken: '${BOT_APP_TOKEN}' },
+        { id: 'missing', token: '${BOT_TOKEN}', appToken: '${MISSING_APP_TOKEN}' },
+      ],
+    });
+    const envSecrets: EndpointSecretResolver = {
+      resolve: vi.fn(async (reference: string) => {
+        const match = /^\$\{([A-Z0-9_]+)\}$/u.exec(reference);
+        const value = match ? env[match[1]!] : undefined;
+        if (!value) throw new AdapterManagementError('invalid_configuration', 'Endpoint credential reference resolves to an empty value');
+        return value;
+      }),
+    };
+    const state: SnapshotState = { root, tree: new Map<PluginId, PluginNodeSnapshot>([
+      [root, { id: root, instanceKey: 'root', packageName: 'fixture', packageRoot: '/fixture', children: [owner] }],
+      [owner, { id: owner, parent: root, instanceKey: 'one', packageName: 'fixture-child', packageRoot: '/fixture/child', children: [] }],
+    ]), config: new Map([[owner, {}]]), capabilities: new Map([[slot.id, slot]]), projections: new Map(),
+    resources: new Map([[owner, new Map<TokenId, unknown>([[endpointEventGatewayToken.id, {
+      async run<T>(this: import('@zhin.js/adapter').EndpointEventGateway, receive: (receipt: import('@zhin.js/adapter').EndpointReceipt) => T | Promise<T>) { return receive(this); },
+      receive: async () => undefined }]])]]) };
+    const index = await AdapterIndex.create([slot], createSnapshotView(0, state), new AbortController().signal,
+      { repository, secrets: envSecrets, configSource: configFile, startGraceMs: 0 });
+    disposers.push(() => index.stop());
+    await index.activate(new AbortController().signal);
+
+    // Importing an account whose required tokens are ${VAR} references succeeds against resolved values and keeps refs only.
+    const imported = await adapter.importConfigured('ready', 1, { start: true });
+    expect(imported.revision).toBe(2);
+    const persisted = repository.state.get(slot.id)!.endpoints.find(record => record.endpointId === 'ready')!;
+    expect(persisted.config).toEqual({ id: 'ready' });
+    expect(persisted.secretRefs).toEqual({ token: '${BOT_TOKEN}', appToken: '${BOT_APP_TOKEN}' });
+    expect(adapter.created.at(-1)?.config).toMatchObject({ token: 'resolved-bot-token', appToken: 'resolved-app-token' });
+
+    // Importing an account with an unset env var throws a clear env-var-missing message instead of "requires a non-empty appToken".
+    await expect(adapter.importConfigured('missing', 2))
+      .rejects.toMatchObject({ code: 'invalid_configuration', message: expect.stringContaining('MISSING_APP_TOKEN') });
+  });
+
   it('writes saved accounts back without plaintext and reports placeholders; a moved file is a conflict', async () => {
     const { adapter, configFile } = await fixture({
       saved: [saved('main', { secret: SECRET }), saved('extra', { secret: SECRET, url: 'wss://x' })],

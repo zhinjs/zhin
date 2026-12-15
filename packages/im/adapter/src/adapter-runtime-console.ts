@@ -1,4 +1,5 @@
 import { writeConfigurationPath } from './configuration-fields.js';
+import { isSecretConfigurationPath } from './endpoint-config-drift.js';
 import { PluginConsoleRpcError, type PluginConsoleRpcCall, type PluginConsoleRpcInput, type PluginConsoleRpcJson } from '@zhin.js/plugin-runtime';
 import { adapterFeatureId } from './provider.js';
 import { redactSecretText } from '@zhin.js/logger';
@@ -102,7 +103,7 @@ export async function mutateConsoleAdapter(spec: AdapterConsoleSpec, call: Plugi
     if (action === 'add') {
       if (spec.canAdd === false) throw new PluginConsoleRpcError('unsupported', '此 Adapter 不支持新增账号');
       const id = requireRuntimeId(spec, input.id);
-      result = await adapter.add(revision, { endpointId: id, config: accountConfiguration(id, runtimeValues(spec, input.values, false)) }, options);
+      result = await adapter.add(revision, { endpointId: id, config: accountConfiguration(id, runtimeValues(spec, input.values, 'add')) }, options);
     } else if (action === 'import') {
       if (typeof input.id !== 'string' || !input.id.trim()) throw new PluginConsoleRpcError('invalid_input', '需要账号 id');
       if (input.start !== undefined && typeof input.start !== 'boolean') throw new PluginConsoleRpcError('invalid_input', 'start 必须是布尔值');
@@ -111,7 +112,7 @@ export async function mutateConsoleAdapter(spec: AdapterConsoleSpec, call: Plugi
       const target = runtimeTarget(adapter, input, action === 'replace');
       switch (action) {
         case 'update': {
-          const patch = runtimeValues(spec, input.values, true);
+          const patch = runtimeValues(spec, input.values, 'update');
           result = await adapter.patchConfiguration(target.instanceId, revision, patch, options);
           break;
         }
@@ -119,7 +120,15 @@ export async function mutateConsoleAdapter(spec: AdapterConsoleSpec, call: Plugi
           if (spec.canAdd === false || spec.canRemove === false) throw new PluginConsoleRpcError('unsupported', '此 Adapter 不支持替换账号');
           if (!adapter.configurationIdentityFields?.length) throw new PluginConsoleRpcError('unsupported', '平台尚未声明账号身份替换合同');
           const id = requireRuntimeId(spec, input.id);
-          result = await adapter.replace(target.instanceId, revision, { endpointId: id, config: accountConfiguration(id, runtimeValues(spec, input.values, false)) }, options);
+          const values = runtimeValues(spec, input.values, 'replace');
+          const inheritSecretFields = (spec.fields ?? [])
+            .filter(field => (field.secret || field.env) && values[field.key] === undefined)
+            .map(field => field.key);
+          result = await adapter.replace(target.instanceId, revision, {
+            endpointId: id,
+            config: accountConfiguration(id, values),
+            ...(inheritSecretFields.length > 0 ? { inheritSecretFields } : {}),
+          }, options);
           break;
         }
         case 'start': result = await adapter.start(target.instanceId, revision, options); break;
@@ -156,8 +165,12 @@ function consoleAccountError(error: unknown, configuration = false): PluginConso
       : code === 'conflict' ? (configuration ? '账号或配置文件已被其他操作修改，请刷新后重试' : '账号配置已变化，请刷新清单')
         : code === 'not_found' && configuration ? '配置文件或已保存账号中没有该账号'
           : code === 'unsupported' && configuration ? '此账号不能按这种方式导入或写回（单账号写法或列表中的 ${VAR} 引用）'
-            : '账号操作未能完成，请检查输入并刷新状态';
+            : code === 'invalid_input' && error.message ? consoleValidationReason(error.message)
+              : '账号操作未能完成，请检查输入并刷新状态';
     return new PluginConsoleRpcError(code, message);
+  }
+  if (error instanceof TypeError || error instanceof RangeError) {
+    return new PluginConsoleRpcError('invalid_input', consoleValidationReason(error.message));
   }
   return new PluginConsoleRpcError('commit_unknown', '提交结果尚未确认，请刷新状态，勿重复提交');
 }
@@ -171,8 +184,17 @@ function consoleIdentityReason(reason: string): string {
   return text.length > MAX_CONSOLE_REASON_CHARS ? `${text.slice(0, MAX_CONSOLE_REASON_CHARS)}…` : text;
 }
 
+/** A configuration validation error for the Console: secret-shaped text masked first, then bounded. */
+function consoleValidationReason(reason: string): string {
+  const text = redactSecretText(reason).replace(/\s+/gu, ' ').trim();
+  if (!text) return '账号配置无效，请检查账号字段';
+  return text.length > MAX_CONSOLE_REASON_CHARS ? `${text.slice(0, MAX_CONSOLE_REASON_CHARS)}…` : text;
+}
+
 function sensitiveFields(spec: AdapterConsoleSpec): string[] {
-  return (spec.fields ?? []).filter(field => field.env || field.secret).map(field => field.key);
+  return (spec.fields ?? [])
+    .filter(field => field.secret === true || (field.secret !== false && field.env === true && isSecretConfigurationPath(field.key)))
+    .map(field => field.key);
 }
 
 /** `endpoint-drift`: configuration file accounts versus persisted accounts (ids and paths only). */
@@ -271,7 +293,7 @@ function requireRuntimeId(spec: AdapterConsoleSpec, raw: unknown): string {
 }
 
 /** UI values are parsed using only explicitly declared account fields. */
-function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, patch: boolean): Record<string, unknown> {
+function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, mode: 'add' | 'update' | 'replace'): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new PluginConsoleRpcError('invalid_input', '缺少账号字段');
   const fields = spec.fields ?? [];
   const known = new Map(fields.map(field => [field.key, field]));
@@ -283,11 +305,11 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, patch: boolean): 
     // Preserve meaningful trailing whitespace (e.g. "/ ") in commandPrefix while treating whitespace-only as empty.
     const text = key === 'commandPrefix' ? (value.trim() === '' ? '' : value) : value.trim();
     if (text === '••••••') {
-      if (patch && (field.secret || field.env)) continue;
+      if (mode === 'update' && (field.secret || field.env)) continue;
       throw new PluginConsoleRpcError('invalid_input', '请重新填写密钥，不能提交遮蔽值');
     }
     // Preserve explicit empty commandPrefix on add/replace so callers can clear/override YAML creationDefaults.
-    if (!text && (field.secret || field.env || (!patch && key !== 'commandPrefix'))) continue;
+    if (!text && (field.secret || field.env || (mode !== 'update' && key !== 'commandPrefix'))) continue;
     if (field.type === 'number') {
       const number = Number(text);
       if (!text || !Number.isFinite(number)) throw new PluginConsoleRpcError('invalid_input', `字段 ${key} 需要有效数字`);
@@ -297,7 +319,10 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, patch: boolean): 
       values[key] = text === 'true';
     } else values[key] = text;
   }
-  if (!patch && fields.some(field => field.required && values[field.key] === undefined)) {
+  if (mode === 'add' && fields.some(field => field.required && values[field.key] === undefined)) {
+    throw new PluginConsoleRpcError('invalid_input', '缺少必填账号字段');
+  }
+  if (mode === 'replace' && fields.some(field => field.required && !field.secret && !field.env && values[field.key] === undefined)) {
     throw new PluginConsoleRpcError('invalid_input', '缺少必填账号字段');
   }
   return values;

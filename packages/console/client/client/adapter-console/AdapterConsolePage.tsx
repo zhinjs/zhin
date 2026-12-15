@@ -98,6 +98,25 @@ function technicalDetails(error: Error | undefined): string | undefined {
   return error instanceof PluginRpcError ? `${error.code} (HTTP ${error.status}): ${error.message}` : error.message;
 }
 
+/** Only block further mutations when transport / commit state is uncertain or revision is stale. */
+function shouldBlockRuntime(error: unknown): boolean {
+  if (!(error instanceof PluginRpcError)) return true;
+  return error.code === 'commit_unknown' || error.code === 'unavailable' || error.code === 'conflict';
+}
+
+function formatMutationError(error: unknown, locale: ConsoleLocale): string {
+  if (error instanceof PluginRpcError) {
+    if (error.code === 'conflict') return t(locale, '账号清单已变化，请刷新后重新操作。');
+    if (error.code === 'commit_unknown') return t(locale, '提交结果尚未确认，请刷新核实，不要重复提交。');
+    const detail = error.message?.trim();
+    if (detail) return detail;
+    if (error.code === 'invalid_input') return t(locale, '输入无效，请检查账号字段。');
+    if (error.code === 'forbidden') return t(locale, '没有此操作的权限。');
+    return t(locale, '操作未能完成，请刷新账号清单。');
+  }
+  return t(locale, '提交结果尚未确认，请刷新核实，不要重复提交。');
+}
+
 function endpointId(endpoint: ConsoleEndpointSummary): string {
   return endpoint.name || endpoint.endpoint?.id || '';
 }
@@ -156,15 +175,15 @@ function renderConfigInput({ field, locale, id, value, disabled, placeholder, on
   onValueChange: (value: string) => void;
   allowDefault?: boolean;
 }) {
-  if (field.type === 'boolean' && !field.secret && !field.env) {
+  if (field.type === 'boolean' && !field.secret) {
     return <ChoiceSelect id={id} value={value} disabled={disabled} onValueChange={onValueChange} options={[
       { value: '', label: t(locale, '未设置，使用默认值'), disabled: !allowDefault || field.required },
       { value: 'true', label: t(locale, '已开启') },
       { value: 'false', label: t(locale, '已关闭') },
     ]} />;
   }
-  return <Input id={id} disabled={disabled} type={field.secret || field.env ? 'password' : field.type === 'number' ? 'number' : 'text'}
-    autoComplete={field.secret || field.env ? 'off' : undefined} value={value} placeholder={placeholder} onChange={event => onValueChange(event.target.value)} />;
+  return <Input id={id} disabled={disabled} type={field.secret ? 'password' : field.type === 'number' ? 'number' : 'text'}
+    autoComplete={field.secret ? 'off' : undefined} value={value} placeholder={placeholder} onChange={event => onValueChange(event.target.value)} />;
 }
 
 /** `known` 为 false 表示连接列表还没读到：不能把“不知道”显示成“离线”。 */
@@ -829,14 +848,9 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
         await refreshAll();
       } catch (mutationError) {
         if (!current()) return;
-        const knownInvalid = mutationError instanceof PluginRpcError && mutationError.code === 'invalid_input';
-        if (!knownInvalid) setRuntimeBlocked(true);
+        if (shouldBlockRuntime(mutationError)) setRuntimeBlocked(true);
         setMigration(undefined);
-        setNotice({ kind: 'error', message: t(locale, knownInvalid ? '输入无效，请检查账号字段。'
-          : mutationError instanceof PluginRpcError && mutationError.code === 'conflict' ? '账号清单已变化，请刷新后重新操作。'
-            : mutationError instanceof PluginRpcError && mutationError.code === 'forbidden' ? '没有此操作的权限。'
-              : !(mutationError instanceof PluginRpcError) || mutationError.code === 'commit_unknown' ? '提交结果尚未确认，请刷新核实，不要重复提交。'
-              : '操作未能完成，请刷新账号清单。') });
+        setNotice({ kind: 'error', message: formatMutationError(mutationError, locale) });
       } finally { if (current()) setBusy(value => { const { [key]: _done, ...rest } = value; return rest; }); }
     };
     if (runtime.needsMigration) {
@@ -945,8 +959,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
         await refreshAll();
       } catch (mutationError) {
         if (!current()) return;
-        const knownInvalid = mutationError instanceof PluginRpcError && mutationError.code === 'invalid_input';
-        if (!knownInvalid) setRuntimeBlocked(true);
+        if (shouldBlockRuntime(mutationError)) setRuntimeBlocked(true);
         setMigration(undefined);
         if (added) {
           void refreshAll();
@@ -957,18 +970,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
         } else {
           setNotice({
             kind: 'error',
-            message: t(
-              locale,
-              knownInvalid
-                ? '输入无效，请检查账号字段。'
-                : mutationError instanceof PluginRpcError && mutationError.code === 'conflict'
-                  ? '账号清单已变化，请刷新后重新操作。'
-                  : mutationError instanceof PluginRpcError && mutationError.code === 'forbidden'
-                    ? '没有此操作的权限。'
-                    : !(mutationError instanceof PluginRpcError) || mutationError.code === 'commit_unknown'
-                      ? '提交结果尚未确认，请刷新核实，不要重复提交。'
-                      : '操作未能完成，请刷新账号清单。',
-            ),
+            message: formatMutationError(mutationError, locale),
           });
         }
       } finally {
@@ -1047,8 +1049,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
           setMigration(undefined);
         } catch (actionErr) {
           if (current() && action.accountMutation) {
-            const knownInvalid = actionErr instanceof PluginRpcError && actionErr.code === 'invalid_input';
-            if (!knownInvalid) setRuntimeBlocked(true);
+            if (shouldBlockRuntime(actionErr)) setRuntimeBlocked(true);
             setMigration(undefined);
           }
           throw actionErr;
@@ -1082,7 +1083,7 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     if (!runtime || !status) return;
     const entry = status.configured.find(value => value.instanceId === endpoint.instanceId);
     if (!entry) return;
-    const values = Object.fromEntries(status.fields.filter(field => !field.secret && !field.env && field.key !== 'id')
+    const values = Object.fromEntries(status.fields.filter(field => !field.secret && field.key !== 'id')
       .map(field => [field.key, entry.values[field.key] ?? '']));
     rememberTrigger();
     setFormError(undefined);
@@ -1101,8 +1102,12 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
     for (const field of allowed) {
       if (field.key === 'id') continue;
       const value = editor.values[field.key] ?? '';
-      if (editorReplacing && field.required && !value.trim()) { setFormError(t(locale, '请填写 {0}', field.key)); return undefined; }
-      if (!editorReplacing && (field.secret || field.env) && !value.trim()) continue;
+      const canReuseSecret = field.secret && Object.hasOwn(editor.originalValues, field.key);
+      if (editorReplacing && field.required && !value.trim() && !canReuseSecret) {
+        setFormError(t(locale, '请填写 {0}', field.key));
+        return undefined;
+      }
+      if (field.secret && !value.trim()) continue;
       if (editorReplacing || value !== (editor.originalValues[field.key] ?? '')) values[field.key] = value;
     }
     setFormError(undefined);
@@ -1228,13 +1233,15 @@ function useAdapterConsoleModel({ adapterKey, refreshKey, isCurrent, autoPoll = 
 }
 
 /** One configuration field of the add form or the account editor. */
-function renderAccountField({ field, locale, adapterKey, value, disabled, allowDefault, onValueChange }: {
+function renderAccountField({ field, locale, adapterKey, value, disabled, allowDefault, placeholderOverride, requiredOverride, onValueChange }: {
   field: AdapterConsoleFieldView;
   locale: ConsoleLocale;
   adapterKey: string;
   value: string;
   disabled: boolean;
   allowDefault?: boolean;
+  placeholderOverride?: string;
+  requiredOverride?: boolean;
   onValueChange: (value: string) => void;
 }) {
   const display = resolveFieldDisplay(adapterKey, field, locale);
@@ -1243,9 +1250,9 @@ function renderAccountField({ field, locale, adapterKey, value, disabled, allowD
     : display.hint;
   const id = `adapter-field-${field.key}`;
   return (
-    <FormField key={field.key} label={display.displayLabel} required={field.required} hint={hintText} htmlFor={id}>
+    <FormField key={field.key} label={display.displayLabel} required={requiredOverride ?? field.required} hint={hintText} htmlFor={id}>
       <ContentStack direction="row" gap="tight" align="center">
-        {renderConfigInput({ field, locale, id, disabled, value, placeholder: display.placeholder, allowDefault, onValueChange })}
+        {renderConfigInput({ field, locale, id, disabled, value, placeholder: placeholderOverride ?? display.placeholder, allowDefault, onValueChange })}
         {isRandomSecretField(field.key) && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => onValueChange(generateRandomSecret(field.key))}>
             {t(locale, '生成随机密钥')}
@@ -1735,7 +1742,7 @@ function renderAdapterConsoleView(m: AdapterConsoleModel, { embedded = false, to
               <DialogTitle>{t(locale, '添加账号')}</DialogTitle>
               <ToneBadge tone="neutral">{title}</ToneBadge>
             </ContentStack>
-            <DialogDescription>{t(locale, '保存后请手动启动账号。')}</DialogDescription>
+            <DialogDescription>{t(locale, '可直接保存并立即启动，或仅保存配置稍后手动启动。')}</DialogDescription>
           </DialogHeader>
           <div className="adapter-account-dialog-body">
           <ContentStack>
@@ -2100,10 +2107,14 @@ function renderAccountEditor(m: AdapterConsoleModel) {
             <Input id="adapter-edit-id" disabled={mutating || !!migration || !runtime.canReplace || !runtime.identityFields.includes('id')} value={editor.id} onChange={event => setEditor({ ...editor, id: event.target.value })} />
           </FormField>
           <Grid min="14rem">
-            {fields.map(field => renderAccountField({
-              field, locale, adapterKey: effectiveAdapterKey, allowDefault: !Object.hasOwn(editor.originalValues, field.key), disabled: mutating || !!migration,
-              value: editor.values[field.key] ?? '', onValueChange: value => setEditor({ ...editor, values: { ...editor.values, [field.key]: value } }),
-            }))}
+            {fields.map(field => {
+              const canReuseSecret = field.secret && Object.hasOwn(editor.originalValues, field.key);
+              return renderAccountField({
+                field, locale, adapterKey: effectiveAdapterKey, allowDefault: !Object.hasOwn(editor.originalValues, field.key), disabled: mutating || !!migration,
+                ...(canReuseSecret ? { placeholderOverride: t(locale, '留空保持原值'), requiredOverride: false } : {}),
+                value: editor.values[field.key] ?? '', onValueChange: value => setEditor({ ...editor, values: { ...editor.values, [field.key]: value } }),
+              });
+            })}
           </Grid>
           {formError && <NoticeBlock tone="danger">{formError}</NoticeBlock>}
           {renderOnboardingGuide(m)}
