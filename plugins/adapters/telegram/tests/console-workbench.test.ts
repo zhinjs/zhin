@@ -330,7 +330,7 @@ describe('telegram console workbench', () => {
     });
   });
 
-  it('mounts cleanly for empty/null props and renders cyan WorkbenchHero, 4-step PipelineFlow, MasterDetailWorkbench, Streaming & Proxy summary', () => {
+  it('mounts cleanly for empty/null props and renders AdapterWorkbenchShell, AdapterAccountCard, AdapterEmptyGuide, Streaming & Proxy summary', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
 
     const renderPage = (props?: Record<string, unknown> | null) =>
@@ -345,10 +345,12 @@ describe('telegram console workbench', () => {
     for (const variant of [undefined, {}, null]) {
       const html = renderPage(variant);
       expect(html).toContain('Telegram');
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="cyan"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-workbench-topbar"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
+      expect(html).not.toContain('data-slot="master-detail-workbench"');
       expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
       expect(findDuplicateVisibleLongText(html)).toEqual([]);
     }
@@ -426,17 +428,12 @@ describe('telegram console workbench', () => {
       },
     });
 
-    expect(populatedHtml).toContain('data-slot="workbench-hero"');
-    expect(populatedHtml).toContain('data-tone="cyan"');
-    expect(populatedHtml).toContain('data-slot="workbench-metrics"');
+    expect(populatedHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(populatedHtml).toContain('data-slot="adapter-account-grid"');
+    expect(populatedHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(populatedHtml).not.toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).not.toContain('data-slot="pipeline-flow"');
     expect(populatedHtml).toContain('tabular-nums');
-    expect(populatedHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
-    expect(populatedHtml.match(/class="console-wb-pipeline-connector"/gu)).toHaveLength(3);
-    expect(populatedHtml).toContain('@BotFather');
-    expect(populatedHtml).toContain('Long Polling / HTTPS Webhook');
-    expect(populatedHtml).toContain('Secret Token 校验');
-    expect(populatedHtml).toContain('群组与私聊响应');
-    expect(populatedHtml).toContain('data-slot="bot-rail-item"');
     expect(populatedHtml).toContain('tg-poll');
     expect(populatedHtml).toContain('tg-webhook');
     expect(populatedHtml).toContain('role="switch"');
@@ -502,10 +499,13 @@ describe('telegram console workbench', () => {
 
     const combined = sources.map((s) => s.code).join('\n');
     expect(combined).toContain('WorkbenchDrawer');
-    expect(combined).toContain('WorkbenchHero');
-    expect(combined).toContain('PipelineFlow');
-    expect(combined).toContain('MasterDetailWorkbench');
-    expect(combined).toContain('BotRailItem');
+    expect(combined).toContain('AdapterWorkbenchShell');
+    expect(combined).toContain('AdapterAccountCard');
+    expect(combined).toContain('AdapterEmptyGuide');
+    expect(combined).not.toContain('WorkbenchHero');
+    expect(combined).not.toContain('PipelineFlow');
+    expect(combined).not.toContain('MasterDetailWorkbench');
+    expect(combined).not.toContain('BotRailItem');
 
     for (const { file, code } of sources) {
       expect(code, file).not.toContain('AdapterConsolePage');

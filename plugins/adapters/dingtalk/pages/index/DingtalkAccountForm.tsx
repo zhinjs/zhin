@@ -66,7 +66,7 @@ export function validateDingtalkForm(
   if (!values.id.trim()) return msg.valIdRequired;
   const appKeyTrimmed = values.appKey.trim();
   const appSecretTrimmed = values.appSecret.trim();
-  if (targetKind === 'add' || targetKind === 'replace') {
+  if (targetKind === 'add') {
     if (!appKeyTrimmed || appKeyTrimmed === '••••••') return msg.valAppKeyRequired;
     if (!appSecretTrimmed || appSecretTrimmed === '••••••') return msg.valAppSecretRequired;
   }
@@ -313,39 +313,20 @@ export function DingtalkAccountForm({
           </FormField>
         </Grid>
 
-        <Grid min="14rem">
-          <FormField
-            label={renderFieldLabel('robotCode', msg.formRobotCodeLabel)}
-            hint={isEdit ? msg.formEditIdentityHint : fieldText(fieldMap.get('robotCode'), locale, 'description')}
-            htmlFor={`${baseId}-robotCode`}
-          >
-            <Input
-              id={`${baseId}-robotCode`}
-              value={values.robotCode}
-              placeholder={isEdit ? '••••••' : msg.formRobotCodePlaceholder}
-              disabled={submitting || (isEdit && status.runtime?.canReplace === false)}
-              onChange={(event) => onChange({ ...values, robotCode: event.target.value })}
-              autoComplete="off"
-            />
-          </FormField>
-
-          <FormField
-            label={msg.formPrefixLabel}
-            hint={msg.formPrefixHint}
-            htmlFor={`${baseId}-commandPrefix`}
-          >
-            <Input
-              id={`${baseId}-commandPrefix`}
-              value={values.commandPrefix}
-              placeholder="/"
-              disabled={submitting}
-              onChange={(event) => {
-                setTouchedCommandPrefix(true);
-                onChange({ ...values, commandPrefix: event.target.value });
-              }}
-            />
-          </FormField>
-        </Grid>
+        <FormField
+          label={renderFieldLabel('robotCode', msg.formRobotCodeLabel)}
+          hint={isEdit ? msg.formEditIdentityHint : fieldText(fieldMap.get('robotCode'), locale, 'description')}
+          htmlFor={`${baseId}-robotCode`}
+        >
+          <Input
+            id={`${baseId}-robotCode`}
+            value={values.robotCode}
+            placeholder={isEdit ? '••••••' : msg.formRobotCodePlaceholder}
+            disabled={submitting || (isEdit && status.runtime?.canReplace === false)}
+            onChange={(event) => onChange({ ...values, robotCode: event.target.value })}
+            autoComplete="off"
+          />
+        </FormField>
 
         {values.mode === 'webhook' ? (
           <ContentStack gap="tight" className="rounded-sub bg-sunken p-4">
@@ -397,9 +378,26 @@ export function DingtalkAccountForm({
           </ContentStack>
         ) : null}
 
-        <Disclosure summary={msg.formAdvancedSummary}>
+        <Disclosure summary={locale === 'en' ? 'More settings' : '更多设置'}>
           <ContentStack gap="stack" className="pt-2">
             <Grid min="14rem">
+              <FormField
+                label={msg.formPrefixLabel}
+                hint={msg.formPrefixHint}
+                htmlFor={`${baseId}-commandPrefix`}
+              >
+                <Input
+                  id={`${baseId}-commandPrefix`}
+                  value={values.commandPrefix}
+                  placeholder="/"
+                  disabled={submitting}
+                  onChange={(event) => {
+                    setTouchedCommandPrefix(true);
+                    onChange({ ...values, commandPrefix: event.target.value });
+                  }}
+                />
+              </FormField>
+
               <FormField
                 label={renderFieldLabel('apiBaseUrl', msg.formApiBaseLabel)}
                 hint={fieldText(fieldMap.get('apiBaseUrl'), locale, 'description')}

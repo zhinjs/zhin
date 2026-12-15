@@ -337,10 +337,13 @@ describe('Discord custom TSX console workbench', () => {
     expect(combined).toContain('useLocale');
     expect(combined).toContain('/scope/discord/');
     expect(combined).toContain('WorkbenchDrawer');
-    expect(combined).toContain('WorkbenchHero');
-    expect(combined).toContain('PipelineFlow');
-    expect(combined).toContain('MasterDetailWorkbench');
-    expect(combined).toContain('BotRailItem');
+    expect(combined).toContain('AdapterWorkbenchShell');
+    expect(combined).toContain('AdapterAccountCard');
+    expect(combined).toContain('AdapterEmptyGuide');
+    expect(combined).not.toContain('WorkbenchHero');
+    expect(combined).not.toContain('PipelineFlow');
+    expect(combined).not.toContain('MasterDetailWorkbench');
+    expect(combined).not.toContain('BotRailItem');
     expect(combined).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
 
     for (const name of files.filter((f) => f.endsWith('.tsx'))) {
@@ -357,33 +360,30 @@ describe('Discord custom TSX console workbench', () => {
     expect(uiAudit.directiveProblems).toEqual([]);
   });
 
-  it('mounts cleanly for empty/null props and renders Discord indigo WorkbenchHero, 4-step PipelineFlow, MasterDetailWorkbench, Intents matrix & OAuth2 builder', async () => {
+  it('mounts cleanly for empty/null props and renders AdapterWorkbenchShell, AdapterAccountCard, AdapterEmptyGuide, Intents matrix & OAuth2 builder', async () => {
     const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml } =
       await renderPageVariantsInSingleBundle(path.join(pagesDir, 'index.tsx'));
 
     for (const html of [noPropsHtml, emptyObjHtml, nullPropsHtml]) {
       expect(html).toContain('Discord');
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="indigo"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-workbench-topbar"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
+      expect(html).not.toContain('data-slot="master-detail-workbench"');
       expect(html).toContain('MESSAGE CONTENT INTENT');
       expect(html).toContain('OAuth2');
       expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
       expect(findDuplicateVisibleLongText(html)).toEqual([]);
     }
 
-    expect(populatedHtml).toContain('data-slot="workbench-hero"');
-    expect(populatedHtml).toContain('data-tone="indigo"');
-    expect(populatedHtml).toContain('data-slot="workbench-metrics"');
+    expect(populatedHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(populatedHtml).toContain('data-slot="adapter-account-grid"');
+    expect(populatedHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(populatedHtml).not.toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).not.toContain('data-slot="pipeline-flow"');
     expect(populatedHtml).toContain('tabular-nums');
-    expect(populatedHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
-    expect(populatedHtml.match(/class="console-wb-pipeline-connector"/gu)).toHaveLength(3);
-    expect(populatedHtml).toContain('Discord Developer Portal');
-    expect(populatedHtml).toContain('Gateway Intents / Interactions');
-    expect(populatedHtml).toContain('MESSAGE CONTENT 校验');
-    expect(populatedHtml).toContain('频道与斜杠命令');
-    expect(populatedHtml).toContain('data-slot="bot-rail-item"');
     expect(populatedHtml).toContain('dc-gw');
     expect(populatedHtml).toContain('dc-hook');
     expect(populatedHtml).toContain('role="switch"');
@@ -525,6 +525,39 @@ describe('Discord custom TSX console workbench', () => {
         intents: '',
         logLevel: 'error',
         commandPrefix: '',
+      },
+    });
+
+    // Replace allows blank token and publicKey so backend inheritSecretFields reuses saved secrets
+    expect(api.prepareDiscordSubmission({
+      isEdit: true,
+      isReplace: true,
+      id: 'dc-renamed',
+      values: {
+        connection: 'interactions',
+        applicationId: '123456789012345678',
+        token: '',
+        publicKey: '',
+        interactionsPath: '/discord/interactions',
+        logLevel: 'warn',
+      },
+      originalValues: {
+        connection: 'interactions',
+        applicationId: '123456789012345678',
+        token: '••••••',
+        publicKey: '••••••',
+        interactionsPath: '/discord/interactions',
+        logLevel: 'warn',
+      },
+      disablePrefix: false,
+      t,
+    })).toEqual({
+      ok: true,
+      values: {
+        connection: 'interactions',
+        applicationId: '123456789012345678',
+        interactionsPath: '/discord/interactions',
+        logLevel: 'warn',
       },
     });
 

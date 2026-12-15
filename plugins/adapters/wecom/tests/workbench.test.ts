@@ -110,10 +110,13 @@ describe('wecom custom workbench contract & static gates', () => {
     expect(wecomPageMeta.requiredPermissions).toEqual(['wecom:read']);
     expect(combined).not.toMatch(/<Button[^>]*variant="destructive"/u);
     expect(workbenchTsx).toMatch(/<ConfirmDialog[\s\S]*?variant="destructive"/u);
-    expect(workbenchTsx).toContain('WorkbenchHero');
-    expect(workbenchTsx).toContain('PipelineFlow');
-    expect(workbenchTsx).toContain('MasterDetailWorkbench');
-    expect(workbenchTsx).toContain('BotRailItem');
+    expect(workbenchTsx).toContain('AdapterWorkbenchShell');
+    expect(workbenchTsx).toContain('AdapterAccountCard');
+    expect(workbenchTsx).toContain('AdapterEmptyGuide');
+    expect(workbenchTsx).not.toContain('WorkbenchHero');
+    expect(workbenchTsx).not.toContain('PipelineFlow');
+    expect(workbenchTsx).not.toContain('MasterDetailWorkbench');
+    expect(workbenchTsx).not.toContain('BotRailItem');
     expect(workbenchTsx).toContain('WorkbenchDrawer');
   });
 
@@ -474,8 +477,12 @@ describe('wecom workbench SSR, drift normalizers, and endpointKey RPC contract',
     for (const locale of ['zh-CN', 'en'] as const) {
       const emptyHtml = renderWorkbench({ initialStatus: {}, initialEndpoints: {}, initialDrift: {} }, locale);
       const nullHtml = renderWorkbench({ initialStatus: null, initialEndpoints: null, initialDrift: null }, locale);
-      expect(emptyHtml).toContain('console-wb-hero');
-      expect(nullHtml).toContain('console-wb-hero');
+      expect(emptyHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(emptyHtml).toContain('data-slot="adapter-empty-guide"');
+      expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+      expect(emptyHtml).not.toContain('data-slot="pipeline-flow"');
+      expect(nullHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(nullHtml).toContain('data-slot="adapter-empty-guide"');
 
       const auditEmpty = extractTextAndButtonAudit(emptyHtml);
       expect(auditEmpty.nestedButtons).toBe(false);
@@ -593,11 +600,15 @@ describe('wecom workbench SSR, drift normalizers, and endpointKey RPC contract',
 
     for (const locale of ['zh-CN', 'en'] as const) {
       const runtimeHtml = renderWorkbench({ ...populatedProps, initialTab: 'runtime' }, locale);
+      expect(runtimeHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(runtimeHtml).toContain('data-slot="adapter-account-grid"');
+      expect(runtimeHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+      expect(runtimeHtml).not.toContain('data-slot="workbench-hero"');
       expect(runtimeHtml).toContain('wc-corp');
       expect(runtimeHtml).toContain('/scope/wecom/');
       expect(runtimeHtml).toContain('19 ms');
       expect(runtimeHtml).toContain('AccessToken fetched OK');
-      expect(runtimeHtml).toContain(locale === 'en' ? 'WeCom Bot Workbench' : '企业微信机器人工作台');
+      expect(runtimeHtml).toContain(locale === 'en' ? 'WeCom' : '企业微信');
       const runtimeAudit = extractTextAndButtonAudit(runtimeHtml);
       expect(runtimeAudit.nestedButtons).toBe(false);
       expect(runtimeAudit.unbalancedButtons).toBe(false);

@@ -2,28 +2,29 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Check,
-  Cloud,
   Copy,
   ExternalLink,
   Link2,
   MessageCircle,
   MessageSquare,
   Pencil,
-  Plus,
-  Radio,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   Trash2,
   Webhook,
 } from 'lucide-react';
-import { useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -32,35 +33,24 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
-  Chip,
   CodeText,
   ConfirmDialog,
   ContentStack,
   Disclosure,
-  EmptyState,
-  ErrorAlert,
   FormField,
   Grid,
   Input,
   KeyValueList,
-  LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   SelectField,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   usePageChrome,
   WorkbenchDrawer,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import { DiscordAccountForm, type DiscordEditorState } from './DiscordAccountForm.js';
 import { DISCORD_MESSAGES } from './messages.js';
@@ -133,53 +123,52 @@ function summarizeStatus(
   t: (zh: string, ...args: readonly (string | number)[]) => string,
 ): {
   readonly badge: ConsoleStatus;
-  readonly railTone: WorkbenchStatusTone;
-  readonly pulse: boolean;
+  readonly cardState: AdapterAccountCardState;
   readonly label: string;
 } {
   if (summary?.pendingLogin || summary?.phase === 'awaiting_assist') {
-    return { badge: 'warning', railTone: 'warning', pulse: true, label: t('等待登录') };
+    return { badge: 'warning', cardState: 'verify', label: t('等待登录') };
   }
   if (summary?.connected && summary.status === 'online') {
-    return { badge: 'ok', railTone: 'online', pulse: true, label: t('在线') };
+    return { badge: 'ok', cardState: 'online', label: t('在线') };
   }
   if (summary?.phase === 'retrying') {
-    return { badge: 'warning', railTone: 'warning', pulse: true, label: t('启动失败等待重试') };
+    return { badge: 'warning', cardState: 'connecting', label: t('启动失败等待重试') };
   }
   if (
     summary?.phase === 'failed'
     || (runtimeEndpoint?.execution?.status === 'failed' && runtimeEndpoint.execution.action === 'start')
   ) {
-    return { badge: 'danger', railTone: 'danger', pulse: false, label: t('启动失败') };
+    return { badge: 'danger', cardState: 'error', label: t('启动失败') };
   }
   if (
     summary?.phase === 'starting'
     || (runtimeEndpoint?.execution?.status === 'pending' && runtimeEndpoint.execution.action === 'start')
   ) {
-    return { badge: 'progress', railTone: 'warning', pulse: true, label: t('启动中') };
+    return { badge: 'progress', cardState: 'connecting', label: t('启动中') };
   }
   if (summary?.transportState === 'connecting') {
-    return { badge: 'progress', railTone: 'warning', pulse: true, label: t('连接中') };
+    return { badge: 'progress', cardState: 'connecting', label: t('连接中') };
   }
   if (summary?.transportState === 'reconnecting') {
-    return { badge: 'warning', railTone: 'warning', pulse: true, label: t('重连中') };
+    return { badge: 'warning', cardState: 'connecting', label: t('重连中') };
   }
   if (summary?.transportState === 'stopped' || (runtimeEndpoint && !runtimeEndpoint.desiredEnabled)) {
-    return { badge: 'neutral', railTone: 'idle', pulse: false, label: t('已停止') };
+    return { badge: 'neutral', cardState: 'stopped', label: t('已停止') };
   }
   if (summary?.transportState === 'open') {
-    return { badge: 'ok', railTone: 'online', pulse: true, label: t('已连接') };
+    return { badge: 'ok', cardState: 'online', label: t('已连接') };
   }
   if (summary?.transportState === 'closed') {
-    return { badge: 'danger', railTone: 'danger', pulse: false, label: t('已断开') };
+    return { badge: 'danger', cardState: 'error', label: t('已断开') };
   }
   if (summary?.transportState === 'idle') {
-    return { badge: 'neutral', railTone: 'idle', pulse: false, label: t('未连接') };
+    return { badge: 'neutral', cardState: 'stopped', label: t('未连接') };
   }
   if (runtimeEndpoint?.started) {
-    return { badge: 'ok', railTone: 'online', pulse: true, label: t('启用中') };
+    return { badge: 'ok', cardState: 'online', label: t('启用中') };
   }
-  return { badge: 'neutral', railTone: 'idle', pulse: false, label: t('离线') };
+  return { badge: 'neutral', cardState: 'stopped', label: t('离线') };
 }
 
 function describeMutationError(
@@ -284,7 +273,6 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stageTab, setStageTab] = useState<'runtime' | 'guide'>('runtime');
-  const [previewMode, setPreviewMode] = useState<'gateway' | 'interactions'>('gateway');
   const [guideInteractionsPath, setGuideInteractionsPath] = useState('/discord/interactions');
 
   const [inviteAppId, setInviteAppId] = useState(() => {
@@ -468,9 +456,9 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     let messageContentReady = 0;
     for (const acc of accounts) {
       const st = summarizeStatus(acc.summary, acc.runtimeEndpoint, t);
-      if (st.railTone === 'online') online += 1;
-      else if (st.railTone === 'danger') failed += 1;
-      else if (st.railTone === 'warning') starting += 1;
+      if (st.cardState === 'online') online += 1;
+      else if (st.cardState === 'error') failed += 1;
+      else if (st.cardState === 'connecting' || st.cardState === 'verify') starting += 1;
 
       if (acc.values.connection === 'interactions') {
         interactions += 1;
@@ -522,7 +510,7 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
       readonly baseGeneration?: number;
       readonly baseRevision?: number | null;
       readonly onError?: (message: string) => void;
-      readonly onSuccess?: (result: AdapterConsoleMutationResult) => void;
+      readonly onSuccess?: (result: AdapterConsoleMutationResult) => Promise<void> | void;
     },
   ) => {
     if (!pluginId || !runtime || !runtime.canManage || runtimeBlocked) return;
@@ -540,7 +528,8 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
         });
         if (!mountedRef.current) return;
         setPendingMigration(undefined);
-        options?.onSuccess?.(result);
+        await options?.onSuccess?.(result);
+        if (!mountedRef.current) return;
         if (result.execution?.status === 'failed') {
           setNotice({ tone: 'destructive', message: t('配置已保存，但执行启动失败，请查看账号状态与密钥。') });
         }
@@ -660,20 +649,41 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
       : isReplace
         ? { instanceId: editor.instanceId, id: editor.id.trim(), values: prepared.values }
         : { instanceId: editor.instanceId, values: prepared.values };
+    const previousEndpoint = isReplace && editor.instanceId
+      ? runtimeEndpoints.find((ep) => ep.instanceId === editor.instanceId)
+      : undefined;
+    const shouldAutoStartAfterReplace = Boolean(
+      isReplace && (previousEndpoint?.desiredEnabled || previousEndpoint?.started),
+    );
 
     await runMutation(`dialog:${action}`, action, payload, {
       baseGeneration: editor.baseGeneration,
       baseRevision: editor.baseRevision,
       onError: (msg) => setEditorError(msg),
-      onSuccess: () => {
+      onSuccess: async (res) => {
         const nextId = editor.id.trim();
+        if (shouldAutoStartAfterReplace && res.execution?.status !== 'failed') {
+          const created = (res.runtime?.endpoints ?? []).find(
+            (ep) => ep.endpointId === nextId && !ep.removed && !ep.retiring,
+          );
+          if (created && !created.desiredEnabled) {
+            await callDiscordPluginRpc<AdapterConsoleMutationResult>(pluginId, 'endpoint-start', {
+              instanceId: created.instanceId,
+              expectedGeneration: res.runtime.generation,
+              expectedRevision: res.runtime.revision,
+            });
+          }
+        }
+        if (!mountedRef.current) return;
         setEditor(undefined);
         if (nextId) setSelectedId(nextId);
         setNotice({
           tone: 'success',
           message: !isEdit
             ? t('已保存账号配置，请手动点击启动或使用「保存并启动」。')
-            : t('已保存账号修改。'),
+            : shouldAutoStartAfterReplace
+              ? t('已替换账号并自动启动连接。')
+              : t('已保存账号修改。'),
         });
       },
     });
@@ -784,17 +794,10 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     [status.fields],
   );
 
-  const heroStatus = useMemo(() => {
-    if (stats.online > 0) return { label: t('网关在线'), tone: 'online' as const, pulse: true };
-    if (stats.failed > 0) return { label: t('实例异常'), tone: 'warning' as const, pulse: true };
-    if (stats.starting > 0) return { label: t('正在建连'), tone: 'warning' as const, pulse: true };
-    return { label: t('等待接入'), tone: 'idle' as const, pulse: false };
-  }, [stats.failed, stats.online, stats.starting, t]);
-
   const activeCfg = selectedAccount?.values ?? {};
   const activeMode = selectedAccount
     ? (activeCfg.connection === 'interactions' ? 'interactions' : 'gateway')
-    : previewMode;
+    : 'gateway';
   const isInteractionsMode = activeMode === 'interactions';
   const activeInteractionsUrl = buildInteractionsPreviewUrl(
     selectedAccount ? activeCfg.interactionsPath : guideInteractionsPath,
@@ -804,9 +807,6 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
   const activeState = selectedAccount
     ? summarizeStatus(selectedAccount.summary, selectedAccount.runtimeEndpoint, t)
     : undefined;
-  const activeOnline = activeState?.railTone === 'online';
-  const activeFailed = activeState?.railTone === 'danger';
-  const activeDesired = Boolean(selectedAccount?.desiredEnabled);
   const activeLogLevel = activeCfg.logLevel || 'warn';
   const activePrefix = activeCfg.commandPrefix;
   const activePrefixDisplay = activePrefix === undefined
@@ -824,89 +824,6 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     : DEFAULT_DISCORD_INTENT_BITS;
   const activeHasMessageContent = activeEffectiveIntents.includes(DISCORD_MESSAGE_CONTENT_BIT);
   const activeIntentSet = useMemo(() => new Set(activeEffectiveIntents), [activeEffectiveIntents]);
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const tokenArmed = Boolean(activeCfg.token);
-    const appIdArmed = Boolean(activeCfg.applicationId);
-    const pubKeyArmed = Boolean(activeCfg.publicKey);
-    const stepStatus = (readyWhen: boolean): PipelineStepStatus => (
-      activeOnline ? (readyWhen ? 'ready' : 'active') : activeFailed ? 'danger' : activeDesired ? 'warning' : 'idle'
-    );
-    return [
-      {
-        id: 'portal',
-        icon: <Cloud />,
-        title: t('Discord Developer Portal'),
-        subtitle: t('应用凭证与机器人配置'),
-        value: activeCfg['restApiProxy.port']
-          ? t('回环代理 :{0}', activeCfg['restApiProxy.port'])
-          : appIdArmed
-            ? <CodeText className="text-xs">{activeCfg.applicationId}</CodeText>
-            : t('直连 discord.com'),
-        status: stepStatus(tokenArmed),
-      },
-      {
-        id: 'transport',
-        icon: isInteractionsMode ? <Webhook /> : <Radio />,
-        title: t('Gateway Intents / Interactions'),
-        subtitle: isInteractionsMode ? t('Ed25519 公钥 HTTPS 回调') : t('WSS 长连接与意图订阅'),
-        value: isInteractionsMode
-          ? <CodeText className="break-all">{activeInteractionsUrl}</CodeText>
-          : 'wss://gateway.discord.gg',
-        status: activeOnline ? 'active' : activeFailed ? 'danger' : activeDesired ? 'warning' : 'idle',
-        action: (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => copyText('pipeline-url', activeInteractionsUrl)}
-            className="console-touch"
-          >
-            {copiedKey === 'pipeline-url' ? <Check /> : <Copy />}
-            {copiedKey === 'pipeline-url' ? t('已复制') : t('复制回调')}
-          </Button>
-        ),
-      },
-      {
-        id: 'content-intent',
-        icon: isInteractionsMode || activeHasMessageContent ? <ShieldCheck /> : <ShieldAlert />,
-        title: t('MESSAGE CONTENT 校验'),
-        subtitle: isInteractionsMode ? t('Public Key 验签就绪') : t('特权意图 32768 正文权限'),
-        value: isInteractionsMode
-          ? (pubKeyArmed ? t('Ed25519 公钥已配置 ✓') : t('待配置 Public Key'))
-          : activeParsedIntents.length === 0
-            ? t('使用默认意图（含 32768）')
-            : activeHasMessageContent
-              ? t('MessageContent 已就绪 ✓')
-              : t('缺少 32768 正文意图'),
-        status: isInteractionsMode
-          ? (pubKeyArmed ? (activeOnline ? 'ready' : 'active') : 'warning')
-          : (activeHasMessageContent ? (activeOnline ? 'ready' : 'active') : 'warning'),
-      },
-      {
-        id: 'dispatch',
-        icon: <MessageSquare />,
-        title: t('频道与斜杠命令'),
-        subtitle: t('前缀 {0} · 日志 {1}', activePrefixDisplay, activeLogLevel),
-        value: activeOnline ? t('斜杠命令 + 频道分发') : t('待启动接入'),
-        status: activeOnline ? 'ready' : activeDesired ? 'active' : 'idle',
-      },
-    ];
-  }, [
-    activeCfg,
-    activeDesired,
-    activeFailed,
-    activeHasMessageContent,
-    activeInteractionsUrl,
-    activeLogLevel,
-    activeOnline,
-    activeParsedIntents.length,
-    activePrefixDisplay,
-    copiedKey,
-    copyText,
-    isInteractionsMode,
-    t,
-  ]);
 
   const selectedTestKey = selectedAccount ? (selectedAccount.canonicalId || selectedAccount.id) : '';
   const selectedTestOutcome = selectedTestKey
@@ -980,7 +897,6 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     return items.length > 0 ? items : drift.configOnly;
   }, [drift]);
 
-  const editorConnection = (editor?.values.connection ?? 'gateway') === 'interactions' ? 'interactions' : 'gateway';
   const editorReplacing = Boolean(
     editor && editor.mode === 'edit' && (
       editor.id.trim() !== (editor.originalId ?? '')
@@ -988,874 +904,823 @@ export default function DiscordWorkbench(rawProps: DiscordWorkbenchProps = {}) {
     ),
   );
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="indigo"
-        icon={<MessageCircle />}
-        title={t('Discord 机器人工作台')}
-        subtitle={t('Discord 机器人连接与状态管理')}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">Gateway · Interactions</Badge>
-            {!canManage && status.fields.length > 0 ? <Badge variant="neutral">{t('只读模式')}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void loadAll(true)}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {t('刷新状态')}
-            </Button>
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                disabled={mutationLocked}
-                onClick={() => openAddDialog('gateway')}
-                className="console-touch"
-              >
-                <Plus />
-                {t('添加 Discord 机器人')}
-              </Button>
-            ) : null}
-          </>
-        )}
-        metrics={[
-          {
-            label: t('在线连接'),
-            value: stats.online,
-            hint: t('共 {0} 个实例', accounts.length),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: t('模式分布'),
-            value: `${stats.gateway} / ${stats.interactions}`,
-            hint: t('Gateway / Interactions'),
-            tone: accounts.length > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('特权意图'),
-            value: `${stats.messageContentReady} / ${stats.gateway}`,
-            hint: t('Gateway 就绪数'),
-            tone: stats.gateway > 0 && stats.messageContentReady === stats.gateway ? 'success' : 'default',
-          },
-          {
-            label: t('控制台状态'),
-            value: runtime?.needsMigration
-              ? t('需确认迁移')
-              : runtimeBlocked
-                ? t('待刷新确认')
-                : canManage
-                  ? t('持久化就绪')
-                  : t('只读模式'),
-            tone: runtime?.needsMigration || runtimeBlocked ? 'warning' : 'default',
-          },
-        ]}
-      />
+  const statusSummary = accounts.length > 0
+    ? stats.failed > 0
+      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
+      : t('{0} / {1} 在线', stats.online, accounts.length)
+    : t('未接入实例');
 
-      {loadError ? <ErrorAlert error={loadError} onRetry={() => void loadAll(true)} /> : null}
-
-      {notice ? (
-        <Alert variant={notice.tone}>
-          <AlertDescription>{notice.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {runtimeBlocked ? (
-        <Banner
-          tone="warn"
-          action={(
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              onClick={() => void loadAll(true)}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {t('刷新清单')}
-            </Button>
-          )}
-        >
-          {t('刷新账号清单后再操作（并发修订号已变化或上次提交结果待核实）。')}
-        </Banner>
-      ) : null}
-
-      {runtime?.needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            runtime.canMigrate && runtimeEndpoints.length > 0 ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                disabled={Boolean(busyKey)}
-                onClick={handleMigrateNow}
-                className="console-touch"
-              >
-                {t('立即迁移')}
-              </Button>
-            ) : undefined
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: t('重试'),
+        onAction: () => void loadAll(true),
+      }
+    : runtimeBlocked
+      ? {
+          tone: 'warning',
+          message: t('刷新账号清单后再操作（并发修订号已变化或上次提交结果待核实）。'),
+          actionLabel: t('刷新清单'),
+          onAction: () => void loadAll(true),
+        }
+      : runtime?.needsMigration
+        ? {
+            tone: 'warning',
+            message: t('首次修改前需迁移现有配置文件账号；迁移后以控制台数据库为准。'),
+            actionLabel: runtime.canMigrate && runtimeEndpoints.length > 0 ? t('立即迁移') : undefined,
+            actionDisabled: Boolean(busyKey),
+            onAction: runtime.canMigrate && runtimeEndpoints.length > 0 ? handleMigrateNow : undefined,
           }
-        >
-          {t('首次修改前需迁移现有配置文件账号；迁移后以控制台数据库为准。')}
-        </Banner>
-      ) : null}
+        : drift?.hasDivergence && driftImportTargets.length > 0 && canManage
+          ? {
+              tone: 'warning',
+              message: t('检测到未导入的 YAML 账号配置差异，可在下方同步或写回。'),
+              actionLabel: t('一键导入配置'),
+              actionDisabled: mutationLocked,
+              onAction: () => void handleImportDrift(driftImportTargets[0]!.id, false),
+            }
+          : !canManage && status.fields.length > 0
+            ? {
+                tone: 'default',
+                message: t('仅支持只读查看（当前环境未启用账号持久化仓库）。'),
+              }
+            : null;
 
-      {drift?.hasDivergence && driftImportTargets.length > 0 && canManage ? (
-        <Banner
-          tone="warn"
-          action={(
+  const topNotice: AdapterWorkbenchAlert | null = notice
+    ? {
+        tone: notice.tone,
+        message: notice.message,
+        actionLabel: t('知道了'),
+        onAction: () => setNotice(undefined),
+      }
+    : null;
+
+  return (
+    <AdapterWorkbenchShell
+      icon={<MessageCircle className="size-4" />}
+      title="Discord"
+      statusSummary={statusSummary}
+      addLabel={t('添加账号')}
+      onAdd={canAdd ? () => openAddDialog('gateway') : undefined}
+      addDisabled={mutationLocked}
+      onRefresh={() => void loadAll(true)}
+      refreshing={refreshing || loading}
+      refreshLabel={t('刷新状态')}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={accounts.length === 0}
+      emptyGuide={(
+        <AdapterEmptyGuide
+          icon={<MessageCircle className="size-5" />}
+          title={t('尚未配置 Discord 机器人')}
+          description={t('添加首个 Bot Token 并确认 MESSAGE CONTENT INTENT，即可连接服务器与斜杠命令。')}
+          actionLabel={canAdd ? t('创建 Gateway 机器人') : undefined}
+          onAction={canAdd ? () => openAddDialog('gateway') : undefined}
+          actionDisabled={mutationLocked}
+          secondaryAction={canAdd ? (
             <Button
               type="button"
-              variant="white"
+              variant="secondary"
               size="sm"
               disabled={mutationLocked}
-              onClick={() => void handleImportDrift(driftImportTargets[0]!.id, false)}
+              onClick={() => openAddDialog('interactions', guideInteractionsPath)}
               className="console-touch"
             >
-              {t('一键导入配置')}
+              <Webhook className="size-4" />
+              {t('创建 Interactions 机器人')}
             </Button>
-          )}
-        >
-          {t('检测到未导入的 YAML 账号配置差异，可在下方同步或写回。')}
-        </Banner>
-      ) : null}
+          ) : undefined}
+        />
+      )}
+      extraSlot={(
+        <Tabs value={stageTab} onValueChange={(v) => setStageTab(v as 'runtime' | 'guide')}>
+          <TabsList>
+            <TabsTrigger value="runtime">{t('运行态与 Intents')}</TabsTrigger>
+            <TabsTrigger value="guide">{t('接入指引与配置同步')}</TabsTrigger>
+          </TabsList>
 
-      <PipelineFlow
-        title={t('Discord 双模实时拓扑链路')}
-        description={
-          selectedAccount
-            ? t('实例 {0} · {1}', selectedAccount.id, isInteractionsMode ? t('Interactions 回调') : t('Gateway 长连接'))
-            : t('实时映射开发者后台、Gateway Intents / Interactions 回调、正文权限与斜杠命令')
-        }
-        actions={(
-          <ContentStack direction="row" gap="tight" align="center" wrap>
-            {!selectedAccount ? (
-              <>
-                <Chip
-                  pressed={previewMode === 'gateway'}
-                  onPressedChange={() => setPreviewMode('gateway')}
-                  className="console-touch"
-                >
-                  {t('预览 Gateway')}
-                </Chip>
-                <Chip
-                  pressed={previewMode === 'interactions'}
-                  onPressedChange={() => setPreviewMode('interactions')}
-                  className="console-touch"
-                >
-                  {t('预览 Interactions')}
-                </Chip>
-              </>
-            ) : null}
-            <Badge variant={activeOnline ? 'success' : 'neutral'}>
-              {activeOnline ? t('运行中') : t('未激活')}
-            </Badge>
-          </ContentStack>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{t('实例列表')}</span>
-            <Badge variant="neutral"><span className="tabular-nums">{accounts.length}</span></Badge>
-          </div>
-        )}
-        rail={
-          loading && accounts.length === 0 ? (
-            <LoadingBlock label={t('正在加载 Discord 账号…')} lines={3} />
-          ) : accounts.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={t('暂无实例')}
-              description={t('点击右上角按钮添加 Discord 机器人。')}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {accounts.map((acc) => {
-                const st = summarizeStatus(acc.summary, acc.runtimeEndpoint, t);
-                const isInteractions = acc.values.connection === 'interactions';
-                const logLv = acc.values.logLevel || 'warn';
-                const parsedCount = parseIntentBitsText(acc.values.intents).length;
-                const subText = isInteractions
-                  ? (acc.values.interactionsPath || '/discord/interactions')
-                  : (acc.values['restApiProxy.port']
-                    ? `proxy :${acc.values['restApiProxy.port']}`
-                    : `${parsedCount || 'default'} intents · ${logLv}`);
-                const isSelected = selectedAccount?.id === acc.id;
-
-                return (
-                  <BotRailItem
-                    key={acc.instanceId ?? acc.id}
-                    icon={<MessageCircle />}
-                    title={acc.id}
-                    subtitle={subText}
-                    status={{
-                      tone: st.railTone,
-                      label: st.label,
-                      pulse: st.pulse,
-                    }}
-                    badge={(
-                      <Badge variant={isInteractions ? 'info' : 'secondary'}>
-                        {isInteractions ? 'Interactions' : 'Gateway'}
-                      </Badge>
-                    )}
-                    selected={isSelected}
-                    onClick={() => setSelectedId(acc.id)}
-                    actions={
-                      canUpdate && acc.runtimeEndpoint ? (
-                        <Switch
-                          checked={acc.desiredEnabled}
-                          disabled={mutationLocked || acc.retiring}
-                          aria-label={t('启用或停用实例 {0}', acc.id)}
-                          onCheckedChange={() => handleToggleStartStop(acc.runtimeEndpoint!)}
-                        />
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        stage={(
-          <Tabs value={stageTab} onValueChange={(v) => setStageTab(v as 'runtime' | 'guide')}>
-            <TabsList>
-              <TabsTrigger value="runtime">{t('运行态与 Intents')}</TabsTrigger>
-              <TabsTrigger value="guide">{t('接入指引与配置同步')}</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="runtime">
-              <ContentStack gap="stack">
-                {selectedAccount ? (
-                  <Card>
-                    <CardHeader>
-                      <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
-                        <ContentStack gap="tight">
-                          <ContentStack direction="row" gap="tight" align="center" wrap>
-                            <CardTitle>{selectedAccount.id}</CardTitle>
-                            <StatusBadge status={activeState!.badge}>{activeState!.label}</StatusBadge>
-                            <Badge variant={isInteractionsMode ? 'info' : 'secondary'}>
-                              {isInteractionsMode ? 'Interactions' : 'Gateway'}
-                            </Badge>
-                            <Badge variant="outline">{activeLogLevel}</Badge>
-                            {!isInteractionsMode && !activeHasMessageContent ? (
-                              <Badge variant="warning">{t('缺少 MessageContent')}</Badge>
-                            ) : null}
-                          </ContentStack>
-                          <CardDescription>
-                            {selectedDuration ? `${t('在线 {0}', selectedDuration)} · ` : ''}
-                            {selectedAccount.summary?.messageStats
-                              ? `↑ ${selectedAccount.summary.messageStats.sent} · ↓ ${selectedAccount.summary.messageStats.received}`
-                              : t('点击测试当前 Token 与 Gateway/Interactions 网关连通性。')}
-                          </CardDescription>
+          <TabsContent value="runtime">
+            <ContentStack gap="stack">
+              {selectedAccount ? (
+                <Card>
+                  <CardHeader>
+                    <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
+                      <ContentStack gap="tight">
+                        <ContentStack direction="row" gap="tight" align="center" wrap>
+                          <CardTitle>{selectedAccount.id}</CardTitle>
+                          <StatusBadge status={activeState!.badge}>{activeState!.label}</StatusBadge>
+                          <Badge variant={isInteractionsMode ? 'info' : 'secondary'}>
+                            {isInteractionsMode ? 'Interactions' : 'Gateway'}
+                          </Badge>
+                          <Badge variant="outline">{activeLogLevel}</Badge>
+                          {!isInteractionsMode && !activeHasMessageContent ? (
+                            <Badge variant="warning">{t('缺少 MessageContent')}</Badge>
+                          ) : null}
                         </ContentStack>
+                        <CardDescription>
+                          {selectedDuration ? `${t('在线 {0}', selectedDuration)} · ` : ''}
+                          {selectedAccount.summary?.messageStats
+                            ? `↑ ${selectedAccount.summary.messageStats.sent} · ↓ ${selectedAccount.summary.messageStats.received}`
+                            : t('点击测试当前 Token 与 Gateway/Interactions 网关连通性。')}
+                        </CardDescription>
+                      </ContentStack>
 
-                        <ContentStack direction="row" gap="tight" wrap align="center">
-                          <Button asChild variant="primary" size="sm">
-                            <a
-                              href={discordScopeHref(selectedAccount.id)}
-                              onClick={(event) => navigateSpa(discordScopeHref(selectedAccount.id), event)}
-                              className="console-touch"
-                            >
-                              <MessageSquare />
-                              {t('进入会话')}
-                            </a>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            loading={busyKey === `test:${selectedTestKey}`}
-                            disabled={Boolean(busyKey)}
-                            onClick={() => void handleTestConnection(selectedTestKey)}
+                      <ContentStack direction="row" gap="tight" wrap align="center">
+                        <Button asChild variant="primary" size="sm">
+                          <a
+                            href={discordScopeHref(selectedAccount.id)}
+                            onClick={(event) => navigateSpa(discordScopeHref(selectedAccount.id), event)}
                             className="console-touch"
                           >
-                            <Activity />
-                            {t('连通性测试')}
-                          </Button>
-                          {canUpdate && selectedAccount.runtimeEndpoint ? (
-                            <Button
-                              type="button"
-                              variant="white"
-                              size="sm"
-                              disabled={mutationLocked || selectedBusyHere}
-                              onClick={() => openEditDialog(selectedAccount.runtimeEndpoint!)}
-                              className="console-touch"
-                            >
-                              <Pencil />
-                              {t('编辑配置')}
-                            </Button>
-                          ) : null}
-                          {status.canRemove && selectedAccount.runtimeEndpoint ? (
-                            <Button
-                              type="button"
-                              variant="destructive-outline"
-                              size="sm"
-                              disabled={mutationLocked || selectedBusyHere}
-                              onClick={() => setDeleteTarget(selectedAccount.runtimeEndpoint!)}
-                              className="console-touch"
-                            >
-                              <Trash2 />
-                              {t('删除')}
-                            </Button>
-                          ) : null}
-                        </ContentStack>
-                      </ContentStack>
-                    </CardHeader>
-
-                    <CardContent>
-                      <ContentStack gap="stack">
-                        {selectedAccount.summary?.lastError?.message ? (
-                          <Alert variant="destructive">
-                            <AlertDescription>{selectedAccount.summary.lastError.message}</AlertDescription>
-                          </Alert>
-                        ) : selectedAccount.runtimeEndpoint?.execution?.status === 'failed'
-                          && selectedAccount.runtimeEndpoint.execution.code ? (
-                          <Alert variant="destructive">
-                            <AlertDescription>{selectedAccount.runtimeEndpoint.execution.code}</AlertDescription>
-                          </Alert>
-                        ) : null}
-
-                        {selectedTestOutcome ? (
-                          <Alert variant={selectedTestOutcome.connected ? 'success' : 'destructive'}>
-                            <AlertDescription>
-                              <ContentStack direction="row" gap="tight" align="center" wrap>
-                                <Activity className="size-4" />
-                                <span>{selectedTestOutcome.connected ? t('连通通过') : t('连通异常')}</span>
-                                {selectedTestOutcome.latencyMs !== undefined ? (
-                                  <Badge variant="outline">
-                                    <span className="tabular-nums">{t('延迟 {0} ms', selectedTestOutcome.latencyMs)}</span>
-                                  </Badge>
-                                ) : null}
-                                {selectedTestOutcome.message ? <span>{selectedTestOutcome.message}</span> : null}
-                                {selectedTestOutcome.checkedAt ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    {t('检查时间：{0}', new Date(selectedTestOutcome.checkedAt).toLocaleTimeString())}
-                                  </span>
-                                ) : null}
-                              </ContentStack>
-                            </AlertDescription>
-                          </Alert>
-                        ) : null}
-
-                        <KeyValueList columns={2} items={stageKvItems} />
-
-                        <Disclosure summary={t('更多参数与实例标识')}>
-                          <KeyValueList
-                            columns={1}
-                            items={[
-                              ...(selectedAccount.instanceId ? [{
-                                key: 'instanceId',
-                                label: t('实例 ID'),
-                                value: <CodeText className="break-all">{selectedAccount.instanceId}</CodeText>,
-                              }] : []),
-                              {
-                                key: 'canonicalId',
-                                label: t('规范 ID'),
-                                value: <CodeText className="break-all">{selectedAccount.canonicalId}</CodeText>,
-                              },
-                              ...(activeCfg.applicationId ? [{
-                                key: 'applicationId',
-                                label: 'Application ID',
-                                value: <CodeText className="break-all">{activeCfg.applicationId}</CodeText>,
-                              }] : []),
-                              ...(activeCfg['defaultActivity.name'] ? [{
-                                key: 'activity',
-                                label: t('状态活动'),
-                                value: `${activeCfg['defaultActivity.type'] || 'PLAYING'} · ${activeCfg['defaultActivity.name']}`,
-                              }] : []),
-                              ...(activeCfg['restApiProxy.port'] ? [{
-                                key: 'restProxy',
-                                label: t('REST 代理'),
-                                value: <CodeText>{`127.0.0.1:${activeCfg['restApiProxy.port']}`}</CodeText>,
-                              }] : []),
-                              ...(activeCfg.gatewayFaultProxyUrl ? [{
-                                key: 'gwProxy',
-                                label: t('Gateway 代理'),
-                                value: <CodeText className="break-all">{activeCfg.gatewayFaultProxyUrl}</CodeText>,
-                              }] : []),
-                            ]}
-                          />
-                        </Disclosure>
-                      </ContentStack>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <Card>
-                    <CardContent>
-                      <EmptyState
-                        icon={MessageCircle}
-                        title={t('尚未配置 Discord 机器人')}
-                        description={t('添加首个 Bot Token 并确认 MESSAGE CONTENT INTENT，即可连接服务器与斜杠命令。')}
-                      />
-                      <ContentStack direction="row" gap="tight" justify="center" wrap className="pt-2">
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          disabled={canAdd ? mutationLocked : false}
-                          onClick={() => openAddDialog('gateway')}
-                          className="console-touch"
-                        >
-                          <Plus />
-                          {t('创建 Gateway 机器人')}
+                            <MessageSquare />
+                            {t('进入会话')}
+                          </a>
                         </Button>
                         <Button
                           type="button"
                           variant="secondary"
                           size="sm"
-                          disabled={canAdd ? mutationLocked : false}
-                          onClick={() => openAddDialog('interactions', guideInteractionsPath)}
+                          loading={busyKey === `test:${selectedTestKey}`}
+                          disabled={Boolean(busyKey)}
+                          onClick={() => void handleTestConnection(selectedTestKey)}
                           className="console-touch"
                         >
-                          <Webhook />
-                          {t('创建 Interactions 机器人')}
+                          <Activity />
+                          {t('连通性测试')}
                         </Button>
+                        {canUpdate && selectedAccount.runtimeEndpoint ? (
+                          <Button
+                            type="button"
+                            variant="white"
+                            size="sm"
+                            disabled={mutationLocked || selectedBusyHere}
+                            onClick={() => openEditDialog(selectedAccount.runtimeEndpoint!)}
+                            className="console-touch"
+                          >
+                            <Pencil />
+                            {t('编辑配置')}
+                          </Button>
+                        ) : null}
+                        {status.canRemove && selectedAccount.runtimeEndpoint ? (
+                          <Button
+                            type="button"
+                            variant="destructive-outline"
+                            size="sm"
+                            disabled={mutationLocked || selectedBusyHere}
+                            onClick={() => setDeleteTarget(selectedAccount.runtimeEndpoint!)}
+                            className="console-touch"
+                          >
+                            <Trash2 />
+                            {t('删除')}
+                          </Button>
+                        ) : null}
                       </ContentStack>
-                    </CardContent>
-                  </Card>
-                )}
-
-                <Card>
-                  <CardHeader>
-                    <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
-                      <ContentStack gap="tight">
-                        <CardTitle>{t('Gateway Intents 矩阵')}</CardTitle>
-                        <CardDescription>
-                          {t('直观检视 9 项 Gateway 意图开关与 MESSAGE CONTENT INTENT 特权状态。')}
-                        </CardDescription>
-                      </ContentStack>
-                      {canUpdate && selectedAccount?.runtimeEndpoint ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={mutationLocked || selectedBusyHere}
-                          onClick={() => openEditDialog(selectedAccount.runtimeEndpoint!)}
-                          className="console-touch"
-                        >
-                          <Pencil />
-                          {t('调整 Intents')}
-                        </Button>
-                      ) : null}
                     </ContentStack>
                   </CardHeader>
+
                   <CardContent>
                     <ContentStack gap="stack">
-                      <Alert variant={activeHasMessageContent ? 'success' : 'warning'}>
-                        <AlertDescription>
-                          {activeHasMessageContent
-                            ? t('当前启用 {0} / 9 项（含 MESSAGE CONTENT INTENT）', activeEffectiveIntents.length)
-                            : t('当前仅 {0} / 9 项启用，未包含 MESSAGE CONTENT INTENT (32768)', activeEffectiveIntents.length)}
-                        </AlertDescription>
-                      </Alert>
+                      {selectedAccount.summary?.lastError?.message ? (
+                        <Alert variant="destructive">
+                          <AlertDescription>{selectedAccount.summary.lastError.message}</AlertDescription>
+                        </Alert>
+                      ) : selectedAccount.runtimeEndpoint?.execution?.status === 'failed'
+                        && selectedAccount.runtimeEndpoint.execution.code ? (
+                        <Alert variant="destructive">
+                          <AlertDescription>{selectedAccount.runtimeEndpoint.execution.code}</AlertDescription>
+                        </Alert>
+                      ) : null}
 
-                      <Grid min="14rem">
-                        {DISCORD_INTENT_OPTIONS.map((opt) => {
-                          const active = activeIntentSet.has(opt.bit);
-                          return (
-                            <div
-                              key={opt.key}
-                              className="rounded-sub bg-sunken p-3 flex items-center justify-between gap-2"
-                            >
-                              <div className="min-w-0 flex flex-col gap-1">
-                                <CodeText className="text-xs truncate">{opt.key}</CodeText>
-                                <span className="text-xs text-muted-foreground truncate">
-                                  {opt.privileged ? t('特权意图：是') : t('标准意图')} · {active ? t('已激活') : t('未启用')}
+                      {selectedTestOutcome ? (
+                        <Alert variant={selectedTestOutcome.connected ? 'success' : 'destructive'}>
+                          <AlertDescription>
+                            <ContentStack direction="row" gap="tight" align="center" wrap>
+                              <Activity className="size-4" />
+                              <span>{selectedTestOutcome.connected ? t('连通通过') : t('连通异常')}</span>
+                              {selectedTestOutcome.latencyMs !== undefined ? (
+                                <Badge variant="outline">
+                                  <span className="tabular-nums">{t('延迟 {0} ms', selectedTestOutcome.latencyMs)}</span>
+                                </Badge>
+                              ) : null}
+                              {selectedTestOutcome.message ? <span>{selectedTestOutcome.message}</span> : null}
+                              {selectedTestOutcome.checkedAt ? (
+                                <span className="text-xs text-muted-foreground">
+                                  {t('检查时间：{0}', new Date(selectedTestOutcome.checkedAt).toLocaleTimeString())}
                                 </span>
-                              </div>
-                              <Badge variant={active ? 'success' : opt.privileged ? 'warning' : 'neutral'}>
-                                <span className="tabular-nums">#{opt.bit}</span>
-                              </Badge>
-                            </div>
-                          );
-                        })}
-                      </Grid>
+                              ) : null}
+                            </ContentStack>
+                          </AlertDescription>
+                        </Alert>
+                      ) : null}
+
+                      <KeyValueList columns={2} items={stageKvItems} />
+
+                      <Disclosure summary={t('更多参数与实例标识')}>
+                        <KeyValueList
+                          columns={1}
+                          items={[
+                            ...(selectedAccount.instanceId ? [{
+                              key: 'instanceId',
+                              label: t('实例 ID'),
+                              value: <CodeText className="break-all">{selectedAccount.instanceId}</CodeText>,
+                            }] : []),
+                            {
+                              key: 'canonicalId',
+                              label: t('规范 ID'),
+                              value: <CodeText className="break-all">{selectedAccount.canonicalId}</CodeText>,
+                            },
+                            ...(activeCfg.applicationId ? [{
+                              key: 'applicationId',
+                              label: 'Application ID',
+                              value: <CodeText className="break-all">{activeCfg.applicationId}</CodeText>,
+                            }] : []),
+                            ...(activeCfg['defaultActivity.name'] ? [{
+                              key: 'activity',
+                              label: t('状态活动'),
+                              value: `${activeCfg['defaultActivity.type'] || 'PLAYING'} · ${activeCfg['defaultActivity.name']}`,
+                            }] : []),
+                            ...(activeCfg['restApiProxy.port'] ? [{
+                              key: 'restProxy',
+                              label: t('REST 代理'),
+                              value: <CodeText>{`127.0.0.1:${activeCfg['restApiProxy.port']}`}</CodeText>,
+                            }] : []),
+                            ...(activeCfg.gatewayFaultProxyUrl ? [{
+                              key: 'gwProxy',
+                              label: t('Gateway 代理'),
+                              value: <CodeText className="break-all">{activeCfg.gatewayFaultProxyUrl}</CodeText>,
+                            }] : []),
+                          ]}
+                        />
+                      </Disclosure>
                     </ContentStack>
                   </CardContent>
                 </Card>
+              ) : null}
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t('OAuth2 机器人邀请链接生成器')}</CardTitle>
-                    <CardDescription>
-                      {t('输入 Application ID 并选择权限预设，生成可直接授权进群的 OAuth2 链接。')}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <ContentStack gap="stack">
-                      <Grid min="16rem">
-                        <FormField
-                          label={t('Application ID (用于生成邀请链接)')}
-                          htmlFor="discord-invite-app-id"
-                          hint={!invitePreview.hasValidClientId ? t('未输入有效 Application ID 时链接仅作模板展示。') : undefined}
-                        >
-                          <Input
-                            id="discord-invite-app-id"
-                            value={inviteAppId}
-                            placeholder={t('输入 17-20 位数字 Application ID')}
-                            onChange={(e) => setInviteAppId(e.target.value)}
-                          />
-                        </FormField>
+              <Card>
+                <CardHeader>
+                  <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
+                    <ContentStack gap="tight">
+                      <CardTitle>{t('Gateway Intents 矩阵')}</CardTitle>
+                      <CardDescription>
+                        {t('直观检视 9 项 Gateway 意图开关与 MESSAGE CONTENT INTENT 特权状态。')}
+                      </CardDescription>
+                    </ContentStack>
+                    {canUpdate && selectedAccount?.runtimeEndpoint ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={mutationLocked || selectedBusyHere}
+                        onClick={() => openEditDialog(selectedAccount.runtimeEndpoint!)}
+                        className="console-touch"
+                      >
+                        <Pencil />
+                        {t('调整 Intents')}
+                      </Button>
+                    ) : null}
+                  </ContentStack>
+                </CardHeader>
+                <CardContent>
+                  <ContentStack gap="stack">
+                    <Alert variant={activeHasMessageContent ? 'success' : 'warning'}>
+                      <AlertDescription>
+                        {activeHasMessageContent
+                          ? t('当前启用 {0} / 9 项（含 MESSAGE CONTENT INTENT）', activeEffectiveIntents.length)
+                          : t('当前仅 {0} / 9 项启用，未包含 MESSAGE CONTENT INTENT (32768)', activeEffectiveIntents.length)}
+                      </AlertDescription>
+                    </Alert>
 
-                        <FormField label={t('权限预设')} htmlFor="discord-invite-preset">
-                          <SelectField
-                            id="discord-invite-preset"
-                            value={invitePreset}
-                            onValueChange={(val) => {
-                              if (val === 'standard' || val === 'minimal' || val === 'admin') {
-                                setInvitePreset(val);
-                              }
-                            }}
-                            options={[
-                              { value: 'standard', label: t('标准频道对话（收发/附件/回复/线程）') },
-                              { value: 'minimal', label: t('精简响应（查看/发送/历史/反应）') },
-                              { value: 'admin', label: t('服务器管理员 (Administrator)') },
-                            ]}
-                          />
-                        </FormField>
-                      </Grid>
+                    <Grid min="14rem">
+                      {DISCORD_INTENT_OPTIONS.map((opt) => {
+                        const active = activeIntentSet.has(opt.bit);
+                        return (
+                          <div
+                            key={opt.key}
+                            className="rounded-sub bg-sunken p-3 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0 flex flex-col gap-1">
+                              <CodeText className="text-xs truncate">{opt.key}</CodeText>
+                              <span className="text-xs text-muted-foreground truncate">
+                                {opt.privileged ? t('特权意图：是') : t('标准意图')} · {active ? t('已激活') : t('未启用')}
+                              </span>
+                            </div>
+                            <Badge variant={active ? 'success' : opt.privileged ? 'warning' : 'neutral'}>
+                              <span className="tabular-nums">#{opt.bit}</span>
+                            </Badge>
+                          </div>
+                        );
+                      })}
+                    </Grid>
+                  </ContentStack>
+                </CardContent>
+              </Card>
 
-                      <ContentStack direction="row" gap="tight" align="center">
-                        <Checkbox
-                          id="discord-invite-slash"
-                          checked={inviteSlash}
-                          onCheckedChange={(checked) => setInviteSlash(checked === true)}
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t('OAuth2 机器人邀请链接生成器')}</CardTitle>
+                  <CardDescription>
+                    {t('输入 Application ID 并选择权限预设，生成可直接授权进群的 OAuth2 链接。')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ContentStack gap="stack">
+                    <Grid min="16rem">
+                      <FormField
+                        label={t('Application ID (用于生成邀请链接)')}
+                        htmlFor="discord-invite-app-id"
+                        hint={!invitePreview.hasValidClientId ? t('未输入有效 Application ID 时链接仅作模板展示。') : undefined}
+                      >
+                        <Input
+                          id="discord-invite-app-id"
+                          value={inviteAppId}
+                          placeholder={t('输入 17-20 位数字 Application ID')}
+                          onChange={(e) => setInviteAppId(e.target.value)}
                         />
-                        <label htmlFor="discord-invite-slash" className="console-form-field-hint cursor-pointer">
-                          {t('附加 applications.commands（支持斜杠命令）')}
-                        </label>
-                      </ContentStack>
+                      </FormField>
 
-                      <FormField label={t('OAuth2 邀请链接预览')}>
-                        <ContentStack gap="tight">
-                          <CodeText className="break-all">{invitePreview.url}</CodeText>
-                          <ContentStack direction="row" gap="tight" wrap>
-                            <Button
-                              type="button"
-                              variant="white"
-                              size="sm"
-                              onClick={() => copyText('invite-url', invitePreview.url)}
-                              className="console-touch"
-                            >
-                              {copiedKey === 'invite-url' ? <Check /> : <Copy />}
-                              {copiedKey === 'invite-url' ? t('已复制') : t('复制邀请链接')}
+                      <FormField label={t('权限预设')} htmlFor="discord-invite-preset">
+                        <SelectField
+                          id="discord-invite-preset"
+                          value={invitePreset}
+                          onValueChange={(val) => {
+                            if (val === 'standard' || val === 'minimal' || val === 'admin') {
+                              setInvitePreset(val);
+                            }
+                          }}
+                          options={[
+                            { value: 'standard', label: t('标准频道对话（收发/附件/回复/线程）') },
+                            { value: 'minimal', label: t('精简响应（查看/发送/历史/反应）') },
+                            { value: 'admin', label: t('服务器管理员 (Administrator)') },
+                          ]}
+                        />
+                      </FormField>
+                    </Grid>
+
+                    <ContentStack direction="row" gap="tight" align="center">
+                      <Checkbox
+                        id="discord-invite-slash"
+                        checked={inviteSlash}
+                        onCheckedChange={(checked) => setInviteSlash(checked === true)}
+                      />
+                      <label htmlFor="discord-invite-slash" className="console-form-field-hint cursor-pointer">
+                        {t('附加 applications.commands（支持斜杠命令）')}
+                      </label>
+                    </ContentStack>
+
+                    <FormField label={t('OAuth2 邀请链接预览')}>
+                      <ContentStack gap="tight">
+                        <CodeText className="break-all">{invitePreview.url}</CodeText>
+                        <ContentStack direction="row" gap="tight" wrap>
+                          <Button
+                            type="button"
+                            variant="white"
+                            size="sm"
+                            onClick={() => copyText('invite-url', invitePreview.url)}
+                            className="console-touch"
+                          >
+                            {copiedKey === 'invite-url' ? <Check /> : <Copy />}
+                            {copiedKey === 'invite-url' ? t('已复制') : t('复制邀请链接')}
+                          </Button>
+                          {invitePreview.hasValidClientId ? (
+                            <Button asChild variant="outline" size="sm">
+                              <a
+                                href={invitePreview.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="console-touch"
+                              >
+                                <Link2 />
+                                {t('打开邀请页面')}
+                              </a>
                             </Button>
-                            {invitePreview.hasValidClientId ? (
-                              <Button asChild variant="outline" size="sm">
-                                <a
-                                  href={invitePreview.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="console-touch"
-                                >
-                                  <Link2 />
-                                  {t('打开邀请页面')}
-                                </a>
-                              </Button>
-                            ) : null}
-                          </ContentStack>
+                          ) : null}
+                        </ContentStack>
+                      </ContentStack>
+                    </FormField>
+                  </ContentStack>
+                </CardContent>
+              </Card>
+            </ContentStack>
+          </TabsContent>
+
+          <TabsContent value="guide">
+            <ContentStack gap="stack">
+              <Card>
+                <CardHeader>
+                  <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
+                    <CardTitle>{t('Discord Developer Portal 接入清单')}</CardTitle>
+                    <Button asChild variant="secondary" size="sm">
+                      <a
+                        href={DISCORD_DEV_PORTAL_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="console-touch"
+                      >
+                        <ExternalLink />
+                        {t('前往 Developer Portal')}
+                      </a>
+                    </Button>
+                  </ContentStack>
+                </CardHeader>
+                <CardContent>
+                  <ContentStack gap="stack">
+                    <Grid min="16rem">
+                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                        <span className="text-md font-medium text-foreground">{t('步骤 1 · 创建应用与 Bot Token')}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {t('在 Bot 页生成并复制 Token；在 General Information 复制 Application ID 与 Ed25519 Public Key。')}
+                        </span>
+                      </div>
+                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                        <span className="text-md font-medium text-foreground">{t('步骤 2 · 开启 Privileged Gateway Intents')}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {t('若使用 Gateway 模式，务必开启 MESSAGE CONTENT INTENT；需要成员事件时一并开启 SERVER MEMBERS INTENT。')}
+                        </span>
+                      </div>
+                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                        <span className="text-md font-medium text-foreground">{t('步骤 3 · Interactions 回调与权限预设')}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {t('Webhook Interactions 需填公网 HTTPS 回调路径与公钥；完成后下方用 OAuth2 邀请机器人进群。')}
+                        </span>
+                      </div>
+                    </Grid>
+
+                    <Grid min="16rem">
+                      <FormField label={t('Interactions 本地路径')} htmlFor="discord-guide-interactions-path">
+                        <Input
+                          id="discord-guide-interactions-path"
+                          value={guideInteractionsPath}
+                          placeholder="/discord/interactions"
+                          onChange={(e) => setGuideInteractionsPath(e.target.value)}
+                        />
+                      </FormField>
+                      <FormField label={t('Interactions 回调预览')}>
+                        <ContentStack direction="row" gap="tight" align="center" wrap>
+                          <CodeText className="break-all">{guideInteractionsUrl}</CodeText>
+                          <Button
+                            type="button"
+                            variant="white"
+                            size="sm"
+                            onClick={() => copyText('guide-url', guideInteractionsUrl)}
+                            className="console-touch"
+                          >
+                            {copiedKey === 'guide-url' ? <Check /> : <Copy />}
+                            {copiedKey === 'guide-url' ? t('已复制') : t('复制回调地址')}
+                          </Button>
                         </ContentStack>
                       </FormField>
-                    </ContentStack>
-                  </CardContent>
-                </Card>
-              </ContentStack>
-            </TabsContent>
+                    </Grid>
+                  </ContentStack>
+                </CardContent>
+              </Card>
 
-            <TabsContent value="guide">
-              <ContentStack gap="stack">
-                <Card>
-                  <CardHeader>
-                    <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
-                      <CardTitle>{t('Discord Developer Portal 接入清单')}</CardTitle>
-                      <Button asChild variant="secondary" size="sm">
-                        <a
-                          href={DISCORD_DEV_PORTAL_URL}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="console-touch"
-                        >
-                          <ExternalLink />
-                          {t('前往 Developer Portal')}
-                        </a>
-                      </Button>
-                    </ContentStack>
-                  </CardHeader>
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
+                  <CardDescription>
+                    {driftImportTargets.length > 0
+                      ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', driftImportTargets.length)
+                      : t('当前运行时账号与 zhin.config.yml 保持一致，也可主动把持久化账号写回配置文件。')}
+                  </CardDescription>
+                </CardHeader>
+                {driftImportTargets.length > 0 ? (
                   <CardContent>
-                    <ContentStack gap="stack">
-                      <Grid min="16rem">
-                        <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                          <span className="text-md font-medium text-foreground">{t('步骤 1 · 创建应用与 Bot Token')}</span>
-                          <span className="text-sm text-muted-foreground">
-                            {t('在 Bot 页生成并复制 Token；在 General Information 复制 Application ID 与 Ed25519 Public Key。')}
-                          </span>
-                        </div>
-                        <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                          <span className="text-md font-medium text-foreground">{t('步骤 2 · 开启 Privileged Gateway Intents')}</span>
-                          <span className="text-sm text-muted-foreground">
-                            {t('若使用 Gateway 模式，务必开启 MESSAGE CONTENT INTENT；需要成员事件时一并开启 SERVER MEMBERS INTENT。')}
-                          </span>
-                        </div>
-                        <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                          <span className="text-md font-medium text-foreground">{t('步骤 3 · Interactions 回调与权限预设')}</span>
-                          <span className="text-sm text-muted-foreground">
-                            {t('Webhook Interactions 需填公网 HTTPS 回调路径与公钥；完成后下方用 OAuth2 邀请机器人进群。')}
-                          </span>
-                        </div>
-                      </Grid>
-
-                      <Grid min="16rem">
-                        <FormField label={t('Interactions 本地路径')} htmlFor="discord-guide-interactions-path">
-                          <Input
-                            id="discord-guide-interactions-path"
-                            value={guideInteractionsPath}
-                            placeholder="/discord/interactions"
-                            onChange={(e) => setGuideInteractionsPath(e.target.value)}
-                          />
-                        </FormField>
-                        <FormField label={t('Interactions 回调预览')}>
-                          <ContentStack direction="row" gap="tight" align="center" wrap>
-                            <CodeText className="break-all">{guideInteractionsUrl}</CodeText>
-                            <Button
-                              type="button"
-                              variant="white"
-                              size="sm"
-                              onClick={() => copyText('guide-url', guideInteractionsUrl)}
-                              className="console-touch"
-                            >
-                              {copiedKey === 'guide-url' ? <Check /> : <Copy />}
-                              {copiedKey === 'guide-url' ? t('已复制') : t('复制回调地址')}
-                            </Button>
-                          </ContentStack>
-                        </FormField>
-                      </Grid>
+                    <ContentStack gap="tight">
+                      {driftImportTargets.map((entry) => (
+                        <ContentStack key={entry.id} direction="row" gap="tight" align="center" justify="between" wrap>
+                          <Badge variant="info"><CodeText>{entry.id}</CodeText></Badge>
+                          {drift?.canImport && canManage ? (
+                            <ContentStack direction="row" gap="tight">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={mutationLocked}
+                                onClick={() => void handleImportDrift(entry.id, false)}
+                                className="console-touch"
+                              >
+                                {t('导入')}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={mutationLocked}
+                                onClick={() => void handleImportDrift(entry.id, true)}
+                                className="console-touch"
+                              >
+                                {t('导入并启动')}
+                              </Button>
+                            </ContentStack>
+                          ) : null}
+                        </ContentStack>
+                      ))}
                     </ContentStack>
                   </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t('配置文件漂移与写回同步')}</CardTitle>
-                    <CardDescription>
-                      {driftImportTargets.length > 0
-                        ? t('检测到 {0} 项与 zhin.config.yml 的配置差异，可按需导入运行目录或写回配置文件。', driftImportTargets.length)
-                        : t('当前运行时账号与 zhin.config.yml 保持一致，也可主动把持久化账号写回配置文件。')}
-                    </CardDescription>
-                  </CardHeader>
-                  {driftImportTargets.length > 0 ? (
-                    <CardContent>
-                      <ContentStack gap="tight">
-                        {driftImportTargets.map((entry) => (
-                          <ContentStack key={entry.id} direction="row" gap="tight" align="center" justify="between" wrap>
-                            <Badge variant="info"><CodeText>{entry.id}</CodeText></Badge>
-                            {drift?.canImport && canManage ? (
-                              <ContentStack direction="row" gap="tight">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={mutationLocked}
-                                  onClick={() => void handleImportDrift(entry.id, false)}
-                                  className="console-touch"
-                                >
-                                  {t('导入')}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  disabled={mutationLocked}
-                                  onClick={() => void handleImportDrift(entry.id, true)}
-                                  className="console-touch"
-                                >
-                                  {t('导入并启动')}
-                                </Button>
-                              </ContentStack>
-                            ) : null}
-                          </ContentStack>
-                        ))}
-                      </ContentStack>
-                    </CardContent>
-                  ) : null}
-                  <CardFooter>
-                    <ContentStack direction="row" gap="tight" wrap>
-                      {canManage && accounts.length > 0 && (drift?.canWriteback !== false) ? (
-                        <Button
-                          type="button"
-                          variant="white"
-                          size="sm"
-                          loading={busyKey === 'writeback'}
-                          disabled={mutationLocked}
-                          onClick={() => void handleWriteback()}
-                          className="console-touch"
-                        >
-                          {t('写回 zhin.config.yml')}
-                        </Button>
-                      ) : null}
-                      {!canManage && status.fields.length > 0 ? (
-                        <span className="text-sm text-muted-foreground">
-                          {t('仅支持只读查看（当前环境未启用账号持久化仓库）。')}
-                        </span>
-                      ) : null}
-                    </ContentStack>
-                  </CardFooter>
-                </Card>
-              </ContentStack>
-            </TabsContent>
-          </Tabs>
-        )}
-      />
-
-      <WorkbenchDrawer
-        open={Boolean(editor)}
-        size="wide"
-        onOpenChange={(open) => {
-          if (!open && !busyKey) {
-            setEditor(undefined);
-            setEditorError(undefined);
-          }
-        }}
-        title={
-          editor?.mode === 'edit'
-            ? (editorReplacing ? t('替换 Discord 机器人') : t('编辑 Discord 机器人'))
-            : t('添加 Discord 机器人')
-        }
-        description={
-          editor?.mode === 'edit'
-            ? t('账号「{0}」配置编辑', editor.originalId ?? editor.id)
-            : t('填写 Discord Bot Token 与 Intents，连接 Discord 服务器并开放直达会话。')
-        }
-        footer={(
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={Boolean(busyKey)}
-              onClick={() => {
+                ) : null}
+                <CardFooter>
+                  <ContentStack direction="row" gap="tight" wrap>
+                    {canManage && accounts.length > 0 && (drift?.canWriteback !== false) ? (
+                      <Button
+                        type="button"
+                        variant="white"
+                        size="sm"
+                        loading={busyKey === 'writeback'}
+                        disabled={mutationLocked}
+                        onClick={() => void handleWriteback()}
+                        className="console-touch"
+                      >
+                        {t('写回 zhin.config.yml')}
+                      </Button>
+                    ) : null}
+                  </ContentStack>
+                </CardFooter>
+              </Card>
+            </ContentStack>
+          </TabsContent>
+        </Tabs>
+      )}
+      overlays={(
+        <>
+          <WorkbenchDrawer
+            open={Boolean(editor)}
+            size="wide"
+            onOpenChange={(open) => {
+              if (!open && !busyKey) {
                 setEditor(undefined);
                 setEditorError(undefined);
-              }}
-              className="console-touch"
-            >
-              {t('取消')}
-            </Button>
-            {editor?.mode === 'add' ? (
+              }
+            }}
+            title={
+              editor?.mode === 'edit'
+                ? (editorReplacing ? t('替换 Discord 机器人') : t('编辑 Discord 机器人'))
+                : t('添加 Discord 机器人')
+            }
+            description={
+              editor?.mode === 'edit'
+                ? t('账号「{0}」配置编辑', editor.originalId ?? editor.id)
+                : t('填写 Discord Bot Token 与 Intents，连接 Discord 服务器并开放直达会话。')
+            }
+            footer={(
               <>
                 <Button
                   type="button"
-                  variant="white"
-                  loading={busyKey === 'dialog:add'}
+                  variant="secondary"
                   disabled={Boolean(busyKey)}
-                  onClick={() => void handleDialogSave(false)}
+                  onClick={() => {
+                    setEditor(undefined);
+                    setEditorError(undefined);
+                  }}
                   className="console-touch"
                 >
-                  {t('仅保存')}
+                  {t('取消')}
                 </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  loading={busyKey === 'dialog:add-start'}
-                  disabled={Boolean(busyKey)}
-                  onClick={() => void handleDialogSave(true)}
-                  className="console-touch"
-                >
-                  {t('保存并启动')}
-                </Button>
+                {editor?.mode === 'add' ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="white"
+                      loading={busyKey === 'dialog:add'}
+                      disabled={Boolean(busyKey)}
+                      onClick={() => void handleDialogSave(false)}
+                      className="console-touch"
+                    >
+                      {t('仅保存')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={busyKey === 'dialog:add-start'}
+                      disabled={Boolean(busyKey)}
+                      onClick={() => void handleDialogSave(true)}
+                      className="console-touch"
+                    >
+                      {t('保存并启动')}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    loading={busyKey === 'dialog:update' || busyKey === 'dialog:replace'}
+                    disabled={Boolean(busyKey)}
+                    onClick={() => void handleDialogSave(false)}
+                    className="console-touch"
+                  >
+                    {editorReplacing ? t('替换并保存') : t('保存修改')}
+                  </Button>
+                )}
               </>
-            ) : (
-              <Button
-                type="button"
-                variant="primary"
-                loading={busyKey === 'dialog:update' || busyKey === 'dialog:replace'}
-                disabled={Boolean(busyKey)}
-                onClick={() => void handleDialogSave(false)}
-                className="console-touch"
-              >
-                {editorReplacing ? t('替换并保存') : t('保存修改')}
-              </Button>
             )}
-          </>
-        )}
-      >
-        {editor ? (
-          <DiscordAccountForm
-            editor={editor}
-            editorReplacing={editorReplacing}
-            editorError={editorError}
-            busyKey={busyKey}
-            locale={locale}
-            fieldLookup={fieldLookup}
-            copiedKey={copiedKey}
-            onCopy={copyText}
-            onChange={setEditor}
-            t={t}
+          >
+            {editor ? (
+              <DiscordAccountForm
+                editor={editor}
+                editorReplacing={editorReplacing}
+                editorError={editorError}
+                busyKey={busyKey}
+                locale={locale}
+                fieldLookup={fieldLookup}
+                copiedKey={copiedKey}
+                onCopy={copyText}
+                onChange={setEditor}
+                t={t}
+              />
+            ) : null}
+          </WorkbenchDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open && !busyKey) setDeleteTarget(undefined);
+            }}
+            title={t('确认删除账号')}
+            description={
+              deleteTarget
+                ? t('确定删除 Discord 账号「{0}」吗？该账号 Gateway/Interactions 服务将被停止并移除。', deleteTarget.endpointId)
+                : undefined
+            }
+            confirmLabel={t('确认删除')}
+            cancelLabel={t('取消')}
+            variant="destructive"
+            onConfirm={async () => {
+              if (!deleteTarget) return;
+              const target = deleteTarget;
+              await runMutation(`remove:${target.instanceId}`, 'remove', { instanceId: target.instanceId }, {
+                onSuccess: () => {
+                  setDeleteTarget(undefined);
+                  setNotice({ tone: 'success', message: t('已删除账号「{0}」。', target.endpointId) });
+                },
+              });
+            }}
           />
-        ) : null}
-      </WorkbenchDrawer>
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open && !busyKey) setDeleteTarget(undefined);
-        }}
-        title={t('确认删除账号')}
-        description={
-          deleteTarget
-            ? t('确定删除 Discord 账号「{0}」吗？该账号 Gateway/Interactions 服务将被停止并移除。', deleteTarget.endpointId)
-            : undefined
-        }
-        confirmLabel={t('确认删除')}
-        cancelLabel={t('取消')}
-        variant="destructive"
-        onConfirm={async () => {
-          if (!deleteTarget) return;
-          const target = deleteTarget;
-          await runMutation(`remove:${target.instanceId}`, 'remove', { instanceId: target.instanceId }, {
-            onSuccess: () => {
-              setDeleteTarget(undefined);
-              setNotice({ tone: 'success', message: t('已删除账号「{0}」。', target.endpointId) });
+          <ConfirmDialog
+            open={Boolean(pendingMigration)}
+            onOpenChange={(open) => {
+              if (!open && !busyKey) setPendingMigration(undefined);
+            }}
+            title={t('确认迁移')}
+            description={t('确认迁移以下账号并继续当前操作？原有账号身份与历史将保留。')}
+            confirmLabel={t('确认迁移')}
+            cancelLabel={t('取消')}
+            onConfirm={async () => {
+              await pendingMigration?.execute();
+            }}
+          >
+            {pendingMigration && pendingMigration.ids.length > 0 ? (
+              <ContentStack direction="row" gap="tight" wrap>
+                {pendingMigration.ids.map((id) => <Badge key={id} variant="outline">{id}</Badge>)}
+              </ContentStack>
+            ) : null}
+          </ConfirmDialog>
+        </>
+      )}
+    >
+      {accounts.map((acc) => {
+        const st = summarizeStatus(acc.summary, acc.runtimeEndpoint, t);
+        const isInteractions = acc.values.connection === 'interactions';
+        const logLv = acc.values.logLevel || 'warn';
+        const parsedCount = parseIntentBitsText(acc.values.intents).length;
+        const accBusy = Boolean(
+          (busyKey && acc.instanceId && busyKey.endsWith(`:${acc.instanceId}`))
+          || busyKey === `test:${acc.canonicalId || acc.id}`,
+        );
+        const subtitle = isInteractions
+          ? (acc.values.interactionsPath || '/discord/interactions')
+          : (acc.values['restApiProxy.port']
+            ? `proxy :${acc.values['restApiProxy.port']}`
+            : `Gateway · ${logLv}`);
+
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: t('传输模式'),
+            value: isInteractions ? 'Interactions' : 'Gateway',
+          },
+          ...(!isInteractions
+            ? [{ label: 'Intents', value: parsedCount > 0 ? `${parsedCount}` : t('默认') }]
+            : []),
+          ...(acc.summary?.messageStats
+            ? [
+                { label: t('已发送'), value: acc.summary.messageStats.sent },
+                { label: t('已接收'), value: acc.summary.messageStats.received },
+              ]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'select',
+            label: t('查看详情'),
+            onSelect: () => {
+              setSelectedId(acc.id);
+              setStageTab('runtime');
             },
-          });
-        }}
-      />
+          },
+          ...(canUpdate && acc.runtimeEndpoint
+            ? [{
+                key: 'edit',
+                label: t('编辑配置'),
+                disabled: mutationLocked || accBusy,
+                onSelect: () => {
+                  setSelectedId(acc.id);
+                  openEditDialog(acc.runtimeEndpoint!);
+                },
+              }]
+            : []),
+          {
+            key: 'test',
+            label: t('连通性测试'),
+            disabled: Boolean(busyKey),
+            onSelect: () => {
+              setSelectedId(acc.id);
+              setStageTab('runtime');
+              void handleTestConnection(acc.canonicalId || acc.id);
+            },
+          },
+          ...(status.canRemove && acc.runtimeEndpoint
+            ? [{
+                key: 'delete',
+                label: t('删除账号'),
+                variant: 'danger' as const,
+                disabled: mutationLocked || accBusy,
+                onSelect: () => setDeleteTarget(acc.runtimeEndpoint!),
+              }]
+            : []),
+        ];
 
-      <ConfirmDialog
-        open={Boolean(pendingMigration)}
-        onOpenChange={(open) => {
-          if (!open && !busyKey) setPendingMigration(undefined);
-        }}
-        title={t('确认迁移')}
-        description={t('确认迁移以下账号并继续当前操作？原有账号身份与历史将保留。')}
-        confirmLabel={t('确认迁移')}
-        cancelLabel={t('取消')}
-        onConfirm={async () => {
-          await pendingMigration?.execute();
-        }}
-      >
-        {pendingMigration && pendingMigration.ids.length > 0 ? (
-          <ContentStack direction="row" gap="tight" wrap>
-            {pendingMigration.ids.map((id) => <Badge key={id} variant="outline">{id}</Badge>)}
-          </ContentStack>
-        ) : null}
-      </ConfirmDialog>
-    </ContentStack>
+        return (
+          <AdapterAccountCard
+            key={acc.instanceId ?? acc.id}
+            name={acc.id}
+            subtitle={subtitle}
+            avatarFallback="DC"
+            state={st.cardState}
+            statusLabel={st.label}
+            selected={selectedAccount?.id === acc.id}
+            enabled={acc.desiredEnabled}
+            toggleDisabled={mutationLocked || acc.retiring || accBusy}
+            toggleLabel={t('启用或停用实例 {0}', acc.id)}
+            onToggleEnabled={
+              canUpdate && acc.runtimeEndpoint
+                ? () => handleToggleStartStop(acc.runtimeEndpoint!)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary={t('Discord 机器人在线运行中，已就绪接收频道与斜杠命令。')}
+            errorMessage={
+              acc.summary?.lastError?.message
+              || (acc.runtimeEndpoint?.execution?.status === 'failed' ? acc.runtimeEndpoint.execution.code : undefined)
+              || t('连接启动失败，请检查 Token 凭据后重试。')
+            }
+            footerMeta={`${isInteractions ? 'Interactions' : 'Gateway'} · log:${logLv}`}
+            secondaryAction={
+              st.cardState === 'error' && canUpdate && acc.runtimeEndpoint
+                ? {
+                    label: t('修改凭据'),
+                    variant: 'soft',
+                    disabled: mutationLocked || accBusy,
+                    onClick: () => {
+                      setSelectedId(acc.id);
+                      openEditDialog(acc.runtimeEndpoint!);
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              st.cardState === 'online'
+                ? {
+                    label: t('进入会话'),
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedId(acc.id);
+                      navigateSpa(discordScopeHref(acc.id));
+                    },
+                  }
+                : st.cardState === 'error' && canUpdate && acc.runtimeEndpoint
+                  ? {
+                      label: t('重试'),
+                      variant: 'primary',
+                      disabled: mutationLocked || accBusy,
+                      loading: accBusy,
+                      onClick: () => handleToggleStartStop(acc.runtimeEndpoint!),
+                    }
+                  : st.cardState === 'stopped' && canUpdate && acc.runtimeEndpoint
+                    ? {
+                        label: t('启动账号'),
+                        variant: 'primary',
+                        disabled: mutationLocked || accBusy,
+                        loading: accBusy,
+                        onClick: () => handleToggleStartStop(acc.runtimeEndpoint!),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

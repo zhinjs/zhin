@@ -580,17 +580,19 @@ export function prepareDiscordSubmission(input: DiscordFormValidationInput): {
   const connection = (values.connection ?? originalValues.connection ?? 'gateway').trim() || 'gateway';
   const requireAll = !isEdit || isReplace;
 
-  if (requireAll && !(values.token ?? '').trim()) {
+  if (!isEdit && !(values.token ?? '').trim()) {
     return { ok: false, error: t('请填写 Bot Token。') };
   }
 
   if (connection === 'interactions') {
     const appId = (values.applicationId ?? originalValues.applicationId ?? '').trim();
-    const pubKey = (values.publicKey ?? originalValues.publicKey ?? '').trim();
-    if (!appId || !pubKey) {
+    const pubKey = (values.publicKey ?? '').trim();
+    const origPubKey = (originalValues.publicKey ?? '').trim();
+    const hasStoredPubKey = isEdit && Boolean(origPubKey);
+    if (!appId || (!pubKey && !hasStoredPubKey)) {
       return { ok: false, error: t('Interactions 模式必须填写 Application ID 与 Public Key。') };
     }
-    if (!/^[0-9a-fA-F]{64}$/u.test(pubKey)) {
+    if (pubKey && pubKey !== '••••••' && !/^[0-9a-fA-F]{64}$/u.test(pubKey)) {
       return { ok: false, error: t('Public Key 应为 64 位十六进制字符串。') };
     }
     if ((values['restApiProxy.port'] ?? '').trim()) {
@@ -626,15 +628,23 @@ export function prepareDiscordSubmission(input: DiscordFormValidationInput): {
   }
 
   const allowedKeys = new Set([
-    'token', 'connection', 'applicationId', 'publicKey', 'interactionsPath',
+    'token', 'connection', 'applicationId', 'publicKey', 'clientSecret', 'interactionsPath',
     'intents', 'defaultActivity.name', 'defaultActivity.type', 'defaultActivity.url',
     'restApiProxy.port', 'gatewayFaultProxyUrl', 'logLevel', 'commandPrefix',
   ]);
+  const secretKeys = new Set(['token', 'publicKey', 'clientSecret']);
 
   const out: Record<string, string> = {};
   if (requireAll) {
     for (const [k, rawVal] of Object.entries(candidate)) {
       if (!allowedKeys.has(k)) continue;
+      if (secretKeys.has(k)) {
+        const trimmedSecret = rawVal.trim();
+        if (trimmedSecret && trimmedSecret !== '••••••') {
+          out[k] = trimmedSecret;
+        }
+        continue;
+      }
       if (k === 'commandPrefix') {
         if (disablePrefix || rawVal.trim() !== '') out[k] = disablePrefix ? '' : rawVal;
         continue;
@@ -652,9 +662,9 @@ export function prepareDiscordSubmission(input: DiscordFormValidationInput): {
 
   for (const k of allowedKeys) {
     const nextVal = candidate[k] ?? '';
-    if (k === 'token') {
+    if (secretKeys.has(k)) {
       if (nextVal.trim() && nextVal.trim() !== '••••••') {
-        out.token = nextVal.trim();
+        out[k] = nextVal.trim();
       }
       continue;
     }

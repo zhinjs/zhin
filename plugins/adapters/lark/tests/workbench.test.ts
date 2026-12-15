@@ -123,10 +123,13 @@ describe('lark custom workbench contract & static gates', () => {
     expect(larkPageMeta.requiredPermissions).toEqual(['lark:read']);
     expect(combined).not.toMatch(/<Button[^>]*variant="destructive"/u);
     expect(workbenchTsx).toMatch(/<ConfirmDialog[\s\S]*?variant="destructive"/u);
-    expect(workbenchTsx).toContain('WorkbenchHero');
-    expect(workbenchTsx).toContain('PipelineFlow');
-    expect(workbenchTsx).toContain('MasterDetailWorkbench');
-    expect(workbenchTsx).toContain('BotRailItem');
+    expect(workbenchTsx).toContain('AdapterWorkbenchShell');
+    expect(workbenchTsx).toContain('AdapterAccountCard');
+    expect(workbenchTsx).toContain('AdapterEmptyGuide');
+    expect(workbenchTsx).not.toContain('WorkbenchHero');
+    expect(workbenchTsx).not.toContain('PipelineFlow');
+    expect(workbenchTsx).not.toContain('MasterDetailWorkbench');
+    expect(workbenchTsx).not.toContain('BotRailItem');
     expect(workbenchTsx).toContain('WorkbenchDrawer');
   });
 
@@ -291,13 +294,38 @@ describe('lark workbench RPC, dual-track helpers, and CAS edit behavior', () => 
       },
     });
 
-    // Changing region (isFeishu) triggers replace and requires App ID + App Secret
-    const replaceRes = validateAndBuildLarkEditPayload(
+    // Changing region (isFeishu) triggers replace and allows leaving masked App ID / App Secret blank so backend reuses saved secrets
+    const replaceReuseRes = validateAndBuildLarkEditPayload(
       { ...baseline.original, isFeishu: false },
       baseline,
       t,
     );
-    expect(replaceRes.ok).toBe(false);
+    expect(replaceReuseRes).toEqual({
+      ok: true,
+      payload: {
+        action: 'replace',
+        instanceId: 'lark-inst-1',
+        id: 'lark-1',
+        values: {
+          isFeishu: 'false',
+          mode: 'websocket',
+          webhookPath: '/lark/webhook',
+          apiBaseUrl: FEISHU_OPEN_API_BASE,
+          streaming: 'true',
+          streamingIntervalMs: '1000',
+          logLevel: 'warn',
+          commandPrefix: '/',
+        },
+      },
+    });
+
+    // When App ID is unmasked and cleared on replace, it is still rejected
+    const replaceMissingAppIdRes = validateAndBuildLarkEditPayload(
+      { ...baseline.original, appId: '', isFeishu: false },
+      { ...baseline, hasMaskedAppId: false },
+      t,
+    );
+    expect(replaceMissingAppIdRes.ok).toBe(false);
   });
 });
 
@@ -475,8 +503,12 @@ describe('lark workbench SSR, region switcher, drift normalizers, and endpointKe
     for (const locale of ['zh-CN', 'en'] as const) {
       const emptyHtml = renderWorkbench({ initialStatus: {}, initialEndpoints: {}, initialDrift: {} }, locale);
       const nullHtml = renderWorkbench({ initialStatus: null, initialEndpoints: null, initialDrift: null }, locale);
-      expect(emptyHtml).toContain('console-wb-hero');
-      expect(nullHtml).toContain('console-wb-hero');
+      expect(emptyHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(emptyHtml).toContain('data-slot="adapter-empty-guide"');
+      expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+      expect(emptyHtml).not.toContain('data-slot="pipeline-flow"');
+      expect(nullHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(nullHtml).toContain('data-slot="adapter-empty-guide"');
 
       const auditEmpty = extractTextAndButtonAudit(emptyHtml);
       expect(auditEmpty.nestedButtons).toBe(false);
@@ -597,11 +629,15 @@ describe('lark workbench SSR, region switcher, drift normalizers, and endpointKe
 
     for (const locale of ['zh-CN', 'en'] as const) {
       const runtimeHtml = renderWorkbench({ ...populatedProps, initialTab: 'runtime' }, locale);
+      expect(runtimeHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(runtimeHtml).toContain('data-slot="adapter-account-grid"');
+      expect(runtimeHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+      expect(runtimeHtml).not.toContain('data-slot="workbench-hero"');
       expect(runtimeHtml).toContain('feishu-ws');
       expect(runtimeHtml).toContain('/scope/lark/');
       expect(runtimeHtml).toContain('24 ms');
       expect(runtimeHtml).toContain('Tenant token fetched OK');
-      expect(runtimeHtml).toContain(locale === 'en' ? 'Feishu / Lark Workbench' : '飞书 / Lark 机器人工作台');
+      expect(runtimeHtml).toContain(locale === 'en' ? 'Feishu / Lark' : '飞书 / Lark');
       const runtimeAudit = extractTextAndButtonAudit(runtimeHtml);
       expect(runtimeAudit.nestedButtons).toBe(false);
       expect(runtimeAudit.unbalancedButtons).toBe(false);
