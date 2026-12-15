@@ -1,0 +1,14 @@
+plugins/adapters/github/src/gh-client.ts
+  h_6f5e45c41d0910 1079-1107,1114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dab2b1334f1375e434e31ee10b7887d9ad716c51",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
