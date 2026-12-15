@@ -515,6 +515,9 @@
       "@zhin.js/plugin-calendar": [
         "./plugins/utils/calendar/src/index.ts"
       ],
+      "@zhin.js/plugin-content-hub": [
+        "./plugins/utils/content-hub/src/index.ts"
+      ],
       "@zhin.js/plugin-code-runner": [
         "./plugins/utils/code-runner/src/index.ts"
       ],

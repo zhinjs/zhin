@@ -1,0 +1,98 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "postdeckPath": {
+      "type": "string",
+      "description": "PostDeck 连接的 WebSocket 路径",
+      "x-i18n": {
+        "zh-CN": {
+          "title": "PostDeck 连接路径"
+        },
+        "en": {
+          "title": "PostDeck socket path",
+          "description": "WebSocket path PostDeck dials."
+        }
+      },
+      "default": "/content-hub/postdeck",
+      "x-zhin-config": {
+        "effect": "reload",
+        "levels": [
+          "global"
+        ]
+      }
+    },
+    "postdeckToken": {
+      "type": "string",
+      "description": "PostDeck 的共享令牌，PostDeck 以 ?access_token= 携带（建议写 ${CONTENT_HUB_TOKEN}）；不填只接受本机连接",
+      "x-i18n": {
+        "zh-CN": {
+          "title": "PostDeck 令牌"
+        },
+        "en": {
+          "title": "PostDeck token",
+          "description": "Shared token PostDeck presents as ?access_token= (prefer ${CONTENT_HUB_TOKEN}); without it only loopback peers are accepted."
+        }
+      },
+      "writeOnly": true,
+      "x-zhin-secret": true,
+      "x-zhin-config": {
+        "secret": true,
+        "effect": "reload",
+        "levels": [
+          "global"
+        ]
+      }
+    },
+    "eventsPath": {
+      "type": "string",
+      "description": "接收事件的 HTTP 路径（自影出片通知、没开 WebSocket 的 PostDeck）",
+      "x-i18n": {
+        "zh-CN": {
+          "title": "事件 Webhook 路径"
+        },
+        "en": {
+          "title": "Event webhook path",
+          "description": "HTTP path for webhook events (AutoReel factory, PostDeck without WebSocket)."
+        }
+      },
+      "default": "/content-hub/events",
+      "x-zhin-config": {
+        "effect": "reload",
+        "levels": [
+          "global"
+        ]
+      }
+    },
+    "eventsToken": {
+      "type": "string",
+      "description": "事件 Webhook 的 Bearer 令牌；不填沿用 PostDeck 令牌",
+      "x-i18n": {
+        "zh-CN": {
+          "title": "事件 Webhook 令牌"
+        },
+        "en": {
+          "title": "Event webhook token",
+          "description": "Bearer token for the event webhook; defaults to the PostDeck token."
+        }
+      },
+      "writeOnly": true,
+      "x-zhin-secret": true,
+      "x-zhin-config": {
+        "secret": true,
+        "effect": "reload",
+        "levels": [
+          "global"
+        ]
+      }
+    }
+  },
+  "x-zhin-config": {
+    "levels": [
+      "global",
+      "adapter",
+      "endpoint",
+      "conversation"
+    ]
+  }
+}
