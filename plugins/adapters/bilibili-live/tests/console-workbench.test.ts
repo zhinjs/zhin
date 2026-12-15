@@ -514,18 +514,19 @@ describe('bilibili-live console workbench', () => {
     }
   });
 
-  it('renders Wave 2C workbench cleanly with empty {}, null, populated multi-room, probe, and English locale', () => {
+  it('renders soft-card AdapterWorkbenchShell cleanly with empty {}, null, populated multi-room, probe, and English locale', () => {
     for (const emptyProps of [
       { initialStatus: {}, initialWorkbench: {}, initialEndpoints: {}, initialDrift: {} },
       { initialStatus: null, initialWorkbench: null, initialEndpoints: null, initialDrift: null },
     ]) {
       const html = renderWorkbench(emptyProps);
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="cyan"');
-      expect(html).toContain('data-slot="workbench-metrics"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
-      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-workbench-topbar"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
+      expect(html).not.toContain('data-slot="master-detail-workbench"');
+      expect(html).not.toContain('data-slot="bot-rail-item"');
       assertNoNestedButtons(html);
     }
 
@@ -670,7 +671,9 @@ describe('bilibili-live console workbench', () => {
         },
       },
     });
-    expect(populatedHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(populatedHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(populatedHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(populatedHtml).not.toContain('data-slot="bot-rail-item"');
     expect(populatedHtml).toContain('role="switch"');
     expect(populatedHtml).toContain('/scope/bilibili-live/bili-1');
     expect(populatedHtml).toContain('21452505');
@@ -738,8 +741,10 @@ describe('bilibili-live console workbench', () => {
       },
       'en',
     );
+    expect(enHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(enHtml).toContain('data-slot="adapter-account-card"');
     expect(enHtml).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES.en.heroTitle);
-    expect(enHtml.replace(/&amp;/gu, '&')).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES.en.pipelineTitle);
+    expect(enHtml.replace(/&amp;/gu, '&')).toContain(BILIBILI_LIVE_WORKBENCH_MESSAGES.en.stageTabRuntime);
     expect(enHtml).toContain('21452505');
     assertNoNestedButtons(enHtml);
 

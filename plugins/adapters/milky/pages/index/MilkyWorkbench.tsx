@@ -4,8 +4,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -16,30 +14,27 @@ import {
   CodeText,
   ConfirmDialog,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
   Grid,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   WorkbenchDrawer,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchHeroStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
   useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
 } from '@zhin.js/client';
@@ -53,15 +48,9 @@ import {
   IconMilky,
   IconPencil,
   IconPlay,
-  IconPlus,
-  IconRadio,
-  IconRefresh,
-  IconServer,
-  IconShield,
   IconSquare,
   IconTrash,
   IconUpload,
-  IconWebhook,
 } from './icons.js';
 import { MILKY_WORKBENCH_MESSAGES, type MilkyWorkbenchMessageSet } from './messages.js';
 import { MilkyAccountForm } from './MilkyAccountForm.js';
@@ -79,7 +68,6 @@ import {
   formatMilkyRpcError,
   isMigrationConflict,
   mutateMilkyAccount,
-  normalizeMilkyConnection,
   normalizeMilkyDrift,
   normalizeMilkyEndpoints,
   normalizeMilkyStatus,
@@ -109,15 +97,11 @@ function accountConsoleStatus(account: MilkyAccountRow): ConsoleStatus {
   return 'neutral';
 }
 
-function railStatusTone(account: MilkyAccountRow): WorkbenchStatusTone {
-  if (account.error) return 'danger';
+function accountCardState(account: MilkyAccountRow): AdapterAccountCardState {
+  if (account.error) return 'error';
   if (account.connected) return 'online';
-  if (account.started || account.enabled) return 'warning';
-  return 'idle';
-}
-
-function railStatusPulse(account: MilkyAccountRow): boolean {
-  return Boolean(account.connected || account.enabled);
+  if (account.started || account.enabled) return 'connecting';
+  return 'stopped';
 }
 
 function accountStatusLabel(account: MilkyAccountRow, msg: MilkyWorkbenchMessageSet): string {
@@ -151,19 +135,6 @@ function modeShortLabel(mode: MilkyConnectionMode, msg: MilkyWorkbenchMessageSet
       return msg.modeShortWss;
     case 'ws':
       return msg.modeShortWs;
-  }
-}
-
-function pipeTransportSubtitle(mode: MilkyConnectionMode, msg: MilkyWorkbenchMessageSet): string {
-  switch (mode) {
-    case 'sse':
-      return msg.pipeTransportSubSse;
-    case 'webhook':
-      return msg.pipeTransportSubWebhook;
-    case 'wss':
-      return msg.pipeTransportSubWss;
-    case 'ws':
-      return msg.pipeTransportSubWs;
   }
 }
 
@@ -227,7 +198,7 @@ export function MilkyWorkbench({
   const [selectedKey, setSelectedKey] = useState<string | null>(initialSelectedKey ?? null);
   const [stageTab, setStageTab] = useState<'runtime' | 'guide'>(initialStageTab ?? 'runtime');
   const [previewMode, setPreviewMode] = useState<MilkyConnectionMode>('ws');
-  const [copiedTarget, setCopiedTarget] = useState<'pipeline' | 'stage' | 'guide' | null>(null);
+  const [copiedTarget, setCopiedTarget] = useState<'stage' | 'guide' | null>(null);
 
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [probeBusyKey, setProbeBusyKey] = useState<string | null>(null);
@@ -342,23 +313,6 @@ export function MilkyWorkbench({
     };
   }, [rows]);
 
-  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
-    if (stats.online > 0) {
-      return { label: msg.heroStatusOnline, tone: 'online', pulse: true };
-    }
-    if (stats.failed > 0) {
-      return { label: msg.heroStatusAttention, tone: 'danger', pulse: false };
-    }
-    if (stats.starting > 0) {
-      return { label: msg.heroStatusConnecting, tone: 'warning', pulse: true };
-    }
-    return { label: msg.heroStatusIdle, tone: 'idle', pulse: false };
-  }, [msg, stats.failed, stats.online, stats.starting]);
-
-  const defaultMode = normalizeMilkyConnection(status.extra?.connection);
-  const defaultPrefix = typeof status.extra?.defaultCommandPrefix === 'string' && status.extra.defaultCommandPrefix
-    ? status.extra.defaultCommandPrefix
-    : msg.metricPrefixNone;
   const defaultReconnect = typeof status.extra?.reconnect_interval === 'number'
     ? String(status.extra.reconnect_interval)
     : '5000';
@@ -376,7 +330,7 @@ export function MilkyWorkbench({
     [drift.entries],
   );
 
-  const handleCopy = useCallback(async (text: string, target: 'pipeline' | 'stage' | 'guide') => {
+  const handleCopy = useCallback(async (text: string, target: 'stage' | 'guide') => {
     const ok = await copyTextToClipboard(text);
     if (ok && mountedRef.current) {
       setCopiedTarget(target);
@@ -713,96 +667,7 @@ export function MilkyWorkbench({
     }
   };
 
-  const activeConnection: MilkyConnectionMode = selectedAccount?.connection ?? defaultMode;
   const activeBaseUrl = selectedAccount?.baseUrl || 'http://127.0.0.1:3000';
-  const activePath = selectedAccount?.path || '/milky/event';
-  const activeEventPreview = useMemo(
-    () => buildMilkyEventPreview(activeConnection, activeBaseUrl, activePath),
-    [activeConnection, activeBaseUrl, activePath],
-  );
-  const activeIsIngressCallback = activeConnection === 'webhook' || activeConnection === 'wss';
-
-  const activeTokenPipeValue = selectedAccount
-    ? selectedAccount.tokenState === 'env'
-      ? `${msg.tokenPipeEnv} ${selectedAccount.rawTokenPreview}`
-      : selectedAccount.tokenState === 'masked'
-        ? msg.tokenPipeMasked
-        : msg.tokenPipeEmpty
-    : msg.tokenPipeMasked;
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const connected = Boolean(selectedAccount?.connected);
-    const failed = Boolean(selectedAccount?.error);
-    const starting = Boolean(selectedAccount?.started || selectedAccount?.enabled);
-
-    const serverStatus: PipelineStepStatus = connected ? 'ready' : failed ? 'danger' : starting ? 'active' : 'idle';
-    const transportStatus: PipelineStepStatus = connected ? 'active' : failed ? 'danger' : starting ? 'warning' : 'idle';
-    const authStatus: PipelineStepStatus = selectedAccount
-      ? (selectedAccount.tokenState === 'empty' ? 'warning' : connected ? 'ready' : 'active')
-      : 'idle';
-    const dispatchStatus: PipelineStepStatus = connected ? 'ready' : starting ? 'active' : 'idle';
-
-    return [
-      {
-        id: 'server',
-        icon: <IconServer />,
-        title: msg.pipeServerTitle,
-        subtitle: msg.pipeServerSub,
-        value: activeBaseUrl,
-        status: serverStatus,
-      },
-      {
-        id: 'transport',
-        icon: activeIsIngressCallback ? <IconWebhook /> : <IconRadio />,
-        title: msg.pipeTransportTitle,
-        subtitle: pipeTransportSubtitle(activeConnection, msg),
-        value: activeEventPreview,
-        status: transportStatus,
-        action: (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopy(activeEventPreview, 'pipeline')}
-            className="console-touch"
-          >
-            {copiedTarget === 'pipeline' ? <IconCheck /> : <IconCopy />}
-            {copiedTarget === 'pipeline'
-              ? msg.pipeCopied
-              : activeIsIngressCallback
-                ? msg.pipeCopyCallback
-                : msg.pipeCopyEndpoint}
-          </Button>
-        ),
-      },
-      {
-        id: 'auth',
-        icon: <IconShield />,
-        title: msg.pipeAuthTitle,
-        subtitle: msg.pipeAuthSub,
-        value: activeTokenPipeValue,
-        status: authStatus,
-      },
-      {
-        id: 'dispatch',
-        icon: <IconMessage />,
-        title: msg.pipeDispatchTitle,
-        subtitle: msg.pipeDispatchSub,
-        value: msg.pipeDispatchValue,
-        status: dispatchStatus,
-      },
-    ];
-  }, [
-    activeBaseUrl,
-    activeConnection,
-    activeEventPreview,
-    activeIsIngressCallback,
-    activeTokenPipeValue,
-    copiedTarget,
-    handleCopy,
-    msg,
-    selectedAccount,
-  ]);
 
   if (loading) {
     return <LoadingBlock label={msg.loadingLabel} lines={4} />;
@@ -948,225 +813,76 @@ export function MilkyWorkbench({
   const sampleApiUrl = buildMilkyApiPreview(activeBaseUrl);
   const sampleEventUrl = buildMilkyEventPreview(previewMode, activeBaseUrl, '/milky/event');
 
+  const statusSummary = rows.length > 0
+    ? stats.failed > 0
+      ? `${stats.online} / ${rows.length} · ${stats.failed} ${msg.metricAlerts}`
+      : `${stats.online} / ${rows.length} ${msg.statusOnline}`
+    : msg.heroStatusIdle;
+
+  const topAlert: AdapterWorkbenchAlert | null = pageError
+    ? {
+        tone: 'destructive',
+        message: pageError,
+        actionLabel: msg.refresh,
+        onAction: () => void refreshAll(),
+      }
+    : runtime?.needsMigration
+      ? {
+          tone: 'warning',
+          message: msg.migrationBanner,
+          actionLabel: canMigrate ? msg.migrationConfirmBtn : undefined,
+          onAction: canMigrate ? () => setMigrationPrompt({ run: handleConfirmMigrationNow }) : undefined,
+        }
+      : driftEntries.length > 0 && canManage
+        ? {
+            tone: 'warning',
+            message: msg.driftBannerText,
+            actionLabel: drift.canWriteback && rows.length > 0 ? msg.driftWritebackBtn : undefined,
+            actionDisabled: busyKey === 'writeback',
+            onAction: drift.canWriteback && rows.length > 0
+              ? () => void handleWriteback(rows.map((item) => item.id))
+              : undefined,
+          }
+        : !canManage && rows.length > 0
+          ? {
+              tone: 'default',
+              message: msg.readOnlyNotice,
+            }
+          : null;
+
+  const topNotice: AdapterWorkbenchAlert | null = notice
+    ? {
+        tone: notice.tone === 'destructive' ? 'destructive' : 'success',
+        message: notice.message,
+        actionLabel: msg.formCancel,
+        onAction: () => setNotice(null),
+      }
+    : null;
+
   return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="cyan"
-        icon={<IconMilky />}
-        title={msg.heroTitle}
-        subtitle={msg.heroSubtitle}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">Milky v1</Badge>
-            <Badge variant="secondary">{`${modeShortLabel(defaultMode, msg)} · ${msg.fieldPrefix} ${defaultPrefix}`}</Badge>
-            {!canManage && rows.length > 0 ? <Badge variant="warning">{msg.heroReadOnlyBadge}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void refreshAll()}
-              className="console-touch"
-            >
-              <IconRefresh />
-              {msg.refresh}
-            </Button>
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={openAddDrawer}
-                className="console-touch"
-              >
-                <IconPlus />
-                {msg.heroConnectButton}
-              </Button>
-            ) : null}
-          </>
-        )}
-        metrics={[
-          {
-            label: msg.metricOnline,
-            value: stats.online,
-            hint: `${msg.metricTotalPrefix} ${rows.length} ${msg.metricTotalSuffix}`.trim(),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: msg.metricClient,
-            value: stats.ws + stats.sse,
-            hint: `WS ${stats.ws} · SSE ${stats.sse}`,
-            tone: stats.ws + stats.sse > 0 ? 'primary' : 'default',
-          },
-          {
-            label: msg.metricIngress,
-            value: stats.webhook + stats.wss,
-            hint: `Hook ${stats.webhook} · WSS ${stats.wss}`,
-            tone: stats.webhook + stats.wss > 0 ? 'primary' : 'default',
-          },
-          {
-            label: msg.metricAlerts,
-            value: stats.failed,
-            hint: `${msg.metricDefaultPrefix} ${defaultMode.toUpperCase()}`,
-            tone: stats.failed > 0 ? 'danger' : 'default',
-          },
-        ]}
-      />
-
-      {pageError ? <ErrorAlert error={pageError} onRetry={() => void refreshAll()} /> : null}
-
-      {notice ? (
-        <Alert variant={notice.tone} role={notice.tone === 'destructive' ? 'alert' : undefined}>
-          <AlertDescription>{notice.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {!canManage && rows.length > 0 ? (
-        <Alert>
-          <AlertDescription>{msg.readOnlyNotice}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {runtime?.needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            canMigrate ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() => setMigrationPrompt({ run: handleConfirmMigrationNow })}
-                className="console-touch"
-              >
-                {msg.migrationConfirmBtn}
-              </Button>
-            ) : undefined
-          }
-        >
-          {msg.migrationBanner}
-        </Banner>
-      ) : null}
-
-      {driftEntries.length > 0 && canManage ? (
-        <Banner
-          tone="warn"
-          action={
-            drift.canWriteback && rows.length > 0 ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                loading={busyKey === 'writeback'}
-                onClick={() => void handleWriteback(rows.map((item) => item.id))}
-                className="console-touch"
-              >
-                <IconUpload />
-                {msg.driftWritebackBtn}
-              </Button>
-            ) : undefined
-          }
-        >
-          {msg.driftBannerText}
-        </Banner>
-      ) : null}
-
-      <PipelineFlow
-        title={msg.pipelineTitle}
-        description={
-          selectedAccount
-            ? `${selectedAccount.id} · ${modeFullLabel(activeConnection, msg)}${selectedAccount.identityLabel ? ` · ${selectedAccount.identityLabel}` : ''}`
-            : msg.pipelineDefaultDesc
-        }
-        actions={(
-          <Badge variant={selectedAccount?.connected ? 'success' : 'secondary'}>
-            {`${modeShortLabel(activeConnection, msg)} · ${selectedAccount?.connected ? msg.pipelineStatusLive : msg.pipelineStatusStandby}`}
-          </Badge>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <ContentStack direction="row" align="center" justify="between">
-            <span className="text-md font-medium text-foreground">{msg.railHeading}</span>
-            <Badge variant="neutral">
-              <span className="tabular-nums">{rows.length}</span>
-            </Badge>
-          </ContentStack>
-        )}
-        rail={
-          rows.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={msg.railEmptyTitle}
-              description={msg.railEmptyDesc}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {rows.map((account) => {
-                const key = accountKey(account);
-                const busy = busyKey === `start:${key}` || busyKey === `stop:${key}`;
-                const isSelected = selectedKeyResolved === key;
-                const hostLabel = formatHostLabel(account.baseUrl, '');
-                const subtitleText = account.identityLabel
-                  ? (hostLabel ? `${account.identityLabel} · ${hostLabel}` : account.identityLabel)
-                  : (hostLabel || msg.railIdentityUnset);
-
-                return (
-                  <BotRailItem
-                    key={key}
-                    icon={<IconMilky />}
-                    title={account.id}
-                    subtitle={subtitleText}
-                    status={{
-                      tone: railStatusTone(account),
-                      pulse: railStatusPulse(account),
-                      label: accountStatusLabel(account, msg),
-                    }}
-                    badge={<Badge variant="neutral">{modeShortLabel(account.connection, msg)}</Badge>}
-                    actions={
-                      canManage && account.instanceId ? (
-                        <Switch
-                          checked={account.enabled}
-                          disabled={busy}
-                          aria-label={msg.railSwitchAria.replace('{id}', account.id)}
-                          onCheckedChange={(checked) => void handleToggleStartStop(account, checked)}
-                        />
-                      ) : (
-                        <Badge variant="outline">{msg.readOnlyTag}</Badge>
-                      )
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedKey(key)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={
-          canAdd ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={openAddDrawer}
-              className="w-full console-touch"
-            >
-              <IconPlus />
-              {msg.railAddButton}
-            </Button>
-          ) : undefined
-        }
-        stage={(
+    <AdapterWorkbenchShell
+      icon={<IconMilky />}
+      title={msg.heroTitle}
+      statusSummary={statusSummary}
+      addLabel={msg.heroConnectButton}
+      onAdd={canAdd ? openAddDrawer : undefined}
+      onRefresh={() => void refreshAll()}
+      refreshing={refreshing}
+      refreshLabel={msg.refresh}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={rows.length === 0}
+      emptyGuide={
+        <AdapterEmptyGuide
+          icon={<IconMilky />}
+          title={msg.emptyTitle}
+          description={msg.emptyDesc}
+          actionLabel={canAdd ? msg.emptyAddBtn : undefined}
+          onAction={canAdd ? openAddDrawer : undefined}
+        />
+      }
+      extraSlot={
+        rows.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
@@ -1292,12 +1008,6 @@ export function MilkyWorkbench({
                             </Alert>
                           ) : null}
 
-                          {selectedAccount.error ? (
-                            <Alert variant="destructive" role="alert">
-                              <AlertDescription>{selectedAccount.error}</AlertDescription>
-                            </Alert>
-                          ) : null}
-
                           <KeyValueList items={stageKvItems} columns={2} />
                         </ContentStack>
                       </CardContent>
@@ -1331,30 +1041,7 @@ export function MilkyWorkbench({
                       </CardContent>
                     </Card>
                   </>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8">
-                      <EmptyState
-                        illustration="generic"
-                        title={msg.emptyTitle}
-                        description={msg.emptyDesc}
-                        action={
-                          canAdd ? (
-                            <Button
-                              type="button"
-                              variant="primary"
-                              onClick={openAddDrawer}
-                              className="console-touch"
-                            >
-                              <IconPlus />
-                              {msg.emptyAddBtn}
-                            </Button>
-                          ) : undefined
-                        }
-                      />
-                    </CardContent>
-                  </Card>
-                )}
+                ) : null}
               </ContentStack>
             </TabsContent>
 
@@ -1547,58 +1234,208 @@ export function MilkyWorkbench({
               </ContentStack>
             </TabsContent>
           </Tabs>
-        )}
-      />
+        ) : undefined
+      }
+      overlays={
+        <>
+          <WorkbenchDrawer
+            open={drawerOpen}
+            onOpenChange={(open) => {
+              if (!open && !drawerSubmitting) setDrawerOpen(false);
+            }}
+            size="wide"
+            title={drawerForm.mode === 'add' ? msg.drawerAddTitle : msg.drawerEditTitle}
+            description={drawerForm.mode === 'add' ? msg.drawerAddDesc : msg.drawerEditDesc}
+          >
+            <MilkyAccountForm
+              initialForm={drawerForm}
+              submitting={drawerSubmitting}
+              submitError={drawerError}
+              requiresMigrationConfirm={Boolean(runtime?.needsMigration)}
+              localeOverride={locale}
+              onCancel={() => setDrawerOpen(false)}
+              onSubmit={handleDrawerSubmit}
+            />
+          </WorkbenchDrawer>
 
-      <WorkbenchDrawer
-        open={drawerOpen}
-        onOpenChange={(open) => {
-          if (!open && !drawerSubmitting) setDrawerOpen(false);
-        }}
-        size="wide"
-        title={drawerForm.mode === 'add' ? msg.drawerAddTitle : msg.drawerEditTitle}
-        description={drawerForm.mode === 'add' ? msg.drawerAddDesc : msg.drawerEditDesc}
-      >
-        <MilkyAccountForm
-          initialForm={drawerForm}
-          submitting={drawerSubmitting}
-          submitError={drawerError}
-          requiresMigrationConfirm={Boolean(runtime?.needsMigration)}
-          localeOverride={locale}
-          onCancel={() => setDrawerOpen(false)}
-          onSubmit={handleDrawerSubmit}
-        />
-      </WorkbenchDrawer>
+          <ConfirmDialog
+            open={Boolean(removeTarget)}
+            onOpenChange={(open) => {
+              if (!open) setRemoveTarget(null);
+            }}
+            title={msg.deleteTitle}
+            description={msg.deleteDesc.replace('{id}', removeTarget?.id ?? '')}
+            confirmLabel={msg.deleteConfirm}
+            cancelLabel={msg.formCancel}
+            variant="destructive"
+            confirmText={removeTarget?.id}
+            onConfirm={handleRemoveConfirm}
+          />
 
-      <ConfirmDialog
-        open={Boolean(removeTarget)}
-        onOpenChange={(open) => {
-          if (!open) setRemoveTarget(null);
-        }}
-        title={msg.deleteTitle}
-        description={msg.deleteDesc.replace('{id}', removeTarget?.id ?? '')}
-        confirmLabel={msg.deleteConfirm}
-        cancelLabel={msg.formCancel}
-        variant="destructive"
-        confirmText={removeTarget?.id}
-        onConfirm={handleRemoveConfirm}
-      />
+          <ConfirmDialog
+            open={Boolean(migrationPrompt)}
+            onOpenChange={(open) => {
+              if (!open) setMigrationPrompt(null);
+            }}
+            title={msg.migrationDialogTitle}
+            description={msg.migrationDialogDesc}
+            confirmLabel={msg.migrationDialogConfirm}
+            cancelLabel={msg.formCancel}
+            onConfirm={async () => {
+              if (migrationPrompt) {
+                await migrationPrompt.run();
+              }
+            }}
+          />
+        </>
+      }
+    >
+      {rows.map((account) => {
+        const key = accountKey(account);
+        const cardState = accountCardState(account);
+        const busy = busyKey === `start:${key}` || busyKey === `stop:${key}`;
+        const probing = probeBusyKey === key;
+        const isSelected = selectedKeyResolved === key;
+        const hostLabel = formatHostLabel(account.baseUrl, '');
+        const subtitleText = account.identityLabel
+          ? (hostLabel ? `${account.identityLabel} · ${hostLabel}` : account.identityLabel)
+          : (hostLabel || msg.railIdentityUnset);
 
-      <ConfirmDialog
-        open={Boolean(migrationPrompt)}
-        onOpenChange={(open) => {
-          if (!open) setMigrationPrompt(null);
-        }}
-        title={msg.migrationDialogTitle}
-        description={msg.migrationDialogDesc}
-        confirmLabel={msg.migrationDialogConfirm}
-        cancelLabel={msg.formCancel}
-        onConfirm={async () => {
-          if (migrationPrompt) {
-            await migrationPrompt.run();
-          }
-        }}
-      />
-    </ContentStack>
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: msg.fieldTransport,
+            value: modeShortLabel(account.connection, msg),
+          },
+          ...(account.messageStats
+            ? [
+                {
+                  label: msg.fieldTraffic,
+                  value: `↑${account.messageStats.sent} ↓${account.messageStats.received}`,
+                },
+              ]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'inspect',
+            label: msg.stageTabRuntime,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+            },
+          },
+          {
+            key: 'test',
+            label: msg.actionTest,
+            disabled: probing,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+              void handleTestConnection(account);
+            },
+          },
+          ...(canUpdate && account.instanceId
+            ? [
+                {
+                  key: 'edit',
+                  label: msg.actionEdit,
+                  disabled: busy,
+                  onSelect: () => {
+                    setSelectedKey(key);
+                    openEditDrawer(account);
+                  },
+                },
+              ]
+            : []),
+          ...(canManage && account.instanceId
+            ? [
+                {
+                  key: 'toggle',
+                  label: account.enabled ? msg.actionStop : msg.actionStart,
+                  disabled: busy,
+                  onSelect: () => void handleToggleStartStop(account, !account.enabled),
+                },
+              ]
+            : []),
+          ...(canRemove && account.instanceId
+            ? [
+                {
+                  key: 'delete',
+                  label: msg.actionDelete,
+                  variant: 'danger' as const,
+                  disabled: busy,
+                  onSelect: () => setRemoveTarget(account),
+                },
+              ]
+            : []),
+        ];
+
+        return (
+          <AdapterAccountCard
+            key={key}
+            name={account.id}
+            subtitle={subtitleText}
+            avatarFallback="MK"
+            state={cardState}
+            statusLabel={accountStatusLabel(account, msg)}
+            selected={isSelected}
+            enabled={account.enabled}
+            toggleDisabled={!canManage || !account.instanceId || busy}
+            toggleLabel={msg.railSwitchAria.replace('{id}', account.id)}
+            onToggleEnabled={
+              canManage && account.instanceId
+                ? (checked) => void handleToggleStartStop(account, checked)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            errorMessage={account.error}
+            footerMeta={`${modeShortLabel(account.connection, msg)} · ${account.transportLabel ?? account.transportState ?? 'Milky v1'}`}
+            secondaryAction={
+              cardState === 'error' && canUpdate && account.instanceId
+                ? {
+                    label: msg.actionEdit,
+                    variant: 'soft',
+                    disabled: busy,
+                    onClick: () => {
+                      setSelectedKey(key);
+                      openEditDrawer(account);
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: msg.actionOpenChat,
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedKey(key);
+                      if (typeof window !== 'undefined') window.location.assign(account.chatUrl);
+                    },
+                  }
+                : cardState === 'error' && canManage && account.instanceId
+                  ? {
+                      label: msg.actionStart,
+                      variant: 'primary',
+                      disabled: busy,
+                      loading: busy,
+                      onClick: () => void handleToggleStartStop(account, true),
+                    }
+                  : cardState === 'stopped' && canManage && account.instanceId
+                    ? {
+                        label: msg.actionStart,
+                        variant: 'primary',
+                        disabled: busy,
+                        loading: busy,
+                        onClick: () => void handleToggleStartStop(account, true),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

@@ -314,19 +314,20 @@ describe('Milky Console Workbench', () => {
     expect(res.displayName).toBe('Milky');
   });
 
-  it('mounts safely with empty {} and null payloads using WorkbenchHero(cyan), PipelineFlow, and MasterDetailWorkbench', () => {
+  it('mounts safely with empty {} and null payloads using soft-card AdapterWorkbenchShell and AdapterEmptyGuide', () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       for (const emptyProps of [
         { initialStatus: {}, initialEndpoints: {}, initialDrift: {} },
         { initialStatus: null, initialEndpoints: null, initialDrift: null },
       ]) {
         const ssr = renderWorkbench(emptyProps, locale);
-        expect(ssr).toContain('data-slot="workbench-hero"');
-        expect(ssr).toContain('data-tone="cyan"');
-        expect(ssr).toContain('data-slot="workbench-metrics"');
-        expect(ssr).toContain('data-slot="pipeline-flow"');
-        expect(ssr).toContain('data-slot="master-detail-workbench"');
-        expect(ssr.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+        expect(ssr).toContain('data-slot="adapter-workbench-shell"');
+        expect(ssr).toContain('data-slot="adapter-workbench-topbar"');
+        expect(ssr).toContain('data-slot="adapter-empty-guide"');
+        expect(ssr).not.toContain('data-slot="workbench-hero"');
+        expect(ssr).not.toContain('data-slot="pipeline-flow"');
+        expect(ssr).not.toContain('data-slot="master-detail-workbench"');
+        expect(ssr).not.toContain('data-slot="bot-rail-item"');
         assertNoNestedButtons(ssr);
 
         const staticHtml = renderStaticWorkbench(emptyProps, locale);
@@ -467,7 +468,9 @@ describe('Milky Console Workbench', () => {
         },
         locale,
       );
-      expect(htmlFirst.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+      expect(htmlFirst).toContain('data-slot="adapter-workbench-shell"');
+      expect(htmlFirst.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+      expect(htmlFirst).not.toContain('data-slot="bot-rail-item"');
       expect(htmlFirst).toContain('role="switch"');
       expect(htmlFirst).toContain('/scope/milky/milky-ws');
       expect(htmlFirst).toContain('16 ms');
