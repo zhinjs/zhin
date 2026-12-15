@@ -88,7 +88,12 @@ export function registerGatewayEventRoutes(options: RegisterGatewayEventRoutesOp
         controller.enqueue(encoder.encode(text));
       } catch { finish(); }
     };
+    if (request.signal.aborted) {
+      finish();
+      return { stream, write, finish, cleanups, get finished() { return finished; } };
+    }
     request.signal.addEventListener('abort', finish, { once: true });
+    cleanups.push(() => request.signal.removeEventListener('abort', finish));
     const timer = setInterval(() => write(': keepalive\n\n'), keepAliveMs);
     timer.unref?.();
     cleanups.push(() => clearInterval(timer));
@@ -122,6 +127,12 @@ export function registerGatewayEventRoutes(options: RegisterGatewayEventRoutesOp
       return upstream;
     }
     const client = open(request);
+    if (client.finished) {
+      void upstream.body.cancel().catch(() => undefined);
+      const headers = new Headers(upstream.headers);
+      headers.delete('content-length');
+      return new Response(client.stream, { status: upstream.status, headers });
+    }
     const reader = upstream.body.getReader();
     client.cleanups.push(() => { void reader.cancel().catch(() => undefined); });
     // Gateway frames wait while an instance frame is half written.
@@ -159,6 +170,7 @@ export function registerGatewayEventRoutes(options: RegisterGatewayEventRoutesOp
 
   const offlineStream = (request: Request): Response => {
     const client = open(request);
+    if (client.finished) return new Response(client.stream, { status: 200, headers: SSE_HEADERS });
     client.write(': gateway\n\n');
     const stop = subscribeProgress((frame) => client.write(frame), true);
     if (stop) client.cleanups.push(stop);
@@ -187,6 +199,7 @@ export function registerGatewayEventRoutes(options: RegisterGatewayEventRoutesOp
 
   const progress = (request: Request): Response => {
     const client = open(request);
+    if (client.finished) return new Response(client.stream, { status: 200, headers: SSE_HEADERS });
     client.write(': gateway packages\n\n');
     const stop = subscribeProgress((frame) => client.write(frame));
     if (stop) client.cleanups.push(stop);

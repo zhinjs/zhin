@@ -310,6 +310,28 @@ describe('InstanceSupervisor', () => {
     expect((error as InstanceStartError).failure.reason).toBe('spawn-error');
     expect(supervisor.state).toBe('crashed');
   });
+
+  it('dispose() kills the running child without respawning and refuses subsequent starts', async () => {
+    const counter = join(await tempDir(), 'starts');
+    const supervisor = supervise({ FAKE_COUNTER_FILE: counter }, { restart: { onCrash: true, delayMs: 20 } });
+    await supervisor.start();
+    expect(await lines(counter)).toHaveLength(1);
+    supervisor.dispose();
+    expect(supervisor.state).toBe('stopped');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(supervisor.state).toBe('stopped');
+    expect(await lines(counter)).toHaveLength(1);
+    await expect(supervisor.start()).rejects.toBeInstanceOf(InstanceStartError);
+  });
+
+  it('dispose() settles pending start() instead of hanging', async () => {
+    const supervisor = supervise({ FAKE_NO_READY: '1' }, { readyTimeoutMs: 10_000, restart: { onCrash: true, delayMs: 20 } });
+    const starting = supervisor.start();
+    await waitFor(() => supervisor.status().pid !== undefined || undefined);
+    supervisor.dispose();
+    await expect(starting).rejects.toBeInstanceOf(InstanceStartError);
+    expect(supervisor.state).toBe('stopped');
+  });
 });
 
 describe('InstanceSupervisor HTTP bridge', () => {

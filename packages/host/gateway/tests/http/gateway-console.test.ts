@@ -574,4 +574,54 @@ describe('gateway Console event stream', () => {
     expect(frames).not.toContain('plugin:lifecycle-updated');
     await only.cancel();
   });
+
+  it('skips subscriptions and cancels upstream immediately when request.signal is already aborted', async () => {
+    const routes = new Map<string, (request: Request, context: unknown) => Promise<Response> | Response>();
+    let upstreamCancelled = false;
+    const subscribe = vi.fn(() => () => undefined);
+    const onChange = vi.fn(() => () => undefined);
+    const fakeServer = {
+      apiBase: '/api',
+      instanceReady: false,
+      route(_method: string, path: string, handler: (request: Request, context: unknown) => Promise<Response> | Response) {
+        routes.set(path, handler);
+        return () => { routes.delete(path); };
+      },
+      async forward() {
+        return new Response(new ReadableStream<Uint8Array>({
+          cancel() { upstreamCancelled = true; },
+        }), { headers: { 'content-type': 'text/event-stream' } });
+      },
+    } as unknown as GatewayHttpServer;
+
+    const unregister = registerGatewayEventRoutes({
+      server: fakeServer,
+      packages: { subscribe },
+      instance: { onChange },
+      keepAliveMs: 10,
+    });
+    try {
+      const controller = new AbortController();
+      controller.abort();
+
+      // Offline /api/events
+      const offlineRes = await routes.get('/api/events')!(new Request('http://localhost/api/events', { signal: controller.signal }), {});
+      expect((await offlineRes.body!.getReader().read()).done).toBe(true);
+
+      // /api/gateway/packages/progress
+      const progressRes = await routes.get('/api/gateway/packages/progress')!(new Request('http://localhost/api/gateway/packages/progress', { signal: controller.signal }), {});
+      expect((await progressRes.body!.getReader().read()).done).toBe(true);
+
+      // Online merged /api/events
+      (fakeServer as { instanceReady: boolean }).instanceReady = true;
+      const onlineRes = await routes.get('/api/events')!(new Request('http://localhost/api/events', { signal: controller.signal }), {});
+      expect((await onlineRes.body!.getReader().read()).done).toBe(true);
+
+      expect(subscribe).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(upstreamCancelled).toBe(true);
+    } finally {
+      unregister();
+    }
+  });
 });

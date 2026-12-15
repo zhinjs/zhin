@@ -3,16 +3,16 @@
  * fallbacks used when no gateway runs.
  */
 import { spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type {
-  GatewayInstanceStatus,
-  GatewayPackageEvent,
-  GatewayPackageOperation,
-  GatewayPackageTransactionResult,
-  GatewayPluginConfigurationNeed,
+import {
+  GATEWAY_RPC,
+  type GatewayInstanceStatus,
+  type GatewayPackageEvent,
+  type GatewayPackageOperation,
+  type GatewayPackageTransactionResult,
+  type GatewayPluginConfigurationNeed,
 } from '@zhin.js/console-protocol';
-import { GATEWAY_RPC } from '@zhin.js/console-protocol';
 import {
   gatewayLogFile,
   LocalGatewayClient,
@@ -424,15 +424,40 @@ export interface StartDaemonResult {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Last `lines` lines of a text file ('' when missing). */
+const MAX_TAIL_BYTES = 4 * 1024 * 1024;
+
+/** Last `lines` lines of a text file (empty when missing). */
 export function readFileTail(file: string, lines: number): string[] {
+  if (lines <= 0) return [];
+  let fd: number | undefined;
   try {
-    const size = statSync(file).size;
-    const text = readFileSync(file, 'utf8').slice(size > 4 * 1024 * 1024 ? -4 * 1024 * 1024 : 0);
+    fd = openSync(file, 'r');
+    const size = fstatSync(fd).size;
+    if (size === 0) return [];
+    const length = Math.min(size, MAX_TAIL_BYTES);
+    const start = Math.max(0, size - length);
+    const buffer = Buffer.allocUnsafe(length);
+    let offset = 0;
+    while (offset < length) {
+      const bytesRead = readSync(fd, buffer, offset, length - offset, start + offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    let text = buffer.subarray(0, offset).toString('utf8');
+    if (start > 0) {
+      const firstNewline = text.indexOf('\n');
+      if (firstNewline >= 0) text = text.slice(firstNewline + 1);
+    }
     const all = text.split('\n');
     if (all.at(-1) === '') all.pop();
     return all.slice(-lines);
-  } catch { return []; }
+  } catch {
+    return [];
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* already closed */ }
+    }
+  }
 }
 
 /**

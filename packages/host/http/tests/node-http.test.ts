@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import WebSocket from 'ws';
 import { createResponseStream, jsonResponse, readJsonBody, SSE_HEADERS } from '@zhin.js/host-http-contract';
 import { createHttpHost, type ProcessHttpHost } from '../src/node/server.js';
+import { writeNodeResponse } from '../src/node/node-http.js';
 import type { WsConnection } from '../src/http-host.js';
 
 const hosts: ProcessHttpHost[] = [];
@@ -187,6 +189,79 @@ describe('Node ↔ Web response adapter', () => {
       return new Response(stream.stream);
     }));
     await expect(fetch(`http://127.0.0.1:${port}/broken`).then((response) => response.text())).rejects.toThrow();
+  });
+
+  it('cancels the response body immediately when target is already destroyed or closed', async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      cancel() { cancelled = true; },
+    });
+    const setHeader = vi.fn();
+    const target = Object.assign(new EventEmitter(), {
+      destroyed: true,
+      closed: true,
+      writableFinished: false,
+      statusCode: 200,
+      statusMessage: '',
+      setHeader,
+      end: vi.fn(),
+      write: vi.fn(),
+      flushHeaders: vi.fn(),
+      destroy: vi.fn(),
+    }) as unknown as ServerResponse;
+
+    await writeNodeResponse(target, new Response(body, { status: 200, headers: SSE_HEADERS }));
+    expect(cancelled).toBe(true);
+    expect(setHeader).not.toHaveBeenCalled();
+  });
+
+  it('cancels reader cleanly on mid-flight close without unhandled rejection', async () => {
+    let cancelled = false;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      let pulls = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) {
+            controller.enqueue(new Uint8Array([1, 2, 3]));
+            return;
+          }
+          // Second read stays pending until cancelled / errored.
+          return new Promise<void>((_, reject) => {
+            setTimeout(() => reject(new Error('late read failure')), 10);
+          });
+        },
+        cancel() { cancelled = true; },
+      });
+      const emitter = new EventEmitter();
+      const target = Object.assign(emitter, {
+        destroyed: false,
+        closed: false,
+        writableFinished: false,
+        statusCode: 200,
+        statusMessage: '',
+        setHeader: vi.fn(),
+        end: vi.fn(),
+        flushHeaders: vi.fn(),
+        destroy: vi.fn(),
+        write() {
+          // Simulate client disconnecting while writing the first chunk.
+          this.destroyed = true;
+          emitter.emit('close');
+          return false;
+        },
+      }) as unknown as ServerResponse;
+
+      await writeNodeResponse(target, new Response(body, { status: 200 }));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(cancelled).toBe(true);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });
 

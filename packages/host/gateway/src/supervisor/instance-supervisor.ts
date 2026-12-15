@@ -215,6 +215,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
   #lastFailure: InstanceFailure | undefined;
   /** Bumped by every stop(); a pending automatic restart only proceeds when it is unchanged. */
   #stopIntent = 0;
+  #disposed = false;
   /** `plugins.apply` requests waiting for their result, by id. */
   readonly #applies = new Map<string, { readonly child: ChildRecord; settle(result: InstancePluginApplyResult): void }>();
   readonly #memory: InstanceMemoryTrend;
@@ -345,14 +346,35 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
 
   /** Releases timers and the log file; kills a child that is still running. */
   dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.#stopIntent += 1;
     this.#clearBackoff();
-    try { this.#child?.process.kill('SIGKILL'); } catch { /* already gone */ }
+    const child = this.#child;
+    if (child) {
+      child.terminating = true;
+      clearTimeout(child.readyTimer);
+      clearTimeout(child.termTimer);
+      clearTimeout(child.killTimer);
+      child.settleStart?.(new InstanceStartError(this.#failure('exit', 'Supervisor disposed', null, null)));
+      try { child.process.kill('SIGKILL'); } catch { /* already gone */ }
+      this.#child = undefined;
+      child.resolveExited(Object.freeze({ code: null, signal: 'SIGKILL', expected: true }));
+    }
+    for (const pending of [...this.#applies.values()]) {
+      pending.settle(Object.freeze({ outcome: 'failed' as const, message: 'Supervisor disposed' }));
+    }
+    this.#applies.clear();
+    this.#state = 'stopped';
     this.transport.detach('Supervisor disposed');
     this.logs.close();
     this.removeAllListeners();
   }
 
   #spawn(): Promise<void> {
+    if (this.#disposed) {
+      return Promise.reject(new InstanceStartError(this.#failure('spawn-error', 'Supervisor disposed', null, null)));
+    }
     const { spawn: spec } = this.#options;
     const output = this.#options.output ?? 'pipe';
     this.#ready = undefined;
@@ -494,6 +516,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
   }
 
   #onExit(child: ChildRecord, code: number | null, signal: NodeJS.Signals | null): void {
+    if (this.#disposed) return;
     for (const pending of [...this.#applies.values()]) {
       if (pending.child === child) pending.settle(Object.freeze({ outcome: 'failed' as const, message: 'Instance exited before answering plugins.apply' }));
     }
@@ -531,6 +554,7 @@ export class InstanceSupervisor extends EventEmitter<InstanceSupervisorEvents> {
 
   /** Records a failure and either schedules a restart (`backoff`) or stays `crashed`. */
   #afterFailedChild(failure: InstanceFailure, restartable: boolean): void {
+    if (this.#disposed) return;
     this.#lastFailure = failure;
     this.emit('failure', failure);
     if (restartable && this.#options.restart?.onCrash !== false && this.#admitRestart()) {

@@ -668,17 +668,28 @@ function withHeaders(
 ): Response {
   const entries = defaults ? Object.entries(defaults) : [];
   if (entries.length === 0 && !release) return response;
-  const headers = new Headers(response.headers);
-  for (const [name, value] of entries) if (!headers.has(name)) headers.set(name, value);
-  let body: ReadableStream<Uint8Array> | null = response.body;
-  if (release) {
-    if (!body) release();
-    else body = releaseWhenDrained(body, release);
-  }
+  let body: ReadableStream<Uint8Array> | null = null;
+  let released = false;
+  const releaseOnce = release
+    ? (): void => {
+        if (released) return;
+        released = true;
+        release();
+      }
+    : undefined;
   try {
+    body = response.body;
+    const headers = new Headers(response.headers);
+    for (const [name, value] of entries) if (!headers.has(name)) headers.set(name, value);
+    if (releaseOnce) {
+      if (!body) releaseOnce();
+      else body = releaseWhenDrained(body, releaseOnce);
+    }
     return new Response(body as BodyInit | null, { status: response.status, statusText: response.statusText, headers });
   } catch {
     // Response.error() and friends cannot be re-wrapped.
+    void body?.cancel().catch(() => undefined);
+    releaseOnce?.();
     return new Response(null, { status: 500 });
   }
 }
