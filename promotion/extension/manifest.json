@@ -5,19 +5,22 @@
   "description": "用浏览器里已登录的账号，把 Zhin 推广稿填进各中文技术平台的编辑器。",
   "action": { "default_popup": "popup.html" },
   "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["scripting", "tabs", "storage"],
+  "permissions": ["scripting", "storage"],
   "host_permissions": [
     "https://raw.githubusercontent.com/*",
     "https://*.juejin.cn/*",
     "https://juejin.cn/*",
-    "https://*.zhihu.com/*",
-    "https://*.csdn.net/*",
+    "https://www.zhihu.com/*",
+    "https://zhuanlan.zhihu.com/*",
+    "https://editor.csdn.net/*",
+    "https://mp.csdn.net/*",
     "https://segmentfault.com/*",
     "https://*.cnblogs.com/*",
-    "https://*.oschina.net/*",
+    "https://my.oschina.net/*",
     "https://www.v2ex.com/*",
     "https://edge.v2ex.com/*",
-    "https://*.bilibili.com/*",
+    "https://api.bilibili.com/*",
+    "https://member.bilibili.com/*",
     "https://mp.weixin.qq.com/*"
   ]
 }
