@@ -99,6 +99,17 @@ describe('Console send content (ADR 0056 §2)', () => {
     const remote = [{ type: 'image', data: { url: 'https://example.com/a.png' } }];
     const admitted = await render(consoleSendContent(remote)!) as { type: string }[];
     expect(admitted[0]!.type).toBe('image');
+
+    const inlineMedia = [
+      { type: 'video', data: { media: { kind: 'url', value: 'data:video/mp4;base64,AAAA' } } },
+      { type: 'audio', data: { media: { kind: 'url', value: 'data:audio/webm;codecs=opus;base64,AAAA' } } },
+      { type: 'record', data: { url: 'data:audio/ogg;codecs=opus;base64,AAAA' } },
+    ];
+    const admittedMedia = await render(consoleSendContent(inlineMedia)!) as { type: string; data: { media?: { kind: string; value: string } } }[];
+    expect(admittedMedia.map((seg) => seg.type)).toEqual(['video', 'audio', 'audio']);
+    expect(admittedMedia[0]!.data.media).toEqual({ kind: 'url', value: 'data:video/mp4;base64,AAAA' });
+    expect(admittedMedia[1]!.data.media).toEqual({ kind: 'url', value: 'data:audio/webm;codecs=opus;base64,AAAA' });
+    expect(admittedMedia[2]!.data.media).toEqual({ kind: 'url', value: 'data:audio/ogg;codecs=opus;base64,AAAA' });
   });
 });
 

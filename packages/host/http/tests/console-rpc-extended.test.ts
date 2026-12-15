@@ -1694,6 +1694,93 @@ describe('dispatchExtendedConsoleRpc', () => {
       expect(parentData.messages[0]?.channel.parent).toEqual({ type: 'guild', id: 'g-1' });
     });
 
+    it('inbox.messages enriches reply segments with senderName and summary from the conversation', async () => {
+      const base = {
+        adapter: 'icqq',
+        endpoint_id: 'bot',
+        channel_id: 'group-1',
+        channel_type: 'group',
+        channel_parent_type: null,
+        channel_parent_id: null,
+      };
+      const rows = [
+        {
+          ...base,
+          id: 1,
+          platform_message_id: 'orig-1',
+          sender_id: '10001',
+          sender_name: 'Alice',
+          content: 'Original message that scrolled off-page',
+          raw: JSON.stringify({
+            $console: 'zhin.message-observation/1',
+            direction: 'inbound',
+            segments: [{ type: 'text', data: { text: 'Original message that scrolled off-page' } }],
+          }),
+          created_at: 1000,
+        },
+        {
+          ...base,
+          id: 2,
+          platform_message_id: 'reply-2',
+          sender_id: '10002',
+          sender_name: 'Bob',
+          content: 'Replying to Alice',
+          raw: JSON.stringify({
+            $console: 'zhin.message-observation/1',
+            direction: 'inbound',
+            segments: [
+              { type: 'reply', data: { message_id: 'orig-1' } },
+              { type: 'text', data: { text: 'Replying to Alice' } },
+            ],
+          }),
+          created_at: 2000,
+        },
+        {
+          ...base,
+          id: 3,
+          platform_message_id: 'reply-3',
+          sender_id: '10003',
+          sender_name: 'Carol',
+          content: 'Already has summary',
+          raw: JSON.stringify({
+            $console: 'zhin.message-observation/1',
+            direction: 'inbound',
+            segments: [
+              { type: 'reply', data: { message_id: 'orig-1', senderName: 'Custom', summary: 'Preset summary' } },
+              { type: 'text', data: { text: 'Already has summary' } },
+            ],
+          }),
+          created_at: 3000,
+        },
+      ];
+
+      // limit=2 excludes id=1 from the returned page, yet reply-2 still gets enriched from the conversation batch.
+      const res = await dispatchExtendedConsoleRpc(
+        'inbox.messages',
+        { adapter: 'icqq', endpointKey: 'bot', channelId: 'group-1', channelType: 'group', limit: 2 },
+        makeCtx({ databaseHost: makeInboxDb({ unified_inbox_message: rows }) }),
+      );
+      const msgs = (res as { data: { messages: Array<{ id: number; segments?: Array<{ type: string; data: Record<string, unknown> }> }> } }).data.messages;
+      expect(msgs.map((m) => m.id)).toEqual([3, 2]);
+      expect(msgs.find((m) => m.id === 2)?.segments?.[0]).toEqual({
+        type: 'reply',
+        data: {
+          message_id: 'orig-1',
+          senderName: 'Alice',
+          summary: 'Original message that scrolled off-page',
+        },
+      });
+      // Existing senderName & summary are preserved unchanged.
+      expect(msgs.find((m) => m.id === 3)?.segments?.[0]).toEqual({
+        type: 'reply',
+        data: {
+          message_id: 'orig-1',
+          senderName: 'Custom',
+          summary: 'Preset summary',
+        },
+      });
+    });
+
     it('inbox.recent returns routable cross-endpoint rows for Mobile Console', async () => {
       const messageRows = [
         {

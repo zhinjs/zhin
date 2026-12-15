@@ -167,13 +167,141 @@ export async function listInboxMessages(
     // before_ts/before_id 过滤保留在内存（涉及双字段比较），排序下推 DB 侧
     orderBy: { field: 'created_at', direction: 'DESC' },
   });
-  const messages = rows
+  const rawMessages = rows
     .filter((row) => (beforeTs == null || Number(row.created_at ?? 0) < beforeTs)
       && (beforeId == null || Number(row.id ?? 0) < beforeId))
     .sort((a, b) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0))
     .slice(0, limit)
     .map(mapMessageRow);
+  const messages = await enrichReplySegments(rawMessages, rows, where, ctx);
   return { data: { messages, inboxEnabled: enabled } };
+}
+
+interface ReplyContextSummary {
+  readonly senderName?: string;
+  readonly summary?: string;
+}
+
+const MAX_REPLY_ENRICH_SUMMARY_CHARS = 200;
+const MAX_REPLY_ENRICH_DB_LOOKUPS = 20;
+
+function extractReplySummaryFromRow(row: Record<string, unknown>): ReplyContextSummary {
+  const rawSenderName = row.sender_name != null ? String(row.sender_name).trim() : '';
+  const rawSenderId = row.sender_id != null ? String(row.sender_id).trim() : '';
+  const senderName = rawSenderName || rawSenderId || undefined;
+  let summary = typeof row.content === 'string' && row.content.trim()
+    ? row.content.trim().slice(0, MAX_REPLY_ENRICH_SUMMARY_CHARS)
+    : undefined;
+  if (!summary) {
+    const observation = readMessageObservation(row.raw);
+    const segments = Array.isArray(observation.segments) ? observation.segments : undefined;
+    if (segments) {
+      const textParts: string[] = [];
+      for (const seg of segments) {
+        if (!isStoredSegment(seg)) continue;
+        const segData = seg.data as Record<string, unknown>;
+        if (seg.type === 'text' && typeof segData.text === 'string' && segData.text.trim()) {
+          textParts.push(segData.text.trim());
+        } else if (seg.type === 'share' && typeof segData.title === 'string' && segData.title.trim()) {
+          textParts.push(segData.title.trim());
+        }
+      }
+      if (textParts.length > 0) {
+        summary = textParts.join(' ').slice(0, MAX_REPLY_ENRICH_SUMMARY_CHARS);
+      }
+    }
+  }
+  return {
+    ...(senderName ? { senderName } : {}),
+    ...(summary ? { summary } : {}),
+  };
+}
+
+function indexReplySummaries(rows: readonly Record<string, unknown>[]): Map<string, ReplyContextSummary> {
+  const index = new Map<string, ReplyContextSummary>();
+  for (const row of rows) {
+    const info = extractReplySummaryFromRow(row);
+    if (!info.senderName && !info.summary) continue;
+    const platformId = row.platform_message_id != null ? String(row.platform_message_id).trim() : '';
+    if (platformId && !index.has(platformId)) {
+      index.set(platformId, info);
+    }
+    const rowId = row.id != null ? String(row.id).trim() : '';
+    if (rowId && !index.has(rowId)) {
+      index.set(rowId, info);
+    }
+  }
+  return index;
+}
+
+async function enrichReplySegments(
+  messages: Record<string, unknown>[],
+  loadedRows: readonly Record<string, unknown>[],
+  conversationWhere: Record<string, unknown>,
+  ctx: ConsoleRpcExtendedCtx,
+): Promise<Record<string, unknown>[]> {
+  const neededIds = new Set<string>();
+  for (const msg of messages) {
+    const segments = msg.segments;
+    if (!Array.isArray(segments)) continue;
+    for (const seg of segments) {
+      if (!isStoredSegment(seg) || seg.type !== 'reply') continue;
+      const data = seg.data as Record<string, unknown>;
+      const replyId = typeof data.message_id === 'string' ? data.message_id.trim() : '';
+      const hasSender = typeof data.senderName === 'string' && data.senderName.trim().length > 0;
+      const hasSummary = typeof data.summary === 'string' && data.summary.trim().length > 0;
+      if (replyId && (!hasSender || !hasSummary)) {
+        neededIds.add(replyId);
+      }
+    }
+  }
+  if (neededIds.size === 0) return messages;
+
+  const index = indexReplySummaries(loadedRows);
+  const missingIds = [...neededIds].filter((id) => !index.has(id)).slice(0, MAX_REPLY_ENRICH_DB_LOOKUPS);
+  if (missingIds.length > 0) {
+    await Promise.all(missingIds.map(async (replyId) => {
+      const { rows } = await readInboxRows(ctx, TABLE_MESSAGE, {
+        ...conversationWhere,
+        platform_message_id: replyId,
+      }, { limit: 1 });
+      const matched = rows[0];
+      if (!matched) return;
+      const info = extractReplySummaryFromRow(matched);
+      if (info.senderName || info.summary) {
+        index.set(replyId, info);
+      }
+    }));
+  }
+
+  return messages.map((msg) => {
+    const segments = msg.segments;
+    if (!Array.isArray(segments)) return msg;
+    let changed = false;
+    const nextSegments = segments.map((seg) => {
+      if (!isStoredSegment(seg) || seg.type !== 'reply') return seg;
+      const data = seg.data as Record<string, unknown>;
+      const replyId = typeof data.message_id === 'string' ? data.message_id.trim() : '';
+      if (!replyId) return seg;
+      const ref = index.get(replyId);
+      if (!ref) return seg;
+      const hasSender = typeof data.senderName === 'string' && data.senderName.trim().length > 0;
+      const hasSummary = typeof data.summary === 'string' && data.summary.trim().length > 0;
+      const addSender = !hasSender && ref.senderName;
+      const addSummary = !hasSummary && ref.summary;
+      if (!addSender && !addSummary) return seg;
+      changed = true;
+      return {
+        ...seg,
+        data: {
+          ...data,
+          ...(addSender ? { senderName: ref.senderName } : {}),
+          ...(addSummary ? { summary: ref.summary } : {}),
+        },
+      };
+    });
+    return changed ? { ...msg, segments: nextSegments } : msg;
+  });
 }
 
 /**
