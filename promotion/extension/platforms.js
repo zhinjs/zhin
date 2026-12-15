@@ -22,7 +22,7 @@ export const PLATFORMS = [
     loginCheck: { kind: 'json', url: 'https://api.juejin.cn/user_api/v1/user/get', loggedIn: (j) => j?.err_no === 0 && !!j?.data?.user_id },
     editor: 'https://juejin.cn/editor/drafts/new',
     fill: { title: 'input.title-input', body: { kind: 'codemirror', sel: '.bytemd .CodeMirror' }, publish: '发布' },
-    verified: false,
+    verified: true,
   },
   {
     id: 'zhihu',
@@ -30,7 +30,7 @@ export const PLATFORMS = [
     loginCheck: { kind: 'json', url: 'https://www.zhihu.com/api/v4/me', loggedIn: (j) => !!j?.id },
     editor: 'https://zhuanlan.zhihu.com/write',
     fill: { title: 'textarea[placeholder*="标题"]', body: { kind: 'paste-html', sel: '.public-DraftEditor-content' }, publish: '发布' },
-    verified: false,
+    verified: true,
   },
   {
     id: 'csdn',
@@ -47,7 +47,7 @@ export const PLATFORMS = [
     // 直接打开 /write 会先跳「如何写文章」说明页，带 freshman=1 才进编辑器。
     editor: 'https://segmentfault.com/write?freshman=1',
     fill: { title: '#title', body: { kind: 'codemirror', sel: '.CodeMirror' }, publish: '提交' },
-    verified: false,
+    verified: true,
   },
   {
     id: 'cnblogs',
@@ -78,7 +78,7 @@ export const PLATFORMS = [
     editor: 'https://member.bilibili.com/platform/upload/text/new-edit',
     // 编辑器在同源 iframe（/york/read-editor）里，注入时覆盖所有 frame。
     fill: { title: 'textarea.title-input__inner', body: { kind: 'paste-html', sel: '.ProseMirror' }, publish: '发布' },
-    verified: false,
+    verified: true,
   },
   {
     id: 'weixin',
