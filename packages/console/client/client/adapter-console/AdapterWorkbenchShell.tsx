@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   Button,
@@ -55,6 +55,18 @@ export interface AdapterWorkbenchShellProps {
   readonly extraSlot?: ReactNode;
   /** Optional dialogs / drawers rendered alongside the shell. */
   readonly overlays?: ReactNode;
+  /**
+   * Whether the workbench is rendered inside Console's outer page chrome (default `true`).
+   * When `true`, renders a compact single-row toolbar without a duplicate `<h1>`, platform icon, or refresh button.
+   * Set to `false` for standalone / preview contexts that need a full header.
+   */
+  readonly embedded?: boolean;
+  /**
+   * Optional handler invoked automatically when the URL contains `?edit=<id>`.
+   * Return `false` to defer (e.g. while accounts are still loading).
+   * When omitted, `AdapterWorkbenchShell` automatically matches `AdapterAccountCard` children by `accountId`, `key`, `name`, or `subtitle` and invokes `onEdit` (or the `menuItems` entry with `key === 'edit'`).
+   */
+  readonly onEditById?: (id: string) => boolean | void;
   readonly className?: string;
 }
 
@@ -82,8 +94,12 @@ export interface AdapterAccountAction {
 }
 
 export interface AdapterAccountCardProps {
+  /** Optional stable endpoint/account identifier used for `?edit=<id>` deep-link matching. */
+  readonly accountId?: string;
   readonly name: string;
   readonly subtitle?: string;
+  /** Optional direct edit handler invoked by `?edit=<id>` deep-links (falls back to `menuItems` entry with `key === 'edit'`). */
+  readonly onEdit?: () => void;
   readonly avatarUrl?: string;
   readonly avatarFallback?: string;
   readonly state: AdapterAccountCardState;
@@ -103,6 +119,18 @@ export interface AdapterAccountCardProps {
   readonly primaryAction?: AdapterAccountAction;
   readonly secondaryAction?: AdapterAccountAction;
   readonly selected?: boolean;
+  /**
+   * Whether the workbench is rendered inside Console's outer page chrome (default `true`).
+   * When `true`, renders a compact single-row toolbar without a duplicate `<h1>`, platform icon, or refresh button.
+   * Set to `false` for standalone / preview contexts that need a full header.
+   */
+  readonly embedded?: boolean;
+  /**
+   * Optional handler invoked automatically when the URL contains `?edit=<id>`.
+   * Return `false` to defer (e.g. while accounts are still loading).
+   * When omitted, `AdapterWorkbenchShell` automatically matches `AdapterAccountCard` children by `accountId`, `key`, `name`, or `subtitle` and invokes `onEdit` (or the `menuItems` entry with `key === 'edit'`).
+   */
+  readonly onEditById?: (id: string) => boolean | void;
   readonly className?: string;
 }
 
@@ -115,6 +143,18 @@ export interface AdapterEmptyGuideProps {
   readonly actionDisabled?: boolean;
   readonly secondaryAction?: ReactNode;
   readonly extra?: ReactNode;
+  /**
+   * Whether the workbench is rendered inside Console's outer page chrome (default `true`).
+   * When `true`, renders a compact single-row toolbar without a duplicate `<h1>`, platform icon, or refresh button.
+   * Set to `false` for standalone / preview contexts that need a full header.
+   */
+  readonly embedded?: boolean;
+  /**
+   * Optional handler invoked automatically when the URL contains `?edit=<id>`.
+   * Return `false` to defer (e.g. while accounts are still loading).
+   * When omitted, `AdapterWorkbenchShell` automatically matches `AdapterAccountCard` children by `accountId`, `key`, `name`, or `subtitle` and invokes `onEdit` (or the `menuItems` entry with `key === 'edit'`).
+   */
+  readonly onEditById?: (id: string) => boolean | void;
   readonly className?: string;
 }
 
@@ -206,6 +246,92 @@ function renderAlertStrip(item: AdapterWorkbenchAlert, slot: string) {
   );
 }
 
+function normalizeReactKey(key: string | number | null): string[] {
+  if (key === null || key === undefined) return [];
+  const raw = String(key).trim();
+  if (!raw) return [];
+  const stripped = raw.replace(/^\.\$/, '');
+  return stripped && stripped !== raw ? [raw, stripped] : [raw];
+}
+
+function resolveCardEditHandler(props: AdapterAccountCardProps): (() => void) | null {
+  if (typeof props.onEdit === 'function') return props.onEdit;
+  const editItem = props.menuItems?.find(
+    (item) => item.key === 'edit' && !item.disabled && typeof item.onSelect === 'function',
+  );
+  return editItem ? editItem.onSelect : null;
+}
+
+function isAdapterAccountCardElement(node: unknown): node is {
+  type: unknown;
+  key: string | number | null;
+  props: AdapterAccountCardProps;
+} {
+  if (!isValidElement(node)) return false;
+  if (node.type === AdapterAccountCard) return true;
+  if (typeof node.type === 'function' && (node.type as { name?: string }).name === 'AdapterAccountCard') {
+    return true;
+  }
+  return false;
+}
+
+function findAccountCardEditHandler(children: ReactNode, targetId: string): (() => void) | null {
+  const normalizedTarget = targetId.trim();
+  if (!normalizedTarget) return null;
+
+  const visit = (node: unknown): (() => void) | null => {
+    if (node == null || typeof node === 'boolean') return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = visit(item);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    if (isAdapterAccountCardElement(node)) {
+      const props = node.props;
+      const candidates = [
+        ...(typeof props.accountId === 'string' && props.accountId.trim() ? [props.accountId.trim()] : []),
+        ...normalizeReactKey(node.key),
+        ...(typeof props.name === 'string' && props.name.trim() ? [props.name.trim()] : []),
+        ...(typeof props.subtitle === 'string' && props.subtitle.trim() ? [props.subtitle.trim()] : []),
+      ];
+      if (candidates.includes(normalizedTarget)) {
+        return resolveCardEditHandler(props);
+      }
+      return null;
+    }
+    if (isValidElement(node)) {
+      const props = node.props as { children?: ReactNode } | undefined;
+      if (node.type === Fragment || props?.children !== undefined) {
+        return visit(props?.children);
+      }
+    }
+    return null;
+  };
+
+  return visit(children);
+}
+
+function readEditQueryParam(): string | null {
+  if (typeof window === 'undefined' || !window.location) return null;
+  const raw = new URLSearchParams(window.location.search ?? '').get('edit');
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function clearEditQueryParam(): void {
+  if (typeof window === 'undefined' || !window.history?.replaceState || !window.location) return;
+  const params = new URLSearchParams(window.location.search ?? '');
+  if (!params.has('edit')) return;
+  params.delete('edit');
+  const nextSearch = params.toString();
+  const pathname = window.location.pathname ?? '';
+  const hash = window.location.hash ?? '';
+  const nextUrl = `${pathname}${nextSearch ? `?${nextSearch}` : ''}${hash}`;
+  window.history.replaceState(window.history.state, '', nextUrl);
+}
+
 /**
  * Slim, unified workbench shell shared by all adapter console pages (ADR 0063):
  * 1-row topbar + conditional 1-line alert strip + 2-column account grid (or empty guide) + optional extra slot.
@@ -228,67 +354,133 @@ export function AdapterWorkbenchShell({
   children,
   extraSlot,
   overlays,
+  embedded = true,
+  onEditById,
   className,
 }: AdapterWorkbenchShellProps) {
+  const handledEditRef = useRef<string | null>(null);
+  const editQuery = readEditQueryParam();
+
+  useEffect(() => {
+    if (!editQuery) {
+      handledEditRef.current = null;
+      return;
+    }
+    if (handledEditRef.current === editQuery) return;
+
+    if (onEditById) {
+      const result = onEditById(editQuery);
+      if (result === false) return;
+      handledEditRef.current = editQuery;
+      clearEditQueryParam();
+      return;
+    }
+
+    const onEdit = findAccountCardEditHandler(children, editQuery);
+    if (!onEdit) return;
+
+    handledEditRef.current = editQuery;
+    clearEditQueryParam();
+    onEdit();
+  }, [editQuery, onEditById, children]);
+
   return (
     <div
       className={cn('console-page-stack flex flex-col gap-4', className)}
       data-slot="adapter-workbench-shell"
     >
-      <header
-        className="flex flex-wrap items-center justify-between gap-3"
-        data-slot="adapter-workbench-topbar"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          {icon ? (
-            <span
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink"
-              aria-hidden="true"
-            >
-              {icon}
-            </span>
-          ) : null}
-          <h1 className="truncate text-lg font-semibold tracking-tight text-ink">
-            {title}
-          </h1>
-          {statusSummary ? (
-            <span
-              className="inline-flex shrink-0 items-center rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-              data-slot="adapter-workbench-status-summary"
-            >
-              {statusSummary}
-            </span>
-          ) : null}
-        </div>
+      {embedded ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3"
+          data-slot="adapter-workbench-topbar"
+          data-embedded="true"
+          role="toolbar"
+          aria-label={typeof title === 'string' ? title : undefined}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {statusSummary ? (
+              <span
+                className="truncate text-xs font-medium text-muted-foreground"
+                data-slot="adapter-workbench-status-summary"
+              >
+                {statusSummary}
+              </span>
+            ) : null}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {secondaryAction ?? (onRefresh ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onRefresh}
-              disabled={refreshing}
-              aria-label={refreshLabel}
-              title={refreshLabel}
-            >
-              <RefreshIcon spinning={refreshing} />
-            </Button>
-          ) : null)}
-          {onAdd ? (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={onAdd}
-              disabled={addDisabled}
-            >
-              <PlusIcon />
-              {addLabel}
-            </Button>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2">
+            {secondaryAction}
+            {onAdd ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onAdd}
+                disabled={addDisabled}
+              >
+                <PlusIcon />
+                {addLabel}
+              </Button>
+            ) : null}
+          </div>
         </div>
-      </header>
+      ) : (
+        <header
+          className="flex flex-wrap items-center justify-between gap-3"
+          data-slot="adapter-workbench-topbar"
+          data-embedded="false"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            {icon ? (
+              <span
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink"
+                aria-hidden="true"
+              >
+                {icon}
+              </span>
+            ) : null}
+            <h1 className="truncate text-lg font-semibold tracking-tight text-ink">
+              {title}
+            </h1>
+            {statusSummary ? (
+              <span
+                className="inline-flex shrink-0 items-center rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+                data-slot="adapter-workbench-status-summary"
+              >
+                {statusSummary}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {secondaryAction ?? (onRefresh ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onRefresh}
+                disabled={refreshing}
+                aria-label={refreshLabel}
+                title={refreshLabel}
+              >
+                <RefreshIcon spinning={refreshing} />
+              </Button>
+            ) : null)}
+            {onAdd ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onAdd}
+                disabled={addDisabled}
+              >
+                <PlusIcon />
+                {addLabel}
+              </Button>
+            ) : null}
+          </div>
+        </header>
+      )}
 
       {alert ? renderAlertStrip(alert, 'adapter-workbench-alert') : null}
       {notice ? renderAlertStrip(notice, 'adapter-workbench-notice') : null}
