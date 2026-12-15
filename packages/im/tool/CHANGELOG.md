@@ -1,5 +1,14 @@
 # @zhin.js/tool
 
+## 1.1.32
+
+### Patch Changes
+
+- Updated dependencies [4689513]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/feature-kit@1.1.26
+  - @zhin.js/permission@1.3.7
+
 ## 1.1.31
 
 ### Patch Changes

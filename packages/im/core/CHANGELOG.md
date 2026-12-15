@@ -1,5 +1,25 @@
 # @zhin.js/core
 
+## 1.15.8
+
+### Patch Changes
+
+- 4689513: Replace verbose `__zhin_plugin__...` physical database table names and plugin schedule IDs with clean, readable names (`rss_subscriptions`, `group_suite__checkins`, `group-suite:flush-stats`), with automatic idempotent startup table migration and an offline SQLite migration helper script.
+- ce9129f: Support sanitized rich `segments` in live `message.receive` SSE events and `inbox.messages` RPC responses, allow bounded raster `data:image/` URLs on echoed image segments, map legacy `base64://` media URLs to `kind: 'base64'` for untrusted media validation, spool ICQQ `file` attachments with `data:` / `base64` payloads while preserving safe filenames, expose read-only `endpoint.resolve_forward` Console RPC (ADR 0049 `endpoint.view`), and support canonical `entries` in Sandbox `renderForward`.
+- 60f7428: Fix SQL $or precedence, pooled transaction commit-failure double-release, filtered count fallback, GitHub EPIPE/UTF-8/token redaction, OneBot fragmented WS frames, and QQ partial-delivery error reporting.
+- Updated dependencies [4689513]
+- Updated dependencies [60f7428]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/database@1.2.8
+  - @zhin.js/adapter@1.6.8
+  - @zhin.js/command@1.5.7
+  - @zhin.js/component@1.2.7
+  - @zhin.js/feature-kit@1.1.26
+  - @zhin.js/handler@1.1.28
+  - @zhin.js/middleware@1.1.29
+  - @zhin.js/permission@1.3.7
+  - @zhin.js/schedule-feature@1.1.26
+
 ## 1.15.7
 
 ### Patch Changes

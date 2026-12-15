@@ -1,5 +1,12 @@
 # @zhin.js/plugin-60s
 
+## 1.1.33
+
+### Patch Changes
+
+- @zhin.js/skill@1.1.27
+- @zhin.js/tool@1.1.32
+
 ## 1.1.32
 
 ### Patch Changes

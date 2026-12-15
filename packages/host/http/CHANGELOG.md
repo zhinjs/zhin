@@ -1,5 +1,17 @@
 # @zhin.js/host-http
 
+## 1.8.10
+
+### Patch Changes
+
+- 4689513: Replace verbose `__zhin_plugin__...` physical database table names and plugin schedule IDs with clean, readable names (`rss_subscriptions`, `group_suite__checkins`, `group-suite:flush-stats`), with automatic idempotent startup table migration and an offline SQLite migration helper script.
+- ce9129f: Support sanitized rich `segments` in live `message.receive` SSE events and `inbox.messages` RPC responses, allow bounded raster `data:image/` URLs on echoed image segments, map legacy `base64://` media URLs to `kind: 'base64'` for untrusted media validation, spool ICQQ `file` attachments with `data:` / `base64` payloads while preserving safe filenames, expose read-only `endpoint.resolve_forward` Console RPC (ADR 0049 `endpoint.view`), and support canonical `entries` in Sandbox `renderForward`.
+- 9dc8cae: Fix runtime gen-0 snapshot access, gateway supervisor disposal, HTTP lease/SSE leak handling, SQLite log pruning batching, and bounded log tail reading.
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/console-protocol@1.10.6
+
 ## 1.8.9
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @zhin.js/process-monitor
 
+## 1.1.34
+
+### Patch Changes
+
+- @zhin.js/page@1.3.7
+- @zhin.js/skill@1.1.27
+- @zhin.js/tool@1.1.32
+- @zhin.js/client@1.5.9
+
 ## 1.1.33
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @zhin.js/adapter-satori
 
+## 1.1.49
+
+### Patch Changes
+
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+- Updated dependencies [60f7428]
+- Updated dependencies [9dc8cae]
+  - @zhin.js/core@1.15.8
+  - @zhin.js/host-http@1.8.10
+  - @zhin.js/console-protocol@1.10.6
+  - @zhin.js/page@1.3.7
+  - @zhin.js/adapter@1.6.8
+  - @zhin.js/feature-kit@1.1.26
+  - @zhin.js/client@1.5.9
+
 ## 1.1.48
 
 ### Patch Changes

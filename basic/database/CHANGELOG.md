@@ -1,5 +1,11 @@
 # @zhin.js/database
 
+## 1.2.8
+
+### Patch Changes
+
+- 60f7428: Fix SQL $or precedence, pooled transaction commit-failure double-release, filtered count fallback, GitHub EPIPE/UTF-8/token redaction, OneBot fragmented WS frames, and QQ partial-delivery error reporting.
+
 ## 1.2.7
 
 ### Patch Changes

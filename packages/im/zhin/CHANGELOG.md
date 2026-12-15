@@ -1,5 +1,34 @@
 # zhin.js
 
+## 1.11.9
+
+### Patch Changes
+
+- 4689513: Replace verbose `__zhin_plugin__...` physical database table names and plugin schedule IDs with clean, readable names (`rss_subscriptions`, `group_suite__checkins`, `group-suite:flush-stats`), with automatic idempotent startup table migration and an offline SQLite migration helper script.
+- ce9129f: Support sanitized rich `segments` in live `message.receive` SSE events and `inbox.messages` RPC responses, allow bounded raster `data:image/` URLs on echoed image segments, map legacy `base64://` media URLs to `kind: 'base64'` for untrusted media validation, spool ICQQ `file` attachments with `data:` / `base64` payloads while preserving safe filenames, expose read-only `endpoint.resolve_forward` Console RPC (ADR 0049 `endpoint.view`), and support canonical `entries` in Sandbox `renderForward`.
+- 9dc8cae: Fix runtime gen-0 snapshot access, gateway supervisor disposal, HTTP lease/SSE leak handling, SQLite log pruning batching, and bounded log tail reading.
+- fc17f22: - `zhin.js`: fall back to `hostEnvironment` in `currentEnvironment()` while `host.runtime.snapshot.generation === 0` so initial startup handoff account environment resolution does not call `snapshots.acquire()` before generation 1 is published.
+  - `@zhin.js/plugin-group-suite`: add `'排行榜'` as a Chinese alias for the `rank` command alongside `'checkin rank'` and `'积分排行'` (without colliding with `game-hub`'s `'排行'`).
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+- Updated dependencies [88d7184]
+- Updated dependencies [60f7428]
+- Updated dependencies [9dc8cae]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/core@1.15.8
+  - @zhin.js/host-http@1.8.10
+  - @zhin.js/console-protocol@1.10.6
+  - @zhin.js/harness@1.1.5
+  - @zhin.js/database@1.2.8
+  - @zhin.js/adapter@1.6.8
+  - @zhin.js/command@1.5.7
+  - @zhin.js/component@1.2.7
+  - @zhin.js/feature-kit@1.1.26
+  - @zhin.js/middleware@1.1.29
+  - @zhin.js/permission@1.3.7
+  - @zhin.js/prompt-section@1.1.26
+  - @zhin.js/schedule-feature@1.1.26
+
 ## 1.11.8
 
 ### Patch Changes
