@@ -11,7 +11,7 @@
  *    for a while and fail fast instead of calling the platform again.
  */
 import { createEndpointOperation, type EndpointOperation } from 'zhin.js/adapter';
-import { EndpointDeliveryError, type ConversationRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, type ConversationRef, type EndpointSendPart } from '@zhin.js/im-contract';
 import type { Sendable } from 'qq-official-bot';
 import { QQ_AT_EVERYONE, type QqOutboundElem, type QqOutboundMessage } from './outbound.js';
 import { callQqHttp, qqCardSendRequest, qqHttpOf, type QqTuwenContent } from './qq-v2.js';
@@ -25,7 +25,7 @@ import {
   type QqReplySource,
 } from './passive-reply.js';
 import { qqDeliveryFailure } from './delivery-error.js';
-import { qqOutboundKind } from './protocol.js';
+import { qqOutboundKind, resolveOutboundMessageId } from './protocol.js';
 import type { QqBotTransport, QqSendOptions } from './ws.js';
 
 export interface QqSendContext {
@@ -207,7 +207,37 @@ async function sendOne(context: QqSendExecution, { kind, id, message }: QqMessag
 export async function sendQqMessages(context: QqSendContext, { conversation, messages, signal }: QqMessagesRequest): Promise<unknown> {
   const kind = qqOutboundKind(conversation);
   const execution = { ...context, operation: createEndpointOperation({ signal }) };
+  const parts: EndpointSendPart[] = [];
   let result: unknown;
-  for (const message of messages) result = await sendOne(execution, { kind, id: conversation.id, message });
+  for (const message of messages) {
+    try {
+      result = await sendOne(execution, { kind, id: conversation.id, message });
+    } catch (error) {
+      if (parts.length > 0) {
+        throw new EndpointDeliveryError(
+          'partial_delivery',
+          `QQ completed ${parts.length} of ${messages.length} message sends`,
+          'unknown',
+          { cause: error, parts },
+        );
+      }
+      throw error;
+    }
+    let messageId: string | undefined;
+    try {
+      messageId = `${kind}-${conversation.id}:${resolveOutboundMessageId(result)}`;
+    } catch (error) {
+      if (parts.length > 0) {
+        throw new EndpointDeliveryError(
+          'partial_delivery',
+          `QQ completed ${parts.length} of ${messages.length} message sends`,
+          'unknown',
+          { cause: error, parts },
+        );
+      }
+      // Keep an unconfirmed part slot when the first send lacked a resolvable message id.
+    }
+    parts.push(messageId ? { messageId } : {});
+  }
   return result;
 }

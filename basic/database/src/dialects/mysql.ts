@@ -440,20 +440,26 @@ export class MySQLDialect<S extends Record<string, object> = Record<string, obje
         throw error;
       }
       
+      let released = false;
+      const releaseOnce = async (): Promise<void> => {
+        if (released) return;
+        released = true;
+        await dialect.releaseConnection(connection); // 归还连接到池
+      };
+
       return {
         async commit(): Promise<void> {
-          try {
-            await connection.commit();
-          } finally {
-            await dialect.releaseConnection(connection); // 归还连接到池
-          }
+          await connection.commit();
+          await releaseOnce();
         },
         
         async rollback(): Promise<void> {
           try {
-            await connection.rollback();
+            if (!released) {
+              await connection.rollback();
+            }
           } finally {
-            await dialect.releaseConnection(connection); // 归还连接到池
+            await releaseOnce();
           }
         },
         

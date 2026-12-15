@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createMessages, type Locale } from 'zhin.js/i18n';
-import type { GhClient, GitHubBotIdentity } from './gh-client.js';
+import { redactGithubSecrets, type GhClient, type GitHubBotIdentity } from './gh-client.js';
 
 const REPO_FULL_NAME_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const GIT_REF_ILLEGAL_CHARS = new Set('~^:?*[\\`;');
@@ -138,24 +138,40 @@ export class WorkspaceManager {
     return path.join(this.rootDir, owner, name);
   }
 
-  private runGit(cwd: string, args: string[], env?: NodeJS.ProcessEnv, locale?: Locale): Promise<string> {
+  private redactError(text: string, secrets: readonly (string | undefined)[] = []): string {
+    const masked = redactGithubSecrets(text, secrets);
+    return typeof this.gh.safeReason === 'function' ? this.gh.safeReason(masked) : masked;
+  }
+
+  private runGit(
+    cwd: string,
+    args: string[],
+    env?: NodeJS.ProcessEnv,
+    locale?: Locale,
+    secrets?: readonly (string | undefined)[],
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
       const proc = spawn('git', args, {
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, ...env },
       });
-      let stdout = '';
-      let stderr = '';
-      proc.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
-      proc.stderr.on('data', (d: Buffer) => { stderr += d.toString(); });
+      const stdoutChunks: Buffer[] = [];
+      const stderrChunks: Buffer[] = [];
+      proc.stdout.on('data', (d: Buffer) => { stdoutChunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)); });
+      proc.stderr.on('data', (d: Buffer) => { stderrChunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)); });
       proc.on('error', (err: NodeJS.ErrnoException) => {
         if (err.code === 'ENOENT') reject(new Error(t(locale, 'missingGit')));
-        else reject(err);
+        else reject(new Error(this.redactError(err.message, secrets)));
       });
       proc.on('close', (code) => {
+        const stdout = Buffer.concat(stdoutChunks).toString('utf8');
+        const stderr = Buffer.concat(stderrChunks).toString('utf8');
         if (code === 0) resolve(stdout);
-        else reject(new Error(stderr.trim() || `git ${args.join(' ')} failed (${code})`));
+        else {
+          const raw = stderr.trim() || `git ${args.join(' ')} failed (${code})`;
+          reject(new Error(this.redactError(raw, secrets)));
+        }
       });
     });
   }
@@ -181,11 +197,12 @@ export class WorkspaceManager {
     if (!identity) throw new Error(t(locale, 'missingIdentity'));
 
     const cloneUrl = this.gh.buildCloneUrl(repo, token);
+    const tokenSecrets = [token, encodeURIComponent(token)];
     if (!fs.existsSync(path.join(repoPath, '.git'))) {
-      await this.runGit(path.dirname(repoPath), ['clone', '--', cloneUrl, path.basename(repoPath)], undefined, locale);
+      await this.runGit(path.dirname(repoPath), ['clone', '--', cloneUrl, path.basename(repoPath)], undefined, locale, tokenSecrets);
     } else {
-      await this.runGit(repoPath, ['remote', 'set-url', 'origin', cloneUrl], undefined, locale);
-      await this.runGit(repoPath, ['fetch', 'origin', '--prune'], undefined, locale);
+      await this.runGit(repoPath, ['remote', 'set-url', 'origin', cloneUrl], undefined, locale, tokenSecrets);
+      await this.runGit(repoPath, ['fetch', 'origin', '--prune'], undefined, locale, tokenSecrets);
     }
 
     await this.configureBotGit(repoPath, identity, locale);
@@ -227,14 +244,15 @@ export class WorkspaceManager {
 
     const token = await this.gh.ensureInstallationTokenForRepo(repo);
     if (!token) throw new Error(t(locale, 'missingToken'));
-    await this.runGit(repoPath, ['remote', 'set-url', 'origin', this.gh.buildCloneUrl(repo, token)], undefined, locale);
+    const tokenSecrets = [token, encodeURIComponent(token)];
+    await this.runGit(repoPath, ['remote', 'set-url', 'origin', this.gh.buildCloneUrl(repo, token)], undefined, locale, tokenSecrets);
 
     const status = await this.runGit(repoPath, ['status', '--porcelain'], undefined, locale);
     if (!status.trim()) return t(locale, 'noChanges');
 
     await this.runGit(repoPath, ['add', '-A'], undefined, locale);
     await this.runGit(repoPath, ['commit', '-m', message], undefined, locale);
-    await this.runGit(repoPath, ['push', '-u', 'origin', branch], undefined, locale);
+    await this.runGit(repoPath, ['push', '-u', 'origin', branch], undefined, locale, tokenSecrets);
     return t(locale, 'pushed', { branch });
   }
 }
