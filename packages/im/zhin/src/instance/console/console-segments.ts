@@ -4,7 +4,14 @@ import type { ForwardEntry, Segment } from '@zhin.js/im-contract';
 /** Maximum character length of an inline raster `data:image/` URL echoed to Console. */
 export const MAX_SAFE_DATA_IMAGE_CHARS = 2 * 1024 * 1024;
 
+/** Maximum character length of an inline `data:audio/` URL echoed to Console. */
+export const MAX_SAFE_DATA_AUDIO_CHARS = 2 * 1024 * 1024;
+
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon);base64,[A-Za-z0-9+/=\s]+$/iu;
+const SAFE_DATA_AUDIO_RE = /^data:audio\/(?:webm|ogg|mpeg|mp3|mp4|m4a|x-m4a|aac|wav|wave|x-wav|flac|amr|silk)(?:;[a-z0-9.+-]+=[a-z0-9.+_-]+)*;base64,[A-Za-z0-9+/=\s]+$/iu;
+
+const MAX_REPLY_SENDER_NAME_CHARS = 80;
+const MAX_REPLY_SUMMARY_CHARS = 200;
 
 export function isPublicHttpUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
@@ -20,6 +27,12 @@ export function isSafeDataImageUrl(value: unknown): value is string {
   return typeof value === 'string'
     && value.length <= MAX_SAFE_DATA_IMAGE_CHARS
     && SAFE_DATA_IMAGE_RE.test(value);
+}
+
+export function isSafeDataAudioUrl(value: unknown): value is string {
+  return typeof value === 'string'
+    && value.length <= MAX_SAFE_DATA_AUDIO_CHARS
+    && SAFE_DATA_AUDIO_RE.test(value);
 }
 
 /**
@@ -47,8 +60,22 @@ export function projectConsoleSegment(segment: Segment): Segment {
       return { type: 'mention', data: strings('target', 'name') };
     case 'at':
       return { type: 'at', data: strings('target', 'name', 'id') };
-    case 'reply':
-      return { type: 'reply', data: strings('message_id') };
+    case 'reply': {
+      const senderName = typeof data.senderName === 'string' && data.senderName.trim()
+        ? redactChatIdentityBindText(data.senderName.trim()).slice(0, MAX_REPLY_SENDER_NAME_CHARS)
+        : undefined;
+      const summary = typeof data.summary === 'string' && data.summary.trim()
+        ? redactChatIdentityBindText(data.summary.trim()).slice(0, MAX_REPLY_SUMMARY_CHARS)
+        : undefined;
+      return {
+        type: 'reply',
+        data: {
+          ...strings('message_id'),
+          ...(senderName ? { senderName } : {}),
+          ...(summary ? { summary } : {}),
+        },
+      };
+    }
     case 'face':
       return {
         type: 'face',
@@ -87,8 +114,10 @@ export function projectConsoleSegment(segment: Segment): Segment {
       return {
         type: 'share',
         data: {
-          ...strings('title', 'description'),
+          ...strings('title', 'description', 'content', 'artist', 'platform', 'source'),
           ...(isPublicHttpUrl(data.url) ? { url: data.url } : {}),
+          ...(isPublicHttpUrl(data.image) ? { image: data.image } : {}),
+          ...(isPublicHttpUrl(data.audio) ? { audio: data.audio } : {}),
         },
       };
     case 'link':
@@ -110,7 +139,7 @@ export function projectConsoleSegment(segment: Segment): Segment {
       return {
         type: 'card',
         data: {
-          ...strings('title', 'subtitle', 'description', 'summary'),
+          ...strings('title', 'subtitle', 'description', 'summary', 'source'),
           ...(isPublicHttpUrl(data.url) ? { url: data.url } : {}),
           ...(isPublicHttpUrl(data.image) ? { image: data.image } : {}),
           ...(fields && fields.length > 0 ? { fields } : {}),
@@ -123,14 +152,14 @@ export function projectConsoleSegment(segment: Segment): Segment {
     case 'video':
     case 'file': {
       const media = data.media as { kind?: unknown; value?: unknown } | undefined;
+      const isAllowedMediaUrl = (value: unknown): value is string =>
+        isPublicHttpUrl(value)
+        || (segment.type === 'image' && isSafeDataImageUrl(value))
+        || ((segment.type === 'audio' || segment.type === 'record') && isSafeDataAudioUrl(value));
       const mediaUrl = media?.kind === 'url'
-        ? (isPublicHttpUrl(media.value) || (segment.type === 'image' && isSafeDataImageUrl(media.value))
-            ? media.value
-            : undefined)
+        ? (isAllowedMediaUrl(media.value) ? media.value : undefined)
         : (!media && typeof data.url === 'string'
-            ? (isPublicHttpUrl(data.url) || (segment.type === 'image' && isSafeDataImageUrl(data.url))
-                ? data.url
-                : undefined)
+            ? (isAllowedMediaUrl(data.url) ? data.url : undefined)
             : undefined);
       const rawName = typeof data.name === 'string' ? data.name.split(/[\\/]/u).filter(Boolean).at(-1) : undefined;
       return {

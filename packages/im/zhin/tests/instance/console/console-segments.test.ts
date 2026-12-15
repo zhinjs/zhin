@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ConversationRef, Segment } from '@zhin.js/im-contract';
 import { createConsoleEventHub } from '@zhin.js/host-http';
 import {
+  MAX_SAFE_DATA_AUDIO_CHARS,
   MAX_SAFE_DATA_IMAGE_CHARS,
   projectConsoleSegment,
   sanitizeConsoleSegments,
@@ -74,14 +75,121 @@ describe('console-segments sanitization', () => {
     expect(JSON.stringify(out)).not.toMatch(/\/etc\/passwd|\/private\/|PRIVATE_BYTES|svg\+xml/u);
   });
 
-  it('sanitizes card segments without exposing non-http URLs', () => {
+  it('sanitizes card segments without exposing non-http URLs and preserves source', () => {
     expect(projectConsoleSegment({
       type: 'card',
-      data: { title: 'Card', url: 'file:///etc/passwd', image: 'https://cdn.example.com/thumb.png' },
+      data: {
+        title: 'Card',
+        subtitle: 'Sub',
+        source: 'News',
+        url: 'file:///etc/passwd',
+        image: 'https://cdn.example.com/thumb.png',
+        fields: [{ label: 'Author', value: 'Alice' }],
+      },
     })).toEqual({
       type: 'card',
-      data: { title: 'Card', image: 'https://cdn.example.com/thumb.png' },
+      data: {
+        title: 'Card',
+        subtitle: 'Sub',
+        source: 'News',
+        image: 'https://cdn.example.com/thumb.png',
+        fields: [{ label: 'Author', value: 'Alice' }],
+      },
     });
+  });
+
+  it('preserves rich share fields and public http(s) image/audio URLs while stripping unsafe URLs', () => {
+    expect(projectConsoleSegment({
+      type: 'share',
+      data: {
+        title: 'Song Title',
+        description: 'Great track',
+        content: 'Lyrics preview',
+        artist: 'Artist',
+        platform: 'music-app',
+        source: 'Music',
+        url: 'https://music.example.com/song/1',
+        image: 'https://cdn.example.com/cover.jpg',
+        audio: 'https://cdn.example.com/track.mp3',
+        extraSecret: 'drop-me',
+      },
+    })).toEqual({
+      type: 'share',
+      data: {
+        title: 'Song Title',
+        description: 'Great track',
+        content: 'Lyrics preview',
+        artist: 'Artist',
+        platform: 'music-app',
+        source: 'Music',
+        url: 'https://music.example.com/song/1',
+        image: 'https://cdn.example.com/cover.jpg',
+        audio: 'https://cdn.example.com/track.mp3',
+      },
+    });
+
+    expect(projectConsoleSegment({
+      type: 'share',
+      data: {
+        title: 'Unsafe',
+        url: 'https://user:pass@example.com/private',
+        image: 'file:///etc/passwd',
+        audio: 'javascript:alert(1)',
+      },
+    })).toEqual({
+      type: 'share',
+      data: { title: 'Unsafe' },
+    });
+  });
+
+  it('preserves reply senderName and redacted, bounded summary', () => {
+    const redacted = projectConsoleSegment({
+      type: 'reply',
+      data: {
+        message_id: 'msg-42',
+        senderName: '  Alice  ',
+        summary: '绑定 ABCD2345',
+      },
+    });
+    expect(redacted).toEqual({
+      type: 'reply',
+      data: {
+        message_id: 'msg-42',
+        senderName: 'Alice',
+        summary: '绑定 ***',
+      },
+    });
+
+    const capped = projectConsoleSegment({
+      type: 'reply',
+      data: {
+        message_id: 'msg-43',
+        senderName: 'Bob',
+        summary: 'x'.repeat(250),
+      },
+    });
+    expect((capped.data as { summary?: string }).summary).toHaveLength(200);
+  });
+
+  it('allows bounded data:audio/ URLs on audio and record segments while keeping video http(s)-only', () => {
+    const smallWebm = 'data:audio/webm;codecs=opus;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////';
+    const smallOgg = 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAAA=';
+    const oversizedAudio = `data:audio/mpeg;base64,${'A'.repeat(MAX_SAFE_DATA_AUDIO_CHARS + 16)}`;
+    const dataVideo = 'data:video/mp4;base64,AAAA';
+
+    expect(sanitizeConsoleSegments([
+      { type: 'audio', data: { media: { kind: 'url', value: smallWebm }, duration: 3 } },
+      { type: 'record', data: { media: { kind: 'url', value: smallOgg } } },
+      { type: 'audio', data: { media: { kind: 'url', value: oversizedAudio } } },
+      { type: 'video', data: { media: { kind: 'url', value: 'https://cdn.example.com/clip.mp4' } } },
+      { type: 'video', data: { media: { kind: 'url', value: dataVideo } } },
+    ])).toEqual([
+      { type: 'audio', data: { duration: 3, media: { kind: 'url', value: smallWebm } } },
+      { type: 'record', data: { media: { kind: 'url', value: smallOgg } } },
+      { type: 'audio', data: {} },
+      { type: 'video', data: { media: { kind: 'url', value: 'https://cdn.example.com/clip.mp4' } } },
+      { type: 'video', data: {} },
+    ]);
   });
 });
 

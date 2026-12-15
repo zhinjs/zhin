@@ -323,6 +323,22 @@ describe("icqqElementsToSegments", () => {
     ).toEqual([{ type: "at", data: { qq: "8596238", user_id: "8596238", id: "8596238" } }]);
   });
 
+  it("解析 face 与 sface 段并保留表情文案标签", () => {
+    expect(
+      icqqElementsToSegments([
+        { type: "face", id: 14, text: "微笑" },
+        { type: "sface", id: 317, text: "[菜汪]" },
+        { type: "face", id: 178 },
+        { type: "sface", text: "[未知超级表情]" },
+      ]),
+    ).toEqual([
+      { type: "face", data: { id: 14, name: "微笑" } },
+      { type: "face", data: { id: 317, name: "[菜汪]" } },
+      { type: "face", data: { id: 178 } },
+      { type: "text", data: { text: "[未知超级表情]" } },
+    ]);
+  });
+
   it("语音优先使用可下载 URL，而不是 protobuf 私有引用", () => {
     expect(icqqElementsToSegments([{
       type: "record",
@@ -374,6 +390,113 @@ describe("icqqElementsToSegments", () => {
         audio: "https://music.126.net/song.mp3",
         config: { appid: 100495085 },
       },
+    }]);
+  });
+
+  it("解析非转发、非引用的 json / light_app 富卡片为 canonical share", () => {
+    const wechatNews = JSON.stringify({
+      app: "com.tencent.structmsg",
+      desc: "新闻",
+      prompt: "[分享] 深度好文",
+      meta: {
+        news: {
+          title: "深度好文",
+          desc: "这是一篇微信文章摘要",
+          jumpUrl: "https://mp.weixin.qq.com/s/abc123",
+          preview: "//mmbiz.qpic.cn/cover.jpg",
+          tag: "微信",
+        },
+      },
+    });
+    expect(icqqElementsToSegments([{ type: "json", data: wechatNews }])).toEqual([{
+      type: "share",
+      data: {
+        title: "深度好文",
+        description: "这是一篇微信文章摘要",
+        url: "https://mp.weixin.qq.com/s/abc123",
+        image: "https://mmbiz.qpic.cn/cover.jpg",
+        source: "微信",
+      },
+    }]);
+
+    const biliMiniApp = JSON.stringify({
+      app: "com.tencent.miniapp_01",
+      prompt: "[QQ小程序]哔哩哔哩",
+      meta: {
+        detail_1: {
+          title: "哔哩哔哩",
+          desc: "【UP主】视频教程",
+          qqdocurl: "https://b23.tv/BV1xx411c7mD",
+          preview: "https://i0.hdslb.com/bfs/archive/thumb.jpg",
+        },
+      },
+    });
+    expect(icqqElementsToSegments([{ type: "light_app", data: biliMiniApp }])).toEqual([{
+      type: "share",
+      data: {
+        title: "哔哩哔哩",
+        description: "【UP主】视频教程",
+        url: "https://b23.tv/BV1xx411c7mD",
+        image: "https://i0.hdslb.com/bfs/archive/thumb.jpg",
+      },
+    }]);
+
+    const musicJson = JSON.stringify({
+      app: "com.tencent.structmsg",
+      view: "music",
+      meta: {
+        music: {
+          title: "晴天",
+          desc: "周杰伦",
+          jumpUrl: "https://music.163.com/#/song?id=186016",
+          musicUrl: "https://music.126.net/qingtian.mp3",
+          preview: "https://p1.music.126.net/qingtian.jpg",
+          tag: "网易云音乐",
+        },
+      },
+    });
+    expect(icqqElementsToSegments([{ type: "json", data: musicJson }])).toEqual([{
+      type: "share",
+      data: {
+        title: "晴天",
+        description: "周杰伦",
+        url: "https://music.163.com/#/song?id=186016",
+        image: "https://p1.music.126.net/qingtian.jpg",
+        audio: "https://music.126.net/qingtian.mp3",
+        source: "网易云音乐",
+      },
+    }]);
+  });
+
+  it("json / light_app 中 forward 与 reply 提取优先级高于富卡片解析", () => {
+    const forwardJson = JSON.stringify({
+      app: "com.tencent.multimsg",
+      prompt: "[聊天记录]",
+      meta: {
+        detail: {
+          resid: "FORWARD_RESID_123456",
+          title: "群聊的聊天记录",
+          desc: "Alice: hi",
+        },
+      },
+    });
+    expect(icqqElementsToSegments([{ type: "json", data: forwardJson }])).toEqual([{
+      type: "forward",
+      data: { id: "FORWARD_RESID_123456", resid: "FORWARD_RESID_123456" },
+    }]);
+
+    const replyJson = JSON.stringify({
+      msgRefer: { msgId: "reply-msg-99" },
+      meta: {
+        news: {
+          title: "不应误判为卡片",
+          jumpUrl: "https://example.com/ignored",
+        },
+      },
+    });
+    expect(icqqElementsToSegments([{ type: "json", data: replyJson }])).toEqual([{
+      type: "reply",
+      data: { id: "reply-msg-99", message_id: "reply-msg-99" },
     }]);
   });
 });

@@ -10,16 +10,38 @@ import type { IcqqEndpointConfig } from "./protocol.js";
 export type IcqqOutboundMediaMode = "file" | "base64";
 
 function extForMime(mime: string, fallback: string): string {
+  const baseMime = mime.split(";")[0]?.trim().toLowerCase() ?? "";
   const map: Record<string, string> = {
     "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
     "image/png": ".png",
     "image/gif": ".gif",
     "image/webp": ".webp",
+    "image/avif": ".avif",
+    "image/bmp": ".bmp",
     "audio/mpeg": ".mp3",
+    "audio/mp3": ".mp3",
     "audio/wav": ".wav",
+    "audio/wave": ".wav",
+    "audio/x-wav": ".wav",
+    "audio/ogg": ".ogg",
+    "audio/opus": ".ogg",
+    "audio/webm": ".webm",
+    "audio/mp4": ".m4a",
+    "audio/m4a": ".m4a",
+    "audio/x-m4a": ".m4a",
+    "audio/aac": ".aac",
+    "audio/flac": ".flac",
+    "audio/amr": ".amr",
+    "audio/silk": ".silk",
     "video/mp4": ".mp4",
+    "video/webm": ".webm",
+    "video/quicktime": ".mov",
+    "video/x-matroska": ".mkv",
+    "video/ogg": ".ogv",
+    "video/x-msvideo": ".avi",
   };
-  return map[mime] || fallback;
+  return map[baseMime] || fallback;
 }
 
 const DATA_URL_BASE64_RE = /^data:([^;,]*)(?:;[^;,]*)*;base64,([\s\S]+)$/i;
@@ -101,16 +123,16 @@ export function prepareIcqqOutboundMedia(
       const dataMatch = DATA_URL_BASE64_RE.exec(media.value);
       if (dataMatch) {
         b64 = dataMatch[2]!;
-        mime = (media.mime_type ?? dataMatch[1] ?? "").toLowerCase();
+        mime = (media.mime_type || dataMatch[1] || "").toLowerCase();
       } else {
         b64 = media.value.replace(/^base64:\/\//i, "");
-        mime = media.mime_type ?? "";
+        mime = (media.mime_type ?? "").toLowerCase();
       }
     } else if (isMediaRef(media) && media.kind === "url") {
       const dataMatch = DATA_URL_BASE64_RE.exec(media.value);
       if (dataMatch) {
         b64 = dataMatch[2]!;
-        mime = (media.mime_type ?? dataMatch[1] ?? "").toLowerCase();
+        mime = (media.mime_type || dataMatch[1] || "").toLowerCase();
       }
     } else if (typeof d.file === "string" && d.file.startsWith("base64://")) {
       b64 = d.file.slice("base64://".length);

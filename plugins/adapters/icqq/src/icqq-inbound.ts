@@ -400,9 +400,21 @@ export function icqqElementsToSegments(
         break;
       }
       case "face":
+      case "sface": {
         lastBfaceLabel = undefined;
-        out.push({ type: "face", data: { id: Number(el.id) } });
+        const hasId = el.id != null && String(el.id).trim() !== "";
+        const faceId = hasId ? Number(el.id) : Number.NaN;
+        const label = typeof el.text === "string" && el.text.trim() ? el.text.trim() : undefined;
+        if (Number.isFinite(faceId)) {
+          out.push({
+            type: "face",
+            data: label ? { id: faceId, name: label } : { id: faceId },
+          });
+        } else if (label) {
+          out.push({ type: "text", data: { text: label } });
+        }
         break;
+      }
       case "bface": {
         const label = el.text ? String(el.text) : "";
         const prev = out[out.length - 1];
@@ -459,7 +471,25 @@ export function icqqElementsToSegments(
         }
         break;
       }
-      case "light_app":
+      case "light_app": {
+        const forwardResid = extractForwardResidFromJsonElement(el);
+        if (forwardResid) {
+          out.push({
+            type: "forward",
+            data: { id: forwardResid, resid: forwardResid },
+          });
+          break;
+        }
+        const richShare = extractRichShareFromJsonElement(el);
+        if (richShare) {
+          out.push(richShare);
+        } else if (el.text != null && el.text !== "") {
+          out.push({ type: "text", data: { text: String(el.text) } });
+        } else {
+          out.push({ type: "text", data: { text: "[聊天记录]" } });
+        }
+        break;
+      }
       case "xml": {
         const forwardResid = extractForwardResidFromJsonElement(el);
         if (forwardResid) {
@@ -499,6 +529,11 @@ export function icqqElementsToSegments(
             type: "reply",
             data: { id: replyFromJson, message_id: replyFromJson },
           });
+          break;
+        }
+        const richShare = extractRichShareFromJsonElement(el);
+        if (richShare) {
+          out.push(richShare);
         } else if (el.text != null && el.text !== "") {
           out.push({ type: "text", data: { text: String(el.text) } });
         }
@@ -606,6 +641,125 @@ function icqqMediaRefFromElement(
     ...media,
     ...(fileName ? { file_name: fileName } : {}),
     ...(size != null ? { size } : {}),
+  };
+}
+
+function parseJsonRecord(raw: unknown): Record<string, unknown> | null {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // ignore malformed JSON
+  }
+  return null;
+}
+
+function firstNonEmptyString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return undefined;
+}
+
+function firstHttpUrl(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim();
+    if (!trimmed) continue;
+    const candidate = trimmed.startsWith("//") ? `https:${trimmed}` : trimmed;
+    try {
+      const parsed = new URL(candidate);
+      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && !parsed.username && !parsed.password) {
+        return candidate;
+      }
+    } catch {
+      // ignore non-URL values
+    }
+  }
+  return undefined;
+}
+
+function asPlainRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * 从非转发、非引用的 QQ `json` / `light_app` 卡片载荷中提取结构化分享信息，
+ * 归一化为 canonical `share` 段（保留 title / description / url / image / audio / source）。
+ */
+export function extractRichShareFromJsonElement(
+  el: IcqqMessageElement,
+): MessageSegment | null {
+  let record = parseJsonRecord(el.data) ?? parseJsonRecord(el.text);
+  if (!record) return null;
+
+  const bytes = record.bytesData ?? record.bytes_data ?? record.bytes;
+  if (typeof bytes === "string" && bytes.trim()) {
+    const inner = parseJsonRecord(bytes);
+    if (inner) record = inner;
+  }
+
+  const meta = asPlainRecord(record.meta);
+  const viewKey = typeof record.view === "string" ? record.view : undefined;
+  const sub =
+    asPlainRecord(meta?.news)
+    ?? asPlainRecord(meta?.detail_1)
+    ?? asPlainRecord(meta?.music)
+    ?? asPlainRecord(meta?.detail)
+    ?? (viewKey ? asPlainRecord(meta?.[viewKey]) : undefined);
+
+  const subTitle = firstNonEmptyString(sub?.title, sub?.name);
+  const subDesc = firstNonEmptyString(sub?.desc, sub?.summary, sub?.content, sub?.subTitle);
+  const topPrompt = firstNonEmptyString(record.prompt);
+  const topDesc = firstNonEmptyString(record.desc);
+
+  const title = subTitle ?? topPrompt ?? topDesc;
+  if (!title) return null;
+
+  const rawDesc = subDesc ?? (subTitle ? topDesc : undefined);
+  const description = rawDesc && rawDesc !== title ? rawDesc : undefined;
+  const url = firstHttpUrl(
+    sub?.jumpUrl,
+    sub?.qqdocurl,
+    sub?.url,
+    sub?.link,
+    sub?.actionData,
+    record.url,
+  );
+  const image = firstHttpUrl(
+    sub?.preview,
+    sub?.image,
+    sub?.pic,
+    sub?.cover,
+    sub?.icon,
+  );
+  const audio = firstHttpUrl(sub?.musicUrl, sub?.audio);
+  const rawSource = firstNonEmptyString(sub?.tag, sub?.source, sub?.appName, topDesc);
+  const source = rawSource && rawSource !== title && rawSource !== description ? rawSource : undefined;
+
+  if (!url && !description && !image && !audio) return null;
+
+  return {
+    type: "share",
+    data: {
+      title,
+      ...(description ? { description } : {}),
+      ...(url ? { url } : {}),
+      ...(image ? { image } : {}),
+      ...(audio ? { audio } : {}),
+      ...(source ? { source } : {}),
+    },
   };
 }
 

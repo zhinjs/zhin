@@ -88,4 +88,31 @@ describe("materializeOutboundBase64", () => {
     expect(fs.existsSync(firstMedia.value)).toBe(false);
     expect(fs.existsSync(secondMedia.value)).toBe(false);
   });
+
+  it("file 模式为 audio / record / video 的 data: URL 保留正确文件扩展名", () => {
+    const segments = [
+      { type: "record" as const, data: { media: { kind: "url", value: "data:audio/webm;codecs=opus;base64,SGVsbG8=" } } },
+      { type: "audio" as const, data: { media: { kind: "url", value: "data:audio/ogg;codecs=opus;base64,SGVsbG8=" } } },
+      { type: "audio" as const, data: { media: { kind: "url", value: "data:audio/mpeg;base64,SGVsbG8=" } } },
+      { type: "video" as const, data: { media: { kind: "url", value: "data:video/mp4;base64,SGVsbG8=" } } },
+      { type: "video" as const, data: { media: { kind: "url", value: "data:video/webm;base64,SGVsbG8=" } } },
+    ];
+    const prepared = prepareIcqqOutboundMedia(segments, "file");
+    const out = prepared.content as Array<{ type: string; data: { media: { kind: string; value: string } } }>;
+
+    expect(out[0]!.data.media.value.endsWith(".webm")).toBe(true);
+    expect(out[1]!.data.media.value.endsWith(".ogg")).toBe(true);
+    expect(out[2]!.data.media.value.endsWith(".mp3")).toBe(true);
+    expect(out[3]!.data.media.value.endsWith(".mp4")).toBe(true);
+    expect(out[4]!.data.media.value.endsWith(".webm")).toBe(true);
+    for (const seg of out) {
+      expect(seg.data.media.kind).toBe("path");
+      expect(fs.existsSync(seg.data.media.value)).toBe(true);
+    }
+
+    prepared.dispose();
+    for (const seg of out) {
+      expect(fs.existsSync(seg.data.media.value)).toBe(false);
+    }
+  });
 });
