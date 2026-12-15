@@ -22,17 +22,40 @@ function extForMime(mime: string, fallback: string): string {
   return map[mime] || fallback;
 }
 
+const DATA_URL_BASE64_RE = /^data:([^;,]*)(?:;[^;,]*)*;base64,([\s\S]+)$/i;
+
+function sanitizeSpoolFilename(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const base = [...path.basename(trimmed.replaceAll("\\", "/"))]
+    .filter((ch) => ch.charCodeAt(0) >= 0x20 && ch !== "/" && ch !== "\\")
+    .join("")
+    .trim();
+  if (!base || base === "." || base === "..") return undefined;
+  return base;
+}
+
 function spoolBase64ToFile(
   base64: string,
   mime: string,
   kind: string,
-): string {
+  filename?: string,
+): { filePath: string; cleanupTarget: string } {
   const dir = path.join(os.tmpdir(), "zhin-icqq-outbound");
   fs.mkdirSync(dir, { recursive: true });
+  const safeName = sanitizeSpoolFilename(filename);
+  if (safeName) {
+    const subDir = path.join(dir, `${kind}-${crypto.randomBytes(6).toString("hex")}`);
+    fs.mkdirSync(subDir, { recursive: true });
+    const filePath = path.join(subDir, safeName);
+    fs.writeFileSync(filePath, Buffer.from(base64, "base64"));
+    return { filePath, cleanupTarget: subDir };
+  }
   const ext = extForMime(mime, kind === "audio" ? ".mp3" : kind === "video" ? ".mp4" : ".bin");
   const filePath = path.join(dir, `${kind}-${crypto.randomBytes(6).toString("hex")}${ext}`);
   fs.writeFileSync(filePath, Buffer.from(base64, "base64"));
-  return filePath;
+  return { filePath, cleanupTarget: filePath };
 }
 
 export function resolveIcqqOutboundMediaMode(
@@ -45,7 +68,7 @@ export function resolveIcqqOutboundMediaMode(
 }
 
 /**
- * file 模式：将 canonical MediaRef（`data.media`，kind=base64）物化为本机路径，
+ * file 模式：将 canonical MediaRef（`data.media`，kind=base64 或 data: URL）物化为本机路径，
  * 并把 media 改写为 path 引用（icqq 客户端直接读盘）。
  * base64 模式：不改动（由 native Sendable projection 生成 base64:// file）。
  */
@@ -60,43 +83,81 @@ export function prepareIcqqOutboundMedia(
 ): PreparedIcqqOutboundMedia {
   if (mode === "base64") return { content, dispose() {} };
 
-  const createdFiles: string[] = [];
+  const cleanupTargets: string[] = [];
   const inputWasArray = Array.isArray(content);
   const segments = Array.isArray(content) ? content : [content];
   const materialized = segments.map((seg) => {
     if (typeof seg === "string") return seg;
     const { type, data } = seg as MessageSegment;
     if (!data || typeof data !== "object") return seg;
+    if (type !== "image" && type !== "record" && type !== "audio" && type !== "video" && type !== "file") {
+      return seg;
+    }
     const d = data as Record<string, unknown>;
     const media = d.media;
     let b64 = "";
     let mime = "";
     if (isMediaRef(media) && media.kind === "base64") {
-      b64 = media.value.replace(/^base64:\/\//, "");
-      mime = media.mime_type ?? "";
+      const dataMatch = DATA_URL_BASE64_RE.exec(media.value);
+      if (dataMatch) {
+        b64 = dataMatch[2]!;
+        mime = (media.mime_type ?? dataMatch[1] ?? "").toLowerCase();
+      } else {
+        b64 = media.value.replace(/^base64:\/\//i, "");
+        mime = media.mime_type ?? "";
+      }
+    } else if (isMediaRef(media) && media.kind === "url") {
+      const dataMatch = DATA_URL_BASE64_RE.exec(media.value);
+      if (dataMatch) {
+        b64 = dataMatch[2]!;
+        mime = (media.mime_type ?? dataMatch[1] ?? "").toLowerCase();
+      }
     } else if (typeof d.file === "string" && d.file.startsWith("base64://")) {
       b64 = d.file.slice("base64://".length);
+    } else if (typeof d.file === "string") {
+      const dataMatch = DATA_URL_BASE64_RE.exec(d.file);
+      if (dataMatch) {
+        b64 = dataMatch[2]!;
+        mime = (dataMatch[1] ?? "").toLowerCase();
+      }
     }
     if (!b64) return seg;
-    if (type !== "image" && type !== "record" && type !== "audio" && type !== "video") {
-      return seg;
-    }
 
-    const filePath = spoolBase64ToFile(
+    const requestedName = type === "file"
+      ? (sanitizeSpoolFilename(d.name)
+        ?? sanitizeSpoolFilename(d.filename)
+        ?? sanitizeSpoolFilename(d.file_name)
+        ?? sanitizeSpoolFilename(d.fileName)
+        ?? (isMediaRef(media) ? sanitizeSpoolFilename(media.file_name) : undefined))
+      : undefined;
+
+    const fallbackMime = type === "image"
+      ? "image/jpeg"
+      : type === "video"
+        ? "video/mp4"
+        : type === "file"
+          ? "application/octet-stream"
+          : "audio/mpeg";
+    const { filePath, cleanupTarget } = spoolBase64ToFile(
       b64,
-      mime || (type === "image" ? "image/jpeg" : type === "video" ? "video/mp4" : "audio/mpeg"),
+      mime || fallbackMime,
       type === "record" || type === "audio" ? "audio" : type,
+      requestedName,
     );
-    createdFiles.push(filePath);
+    cleanupTargets.push(cleanupTarget);
+    const legacyInlineFile = typeof d.file === "string"
+      && (d.file.startsWith("base64://") || DATA_URL_BASE64_RE.test(d.file));
     return {
       type,
       data: {
         ...d,
-        ...(typeof d.file === "string" && d.file.startsWith("base64://") ? { file: filePath } : {}),
+        ...(requestedName && !d.name ? { name: requestedName } : {}),
+        ...(legacyInlineFile ? { file: filePath } : {}),
         media: {
           kind: "path",
           value: filePath,
           ...(mime ? { mime_type: mime } : {}),
+          ...(requestedName ? { file_name: requestedName } : {}),
         },
       },
     } as MessageSegment;
@@ -104,7 +165,7 @@ export function prepareIcqqOutboundMedia(
   return {
     content: inputWasArray ? materialized : materialized[0]!,
     dispose() {
-      for (const filePath of createdFiles) fs.rmSync(filePath, { force: true });
+      for (const target of cleanupTargets) fs.rmSync(target, { recursive: true, force: true });
     },
   };
 }

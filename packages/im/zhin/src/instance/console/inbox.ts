@@ -6,6 +6,7 @@ import {
   insertInboxRow,
   type DatabaseHost,
 } from '@zhin.js/plugin-runtime';
+import { sanitizeConsoleSegments } from './console-segments.js';
 
 const logger = getLogger('console-inbox');
 
@@ -53,6 +54,7 @@ export function buildInboxMessageRow(
   const capabilityId = String(event.conversation.endpoint.id);
   const endpointId = resolveEndpoint(capabilityId) || '';
   const channel = conversationToInboxChannel(event.conversation);
+  const segments = sanitizeConsoleSegments(event.segments);
   return {
     direction: event.direction,
     endpoint_capability_id: encodeStorageIdentity(event.conversation.endpoint.id),
@@ -82,6 +84,7 @@ export function buildInboxMessageRow(
       direction: event.direction,
       conversation: event.conversation,
       ...(event.rendering ? { rendering: event.rendering } : {}),
+      ...(segments ? { segments } : {}),
     }),
     created_at: event.timestamp,
   };

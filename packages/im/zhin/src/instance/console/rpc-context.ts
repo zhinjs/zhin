@@ -7,13 +7,18 @@ import {
   saveProjectFile,
   type ConsoleAccess,
   type RuntimeConsoleRpcContext,
+  type RuntimeEndpointResolveForwardInput,
+  type RuntimeEndpointResolveForwardResult,
   type RuntimeEndpointSendInput,
+  type RuntimeResolvedForwardEntry,
 } from '@zhin.js/host-http';
+import type { ConversationRef, ConversationReference, ForwardEntry } from '@zhin.js/im-contract';
 import { CONSOLE_PERMISSIONS } from '@zhin.js/console-protocol';
 import {
   acquireGenerationAgentConsole,
   type AgentConsolePort,
 } from './agent-console.js';
+import { sanitizeConsoleSegments } from './console-segments.js';
 import { listPages } from './entry-projection.js';
 import { CONSOLE_SEND_CONTENT_ERROR, consoleSendContent } from './console-send-content.js';
 import { createExtendedConsoleRpcContext } from './rpc-extended-context.js';
@@ -145,6 +150,70 @@ function createRpcContext(
           const content = consoleSendContent(input.content);
           if (!content) throw new TypeError(CONSOLE_SEND_CONTENT_ERROR);
           return im.endpoints.send({ ...input, content });
+        }
+      : undefined,
+    resolveEndpointForward: im && composition.snapshots
+      ? async (input: RuntimeEndpointResolveForwardInput): Promise<RuntimeEndpointResolveForwardResult> => {
+          const endpointSummary = im.endpoints.get(input.adapter, input.endpointKey);
+          if (!endpointSummary) {
+            throw new Error(`未找到端点 ${input.adapter}/${input.endpointKey}`);
+          }
+          const kind = input.sceneType === 'group' || input.sceneType === 'channel' || input.sceneType === 'private'
+            ? input.sceneType
+            : 'private';
+          const conversation: ConversationRef = {
+            endpoint: endpointSummary.endpoint,
+            kind,
+            id: input.sceneId || input.endpointKey,
+          };
+          const reference: ConversationReference = {
+            kind: 'forward',
+            conversation,
+            forwardId: input.forwardId,
+          };
+          const lease = composition.snapshots!.acquire();
+          const controller = new AbortController();
+          const timer = setTimeout(() => { controller.abort(); }, 15_000);
+          timer.unref?.();
+          try {
+            const resolution = await im.resolveConversationReference(lease, reference, {
+              signal: controller.signal,
+              maxDepth: 3,
+              maxEntries: 50,
+              maxChars: 32_768,
+            });
+            if (resolution.status === 'resolved') {
+              const rawEntries = Array.isArray(resolution.value) ? (resolution.value as readonly ForwardEntry[]) : [];
+              const entries: RuntimeResolvedForwardEntry[] = rawEntries.map((entry) => {
+                const sanitized = sanitizeConsoleSegments(entry.segments) ?? [];
+                const text = sanitized
+                  .map(seg => seg.type === 'text' && typeof seg.data.text === 'string' ? seg.data.text : '')
+                  .join('')
+                  .trim();
+                return {
+                  ...(entry.actor?.id ? { senderId: entry.actor.id } : {}),
+                  ...(entry.actor?.displayName ? { senderName: entry.actor.displayName } : {}),
+                  ...(entry.timestamp !== undefined ? { timestamp: entry.timestamp } : {}),
+                  ...(text ? { text } : {}),
+                  segments: sanitized as unknown as readonly Record<string, unknown>[],
+                };
+              });
+              return { forwardId: input.forwardId, entries };
+            }
+            if (resolution.status === 'unsupported') {
+              throw new Error(`当前平台（${input.adapter}）暂不支持展开合并转发消息`);
+            }
+            if (resolution.status === 'not_found') {
+              throw new Error('未找到该合并转发消息，可能已过期或不可访问');
+            }
+            if (resolution.status === 'expired') {
+              throw new Error('运行时快照已过期，请重试');
+            }
+            throw new Error(resolution.message || '展开合并转发消息失败');
+          } finally {
+            clearTimeout(timer);
+            lease.release();
+          }
         }
       : undefined,
     requestRestart: onRestart ? () => { onRestart(); } : undefined,

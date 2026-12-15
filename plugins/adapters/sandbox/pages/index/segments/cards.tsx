@@ -127,12 +127,35 @@ export const renderLink: SandboxSegmentRenderer = (data, _context, key) => {
 };
 
 export const renderForward: SandboxSegmentRenderer = (data, context, key) => {
+  const entries = Array.isArray(data.entries)
+    ? (data.entries as ReadonlyArray<unknown>).filter(
+      (entry): entry is Record<string, unknown> => Boolean(
+        entry && typeof entry === 'object' && Array.isArray((entry as Record<string, unknown>).segments),
+      ),
+    )
+    : undefined;
   const messages = data.messages as ReadonlyArray<ReadonlyArray<unknown>> | undefined;
   const title = stringField(data, 'title') || sandboxText(context.locale, "聊天记录");
   return (
     <div key={key} className="sandbox-forward">
       <div className="sandbox-forward-title">📨 {title}</div>
-      {Array.isArray(messages) && messages.length > 0 ? (
+      {entries && entries.length > 0 ? (
+        <div className="sandbox-forward-list">
+          {entries.slice(0, 3).map((entry, ei) => {
+            const actor = entry.actor && typeof entry.actor === 'object'
+              ? entry.actor as Record<string, unknown>
+              : undefined;
+            const sender = stringField(actor ?? entry, 'displayName', 'senderName', 'name', 'id', 'senderId');
+            return (
+              <div key={ei}>
+                {sender ? <span className="sandbox-forward-sender">{sender}: </span> : null}
+                {context.renderNested(entry.segments as ReadonlyArray<unknown>)}
+              </div>
+            );
+          })}
+          {entries.length > 3 && <div className="sandbox-forward-more">{sandboxText(context.locale, "…共")}{entries.length} {sandboxText(context.locale, "条")}</div>}
+        </div>
+      ) : Array.isArray(messages) && messages.length > 0 ? (
         <div className="sandbox-forward-list">
           {messages.slice(0, 3).map((batch, bi) => (
             <div key={bi}>{Array.isArray(batch) ? context.renderNested(batch) : null}</div>

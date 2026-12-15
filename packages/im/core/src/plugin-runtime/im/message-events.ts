@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { isJsxElement, type JSXElement } from '@zhin.js/jsx';
 import { createToken, type PluginId } from '@zhin.js/plugin-runtime';
-import type { ConversationRef, DeliveryReceipt } from '@zhin.js/im-contract';
+import type { ConversationRef, DeliveryReceipt, Segment } from '@zhin.js/im-contract';
 import type { Message, MessageSenderRef, OutboundEnvelope, SendContent } from './contracts.js';
 
 export interface EndpointEvent {
@@ -89,6 +89,7 @@ export interface RuntimeMessageEvent {
   readonly sender?: MessageSenderRef;
   readonly requester?: PluginId;
   readonly contentPreview: string;
+  readonly segments?: readonly Segment[];
   readonly messageId?: string;
   readonly timestamp: number;
   readonly rendering?: RuntimeMessageRendering;
