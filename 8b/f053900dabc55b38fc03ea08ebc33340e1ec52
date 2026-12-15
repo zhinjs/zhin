@@ -1,0 +1,18 @@
+packages/im/adapter/src/adapter-runtime-console.ts
+  h_6f5e45c41d0910 308
+packages/im/adapter/src/endpoint-config-drift.ts
+  h_6f5e45c41d0910 134
+packages/im/adapter/tests/adapter-console-rpc.test.ts
+  h_6f5e45c41d0910 438,460-461,465-471
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8bf053900dabc55b38fc03ea08ebc33340e1ec52",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
