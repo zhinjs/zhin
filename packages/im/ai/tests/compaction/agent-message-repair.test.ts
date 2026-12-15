@@ -122,4 +122,33 @@ describe('repairAgentMessagesForLlm', () => {
     });
     expect(repaired[3]?.role).toBe('user');
   });
+
+  it('drops orphan toolResult after two consecutive assistant messages', () => {
+    const secondAssistant: AgentMessage = {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'intervening assistant reply' }],
+      api: 'openai-completions',
+      provider: 'openai',
+      model: 'test',
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: 'stop',
+      timestamp: 2,
+    };
+    const repaired = repairAgentMessagesForLlm([
+      createUserMessage('hi'),
+      assistantWithToolCall('c1'),
+      secondAssistant,
+      toolResult('c1'),
+    ]);
+    expect(repaired.map((m) => m.role)).toEqual(['user', 'assistant', 'toolResult', 'assistant']);
+    expect(repaired[2]).toMatchObject({ toolCallId: 'c1', isError: true });
+    expect(repaired[3]).toEqual(secondAssistant);
+  });
 });

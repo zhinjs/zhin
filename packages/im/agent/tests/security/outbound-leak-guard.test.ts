@@ -27,6 +27,29 @@ describe('OutboundLeakInspector', () => {
     expect(collectEnvironmentSecrets({ API_TOKEN: 'abcdefghijklmnop', HOME: '/Users/someone/very/long', SHORT_KEY: 'x' }))
       .toEqual(['abcdefghijklmnop']);
   });
+
+  it('recursively masks secrets in nested objects and arrays in inspectArguments without breaking on cycles', () => {
+    const inspector = new OutboundLeakInspector({ secretValues: ['super-secret-value-999'] });
+    const createdAt = new Date('2026-01-01T00:00:00Z');
+    const cyclic: Record<string, unknown> = {
+      nested: {
+        headers: { Authorization: 'Bearer tok_abcdefghijklmnopqrstuvwxyz' },
+        items: ['clean', { token: 'sk-abcdefghijklmnopqrstuvwx', exact: 'super-secret-value-999' }],
+        createdAt,
+      },
+    };
+    cyclic.self = cyclic;
+
+    const result = inspector.inspectArguments(cyclic);
+    expect(result.findings).toHaveLength(3);
+    const nested = result.input.nested as Record<string, unknown>;
+    expect((nested.headers as Record<string, unknown>).Authorization).toBe('[已隐藏：密钥]');
+    expect(nested.items).toEqual(['clean', { token: '[已隐藏：密钥]', exact: '[已隐藏：密钥]' }]);
+    expect(nested.createdAt).toBe(createdAt);
+    // Original input is not mutated.
+    expect(((cyclic.nested as Record<string, unknown>).headers as Record<string, unknown>).Authorization)
+      .toBe('Bearer tok_abcdefghijklmnopqrstuvwxyz');
+  });
 });
 
 describe('guardReplyPort', () => {

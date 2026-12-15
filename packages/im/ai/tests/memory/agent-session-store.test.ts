@@ -1,7 +1,6 @@
-import { ensureDatabaseColumns, type StructuredDatabase } from '@zhin.js/database';
+import { ensureDatabaseColumns, Registry, type StructuredDatabase } from '@zhin.js/database';
 import { AGENT_SESSION_SOURCE_MODEL } from '../../src/memory/agent-db-models.js';
 import { describe, expect, it, vi } from 'vitest';
-import { Registry } from '@zhin.js/database';
 import {
   AGENT_SESSION_MODEL,
   AgentSessionStore,
@@ -92,6 +91,11 @@ describe('AgentSessionStore persistence failures', () => {
     await expect(store.getOrCreateActive({ session_key: 'http:session-1' }))
       .rejects.toMatchObject({
         name: 'PersistenceUnavailableError',
+        operation: 'agent_session.archive_idle',
+      });
+    await expect(store.findActive('http:session-1'))
+      .rejects.toMatchObject({
+        name: 'PersistenceUnavailableError',
         operation: 'agent_session.find_active',
       });
     expect(create).not.toHaveBeenCalled();
@@ -143,5 +147,47 @@ describe('AgentSessionStore sqlite leftover IM columns', () => {
     const record = await store.getOrCreateActive({ session_key: 'http:session-1' });
     expect(record.session_key).toBe('http:session-1');
     await db.stop();
+  });
+});
+
+describe('AgentSessionRepository idle session archiving', () => {
+  it('archives an idle active session before creating a fresh epoch in MemoryAgentSessionStore', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const store = new MemoryAgentSessionStore({ sessionIdleArchiveMs: 60_000 });
+      const first = await store.getOrCreateActive({ session_key: 'idle:mem' });
+
+      vi.advanceTimersByTime(60_001);
+      const second = await store.getOrCreateActive({ session_key: 'idle:mem' });
+
+      expect(second.session_id).not.toBe(first.session_id);
+      expect((await store.getBySessionId(first.session_id))?.status).toBe('archived');
+      expect((await store.findActive('idle:mem'))?.session_id).toBe(second.session_id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('archives an idle active session before creating a fresh epoch in AgentSessionStore', async () => {
+    vi.useFakeTimers();
+    const db = Registry.create('sqlite', { filename: ':memory:' });
+    db.define('agent_sessions', AGENT_SESSION_MODEL);
+    await db.start();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const store = new AgentSessionStore(db.model('agent_sessions'), { sessionIdleArchiveMs: 60_000 });
+      const first = await store.getOrCreateActive({ session_key: 'idle:sqlite' });
+
+      vi.advanceTimersByTime(60_001);
+      const second = await store.getOrCreateActive({ session_key: 'idle:sqlite' });
+
+      expect(second.session_id).not.toBe(first.session_id);
+      expect((await store.getBySessionId(first.session_id))?.status).toBe('archived');
+      expect((await store.findActive('idle:sqlite'))?.session_id).toBe(second.session_id);
+    } finally {
+      vi.useRealTimers();
+      await db.stop();
+    }
   });
 });

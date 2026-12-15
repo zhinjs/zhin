@@ -853,4 +853,69 @@ describe('zero-dependency native 4-protocol LLM engine', () => {
       expect(respContent).toContainEqual({ type: 'input_text', text: '[附件: video/mp4 gs://bucket/clip.mp4]' });
     });
   });
+
+  describe('native stream chunk timeout cancellation', () => {
+    it('aborts the underlying fetch signal and cancels the locked stream on chunk timeout', async () => {
+      let capturedSignal: AbortSignal | undefined;
+      let streamCancelled = false;
+      const hungBody = new ReadableStream<Uint8Array>({
+        start() {
+          // Intentionally never enqueues or closes to simulate a hung socket.
+        },
+        cancel() {
+          streamCancelled = true;
+        },
+      });
+      const fetchMock: typeof globalThis.fetch = async (_url, init) => {
+        capturedSignal = init?.signal ?? undefined;
+        return new Response(hungBody, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      };
+
+      const stream = streamViaNativeLlm({
+        endpoint: { family: 'openai', modelId: 'gpt-4o', baseUrl: 'https://api.openai.com/v1', token: 'sk-test', fetch: fetchMock },
+        model: baseModel({ sdk: 'openai', id: 'gpt-4o', streamTimeout: { firstChunkMs: 30, chunkMs: 30 } }),
+        context: { systemPrompt: '', messages: [createUserMessage('hi')] },
+      });
+
+      await expect(async () => {
+        for await (const _event of stream) {
+          // consume until timeout
+        }
+      }).rejects.toMatchObject({ name: 'TimeoutError' });
+
+      expect(capturedSignal?.aborted).toBe(true);
+      expect((capturedSignal?.reason as Error | undefined)?.name).toBe('TimeoutError');
+      expect(streamCancelled).toBe(true);
+    });
+
+    it('aborts fetch signal and cancels locked SSE stream on generateViaNativeLlm fallback timeout', async () => {
+      let capturedSignal: AbortSignal | undefined;
+      let streamCancelled = false;
+      const hungBody = new ReadableStream<Uint8Array>({
+        start() {},
+        cancel() {
+          streamCancelled = true;
+        },
+      });
+      const fetchMock: typeof globalThis.fetch = async (_url, init) => {
+        capturedSignal = init?.signal ?? undefined;
+        return new Response(hungBody, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      };
+
+      await expect(generateViaNativeLlm({
+        endpoint: { family: 'openai', modelId: 'gpt-4o', baseUrl: 'https://api.openai.com/v1', token: 'sk-test', fetch: fetchMock },
+        model: baseModel({ sdk: 'openai', id: 'gpt-4o', streamTimeout: { firstChunkMs: 30, chunkMs: 30 } }),
+        context: { systemPrompt: '', messages: [createUserMessage('hi')] },
+      })).rejects.toMatchObject({ name: 'TimeoutError' });
+
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(streamCancelled).toBe(true);
+    });
+  });
 });

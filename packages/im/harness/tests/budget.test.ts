@@ -170,4 +170,29 @@ describe('InMemoryBudgetLedger', () => {
     }
     expect(all.length).toBeGreaterThan(20);
   });
+
+  it('evicts oldest closed root subtrees beyond maxClosedRoots while keeping active and recent roots', () => {
+    const l = new InMemoryBudgetLedger({ maxClosedRoots: 2 });
+    const r1 = l.openRoot(A(10));
+    const c1 = ok(l.grant(r1, A(4)));
+    const gc1 = ok(l.grant(c1, A(2)));
+    const activeRoot = l.openRoot(A(10));
+    const r2 = l.openRoot(A(10));
+    const r3 = l.openRoot(A(10));
+
+    ok(l.close(r1));
+    ok(l.close(r2));
+    // Within cap (2): r1 and r2 are still queryable.
+    expect(l.snapshot(r1)?.closed).toBe(true);
+    expect(l.snapshot(r2)?.closed).toBe(true);
+
+    // Closing r3 pushes r1 (and its entire subtree) out of the retention window.
+    ok(l.close(r3));
+    expect(l.snapshot(r1)).toBeUndefined();
+    expect(l.snapshot(c1)).toBeUndefined();
+    expect(l.snapshot(gc1)).toBeUndefined();
+    expect(l.snapshot(r2)?.closed).toBe(true);
+    expect(l.snapshot(r3)?.closed).toBe(true);
+    expect(l.snapshot(activeRoot)?.closed).toBe(false);
+  });
 });

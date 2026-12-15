@@ -637,4 +637,55 @@ describe('harness: blackboard, followUp, and remoteTransport (H5)', () => {
     expect(types).toContain('mail_completed');
     expect(types).toContain('mail_cancelled');
   });
+
+  it('evicts oldest closed engagements, delegations, and board caches beyond maxRetainedClosedEngagements', async () => {
+    const journal = new InMemoryEngagementJournal();
+    const delegatedIds: string[] = [];
+    const harness = createHarness({
+      guard: createGuardKernel({ isAttenuationOf }),
+      ledger: new InMemoryBudgetLedger({ maxClosedRoots: 2 }),
+      journal,
+      createMailbox: (options) => createMailbox(options),
+      ceilingOf: (agent) => (agent === 'zhin' || agent === 'worker' ? ceiling(agent, ALL) : undefined),
+      rootAuthority,
+      attenuate,
+      maxRetainedClosedEngagements: 2,
+      runTurn: async (actor, batch) => {
+        const mail = batch[0]!;
+        if (actor === 'zhin' && mail.body.kind === 'human') {
+          await harness.writeBoard(mail.engagementId, { key: 'note', content: `board-${mail.engagementId}`, author: 'zhin' });
+          const res = await harness.send('zhin', mail, { kind: 'delegate', to: 'worker', text: 'do work' });
+          if (res.ok) delegatedIds.push(res.mailId);
+          return { status: 'completed', content: 'done' };
+        }
+        return { status: 'completed', content: 'worker done' };
+      },
+    });
+
+    const engIds: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const opened = await harness.open({ principal: master, entry: 'zhin', body: humanBody(`run ${i}`), budget: BUDGET });
+      expect(opened.ok).toBe(true);
+      if (!opened.ok) return;
+      engIds.push(opened.engagement.id);
+      await harness.idle();
+    }
+
+    // Oldest 2 closed engagements and their delegations were evicted; newest 2 remain.
+    expect(harness.graph(engIds[0]!)).toBeUndefined();
+    expect(harness.graph(engIds[1]!)).toBeUndefined();
+    expect(harness.graph(engIds[2]!)).toBeDefined();
+    expect(harness.graph(engIds[3]!)).toBeDefined();
+
+    const evictedFollowUp = await harness.followUp({ mailId: delegatedIds[0]!, from: 'zhin', content: 'ping' });
+    expect(evictedFollowUp).toMatchObject({ accepted: false, code: 'missing_causation' });
+
+    const recentFollowUp = await harness.followUp({ mailId: delegatedIds[3]!, from: 'zhin', content: 'ping' });
+    expect(recentFollowUp.accepted).toBe(true);
+
+    // Evicted board cache still reconstructs cleanly from the journal.
+    const reconstructed = await harness.readBoard(engIds[0]!);
+    expect(reconstructed).toHaveLength(1);
+    expect(reconstructed[0]?.content).toBe(`board-${engIds[0]!}`);
+  });
 });
