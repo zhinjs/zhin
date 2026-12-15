@@ -1,0 +1,16 @@
+scripts/ci/validation-plan.mjs
+  h_6f5e45c41d0910 30-33
+scripts/ci/validation-plan.test.ts
+  h_6f5e45c41d0910 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "99d217888b6d6d943888f275635f9c5595acade5",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
