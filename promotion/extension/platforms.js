@@ -37,8 +37,9 @@ export const PLATFORMS = [
     name: 'CSDN',
     loginCheck: { kind: 'manual' },
     editor: 'https://editor.csdn.net/md/',
+    // 打开时会弹「模版库」，不影响填稿；标题框在弹窗下不可见，但写入后草稿会保存标题。
     fill: { title: 'input.article-bar__title', body: { kind: 'insert-text', sel: 'pre.editor__inner' }, publish: '发布文章' },
-    verified: false,
+    verified: true,
   },
   {
     id: 'segmentfault',
