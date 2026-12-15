@@ -44,13 +44,10 @@ const LOG_LEVEL_OPTIONS: readonly { readonly value: WeixinIlinkSdkLogLevel; read
 
 export function validateWeixinForm(
   values: WeixinAccountFormValues,
-  formMode: 'add' | 'edit' | 'replace',
+  _formMode: 'add' | 'edit' | 'replace',
   msg: typeof WEIXIN_WORKBENCH_MESSAGES['zh-CN'] | typeof WEIXIN_WORKBENCH_MESSAGES['en'],
 ): string | null {
   if (!values.id.trim()) return msg.validationIdRequired;
-  if ((formMode === 'add' || formMode === 'replace') && !values.botToken.trim()) {
-    return msg.validationTokenRequired;
-  }
   if (values.prefixMode === 'custom' && !values.commandPrefix.trim()) {
     return msg.validationPrefixEmpty;
   }
@@ -93,7 +90,6 @@ export function WeixinAccountForm({
     : mode === 'replace' || identityChanged
       ? 'replace'
       : 'update';
-  const requiresToken = effectiveOp === 'add' || effectiveOp === 'replace';
 
   const title = mode === 'add'
     ? msg.drawerAddTitle
@@ -207,7 +203,6 @@ export function WeixinAccountForm({
 
           <FormField
             label={msg.formBotTokenLabel}
-            required={requiresToken}
             hint={mode === 'edit' && tokenConfigured ? msg.formBotTokenEditPlaceholder : undefined}
             htmlFor={`${idPrefix}-token`}
           >

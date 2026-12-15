@@ -167,12 +167,12 @@ export function WecomAccountForm({
           <FormField
             label={msg.formCorpIdLabel}
             htmlFor={`${baseId}-corpId`}
-            required={!isEdit || !baseline?.hasMaskedCorpId || identityChanged}
+            required={!isEdit || !baseline?.hasMaskedCorpId}
           >
             <Input
               id={`${baseId}-corpId`}
               value={values.corpId}
-              placeholder={isEdit && baseline?.hasMaskedCorpId && !identityChanged ? keepMaskedPh : 'ww1234567890abcdef'}
+              placeholder={isEdit && baseline?.hasMaskedCorpId ? keepMaskedPh : 'ww1234567890abcdef'}
               disabled={submitting}
               onChange={(event) => onChange({ ...values, corpId: event.target.value })}
             />
@@ -195,13 +195,13 @@ export function WecomAccountForm({
           <FormField
             label={msg.formSecretLabel}
             htmlFor={`${baseId}-secret`}
-            required={!isEdit || identityChanged}
+            required={!isEdit || (!baseline?.hasMaskedSecret && !baseline?.original.agentSecret)}
           >
             <Input
               id={`${baseId}-secret`}
               type="password"
               value={values.agentSecret}
-              placeholder={isEdit && baseline?.hasMaskedSecret && !identityChanged ? keepMaskedPh : '${WECOM_AGENT_SECRET}'}
+              placeholder={isEdit && baseline?.hasMaskedSecret ? keepMaskedPh : '${WECOM_AGENT_SECRET}'}
               disabled={submitting}
               onChange={(event) => onChange({ ...values, agentSecret: event.target.value })}
             />
@@ -212,13 +212,13 @@ export function WecomAccountForm({
           <FormField
             label={msg.formTokenLabel}
             htmlFor={`${baseId}-token`}
-            required={!isEdit || identityChanged}
+            required={!isEdit || (!baseline?.hasMaskedToken && !baseline?.original.token)}
           >
             <div className="flex items-center gap-2">
               <Input
                 id={`${baseId}-token`}
                 value={values.token}
-                placeholder={isEdit && baseline?.hasMaskedToken && !identityChanged ? keepMaskedPh : '24-char random token'}
+                placeholder={isEdit && baseline?.hasMaskedToken ? keepMaskedPh : '24-char random token'}
                 disabled={submitting}
                 className="min-w-0 flex-1"
                 onChange={(event) => onChange({ ...values, token: event.target.value })}
@@ -240,13 +240,13 @@ export function WecomAccountForm({
           <FormField
             label={msg.formAesKeyLabel}
             htmlFor={`${baseId}-aesKey`}
-            required={!isEdit || identityChanged}
+            required={!isEdit || (!baseline?.hasMaskedAesKey && !baseline?.original.encodingAESKey)}
           >
             <div className="flex items-center gap-2">
               <Input
                 id={`${baseId}-aesKey`}
                 value={values.encodingAESKey}
-                placeholder={isEdit && baseline?.hasMaskedAesKey && !identityChanged ? keepMaskedPh : '43 alphanumeric chars'}
+                placeholder={isEdit && baseline?.hasMaskedAesKey ? keepMaskedPh : '43 alphanumeric chars'}
                 disabled={submitting}
                 className="min-w-0 flex-1"
                 onChange={(event) => onChange({ ...values, encodingAESKey: event.target.value })}

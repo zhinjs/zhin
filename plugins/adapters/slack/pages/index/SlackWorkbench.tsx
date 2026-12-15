@@ -70,6 +70,7 @@ import {
   DEFAULT_WEBHOOK_PATH,
   SLACK_ADAPTER_KEY,
   SLACK_DICTIONARY,
+  SLACK_POLL_INTERVAL_MS,
   accountChatHref,
   buildAccountViews,
   buildWebhookUrl,
@@ -83,6 +84,7 @@ import {
   normalizeEndpointSummaries,
   normalizeStatus,
   resolveSlackPluginId,
+  shouldPollSlackAccounts,
   testSlackEndpointConnection,
   writebackSlackEndpoints,
   type ConnectionTestResult,
@@ -211,6 +213,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
 
   const mountedRef = useRef(true);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchInFlightRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -220,9 +223,11 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
     };
   }, []);
 
-  const fetchAll = useCallback(async (isInitial = false) => {
+  const fetchAll = useCallback(async (isInitial = false, silent = false) => {
+    if (silent && fetchInFlightRef.current) return;
+    fetchInFlightRef.current = true;
     if (isInitial) setLoading(true);
-    else setRefreshing(true);
+    else if (!silent) setRefreshing(true);
 
     try {
       const targetPluginId = await resolveSlackPluginId(props.pluginId);
@@ -255,6 +260,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
     } catch (error) {
       if (mountedRef.current) setLoadError(errorText(error, i18n));
     } finally {
+      fetchInFlightRef.current = false;
       if (mountedRef.current) {
         setLoading(false);
         setRefreshing(false);
@@ -267,6 +273,16 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
     void fetchAll(!hasInitialSnapshot);
   }, [fetchAll, hasInitialSnapshot, props.refreshKey]);
 
+  const hasSettlingAccount = useMemo(() => shouldPollSlackAccounts(accounts), [accounts]);
+
+  useEffect(() => {
+    if (!hasSettlingAccount) return undefined;
+    const timer = setInterval(() => {
+      void fetchAll(false, true);
+    }, SLACK_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [fetchAll, hasSettlingAccount]);
+
   const runtime = status.runtime;
   const canWrite = Boolean(status.configStore && runtime?.canManage !== false);
   const canAdd = Boolean(status.canAdd && canWrite);
@@ -277,8 +293,12 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
     async (
       method: string,
       payload: Readonly<Record<string, unknown>>,
-      confirmMigration = false,
+      options?: {
+        readonly confirmMigration?: boolean;
+        readonly onAfterConfirmed?: (res: unknown) => Promise<void>;
+      },
     ) => {
+      const confirmMigration = options?.confirmMigration ?? false;
       const exec = async (confirmed: boolean) => {
         const res = await callPluginRpc(pluginId, method, {
           ...payload,
@@ -300,7 +320,10 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
           error.message.includes('迁移')
         ) {
           setPendingMutation(() => async () => {
-            await exec(true);
+            const res = await exec(true);
+            if (options?.onAfterConfirmed) {
+              await options.onAfterConfirmed(res);
+            }
           });
           setMigrationDialogOpen(true);
           throw error;
@@ -326,53 +349,95 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
     }
   }, []);
 
+  const startEndpointFromResult = useCallback(
+    async (mutationResult: unknown, targetId: string) => {
+      const typed = mutationResult as {
+        readonly instanceId?: string;
+        readonly runtime?: {
+          readonly generation?: number;
+          readonly revision?: number | null;
+          readonly endpoints?: readonly RuntimeEndpointMetadata[];
+        };
+      } | undefined;
+      try {
+        const nextGen = typed?.runtime?.generation ?? runtime?.generation ?? 0;
+        const nextRev = typed?.runtime?.revision ?? runtime?.revision ?? null;
+        const created = typed?.runtime?.endpoints?.find(
+          (ep) => ep.endpointId === targetId && !ep.removed && !ep.retiring,
+        );
+        const createdInstanceId = created?.instanceId ?? typed?.instanceId;
+        await callPluginRpc(pluginId, 'endpoint-start', {
+          ...(createdInstanceId ? { instanceId: createdInstanceId } : {}),
+          id: targetId,
+          expectedGeneration: nextGen,
+          expectedRevision: nextRev,
+        });
+      } catch (startErr) {
+        setActionError(errorText(startErr, i18n));
+      } finally {
+        await fetchAll(false);
+      }
+    },
+    [fetchAll, i18n, pluginId, runtime?.generation, runtime?.revision],
+  );
+
   const handleEditorSubmit = async (payload: AccountEditorSubmitPayload) => {
     setActionError(null);
     setActionNotice(null);
 
     if (payload.kind === 'add') {
-      const addResult = (await runCasMutation('endpoint-add', {
-        id: payload.id,
-        values: payload.values,
-      })) as {
-        runtime?: {
-          generation?: number;
-          revision?: number | null;
-          endpoints?: readonly RuntimeEndpointMetadata[];
-        };
-      } | undefined;
-
-      setSelectedId(payload.id);
-
-      if (payload.autoStart) {
-        try {
-          const nextGen = addResult?.runtime?.generation ?? runtime?.generation ?? 0;
-          const nextRev = addResult?.runtime?.revision ?? runtime?.revision ?? null;
-          const created = addResult?.runtime?.endpoints?.find(
-            (ep) => ep.endpointId === payload.id && !ep.removed && !ep.retiring,
-          );
-          await callPluginRpc(pluginId, 'endpoint-start', {
-            ...(created?.instanceId ? { instanceId: created.instanceId } : {}),
-            id: payload.id,
-            expectedGeneration: nextGen,
-            expectedRevision: nextRev,
-          });
-        } catch (startErr) {
-          setActionError(errorText(startErr, i18n));
-        } finally {
-          await fetchAll(false);
+      const afterAdd = async (addResult: unknown) => {
+        setSelectedId(payload.id);
+        if (payload.autoStart) {
+          await startEndpointFromResult(addResult, payload.id);
         }
-      }
+      };
+      const addResult = await runCasMutation(
+        'endpoint-add',
+        {
+          id: payload.id,
+          values: payload.values,
+        },
+        {
+          onAfterConfirmed: async (res) => {
+            await afterAdd(res);
+            setEditorMode({ open: false });
+          },
+        },
+      );
+      await afterAdd(addResult);
       return;
     }
 
     if (payload.kind === 'replace') {
-      await runCasMutation('endpoint-replace', {
-        instanceId: payload.instanceId,
-        id: payload.id,
-        values: payload.values,
-      });
-      setSelectedId(payload.id);
+      const previous = accounts.find(
+        (acc) => (payload.instanceId && acc.instanceId === payload.instanceId) || acc.id === payload.id,
+      );
+      const shouldStart = payload.autoStart ?? Boolean(previous?.desiredEnabled || previous?.running);
+      const afterReplace = async (replaceResult: unknown) => {
+        setSelectedId(payload.id);
+        if (shouldStart) {
+          await startEndpointFromResult(replaceResult, payload.id);
+          setActionNotice(t('账号已替换并正在启动连接'));
+        } else {
+          setActionNotice(t('账号已替换，请按需启动连接'));
+        }
+      };
+      const replaceResult = await runCasMutation(
+        'endpoint-replace',
+        {
+          instanceId: payload.instanceId,
+          id: payload.id,
+          values: payload.values,
+        },
+        {
+          onAfterConfirmed: async (res) => {
+            await afterReplace(res);
+            setEditorMode({ open: false });
+          },
+        },
+      );
+      await afterReplace(replaceResult);
       return;
     }
 

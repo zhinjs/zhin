@@ -376,16 +376,16 @@ export function validateAndBuildWecomEditPayload(
 
   const replacing = isWecomIdentityModified(form, baseline);
   if (replacing) {
-    if (!form.corpId.trim()) {
+    if (!form.corpId.trim() && !baseline.hasMaskedCorpId) {
       return { ok: false, error: t('修改账号标识（ID / CorpID / AgentId）会重建接入实例，请重新确认企业 ID (CorpID)') };
     }
-    if (!form.agentSecret.trim()) {
+    if (!form.agentSecret.trim() && !baseline.hasMaskedSecret && !baseline.original.agentSecret.trim()) {
       return { ok: false, error: t('修改账号标识会重建接入实例，请填写应用 Secret') };
     }
-    if (!form.token.trim()) {
+    if (!form.token.trim() && !baseline.hasMaskedToken && !baseline.original.token.trim()) {
       return { ok: false, error: t('修改账号标识会重建接入实例，请填写接收消息 Token') };
     }
-    if (!aes) {
+    if (!aes && !baseline.hasMaskedAesKey && !baseline.original.encodingAESKey.trim()) {
       return { ok: false, error: t('修改账号标识会重建接入实例，请填写 43 位 EncodingAESKey') };
     }
 

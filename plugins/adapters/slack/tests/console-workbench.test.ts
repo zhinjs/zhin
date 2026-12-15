@@ -28,6 +28,7 @@ import {
   DeleteAccountDialog,
   MigrationConfirmDialog,
   SlackAccountForm,
+  buildSlackAccountSubmitPayload,
 } from '../pages/index/AccountDialogs.js';
 import { OnboardingGuidePanel } from '../pages/index/OnboardingGuidePanel.js';
 import {
@@ -44,6 +45,7 @@ import {
   normalizeEndpointSummaries,
   normalizeLogLevel,
   normalizeStatus,
+  shouldPollSlackAccounts,
   testSlackEndpointConnection,
   writebackSlackEndpoints,
 } from '../pages/index/workbench.js';
@@ -673,5 +675,153 @@ describe('slack console workbench', () => {
     const results = await eslint.lintFiles([join(pagesDir, '*.tsx')]);
     const violations = results.flatMap((r) => r.messages);
     expect(violations).toEqual([]);
+  });
+
+  it('decouples endpoints in schema.json and validates mode-specific required credentials', async () => {
+    const schema = JSON.parse(await readFile(join(packageRoot, 'schema.json'), 'utf8')) as {
+      required?: string[];
+      properties?: {
+        endpoints?: {
+          minItems?: number;
+          items?: {
+            required?: string[];
+            allOf?: Array<{
+              if?: { properties?: { socketMode?: { const?: boolean } }; required?: string[] };
+              then?: { required?: string[] };
+              else?: { required?: string[] };
+            }>;
+          };
+        };
+      };
+    };
+    expect(schema.required).toBeUndefined();
+    expect(schema.properties?.endpoints?.minItems).toBeUndefined();
+    expect(schema.properties?.endpoints?.items?.required).toEqual(['id', 'token']);
+    expect(schema.properties?.endpoints?.items?.allOf).toEqual([
+      {
+        if: { properties: { socketMode: { const: false } }, required: ['socketMode'] },
+        then: { required: ['signingSecret'] },
+        else: { required: ['appToken'] },
+      },
+    ]);
+  });
+
+  it('allows blank saved secrets on edit/replace, strips irrelevant mode fields, and detects settling accounts for polling', () => {
+    const fieldMap = new Map(slackConsoleSpec.fields.map((f) => [f.key, f]));
+    const existingAccount = {
+      id: 'ws-main',
+      instanceId: 'inst-1',
+      desiredEnabled: true,
+      configuredValues: { socketMode: 'true', token: '••••••', appToken: '••••••' },
+      mode: 'socket' as const,
+      webhookPath: '/slack/events',
+      logLevel: 'warn' as const,
+      clientPingTimeout: '15000',
+      streaming: true,
+      streamingIntervalMs: '1000',
+      tokenDisplay: '••••••',
+      appTokenDisplay: '••••••',
+      running: true,
+      online: false,
+      phase: 'starting' as const,
+    };
+
+    // Replace with renamed ID allows leaving saved token/appToken blank and strips HTTP-only fields
+    const replaceRes = buildSlackAccountSubmitPayload({
+      isEdit: true,
+      account: existingAccount,
+      accountId: 'ws-renamed',
+      identityChanged: true,
+      values: {
+        socketMode: 'true',
+        token: '',
+        appToken: '',
+        signingSecret: 'should-not-be-sent',
+        webhookPath: '/slack/should-not-be-sent',
+        logLevel: 'info',
+      },
+      initialValues: { socketMode: 'true', logLevel: 'warn' },
+      touchedCommandPrefix: false,
+      autoStart: true,
+      fieldMap,
+      t: noopI18n.t,
+    });
+    expect(replaceRes).toEqual({
+      ok: true,
+      payload: {
+        kind: 'replace',
+        instanceId: 'inst-1',
+        id: 'ws-renamed',
+        autoStart: true,
+        values: {
+          socketMode: 'true',
+          logLevel: 'info',
+        },
+      },
+    });
+
+    // HTTP mode strips Socket-only appToken
+    const httpAddRes = buildSlackAccountSubmitPayload({
+      isEdit: false,
+      accountId: 'ws-http',
+      identityChanged: false,
+      values: {
+        socketMode: 'false',
+        token: 'xoxb-123',
+        appToken: 'xapp-should-not-be-sent',
+        signingSecret: 'secret-123',
+        webhookPath: '/slack/events',
+        logLevel: 'warn',
+      },
+      initialValues: {},
+      touchedCommandPrefix: false,
+      autoStart: true,
+      fieldMap,
+      t: noopI18n.t,
+    });
+    expect(httpAddRes).toEqual({
+      ok: true,
+      payload: {
+        kind: 'add',
+        id: 'ws-http',
+        autoStart: true,
+        values: {
+          socketMode: 'false',
+          token: 'xoxb-123',
+          signingSecret: 'secret-123',
+          webhookPath: '/slack/events',
+          logLevel: 'warn',
+        },
+      },
+    });
+
+    // Polling helper
+    expect(shouldPollSlackAccounts([{ online: false, phase: 'starting' }])).toBe(true);
+    expect(shouldPollSlackAccounts([{ online: false, phase: 'reconnecting' }])).toBe(true);
+    expect(shouldPollSlackAccounts([{ online: false, phase: 'retrying' }])).toBe(true);
+    expect(shouldPollSlackAccounts([{ online: true, phase: 'online' }])).toBe(false);
+    expect(shouldPollSlackAccounts([{ online: false, phase: 'failed' }])).toBe(false);
+    expect(shouldPollSlackAccounts([{ online: false, phase: 'stopped' }])).toBe(false);
+
+    // Edit form renders "留空保持原值" placeholder and hides HTTP-only webhookPath in Socket Mode
+    const editFormHtml = renderToString(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(SlackAccountForm, {
+          kind: 'edit',
+          account: existingAccount,
+          status: normalizeStatus({
+            fields: slackConsoleSpec.fields,
+            runtime: { canManage: true, canReplace: true, endpoints: [] },
+          }),
+          onSubmit: async () => {},
+          i18n: noopI18n,
+        }),
+      ),
+    );
+    expect(editFormHtml).toContain('留空保持原值');
+    expect(editFormHtml).not.toContain('webhookPath-adv');
+    expect(editFormHtml).not.toContain('signingSecret-adv');
   });
 });

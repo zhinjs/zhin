@@ -10,6 +10,7 @@ export const discordConsoleSpec = {
     {
       key: 'token',
       required: true,
+      secret: true,
       env: true,
       label: 'Bot Token (机器人令牌)',
       labelI18n: { en: 'Bot Token' },

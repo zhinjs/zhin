@@ -546,4 +546,9 @@ describe('OneBot 12 Console Workbench', () => {
     assertNoNestedButtons(formHtml);
     expect(Onebot12AccountDialog).toBeTypeOf('function');
   });
+
+  it('marks access_token as secret in onebot12ConsoleSpec', () => {
+    const tokenField = onebot12ConsoleSpec.fields.find((f) => f.key === 'access_token');
+    expect(tokenField?.secret).toBe(true);
+  });
 });

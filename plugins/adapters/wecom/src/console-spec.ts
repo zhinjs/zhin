@@ -33,6 +33,7 @@ export const wecomConsoleSpec = {
     {
       key: 'agentSecret',
       required: true,
+      secret: true,
       env: true,
       label: '应用 Secret',
       labelI18n: { en: 'Application Secret' },
@@ -46,6 +47,7 @@ export const wecomConsoleSpec = {
     {
       key: 'token',
       required: true,
+      secret: true,
       env: true,
       label: '接收消息 Token',
       labelI18n: { en: 'Callback Token' },
@@ -59,6 +61,7 @@ export const wecomConsoleSpec = {
     {
       key: 'encodingAESKey',
       required: true,
+      secret: true,
       env: true,
       label: 'EncodingAESKey (消息加解密密钥)',
       labelI18n: { en: 'EncodingAESKey' },
