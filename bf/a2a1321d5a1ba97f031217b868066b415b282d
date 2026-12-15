@@ -1,0 +1,14 @@
+packages/im/zhin/src/instance/console/console-segments.ts
+  h_6f5e45c41d0910 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bfa2a1321d5a1ba97f031217b868066b415b282d",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
