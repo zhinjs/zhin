@@ -10,6 +10,7 @@ describe('promotion extension platforms', () => {
   it('strips draft comments from the post body', () => {
     const post = parsePost('---\ntitle: Hi\n---\n<!-- 草稿 -->\n\n正文');
     expect(post).toEqual({ title: 'Hi', body: '正文' });
+    expect(parsePost('---\ntitle: Hi\n---\n正文\n```html\n<!-- keep -->\n```').body).toContain('<!-- keep -->');
   });
 
   it('has unique ids and https editors', () => {

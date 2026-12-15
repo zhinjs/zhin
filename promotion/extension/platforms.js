@@ -89,7 +89,13 @@ export function parsePost(text) {
   const quoted = title && /^(['"])([\s\S]*)\1$/.exec(title);
   if (quoted) title = quoted[2].trim();
   if (!title) throw new Error('front matter 里没有 title');
-  // 草稿备注用 HTML 注释写在正文里，发布前去掉。
-  const body = m[2].replace(/<!--[\s\S]*?-->/g, '').trim();
-  return { title, body };
+  // 草稿备注用 HTML 注释写在正文开头，发布前去掉；只去掉开头的注释，正文（含代码块）不动。
+  // 正文只写进剪贴板，不会当 HTML 渲染；循环到不再变化，避免拼接出新的注释开头。
+  let body = m[2];
+  let previous;
+  do {
+    previous = body;
+    body = body.replace(/^\s*<!--[\s\S]*?-->/, '');
+  } while (body !== previous);
+  return { title, body: body.trim() };
 }
