@@ -10,9 +10,11 @@
 | 渠道 | 需要的配置 | check | draft | publish |
 | --- | --- | --- | --- | --- |
 | 博客园 | secrets `CNBLOGS_BLOG_APP`、`CNBLOGS_USER`、`CNBLOGS_TOKEN`（后台「设置 → 其他设置 → MetaWeblog 访问令牌」） | 校验令牌 | 存为后台草稿 | 公开发布 |
-| Gitee 镜像 | secret `GITEE_TOKEN`（Gitee「设置 → 私人令牌」，勾 projects）、variable `GITEE_REPO`（`liu_cl/zhin`） | 用只读 API 校验令牌和仓库 | 同 check | 从 main 覆盖推送 main（--force-with-lease）和 tags |
+| Gitee 镜像 | secret `GITEE_TOKEN`（Gitee「设置 → 私人令牌」，勾 projects）、variable `GITEE_REPO`（`liu_cl/zhin`） | 用只读 API 校验令牌、仓库和推送权限 | 同 check | 从 main 推送 main 和 tags；Gitee 上有 GitHub 没有的提交时拒绝覆盖 |
 
-没配置的渠道会跳过并给出 warning，不会让整个工作流失败。
+没配置的渠道会跳过并给出 warning，不会让整个工作流失败。publish 只能从 main 运行；博客园 publish 时稿件里还留着「草稿」注释会拒绝发布。
+
+`liu_cl/zhin` 是 2023 年的旧仓库，第一次镜像时远端 main 不是 GitHub main 的祖先，工作流会报错并给出旧提交的 SHA。确认要覆盖后，把它设为仓库变量 `GITEE_OVERWRITE_SHA` 再运行一次，推送成功后删掉这个变量。
 
 GitHub Release、npm 和官网由现有的发版与文档部署流水线负责；QQ 群等自有社区用 Zhin 机器人自己推送公告。
 

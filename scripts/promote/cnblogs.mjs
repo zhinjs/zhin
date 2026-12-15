@@ -101,6 +101,9 @@ async function main([mode, file]) {
   }
   if (!file) throw new Error('a post file is required');
   const { title, body } = parsePost(fs.readFileSync(file, 'utf8'));
+  if (mode === 'publish' && /<!--\s*草稿/.test(body)) {
+    throw new Error(`${file} still has the draft comment; remove it before publishing`);
+  }
   const blogs = await call(endpoint, 'blogger.getUsersBlogs', ['', user, token]);
   const blogId = /<name>blogid<\/name>\s*<value>(?:<string>)?([^<]+)/.exec(blogs)?.[1].trim();
   if (!blogId) throw new Error('blogger.getUsersBlogs returned no blogid');

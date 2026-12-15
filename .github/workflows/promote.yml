@@ -49,6 +49,10 @@ jobs:
             *) echo "::error::post must be a .md file under promotion/posts/"; exit 1 ;;
           esac
           case "$POST" in *..*) echo "::error::post must not contain .."; exit 1 ;; esac
+          if [ "$MODE" = publish ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::博客园 publish only runs from main"
+            exit 1
+          fi
           if [ "$MODE" = check ]; then
             node scripts/promote/cnblogs.mjs check
           else
@@ -67,24 +71,39 @@ jobs:
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_REPO: ${{ vars.GITEE_REPO }}
+          GITEE_OVERWRITE_SHA: ${{ vars.GITEE_OVERWRITE_SHA }}
           MODE: ${{ inputs.mode }}
         run: |
           if [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_REPO" ]; then
             echo "::warning::GITEE_TOKEN secret or GITEE_REPO variable is not set; skipping Gitee"
             exit 0
           fi
-          # git ls-remote 对公开仓库不发送凭据，用只读 API 真正校验令牌和仓库。
-          curl -fsS -o /dev/null "https://gitee.com/api/v5/repos/${GITEE_REPO}?access_token=${GITEE_TOKEN}" \
+          # git ls-remote 对公开仓库不发送凭据，用只读 API 真正校验令牌、仓库和推送权限。
+          # 令牌从 stdin 传给 curl，不出现在进程参数里。
+          perm=$(printf 'access_token=%s' "$GITEE_TOKEN" \
+            | curl -fsS -G --data @- "https://gitee.com/api/v5/repos/${GITEE_REPO}") \
             || { echo "::error::Gitee token or repository check failed"; exit 1; }
-          remote="https://oauth2:${GITEE_TOKEN}@gitee.com/${GITEE_REPO}.git"
+          if [ "$(printf '%s' "$perm" | jq -r '.permission.push // false')" != true ]; then
+            echo "::error::Gitee token has no push permission on ${GITEE_REPO}"
+            exit 1
+          fi
+          # 令牌由 credential helper 在运行时从环境变量读取，不写进 URL 和进程参数。
+          remote="https://gitee.com/${GITEE_REPO}.git"
+          git config --global credential.helper '!f() { echo username=oauth2; echo "password=${GITEE_TOKEN}"; }; f'
           if [ "$MODE" = publish ]; then
             if [ "$GITHUB_REF" != refs/heads/main ]; then
               echo "::error::Gitee publish only runs from main"
               exit 1
             fi
-            # liu_cl/zhin 是 2023 年的旧仓库，维护者 2026-12-15 同意用新代码覆盖其 main。
-            # 带上远端当前值做 --force-with-lease，期间有人改过就拒绝。
             old_main=$(git ls-remote "$remote" refs/heads/main | cut -f1)
+            # 只在两种情况下推送：远端 main 是本次 HEAD 的祖先（正常的镜像快进），
+            # 或者正好是维护者同意一次性覆盖的旧提交（仓库变量 GITEE_OVERWRITE_SHA，用完删掉）。
+            # 否则说明有人在 Gitee 上直接提交过，拒绝覆盖。
+            if [ -n "$old_main" ] && ! git merge-base --is-ancestor "$old_main" HEAD 2>/dev/null \
+              && [ "$old_main" != "${GITEE_OVERWRITE_SHA:-}" ]; then
+              echo "::error::Gitee main (${old_main}) has commits that are not on GitHub main; refusing to overwrite. To overwrite once, set the repository variable GITEE_OVERWRITE_SHA=${old_main}."
+              exit 1
+            fi
             git push --force-with-lease="refs/heads/main:${old_main}" "$remote" HEAD:refs/heads/main
             git push "$remote" --tags || echo "::warning::部分 tag 在 Gitee 上已存在且指向不同提交，未覆盖"
           else
