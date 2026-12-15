@@ -49,6 +49,7 @@ import {
 import { registerLarkWebhookRoutes } from './webhook.js';
 import { createLarkLongConnection, type LarkLongConnectionFactory } from './long-connection.js';
 import { openLarkReplyStream, supportsLarkReplyStream } from './reply-stream.js';
+import { createLarkInboundMediaFetcher } from './inbound-media.js';
 
 /** 出站 HTTP 调用统一 30s 超时。 */
 const OUTBOUND_TIMEOUT_MS = 30_000;
@@ -63,13 +64,17 @@ export type LarkFetch = (
     readonly headers?: Record<string, string>;
     readonly body?: string | FormData | Uint8Array | ArrayBuffer | AsyncIterable<Uint8Array>;
     readonly duplex?: 'half';
+    readonly redirect?: RequestRedirect;
     readonly signal?: AbortSignal;
   },
 ) => Promise<{
   readonly ok: boolean;
   readonly status: number;
+  readonly headers?: { get(name: string): string | null };
+  readonly body?: import('./inbound-media.js').LarkInboundMediaStreamBody | null;
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }>;
 
 export interface LarkEndpointOptions {
@@ -108,6 +113,12 @@ export class LarkClient extends SdkClient {
   readonly #options: LarkEndpointOptions;
   readonly #fetch: LarkFetch;
   readonly #webApiTransport?: ReturnType<typeof createLarkWebApiTransport>;
+  protected readonly endpointInboundMedia: import('zhin.js/adapter').EndpointInboundMediaPort = Object.freeze({
+    fetchMedia: createLarkInboundMediaFetcher({
+      getAccessToken: () => this.#ensureAccessToken(),
+      fetchImpl: (url, init) => this.#fetch(url, init),
+    }),
+  });
   /**
    * Console 社交面语义端口。Lark OpenAPI 仅接读取类列表能力：
    * - listGroups：GET /im/v1/chats（bot 所在群列表，分页归一为 {group_id: chat_id, name}）

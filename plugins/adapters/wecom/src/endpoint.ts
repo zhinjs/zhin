@@ -15,6 +15,7 @@ export class WecomEndpoint extends WecomClient implements Endpoint {
       send: (request: import('zhin.js/adapter').EndpointSendRequest) => this.sendPayload(request),
       name: this.configName(),
       control: this.endpointControl,
+      inboundMedia: this.endpointInboundMedia,
       profile: createWecomSelfProfile(this),
     };
     Object.defineProperty(hooks, 'transportState', { get: () => this.transportState });

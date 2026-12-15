@@ -6,6 +6,11 @@
  * the file's real path (symbolic links resolved) lies inside that directory. Every other local path
  * in an inbound message — a platform field, a parsed text code, a forwarded node — is never read.
  */
+export interface EndpointFetchedMedia {
+  readonly bytes: Uint8Array;
+  readonly contentType?: string;
+}
+
 export interface EndpointInboundMediaPort {
   /**
    * Directories this Endpoint writes downloaded inbound media into (absolute, or relative to the
@@ -27,6 +32,13 @@ export interface EndpointInboundMediaPort {
    * `undefined` when the URL cannot be refreshed.
    */
   refreshMediaUrl?(url: string): Promise<string | undefined>;
+  /**
+   * Optional platform-agnostic hook to fetch authenticated/private inbound media bytes using the
+   * Endpoint's active credentials (for example a bot token or tenant access token). Implementations
+   * must only send credentials to verified platform-owned media hosts and return `undefined` for
+   * unrecognized URLs.
+   */
+  fetchMedia?(url: string): Promise<EndpointFetchedMedia | undefined>;
 }
 
 /** The Endpoint's inbound media port; a missing, malformed or throwing declaration is none. */
@@ -39,10 +51,12 @@ export function endpointInboundMediaOf(endpoint: unknown): EndpointInboundMediaP
       readonly roots?: unknown;
       readonly origins?: unknown;
       readonly refreshMediaUrl?: unknown;
+      readonly fetchMedia?: unknown;
     };
     return typeof declared.roots === 'function'
       || typeof declared.origins === 'function'
       || typeof declared.refreshMediaUrl === 'function'
+      || typeof declared.fetchMedia === 'function'
       ? port as EndpointInboundMediaPort
       : undefined;
   } catch {
@@ -67,6 +81,30 @@ export function endpointRefreshMediaUrl(
     const direct = (endpoint as { readonly refreshMediaUrl?: unknown }).refreshMediaUrl;
     if (typeof direct === 'function') {
       return (url: string) => (direct as (u: string) => Promise<string | undefined>).call(endpoint, url);
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Optional authenticated media fetcher declared on the Endpoint's `inboundMedia` port or directly
+ * on the Endpoint instance. A missing or throwing declaration returns `undefined`.
+ */
+export function endpointFetchMedia(
+  endpoint: unknown,
+): ((url: string) => Promise<EndpointFetchedMedia | undefined>) | undefined {
+  const port = endpointInboundMediaOf(endpoint);
+  if (typeof port?.fetchMedia === 'function') {
+    const fn = port.fetchMedia;
+    return (url: string) => fn.call(port, url);
+  }
+  if (!endpoint || typeof endpoint !== 'object') return undefined;
+  try {
+    const direct = (endpoint as { readonly fetchMedia?: unknown }).fetchMedia;
+    if (typeof direct === 'function') {
+      return (url: string) => (direct as (u: string) => Promise<EndpointFetchedMedia | undefined>).call(endpoint, url);
     }
   } catch {
     return undefined;

@@ -51,9 +51,11 @@ import {
 } from './endpoint-control.js';
 import { endpointContentOf, type EndpointContentResolveContext } from './endpoint-content.js';
 import {
+  endpointFetchMedia,
   endpointInboundMediaOrigins,
   endpointInboundMediaRoots,
   endpointRefreshMediaUrl,
+  type EndpointFetchedMedia,
 } from './endpoint-inbound-media.js';
 import {
   EndpointDeliveryError,
@@ -914,6 +916,31 @@ export class AdapterIndex {
     try {
       const refreshed = await lease.run(() => refresher(url));
       return typeof refreshed === 'string' && refreshed.trim() ? refreshed.trim() : undefined;
+    } finally {
+      lease.release();
+    }
+  }
+
+  /** Optional platform-agnostic authenticated media fetcher on the active Endpoint; `undefined` when unavailable. */
+  async fetchInboundMedia(
+    id: CapabilityId,
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<EndpointFetchedMedia | undefined> {
+    const record = this.#record(id);
+    if (!record?.started || record.stopped || !record.endpoint) return undefined;
+    const fetcher = endpointFetchMedia(endpointRuntimeOf(record.endpoint))
+      ?? endpointFetchMedia(record.endpoint);
+    if (!fetcher) return undefined;
+    signal?.throwIfAborted();
+    const lease = this.acquire(id, signal, record.endpoint);
+    try {
+      const result = await lease.run(() => fetcher(url));
+      if (!result || !(result.bytes instanceof Uint8Array)) return undefined;
+      const contentType = typeof result.contentType === 'string' && result.contentType.trim()
+        ? result.contentType.trim()
+        : undefined;
+      return contentType !== undefined ? { bytes: result.bytes, contentType } : { bytes: result.bytes };
     } finally {
       lease.release();
     }

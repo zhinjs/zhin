@@ -16,6 +16,7 @@ export class LarkEndpoint extends LarkClient implements Endpoint {
       name: this.configName(),
       control: this.endpointControl,
       management: this.endpointManagement,
+      inboundMedia: this.endpointInboundMedia,
       streaming: this.endpointStreaming,
       profile: createLarkSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
     };

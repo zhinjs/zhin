@@ -264,4 +264,134 @@ describe('proxySafeMediaUrl', () => {
     expect(blockedInitial.ok).toBe(false);
     expect(neverCalled).not.toHaveBeenCalled();
   });
+
+  it('falls back to fetchMedia on 401/403 or HTML login wall and skips fetchMedia for public images', async () => {
+    // Public image succeeds directly -> fetchMedia is never invoked.
+    const publicFetch = vi.fn<MediaProxyFetch>(async () =>
+      binaryResponse(PNG_BYTES, { 'content-type': 'image/png' }),
+    );
+    const unusedHook = vi.fn(async () => ({ bytes: JPEG_BYTES, contentType: 'image/jpeg' }));
+    const publicResult = await proxySafeMediaUrl('https://cdn.example.com/public.png', {
+      lookup: publicLookup,
+      fetchImpl: publicFetch,
+      fetchMedia: unusedHook,
+    });
+    expect(publicResult.ok).toBe(true);
+    expect(publicResult.mimeType).toBe('image/png');
+    expect(unusedHook).not.toHaveBeenCalled();
+
+    // HTTP 401 -> falls back to fetchMedia and sniffs magic bytes even with octet-stream contentType.
+    const authRequiredFetch = vi.fn<MediaProxyFetch>(async () =>
+      new Response('Unauthorized', { status: 401 }),
+    );
+    const authHook = vi.fn(async () => ({ bytes: JPEG_BYTES, contentType: 'application/octet-stream' }));
+    const authResult = await proxySafeMediaUrl('https://private.example.com/resource/1', {
+      lookup: publicLookup,
+      fetchImpl: authRequiredFetch,
+      fetchMedia: authHook,
+    });
+    expect(authHook).toHaveBeenCalledTimes(1);
+    expect(authHook).toHaveBeenCalledWith('https://private.example.com/resource/1');
+    expect(authResult).toEqual({
+      ok: true,
+      mimeType: 'image/jpeg',
+      byteLength: JPEG_BYTES.byteLength,
+      dataUrl: `data:image/jpeg;base64,${Buffer.from(JPEG_BYTES).toString('base64')}`,
+    });
+
+    // HTTP 403 -> falls back to fetchMedia.
+    const forbiddenFetch = vi.fn<MediaProxyFetch>(async () =>
+      new Response('Forbidden', { status: 403 }),
+    );
+    const forbiddenHook = vi.fn(async () => ({ bytes: WEBP_BYTES }));
+    const forbiddenResult = await proxySafeMediaUrl('https://private.example.com/resource/2', {
+      lookup: publicLookup,
+      fetchImpl: forbiddenFetch,
+      fetchMedia: forbiddenHook,
+    });
+    expect(forbiddenHook).toHaveBeenCalledTimes(1);
+    expect(forbiddenResult.ok).toBe(true);
+    expect(forbiddenResult.mimeType).toBe('image/webp');
+
+    // HTTP 200 HTML login wall -> falls back to fetchMedia.
+    const loginWallFetch = vi.fn<MediaProxyFetch>(async () =>
+      binaryResponse(Buffer.from('<!DOCTYPE html><html><body>Sign in</body></html>'), { 'content-type': 'text/html' }),
+    );
+    const loginWallHook = vi.fn(async () => ({ bytes: PNG_BYTES, contentType: 'image/png' }));
+    const loginWallResult = await proxySafeMediaUrl('https://private.example.com/files-pri/a.png', {
+      lookup: publicLookup,
+      fetchImpl: loginWallFetch,
+      fetchMedia: loginWallHook,
+    });
+    expect(loginWallHook).toHaveBeenCalledTimes(1);
+    expect(loginWallResult.ok).toBe(true);
+    expect(loginWallResult.mimeType).toBe('image/png');
+  });
+
+  it('rejects SSRF URLs and SSRF redirects BEFORE calling fetchMedia', async () => {
+    const fetchImpl = vi.fn<MediaProxyFetch>();
+    const fetchMedia = vi.fn(async () => ({ bytes: PNG_BYTES, contentType: 'image/png' }));
+
+    for (const badUrl of [
+      'http://127.0.0.1/secret.png',
+      'http://10.0.0.1/internal.png',
+      'http://169.254.169.254/latest/meta-data/',
+      'file:///etc/passwd',
+      'https://user:pass@cdn.example.com/a.png',
+    ]) {
+      const result = await proxySafeMediaUrl(badUrl, {
+        lookup: publicLookup,
+        fetchImpl,
+        fetchMedia,
+      });
+      expect(result.ok, badUrl).toBe(false);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(fetchMedia).not.toHaveBeenCalled();
+
+    // Redirect to a private IP must also refuse without invoking fetchMedia.
+    const redirectFetch = vi.fn<MediaProxyFetch>(async () =>
+      new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/private.png' } }),
+    );
+    const redirectResult = await proxySafeMediaUrl('https://cdn.example.com/start', {
+      lookup: publicLookup,
+      fetchImpl: redirectFetch,
+      fetchMedia,
+    });
+    expect(redirectResult.ok).toBe(false);
+    expect(fetchMedia).not.toHaveBeenCalled();
+  });
+
+  it('enforces maxBytes cap and raster magic-byte sniffing on bytes returned by fetchMedia', async () => {
+    const failFetch = vi.fn<MediaProxyFetch>(async () => new Response('Unauthorized', { status: 401 }));
+
+    // Exceeds maxBytes
+    const oversized = new Uint8Array(2048);
+    oversized.set(PNG_BYTES, 0);
+    const oversizedResult = await proxySafeMediaUrl('https://private.example.com/huge.png', {
+      maxBytes: 1024,
+      lookup: publicLookup,
+      fetchImpl: failFetch,
+      fetchMedia: async () => ({ bytes: oversized, contentType: 'image/png' }),
+    });
+    expect(oversizedResult.ok).toBe(false);
+    expect(oversizedResult.error).toMatch(/maximum allowed size/i);
+
+    // Rejects SVG, HTML, JS, and non-image payloads even when contentType claims image/png.
+    for (const [payload, contentType] of [
+      [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'image/svg+xml'],
+      [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), 'image/png'],
+      [Buffer.from('<!DOCTYPE html><html><body>login</body></html>'), 'image/png'],
+      [Buffer.from('alert(1);'), 'application/javascript'],
+      [Buffer.from('not an image at all'), 'image/png'],
+    ] as const) {
+      const res = await proxySafeMediaUrl('https://private.example.com/bad', {
+        kind: 'image',
+        lookup: publicLookup,
+        fetchImpl: failFetch,
+        fetchMedia: async () => ({ bytes: payload, contentType }),
+      });
+      expect(res.ok, contentType).toBe(false);
+    }
+  });
 });

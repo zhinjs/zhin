@@ -18,6 +18,7 @@ import {
   type EndpointFriend,
   type EndpointGroup,
   type EndpointControl,
+  type EndpointInboundMediaPort,
   type EndpointManagement,
   type EndpointSendRequest,
   type EndpointManagementRequest,
@@ -51,6 +52,7 @@ import { editSlackContent, sendSlackContent, type SlackChatClient, type SlackEdi
 import { registerSlackWebhookRoutes, type SlackWebhookHandler } from './webhook.js';
 import { receiveSlackSideEvent } from './side-event-dispatch.js';
 import { openSlackReplyStream, supportsSlackReplyStream } from './reply-stream.js';
+import { createSlackInboundMediaFetcher, type SlackInboundMediaFetch } from './inbound-media.js';
 
 export interface SlackSocketLike {
   on(
@@ -69,6 +71,8 @@ export interface SlackEndpointOptions {
   readonly http?: HttpHost;
   readonly webApiAgent?: ReturnType<typeof createSlackWebApiAgent>;
   readonly webOptions?: WebClientOptions;
+  /** Override fetch for authenticated inbound media downloads (tests). */
+  readonly inboundMediaFetch?: SlackInboundMediaFetch;
   readonly createSocket?: (opts: {
     readonly appToken: string;
     readonly clientPingTimeout: number;
@@ -91,6 +95,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
   #executionSignal?: AbortSignal;
   #started = false;
   readonly #management: EndpointManagement = createSlackEndpointManagement(() => this);
+  readonly #inboundMedia: EndpointInboundMediaPort;
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: async ({ message, signal }) => {
       const ref = this.resolveMessageRef(message.id, message.conversation.id);
@@ -132,12 +137,18 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
     }));
     this.#logger = targetLogger;
     this.#options = options;
+    this.#inboundMedia = Object.freeze<EndpointInboundMediaPort>({
+      fetchMedia: createSlackInboundMediaFetcher({
+        getBotToken: () => this.#options.config.token,
+        ...(options.inboundMediaFetch ? { fetchImpl: options.inboundMediaFetch } : {}),
+      }),
+    });
     this.#lifecycle = createEndpointLifecycle({ name: options.config.id });
     const hooks: Parameters<typeof createEndpointSpecification>[1] = {
       start: signal => this.#startFramework(signal), open: () => undefined, close: () => undefined,
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
       name: options.config.id,
-      management: this.#management, control: this.#control,
+      management: this.#management, control: this.#control, inboundMedia: this.#inboundMedia,
       ...(options.config.streaming !== false ? { streaming: { mode: 'native' as const,
         minIntervalMs: options.config.streamingIntervalMs ?? 1000,
         supports: supportsSlackReplyStream,
