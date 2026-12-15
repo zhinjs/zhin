@@ -1,0 +1,52 @@
+.changeset/feat-unified-adapter-workbench-shell-and-top5.md
+  h_6f5e45c41d0910 1-10
+packages/console/client/client/adapter-console/AdapterConsolePage.tsx
+  h_6f5e45c41d0910 48,1542,1650,1687-1693
+packages/console/client/client/adapter-console/AdapterWorkbenchShell.test.ts
+  h_6f5e45c41d0910 1-126
+packages/console/client/client/adapter-console/AdapterWorkbenchShell.tsx
+  h_6f5e45c41d0910 1-594
+packages/console/client/client/index.ts
+  h_6f5e45c41d0910 207-219
+plugins/adapters/github/pages/index/GithubWorkbench.tsx
+  h_6f5e45c41d0910 39-47,210,212,215,217,219,221,223,1009,1027-1061,1063-1080,1082-1085,1087-1088,1090-1139,1141-1151,2065-2154,2156-2173,2175-2176,2178-2324
+plugins/adapters/github/src/endpoint.ts
+  h_6f5e45c41d0910 1,35,50,62-71,82,105,125
+plugins/adapters/github/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 1064-1068,1082-1084,1253-1260,1265-1266
+plugins/adapters/github/tests/github-runtime.test.ts
+  h_6f5e45c41d0910 358-377
+plugins/adapters/icqq/package.json
+  h_6f5e45c41d0910 44
+plugins/adapters/icqq/pages/index/index.tsx
+  h_6f5e45c41d0910 4-12,18-22,312,314-324,326,331,333,551,942,964-987,989-1001,1003-1012,1014,1016-1057,1059-1065,1068-1092,1095-1096,1102-1104,1106,1110-1111,1114-1181,1183-1312,1314-1324,1326-1356
+plugins/adapters/icqq/tests/icqq-console-workbench.test.ts
+  h_6f5e45c41d0910 882-888,895,899-900
+plugins/adapters/qq/pages/index/QqWorkbench.tsx
+  h_6f5e45c41d0910 32-43,126,128-132,1003-1021,1023-1055,1057-1081,1368-1390,1392-1428,1431-1575
+plugins/adapters/qq/tests/qq-workbench.test.ts
+  h_6f5e45c41d0910 260-262,264-265,363,439-440
+plugins/adapters/slack/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 616,619-663
+plugins/adapters/slack/pages/index/SlackWorkbench.tsx
+  h_6f5e45c41d0910 16-18,21-23,25,100,102,104,106,705-742,744-747,749-779,781-804,941,1025-1191
+plugins/adapters/slack/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 461-465,589-593,602-603
+plugins/adapters/weixin-ilink/pages/index/WeixinIlinkWorkbench.tsx
+  h_6f5e45c41d0910 15-19,39-50,196,402,674,682,1355-1413,1417,1419-1425,1428,1434,1436-1453,1455-1520,1522-1523,1526-1612,1615-1675,1677-1721
+plugins/adapters/weixin-ilink/tests/weixin-ilink-console-workbench.test.ts
+  h_6f5e45c41d0910 90-95
+pnpm-lock.yaml
+  h_6f5e45c41d0910 2632-2634
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90f95fc83b6b48048b00596a6727ccfa8236fe2f",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
