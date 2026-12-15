@@ -11,6 +11,12 @@ export { OwnerOperation } from './owner-operation.js';
 export { createPluginEventChannel, type PluginEventChannel } from './plugin-events.js';
 export * from './identity.js';
 export {
+  formatPluginTableName,
+  formatPluginScheduleId,
+  legacyPluginTableName,
+  parseLegacyPluginResourceName,
+} from './owner-scoped-resource-host.js';
+export {
   GenerationAdmissionGate,
   bindGenerationAdmission,
   createGenerationAdmissionGate,

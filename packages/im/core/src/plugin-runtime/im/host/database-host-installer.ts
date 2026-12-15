@@ -56,6 +56,7 @@ import {
   introspectConsoleTable,
   listPhysicalTables,
   planConsoleSchemaChange,
+  quoteConsoleIdentifier,
   readMysqlColumnDefinition,
 } from './database-console-schema.js';
 
@@ -88,6 +89,7 @@ type RawConsoleModel = RawModel & {
 
 type RawDatabase = {
   define: (name: string, definition: unknown) => void;
+  create?: (name: string, definition: unknown) => PromiseLike<unknown>;
   transaction<T>(callback: (transaction: TransactionContext<Record<string, Record<string, unknown>>>) => Promise<T>, options?: { isolationLevel?: 'REPEATABLE_READ'; readOnly?: boolean }): Promise<T>;
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -99,6 +101,7 @@ type RawDatabase = {
     mapColumnType(type: string): string;
     formatDefaultValue(value: unknown): string;
     formatColumnDefinition?(field: string, column: Record<string, unknown>): string;
+    reconcileDefinitions?(definitions: ReadonlyMap<string, Record<string, unknown>>): Promise<void>;
     /** SQLite file databases: one read on its own connection in a child process (see `queryReadOnlyIsolated`). */
     supportsIsolatedReads?(): boolean;
     queryReadOnlyIsolated?(sql: string, options: { maxRows: number; timeoutMs: number }): Promise<{ columns: readonly string[]; rows: Record<string, unknown>[]; truncated: boolean }>;
@@ -206,6 +209,38 @@ export const CONSOLE_CREDENTIAL_STALE_MIN_MS = 30_000;
 /** Why raw SQL is off on PostgreSQL / MySQL without a restricted account. */
 export const CONSOLE_ROLE_MISSING_REASON = 'Raw SQL on PostgreSQL / MySQL runs only on a restricted database account: run `zhin db console-role` (or `zhin doctor --fix`; `--print-sql` for a DBA) and restart';
 
+/** One legacy-to-clean physical table rename pair. */
+export interface PluginTableMigrationEntry {
+  readonly legacyName: string;
+  readonly cleanName: string;
+}
+
+/**
+ * Idempotently renames legacy `__zhin_plugin__...` physical tables to their clean names.
+ * Only renames when `legacyName !== cleanName`, `legacyName` exists, and `cleanName` does not exist.
+ */
+export async function migrateLegacyPluginTables(
+  dialect: ConsoleSqlDialect,
+  query: (sql: string, params?: unknown[]) => Promise<unknown>,
+  migrations: readonly PluginTableMigrationEntry[],
+): Promise<readonly PluginTableMigrationEntry[]> {
+  if (!migrations.length) return [];
+  const physical = await listPhysicalTables(dialect, query);
+  const present = new Set(physical);
+  const migrated: PluginTableMigrationEntry[] = [];
+  for (const entry of migrations) {
+    if (!entry.legacyName || !entry.cleanName || entry.legacyName === entry.cleanName) continue;
+    if (!present.has(entry.legacyName) || present.has(entry.cleanName)) continue;
+    const sql = `ALTER TABLE ${quoteConsoleIdentifier(dialect, entry.legacyName)} RENAME TO ${quoteConsoleIdentifier(dialect, entry.cleanName)}`;
+    await query(sql);
+    present.delete(entry.legacyName);
+    present.add(entry.cleanName);
+    logger.info(`Migrated plugin table ${entry.legacyName} -> ${entry.cleanName}`);
+    migrated.push(Object.freeze({ legacyName: entry.legacyName, cleanName: entry.cleanName }));
+  }
+  return Object.freeze(migrated);
+}
+
 export function createDatabaseHost(config: DatabaseHostConfig, internal: DatabaseHostInternalOptions = {}): DatabaseHost & {
   readonly db: { define: (name: string, definition: unknown) => void; start(): Promise<void>; stop(): Promise<void>; models: Map<string, unknown> };
 } {
@@ -221,6 +256,7 @@ export function createDatabaseHost(config: DatabaseHostConfig, internal: Databas
   const definedTables = new Set<string>();
   const definitions = new Map<string, Record<string, unknown>>();
   const additions = new Map<string, Record<string, Column>>();
+  const tableMigrations = new Map<string, string>();
   let rawGuard: RawDatabase | undefined;
   const { port: consolePort, refreshDiscovered, refreshRawSql, stopConsoleSql } = createDatabaseConsole(
     db,
@@ -295,6 +331,11 @@ export function createDatabaseHost(config: DatabaseHostConfig, internal: Databas
       assertInstanceTable(name);
       defineTable(name, definition, options);
     },
+    registerTableMigration(legacyName, cleanName) {
+      if (!legacyName || !cleanName || legacyName === cleanName) return;
+      assertInstanceTable(cleanName);
+      tableMigrations.set(cleanName, legacyName);
+    },
     tables() {
       return [...definedTables].filter(name => !isGatewayOwnedTable(name));
     },
@@ -351,8 +392,35 @@ export function createDatabaseHost(config: DatabaseHostConfig, internal: Databas
     },
     async start() {
       if (started) return;
+      const deferred = new Map<string, Record<string, unknown>>();
+      const sqlDialect = SQL_DIALECTS.has(config.dialect) ? config.dialect as ConsoleSqlDialect : undefined;
+      if (sqlDialect && tableMigrations.size > 0 && db.definitions) {
+        for (const cleanName of tableMigrations.keys()) {
+          const def = db.definitions.get(cleanName);
+          if (def !== undefined) {
+            deferred.set(cleanName, def);
+            db.definitions.delete(cleanName);
+          }
+        }
+      }
       try {
         await db.start();
+        if (sqlDialect && tableMigrations.size > 0) {
+          const entries: PluginTableMigrationEntry[] = [...tableMigrations.entries()].map(
+            ([cleanName, legacyName]) => ({ legacyName, cleanName }),
+          );
+          await migrateLegacyPluginTables(sqlDialect, (sql, params) => db.query(sql, params), entries);
+          if (deferred.size > 0) {
+            for (const [cleanName, definition] of deferred) {
+              db.define(cleanName, definition);
+              if (db.create) {
+                await db.create(cleanName, definition);
+              }
+              db.models.set(cleanName, new RelatedModel(db as never, cleanName as never, definition as never) as unknown as RawConsoleModel);
+            }
+            await db.dialect.reconcileDefinitions?.(deferred);
+          }
+        }
         for (const [table, columns] of additions) {
           await ensureDatabaseColumns(db as unknown as StructuredDatabase, table, columns);
         }
@@ -364,6 +432,9 @@ export function createDatabaseHost(config: DatabaseHostConfig, internal: Databas
         await refreshRawSql();
         logger.debug(formatCompact({ op: 'database_start', dialect: config.dialect }));
       } catch (error) {
+        for (const [cleanName, definition] of deferred) {
+          if (!db.definitions.has(cleanName)) db.definitions.set(cleanName, definition);
+        }
         await db.stop().catch(() => undefined);
         throw error;
       }
@@ -478,6 +549,7 @@ function databaseDisplayName(dialect: string, connection: Readonly<Record<string
   if (!trimmed) return undefined;
   if (dialect === 'sqlite' && (trimmed === ':memory:' || trimmed.startsWith('file:'))) return trimmed === ':memory:' ? ':memory:' : undefined;
   const name = dialect === 'sqlite' ? basename(trimmed.replace(/\\/g, '/')) : trimmed;
+  // eslint-disable-next-line no-control-regex
   return name.length <= 128 && !/[\u0000-\u001f]/u.test(name) ? name : undefined;
 }
 

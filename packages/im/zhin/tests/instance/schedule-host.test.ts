@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  childPluginId,
   DisposeStack,
   GenerationHandoffStack,
+  PluginScheduleHost,
   Scope,
   rootPluginId,
   scheduleHostToken,
@@ -146,6 +148,30 @@ describe('ScheduleHost', () => {
       cron: '0 0 9 * * *',
       execute: vi.fn(),
     })).toThrow('Scheduler has been stopped');
+  });
+
+  it('formats plugin schedule IDs and plugin labels cleanly when registered via PluginScheduleHost', () => {
+    const host = createScheduleHost();
+    const groupSuite = new PluginScheduleHost(childPluginId(rootPluginId(), 'group-suite'), host);
+    const dispose = groupSuite.register({
+      id: 'flush-stats',
+      cron: '0 */5 * * * *',
+      execute: vi.fn(),
+    });
+    try {
+      expect(host.list()).toMatchObject([{
+        id: 'group-suite:flush-stats',
+        plugin: 'group-suite',
+        cron: '0 */5 * * * *',
+      }]);
+      expect(groupSuite.list()).toEqual([{
+        id: 'flush-stats',
+        cron: '0 */5 * * * *',
+      }]);
+    } finally {
+      dispose();
+      host.stop();
+    }
   });
 });
 

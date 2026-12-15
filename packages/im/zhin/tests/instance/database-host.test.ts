@@ -5,10 +5,18 @@ import { join } from 'node:path';
 import {
   createDatabaseHost,
   installDatabaseHost,
+  migrateLegacyPluginTables,
   resolveDatabaseConfig,
 } from '@zhin.js/core/runtime';
 import { dispatchRuntimeConsoleRpc, pickRpcReply } from '@zhin.js/host-http';
-import { GenerationHandoffStack, Scope, rootPluginId } from '@zhin.js/plugin-runtime';
+import {
+  childPluginId,
+  GenerationHandoffStack,
+  legacyPluginTableName,
+  PluginDatabaseHost,
+  Scope,
+  rootPluginId,
+} from '@zhin.js/plugin-runtime';
 import { Registry } from '@zhin.js/database';
 
 describe('DatabaseHost', () => {
@@ -284,6 +292,93 @@ describe('DatabaseHost', () => {
     expect(await model!.select().where({ name: 'x' })).toHaveLength(1);
 
     await host.stop();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('idempotently migrates legacy __zhin_plugin__ tables on an in-memory SQLite DB', async () => {
+    const db = Registry.create('sqlite', { filename: ':memory:' });
+    await db.start();
+    try {
+      const legacyRss = '__zhin_plugin__4_root_3_rss___rss_subscriptions';
+      await db.query(`CREATE TABLE "${legacyRss}" ("id" INTEGER PRIMARY KEY, "url" TEXT NOT NULL)`);
+      await db.query(`INSERT INTO "${legacyRss}" ("id", "url") VALUES (1, 'https://example.com/feed.xml'), (2, 'https://zhin.js.org/rss.xml')`);
+      // System table must stay untouched
+      await db.query('CREATE TABLE "agent_schedule_jobs" ("id" TEXT PRIMARY KEY)');
+
+      const first = await migrateLegacyPluginTables(
+        'sqlite',
+        (sql, params) => db.query(sql, params),
+        [{ legacyName: legacyRss, cleanName: 'rss_subscriptions' }],
+      );
+      expect(first).toEqual([{ legacyName: legacyRss, cleanName: 'rss_subscriptions' }]);
+
+      const rows = await db.query('SELECT id, url FROM "rss_subscriptions" ORDER BY id') as Array<{ id: number; url: string }>;
+      expect(rows).toEqual([
+        { id: 1, url: 'https://example.com/feed.xml' },
+        { id: 2, url: 'https://zhin.js.org/rss.xml' },
+      ]);
+      const tables = (await db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") as Array<{ name: string }>)
+        .map((r) => r.name);
+      expect(tables).toContain('rss_subscriptions');
+      expect(tables).toContain('agent_schedule_jobs');
+      expect(tables).not.toContain(legacyRss);
+
+      // Re-running is a safe no-op
+      const second = await migrateLegacyPluginTables(
+        'sqlite',
+        (sql, params) => db.query(sql, params),
+        [{ legacyName: legacyRss, cleanName: 'rss_subscriptions' }],
+      );
+      expect(second).toEqual([]);
+    } finally {
+      await db.stop();
+    }
+  });
+
+  it('automatically migrates legacy plugin tables on DatabaseHost startup and preserves rows across restarts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zhin-legacy-table-migration-'));
+    const filename = join(dir, 'bot.sqlite');
+    const rssOwner = childPluginId(rootPluginId(), 'rss');
+    const groupSuiteOwner = childPluginId(rootPluginId(), 'group-suite');
+    const legacyRss = legacyPluginTableName(rssOwner, 'rss_subscriptions');
+    const legacyCheckins = legacyPluginTableName(groupSuiteOwner, 'checkins');
+
+    // Step 1: pre-create legacy tables with rows in SQLite
+    const seed = Registry.create('sqlite', { filename });
+    await seed.start();
+    try {
+      await seed.query(`CREATE TABLE "${legacyRss}" ("id" INTEGER PRIMARY KEY, "url" TEXT NOT NULL)`);
+      await seed.query(`INSERT INTO "${legacyRss}" ("id", "url") VALUES (1, 'https://example.com/a.xml'), (2, 'https://example.com/b.xml')`);
+      await seed.query(`CREATE TABLE "${legacyCheckins}" ("id" INTEGER PRIMARY KEY, "user_id" TEXT NOT NULL)`);
+      await seed.query(`INSERT INTO "${legacyCheckins}" ("id", "user_id") VALUES (10, 'u-42')`);
+    } finally {
+      await seed.stop();
+    }
+
+    // Step 2: boot createDatabaseHost + PluginDatabaseHost twice to verify migration + idempotency
+    for (let run = 0; run < 2; run++) {
+      const host = createDatabaseHost({ dialect: 'sqlite', filename });
+      const rssDb = new PluginDatabaseHost(rssOwner, host);
+      const groupSuiteDb = new PluginDatabaseHost(groupSuiteOwner, host);
+      rssDb.define('rss_subscriptions', { id: { type: 'integer', primary: true }, url: { type: 'text', nullable: false } });
+      groupSuiteDb.define('checkins', { id: { type: 'integer', primary: true }, user_id: { type: 'text', nullable: false } });
+      try {
+        await host.start();
+        expect(host.tables()).toEqual(['rss_subscriptions', 'group_suite__checkins']);
+        expect(rssDb.tables()).toEqual(['rss_subscriptions']);
+        expect(groupSuiteDb.tables()).toEqual(['checkins']);
+        expect(await rssDb.models.get('rss_subscriptions')!.select('id', 'url')).toEqual([
+          { id: 1, url: 'https://example.com/a.xml' },
+          { id: 2, url: 'https://example.com/b.xml' },
+        ]);
+        expect(await groupSuiteDb.models.get('checkins')!.select('id', 'user_id')).toEqual([
+          { id: 10, user_id: 'u-42' },
+        ]);
+      } finally {
+        await host.stop();
+      }
+    }
+
     await rm(dir, { recursive: true, force: true });
   });
 });

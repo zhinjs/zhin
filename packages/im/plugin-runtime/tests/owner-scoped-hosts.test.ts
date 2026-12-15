@@ -1,14 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   childPluginId,
+  formatPluginScheduleId,
+  formatPluginTableName,
+  legacyPluginTableName,
+  parseLegacyPluginResourceName,
   PluginDatabaseHost,
   PluginScheduleHost,
   PluginOutboundHost,
   PluginStateStore,
   qualifyPluginResourceName,
+  qualifyPluginScheduleId,
   rootPluginId,
   type DatabaseHost,
   type DatabaseHostModel,
+  type PluginId,
   type ScheduleHost,
   type PersistentStatePort,
 } from '../src/index.js';
@@ -55,7 +61,7 @@ describe('owner-scoped host facades', () => {
     expect(database.define).toHaveBeenCalledWith(qualifyPluginResourceName(owner, 'sessions'), {});
     expect(outbound.sendTarget).toHaveBeenCalledWith(target, 'hello', owner);
     expect(schedule.register).toHaveBeenCalledWith(expect.objectContaining({
-      owner, id: qualifyPluginResourceName(owner, 'cleanup'),
+      owner, id: qualifyPluginScheduleId(owner, 'cleanup'),
     }));
   });
 
@@ -81,9 +87,9 @@ describe('owner-scoped host facades', () => {
     beta.define('sessions', {});
 
     expect(defined).toEqual([
-      '__zhin_plugin__4_root___sessions',
-      '__zhin_plugin__4_root_5_alpha___sessions',
-      '__zhin_plugin__4_root_4_beta___sessions',
+      'sessions',
+      'alpha__sessions',
+      'beta__sessions',
     ]);
     expect(root.tables()).toEqual(['sessions']);
     expect(alpha.tables()).toEqual(['sessions']);
@@ -127,8 +133,8 @@ describe('owner-scoped host facades', () => {
     beta.register({ id: 'cleanup', cron: '0 30 * * * *', execute: vi.fn() });
 
     expect([...jobs.keys()]).toEqual([
-      '__zhin_plugin__4_root_5_alpha___cleanup',
-      '__zhin_plugin__4_root_4_beta___cleanup',
+      'alpha:cleanup',
+      'beta:cleanup',
     ]);
     expect(alpha.list()).toEqual([{ id: 'cleanup', cron: '0 0 * * * *' }]);
     expect(beta.list()).toEqual([{ id: 'cleanup', cron: '0 30 * * * *' }]);
@@ -137,4 +143,63 @@ describe('owner-scoped host facades', () => {
     expect(beta.list()).toEqual([{ id: 'cleanup', cron: '0 30 * * * *' }]);
   });
 
+});
+
+describe('formatPluginTableName & legacy helpers', () => {
+  it('formats clean table names with prefix deduping, nested owners, root passthrough, and 63-char cap', () => {
+    const root = rootPluginId();
+    const rss = childPluginId(root, 'rss');
+    const github = childPluginId(root, 'github');
+    const groupSuite = childPluginId(root, 'group-suite');
+    const nested = childPluginId(childPluginId(root, 'foo'), 'bar');
+    const appRss = 'app/rss' as PluginId;
+
+    // Prefix deduping
+    expect(formatPluginTableName(rss, 'rss_subscriptions')).toBe('rss_subscriptions');
+    expect(formatPluginTableName(github, 'github_subscriptions')).toBe('github_subscriptions');
+    expect(formatPluginTableName(appRss, 'rss_subscriptions')).toBe('rss_subscriptions');
+    expect(formatPluginTableName(groupSuite, 'group_suite_stats')).toBe('group_suite_stats');
+
+    // Non-prefixed logical names use ownerSlug__logicalName
+    expect(formatPluginTableName(groupSuite, 'checkins')).toBe('group_suite__checkins');
+    expect(formatPluginTableName(nested, 'items')).toBe('foo__bar__items');
+
+    // Root owner uses logicalName directly
+    expect(formatPluginTableName(root, 'sessions')).toBe('sessions');
+
+    // 63-char cap with deterministic 8-char hash suffix
+    const longOwner = childPluginId(root, 'very-long-plugin-namespace-name');
+    const longTableA = formatPluginTableName(longOwner, 'a_very_long_logical_table_name_exceeding_identifier_limit_a');
+    const longTableB = formatPluginTableName(longOwner, 'a_very_long_logical_table_name_exceeding_identifier_limit_b');
+    expect(longTableA.length).toBeLessThanOrEqual(63);
+    expect(longTableB.length).toBeLessThanOrEqual(63);
+    expect(longTableA).toMatch(/_[0-9a-f]{8}$/);
+    expect(longTableA).toBe(formatPluginTableName(longOwner, 'a_very_long_logical_table_name_exceeding_identifier_limit_a'));
+    expect(longTableA).not.toBe(longTableB);
+  });
+
+  it('round-trips legacy __zhin_plugin__ resource names', () => {
+    const cases: Array<[PluginId, string, string]> = [
+      [rootPluginId(), 'sessions', '__zhin_plugin__4_root___sessions'],
+      [childPluginId(rootPluginId(), 'rss'), 'rss_subscriptions', '__zhin_plugin__4_root_3_rss___rss_subscriptions'],
+      [childPluginId(rootPluginId(), 'group-suite'), 'flush-stats', '__zhin_plugin__4_root_11_group-suite___flush-stats'],
+      [childPluginId(childPluginId(rootPluginId(), 'foo'), 'bar'), 'items', '__zhin_plugin__4_root_3_foo_3_bar___items'],
+    ];
+    for (const [owner, logicalName, expectedLegacy] of cases) {
+      expect(legacyPluginTableName(owner, logicalName)).toBe(expectedLegacy);
+      expect(parseLegacyPluginResourceName(expectedLegacy)).toEqual({ owner, logicalName });
+    }
+    expect(parseLegacyPluginResourceName('rss_subscriptions')).toBeUndefined();
+    expect(parseLegacyPluginResourceName('__zhin_plugin__invalid')).toBeUndefined();
+  });
+
+  it('formats clean plugin schedule IDs', () => {
+    const root = rootPluginId();
+    const groupSuite = childPluginId(root, 'group-suite');
+    const nested = childPluginId(childPluginId(root, 'foo'), 'bar');
+    expect(formatPluginScheduleId(root, 'cleanup')).toBe('cleanup');
+    expect(formatPluginScheduleId(groupSuite, 'flush-stats')).toBe('group-suite:flush-stats');
+    expect(formatPluginScheduleId(groupSuite, 'group-suite:flush-stats')).toBe('group-suite:flush-stats');
+    expect(formatPluginScheduleId(nested, 'tick')).toBe('foo/bar:tick');
+  });
 });

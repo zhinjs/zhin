@@ -275,6 +275,48 @@ describe('dispatchExtendedConsoleRpc', () => {
         .toMatchObject({ data: { persistent: [{ id: 'p1', kind: 'user-task' }] } });
     });
 
+    it('formats clean and legacy plugin schedule IDs and displayName fallback in schedule:list', async () => {
+      const ctx = makeCtx({
+        scheduleHost: {
+          list: () => [
+            {
+              id: 'group-suite:flush-stats',
+              cron: '0 */5 * * * *',
+              plugin: 'root/group-suite',
+            },
+            {
+              id: '__zhin_plugin__4_root_11_group-suite___flush-stats',
+              cron: '0 */10 * * * *',
+              plugin: 'root/group-suite',
+            },
+          ],
+        },
+      });
+      const result = await dispatchExtendedConsoleRpc('schedule:list', {}, ctx) as {
+        data: { memory: Record<string, unknown>[] };
+      };
+      expect(result.data.memory).toEqual([
+        {
+          id: 'group-suite:flush-stats',
+          cron: '0 */5 * * * *',
+          kind: 'plugin-internal',
+          displayName: 'group-suite:flush-stats',
+          expression: '0 */5 * * * *',
+          running: true,
+          plugin: 'group-suite',
+        },
+        {
+          id: 'group-suite:flush-stats',
+          cron: '0 */10 * * * *',
+          kind: 'plugin-internal',
+          displayName: 'group-suite:flush-stats',
+          expression: '0 */10 * * * *',
+          running: true,
+          plugin: 'group-suite',
+        },
+      ]);
+    });
+
     it('adds the resolved delivery target and next run to persistent rows (#1250)', async () => {
       const notify = { channel: 'im', target: { channel: 'im', scene: { platform: 'sandbox', endpointKey: 'gone', sceneId: 'u1', kind: 'private' } } };
       const persistent = { listJobs: vi.fn().mockResolvedValue([{ id: 'p1', enabled: true, schedule: { kind: 'workday', cron: '0 0 9 * * *' },
