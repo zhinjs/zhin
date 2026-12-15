@@ -677,7 +677,7 @@ describe('slack console workbench', () => {
     expect(violations).toEqual([]);
   });
 
-  it('decouples endpoints in schema.json and validates mode-specific required credentials', async () => {
+  it('decouples endpoints in schema.json without breaking Console schema projection', async () => {
     const schema = JSON.parse(await readFile(join(packageRoot, 'schema.json'), 'utf8')) as {
       required?: string[];
       properties?: {
@@ -685,11 +685,7 @@ describe('slack console workbench', () => {
           minItems?: number;
           items?: {
             required?: string[];
-            allOf?: Array<{
-              if?: { properties?: { socketMode?: { const?: boolean } }; required?: string[] };
-              then?: { required?: string[] };
-              else?: { required?: string[] };
-            }>;
+            allOf?: unknown[];
           };
         };
       };
@@ -697,13 +693,7 @@ describe('slack console workbench', () => {
     expect(schema.required).toBeUndefined();
     expect(schema.properties?.endpoints?.minItems).toBeUndefined();
     expect(schema.properties?.endpoints?.items?.required).toEqual(['id', 'token']);
-    expect(schema.properties?.endpoints?.items?.allOf).toEqual([
-      {
-        if: { properties: { socketMode: { const: false } }, required: ['socketMode'] },
-        then: { required: ['signingSecret'] },
-        else: { required: ['appToken'] },
-      },
-    ]);
+    expect(schema.properties?.endpoints?.items?.allOf).toBeUndefined();
   });
 
   it('allows blank saved secrets on edit/replace, strips irrelevant mode fields, and detects settling accounts for polling', () => {
