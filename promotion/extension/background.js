@@ -1,4 +1,5 @@
-import { PLATFORMS, looksLikeLoginPage } from './platforms.js';
+import { fillPost } from './fill.js';
+import { PLATFORMS, looksLikeLoginPage, markdownToHtml } from './platforms.js';
 
 async function checkLogin(platform) {
   const { kind, url, loggedIn } = platform.loginCheck;
@@ -17,21 +18,6 @@ async function checkLogin(platform) {
   } catch (error) {
     return { id: platform.id, state: 'error', detail: String(error) };
   }
-}
-
-/** 在编辑器页面里找标题框并填入标题；不点击任何发布按钮。 */
-function fillTitle(title) {
-  const candidates = [...document.querySelectorAll('input:not([type=search]):not([type=hidden]), textarea')].filter((el) => {
-    const hint = `${el.placeholder ?? ''} ${el.getAttribute('aria-label') ?? ''} ${el.name ?? ''} ${el.className ?? ''}`;
-    return /标题|title/i.test(hint) && !/search|搜索/i.test(hint) && el.getClientRects().length > 0;
-  });
-  const el = candidates[0];
-  if (!el) return false;
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, title);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  return true;
 }
 
 /** 等标签页加载完成；标签页被关闭或超时则失败，三条路径都会移除监听器。 */
@@ -77,18 +63,39 @@ async function report(result) {
   const { results = {} } = await chrome.storage.local.get('results');
   results[result.id] = { ...result, at: Date.now() };
   await chrome.storage.local.set({ results });
-  await chrome.action.setBadgeText({ text: result.titleFilled ? '✓' : '!' });
-  await chrome.action.setBadgeBackgroundColor({ color: result.titleFilled ? '#15803d' : '#b91c1c' });
+  const ok = result.titleFilled && (result.bodyFilled || !PLATFORMS.find((p) => p.id === result.id)?.fill);
+  await chrome.action.setBadgeText({ text: ok ? '✓' : '!' });
+  await chrome.action.setBadgeBackgroundColor({ color: ok ? '#15803d' : '#b91c1c' });
   return result;
 }
 
-async function openEditor(platform, title) {
+async function openEditor(platform, post) {
   const tab = await chrome.tabs.create({ url: platform.editor, active: true });
   await waitForComplete(tab.id);
   // 编辑器多为前端渲染，给它一点时间挂载。
-  await new Promise((r) => setTimeout(r, 2500));
-  const [result] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fillTitle, args: [title] });
-  return report({ id: platform.id, titleFilled: result?.result === true });
+  await new Promise((r) => setTimeout(r, 3000));
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    world: 'MAIN',
+    func: fillPost,
+    args: [platform.fill ?? null, post.title, post.body, markdownToHtml(post.body)],
+  });
+  const merged = { title: false, body: false, publish: false };
+  for (const frame of frames) {
+    const r = frame?.result;
+    if (!r) continue;
+    merged.title ||= r.title;
+    merged.body ||= r.body;
+    merged.publish ||= r.publish;
+    if (r.bodyError) merged.bodyError = r.bodyError;
+  }
+  return report({
+    id: platform.id,
+    titleFilled: merged.title,
+    bodyFilled: merged.body,
+    publishFound: merged.publish,
+    ...(merged.bodyError ? { error: merged.bodyError } : {}),
+  });
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -100,7 +107,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === 'open-editor') {
     const platform = PLATFORMS.find((p) => p.id === message.id);
     if (!platform) return false;
-    openEditor(platform, String(message.title ?? '')).then(sendResponse, (e) =>
+    const post = { title: String(message.title ?? ''), body: String(message.body ?? '') };
+    openEditor(platform, post).then(sendResponse, (e) =>
       report({ id: message.id, titleFilled: false, error: e instanceof Error ? e.message : String(e) }).then(sendResponse),
     );
     return true;

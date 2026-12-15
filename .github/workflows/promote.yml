@@ -86,7 +86,7 @@ jobs:
             # 带上远端当前值做 --force-with-lease，期间有人改过就拒绝。
             old_main=$(git ls-remote "$remote" refs/heads/main | cut -f1)
             git push --force-with-lease="refs/heads/main:${old_main}" "$remote" HEAD:refs/heads/main
-            git push "$remote" --tags
+            git push "$remote" --tags || echo "::warning::部分 tag 在 Gitee 上已存在且指向不同提交，未覆盖"
           else
             echo "gitee: credentials ok"
           fi

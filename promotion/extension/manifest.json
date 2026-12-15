@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zhin 推广发布助手",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "用浏览器里已登录的账号，把 Zhin 推广稿填进各中文技术平台的编辑器。",
   "action": {
     "default_popup": "popup.html",

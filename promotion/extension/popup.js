@@ -43,7 +43,11 @@ function lastFillText(id) {
   if (!last) return undefined;
   const when = new Date(last.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
   if (last.error) return `${when} 填入失败：${last.error}`;
-  return last.titleFilled ? `${when} 已填好标题` : `${when} 没找到标题框，需手动粘贴`;
+  const mark = (ok) => (ok ? '✓' : '✗');
+  const parts = [`标题${mark(last.titleFilled)}`];
+  if (last.bodyFilled !== undefined) parts.push(`正文${mark(last.bodyFilled)}`);
+  if (last.publishFound !== undefined) parts.push(`发布按钮${mark(last.publishFound)}`);
+  return `${when} ${parts.join(' ')}`;
 }
 
 function render() {
@@ -67,7 +71,7 @@ function render() {
       const btn = el('button', state === 'logged-in' ? 'fill' : 'fill ghost', '填入');
       btn.type = 'button';
       btn.disabled = !post;
-      btn.title = post ? `打开${p.name}编辑器并填入标题` : '先载入推广稿';
+      btn.title = post ? `打开${p.name}编辑器，填入标题和正文（不点发布）` : '先载入推广稿';
       btn.onclick = () => fill(p, btn);
 
       const row = el('li', 'row');
@@ -139,13 +143,12 @@ async function fill(platform, btn) {
   try {
     await navigator.clipboard.writeText(post.body);
     // 编辑器标签页一激活弹窗就会关闭；结果由后台存下并用角标提示，下次打开弹窗时显示在该行下方。
-    const result = await chrome.runtime.sendMessage({ type: 'open-editor', id: platform.id, title: post.title });
+    const result = await chrome.runtime.sendMessage({ type: 'open-editor', id: platform.id, title: post.title, body: post.body });
+    if (result) fillResults[platform.id] = result;
     if (result?.error) setStatus(`${platform.name}：${result.error}`, true);
     else
       setStatus(
-        result?.titleFilled
-          ? `${platform.name}：标题已填，正文已复制，粘贴后检查再发布`
-          : `${platform.name}：没找到标题框，标题和正文需手动粘贴`,
+        `${platform.name}：${lastFillText(platform.id) ?? (result?.titleFilled ? '标题已填' : '没找到标题框')}，检查后再发布`,
       );
   } catch (error) {
     setStatus(`${platform.name}：${error.message}`, true);
