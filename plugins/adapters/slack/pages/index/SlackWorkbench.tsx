@@ -9,18 +9,20 @@ import {
   MessageSquare,
   Pencil,
   Play,
-  Plus,
-  Radio,
-  RefreshCw,
-  ShieldCheck,
   Square,
   Trash2,
-  Webhook,
 } from 'lucide-react';
 import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
   PluginRpcError,
   useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
   type AdapterConsoleStatus,
+  type AdapterWorkbenchAlert,
   type PluginUiText,
 } from '@zhin.js/client';
 import {
@@ -28,35 +30,23 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-  Chip,
   CodeText,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import {
   AccountEditorDrawer,
@@ -91,7 +81,6 @@ import {
   type RuntimeEndpointMetadata,
   type SlackAccountView,
   type SlackDriftReport,
-  type SlackMode,
   type SlackProbeFeedback,
 } from './workbench.js';
 
@@ -108,17 +97,13 @@ export interface SlackWorkbenchProps {
   readonly localeOverride?: 'zh-CN' | 'en';
 }
 
-function railStatusTone(account: SlackAccountView): WorkbenchStatusTone {
+function accountCardState(account: SlackAccountView): AdapterAccountCardState {
   if (account.online) return 'online';
-  if (account.phase === 'failed') return 'danger';
+  if (account.phase === 'failed') return 'error';
   if (account.phase === 'starting' || account.phase === 'retrying' || account.phase === 'reconnecting' || account.running) {
-    return 'warning';
+    return 'connecting';
   }
-  return 'idle';
-}
-
-function railStatusPulse(account: SlackAccountView): boolean {
-  return Boolean(account.online || account.phase === 'starting' || account.phase === 'retrying');
+  return 'stopped';
 }
 
 function accountConsoleStatus(account: SlackAccountView): ConsoleStatus {
@@ -196,7 +181,6 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stageTab, setStageTab] = useState<'runtime' | 'guide'>('runtime');
-  const [previewMode, setPreviewMode] = useState<SlackMode>('socket');
   const [copiedTarget, setCopiedTarget] = useState<'pipeline' | 'stage' | null>(null);
 
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -591,121 +575,8 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
 
   const selectedAccount = accounts.find((acc) => acc.id === selectedId) ?? accounts[0];
   const origin = defaultPreviewOrigin();
-  const activeMode: SlackMode = selectedAccount ? selectedAccount.mode : previewMode;
-  const isHttpMode = activeMode === 'http';
   const activeWebhookPath = selectedAccount?.webhookPath ?? DEFAULT_WEBHOOK_PATH;
   const activeWebhookUrl = buildWebhookUrl(origin, activeWebhookPath);
-  const activeOnline = Boolean(selectedAccount?.online);
-  const activeFailed = selectedAccount?.phase === 'failed';
-  const activeRunning = Boolean(selectedAccount?.running);
-
-  const heroStatus = useMemo(() => {
-    if (stats.online > 0) {
-      return { label: t('网关在线'), tone: 'online' as const, pulse: true };
-    }
-    if (stats.failed > 0) {
-      return { label: t('实例异常'), tone: 'danger' as const, pulse: false };
-    }
-    if (stats.starting > 0) {
-      return { label: t('正在建连'), tone: 'warning' as const, pulse: true };
-    }
-    return { label: t('等待接入'), tone: 'idle' as const, pulse: false };
-  }, [stats.failed, stats.online, stats.starting, t]);
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const appStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : selectedAccount
-          ? 'active'
-          : 'idle';
-    const transportStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : activeRunning
-          ? 'active'
-          : 'idle';
-    const hasAuthCred = selectedAccount
-      ? isHttpMode
-        ? Boolean(selectedAccount.signingSecretDisplay)
-        : Boolean(selectedAccount.appTokenDisplay)
-      : false;
-    const authStatus: PipelineStepStatus = hasAuthCred
-      ? (activeOnline ? 'ready' : 'active')
-      : 'idle';
-    const dispatchStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeRunning
-        ? 'active'
-        : 'idle';
-
-    return [
-      {
-        id: 'slack-app',
-        icon: <Hash className="size-4" />,
-        title: 'Slack App',
-        subtitle: t('xoxb- 机器人令牌与权限范围'),
-        value: selectedAccount ? selectedAccount.id : 'api.slack.com/apps',
-        status: appStatus,
-      },
-      {
-        id: 'transport',
-        icon: isHttpMode ? <Webhook className="size-4" /> : <Radio className="size-4" />,
-        title: isHttpMode ? t('Events API 回调') : t('Socket Mode (xapp-)'),
-        subtitle: isHttpMode ? t('公网 HTTPS Request URL 回调') : t('主动建立 WSS 长连接'),
-        value: isHttpMode ? activeWebhookUrl : 'wss-primary.slack.com',
-        status: transportStatus,
-        action: (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopyUrl(activeWebhookUrl, 'pipeline')}
-            className="console-touch"
-          >
-            {copiedTarget === 'pipeline' ? <Check className="size-4" /> : <Copy className="size-4" />}
-            {copiedTarget === 'pipeline' ? t('已复制') : t('复制 Request URL')}
-          </Button>
-        ),
-      },
-      {
-        id: 'signing',
-        icon: <ShieldCheck className="size-4" />,
-        title: t('Signing Secret 验签'),
-        subtitle: isHttpMode ? t('X-Slack-Signature 请求体校验') : t('App Token 与 auth.test 校验'),
-        value: selectedAccount
-          ? (isHttpMode
-              ? (selectedAccount.signingSecretDisplay ? t('HMAC 已配置') : t('待配置密钥'))
-              : (selectedAccount.appTokenDisplay ? t('xapp- 已配置') : t('待配置密钥')))
-          : t('待绑定凭证'),
-        status: authStatus,
-      },
-      {
-        id: 'dispatch',
-        icon: <MessageSquare className="size-4" />,
-        title: t('频道与线程响应'),
-        subtitle: t('Block Kit 与 thread_ts 路由'),
-        value: selectedAccount
-          ? (selectedAccount.streaming
-              ? t('流式更新 ({0}ms)', selectedAccount.streamingIntervalMs)
-              : t('标准整条投递'))
-          : t('支持流式 / Block Kit'),
-        status: dispatchStatus,
-      },
-    ];
-  }, [
-    activeFailed,
-    activeOnline,
-    activeRunning,
-    activeWebhookUrl,
-    copiedTarget,
-    handleCopyUrl,
-    isHttpMode,
-    selectedAccount,
-    t,
-  ]);
 
   if (loading) {
     return <LoadingBlock label={t('正在加载 Slack 工作台…')} lines={4} />;
@@ -831,272 +702,106 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
       ]
     : [];
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="indigo"
-        icon={<Hash className="size-4" />}
-        title={t('Slack 应用工作台')}
-        subtitle={t('Slack 应用凭证与连接管理')}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">Slack Bolt · Block Kit</Badge>
-            {stats.http > 0 ? <Badge variant="info">{t('含 Events API')}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void fetchAll(false)}
-              className="console-touch"
-            >
-              <RefreshCw className="size-4" aria-hidden="true" />
-              {t('刷新状态')}
-            </Button>
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setEditorMode({ open: true, kind: 'add' })}
-                className="console-touch"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t('添加 Slack 应用')}
-              </Button>
-            ) : null}
-          </>
-        )}
-        metrics={[
-          {
-            label: t('在线应用'),
-            value: stats.online,
-            hint: t('共 {0} 个实例', accounts.length),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: t('Socket 模式'),
-            value: stats.socket,
-            hint: t('WSS xapp-'),
-            tone: stats.socket > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('Events 回调'),
-            value: stats.http,
-            hint: t('HTTPS POST'),
-            tone: stats.http > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('流式响应'),
-            value: stats.streaming,
-            hint: t('Block Kit 刷新'),
-            tone: stats.streaming > 0 ? 'success' : 'default',
-          },
-        ]}
-      />
+  const statusSummary = accounts.length > 0
+    ? stats.failed > 0
+      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
+      : t('{0} / {1} 在线', stats.online, accounts.length)
+    : t('未接入应用');
 
-      {loadError ? (
-        <ErrorAlert error={loadError} onRetry={() => void fetchAll(true)} />
-      ) : null}
-
-      {actionError ? (
-        <ErrorAlert error={actionError} onRetry={() => setActionError(null)} />
-      ) : null}
-
-      {actionNotice ? (
-        <Banner tone="neutral">{actionNotice}</Banner>
-      ) : null}
-
-      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
-        <Banner tone="neutral">{t('权限不足或仅只读查看：无法修改账号配置')}</Banner>
-      ) : null}
-
-      {needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              className="console-touch"
-              onClick={() => {
-                if (accounts.length === 0) {
-                  setEditorMode({ open: true, kind: 'add' });
-                  return;
-                }
-                const first = accounts[0]!;
-                setPendingMutation(() => async () => {
-                  await callPluginRpc(pluginId, 'endpoint-import', {
-                    id: first.id,
-                    start: first.running,
-                    expectedGeneration: runtime?.generation ?? 0,
-                    expectedRevision: runtime?.revision ?? null,
-                    confirmMigration: true,
-                  });
-                  await fetchAll(false);
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: t('重试'),
+        onAction: () => void fetchAll(true),
+      }
+    : actionError
+      ? {
+          tone: 'destructive',
+          message: actionError,
+          actionLabel: t('知道了'),
+          onAction: () => setActionError(null),
+        }
+      : needsMigration
+        ? {
+            tone: 'warning',
+            message: t('首次使用请确认迁移 YAML 账号清单'),
+            actionLabel: t('确认迁移'),
+            onAction: () => {
+              if (accounts.length === 0) {
+                setEditorMode({ open: true, kind: 'add' });
+                return;
+              }
+              const first = accounts[0]!;
+              setPendingMutation(() => async () => {
+                await callPluginRpc(pluginId, 'endpoint-import', {
+                  id: first.id,
+                  start: first.running,
+                  expectedGeneration: runtime?.generation ?? 0,
+                  expectedRevision: runtime?.revision ?? null,
+                  confirmMigration: true,
                 });
-                setMigrationDialogOpen(true);
-              }}
-            >
-              {t('确认迁移')}
-            </Button>
+                await fetchAll(false);
+              });
+              setMigrationDialogOpen(true);
+            },
           }
-        >
-          {t('首次使用请确认迁移 YAML 账号清单')}
-        </Banner>
-      ) : null}
+        : drift.hasDivergence && canWrite
+          ? {
+              tone: 'warning',
+              message: t('发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回'),
+              actionLabel: drift.canImport && importTargets.length > 0
+                ? t('从配置导入')
+                : drift.canWriteback && accounts.length > 0
+                  ? t('写回配置文件')
+                  : undefined,
+              actionDisabled: driftBusy,
+              onAction: drift.canImport && importTargets.length > 0
+                ? () => void handleImportDrifted()
+                : drift.canWriteback && accounts.length > 0
+                  ? () => void handleWriteback()
+                  : undefined,
+            }
+          : hasLoaded && !loadError && !canWrite && status.configStore === false
+            ? {
+                tone: 'default',
+                message: t('权限不足或仅只读查看：无法修改账号配置'),
+              }
+            : null;
 
-      {drift.hasDivergence && canWrite ? (
-        <Banner
-          tone="warn"
-          action={(
-            <ContentStack direction="row" gap="tight" wrap>
-              {drift.canImport && importTargets.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleImportDrifted()}
-                  className="console-touch"
-                >
-                  {t('从配置导入')}
-                </Button>
-              ) : null}
-              {drift.canWriteback && accounts.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleWriteback()}
-                  className="console-touch"
-                >
-                  {t('写回配置文件')}
-                </Button>
-              ) : null}
-            </ContentStack>
-          )}
-        >
-          {t('发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回')}
-        </Banner>
-      ) : null}
+  const topNotice: AdapterWorkbenchAlert | null = actionNotice
+    ? {
+        tone: 'success',
+        message: actionNotice,
+        actionLabel: t('知道了'),
+        onAction: () => setActionNotice(null),
+      }
+    : null;
 
-      <PipelineFlow
-        title={t('Slack 接入与验签拓扑')}
-        description={
-          selectedAccount
-            ? `${selectedAccount.id} · ${selectedAccount.mode === 'socket' ? 'Socket Mode' : 'Events API'} · log=${selectedAccount.logLevel}`
-            : t('从 Workspace 应用创建到通道接入、请求签名校验与线程消息分发')
-        }
-        actions={(
-          <ContentStack direction="row" gap="tight" align="center" wrap>
-            {!selectedAccount ? (
-              <>
-                <Chip
-                  pressed={previewMode === 'socket'}
-                  onPressedChange={() => setPreviewMode('socket')}
-                  className="console-touch"
-                >
-                  {t('预览 Socket Mode')}
-                </Chip>
-                <Chip
-                  pressed={previewMode === 'http'}
-                  onPressedChange={() => setPreviewMode('http')}
-                  className="console-touch"
-                >
-                  {t('预览 Events API')}
-                </Chip>
-              </>
-            ) : null}
-            <Badge variant={isHttpMode ? 'info' : 'success'}>
-              {isHttpMode ? 'Events API' : 'Socket Mode'}
-            </Badge>
-          </ContentStack>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{t('Workspace 实例')}</span>
-            <Badge variant="neutral" className="tabular-nums">{accounts.length}</Badge>
-          </div>
-        )}
-        rail={
-          accounts.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={t('暂无实例')}
-              description={t('点击下方添加接入')}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {accounts.map((account) => {
-                const isSelected = selectedAccount?.id === account.id;
-                const isBusy = busyId === account.id;
-                return (
-                  <BotRailItem
-                    key={account.id}
-                    icon={<Hash className="size-4" />}
-                    title={account.id}
-                    subtitle={
-                      <CodeText tone="plain">
-                        {account.mode === 'http' ? account.webhookPath : `log:${account.logLevel}`}
-                      </CodeText>
-                    }
-                    status={{
-                      tone: railStatusTone(account),
-                      pulse: railStatusPulse(account),
-                      label: accountStatusLabel(account, i18n),
-                    }}
-                    badge={(
-                      <Badge variant={account.mode === 'socket' ? 'success' : 'info'}>
-                        {account.mode === 'socket' ? 'Socket' : 'Events'}
-                      </Badge>
-                    )}
-                    actions={
-                      canWrite && account.instanceId ? (
-                        <Switch
-                          checked={account.running}
-                          disabled={isBusy}
-                          aria-label={t('启停实例 {0}', account.id)}
-                          onCheckedChange={(checked) => void handleToggleStart(account, checked)}
-                        />
-                      ) : undefined
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedId(account.id)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={
-          canAdd ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditorMode({ open: true, kind: 'add' })}
-              className="w-full console-touch"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t('添加应用')}
-            </Button>
-          ) : undefined
-        }
-        stage={(
+  return (
+    <AdapterWorkbenchShell
+      icon={<Hash className="size-4" />}
+      title="Slack"
+      statusSummary={statusSummary}
+      addLabel={t('添加账号')}
+      onAdd={canAdd ? () => setEditorMode({ open: true, kind: 'add' }) : undefined}
+      onRefresh={() => void fetchAll(false)}
+      refreshing={refreshing}
+      refreshLabel={t('刷新状态')}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={accounts.length === 0}
+      emptyGuide={
+        <AdapterEmptyGuide
+          icon={<Hash className="size-5" />}
+          title={t('尚未接入 Slack 应用')}
+          description={t('支持 Socket Mode（xapp-）与 HTTP Events API 两种接入方式，保存后可自动上线。')}
+          actionLabel={canAdd ? t('添加 Slack 应用') : undefined}
+          onAction={canAdd ? () => setEditorMode({ open: true, kind: 'add' }) : undefined}
+        />
+      }
+      extraSlot={
+        accounts.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{t('运行态与连通探针')}</TabsTrigger>
@@ -1233,22 +938,7 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
                       </ContentStack>
                     </CardContent>
                   </Card>
-                ) : (
-                  <EmptyState
-                    illustration="record"
-                    title={t('尚未配置 Slack Workspace')}
-                    description={t('添加一个 Slack App 后即可在此查看运行态、运行 endpoint.test 探针并进入对话。')}
-                    action={
-                      canAdd
-                        ? {
-                            label: t('添加 Slack 应用'),
-                            variant: 'primary',
-                            onSelect: () => setEditorMode({ open: true, kind: 'add' }),
-                          }
-                        : undefined
-                    }
-                  />
-                )}
+                ) : null}
               </ContentStack>
             </TabsContent>
 
@@ -1332,36 +1022,172 @@ export function SlackWorkbench(props: SlackWorkbenchProps = {}) {
               </ContentStack>
             </TabsContent>
           </Tabs>
-        )}
-      />
+        ) : undefined
+      }
+      overlays={
+        <>
+          <AccountEditorDrawer
+            mode={editorMode}
+            status={status}
+            onClose={() => setEditorMode({ open: false })}
+            onSubmit={handleEditorSubmit}
+            i18n={i18n}
+          />
 
-      <AccountEditorDrawer
-        mode={editorMode}
-        status={status}
-        onClose={() => setEditorMode({ open: false })}
-        onSubmit={handleEditorSubmit}
-        i18n={i18n}
-      />
+          <DeleteAccountDialog
+            target={deleteTarget}
+            onClose={() => setDeleteTarget(null)}
+            onConfirm={handleDeleteAccount}
+            i18n={i18n}
+          />
 
-      <DeleteAccountDialog
-        target={deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteAccount}
-        i18n={i18n}
-      />
+          <MigrationConfirmDialog
+            open={migrationDialogOpen}
+            onClose={() => {
+              setMigrationDialogOpen(false);
+              setPendingMutation(null);
+            }}
+            onConfirm={async () => {
+              if (pendingMutation) await pendingMutation();
+              setPendingMutation(null);
+            }}
+            i18n={i18n}
+          />
+        </>
+      }
+    >
+      {accounts.map((account) => {
+        const cardState = accountCardState(account);
+        const isBusy = busyId === account.id;
+        const isProbing = probeBusyId === account.id;
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: t('连接模式'),
+            value: account.mode === 'socket' ? 'Socket' : 'Events',
+          },
+          {
+            label: t('流式回复'),
+            value: account.streaming ? `${account.streamingIntervalMs}ms` : t('关闭'),
+          },
+          ...(account.commandPrefix
+            ? [{ label: t('命令前缀'), value: account.commandPrefix }]
+            : []),
+        ];
 
-      <MigrationConfirmDialog
-        open={migrationDialogOpen}
-        onClose={() => {
-          setMigrationDialogOpen(false);
-          setPendingMutation(null);
-        }}
-        onConfirm={async () => {
-          if (pendingMutation) await pendingMutation();
-          setPendingMutation(null);
-        }}
-        i18n={i18n}
-      />
-    </ContentStack>
+        const menuItems: AdapterAccountMenuItem[] = [
+          ...(canWrite && account.instanceId
+            ? [
+                {
+                  key: 'edit',
+                  label: t('编辑配置'),
+                  disabled: isBusy,
+                  onSelect: () => {
+                    setSelectedId(account.id);
+                    setEditorMode({ open: true, kind: 'edit', account });
+                  },
+                },
+              ]
+            : []),
+          {
+            key: 'probe',
+            label: isProbing ? t('测试中…') : t('连通性诊断'),
+            disabled: isProbing,
+            onSelect: () => {
+              setSelectedId(account.id);
+              setStageTab('runtime');
+              void handleProbe(account);
+            },
+          },
+          ...(canWrite && account.instanceId
+            ? [
+                {
+                  key: 'toggle',
+                  label: account.running ? t('停止连接') : t('启动连接'),
+                  disabled: isBusy,
+                  onSelect: () => void handleToggleStart(account, !account.running),
+                },
+              ]
+            : []),
+          ...(canRemove && account.instanceId
+            ? [
+                {
+                  key: 'delete',
+                  label: t('删除应用'),
+                  variant: 'danger' as const,
+                  disabled: isBusy,
+                  onSelect: () => setDeleteTarget(account),
+                },
+              ]
+            : []),
+        ];
+
+        return (
+          <AdapterAccountCard
+            key={account.id}
+            name={account.id}
+            subtitle={account.mode === 'http' ? account.webhookPath : `Socket Mode · log:${account.logLevel}`}
+            avatarFallback="SL"
+            state={cardState}
+            statusLabel={accountStatusLabel(account, i18n)}
+            selected={selectedAccount?.id === account.id}
+            enabled={account.running}
+            toggleDisabled={isBusy}
+            toggleLabel={t('启停实例 {0}', account.id)}
+            onToggleEnabled={
+              canWrite && account.instanceId
+                ? (checked) => void handleToggleStart(account, checked)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary={t('Slack 通道运行正常，已准备好收发消息。')}
+            errorMessage={account.lastError?.message || t('连接启动失败，请检查 Token 凭据后重试。')}
+            footerMeta={`${account.mode === 'socket' ? 'Socket Mode' : 'Events API'} · ping ${account.clientPingTimeout}ms`}
+            secondaryAction={
+              cardState === 'error' && canWrite && account.instanceId
+                ? {
+                    label: t('修改凭据'),
+                    variant: 'soft',
+                    disabled: isBusy,
+                    onClick: () => {
+                      setSelectedId(account.id);
+                      setEditorMode({ open: true, kind: 'edit', account });
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: t('进入聊天'),
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedId(account.id);
+                      const href = `/scope/chat?adapter=${encodeURIComponent(adapterKey)}&endpoint=${encodeURIComponent(account.id)}`;
+                      if (typeof window !== 'undefined') window.location.assign(href);
+                    },
+                  }
+                : cardState === 'error' && canWrite && account.instanceId
+                  ? {
+                      label: t('重试'),
+                      variant: 'primary',
+                      disabled: isBusy,
+                      loading: isBusy,
+                      onClick: () => void handleToggleStart(account, true),
+                    }
+                  : cardState === 'stopped' && canWrite && account.instanceId
+                    ? {
+                        label: t('启动账号'),
+                        variant: 'primary',
+                        disabled: isBusy,
+                        loading: isBusy,
+                        onClick: () => void handleToggleStart(account, true),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

@@ -3,7 +3,6 @@ import {
   Alert,
   AlertDescription,
   Badge,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -13,33 +12,42 @@ import {
   CodeText,
   ConfirmDialog,
   ContentStack,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Disclosure,
-  ErrorAlert,
   FormField,
   Input,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
   QrStageCard,
-  RefreshControl,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   Timeline,
-  WorkbenchHero,
   usePageChrome,
   type ConsoleStatus,
   type KeyValueItem,
   type QrStageStatus,
   type TimelineItem,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
   type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
-import { PluginRpcError, resolvePluginId, useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  PluginRpcError,
+  resolvePluginId,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import {
   IconCheckCircle,
   IconExternalLink,
@@ -185,8 +193,7 @@ export function WeixinIlinkWorkbench() {
   const [stageTab, setStageTab] = useState<'stage' | 'guide'>('stage');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qrFocusGlobal, setQrFocusGlobal] = useState<boolean>(false);
-  const [railFilter, setRailFilter] = useState<'all' | 'online' | 'pending'>('all');
-  const [railQuery, setRailQuery] = useState<string>('');
+  const [qrModalOpen, setQrModalOpen] = useState<boolean>(false);
 
   const [qrRequestedId, setQrRequestedId] = useState<string>('');
   const [qrBusy, setQrBusy] = useState<boolean>(false);
@@ -354,19 +361,6 @@ export function WeixinIlinkWorkbench() {
     };
   }, [accounts, isAccountPendingQr, isConsoleQrActive, status.qr.targetInstanceId]);
 
-  const filteredRailAccounts = useMemo(() => {
-    const q = railQuery.trim().toLowerCase();
-    return sortedAccounts.filter((account) => {
-      if (railFilter === 'online' && !account.summary?.connected) return false;
-      if (railFilter === 'pending' && !isAccountPendingQr(account)) return false;
-      if (q) {
-        const uid = account.health?.ilinkUserId?.toLowerCase() ?? '';
-        if (!account.id.toLowerCase().includes(q) && !uid.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [sortedAccounts, railFilter, railQuery, isAccountPendingQr]);
-
   const selectedAccount = useMemo(() => {
     if (sortedAccounts.length === 0) return null;
     if (selectedId) {
@@ -405,7 +399,7 @@ export function WeixinIlinkWorkbench() {
     onIntervalChange: setIntervalMs,
   }), [loadAll, refreshing, lastUpdatedAt, intervalMs]);
 
-  const chromeAttached = usePageChrome({
+  usePageChrome({
     title: msg.chromeTitle,
     refresh: refreshConfig,
   });
@@ -677,6 +671,7 @@ export function WeixinIlinkWorkbench() {
     setStageTab('stage');
     if (isConsoleQrActive && !status.qr.targetInstanceId) {
       setQrFocusGlobal(true);
+      setQrModalOpen(true);
       return;
     }
     const target = sortedAccounts.find(isAccountPendingQr);
@@ -684,6 +679,7 @@ export function WeixinIlinkWorkbench() {
       setSelectedId(target.id);
       setQrFocusGlobal(false);
     }
+    setQrModalOpen(true);
   };
 
   const writebackCandidateIds = useMemo(
@@ -692,59 +688,6 @@ export function WeixinIlinkWorkbench() {
       .map(entry => entry.id),
     [drift.entries],
   );
-
-  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
-    if (stats.pendingQr > 0) {
-      return {
-        label: msg.heroStatusPending.replace('{count}', String(stats.pendingQr)),
-        tone: 'warning',
-        pulse: true,
-      };
-    }
-    if (stats.online > 0) {
-      return {
-        label: msg.heroStatusOnline.replace('{count}', String(stats.online)),
-        tone: 'online',
-        pulse: true,
-      };
-    }
-    if (accounts.length > 0) {
-      return {
-        label: msg.heroStatusOffline.replace('{count}', String(accounts.length)),
-        tone: 'danger',
-        pulse: false,
-      };
-    }
-    return {
-      label: msg.heroStatusIdle,
-      tone: 'idle',
-      pulse: false,
-    };
-  }, [stats.pendingQr, stats.online, accounts.length, msg]);
-
-  const heroMetrics = useMemo<readonly WorkbenchHeroMetric[]>(() => [
-    {
-      label: msg.metricOnline,
-      value: `${stats.online} / ${stats.configured}`,
-      tone: stats.online > 0 ? 'success' : 'default',
-    },
-    {
-      label: msg.metricPendingQr,
-      value: stats.pendingQr,
-      tone: stats.pendingQr > 0 ? 'warning' : 'default',
-    },
-    {
-      label: msg.metricPolling,
-      value: stats.polling,
-      tone: 'primary',
-    },
-    {
-      label: msg.metricTotal,
-      value: stats.configured,
-      hint: msg.metricTrafficHint.replace('{count}', String(stats.traffic)),
-      tone: 'default',
-    },
-  ], [stats, msg]);
 
   const consoleQrSrc = status.qr.url ? resolveQrPreviewSrc(status.qr.url) : null;
   const qrRemainingSec = formatCountdownSec(status.qr.expiresAt, nowMs);
@@ -1409,321 +1352,373 @@ export function WeixinIlinkWorkbench() {
     );
   };
 
+  const toWeixinCardState = (account: WeixinMergedAccount, pending: boolean): AdapterAccountCardState => {
+    if (pending) return 'verify';
+    if (account.summary?.connected) return 'online';
+    if (account.summary?.lastError || account.summary?.startFailure) return 'error';
+    if (account.desiredEnabled || account.started) return 'connecting';
+    return 'stopped';
+  };
+
+  const failedCount = accounts.filter(
+    (a) => !a.summary?.connected && !isAccountPendingQr(a) && Boolean(a.summary?.lastError || a.summary?.startFailure),
+  ).length;
+  const pendingCount = stats.pendingQr + failedCount;
+  const statusSummary = accounts.length > 0
+    ? pendingCount > 0
+      ? `${stats.online} 在线 · ${pendingCount} 待处理`
+      : `${stats.online} / ${accounts.length} 在线`
+    : msg.heroStatusIdle;
+
+  const topAlert: AdapterWorkbenchAlert | null = pageError
+    ? {
+        tone: 'destructive',
+        message: pageError,
+        actionLabel: msg.refresh,
+        onAction: () => void loadAll(),
+      }
+    : stats.pendingQr > 0
+      ? {
+          tone: 'warning',
+          message: msg.heroStatusPending.replace('{count}', String(stats.pendingQr)),
+          actionLabel: '扫码登录',
+          onAction: handleJumpToPending,
+        }
+      : status.needsMigration && !migrationConfirmed
+        ? {
+            tone: 'warning',
+            message: msg.migrationBanner,
+            actionLabel: status.canMigrate ? msg.migrationConfirmBtn : undefined,
+            onAction: status.canMigrate ? () => setMigrationConfirmed(true) : undefined,
+          }
+        : null;
+
+  const topNotice: AdapterWorkbenchAlert | null = notice
+    ? {
+        tone: notice.kind === 'error' ? 'destructive' : notice.kind === 'warn' ? 'warning' : 'success',
+        message: notice.text,
+        actionLabel: '知道了',
+        onAction: () => setNotice(null),
+      }
+    : null;
+
+  if (loading && accounts.length === 0) {
+    return (
+      <div className="zhin-ilink">
+        <style>{weixinIlinkWorkbenchStyles}</style>
+        <LoadingBlock label={msg.loadingLabel} lines={4} />
+      </div>
+    );
+  }
+
   return (
     <div className="zhin-ilink">
       <style>{weixinIlinkWorkbenchStyles}</style>
-
-      <WorkbenchHero
-        tone="emerald"
+      <AdapterWorkbenchShell
         icon={<IconWechatBrand />}
-        title={msg.heroTitle}
-        subtitle={msg.heroSubtitle}
-        status={heroStatus}
-        actions={
-          <div className="zhin-ilink-row-actions">
-            {stats.pendingQr > 0 ? (
-              <Button type="button" variant="white" size="sm" onClick={handleJumpToPending}>
-                <IconQrCode />
-                {msg.heroJumpPending.replace('{count}', String(stats.pendingQr))}
-              </Button>
-            ) : null}
-            {!chromeAttached ? (
-              <RefreshControl {...refreshConfig} />
-            ) : (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                disabled={refreshing}
-                aria-busy={refreshing || undefined}
-                onClick={() => void loadAll()}
-              >
-                <IconRefresh />
-                {refreshing ? msg.refreshing : msg.refresh}
-              </Button>
-            )}
+        title="微信 iLink"
+        statusSummary={statusSummary}
+        addLabel={qrBusy ? msg.qrStartingButton : '扫码添加账号'}
+        onAdd={status.canManage ? () => { setQrFocusGlobal(true); setQrModalOpen(true); void handleStartQr(); } : undefined}
+        addDisabled={qrBusy || !status.canManage}
+        secondaryAction={
+          status.canManage && status.canAdd ? (
             <Button
               type="button"
-              variant="white"
+              variant="secondary"
               size="sm"
-              disabled={!status.canManage || !status.canAdd}
               onClick={openAddDrawer}
             >
-              <IconPlus />
               {msg.heroAddManual}
             </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={qrBusy || !status.canManage}
-              aria-busy={qrBusy || undefined}
-              onClick={() => void handleStartQr()}
-            >
-              <IconQrCode />
-              {qrBusy ? msg.qrStartingButton : msg.heroAddQr}
-            </Button>
-          </div>
+          ) : undefined
         }
-        metrics={heroMetrics}
-      />
-
-      {notice ? (
-        <Alert variant={notice.kind === 'error' ? 'destructive' : notice.kind === 'warn' ? 'warning' : 'success'}>
-          <AlertDescription>{notice.text}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {pageError ? (
-        <ErrorAlert error={pageError} onRetry={() => void loadAll()} />
-      ) : null}
-
-      {status.needsMigration && !migrationConfirmed ? (
-        <Alert variant="warning">
-          <AlertDescription>
-            <div className="zhin-ilink-toolbar">
-              <span>{msg.migrationBanner}</span>
-              {status.canMigrate ? (
-                <Button type="button" variant="white" size="sm" onClick={() => setMigrationConfirmed(true)}>
-                  {msg.migrationConfirmBtn}
+        onRefresh={() => void loadAll()}
+        refreshing={refreshing}
+        refreshLabel={msg.refresh}
+        alert={topAlert}
+        notice={topNotice}
+        isEmpty={accounts.length === 0}
+        emptyGuide={
+          <AdapterEmptyGuide
+            icon={<IconWechatBrand />}
+            title={msg.railEmptyTitle}
+            description={msg.railEmptyDesc}
+            actionLabel={status.canManage ? '扫码添加微信账号' : undefined}
+            onAction={status.canManage ? () => { setQrFocusGlobal(true); setQrModalOpen(true); void handleStartQr(); } : undefined}
+            actionDisabled={qrBusy || !status.canManage}
+            secondaryAction={
+              status.canManage && status.canAdd ? (
+                <Button type="button" variant="secondary" size="sm" onClick={openAddDrawer}>
+                  {msg.heroAddManual}
                 </Button>
-              ) : null}
-            </div>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {!drift.inSync && drift.entries.length > 0 ? (
-        <Disclosure
-          summary={msg.driftSummary.replace('{count}', String(drift.entries.length))}
-          description={drift.configPath ? msg.driftConfigPath.replace('{path}', drift.configPath) : undefined}
-          badge={<Badge variant="warning">{drift.entries.length}</Badge>}
-        >
-          <ContentStack gap="tight">
-            {drift.entries.map((item) => (
-              <div key={`${item.kind}:${item.id}`} className="zhin-ilink-toolbar">
-                <div className="zhin-ilink-pills">
-                  <CodeText>{item.id}</CodeText>
-                  <Badge variant="warning">
-                    {item.kind === 'missing_in_directory'
-                      ? msg.driftOnlyConfig
-                      : item.kind === 'missing_in_config'
-                        ? msg.driftOnlyDir
-                        : msg.driftChangedFields.replace('{fields}', item.fields?.join(', ') ?? '')}
-                  </Badge>
-                </div>
-                <div className="zhin-ilink-row-actions">
-                  {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (status.canManage || drift.canImport) ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busyKey === `import:${item.id}`}
-                      aria-busy={busyKey === `import:${item.id}` || undefined}
-                      onClick={() => void handleImportDrift(item.id)}
-                    >
-                      {msg.driftImport}
-                    </Button>
+              ) : undefined
+            }
+          />
+        }
+        extraSlot={
+          <>
+            {!drift.inSync && drift.entries.length > 0 ? (
+              <Disclosure
+                summary={msg.driftSummary.replace('{count}', String(drift.entries.length))}
+                description={drift.configPath ? msg.driftConfigPath.replace('{path}', drift.configPath) : undefined}
+                badge={<Badge variant="warning">{drift.entries.length}</Badge>}
+              >
+                <ContentStack gap="tight">
+                  {drift.entries.map((item) => (
+                    <div key={`${item.kind}:${item.id}`} className="zhin-ilink-toolbar">
+                      <div className="zhin-ilink-pills">
+                        <CodeText>{item.id}</CodeText>
+                        <Badge variant="warning">
+                          {item.kind === 'missing_in_directory'
+                            ? msg.driftOnlyConfig
+                            : item.kind === 'missing_in_config'
+                              ? msg.driftOnlyDir
+                              : msg.driftChangedFields.replace('{fields}', item.fields?.join(', ') ?? '')}
+                        </Badge>
+                      </div>
+                      <div className="zhin-ilink-row-actions">
+                        {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (status.canManage || drift.canImport) ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busyKey === `import:${item.id}`}
+                            aria-busy={busyKey === `import:${item.id}` || undefined}
+                            onClick={() => void handleImportDrift(item.id)}
+                          >
+                            {msg.driftImport}
+                          </Button>
+                        ) : null}
+                        {(item.kind === 'missing_in_config' || item.kind === 'changed') && (status.canManage || drift.canWriteback) ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="soft"
+                            disabled={busyKey === `writeback:${item.id}` || busyKey === 'writeback:all'}
+                            aria-busy={busyKey === `writeback:${item.id}` || undefined}
+                            onClick={() => void handleWritebackDrift([item.id])}
+                          >
+                            {msg.driftWriteback}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                  {writebackCandidateIds.length > 1 && status.canManage ? (
+                    <div className="zhin-ilink-row-actions">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busyKey === 'writeback:all'}
+                        aria-busy={busyKey === 'writeback:all' || undefined}
+                        onClick={() => void handleWritebackDrift(writebackCandidateIds)}
+                      >
+                        {msg.driftWritebackAll.replace('{count}', String(writebackCandidateIds.length))}
+                      </Button>
+                    </div>
                   ) : null}
-                  {(item.kind === 'missing_in_config' || item.kind === 'changed') && (status.canManage || drift.canWriteback) ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="soft"
-                      disabled={busyKey === `writeback:${item.id}` || busyKey === 'writeback:all'}
-                      aria-busy={busyKey === `writeback:${item.id}` || undefined}
-                      onClick={() => void handleWritebackDrift([item.id])}
-                    >
-                      {msg.driftWriteback}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-            {writebackCandidateIds.length > 1 && status.canManage ? (
-              <div className="zhin-ilink-row-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busyKey === 'writeback:all'}
-                  aria-busy={busyKey === 'writeback:all' || undefined}
-                  onClick={() => void handleWritebackDrift(writebackCandidateIds)}
-                >
-                  {msg.driftWritebackAll.replace('{count}', String(writebackCandidateIds.length))}
-                </Button>
-              </div>
+                </ContentStack>
+              </Disclosure>
             ) : null}
-          </ContentStack>
-        </Disclosure>
-      ) : null}
 
-      {loading && accounts.length === 0 ? (
-        <LoadingBlock label={msg.loadingLabel} lines={4} />
-      ) : (
-        <MasterDetailWorkbench
-          railWidth="default"
-          railHeader={
-            <div className="zhin-ilink-rail-head">
-              <div className="zhin-ilink-rail-title-row">
-                <div className="zhin-ilink-rail-title-group">
-                  <h2 className="zhin-ilink-rail-title">{msg.railTitle}</h2>
-                  <Badge variant="neutral">{accounts.length}</Badge>
-                </div>
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  disabled={!status.canManage || !status.canAdd}
-                  onClick={openAddDrawer}
-                >
-                  <IconPlus />
-                  {msg.railAddButton}
-                </Button>
-              </div>
+            {accounts.length > 0 ? renderSelectedStage() : null}
+          </>
+        }
+        overlays={
+          <>
+            <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>微信 iLink 扫码登录</DialogTitle>
+                  <DialogDescription>
+                    使用微信扫描下方二维码确认授权，授权成功后将自动上线。
+                  </DialogDescription>
+                </DialogHeader>
+                {qrFocusGlobal || !selectedAccount || !isAccountPendingQr(selectedAccount)
+                  ? renderConsoleQrStage(qrFocusGlobal ? undefined : selectedAccount ?? undefined)
+                  : renderRuntimeQrStage(selectedAccount)}
+              </DialogContent>
+            </Dialog>
 
-              {accounts.length > 1 ? (
-                <div className="zhin-ilink-rail-filters">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={railFilter === 'all' ? 'outline' : 'ghost'}
-                    aria-pressed={railFilter === 'all'}
-                    onClick={() => setRailFilter('all')}
-                  >
-                    {msg.railFilterAll}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={railFilter === 'online' ? 'outline' : 'ghost'}
-                    aria-pressed={railFilter === 'online'}
-                    onClick={() => setRailFilter('online')}
-                  >
-                    {msg.railFilterOnline.replace('{count}', String(stats.online))}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={railFilter === 'pending' ? 'outline' : 'ghost'}
-                    aria-pressed={railFilter === 'pending'}
-                    onClick={() => setRailFilter('pending')}
-                  >
-                    {msg.railFilterPending.replace('{count}', String(stats.pendingQr))}
-                  </Button>
-                </div>
-              ) : null}
+            <WeixinAccountForm
+              open={drawerState !== null}
+              mode={drawerState?.mode ?? 'add'}
+              values={drawerValues}
+              onChange={setDrawerValues}
+              onSubmit={handleDrawerSubmit}
+              onOpenChange={(open) => { if (!open) setDrawerState(null); }}
+              submitting={drawerSubmitting}
+              error={drawerError}
+              originalId={drawerState?.account?.id}
+              originalBaseUrl={drawerState?.account?.health?.baseUrl ?? drawerState?.account?.values.baseUrl}
+              tokenConfigured={Boolean(drawerState?.account?.values.botToken)}
+              idPrefix="ilink-drawer"
+            />
 
-              {accounts.length > 3 ? (
-                <Input
-                  aria-label={msg.railSearchAria}
-                  value={railQuery}
-                  placeholder={msg.railSearchPlaceholder}
-                  onChange={(event) => setRailQuery(event.target.value)}
-                />
-              ) : null}
-            </div>
-          }
-          rail={
-            accounts.length === 0 ? (
-              <div className="zhin-ilink-rail-empty">
-                <p className="zhin-ilink-rail-empty-title">{msg.railEmptyTitle}</p>
-                <p className="zhin-ilink-rail-empty-desc">{msg.railEmptyDesc}</p>
-              </div>
-            ) : filteredRailAccounts.length === 0 ? (
-              <div className="zhin-ilink-rail-empty">
-                <p className="zhin-ilink-rail-empty-title">{msg.railFilteredEmptyTitle}</p>
-                <p className="zhin-ilink-rail-empty-desc">{msg.railFilteredEmptyDesc}</p>
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  onClick={() => { setRailFilter('all'); setRailQuery(''); }}
-                >
-                  {msg.railResetFilter}
-                </Button>
-              </div>
-            ) : (
-              filteredRailAccounts.map((account) => {
-                const pending = isAccountPendingQr(account);
-                const info = accountStatusInfo(account, pending, msg);
-                const toggleBusy = busyKey === `toggle:${account.id}`;
+            <ConfirmDialog
+              open={Boolean(deleteTarget)}
+              onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+              title={msg.deleteTitle.replace('{id}', deleteTarget?.id ?? '')}
+              description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
+              confirmLabel={msg.deleteConfirm}
+              cancelLabel={msg.dialogCancel}
+              variant="destructive"
+              onConfirm={handleConfirmDelete}
+            />
+          </>
+        }
+      >
+        {sortedAccounts.map((account) => {
+          const pending = isAccountPendingQr(account);
+          const info = accountStatusInfo(account, pending, msg);
+          const cardState = toWeixinCardState(account, pending);
+          const toggleBusy = busyKey === `toggle:${account.id}`;
+          const probeBusy = busyKey === `probe:${account.id}`;
+          const statsObj = account.summary?.messageStats;
 
-                return (
-                  <BotRailItem
-                    key={account.instanceId ?? account.id}
-                    icon={<IconWechatBrand />}
-                    title={account.id}
-                    subtitle={account.health?.ilinkUserId || pollingLabel(account.health?.pollingState, msg)}
-                    status={{ tone: info.railTone, pulse: info.pulse, label: info.label }}
-                    badgeCount={pending ? 1 : 0}
-                    selected={!qrFocusGlobal && selectedAccount?.id === account.id}
-                    onClick={() => {
+          const metrics: AdapterAccountMetric[] = [
+            ...(statsObj
+              ? [
+                  { label: '发送 ↑', value: statsObj.sent },
+                  { label: '接收 ↓', value: statsObj.received },
+                ]
+              : []),
+            ...(account.health?.pollingState
+              ? [{ label: '长轮询', value: pollingLabel(account.health.pollingState, msg) }]
+              : []),
+          ];
+
+          const menuItems: AdapterAccountMenuItem[] = [
+            ...(status.canManage
+              ? [
+                  {
+                    key: 'edit',
+                    label: msg.actionEdit,
+                    disabled: toggleBusy,
+                    onSelect: () => {
+                      setSelectedId(account.id);
+                      openEditDrawer(account);
+                    },
+                  },
+                ]
+              : []),
+            ...(status.canManage
+              ? [
+                  {
+                    key: 'qr',
+                    label: '扫码登录 / 重绑',
+                    onSelect: () => {
                       setSelectedId(account.id);
                       setQrFocusGlobal(false);
-                      if (pending) setStageTab('stage');
-                    }}
-                    actions={
-                      <Switch
-                        aria-label={`${account.desiredEnabled ? msg.actionStop : msg.actionStart} ${account.id}`}
-                        checked={account.desiredEnabled}
-                        disabled={!account.instanceId || !status.canManage || toggleBusy}
-                        onClick={(event) => event.stopPropagation()}
-                        onCheckedChange={(checked) => {
-                          void handleToggleAccount(account, checked);
-                        }}
-                      />
+                      setQrModalOpen(true);
+                      if (!pending) void handleStartQr(account.instanceId);
+                    },
+                  },
+                ]
+              : []),
+            {
+              key: 'probe',
+              label: probeBusy ? msg.actionProbing : msg.actionProbe,
+              disabled: probeBusy,
+              onSelect: () => {
+                setSelectedId(account.id);
+                setStageTab('diagnostics');
+                void handleProbeAccount(account);
+              },
+            },
+            ...(account.instanceId && status.canManage
+              ? [
+                  {
+                    key: 'delete',
+                    label: msg.actionRemove,
+                    variant: 'danger' as const,
+                    disabled: toggleBusy,
+                    onSelect: () => setDeleteTarget(account),
+                  },
+                ]
+              : []),
+          ];
+
+          const errorMsg = account.summary?.lastError?.message
+            || (account.summary?.startFailure ? account.summary.startFailure.code : undefined);
+
+          return (
+            <AdapterAccountCard
+              key={account.instanceId ?? account.id}
+              name={account.summary?.nickname || account.id}
+              subtitle={account.health?.ilinkUserId || pollingLabel(account.health?.pollingState, msg)}
+              avatarUrl={account.summary?.avatarUrl}
+              avatarFallback="WX"
+              state={cardState}
+              statusLabel={info.label}
+              selected={!qrFocusGlobal && selectedAccount?.id === account.id}
+              enabled={account.desiredEnabled}
+              toggleDisabled={!account.instanceId || !status.canManage || toggleBusy}
+              toggleLabel={`${account.desiredEnabled ? msg.actionStop : msg.actionStart} ${account.id}`}
+              onToggleEnabled={(checked) => {
+                void handleToggleAccount(account, checked);
+              }}
+              menuItems={menuItems}
+              metrics={metrics}
+              healthySummary="微信 iLink 长轮询运行正常，可正常收发消息。"
+              verifyMessage="需要扫描微信登录二维码以完成授权上线。"
+              errorMessage={errorMsg}
+              footerMeta={account.health?.baseUrl || 'iLink Bot API'}
+              secondaryAction={
+                cardState === 'error' && status.canManage
+                  ? {
+                      label: msg.actionEdit,
+                      variant: 'soft',
+                      disabled: toggleBusy,
+                      onClick: () => openEditDrawer(account),
                     }
-                  />
-                );
-              })
-            )
-          }
-          railFooter={
-            accounts.length > 0 ? (
-              <div className="zhin-ilink-rail-footer">
-                <span>
-                  {msg.railFooterSummary
-                    .replace('{online}', String(stats.online))
-                    .replace('{pending}', String(stats.pendingQr))}
-                </span>
-                {stats.pendingQr > 0 ? (
-                  <Button type="button" variant="ghost" size="sm" onClick={handleJumpToPending}>
-                    {msg.railJumpPending}
-                  </Button>
-                ) : null}
-              </div>
-            ) : undefined
-          }
-          stage={renderSelectedStage()}
-        />
-      )}
-
-      <WeixinAccountForm
-        open={drawerState !== null}
-        mode={drawerState?.mode ?? 'add'}
-        values={drawerValues}
-        onChange={setDrawerValues}
-        onSubmit={handleDrawerSubmit}
-        onOpenChange={(open) => { if (!open) setDrawerState(null); }}
-        submitting={drawerSubmitting}
-        error={drawerError}
-        originalId={drawerState?.account?.id}
-        originalBaseUrl={drawerState?.account?.health?.baseUrl ?? drawerState?.account?.values.baseUrl}
-        tokenConfigured={Boolean(drawerState?.account?.values.botToken)}
-        idPrefix="ilink-drawer"
-      />
-
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title={msg.deleteTitle.replace('{id}', deleteTarget?.id ?? '')}
-        description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
-        confirmLabel={msg.deleteConfirm}
-        cancelLabel={msg.dialogCancel}
-        variant="destructive"
-        onConfirm={handleConfirmDelete}
-      />
+                  : undefined
+              }
+              primaryAction={
+                cardState === 'verify'
+                  ? {
+                      label: '扫码登录',
+                      variant: 'primary',
+                      onClick: () => {
+                        setSelectedId(account.id);
+                        setQrFocusGlobal(false);
+                        setQrModalOpen(true);
+                      },
+                    }
+                  : cardState === 'online'
+                    ? {
+                        label: msg.actionChat,
+                        variant: 'secondary',
+                        onClick: () => {
+                          setSelectedId(account.id);
+                          const href = buildScopeChatHref(account.id);
+                          if (typeof window !== 'undefined') window.location.assign(href);
+                        },
+                      }
+                    : cardState === 'error' && account.instanceId && status.canManage
+                      ? {
+                          label: '重试',
+                          variant: 'primary',
+                          disabled: toggleBusy,
+                          loading: toggleBusy,
+                          onClick: () => void handleToggleAccount(account, true),
+                        }
+                      : cardState === 'stopped' && account.instanceId && status.canManage
+                        ? {
+                            label: msg.actionStart,
+                            variant: 'primary',
+                            disabled: toggleBusy,
+                            loading: toggleBusy,
+                            onClick: () => void handleToggleAccount(account, true),
+                          }
+                        : undefined
+              }
+            />
+          );
+        })}
+      </AdapterWorkbenchShell>
     </div>
   );
 }

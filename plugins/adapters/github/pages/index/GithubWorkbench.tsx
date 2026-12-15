@@ -4,7 +4,6 @@ import {
   AlertDescription,
   Badge,
   Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -21,13 +20,10 @@ import {
   Grid,
   Input,
   KeyValueList,
-  MasterDetailWorkbench,
-  PipelineFlow,
   ProgressMeter,
   Section,
   Skeleton,
   StatusDot,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -38,12 +34,17 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Tile,
-  WorkbenchHero,
   usePageChrome,
-  type BotRailItemStatus,
-  type PipelineStep,
 } from '@zhin.js/console-ui';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import { AccountDialog, type AccountDialogEditorState } from './AccountDialog.js';
 import { pickText, useLocale } from './i18n.js';
 import {
@@ -206,20 +207,20 @@ function accountStateDisplay(
   return { label: pickText(locale, '已停止', 'Stopped'), tone: 'neutral' };
 }
 
-function toRailStatus(
+function toCardState(
   state: ReturnType<typeof accountStateDisplay>,
-): BotRailItemStatus {
+): AdapterAccountCardState {
   switch (state.tone) {
     case 'ok':
-      return { label: state.label, tone: 'online', pulse: true };
+      return 'online';
     case 'progress':
-      return { label: state.label, tone: 'warning', pulse: true };
+      return 'connecting';
     case 'warn':
-      return { label: state.label, tone: 'warning', pulse: false };
+      return 'verify';
     case 'danger':
-      return { label: state.label, tone: 'danger', pulse: false };
+      return 'error';
     default:
-      return { label: state.label, tone: 'idle', pulse: false };
+      return 'stopped';
   }
 }
 
@@ -1005,93 +1006,15 @@ export default function GithubWorkbench({
     );
   }
 
-  // Active pipeline view metrics (scoped to selected account or global defaults).
+  // Active diagnostics view metrics (scoped to selected account or global defaults).
   const activeWebhookPath = selectedWb?.webhookPath ?? selectedCfg.webhook_path ?? defaults.webhookPath;
   const activeCallbackUrl = buildWebhookCallbackUrl(activeWebhookPath);
   const activeSecretConfigured = selectedWb
     ? selectedWb.webhookSecretConfigured
     : defaults.webhookSecretConfigured;
   const activeRouteRegistered = Boolean(selectedWb?.webhook?.routeRegistered);
-  const activeOnline = Boolean(selectedWb?.started && selectedWb?.open);
   const activeInvalidSigs = selectedWb ? (selectedWb.webhook?.stats?.invalidSignature ?? 0) : totalInvalidSigs;
   const activeTotalEvents = selectedWb ? (selectedWb.webhook?.stats?.total ?? 0) : totalWebhookEvents;
-  const activeAutoReplyCount = selectedWb
-    ? (Array.isArray(selectedWb.autoReplyRepos) ? selectedWb.autoReplyRepos.length : 0)
-    : defaults.autoReplyRepos.length;
-
-  const pipelineSteps: PipelineStep[] = [
-    {
-      id: 'events',
-      icon: <GitBranchIcon />,
-      title: pickText(locale, 'GitHub 仓库事件', 'GitHub Repo Events'),
-      subtitle:
-        totalRepos > 0
-          ? pickText(
-              locale,
-              `已发现 ${totalRepos} 个仓库 · ${totalInstallations} 安装`,
-              `${totalRepos} repos · ${totalInstallations} installs`,
-            )
-          : pickText(locale, 'PR / Issue / Push / Review 触发', 'PR / Issue / Push / Review triggers'),
-      value:
-        selectedAccountRepoSet.size > 0
-          ? pickText(locale, `当前实例授权 ${selectedAccountRepoSet.size} 仓库`, `${selectedAccountRepoSet.size} repos in scope`)
-          : pickText(locale, '等待同步仓库权限', 'Awaiting repo sync'),
-      status: totalRepos > 0 ? 'ready' : totalAccounts > 0 ? 'active' : 'idle',
-    },
-    {
-      id: 'webhook-url',
-      icon: <WebhookIcon />,
-      title: pickText(locale, 'Webhook 回调地址', 'Webhook Callback URL'),
-      subtitle: activeRouteRegistered
-        ? pickText(locale, 'HttpHost 接收路由已挂载', 'HttpHost route mounted')
-        : pickText(locale, '填回 GitHub App Webhook URL', 'Target URL for GitHub App'),
-      value: <CodeText className="gh-mono-break">{activeCallbackUrl}</CodeText>,
-      status: activeRouteRegistered ? 'ready' : activeOnline ? 'active' : 'idle',
-      action: (
-        <Button
-          type="button"
-          variant="white"
-          size="sm"
-          onClick={() => void handleCopy('pipeline-wh-url', activeCallbackUrl)}
-        >
-          {copiedId === 'pipeline-wh-url' ? <CheckIcon /> : <CopyIcon />}
-          {copiedId === 'pipeline-wh-url'
-            ? pickText(locale, '已复制地址', 'Copied')
-            : pickText(locale, '复制回调地址', 'Copy URL')}
-        </Button>
-      ),
-    },
-    {
-      id: 'hmac',
-      icon: <ShieldCheckIcon />,
-      title: pickText(locale, 'HMAC-SHA256 验签', 'HMAC-SHA256 Verify'),
-      subtitle: activeSecretConfigured
-        ? pickText(
-            locale,
-            `X-Hub-Signature-256 校验 · 拦截 ${activeInvalidSigs}`,
-            `Signature guard · ${activeInvalidSigs} invalid`,
-          )
-        : pickText(locale, '未配 Secret（当前仅 API 出站）', 'Secret unset (API-only outbound)'),
-      value: activeSecretConfigured
-        ? pickText(locale, '签名密钥就绪', 'Secret Armed')
-        : pickText(locale, '未配置签名密钥', 'Secret Missing'),
-      status: activeInvalidSigs > 0 ? 'warning' : activeSecretConfigured ? 'ready' : totalAccounts > 0 ? 'warning' : 'idle',
-    },
-    {
-      id: 'dispatch',
-      icon: <SparklesIcon />,
-      title: pickText(locale, 'Zhin 机器人与 AI 处理', 'Zhin Bot & AI Dispatch'),
-      subtitle: pickText(
-        locale,
-        `订阅规则 ${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length} · 自动回复 ${activeAutoReplyCount}`,
-        `${workbench?.subscriptionsTotal ?? workbenchSubscriptions.length} rules · ${activeAutoReplyCount} auto-reply`,
-      ),
-      value: activeOnline
-        ? pickText(locale, `累计处理 ${activeTotalEvents} 次投递`, `${activeTotalEvents} events handled`)
-        : pickText(locale, '启动账号后分发事件', 'Start bot to dispatch'),
-      status: activeOnline ? 'active' : 'idle',
-    },
-  ];
 
   const selectedState = selectedAccount ? accountStateDisplay(selectedAccount, selectedWb, locale) : null;
   const selectedAuthMode = selectedWb?.appId || selectedCfg.app_id
@@ -1101,478 +1024,131 @@ export default function GithubWorkbench({
     ? endpointTest
     : null;
 
+  const attentionCount = visibleRuntimeEndpoints.filter((rt) => {
+    const wb = workbenchByInstance.get(rt.instanceId);
+    return Boolean(wb?.startFailure || rt.startFailure || rt.startPhase === 'failed');
+  }).length;
+  const statusSummary = totalAccounts > 0
+    ? attentionCount > 0
+      ? pickText(locale, `${runningCount} 在线 · ${attentionCount} 待处理`, `${runningCount} Online · ${attentionCount} Attention`)
+      : pickText(locale, `${runningCount} / ${totalAccounts} 在线`, `${runningCount} / ${totalAccounts} Online`)
+    : pickText(locale, '未接入账号', 'No Accounts');
+
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: pickText(locale, '重试', 'Retry'),
+        onAction: () => void loadAll(true),
+      }
+    : runtime?.needsMigration && runtime.canMigrate
+      ? {
+          tone: 'warning',
+          message: pickText(locale, '需迁移账号清单到数据库以启用在线管理', 'Account migration to database is pending'),
+          actionLabel: pickText(locale, '确认迁移', 'Migrate Now'),
+          onAction: () =>
+            setConfirmState({
+              kind: 'confirm-migration',
+              ids: configuredEntries.map((item) => item.id),
+              run: async () => {
+                const first = visibleRuntimeEndpoints[0];
+                if (first) {
+                  await runRuntimeMutation(
+                    'update',
+                    { instanceId: first.instanceId, values: {} },
+                    pickText(locale, '已迁移账号目录至数据库管理', 'Accounts migrated to database'),
+                    { confirmMigration: true },
+                  );
+                }
+              },
+            }),
+        }
+      : (driftImportIds.length > 0 || driftWritebackIds.length > 0) && drift?.authority === 'snapshot'
+        ? {
+            tone: 'warning',
+            message: pickText(locale, 'YAML 配置与数据库存在差异', 'Config drift detected between YAML and database'),
+            actionLabel: driftImportIds.length > 0 && drift.canImport
+              ? pickText(locale, `从 YAML 导入 (${driftImportIds.length})`, `Import YAML (${driftImportIds.length})`)
+              : driftWritebackIds.length > 0 && drift.canWriteback
+                ? pickText(locale, `写回 YAML (${driftWritebackIds.length})`, `Writeback (${driftWritebackIds.length})`)
+                : undefined,
+            actionDisabled: busyKey !== null,
+            onAction: driftImportIds.length > 0 && drift.canImport
+              ? () => void handleImportDrift(driftImportIds)
+              : driftWritebackIds.length > 0 && drift.canWriteback
+                ? () => void handleWritebackDrift(driftWritebackIds)
+                : undefined,
+          }
+        : attentionCount > 0
+          ? {
+              tone: 'destructive',
+              message: pickText(
+                locale,
+                `${attentionCount} 个 GitHub 实例连接异常，请检查 App 凭据或重试启动`,
+                `${attentionCount} GitHub account(s) failed to connect`,
+              ),
+              actionLabel: pickText(locale, '查看诊断', 'Diagnostics'),
+              onAction: () => setActiveTab('diagnostics'),
+            }
+          : null;
+
+  const topNotice: AdapterWorkbenchAlert | null = notice
+    ? {
+        tone: notice.kind === 'error' ? 'destructive' : 'success',
+        message: notice.message,
+        actionLabel: pickText(locale, '知道了', 'Dismiss'),
+        onAction: () => setNotice(null),
+      }
+    : null;
+
   return (
     <div className="zhin-github-wb console-cq">
       <style>{githubWorkbenchStyles}</style>
-      <ContentStack gap="section">
-        {loadError ? <ErrorAlert error={loadError} onRetry={() => void loadAll(true)} /> : null}
-
-        {notice ? (
-          <Alert variant={notice.kind === 'error' ? 'destructive' : 'success'}>
-            <AlertDescription className="flex w-full items-center justify-between gap-2">
-              <span>{notice.message}</span>
-              <Button type="button" variant="white" size="sm" onClick={() => setNotice(null)}>
-                {pickText(locale, '知道了', 'Dismiss')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        {runtime?.needsMigration && runtime.canMigrate ? (
-          <Banner
-            tone="warn"
-            action={
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() =>
-                  setConfirmState({
-                    kind: 'confirm-migration',
-                    ids: configuredEntries.map((item) => item.id),
-                    run: async () => {
-                      const first = visibleRuntimeEndpoints[0];
-                      if (first) {
-                        await runRuntimeMutation(
-                          'update',
-                          { instanceId: first.instanceId, values: {} },
-                          pickText(locale, '已迁移账号目录至数据库管理', 'Accounts migrated to database'),
-                          { confirmMigration: true },
-                        );
-                      }
-                    },
-                  })
-                }
-              >
-                {pickText(locale, '确认迁移', 'Migrate Now')}
-              </Button>
-            }
-          >
-            {pickText(locale, '需迁移账号清单到数据库', 'Account migration pending')}
-          </Banner>
-        ) : null}
-
-        {(driftImportIds.length > 0 || driftWritebackIds.length > 0) && drift?.authority === 'snapshot' ? (
-          <Banner
-            tone="neutral"
-            action={
-              <ContentStack direction="row" gap="tight">
-                {driftImportIds.length > 0 && drift.canImport ? (
-                  <Button
-                    type="button"
-                    variant="white"
-                    size="sm"
-                    disabled={busyKey !== null}
-                    onClick={() => void handleImportDrift(driftImportIds)}
-                  >
-                    {pickText(locale, `从 YAML 导入 (${driftImportIds.length})`, `Import YAML (${driftImportIds.length})`)}
-                  </Button>
-                ) : null}
-                {driftWritebackIds.length > 0 && drift.canWriteback ? (
-                  <Button
-                    type="button"
-                    variant="white"
-                    size="sm"
-                    disabled={busyKey !== null}
-                    onClick={() => void handleWritebackDrift(driftWritebackIds)}
-                  >
-                    {pickText(locale, `写回 YAML (${driftWritebackIds.length})`, `Writeback (${driftWritebackIds.length})`)}
-                  </Button>
-                ) : null}
-              </ContentStack>
-            }
-          >
-            {pickText(locale, '配置与数据库存在差异', 'Config drift detected')}
-          </Banner>
-        ) : null}
-
-        {/* ── 1. Top WorkbenchHero (tone="indigo") ──────────────────────── */}
-        <WorkbenchHero
-          tone="indigo"
-          icon={<GithubMarkIcon />}
-          title={pickText(locale, 'GitHub 开发者集成工作台', 'GitHub Integration Workbench')}
-          subtitle={pickText(
-            locale,
-            'GitHub App 凭据、仓库订阅与工作区管理',
-            'GitHub App credentials, repo subscriptions, and workspaces',
-          )}
-          status={
-            runningCount > 0
-              ? {
-                  label: pickText(locale, `${runningCount} 个实例在线`, `${runningCount} Live`),
-                  tone: 'online',
-                  pulse: true,
-                }
-              : totalAccounts > 0
-                ? {
-                    label: pickText(locale, '待连接启动', 'Standby'),
-                    tone: 'warning',
-                    pulse: false,
-                  }
-                : {
-                    label: pickText(locale, '等待接入', 'Idle'),
-                    tone: 'idle',
-                    pulse: false,
-                  }
-          }
-          badges={
-            <>
-              <Badge variant="outline">
-                {webhookSecretCount > 0
-                  ? pickText(locale, `HMAC 已启用 (${webhookSecretCount})`, `HMAC Armed (${webhookSecretCount})`)
-                  : pickText(locale, 'API 出站模式', 'API-Only Mode')}
-              </Badge>
-              {updatedAt ? (
-                <Badge variant="secondary" className="gh-tabular">
-                  {pickText(locale, `同步于 ${formatTimestamp(updatedAt, locale)}`, `Synced ${formatTimestamp(updatedAt, locale)}`)}
-                </Badge>
-              ) : null}
-            </>
-          }
-          actions={
-            <>
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                loading={refreshing}
-                onClick={() => void loadAll(true)}
-              >
-                <RefreshIcon />
-                {pickText(locale, '刷新', 'Refresh')}
-              </Button>
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                disabled={!canSyncAny || busyKey !== null}
-                loading={busyKey === 'sync:all'}
-                onClick={() => void handleSyncInstallations()}
-              >
-                <GitBranchIcon />
-                {pickText(locale, '同步仓库', 'Sync Repos')}
-              </Button>
-              {canAdd ? (
-                <Button type="button" variant="primary" size="sm" disabled={busyKey !== null} onClick={openAddDialog}>
-                  <PlusIcon />
-                  {pickText(locale, '连接 GitHub 账号', 'Connect GitHub Account')}
-                </Button>
-              ) : null}
-            </>
-          }
-          metrics={[
-            {
-              label: pickText(locale, '已连接账号', 'Connected Accounts'),
-              value: `${runningCount} / ${totalAccounts}`,
-              hint:
-                totalAccounts > 0
-                  ? pickText(locale, `${webhookSecretCount} 个配齐验签`, `${webhookSecretCount} HMAC ready`)
-                  : pickText(locale, '尚未接入实例', 'No accounts yet'),
-              tone: runningCount > 0 ? 'success' : totalAccounts > 0 ? 'warning' : 'default',
-            },
-            {
-              label: pickText(locale, '监听仓库数', 'Monitored Repos'),
-              value: totalRepos,
-              hint: pickText(
-                locale,
-                `${totalInstallations} 安装 · ${workbenchWorkspaces.length} 工作区`,
-                `${totalInstallations} installs · ${workbenchWorkspaces.length} clones`,
-              ),
-              tone: totalRepos > 0 ? 'primary' : 'default',
-            },
-            {
-              label: pickText(locale, 'Webhook 订阅', 'Webhook Subscriptions'),
-              value: workbench?.subscriptionsTotal ?? workbenchSubscriptions.length,
-              hint: pickText(
-                locale,
-                `${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length} 位 OAuth 绑定`,
-                `${workbench?.oauthUsersTotal ?? workbenchOauthUsers.length} OAuth users`,
-              ),
-              tone: (workbench?.subscriptionsTotal ?? workbenchSubscriptions.length) > 0 ? 'primary' : 'default',
-            },
-            {
-              label: pickText(locale, 'API 限额状态', 'API Quota'),
-              value: rateLimit ? `${rateLimit.remaining} / ${rateLimit.limit}` : totalWebhookEvents,
-              hint: rateLimit
-                ? pickText(
+      <AdapterWorkbenchShell
+        icon={<GithubMarkIcon />}
+        title={pickText(locale, 'GitHub', 'GitHub')}
+        statusSummary={statusSummary}
+        addLabel={pickText(locale, '添加账号', 'Add Account')}
+        onAdd={canAdd ? openAddDialog : undefined}
+        addDisabled={busyKey !== null}
+        onRefresh={() => void loadAll(true)}
+        refreshing={refreshing}
+        refreshLabel={pickText(locale, '刷新', 'Refresh')}
+        alert={topAlert}
+        notice={topNotice}
+        isEmpty={visibleRuntimeEndpoints.length === 0}
+        emptyGuide={
+          <AdapterEmptyGuide
+            icon={<GithubMarkIcon />}
+            title={pickText(locale, '尚未连接 GitHub 账号', 'No GitHub Accounts Connected')}
+            description={pickText(
+              locale,
+              '添加 GitHub App 凭据即可接收仓库 Webhook 事件、管理跨群订阅并在 Issue/PR 中自动协作。',
+              'Connect a GitHub App to receive repository webhooks, route subscriptions, and collaborate on issues and PRs.',
+            )}
+            actionLabel={canAdd ? pickText(locale, '添加 GitHub 账号', 'Add GitHub Account') : undefined}
+            onAction={canAdd ? openAddDialog : undefined}
+            actionDisabled={busyKey !== null}
+          />
+        }
+        extraSlot={
+          <ContentStack gap="stack">
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList>
+                <TabsTrigger value="subscriptions">
+                  {pickText(
                     locale,
-                    `重置于 ${formatTimeRemaining(rateLimit.resetAt, locale)}`,
-                    `Resets ${formatTimeRemaining(rateLimit.resetAt, locale)}`,
-                  )
-                : pickText(locale, `入站投递 ${totalWebhookEvents} 条`, `${totalWebhookEvents} deliveries`),
-              tone:
-                ratePct !== null
-                  ? ratePct > 30
-                    ? 'success'
-                    : 'warning'
-                  : totalInvalidSigs > 0
-                    ? 'danger'
-                    : 'default',
-            },
-          ]}
-        />
-
-        {/* ── 2. Top PipelineFlow (4-Node Event Chain) ─────────────────── */}
-        <PipelineFlow
-          title={pickText(locale, 'Webhook 事件接收与处理链路', 'Webhook Event Pipeline')}
-          description={
-            selectedAccount
-              ? pickText(
-                  locale,
-                  `观测实例 ${selectedAccount.endpointId} 的入站验签与 AI 分发拓扑`,
-                  `Live inbound topology for ${selectedAccount.endpointId}`,
-                )
-              : pickText(
-                  locale,
-                  '仓库事件经回调地址与 HMAC-SHA256 验签后路由至 Zhin IM 与 AI 助手',
-                  'Repository events flow through signed webhook callbacks into Zhin IM & AI dispatch',
-                )
-          }
-          actions={
-            <Badge variant={activeOnline ? 'success' : 'secondary'}>
-              {activeOnline ? pickText(locale, '链路在线', 'Pipeline Live') : pickText(locale, '待激活', 'Standby')}
-            </Badge>
-          }
-          steps={pipelineSteps}
-        />
-
-        {/* ── 3. Main MasterDetailWorkbench (Rail + Stage) ─────────────── */}
-        <MasterDetailWorkbench
-          railWidth="default"
-          railHeader={
-            <ContentStack direction="row" align="center" justify="between">
-              <ContentStack direction="row" align="center" gap="tight">
-                <GithubMarkIcon className="size-4 text-primary" />
-                <span className="text-md font-medium">
-                  {pickText(locale, 'GitHub 集成账号', 'GitHub Accounts')}
-                </span>
-              </ContentStack>
-              <Badge variant="secondary" className="gh-tabular">
-                {totalAccounts}
-              </Badge>
-            </ContentStack>
-          }
-          rail={
-            visibleRuntimeEndpoints.length === 0 ? (
-              <EmptyState
-                compact
-                illustration="record"
-                title={pickText(locale, '左栏暂无 GitHub 实例', 'No GitHub Accounts Added')}
-                description={pickText(
-                  locale,
-                  '点击顶部「连接 GitHub 账号」完成 App 接入，即可在此切换实例与启停开关。',
-                  'Click Connect GitHub Account above to add an App instance and toggle its runtime state.',
-                )}
-              />
-            ) : (
-              <ContentStack gap="tight">
-                {visibleRuntimeEndpoints.map((rt) => {
-                  const wb = workbenchByInstance.get(rt.instanceId);
-                  const cfg = configuredByInstance.get(rt.instanceId) ?? {};
-                  const state = accountStateDisplay(rt, wb, locale);
-                  const railStatus = toRailStatus(state);
-                  const authMode = wb?.appId || cfg.app_id ? 'App' : (cfg.token ? 'PAT' : 'App');
-                  const wbInstallations = Array.isArray(wb?.installations) ? wb.installations : [];
-                  const orgLogins = wbInstallations
-                    .map((inst) => inst.accountLogin)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .join(', ');
-                  const epRepoSet = new Set<string>();
-                  for (const inst of wbInstallations) {
-                    for (const repo of Array.isArray(inst.repos) ? inst.repos : []) {
-                      epRepoSet.add(repo.fullName.toLowerCase());
-                    }
-                  }
-                  const accountSubCount =
-                    epRepoSet.size > 0
-                      ? workbenchSubscriptions.filter((sub) => epRepoSet.has(sub.repo.toLowerCase())).length
-                      : visibleRuntimeEndpoints.length === 1
-                        ? workbenchSubscriptions.length
-                        : 0;
-
-                  const subtitleText =
-                    orgLogins ||
-                    wb?.botUser ||
-                    wb?.botLogin ||
-                    cfg.bot_login ||
-                    wb?.host ||
-                    cfg.host ||
-                    'github.com';
-
-                  return (
-                    <BotRailItem
-                      key={rt.instanceId}
-                      icon={<GithubMarkIcon />}
-                      title={rt.endpointId}
-                      subtitle={subtitleText}
-                      status={railStatus}
-                      badge={<Badge variant="info">{authMode}</Badge>}
-                      badgeCount={accountSubCount}
-                      selected={selectedAccount?.instanceId === rt.instanceId}
-                      disabled={Boolean(rt.retiring)}
-                      onClick={() => setSelectedEndpointId(rt.endpointId)}
-                      actions={
-                        runtime?.canManage ? (
-                          <Switch
-                            checked={Boolean(rt.desiredEnabled)}
-                            disabled={busyKey !== null || Boolean(rt.retiring)}
-                            aria-label={
-                              rt.desiredEnabled
-                                ? pickText(locale, `停用 ${rt.endpointId}`, `Stop ${rt.endpointId}`)
-                                : pickText(locale, `启用 ${rt.endpointId}`, `Start ${rt.endpointId}`)
-                            }
-                            onCheckedChange={(checked) =>
-                              void runRuntimeMutation(
-                                checked ? 'start' : 'stop',
-                                { instanceId: rt.instanceId },
-                                checked
-                                  ? pickText(locale, `已启动 ${rt.endpointId}`, `Started ${rt.endpointId}`)
-                                  : pickText(locale, `已停止 ${rt.endpointId}`, `Stopped ${rt.endpointId}`),
-                              )
-                            }
-                          />
-                        ) : undefined
-                      }
-                    />
-                  );
-                })}
-              </ContentStack>
-            )
-          }
-          railFooter={
-            <ContentStack direction="row" align="center" justify="between">
-              <span className="text-xs text-muted-foreground gh-tabular">
-                {pickText(locale, `${runningCount} 在线 / ${totalAccounts} 总计`, `${runningCount} live / ${totalAccounts} total`)}
-              </span>
-              {canAdd ? (
-                <Button type="button" variant="secondary" size="sm" disabled={busyKey !== null} onClick={openAddDialog}>
-                  <PlusIcon />
-                  {pickText(locale, '添加', 'Add')}
-                </Button>
-              ) : null}
-            </ContentStack>
-          }
-          stage={
-            <ContentStack gap="stack">
-              {selectedAccount && selectedState ? (
-                <div className="gh-stage-head">
-                  <div className="gh-stage-identity">
-                    <Tile tone={activeOnline ? 4 : 'neutral'} size="md">
-                      <GithubMarkIcon />
-                    </Tile>
-                    <ContentStack gap="tight">
-                      <ContentStack direction="row" align="center" gap="tight">
-                        <span className="text-xl font-medium">{selectedAccount.endpointId}</span>
-                        <StatusDot tone={selectedState.tone}>{selectedState.label}</StatusDot>
-                        <Badge variant="info">{selectedAuthMode}</Badge>
-                        {selectedWb?.host || selectedCfg.host ? (
-                          <Badge variant="outline">{selectedWb?.host ?? selectedCfg.host}</Badge>
-                        ) : null}
-                      </ContentStack>
-                      <span className="text-label text-muted-foreground">
-                        {selectedWb?.botUser || selectedWb?.botLogin || selectedCfg.bot_login || 'GitHub App'}
-                        {selectedWb?.appId || selectedCfg.app_id ? ` · App #${selectedWb?.appId ?? selectedCfg.app_id}` : ''}
-                      </span>
-                    </ContentStack>
-                  </div>
-
-                  <ContentStack direction="row" gap="tight" align="center">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={busyKey !== null}
-                      loading={busyKey === `verify:${selectedAccount.endpointId}`}
-                      onClick={() => void handleVerifyLiveEndpoint(selectedAccount.endpointId)}
-                    >
-                      <ShieldCheckIcon />
-                      {pickText(locale, '验证凭据', 'Verify')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!selectedWb?.started || busyKey !== null}
-                      loading={busyKey === `sync:${selectedAccount.endpointId}`}
-                      onClick={() => void handleSyncInstallations(selectedAccount.endpointId)}
-                    >
-                      <RefreshIcon />
-                      {pickText(locale, '同步安装', 'Sync')}
-                    </Button>
-                    {runtime?.canManage ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busyKey !== null || Boolean(selectedAccount.retiring)}
-                        onClick={() => openEditDialog(selectedAccount, selectedWb)}
-                      >
-                        <PencilIcon />
-                        {pickText(locale, '配置', 'Configure')}
-                      </Button>
-                    ) : null}
-                    <Button asChild variant="secondary" size="sm">
-                      <a
-                        href={buildScopeChatHref(selectedAccount.endpointId)}
-                        onClick={(e) => handleScopeLinkClick(buildScopeChatHref(selectedAccount.endpointId), e)}
-                      >
-                        <MessageSquareIcon />
-                        {pickText(locale, '进入对话', 'Open Chat')}
-                      </a>
-                    </Button>
-                  </ContentStack>
-                </div>
-              ) : null}
-
-              {selectedAccount && (selectedWb?.startFailure || selectedAccount.startFailure) ? (
-                <ErrorAlert
-                  error={
-                    selectedWb?.startFailure?.message ||
-                    selectedAccount.startFailure?.message ||
-                    pickText(locale, '启动失败，请检查 App ID / Private Key', 'Start failed')
-                  }
-                  onRetry={
-                    runtime?.canManage
-                      ? () =>
-                          void runRuntimeMutation(
-                            'start',
-                            { instanceId: selectedAccount.instanceId },
-                            pickText(locale, `已重新发起启动 ${selectedAccount.endpointId}`, `Starting ${selectedAccount.endpointId}`),
-                          )
-                      : undefined
-                  }
-                />
-              ) : null}
-
-              {selectedWb?.lastSyncError ? (
-                <Alert variant="warning">
-                  <AlertDescription>
-                    {pickText(
-                      locale,
-                      `最近同步警告：${selectedWb.lastSyncError}`,
-                      `Last sync warning: ${selectedWb.lastSyncError}`,
-                    )}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-
-              <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList>
-                  <TabsTrigger value="subscriptions">
-                    {pickText(
-                      locale,
-                      `仓库订阅墙 (${filteredSubscriptions.length})`,
-                      `Repo Wall (${filteredSubscriptions.length})`,
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="diagnostics">
-                    {pickText(locale, 'Webhook 与连接诊断', 'Webhook & Diagnostics')}
-                  </TabsTrigger>
-                  <TabsTrigger value="overview">
-                    {pickText(locale, '账号概览与快捷操作', 'Overview & Actions')}
-                  </TabsTrigger>
-                </TabsList>
+                    `仓库订阅墙 (${filteredSubscriptions.length})`,
+                    `Repo Wall (${filteredSubscriptions.length})`,
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="diagnostics">
+                  {pickText(locale, 'Webhook 与连接诊断', 'Webhook & Diagnostics')}
+                </TabsTrigger>
+                <TabsTrigger value="overview">
+                  {pickText(locale, '账号概览与 OAuth 绑定', 'Overview & OAuth')}
+                </TabsTrigger>
+              </TabsList>
 
                 {/* ── Tab 1: Repository Subscription Wall & Authorized Repos ── */}
                 <TabsContent value="subscriptions">
@@ -2486,82 +2062,266 @@ export default function GithubWorkbench({
                   </ContentStack>
                 </TabsContent>
               </Tabs>
-            </ContentStack>
-          }
-        />
+          </ContentStack>
+        }
+        overlays={
+          <>
+            <AccountDialog
+              open={accountDialogOpen}
+              onOpenChange={setAccountDialogOpen}
+              locale={locale}
+              pluginId={pluginId}
+              fields={statusFields}
+              runtime={runtime}
+              defaults={defaults}
+              initialState={editorState}
+              busy={busyKey !== null}
+              onSubmit={handleAccountSubmit}
+            />
 
-        <AccountDialog
-          open={accountDialogOpen}
-          onOpenChange={setAccountDialogOpen}
-          locale={locale}
-          pluginId={pluginId}
-          fields={statusFields}
-          runtime={runtime}
-          defaults={defaults}
-          initialState={editorState}
-          busy={busyKey !== null}
-          onSubmit={handleAccountSubmit}
-        />
+            <SubscriptionDialog
+              open={subscriptionDialogOpen}
+              onOpenChange={setSubscriptionDialogOpen}
+              locale={locale}
+              pluginId={pluginId}
+              authorizedRepos={authorizedRepoList}
+              defaultRepo={subscriptionDefaultRepo}
+              initialSubscription={editingSubscription}
+              onSaved={async (message) => {
+                setNotice({ kind: 'ok', message });
+                await loadAll(false);
+              }}
+            />
 
-        <SubscriptionDialog
-          open={subscriptionDialogOpen}
-          onOpenChange={setSubscriptionDialogOpen}
-          locale={locale}
-          pluginId={pluginId}
-          authorizedRepos={authorizedRepoList}
-          defaultRepo={subscriptionDefaultRepo}
-          initialSubscription={editingSubscription}
-          onSaved={async (message) => {
-            setNotice({ kind: 'ok', message });
-            await loadAll(false);
-          }}
-        />
+            <ConfirmDialog
+              open={confirmState !== null}
+              onOpenChange={(open) => {
+                if (!open) setConfirmState(null);
+              }}
+              variant={confirmState?.kind === 'confirm-migration' ? 'default' : 'destructive'}
+              title={
+                confirmState?.kind === 'remove-account'
+                  ? pickText(locale, `确认删除 GitHub App：${confirmState.endpointId}`, `Remove Account: ${confirmState.endpointId}`)
+                  : confirmState?.kind === 'remove-subscription'
+                    ? pickText(locale, `确认删除订阅：${confirmState.subscription.repo}`, `Delete Subscription: ${confirmState.subscription.repo}`)
+                    : confirmState?.kind === 'oauth-unbind'
+                      ? pickText(locale, `确认解绑 @${confirmState.user.github_login}`, `Unbind @${confirmState.user.github_login}`)
+                      : pickText(locale, '确认迁移账号配置到数据库', 'Confirm Account Migration')
+              }
+              description={
+                confirmState?.kind === 'remove-account'
+                  ? pickText(locale, '删除后将停止 Webhook 路由并移除持久化凭据；此操作不可撤销。', 'This stops webhook routes and deletes saved credentials.')
+                  : confirmState?.kind === 'remove-subscription'
+                    ? pickText(
+                        locale,
+                        `将停止向 ${confirmState.subscription.adapter}/${confirmState.subscription.endpoint} (${confirmState.subscription.target_id}) 推送该仓库事件。`,
+                        `Stops routing events from ${confirmState.subscription.repo} to ${confirmState.subscription.target_id}.`,
+                      )
+                    : confirmState?.kind === 'oauth-unbind'
+                      ? pickText(
+                          locale,
+                          `解除 ${confirmState.user.platform}:${confirmState.user.platform_uid} 与 GitHub @${confirmState.user.github_login} 的授权映射。`,
+                          `Unbind ${confirmState.user.platform}:${confirmState.user.platform_uid} from @${confirmState.user.github_login}.`,
+                        )
+                      : pickText(
+                          locale,
+                          `将迁移账号（${confirmState?.kind === 'confirm-migration' ? confirmState.ids.join(', ') : ''}）至持久化存储管理，后续更改以数据库为准。`,
+                          'Migrates configured endpoints to persistent snapshot management.',
+                        )
+              }
+              confirmText={confirmState?.kind === 'remove-account' ? confirmState.endpointId : undefined}
+              confirmLabel={
+                confirmState?.kind === 'confirm-migration'
+                  ? pickText(locale, '确认迁移', 'Confirm Migration')
+                  : pickText(locale, '确认删除', 'Confirm')
+              }
+              onConfirm={handleConfirmExecute}
+            />
+          </>
+        }
+      >
+        {visibleRuntimeEndpoints.map((rt) => {
+          const wb = workbenchByInstance.get(rt.instanceId);
+          const cfg = configuredByInstance.get(rt.instanceId) ?? {};
+          const state = accountStateDisplay(rt, wb, locale);
+          const cardState = toCardState(state);
+          const authMode = wb?.appId || cfg.app_id ? 'App' : (cfg.token ? 'PAT' : 'App');
+          const wbInstallations = Array.isArray(wb?.installations) ? wb.installations : [];
+          const epRepoSet = new Set<string>();
+          for (const inst of wbInstallations) {
+            for (const repo of Array.isArray(inst.repos) ? inst.repos : []) {
+              epRepoSet.add(repo.fullName.toLowerCase());
+            }
+          }
+          const accountSubCount =
+            epRepoSet.size > 0
+              ? workbenchSubscriptions.filter((sub) => epRepoSet.has(sub.repo.toLowerCase())).length
+              : visibleRuntimeEndpoints.length === 1
+                ? workbenchSubscriptions.length
+                : 0;
+          const loginHandle = (wb?.botUser || wb?.botLogin || cfg.bot_login || '').replace(/\[bot\]$/i, '');
+          const avatarUrl = loginHandle ? `https://github.com/${encodeURIComponent(loginHandle)}.png` : undefined;
+          const subtitleText = [
+            wb?.botUser || wb?.botLogin || cfg.bot_login || wb?.host || cfg.host || 'github.com',
+            wb?.appId || cfg.app_id ? `App #${wb?.appId ?? cfg.app_id}` : authMode,
+          ].filter(Boolean).join(' · ');
 
-        <ConfirmDialog
-          open={confirmState !== null}
-          onOpenChange={(open) => {
-            if (!open) setConfirmState(null);
-          }}
-          variant={confirmState?.kind === 'confirm-migration' ? 'default' : 'destructive'}
-          title={
-            confirmState?.kind === 'remove-account'
-              ? pickText(locale, `确认删除 GitHub App：${confirmState.endpointId}`, `Remove Account: ${confirmState.endpointId}`)
-              : confirmState?.kind === 'remove-subscription'
-                ? pickText(locale, `确认删除订阅：${confirmState.subscription.repo}`, `Delete Subscription: ${confirmState.subscription.repo}`)
-                : confirmState?.kind === 'oauth-unbind'
-                  ? pickText(locale, `确认解绑 @${confirmState.user.github_login}`, `Unbind @${confirmState.user.github_login}`)
-                  : pickText(locale, '确认迁移账号配置到数据库', 'Confirm Account Migration')
+          const metrics: AdapterAccountMetric[] = [];
+          if (epRepoSet.size > 0) metrics.push({ label: pickText(locale, '监听仓库', 'Repos'), value: epRepoSet.size });
+          if (accountSubCount > 0) metrics.push({ label: pickText(locale, '订阅规则', 'Rules'), value: accountSubCount });
+          if (wb?.webhook?.stats && wb.webhook.stats.total > 0) {
+            metrics.push({ label: pickText(locale, 'Webhook 事件', 'Events'), value: wb.webhook.stats.total });
           }
-          description={
-            confirmState?.kind === 'remove-account'
-              ? pickText(locale, '删除后将停止 Webhook 路由并移除持久化凭据；此操作不可撤销。', 'This stops webhook routes and deletes saved credentials.')
-              : confirmState?.kind === 'remove-subscription'
-                ? pickText(
-                    locale,
-                    `将停止向 ${confirmState.subscription.adapter}/${confirmState.subscription.endpoint} (${confirmState.subscription.target_id}) 推送该仓库事件。`,
-                    `Stops routing events from ${confirmState.subscription.repo} to ${confirmState.subscription.target_id}.`,
-                  )
-                : confirmState?.kind === 'oauth-unbind'
-                  ? pickText(
-                      locale,
-                      `解除 ${confirmState.user.platform}:${confirmState.user.platform_uid} 与 GitHub @${confirmState.user.github_login} 的授权映射。`,
-                      `Unbind ${confirmState.user.platform}:${confirmState.user.platform_uid} from @${confirmState.user.github_login}.`,
-                    )
-                  : pickText(
-                      locale,
-                      `将迁移账号（${confirmState?.kind === 'confirm-migration' ? confirmState.ids.join(', ') : ''}）至持久化存储管理，后续更改以数据库为准。`,
-                      'Migrates configured endpoints to persistent snapshot management.',
-                    )
+          if (rateLimit) {
+            metrics.push({ label: pickText(locale, 'API 限额', 'API Quota'), value: `${rateLimit.remaining}/${rateLimit.limit}` });
           }
-          confirmText={confirmState?.kind === 'remove-account' ? confirmState.endpointId : undefined}
-          confirmLabel={
-            confirmState?.kind === 'confirm-migration'
-              ? pickText(locale, '确认迁移', 'Confirm Migration')
-              : pickText(locale, '确认删除', 'Confirm')
-          }
-          onConfirm={handleConfirmExecute}
-        />
-      </ContentStack>
+
+          const menuItems: AdapterAccountMenuItem[] = [
+            ...(runtime?.canManage
+              ? [
+                  {
+                    key: 'edit',
+                    label: pickText(locale, '编辑凭据', 'Edit Credentials'),
+                    disabled: busyKey !== null || Boolean(rt.retiring),
+                    onSelect: () => {
+                      setSelectedEndpointId(rt.endpointId);
+                      openEditDialog(rt, wb);
+                    },
+                  },
+                ]
+              : []),
+            {
+              key: 'verify',
+              label: pickText(locale, '验证凭据', 'Verify Credentials'),
+              disabled: busyKey !== null,
+              onSelect: () => {
+                setSelectedEndpointId(rt.endpointId);
+                void handleVerifyLiveEndpoint(rt.endpointId);
+              },
+            },
+            {
+              key: 'sync',
+              label: pickText(locale, '同步仓库', 'Sync Repos'),
+              disabled: !wb?.started || busyKey !== null,
+              onSelect: () => {
+                setSelectedEndpointId(rt.endpointId);
+                void handleSyncInstallations(rt.endpointId);
+              },
+            },
+            {
+              key: 'diagnostics',
+              label: pickText(locale, '连接诊断', 'Diagnostics'),
+              onSelect: () => {
+                setSelectedEndpointId(rt.endpointId);
+                setActiveTab('diagnostics');
+              },
+            },
+            ...(runtime?.canManage && status?.canRemove
+              ? [
+                  {
+                    key: 'remove',
+                    label: pickText(locale, '删除账号', 'Remove Account'),
+                    variant: 'danger' as const,
+                    disabled: busyKey !== null || Boolean(rt.retiring),
+                    onSelect: () =>
+                      setConfirmState({
+                        kind: 'remove-account',
+                        endpointId: rt.endpointId,
+                        instanceId: rt.instanceId,
+                      }),
+                  },
+                ]
+              : []),
+          ];
+
+          const errorMsg = wb?.startFailure?.message || rt.startFailure?.message || wb?.lastSyncError;
+          const footerMeta = [
+            wb?.webhookSecretConfigured
+              ? pickText(locale, 'Webhook HMAC 已启用', 'HMAC Armed')
+              : pickText(locale, 'API 出站模式', 'API-Only'),
+            wb?.host || cfg.host || 'github.com',
+          ].join(' · ');
+
+          return (
+            <AdapterAccountCard
+              key={rt.instanceId}
+              name={rt.endpointId}
+              subtitle={subtitleText}
+              avatarUrl={avatarUrl}
+              avatarFallback="GH"
+              state={cardState}
+              statusLabel={state.label}
+              selected={selectedAccount?.instanceId === rt.instanceId}
+              enabled={Boolean(rt.desiredEnabled)}
+              toggleDisabled={busyKey !== null || Boolean(rt.retiring)}
+              onToggleEnabled={
+                runtime?.canManage
+                  ? (checked) =>
+                      void runRuntimeMutation(
+                        checked ? 'start' : 'stop',
+                        { instanceId: rt.instanceId },
+                        checked
+                          ? pickText(locale, `已启动 ${rt.endpointId}`, `Started ${rt.endpointId}`)
+                          : pickText(locale, `已停止 ${rt.endpointId}`, `Stopped ${rt.endpointId}`),
+                      )
+                  : undefined
+              }
+              menuItems={menuItems}
+              metrics={metrics}
+              healthySummary={pickText(locale, 'GitHub App 运行正常，已准备好同步仓库与响应事件。', 'GitHub App is online and ready.')}
+              errorMessage={errorMsg}
+              footerMeta={footerMeta}
+              secondaryAction={
+                cardState === 'error' && runtime?.canManage
+                  ? {
+                      label: pickText(locale, '修改凭据', 'Edit'),
+                      variant: 'soft',
+                      disabled: busyKey !== null,
+                      onClick: () => openEditDialog(rt, wb),
+                    }
+                  : undefined
+              }
+              primaryAction={
+                cardState === 'online'
+                  ? {
+                      label: pickText(locale, '进入聊天', 'Open Chat'),
+                      variant: 'secondary',
+                      onClick: () => {
+                        setSelectedEndpointId(rt.endpointId);
+                        const href = buildScopeChatHref(rt.endpointId);
+                        if (typeof window !== 'undefined') window.location.assign(href);
+                      },
+                    }
+                  : cardState === 'error' && runtime?.canManage
+                    ? {
+                        label: pickText(locale, '重试', 'Retry'),
+                        variant: 'primary',
+                        disabled: busyKey !== null,
+                        onClick: () =>
+                          void runRuntimeMutation(
+                            'start',
+                            { instanceId: rt.instanceId },
+                            pickText(locale, `已重新发起启动 ${rt.endpointId}`, `Starting ${rt.endpointId}`),
+                          ),
+                      }
+                    : cardState === 'stopped' && runtime?.canManage
+                      ? {
+                          label: pickText(locale, '启动账号', 'Start'),
+                          variant: 'primary',
+                          disabled: busyKey !== null,
+                          onClick: () =>
+                            void runRuntimeMutation(
+                              'start',
+                              { instanceId: rt.instanceId },
+                              pickText(locale, `已启动 ${rt.endpointId}`, `Started ${rt.endpointId}`),
+                            ),
+                        }
+                      : undefined
+              }
+            />
+          );
+        })}
+      </AdapterWorkbenchShell>
     </div>
   );
 }

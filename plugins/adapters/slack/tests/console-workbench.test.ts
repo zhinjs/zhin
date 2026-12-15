@@ -458,12 +458,11 @@ describe('slack console workbench', () => {
       { initialStatus: null, initialEndpoints: null, initialDrift: null },
     ]) {
       const html = renderWorkbench(emptyProps);
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="indigo"');
-      expect(html).toContain('data-slot="workbench-metrics"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
-      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-workbench-topbar"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
       assertNoNestedButtons(html);
       expect(findDuplicateVisibleTexts(html)).toEqual([]);
     }
@@ -587,22 +586,21 @@ describe('slack console workbench', () => {
     };
 
     const zhHtml = renderWorkbench(populatedProps, 'zh-CN');
-    expect(zhHtml).toContain('data-slot="workbench-hero"');
-    expect(zhHtml).toContain('data-tone="indigo"');
-    expect(zhHtml).toContain('data-slot="pipeline-flow"');
-    expect(zhHtml).toContain('data-slot="master-detail-workbench"');
-    expect(zhHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(zhHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(zhHtml).toContain('data-slot="adapter-account-grid"');
+    expect(zhHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(zhHtml).not.toContain('data-slot="workbench-hero"');
+    expect(zhHtml).not.toContain('data-slot="pipeline-flow"');
     expect(zhHtml).toContain('role="switch"');
     expect(zhHtml).toContain('/scope/slack/ws-socket');
     expect(zhHtml).toContain('14 ms');
     expect(zhHtml).toContain('auth.test verified T_TEAM1');
-    expect(zhHtml).toContain('Signing Secret');
     assertNoNestedButtons(zhHtml);
     expect(findDuplicateVisibleTexts(zhHtml)).toEqual([]);
 
     const enHtml = renderWorkbench({ ...populatedProps, localeOverride: 'en' }, 'en');
-    expect(enHtml).toContain('Slack App Workbench');
-    expect(enHtml).toContain('Copy Request URL');
+    expect(enHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(enHtml).toContain('Slack');
     expect(enHtml).toContain('auth.test verified T_TEAM1');
     assertNoNestedButtons(enHtml);
     expect(findDuplicateVisibleTexts(enHtml)).toEqual([]);

@@ -1,4 +1,4 @@
-import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSendRequest } from 'zhin.js/adapter';
+import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSendRequest, type EndpointTransportState } from 'zhin.js/adapter';
 /**
  * GithubEndpoint — lifecycle, outbound send, inbound admit.
  */
@@ -32,11 +32,7 @@ export interface GithubEndpointOptions {
  * 不适用 EndpointManagement 语义端口；本 endpoint 不暴露该端口。
  */
 export class GithubEndpoint extends GhClient implements Endpoint {
-  readonly [endpointSpec] = createEndpointSpecification(this, {
-    start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
-    stop: () => this.#stopFramework(), send: request => this.#sendFramework(request),
-    profile: createGithubSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
-  });
+  readonly [endpointSpec]: Endpoint[typeof endpointSpec];
   #workspaceManager?: WorkspaceManager;
   get database() { return this.#options.database; }
   get host(): string | undefined { return this.#options.config.host; }
@@ -51,6 +47,7 @@ export class GithubEndpoint extends GhClient implements Endpoint {
   #routeReleases: HttpRouteRegistration[] = [];
   #open = false;
   #started = false;
+  #transportState: EndpointTransportState = 'stopped';
   #webhookEvents: GithubWebhookEventRecord[] = [];
   #webhookReceivedCount = 0;
   #webhookSuccessCount = 0;
@@ -62,7 +59,16 @@ export class GithubEndpoint extends GhClient implements Endpoint {
     super({ host: options.config.host, appAuth: { appId: options.config.appId, privateKey: options.config.privateKey } });
     this.#logger = getAdapterLogger('github', options.config.id);
     this.#options = options;
-
+    const hooks: Parameters<typeof createEndpointSpecification>[1] = {
+      start: signal => this.#startFramework(signal),
+      open: () => this.#openFramework(),
+      close: () => this.#closeFramework(),
+      stop: () => this.#stopFramework(),
+      send: request => this.#sendFramework(request),
+      profile: createGithubSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
+    };
+    Object.defineProperty(hooks, 'transportState', { get: () => this.#transportState });
+    this[endpointSpec] = createEndpointSpecification(this, hooks);
   }
 
   get config(): ResolvedGithubConfig {
@@ -73,6 +79,7 @@ export class GithubEndpoint extends GhClient implements Endpoint {
     this.bindExecutionSignal(signal); signal.throwIfAborted();
     if (this.#started) return;
     this.#started = true;
+    this.#transportState = 'connecting';
     try {
       const result = await this.verifyAuth();
       signal.throwIfAborted();
@@ -95,6 +102,7 @@ export class GithubEndpoint extends GhClient implements Endpoint {
           bot: this.authenticatedUser,
         }));
       }
+      this.#transportState = 'open';
     } catch (error) {
       await this.#stopFramework();
       this.#logger.error('Failed to connect GitHub endpoint:', error);
@@ -114,6 +122,7 @@ export class GithubEndpoint extends GhClient implements Endpoint {
     this.#open = false;
     for (const release of this.#routeReleases.splice(0)) release();
     this.#started = false;
+    this.#transportState = 'stopped';
     this.#logger.debug(formatCompact({ op: 'disconnect' }));
   }
 
