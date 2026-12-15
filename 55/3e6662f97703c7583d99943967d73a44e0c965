@@ -1,0 +1,50 @@
+.changeset/feat-endpoint-inbound-fetch-media.md
+  h_6f5e45c41d0910 1-11
+packages/host/http/src/index.ts
+  h_6f5e45c41d0910 186-187
+packages/host/http/src/media-proxy.ts
+  h_6f5e45c41d0910 64-72,79-84,353-406,419,426-434,440,460,472-473,487,490,528-529,550-556,566-591
+packages/host/http/tests/media-proxy.test.ts
+  h_6f5e45c41d0910 267-396
+packages/im/adapter/src/adapter-index.ts
+  h_6f5e45c41d0910 54,58,923-947
+packages/im/adapter/src/endpoint-inbound-media.ts
+  h_6f5e45c41d0910 9-13,35-41,54,59,91-114
+packages/im/core/src/plugin-runtime/im/endpoint-runtime.ts
+  h_6f5e45c41d0910 31,512-538
+packages/im/zhin/src/instance/console/rpc-context.ts
+  h_6f5e45c41d0910 223-225,231
+plugins/adapters/lark/src/client.ts
+  h_6f5e45c41d0910 52,67,73-74,77,116-121
+plugins/adapters/lark/src/endpoint.ts
+  h_6f5e45c41d0910 19
+plugins/adapters/lark/src/inbound-media.ts
+  h_6f5e45c41d0910 1-163
+plugins/adapters/lark/tests/inbound-media.test.ts
+  h_6f5e45c41d0910 1-69
+plugins/adapters/slack/src/endpoint.ts
+  h_6f5e45c41d0910 21,55,74-75,98,140-145,151
+plugins/adapters/slack/src/inbound-media.ts
+  h_6f5e45c41d0910 1-153
+plugins/adapters/slack/tests/inbound-media.test.ts
+  h_6f5e45c41d0910 1-132
+plugins/adapters/wecom/src/client.ts
+  h_6f5e45c41d0910 35,43,49-50,53,84-92
+plugins/adapters/wecom/src/endpoint.ts
+  h_6f5e45c41d0910 18
+plugins/adapters/wecom/src/inbound-media.ts
+  h_6f5e45c41d0910 1-160
+plugins/adapters/wecom/tests/inbound-media.test.ts
+  h_6f5e45c41d0910 1-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "553e6662f97703c7583d99943967d73a44e0c965",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
