@@ -105,8 +105,8 @@ describe('stable system prompt prefix (ADR 0042 §1)', () => {
     expect(request.split(SKILL_DISCLOSURE_PROMPT_HINT)).toHaveLength(neutral || gated ? 2 : 1);
     expect(context.stable.includes(SKILL_DISCLOSURE_PROMPT_HINT)).toBe(neutral);
     expect(context.tail.includes(SKILL_DISCLOSURE_PROMPT_HINT)).toBe(!neutral && gated);
-    expect(context.stable.includes('- plugin:weather: weather things')).toBe(neutral);
-    expect(context.tail.includes('- plugin:deploy: deploy things')).toBe(gated);
+    expect(context.stable.includes('- weather: weather things')).toBe(neutral);
+    expect(context.tail.includes('- deploy: deploy things')).toBe(gated);
     expect(context.stable).not.toContain('deploy');
     expect(context.tail).not.toContain('weather');
     const hintedCatalog = neutral ? context.stable : context.tail;

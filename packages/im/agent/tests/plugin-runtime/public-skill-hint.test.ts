@@ -159,4 +159,36 @@ describe('public Skill hint (#1250 b27)', () => {
     expect(buildCapabilityContext([], [github], undefined, [], { text: 'PR 描述', loadedSkills: ['github'] }).tail).toBe('');
     expect(buildCapabilityContext([], [github], undefined, [], { text: '今天天气怎么样' }).tail).toBe('');
   });
+
+  it('uses short names in ## Available skills and ## Suggested skill when unique, and qualifiedName on collision', () => {
+    const icqqConv = skill('icqq-conversation', ['群消息', '聊天记录'], {
+      qualifiedName: 'icqq__agent__icqq__icqq-conversation',
+      description: 'Read ICQQ group messages.',
+    });
+    const icqqAdmin = skill('icqq-group-admin', ['禁言'], {
+      qualifiedName: 'icqq__agent__icqq__icqq-group-admin',
+      agentName: 'icqq',
+      description: 'Administer ICQQ groups.',
+    });
+    const unique = buildCapabilityContext([], [icqqConv, icqqAdmin], undefined, [], { text: '查一下群消息' });
+    expect(unique.stable).toContain('- icqq-conversation: Read ICQQ group messages');
+    expect(unique.stable).not.toContain('icqq__agent__icqq__icqq-conversation');
+    expect(unique.tail).toContain('- icqq-group-admin: Administer ICQQ groups');
+    expect(unique.tail).not.toContain('icqq__agent__icqq__icqq-group-admin');
+    expect(unique.tail).toContain('load_skill("icqq-conversation")');
+
+    const deployA = skill('deploy', ['部署发布'], {
+      qualifiedName: 'plugin-a__deploy',
+      description: 'Deploy via plugin A.',
+    });
+    const deployB = skill('deploy', ['release'], {
+      qualifiedName: 'plugin-b__deploy',
+      description: 'Deploy via plugin B.',
+    });
+    const collided = buildCapabilityContext([], [deployA, deployB, icqqConv], undefined, [], { text: '帮我部署发布' });
+    expect(collided.stable).toContain('- plugin-a__deploy: Deploy via plugin A');
+    expect(collided.stable).toContain('- plugin-b__deploy: Deploy via plugin B');
+    expect(collided.stable).toContain('- icqq-conversation: Read ICQQ group messages');
+    expect(collided.tail).toContain('load_skill("plugin-a__deploy")');
+  });
 });

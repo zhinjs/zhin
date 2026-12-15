@@ -894,4 +894,67 @@ describe('DeferredCapabilityPlan core workspace tools', () => {
       }
     }
   });
+
+  it('uses short skill names in discover(kind="skill") when unique, falls back to qualifiedName on collision, and resolves both in load_skill/use_capability', async () => {
+    const owner = rootPluginId();
+    const convSkill = Object.freeze({
+      ...skill(owner, 'icqq-conversation', 'Read ICQQ group conversation.'),
+      description: 'Read ICQQ group conversation.',
+      qualifiedName: 'icqq__agent__icqq__icqq-conversation',
+      agentName: 'icqq',
+      keywords: Object.freeze(['icqq', 'conversation']),
+    });
+    const deployA = Object.freeze({
+      ...skill(owner, 'deploy', 'Deploy via plugin A.'),
+      description: 'Deploy via plugin A.',
+      qualifiedName: 'plugin-a__deploy',
+    });
+    const deployB = Object.freeze({
+      ...skill(owner, 'deploy', 'Deploy via plugin B.'),
+      description: 'Deploy via plugin B.',
+      qualifiedName: 'plugin-b__deploy',
+    });
+    const capabilities: AgentCapabilities = Object.freeze({
+      generation: 1,
+      owner,
+      tools: Object.freeze([]),
+      skills: Object.freeze([convSkill, deployA, deployB]),
+      agents: Object.freeze([]),
+      mcp: Object.freeze([]),
+      promptSections: Object.freeze([]),
+    });
+
+    const plan = createDeferredCapabilityPlan({
+      capabilities,
+      sessionSnapshot: { loadedTools: {}, loadedSkills: [] },
+      config: { deferredTools: { alwaysLoadedTools: ['discover', 'load_tool', 'load_skill', 'use_capability'] } },
+      persistSnapshot: async () => undefined,
+    });
+
+    const discoveredUnique = String(await execute(plan.capabilities, 'discover', { query: 'conversation', kind: 'skill' }));
+    expect(discoveredUnique).toContain('- [skill] icqq-conversation: Read ICQQ group conversation.');
+    expect(discoveredUnique).not.toContain('icqq__agent__icqq__icqq-conversation');
+
+    const discoveredColliding = String(await execute(plan.capabilities, 'discover', { query: 'deploy', kind: 'skill' }));
+    expect(discoveredColliding).toContain('- [skill] plugin-a__deploy: Deploy via plugin A.');
+    expect(discoveredColliding).toContain('- [skill] plugin-b__deploy: Deploy via plugin B.');
+
+    // Both short name and qualifiedName succeed for a unique skill.
+    const byShort = String(await execute(plan.capabilities, 'load_skill', { name: 'icqq-conversation' }));
+    expect(byShort).toContain('Read ICQQ group conversation.');
+    const byQualified = String(await execute(plan.capabilities, 'load_skill', { name: 'icqq__agent__icqq__icqq-conversation' }));
+    expect(byQualified).toContain('Read ICQQ group conversation.');
+
+    // use_capability also resolves short and qualified names.
+    const usedByShort = String(await execute(plan.capabilities, 'use_capability', { ids: ['icqq-conversation'], kind: 'skill' }));
+    expect(usedByShort).toContain('Read ICQQ group conversation.');
+    const usedByQualified = String(await execute(plan.capabilities, 'use_capability', { ids: ['icqq__agent__icqq__icqq-conversation'], kind: 'skill' }));
+    expect(usedByQualified).toContain('Read ICQQ group conversation.');
+
+    // Colliding short name is rejected as ambiguous, while qualifiedName succeeds.
+    const ambiguous = String(await execute(plan.capabilities, 'load_skill', { name: 'deploy' }));
+    expect(ambiguous).toContain("Skill 'deploy' not found");
+    const disambiguated = String(await execute(plan.capabilities, 'load_skill', { name: 'plugin-a__deploy' }));
+    expect(disambiguated).toContain('Deploy via plugin A.');
+  });
 });

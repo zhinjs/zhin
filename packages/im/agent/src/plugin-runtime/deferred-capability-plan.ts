@@ -16,7 +16,7 @@ import {
   type ToolInputSchema,
 } from '@zhin.js/tool';
 import type { SkillDescriptor } from '@zhin.js/skill';
-import { SKILL_KEYWORD_MAX_CHARS } from '../skill/capability-catalog.js';
+import { SKILL_KEYWORD_MAX_CHARS, skillPromptName } from '../skill/capability-catalog.js';
 import { getLogger } from '@zhin.js/logger';
 import { rankDecisionCandidates } from '../decision/rank.js';
 import type { AgentDecisionRuntime } from '../decision/types.js';
@@ -652,7 +652,7 @@ async function searchCapabilities(
   const skills = mergeDiscoverRows<SearchRow>(rankedSkills?.applied
     ? rankedSkills.selectedNames.flatMap(name => {
       const skill = options.skills.find(candidate => candidate.qualifiedName === name);
-      return skill ? [{ kind: 'skill' as const, name, brief: skill.description }] : [];
+      return skill ? [{ kind: 'skill' as const, name: skillPromptName(skill, options.skills), brief: skill.description }] : [];
     }) : [], fallbackSkills);
   return { tools, skills, rows: [...tools, ...skills] };
 }
@@ -871,13 +871,14 @@ function discoverSkills(
   const needle = query.toLocaleLowerCase();
   return skills
     .filter((skill) => !needle || [
+      skill.name,
       skill.qualifiedName,
       skill.description,
       ...(skill.keywords ?? []),
       ...(skill.tags ?? []),
     ].join(' ').toLocaleLowerCase().includes(needle))
     .slice(0, topK)
-    .map((skill) => ({ kind: 'skill', name: skill.qualifiedName, brief: skill.description }));
+    .map((skill) => ({ kind: 'skill', name: skillPromptName(skill, skills), brief: skill.description }));
 }
 
 function resolveSkill(skills: readonly SkillDescriptor[], name: string): SkillDescriptor | undefined {
