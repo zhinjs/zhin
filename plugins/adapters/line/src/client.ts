@@ -66,7 +66,7 @@ export class LineClient extends LineApiClient {
   protected readonly endpointManagement: EndpointManagement = createLineEndpointManagement(this);
 
   protected configName(): string { return this.#options.config.id; }
-  get transportState(): import('zhin.js/adapter').EndpointTransportState | undefined { return undefined; }
+  get transportState(): import('zhin.js/adapter').EndpointTransportState { return this.#started ? 'open' : 'stopped'; }
   protected executionSignal?: AbortSignal;
   protected setExecutionSignal(signal: AbortSignal): void { this.executionSignal = signal; this.transportSignal = signal; }
   /** Native protocol work runs here; Endpoint attaches the framework receipt without replacing SDK APIs. */

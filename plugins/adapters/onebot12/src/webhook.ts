@@ -67,6 +67,7 @@ export class OneBot12WebhookEndpoint extends Onebot12Client implements Endpoint 
     const callApi = (request: PendingRpcRequest) => this.#callApi(request).then(readOnebot12Response);
     this.#management = createOneBot12EndpointManagement({ callApi });
     this.#content = createOneBot12ContentPort(callApi);
+    const readTransportState = (): 'open' | 'stopped' => (this.#started ? 'open' : 'stopped');
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       start: () => this.#start(), open: () => { this.#open = true; },
@@ -74,6 +75,7 @@ export class OneBot12WebhookEndpoint extends Onebot12Client implements Endpoint 
       send: request => this.#send(request),
       management: this.#management, control: this.#control, content: this.#content,
       profile: createOnebot12SelfProfile({ call: callApi, accountId: options.config.userId, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
+      get transportState() { return readTransportState(); },
     });
     this.#releaseClientEvents = forwardOnebot12ClientEvents(this, (name, payload) => {
       void this[endpointSpec].events.run(() => {

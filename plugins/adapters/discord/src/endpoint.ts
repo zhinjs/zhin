@@ -550,6 +550,7 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
     this.#logger = getAdapterLogger('discord', options.config.id);
     this.#options = options;
     this.#fetch = options.fetch ?? globalThis.fetch;
+    const readTransportState = (): 'open' | 'stopped' => (this.#started ? 'open' : 'stopped');
     this[endpointSpec] = createEndpointSpecification(this, {
       start: () => this.#startFramework(), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request), name: options.config.id,
@@ -561,6 +562,7 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
       }),
       control: this.#control, content: this.#content,
       profile: createDiscordRestSelfProfile(this, id => this[endpointSpec].reportSelfUserId(id)),
+      get transportState() { return readTransportState(); },
     });
   }
 
