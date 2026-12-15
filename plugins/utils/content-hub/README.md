@@ -25,7 +25,7 @@ content-hub:
   postdeckToken: ${CONTENT_HUB_TOKEN}
   # postdeckPath: /content-hub/postdeck
   # eventsPath: /content-hub/events
-  # eventsToken: ${CONTENT_HUB_EVENTS_TOKEN}   # 不填沿用 postdeckToken
+  eventsToken: ${CONTENT_HUB_EVENTS_TOKEN}     # 给自影用，建议和 postdeckToken 不同；不填沿用 postdeckToken
 ```
 
 ## 连接 PostDeck
@@ -53,21 +53,23 @@ Authorization: Bearer <令牌>
   "title": "…", "source": { "tag": "clip-2026-12-16-chengyu", "order": "ord-…" } }
 ```
 
-请求体可以是裸事件，也可以是 `{ "v": 1, "type": "event", "event": { … } }`。返回 2xx 即算收到；重复的事件返回 `duplicate: true`，不会再通知一次。
+请求体可以是裸事件，也可以是 `{ "v": 1, "type": "event", "event": { … } }`，最大 64 KiB。令牌只认 `Authorization: Bearer`，不认查询串。返回 2xx 即算收到；重复的事件返回 `duplicate: true`，不会再通知一次。
+
+自影这边：在 `autoreel.config.json` 的通知里用 `zhin` 预设，地址填 `https://你的域名/content-hub/events`，令牌放环境变量 `ZHIN_HUB_TOKEN`（值等于这里的 `eventsToken`）。
 
 ## 指令
 
 | 你说 | 指令 | 权限 |
 |---|---|---|
-| `内容 状态` | `hub status` | 所有人 |
-| `内容 事件` | `hub events` | 所有人 |
+| `内容 状态` | `hub status` | owner |
+| `内容 事件` | `hub events` | owner |
 | `内容 订阅 [级别]` | `hub subscribe [levels]` | owner |
 | `内容 取消订阅` | `hub unsubscribe` | owner |
 | `内容 刷新` | `hub refresh` | owner |
 
 级别：`紧急`（验证码、登录失效、结果不明）、`普通`（失败、错过、填好待发）、`安静`（已发布、新内容），也可以写 `全部`。默认紧急和普通。在要收通知的会话里发一次 `内容 订阅` 即可，私聊和群都行。
 
-事件里的标题、原因等文字来自 PostDeck 和自影，一律按原文发送，不做模板展开。
+事件里的标题、原因等文字来自 PostDeck 和自影，一律按原文发送，不做模板展开，并去掉控制字符和双向文本控制符。每条事件单独保存 30 天用于去重，`内容 事件` 列最近 200 条里的前 10 条。
 
 ## 开发
 

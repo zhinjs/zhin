@@ -22,6 +22,7 @@ export const EVENT_KIND_LABELS: Readonly<Record<string, string>> = {
   'run.skipped': '已跳过',
   'factory.produced': '自影出片了',
   'factory.failed': '自影出片失败',
+  'factory.warn': '自影出片有提醒',
 };
 
 export type EventOrigin = 'postdeck' | 'factory';
@@ -89,6 +90,7 @@ export class ProtocolVersionError extends ProtocolError {
 const MAX_FRAME = 256 * 1024;
 
 export function parseInbound(raw: string | Uint8Array): InboundMessage {
+  if (typeof raw !== 'string' && raw.byteLength > MAX_FRAME) throw new ProtocolError('消息过大');
   const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
   if (text.length > MAX_FRAME) throw new ProtocolError('消息过大');
   let value: unknown;
@@ -129,6 +131,16 @@ function parseHello(message: Record<string, unknown>): HelloInfo {
 }
 
 /** Validate one event from either PostDeck (WebSocket / webhook) or the factory (webhook). */
+/** The `event.id` of a frame that failed validation, so it can still be acknowledged and leave PostDeck's outbox. */
+export function rejectedEventId(raw: string | Uint8Array): string | undefined {
+  try {
+    if (typeof raw !== 'string' && raw.byteLength > MAX_FRAME) return undefined;
+    const frame = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)) as Record<string, unknown>;
+    const event = frame?.type === 'event' && frame.event && typeof frame.event === 'object' ? frame.event as Record<string, unknown> : undefined;
+    return typeof event?.id === 'string' && event.id.length <= 128 ? event.id : undefined;
+  } catch { return undefined; }
+}
+
 export function parseEvent(value: unknown, origin: EventOrigin): HubEvent {
   const event = record(value, '事件');
   const id = text1(event.id, 128);
@@ -190,9 +202,10 @@ function record(value: unknown, name: string): Record<string, unknown> {
 
 function text1(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined;
-  // Collapse control characters so a title cannot forge extra lines in a chat notification.
+  // Collapse control, line-separator and bidi characters so a title cannot forge extra lines or
+  // reorder a chat notification.
   // eslint-disable-next-line no-control-regex -- stripping control characters is the point
-  const cleaned = value.replace(/[\u0000-\u001f\u007f]+/gu, ' ').trim();
+  const cleaned = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim();
   if (!cleaned) return undefined;
   return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned;
 }

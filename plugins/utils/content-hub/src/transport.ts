@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { verifyProtocolAccessToken, type HttpHost } from '@zhin.js/host-http';
 import type { ResolvedContentHubConfig } from './config.js';
 import type { ContentHub } from './hub.js';
@@ -22,14 +23,12 @@ export function mountContentHub(http: Pick<HttpHost, 'ws' | 'route'>, config: Re
     link.accept(connection);
   });
   const releaseRoute = http.route('POST', config.eventsPath, async (request, context) => {
-    if (!verifyProtocolAccessToken(config.eventsToken, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress })) {
-      return json(401, { ok: false, error: 'unauthorized' });
-    }
+    if (!webhookAuthorized(config.eventsToken, request, context)) return json(401, { ok: false, error: 'unauthorized' });
     const length = Number(request.headers.get('content-length') ?? '0');
     if (length > MAX_WEBHOOK_BYTES) return json(413, { ok: false, error: 'too large' });
     try {
-      const text = await request.text();
-      if (text.length > MAX_WEBHOOK_BYTES) return json(413, { ok: false, error: 'too large' });
+      const text = await readLimited(request, MAX_WEBHOOK_BYTES);
+      if (text === undefined) return json(413, { ok: false, error: 'too large' });
       const body = JSON.parse(text) as Record<string, unknown>;
       const wrapped = body && body.type === 'event' && body.v === PROTOCOL_VERSION;
       const raw = wrapped ? body.event : body;
@@ -48,6 +47,37 @@ export function mountContentHub(http: Pick<HttpHost, 'ws' | 'route'>, config: Re
     socket.close();
     releaseRoute();
   };
+}
+
+/**
+ * The webhook takes its token only as `Authorization: Bearer` (a query-string token ends up in
+ * access logs). Without a token it falls back to the loopback-only rule.
+ */
+function webhookAuthorized(token: string | undefined, request: Request, context: { url: URL; remoteAddress?: string }): boolean {
+  if (!token) return verifyProtocolAccessToken(undefined, { headers: request.headers, url: context.url, remoteAddress: context.remoteAddress });
+  const header = request.headers.get('authorization') ?? '';
+  if (!header.startsWith('Bearer ')) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(header.slice(7).trim()), digest(token));
+}
+
+/** Read at most `limit` bytes; chunked bodies have no content-length to check up front. */
+async function readLimited(request: Request, limit: number): Promise<string | undefined> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 function json(status: number, body: unknown): Response {

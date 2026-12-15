@@ -34,6 +34,20 @@ describe('PostDeckLink', () => {
     expect(socket.last('ack')).toBeUndefined();
   });
 
+  it('acks an invalid event so it cannot block the outbox, and ignores a second hello', async () => {
+    const { link, events, hellos } = setup();
+    const socket = new FakeSocket();
+    link.accept(socket);
+    socket.push(hello());
+    socket.push({ v: 1, type: 'event', seq: 1, event: { id: 'bad', kind: 'Not Valid' } });
+    expect(socket.last('ack')).toEqual({ v: 1, type: 'ack', id: 'bad' });
+    socket.push(hello());
+    await flush();
+    expect(socket.sent.filter(f => f.type === 'hello.ok')).toHaveLength(1);
+    expect(hellos).toHaveLength(1);
+    expect(events).toEqual([]);
+  });
+
   it('requires hello first and rejects other protocol versions', () => {
     const { link } = setup();
     const early = new FakeSocket();
@@ -62,8 +76,9 @@ describe('PostDeckLink', () => {
     expect(link.lastHello?.hello.version).toBe('0.4.18');
   });
 
-  it('replaces an older connection with a newer one', () => {
-    const { link } = setup();
+  it('replaces an older connection with a newer one without reporting a disconnect', () => {
+    let disconnects = 0;
+    const link = new PostDeckLink({ onHello: () => undefined, onEvent: async () => undefined, onDisconnect: () => { disconnects++; } });
     const first = new FakeSocket();
     const second = new FakeSocket();
     link.accept(first);
@@ -76,6 +91,9 @@ describe('PostDeckLink', () => {
     expect(link.online).toBe(false);
     second.push(hello());
     expect(link.online).toBe(true);
+    expect(disconnects).toBe(0);
+    second.close();
+    expect(disconnects).toBe(1);
   });
 
   it('sends commands and resolves with their result', async () => {
@@ -87,6 +105,8 @@ describe('PostDeckLink', () => {
     const pending = link.command('mailbox.refresh', {}, { expiresAt: 5 });
     const frame = socket.last('command')!;
     expect(frame).toMatchObject({ v: 1, type: 'command', name: 'mailbox.refresh', args: {}, expiresAt: 5 });
+    void link.command('run.now', { runId: 'r' }).catch(() => undefined);
+    expect(socket.last('command')).toMatchObject({ name: 'run.now', expiresAt: 1_000 + 30 * 60_000 });
     socket.push({ v: 1, type: 'result', id: frame.id, ok: false, error: '令牌失效' });
     await expect(pending).resolves.toEqual({ ok: false, data: undefined, error: '令牌失效' });
   });

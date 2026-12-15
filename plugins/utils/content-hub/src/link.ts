@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { PROTOCOL_VERSION, ProtocolError, ProtocolVersionError, parseInbound, type CommandFrame, type HelloInfo, type HubEvent } from './protocol.js';
+import { PROTOCOL_VERSION, ProtocolError, ProtocolVersionError, parseInbound, rejectedEventId, type CommandFrame, type HelloInfo, type HubEvent } from './protocol.js';
 
 /** The part of an accepted WebSocket the link needs (structurally a host-http `WsConnection`). */
 export interface LinkSocket {
@@ -54,6 +54,15 @@ interface Session {
   lastSeen: number;
   /** Events are handled one at a time so acks follow arrival order. */
   queue: Promise<void>;
+  queued: number;
+}
+
+/** Events waiting on one connection before it is dropped (PostDeck resends unacknowledged ones later). */
+export const MAX_QUEUED_EVENTS = 200;
+
+/** Protocol defaults: `run.now` is stale after 30 minutes, everything else after 24 hours. */
+export function defaultExpiry(name: string, now: number): number {
+  return now + (name === 'run.now' ? 30 * 60_000 : 24 * 60 * 60_000);
 }
 
 /**
@@ -80,9 +89,9 @@ export class PostDeckLink {
   get lastHello(): { readonly hello: HelloInfo; readonly at: number } | undefined { return this.#lastHello; }
 
   accept(socket: LinkSocket): void {
-    if (this.#session) this.#drop(this.#session, 4000, 'replaced by a newer connection');
+    if (this.#session) this.#drop(this.#session, 4000, 'replaced by a newer connection', true);
     const session: Session = {
-      socket, lastSeen: this.#now(), queue: Promise.resolve(),
+      socket, lastSeen: this.#now(), queue: Promise.resolve(), queued: 0,
       release: () => undefined,
     };
     const offMessage = socket.onMessage(data => this.#receive(session, data));
@@ -97,7 +106,7 @@ export class PostDeckLink {
     if (!session?.hello) return Promise.reject(new PostDeckOfflineError());
     const frame: CommandFrame = {
       v: PROTOCOL_VERSION, type: 'command', id: `cmd-${randomUUID()}`, name, args,
-      ...(options.expiresAt === undefined ? {} : { expiresAt: options.expiresAt }),
+      expiresAt: options.expiresAt ?? defaultExpiry(name, this.#now()),
     };
     return new Promise<CommandResult>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -134,6 +143,9 @@ export class PostDeckLink {
       message = parseInbound(data);
     } catch (error) {
       this.#options.warn?.(`PostDeck 消息无效：${error instanceof Error ? error.message : String(error)}`);
+      // An event we cannot read would otherwise be resent first after every reconnect and block the rest.
+      const rejected = session.hello ? rejectedEventId(data) : undefined;
+      if (rejected) this.#send(session, { v: PROTOCOL_VERSION, type: 'ack', id: rejected });
       if (error instanceof ProtocolVersionError && error.type === 'hello') {
         this.#send(session, { v: PROTOCOL_VERSION, type: 'hello.reject', reason: `zhin 只支持协议 v${PROTOCOL_VERSION}` });
         this.#drop(session, 4003, 'unsupported protocol version');
@@ -148,6 +160,8 @@ export class PostDeckLink {
     }
     switch (message.type) {
       case 'hello':
+        // A second hello on the same socket would replay the outbox again; ignore it.
+        if (session.hello) return;
         session.hello = message.hello;
         this.#lastHello = { hello: message.hello, at: this.#now() };
         // PostDeck replays unacknowledged events only after hello.ok.
@@ -156,10 +170,15 @@ export class PostDeckLink {
         return;
       case 'event': {
         const event = message.event;
+        if (session.queued >= MAX_QUEUED_EVENTS) {
+          this.#drop(session, 4009, 'too many pending events');
+          return;
+        }
+        session.queued++;
         session.queue = session.queue.then(async () => {
           await this.#options.onEvent(event);
           this.#send(session, { v: PROTOCOL_VERSION, type: 'ack', id: event.id });
-        }).catch(error => this.#warn('event', error));
+        }).catch(error => this.#warn('event', error)).finally(() => { session.queued--; });
         return;
       }
       case 'result': {
@@ -182,12 +201,13 @@ export class PostDeckLink {
     try { session.socket.send(JSON.stringify(frame)); } catch (error) { this.#warn('send', error); }
   }
 
-  #drop(session: Session, code: number, reason: string): void {
+  #drop(session: Session, code: number, reason: string, replaced = false): void {
+    session.release();
     try { session.socket.close(code, reason); } catch { /* already closing */ }
-    this.#closed(session);
+    this.#closed(session, replaced);
   }
 
-  #closed(session: Session): void {
+  #closed(session: Session, replaced = false): void {
     if (this.#session !== session) return;
     session.release();
     this.#session = undefined;
@@ -197,7 +217,7 @@ export class PostDeckLink {
       pending.reject(new PostDeckOfflineError());
       this.#pending.delete(id);
     }
-    this.#options.onDisconnect?.();
+    if (!replaced) this.#options.onDisconnect?.();
   }
 
   #warn(step: string, error: unknown): void {

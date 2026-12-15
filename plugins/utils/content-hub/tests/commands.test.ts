@@ -26,9 +26,8 @@ function setup() {
 }
 
 describe('content-hub commands', () => {
-  it('declares owner-only permits on commands that change things', () => {
-    for (const command of [refresh, subscribe, unsubscribe]) expect((command as { permit?: string[] }).permit).toEqual(['owner']);
-    expect((status as { permit?: string[] }).permit).toBeUndefined();
+  it('keeps every command owner-only', () => {
+    for (const command of [status, events, refresh, subscribe, unsubscribe]) expect((command as { permit?: string[] }).permit).toEqual(['owner']);
   });
 
   it('subscribes, reports status and unsubscribes', async () => {

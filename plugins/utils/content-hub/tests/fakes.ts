@@ -8,6 +8,8 @@ export function memoryState(): HubState & { data: Map<string, unknown> } {
     async get<T>(key: string) { return structuredClone(data.get(key)) as T | undefined; },
     async update<T>(key: string, updater: (current: T | undefined) => T | undefined) {
       const next = updater(structuredClone(data.get(key)) as T | undefined);
+      // Same cap as the real PluginStateStore.
+      if (next !== undefined && Buffer.byteLength(JSON.stringify(next)) >= 64 * 1024) throw new TypeError('state value exceeds 64 KiB');
       if (next === undefined) data.delete(key); else data.set(key, structuredClone(next));
       return next;
     },

@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import type { DeliveryTarget } from 'zhin.js';
 import { EVENT_KIND_LABELS, EVENT_LEVELS, type EventLevel, type HelloInfo, type HubEvent } from './protocol.js';
 
 /** The subset of the plugin's persistent state store the hub uses (atomic, JSON values). */
 export interface HubState {
   get<T>(key: string): Promise<T | undefined>;
-  update<T>(key: string, updater: (current: T | undefined) => T | undefined): Promise<T | undefined>;
+  update<T>(key: string, updater: (current: T | undefined) => T | undefined, options?: { ttlMs?: number }): Promise<T | undefined>;
 }
 
 export interface Subscription {
@@ -16,12 +17,24 @@ export interface Subscription {
 
 export interface StoredEvent extends HubEvent {
   readonly receivedAt: number;
+  /** Set once subscribers were notified; a resent event that was stored but not yet notified is notified then. */
+  readonly notified: boolean;
 }
 
-export const EVENTS_KEY = 'content-hub/events';
+interface RecentEntry { readonly key: string; readonly receivedAt: number }
+
+/**
+ * Each event lives under its own key (a state value is capped at 64 KiB), kept for dedupe while
+ * PostDeck may still resend it (its outbox keeps 7 days). A small index of keys lists recent ones.
+ */
+export const EVENT_KEY_PREFIX = 'content-hub/event/';
+export const RECENT_KEY = 'content-hub/recent';
 export const SUBSCRIPTIONS_KEY = 'content-hub/subscriptions';
-/** Recent events kept for dedupe, `hub events` and (later) the daily digest. */
-export const EVENT_HISTORY_LIMIT = 500;
+export const EVENT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Index length behind `hub events` and (later) the daily digest. */
+export const EVENT_HISTORY_LIMIT = 200;
+/** One slow conversation must not hold every later event's ack. */
+export const SEND_TIMEOUT_MS = 15_000;
 export const SUBSCRIPTION_LIMIT = 20;
 export const DEFAULT_LEVELS: readonly EventLevel[] = ['urgent', 'normal'];
 
@@ -49,25 +62,34 @@ export class ContentHub {
 
   /**
    * Record one event and notify subscribers. Returns false for a duplicate (PostDeck resends
-   * unacknowledged events after a reconnect), which is then neither stored nor sent again.
+   * unacknowledged events after a reconnect); a duplicate is only notified if the first copy was
+   * stored but its notification never finished.
    */
   async receive(event: HubEvent): Promise<boolean> {
-    let fresh = false;
+    const key = eventKey(event.id);
     const receivedAt = this.#now();
-    await this.#options.state.update<StoredEvent[]>(EVENTS_KEY, current => {
-      const list = current ?? [];
-      fresh = !list.some(item => item.id === event.id);
-      if (!fresh) return list;
-      return [...list, { ...event, receivedAt }].slice(-EVENT_HISTORY_LIMIT);
-    });
-    if (!fresh) return false;
-    await this.#notify(event);
-    return true;
+    let fresh = false;
+    let pending = false;
+    await this.#options.state.update<StoredEvent>(key, current => {
+      fresh = current === undefined;
+      pending = fresh || current?.notified === false;
+      return current ?? { ...event, receivedAt, notified: false };
+    }, { ttlMs: EVENT_TTL_MS });
+    if (fresh) {
+      await this.#options.state.update<RecentEntry[]>(RECENT_KEY, current =>
+        [...(current ?? []).filter(entry => entry.key !== key), { key, receivedAt }].slice(-EVENT_HISTORY_LIMIT));
+    }
+    if (pending) {
+      await this.#notify(event);
+      await this.#options.state.update<StoredEvent>(key, current => current && { ...current, notified: true }, { ttlMs: EVENT_TTL_MS });
+    }
+    return fresh;
   }
 
   async recentEvents(limit = 10): Promise<readonly StoredEvent[]> {
-    const list = await this.#options.state.get<StoredEvent[]>(EVENTS_KEY) ?? [];
-    return list.slice(-limit).reverse();
+    const entries = (await this.#options.state.get<RecentEntry[]>(RECENT_KEY) ?? []).slice(-limit).reverse();
+    const events = await Promise.all(entries.map(entry => this.#options.state.get<StoredEvent>(entry.key)));
+    return events.filter((event): event is StoredEvent => event !== undefined);
   }
 
   async subscriptions(): Promise<readonly Subscription[]> {
@@ -116,13 +138,26 @@ export class ContentHub {
       if (!subscription.levels.includes(level)) continue;
       if (this.#options.isEnabledFor && !this.#options.isEnabledFor(subscription.target)) continue;
       try {
-        await this.#options.send(subscription.target, text);
+        await withTimeout(this.#options.send(subscription.target, text), SEND_TIMEOUT_MS);
       } catch (error) {
         // One unreachable conversation must not stop the others or the ack.
         this.#options.warn?.(`内容通知发送失败 ${subscription.target.endpoint.adapter}:${subscription.target.kind}:${subscription.target.id}：${error instanceof Error ? error.message : String(error)}`);
       }
     }
   }
+}
+
+export function eventKey(id: string): string {
+  return `${EVENT_KEY_PREFIX}${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`发送超过 ${ms / 1000} 秒`)), ms);
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 export class ContentHubInputError extends Error {

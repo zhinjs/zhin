@@ -7,6 +7,7 @@ export default defineCommand({
   descriptionI18n: { en: 'The latest 10 publishing and production events' },
   alias: ['内容 事件', '内容事件'],
   preferredAliasI18n: { 'zh-CN': '内容 事件' },
+  permit: ['owner'],
   async execute({ use }) {
     const { hub } = use(contentHubRuntimeToken);
     return hubReply(async () => {

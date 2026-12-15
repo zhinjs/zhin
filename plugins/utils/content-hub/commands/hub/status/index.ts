@@ -7,6 +7,8 @@ export default defineCommand({
   descriptionI18n: { en: 'Content hub status: PostDeck link, platforms and notification subscriptions' },
   alias: ['内容 状态', '内容状态'],
   preferredAliasI18n: { 'zh-CN': '内容 状态' },
+  // Platform logins, titles and failure reasons are the owner's business.
+  permit: ['owner'],
   async execute({ use }) {
     const { hub, link, config } = use(contentHubRuntimeToken);
     return hubReply(() => statusText(hub, link, config.secured));

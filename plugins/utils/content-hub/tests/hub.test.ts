@@ -1,4 +1,4 @@
-import { ContentHub, ContentHubInputError, EVENTS_KEY, EVENT_HISTORY_LIMIT, SUBSCRIPTION_LIMIT, formatEvent, parseLevels } from '../src/hub.js';
+import { ContentHub, ContentHubInputError, RECENT_KEY, EVENT_HISTORY_LIMIT, eventKey, SUBSCRIPTION_LIMIT, formatEvent, parseLevels } from '../src/hub.js';
 import { parseEvent } from '../src/protocol.js';
 import { group, memoryState, target } from './fakes.js';
 
@@ -37,11 +37,24 @@ describe('ContentHub', () => {
     expect(sent).toEqual([{ ...group, id: 'other' }]);
   });
 
-  it('keeps a bounded history, newest first', async () => {
+  it('keeps a bounded history of large events within the state value cap, newest first', async () => {
     const { hub, state } = setup();
-    for (let i = 0; i < EVENT_HISTORY_LIMIT + 3; i++) await hub.receive(event(`e${i}`, 'quiet'));
-    expect((state.data.get(EVENTS_KEY) as unknown[]).length).toBe(EVENT_HISTORY_LIMIT);
+    const big = { title: 't'.repeat(200), reason: 'r'.repeat(500), url: `https://x.test/${'p'.repeat(1500)}`,
+      actions: Array.from({ length: 5 }, (_, i) => ({ label: `a${i}`, command: { name: 'run.retry', args: { runId: 'x'.repeat(2000) } } })) };
+    for (let i = 0; i < EVENT_HISTORY_LIMIT + 3; i++) expect(await hub.receive(event(`e${i}`, 'quiet', big))).toBe(true);
+    expect(await hub.receive(event('e0', 'quiet', big))).toBe(false);
+    expect((state.data.get(RECENT_KEY) as unknown[]).length).toBe(EVENT_HISTORY_LIMIT);
     expect((await hub.recentEvents(2)).map(e => e.id)).toEqual([`e${EVENT_HISTORY_LIMIT + 2}`, `e${EVENT_HISTORY_LIMIT + 1}`]);
+  });
+
+  it('notifies a resent event whose first notification never finished', async () => {
+    const { hub, sent, state } = setup();
+    await hub.subscribe(target, ['normal'], 'owner');
+    await state.update(eventKey('e1'), () => ({ ...event('e1'), receivedAt: 1, notified: false }));
+    expect(await hub.receive(event('e1'))).toBe(false);
+    expect(sent).toHaveLength(1);
+    expect(await hub.receive(event('e1'))).toBe(false);
+    expect(sent).toHaveLength(1);
   });
 
   it('replaces, limits and removes subscriptions', async () => {

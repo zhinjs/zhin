@@ -35,7 +35,7 @@ function setup(config = resolveContentHubConfig({ postdeckToken: 'secret' })) {
   const post = (body: unknown, headers: Record<string, string> = {}, remoteAddress = '203.0.113.5') =>
     handler!(new Request('http://bot.test/content-hub/events', { method: 'POST', headers, body: JSON.stringify(body) }),
       { url: new URL('http://bot.test/content-hub/events'), remoteAddress });
-  return { hub, link, sent, connect, post, release, released };
+  return { hub, link, sent, connect, post, release, released, handler: () => handler! };
 }
 
 describe('content-hub transport', () => {
@@ -66,6 +66,21 @@ describe('content-hub transport', () => {
       .toEqual({ ok: true, duplicate: true });
     expect(sent).toEqual(['🔵 自影｜自影出片失败\n原因：已发布，不能改']);
     expect((await post({ kind: 'x' }, auth)).status).toBe(400);
+  });
+
+  it('takes the webhook token only from the Authorization header and caps chunked bodies', async () => {
+    const { post, handler } = setup();
+    const query = await handler()(new Request('http://bot.test/content-hub/events?access_token=secret', { method: 'POST', body: '{}' }),
+      { url: new URL('http://bot.test/content-hub/events?access_token=secret'), remoteAddress: '203.0.113.5' });
+    expect(query.status).toBe(401);
+    const body = new ReadableStream<Uint8Array>({ start(controller) {
+      for (let i = 0; i < 70; i++) controller.enqueue(new Uint8Array(1024).fill(32));
+      controller.close();
+    } });
+    const chunked = await handler()(new Request('http://bot.test/content-hub/events', { method: 'POST', body, headers: { authorization: 'Bearer secret' }, duplex: 'half' } as RequestInit),
+      { url: new URL('http://bot.test/content-hub/events'), remoteAddress: '203.0.113.5' });
+    expect(chunked.status).toBe(413);
+    expect((await post({ id: 'ok', kind: 'run.published' }, { authorization: 'Bearer wrong' })).status).toBe(401);
   });
 
   it('releases the socket and route', () => {

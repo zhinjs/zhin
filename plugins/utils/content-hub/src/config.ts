@@ -14,6 +14,8 @@ export interface ResolvedContentHubConfig {
   readonly postdeckToken: string | undefined;
   readonly eventsPath: string;
   readonly eventsToken: string | undefined;
+  /** The webhook reuses the PostDeck token (works, but the factory then holds PostDeck's credential). */
+  readonly sharedToken: boolean;
 }
 
 export const DEFAULT_POSTDECK_PATH = '/content-hub/postdeck';
@@ -21,11 +23,13 @@ export const DEFAULT_EVENTS_PATH = '/content-hub/events';
 
 export function resolveContentHubConfig(config: ContentHubConfig | undefined): ResolvedContentHubConfig {
   const postdeckToken = token(config?.postdeckToken);
+  const eventsToken = token(config?.eventsToken);
   return {
     postdeckPath: path(config?.postdeckPath, DEFAULT_POSTDECK_PATH),
     postdeckToken,
     eventsPath: path(config?.eventsPath, DEFAULT_EVENTS_PATH),
-    eventsToken: token(config?.eventsToken) ?? postdeckToken,
+    eventsToken: eventsToken ?? postdeckToken,
+    sharedToken: eventsToken === undefined && postdeckToken !== undefined,
   };
 }
 
