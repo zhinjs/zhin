@@ -218,6 +218,11 @@ export {
   type AdapterEmptyGuideProps,
 } from "./adapter-console/AdapterWorkbenchShell.js";
 export {
+  SecretInput,
+  isMaskedSecretValue,
+  type SecretInputProps,
+} from "./adapter-console/SecretInput.js";
+export {
   createCommentReviewPage,
   ReviewResourceList,
   type CommentReviewSpec,

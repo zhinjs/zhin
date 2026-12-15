@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Copy } from 'lucide-react';
-import type { AdapterConsoleFieldView, AdapterConsoleStatus, PluginUiText } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus, type PluginUiText } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -350,9 +350,8 @@ export function LineAccountForm({
           }
           htmlFor={`${baseId}-channelSecret`}
         >
-          <Input
+          <SecretInput
             id={`${baseId}-channelSecret`}
-            type="password"
             autoComplete="off"
             value={values.channelSecret ?? ''}
             placeholder={isEdit ? '••••••' : '32 位 Channel Secret'}
@@ -370,9 +369,8 @@ export function LineAccountForm({
           }
           htmlFor={`${baseId}-channelAccessToken`}
         >
-          <Input
+          <SecretInput
             id={`${baseId}-channelAccessToken`}
-            type="password"
             autoComplete="off"
             value={values.channelAccessToken ?? ''}
             placeholder={isEdit ? '••••••' : 'Channel Access Token'}

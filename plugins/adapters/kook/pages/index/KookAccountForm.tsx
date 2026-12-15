@@ -16,7 +16,7 @@ import {
   Segmented,
   SelectField,
 } from '@zhin.js/console-ui';
-import type { AdapterConsoleFieldView } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView } from '@zhin.js/client';
 import {
   buildWebhookPreviewUrl,
   generateCryptoSecret,
@@ -118,9 +118,8 @@ export function KookAccountForm({
           required={editor.mode === 'add'}
           hint={editor.mode === 'edit' && editor.originalValues.token === '••••••' ? t('已配置（留空保持不变）') : undefined}
         >
-          <Input
+          <SecretInput
             id="kook-field-token"
-            type="password"
             autoComplete="off"
             value={editor.values.token ?? ''}
             placeholder={editor.mode === 'edit' && editor.originalValues.token === '••••••' ? t('已配置（留空保持不变）') : t('1/MTIzNDU=/...')}
@@ -170,9 +169,8 @@ export function KookAccountForm({
                   hint={t('使用加密随机生成器填充，建议保存后同步到 KOOK 开发者后台。')}
                 >
                   <ContentStack direction="row" gap="tight" align="center">
-                    <Input
+                    <SecretInput
                       id="kook-field-verify-token"
-                      type="password"
                       autoComplete="off"
                       value={editor.values.verify_token ?? ''}
                       placeholder={editor.originalValues.verify_token === '••••••' ? t('已配置（留空保持不变）') : 'Verify Token'}
@@ -200,9 +198,8 @@ export function KookAccountForm({
 
                 <FormField label={t('Encrypt Key')} htmlFor="kook-field-encrypt-key">
                   <ContentStack direction="row" gap="tight" align="center">
-                    <Input
+                    <SecretInput
                       id="kook-field-encrypt-key"
-                      type="password"
                       autoComplete="off"
                       value={editor.values.encrypt_key ?? ''}
                       placeholder={editor.originalValues.encrypt_key === '••••••' ? t('已配置（留空保持不变）') : 'Encrypt Key'}

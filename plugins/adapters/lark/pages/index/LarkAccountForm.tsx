@@ -13,6 +13,7 @@ import {
   SelectField,
   Switch,
 } from '@zhin.js/console-ui';
+import { SecretInput } from '@zhin.js/client';
 import type { LarkSdkLogLevel } from '../../src/sdk-logger.js';
 import { IconCheck, IconCopy, IconKey } from './icons.js';
 import type { LarkWorkbenchMessages } from './messages.js';
@@ -233,9 +234,8 @@ export function LarkAccountForm({
             htmlFor={`${baseId}-appSecret`}
             required={!isEdit || (!baseline?.hasMaskedAppSecret && !baseline?.original.appSecret)}
           >
-            <Input
+            <SecretInput
               id={`${baseId}-appSecret`}
-              type="password"
               value={values.appSecret}
               placeholder={isEdit && baseline?.hasMaskedAppSecret ? keepMaskedPh : '${LARK_APP_SECRET}'}
               disabled={submitting}

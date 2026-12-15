@@ -12,7 +12,7 @@ import {
   Switch,
   Textarea,
 } from '@zhin.js/console-ui';
-import { useLocale } from '@zhin.js/client';
+import { SecretInput, useLocale } from '@zhin.js/client';
 import { CookieIcon, WandIcon } from './icons.js';
 import { BILIBILI_LIVE_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -245,9 +245,8 @@ export function BilibiliLiveAccountForm({
 
         <Grid min="14rem">
           <FormField label={msg.formSessdataLabel} htmlFor={`${idPrefix}-sessdata`}>
-            <Input
+            <SecretInput
               id={`${idPrefix}-sessdata`}
-              type="password"
               autoComplete="new-password"
               value={values.sessdata}
               disabled={submitting}
@@ -257,9 +256,8 @@ export function BilibiliLiveAccountForm({
           </FormField>
 
           <FormField label={msg.formBiliJctLabel} htmlFor={`${idPrefix}-jct`}>
-            <Input
+            <SecretInput
               id={`${idPrefix}-jct`}
-              type="password"
               autoComplete="new-password"
               value={values.biliJct}
               disabled={submitting}
@@ -270,9 +268,8 @@ export function BilibiliLiveAccountForm({
         </Grid>
 
         <FormField label={msg.formBuvid3Label} htmlFor={`${idPrefix}-buvid3`}>
-          <Input
+          <SecretInput
             id={`${idPrefix}-buvid3`}
-            type="password"
             autoComplete="new-password"
             value={values.buvid3}
             disabled={submitting}

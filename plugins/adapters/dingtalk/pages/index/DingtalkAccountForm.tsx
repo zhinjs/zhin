@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import type { AdapterConsoleFieldView, AdapterConsoleStatus } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -301,9 +301,8 @@ export function DingtalkAccountForm({
             hint={isEdit ? msg.formEditSecretHint : fieldText(fieldMap.get('appSecret'), locale, 'description')}
             htmlFor={`${baseId}-appSecret`}
           >
-            <Input
+            <SecretInput
               id={`${baseId}-appSecret`}
-              type="password"
               value={values.appSecret}
               placeholder={isEdit ? '••••••' : msg.formAppSecretPlaceholder}
               disabled={submitting}

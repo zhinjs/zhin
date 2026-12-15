@@ -18,6 +18,7 @@ import {
   SelectField,
   type AdapterConsoleFieldView,
 } from '@zhin.js/console-ui';
+import { SecretInput } from '@zhin.js/client';
 import {
   BASIC_DISCORD_INTENT_BITS,
   buildInteractionsPreviewUrl,
@@ -150,9 +151,8 @@ export function DiscordAccountForm({
         required={editor.mode === 'add'}
         hint={editor.mode === 'edit' && editor.originalValues.token === '••••••' ? t('已配置（留空保持不变）') : undefined}
       >
-        <Input
+        <SecretInput
           id="discord-field-token"
-          type="password"
           autoComplete="off"
           value={editor.values.token ?? ''}
           placeholder={

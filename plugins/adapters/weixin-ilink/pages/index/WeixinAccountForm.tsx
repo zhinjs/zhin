@@ -11,7 +11,7 @@ import {
   SelectField,
   WorkbenchDrawer,
 } from '@zhin.js/console-ui';
-import { useLocale } from '@zhin.js/client';
+import { SecretInput, useLocale } from '@zhin.js/client';
 import { WEIXIN_WORKBENCH_MESSAGES } from './messages.js';
 import type {
   WeixinAccountFormValues,
@@ -206,9 +206,8 @@ export function WeixinAccountForm({
             hint={mode === 'edit' && tokenConfigured ? msg.formBotTokenEditPlaceholder : undefined}
             htmlFor={`${idPrefix}-token`}
           >
-            <Input
+            <SecretInput
               id={`${idPrefix}-token`}
-              type="password"
               value={values.botToken}
               onChange={(event) => onChange({ ...values, botToken: event.target.value })}
               placeholder={mode === 'edit' && tokenConfigured ? '••••••' : msg.formBotTokenPlaceholder}
