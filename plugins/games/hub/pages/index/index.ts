@@ -181,8 +181,8 @@ export default createDeclarativePage<GameHubConsoleStatus>({
       layout: 'table',
       rowKey: 'id',
       description: {
-        zh: '基于 getUserStats 汇总上榜玩家各游戏战绩；也可通过「查询玩家战绩」按玩家 ID 检索',
-        en: 'Aggregated from getUserStats; use “Query Player Stats” to look up any player ID',
+        zh: '汇总上榜玩家各游戏战绩，或通过「查询玩家战绩」按玩家 ID 检索',
+        en: 'Aggregated player stats across games; use “Query Player Stats” to look up any player ID',
       },
       emptyText: { zh: '暂无玩家战绩数据，可通过上方「查询玩家战绩」输入玩家 ID 查询', en: 'No player stats loaded yet; use “Query Player Stats” above' },
       items: 'userStats',

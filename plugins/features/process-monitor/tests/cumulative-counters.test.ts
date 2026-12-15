@@ -136,7 +136,8 @@ describe('process monitor: this run vs cumulative (#1250)', () => {
     expect(snapshot.events[0]?.reason).toBe('crash');
 
     const html = renderToStaticMarkup(React.createElement(page, { initialData: snapshot }));
-    expect(html).toContain('data-slot="workbench-hero"');
+    expect(html).not.toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-slot="stat-grid"');
     expect(html).toContain('本次运行时长');
     expect(html).toContain(snapshot.uptimeI18n['zh-CN']);
     expect(html).toContain('历史累计运行');

@@ -62,7 +62,7 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
           type: 'segmented',
           defaultValue: 'teach',
           options: [
-            { value: 'teach', label: { zh: '群问答 (teach)', en: 'Q&A (teach)' } },
+            { value: 'teach', label: { zh: '群问答', en: 'Q&A' } },
             { value: 'keyword', label: { zh: '关键词回复', en: 'Keyword Reply' } },
           ],
         },
@@ -120,8 +120,8 @@ export default createDeclarativePage<GroupSuiteConsoleStatus>({
       layout: 'table',
       rowKey: 'id',
       description: {
-        zh: '「问答」来自 teach 命令或新增问答，「关键词」来自 keyword-add；最多列出 50 条',
-        en: '“Q&A” comes from teach, “keyword” from keyword-add; up to 50 rows',
+        zh: '展示群问答与关键词回复规则，最多列出 50 条',
+        en: 'Group Q&A and keyword reply rules (up to 50 rows)',
       },
       emptyText: { zh: '暂无问答或关键词', en: 'No Q&A or keyword replies yet' },
       items: 'keywords',

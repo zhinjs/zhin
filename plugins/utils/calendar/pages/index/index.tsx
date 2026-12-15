@@ -47,12 +47,13 @@ import {
   MasterDetailWorkbench,
   RefreshControl,
   Segmented,
+  StatCard,
+  StatGrid,
   StatusBadge,
   Switch,
   Textarea,
   Tile,
   WorkbenchDrawer,
-  WorkbenchHero,
   addMonths,
   calendarMonth,
   formatDateValue,
@@ -60,8 +61,6 @@ import {
   usePageChrome,
   useToast,
   type KeyValueItem,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
 } from '@zhin.js/console-ui';
 import type {
   CalendarConsoleEventItem,
@@ -303,16 +302,46 @@ export default function CalendarWorkbench({
     [refreshStatus, refreshSync, lastSuccessAt, refreshing, syncing, pollMs],
   );
 
-  const hasShell = usePageChrome({
-    title: isZh ? '日历日程' : 'Calendar',
-    refresh: refreshProps,
-  });
-
   const timezone = status?.timezone || 'UTC';
   const todayIso = useMemo(() => formatLocalToday(timezone), [timezone]);
   const lunar = useMemo(() => formatLunarInfo(todayIso, isZh), [todayIso, isZh]);
   const solarTerm = useMemo(() => getSolarTermInfo(todayIso, isZh), [todayIso, isZh]);
   const weekdayLabel = useMemo(() => formatWeekdayLabel(todayIso, isZh), [todayIso, isZh]);
+
+  const headerActions = useMemo(
+    () => (
+      <>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          loading={syncing}
+          onClick={() => void handleSyncNow()}
+          className="console-touch"
+        >
+          <RefreshCw />
+          {isZh ? '刷新同步' : 'Sync Now'}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={() => openCreateDrawer(selectedDayIso ?? todayIso)}
+          className="console-touch"
+        >
+          <Plus />
+          {isZh ? '新建日程' : 'New Event'}
+        </Button>
+      </>
+    ),
+    [syncing, handleSyncNow, isZh, openCreateDrawer, selectedDayIso, todayIso],
+  );
+
+  const hasShell = usePageChrome({
+    title: isZh ? '日历日程' : 'Calendar',
+    refresh: refreshProps,
+    actions: headerActions,
+  });
 
   const monthWeeks = useMemo(
     () => calendarMonth(monthCursor.year, monthCursor.month, isZh ? 1 : 0),
@@ -357,37 +386,10 @@ export default function CalendarWorkbench({
   const configuredCount = connections.filter(c => c.id !== 'local' && c.configured).length;
   const upcomingCount = events.filter(ev => ev.date >= todayIso).length;
 
-  const heroStatus: WorkbenchHeroStatus = status.ready
-    ? { label: isZh ? `已连接 ${status.provider}` : `Connected (${status.provider})`, tone: 'online', pulse: true }
-    : { label: isZh ? '本地日程模式' : 'Local Draft Mode', tone: 'idle', pulse: false };
-
-  const heroMetrics: WorkbenchHeroMetric[] = [
-    {
-      label: isZh ? '今日日期' : 'Today Date',
-      value: todayIso,
-      hint: `${weekdayLabel} · ${timezone}`,
-    },
-    {
-      label: isZh ? '今日农历' : 'Lunar Calendar',
-      value: lunar.monthDay,
-      hint: lunar.yearGanZhi || '-',
-      tone: 'primary',
-    },
-    {
-      label: isZh ? '节气提示' : 'Solar Term',
-      value: solarTerm.currentTerm,
-      hint: solarTerm.hint,
-      tone: solarTerm.isTodayTerm ? 'success' : 'default',
-    },
-    {
-      label: isZh ? '即将到来日程' : 'Upcoming Events',
-      value: upcomingCount,
-      hint: isZh
-        ? `今日 ${grouped.today.length} · 本周 ${grouped.week.length}`
-        : `Today ${grouped.today.length} · Week ${grouped.week.length}`,
-      tone: grouped.today.length > 0 ? 'success' : 'default',
-    },
-  ];
+  const statusKind: 'ok' | 'neutral' = status.ready ? 'ok' : 'neutral';
+  const statusLabel = status.ready
+    ? (isZh ? `已连接 ${status.provider}` : `Connected (${status.provider})`)
+    : (isZh ? '本地日程模式' : 'Local Draft Mode');
 
   const bucketSections: Array<{ readonly key: EventBucket; readonly title: string; readonly tone: 1 | 2 | 4 | 'neutral' }> = [
     { key: 'today', title: isZh ? `今天 (${todayIso})` : `Today (${todayIso})`, tone: 4 },
@@ -439,55 +441,46 @@ export default function CalendarWorkbench({
     <ContentStack gap="section" className="zhin-cal-wb">
       <style>{calendarWorkbenchStyles}</style>
 
-      <WorkbenchHero
-        tone="emerald"
-        icon={<Calendar />}
-        title={isZh ? '日历与日程工作台' : 'Calendar & Schedule Workbench'}
-        subtitle={
-          isZh
-            ? '多日历同步与日程管理'
-            : 'Calendar sync and schedule management'
-        }
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">{timezone}</Badge>
-            <Badge variant="neutral">{status.workingHours || '09:00 - 18:00'}</Badge>
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={syncing}
-              onClick={() => void handleSyncNow()}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {isZh ? '刷新同步' : 'Sync Now'}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => openCreateDrawer(selectedDayIso ?? todayIso)}
-              className="console-touch"
-            >
-              <Plus />
-              {isZh ? '新建日程' : 'New Event'}
-            </Button>
-          </>
-        )}
-        metrics={heroMetrics}
-      />
-
-      {!hasShell ? (
-        <div className="zhin-cal-card-head-row">
-          <RefreshControl {...refreshProps} />
+      <div className="zhin-cal-status-bar">
+        <div className="zhin-cal-status-meta">
+          <StatusBadge status={statusKind}>{statusLabel}</StatusBadge>
+          <Badge variant="outline">{timezone}</Badge>
+          <Badge variant="neutral">{status.workingHours || '09:00 - 18:00'}</Badge>
         </div>
-      ) : null}
+        {!hasShell ? (
+          <div className="zhin-cal-status-meta">
+            <RefreshControl {...refreshProps} />
+            {headerActions}
+          </div>
+        ) : null}
+      </div>
+
+      <StatGrid label={isZh ? '日历概览' : 'Calendar Overview'}>
+        <StatCard
+          icon={<Calendar />}
+          label={isZh ? '今日日期' : 'Today Date'}
+          value={todayIso}
+          sub={`${weekdayLabel} · ${timezone}`}
+        />
+        <StatCard
+          label={isZh ? '今日农历' : 'Lunar Calendar'}
+          value={lunar.monthDay}
+          sub={lunar.yearGanZhi || '-'}
+        />
+        <StatCard
+          label={isZh ? '节气提示' : 'Solar Term'}
+          value={solarTerm.currentTerm}
+          sub={solarTerm.hint}
+        />
+        <StatCard
+          icon={<CalendarClock />}
+          label={isZh ? '即将到来日程' : 'Upcoming Events'}
+          value={upcomingCount}
+          sub={isZh
+            ? `今日 ${grouped.today.length} · 本周 ${grouped.week.length}`
+            : `Today ${grouped.today.length} · Week ${grouped.week.length}`}
+        />
+      </StatGrid>
 
       {statusError || syncError || actionError ? (
         <ErrorAlert

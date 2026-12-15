@@ -355,8 +355,9 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     const html = renderToStaticMarkup(
       React.createElement(CalendarPage, { initialStatus: synced.status, initialEvents: synced }),
     );
-    expect(html).toContain('data-slot="workbench-hero"');
-    expect(html).toContain('data-tone="emerald"');
+    expect(html).not.toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-slot="stat-grid"');
+    expect(html).toContain('data-slot="stat-card"');
     expect(html).toContain('data-slot="master-detail-workbench"');
     expect(html).toContain('data-slot="bot-rail-item"');
     expect(html).toContain('今日日期');
@@ -400,7 +401,8 @@ describe('Calendar Console RPC & TSX Workbench', () => {
     const emptyHtml = renderToStaticMarkup(
       React.createElement(CalendarPage, { initialStatus: {} as never, initialEvents: {} as never }),
     );
-    expect(emptyHtml).toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).toContain('data-slot="stat-grid"');
     expect(emptyHtml).toContain('data-slot="master-detail-workbench"');
 
     const nullHtml = renderToStaticMarkup(

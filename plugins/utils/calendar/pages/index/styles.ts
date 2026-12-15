@@ -7,6 +7,21 @@ export const calendarWorkbenchStyles = `
   min-width: 0;
 }
 
+.zhin-cal-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-space-2);
+}
+
+.zhin-cal-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--console-space-2);
+}
+
 .zhin-cal-rail-head {
   display: flex;
   flex-direction: column;
@@ -187,7 +202,6 @@ export const calendarWorkbenchStyles = `
   justify-content: space-between;
   gap: var(--console-space-3);
   padding: var(--console-space-3);
-  border: var(--console-divider-width) solid hsl(var(--console-line));
   border-radius: var(--console-control-radius);
   background: hsl(var(--console-sunken));
 }
@@ -218,7 +232,6 @@ export const calendarWorkbenchStyles = `
   justify-content: space-between;
   gap: var(--console-space-2);
   padding: var(--console-space-3);
-  border: var(--console-divider-width) solid hsl(var(--console-line));
   border-radius: var(--console-sub-radius);
   background: hsl(var(--console-sunken));
   min-width: 0;

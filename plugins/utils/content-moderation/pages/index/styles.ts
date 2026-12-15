@@ -7,6 +7,21 @@ export const contentModerationStyles = `
   min-width: 0;
 }
 
+.zhin-cm-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-space-2);
+}
+
+.zhin-cm-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--console-space-2);
+}
+
 .zhin-cm-rail-head {
   display: flex;
   align-items: center;
@@ -49,7 +64,6 @@ export const contentModerationStyles = `
   flex-direction: column;
   gap: var(--console-space-2);
   padding: var(--console-space-3);
-  border: var(--console-divider-width) solid hsl(var(--console-line));
   border-radius: var(--console-sub-radius);
   background: hsl(var(--console-sunken));
   min-width: 0;

@@ -347,9 +347,10 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
     const engine = createConfiguredEngine();
     const status = buildModerationConsoleStatus(engine);
     const html = renderToStaticMarkup(React.createElement(Page, { initialData: status }));
-    expect(html).toContain('data-slot="workbench-hero"');
-    expect(html).toContain('data-tone="indigo"');
-    expect(html).toContain('data-slot="pipeline-flow"');
+    expect(html).not.toContain('data-slot="workbench-hero"');
+    expect(html).not.toContain('data-slot="pipeline-flow"');
+    expect(html).toContain('data-slot="stat-grid"');
+    expect(html).toContain('data-slot="stat-card"');
     expect(html).toContain('data-slot="master-detail-workbench"');
     expect(html).toContain('data-slot="bot-rail-item"');
     expect(html).toContain('high');
@@ -427,8 +428,9 @@ describe('@zhin.js/plugin-content-moderation AI Skill Tools, Console RPC & Page'
       const emptyHtml = renderToStaticMarkup(
         React.createElement(Page, { initialData: {}, initialTab }),
       );
-      expect(emptyHtml).toContain('data-slot="workbench-hero"');
-      expect(emptyHtml).toContain('data-slot="pipeline-flow"');
+      expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+      expect(emptyHtml).not.toContain('data-slot="pipeline-flow"');
+      expect(emptyHtml).toContain('data-slot="stat-grid"');
     }
 
     const nullHtml = renderToStaticMarkup(
