@@ -1,0 +1,78 @@
+name: Promote (manual)
+
+# 推广发布通道。只能手动触发，默认 check：只校验各渠道凭据，不写任何内容。
+# draft 只存草稿；publish 才公开发布，推广门槛达成前不要选。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check = 只校验凭据；draft = 存草稿；publish = 公开发布'
+        type: choice
+        options: [check, draft, publish]
+        default: check
+      post:
+        description: '推广稿路径（draft / publish 用）'
+        type: string
+        default: promotion/posts/launch.zh.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  cnblogs:
+    if: github.repository == 'zhinjs/zhin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 博客园 (MetaWeblog)
+        env:
+          CNBLOGS_BLOG_APP: ${{ secrets.CNBLOGS_BLOG_APP }}
+          CNBLOGS_USER: ${{ secrets.CNBLOGS_USER }}
+          CNBLOGS_TOKEN: ${{ secrets.CNBLOGS_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          POST: ${{ inputs.post }}
+        run: |
+          if [ -z "$CNBLOGS_TOKEN" ]; then
+            echo "::warning::CNBLOGS_* secrets are not set; skipping 博客园"
+            exit 0
+          fi
+          if [ "$MODE" = check ]; then
+            node scripts/promote/cnblogs.mjs check
+          else
+            node scripts/promote/cnblogs.mjs "$MODE" "$POST"
+          fi
+
+  gitee:
+    if: github.repository == 'zhinjs/zhin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitee 镜像
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_REPO" ]; then
+            echo "::warning::GITEE_TOKEN secret or GITEE_REPO variable is not set; skipping Gitee"
+            exit 0
+          fi
+          remote="https://oauth2:${GITEE_TOKEN}@gitee.com/${GITEE_REPO}.git"
+          if [ "$MODE" = publish ]; then
+            git push "$remote" HEAD:refs/heads/main
+            git push "$remote" --tags
+          else
+            git ls-remote --heads "$remote" >/dev/null
+            echo "gitee: credentials ok"
+          fi
