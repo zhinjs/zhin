@@ -12,7 +12,7 @@ import {
   SelectField,
   Switch,
 } from '@zhin.js/console-ui';
-import { useLocale } from '@zhin.js/client';
+import { SecretInput, useLocale } from '@zhin.js/client';
 import { CheckIcon, CopyIcon, KeyRoundIcon, SparklesIcon, WebhookIcon } from './icons.js';
 import { WECHAT_MP_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -213,9 +213,8 @@ export function WechatMpAccountForm({
             hint={mode !== 'add' ? msg.formSecretEditPlaceholder : undefined}
             htmlFor={`${idPrefix}-secret`}
           >
-            <Input
+            <SecretInput
               id={`${idPrefix}-secret`}
-              type="password"
               value={values.appSecret}
               onChange={(event) => onChange({ ...values, appSecret: event.target.value })}
               placeholder={mode !== 'add' ? '••••••' : msg.formSecretPlaceholder}

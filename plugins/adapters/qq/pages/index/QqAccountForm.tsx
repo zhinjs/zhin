@@ -12,7 +12,7 @@ import {
   SelectField,
   Switch,
 } from '@zhin.js/console-ui';
-import { useLocale } from '@zhin.js/client';
+import { SecretInput, useLocale } from '@zhin.js/client';
 import { IconCheck, IconCopy } from './icons.js';
 import { QQ_WORKBENCH_MESSAGES } from './messages.js';
 import {
@@ -205,9 +205,8 @@ export function QqAccountForm({
           hint={mode !== 'add' && (secretConfigured || mode === 'replace') ? msg.formSecretEditPlaceholder : undefined}
           htmlFor={`${idPrefix}-secret`}
         >
-          <Input
+          <SecretInput
             id={`${idPrefix}-secret`}
-            type="password"
             value={values.secret}
             onChange={(event) => onChange({ ...values, secret: event.target.value })}
             placeholder={

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Copy } from 'lucide-react';
-import type { AdapterConsoleFieldView, AdapterConsoleStatus, PluginUiText } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus, type PluginUiText } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -505,9 +505,8 @@ export function SlackAccountForm({
             }
             htmlFor={`${baseId}-token`}
           >
-            <Input
+            <SecretInput
               id={`${baseId}-token`}
-              type="password"
               autoComplete="off"
               value={values.token ?? ''}
               placeholder={isEdit ? t('留空保持原值') : 'xoxb-...'}
@@ -526,9 +525,8 @@ export function SlackAccountForm({
               }
               htmlFor={`${baseId}-appToken`}
             >
-              <Input
+              <SecretInput
                 id={`${baseId}-appToken`}
-                type="password"
                 autoComplete="off"
                 value={values.appToken ?? ''}
                 placeholder={isEdit ? t('留空保持原值') : 'xapp-...'}
@@ -547,9 +545,8 @@ export function SlackAccountForm({
               }
               htmlFor={`${baseId}-signingSecret`}
             >
-              <Input
+              <SecretInput
                 id={`${baseId}-signingSecret`}
-                type="password"
                 autoComplete="off"
                 value={values.signingSecret ?? ''}
                 placeholder={isEdit ? t('留空保持原值') : 'Slack signing secret'}

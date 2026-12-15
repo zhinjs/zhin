@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { AlertCircle, CopyCheck } from 'lucide-react';
-import type { AdapterConsoleFieldView, AdapterConsoleStatus, PluginUiText } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus, type PluginUiText } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -577,9 +577,8 @@ export function EmailAccountForm({
               hint={isEdit ? t('留空保留原授权码；如使用环境变量请填 ${ENV_VAR}') : undefined}
               htmlFor={`${baseId}-smtpPass`}
             >
-              <Input
+              <SecretInput
                 id={`${baseId}-smtpPass`}
-                type="password"
                 autoComplete="off"
                 value={values['smtp.auth.pass'] ?? ''}
                 placeholder={isEdit ? '••••••' : '授权码 / App Password'}
@@ -648,9 +647,8 @@ export function EmailAccountForm({
               hint={isEdit ? t('留空保留原授权码；如使用环境变量请填 ${ENV_VAR}') : undefined}
               htmlFor={`${baseId}-imapPass`}
             >
-              <Input
+              <SecretInput
                 id={`${baseId}-imapPass`}
-                type="password"
                 autoComplete="off"
                 value={values['imap.password'] ?? ''}
                 placeholder={isEdit ? '••••••' : '授权码 / App Password'}

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { AlertCircle, Check, Copy, KeyRound } from 'lucide-react';
-import type { AdapterConsoleFieldView, AdapterConsoleStatus, PluginUiText } from '@zhin.js/client';
+import { SecretInput, type AdapterConsoleFieldView, type AdapterConsoleStatus, type PluginUiText } from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
@@ -467,9 +467,8 @@ export function AccountEditorDialog({
           }
           htmlFor={`${baseId}-token`}
         >
-          <Input
+          <SecretInput
             id={`${baseId}-token`}
-            type="password"
             autoComplete="off"
             value={values.token ?? ''}
             placeholder={isEdit ? '••••••' : '123456789:AAH...'}
@@ -521,11 +520,10 @@ export function AccountEditorDialog({
               htmlFor={`${baseId}-webhookSecretToken`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <Input
+                <SecretInput
                   id={`${baseId}-webhookSecretToken`}
-                  type="password"
                   autoComplete="off"
-                  className="min-w-0 flex-1"
+                  wrapperClassName="min-w-0 flex-1"
                   value={values['webhook.secretToken'] ?? ''}
                   placeholder={isEdit ? '••••••' : 'X-Telegram-Bot-Api-Secret-Token'}
                   disabled={submitting}

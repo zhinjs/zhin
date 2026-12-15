@@ -4,6 +4,7 @@ import {
   AlertDescription,
   Badge,
   Button,
+  Chip,
   ContentStack,
   Disclosure,
   FormField,
@@ -13,6 +14,7 @@ import {
   Switch,
   WorkbenchDrawer,
 } from '@zhin.js/console-ui';
+import { SecretInput } from '@zhin.js/client';
 import { IconZap } from './icons.js';
 import type { IcqqAccountFormValues, QsignCheckResponse } from './types.js';
 
@@ -171,9 +173,8 @@ export function AccountFormDialog({
               htmlFor="icqq-form-password"
               hint={mode === 'edit' ? '留空表示保持已存密码或继续扫码登录' : '留空可直接走二维码扫码登录；支持 ${ENV} 引用'}
             >
-              <Input
+              <SecretInput
                 id="icqq-form-password"
-                type="password"
                 autoComplete="new-password"
                 value={form.password}
                 placeholder={mode === 'edit' ? '••••••（留空保留）' : '留空启用扫码登录'}
@@ -213,16 +214,14 @@ export function AccountFormDialog({
                 />
                 <div className="zhin-icqq-pills">
                   {VER_PRESETS.map((preset) => (
-                    <Button
+                    <Chip
                       key={preset}
-                      type="button"
-                      size="sm"
-                      variant={form.ver === preset ? 'primary' : 'soft'}
+                      pressed={form.ver === preset}
                       disabled={submitting}
                       onClick={() => setForm((prev) => ({ ...prev, ver: preset }))}
                     >
                       {preset}
-                    </Button>
+                    </Chip>
                   ))}
                 </div>
               </ContentStack>
@@ -232,7 +231,7 @@ export function AccountFormDialog({
           <FormField
             label="QSign 签名服务地址（signApiAddr）"
             htmlFor="icqq-form-sign"
-            hint="用于协议包签名；测速会执行 SSRF 安全校验与超时控制"
+            hint="用于协议包签名，保存前可一键测速"
           >
             <ContentStack gap="tight">
               <div className="zhin-icqq-inline-field">

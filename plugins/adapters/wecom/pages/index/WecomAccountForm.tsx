@@ -11,6 +11,7 @@ import {
   Input,
   Switch,
 } from '@zhin.js/console-ui';
+import { SecretInput } from '@zhin.js/client';
 import { IconCheck, IconCopy, IconKey } from './icons.js';
 import type { WecomWorkbenchMessages } from './messages.js';
 import {
@@ -197,9 +198,8 @@ export function WecomAccountForm({
             htmlFor={`${baseId}-secret`}
             required={!isEdit || (!baseline?.hasMaskedSecret && !baseline?.original.agentSecret)}
           >
-            <Input
+            <SecretInput
               id={`${baseId}-secret`}
-              type="password"
               value={values.agentSecret}
               placeholder={isEdit && baseline?.hasMaskedSecret ? keepMaskedPh : '${WECOM_AGENT_SECRET}'}
               disabled={submitting}
