@@ -43,6 +43,7 @@ export const ENDPOINT_RPC = {
   TEST: 'endpoint.test',
   SEND_MESSAGE: 'endpoint.send_message',
   RESOLVE_FORWARD: 'endpoint.resolve_forward',
+  PROXY_MEDIA: 'endpoint.proxy_media',
   FRIENDS: 'endpoint.friends',
   GROUPS: 'endpoint.groups',
   CHANNELS: 'endpoint.channels',
@@ -102,6 +103,24 @@ export interface ConsolePluginTaskMutationResult {
 export interface ConsoleEndpointEventData {
   readonly adapter: string;
   readonly endpointKey: string;
+}
+
+export type ConsoleProxyMediaKind = 'image' | 'video' | 'audio' | 'file';
+
+export interface ConsoleProxyMediaRequest {
+  readonly url: string;
+  readonly adapter?: string;
+  readonly endpoint?: string;
+  readonly kind?: ConsoleProxyMediaKind;
+}
+
+export interface ConsoleProxyMediaResult {
+  readonly ok: boolean;
+  readonly dataUrl?: string;
+  readonly mimeType?: string;
+  readonly byteLength?: number;
+  readonly refreshedUrl?: string;
+  readonly error?: string;
 }
 
 export interface ConsoleEventActor {

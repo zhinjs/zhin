@@ -50,7 +50,11 @@ import {
   type EndpointControl,
 } from './endpoint-control.js';
 import { endpointContentOf, type EndpointContentResolveContext } from './endpoint-content.js';
-import { endpointInboundMediaOrigins, endpointInboundMediaRoots } from './endpoint-inbound-media.js';
+import {
+  endpointInboundMediaOrigins,
+  endpointInboundMediaRoots,
+  endpointRefreshMediaUrl,
+} from './endpoint-inbound-media.js';
 import {
   EndpointDeliveryError,
   normalizePlatformStanding,
@@ -892,6 +896,27 @@ export class AdapterIndex {
     const record = this.#record(id);
     if (!record?.started || record.stopped || !record.endpoint) return Object.freeze([]);
     return endpointInboundMediaOrigins(endpointRuntimeOf(record.endpoint));
+  }
+
+  /** Optional platform-agnostic media URL refresher on the active Endpoint; `undefined` when unavailable. */
+  async refreshInboundMediaUrl(
+    id: CapabilityId,
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<string | undefined> {
+    const record = this.#record(id);
+    if (!record?.started || record.stopped || !record.endpoint) return undefined;
+    const refresher = endpointRefreshMediaUrl(endpointRuntimeOf(record.endpoint))
+      ?? endpointRefreshMediaUrl(record.endpoint);
+    if (!refresher) return undefined;
+    signal?.throwIfAborted();
+    const lease = this.acquire(id, signal, record.endpoint);
+    try {
+      const refreshed = await lease.run(() => refresher(url));
+      return typeof refreshed === 'string' && refreshed.trim() ? refreshed.trim() : undefined;
+    } finally {
+      lease.release();
+    }
   }
 }
 

@@ -263,6 +263,7 @@ export type RuntimeConsoleRpcContext = {
   getEndpoint?(adapter: string, endpointKey: string): Promise<ConsoleEndpointSummary | null>;
   sendEndpointMessage?(input: RuntimeEndpointSendInput): Promise<{ messageId: string }>;
   resolveEndpointForward?(input: RuntimeEndpointResolveForwardInput): Promise<RuntimeEndpointResolveForwardResult>;
+  proxyEndpointMedia?(input: RuntimeEndpointProxyMediaInput): Promise<RuntimeEndpointProxyMediaResult>;
   /** Optional Database host surface (CLI wires DatabaseHost from plugin-runtime). */
   dbInfo?(): Promise<RuntimeDatabaseInfo> | RuntimeDatabaseInfo;
   dbTables?(): Promise<readonly string[]> | readonly string[];
@@ -313,6 +314,10 @@ export type RuntimeEndpointResolveForwardResult = {
   readonly forwardId: string;
   readonly entries: readonly RuntimeResolvedForwardEntry[];
 };
+
+export type RuntimeEndpointProxyMediaInput = import('@zhin.js/console-protocol').ConsoleProxyMediaRequest;
+
+export type RuntimeEndpointProxyMediaResult = import('@zhin.js/console-protocol').ConsoleProxyMediaResult;
 
 export function pickRpcReply(
   message: RuntimeConsoleRpcMessage,

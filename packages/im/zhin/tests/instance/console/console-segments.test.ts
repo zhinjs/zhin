@@ -354,4 +354,15 @@ describe('ConsoleRpcRequestScope resolveEndpointForward', () => {
     })).rejects.toThrow('暂不支持展开合并转发消息');
     scope.close();
   });
+
+  it('wires proxyEndpointMedia with SSRF rejection for private addresses', async () => {
+    const { scope } = makeScope(vi.fn());
+    const result = await scope.context.proxyEndpointMedia!({
+      url: 'http://127.0.0.1/private.png',
+      kind: 'image',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/non-public/i);
+    scope.close();
+  });
 });

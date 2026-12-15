@@ -483,6 +483,32 @@ export class EndpointRuntime {
   }
 
   /**
+   * Optional platform-agnostic hook: ask the named Endpoint to refresh an expired media URL.
+   * Returns `undefined` when the Endpoint is unknown, inactive, or does not implement refresh.
+   */
+  async refreshMediaUrl(
+    adapter: string,
+    endpointKey: string,
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<string | undefined> {
+    let lease: SnapshotLease;
+    try {
+      lease = this.context.acquire();
+    } catch {
+      return undefined;
+    }
+    try {
+      const index = requireAdapters(lease.value);
+      const id = index.resolve(adapter, endpointKey);
+      if (!id) return undefined;
+      return await index.refreshInboundMediaUrl(id, url, signal);
+    } finally {
+      this.context.release(lease);
+    }
+  }
+
+  /**
    * ADR 0058: run with the Endpoint's login declaration and lease-scoped login control port.
    * `null` when the Endpoint is unknown or the snapshot is gone.
    */
