@@ -1,0 +1,44 @@
+.changeset/feat-business-plugin-pages-soft-card-polish.md
+  h_6f5e45c41d0910 1-10
+plugins/features/process-monitor/pages/index/index.tsx
+  h_6f5e45c41d0910 47-48,252-280,284,365-366,368-374,495-502,504-541
+plugins/features/process-monitor/pages/index/styles.ts
+  h_6f5e45c41d0910 10-24
+plugins/features/process-monitor/tests/cumulative-counters.test.ts
+  h_6f5e45c41d0910 139-140
+plugins/features/process-monitor/tests/process-monitor-runtime.test.ts
+  h_6f5e45c41d0910 312-314,387-388
+plugins/games/hub/pages/index/index.ts
+  h_6f5e45c41d0910 184-185
+plugins/utils/calendar/pages/index/index.tsx
+  h_6f5e45c41d0910 50-51,311-345,389-392,444-448,450-483
+plugins/utils/calendar/pages/index/styles.ts
+  h_6f5e45c41d0910 10-24
+plugins/utils/calendar/tests/console.test.ts
+  h_6f5e45c41d0910 358-360,404-405
+plugins/utils/content-moderation/pages/index/index.tsx
+  h_6f5e45c41d0910 52-53,387-414,418,479-480,482-488,545-549,551-586
+plugins/utils/content-moderation/pages/index/styles.ts
+  h_6f5e45c41d0910 10-24
+plugins/utils/content-moderation/tests/skills-console-page.test.ts
+  h_6f5e45c41d0910 350-353,431-433
+plugins/utils/group-suite/pages/index/index.ts
+  h_6f5e45c41d0910 65,123-124
+plugins/utils/lottery/pages/index/index.tsx
+  h_6f5e45c41d0910 42-43,358-387,391,450-451,453-459,527-533,535-568
+plugins/utils/lottery/pages/index/styles.ts
+  h_6f5e45c41d0910 10-24
+plugins/utils/lottery/tests/console-page.test.ts
+  h_6f5e45c41d0910 134-136,175-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5fd054c6cc006d030855d68fa0fa68863f2423c2",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
