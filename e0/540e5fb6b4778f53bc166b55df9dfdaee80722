@@ -1,0 +1,34 @@
+.changeset/fix-adapter-env-import-secret-reuse.md
+  h_6f5e45c41d0910 1-10
+packages/console/client/client/adapter-console/AdapterConsolePage.test.ts
+  h_6f5e45c41d0910 154,156,160,162-167,169-219
+packages/console/client/client/adapter-console/AdapterConsolePage.tsx
+  h_6f5e45c41d0910 101-119,178,185-186,851,853,962,973,1052,1086,1105-1110,1236,1243-1244,1253,1255,1745,2110-2117
+packages/console/client/client/adapter-console/messages.ts
+  h_6f5e45c41d0910 23-24
+packages/im/adapter/src/adapter-console-rpc.ts
+  h_6f5e45c41d0910 3,219-224,405-406,449
+packages/im/adapter/src/adapter-runtime-console.ts
+  h_6f5e45c41d0910 2,106,115,123-131,168-169,172-174,187-193,195-197,296,308,312,322-325
+packages/im/adapter/src/adapter.ts
+  h_6f5e45c41d0910 5,10,24-25,311,334,356,502-505,547-548,552-553,560-561,567-573,576-577,582-621,656,660-711,730,734,736-759,761,763-764,1014-1026,1029-1085
+packages/im/adapter/src/configuration-fields.ts
+  h_6f5e45c41d0910 24-41
+packages/im/adapter/tests/account-runtime-fixture.ts
+  h_6f5e45c41d0910 14,20
+packages/im/adapter/tests/adapter-console-rpc.test.ts
+  h_6f5e45c41d0910 344-470
+packages/im/adapter/tests/endpoint-config-drift.test.ts
+  h_6f5e45c41d0910 382-440
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e0540e5fb6b4778f53bc166b55df9dfdaee80722",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
