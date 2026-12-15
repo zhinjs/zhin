@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { genDmMessageId, genGroupMessageId } from "@icqqjs/icqq";
+import { promoteInboundMessagePayload } from "zhin.js/adapter";
 import {
   InboundMessageDeduper,
+  extractQuoteMetaFromIcqqSource,
   icqqElementsToSegments,
   isIcqqBotMentioned,
   isIcqqGroupTempPrivateMessage,
@@ -168,7 +170,10 @@ describe("IcqqMessageEvent.source", () => {
       raw_message: "回复内容",
       source,
     } as any);
-    expect(content[0]).toEqual({ type: "reply", data: { message_id: expected } });
+    expect(content[0]).toEqual({
+      type: "reply",
+      data: { message_id: expected, senderName: "8596238", summary: "原群消息" },
+    });
   });
 
   it("QQNT 私聊 source 含 64 位 msg_id 时生成标准 base64 DM message_id", () => {
@@ -727,5 +732,117 @@ describe('ICQQ sticker media', () => {
       { type: 'text', data: { text: '[动画表情]' } },
       imageSeg,
     ]);
+  });
+});
+
+describe("Inbound reply segment quote source preservation", () => {
+  it("preserves senderName (card > nickname > user_id) and string summary from data.source", () => {
+    const content = resolveInboundContent({
+      post_type: "message",
+      user_id: 20001,
+      time: 1780306622,
+      message_type: "group",
+      group_id: 201193925,
+      message: [{ type: "text", text: "同意" }],
+      raw_message: "同意",
+      source: {
+        message_id: "quoted-str-1",
+        user_id: 10001,
+        sender: { user_id: 10001, nickname: "Alice", card: "群昵称Alice" },
+        message: "  第一行\n第二行   正文  ",
+      },
+    } as any);
+
+    expect(content[0]).toEqual({
+      type: "reply",
+      data: {
+        message_id: "quoted-str-1",
+        senderName: "群昵称Alice",
+        summary: "第一行 第二行 正文",
+      },
+    });
+    expect(
+      promoteInboundMessagePayload({ segments: content }, undefined),
+    ).toMatchObject({
+      replyTo: { id: "quoted-str-1" },
+    });
+  });
+
+  it("extracts concise summary from element-array source.message and enriches existing reply element", () => {
+    const content = resolveInboundContent({
+      post_type: "message",
+      user_id: 20001,
+      time: 1780306622,
+      message_type: "group",
+      group_id: 201193925,
+      message: [
+        { type: "reply", id: "quoted-arr-1" },
+        { type: "text", text: "看到了" },
+      ],
+      raw_message: "看到了",
+      source: {
+        message_id: "quoted-arr-1",
+        sender: { user_id: 10002, nickname: "Bob" },
+        message: [
+          { type: "text", text: "看这张图 " },
+          { type: "image", url: "https://example.com/a.jpg" },
+          { type: "video", url: "https://example.com/b.mp4" },
+          { type: "record", file: "voice.amr" },
+          { type: "file", name: "report.pdf" },
+          { type: "forward", id: "res-1" },
+          { type: "face", id: 14 },
+        ],
+      },
+    } as any);
+
+    expect(content[0]).toEqual({
+      type: "reply",
+      data: {
+        message_id: "quoted-arr-1",
+        senderName: "Bob",
+        summary: "看这张图 [图片][视频][语音][文件:report.pdf][聊天记录][表情]",
+      },
+    });
+    expect(content[1]).toEqual({ type: "text", data: { text: "看到了" } });
+  });
+
+  it("falls back to raw_message and truncates summary at 200 chars", () => {
+    const longText = "很".repeat(250);
+    const meta = extractQuoteMetaFromIcqqSource({
+      user_id: 10003,
+      raw_message: `${longText}[CQ:image,file=abc.jpg]`,
+    });
+    expect(meta.senderName).toBe("10003");
+    expect(meta.summary).toHaveLength(200);
+    expect(meta.summary).toBe("很".repeat(200));
+
+    const cqMeta = extractQuoteMetaFromIcqqSource({
+      sender: { nickname: "Carol" },
+      raw_message: "附件 [image:https://example.com/a.png]",
+    });
+    expect(cqMeta).toEqual({
+      senderName: "Carol",
+      summary: "附件 [图片]",
+    });
+  });
+
+  it("leaves reply segment without senderName/summary when source is absent", () => {
+    const content = resolveInboundContent({
+      post_type: "message",
+      user_id: 20001,
+      time: 1780306622,
+      message_type: "group",
+      group_id: 201193925,
+      message: [
+        { type: "reply", id: "quoted-no-source" },
+        { type: "text", text: "你好" },
+      ],
+      raw_message: "你好",
+    } as any);
+
+    expect(content[0]).toEqual({
+      type: "reply",
+      data: { message_id: "quoted-no-source" },
+    });
   });
 });

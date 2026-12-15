@@ -151,6 +151,7 @@ export class Client {
   getGuildList = vi.fn((): unknown[] => []);
   getChannelList = vi.fn((): unknown[] => []);
   getForwardMsg = vi.fn(async (): Promise<unknown[]> => []);
+  refreshNTPicRkey = vi.fn(async (_force?: boolean): Promise<Record<number, { rkey: string; expire_time: number }>> => ({}));
   setEssenceMessage = vi.fn(async () => '');
   removeEssenceMessage = vi.fn(async () => '');
   acquireGfs = vi.fn(() => ({ ls: vi.fn(async () => []) }));

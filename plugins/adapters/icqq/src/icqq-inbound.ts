@@ -1075,6 +1075,262 @@ function quoteIdFromSegments(content: readonly MessageSegment[]): string | undef
   ).replyTo?.id;
 }
 
+const MAX_QUOTE_SUMMARY_CHARS = 200;
+
+function normalizeQuoteSummaryText(raw: string): string | undefined {
+  const collapsed = raw.replace(/\s+/g, " ").trim();
+  if (!collapsed) return undefined;
+  return collapsed.slice(0, MAX_QUOTE_SUMMARY_CHARS);
+}
+
+function summarizeIcqqElementsForQuote(
+  elements: readonly IcqqMessageElement[],
+): string | undefined {
+  const parts: string[] = [];
+  let lastBfaceLabel: string | undefined;
+
+  for (const el of elements) {
+    if (!el || typeof el !== "object") continue;
+    switch (el.type) {
+      case "text": {
+        if (el.text != null && el.text !== "") {
+          const text = String(el.text);
+          if (lastBfaceLabel !== undefined && text === lastBfaceLabel) {
+            lastBfaceLabel = undefined;
+            break;
+          }
+          lastBfaceLabel = undefined;
+          parts.push(text);
+        }
+        break;
+      }
+      case "at":
+      case "mention": {
+        lastBfaceLabel = undefined;
+        const label = firstNonEmptyString(el.name, el.nickname, el.text)
+          ?? (el.qq != null && String(el.qq).trim() ? String(el.qq).trim() : undefined)
+          ?? (el.user_id != null && String(el.user_id).trim() ? String(el.user_id).trim() : undefined);
+        if (label) {
+          parts.push(label.startsWith("@") ? label : `@${label}`);
+        }
+        break;
+      }
+      case "image":
+      case "flash":
+        lastBfaceLabel = undefined;
+        parts.push("[图片]");
+        break;
+      case "video":
+        lastBfaceLabel = undefined;
+        parts.push("[视频]");
+        break;
+      case "record":
+      case "audio":
+        lastBfaceLabel = undefined;
+        parts.push("[语音]");
+        break;
+      case "file": {
+        lastBfaceLabel = undefined;
+        const name = typeof el.name === "string" ? el.name.trim() : "";
+        parts.push(name ? `[文件:${name}]` : "[文件]");
+        break;
+      }
+      case "forward":
+        lastBfaceLabel = undefined;
+        parts.push("[聊天记录]");
+        break;
+      case "face":
+      case "sface": {
+        lastBfaceLabel = undefined;
+        const label = typeof el.text === "string" && el.text.trim() ? el.text.trim() : "[表情]";
+        parts.push(label);
+        break;
+      }
+      case "bface": {
+        const label = typeof el.text === "string" && el.text.trim() ? el.text.trim() : "[表情]";
+        if (parts[parts.length - 1] !== label) {
+          parts.push(label);
+        }
+        lastBfaceLabel = label;
+        break;
+      }
+      case "share": {
+        lastBfaceLabel = undefined;
+        const title = typeof el.title === "string" ? el.title.trim() : "";
+        parts.push(title ? `[分享] ${title}` : "[分享]");
+        break;
+      }
+      case "json":
+      case "light_app":
+      case "xml": {
+        lastBfaceLabel = undefined;
+        if (extractForwardResidFromJsonElement(el)) {
+          parts.push("[聊天记录]");
+          break;
+        }
+        const share = extractRichShareFromJsonElement(el);
+        const shareData = share?.data as Record<string, unknown> | undefined;
+        const shareTitle = typeof shareData?.title === "string" ? shareData.title.trim() : "";
+        if (shareTitle) {
+          parts.push(shareTitle);
+        } else if (typeof el.text === "string" && el.text.trim()) {
+          parts.push(el.text.trim());
+        } else if (el.type === "light_app" || el.type === "xml") {
+          parts.push("[聊天记录]");
+        }
+        break;
+      }
+      case "reply":
+        lastBfaceLabel = undefined;
+        break;
+      default:
+        lastBfaceLabel = undefined;
+        if (typeof el.text === "string" && el.text.trim()) {
+          parts.push(el.text.trim());
+        }
+        break;
+    }
+  }
+
+  return normalizeQuoteSummaryText(parts.join(""));
+}
+
+function summarizeSegmentsForQuote(
+  segments: readonly MessageSegment[],
+): string | undefined {
+  const parts: string[] = [];
+  for (const seg of segments) {
+    if (!seg || typeof seg !== "object") continue;
+    const data = (seg.data ?? {}) as Record<string, unknown>;
+    switch (seg.type) {
+      case "text":
+        if (typeof data.text === "string" && data.text) parts.push(data.text);
+        break;
+      case "at":
+      case "mention": {
+        const label = firstNonEmptyString(data.name, data.target, data.qq, data.user_id, data.id);
+        if (label) parts.push(label.startsWith("@") ? label : `@${label}`);
+        break;
+      }
+      case "image":
+        parts.push("[图片]");
+        break;
+      case "video":
+        parts.push("[视频]");
+        break;
+      case "audio":
+      case "record":
+        parts.push("[语音]");
+        break;
+      case "file": {
+        const name = typeof data.name === "string" ? data.name.trim() : "";
+        parts.push(name ? `[文件:${name}]` : "[文件]");
+        break;
+      }
+      case "forward":
+        parts.push("[聊天记录]");
+        break;
+      case "face": {
+        const label = firstNonEmptyString(data.name, data.text);
+        parts.push(label ?? "[表情]");
+        break;
+      }
+      case "share": {
+        const title = firstNonEmptyString(data.title);
+        parts.push(title ? `[分享] ${title}` : "[分享]");
+        break;
+      }
+      case "reply":
+        break;
+      default:
+        if (typeof data.text === "string" && data.text.trim()) {
+          parts.push(data.text.trim());
+        }
+        break;
+    }
+  }
+  return normalizeQuoteSummaryText(parts.join(""));
+}
+
+export interface IcqqQuoteMeta {
+  readonly senderName?: string;
+  readonly summary?: string;
+}
+
+/**
+ * 从 oicq/QQNT `source` 提取引用消息的发送者展示名与纯文本摘要，
+ * 以便被引用消息超出本地历史窗口时仍能直接呈现上下文。
+ */
+export function extractQuoteMetaFromIcqqSource(source: unknown): IcqqQuoteMeta {
+  if (!source || typeof source !== "object") return {};
+  const s = source as IcqqMessageSource;
+
+  const senderCard = firstNonEmptyString(s.sender?.card);
+  const senderNickname = firstNonEmptyString(s.sender?.nickname);
+  const senderUid = s.sender?.user_id != null && String(s.sender.user_id).trim() !== ""
+    ? String(s.sender.user_id).trim()
+    : s.user_id != null && String(s.user_id).trim() !== ""
+      ? String(s.user_id).trim()
+      : undefined;
+  const senderName = senderCard ?? senderNickname ?? senderUid;
+
+  const body = icqqSourceMessageBody(s);
+  let summary: string | undefined;
+  if (typeof body === "string") {
+    summary = normalizeQuoteSummaryText(body);
+  } else if (Array.isArray(body) && body.length > 0) {
+    summary = summarizeIcqqElementsForQuote(body as IcqqMessageElement[]);
+  }
+  if (!summary && typeof s.raw_message === "string" && s.raw_message.trim()) {
+    const parsed = parseCqMessage(s.raw_message);
+    summary = parsed.length > 0
+      ? summarizeSegmentsForQuote(parsed)
+      : normalizeQuoteSummaryText(s.raw_message);
+  }
+
+  return {
+    ...(senderName ? { senderName } : {}),
+    ...(summary ? { summary } : {}),
+  };
+}
+
+function resolveIcqqQuoteSource(data: IcqqMessageEvent): IcqqMessageSource | undefined {
+  if (data.source && typeof data.source === "object") return data.source;
+  return findIcqqNestedMessageSource(data);
+}
+
+function enrichReplySegmentsFromSource(
+  segments: MessageSegment[],
+  data: IcqqMessageEvent,
+): MessageSegment[] {
+  const source = resolveIcqqQuoteSource(data);
+  if (!source) return segments;
+  const meta = extractQuoteMetaFromIcqqSource(source);
+  if (!meta.senderName && !meta.summary) return segments;
+
+  let enriched = false;
+  return segments.map((seg) => {
+    if (enriched || seg.type !== "reply" || !seg.data || typeof seg.data !== "object") {
+      return seg;
+    }
+    enriched = true;
+    const segData = seg.data as Record<string, unknown>;
+    const hasSender = typeof segData.senderName === "string" && segData.senderName.trim().length > 0;
+    const hasSummary = typeof segData.summary === "string" && segData.summary.trim().length > 0;
+    if ((hasSender || !meta.senderName) && (hasSummary || !meta.summary)) {
+      return seg;
+    }
+    return {
+      ...seg,
+      data: {
+        ...segData,
+        ...(!hasSender && meta.senderName ? { senderName: meta.senderName } : {}),
+        ...(!hasSummary && meta.summary ? { summary: meta.summary } : {}),
+      },
+    };
+  });
+}
+
 export function resolveInboundContent(
   data: IcqqMessageEvent,
 ): MessageSegment[] {
@@ -1088,7 +1344,8 @@ export function resolveInboundContent(
   } else {
     content = [{ type: "text", data: { text: "" } }];
   }
-  return toCanonicalSegments(mergeReplyFromSource(content, data));
+  const canonical = toCanonicalSegments(mergeReplyFromSource(content, data));
+  return enrichReplySegmentsFromSource(canonical, data);
 }
 
 export function normalizeIcqqInboundMessage(

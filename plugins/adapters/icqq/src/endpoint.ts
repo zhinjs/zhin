@@ -17,6 +17,7 @@ import {
   type Endpoint,
   type EndpointSpecification,
   type EndpointControl,
+  type EndpointInboundMediaPort,
   type EndpointManagement,
   type EndpointPendingRequest,
   type EndpointSendRequest,
@@ -83,6 +84,7 @@ import {
 } from './protocol.js';
 import type { SystemMessage as IcqqSystemMessage } from './types.js';
 import { ManagedIcqqClient, type IcqqBackgroundOperation } from './managed-client.js';
+import { refreshIcqqNtMediaUrl } from './nt-media-refresh.js';
 import { createIcqqActionPorts } from './group-actions.js';
 import { inspectGroupMember, moderateGroupMember } from './group-moderation.js';
 import { inspectGroupMemberProfile, inspectGroupScene, inspectSelfStanding } from './group-scene.js';
@@ -229,6 +231,10 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     ...createIcqqActionPorts(() => this),
   });
 
+  readonly #inboundMedia: EndpointInboundMediaPort = Object.freeze<EndpointInboundMediaPort>({
+    refreshMediaUrl: (url: string) => this.refreshMediaUrl(url),
+  });
+
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: async ({ message, signal }) => {
       if (!message.id || message.id.startsWith('outbound:')) return;
@@ -278,7 +284,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(), stop: () => this.#stopFramework(),
       send: request => this.#sendFramework(request), get name() { return name(); },
       get transportState() { return state(); },
-      management: this.#management, control: this.#control, profile: createIcqqSelfProfile(this),
+      management: this.#management, control: this.#control, inboundMedia: this.#inboundMedia, profile: createIcqqSelfProfile(this),
       get content() { return content(); },
       login: {
         // The lease signal aborts on stop / retirement: never let a slow SDK call block it.
@@ -333,6 +339,12 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     // Delegate to the SDK's existing transport termination, offline event and
     // reconn_interval policy. No account-level logout or second retry timer.
     this.emit('internal.error.network', -2, `ICQQ ${operation} failed`);
+  }
+
+  /** Refresh an expired QQNT media download URL using this Endpoint's active rkey session. */
+  async refreshMediaUrl(url: string): Promise<string | undefined> {
+    if (this.#stopped || this.#retiring || !this.#open || !this.isOnline()) return undefined;
+    return refreshIcqqNtMediaUrl(this, url);
   }
 
   /** Force a login attempt (Console「重新登录」, recovery command): a new login flow. */
