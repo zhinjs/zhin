@@ -1,0 +1,42 @@
+.changeset/feat-host-media-proxy-rpc.md
+  h_6f5e45c41d0910 1-9
+packages/console/protocol/src/index.ts
+  h_6f5e45c41d0910 46,108-125
+packages/console/protocol/src/permissions.ts
+  h_6f5e45c41d0910 318,809-817
+packages/console/protocol/tests/permissions.test.ts
+  h_6f5e45c41d0910 136-145
+packages/host/http/src/console-rpc-handlers.ts
+  h_6f5e45c41d0910 8,726-764
+packages/host/http/src/console-rpc.ts
+  h_6f5e45c41d0910 266,318-321
+packages/host/http/src/index.ts
+  h_6f5e45c41d0910 124-125,175-187
+packages/host/http/src/media-proxy.ts
+  h_6f5e45c41d0910 1-531
+packages/host/http/tests/console-rpc.test.ts
+  h_6f5e45c41d0910 383-430
+packages/host/http/tests/media-proxy.test.ts
+  h_6f5e45c41d0910 1-267
+packages/im/adapter/src/adapter-index.ts
+  h_6f5e45c41d0910 53-57,900-920
+packages/im/adapter/src/endpoint-inbound-media.ts
+  h_6f5e45c41d0910 24-29,38-45,53-76
+packages/im/core/src/plugin-runtime/im/endpoint-runtime.ts
+  h_6f5e45c41d0910 440-465
+packages/im/zhin/src/instance/console/rpc-context.ts
+  h_6f5e45c41d0910 8,11-12,222-230
+packages/im/zhin/tests/instance/console/console-segments.test.ts
+  h_6f5e45c41d0910 357-367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff77021fe7d50db75d8cab98a2f121b63ec0b608",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
