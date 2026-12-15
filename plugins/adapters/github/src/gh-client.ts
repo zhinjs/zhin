@@ -1076,14 +1076,42 @@ export function githubErrorMessage(body: string): string {
   return text.replace(/\s+/g, ' ').trim() || 'unknown';
 }
 
+const X_ACCESS_TOKEN_PREFIX = 'x-access-token:';
+
+/** Masks `x-access-token:<token>@` credentials in strict O(n) linear time without regex backtracking. */
+function redactXAccessTokenUrls(text: string): string {
+  const lower = text.toLowerCase();
+  let cursor = 0;
+  let match = lower.indexOf(X_ACCESS_TOKEN_PREFIX, cursor);
+  if (match === -1) return text;
+  let out = '';
+  while (match !== -1) {
+    const tokenStart = match + X_ACCESS_TOKEN_PREFIX.length;
+    let end = tokenStart;
+    while (end < text.length) {
+      const ch = text[end];
+      if (ch === '@' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') break;
+      end += 1;
+    }
+    if (end > tokenStart && text[end] === '@') {
+      out += text.slice(cursor, tokenStart) + '***@';
+      cursor = end + 1;
+    } else {
+      out += text.slice(cursor, end);
+      cursor = end;
+    }
+    match = lower.indexOf(X_ACCESS_TOKEN_PREFIX, cursor);
+  }
+  return out + text.slice(cursor);
+}
+
 /** Masks the given secret values and anything token-shaped (PEM blocks, JWTs, GitHub tokens, Bearer). */
 export function redactGithubSecrets(text: string, secrets: readonly (string | undefined)[]): string {
   let out = text;
   for (const secret of secrets) {
     if (typeof secret === 'string' && secret.trim().length >= 4) out = out.split(secret.trim()).join('***');
   }
-  return out
-    .replace(/(x-access-token:)[^@\s/]+@/gi, '$1***@')
+  return redactXAccessTokenUrls(out)
     .replace(/-----BEGIN [^-]+-----[\s\S]*?(?:-----END [^-]+-----|$)/g, '***')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/g, '***')
     .replace(/\b(?:ghp|gho|ghs|ghu|ghr|github_pat)_[A-Za-z0-9_]{8,}/g, '***')
