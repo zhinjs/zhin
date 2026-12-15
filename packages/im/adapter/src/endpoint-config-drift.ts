@@ -131,7 +131,7 @@ export interface ConfiguredEndpointSeed {
   readonly config: Readonly<Record<string, unknown>>;
 }
 
-const DEFAULT_SECRET_KEY = /(?:password|passwd|secret|apikey|accesskey|privatekey|encrypt(?:ion)?key|encodingaeskey|credential|authorization|cookie|token$)/u;
+const DEFAULT_SECRET_KEY = /(?:password|passwd|secret|apikey|appkey|accesskey|privatekey|encrypt(?:ion)?key|encodingaeskey|credential|authorization|cookie|token$)/u;
 
 /** Credential-like key, by the Host predicate when given. */
 export function isSecretConfigurationPath(path: string, isSecretKey?: (key: string) => boolean): boolean {

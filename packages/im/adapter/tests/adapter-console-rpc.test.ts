@@ -435,7 +435,7 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
     });
   });
 
-  it('reuses unchanged saved secrets and secretRefs during endpoint-replace when omitted or masked', async () => {
+  it('reuses unchanged saved secrets and secretRefs during endpoint-replace when omitted or blank, while rejecting masked sentinel', async () => {
     const multiSecretSpec: AdapterConsoleSpec = {
       adapterKey: 'demo',
       adapterDisplayName: 'Demo',
@@ -457,11 +457,18 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
     }), call);
     const original = f.adapter.list()[0]!;
 
-    // Replace id and label while omitting token and passing mask sentinel for signingSecret.
-    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+    // Submitting literal mask sentinel on replace is still rejected.
+    await expect(rpc.methods.get('endpoint-replace')!.handler(f.request({
       instanceId: original.instanceId,
       id: 'bot-b',
       values: { signingSecret: '••••••', label: 'after' },
+    }), call)).rejects.toMatchObject({ code: 'invalid_input' });
+
+    // Replace id and label while omitting token and leaving signingSecret blank.
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+      instanceId: original.instanceId,
+      id: 'bot-b',
+      values: { signingSecret: '', label: 'after' },
     }), call);
     const replaced = f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!;
     expect(replaced.endpointId).toBe('bot-b');

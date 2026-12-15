@@ -305,7 +305,7 @@ function runtimeValues(spec: AdapterConsoleSpec, raw: unknown, mode: 'add' | 'up
     // Preserve meaningful trailing whitespace (e.g. "/ ") in commandPrefix while treating whitespace-only as empty.
     const text = key === 'commandPrefix' ? (value.trim() === '' ? '' : value) : value.trim();
     if (text === '••••••') {
-      if ((mode === 'update' || mode === 'replace') && (field.secret || field.env)) continue;
+      if (mode === 'update' && (field.secret || field.env)) continue;
       throw new PluginConsoleRpcError('invalid_input', '请重新填写密钥，不能提交遮蔽值');
     }
     // Preserve explicit empty commandPrefix on add/replace so callers can clear/override YAML creationDefaults.
