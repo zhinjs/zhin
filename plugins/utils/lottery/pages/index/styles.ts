@@ -7,6 +7,21 @@ export const lotteryWorkbenchStyles = `
   min-width: 0;
 }
 
+.zhin-lot-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-space-2);
+}
+
+.zhin-lot-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--console-space-2);
+}
+
 .zhin-lot-balls {
   display: flex;
   flex-wrap: wrap;
@@ -93,7 +108,6 @@ export const lotteryWorkbenchStyles = `
   flex-direction: column;
   gap: var(--console-space-2);
   padding: var(--console-space-3);
-  border: var(--console-divider-width) solid hsl(var(--console-line));
   border-radius: var(--console-sub-radius);
   background: hsl(var(--console-sunken));
   min-width: 0;
@@ -131,7 +145,6 @@ export const lotteryWorkbenchStyles = `
   padding: var(--console-space-2) var(--console-space-3);
   border-radius: var(--console-control-radius);
   background: hsl(var(--console-surface));
-  border: var(--console-divider-width) solid hsl(var(--console-line));
 }
 
 .zhin-lot-weight-row {

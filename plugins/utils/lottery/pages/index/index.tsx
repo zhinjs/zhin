@@ -39,6 +39,8 @@ import {
   RefreshControl,
   Segmented,
   Separator,
+  StatCard,
+  StatGrid,
   StatusBadge,
   Table,
   TableBody,
@@ -47,12 +49,9 @@ import {
   TableHeader,
   TableRow,
   Tile,
-  WorkbenchHero,
   usePageChrome,
   useToast,
   type KeyValueItem,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
 } from '@zhin.js/console-ui';
 import type {
   LotteryConsoleDrawRow,
@@ -356,9 +355,40 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
     [refresh, lastSuccessAt, refreshing, syncing, generating, pollMs],
   );
 
+  const headerActions = useMemo(
+    () => (
+      <>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          loading={syncing}
+          onClick={() => void handleSync()}
+          className="console-touch"
+        >
+          <RefreshCw />
+          {isZh ? '同步全部开奖' : 'Sync All Draws'}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          loading={generating}
+          onClick={() => void handleGenerate(true)}
+          className="console-touch"
+        >
+          <Sparkles />
+          {isZh ? '生成今日推荐' : 'Generate Today Picks'}
+        </Button>
+      </>
+    ),
+    [syncing, handleSync, generating, handleGenerate, isZh],
+  );
+
   const hasShell = usePageChrome({
     title: isZh ? '彩票分析' : 'Lottery Analysis',
     refresh: refreshProps,
+    actions: headerActions,
   });
 
   if (state === 'loading' && !data) {
@@ -417,37 +447,16 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
     );
   };
 
-  const heroStatus: WorkbenchHeroStatus = data.todayReport
-    ? { label: isZh ? '今日推荐就绪' : 'Today Picks Ready', tone: 'online', pulse: true }
+  const statusKind: 'ok' | 'warn' | 'neutral' = data.todayReport
+    ? 'ok'
     : scheduleEnabled
-      ? { label: isZh ? '自动调度待开奖' : 'Scheduled Mode', tone: 'warning', pulse: true }
-      : { label: isZh ? '模拟分析待机' : 'Simulator Ready', tone: 'idle', pulse: false };
-
-  const heroMetrics: WorkbenchHeroMetric[] = [
-    {
-      label: isZh ? '支持彩种' : 'Supported Games',
-      value: enabledGamesCount,
-      hint: gameStats.map(g => g.name).slice(0, 3).join(' · ') || '-',
-    },
-    {
-      label: isZh ? '已同步开奖' : 'Synced Draws',
-      value: totalDrawsCount,
-      hint: currentStats?.latestIssue ? `${activeGameName} ${currentStats.latestIssue}` : (isZh ? '待同步' : 'Pending sync'),
-      tone: totalDrawsCount > 0 ? 'primary' : 'default',
-    },
-    {
-      label: isZh ? '综合评估命中率' : 'Avg Hit Rate',
-      value: avgRatePct,
-      hint: `${totalEvalCount} ${isZh ? '次预测评估' : 'evaluated'}`,
-      tone: evaluatedGames.length > 0 ? 'success' : 'default',
-    },
-    {
-      label: isZh ? '今日推荐 / 定时' : 'Today / Schedule',
-      value: data.todayReport?.date ?? (scheduleEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '未启用' : 'Disabled')),
-      hint: scheduleCron,
-      tone: data.todayReport ? 'success' : 'default',
-    },
-  ];
+      ? 'warn'
+      : 'neutral';
+  const statusLabel = data.todayReport
+    ? (isZh ? '今日推荐就绪' : 'Today Picks Ready')
+    : scheduleEnabled
+      ? (isZh ? '自动调度待开奖' : 'Scheduled Mode')
+      : (isZh ? '模拟分析待机' : 'Simulator Ready');
 
   const ruleKvItems: KeyValueItem[] = [
     {
@@ -515,58 +524,48 @@ export default function LotteryWorkbench({ initialData, locale: localeOverride }
     <ContentStack gap="section" className="zhin-lot-wb">
       <style>{lotteryWorkbenchStyles}</style>
 
-      <WorkbenchHero
-        tone="amber"
-        icon={<Ticket />}
-        title={isZh ? '彩票分析工作台' : 'Lottery Analysis Workbench'}
-        subtitle={
-          isZh
-            ? '开奖同步、模拟选号与历史回测'
-            : 'Draw sync, number simulator, and backtest tracking'
-        }
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">{isZh ? `${enabledGamesCount} 个启用彩种` : `${enabledGamesCount} Active Games`}</Badge>
-            <Badge variant={scheduleEnabled ? 'success' : 'neutral'}>
-              {scheduleEnabled ? (isZh ? '每日定时已开启' : 'Daily Schedule On') : (isZh ? '定时未启用' : 'Schedule Off')}
-            </Badge>
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={syncing}
-              onClick={() => void handleSync()}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {isZh ? '同步全部开奖' : 'Sync All Draws'}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              loading={generating}
-              onClick={() => void handleGenerate(true)}
-              className="console-touch"
-            >
-              <Sparkles />
-              {isZh ? '生成今日推荐' : 'Generate Today Picks'}
-            </Button>
-          </>
-        )}
-        metrics={heroMetrics}
-      />
-
-      {!hasShell ? (
-        <div className="zhin-lot-card-head-row">
-          <RefreshControl {...refreshProps} />
+      <div className="zhin-lot-status-bar">
+        <div className="zhin-lot-status-meta">
+          <StatusBadge status={statusKind}>{statusLabel}</StatusBadge>
+          <Badge variant="outline">{isZh ? `${enabledGamesCount} 个启用彩种` : `${enabledGamesCount} Active Games`}</Badge>
+          <Badge variant={scheduleEnabled ? 'success' : 'neutral'}>
+            {scheduleEnabled ? (isZh ? '每日定时已开启' : 'Daily Schedule On') : (isZh ? '定时未启用' : 'Schedule Off')}
+          </Badge>
         </div>
-      ) : null}
+        {!hasShell ? (
+          <div className="zhin-lot-status-meta">
+            <RefreshControl {...refreshProps} />
+            {headerActions}
+          </div>
+        ) : null}
+      </div>
+
+      <StatGrid label={isZh ? '彩票分析概览' : 'Lottery Overview'}>
+        <StatCard
+          icon={<Ticket />}
+          label={isZh ? '支持彩种' : 'Supported Games'}
+          value={enabledGamesCount}
+          sub={gameStats.map(g => g.name).slice(0, 3).join(' · ') || '-'}
+        />
+        <StatCard
+          icon={<Database />}
+          label={isZh ? '已同步开奖' : 'Synced Draws'}
+          value={totalDrawsCount}
+          sub={currentStats?.latestIssue ? `${activeGameName} ${currentStats.latestIssue}` : (isZh ? '待同步' : 'Pending sync')}
+        />
+        <StatCard
+          icon={<History />}
+          label={isZh ? '综合评估命中率' : 'Avg Hit Rate'}
+          value={avgRatePct}
+          sub={`${totalEvalCount} ${isZh ? '次预测评估' : 'evaluated'}`}
+        />
+        <StatCard
+          icon={<Sparkles />}
+          label={isZh ? '今日推荐 / 定时' : 'Today / Schedule'}
+          value={data.todayReport?.date ?? (scheduleEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '未启用' : 'Disabled'))}
+          sub={scheduleCron}
+        />
+      </StatGrid>
 
       {error || actionError ? (
         <ErrorAlert

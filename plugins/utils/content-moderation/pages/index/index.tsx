@@ -4,15 +4,12 @@ import {
   Filter,
   FlaskConical,
   Inbox,
-  Layers,
   MessageSquareWarning,
   Pencil,
   Plus,
-  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   UserCheck,
   UserPlus,
@@ -48,11 +45,12 @@ import {
   KeyValueList,
   LoadingBlock,
   MasterDetailWorkbench,
-  PipelineFlow,
   RefreshControl,
   Segmented,
   SelectField,
   Separator,
+  StatCard,
+  StatGrid,
   StatusBadge,
   Table,
   TableBody,
@@ -67,13 +65,9 @@ import {
   Textarea,
   Tile,
   WorkbenchDrawer,
-  WorkbenchHero,
   usePageChrome,
   useToast,
   type KeyValueItem,
-  type PipelineStep,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
 } from '@zhin.js/console-ui';
 import type {
   ModerationCheckTextResult,
@@ -390,9 +384,38 @@ export default function ContentModerationWorkbench({
     [refresh, lastSuccessAt, refreshing, pollMs],
   );
 
+  const headerActions = useMemo(
+    () => (
+      <>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={openWhitelistDrawer}
+          className="console-touch"
+        >
+          <UserPlus />
+          {isZh ? '添加白名单' : 'Add Whitelist'}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={() => openRuleDrawer()}
+          className="console-touch"
+        >
+          <Plus />
+          {isZh ? '新增敏感词规则' : 'Add Rule'}
+        </Button>
+      </>
+    ),
+    [openWhitelistDrawer, openRuleDrawer, isZh],
+  );
+
   const hasShell = usePageChrome({
     title: isZh ? '内容审核' : 'Content Moderation',
     refresh: refreshProps,
+    actions: headerActions,
   });
 
   if (state === 'loading' && !data) {
@@ -453,80 +476,16 @@ export default function ContentModerationWorkbench({
   const sensitivity = data.sensitivity ?? '-';
   const enabledFlag = data.enabled !== false;
 
-  const heroStatus: WorkbenchHeroStatus = !enabledFlag
-    ? { label: isZh ? '审核已停用' : 'Disabled', tone: 'idle', pulse: false }
+  const statusKind: 'ok' | 'warn' | 'neutral' = !enabledFlag
+    ? 'neutral'
     : pendingReviewsCount > 0
-      ? { label: isZh ? `待复核 ${pendingReviewsCount} 条` : `${pendingReviewsCount} Pending`, tone: 'warning', pulse: true }
-      : { label: isZh ? '防护运行中' : 'Active Guard', tone: 'online', pulse: true };
-
-  const heroMetrics: WorkbenchHeroMetric[] = [
-    {
-      label: isZh ? '待人工复核' : 'Pending Reviews',
-      value: pendingReviewsCount,
-      hint: isZh ? `队列 ${allQueue.length} · 已放行 ${stats.approved}` : `${allQueue.length} queued · ${stats.approved} approved`,
-      tone: pendingReviewsCount > 0 ? 'warning' : 'default',
-    },
-    {
-      label: isZh ? '累计拦截 / 驳回' : 'Blocked / Rejected',
-      value: stats.blocked + stats.rejected,
-      hint: isZh ? `扫描 ${stats.scanned} · 标记 ${stats.flagged}` : `Scanned ${stats.scanned} · Flagged ${stats.flagged}`,
-      tone: stats.blocked + stats.rejected > 0 ? 'danger' : 'default',
-    },
-    {
-      label: isZh ? '免检白名单' : 'Whitelist Entries',
-      value: whitelistCount,
-      hint: isZh ? `${whitelistUsers.length} 用户 · ${whitelistConvs.length} 群/会话` : `${whitelistUsers.length} users · ${whitelistConvs.length} convs`,
-    },
-    {
-      label: isZh ? '审核源引擎' : 'Providers',
-      value: providersCount,
-      hint: `${isZh ? '灵敏度' : 'Sensitivity'}: ${sensitivity}`,
-      tone: enabledFlag ? 'success' : 'default',
-    },
-  ];
-
-  const pipelineSteps: PipelineStep[] = [
-    {
-      id: 'inbound',
-      icon: <Inbox />,
-      title: isZh ? '入站消息' : 'Inbound Message',
-      subtitle: data.rules?.inboundEnabled !== false
-        ? (isZh ? '入站与白名单分流已启用' : 'Inbound & bypass gate active')
-        : (isZh ? '入站扫描已关闭' : 'Inbound scan off'),
-      value: `${stats.scanned} ${isZh ? '条已扫描' : 'scanned'}`,
-      status: data.rules?.inboundEnabled !== false ? 'ready' : 'idle',
-    },
-    {
-      id: 'lexicon',
-      icon: <Layers />,
-      title: isZh ? '敏感词/规则引擎' : 'Lexicon & Rules',
-      subtitle: isZh
-        ? `${providersCount} 引擎 · ${runtimeWords.length} 动态词`
-        : `${providersCount} providers · ${runtimeWords.length} runtime words`,
-      value: `${stats.flagged} ${isZh ? '条命中标记' : 'flagged'}`,
-      status: providersCount > 0 || runtimeWords.length > 0 ? 'active' : 'idle',
-    },
-    {
-      id: 'ai',
-      icon: <Sparkles />,
-      title: isZh ? 'AI 语义审核' : 'AI Semantic Review',
-      subtitle: isZh
-        ? `群聊监管 ${(data.rules?.groupModerationCount ?? 0)} 个群`
-        : `${data.rules?.groupModerationCount ?? 0} group(s) monitored`,
-      value: `${pendingReviewsCount} ${isZh ? '条待复核' : 'pending'}`,
-      status: pendingReviewsCount > 0 ? 'warning' : (data.rules?.groupModerationCount ?? 0) > 0 ? 'ready' : 'idle',
-    },
-    {
-      id: 'outcome',
-      icon: <ShieldCheck />,
-      title: isZh ? '放行/拦截/入队' : 'Allow / Block / Queue',
-      subtitle: isZh
-        ? `放行 ${stats.passed + stats.approved} · 拦截 ${stats.blocked + stats.rejected}`
-        : `Allow ${stats.passed + stats.approved} · Block ${stats.blocked + stats.rejected}`,
-      value: `${stats.blocked + stats.rejected} ${isZh ? '次拦截' : 'blocked'}`,
-      status: stats.blocked + stats.rejected > 0 ? 'danger' : 'ready',
-    },
-  ];
+      ? 'warn'
+      : 'ok';
+  const statusLabel = !enabledFlag
+    ? (isZh ? '审核已停用' : 'Disabled')
+    : pendingReviewsCount > 0
+      ? (isZh ? `待复核 ${pendingReviewsCount} 条` : `${pendingReviewsCount} Pending`)
+      : (isZh ? '防护运行中' : 'Active Guard');
 
   const rulesKv: KeyValueItem[] = [
     {
@@ -583,65 +542,48 @@ export default function ContentModerationWorkbench({
     <ContentStack gap="section" className="zhin-cm-wb">
       <style>{contentModerationStyles}</style>
 
-      <WorkbenchHero
-        tone="indigo"
-        icon={<ShieldAlert />}
-        title={isZh ? '内容审核工作台' : 'Content Moderation Workbench'}
-        subtitle={
-          isZh
-            ? '审核队列、白名单与敏感词规则'
-            : 'Moderation queue, allowlist, and keyword rules'
-        }
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">{isZh ? '灵敏度' : 'Sensitivity'}: {sensitivity}</Badge>
-            <Badge variant="neutral">{providersCount} {isZh ? '个审核源' : 'Providers'}</Badge>
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void refresh()}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {isZh ? '刷新队列' : 'Refresh'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={openWhitelistDrawer}
-              className="console-touch"
-            >
-              <UserPlus />
-              {isZh ? '添加白名单' : 'Add Whitelist'}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => openRuleDrawer()}
-              className="console-touch"
-            >
-              <Plus />
-              {isZh ? '新增敏感词规则' : 'Add Rule'}
-            </Button>
-          </>
-        )}
-        metrics={heroMetrics}
-      />
-
-      {!hasShell ? (
-        <div className="zhin-cm-card-head-row">
-          <RefreshControl {...refreshProps} />
+      <div className="zhin-cm-status-bar">
+        <div className="zhin-cm-status-meta">
+          <StatusBadge status={statusKind}>{statusLabel}</StatusBadge>
+          <Badge variant="outline">{isZh ? '灵敏度' : 'Sensitivity'}: {sensitivity}</Badge>
+          <Badge variant="neutral">{providersCount} {isZh ? '个审核源' : 'Providers'}</Badge>
         </div>
-      ) : null}
+        {!hasShell ? (
+          <div className="zhin-cm-status-meta">
+            <RefreshControl {...refreshProps} />
+            {headerActions}
+          </div>
+        ) : null}
+      </div>
+
+      <StatGrid label={isZh ? '审核概览' : 'Moderation Overview'}>
+        <StatCard
+          icon={<MessageSquareWarning />}
+          label={isZh ? '待人工复核' : 'Pending Reviews'}
+          value={pendingReviewsCount}
+          sub={isZh ? `队列 ${allQueue.length} · 已放行 ${stats.approved}` : `${allQueue.length} queued · ${stats.approved} approved`}
+          tone={pendingReviewsCount > 0 ? 'warning' : undefined}
+        />
+        <StatCard
+          icon={<ShieldAlert />}
+          label={isZh ? '累计拦截 / 驳回' : 'Blocked / Rejected'}
+          value={stats.blocked + stats.rejected}
+          sub={isZh ? `扫描 ${stats.scanned} · 标记 ${stats.flagged}` : `Scanned ${stats.scanned} · Flagged ${stats.flagged}`}
+          tone={stats.blocked + stats.rejected > 0 ? 'danger' : undefined}
+        />
+        <StatCard
+          icon={<UserCheck />}
+          label={isZh ? '免检白名单' : 'Whitelist Entries'}
+          value={whitelistCount}
+          sub={isZh ? `${whitelistUsers.length} 用户 · ${whitelistConvs.length} 群/会话` : `${whitelistUsers.length} users · ${whitelistConvs.length} convs`}
+        />
+        <StatCard
+          icon={<ShieldCheck />}
+          label={isZh ? '审核源引擎' : 'Providers'}
+          value={providersCount}
+          sub={isZh ? `${runtimeWords.length} 动态词 · ${data.rules?.groupModerationCount ?? 0} 监管群` : `${runtimeWords.length} words · ${data.rules?.groupModerationCount ?? 0} groups`}
+        />
+      </StatGrid>
 
       {error || actionError ? (
         <ErrorAlert
@@ -649,16 +591,6 @@ export default function ContentModerationWorkbench({
           onRetry={() => void refresh()}
         />
       ) : null}
-
-      <PipelineFlow
-        title={isZh ? '实时内容审核链路' : 'Moderation Pipeline'}
-        description={
-          isZh
-            ? '入站与出站消息依次经过规则词库匹配与 AI 群规语义审核，按严重等级执行放行、拦截或入队复核'
-            : 'Inbound and outbound traffic flows through lexicon matching and AI review before enforcement'
-        }
-        steps={pipelineSteps}
-      />
 
       <MasterDetailWorkbench
         railWidth="default"

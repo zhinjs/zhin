@@ -309,9 +309,9 @@ describe('@zhin.js/process-monitor runtime', () => {
         React.createElement(pageComponent, { initialData: snapshot }),
       ),
     );
-    expect(html).toContain('data-slot="workbench-hero"');
-    expect(html).toContain('data-tone="cyan"');
-    expect(html).toContain('data-slot="workbench-metrics"');
+    expect(html).not.toContain('data-slot="workbench-hero"');
+    expect(html).toContain('data-slot="stat-grid"');
+    expect(html).toContain('data-slot="stat-card"');
     expect(html).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b(?![^>]*console-)/u);
 
     const eventLoopHtml = renderToStaticMarkup(
@@ -384,7 +384,8 @@ describe('@zhin.js/process-monitor runtime', () => {
           React.createElement(pageComponent, { initialData: {}, initialTab }),
         ),
       );
-      expect(emptyHtml).toContain('data-slot="workbench-hero"');
+      expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+      expect(emptyHtml).toContain('data-slot="stat-grid"');
       if (initialTab === 'resources' || initialTab === 'diagnostics') {
         expect(emptyHtml).toContain('0 / 0');
       }

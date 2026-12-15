@@ -131,8 +131,9 @@ describe('lottery TSX Console workbench & RPC actions', () => {
     const htmlOn = renderToStaticMarkup(React.createElement(LotteryWorkbench, { initialData: statusOn }));
     expect(htmlOn).toContain('已启用');
     expect(htmlOn).toContain('rounded-full');
-    expect(htmlOn).toContain('data-slot="workbench-hero"');
-    expect(htmlOn).toContain('data-tone="amber"');
+    expect(htmlOn).not.toContain('data-slot="workbench-hero"');
+    expect(htmlOn).toContain('data-slot="stat-grid"');
+    expect(htmlOn).toContain('data-slot="stat-card"');
     expect(htmlOn).toContain('data-slot="master-detail-workbench"');
     expect(htmlOn).toContain('data-slot="bot-rail-item"');
     expect(htmlOn).toContain('模拟选号生成器');
@@ -171,7 +172,8 @@ describe('lottery TSX Console workbench & RPC actions', () => {
     const emptyHtml = renderToStaticMarkup(
       React.createElement(LotteryWorkbench, { initialData: {} }),
     );
-    expect(emptyHtml).toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).toContain('data-slot="stat-grid"');
     expect(emptyHtml).toContain('data-slot="master-detail-workbench"');
 
     const nullHtml = renderToStaticMarkup(

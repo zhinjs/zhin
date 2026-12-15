@@ -7,12 +7,26 @@ export const processMonitorStyles = `
   min-width: 0;
 }
 
+.zhin-pm-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--console-space-2);
+}
+
+.zhin-pm-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--console-space-2);
+}
+
 .zhin-pm-meter-card {
   display: flex;
   flex-direction: column;
   gap: var(--console-space-2);
   padding: var(--console-space-4);
-  border: var(--console-divider-width) solid hsl(var(--console-line));
   border-radius: var(--console-sub-radius);
   background: hsl(var(--console-sunken));
   min-width: 0;
@@ -71,7 +85,6 @@ export const processMonitorStyles = `
   justify-content: space-between;
   gap: var(--console-space-3);
   padding: var(--console-space-3);
-  border: var(--console-divider-width) solid hsl(var(--console-line));
   border-radius: var(--console-control-radius);
   background: hsl(var(--console-sunken));
 }

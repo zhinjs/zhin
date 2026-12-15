@@ -7,7 +7,6 @@ import {
   Gauge,
   HardDrive,
   MemoryStick,
-  RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -45,6 +44,8 @@ import {
   RefreshControl,
   Separator,
   Sparkline,
+  StatCard,
+  StatGrid,
   StatusBadge,
   Switch,
   Table,
@@ -60,13 +61,10 @@ import {
   Tile,
   Timeline,
   WorkbenchDrawer,
-  WorkbenchHero,
   usePageChrome,
   useToast,
   type KeyValueItem,
   type TimelineItem,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
 } from '@zhin.js/console-ui';
 import type {
   ProcessMonitorConsoleSnapshot,
@@ -251,9 +249,39 @@ export default function ProcessMonitorWorkbench({
     [handleRefreshSnapshot, refresh, lastSuccessAt, refreshing, manualRefreshing, pollMs],
   );
 
+  const headerActions = useMemo(
+    () => (
+      <>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={openPolicyDrawer}
+          className="console-touch"
+        >
+          <SlidersHorizontal />
+          {isZh ? '告警阈值配置' : 'Alert Policy'}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          loading={testingNotify}
+          onClick={() => void handleTestNotify()}
+          className="console-touch"
+        >
+          <Send />
+          {isZh ? '测试告警' : 'Test Alert'}
+        </Button>
+      </>
+    ),
+    [openPolicyDrawer, isZh, testingNotify, handleTestNotify],
+  );
+
   const hasShell = usePageChrome({
     title: isZh ? '进程监控' : 'Process Monitor',
     refresh: refreshProps,
+    actions: headerActions,
   });
 
   const timelineItems = useMemo<TimelineItem[]>(() => {
@@ -334,38 +362,16 @@ export default function ProcessMonitorWorkbench({
   const heapSpaces = Array.isArray(data.heapSpaces) ? data.heapSpaces : [];
 
   const overThreshold = heapRatio >= heapWarnPercent || rssMb >= rssWarnMb || elDelayMs >= eventLoopWarnMs;
-  const heroStatus: WorkbenchHeroStatus = !notifyEnabled
-    ? { label: isZh ? '监控已暂停' : 'Monitor Paused', tone: 'idle', pulse: false }
+  const statusKind: 'ok' | 'warn' | 'neutral' = !notifyEnabled
+    ? 'neutral'
     : data.healthy === false || overThreshold
-      ? { label: isZh ? '资源需关注' : 'Attention Needed', tone: 'warning', pulse: true }
-      : { label: isZh ? '健康运行' : 'Healthy', tone: 'online', pulse: true };
-
-  const heroMetrics: WorkbenchHeroMetric[] = [
-    {
-      label: isZh ? 'CPU 占用' : 'CPU Usage',
-      value: `${cpuPct.toFixed(1)}%`,
-      hint: `${cpuLoadAvg[0] ?? 0} load · ${cpuCores} ${isZh ? '核' : 'cores'}`,
-      tone: cpuPct > 80 ? 'warning' : 'primary',
-    },
-    {
-      label: isZh ? '内存 RSS' : 'Memory RSS',
-      value: `${rssMb} MB`,
-      hint: `${isZh ? '阈值' : 'Limit'} ${rssWarnMb} MB · Ext ${externalMb} MB`,
-      tone: rssMb >= rssWarnMb ? 'danger' : rssMb >= rssWarnMb * 0.8 ? 'warning' : 'default',
-    },
-    {
-      label: isZh ? '堆使用' : 'Heap Used',
-      value: `${heapUsedMb} / ${heapTotalMb} MB`,
-      hint: `${heapRatio}% (${isZh ? '阈值' : 'Warn'} ${heapWarnPercent}%)`,
-      tone: heapRatio >= heapWarnPercent ? 'danger' : heapRatio >= heapWarnPercent * 0.85 ? 'warning' : 'primary',
-    },
-    {
-      label: isZh ? '本次运行时长' : 'Current Uptime',
-      value: uptimeDisplay,
-      hint: `${isZh ? '累计' : 'Total'} ${totalUptimeDisplay}`,
-      tone: data.healthy === false ? 'warning' : 'success',
-    },
-  ];
+      ? 'warn'
+      : 'ok';
+  const statusLabel = !notifyEnabled
+    ? (isZh ? '监控已暂停' : 'Monitor Paused')
+    : data.healthy === false || overThreshold
+      ? (isZh ? '资源需关注' : 'Attention Needed')
+      : (isZh ? '健康运行' : 'Healthy');
 
   const runtimeKv: KeyValueItem[] = [
     { key: 'hostname', label: isZh ? '主机名' : 'Hostname', value: <CodeText>{data.hostname || '-'}</CodeText> },
@@ -486,69 +492,53 @@ export default function ProcessMonitorWorkbench({
     <ContentStack gap="section" className="zhin-pm-wb">
       <style>{processMonitorStyles}</style>
 
-      <WorkbenchHero
-        tone="cyan"
-        icon={<Activity />}
-        title={isZh ? '进程监控工作台' : 'Process Monitor Workbench'}
-        subtitle={
-          isZh
-            ? '进程资源、事件循环与重启记录'
-            : 'Process resources, event loop, and restart history'
-        }
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">PID {data.pid ?? '-'}</Badge>
-            <Badge variant="neutral">{data.nodeVersion || 'Node.js'}</Badge>
-            <Badge variant={data.startReason === 'crash' ? 'destructive' : 'info'}>
-              {formatReasonLabel(data.startReason, isZh)}
-            </Badge>
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={manualRefreshing}
-              onClick={() => void handleRefreshSnapshot()}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {isZh ? '刷新快照' : 'Refresh Snapshot'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={openPolicyDrawer}
-              className="console-touch"
-            >
-              <SlidersHorizontal />
-              {isZh ? '告警阈值配置' : 'Alert Policy'}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              loading={testingNotify}
-              onClick={() => void handleTestNotify()}
-              className="console-touch"
-            >
-              <Send />
-              {isZh ? '测试告警' : 'Test Alert'}
-            </Button>
-          </>
-        )}
-        metrics={heroMetrics}
-      />
-
-      {!hasShell ? (
-        <div className="zhin-pm-card-head-row">
-          <RefreshControl {...refreshProps} />
+      <div className="zhin-pm-status-bar">
+        <div className="zhin-pm-status-meta">
+          <StatusBadge status={statusKind}>{statusLabel}</StatusBadge>
+          <Badge variant="outline">PID {data.pid ?? '-'}</Badge>
+          <Badge variant="neutral">{data.nodeVersion || 'Node.js'}</Badge>
+          <Badge variant={data.startReason === 'crash' ? 'destructive' : 'info'}>
+            {formatReasonLabel(data.startReason, isZh)}
+          </Badge>
         </div>
-      ) : null}
+        {!hasShell ? (
+          <div className="zhin-pm-status-meta">
+            <RefreshControl {...refreshProps} />
+            {headerActions}
+          </div>
+        ) : null}
+      </div>
+
+      <StatGrid label={isZh ? '核心运行指标' : 'Key Metrics'}>
+        <StatCard
+          icon={<Cpu />}
+          label={isZh ? 'CPU 占用' : 'CPU Usage'}
+          value={`${cpuPct.toFixed(1)}%`}
+          sub={`${cpuLoadAvg[0] ?? 0} load · ${cpuCores} ${isZh ? '核' : 'cores'}`}
+          tone={cpuPct > 80 ? 'warning' : undefined}
+        />
+        <StatCard
+          icon={<MemoryStick />}
+          label={isZh ? '内存 RSS' : 'Memory RSS'}
+          value={`${rssMb} MB`}
+          sub={`${isZh ? '阈值' : 'Limit'} ${rssWarnMb} MB · Ext ${externalMb} MB`}
+          tone={rssMb >= rssWarnMb ? 'danger' : rssMb >= rssWarnMb * 0.8 ? 'warning' : undefined}
+        />
+        <StatCard
+          icon={<HardDrive />}
+          label={isZh ? '堆使用' : 'Heap Used'}
+          value={`${heapUsedMb} / ${heapTotalMb} MB`}
+          sub={`${heapRatio}% (${isZh ? '阈值' : 'Warn'} ${heapWarnPercent}%)`}
+          tone={heapRatio >= heapWarnPercent ? 'danger' : heapRatio >= heapWarnPercent * 0.85 ? 'warning' : undefined}
+        />
+        <StatCard
+          icon={<Activity />}
+          label={isZh ? '本次运行时长' : 'Current Uptime'}
+          value={uptimeDisplay}
+          sub={`${isZh ? '累计' : 'Total'} ${totalUptimeDisplay}`}
+          tone={data.healthy === false ? 'warning' : undefined}
+        />
+      </StatGrid>
 
       {error || actionError ? (
         <ErrorAlert
