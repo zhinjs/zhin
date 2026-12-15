@@ -690,6 +690,38 @@ export async function dispatchHostResourceConsoleRpc(
       }
       return true;
     }
+    case ENDPOINT_RPC.RESOLVE_FORWARD: {
+      try {
+        const data = recordField(message.data) ?? message;
+        const adapter = stringField(data, 'adapter');
+        const endpointKey = stringField(data, 'endpointKey') || stringField(data, 'endpointId');
+        const forwardId = stringField(data, 'forwardId');
+        const sceneType = stringField(data, 'sceneType');
+        const sceneId = stringField(data, 'sceneId');
+        if (!adapter || !endpointKey || !forwardId) {
+          emit({ requestId, error: 'adapter, endpointId (or endpointKey), and forwardId are required' });
+          return true;
+        }
+        if (!ctx.resolveEndpointForward) {
+          emit({ requestId, error: 'Forward resolution is not configured' });
+          return true;
+        }
+        const result = await ctx.resolveEndpointForward({
+          adapter,
+          endpointKey,
+          forwardId,
+          ...(sceneType ? { sceneType } : {}),
+          ...(sceneId ? { sceneId } : {}),
+        });
+        emit({ requestId, data: result });
+      } catch (error) {
+        emit({
+          requestId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return true;
+    }
     case 'system:restart': {
       try {
         if (!ctx.requestRestart) {

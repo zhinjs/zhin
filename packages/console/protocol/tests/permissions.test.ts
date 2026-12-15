@@ -127,6 +127,12 @@ describe('Console permission catalog (ADR 0049 §3)', () => {
     expect(resolveConsoleRpcPermission('feature.set-enabled', { data: { level: 'global' } })).toMatchObject({ target: { kind: 'global' } });
     expect(resolveConsoleRpcPermission('endpoint.send_message', { data: { adapter: 'qq', endpointKey: 'bot-1' } }))
       .toMatchObject({ target: { kind: 'endpoint', adapter: 'qq', endpoint: 'bot-1' } });
+    expect(resolveConsoleRpcPermission('endpoint.resolve_forward', { data: { adapter: 'icqq', endpointId: '8596238', forwardId: 'f1' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'endpoint', adapter: 'icqq', endpoint: '8596238' } });
+    expect(resolveConsoleRpcPermission('endpoint.resolve_forward', { data: { adapter: 'icqq', endpointKey: '8596238', forwardId: 'f1' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'endpoint', adapter: 'icqq', endpoint: '8596238' } });
+    expect(resolveConsoleRpcPermission('endpoint.resolve_forward', { data: { adapter: 'icqq', endpointKey: 'a', endpointId: 'b', forwardId: 'f1' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'global' } });
     // Conflicting top-level vs data fields fall back to a global requirement.
     expect(resolveConsoleRpcPermission('endpoint.send_message', { adapter: 'qq', endpointKey: 'a', data: { adapter: 'qq', endpointKey: 'b' } }))
       .toMatchObject({ target: { kind: 'global' } });

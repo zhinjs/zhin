@@ -287,6 +287,18 @@ function isStoredConversation(value: unknown): boolean {
   return true;
 }
 
+function isStoredSegment(value: unknown): value is Record<string, unknown> {
+  return Boolean(
+    value
+    && typeof value === 'object'
+    && !Array.isArray(value)
+    && typeof (value as { type?: unknown }).type === 'string'
+    && (value as { data?: unknown }).data
+    && typeof (value as { data?: unknown }).data === 'object'
+    && !Array.isArray((value as { data?: unknown }).data),
+  );
+}
+
 /** Older rows have no observation; do not invent their direction or diagnostics. */
 function readMessageObservation(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'string') return {};
@@ -296,10 +308,14 @@ function readMessageObservation(raw: unknown): Record<string, unknown> {
     const entry = value as Record<string, unknown>;
     if (entry.$console !== 'zhin.message-observation/1'
       || (entry.direction !== 'inbound' && entry.direction !== 'outbound')) return {};
+    const segments = Array.isArray(entry.segments)
+      ? entry.segments.filter(isStoredSegment)
+      : undefined;
     return { direction: entry.direction,
       ...(isStoredConversation(entry.conversation) ? { conversation: entry.conversation } : {}),
       ...(entry.direction === 'outbound' && entry.rendering && typeof entry.rendering === 'object'
         ? { rendering: entry.rendering } : {}),
+      ...(segments && segments.length > 0 ? { segments } : {}),
     };
   } catch { return {}; }
 }

@@ -67,6 +67,26 @@ describe('outbound media from untrusted sources (ADR 0056 §2)', () => {
     expect(result.every(segment => segment.type === 'text')).toBe(true);
   });
 
+  it('maps legacy base64:// url and file fields to kind base64 and validates byte limits', async () => {
+    const legacyBase64 = [
+      { type: 'image', data: { url: 'base64://iVBORw0KGgo=' } },
+      { type: 'file', data: { file: 'base64://SGVsbG8=', name: 'hello.txt' } },
+    ];
+    const allowed = await render(untrustedContent(legacyBase64 as never, MODEL)) as Segment[];
+    expect(allowed).toEqual([
+      { type: 'image', data: { media: { kind: 'base64', value: 'iVBORw0KGgo=' } } },
+      { type: 'file', data: { media: { kind: 'base64', value: 'SGVsbG8=' }, name: 'hello.txt' } },
+    ]);
+    expect(refused(await render(untrustedContent(
+      [{ type: 'image', data: { url: 'base64://iVBORw0KGgo=' } }] as never,
+      { ...MODEL, maxInlineBytes: 2 },
+    )))).toBe(true);
+    expect(refused(await render(untrustedContent(
+      [{ type: 'image', data: { url: 'base64://not valid base64!' } }] as never,
+      MODEL,
+    )))).toBe(true);
+  });
+
   it('admits remote URLs, bounded inline data and bare platform tokens', async () => {
     const allowed = [
       image({ kind: 'url', value: 'https://cdn.example.com/a.png' }),

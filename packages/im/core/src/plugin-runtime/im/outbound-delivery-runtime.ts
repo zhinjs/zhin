@@ -223,6 +223,7 @@ export class OutboundDeliveryRuntime {
           // Capture known canonical content before the endpoint can mutate it.
           // Inline rendering bytes and opaque extensions never become new history.
           let contentSources = canonicalContent?.map(snapshotHistorySource);
+          let hasConfirmedContent = false;
           let contentUnavailable = false;
           const payloadLength = Array.isArray(payload) ? payload.length : 1;
           try {
@@ -234,6 +235,7 @@ export class OutboundDeliveryRuntime {
             if (execution) {
               const transported = await execution.send(sendRequest);
               if (transported.confirmedContent) {
+                hasConfirmedContent = true;
                 contentSources = transported.confirmedContent.map(snapshotHistorySource);
                 // Explicit physical evidence must never fall back to the planned logical body.
                 contentUnavailable = !contentSources.length || contentSources.some(source => source === undefined);
@@ -289,16 +291,25 @@ export class OutboundDeliveryRuntime {
             } catch (error) {
               logger.warn(`outbound ledger write failed: ${error instanceof Error ? error.message : String(error)}`);
             }
-            if (part.part.message && history !== 'skip') this.context.publish({
-              direction: 'outbound',
-              rendering: projection.rendering,
-              conversation: request.conversation,
-              requester: request.requester,
-              contentPreview: part.content ? previewMessageContent(part.content)
-                : contentUnavailable || receipt.parts ? '[Message content unavailable; inspect its reference.]' : previewMessageContent(payload),
-              messageId: part.part.message.id,
-              timestamp: Date.now(),
-            });
+            if (part.part.message && history !== 'skip') {
+              const partCanonical = !hasConfirmedContent && !contentUnavailable && canonicalContent
+                ? (part.part.sourceIndices?.length
+                  ? part.part.sourceIndices.map(index => canonicalContent[index]).filter((seg): seg is Segment => seg !== undefined)
+                  : !receipt.parts ? canonicalContent : undefined)
+                : undefined;
+              const observerSegments = partCanonical?.length ? partCanonical : part.content;
+              this.context.publish({
+                direction: 'outbound',
+                rendering: projection.rendering,
+                conversation: request.conversation,
+                requester: request.requester,
+                contentPreview: part.content ? previewMessageContent(part.content)
+                  : contentUnavailable || receipt.parts ? '[Message content unavailable; inspect its reference.]' : previewMessageContent(payload),
+                ...(observerSegments ? { segments: observerSegments } : {}),
+                messageId: part.part.message.id,
+                timestamp: Date.now(),
+              });
+            }
           }
           if (firstSequence !== undefined || (receipt.parts && recordedParts.length > 0)) {
             receipt = Object.freeze({

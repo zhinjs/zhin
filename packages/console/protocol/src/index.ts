@@ -42,6 +42,7 @@ export const ENDPOINT_RPC = {
   INFO: 'endpoint.info',
   TEST: 'endpoint.test',
   SEND_MESSAGE: 'endpoint.send_message',
+  RESOLVE_FORWARD: 'endpoint.resolve_forward',
   FRIENDS: 'endpoint.friends',
   GROUPS: 'endpoint.groups',
   CHANNELS: 'endpoint.channels',

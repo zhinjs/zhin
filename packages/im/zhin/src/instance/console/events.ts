@@ -9,10 +9,12 @@ import {
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { sseFrame } from '@zhin.js/gateway/http';
 import { listPages, requestConsoleAccess } from './entry-projection.js';
+import { sanitizeConsoleSegments } from './console-segments.js';
 
 export function publishMessageEvent(hub: ConsoleEventHub, event: RuntimeMessageEvent): void {
   const localName = String(event.conversation.endpoint.id).split('\0').pop()
     ?? String(event.conversation.endpoint.id);
+  const segments = sanitizeConsoleSegments(event.segments);
   if (event.direction === 'inbound') {
     hub.publish('message.receive', {
       direction: 'inbound' as const,
@@ -23,6 +25,7 @@ export function publishMessageEvent(hub: ConsoleEventHub, event: RuntimeMessageE
       channelType: event.conversation.kind,
       channelId: event.conversation.id,
       content: event.contentPreview,
+      ...(segments ? { segments } : {}),
       messageId: event.messageId,
       timestamp: event.timestamp,
     });
@@ -37,6 +40,7 @@ export function publishMessageEvent(hub: ConsoleEventHub, event: RuntimeMessageE
     channelType: event.conversation.kind,
     channelId: event.conversation.id,
     content: event.contentPreview,
+    ...(segments ? { segments } : {}),
     timestamp: event.timestamp,
     messageId: event.messageId,
     ...(event.rendering ? { rendering: event.rendering } : {}),

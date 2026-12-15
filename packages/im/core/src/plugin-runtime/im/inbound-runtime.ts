@@ -471,6 +471,7 @@ export class InboundRuntime {
             conversation,
             ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
             contentPreview: previewMessageContent(logContent),
+            ...(segments ? { segments } : {}),
             ...(input.message?.id ? { messageId: input.message.id } : {}),
             timestamp: receivedAt,
           });
@@ -491,6 +492,7 @@ export class InboundRuntime {
             conversation,
             ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
             contentPreview: previewMessageContent(logContent),
+            ...(segments ? { segments } : {}),
             ...(input.message?.id ? { messageId: input.message.id } : {}),
             timestamp: receivedAt,
           });
@@ -591,6 +593,7 @@ export class InboundRuntime {
           conversation,
           ...(enrichedSender !== undefined ? { sender: enrichedSender } : {}),
           contentPreview: previewMessageContent(logContent),
+          ...(segments ? { segments } : {}),
           ...(input.message?.id ? { messageId: input.message.id } : {}),
           timestamp: receivedAt,
         });
