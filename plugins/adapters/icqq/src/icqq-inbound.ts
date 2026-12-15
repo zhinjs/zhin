@@ -400,9 +400,21 @@ export function icqqElementsToSegments(
         break;
       }
       case "face":
+      case "sface": {
         lastBfaceLabel = undefined;
-        out.push({ type: "face", data: { id: Number(el.id) } });
+        const hasId = el.id != null && String(el.id).trim() !== "";
+        const faceId = hasId ? Number(el.id) : Number.NaN;
+        const label = typeof el.text === "string" && el.text.trim() ? el.text.trim() : undefined;
+        if (Number.isFinite(faceId)) {
+          out.push({
+            type: "face",
+            data: label ? { id: faceId, name: label } : { id: faceId },
+          });
+        } else if (label) {
+          out.push({ type: "text", data: { text: label } });
+        }
         break;
+      }
       case "bface": {
         const label = el.text ? String(el.text) : "";
         const prev = out[out.length - 1];

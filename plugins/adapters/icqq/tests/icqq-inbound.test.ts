@@ -323,6 +323,22 @@ describe("icqqElementsToSegments", () => {
     ).toEqual([{ type: "at", data: { qq: "8596238", user_id: "8596238", id: "8596238" } }]);
   });
 
+  it("解析 face 与 sface 段并保留表情文案标签", () => {
+    expect(
+      icqqElementsToSegments([
+        { type: "face", id: 14, text: "微笑" },
+        { type: "sface", id: 317, text: "[菜汪]" },
+        { type: "face", id: 178 },
+        { type: "sface", text: "[未知超级表情]" },
+      ]),
+    ).toEqual([
+      { type: "face", data: { id: 14, name: "微笑" } },
+      { type: "face", data: { id: 317, name: "[菜汪]" } },
+      { type: "face", data: { id: 178 } },
+      { type: "text", data: { text: "[未知超级表情]" } },
+    ]);
+  });
+
   it("语音优先使用可下载 URL，而不是 protobuf 私有引用", () => {
     expect(icqqElementsToSegments([{
       type: "record",
