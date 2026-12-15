@@ -1,0 +1,18 @@
+.changeset/feat-adapter-workbench-embedded-header-and-edit-deeplink.md
+  h_6f5e45c41d0910 1-5
+packages/console/client/client/adapter-console/AdapterWorkbenchShell.test.ts
+  h_6f5e45c41d0910 1,3,8-28,30,34-36,58-70,75-81,94-123,128-169,181-194,196,204-305
+packages/console/client/client/adapter-console/AdapterWorkbenchShell.tsx
+  h_6f5e45c41d0910 1,58-69,97-98,101-102,122-133,146-157,249-334,357-358,361-386,392-409,411-425,427-483
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9dafeeaf4c9187e79f4055d6f496729001ce0bfa",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
