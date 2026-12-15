@@ -1,0 +1,58 @@
+.changeset/fix-adapters-replace-secrets-and-autostart.md
+  h_6f5e45c41d0910 1-14
+plugins/adapters/douyin-live/pages/index/DouyinLiveWorkbench.tsx
+  h_6f5e45c41d0910 338-349,359-369,374,382-393
+plugins/adapters/email/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 339,473,576,647
+plugins/adapters/email/pages/index/EmailWorkbench.tsx
+  h_6f5e45c41d0910 344-348,354-385
+plugins/adapters/github/pages/index/AccountDialog.tsx
+  h_6f5e45c41d0910 301,305-306,425-426,494
+plugins/adapters/github/pages/index/GithubWorkbench.tsx
+  h_6f5e45c41d0910 625-631,641,644-646
+plugins/adapters/icqq/pages/index/index.tsx
+  h_6f5e45c41d0910 592-620,624,631-636,641-650,657-666
+plugins/adapters/kook/pages/index/KookAccountForm.tsx
+  h_6f5e45c41d0910 118,169
+plugins/adapters/kook/pages/index/KookWorkbench.tsx
+  h_6f5e45c41d0910 477,495,607-613,615,617,624-638
+plugins/adapters/kook/pages/index/kookApi.ts
+  h_6f5e45c41d0910 480,484,543
+plugins/adapters/kook/tests/kook-console-page.test.ts
+  h_6f5e45c41d0910 17,598-638
+plugins/adapters/line/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 213,313
+plugins/adapters/line/pages/index/LineWorkbench.tsx
+  h_6f5e45c41d0910 371-375,381-412
+plugins/adapters/milky/pages/index/MilkyWorkbench.tsx
+  h_6f5e45c41d0910 432-464,466,471-477,482-486,492-505,518
+plugins/adapters/qq/pages/index/QqAccountForm.tsx
+  h_6f5e45c41d0910 66,114,205,213-217
+plugins/adapters/qq/pages/index/QqWorkbench.tsx
+  h_6f5e45c41d0910 495-501,511-538,540
+plugins/adapters/qq/src/console.ts
+  h_6f5e45c41d0910 254-256,276,278-279,290-295
+plugins/adapters/qq/tests/qq-console.test.ts
+  h_6f5e45c41d0910 92-139
+plugins/adapters/qq/tests/qq-workbench.test.ts
+  h_6f5e45c41d0910 473,476-489
+plugins/adapters/satori/pages/index/SatoriWorkbench.tsx
+  h_6f5e45c41d0910 385-417,419,424-430,435-439,445-458,471
+plugins/adapters/wechat-mp/pages/index/WechatMpAccountForm.tsx
+  h_6f5e45c41d0910 62-63,67-69,71,125-126,196,212-213,221,265,274,351,360
+plugins/adapters/wechat-mp/pages/index/WechatMpWorkbench.tsx
+  h_6f5e45c41d0910 381-391,406-415,426-437,448-450
+plugins/adapters/wechat-mp/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 753-775
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d419fa821c12976fe91d16364cc9d05d637761ab",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
