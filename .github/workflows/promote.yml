@@ -82,7 +82,10 @@ jobs:
               echo "::error::Gitee publish only runs from main"
               exit 1
             fi
-            git push "$remote" HEAD:refs/heads/main
+            # liu_cl/zhin 是 2023 年的旧仓库，维护者 2026-12-15 同意用新代码覆盖其 main。
+            # 带上远端当前值做 --force-with-lease，期间有人改过就拒绝。
+            old_main=$(git ls-remote "$remote" refs/heads/main | cut -f1)
+            git push --force-with-lease="refs/heads/main:${old_main}" "$remote" HEAD:refs/heads/main
             git push "$remote" --tags
           else
             echo "gitee: credentials ok"
