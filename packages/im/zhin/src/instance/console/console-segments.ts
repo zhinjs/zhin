@@ -46,7 +46,7 @@ export function projectConsoleSegment(segment: Segment): Segment {
     case 'mention':
       return { type: 'mention', data: strings('target', 'name') };
     case 'at':
-      return { type: 'at', data: strings('target', 'name', 'qq', 'id') };
+      return { type: 'at', data: strings('target', 'name', 'id') };
     case 'reply':
       return { type: 'reply', data: strings('message_id') };
     case 'face':
