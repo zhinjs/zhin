@@ -56,25 +56,57 @@ function normalizeDefaultBudget(raw?: AgentCollaborationBudget): Partial<BudgetA
 }
 
 export function createCollaborationDirectory(input: CollaborationDirectoryInput): CollaborationDirectory {
-  const agents = new Map<string, AgentDescriptor>();
-  const shared = new Set<string>();
+  const entryName = input.entry.name;
+  const peerDescriptors: AgentDescriptor[] = [];
   let entryDescriptor: AgentDescriptor | undefined;
   for (const agent of input.agents) {
-    if (agent.name === input.entry.name) {
+    if (agent.name === entryName || agent.qualifiedName === entryName) {
       entryDescriptor ??= agent;
-    } else if (!agents.has(agent.name)) {
-      agents.set(agent.name, agent);
     } else {
-      shared.add(agent.name);
+      peerDescriptors.push(agent);
     }
   }
+
+  const bareCounts = new Map<string, number>();
+  for (const agent of peerDescriptors) {
+    bareCounts.set(agent.name, (bareCounts.get(agent.name) ?? 0) + 1);
+  }
+  const shared = new Set<string>();
+  for (const [bare, count] of bareCounts) {
+    if (count > 1) shared.add(bare);
+  }
+
+  const agents = new Map<string, AgentDescriptor>();
+  for (const agent of peerDescriptors) {
+    const dirName = shared.has(agent.name) && agent.qualifiedName ? agent.qualifiedName : agent.name;
+    if (!agents.has(dirName)) {
+      agents.set(dirName, agent);
+    }
+  }
+
+  const entryAliases = new Set<string>([entryName]);
+  if (entryDescriptor?.qualifiedName) entryAliases.add(entryDescriptor.qualifiedName);
+  const aliasToDirName = new Map<string, string>();
+  for (const [dirName, agent] of agents) {
+    aliasToDirName.set(dirName, dirName);
+    if (agent.qualifiedName) aliasToDirName.set(agent.qualifiedName, dirName);
+    if (!shared.has(agent.name)) aliasToDirName.set(agent.name, dirName);
+  }
+
+  const resolveContact = (raw: string): string | undefined => {
+    if (raw === 'self') return 'self';
+    if (entryAliases.has(raw)) return entryName;
+    return aliasToDirName.get(raw);
+  };
+
   const catalog = only(input.catalogTools);
   const names = [...agents.keys()];
 
   const resolved = new Map<string, CollaborationAgent>();
-  for (const agent of agents.values()) resolved.set(agent.name, agentFor(agent, catalog, names, input.entry.name, shared.has(agent.name)));
+  for (const [dirName, agent] of agents) {
+    resolved.set(dirName, agentFor(dirName, agent, catalog, resolveContact, shared.has(agent.name)));
+  }
 
-  const entryName = input.entry.name;
   const entryDisallowed = new Set(entryDescriptor?.disallowedTools ?? []);
   const entryDeclared = entryDescriptor?.toolNames ?? input.entry.toolNames;
   const entryToolsScope = intersectScopes(
@@ -85,11 +117,10 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
   const entrySelfAllowed = Boolean(
     input.entry.allowSelfDelegation
     || entryDescriptor?.collaboration?.contacts?.includes('self')
-    || entryDescriptor?.collaboration?.contacts?.includes(entryName),
+    || entryDescriptor?.collaboration?.contacts?.some((contact) => entryAliases.has(contact)),
   );
-  const knownContacts = new Set([...names, entryName, 'self']);
   const baseEntryContacts = entryDescriptor?.collaboration?.contacts !== undefined
-    ? entryDescriptor.collaboration.contacts.filter((name) => knownContacts.has(name))
+    ? [...new Set(entryDescriptor.collaboration.contacts.map(resolveContact).filter((name): name is string => Boolean(name)))]
     : names;
   const entryContacts = entrySelfAllowed
     ? [...new Set([...baseEntryContacts, entryName, 'self'])]
@@ -118,6 +149,7 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
     ...(entryDescriptor?.model ? { model: entryDescriptor.model } : {}),
     ...(entryDescriptor?.maxIterations !== undefined ? { maxIterations: entryDescriptor.maxIterations } : {}),
     ...(entryDefaultBudget ? { defaultBudget: entryDefaultBudget } : {}),
+    ...(entryDescriptor?.qualifiedName ? { qualifiedName: entryDescriptor.qualifiedName } : {}),
   });
 
   const selfWorker: CollaborationAgent = Object.freeze({
@@ -144,9 +176,10 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
     entry,
     get: (name: string) => {
       const base = agentOf(name);
-      if (base === entryName) return entry;
+      if (entryAliases.has(base)) return entry;
       if (base === 'self') return resolved.get('self') ?? selfWorker;
-      return resolved.get(base);
+      const dirName = aliasToDirName.get(base);
+      return dirName ? resolved.get(dirName) : undefined;
     },
     list: () => list,
   });
@@ -155,33 +188,36 @@ export function createCollaborationDirectory(input: CollaborationDirectoryInput)
 export const buildCollaborationDirectory = createCollaborationDirectory;
 
 function agentFor(
+  dirName: string,
   agent: AgentDescriptor,
   catalog: NameScope,
-  directoryNames: readonly string[],
-  entryName: string,
+  resolveContact: (raw: string) => string | undefined,
   bareNameShared: boolean,
 ): CollaborationAgent {
   const disallowed = new Set(agent.disallowedTools ?? []);
   // Without a declared list the agent inherits the whole turn catalog.
   const declared = agent.toolNames ?? (catalog.kind === 'only' ? catalog.names : []);
   const tools = intersectScopes(only(declared.filter((tool) => !disallowed.has(tool))), catalog);
-  const known = new Set([...directoryNames, entryName, 'self']);
-  const rawContacts = (agent.collaboration?.contacts ?? []).filter((name) => known.has(name));
+  const rawContacts = [...new Set(
+    (agent.collaboration?.contacts ?? [])
+      .map(resolveContact)
+      .filter((name): name is string => Boolean(name)),
+  )];
   const contacts = only(
-    rawContacts.includes('self') && !rawContacts.includes(agent.name)
-      ? [...rawContacts, agent.name]
+    rawContacts.includes('self') && !rawContacts.includes(dirName)
+      ? [...rawContacts, dirName]
       : rawContacts,
   );
   const toolNames = tools.kind === 'only' ? tools.names : [];
   const hasContact = contacts.kind === 'only' && contacts.names.length > 0;
   const defaultBudget = normalizeDefaultBudget(agent.collaboration?.budget);
   return Object.freeze({
-    name: agent.name,
+    name: dirName,
     displayName: agent.displayName,
     description: agent.description,
     instructions: agent.instructions,
     ceiling: Object.freeze({
-      agent: agent.name,
+      agent: dirName,
       tools: hasContact ? only([...toolNames, ...COLLABORATION_TOOLS]) : tools,
       contacts,
       maxTrust: 'master',

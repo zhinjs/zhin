@@ -58,7 +58,7 @@ it('folds real ToolIndex entry paths by their canonical owner after ingress and 
   })))!;
   expect(index.split('\n').filter(line => line.startsWith('- '))).toEqual([
     '- root: lookup_0, lookup_1, lookup_2, lookup_3, lookup_4, lookup_5, … (8)',
-    '- root/social: social__lookup_0, social__lookup_1, social__lookup_2, social__lookup_3, social__lookup_4, social__lookup_5, … (8)',
+    '- social: social__lookup_0, social__lookup_1, social__lookup_2, social__lookup_3, social__lookup_4, social__lookup_5, … (8)',
   ]);
   expect(index).not.toContain('/workspace');
   expect(index).not.toContain('node_modules');

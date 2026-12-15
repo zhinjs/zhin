@@ -4,6 +4,7 @@ import type { ScheduleJobExecutionPlan } from '../assistant/types.js';
 import type { ToolCapability } from './capability-ingress.js';
 import { capabilityAsAgentTool } from './deferred-capability-plan.js';
 import { RESERVED_TOOL_NAMES } from '../reserved-tools.js';
+import { createToolDisplayNameMap, toolDisplayDescriptorFromCapability } from '../tool/tool-display-names.js';
 
 const UNATTENDED_FORBIDDEN_TOOLS = new Set([
   'discover', 'load_tool', 'load_skill', 'ask_user',
@@ -78,6 +79,7 @@ export function createScheduleCapabilityPlan(input: {
   }
 
   const byToolName = new Map(eligible.map((tool) => [tool.name, tool]));
+  const displayNames = createToolDisplayNameMap(eligible.map(toolDisplayDescriptorFromCapability));
   const bySkillName = new Map<string, SkillDescriptor>();
   for (const skill of input.skills) {
     bySkillName.set(skill.name, skill);
@@ -90,7 +92,7 @@ export function createScheduleCapabilityPlan(input: {
   const seenTools = new Set<string>();
   const seenSkills = new Set<string>();
   for (const name of input.executionPlan.tools ?? []) {
-    const tool = byToolName.get(name);
+    const tool = byToolName.get(name) ?? byToolName.get(displayNames.toCanonical(name));
     if (!tool) missingTools.push(name);
     else if (!seenTools.has(tool.name)) {
       seenTools.add(tool.name);

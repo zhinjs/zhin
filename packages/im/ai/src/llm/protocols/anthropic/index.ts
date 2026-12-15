@@ -162,7 +162,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
   const repaired = effective.preRepaired ? effective.messages : repairAgentMessagesForLlm(effective.messages);
-  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk);
+  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk, effective.toolDisplayNames);
   const mediaCaps = modelMediaCapabilities(model);
 
   const messages: Record<string, unknown>[] = [];

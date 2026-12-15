@@ -58,39 +58,84 @@ export function sanitizeGeminiToolName(name: string): string {
   return out;
 }
 
+function normalizeDisplayNames(
+  displayNames?: Readonly<Record<string, string>> | ReadonlyMap<string, string>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!displayNames) return out;
+  const entries = displayNames instanceof Map
+    ? displayNames.entries()
+    : Object.entries(displayNames);
+  for (const [canonical, display] of entries) {
+    if (canonical && display && canonical !== display) {
+      out.set(canonical, display);
+    }
+  }
+  return out;
+}
+
 /**
  * Build a codec for one request. Pass every tool name declared in the request;
  * names that only appear in history are assigned lazily through `toWire`.
+ *
+ * When `displayNames` (canonical → short display name) is provided, outbound tool
+ * declarations and history `toolCall`/`toolResult` names are rewritten to their
+ * display names and inbound `toolCall` names are mapped back to canonical names.
+ * For providers with stricter naming rules (e.g. Gemini), sanitization is composed
+ * on top of `displayNames` while preserving a lossless round-trip to canonical.
  */
-export function createToolNameCodec(names: Iterable<string>, sdk: string | undefined): ToolNameCodec {
-  if (!requiresToolNameSanitizing(sdk)) return IDENTITY_CODEC;
+export function createToolNameCodec(
+  names: Iterable<string>,
+  sdk: string | undefined,
+  displayNames?: Readonly<Record<string, string>> | ReadonlyMap<string, string>,
+): ToolNameCodec {
+  const aliases = normalizeDisplayNames(displayNames);
+  const needsSanitize = requiresToolNameSanitizing(sdk);
+  if (!needsSanitize && aliases.size === 0) return IDENTITY_CODEC;
+
   const toWire = new Map<string, string>();
   const fromWire = new Map<string, string>();
 
-  const bind = (name: string, wire: string): string => {
-    toWire.set(name, wire);
-    fromWire.set(wire, name);
+  const bind = (canonical: string, wire: string): string => {
+    toWire.set(canonical, wire);
+    fromWire.set(wire, canonical);
     return wire;
   };
 
-  const assign = (name: string): string => {
-    const existing = toWire.get(name);
+  if (!needsSanitize) {
+    for (const [canonical, display] of aliases) {
+      bind(canonical, display);
+    }
+    return {
+      toWire: (name) => toWire.get(name) ?? name,
+      fromWire: (wire) => fromWire.get(wire) ?? wire,
+    };
+  }
+
+  const assign = (canonical: string): string => {
+    const existing = toWire.get(canonical);
     if (existing !== undefined) return existing;
-    const base = sanitizeGeminiToolName(name);
-    if (!fromWire.has(base)) return bind(name, base);
-    let suffix = shortHash(name);
+    const preferred = aliases.get(canonical) ?? canonical;
+    const base = sanitizeGeminiToolName(preferred);
+    if (!fromWire.has(base)) return bind(canonical, base);
+    let suffix = shortHash(canonical);
     let candidate = withSuffix(base, suffix);
     for (let i = 1; fromWire.has(candidate); i++) {
-      suffix = `${shortHash(name)}${i}`;
+      suffix = `${shortHash(canonical)}${i}`;
       candidate = withSuffix(base, suffix);
     }
-    return bind(name, candidate);
+    return bind(canonical, candidate);
   };
 
-  const unique = [...new Set(names)].sort();
-  // Already-valid names keep their exact spelling, so sanitized names never take them.
-  for (const name of unique) if (isGeminiSafeToolName(name)) bind(name, name);
-  for (const name of unique) assign(name);
+  const unique = [...new Set([...names, ...aliases.keys()])].sort();
+  // Already-valid preferred names keep their exact spelling, so sanitized names never take them.
+  for (const canonical of unique) {
+    const preferred = aliases.get(canonical) ?? canonical;
+    if (isGeminiSafeToolName(preferred) && !fromWire.has(preferred)) {
+      bind(canonical, preferred);
+    }
+  }
+  for (const canonical of unique) assign(canonical);
 
   return {
     toWire: assign,

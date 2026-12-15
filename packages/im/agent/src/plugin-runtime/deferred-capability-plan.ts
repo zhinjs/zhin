@@ -31,6 +31,11 @@ import {
 export { DISCOVER_SCHEMA_LIMIT };
 import type { AgentCapabilities, ToolCapability } from './capability-ingress.js';
 import { resolveSkillTools } from './skill-tool-resolution.js';
+import {
+  createToolDisplayNameMap,
+  toolDisplayDescriptorFromCapability,
+  type ToolDisplayNameMap,
+} from '../tool/tool-display-names.js';
 
 import { skillContextBlock } from '../context/skill-context.js';
 
@@ -76,6 +81,8 @@ export interface DeferredCapabilityPlan {
   readonly catalog: readonly ToolCatalogItem[];
   readonly deferredStats: string;
   readonly controller: DeferredCapabilityController;
+  /** Canonical → LLM-facing short display name map for tools in this turn (omitted if all canonical). */
+  readonly toolDisplayNames?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -353,11 +360,14 @@ export function createDeferredCapabilityPlan(
     await options.persistSnapshot(structuredClone(restoreProjectedOutEntries(storedSnapshot, projectedSnapshot, snapshot)));
   };
 
+  const displayNames = createToolDisplayNameMap(executableCapabilities.map(toolDisplayDescriptorFromCapability));
+
   const metaCapabilities = createMetaCapabilities({
     owner: options.capabilities.owner,
     catalog: publicCatalog,
     skills: projected.skills,
     tools: executableCapabilities,
+    displayNames,
     platform: options.platform,
     topK: config.discoverTopK,
     maxLoaded: config.maxLoadedPerSession,
@@ -379,14 +389,15 @@ export function createDeferredCapabilityPlan(
       const skill = resolveSkill(projected.skills, String(recordOf(args).name ?? ''));
       if (!skill) return undefined;
       const block = skillContextBlock(skill);
-      const expected = skillLoadResult(skill, executableCapabilities);
+      const expected = skillLoadResult(skill, executableCapabilities, displayNames);
       if (!text.startsWith(expected)) return undefined;
       return [block, { type: 'text', text: text.slice(block.text.length) }];
     },
     load: async (name: string) => {
-      if (!publicToolNames.has(name)) return false;
-      if (!alwaysLoaded.has(name)) {
-        await persist(touchToolInSnapshot(snapshot, name, config.maxLoadedPerSession, logDeferredEviction));
+      const canonical = displayNames.toCanonical(name);
+      if (!publicToolNames.has(canonical)) return false;
+      if (!alwaysLoaded.has(canonical)) {
+        await persist(touchToolInSnapshot(snapshot, canonical, config.maxLoadedPerSession, logDeferredEviction));
       }
       return true;
     },
@@ -404,6 +415,7 @@ export function createDeferredCapabilityPlan(
     catalog: Object.freeze(catalog),
     deferredStats: buildDeferredStats(catalog, resolvedTools),
     controller,
+    ...(displayNames.record ? { toolDisplayNames: displayNames.record } : {}),
   });
 }
 
@@ -538,6 +550,7 @@ interface MetaCapabilityOptions {
   readonly catalog: readonly ToolCatalogItem[];
   readonly skills: readonly SkillDescriptor[];
   readonly tools: readonly ToolCapability[];
+  readonly displayNames: ToolDisplayNameMap;
   readonly platform?: string;
   readonly topK: number;
   readonly maxLoaded: number;
@@ -659,6 +672,9 @@ async function searchCapabilities(
 
 function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCapability[] {
   const byName = new Map(options.catalog.map((item) => [item.name, item]));
+  const { displayNames } = options;
+  const formatRow = (item: SearchRow): string =>
+    `- [${item.kind}] ${item.kind === 'tool' ? displayNames.toDisplay(item.name) : item.name}: ${item.brief}`;
   return Object.freeze([
     metaCapability(options.owner, 'discover', 'Search deferred tools and skills by intent.', {
       type: 'object',
@@ -672,7 +688,7 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       const kind = input.kind === 'tool' || input.kind === 'skill' ? input.kind : 'all';
       const { tools, rows } = await searchCapabilities(options, query, kind, invocation.signal);
       if (rows.length === 0) return 'No matches.';
-      const listing = rows.map((item) => `- [${item.kind}] ${item.name}: ${item.brief}`).join('\n');
+      const listing = rows.map(formatRow).join('\n');
       // ADR 0042 §3: load the best matches so the next request carries their full
       // definitions in tools. Do not duplicate those schemas in message history.
       const loadedNow = new Set(getLoadedToolNamesInLoadOrder(options.getSnapshot()));
@@ -689,7 +705,7 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
         options.maxLoaded,
         logDeferredEviction,
       ));
-      const names = attach.map(entry => entry.name).join(', ');
+      const names = attach.map(entry => displayNames.toDisplay(entry.name)).join(', ');
       return `${listing}\n\nLoaded: ${names}. Use their tool definitions for arguments.\n__zhin_tools_mutated__`;
     }),
     metaCapability(options.owner, 'load_tool', 'Load a deferred tool schema into this session.', {
@@ -698,12 +714,13 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       required: ['name'],
     }, async (raw) => {
       const name = String(recordOf(raw).name ?? '');
-      const item = byName.get(name);
+      const canonical = displayNames.toCanonical(name);
+      const item = byName.get(canonical);
       if (!item) return `Tool "${name}" not found in catalog.`;
-      if (!options.pinned.has(name)) {
-        await options.persist(touchToolInSnapshot(options.getSnapshot(), name, options.maxLoaded, logDeferredEviction));
+      if (!options.pinned.has(canonical)) {
+        await options.persist(touchToolInSnapshot(options.getSnapshot(), canonical, options.maxLoaded, logDeferredEviction));
       }
-      return `Loaded tool "${name}". Use its tool definition for arguments.\n__zhin_tools_mutated__`;
+      return `Loaded tool "${displayNames.toDisplay(canonical)}". Use its tool definition for arguments.\n__zhin_tools_mutated__`;
     }),
     metaCapability(options.owner, 'load_skill', 'Load projected skill instructions into this session.', {
       type: 'object',
@@ -716,7 +733,7 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       await options.persist(
         activateSkill(options.getSnapshot(), skill, options.tools, options.maxLoaded, options.pinned),
       );
-      return skillLoadResult(skill, options.tools);
+      return skillLoadResult(skill, options.tools, displayNames);
     }),
     metaCapability(options.owner, 'use_capability', 'Search and/or load deferred tools and skills in one step.', {
       type: 'object',
@@ -775,8 +792,9 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       };
 
       for (const id of ids) {
-        if (kind !== 'skill' && byName.has(id)) {
-          stageTool(id);
+        const canonicalTool = displayNames.toCanonical(id);
+        if (kind !== 'skill' && byName.has(canonicalTool)) {
+          stageTool(canonicalTool);
           continue;
         }
         const skill = kind !== 'tool' ? resolveSkill(options.skills, id) : undefined;
@@ -791,7 +809,7 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       if (query || ids.length === 0) {
         const { tools, skills, rows } = await searchCapabilities(options, query, kind, invocation.signal);
         if (rows.length > 0) {
-          listing = rows.map(item => `- [${item.kind}] ${item.name}: ${item.brief}`).join('\n');
+          listing = rows.map(formatRow).join('\n');
           const beforeCount = loadedNow.size;
           for (const item of tools.slice(0, DISCOVER_SCHEMA_LIMIT)) {
             if (byName.has(item.name) && !options.pinned.has(item.name) && !loadedNow.has(item.name)) {
@@ -824,15 +842,15 @@ function createMetaCapabilities(options: MetaCapabilityOptions): readonly ToolCa
       const sections: string[] = [];
       if (listing) sections.push(listing);
       for (const skill of activatedSkills) {
-        const unlocked = resolveSkillTools(skill, options.tools);
+        const unlocked = resolveSkillTools(skill, options.tools).map(name => displayNames.toDisplay(name));
         const suffix = unlocked.length ? `\nUnlocked tools: ${unlocked.join(', ')}` : '';
         sections.push(`${skillContextBlock(skill).text}${suffix}`);
       }
       if (newlyLoadedTools.length > 0) {
-        sections.push(`Loaded: ${newlyLoadedTools.join(', ')}. Use their tool definitions for arguments.`);
+        sections.push(`Loaded: ${newlyLoadedTools.map(name => displayNames.toDisplay(name)).join(', ')}. Use their tool definitions for arguments.`);
       }
       if (readyTools.length > 0) {
-        sections.push(`Ready: ${readyTools.join(', ')}.`);
+        sections.push(`Ready: ${readyTools.map(name => displayNames.toDisplay(name)).join(', ')}.`);
       }
       if (missingIds.length > 0) {
         sections.push(`Not found: ${missingIds.join(', ')}.`);
@@ -897,8 +915,12 @@ function loadedSkills(skills: readonly SkillDescriptor[], snapshot: DeferredTool
   return skills.filter(skill => skill.always === true || loaded.has(skill.qualifiedName) || loaded.has(skill.name));
 }
 
-function skillLoadResult(skill: SkillDescriptor, tools: readonly ToolCapability[]): string {
-  const names = resolveSkillTools(skill, tools);
+function skillLoadResult(
+  skill: SkillDescriptor,
+  tools: readonly ToolCapability[],
+  displayNames: ToolDisplayNameMap,
+): string {
+  const names = resolveSkillTools(skill, tools).map(name => displayNames.toDisplay(name));
   const unlocked = names.length ? `\nUnlocked tools: ${names.join(', ')}` : '';
   return `${skillContextBlock(skill).text}${unlocked}\n__zhin_tools_mutated__`;
 }

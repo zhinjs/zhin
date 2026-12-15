@@ -49,7 +49,7 @@ function encodeOpenAiResponsesRequest(inputConfig: ProtocolEncodeInput): Encoded
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
   const repaired = effective.preRepaired ? effective.messages : repairAgentMessagesForLlm(effective.messages);
-  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk);
+  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk, effective.toolDisplayNames);
   const midSystemRole = model.compat?.midConversationSystem ?? 'developer';
   const mediaCaps = modelMediaCapabilities(model);
   const openaiProviderOpts = {

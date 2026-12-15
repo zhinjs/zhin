@@ -58,6 +58,11 @@ import {
   resolveHistoryMaxMessages,
 } from '../context/history-window.js';
 import { renderDeferredToolIndex, toolIndexGroup } from '../skill/capability-catalog.js';
+import {
+  createToolDisplayNameMap,
+  toolDisplayDescriptorFromAgentTool,
+  toolDisplayDescriptorFromCatalogItem,
+} from '../tool/tool-display-names.js';
 import type { PromptSectionDebugInfo } from '../prompt/system-prompt.js';
 import {
   traceTurnId,
@@ -244,6 +249,13 @@ export async function prepareAgentLoopTurnSetup(
   if (!directTools && hasTools && (!deferredController || catalog.length === 0)) {
     throw new Error('Deferred tool loading requires a turn-owned controller and catalog');
   }
+  const toolDisplayNames = input.toolDisplayNames ?? (
+    catalog.length > 0
+      ? createToolDisplayNameMap(catalog.map(toolDisplayDescriptorFromCatalogItem)).record
+      : allTools.length > 0
+        ? createToolDisplayNameMap(allTools.map(toolDisplayDescriptorFromAgentTool)).record
+        : undefined
+  );
 
   // The meta tools plus every catalog item the capability plan pinned (scene tier, config names,
   // platform tools, `alwaysLoaded` plugin tools). Config names alone would re-add tier-excluded tools.
@@ -322,7 +334,11 @@ export async function prepareAgentLoopTurnSetup(
   if (capabilityTail) runtimeTail.push(createPromptContextBlock('turn-capabilities', capabilityTail));
   if (hasTools && !directTools) {
     const toolIndex = renderDeferredToolIndex(deferredCatalogTools(catalog, agentTools)
-      .map((item) => ({ name: item.name, description: item.brief, group: toolIndexGroup(item) })));
+      .map((item) => ({
+        name: toolDisplayNames?.[item.name] ?? item.name,
+        description: item.brief,
+        group: toolIndexGroup(item),
+      })));
     if (toolIndex) runtimeTail.push(createPromptContextBlock('deferred-tools', toolIndex));
   }
   if (networkWithheld) runtimeTail.push({ type: 'text', text: NETWORK_DISABLED_PROMPT_NOTE });
@@ -402,5 +418,6 @@ export async function prepareAgentLoopTurnSetup(
     spinDetector,
     executableTools,
     initialLlmTools,
+    toolDisplayNames,
   };
 }
