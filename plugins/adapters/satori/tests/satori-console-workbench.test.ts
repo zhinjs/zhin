@@ -137,6 +137,7 @@ describe('Satori Console Workbench', () => {
       const content = fs.readFileSync(path.join(pageDir, file), 'utf8');
       expect(content).not.toMatch(/Math\.random/u);
       expect(content).not.toMatch(/node:/u);
+      expect(content).not.toMatch(/\b(?:WorkbenchHero|PipelineFlow|MasterDetailWorkbench|BotRailItem)\b/u);
       expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
 
@@ -305,19 +306,18 @@ describe('Satori Console Workbench', () => {
     expect(res.displayName).toBe('Satori');
   });
 
-  it('mounts safely with empty {} and null payloads using WorkbenchHero(indigo), PipelineFlow, and MasterDetailWorkbench', () => {
+  it('mounts safely with empty {} and null payloads using AdapterWorkbenchShell and AdapterEmptyGuide', () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       for (const emptyProps of [
         { initialStatus: {}, initialEndpoints: {}, initialDrift: {} },
         { initialStatus: null, initialEndpoints: null, initialDrift: null },
       ]) {
         const ssr = renderWorkbench(emptyProps, locale);
-        expect(ssr).toContain('data-slot="workbench-hero"');
-        expect(ssr).toContain('data-tone="indigo"');
-        expect(ssr).toContain('data-slot="workbench-metrics"');
-        expect(ssr).toContain('data-slot="pipeline-flow"');
-        expect(ssr).toContain('data-slot="master-detail-workbench"');
-        expect(ssr.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+        expect(ssr).toContain('data-slot="adapter-workbench-shell"');
+        expect(ssr).toContain('data-slot="adapter-empty-guide"');
+        expect(ssr).not.toContain('data-slot="workbench-hero"');
+        expect(ssr).not.toContain('data-slot="pipeline-flow"');
+        expect(ssr).not.toContain('data-slot="master-detail-workbench"');
         assertNoNestedButtons(ssr);
 
         const staticHtml = renderStaticWorkbench(emptyProps, locale);
@@ -327,11 +327,11 @@ describe('Satori Console Workbench', () => {
     }
 
     const bareDefaultHtml = renderToString(createElement(SatoriConsolePage));
-    expect(bareDefaultHtml.length).toBeGreaterThan(100);
+    expect(bareDefaultHtml).toContain('data-slot="adapter-workbench-shell"');
     assertNoNestedButtons(bareDefaultHtml);
   });
 
-  it('renders populated multi-account workbench, rail switches, probe results, capability matrix, and tab 2 guide without duplicates', () => {
+  it('renders populated multi-account AdapterAccountCard grid, switches, probe results, capability matrix, and tab 2 guide without duplicates', () => {
     expect(Object.keys(SATORI_WORKBENCH_MESSAGES.en).sort()).toEqual(
       Object.keys(SATORI_WORKBENCH_MESSAGES['zh-CN']).sort(),
     );
@@ -457,7 +457,9 @@ describe('Satori Console Workbench', () => {
         },
         locale,
       );
-      expect(htmlFirst.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+      expect(htmlFirst).toContain('data-slot="adapter-workbench-shell"');
+      expect(htmlFirst.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+      expect(htmlFirst).not.toContain('data-slot="bot-rail-item"');
       expect(htmlFirst).toContain('role="switch"');
       expect(htmlFirst).toContain('/scope/satori/chronocat-main');
       expect(htmlFirst).toContain('14 ms');

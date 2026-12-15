@@ -4,8 +4,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -16,30 +14,26 @@ import {
   CodeText,
   ConfirmDialog,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
   Grid,
   KeyValueList,
-  LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   WorkbenchDrawer,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchHeroStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
   useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
   type ConsoleEndpointSummary,
   type ConsoleLocale,
 } from '@zhin.js/client';
@@ -49,19 +43,13 @@ import {
   IconCopy,
   IconDownload,
   IconExternalLink,
-  IconLock,
   IconMessage,
   IconPencil,
   IconPlay,
-  IconPlus,
-  IconRadio,
-  IconRefresh,
   IconSatori,
-  IconServer,
   IconSquare,
   IconTrash,
   IconUpload,
-  IconWebhook,
 } from './icons.js';
 import { SATORI_WORKBENCH_MESSAGES, type SatoriWorkbenchMessageSet } from './messages.js';
 import { SatoriAccountForm } from './SatoriAccountForm.js';
@@ -108,15 +96,11 @@ function accountConsoleStatus(account: SatoriAccountRow): ConsoleStatus {
   return 'neutral';
 }
 
-function railStatusTone(account: SatoriAccountRow): WorkbenchStatusTone {
-  if (account.error) return 'danger';
+function accountCardState(account: SatoriAccountRow): AdapterAccountCardState {
+  if (account.error) return 'error';
   if (account.connected) return 'online';
-  if (account.started || account.enabled) return 'warning';
-  return 'idle';
-}
-
-function railStatusPulse(account: SatoriAccountRow): boolean {
-  return Boolean(account.connected || account.enabled);
+  if (account.started || account.enabled) return 'connecting';
+  return 'stopped';
 }
 
 function accountStatusLabel(account: SatoriAccountRow, msg: SatoriWorkbenchMessageSet): string {
@@ -297,27 +281,6 @@ export function SatoriWorkbench({
       platforms: platformSet.size,
     };
   }, [rows]);
-
-  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
-    if (stats.online > 0) {
-      return { label: msg.heroStatusOnline, tone: 'online', pulse: true };
-    }
-    if (stats.failed > 0) {
-      return { label: msg.heroStatusAttention, tone: 'danger', pulse: false };
-    }
-    if (stats.starting > 0) {
-      return { label: msg.heroStatusConnecting, tone: 'warning', pulse: true };
-    }
-    return { label: msg.heroStatusIdle, tone: 'idle', pulse: false };
-  }, [msg, stats.failed, stats.online, stats.starting]);
-
-  const defaultConnection = status.extra?.connection === 'webhook' ? 'webhook' : 'ws';
-  const defaultHeartbeat = typeof status.extra?.heartbeat_interval === 'number'
-    ? String(status.extra.heartbeat_interval)
-    : '10000';
-  const defaultPrefix = typeof status.extra?.defaultCommandPrefix === 'string' && status.extra.defaultCommandPrefix
-    ? status.extra.defaultCommandPrefix
-    : msg.metricPrefixNone;
 
   const driftEntries = useMemo(
     () =>
@@ -666,91 +629,7 @@ export function SatoriWorkbench({
     }
   };
 
-  const activeConnection = selectedAccount?.connection ?? defaultConnection;
   const activeBaseUrl = selectedAccount?.baseUrl || 'http://127.0.0.1:5140';
-  const activeWebhookPath = selectedAccount?.path || samplePath;
-  const activeWebhookUrl = useMemo(() => buildSatoriWebhookPreview(activeWebhookPath), [activeWebhookPath]);
-  const activeWsUrl = useMemo(() => buildSatoriWsPreview(activeBaseUrl), [activeBaseUrl]);
-  const activeIsWebhook = activeConnection === 'webhook';
-  const activeTransportUrl = activeIsWebhook ? activeWebhookUrl : activeWsUrl;
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const connected = Boolean(selectedAccount?.connected);
-    const failed = Boolean(selectedAccount?.error);
-    const starting = Boolean(selectedAccount?.started || selectedAccount?.enabled);
-
-    const serverStatus: PipelineStepStatus = connected ? 'ready' : failed ? 'danger' : starting ? 'active' : 'idle';
-    const transportStatus: PipelineStepStatus = connected ? 'active' : failed ? 'danger' : starting ? 'warning' : 'idle';
-    const authStatus: PipelineStepStatus = selectedAccount?.platform && selectedAccount?.userId
-      ? (connected ? 'ready' : 'active')
-      : 'idle';
-    const routingStatus: PipelineStepStatus = connected ? 'ready' : starting ? 'active' : 'idle';
-
-    return [
-      {
-        id: 'endpoint',
-        icon: <IconServer />,
-        title: msg.pipeEndpointTitle,
-        subtitle: msg.pipeEndpointSub,
-        value: activeBaseUrl,
-        status: serverStatus,
-      },
-      {
-        id: 'transport',
-        icon: activeIsWebhook ? <IconWebhook /> : <IconRadio />,
-        title: msg.pipeTransportTitle,
-        subtitle: activeIsWebhook ? msg.pipeTransportWebhookSub : msg.pipeTransportWsSub,
-        value: activeTransportUrl,
-        status: transportStatus,
-        action: (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopy(activeTransportUrl, 'pipeline')}
-            className="console-touch"
-          >
-            {copiedTarget === 'pipeline' ? <IconCheck /> : <IconCopy />}
-            {copiedTarget === 'pipeline'
-              ? msg.pipeCopied
-              : activeIsWebhook
-                ? msg.pipeCopyCallback
-                : msg.pipeCopyUrl}
-          </Button>
-        ),
-      },
-      {
-        id: 'auth',
-        icon: <IconLock />,
-        title: msg.pipeAuthTitle,
-        subtitle: msg.pipeAuthSub,
-        value: selectedAccount
-          ? `${selectedAccount.platform || '*'}:${selectedAccount.userId || '*'}`
-          : 'platform:userId',
-        status: authStatus,
-      },
-      {
-        id: 'routing',
-        icon: <IconMessage />,
-        title: msg.pipeRoutingTitle,
-        subtitle: msg.pipeRoutingSub,
-        value: selectedAccount ? selectedAccount.chatUrl : '/scope/satori/<id>',
-        status: routingStatus,
-      },
-    ];
-  }, [
-    activeBaseUrl,
-    activeIsWebhook,
-    activeTransportUrl,
-    copiedTarget,
-    handleCopy,
-    msg,
-    selectedAccount,
-  ]);
-
-  if (loading) {
-    return <LoadingBlock label={msg.loadingLabel} lines={4} />;
-  }
 
   const selectedKeyResolved = selectedAccount ? accountKey(selectedAccount) : '';
   const selectedToggleBusy = Boolean(
@@ -880,233 +759,264 @@ export function SatoriWorkbench({
   const sampleWsUrl = buildSatoriWsPreview(activeBaseUrl);
   const sampleWebhookUrl = buildSatoriWebhookPreview(samplePath);
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="indigo"
-        icon={<IconSatori />}
-        title={msg.heroTitle}
-        subtitle={msg.heroSubtitle}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">Satori v1</Badge>
-            {!canManage && rows.length > 0 ? <Badge variant="warning">{msg.heroReadOnlyBadge}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void refreshAll()}
-              className="console-touch"
-            >
-              <IconRefresh />
-              {msg.refresh}
-            </Button>
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={openAddDrawer}
-                className="console-touch"
-              >
-                <IconPlus />
-                {msg.heroConnectButton}
-              </Button>
-            ) : null}
-          </>
-        )}
-        metrics={[
-          {
-            label: msg.metricOnline,
-            value: stats.online,
-            hint: `${msg.metricTotalPrefix} ${rows.length} ${msg.metricTotalSuffix}`.trim(),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: msg.metricWs,
-            value: stats.ws,
-            hint: `${msg.metricHeartbeatHint} ${defaultHeartbeat}ms`,
-            tone: stats.ws > 0 ? 'primary' : 'default',
-          },
-          {
-            label: msg.metricWebhook,
-            value: stats.webhook,
-            hint: msg.metricWebhookHint,
-            tone: stats.webhook > 0 ? 'primary' : 'default',
-          },
-          {
-            label: msg.metricPlatforms,
-            value: stats.platforms,
-            hint: `${msg.fieldPrefix} ${defaultPrefix}`,
-            tone: stats.platforms > 0 ? 'primary' : 'default',
-          },
-        ]}
-      />
+  const statusSummary = rows.length > 0
+    ? stats.failed > 0
+      ? `${stats.online} / ${rows.length} ${msg.statusOnline} · ${stats.failed} ${msg.statusError}`
+      : `${stats.online} / ${rows.length} ${msg.statusOnline}`
+    : msg.railEmptyTitle;
 
-      {pageError ? <ErrorAlert error={pageError} onRetry={() => void refreshAll()} /> : null}
-
-      {notice ? (
-        <Alert variant={notice.tone} role={notice.tone === 'destructive' ? 'alert' : undefined}>
-          <AlertDescription>{notice.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {!canManage && rows.length > 0 ? (
-        <Alert>
-          <AlertDescription>{msg.readOnlyNotice}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {runtime?.needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            canMigrate ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() => setMigrationPrompt({ run: handleConfirmMigrationNow })}
-                className="console-touch"
-              >
-                {msg.migrationConfirmBtn}
-              </Button>
-            ) : undefined
-          }
-        >
-          {msg.migrationBanner}
-        </Banner>
-      ) : null}
-
-      {driftEntries.length > 0 && canManage ? (
-        <Banner
-          tone="warn"
-          action={(
-            <ContentStack direction="row" gap="tight" wrap>
-              {drift.canWriteback && rows.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={busyKey === 'writeback'}
-                  onClick={() => void handleWriteback(rows.map((item) => item.id))}
-                  className="console-touch"
-                >
-                  <IconUpload />
-                  {msg.driftWritebackBtn}
-                </Button>
-              ) : null}
-            </ContentStack>
-          )}
-        >
-          {msg.driftBannerText}
-        </Banner>
-      ) : null}
-
-      <PipelineFlow
-        title={msg.pipelineTitle}
-        description={
-          selectedAccount
-            ? `${selectedAccount.id} · ${selectedAccount.platform || '*'}:${selectedAccount.userId || '*'} · ${activeConnection.toUpperCase()}`
-            : msg.pipelineDefaultDesc
+  const topAlert: AdapterWorkbenchAlert | null = pageError
+    ? {
+        tone: 'destructive',
+        message: pageError,
+        actionLabel: msg.refresh,
+        onAction: () => void refreshAll(),
+      }
+    : notice && notice.tone === 'destructive'
+      ? {
+          tone: 'destructive',
+          message: notice.message,
         }
-        actions={(
-          <Badge variant={selectedAccount?.connected ? 'success' : 'secondary'}>
-            {selectedAccount?.connected ? msg.pipelineStatusLive : msg.pipelineStatusStandby}
-          </Badge>
-        )}
-        steps={pipelineSteps}
-      />
+      : runtime?.needsMigration
+        ? {
+            tone: 'warning',
+            message: msg.migrationBanner,
+            actionLabel: canMigrate ? msg.migrationConfirmBtn : undefined,
+            onAction: canMigrate ? () => setMigrationPrompt({ run: handleConfirmMigrationNow }) : undefined,
+          }
+        : driftEntries.length > 0 && canManage
+          ? {
+              tone: 'warning',
+              message: msg.driftBannerText,
+              actionLabel: drift.canWriteback && rows.length > 0 ? msg.driftWritebackBtn : undefined,
+              actionDisabled: busyKey === 'writeback',
+              onAction: drift.canWriteback && rows.length > 0
+                ? () => void handleWriteback(rows.map((item) => item.id))
+                : undefined,
+            }
+          : !canManage && rows.length > 0
+            ? {
+                tone: 'default',
+                message: msg.readOnlyNotice,
+              }
+            : null;
 
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <ContentStack direction="row" align="center" justify="between">
-            <span className="text-md font-medium text-foreground">{msg.railHeading}</span>
-            <Badge variant="neutral">
-              <span className="tabular-nums">{rows.length}</span>
+  const topNotice: AdapterWorkbenchAlert | null = notice && notice.tone !== 'destructive'
+    ? {
+        tone: notice.tone,
+        message: notice.message,
+      }
+    : null;
+
+  const guideSection = (
+    <ContentStack gap="stack">
+      <Card>
+        <CardHeader>
+          <CardTitle>{msg.guideTitle}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Grid min="16rem">
+            <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+              <span className="text-md font-medium text-foreground">{msg.guideStep1Title}</span>
+              <span className="text-sm text-muted-foreground">{msg.guideStep1Desc}</span>
+              <CodeText>http://127.0.0.1:5140</CodeText>
+            </div>
+
+            <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+              <span className="text-md font-medium text-foreground">{msg.guideStep2Title}</span>
+              <span className="text-sm text-muted-foreground">{msg.guideStep2Desc}</span>
+              <div className="flex flex-wrap gap-1">
+                {SATORI_PLATFORM_PRESETS.map((platform) => (
+                  <Badge key={platform} variant="secondary">
+                    {platform}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+              <span className="text-md font-medium text-foreground">{msg.guideStep3Title}</span>
+              <span className="text-sm text-muted-foreground">{msg.guideStep3Desc}</span>
+              <CodeText>ws / webhook</CodeText>
+            </div>
+          </Grid>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{msg.guidePreviewTitle}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ContentStack gap="stack">
+            <ContentStack direction="row" gap="tight" align="center" wrap>
+              <span className="text-label font-medium text-muted-foreground">{msg.guideWebhookPathSample}</span>
+              <Chip
+                pressed={samplePath === '/satori/webhook'}
+                onPressedChange={() => setSamplePath('/satori/webhook')}
+                className="console-touch"
+              >
+                /satori/webhook
+              </Chip>
+              <Chip
+                pressed={samplePath === '/satori/events'}
+                onPressedChange={() => setSamplePath('/satori/events')}
+                className="console-touch"
+              >
+                /satori/events
+              </Chip>
+            </ContentStack>
+
+            <KeyValueList
+              columns={1}
+              items={[
+                {
+                  key: 'api',
+                  label: msg.guideApiLabel,
+                  value: <CodeText className="break-all">{`POST ${sampleApiUrl}`}</CodeText>,
+                },
+                {
+                  key: 'ws',
+                  label: msg.guideWsLabel,
+                  value: <CodeText className="break-all">{sampleWsUrl}</CodeText>,
+                },
+                {
+                  key: 'webhook',
+                  label: msg.guideWebhookLabel,
+                  value: (
+                    <ContentStack direction="row" gap="tight" align="center" wrap>
+                      <CodeText className="break-all">{sampleWebhookUrl}</CodeText>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleCopy(sampleWebhookUrl, 'guide')}
+                        className="console-touch"
+                      >
+                        {copiedTarget === 'guide' ? <IconCheck /> : <IconCopy />}
+                        {copiedTarget === 'guide' ? msg.pipeCopied : msg.copyUrl}
+                      </Button>
+                    </ContentStack>
+                  ),
+                },
+                {
+                  key: 'headers',
+                  label: msg.guideHeaderRuleLabel,
+                  value: <span className="text-sm text-muted-foreground">{msg.guideHeaderRuleDesc}</span>,
+                },
+              ]}
+            />
+          </ContentStack>
+        </CardContent>
+        <CardFooter>
+          <Button asChild variant="secondary" size="sm">
+            <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="console-touch">
+              <IconExternalLink />
+              {msg.guideDocsLink}
+            </a>
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
+            <CardTitle>{msg.driftTitle}</CardTitle>
+            <Badge variant={driftEntries.length > 0 ? 'warning' : 'success'}>
+              {driftEntries.length > 0 ? `${driftEntries.length}` : msg.driftInSync}
             </Badge>
           </ContentStack>
-        )}
-        rail={
-          rows.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={msg.railEmptyTitle}
-              description={msg.railEmptyDesc}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {rows.map((account) => {
-                const key = accountKey(account);
-                const busy = busyKey === `start:${key}` || busyKey === `stop:${key}`;
-                const isSelected = selectedKeyResolved === key;
-                const hostLabel = formatHostLabel(account.baseUrl, '');
-                const subtitleText = account.userId
-                  ? (hostLabel ? `${account.userId} · ${hostLabel}` : account.userId)
-                  : (hostLabel || msg.railIdentityUnset);
-
-                return (
-                  <BotRailItem
-                    key={key}
-                    icon={<IconSatori />}
-                    title={account.id}
-                    subtitle={subtitleText}
-                    status={{
-                      tone: railStatusTone(account),
-                      pulse: railStatusPulse(account),
-                      label: accountStatusLabel(account, msg),
-                    }}
-                    badge={(
-                      <div className="inline-flex items-center gap-1">
-                        {account.platform ? <Badge variant="outline">{account.platform}</Badge> : null}
-                        <Badge variant="neutral">
-                          {account.connection === 'webhook' ? msg.modeShortWebhook : msg.modeShortWs}
-                        </Badge>
-                      </div>
-                    )}
-                    actions={
-                      canManage && account.instanceId ? (
-                        <Switch
-                          checked={account.enabled}
-                          disabled={busy}
-                          aria-label={msg.railSwitchAria.replace('{id}', account.id)}
-                          onCheckedChange={(checked) => void handleToggleStartStop(account, checked)}
-                        />
-                      ) : (
-                        <Badge variant="outline">{msg.readOnlyTag}</Badge>
-                      )
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedKey(key)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={
-          canAdd ? (
+        </CardHeader>
+        <CardContent>
+          <ContentStack gap="stack">
+            <p className="text-sm text-muted-foreground">
+              {driftEntries.length > 0 ? msg.driftDescDiverged : msg.driftDescInSync}
+            </p>
+            {driftEntries.map((entry) => {
+              const kindLabel = entry.kind === 'config_only'
+                ? msg.driftKindConfigOnly
+                : entry.kind === 'changed'
+                  ? msg.driftKindChanged
+                  : msg.driftKindSnapshotOnly;
+              const kindVariant = entry.kind === 'changed'
+                ? 'warning'
+                : entry.kind === 'config_only'
+                  ? 'info'
+                  : 'secondary';
+              const changedKeys = Array.isArray(entry.fields)
+                ? entry.fields.map((item: { readonly path: string }) => item.path).join(', ')
+                : '';
+              return (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-sub bg-sunken p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <CodeText>{entry.id}</CodeText>
+                    <Badge variant={kindVariant}>{kindLabel}</Badge>
+                    {changedKeys ? <CodeText>{changedKeys}</CodeText> : null}
+                  </div>
+                  {drift.canImport && (entry.kind === 'config_only' || entry.kind === 'changed') ? (
+                    <Button
+                      type="button"
+                      variant="white"
+                      size="sm"
+                      loading={busyKey === `import:${entry.id}`}
+                      onClick={() => void handleImportDrift(entry.id)}
+                      className="console-touch"
+                    >
+                      <IconDownload />
+                      {msg.driftImportBtn}
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </ContentStack>
+        </CardContent>
+        {drift.canWriteback && canManage && rows.length > 0 ? (
+          <CardFooter>
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={openAddDrawer}
-              className="w-full console-touch"
+              loading={busyKey === 'writeback'}
+              onClick={() => void handleWriteback(rows.map((item) => item.id))}
+              className="console-touch"
             >
-              <IconPlus />
-              {msg.railAddButton}
+              <IconUpload />
+              {msg.driftWritebackBtn}
             </Button>
-          ) : undefined
-        }
-        stage={(
+          </CardFooter>
+        ) : null}
+      </Card>
+    </ContentStack>
+  );
+
+  return (
+    <AdapterWorkbenchShell
+      icon={<IconSatori />}
+      title="Satori"
+      statusSummary={statusSummary}
+      addLabel={msg.heroConnectButton}
+      onAdd={canAdd ? openAddDrawer : undefined}
+      onRefresh={() => void refreshAll()}
+      refreshing={refreshing || loading}
+      refreshLabel={msg.refresh}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={rows.length === 0}
+      emptyGuide={(
+        <AdapterEmptyGuide
+          icon={<IconSatori />}
+          title={msg.emptyTitle}
+          description={msg.emptyDesc}
+          actionLabel={canAdd ? msg.emptyAddBtn : undefined}
+          onAction={canAdd ? openAddDrawer : undefined}
+        />
+      )}
+      extraSlot={
+        rows.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
@@ -1234,12 +1144,6 @@ export function SatoriWorkbench({
                             </Alert>
                           ) : null}
 
-                          {selectedAccount.error ? (
-                            <Alert variant="destructive" role="alert">
-                              <AlertDescription>{selectedAccount.error}</AlertDescription>
-                            </Alert>
-                          ) : null}
-
                           <KeyValueList items={stageKvItems} columns={2} />
                         </ContentStack>
                       </CardContent>
@@ -1273,270 +1177,219 @@ export function SatoriWorkbench({
                       </CardContent>
                     </Card>
                   </>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8">
-                      <EmptyState
-                        illustration="generic"
-                        title={msg.emptyTitle}
-                        description={msg.emptyDesc}
-                        action={
-                          canAdd ? (
-                            <Button
-                              type="button"
-                              variant="primary"
-                              onClick={openAddDrawer}
-                              className="console-touch"
-                            >
-                              <IconPlus />
-                              {msg.emptyAddBtn}
-                            </Button>
-                          ) : undefined
-                        }
-                      />
-                    </CardContent>
-                  </Card>
-                )}
+                ) : null}
               </ContentStack>
             </TabsContent>
 
             <TabsContent value="guide">
-              <ContentStack gap="stack">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{msg.guideTitle}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Grid min="16rem">
-                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                        <span className="text-md font-medium text-foreground">{msg.guideStep1Title}</span>
-                        <span className="text-sm text-muted-foreground">{msg.guideStep1Desc}</span>
-                        <CodeText>http://127.0.0.1:5140</CodeText>
-                      </div>
-
-                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                        <span className="text-md font-medium text-foreground">{msg.guideStep2Title}</span>
-                        <span className="text-sm text-muted-foreground">{msg.guideStep2Desc}</span>
-                        <div className="flex flex-wrap gap-1">
-                          {SATORI_PLATFORM_PRESETS.map((platform) => (
-                            <Badge key={platform} variant="secondary">
-                              {platform}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                        <span className="text-md font-medium text-foreground">{msg.guideStep3Title}</span>
-                        <span className="text-sm text-muted-foreground">{msg.guideStep3Desc}</span>
-                        <CodeText>ws / webhook</CodeText>
-                      </div>
-                    </Grid>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{msg.guidePreviewTitle}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ContentStack gap="stack">
-                      <ContentStack direction="row" gap="tight" align="center" wrap>
-                        <span className="text-label font-medium text-muted-foreground">{msg.guideWebhookPathSample}</span>
-                        <Chip
-                          pressed={samplePath === '/satori/webhook'}
-                          onPressedChange={() => setSamplePath('/satori/webhook')}
-                          className="console-touch"
-                        >
-                          /satori/webhook
-                        </Chip>
-                        <Chip
-                          pressed={samplePath === '/satori/events'}
-                          onPressedChange={() => setSamplePath('/satori/events')}
-                          className="console-touch"
-                        >
-                          /satori/events
-                        </Chip>
-                      </ContentStack>
-
-                      <KeyValueList
-                        columns={1}
-                        items={[
-                          {
-                            key: 'api',
-                            label: msg.guideApiLabel,
-                            value: <CodeText className="break-all">{`POST ${sampleApiUrl}`}</CodeText>,
-                          },
-                          {
-                            key: 'ws',
-                            label: msg.guideWsLabel,
-                            value: <CodeText className="break-all">{sampleWsUrl}</CodeText>,
-                          },
-                          {
-                            key: 'webhook',
-                            label: msg.guideWebhookLabel,
-                            value: (
-                              <ContentStack direction="row" gap="tight" align="center" wrap>
-                                <CodeText className="break-all">{sampleWebhookUrl}</CodeText>
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => void handleCopy(sampleWebhookUrl, 'guide')}
-                                  className="console-touch"
-                                >
-                                  {copiedTarget === 'guide' ? <IconCheck /> : <IconCopy />}
-                                  {copiedTarget === 'guide' ? msg.pipeCopied : msg.copyUrl}
-                                </Button>
-                              </ContentStack>
-                            ),
-                          },
-                          {
-                            key: 'headers',
-                            label: msg.guideHeaderRuleLabel,
-                            value: <span className="text-sm text-muted-foreground">{msg.guideHeaderRuleDesc}</span>,
-                          },
-                        ]}
-                      />
-                    </ContentStack>
-                  </CardContent>
-                  <CardFooter>
-                    <Button asChild variant="secondary" size="sm">
-                      <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="console-touch">
-                        <IconExternalLink />
-                        {msg.guideDocsLink}
-                      </a>
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <ContentStack direction="row" gap="tight" align="center" justify="between" wrap>
-                      <CardTitle>{msg.driftTitle}</CardTitle>
-                      <Badge variant={driftEntries.length > 0 ? 'warning' : 'success'}>
-                        {driftEntries.length > 0 ? `${driftEntries.length}` : msg.driftInSync}
-                      </Badge>
-                    </ContentStack>
-                  </CardHeader>
-                  <CardContent>
-                    <ContentStack gap="stack">
-                      <p className="text-sm text-muted-foreground">
-                        {driftEntries.length > 0 ? msg.driftDescDiverged : msg.driftDescInSync}
-                      </p>
-                      {driftEntries.map((entry) => {
-                        const kindLabel = entry.kind === 'config_only'
-                          ? msg.driftKindConfigOnly
-                          : entry.kind === 'changed'
-                            ? msg.driftKindChanged
-                            : msg.driftKindSnapshotOnly;
-                        const kindVariant = entry.kind === 'changed'
-                          ? 'warning'
-                          : entry.kind === 'config_only'
-                            ? 'info'
-                            : 'secondary';
-                        const changedKeys = Array.isArray(entry.fields)
-                          ? entry.fields.map((item: { readonly path: string }) => item.path).join(', ')
-                          : '';
-                        return (
-                          <div
-                            key={entry.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-sub bg-sunken p-3"
-                          >
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <CodeText>{entry.id}</CodeText>
-                              <Badge variant={kindVariant}>{kindLabel}</Badge>
-                              {changedKeys ? <CodeText>{changedKeys}</CodeText> : null}
-                            </div>
-                            {drift.canImport && (entry.kind === 'config_only' || entry.kind === 'changed') ? (
-                              <Button
-                                type="button"
-                                variant="white"
-                                size="sm"
-                                loading={busyKey === `import:${entry.id}`}
-                                onClick={() => void handleImportDrift(entry.id)}
-                                className="console-touch"
-                              >
-                                <IconDownload />
-                                {msg.driftImportBtn}
-                              </Button>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </ContentStack>
-                  </CardContent>
-                  {drift.canWriteback && canManage && rows.length > 0 ? (
-                    <CardFooter>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        loading={busyKey === 'writeback'}
-                        onClick={() => void handleWriteback(rows.map((item) => item.id))}
-                        className="console-touch"
-                      >
-                        <IconUpload />
-                        {msg.driftWritebackBtn}
-                      </Button>
-                    </CardFooter>
-                  ) : null}
-                </Card>
-              </ContentStack>
+              {guideSection}
             </TabsContent>
           </Tabs>
-        )}
-      />
+        ) : (
+          guideSection
+        )
+      }
+      overlays={(
+        <>
+          <WorkbenchDrawer
+            open={drawerOpen}
+            onOpenChange={(open) => {
+              if (!open && !drawerSubmitting) setDrawerOpen(false);
+            }}
+            size="wide"
+            title={drawerForm.mode === 'add' ? msg.drawerAddTitle : msg.drawerEditTitle}
+            description={drawerForm.mode === 'add' ? msg.drawerAddDesc : msg.drawerEditDesc}
+          >
+            <SatoriAccountForm
+              initialForm={drawerForm}
+              submitting={drawerSubmitting}
+              submitError={drawerError}
+              requiresMigrationConfirm={Boolean(runtime?.needsMigration)}
+              localeOverride={locale}
+              onCancel={() => setDrawerOpen(false)}
+              onSubmit={handleDrawerSubmit}
+            />
+          </WorkbenchDrawer>
 
-      <WorkbenchDrawer
-        open={drawerOpen}
-        onOpenChange={(open) => {
-          if (!open && !drawerSubmitting) setDrawerOpen(false);
-        }}
-        size="wide"
-        title={drawerForm.mode === 'add' ? msg.drawerAddTitle : msg.drawerEditTitle}
-        description={drawerForm.mode === 'add' ? msg.drawerAddDesc : msg.drawerEditDesc}
-      >
-        <SatoriAccountForm
-          initialForm={drawerForm}
-          submitting={drawerSubmitting}
-          submitError={drawerError}
-          requiresMigrationConfirm={Boolean(runtime?.needsMigration)}
-          localeOverride={locale}
-          onCancel={() => setDrawerOpen(false)}
-          onSubmit={handleDrawerSubmit}
-        />
-      </WorkbenchDrawer>
+          <ConfirmDialog
+            open={Boolean(removeTarget)}
+            onOpenChange={(open) => {
+              if (!open) setRemoveTarget(null);
+            }}
+            title={msg.deleteTitle}
+            description={msg.deleteDesc.replace('{id}', removeTarget?.id ?? '')}
+            confirmLabel={msg.deleteConfirm}
+            cancelLabel={msg.formCancel}
+            variant="destructive"
+            confirmText={removeTarget?.id}
+            onConfirm={handleRemoveConfirm}
+          />
 
-      <ConfirmDialog
-        open={Boolean(removeTarget)}
-        onOpenChange={(open) => {
-          if (!open) setRemoveTarget(null);
-        }}
-        title={msg.deleteTitle}
-        description={msg.deleteDesc.replace('{id}', removeTarget?.id ?? '')}
-        confirmLabel={msg.deleteConfirm}
-        cancelLabel={msg.formCancel}
-        variant="destructive"
-        confirmText={removeTarget?.id}
-        onConfirm={handleRemoveConfirm}
-      />
+          <ConfirmDialog
+            open={Boolean(migrationPrompt)}
+            onOpenChange={(open) => {
+              if (!open) setMigrationPrompt(null);
+            }}
+            title={msg.migrationDialogTitle}
+            description={msg.migrationDialogDesc}
+            confirmLabel={msg.migrationDialogConfirm}
+            cancelLabel={msg.formCancel}
+            onConfirm={async () => {
+              if (migrationPrompt) {
+                await migrationPrompt.run();
+              }
+            }}
+          />
+        </>
+      )}
+    >
+      {rows.map((account) => {
+        const key = accountKey(account);
+        const cardState = accountCardState(account);
+        const busy = busyKey === `start:${key}` || busyKey === `stop:${key}`;
+        const isProbing = probeBusyKey === key;
+        const isSelected = selectedKeyResolved === key;
+        const hostLabel = formatHostLabel(account.baseUrl, '');
+        const subtitleText = account.userId
+          ? (hostLabel ? `${account.userId} · ${hostLabel}` : account.userId)
+          : (hostLabel || msg.railIdentityUnset);
 
-      <ConfirmDialog
-        open={Boolean(migrationPrompt)}
-        onOpenChange={(open) => {
-          if (!open) setMigrationPrompt(null);
-        }}
-        title={msg.migrationDialogTitle}
-        description={msg.migrationDialogDesc}
-        confirmLabel={msg.migrationDialogConfirm}
-        cancelLabel={msg.formCancel}
-        onConfirm={async () => {
-          if (migrationPrompt) {
-            await migrationPrompt.run();
-          }
-        }}
-      />
-    </ContentStack>
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: msg.fieldTransport,
+            value: account.connection === 'webhook' ? msg.modeShortWebhook : msg.modeShortWs,
+          },
+          ...(account.platform ? [{ label: msg.fieldPlatform, value: account.platform }] : []),
+          ...(account.messageStats
+            ? [{
+                label: msg.fieldTraffic,
+                value: `↑ ${account.messageStats.sent} · ↓ ${account.messageStats.received}`,
+              }]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'inspect',
+            label: msg.actionInspect,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+            },
+          },
+          ...(canUpdate && account.instanceId
+            ? [{
+                key: 'edit',
+                label: msg.actionEdit,
+                disabled: busy,
+                onSelect: () => {
+                  setSelectedKey(key);
+                  openEditDrawer(account);
+                },
+              }]
+            : []),
+          {
+            key: 'probe',
+            label: msg.actionTest,
+            disabled: isProbing,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+              void handleTestConnection(account);
+            },
+          },
+          ...(canManage && account.instanceId
+            ? [{
+                key: 'toggle',
+                label: account.enabled ? msg.actionStop : msg.actionStart,
+                disabled: busy,
+                onSelect: () => void handleToggleStartStop(account, !account.enabled),
+              }]
+            : []),
+          ...(canRemove && account.instanceId
+            ? [{
+                key: 'delete',
+                label: msg.actionDelete,
+                variant: 'danger' as const,
+                disabled: busy,
+                onSelect: () => setRemoveTarget(account),
+              }]
+            : []),
+        ];
+
+        return (
+          <AdapterAccountCard
+            key={key}
+            name={account.id}
+            subtitle={subtitleText}
+            avatarFallback="SA"
+            state={cardState}
+            statusLabel={accountStatusLabel(account, msg)}
+            selected={isSelected}
+            enabled={account.enabled}
+            toggleDisabled={busy}
+            toggleLabel={msg.railSwitchAria.replace('{id}', account.id)}
+            onToggleEnabled={
+              canManage && account.instanceId
+                ? (checked) => void handleToggleStartStop(account, checked)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            errorMessage={account.error || msg.statusError}
+            footerMeta={
+              account.connection === 'webhook'
+                ? (account.path || '/satori/webhook')
+                : (account.baseUrl || 'http://127.0.0.1:5140')
+            }
+            secondaryAction={
+              cardState === 'error' && canUpdate && account.instanceId
+                ? {
+                    label: msg.actionEdit,
+                    variant: 'soft',
+                    disabled: busy,
+                    onClick: () => {
+                      setSelectedKey(key);
+                      openEditDrawer(account);
+                    },
+                  }
+                : !isSelected
+                  ? {
+                      label: msg.actionInspect,
+                      variant: 'soft',
+                      onClick: () => {
+                        setSelectedKey(key);
+                        setStageTab('runtime');
+                      },
+                    }
+                  : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: msg.actionOpenChat,
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedKey(key);
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState(null, '', account.chatUrl);
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }
+                    },
+                  }
+                : (cardState === 'error' || cardState === 'stopped') && canManage && account.instanceId
+                  ? {
+                      label: cardState === 'error' ? msg.actionRetry : msg.actionStart,
+                      variant: 'primary',
+                      disabled: busy,
+                      loading: busy,
+                      onClick: () => void handleToggleStartStop(account, true),
+                    }
+                  : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

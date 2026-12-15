@@ -13,6 +13,10 @@ export const ONEBOT12_WORKBENCH_DICTIONARY: Readonly<Record<string, string>> = {
 
   // Hero metrics
   '在线桥接': 'Online Bridges',
+  '{0} / {1} 在线': '{0} / {1} online',
+  '{0} 在线 · {1} 异常': '{0} online · {1} issue(s)',
+  '查看详情': 'Details',
+  '重试': 'Retry',
   'WS / 反向 WS': 'WS / Reverse',
   'Webhook': 'Webhook',
   '绑定平台': 'Bound Platforms',

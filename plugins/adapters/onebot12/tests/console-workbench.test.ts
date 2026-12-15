@@ -115,6 +115,7 @@ describe('OneBot 12 Console Workbench', () => {
       expect(content).not.toMatch(/\bMath\.random\b/u);
       expect(content).not.toMatch(/from\s+['"]node:/u);
       expect(content).not.toContain('AdapterConsolePage');
+      expect(content).not.toMatch(/\b(?:WorkbenchHero|PipelineFlow|MasterDetailWorkbench|BotRailItem)\b/u);
       expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
 
@@ -288,18 +289,15 @@ describe('OneBot 12 Console Workbench', () => {
     expect(replaceRes.runtime.endpoints.some((e) => e.endpointId === 'ob12-wechat')).toBe(true);
   });
 
-  it('mounts safely with empty {}, null, and no props using emerald WorkbenchHero, 4-step PipelineFlow, and MasterDetailWorkbench', () => {
+  it('mounts safely with empty {}, null, and no props using AdapterWorkbenchShell and AdapterEmptyGuide', () => {
     const bareHtml = renderToString(React.createElement(Onebot12ConsolePage));
     expect(bareHtml).toContain('zhin-onebot12-wb');
-    expect(bareHtml).toContain('data-slot="workbench-hero"');
-    expect(bareHtml).toContain('data-tone="emerald"');
-    expect(bareHtml).toContain('data-slot="workbench-metrics"');
-    expect(bareHtml).toContain('data-slot="pipeline-flow"');
-    expect(bareHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
-    expect(bareHtml).toContain('data-slot="master-detail-workbench"');
-    expect(bareHtml).toContain('OneBot 12 实现端');
-    expect(bareHtml).toContain('Platform + UserID 绑定');
-    expect(bareHtml).toContain('多平台事件分发');
+    expect(bareHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(bareHtml).toContain('data-slot="adapter-empty-guide"');
+    expect(bareHtml).not.toContain('data-slot="workbench-hero"');
+    expect(bareHtml).not.toContain('data-slot="pipeline-flow"');
+    expect(bareHtml).not.toContain('data-slot="master-detail-workbench"');
+    expect(bareHtml).toContain('OneBot 12 协议客户端参考');
     assertNoNestedButtons(bareHtml);
     expect(findDuplicateLeafTexts(bareHtml)).toEqual([]);
 
@@ -315,7 +313,8 @@ describe('OneBot 12 Console Workbench', () => {
       ),
     );
     expect(emptyHtml).toContain('zhin-onebot12-wb');
-    expect(emptyHtml).toContain('data-tone="emerald"');
+    expect(emptyHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(emptyHtml).toContain('data-slot="adapter-empty-guide"');
     assertNoNestedButtons(emptyHtml);
     expect(findDuplicateLeafTexts(emptyHtml)).toEqual([]);
 
@@ -331,11 +330,12 @@ describe('OneBot 12 Console Workbench', () => {
       ),
     );
     expect(nullHtml).toContain('zhin-onebot12-wb');
+    expect(nullHtml).toContain('data-slot="adapter-workbench-shell"');
     assertNoNestedButtons(nullHtml);
     expect(findDuplicateLeafTexts(nullHtml)).toEqual([]);
   });
 
-  it('renders populated MasterDetail rail, BotRailItem Switch, inline probe, /scope/onebot12 link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
+  it('renders populated AdapterAccountCard grid, Switch, inline probe, /scope/onebot12 link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
     const populatedProps = {
       initialStatus: {
         canRemove: true,
@@ -435,7 +435,9 @@ describe('OneBot 12 Console Workbench', () => {
         React.createElement(Onebot12ConsolePage, { ...populatedProps, initialTab: 'runtime' }),
       ),
     );
-    expect(runtimeHtml).toContain('data-slot="bot-rail-item"');
+    expect(runtimeHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(runtimeHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(runtimeHtml).not.toContain('data-slot="bot-rail-item"');
     expect(runtimeHtml).toContain('role="switch"');
     expect(runtimeHtml).toContain('ob12-qq');
     expect(runtimeHtml).toContain('ob12-wh');

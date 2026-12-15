@@ -78,6 +78,8 @@ export const SATORI_WORKBENCH_MESSAGES = {
 
     actionStart: '启动',
     actionStop: '停用',
+    actionRetry: '重试',
+    actionInspect: '查看详情',
     actionTest: '运行探针',
     actionOpenChat: '进入会话',
     actionEdit: '编辑配置',
@@ -278,6 +280,8 @@ export const SATORI_WORKBENCH_MESSAGES = {
 
     actionStart: 'Start',
     actionStop: 'Stop',
+    actionRetry: 'Retry',
+    actionInspect: 'Details',
     actionTest: 'Run Probe',
     actionOpenChat: 'Open Chat',
     actionEdit: 'Edit Config',
