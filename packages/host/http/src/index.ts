@@ -183,6 +183,8 @@ export {
   type MediaProxyDnsLookup,
   type MediaProxyDnsLookupAddress,
   type MediaProxyFetch,
+  type MediaProxyFetchedPayload,
+  type MediaProxyFetchMedia,
   type ProxySafeMediaOptions,
 } from './media-proxy.js';
 export * from './host-installer.js';

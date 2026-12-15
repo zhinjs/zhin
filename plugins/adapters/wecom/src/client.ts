@@ -32,6 +32,7 @@ import {
 } from './protocol.js';
 import { registerWecomWebhookRoutes } from './webhook.js';
 import { receiveWecomSideEvent } from './side-event-dispatch.js';
+import { createWecomInboundMediaFetcher } from './inbound-media.js';
 
 export type WecomFetch = (
   url: string,
@@ -39,13 +40,17 @@ export type WecomFetch = (
     readonly method?: string;
     readonly headers?: Record<string, string>;
     readonly body?: string | FormData;
+    readonly redirect?: RequestRedirect;
     readonly signal?: AbortSignal;
   },
 ) => Promise<{
   readonly ok: boolean;
   readonly status: number;
+  readonly headers?: { get(name: string): string | null };
+  readonly body?: import('./inbound-media.js').WecomInboundMediaStreamBody | null;
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }>;
 
 export interface WecomEndpointOptions {
@@ -76,6 +81,15 @@ export class WecomClient extends EventEmitter {
 
   readonly #options: WecomEndpointOptions;
   protected readonly endpointControl: EndpointControl = createRecallEndpointControl((id, signal) => this.recallMessage(id, { signal }));
+  protected readonly endpointInboundMedia: import('zhin.js/adapter').EndpointInboundMediaPort = Object.freeze({
+    fetchMedia: createWecomInboundMediaFetcher({
+      getAccessToken: async () => {
+        await this.#ensureAccessToken();
+        return this.#accessToken.access_token;
+      },
+      fetchImpl: (url, init) => this.#fetch(url, init),
+    }),
+  });
   readonly #fetch: WecomFetch;
   #routeReleases: HttpRouteRegistration[] = [];
   #accessToken: AccessToken = { access_token: '', expires_in: 0, timestamp: 0 };

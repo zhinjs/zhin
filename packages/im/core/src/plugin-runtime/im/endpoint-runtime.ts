@@ -28,6 +28,7 @@ import {
   type EndpointManagement,
   type EndpointManagementCapability,
   type AdapterLoginDeclaration,
+  type EndpointFetchedMedia,
   type EndpointLoginControl,
 } from '@zhin.js/adapter';
 import type { LoginFlowSnapshot } from '../../built/login-assist.js';
@@ -503,6 +504,33 @@ export class EndpointRuntime {
       const id = index.resolve(adapter, endpointKey);
       if (!id) return undefined;
       return await index.refreshInboundMediaUrl(id, url, signal);
+    } finally {
+      this.context.release(lease);
+    }
+  }
+
+  /**
+   * Optional platform-agnostic hook: ask the named Endpoint to fetch authenticated/private media
+   * bytes using its active credentials. Returns `undefined` when the Endpoint is unknown,
+   * inactive, or does not handle the URL.
+   */
+  async fetchMedia(
+    adapter: string,
+    endpointKey: string,
+    url: string,
+    signal?: AbortSignal,
+  ): Promise<EndpointFetchedMedia | undefined> {
+    let lease: SnapshotLease;
+    try {
+      lease = this.context.acquire();
+    } catch {
+      return undefined;
+    }
+    try {
+      const index = requireAdapters(lease.value);
+      const id = index.resolve(adapter, endpointKey);
+      if (!id) return undefined;
+      return await index.fetchInboundMedia(id, url, signal);
     } finally {
       this.context.release(lease);
     }

@@ -61,12 +61,27 @@ export type MediaProxyFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+export interface MediaProxyFetchedPayload {
+  readonly bytes: Uint8Array;
+  readonly contentType?: string;
+}
+
+export type MediaProxyFetchMedia = (
+  url: string,
+) => Promise<MediaProxyFetchedPayload | undefined>;
+
 export interface ProxySafeMediaOptions {
   readonly kind?: ConsoleProxyMediaKind;
   readonly maxBytes?: number;
   readonly timeoutMs?: number;
   readonly maxRedirects?: number;
   readonly signal?: AbortSignal;
+  /**
+   * Optional platform-agnostic authenticated fetcher invoked after SSRF validation when an
+   * unauthenticated fetch fails (for example HTTP 401/403 or an HTML login wall). Returned bytes
+   * are still validated against `maxBytes` and magic-byte MIME rules.
+   */
+  readonly fetchMedia?: MediaProxyFetchMedia;
   /**
    * Optional platform-agnostic refresher invoked at most once when an SSRF-validated initial fetch
    * fails with a non-2xx HTTP status or network error.
@@ -335,7 +350,60 @@ async function readBoundedResponseBytes(
 
 type AttemptResult =
   | { readonly ok: true; readonly dataUrl: string; readonly mimeType: string; readonly byteLength: number }
-  | { readonly ok: false; readonly error: string; readonly retryable?: boolean };
+  | {
+    readonly ok: false;
+    readonly error: string;
+    readonly retryable?: boolean;
+    readonly ssrfBlocked?: boolean;
+    readonly tooLarge?: boolean;
+  };
+
+function validateMediaPayload(
+  bytes: Uint8Array,
+  rawContentType: string | null | undefined,
+  kind: ConsoleProxyMediaKind,
+  maxBytes: number,
+): AttemptResult {
+  if (bytes.byteLength > maxBytes) {
+    return {
+      ok: false,
+      error: `Media exceeds maximum allowed size of ${maxBytes} bytes`,
+      retryable: false,
+      tooLarge: true,
+    };
+  }
+  const declaredMime = normalizeContentType(rawContentType ?? null);
+  if (declaredMime && FORBIDDEN_ACTIVE_MIME_TYPES.has(declaredMime)) {
+    return { ok: false, error: `Disallowed media MIME type: ${declaredMime}`, retryable: false };
+  }
+  if (bytes.byteLength === 0) {
+    return { ok: false, error: 'Upstream returned an empty media payload', retryable: true };
+  }
+  if (hasForbiddenActivePrefix(bytes)) {
+    return { ok: false, error: 'Disallowed active markup content detected', retryable: false };
+  }
+
+  const resolvedMime = resolveSafeMimeType(bytes, declaredMime, kind);
+  if (!resolvedMime) {
+    return {
+      ok: false,
+      error: kind === 'image'
+        ? 'Payload is not a supported raster image (PNG, JPEG, GIF, WebP, BMP, or AVIF)'
+        : `Unsupported media payload for kind "${kind}"`,
+      retryable: false,
+    };
+  }
+
+  const buffer = Buffer.isBuffer(bytes)
+    ? bytes
+    : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return {
+    ok: true,
+    dataUrl: `data:${resolvedMime};base64,${buffer.toString('base64')}`,
+    mimeType: resolvedMime,
+    byteLength: bytes.byteLength,
+  };
+}
 
 async function fetchMediaAttempt(
   initialUrl: string,
@@ -348,21 +416,28 @@ async function fetchMediaAttempt(
     readonly lookup: MediaProxyDnsLookup;
     readonly fetchImpl: MediaProxyFetch;
   },
+  prevalidatedInitialUrl?: URL,
 ): Promise<AttemptResult> {
   const timeoutSignal = AbortSignal.timeout(options.timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
 
   let currentUrl = initialUrl;
   for (let hop = 0; hop <= options.maxRedirects; hop += 1) {
-    const validation = await validateAndResolveUrl(currentUrl, options.lookup);
-    if (!validation.ok) {
-      return { ok: false, error: validation.error, retryable: false };
+    let validatedUrl: URL;
+    if (hop === 0 && prevalidatedInitialUrl) {
+      validatedUrl = prevalidatedInitialUrl;
+    } else {
+      const validation = await validateAndResolveUrl(currentUrl, options.lookup);
+      if (!validation.ok) {
+        return { ok: false, error: validation.error, retryable: false, ssrfBlocked: true };
+      }
+      validatedUrl = validation.url;
     }
 
     let response: Response;
     try {
       signal.throwIfAborted();
-      response = await options.fetchImpl(validation.url.href, {
+      response = await options.fetchImpl(validatedUrl.href, {
         method: 'GET',
         redirect: 'manual',
         signal,
@@ -382,7 +457,7 @@ async function fetchMediaAttempt(
         return { ok: false, error: `Too many redirects (max ${options.maxRedirects})`, retryable: false };
       }
       try {
-        currentUrl = new URL(location, validation.url).href;
+        currentUrl = new URL(location, validatedUrl).href;
       } catch {
         return { ok: false, error: 'Invalid redirect Location URL', retryable: false };
       }
@@ -394,7 +469,8 @@ async function fetchMediaAttempt(
       return { ok: false, error: `Upstream returned HTTP ${response.status}`, retryable: true };
     }
 
-    const declaredMime = normalizeContentType(response.headers.get('content-type'));
+    const rawContentType = response.headers.get('content-type');
+    const declaredMime = normalizeContentType(rawContentType);
     if (declaredMime && FORBIDDEN_ACTIVE_MIME_TYPES.has(declaredMime)) {
       void response.body?.cancel().catch(() => {});
       return { ok: false, error: `Disallowed media MIME type: ${declaredMime}`, retryable: false };
@@ -408,34 +484,10 @@ async function fetchMediaAttempt(
       return { ok: false, error: `Failed while reading media stream: ${message}`, retryable: true };
     }
     if (!readResult.ok) {
-      return { ok: false, error: readResult.error, retryable: false };
+      return { ok: false, error: readResult.error, retryable: false, tooLarge: true };
     }
 
-    const bytes = readResult.bytes;
-    if (bytes.byteLength === 0) {
-      return { ok: false, error: 'Upstream returned an empty media payload', retryable: true };
-    }
-    if (hasForbiddenActivePrefix(bytes)) {
-      return { ok: false, error: 'Disallowed active markup content detected', retryable: false };
-    }
-
-    const resolvedMime = resolveSafeMimeType(bytes, declaredMime, options.kind);
-    if (!resolvedMime) {
-      return {
-        ok: false,
-        error: options.kind === 'image'
-          ? 'Payload is not a supported raster image (PNG, JPEG, GIF, WebP, BMP, or AVIF)'
-          : `Unsupported media payload for kind "${options.kind}"`,
-        retryable: false,
-      };
-    }
-
-    return {
-      ok: true,
-      dataUrl: `data:${resolvedMime};base64,${bytes.toString('base64')}`,
-      mimeType: resolvedMime,
-      byteLength: bytes.byteLength,
-    };
+    return validateMediaPayload(readResult.bytes, rawContentType, options.kind, options.maxBytes);
   }
 
   return { ok: false, error: `Too many redirects (max ${options.maxRedirects})`, retryable: false };
@@ -473,7 +525,8 @@ function resolveSafeMimeType(
 /**
  * SSRF-safe server-side media proxy helper used by the authenticated `endpoint.proxy_media` RPC.
  * Validates URL scheme, credentials, hostnames, DNS-resolved IPs, redirect targets, byte size,
- * timeout, and magic-byte MIME signatures. Optionally retries once via `refreshMediaUrl`.
+ * timeout, and magic-byte MIME signatures. Optionally falls back to an Endpoint's `fetchMedia` hook
+ * (for authenticated platform media) or retries once via `refreshMediaUrl`.
  */
 export async function proxySafeMediaUrl(
   url: string,
@@ -494,7 +547,13 @@ export async function proxySafeMediaUrl(
     fetchImpl: options.fetchImpl ?? fetch,
   } as const;
 
-  const first = await fetchMediaAttempt(trimmed, attemptOptions);
+  // ALWAYS validate SSRF constraints on the target URL before touching network or any endpoint hook.
+  const initialValidation = await validateAndResolveUrl(trimmed, attemptOptions.lookup);
+  if (!initialValidation.ok) {
+    return { ok: false, error: initialValidation.error };
+  }
+
+  const first = await fetchMediaAttempt(trimmed, attemptOptions, initialValidation.url);
   if (first.ok) {
     return {
       ok: true,
@@ -502,6 +561,32 @@ export async function proxySafeMediaUrl(
       mimeType: first.mimeType,
       byteLength: first.byteLength,
     };
+  }
+
+  if (!first.ssrfBlocked && !first.tooLarge && options.fetchMedia) {
+    let fetched: MediaProxyFetchedPayload | undefined;
+    try {
+      fetched = await options.fetchMedia(trimmed);
+    } catch {
+      fetched = undefined;
+    }
+    if (fetched && fetched.bytes instanceof Uint8Array) {
+      const validated = validateMediaPayload(
+        fetched.bytes,
+        fetched.contentType,
+        attemptOptions.kind,
+        attemptOptions.maxBytes,
+      );
+      if (validated.ok) {
+        return {
+          ok: true,
+          dataUrl: validated.dataUrl,
+          mimeType: validated.mimeType,
+          byteLength: validated.byteLength,
+        };
+      }
+      return { ok: false, error: validated.error };
+    }
   }
 
   if (first.retryable && options.refreshMediaUrl) {

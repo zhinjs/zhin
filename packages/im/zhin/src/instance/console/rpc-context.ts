@@ -220,11 +220,15 @@ function createRpcContext(
         }
       : undefined,
     proxyEndpointMedia: async (input: RuntimeEndpointProxyMediaInput): Promise<RuntimeEndpointProxyMediaResult> => {
+      const fetchMedia = input.adapter && input.endpoint && im?.endpoints.fetchMedia
+        ? (targetUrl: string) => im.endpoints.fetchMedia(input.adapter!, input.endpoint!, targetUrl)
+        : undefined;
       const refreshMediaUrl = input.adapter && input.endpoint && im?.endpoints.refreshMediaUrl
         ? (targetUrl: string) => im.endpoints.refreshMediaUrl(input.adapter!, input.endpoint!, targetUrl)
         : undefined;
       return proxySafeMediaUrl(input.url, {
         ...(input.kind ? { kind: input.kind } : {}),
+        ...(fetchMedia ? { fetchMedia } : {}),
         ...(refreshMediaUrl ? { refreshMediaUrl } : {}),
       });
     },
