@@ -298,17 +298,12 @@ export function AccountDialog({
       return;
     }
 
-    const mustHavePrivateKey = mode === 'add' || identityChanged;
-    if (mustHavePrivateKey && (!privateKey || privateKey === '••••••')) {
+    if (mode === 'add' && (!privateKey || privateKey === '••••••')) {
       setFormError(
         pickText(
           locale,
-          identityChanged
-            ? '修改账号标识 / App ID / Host 需要重新提供 Private Key'
-            : '请上传或粘贴 GitHub App Private Key (.pem)',
-          identityChanged
-            ? 'Private Key must be re-entered when changing identity fields'
-            : 'Please upload or paste the GitHub App Private Key (.pem)',
+          '请上传或粘贴 GitHub App Private Key (.pem)',
+          'Please upload or paste the GitHub App Private Key (.pem)',
         ),
       );
       return;
@@ -427,8 +422,8 @@ export function AccountDialog({
             <AlertDescription>
               {pickText(
                 locale,
-                '检测到账号 ID、App ID 或 Host 变更：保存将执行身份替换（endpoint-replace），需要重新提供完整 Private Key。',
-                'Changing Account ID, App ID, or Host replaces the account identity and requires re-entering the Private Key.',
+                '检测到账号 ID、App ID 或 Host 变更：保存将执行身份替换（endpoint-replace），留空密钥将自动沿用已保存凭据。',
+                'Changing Account ID, App ID, or Host replaces the account identity; blank secret fields preserve existing saved credentials.',
               )}
             </AlertDescription>
           </Alert>
@@ -496,7 +491,7 @@ export function AccountDialog({
 
         <FormField
           label={fieldLabel('private_key', 'Private Key (.pem)', 'Private Key (.pem)')}
-          required={mode === 'add' || identityChanged}
+          required={mode === 'add'}
           hint={
             pemFileName
               ? pickText(locale, `已导入文件：${pemFileName}（${pemLines} 行）`, `Loaded file: ${pemFileName} (${pemLines} lines)`)

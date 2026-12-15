@@ -622,6 +622,13 @@ export default function GithubWorkbench({
     }
 
     const action = params.replace ? 'replace' : 'update';
+    const prevRt = params.instanceId
+      ? visibleRuntimeEndpoints.find((ep) => ep.instanceId === params.instanceId)
+      : undefined;
+    const prevWb = params.instanceId ? workbenchByInstance.get(params.instanceId) : undefined;
+    const wasRunning = Boolean(
+      prevRt?.desiredEnabled || prevRt?.started || prevWb?.started || prevWb?.open,
+    );
     await runRuntimeMutation(
       action,
       {
@@ -631,9 +638,12 @@ export default function GithubWorkbench({
       },
       pickText(locale, `已更新账号 ${params.id}`, `Updated ${params.id}`),
       {
-        onCommitted: () => {
+        onCommitted: async (replaceRes) => {
           setAccountDialogOpen(false);
           setSelectedEndpointId(params.id);
+          if (params.replace && wasRunning && replaceRes.execution?.status !== 'failed') {
+            await startAddedEndpoint(replaceRes, params.id);
+          }
         },
       },
     );

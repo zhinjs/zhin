@@ -251,7 +251,9 @@ export function createQqConsoleRpc(
 
           if (operation === 'add' || operation === 'replace') {
             if (!appidText) throw new PluginConsoleRpcError('invalid_input', 'AppID 不能为空');
-            if (secretParsed.kind === 'blank') throw new PluginConsoleRpcError('invalid_input', 'AppSecret 不能为空');
+            if (operation === 'add' && secretParsed.kind === 'blank') {
+              throw new PluginConsoleRpcError('invalid_input', 'AppSecret 不能为空');
+            }
 
             const botKind = parseQqBotKind(rawBotKind) ?? 'public';
             const effectiveIntents = intents && intents.length > 0 ? intents : QQ_INTENTS_BY_KIND[botKind];
@@ -271,8 +273,10 @@ export function createQqConsoleRpc(
               ...(hasCommandPrefix && typeof commandPrefixRaw === 'string' ? { commandPrefix: commandPrefixRaw.trim() } : {}),
             };
             const secretRefs: Record<string, string> = {};
+            const inheritSecretFields: string[] = [];
             if (secretParsed.kind === 'ref') secretRefs.secret = secretParsed.ref;
-            else config.secret = secretParsed.value;
+            else if (secretParsed.kind === 'literal') config.secret = secretParsed.value;
+            else inheritSecretFields.push('secret');
 
             const mutation = operation === 'add'
               ? await admission.adapter.add(
@@ -283,7 +287,12 @@ export function createQqConsoleRpc(
               : await admission.adapter.replace(
                 instanceId,
                 admission.revision,
-                { endpointId: rawId, config, ...(Object.keys(secretRefs).length ? { secretRefs } : {}) },
+                {
+                  endpointId: rawId,
+                  config,
+                  ...(Object.keys(secretRefs).length ? { secretRefs } : {}),
+                  ...(inheritSecretFields.length ? { inheritSecretFields } : {}),
+                },
                 admission.options,
               );
             return {

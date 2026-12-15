@@ -477,11 +477,11 @@ export function prepareKookSubmission(input: KookFormValidationInput): {
   const connection = (values.connection ?? originalValues.connection ?? 'websocket').trim() || 'websocket';
   const requireAll = !isEdit || isReplace;
 
-  if (requireAll && !(values.token ?? '').trim()) {
+  if (!isEdit && !(values.token ?? '').trim()) {
     return { ok: false, error: t('请填写 Bot Token。') };
   }
   if (connection === 'webhook') {
-    const hasExistingVerify = isEdit && !isReplace && originalValues.verify_token === '••••••';
+    const hasExistingVerify = isEdit && originalValues.verify_token === '••••••';
     if (!(values.verify_token ?? '').trim() && !hasExistingVerify) {
       return { ok: false, error: t('Webhook 模式必须填写 Verify Token。') };
     }
@@ -540,6 +540,7 @@ export function prepareKookSubmission(input: KookFormValidationInput): {
         continue;
       }
       if (rawVal.trim() === '') continue;
+      if (secretKeys.has(k) && rawVal.trim() === '••••••') continue;
       out[k] = rawVal.trim();
     }
     return { ok: true, values: out };

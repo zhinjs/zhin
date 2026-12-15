@@ -14,6 +14,7 @@ import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js'
 import definition from '../adapters/kook/index.js';
 import { createKookConsoleRpc } from '../src/console.js';
 import { KOOK_SDK_LOG_LEVELS } from '../src/sdk-logger.js';
+import { prepareKookSubmission } from '../pages/index/kookApi.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(testDir, '..');
@@ -591,6 +592,47 @@ describe('KOOK custom TSX console workbench', () => {
         connection: 'websocket',
         logLevel: 'trace',
         commandPrefix: '#',
+      },
+    });
+  });
+
+  it('allows blank or masked secrets during KOOK endpoint-replace submission while requiring token on add', () => {
+    const t = (zh: string) => zh;
+    const addMissing = prepareKookSubmission({
+      isEdit: false,
+      isReplace: false,
+      id: 'kook-new',
+      values: { connection: 'websocket', token: '' },
+      disablePrefix: false,
+      t,
+    });
+    expect(addMissing.ok).toBe(false);
+
+    const replaceBlankSecrets = prepareKookSubmission({
+      isEdit: true,
+      isReplace: true,
+      id: 'kook-renamed',
+      values: {
+        connection: 'webhook',
+        token: '',
+        verify_token: '••••••',
+        encrypt_key: '',
+        webhookPath: '/kook/renamed',
+      },
+      originalValues: {
+        connection: 'webhook',
+        token: '••••••',
+        verify_token: '••••••',
+        encrypt_key: '••••••',
+      },
+      disablePrefix: false,
+      t,
+    });
+    expect(replaceBlankSecrets).toEqual({
+      ok: true,
+      values: {
+        connection: 'webhook',
+        webhookPath: '/kook/renamed',
       },
     });
   });

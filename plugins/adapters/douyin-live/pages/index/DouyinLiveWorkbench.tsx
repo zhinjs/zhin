@@ -335,6 +335,18 @@ export function DouyinLiveWorkbench({
     setRowError(null);
     setActionNotice(null);
 
+    const wasRunning = Boolean(
+      editingRoom?.desiredEnabled
+      || editingRoom?.started
+      || editingRoom?.open
+      || editingRoom?.summary?.connected,
+    );
+
+    const resolveCreatedEndpoint = (mutationRes: AdapterMutationResult) =>
+      mutationRes.runtime?.endpoints?.find(
+        (ep) => (ep.endpointId ?? ep.id) === id && !ep.removed && !ep.retiring,
+      );
+
     const runMutation = async (confirmMigration: boolean) => {
       if (effectiveOp === 'add') {
         const res = await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-add', {
@@ -344,18 +356,22 @@ export function DouyinLiveWorkbench({
           values,
           ...(confirmMigration ? { confirmMigration: true } : {}),
         });
-        if (formValues.startAfterAdd && res.instanceId) {
-          await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
-            id,
-            instanceId: res.instanceId,
-            expectedGeneration: res.runtime.generation,
-            expectedRevision: res.runtime.revision,
-          });
+        if (formValues.startAfterAdd) {
+          const created = resolveCreatedEndpoint(res);
+          const startInstanceId = created?.instanceId ?? res.instanceId;
+          if (!created?.desiredEnabled) {
+            await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
+              id: created?.endpointId ?? res.endpointId ?? id,
+              ...(startInstanceId ? { instanceId: startInstanceId } : {}),
+              expectedGeneration: res.runtime.generation,
+              expectedRevision: res.runtime.revision,
+            });
+          }
         }
         setActionNotice(msg.addedNotice.replace('{id}', id));
       } else if (effectiveOp === 'replace') {
         if (!editingRoom?.instanceId) throw new Error(msg.unavailableHint);
-        await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-replace', {
+        const res = await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-replace', {
           id,
           instanceId: editingRoom.instanceId,
           expectedGeneration: cas.generation,
@@ -363,6 +379,18 @@ export function DouyinLiveWorkbench({
           values,
           ...(confirmMigration ? { confirmMigration: true } : {}),
         });
+        if (wasRunning) {
+          const created = resolveCreatedEndpoint(res);
+          const startInstanceId = created?.instanceId ?? res.instanceId;
+          if (!created?.desiredEnabled) {
+            await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
+              id: created?.endpointId ?? res.endpointId ?? id,
+              ...(startInstanceId ? { instanceId: startInstanceId } : {}),
+              expectedGeneration: res.runtime.generation,
+              expectedRevision: res.runtime.revision,
+            });
+          }
+        }
         setActionNotice(msg.replacedNotice.replace('{id}', id));
       } else {
         if (!editingRoom?.instanceId) throw new Error(msg.unavailableHint);

@@ -89,4 +89,52 @@ describe('QQ console RPC exact runtime admission', () => {
     await expect(rpc.methods.get('qq-bind-start')!.handler(f.request(), f.call)).rejects.toMatchObject({ code: 'conflict' });
     expect(state.consoleAdmission).toEqual(captured); expect(startFlow).toHaveBeenCalledTimes(1);
   });
+  it('allows blank or masked AppSecret on qq-endpoint-save replace by inheriting the saved secret (literal or env ref)', async () => {
+    const f = await fixture(), state = createQqRuntimeState(), rpc = createQqConsoleRpc(state, () => ({}));
+    const saveMethod = rpc.methods.get('qq-endpoint-save')!;
+
+    await expect(
+      saveMethod.handler(f.request({
+        operation: 'add',
+        id: 'bot-blank',
+        values: { appid: '10001', secret: '' },
+      }), f.call),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+
+    const added = await saveMethod.handler(f.request({
+      operation: 'add',
+      id: 'bot-lit',
+      values: { appid: '10001', secret: 'saved-literal-secret', mode: 'websocket' },
+    }), f.call) as { saved: boolean; revision: number; endpoints: Array<{ instanceId: string; endpointId: string }> };
+    expect(added.saved).toBe(true);
+    const litInstanceId = added.endpoints.find((ep) => ep.endpointId === 'bot-lit')!.instanceId;
+
+    const replacedLit = await saveMethod.handler(f.request({
+      operation: 'replace',
+      instanceId: litInstanceId,
+      id: 'bot-lit-renamed',
+      values: { appid: '10002', secret: '', mode: 'webhook', webhookPath: '/qq/new' },
+    }), f.call) as { saved: boolean; endpoints: Array<{ instanceId: string; endpointId: string; removed?: boolean }> };
+    expect(replacedLit.saved).toBe(true);
+    const savedLit = f.repository.snapshot?.endpoints.find((ep) => ep.endpointId === 'bot-lit-renamed' && !ep.removed);
+    expect(savedLit?.config).toMatchObject({ appid: '10002', secret: 'saved-literal-secret', mode: 'webhook', webhookPath: '/qq/new' });
+
+    const addedRef = await saveMethod.handler(f.request({
+      operation: 'add',
+      id: 'bot-ref',
+      values: { appid: '20001', secret: '${QQ_APP_SECRET}', mode: 'websocket' },
+    }), f.call) as { saved: boolean; endpoints: Array<{ instanceId: string; endpointId: string; removed?: boolean }> };
+    const refInstanceId = addedRef.endpoints.find((ep) => ep.endpointId === 'bot-ref' && !ep.removed)!.instanceId;
+
+    const replacedRef = await saveMethod.handler(f.request({
+      operation: 'replace',
+      instanceId: refInstanceId,
+      id: 'bot-ref-renamed',
+      values: { appid: '20002', secret: '••••••', mode: 'websocket' },
+    }), f.call) as { saved: boolean };
+    expect(replacedRef.saved).toBe(true);
+    const savedRef = f.repository.snapshot?.endpoints.find((ep) => ep.endpointId === 'bot-ref-renamed' && !ep.removed);
+    expect(savedRef?.secretRefs).toEqual({ secret: 'QQ_APP_SECRET' });
+    expect(savedRef?.config).toMatchObject({ appid: '20002' });
+  });
 });

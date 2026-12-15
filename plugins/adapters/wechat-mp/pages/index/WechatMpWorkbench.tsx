@@ -378,6 +378,17 @@ export function WechatMpWorkbench({
 
     const values = buildWechatMpSaveValues(drawerValues, workbench.defaults);
     const targetId = drawerValues.id.trim();
+    const wasRunning = Boolean(
+      drawerState.account?.desiredEnabled
+      || drawerState.account?.started
+      || drawerState.account?.open
+      || drawerState.account?.summary?.connected,
+    );
+
+    const resolveCreatedEndpoint = (mutationRes: AdapterMutationResult) =>
+      mutationRes.runtime?.endpoints?.find(
+        (ep) => (ep.endpointId ?? ep.id) === targetId && !ep.removed && !ep.retiring,
+      );
 
     const execute = async (confirmMigration: boolean) => {
       setDrawerSubmitting(true);
@@ -392,12 +403,16 @@ export function WechatMpWorkbench({
             values,
           });
           if (drawerValues.startAfterAdd) {
-            await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
-              id: res.endpointId ?? targetId,
-              ...(res.instanceId ? { instanceId: res.instanceId } : {}),
-              expectedGeneration: res.runtime.generation,
-              expectedRevision: res.runtime.revision,
-            });
+            const created = resolveCreatedEndpoint(res);
+            const startInstanceId = created?.instanceId ?? res.instanceId;
+            if (!created?.desiredEnabled) {
+              await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
+                id: created?.endpointId ?? res.endpointId ?? targetId,
+                ...(startInstanceId ? { instanceId: startInstanceId } : {}),
+                expectedGeneration: res.runtime.generation,
+                expectedRevision: res.runtime.revision,
+              });
+            }
           }
         } else if (effectiveOp === 'replace') {
           res = await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-replace', {
@@ -408,6 +423,18 @@ export function WechatMpWorkbench({
             ...(confirmMigration ? { confirmMigration: true } : {}),
             values,
           });
+          if (wasRunning) {
+            const created = resolveCreatedEndpoint(res);
+            const startInstanceId = created?.instanceId ?? res.instanceId;
+            if (!created?.desiredEnabled) {
+              await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-start', {
+                id: created?.endpointId ?? res.endpointId ?? targetId,
+                ...(startInstanceId ? { instanceId: startInstanceId } : {}),
+                expectedGeneration: res.runtime.generation,
+                expectedRevision: res.runtime.revision,
+              });
+            }
+          }
         } else {
           res = await callPluginRpc<AdapterMutationResult>(pluginId, 'endpoint-update', {
             id: targetId,
@@ -418,8 +445,9 @@ export function WechatMpWorkbench({
             values,
           });
         }
-        setActionNotice(msg.savedNotice.replace('{id}', res.endpointId ?? targetId));
-        setSelectedKey(res.instanceId ?? targetInstanceId ?? targetId);
+        const created = resolveCreatedEndpoint(res);
+        setActionNotice(msg.savedNotice.replace('{id}', created?.endpointId ?? res.endpointId ?? targetId));
+        setSelectedKey(created?.instanceId ?? res.instanceId ?? targetInstanceId ?? targetId);
         setDrawerState(null);
         await loadAll({ silent: true });
       } finally {
