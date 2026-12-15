@@ -1,0 +1,46 @@
+.changeset/fix-icqq-quote-id-media-src-transport-contacts.md
+  h_6f5e45c41d0910 1-21
+packages/console/client/client/mediaSrc.ts
+  h_6f5e45c41d0910 29,31-32
+packages/console/client/tests/mediaSrc.test.ts
+  h_6f5e45c41d0910 1-28
+packages/console/protocol/src/index.ts
+  h_6f5e45c41d0910 545-546
+packages/im/core/src/plugin-runtime/im/endpoint-runtime.ts
+  h_6f5e45c41d0910 101-102,176-182,185-187,194-222,230,252,278,297,569-635
+packages/im/core/tests/endpoint-contacts.test.ts
+  h_6f5e45c41d0910 1-181
+plugins/adapters/discord/src/endpoint.ts
+  h_6f5e45c41d0910 553,565
+plugins/adapters/icqq/src/endpoint.ts
+  h_6f5e45c41d0910 1369-1372
+plugins/adapters/icqq/src/icqq-inbound.ts
+  h_6f5e45c41d0910 53,59,849-903,907,914-947,973,979,1005-1011,1016,1018-1019,1060,1062-1063
+plugins/adapters/icqq/tests/icqq-inbound.test.ts
+  h_6f5e45c41d0910 2,125,135-216
+plugins/adapters/kook/src/endpoint.ts
+  h_6f5e45c41d0910 266,272
+plugins/adapters/line/src/client.ts
+  h_6f5e45c41d0910 69
+plugins/adapters/milky/src/webhook-endpoint.ts
+  h_6f5e45c41d0910 68,79
+plugins/adapters/onebot12/src/webhook.ts
+  h_6f5e45c41d0910 70,78
+plugins/adapters/satori/src/endpoint.ts
+  h_6f5e45c41d0910 105,116,400,411
+plugins/adapters/wechat-mp/src/client.ts
+  h_6f5e45c41d0910 87
+plugins/adapters/wecom/src/client.ts
+  h_6f5e45c41d0910 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c4911e45c02613c8437f93b28bb7a5a46b0f3c6",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
