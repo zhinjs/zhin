@@ -1,0 +1,48 @@
+.changeset/fix-audit-database-core-adapters.md
+  h_6f5e45c41d0910 1-10
+basic/database/src/base/database.ts
+  h_6f5e45c41d0910 294-298
+basic/database/src/dialects/mysql.ts
+  h_6f5e45c41d0910 443-449,452-453,458-460,462
+basic/database/src/dialects/pg.ts
+  h_6f5e45c41d0910 378-384,387-388,393-395,397
+basic/database/src/type/related/database.ts
+  h_6f5e45c41d0910 491
+basic/database/tests/audit-database-fixes.test.ts
+  h_6f5e45c41d0910 1-185
+packages/im/core/src/plugin-runtime/im/host/database-host-installer.ts
+  h_6f5e45c41d0910 873-877
+packages/im/core/tests/plugin-runtime/database-console-fallback-count.test.ts
+  h_6f5e45c41d0910 1-41
+plugins/adapters/github/src/gh-client.ts
+  h_6f5e45c41d0910 172-176,182-183,557-563,1086
+plugins/adapters/github/src/workspace-manager.ts
+  h_6f5e45c41d0910 8,141-152,159-162,165,168-169,171-174,200,202,204-205,247-248,255
+plugins/adapters/github/tests/audit-github-fixes.test.ts
+  h_6f5e45c41d0910 1-141
+plugins/adapters/onebot11/src/ws-transport.ts
+  h_6f5e45c41d0910 48-53,55
+plugins/adapters/onebot11/tests/ws-transport-fragments.test.ts
+  h_6f5e45c41d0910 1-35
+plugins/adapters/onebot12/src/ws-transport.ts
+  h_6f5e45c41d0910 49-54,56
+plugins/adapters/onebot12/tests/ws-transport-fragments.test.ts
+  h_6f5e45c41d0910 1-35
+plugins/adapters/qq/src/delivery-error.ts
+  h_6f5e45c41d0910 5-6,12
+plugins/adapters/qq/src/qq-send.ts
+  h_6f5e45c41d0910 14,28,210,212-241
+plugins/adapters/qq/tests/partial-delivery.test.ts
+  h_6f5e45c41d0910 1-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60f74288ca1725f58b5ba130f96adf8b5f43b3d3",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
