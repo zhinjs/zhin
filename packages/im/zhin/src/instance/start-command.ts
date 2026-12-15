@@ -42,6 +42,7 @@ import {
   createEnvStore,
   envStoreToken,
   type ConfigFileDocument,
+  type EnvStore,
   type EnvironmentLayers,
   type RootResourceInstaller,
   ensureTypeScriptSpecifierRemap,
@@ -324,12 +325,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   im.loginAssist.configure({ captchaHelperUrl: readConsoleLoginAssistConfig(hostConfig).captchaHelperUrl });
   const endpointRepository = new PersistentEndpointRepository({ rootId: resolve(options.root),
     directory: join(options.root, '.zhin', 'endpoint-credentials'), state: () => databaseHost.state });
-  const currentEnvironment = () => {
-    const lease = host.runtime.snapshots.acquire();
-    try {
-      return lease.value.resources.get(lease.value.root)?.get(envStoreToken.id) as import('@zhin.js/runtime').EnvStore | undefined ?? hostEnvironment;
-    } finally { lease.release(); }
-  };
+  const currentEnvironment = () => resolveCurrentEnvironment(host.runtime, hostEnvironment);
   const expandEnvironment = (value: string) => String(currentEnvironment().expandMissingAsEmpty(value));
   const endpointSecretResolver = createEndpointSecretResolver(expandEnvironment);
   const endpointConfigSource = createEndpointConfigSource({
@@ -1374,6 +1370,26 @@ export async function readConfiguredEndpointKeys(
     }
   }
   return keys;
+}
+
+/**
+ * Resolves the active root `EnvStore`, falling back to `hostEnvironment` during initial startup
+ * handoff while generation 0 has not yet published generation 1 (calling `snapshots.acquire()` on
+ * generation 0 throws).
+ * @internal Exported for tests.
+ */
+export function resolveCurrentEnvironment(
+  runtime: {
+    readonly snapshot: Pick<RuntimeSnapshot, 'generation'>;
+    readonly snapshots: { acquire(): { readonly value: RuntimeSnapshot; release(): void } };
+  },
+  hostEnvironment: EnvStore,
+): EnvStore {
+  if (runtime.snapshot.generation === 0) return hostEnvironment;
+  const lease = runtime.snapshots.acquire();
+  try {
+    return lease.value.resources.get(lease.value.root)?.get(envStoreToken.id) as EnvStore | undefined ?? hostEnvironment;
+  } finally { lease.release(); }
 }
 
 /** @internal Exported for tests. */

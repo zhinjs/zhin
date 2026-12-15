@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { hasAgentConfiguration, warnLiteralConfigSecrets, warnUnsetConfigEnvPlaceholders } from '../../src/instance/start-command.js';
+import { createEnvStore, envStoreToken } from '@zhin.js/runtime';
+import { rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
+import {
+  hasAgentConfiguration,
+  resolveCurrentEnvironment,
+  warnLiteralConfigSecrets,
+  warnUnsetConfigEnvPlaceholders,
+} from '../../src/instance/start-command.js';
 
 describe('start command Agent configuration boundary', () => {
   it('does not load the optional Agent Host for explicitly disabled sections', () => {
@@ -112,5 +119,47 @@ describe('instance http config resolution (#1250)', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('resolveCurrentEnvironment generation 0 handoff', () => {
+  const runtimeEnv = Object.freeze({ name: 'development', mode: 'development', platform: 'node' } as const);
+
+  it('returns hostEnvironment directly when generation === 0 without calling acquire()', () => {
+    const hostEnvironment = createEnvStore(rootPluginId(), runtimeEnv, {});
+    const acquire = vi.fn(() => {
+      throw new Error('Cannot acquire generation 0 snapshot');
+    });
+    const result = resolveCurrentEnvironment(
+      { snapshot: { generation: 0 }, snapshots: { acquire } },
+      hostEnvironment,
+    );
+    expect(result).toBe(hostEnvironment);
+    expect(acquire).not.toHaveBeenCalled();
+  });
+
+  it('acquires the published snapshot and returns its root EnvStore once generation >= 1', () => {
+    const root = rootPluginId();
+    const hostEnvironment = createEnvStore(root, runtimeEnv, {});
+    const liveEnvironment = createEnvStore(root, runtimeEnv, {});
+    const release = vi.fn();
+    const snapshot = {
+      generation: 1,
+      root,
+      tree: new Map(),
+      config: new Map(),
+      resources: new Map([[root, new Map<string, unknown>([[envStoreToken.id, liveEnvironment]])]]),
+      capabilities: new Map(),
+      projections: new Map(),
+    } as unknown as RuntimeSnapshot;
+    const acquire = vi.fn(() => ({ value: snapshot, release }));
+
+    const result = resolveCurrentEnvironment(
+      { snapshot: { generation: 1 }, snapshots: { acquire } },
+      hostEnvironment,
+    );
+    expect(result).toBe(liveEnvironment);
+    expect(acquire).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });
