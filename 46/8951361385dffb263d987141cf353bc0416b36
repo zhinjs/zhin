@@ -1,0 +1,38 @@
+.changeset/feat-clean-plugin-table-and-schedule-names.md
+  h_6f5e45c41d0910 1-8
+packages/host/http/src/console-rpc-extended/schedule-rpc.ts
+  h_6f5e45c41d0910 1,40-50,66-67,69,76,81
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 278-319
+packages/im/core/src/plugin-runtime/im/host/database-host-installer.ts
+  h_6f5e45c41d0910 59,92,104,212-243,259,334-338,395-405,408-423,435-437,552
+packages/im/plugin-runtime/src/database-host.ts
+  h_6f5e45c41d0910 4-6,267-268,297,307-314,319,326-348,356,378-388,399-401,482,485
+packages/im/plugin-runtime/src/index.ts
+  h_6f5e45c41d0910 13-18
+packages/im/plugin-runtime/src/owner-scoped-resource-host.ts
+  h_6f5e45c41d0910 1,6-7,33-133
+packages/im/plugin-runtime/src/schedule-host.ts
+  h_6f5e45c41d0910 4-5,74,94-101,106-121,136,143-145,169
+packages/im/plugin-runtime/tests/owner-scoped-hosts.test.ts
+  h_6f5e45c41d0910 4-7,13,17,64,90-92,136-137,147-205
+packages/im/zhin/src/instance/schedule-host-installer.ts
+  h_6f5e45c41d0910 4-5,46-65,144,146,156
+packages/im/zhin/tests/instance/database-host.test.ts
+  h_6f5e45c41d0910 8,12-19,297-383
+packages/im/zhin/tests/instance/schedule-host.test.ts
+  h_6f5e45c41d0910 3,6,152-175
+scripts/migrate-plugin-table-names.mjs
+  h_6f5e45c41d0910 1-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "468951361385dffb263d987141cf353bc0416b36",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
