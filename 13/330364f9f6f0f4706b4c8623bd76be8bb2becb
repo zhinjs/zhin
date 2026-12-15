@@ -1,0 +1,48 @@
+.changeset/feat-adapter-forms-password-reveal-and-icqq-polish.md
+  h_6f5e45c41d0910 1-19
+packages/console/client/client/adapter-console/SecretInput.test.ts
+  h_6f5e45c41d0910 1-86
+packages/console/client/client/adapter-console/SecretInput.tsx
+  h_6f5e45c41d0910 1-122
+packages/console/client/client/index.ts
+  h_6f5e45c41d0910 220-224
+plugins/adapters/bilibili-live/pages/index/BilibiliLiveAccountForm.tsx
+  h_6f5e45c41d0910 15,248,259,271
+plugins/adapters/dingtalk/pages/index/DingtalkAccountForm.tsx
+  h_6f5e45c41d0910 2,304
+plugins/adapters/discord/pages/index/DiscordAccountForm.tsx
+  h_6f5e45c41d0910 21,154
+plugins/adapters/email/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 3,580,650
+plugins/adapters/icqq/pages/index/AccountFormDialog.tsx
+  h_6f5e45c41d0910 7,17,176,217,219,224,234
+plugins/adapters/kook/pages/index/KookAccountForm.tsx
+  h_6f5e45c41d0910 19,121,172,201
+plugins/adapters/lark/pages/index/LarkAccountForm.tsx
+  h_6f5e45c41d0910 16,237
+plugins/adapters/line/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 3,353,372
+plugins/adapters/qq/pages/index/QqAccountForm.tsx
+  h_6f5e45c41d0910 15,208
+plugins/adapters/slack/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 3,508,528,548
+plugins/adapters/telegram/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 3,470,523,526
+plugins/adapters/wechat-mp/pages/index/WechatMpAccountForm.tsx
+  h_6f5e45c41d0910 15,216
+plugins/adapters/wecom/pages/index/WecomAccountForm.tsx
+  h_6f5e45c41d0910 14,201
+plugins/adapters/weixin-ilink/pages/index/WeixinAccountForm.tsx
+  h_6f5e45c41d0910 14,209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13330364f9f6f0f4706b4c8623bd76be8bb2becb",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
