@@ -27,7 +27,10 @@ export function versionCandidate(changes) {
 export async function successfulRun({ repository, workflow, sha, token, currentRun, events = ['push', 'merge_group'], fetcher = fetch }) {
   if (!shaPattern.test(sha ?? '') || !token) return undefined;
   const url = new URL(`https://api.github.com/repos/${repository}/actions/workflows/${encodeURIComponent(workflow)}/runs`);
-  url.search = new URLSearchParams({ head_sha: sha, status: 'success', per_page: '100' }).toString();
+  // Do not pass `status=success` in the query string: GitHub Actions can omit
+  // a completed successful `workflow_dispatch` run from the `status=success`
+  // index when an earlier run on the same SHA was cancelled. Filter locally.
+  url.search = new URLSearchParams({ head_sha: sha, per_page: '100' }).toString();
   const response = await fetcher(url, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(15_000),
