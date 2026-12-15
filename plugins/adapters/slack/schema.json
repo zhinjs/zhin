@@ -163,30 +163,6 @@
         "required": [
           "id",
           "token"
-        ],
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "socketMode": {
-                  "const": false
-                }
-              },
-              "required": [
-                "socketMode"
-              ]
-            },
-            "then": {
-              "required": [
-                "signingSecret"
-              ]
-            },
-            "else": {
-              "required": [
-                "appToken"
-              ]
-            }
-          }
         ]
       },
       "x-i18n": {
