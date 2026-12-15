@@ -201,7 +201,7 @@ describe('UNI-Channel 入站：CQ/元素 → canonical segments', () => {
     };
     expect(inbound.segments[0]).toEqual({
       type: 'reply',
-      data: { message_id: 'quoted-1' },
+      data: { message_id: 'quoted-1', senderName: 'alice', summary: '原文内容' },
     });
     expect(inbound.replyTo).toEqual({ id: 'quoted-1' });
     await endpoint.stop();
