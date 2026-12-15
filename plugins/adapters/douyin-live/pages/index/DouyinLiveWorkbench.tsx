@@ -4,8 +4,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -15,43 +13,37 @@ import {
   CodeText,
   ConfirmDialog,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
+  Disclosure,
   Grid,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   WorkbenchDrawer,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
-import { useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import { DouyinLiveAccountForm, validateDouyinLiveForm } from './DouyinLiveAccountForm.js';
 import {
   ActivityIcon,
-  CookieIcon,
   ExternalLinkIcon,
   KeyRoundIcon,
   MessageCircleIcon,
   PencilIcon,
   PlayIcon,
-  PlusIcon,
-  RefreshIcon,
-  ShieldCheckIcon,
-  SignatureIcon,
   SquareIcon,
   TrashIcon,
   TvIcon,
@@ -116,17 +108,12 @@ function roomConsoleStatus(room: DouyinLiveMergedRoom): ConsoleStatus {
   return 'neutral';
 }
 
-function railStatusTone(room: DouyinLiveMergedRoom): WorkbenchStatusTone {
+function roomCardState(room: DouyinLiveMergedRoom): AdapterAccountCardState {
   const status = roomConsoleStatus(room);
-  if (status === 'danger') return 'danger';
+  if (status === 'danger') return 'error';
   if (status === 'ok') return 'online';
-  if (status === 'progress') return 'warning';
-  return 'idle';
-}
-
-function railStatusPulse(room: DouyinLiveMergedRoom): boolean {
-  const tone = railStatusTone(room);
-  return tone === 'online' || tone === 'warning' || tone === 'danger';
+  if (status === 'progress') return 'connecting';
+  return 'stopped';
 }
 
 function roomStatusLabel(room: DouyinLiveMergedRoom, msg: DouyinMessages): string {
@@ -425,7 +412,7 @@ export function DouyinLiveWorkbench({
     }
   };
 
-  const handleToggleRoom = async (room: DouyinLiveMergedRoom) => {
+  const handleToggleRoom = async (room: DouyinLiveMergedRoom, nextEnabled?: boolean) => {
     if (!room.instanceId) return;
     const cas = casSnapshot();
     if (!cas) {
@@ -433,7 +420,7 @@ export function DouyinLiveWorkbench({
       return;
     }
     const key = roomKey(room);
-    const enabling = !room.desiredEnabled;
+    const enabling = nextEnabled ?? !room.desiredEnabled;
     const method = enabling ? 'endpoint-start' : 'endpoint-stop';
 
     setRowBusyKey(key);
@@ -643,136 +630,10 @@ export function DouyinLiveWorkbench({
     }
   };
 
-  const enabledCount = rooms.filter((room) => room.desiredEnabled).length;
   const liveCount = rooms.filter((room) => room.summary?.connected || (room.started && room.open)).length;
-  const signedCount = rooms.filter((room) => room.canSign).length;
   const alertCount = rooms.filter(
     (room) => Boolean(room.startFailure || room.summary?.lastError || room.summary?.startFailure),
   ).length;
-
-  const heroStatus: WorkbenchHeroStatus = useMemo(() => {
-    if (alertCount > 0) return { tone: 'danger', pulse: true, label: msg.heroStatusAttention };
-    if (liveCount > 0) return { tone: 'online', pulse: true, label: msg.heroStatusOnline };
-    if (enabledCount > 0) return { tone: 'warning', pulse: true, label: msg.heroStatusStarting };
-    return { tone: 'idle', label: msg.heroStatusIdle };
-  }, [alertCount, enabledCount, liveCount, msg]);
-
-  const heroMetrics: readonly WorkbenchHeroMetric[] = useMemo(
-    () => [
-      {
-        label: msg.metricRooms,
-        value: rooms.length,
-        hint: `${msg.metricEnabledPrefix} ${enabledCount}${msg.metricEnabledSuffix ? ` ${msg.metricEnabledSuffix}` : ''}`,
-        tone: rooms.length > 0 ? 'primary' : 'default',
-      },
-      {
-        label: msg.metricActive,
-        value: liveCount,
-        hint: msg.metricListenHint,
-        tone: liveCount > 0 ? 'success' : 'default',
-      },
-      {
-        label: msg.metricSigned,
-        value: signedCount,
-        hint: msg.metricSignerHint,
-        tone: signedCount > 0 ? 'primary' : 'default',
-      },
-      {
-        label: msg.metricAlerts,
-        value: alertCount,
-        hint: msg.metricFailureHint,
-        tone: alertCount > 0 ? 'danger' : 'default',
-      },
-    ],
-    [alertCount, enabledCount, liveCount, msg, rooms.length, signedCount],
-  );
-
-  const activeConnected = Boolean(
-    selectedRoom?.summary?.connected || (selectedRoom?.started && selectedRoom?.open),
-  );
-  const activeFailed = Boolean(
-    selectedRoom?.startFailure || selectedRoom?.summary?.lastError || selectedRoom?.summary?.startFailure,
-  );
-  const activeSendMode = selectedRoom?.sendMode ?? workbench.defaults.sendMode;
-  const activeSigned = selectedRoom?.canSign ?? Boolean(workbench.defaults.signerUrl);
-
-  const pipelineSteps: readonly PipelineStep[] = useMemo(() => {
-    const roomStepStatus: PipelineStepStatus = selectedRoom?.roomId ? 'ready' : 'idle';
-    const roomValue = selectedRoom?.roomId
-      ? selectedRoom.internalRoomId && selectedRoom.internalRoomId !== selectedRoom.roomId
-        ? `${selectedRoom.roomId} → ${selectedRoom.internalRoomId}`
-        : selectedRoom.roomId
-      : msg.pipeRoomUnset;
-
-    const hasCred = Boolean(selectedRoom?.hasCookie || selectedRoom?.hasTtwid);
-    const authStepStatus: PipelineStepStatus = activeSigned || hasCred ? 'ready' : 'warning';
-    const authValue = selectedRoom
-      ? selectedRoom.hasCookie
-        ? selectedRoom.canSign
-          ? msg.pipeAuthCookieSigned
-          : msg.pipeAuthCookieOnly
-        : selectedRoom.canSign
-          ? msg.pipeAuthGuestSigned
-          : msg.pipeAuthGuestOnly
-      : msg.pipeAuthGuestOnly;
-
-    const streamStepStatus: PipelineStepStatus = activeFailed
-      ? 'danger'
-      : activeConnected
-        ? 'ready'
-        : selectedRoom?.desiredEnabled
-          ? 'active'
-          : 'idle';
-    const streamValue = activeFailed
-      ? msg.statusFailed
-      : activeConnected
-        ? msg.pipeStreamOpen
-        : msg.pipeStreamIdle;
-
-    const dispatchStepStatus: PipelineStepStatus = activeSendMode === 'direct'
-      ? 'warning'
-      : activeConnected
-        ? 'ready'
-        : 'idle';
-    const dispatchValue = activeSendMode === 'direct'
-      ? msg.pipeDispatchReserved
-      : msg.pipeDispatchReadonly;
-
-    return [
-      {
-        id: 'room',
-        icon: <TvIcon />,
-        title: msg.pipeRoomTitle,
-        subtitle: msg.pipeRoomSub,
-        value: roomValue,
-        status: roomStepStatus,
-      },
-      {
-        id: 'auth',
-        icon: activeSigned ? <SignatureIcon /> : <CookieIcon />,
-        title: msg.pipeAuthTitle,
-        subtitle: msg.pipeAuthSub,
-        value: authValue,
-        status: authStepStatus,
-      },
-      {
-        id: 'stream',
-        icon: <ActivityIcon />,
-        title: msg.pipeStreamTitle,
-        subtitle: msg.pipeStreamSub,
-        value: streamValue,
-        status: streamStepStatus,
-      },
-      {
-        id: 'dispatch',
-        icon: <ShieldCheckIcon />,
-        title: msg.pipeDispatchTitle,
-        subtitle: msg.pipeDispatchSub,
-        value: dispatchValue,
-        status: dispatchStepStatus,
-      },
-    ];
-  }, [activeConnected, activeFailed, activeSendMode, activeSigned, msg, selectedRoom]);
 
   if (loading) {
     return <LoadingBlock label={msg.loadingLabel} lines={4} />;
@@ -855,626 +716,693 @@ export function DouyinLiveWorkbench({
       ]
     : [];
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="amber"
-        icon={<TvIcon />}
-        title={msg.heroTitle}
-        subtitle={msg.heroSubtitle}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">{msg.heroProtocolBadge}</Badge>
-            <Badge variant="info">{msg.heroListenOnlyBadge}</Badge>
-            {signedCount > 0 ? (
-              <Badge variant="success">{msg.heroSignedBadge}</Badge>
-            ) : rooms.length > 0 ? (
-              <Badge variant="neutral">{msg.heroGuestBadge}</Badge>
-            ) : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void loadAll({ silent: true })}
-              className="console-touch"
-            >
-              <RefreshIcon />
-              {msg.heroRefreshBtn}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={!status.canAdd || !status.canManage}
-              onClick={openAddDrawer}
-              className="console-touch"
-            >
-              <PlusIcon />
-              {msg.heroConnectBtn}
-            </Button>
-          </>
-        )}
-        metrics={heroMetrics}
-      />
+  const hasDriftImportTargets = drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed');
+  const canAddRoom = Boolean(status.canAdd && status.canManage);
 
-      {loadError ? (
-        <ErrorAlert
-          error={loadError}
-          onRetry={() => void loadAll({ silent: true })}
-        />
-      ) : null}
+  const statusSummary = rooms.length > 0
+    ? alertCount > 0
+      ? `${liveCount} / ${rooms.length} · ${alertCount} ${msg.metricAlerts}`
+      : `${liveCount} / ${rooms.length} ${msg.statusOnline}`
+    : msg.heroStatusIdle;
 
-      {rowError ? <ErrorAlert error={rowError} /> : null}
-
-      {actionNotice ? (
-        <Banner tone="neutral">{actionNotice}</Banner>
-      ) : null}
-
-      {!status.canManage && rooms.length === 0 ? (
-        <Banner tone="warn">{msg.unavailableBanner}</Banner>
-      ) : null}
-
-      {status.needsMigration && status.canMigrate ? (
-        <Banner
-          tone="warn"
-          action={
-            status.canManage ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() => promptMigrationConfirm(handleDefaultMigrationConfirm)}
-                className="console-touch"
-              >
-                {msg.migrationConfirmAction}
-              </Button>
-            ) : undefined
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: msg.heroRefreshBtn,
+        onAction: () => void loadAll({ silent: true }),
+      }
+    : rowError
+      ? {
+          tone: 'destructive',
+          message: rowError,
+          actionLabel: msg.cancelBtn,
+          onAction: () => setRowError(null),
+        }
+      : status.needsMigration && status.canMigrate
+        ? {
+            tone: 'warning',
+            message: msg.migrationBanner,
+            actionLabel: status.canManage ? msg.migrationConfirmAction : undefined,
+            onAction: status.canManage
+              ? () => promptMigrationConfirm(handleDefaultMigrationConfirm)
+              : undefined,
           }
-        >
-          {msg.migrationBanner}
-        </Banner>
-      ) : null}
+        : drift.hasDivergence && status.canManage
+          ? {
+              tone: 'warning',
+              message: msg.driftBanner,
+              actionLabel: drift.canImport && hasDriftImportTargets
+                ? msg.driftImportBtn
+                : drift.canWriteback && rooms.length > 0
+                  ? msg.driftWritebackBtn
+                  : undefined,
+              actionDisabled: driftBusy,
+              onAction: drift.canImport && hasDriftImportTargets
+                ? () => void handleImportDrifted()
+                : drift.canWriteback && rooms.length > 0
+                  ? () => void handleWriteback()
+                  : undefined,
+            }
+          : !status.canManage && rooms.length === 0
+            ? {
+                tone: 'warning',
+                message: msg.unavailableBanner,
+              }
+            : null;
 
-      {drift.hasDivergence && status.canManage ? (
-        <Banner
-          tone="warn"
-          action={(
-            <ContentStack direction="row" gap="tight" wrap>
-              {drift.canImport && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed') ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleImportDrifted()}
-                  className="console-touch"
-                >
-                  {msg.driftImportBtn}
-                </Button>
-              ) : null}
-              {drift.canWriteback && rooms.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleWriteback()}
-                  className="console-touch"
-                >
-                  {msg.driftWritebackBtn}
-                </Button>
-              ) : null}
-            </ContentStack>
-          )}
-        >
-          {msg.driftBanner}
-        </Banner>
-      ) : null}
+  const topNotice: AdapterWorkbenchAlert | null = actionNotice
+    ? {
+        tone: 'success',
+        message: actionNotice,
+        actionLabel: msg.cancelBtn,
+        onAction: () => setActionNotice(null),
+      }
+    : null;
 
-      <PipelineFlow
-        title={msg.pipelineTitle}
-        description={
-          selectedRoom
-            ? `${selectedRoom.id} · ${selectedRoom.internalRoomId ?? selectedRoom.roomId ?? '—'}`
-            : msg.pipelineDefaultDesc
-        }
-        actions={(
-          <Badge variant={activeSendMode === 'direct' ? 'warning' : 'success'}>
-            {activeSendMode === 'direct' ? msg.railBadgeReserved : msg.railBadgeReadonly}
-          </Badge>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{msg.railHeading}</span>
-            <Badge variant="neutral">
-              <span className="tabular-nums">{rooms.length}</span>
-            </Badge>
-          </div>
-        )}
-        rail={
-          rooms.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="messages"
-              title={msg.railEmptyTitle}
-              description={msg.railEmptyDesc}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {rooms.map((room) => {
-                const key = roomKey(room);
-                const busy = Boolean(rowBusyKey && rowBusyKey === key);
-                const isSelected = selectedKeyResolved === key;
-                const roomSubtitle = room.internalRoomId && room.internalRoomId !== room.roomId
-                  ? `${room.roomId ?? '—'} → ${room.internalRoomId}`
-                  : (room.roomId ?? msg.railRoomUnset);
-
-                return (
-                  <BotRailItem
-                    key={key}
-                    icon={<TvIcon />}
-                    title={room.id}
-                    subtitle={roomSubtitle}
-                    status={{
-                      tone: railStatusTone(room),
-                      pulse: railStatusPulse(room),
-                      label: roomStatusLabel(room, msg),
-                    }}
-                    badge={(
-                      <Badge variant={room.sendMode === 'direct' ? 'warning' : 'neutral'}>
-                        {room.sendMode === 'direct' ? msg.railBadgeReserved : msg.railBadgeReadonly}
-                      </Badge>
-                    )}
-                    actions={
-                      <Switch
-                        checked={room.desiredEnabled}
-                        disabled={busy || !status.canManage || !room.instanceId}
-                        aria-label={msg.railSwitchAria.replace('{id}', room.id)}
-                        onCheckedChange={() => void handleToggleRoom(room)}
-                      />
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedKey(key)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={(
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={!status.canAdd || !status.canManage}
-            onClick={openAddDrawer}
-            className="w-full console-touch"
-          >
-            <PlusIcon />
-            {msg.railAddBtn}
-          </Button>
-        )}
-        stage={(
-          <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
-            <TabsList>
-              <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
-              <TabsTrigger value="guide">{msg.stageTabGuide}</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="runtime">
-              <ContentStack gap="stack">
-                {selectedRoom ? (
-                  <>
-                    <Card>
-                      <CardHeader>
-                        <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
-                          <ContentStack direction="row" gap="tight" align="center" wrap>
-                            <CardTitle>
-                              <CodeText>{selectedRoom.id}</CodeText>
-                            </CardTitle>
-                            <StatusBadge status={roomConsoleStatus(selectedRoom)}>
-                              {roomStatusLabel(selectedRoom, msg)}
-                            </StatusBadge>
-                            <Badge variant={selectedRoom.sendMode === 'direct' ? 'warning' : 'success'}>
-                              {selectedRoom.sendMode === 'direct' ? msg.sendModeDirect : msg.sendModeOff}
-                            </Badge>
-                            <Badge variant={selectedRoom.canSign ? 'info' : 'neutral'}>
-                              {selectedRoom.canSign ? msg.heroSignedBadge : msg.heroGuestBadge}
-                            </Badge>
-                          </ContentStack>
-
-                          <ContentStack direction="row" gap="tight" align="center" wrap>
-                            {selectedRoom.instanceId && status.canManage ? (
-                              <Button
-                                type="button"
-                                variant={selectedRoom.desiredEnabled ? 'secondary' : 'primary'}
-                                size="sm"
-                                loading={selectedBusy}
-                                onClick={() => void handleToggleRoom(selectedRoom)}
-                                className="console-touch"
-                              >
-                                {selectedRoom.desiredEnabled ? <SquareIcon /> : <PlayIcon />}
-                                {selectedRoom.desiredEnabled ? msg.actionStop : msg.actionStart}
-                              </Button>
-                            ) : null}
-
-                            <Button
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              loading={selectedProbeBusy}
-                              disabled={selectedBusy}
-                              onClick={() => void handleTestEndpoint(selectedRoom)}
-                              className="console-touch"
-                            >
-                              <ActivityIcon />
-                              {msg.actionTest}
-                            </Button>
-
-                            <Button
-                              asChild
-                              variant="white"
-                              size="sm"
-                              className="console-touch"
-                            >
-                              <a href={selectedChatHref}>
-                                <MessageCircleIcon />
-                                {msg.actionOpenChat}
-                              </a>
-                            </Button>
-
-                            {selectedRoom.instanceId && status.canUpdate ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                disabled={selectedBusy}
-                                onClick={() => openEditDrawer(selectedRoom, 'edit')}
-                                className="console-touch"
-                              >
-                                <PencilIcon />
-                                {msg.actionEdit}
-                              </Button>
-                            ) : null}
-
-                            {selectedRoom.instanceId && status.canReplace ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                disabled={selectedBusy}
-                                onClick={() => openEditDrawer(selectedRoom, 'replace')}
-                                className="console-touch"
-                              >
-                                <KeyRoundIcon />
-                                {msg.actionReplace}
-                              </Button>
-                            ) : null}
-
-                            {selectedRoom.instanceId && status.canRemove && status.canManage ? (
-                              <Button
-                                type="button"
-                                variant="destructive-outline"
-                                size="sm"
-                                disabled={selectedBusy}
-                                onClick={() => setDeleteTarget(selectedRoom)}
-                                className="console-touch"
-                              >
-                                <TrashIcon />
-                                {msg.actionDelete}
-                              </Button>
-                            ) : null}
-                          </ContentStack>
-                        </ContentStack>
-                      </CardHeader>
-
-                      <CardContent>
-                        <ContentStack gap="stack">
-                          {selectedFeedback ? (
-                            <Alert variant={selectedFeedback.ok ? 'success' : 'destructive'}>
-                              <AlertTitle>
-                                <span className="inline-flex flex-wrap items-center gap-2">
-                                  <span>{selectedFeedback.ok ? msg.probeResultPass : msg.probeResultFail}</span>
-                                  {typeof selectedFeedback.latencyMs === 'number' ? (
-                                    <Badge variant={selectedFeedback.ok ? 'success' : 'destructive'}>
-                                      <span className="tabular-nums">{`${selectedFeedback.latencyMs} ms`}</span>
-                                    </Badge>
-                                  ) : null}
-                                  {selectedFeedback.phase ? (
-                                    <Badge variant="outline">
-                                      {`${msg.probePhaseLabel}: ${selectedFeedback.phase}`}
-                                    </Badge>
-                                  ) : null}
-                                  {selectedFeedback.transportState ? (
-                                    <Badge variant="neutral">
-                                      {`${msg.probeTransportLabel}: ${selectedFeedback.transportState}`}
-                                    </Badge>
-                                  ) : null}
-                                </span>
-                              </AlertTitle>
-                              <AlertDescription>{selectedFeedback.message}</AlertDescription>
-                            </Alert>
-                          ) : null}
-
-                          {selectedRoom.sendMode === 'direct' ? (
-                            <Alert variant="warning">
-                              <AlertDescription>{msg.diagOutboundReservedDesc}</AlertDescription>
-                            </Alert>
-                          ) : null}
-
-                          {selectedLastError ? (
-                            <Alert variant="destructive">
-                              <AlertDescription>{selectedLastError}</AlertDescription>
-                            </Alert>
-                          ) : null}
-
-                          <KeyValueList items={stageKvItems} columns={2} />
-                        </ContentStack>
-                      </CardContent>
-                    </Card>
-
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>{msg.diagCardTitle}</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <Grid min="15rem">
-                          <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-foreground">{msg.diagOutboundTitle}</span>
-                              <Badge variant={selectedRoom.sendMode === 'direct' ? 'warning' : 'success'}>
-                                {selectedRoom.sendMode === 'direct' ? msg.diagOutboundReservedBadge : msg.diagOutboundSafeBadge}
-                              </Badge>
-                            </div>
-                            <span className="text-xs text-muted-foreground">
-                              {selectedRoom.sendMode === 'direct'
-                                ? msg.diagOutboundReservedDesc
-                                : msg.diagOutboundSafeDesc}
-                            </span>
-                          </div>
-
-                          <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-foreground">{msg.diagSignerTitle}</span>
-                              <Badge variant={selectedRoom.canSign ? 'success' : 'secondary'}>
-                                {selectedRoom.canSign ? msg.diagSignerReadyBadge : msg.diagSignerMissingBadge}
-                              </Badge>
-                            </div>
-                            <span className="text-xs text-muted-foreground">
-                              {selectedRoom.canSign
-                                ? msg.diagSignerReadyDesc.replace('{host}', selectedRoom.signerHost ?? selectedRoom.signerUrl ?? '—')
-                                : msg.diagSignerMissingDesc}
-                            </span>
-                          </div>
-
-                          <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-foreground">{msg.diagAuthTitle}</span>
-                              <Badge variant={selectedRoom.hasCookie ? 'info' : 'neutral'}>
-                                {selectedRoom.hasCookie ? msg.diagAuthCookieBadge : msg.diagAuthGuestBadge}
-                              </Badge>
-                            </div>
-                            <span className="text-xs text-muted-foreground">
-                              {selectedRoom.hasCookie ? msg.diagAuthDescWithCookie : msg.diagAuthDescGuest}
-                            </span>
-                          </div>
-                        </Grid>
-                      </CardContent>
-                    </Card>
-                  </>
-                ) : (
-                  <EmptyState
-                    illustration="messages"
-                    title={msg.emptyTitle}
-                    description={msg.emptyDesc}
-                    action={{
-                      label: msg.heroConnectBtn,
-                      onSelect: openAddDrawer,
-                      variant: 'primary',
-                    }}
-                  />
-                )}
-              </ContentStack>
-            </TabsContent>
-
-            <TabsContent value="guide">
-              <ContentStack gap="stack">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{msg.guideCardTitle}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Grid min="15rem">
-                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                        <span className="text-sm font-strong text-foreground">{msg.guideStep1Title}</span>
-                        <span className="text-xs text-muted-foreground">{msg.guideStep1Desc}</span>
-                      </div>
-                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                        <span className="text-sm font-strong text-foreground">{msg.guideStep2Title}</span>
-                        <span className="text-xs text-muted-foreground">{msg.guideStep2Desc}</span>
-                      </div>
-                      <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
-                        <span className="text-sm font-strong text-foreground">{msg.guideStep3Title}</span>
-                        <span className="text-xs text-muted-foreground">{msg.guideStep3Desc}</span>
-                      </div>
-                    </Grid>
-                  </CardContent>
-                  {status.docsUrl ? (
-                    <CardFooter>
-                      <Button asChild variant="secondary" size="sm" className="console-touch">
-                        <a href={status.docsUrl} target="_blank" rel="noreferrer">
-                          <ExternalLinkIcon />
-                          {msg.guideDocsLink}
-                        </a>
+  return (
+    <AdapterWorkbenchShell
+      icon={<TvIcon />}
+      title={msg.heroTitle}
+      statusSummary={statusSummary}
+      addLabel={msg.heroConnectBtn}
+      onAdd={canAddRoom ? openAddDrawer : undefined}
+      addDisabled={!canAddRoom}
+      onRefresh={() => void loadAll({ silent: true })}
+      refreshing={refreshing}
+      refreshLabel={msg.heroRefreshBtn}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={rooms.length === 0}
+      emptyGuide={
+        <AdapterEmptyGuide
+          icon={<TvIcon />}
+          title={msg.emptyTitle}
+          description={msg.emptyDesc}
+          actionLabel={canAddRoom ? msg.heroConnectBtn : undefined}
+          onAction={canAddRoom ? openAddDrawer : undefined}
+        />
+      }
+      extraSlot={
+        rooms.length > 0 ? (
+          <>
+            {drift.hasDivergence && status.canManage ? (
+              <Disclosure
+                summary={msg.driftCardTitle}
+                description={msg.driftBanner}
+                badge={<Badge variant="warning">{drift.entries.length}</Badge>}
+              >
+                <ContentStack gap="tight">
+                  <ContentStack direction="row" gap="tight" wrap>
+                    {drift.canImport && hasDriftImportTargets ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={driftBusy}
+                        onClick={() => void handleImportDrifted()}
+                        className="console-touch"
+                      >
+                        {msg.driftImportBtn}
                       </Button>
-                    </CardFooter>
-                  ) : null}
-                </Card>
+                    ) : null}
+                    {drift.canWriteback && rooms.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="white"
+                        size="sm"
+                        loading={driftBusy}
+                        onClick={() => void handleWriteback()}
+                        className="console-touch"
+                      >
+                        {msg.driftWritebackBtn}
+                      </Button>
+                    ) : null}
+                  </ContentStack>
+                </ContentStack>
+              </Disclosure>
+            ) : null}
 
-                <Card>
-                  <CardHeader>
-                    <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
-                      <CardTitle>{msg.driftCardTitle}</CardTitle>
-                      <Badge variant={drift.authority === 'snapshot' ? 'info' : 'secondary'}>
-                        {`${msg.driftAuthorityLabel}: ${
-                          drift.authority === 'snapshot'
-                            ? msg.driftAuthoritySnapshot
-                            : msg.driftAuthorityConfig
-                        }`}
-                      </Badge>
-                    </ContentStack>
-                  </CardHeader>
-                  <CardContent>
-                    <ContentStack gap="stack">
-                      <p className="text-sm text-muted-foreground">
-                        {drift.hasDivergence ? msg.driftCardDescDiverged : msg.driftInSync}
-                      </p>
+            <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
+              <TabsList>
+                <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
+                <TabsTrigger value="guide">{msg.stageTabGuide}</TabsTrigger>
+              </TabsList>
 
-                      {drift.entries.length > 0 ? (
-                        <div className="flex flex-col gap-2">
-                          {drift.entries.map((entry) => (
-                            <div
-                              key={`${entry.kind}:${entry.id}`}
-                              className="flex items-center justify-between gap-2 rounded-sub bg-sunken p-3"
-                            >
-                              <CodeText>{entry.id}</CodeText>
-                              <Badge variant={entry.kind === 'changed' ? 'warning' : 'neutral'}>
-                                {entry.kind === 'config_only'
-                                  ? msg.driftEntryConfigOnly
-                                  : entry.kind === 'snapshot_only'
-                                    ? msg.driftEntrySnapshotOnly
-                                    : msg.driftEntryChanged}
+              <TabsContent value="runtime">
+                <ContentStack gap="stack">
+                  {selectedRoom ? (
+                    <>
+                      <Card>
+                        <CardHeader>
+                          <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
+                            <ContentStack direction="row" gap="tight" align="center" wrap>
+                              <CardTitle>
+                                <CodeText>{selectedRoom.id}</CodeText>
+                              </CardTitle>
+                              <StatusBadge status={roomConsoleStatus(selectedRoom)}>
+                                {roomStatusLabel(selectedRoom, msg)}
+                              </StatusBadge>
+                              <Badge variant={selectedRoom.sendMode === 'direct' ? 'warning' : 'success'}>
+                                {selectedRoom.sendMode === 'direct' ? msg.sendModeDirect : msg.sendModeOff}
                               </Badge>
+                              <Badge variant={selectedRoom.canSign ? 'info' : 'neutral'}>
+                                {selectedRoom.canSign ? msg.heroSignedBadge : msg.heroGuestBadge}
+                              </Badge>
+                            </ContentStack>
+
+                            <ContentStack direction="row" gap="tight" align="center" wrap>
+                              {selectedRoom.instanceId && status.canManage ? (
+                                <Button
+                                  type="button"
+                                  variant={selectedRoom.desiredEnabled ? 'secondary' : 'primary'}
+                                  size="sm"
+                                  loading={selectedBusy}
+                                  onClick={() => void handleToggleRoom(selectedRoom)}
+                                  className="console-touch"
+                                >
+                                  {selectedRoom.desiredEnabled ? <SquareIcon /> : <PlayIcon />}
+                                  {selectedRoom.desiredEnabled ? msg.actionStop : msg.actionStart}
+                                </Button>
+                              ) : null}
+
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                loading={selectedProbeBusy}
+                                disabled={selectedBusy}
+                                onClick={() => void handleTestEndpoint(selectedRoom)}
+                                className="console-touch"
+                              >
+                                <ActivityIcon />
+                                {msg.actionTest}
+                              </Button>
+
+                              <Button
+                                asChild
+                                variant="white"
+                                size="sm"
+                                className="console-touch"
+                              >
+                                <a href={selectedChatHref}>
+                                  <MessageCircleIcon />
+                                  {msg.actionOpenChat}
+                                </a>
+                              </Button>
+
+                              {selectedRoom.instanceId && status.canUpdate ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={selectedBusy}
+                                  onClick={() => openEditDrawer(selectedRoom, 'edit')}
+                                  className="console-touch"
+                                >
+                                  <PencilIcon />
+                                  {msg.actionEdit}
+                                </Button>
+                              ) : null}
+
+                              {selectedRoom.instanceId && status.canReplace ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={selectedBusy}
+                                  onClick={() => openEditDrawer(selectedRoom, 'replace')}
+                                  className="console-touch"
+                                >
+                                  <KeyRoundIcon />
+                                  {msg.actionReplace}
+                                </Button>
+                              ) : null}
+
+                              {selectedRoom.instanceId && status.canRemove && status.canManage ? (
+                                <Button
+                                  type="button"
+                                  variant="destructive-outline"
+                                  size="sm"
+                                  disabled={selectedBusy}
+                                  onClick={() => setDeleteTarget(selectedRoom)}
+                                  className="console-touch"
+                                >
+                                  <TrashIcon />
+                                  {msg.actionDelete}
+                                </Button>
+                              ) : null}
+                            </ContentStack>
+                          </ContentStack>
+                        </CardHeader>
+
+                        <CardContent>
+                          <ContentStack gap="stack">
+                            {selectedFeedback ? (
+                              <Alert variant={selectedFeedback.ok ? 'success' : 'destructive'}>
+                                <AlertTitle>
+                                  <span className="inline-flex flex-wrap items-center gap-2">
+                                    <span>{selectedFeedback.ok ? msg.probeResultPass : msg.probeResultFail}</span>
+                                    {typeof selectedFeedback.latencyMs === 'number' ? (
+                                      <Badge variant={selectedFeedback.ok ? 'success' : 'destructive'}>
+                                        <span className="tabular-nums">{`${selectedFeedback.latencyMs} ms`}</span>
+                                      </Badge>
+                                    ) : null}
+                                    {selectedFeedback.phase ? (
+                                      <Badge variant="outline">
+                                        {`${msg.probePhaseLabel}: ${selectedFeedback.phase}`}
+                                      </Badge>
+                                    ) : null}
+                                    {selectedFeedback.transportState ? (
+                                      <Badge variant="neutral">
+                                        {`${msg.probeTransportLabel}: ${selectedFeedback.transportState}`}
+                                      </Badge>
+                                    ) : null}
+                                  </span>
+                                </AlertTitle>
+                                <AlertDescription>{selectedFeedback.message}</AlertDescription>
+                              </Alert>
+                            ) : null}
+
+                            {selectedLastError ? (
+                              <Alert variant="destructive">
+                                <AlertDescription>{selectedLastError}</AlertDescription>
+                              </Alert>
+                            ) : null}
+
+                            <KeyValueList items={stageKvItems} columns={2} />
+                          </ContentStack>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>{msg.diagCardTitle}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <Grid min="15rem">
+                            <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium text-foreground">{msg.diagOutboundTitle}</span>
+                                <Badge variant={selectedRoom.sendMode === 'direct' ? 'warning' : 'success'}>
+                                  {selectedRoom.sendMode === 'direct' ? msg.diagOutboundReservedBadge : msg.diagOutboundSafeBadge}
+                                </Badge>
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {selectedRoom.sendMode === 'direct'
+                                  ? msg.diagOutboundReservedDesc
+                                  : msg.diagOutboundSafeDesc}
+                              </span>
                             </div>
-                          ))}
+
+                            <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium text-foreground">{msg.diagSignerTitle}</span>
+                                <Badge variant={selectedRoom.canSign ? 'success' : 'secondary'}>
+                                  {selectedRoom.canSign ? msg.diagSignerReadyBadge : msg.diagSignerMissingBadge}
+                                </Badge>
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {selectedRoom.canSign
+                                  ? msg.diagSignerReadyDesc.replace('{host}', selectedRoom.signerHost ?? selectedRoom.signerUrl ?? '—')
+                                  : msg.diagSignerMissingDesc}
+                              </span>
+                            </div>
+
+                            <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium text-foreground">{msg.diagAuthTitle}</span>
+                                <Badge variant={selectedRoom.hasCookie ? 'info' : 'neutral'}>
+                                  {selectedRoom.hasCookie ? msg.diagAuthCookieBadge : msg.diagAuthGuestBadge}
+                                </Badge>
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {selectedRoom.hasCookie ? msg.diagAuthDescWithCookie : msg.diagAuthDescGuest}
+                              </span>
+                            </div>
+                          </Grid>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : null}
+                </ContentStack>
+              </TabsContent>
+
+              <TabsContent value="guide">
+                <ContentStack gap="stack">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>{msg.guideCardTitle}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Grid min="15rem">
+                        <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                          <span className="text-sm font-strong text-foreground">{msg.guideStep1Title}</span>
+                          <span className="text-xs text-muted-foreground">{msg.guideStep1Desc}</span>
                         </div>
-                      ) : null}
-                    </ContentStack>
-                  </CardContent>
-                  {status.canManage && (drift.canImport || drift.canWriteback) ? (
-                    <CardFooter>
-                      <ContentStack direction="row" gap="tight" wrap>
-                        {drift.canImport &&
-                        drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed') ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            loading={driftBusy}
-                            onClick={() => void handleImportDrifted()}
-                            className="console-touch"
-                          >
-                            {msg.driftImportBtn}
-                          </Button>
-                        ) : null}
-                        {drift.canWriteback && rooms.length > 0 ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            loading={driftBusy}
-                            onClick={() => void handleWriteback()}
-                            className="console-touch"
-                          >
-                            {msg.driftWritebackBtn}
-                          </Button>
+                        <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                          <span className="text-sm font-strong text-foreground">{msg.guideStep2Title}</span>
+                          <span className="text-xs text-muted-foreground">{msg.guideStep2Desc}</span>
+                        </div>
+                        <div className="rounded-sub bg-sunken p-4 flex flex-col gap-2">
+                          <span className="text-sm font-strong text-foreground">{msg.guideStep3Title}</span>
+                          <span className="text-xs text-muted-foreground">{msg.guideStep3Desc}</span>
+                        </div>
+                      </Grid>
+                    </CardContent>
+                    {status.docsUrl ? (
+                      <CardFooter>
+                        <Button asChild variant="secondary" size="sm" className="console-touch">
+                          <a href={status.docsUrl} target="_blank" rel="noreferrer">
+                            <ExternalLinkIcon />
+                            {msg.guideDocsLink}
+                          </a>
+                        </Button>
+                      </CardFooter>
+                    ) : null}
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
+                        <CardTitle>{msg.driftCardTitle}</CardTitle>
+                        <Badge variant={drift.authority === 'snapshot' ? 'info' : 'secondary'}>
+                          {`${msg.driftAuthorityLabel}: ${
+                            drift.authority === 'snapshot'
+                              ? msg.driftAuthoritySnapshot
+                              : msg.driftAuthorityConfig
+                          }`}
+                        </Badge>
+                      </ContentStack>
+                    </CardHeader>
+                    <CardContent>
+                      <ContentStack gap="stack">
+                        <p className="text-sm text-muted-foreground">
+                          {drift.hasDivergence ? msg.driftCardDescDiverged : msg.driftInSync}
+                        </p>
+
+                        {drift.entries.length > 0 ? (
+                          <div className="flex flex-col gap-2">
+                            {drift.entries.map((entry) => (
+                              <div
+                                key={`${entry.kind}:${entry.id}`}
+                                className="flex items-center justify-between gap-2 rounded-sub bg-sunken p-3"
+                              >
+                                <CodeText>{entry.id}</CodeText>
+                                <Badge variant={entry.kind === 'changed' ? 'warning' : 'neutral'}>
+                                  {entry.kind === 'config_only'
+                                    ? msg.driftEntryConfigOnly
+                                    : entry.kind === 'snapshot_only'
+                                      ? msg.driftEntrySnapshotOnly
+                                      : msg.driftEntryChanged}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
                         ) : null}
                       </ContentStack>
-                    </CardFooter>
-                  ) : null}
-                </Card>
-              </ContentStack>
-            </TabsContent>
-          </Tabs>
-        )}
-      />
+                    </CardContent>
+                    {status.canManage && (drift.canImport || drift.canWriteback) ? (
+                      <CardFooter>
+                        <ContentStack direction="row" gap="tight" wrap>
+                          {drift.canImport && hasDriftImportTargets ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              loading={driftBusy}
+                              onClick={() => void handleImportDrifted()}
+                              className="console-touch"
+                            >
+                              {msg.driftImportBtn}
+                            </Button>
+                          ) : null}
+                          {drift.canWriteback && rooms.length > 0 ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              loading={driftBusy}
+                              onClick={() => void handleWriteback()}
+                              className="console-touch"
+                            >
+                              {msg.driftWritebackBtn}
+                            </Button>
+                          ) : null}
+                        </ContentStack>
+                      </CardFooter>
+                    ) : null}
+                  </Card>
+                </ContentStack>
+              </TabsContent>
+            </Tabs>
+          </>
+        ) : undefined
+      }
+      overlays={
+        <>
+          <WorkbenchDrawer
+            open={drawerOpen}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen && formSubmitting) return;
+              setDrawerOpen(nextOpen);
+            }}
+            size="wide"
+            title={
+              drawerMode === 'add'
+                ? msg.drawerAddTitle
+                : drawerMode === 'replace'
+                  ? msg.drawerReplaceTitle
+                  : msg.drawerEditTitle
+            }
+            description={
+              drawerMode === 'add'
+                ? msg.drawerAddDesc
+                : drawerMode === 'replace'
+                  ? msg.drawerReplaceDesc
+                  : msg.drawerEditDesc
+            }
+          >
+            <DouyinLiveAccountForm
+              mode={drawerMode}
+              values={formValues}
+              defaults={workbench.defaults}
+              onChange={setFormValues}
+              onSubmit={handleDrawerSubmit}
+              onCancel={() => setDrawerOpen(false)}
+              submitting={formSubmitting}
+              error={formError}
+              {...(editingRoom ? { originalId: editingRoom.id } : {})}
+              submitLabel={
+                drawerMode === 'add'
+                  ? msg.formSubmitAdd
+                  : drawerMode === 'replace'
+                    ? msg.formSubmitReplace
+                    : msg.formSubmitEdit
+              }
+              replaceLabel={msg.formSubmitReplace}
+              idPrefix="douyin-live-drawer"
+              {...(localeOverride ? { localeOverride } : {})}
+            />
+          </WorkbenchDrawer>
 
-      <WorkbenchDrawer
-        open={drawerOpen}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && formSubmitting) return;
-          setDrawerOpen(nextOpen);
-        }}
-        size="wide"
-        title={
-          drawerMode === 'add'
-            ? msg.drawerAddTitle
-            : drawerMode === 'replace'
-              ? msg.drawerReplaceTitle
-              : msg.drawerEditTitle
-        }
-        description={
-          drawerMode === 'add'
-            ? msg.drawerAddDesc
-            : drawerMode === 'replace'
-              ? msg.drawerReplaceDesc
-              : msg.drawerEditDesc
-        }
-      >
-        <DouyinLiveAccountForm
-          mode={drawerMode}
-          values={formValues}
-          defaults={workbench.defaults}
-          onChange={setFormValues}
-          onSubmit={handleDrawerSubmit}
-          onCancel={() => setDrawerOpen(false)}
-          submitting={formSubmitting}
-          error={formError}
-          {...(editingRoom ? { originalId: editingRoom.id } : {})}
-          submitLabel={
-            drawerMode === 'add'
-              ? msg.formSubmitAdd
-              : drawerMode === 'replace'
-                ? msg.formSubmitReplace
-                : msg.formSubmitEdit
-          }
-          replaceLabel={msg.formSubmitReplace}
-          idPrefix="douyin-live-drawer"
-          {...(localeOverride ? { localeOverride } : {})}
-        />
-      </WorkbenchDrawer>
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) setDeleteTarget(null);
+            }}
+            title={msg.deleteConfirmTitle}
+            description={msg.deleteConfirmDesc.replace('{id}', deleteTarget?.id ?? '')}
+            confirmLabel={msg.deleteConfirmBtn}
+            cancelLabel={msg.cancelBtn}
+            variant="destructive"
+            onConfirm={handleConfirmDelete}
+          />
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setDeleteTarget(null);
-        }}
-        title={msg.deleteConfirmTitle}
-        description={msg.deleteConfirmDesc.replace('{id}', deleteTarget?.id ?? '')}
-        confirmLabel={msg.deleteConfirmBtn}
-        cancelLabel={msg.cancelBtn}
-        variant="destructive"
-        onConfirm={handleConfirmDelete}
-      />
+          <ConfirmDialog
+            open={Boolean(migrationPending)}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) setMigrationPending(null);
+            }}
+            title={msg.migrationConfirmTitle}
+            description={msg.migrationConfirmDesc}
+            confirmLabel={msg.migrationConfirmAction}
+            cancelLabel={msg.cancelBtn}
+            onConfirm={async () => {
+              if (!migrationPending) return;
+              const fn = migrationPending;
+              setMigrationPending(null);
+              await fn();
+            }}
+          />
+        </>
+      }
+    >
+      {rooms.map((room) => {
+        const key = roomKey(room);
+        const cardState = roomCardState(room);
+        const busy = Boolean(rowBusyKey && rowBusyKey === key);
+        const probing = Boolean(probeBusyKey && probeBusyKey === key);
+        const isSelected = selectedKeyResolved === key;
+        const roomSubtitle = room.internalRoomId && room.internalRoomId !== room.roomId
+          ? `${room.roomId ?? '—'} → ${room.internalRoomId}`
+          : (room.roomId ?? msg.railRoomUnset);
 
-      <ConfirmDialog
-        open={Boolean(migrationPending)}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setMigrationPending(null);
-        }}
-        title={msg.migrationConfirmTitle}
-        description={msg.migrationConfirmDesc}
-        confirmLabel={msg.migrationConfirmAction}
-        cancelLabel={msg.cancelBtn}
-        onConfirm={async () => {
-          if (!migrationPending) return;
-          const fn = migrationPending;
-          setMigrationPending(null);
-          await fn();
-        }}
-      />
-    </ContentStack>
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: msg.fieldSendMode,
+            value: room.sendMode === 'direct' ? msg.railBadgeReserved : msg.railBadgeReadonly,
+          },
+          {
+            label: msg.fieldSignerState,
+            value: room.canSign ? msg.heroSignedBadge : msg.heroGuestBadge,
+          },
+          ...(room.summary?.messageStats
+            ? [
+                {
+                  label: msg.fieldStats,
+                  value: `↑${room.summary.messageStats.sent} ↓${room.summary.messageStats.received}`,
+                },
+              ]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'inspect',
+            label: msg.stageTabRuntime,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+            },
+          },
+          {
+            key: 'test',
+            label: msg.actionTest,
+            disabled: probing || busy,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+              void handleTestEndpoint(room);
+            },
+          },
+          ...(room.instanceId && status.canUpdate
+            ? [
+                {
+                  key: 'edit',
+                  label: msg.actionEdit,
+                  disabled: busy,
+                  onSelect: () => {
+                    setSelectedKey(key);
+                    openEditDrawer(room, 'edit');
+                  },
+                },
+              ]
+            : []),
+          ...(room.instanceId && status.canReplace
+            ? [
+                {
+                  key: 'replace',
+                  label: msg.actionReplace,
+                  disabled: busy,
+                  onSelect: () => {
+                    setSelectedKey(key);
+                    openEditDrawer(room, 'replace');
+                  },
+                },
+              ]
+            : []),
+          ...(room.instanceId && status.canManage
+            ? [
+                {
+                  key: 'toggle',
+                  label: room.desiredEnabled ? msg.actionStop : msg.actionStart,
+                  disabled: busy,
+                  onSelect: () => void handleToggleRoom(room),
+                },
+              ]
+            : []),
+          ...(room.instanceId && status.canRemove && status.canManage
+            ? [
+                {
+                  key: 'delete',
+                  label: msg.actionDelete,
+                  variant: 'danger' as const,
+                  disabled: busy,
+                  onSelect: () => setDeleteTarget(room),
+                },
+              ]
+            : []),
+        ];
+
+        const roomErr = room.startFailure?.message
+          ?? room.summary?.lastError?.message
+          ?? (room.startFailure?.code ? `${msg.statusFailed}: ${room.startFailure.code}` : undefined);
+
+        return (
+          <AdapterAccountCard
+            key={key}
+            name={room.id}
+            subtitle={roomSubtitle}
+            avatarFallback="DY"
+            state={cardState}
+            statusLabel={roomStatusLabel(room, msg)}
+            selected={isSelected}
+            enabled={room.desiredEnabled}
+            toggleDisabled={busy || !status.canManage || !room.instanceId}
+            toggleLabel={msg.railSwitchAria.replace('{id}', room.id)}
+            onToggleEnabled={(checked) => void handleToggleRoom(room, checked)}
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary={room.canSign ? msg.heroSignedBadge : msg.heroGuestBadge}
+            errorMessage={roomErr}
+            footerMeta={`${room.hasCookie ? msg.diagAuthCookieBadge : msg.diagAuthGuestBadge} · ${room.signerHost ?? msg.heroGuestBadge}`}
+            secondaryAction={
+              cardState === 'error' && room.instanceId && status.canUpdate
+                ? {
+                    label: msg.actionEdit,
+                    variant: 'soft',
+                    disabled: busy,
+                    onClick: () => {
+                      setSelectedKey(key);
+                      openEditDrawer(room, 'edit');
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: msg.actionOpenChat,
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedKey(key);
+                      const href = buildScopeChatHref(room.id);
+                      if (typeof window !== 'undefined') window.location.assign(href);
+                    },
+                  }
+                : cardState === 'error' && room.instanceId && status.canManage
+                  ? {
+                      label: msg.actionStart,
+                      variant: 'primary',
+                      disabled: busy,
+                      loading: busy,
+                      onClick: () => void handleToggleRoom(room, true),
+                    }
+                  : cardState === 'stopped' && room.instanceId && status.canManage
+                    ? {
+                        label: msg.actionStart,
+                        variant: 'primary',
+                        disabled: busy,
+                        loading: busy,
+                        onClick: () => void handleToggleRoom(room, true),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }
 

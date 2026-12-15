@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { definePage } from '@zhin.js/console-contract';
 import {
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
   PluginRpcError,
   useLocale,
+  type AdapterWorkbenchAlert,
 } from '@zhin.js/client';
 import {
-  Alert,
-  AlertDescription,
   Badge,
   Button,
   Card,
@@ -15,21 +16,19 @@ import {
   CardTitle,
   CodeText,
   ContentStack,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Disclosure,
-  ErrorAlert,
-  Input,
   LoadingBlock,
-  MasterDetailWorkbench,
-  RefreshControl,
   StatusBadge,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  WorkbenchHero,
   usePageChrome,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
 } from '@zhin.js/console-ui';
 import type { ConsoleLoginFlow } from '@zhin.js/console-protocol';
 import { AccountList } from './AccountList.js';
@@ -42,9 +41,6 @@ import {
 } from './AccountDialogs.js';
 import {
   IconPlay,
-  IconPlus,
-  IconQrCode,
-  IconRefresh,
   IconShield,
   IconSquare,
   IconTrash,
@@ -91,18 +87,39 @@ export interface IpadWechatWorkbenchProps {
   readonly pluginId?: string;
   readonly adapterKey?: string;
   readonly refreshKey?: number;
+  readonly initialStatus?: unknown;
+  readonly initialEndpoints?: unknown;
+  readonly initialFlows?: unknown;
+  readonly initialTasks?: unknown;
+  readonly initialDrift?: unknown;
 }
 
 export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps = {}) {
   const i18n = useLocale(IPAD_WECHAT_DICTIONARY);
   const { t } = i18n;
 
+  const hasInitialSnapshot =
+    props.initialStatus !== undefined
+    || props.initialEndpoints !== undefined
+    || props.initialFlows !== undefined
+    || props.initialTasks !== undefined
+    || props.initialDrift !== undefined;
+
   const [pluginId, setPluginId] = useState<string>(props.pluginId || IPAD_WECHAT_ADAPTER_KEY);
-  const [status, setStatus] = useState<IpadWechatRuntimeStatus>(() => normalizeStatus({}));
-  const [accounts, setAccounts] = useState<readonly IpadWechatAccountView[]>([]);
-  const [drift, setDrift] = useState<IpadWechatDriftInfo>(() => normalizeDrift(null));
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
+  const [status, setStatus] = useState<IpadWechatRuntimeStatus>(() => normalizeStatus(props.initialStatus ?? {}));
+  const [accounts, setAccounts] = useState<readonly IpadWechatAccountView[]>(() =>
+    hasInitialSnapshot
+      ? buildAccountViews(
+          normalizeStatus(props.initialStatus ?? {}),
+          normalizeEndpointSummaries(props.initialEndpoints ?? []),
+          normalizeFlows(props.initialFlows ?? []),
+          normalizeTasks(props.initialTasks ?? []),
+        )
+      : [],
+  );
+  const [drift, setDrift] = useState<IpadWechatDriftInfo>(() => normalizeDrift(props.initialDrift ?? null));
+  const [loading, setLoading] = useState(!hasInitialSnapshot);
+  const [hasLoaded, setHasLoaded] = useState(hasInitialSnapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [intervalMs, setIntervalMs] = useState<number>(15_000);
@@ -112,8 +129,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stageTab, setStageTab] = useState<'stage' | 'guide'>('stage');
-  const [railFilter, setRailFilter] = useState<'all' | 'online' | 'pending'>('all');
-  const [railQuery, setRailQuery] = useState<string>('');
+  const [qrModalOpen, setQrModalOpen] = useState<boolean>(false);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
@@ -204,8 +220,9 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
   }, [i18n, props.pluginId]);
 
   useEffect(() => {
-    void fetchAll(true);
-  }, [fetchAll, props.refreshKey]);
+    if (hasInitialSnapshot && props.refreshKey === undefined) return;
+    void fetchAll(!hasInitialSnapshot);
+  }, [fetchAll, hasInitialSnapshot, props.refreshKey]);
 
   const sortedAccounts = useMemo(() => sortAccountsForRail(accounts), [accounts]);
 
@@ -245,26 +262,10 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
 
   const onlineCount = useMemo(() => accounts.filter((acc) => acc.online).length, [accounts]);
   const pendingCount = useMemo(() => accounts.filter(isAccountPendingLogin).length, [accounts]);
-
-  const filteredRailAccounts = useMemo(() => {
-    const q = railQuery.trim().toLowerCase();
-    return sortedAccounts.filter((account) => {
-      if (railFilter === 'online' && !account.online) return false;
-      if (railFilter === 'pending' && !isAccountPendingLogin(account)) return false;
-      if (q) {
-        const wxid = account.wxid?.toLowerCase() ?? '';
-        const nick = account.nickname?.toLowerCase() ?? '';
-        if (
-          !account.id.toLowerCase().includes(q)
-          && !wxid.includes(q)
-          && !nick.includes(q)
-        ) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [sortedAccounts, railFilter, railQuery]);
+  const failedCount = useMemo(
+    () => accounts.filter((acc) => !acc.online && !isAccountPendingLogin(acc) && Boolean(acc.phase === 'failed' || acc.lastErrorMessage)).length,
+    [accounts],
+  );
 
   const runtime = status.runtime;
   const canWrite = Boolean(status.configStore && runtime?.canManage !== false);
@@ -530,6 +531,7 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     const target = sortedAccounts.find(isAccountPendingLogin);
     if (target) setSelectedId(target.id);
     setStageTab('stage');
+    setQrModalOpen(true);
   };
 
   const writebackCandidateIds = useMemo(
@@ -548,47 +550,10 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     onIntervalChange: setIntervalMs,
   }), [fetchAll, refreshing, updatedAt, intervalMs]);
 
-  const hasChrome = usePageChrome({
+  usePageChrome({
     title: t('微信 iPad'),
     refresh: refreshConfig,
   });
-
-  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
-    if (pendingCount > 0) {
-      return { label: t('有待扫码或验证 ({0})', pendingCount), tone: 'warning', pulse: true };
-    }
-    if (onlineCount > 0) {
-      return { label: t('{0} 个微信号在线', onlineCount), tone: 'online', pulse: true };
-    }
-    if (accounts.length > 0) {
-      return { label: t('{0} 个实例待上线', accounts.length), tone: 'danger', pulse: false };
-    }
-    return { label: t('等待接入微信号'), tone: 'idle', pulse: false };
-  }, [pendingCount, onlineCount, accounts.length, t]);
-
-  const heroMetrics = useMemo<readonly WorkbenchHeroMetric[]>(() => [
-    {
-      label: t('在线账号'),
-      value: `${onlineCount} / ${accounts.length}`,
-      tone: onlineCount > 0 ? 'success' : 'default',
-    },
-    {
-      label: t('待扫码'),
-      value: pendingCount,
-      tone: pendingCount > 0 ? 'warning' : 'default',
-    },
-    {
-      label: t('总账号'),
-      value: accounts.length,
-      tone: 'default',
-    },
-    {
-      label: t('协议签名'),
-      value: t('本地签名'),
-      hint: '@wchats/ipad',
-      tone: 'primary',
-    },
-  ], [onlineCount, accounts.length, pendingCount, t]);
 
   const guideCards = (
     <ContentStack gap="stack">
@@ -744,302 +709,262 @@ export default function IpadWechatWorkbenchPage(props: IpadWechatWorkbenchProps 
     );
   };
 
+  const attentionCount = pendingCount + failedCount;
+  const statusSummary = accounts.length > 0
+    ? attentionCount > 0
+      ? t('{0} 在线 · {1} 待扫码', onlineCount, pendingCount > 0 ? pendingCount : failedCount)
+      : `${onlineCount} / ${accounts.length} ${t('已连接在线')}`
+    : t('等待接入微信号');
+
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: t('立即刷新'),
+        onAction: () => void fetchAll(true),
+      }
+    : actionError
+      ? {
+          tone: 'destructive',
+          message: actionError,
+          actionLabel: t('取消'),
+          onAction: () => setActionError(null),
+        }
+      : pendingCount > 0
+        ? {
+            tone: 'warning',
+            message: t('有待扫码或验证 ({0})', pendingCount),
+            actionLabel: t('查看待扫码 ({0})', pendingCount),
+            onAction: handleJumpToPending,
+          }
+        : needsMigration
+          ? {
+              tone: 'warning',
+              message: t('首次使用请确认迁移 YAML 账号清单'),
+              actionLabel: t('确认迁移'),
+              onAction: () => {
+                if (accounts.length === 0) {
+                  setEditorMode({ open: true, kind: 'add' });
+                  return;
+                }
+                const first = accounts[0]!;
+                setPendingMutation(() => async () => {
+                  await callPluginRpc(pluginId, 'endpoint-import', {
+                    id: first.id,
+                    start: first.running,
+                    expectedGeneration: runtime?.generation ?? 0,
+                    expectedRevision: runtime?.revision ?? null,
+                    confirmMigration: true,
+                  });
+                  await fetchAll(false);
+                });
+                setMigrationDialogOpen(true);
+              },
+            }
+          : hasLoaded && !loadError && !canWrite && status.configStore === false
+            ? {
+                tone: 'default',
+                message: t('权限不足或仅只读查看：无法修改账号配置'),
+              }
+            : null;
+
+  const topNotice: AdapterWorkbenchAlert | null = actionNotice
+    ? {
+        tone: 'success',
+        message: actionNotice,
+        actionLabel: t('取消'),
+        onAction: () => setActionNotice(null),
+      }
+    : null;
+
+  if (loading && accounts.length === 0) {
+    return (
+      <div className="zhin-ipad">
+        <style>{ipadWechatWorkbenchStyles}</style>
+        <LoadingBlock label={t('正在加载账号与二维码状态…')} lines={4} />
+      </div>
+    );
+  }
+
   return (
     <div className="zhin-ipad">
       <style>{ipadWechatWorkbenchStyles}</style>
 
-      <WorkbenchHero
-        tone="emerald"
+      <AdapterWorkbenchShell
         icon={<IconWechatIpadBrand />}
-        title={t('微信 iPad 扫码工作台')}
-        subtitle={t('个人微信扫码登录与账号管理')}
-        status={heroStatus}
-        actions={
-          <div className="zhin-ipad-row-actions">
-            {pendingCount > 0 ? (
-              <Button type="button" variant="white" size="sm" onClick={handleJumpToPending}>
-                <IconQrCode />
-                {t('查看待扫码 ({0})', pendingCount)}
-              </Button>
-            ) : null}
-            {!hasChrome ? (
-              <RefreshControl {...refreshConfig} />
-            ) : (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                disabled={refreshing}
-                aria-busy={refreshing || undefined}
-                onClick={() => void fetchAll(false)}
-              >
-                <IconRefresh />
-                {refreshing ? t('同步中…') : t('立即刷新')}
-              </Button>
-            )}
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setEditorMode({ open: true, kind: 'add' })}
-              >
-                <IconPlus />
-                {t('添加微信账号')}
-              </Button>
-            ) : null}
-          </div>
+        title={t('微信 iPad')}
+        statusSummary={statusSummary}
+        addLabel={t('添加微信账号')}
+        onAdd={canAdd ? () => setEditorMode({ open: true, kind: 'add' }) : undefined}
+        onRefresh={() => void fetchAll(false)}
+        refreshing={refreshing}
+        refreshLabel={t('立即刷新')}
+        alert={topAlert}
+        notice={topNotice}
+        isEmpty={accounts.length === 0}
+        emptyGuide={
+          <AdapterEmptyGuide
+            icon={<IconWechatIpadBrand />}
+            title={t('队列尚无 iPad 账号')}
+            description={t('新增微信号后，此处将呈现设备连接灯与启停开关。')}
+            actionLabel={canAdd ? t('添加微信账号') : undefined}
+            onAction={canAdd ? () => setEditorMode({ open: true, kind: 'add' }) : undefined}
+          />
         }
-        metrics={heroMetrics}
-      />
-
-      {actionNotice ? (
-        <Alert variant="success">
-          <AlertDescription>{actionNotice}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {loadError ? (
-        <ErrorAlert error={loadError} onRetry={() => void fetchAll(true)} />
-      ) : null}
-
-      {actionError ? (
-        <ErrorAlert error={actionError} onRetry={() => setActionError(null)} />
-      ) : null}
-
-      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
-        <Alert>
-          <AlertDescription>{t('权限不足或仅只读查看：无法修改账号配置')}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {needsMigration ? (
-        <Alert variant="warning">
-          <AlertDescription>
-            <div className="zhin-ipad-toolbar">
-              <span>{t('首次使用请确认迁移 YAML 账号清单')}</span>
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() => {
-                  if (accounts.length === 0) {
-                    setEditorMode({ open: true, kind: 'add' });
-                    return;
-                  }
-                  const first = accounts[0]!;
-                  setPendingMutation(() => async () => {
-                    await callPluginRpc(pluginId, 'endpoint-import', {
-                      id: first.id,
-                      start: first.running,
-                      expectedGeneration: runtime?.generation ?? 0,
-                      expectedRevision: runtime?.revision ?? null,
-                      confirmMigration: true,
-                    });
-                    await fetchAll(false);
-                  });
-                  setMigrationDialogOpen(true);
-                }}
+        extraSlot={
+          <>
+            {!drift.inSync && drift.entries.length > 0 ? (
+              <Disclosure
+                summary={t('检测到配置文件与持久化目录存在 {0} 项差异', drift.entries.length)}
+                description={drift.configPath ? t('配置路径：{0}', drift.configPath) : undefined}
+                badge={<Badge variant="warning">{drift.entries.length}</Badge>}
               >
-                {t('确认迁移')}
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {!drift.inSync && drift.entries.length > 0 ? (
-        <Disclosure
-          summary={t('检测到配置文件与持久化目录存在 {0} 项差异', drift.entries.length)}
-          description={drift.configPath ? t('配置路径：{0}', drift.configPath) : undefined}
-          badge={<Badge variant="warning">{drift.entries.length}</Badge>}
-        >
-          <ContentStack gap="tight">
-            {drift.entries.map((item) => (
-              <div key={`${item.kind}:${item.id}`} className="zhin-ipad-toolbar">
-                <div className="zhin-ipad-pills">
-                  <CodeText>{item.id}</CodeText>
-                  <Badge variant="warning">
-                    {item.kind === 'missing_in_directory'
-                      ? t('仅在配置文件中存在')
-                      : item.kind === 'missing_in_config'
-                        ? t('仅在运行目录中存在')
-                        : t('字段差异：{0}', item.fields?.join(', ') ?? '')}
-                  </Badge>
-                </div>
-                <div className="zhin-ipad-row-actions">
-                  {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (canWrite || drift.canImport) ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={driftBusyKey === `import:${item.id}`}
-                      aria-busy={driftBusyKey === `import:${item.id}` || undefined}
-                      onClick={() => void handleImportDrift(item.id)}
-                    >
-                      {t('导入运行目录')}
-                    </Button>
+                <ContentStack gap="tight">
+                  {drift.entries.map((item) => (
+                    <div key={`${item.kind}:${item.id}`} className="zhin-ipad-toolbar">
+                      <div className="zhin-ipad-pills">
+                        <CodeText>{item.id}</CodeText>
+                        <Badge variant="warning">
+                          {item.kind === 'missing_in_directory'
+                            ? t('仅在配置文件中存在')
+                            : item.kind === 'missing_in_config'
+                              ? t('仅在运行目录中存在')
+                              : t('字段差异：{0}', item.fields?.join(', ') ?? '')}
+                        </Badge>
+                      </div>
+                      <div className="zhin-ipad-row-actions">
+                        {(item.kind === 'missing_in_directory' || item.kind === 'changed') && (canWrite || drift.canImport) ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={driftBusyKey === `import:${item.id}`}
+                            aria-busy={driftBusyKey === `import:${item.id}` || undefined}
+                            onClick={() => void handleImportDrift(item.id)}
+                          >
+                            {t('导入运行目录')}
+                          </Button>
+                        ) : null}
+                        {(item.kind === 'missing_in_config' || item.kind === 'changed') && (canWrite || drift.canWriteback) ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="soft"
+                            disabled={driftBusyKey === `writeback:${item.id}` || driftBusyKey === 'writeback:all'}
+                            aria-busy={driftBusyKey === `writeback:${item.id}` || undefined}
+                            onClick={() => void handleWriteback([item.id])}
+                          >
+                            {t('写回配置文件')}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                  {writebackCandidateIds.length > 1 && canWrite ? (
+                    <div className="zhin-ipad-row-actions">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={driftBusyKey === 'writeback:all'}
+                        aria-busy={driftBusyKey === 'writeback:all' || undefined}
+                        onClick={() => void handleWriteback(writebackCandidateIds)}
+                      >
+                        {t('全部写回配置文件 ({0})', writebackCandidateIds.length)}
+                      </Button>
+                    </div>
                   ) : null}
-                  {(item.kind === 'missing_in_config' || item.kind === 'changed') && (canWrite || drift.canWriteback) ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="soft"
-                      disabled={driftBusyKey === `writeback:${item.id}` || driftBusyKey === 'writeback:all'}
-                      aria-busy={driftBusyKey === `writeback:${item.id}` || undefined}
-                      onClick={() => void handleWriteback([item.id])}
-                    >
-                      {t('写回配置文件')}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-            {writebackCandidateIds.length > 1 && canWrite ? (
-              <div className="zhin-ipad-row-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={driftBusyKey === 'writeback:all'}
-                  aria-busy={driftBusyKey === 'writeback:all' || undefined}
-                  onClick={() => void handleWriteback(writebackCandidateIds)}
-                >
-                  {t('全部写回配置文件 ({0})', writebackCandidateIds.length)}
-                </Button>
-              </div>
+                </ContentStack>
+              </Disclosure>
             ) : null}
-          </ContentStack>
-        </Disclosure>
-      ) : null}
 
-      {loading && accounts.length === 0 ? (
-        <LoadingBlock label={t('正在加载账号与二维码状态…')} lines={4} />
-      ) : (
-        <MasterDetailWorkbench
-          railWidth="default"
-          railHeader={
-            <div className="zhin-ipad-rail-head">
-              <div className="zhin-ipad-rail-title-row">
-                <div className="zhin-ipad-rail-title-group">
-                  <h2 className="zhin-ipad-rail-title">{t('账号队列')}</h2>
-                  <Badge variant="neutral">{accounts.length}</Badge>
-                </div>
-                {canAdd ? (
-                  <Button
-                    type="button"
-                    variant="soft"
-                    size="sm"
-                    onClick={() => setEditorMode({ open: true, kind: 'add' })}
-                  >
-                    <IconPlus />
-                    {t('新增')}
-                  </Button>
-                ) : null}
-              </div>
-
-              {accounts.length > 1 ? (
-                <div className="zhin-ipad-rail-filters">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={railFilter === 'all' ? 'outline' : 'ghost'}
-                    aria-pressed={railFilter === 'all'}
-                    onClick={() => setRailFilter('all')}
-                  >
-                    {t('全部')}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={railFilter === 'online' ? 'outline' : 'ghost'}
-                    aria-pressed={railFilter === 'online'}
-                    onClick={() => setRailFilter('online')}
-                  >
-                    {t('在线 ({0})', onlineCount)}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={railFilter === 'pending' ? 'outline' : 'ghost'}
-                    aria-pressed={railFilter === 'pending'}
-                    onClick={() => setRailFilter('pending')}
-                  >
-                    {t('待扫码 ({0})', pendingCount)}
-                  </Button>
-                </div>
-              ) : null}
-
-              {accounts.length > 3 ? (
-                <Input
-                  aria-label={t('筛选 iPad 微信账号')}
-                  value={railQuery}
-                  placeholder={t('搜索账号 ID 或 wxid…')}
-                  onChange={(e) => setRailQuery(e.target.value)}
+            {accounts.length > 0 ? renderStage() : null}
+          </>
+        }
+        overlays={
+          <>
+            <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{t('微信 iPad 扫码工作台')}</DialogTitle>
+                  <DialogDescription>
+                    {t('打开手机微信扫描下方二维码，并在手机端确认登录')}
+                  </DialogDescription>
+                </DialogHeader>
+                <QrLoginPanel
+                  accounts={accounts}
+                  selectedAccount={selectedAccount}
+                  canWrite={canWrite}
+                  canAdd={canAdd}
+                  busyId={busyId}
+                  testingId={testingId}
+                  testFeedback={selectedAccount ? testFeedbackById[selectedAccount.id] : undefined}
+                  onRefreshQr={handleRefreshQr}
+                  onCancelQr={handleCancelQr}
+                  onStartAccount={(acc) => handleToggleStart(acc, true)}
+                  onTestConnection={handleTestConnection}
+                  onEdit={(acc) => setEditorMode({ open: true, kind: 'edit', account: acc })}
+                  onOpenAdd={() => setEditorMode({ open: true, kind: 'add' })}
+                  i18n={i18n}
                 />
-              ) : null}
-            </div>
-          }
-          rail={
-            <AccountList
-              accounts={filteredRailAccounts}
-              totalCount={accounts.length}
-              selectedId={selectedAccount?.id ?? null}
-              canWrite={canWrite}
-              busyId={busyId}
-              onSelectAccount={(id) => {
-                setSelectedId(id);
-                const target = sortedAccounts.find((a) => a.id === id);
-                if (target && isAccountPendingLogin(target)) setStageTab('stage');
-              }}
-              onToggleStart={handleToggleStart}
-              onResetFilter={() => { setRailFilter('all'); setRailQuery(''); }}
+              </DialogContent>
+            </Dialog>
+
+            <AccountEditorDialog
+              mode={editorMode}
+              status={status}
+              onClose={() => setEditorMode({ open: false })}
+              onSubmit={handleEditorSubmit}
               i18n={i18n}
             />
-          }
-          railFooter={
-            accounts.length > 0 ? (
-              <div className="zhin-ipad-rail-footer">
-                <span>{t('{0} 在线 · {1} 待扫码', onlineCount, pendingCount)}</span>
-                {pendingCount > 0 ? (
-                  <Button type="button" variant="ghost" size="sm" onClick={handleJumpToPending}>
-                    {t('定位待扫码')}
-                  </Button>
-                ) : null}
-              </div>
-            ) : undefined
-          }
-          stage={renderStage()}
+
+            <DeleteAccountDialog
+              target={deleteTarget}
+              onClose={() => setDeleteTarget(null)}
+              onConfirm={handleDeleteAccount}
+              i18n={i18n}
+            />
+
+            <MigrationConfirmDialog
+              open={migrationDialogOpen}
+              onClose={() => {
+                setMigrationDialogOpen(false);
+                setPendingMutation(null);
+              }}
+              onConfirm={async () => {
+                if (pendingMutation) await pendingMutation();
+                setPendingMutation(null);
+              }}
+              i18n={i18n}
+            />
+          </>
+        }
+      >
+        <AccountList
+          accounts={sortedAccounts}
+          selectedId={selectedAccount?.id ?? null}
+          canWrite={canWrite}
+          canRemove={canRemove}
+          busyId={busyId}
+          testingId={testingId}
+          onSelectAccount={(id) => {
+            setSelectedId(id);
+            const target = sortedAccounts.find((a) => a.id === id);
+            if (target && isAccountPendingLogin(target)) setStageTab('stage');
+          }}
+          onToggleStart={handleToggleStart}
+          onOpenQr={(account) => {
+            setSelectedId(account.id);
+            setStageTab('stage');
+            setQrModalOpen(true);
+            if (!isAccountPendingLogin(account)) void handleRefreshQr(account);
+          }}
+          onTestConnection={handleTestConnection}
+          onEdit={(account) => setEditorMode({ open: true, kind: 'edit', account })}
+          onDelete={(account) => setDeleteTarget(account)}
+          i18n={i18n}
         />
-      )}
-
-      <AccountEditorDialog
-        mode={editorMode}
-        status={status}
-        onClose={() => setEditorMode({ open: false })}
-        onSubmit={handleEditorSubmit}
-        i18n={i18n}
-      />
-
-      <DeleteAccountDialog
-        target={deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteAccount}
-        i18n={i18n}
-      />
-
-      <MigrationConfirmDialog
-        open={migrationDialogOpen}
-        onClose={() => {
-          setMigrationDialogOpen(false);
-          setPendingMutation(null);
-        }}
-        onConfirm={async () => {
-          if (pendingMutation) await pendingMutation();
-          setPendingMutation(null);
-        }}
-        i18n={i18n}
-      />
+      </AdapterWorkbenchShell>
     </div>
   );
 }

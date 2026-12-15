@@ -1,5 +1,5 @@
 /**
- * 微信 iPad 扫码与设备验证工作台样式（Emerald 柔光卡片标尺）。
+ * 微信 iPad 扫码与设备验证工作台样式（柔光卡片标尺）。
  * 严格遵循 @zhin.js/console-ui tokens.css 标尺（仅使用 var(--console-*) 令牌，间距严格 4px 倍数，兼容 light / .dark）。
  */
 export const ipadWechatWorkbenchStyles = `
@@ -32,76 +32,6 @@ export const ipadWechatWorkbenchStyles = `
   flex-wrap: wrap;
   align-items: center;
   gap: var(--console-space-2);
-}
-
-.zhin-ipad-rail-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--console-space-2);
-}
-
-.zhin-ipad-rail-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--console-space-2);
-}
-
-.zhin-ipad-rail-title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--console-space-2);
-  min-width: 0;
-}
-
-.zhin-ipad-rail-title {
-  margin: 0;
-  font-size: var(--console-text-md);
-  line-height: var(--console-leading-md);
-  font-weight: var(--console-weight-strong);
-  color: hsl(var(--console-ink));
-}
-
-.zhin-ipad-rail-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--console-space-1);
-}
-
-.zhin-ipad-rail-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--console-space-2);
-  padding: var(--console-space-4);
-  border-radius: var(--console-sub-radius);
-  background: hsl(var(--console-sunken));
-}
-
-.zhin-ipad-rail-empty-title {
-  margin: 0;
-  font-size: var(--console-text-sm);
-  line-height: var(--console-leading-sm);
-  font-weight: var(--console-weight-strong);
-  color: hsl(var(--console-ink));
-}
-
-.zhin-ipad-rail-empty-desc {
-  margin: 0;
-  font-size: var(--console-text-xs);
-  line-height: var(--console-leading-xs);
-  color: hsl(var(--console-muted));
-}
-
-.zhin-ipad-rail-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--console-space-2);
-  font-size: var(--console-text-xs);
-  line-height: var(--console-leading-xs);
-  color: hsl(var(--console-muted));
 }
 
 .zhin-ipad-stage-identity {
@@ -175,26 +105,26 @@ export const ipadWechatWorkbenchStyles = `
   gap: var(--console-space-2);
   padding: var(--console-space-3);
   text-align: center;
-  color: #0f172a;
+  color: hsl(var(--console-ink));
 }
 
 .zhin-ipad-qr-non-qr > svg {
   width: var(--console-size-tile-md);
   height: var(--console-size-tile-md);
-  color: #047857;
+  color: hsl(var(--console-ok));
 }
 
 .zhin-ipad-qr-non-qr-label {
   font-size: var(--console-text-sm);
   line-height: var(--console-leading-sm);
   font-weight: var(--console-weight-strong);
-  color: #0f172a;
+  color: hsl(var(--console-ink));
 }
 
 .zhin-ipad-qr-non-qr-sub {
   font-size: var(--console-text-xs);
   line-height: var(--console-leading-xs);
-  color: #334155;
+  color: hsl(var(--console-muted));
 }
 
 .zhin-ipad-stage-footer {

@@ -411,24 +411,24 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(dialogsTsx).toContain('prefill');
   });
 
-  it('uses distinct EmptyState titles in zh-CN and en across QrLoginPanel and AccountList', () => {
+  it('uses distinct EmptyState titles in zh-CN and en across QrLoginPanel and AdapterEmptyGuide', () => {
     const pagesDir = path.resolve(import.meta.dirname, '../pages/index');
     const qrTsx = readFileSync(path.join(pagesDir, 'QrLoginPanel.tsx'), 'utf8');
-    const listTsx = readFileSync(path.join(pagesDir, 'AccountList.tsx'), 'utf8');
+    const indexTsx = readFileSync(path.join(pagesDir, 'index.tsx'), 'utf8');
     const workbenchTs = readFileSync(path.join(pagesDir, 'workbench.ts'), 'utf8');
 
     const qrTitleMatch = qrTsx.match(/<EmptyState[\s\S]*?title=\{t\('([^']+)'\)\}/);
-    const listTitleMatch = listTsx.match(/<EmptyState[\s\S]*?title=\{t\('([^']+)'\)\}/);
+    const guideTitleMatch = indexTsx.match(/<AdapterEmptyGuide[\s\S]*?title=\{t\('([^']+)'\)\}/);
     expect(qrTitleMatch?.[1]).toBeTruthy();
-    expect(listTitleMatch?.[1]).toBeTruthy();
-    expect(qrTitleMatch![1]).not.toBe(listTitleMatch![1]);
+    expect(guideTitleMatch?.[1]).toBeTruthy();
+    expect(qrTitleMatch![1]).not.toBe(guideTitleMatch![1]);
 
     const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     const qrEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(qrTitleMatch![1])}':\\s*'([^']+)'`));
-    const listEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(listTitleMatch![1])}':\\s*'([^']+)'`));
+    const guideEnMatch = workbenchTs.match(new RegExp(`'${escapeRegExp(guideTitleMatch![1])}':\\s*'([^']+)'`));
     expect(qrEnMatch?.[1]).toBeTruthy();
-    expect(listEnMatch?.[1]).toBeTruthy();
-    expect(qrEnMatch![1]).not.toBe(listEnMatch![1]);
+    expect(guideEnMatch?.[1]).toBeTruthy();
+    expect(qrEnMatch![1]).not.toBe(guideEnMatch![1]);
   });
 
   it('uses @zhin.js/console-ui workbench primitives, clean .js imports, and passes static UI rules 1-6', () => {
@@ -458,17 +458,23 @@ describe('ipad-wechat console workbench backend & contracts', () => {
       }
     }
 
-    // Workbench primitives wired cleanly
-    expect(indexSource).toContain('WorkbenchHero');
-    expect(indexSource).toContain('tone="emerald"');
-    expect(indexSource).toContain('MasterDetailWorkbench');
+    // Soft-card workbench primitives wired cleanly (no legacy hero/rail/master-detail/pipeline)
+    expect(indexSource).toContain('AdapterWorkbenchShell');
+    expect(indexSource).toContain('AdapterEmptyGuide');
+    expect(indexSource).not.toContain('WorkbenchHero');
+    expect(indexSource).not.toContain('MasterDetailWorkbench');
+    expect(indexSource).not.toContain('PipelineFlow');
     expect(indexSource).not.toContain('StatGrid');
-    expect(listSource).toContain('BotRailItem');
+    expect(listSource).toContain('AdapterAccountCard');
+    expect(listSource).not.toContain('BotRailItem');
     expect(qrSource).toContain('QrStageCard');
     expect(dialogsSource).toContain('WorkbenchDrawer');
     expect(dialogsSource).toContain('size="wide"');
     expect(dialogsSource).toContain('<Alert variant="destructive">');
     expect(dialogsSource).toContain('ConfirmDialog');
+
+    // No hardcoded hex colors in styles.ts
+    expect(stylesSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/u);
 
     // Operational RPC capabilities & chat deep-link preserved
     expect(indexSource).toContain("'endpoint.test'");
@@ -568,7 +574,7 @@ describe('ipad-wechat console workbench backend & contracts', () => {
 
   it('renders empty workbench and populated QR/online stages via SSR safely without throwing', () => {
     const store = createPageChromeStore();
-    const emptyMarkup = renderToStaticMarkup(
+    const loadingMarkup = renderToStaticMarkup(
       React.createElement(
         ConsoleUiI18nProvider,
         { locale: 'zh-CN' },
@@ -579,14 +585,28 @@ describe('ipad-wechat console workbench backend & contracts', () => {
         ),
       ),
     );
+    const loadingHtml = stripStyleBlocks(loadingMarkup);
+    expect(loadingHtml).toContain('正在加载账号与二维码状态…');
+    expect(loadingHtml).not.toContain('权限不足或仅只读查看：无法修改账号配置');
+
+    const emptyMarkup = renderToStaticMarkup(
+      React.createElement(
+        ConsoleUiI18nProvider,
+        { locale: 'zh-CN' },
+        React.createElement(
+          PageChromeProvider,
+          { store },
+          React.createElement(IpadWechatWorkbenchPage, { initialStatus: {} }),
+        ),
+      ),
+    );
     const emptyHtml = stripStyleBlocks(emptyMarkup);
-    expect(emptyHtml).toContain('data-slot="workbench-hero"');
-    expect(emptyHtml).toContain('data-tone="emerald"');
-    expect(emptyHtml).toContain('微信 iPad 扫码工作台');
+    expect(emptyHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(emptyHtml).toContain('data-slot="adapter-empty-guide"');
+    expect(emptyHtml).not.toContain('data-slot="workbench-hero"');
+    expect(emptyHtml).not.toContain('data-slot="master-detail-workbench"');
+    expect(emptyHtml).toContain('微信 iPad');
     expect(emptyHtml).toContain('等待接入微信号');
-    expect(emptyHtml).toContain('协议签名');
-    expect(emptyHtml).toContain('正在加载账号与二维码状态…');
-    expect(emptyHtml).not.toContain('权限不足或仅只读查看：无法修改账号配置');
 
     const mockI18n = { locale: 'zh-CN' as const, t: (key: string) => key };
     const status = normalizeStatus({
@@ -631,26 +651,25 @@ describe('ipad-wechat console workbench backend & contracts', () => {
       [],
     ));
 
-    const railMarkup = stripStyleBlocks(renderToStaticMarkup(
+    const cardMarkup = stripStyleBlocks(renderToStaticMarkup(
       React.createElement(
         ConsoleUiI18nProvider,
         { locale: 'zh-CN' },
         React.createElement(AccountList, {
           accounts: populatedAccounts,
-          totalCount: populatedAccounts.length,
           selectedId: 'ipad-pending',
           canWrite: true,
           busyId: null,
           onSelectAccount: () => undefined,
           onToggleStart: () => undefined,
-          onResetFilter: () => undefined,
           i18n: mockI18n,
         }),
       ),
     ));
-    expect(railMarkup).toContain('data-slot="bot-rail-item"');
-    expect(railMarkup).toContain('ipad-pending');
-    expect(railMarkup).toContain('iPad Bot');
+    expect(cardMarkup.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(cardMarkup).not.toContain('data-slot="bot-rail-item"');
+    expect(cardMarkup).toContain('ipad-pending');
+    expect(cardMarkup).toContain('iPad Bot');
 
     const qrStageMarkup = stripStyleBlocks(renderToStaticMarkup(
       React.createElement(
