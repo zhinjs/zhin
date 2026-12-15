@@ -8,6 +8,7 @@ describe('cnblogs MetaWeblog channel', () => {
     expect(xml).toContain('<member><name>title</name><value><string>&lt;x&gt;</string></value></member>');
     expect(xml).toContain('<array><data><value><string>[Markdown]</string></value></data></array>');
     expect(xml).toContain('<boolean>0</boolean>');
+    expect(buildCall('m', ['a\u0000b'])).toContain('<string>ab</string>');
   });
 
   it('reads the fault string of a failed call', () => {
@@ -20,6 +21,7 @@ describe('cnblogs MetaWeblog channel', () => {
 
   it('splits the title from the post body', () => {
     expect(parsePost('---\ntitle: "Hello"\n---\n\n# Body\n')).toEqual({ title: 'Hello', body: '# Body' });
+    expect(parsePost('\uFEFF---\r\ntitle: "Zhin" 发布\r\n---\r\nbody').title).toBe('"Zhin" 发布');
     expect(() => parsePost('# no front matter')).toThrow(/front matter/);
   });
 });

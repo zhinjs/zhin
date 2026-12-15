@@ -10,7 +10,7 @@
 | 渠道 | 需要的配置 | check | draft | publish |
 | --- | --- | --- | --- | --- |
 | 博客园 | secrets `CNBLOGS_BLOG_APP`、`CNBLOGS_USER`、`CNBLOGS_TOKEN`（后台「设置 → 其他设置 → MetaWeblog 访问令牌」） | 校验令牌 | 存为后台草稿 | 公开发布 |
-| Gitee 镜像 | secret `GITEE_TOKEN`、variable `GITEE_REPO`（如 `zhinjs/zhin`，需先在 Gitee 建好空仓库） | 校验令牌 | 同 check | 推送 main 和 tags |
+| Gitee 镜像 | secret `GITEE_TOKEN`、variable `GITEE_REPO`（如 `zhinjs/zhin`，需先在 Gitee 建好空仓库） | 用只读 API 校验令牌和仓库 | 同 check | 从 main 推送 main 和 tags |
 
 没配置的渠道会跳过并给出 warning，不会让整个工作流失败。
 

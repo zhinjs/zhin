@@ -19,6 +19,9 @@ import { pathToFileURL } from 'node:url';
 
 export function escapeXml(text) {
   return String(text)
+    // XML 1.0 forbids these control characters; the server would reject the call.
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -56,9 +59,11 @@ export function parseFault(xml) {
 
 /** Splits `---` front matter (title only) from a Markdown post. */
 export function parsePost(text) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!m) throw new Error('post needs front matter with a title');
-  const title = /^title:\s*(.+)$/m.exec(m[1])?.[1].trim().replace(/^['"]|['"]$/g, '');
+  let title = /^title:\s*(.+)$/m.exec(m[1])?.[1].trim();
+  const quoted = title && /^(['"])([\s\S]*)\1$/.exec(title);
+  if (quoted) title = quoted[2].trim();
   if (!title) throw new Error('post front matter has no title');
   return { title, body: m[2].trim() };
 }
@@ -68,6 +73,7 @@ async function call(endpoint, method, params) {
     method: 'POST',
     headers: { 'content-type': 'text/xml; charset=utf-8' },
     body: buildCall(method, params),
+    signal: AbortSignal.timeout(30_000),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
@@ -95,8 +101,11 @@ async function main([mode, file]) {
   }
   if (!file) throw new Error('a post file is required');
   const { title, body } = parsePost(fs.readFileSync(file, 'utf8'));
+  const blogs = await call(endpoint, 'blogger.getUsersBlogs', ['', user, token]);
+  const blogId = /<name>blogid<\/name>\s*<value>(?:<string>)?([^<]+)/.exec(blogs)?.[1].trim();
+  if (!blogId) throw new Error('blogger.getUsersBlogs returned no blogid');
   const xml = await call(endpoint, 'metaWeblog.newPost', [
-    blogApp,
+    blogId,
     user,
     token,
     { title, description: body, categories: ['[Markdown]'] },
