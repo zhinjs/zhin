@@ -151,17 +151,72 @@ describe('shared runtime Adapter page production handlers', () => {
     f.setMode(''); await f.h.button('刷新').onClick(); await f.h.settle(); expect(f.h.toggle('启动').disabled).toBe(false); f.h.unmount();
   });
 
-  it('edits a patch without masked credentials and replaces identity in one CAS with fresh required credentials', async () => {
+  it('edits a patch without masked credentials and allows replacing identity while reusing or rotating secrets', async () => {
     const f = fixture(); await f.h.settle(); await f.h.button('编辑').onClick(); await f.h.settle();
+    expect((f.h.input(1) as unknown as { placeholder?: string }).placeholder).toBe('留空保持原值');
     f.h.input(2).onChange({ target: { value: 'new-server' } }); await f.h.settle();
     await f.h.button('保存').onClick(); await f.h.settle();
     expect(f.writes()[0]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-update', data: { values: { server: 'new-server' }, instanceId: 'instance-old', expectedRevision: 2 } });
+    // Replace id leaving saved secret blank: allowed so backend inherits the unchanged secret.
     await f.h.button('编辑').onClick(); await f.h.settle(); f.h.input(0).onChange({ target: { value: '10002' } }); await f.h.settle();
-    expect(f.h.confirm('保存').beforeOpen!()).toBe(false); await f.h.settle(); expect(f.writes()).toHaveLength(1); expect(f.h.text()).toContain('请填写 password');
+    const reuseReplace = f.h.confirm('保存'); expect(reuseReplace.confirmLabel).toBe('替换账号'); expect(reuseReplace.beforeOpen!()).toBe(true); await reuseReplace.onConfirm(); await f.h.settle();
+    expect(f.writes()[1]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-replace', data: { id: '10002', instanceId: 'instance-old', values: { server: 'old-server' }, expectedRevision: 3 } });
+    expect((f.writes()[1]!.body.data as { values: Record<string, string> }).values).not.toHaveProperty('password');
+    expect(f.h.text()).toContain('已保存，请手动启动');
+    // Replace with a fresh secret sends the new value.
+    await f.h.button('编辑').onClick(); await f.h.settle(); f.h.input(0).onChange({ target: { value: '10003' } }); await f.h.settle();
     f.h.input(1).onChange({ target: { value: 'synthetic-replacement-only' } }); await f.h.settle();
-    const replace = f.h.confirm('保存'); expect(replace.confirmLabel).toBe('替换账号'); expect(replace.beforeOpen!()).toBe(true); await replace.onConfirm(); await f.h.settle();
-    expect(f.writes()[1]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-replace', data: { id: '10002', instanceId: 'instance-old', values: { password: 'synthetic-replacement-only', server: 'old-server' }, expectedRevision: 3 } });
-    expect(f.h.text()).toContain('已保存，请手动启动'); f.h.unmount();
+    const rotatedReplace = f.h.confirm('保存'); expect(rotatedReplace.beforeOpen!()).toBe(true); await rotatedReplace.onConfirm(); await f.h.settle();
+    expect(f.writes()[2]!.body).toMatchObject({ type: 'plugin.plugin-a.endpoint-replace', data: { id: '10003', instanceId: 'instance-old', values: { password: 'synthetic-replacement-only', server: 'old-server' }, expectedRevision: 4 } });
+    f.h.unmount();
+  });
+
+  it('surfaces exact backend mutation error messages without locking out buttons on ordinary errors', async () => {
+    const f = fixture(); await f.h.settle();
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      if (String(body.type).endsWith('.endpoint-add')) {
+        return new Response(JSON.stringify({ success: false, code: 'invalid_input', error: 'Environment variable SLACK_TOKEN referenced by "token" is not set' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      }
+      if (String(body.type).endsWith('.endpoint-start')) {
+        return new Response(JSON.stringify({ success: false, code: 'unsupported', error: '该平台暂不支持只换密钥，请使用替换账号' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      }
+      return Response.json({ success: true, data: {} });
+    }));
+    await f.h.button('添加').onClick(); await f.h.settle();
+    expect(f.h.text()).toContain('可直接保存并立即启动，或仅保存配置稍后手动启动。');
+    expect(f.h.text()).not.toContain('保存后请手动启动账号。');
+    f.h.input(0).onChange({ target: { value: '10002' } }); await f.h.settle();
+    f.h.input(1).onChange({ target: { value: '${SLACK_TOKEN}' } }); await f.h.settle();
+    const save = f.h.nodes().filter(node => isComponent(node, 'Button') && text(node.props?.children) === '添加').at(-1)!.props!;
+    await (save.onClick as () => Promise<void>)(); await f.h.settle();
+    expect(f.h.text()).toContain('Environment variable SLACK_TOKEN referenced by "token" is not set');
+    expect(f.h.toggle('启动').disabled).toBe(false);
+
+    await f.h.toggle('启动').onClick(); await f.h.settle();
+    expect(f.h.text()).toContain('该平台暂不支持只换密钥，请使用替换账号');
+    expect(f.h.toggle('启动').disabled).toBe(false);
+    f.h.unmount();
+  });
+
+  it('pre-fills and renders non-secret env fields as plain text in edit mode', async () => {
+    const s = status();
+    s.fields = [
+      { key: 'corpId', required: true, env: true, secret: false },
+      { key: 'token', required: true, env: true, secret: true },
+    ];
+    s.configured = [{ id: '10001', instanceId: 'instance-old', values: { corpId: 'ww123456', token: '••••••' } }];
+    s.runtime = { ...s.runtime!, mutableFields: ['corpId', 'token'] };
+    const f = fixture(s); await f.h.settle();
+    await f.h.button('编辑').onClick(); await f.h.settle();
+    const corpInput = f.h.input(1) as unknown as { value: string; type?: string };
+    const tokenInput = f.h.input(2) as unknown as { value: string; type?: string; placeholder?: string };
+    expect(corpInput.value).toBe('ww123456');
+    expect(corpInput.type).toBe('text');
+    expect(tokenInput.value).toBe('');
+    expect(tokenInput.type).toBe('password');
+    expect(tokenInput.placeholder).toBe('留空保持原值');
+    f.h.unmount();
   });
 
   it('binds login actions to the exact live canonical/instance/epoch and hides stale or unbound runtime tasks', async () => {

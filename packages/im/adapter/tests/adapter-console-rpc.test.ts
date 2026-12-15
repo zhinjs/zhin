@@ -341,6 +341,133 @@ describe('createAdapterConsoleRpc uses the exact owned runtime account authority
       await index.stop();
     }
   });
+
+  it('splits ${ENV_VAR} references on endpoint-add, endpoint-update, and endpoint-replace and resolves them at start', async () => {
+    const env: Record<string, string> = {
+      CONSOLE_TOKEN: 'resolved-console-token',
+      ROTATED_TOKEN: 'resolved-rotated-token',
+      REPLACED_TOKEN: 'resolved-replaced-token',
+    };
+    const f = await accountRuntimeFixture({
+      persistence: {
+        secrets: {
+          resolve: async (reference: string) => {
+            const match = /^\$\{([A-Z0-9_]+)\}$/u.exec(reference);
+            const value = match ? env[match[1]!] : undefined;
+            if (!value) throw new AdapterManagementError('invalid_configuration', 'unset');
+            return value;
+          },
+        },
+      },
+    });
+    const rpc = createAdapterConsoleRpc(spec), call = f.call();
+    await rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'env-bot', values: { token: '${CONSOLE_TOKEN}', label: 'v1' } }), call);
+    const savedAdd = f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!;
+    expect(savedAdd.config).toEqual({ id: 'env-bot', label: 'v1' });
+    expect(savedAdd.secretRefs).toEqual({ token: '${CONSOLE_TOKEN}' });
+
+    // Starting resolves ${CONSOLE_TOKEN} into the live endpoint config.
+    await rpc.methods.get('endpoint-start')!.handler(f.request({ instanceId: savedAdd.instanceId }), call);
+    await vi.waitFor(() => expect(f.adapter.list()[0]!.started).toBe(true));
+    expect(f.adapter.created[0]!.config).toMatchObject({ token: 'resolved-console-token' });
+
+    // Patching with ${ROTATED_TOKEN} updates secretRefs; patching with a literal removes secretRefs.
+    await rpc.methods.get('endpoint-update')!.handler(f.request({ instanceId: savedAdd.instanceId, values: { token: '${ROTATED_TOKEN}' } }), call);
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.secretRefs).toEqual({ token: '${ROTATED_TOKEN}' });
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).not.toHaveProperty('token');
+
+    await rpc.methods.get('endpoint-update')!.handler(f.request({ instanceId: savedAdd.instanceId, values: { token: 'literal-token' } }), call);
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.secretRefs).toBeUndefined();
+    expect(f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!.config).toMatchObject({ token: 'literal-token' });
+
+    // Replacing with ${REPLACED_TOKEN} moves it into secretRefs.
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({ instanceId: savedAdd.instanceId, id: 'env-bot-2', values: { token: '${REPLACED_TOKEN}' } }), call);
+    const savedReplace = f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!;
+    expect(savedReplace.secretRefs).toEqual({ token: '${REPLACED_TOKEN}' });
+    expect(savedReplace.config).not.toHaveProperty('token');
+
+    // Entering an unset ${UNSET_VAR} fails with invalid_input naming the missing env var.
+    await expect(rpc.methods.get('endpoint-add')!.handler(f.request({ id: 'bad-env', values: { token: '${UNSET_CONSOLE_TOKEN}' } }), call))
+      .rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('UNSET_CONSOLE_TOKEN') });
+  });
+
+  it('does not mask non-secret env fields like corpId while still masking secret fields', async () => {
+    const corpSpec: AdapterConsoleSpec = {
+      adapterKey: 'demo',
+      adapterDisplayName: 'Demo',
+      fields: [
+        { key: 'corpId', required: true, env: true },
+        { key: 'token', required: true, env: true },
+        { key: 'customSecret', secret: true },
+      ],
+    };
+    const f = await accountRuntimeFixture();
+    const rpc = createAdapterConsoleRpc(corpSpec), call = f.call();
+    await rpc.methods.get('endpoint-add')!.handler(f.request({
+      id: 'corp-bot',
+      values: { corpId: 'ww1234567890', token: 'secret-token-value', customSecret: 'secret-custom-value' },
+    }), call);
+    const status = await rpc.methods.get('status')!.handler({}, call) as {
+      fields: Array<{ key: string; env: boolean; secret: boolean }>;
+      configured: Array<{ id: string; values: Record<string, string> }>;
+    };
+    expect(status.fields.find(field => field.key === 'corpId')).toMatchObject({ env: true, secret: false });
+    expect(status.fields.find(field => field.key === 'token')).toMatchObject({ env: true, secret: true });
+    expect(status.fields.find(field => field.key === 'customSecret')).toMatchObject({ env: false, secret: true });
+    expect(status.configured[0]!.values).toEqual({
+      corpId: 'ww1234567890',
+      token: '••••••',
+      customSecret: '••••••',
+    });
+
+    // Read-only static config view also shows literal corpId while masking secret fields.
+    const staticRpc = createAdapterConsoleRpc({
+      ...corpSpec,
+      getConfig: () => ({ endpoints: [{ id: 'corp-bot', corpId: 'ww999', token: 'secret-token-value', customSecret: 'secret-custom-value' }] }),
+    });
+    const staticStatus = await staticRpc.methods.get('status')!.handler({}, { signal: new AbortController().signal }) as {
+      configured: Array<{ id: string; values: Record<string, string> }>;
+    };
+    expect(staticStatus.configured[0]!.values).toEqual({
+      corpId: 'ww999',
+      token: '••••••',
+      customSecret: '••••••',
+    });
+  });
+
+  it('reuses unchanged saved secrets and secretRefs during endpoint-replace when omitted or masked', async () => {
+    const multiSecretSpec: AdapterConsoleSpec = {
+      adapterKey: 'demo',
+      adapterDisplayName: 'Demo',
+      fields: [
+        { key: 'token', required: true, env: true, secret: true },
+        { key: 'signingSecret', required: true, env: true, secret: true },
+        { key: 'label' },
+      ],
+    };
+    const f = await accountRuntimeFixture({
+      persistence: {
+        secrets: { resolve: async () => 'resolved-signing-secret' },
+      },
+    });
+    const rpc = createAdapterConsoleRpc(multiSecretSpec), call = f.call();
+    await rpc.methods.get('endpoint-add')!.handler(f.request({
+      id: 'bot-a',
+      values: { token: 'literal-bot-token', signingSecret: '${SIGNING_SECRET}', label: 'before' },
+    }), call);
+    const original = f.adapter.list()[0]!;
+
+    // Replace id and label while omitting token and passing mask sentinel for signingSecret.
+    await rpc.methods.get('endpoint-replace')!.handler(f.request({
+      instanceId: original.instanceId,
+      id: 'bot-b',
+      values: { signingSecret: '••••••', label: 'after' },
+    }), call);
+    const replaced = f.repository.state.get(f.adapter.descriptor.id)!.endpoints[0]!;
+    expect(replaced.endpointId).toBe('bot-b');
+    expect(replaced.config).toMatchObject({ id: 'bot-b', token: 'literal-bot-token', label: 'after' });
+    expect(replaced.secretRefs).toEqual({ signingSecret: '${SIGNING_SECRET}' });
+  });
 });
 
 it('does not use the removed configuration-file account writer when a runtime directory is absent', async () => {

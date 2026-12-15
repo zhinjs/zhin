@@ -1,5 +1,6 @@
 import { redactConfigurationUrl } from './configuration-metadata.js';
 import { readConfigurationPath } from './configuration-fields.js';
+import { isSecretConfigurationPath } from './endpoint-config-drift.js';
 /**
  * Adapter Console RPC — 每个平台适配器 Console 页共享的服务端实现。
  *
@@ -215,6 +216,12 @@ function showsEnvironmentReference(text: string): boolean {
   return reference !== undefined && reference.default === undefined;
 }
 
+function isMaskedConsoleField(field: Readonly<{ key: string; secret?: boolean; env?: boolean }>): boolean {
+  if (field.secret === true) return true;
+  if (field.secret === false) return false;
+  return field.env === true && isSecretConfigurationPath(field.key);
+}
+
 /** 过滤掉 i18n 里的 undefined，保证返回值是纯 JSON 对象。 */
 function stringsI18n(input: Readonly<Partial<Record<string, string>>> | undefined): Record<string, string> | undefined {
   if (!input) return undefined;
@@ -395,10 +402,8 @@ export function createAdapterConsoleRpc(
       if (raw === undefined || raw === null) continue;
       const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
       if (!text) continue;
-      if (field.env) {
-        values[field.key] = showsEnvironmentReference(text) ? text : '••••••';
-      } else if (field.secret) {
-        values[field.key] = '••••••';
+      if (isMaskedConsoleField(field)) {
+        values[field.key] = field.env && showsEnvironmentReference(text) ? text : '••••••';
       } else {
         values[field.key] = redactConfigurationUrl(field.key, text);
       }
@@ -441,7 +446,7 @@ export function createAdapterConsoleRpc(
       ...(field.type ? { type: field.type } : {}),
       required: field.required === true,
       env: field.env === true,
-      secret: field.secret === true || field.env === true,
+      secret: isMaskedConsoleField(field),
       ...(field.label ? { label: field.label } : {}),
       ...(labelI18n ? { labelI18n } : {}),
       ...(field.group ? { group: field.group } : {}),

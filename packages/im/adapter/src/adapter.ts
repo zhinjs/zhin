@@ -2,12 +2,12 @@ import { redactConfigurationUrl } from './configuration-metadata.js';
 import { AsyncResource } from 'node:async_hooks';
 import { setMaxListeners } from 'node:events';
 import { sameConfigurationIdentity } from './configuration-identity.js';
-import { readConfigurationPath, writeConfigurationPath } from './configuration-fields.js';
+import { deleteConfigurationPath, readConfigurationPath, writeConfigurationPath } from './configuration-fields.js';
 import { configuredSelfProfile, endpointCreationConfiguration, isEndpointProfileConfigurationChange, type SelfProfile } from './endpoint-profile.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { EndpointDeliveryError, SELF_PROFILE_FIELDS } from '@zhin.js/im-contract';
-import { computeBackoffDelay, DisposeStack, GenerationCompensationError, type CapabilityId } from '@zhin.js/plugin-runtime';
+import { computeBackoffDelay, DisposeStack, environmentReferencesIn, GenerationCompensationError, type CapabilityId } from '@zhin.js/plugin-runtime';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import { retireEndpoint, isEndpoint, endpointRuntimeOf, type AnyEndpoint } from './endpoint-specification.js';
 import type { EndpointSendRequest, EndpointSendResult } from './endpoint-contract.js';
@@ -21,7 +21,8 @@ import {
   type EndpointStartFailure, type EndpointStartPhase, type EndpointFailureCategory, type ConfigurationIdentityContext,
 } from './adapter-types.js';
 import {
-  compareEndpointDirectories, configuredEndpointSeeds, endpointWritebackEntry, isEndpointConfigDivergence, splitEnvironmentReferences,
+  compareEndpointDirectories, configurationLeafPaths, configuredEndpointSeeds, endpointWritebackEntry, hasEnvironmentReference,
+  isEndpointConfigDivergence, isSecretConfigurationPath, splitEnvironmentReferences,
   type EndpointConfigDrift, type EndpointConfigSource, type EndpointWritebackPlaceholder,
 } from './endpoint-config-drift.js';
 
@@ -307,7 +308,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
     if (this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
     const { start, ...mutation } = options;
-    return source.read(this.descriptor.owner, options.signal).then(document => {
+    return source.read(this.descriptor.owner, options.signal).then(async document => {
       const seed = configuredEndpointSeeds(document.config, this.descriptor.name, source.resolveIdentifier?.bind(source))
         .find(value => value.endpointId === endpointId);
       if (!seed) throw new AdapterManagementError('not_found', 'The configuration file has no such account');
@@ -330,7 +331,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         const config = this.prepareConfiguration(structuredClone(split.config) as Config, {
           instanceId, endpointId, canonicalId: existing.desired.canonicalId,
         }) as Readonly<Record<string, unknown>>;
-        this.validateConfiguration(config as Config);
+        await this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options.signal);
         return this.#commit({
           expectedRevision,
           next: () => this.#replace(instanceId, record => {
@@ -352,7 +353,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       const canonicalId = (taken ? `${this.descriptor.id}~${instanceId}` : seedId) as CapabilityId;
       const config = this.prepareConfiguration(structuredClone(split.config) as Config, { instanceId, endpointId, canonicalId }) as
         Readonly<Record<string, unknown>>;
-      this.validateConfiguration(config as Config);
+      await this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options.signal);
       const record: EndpointDesiredRecord = Object.freeze({ instanceId, canonicalId,
         endpointId, revision: 1, desiredEnabled: start === true, config, ...(secretRefs ? { secretRefs } : {}) });
       return this.#commit({
@@ -498,8 +499,10 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       const values: Record<string, string> = {};
       for (const field of fields) {
         const value = readConfigurationPath(child.desired.config, field.key);
-        if (value === undefined && !child.desired.secretRefs?.[field.key]) continue;
-        if (field.secret || field.env || child.desired.secretRefs?.[field.key]) values[field.key] = '••••••';
+        const ref = child.desired.secretRefs?.[field.key];
+        if (value === undefined && !ref) continue;
+        const masked = field.secret === true || (field.secret !== false && field.env === true && isSecretConfigurationPath(field.key));
+        if (masked || ref) values[field.key] = '••••••';
         else if (value !== undefined && value !== null) values[field.key] = typeof value === 'string' ? redactConfigurationUrl(field.key, value) : JSON.stringify(value);
       }
       return Object.freeze({ id: child.desired.endpointId, instanceId: child.desired.instanceId, values: Object.freeze(values) });
@@ -541,68 +544,81 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
   add(expectedRevision: number | null, input: Readonly<{ endpointId: string; config: Readonly<Record<string, unknown>>;
     secretRefs?: Readonly<Record<string, string>> }>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
     const instanceId = randomUUID();
-    const config = this.#newConfiguration(input.endpointId, input.config, instanceId);
-    this.validateConfiguration(config as Config);
-    return this.#commit({
+    const { config, secretRefs } = this.#prepareNewConfiguration(input.endpointId, input.config, instanceId, input.secretRefs);
+    const commit = () => this.#commit({
       expectedRevision,
       next: () => {
         // Created here, not in zhin.config.yml: never reported as missing from the file (#1250).
-        const record: EndpointDesiredRecord = Object.freeze({ ...input, config, instanceId,
+        const record: EndpointDesiredRecord = Object.freeze({ endpointId: input.endpointId, config,
+          ...(secretRefs ? { secretRefs } : {}), instanceId,
           canonicalId: `${this.descriptor.id}~${instanceId}` as CapabilityId,
           revision: 1, desiredEnabled: false, origin: 'console' });
         return [...this.#desired(), record];
       },
       execution: { instanceId, action: 'add' },
     }, options);
+    const validation = this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options?.signal);
+    return validation ? validation.then(commit) : commit();
   }
 
   update(instanceId: string, expectedRevision: number | null, candidate: Readonly<{
     config: Readonly<Record<string, unknown>>; secretRefs?: Readonly<Record<string, string>>;
   }>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
-    const input = structuredClone(candidate);
+    const cloned = structuredClone(candidate);
+    const split = splitEnvironmentReferences(cloned.config);
+    const mergedRefs: Record<string, string> = { ...cloned.secretRefs, ...split.secretRefs };
+    const storedConfig = structuredClone(split.config) as Record<string, unknown>;
+    for (const refPath of Object.keys(mergedRefs)) deleteConfigurationPath(storedConfig, refPath);
+    const secretRefs = Object.keys(mergedRefs).length > 0 ? Object.freeze(mergedRefs) : undefined;
+    const input = { config: Object.freeze(storedConfig), ...(secretRefs ? { secretRefs } : {}) };
     const target = this.#require(instanceId);
     for (const field of this.configurationIdentityFields ?? []) {
-      if (!isDeepStrictEqual(readConfigurationPath(target.desired.config, field), readConfigurationPath(input.config, field))) {
+      if (!isDeepStrictEqual(readConfigurationPath(target.desired.config, field), readConfigurationPath(input.config, field))
+        || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]) {
         throw new AdapterManagementError('invalid_configuration', 'Account identity changes require explicit replacement');
       }
     }
     configuredSelfProfile(input.config);
-    this.validateConfiguration(input.config as Config);
-    const profileOnly = isEndpointProfileConfigurationChange(target.desired.config, input.config)
-      && isDeepStrictEqual(target.desired.secretRefs ?? {}, input.secretRefs ?? {});
-    const commit = () => this.#commit({
-      expectedRevision,
-      next: () => this.#replace(instanceId, record => ({
-        ...record, config: input.config, secretRefs: input.secretRefs, revision: record.revision + 1,
-      })),
-      execution: {
-        instanceId, action: 'update', child: target,
-        ...(profileOnly ? {} : { run: async () => {
-          const child = this.#require(instanceId);
-          await this.#stop(child);
-          if (child.desired.desiredEnabled) await this.#supervise(child);
-        } }),
-      },
-    }, options);
-    const changedFields = this.configurationIdentityProbeFields.filter(field =>
-      !isDeepStrictEqual(readConfigurationPath(target.desired.config, field), readConfigurationPath(input.config, field))
-      || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]);
-    if (!changedFields.length) return commit();
-    this.#assertOpen();
-    if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
-    if (this.#uncertain) throw unknownCommit();
-    if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
-    const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
-    const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
-    const previousVerifiedIdentity = target.desired.platformUserId?.trim()
-      || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
-    return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
-      ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
-      secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),
-    }).then(same => {
-      signal.throwIfAborted();
-      return same ? commit() : this.replace(instanceId, expectedRevision, { endpointId: target.desired.endpointId, ...input }, options);
-    });
+    const proceed = () => {
+      const profileOnly = isEndpointProfileConfigurationChange(target.desired.config, input.config)
+        && isDeepStrictEqual(target.desired.secretRefs ?? {}, input.secretRefs ?? {});
+      const commit = () => this.#commit({
+        expectedRevision,
+        next: () => this.#replace(instanceId, record => {
+          const { secretRefs: _previousRefs, ...rest } = record;
+          return { ...rest, config: input.config, ...(input.secretRefs ? { secretRefs: input.secretRefs } : {}), revision: record.revision + 1 };
+        }),
+        execution: {
+          instanceId, action: 'update', child: target,
+          ...(profileOnly ? {} : { run: async () => {
+            const child = this.#require(instanceId);
+            await this.#stop(child);
+            if (child.desired.desiredEnabled) await this.#supervise(child);
+          } }),
+        },
+      }, options);
+      const changedFields = this.configurationIdentityProbeFields.filter(field =>
+        !isDeepStrictEqual(readConfigurationPath(target.desired.config, field), readConfigurationPath(input.config, field))
+        || target.desired.secretRefs?.[field] !== input.secretRefs?.[field]);
+      if (!changedFields.length) return commit();
+      this.#assertOpen();
+      if (!this.canManage) throw new AdapterManagementError('unavailable', 'Endpoint desired repository is unavailable');
+      if (this.#uncertain) throw unknownCommit();
+      if (this.#mutation || this.#revision !== expectedRevision) throw new AdapterManagementError('conflict', 'Endpoint desired state revision conflicts');
+      const signal = options?.signal ? AbortSignal.any([options.signal, this.#verificationAbort.signal]) : this.#verificationAbort.signal;
+      const currentEndpoint = target.current && !target.current.retired ? target.current.endpoint : undefined;
+      const previousVerifiedIdentity = target.desired.platformUserId?.trim()
+        || (currentEndpoint ? endpointRuntimeOf(currentEndpoint).selfUserId : undefined);
+      return sameConfigurationIdentity<Config>({ previous: target.desired, next: input, changedFields, signal,
+        ...(previousVerifiedIdentity !== undefined ? { previousVerifiedIdentity } : {}),
+        secrets: this.#options.secrets, identify: (config, signal, changed, context) => this.identifyConfiguration(config, signal, changed, context),
+      }).then(same => {
+        signal.throwIfAborted();
+        return same ? commit() : this.replace(instanceId, expectedRevision, { endpointId: target.desired.endpointId, ...input }, options);
+      });
+    };
+    const validation = this.#validateConfigurationWithSecrets(input.config, input.secretRefs, instanceId, options?.signal);
+    return validation ? validation.then(proceed) : proceed();
   }
 
   start(instanceId: string, expectedRevision: number | null, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
@@ -637,20 +653,62 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
   /** One desired-state CAS replaces identity; it never inherits the old enabled intent. */
   replace(instanceId: string, expectedRevision: number | null, input: Readonly<{
     endpointId: string; config: Readonly<Record<string, unknown>>; secretRefs?: Readonly<Record<string, string>>;
+    inheritSecretFields?: readonly string[];
   }>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
     const child = this.#require(instanceId);
     const replacementId = randomUUID();
-    const config = this.#newConfiguration(input.endpointId, input.config, replacementId);
-    this.validateConfiguration(config as Config);
-    // The replacement keeps where the account came from (the file or account management).
-    const record: EndpointDesiredRecord = Object.freeze({ ...input, config, instanceId: replacementId,
-      canonicalId: `${this.descriptor.id}~${replacementId}` as CapabilityId, revision: 1, desiredEnabled: false,
-      ...(child.desired.origin ? { origin: child.desired.origin } : {}) });
-    return this.#commit({
-      expectedRevision,
-      next: () => this.#desired().map(value => value.instanceId === instanceId ? record : value),
-      execution: { instanceId, action: 'replace', child, run: () => this.#stop(child) },
-    }, options);
+    const { inheritSecretFields, ...recordInput } = input;
+    const mergedExplicit = structuredClone(recordInput.config) as Record<string, unknown>;
+    const mergedSecretRefs: Record<string, string> = { ...recordInput.secretRefs };
+    for (const field of inheritSecretFields ?? []) {
+      const incoming = readConfigurationPath(mergedExplicit, field);
+      const hasIncomingRef = Object.hasOwn(mergedSecretRefs, field);
+      const blankOrMasked = incoming === undefined || incoming === '' || incoming === '••••••';
+      if (!blankOrMasked || hasIncomingRef) continue;
+      if (incoming === '••••••' || incoming === '') deleteConfigurationPath(mergedExplicit, field);
+      const previousRef = child.desired.secretRefs && Object.hasOwn(child.desired.secretRefs, field)
+        ? child.desired.secretRefs[field] : undefined;
+      if (previousRef !== undefined) {
+        mergedSecretRefs[field] = previousRef;
+      } else {
+        const previousValue = readConfigurationPath(child.desired.config, field);
+        if (previousValue !== undefined) writeConfigurationPath(mergedExplicit, field, structuredClone(previousValue));
+      }
+    }
+    for (const path of configurationLeafPaths(mergedExplicit)) {
+      if (readConfigurationPath(mergedExplicit, path) !== '••••••') continue;
+      deleteConfigurationPath(mergedExplicit, path);
+      const previousRef = child.desired.secretRefs && Object.hasOwn(child.desired.secretRefs, path)
+        ? child.desired.secretRefs[path] : undefined;
+      if (previousRef !== undefined) {
+        mergedSecretRefs[path] = previousRef;
+      } else {
+        const previousValue = readConfigurationPath(child.desired.config, path);
+        if (previousValue !== undefined) writeConfigurationPath(mergedExplicit, path, structuredClone(previousValue));
+      }
+    }
+    const { config, secretRefs } = this.#prepareNewConfiguration(
+      recordInput.endpointId,
+      mergedExplicit,
+      replacementId,
+      Object.keys(mergedSecretRefs).length > 0 ? mergedSecretRefs : undefined,
+    );
+    const commit = () => {
+      // The replacement keeps where the account came from (the file or account management).
+      const record: EndpointDesiredRecord = Object.freeze({
+        endpointId: recordInput.endpointId, config, ...(secretRefs ? { secretRefs } : {}),
+        instanceId: replacementId, canonicalId: `${this.descriptor.id}~${replacementId}` as CapabilityId,
+        revision: 1, desiredEnabled: false,
+        ...(child.desired.origin ? { origin: child.desired.origin } : {}),
+      });
+      return this.#commit({
+        expectedRevision,
+        next: () => this.#desired().map(value => value.instanceId === instanceId ? record : value),
+        execution: { instanceId, action: 'replace', child, run: () => this.#stop(child) },
+      }, options);
+    };
+    const validation = this.#validateConfigurationWithSecrets(config, secretRefs, replacementId, options?.signal);
+    return validation ? validation.then(commit) : commit();
   }
 
   patchConfiguration(instanceId: string, expectedRevision: number | null, patch: Readonly<Record<string, unknown>>, options?: AdapterMutationOptions): Promise<AdapterMutationResult> {
@@ -669,17 +727,41 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       }
     }
     const previous = this.#require(instanceId).desired;
-    const secretRefs = { ...previous.secretRefs };
-    for (const key of Object.keys(patch)) delete secretRefs[key];
+    const secretRefs: Record<string, string> = { ...previous.secretRefs };
     const config = structuredClone(previous.config) as Record<string, unknown>;
     for (const [field, value] of Object.entries(patch)) {
       if (field === 'commandPrefix' && (value === undefined || value === null)) {
+        delete secretRefs[field];
         delete config.commandPrefix;
-      } else {
-        writeConfigurationPath(config, field, value);
+        continue;
       }
+      if (hasEnvironmentReference(value)) {
+        if (typeof value === 'string') {
+          secretRefs[field] = value;
+          deleteConfigurationPath(config, field);
+          continue;
+        }
+        const scoped: Record<string, unknown> = {};
+        writeConfigurationPath(scoped, field, value);
+        const split = splitEnvironmentReferences(scoped);
+        for (const [refPath, ref] of Object.entries(split.secretRefs ?? {})) {
+          secretRefs[refPath] = ref;
+          deleteConfigurationPath(config, refPath);
+        }
+        for (const leafPath of configurationLeafPaths(split.config)) {
+          delete secretRefs[leafPath];
+          writeConfigurationPath(config, leafPath, readConfigurationPath(split.config, leafPath));
+        }
+        continue;
+      }
+      delete secretRefs[field];
+      for (const existingRef of Object.keys(secretRefs)) {
+        if (existingRef.startsWith(`${field}.`)) delete secretRefs[existingRef];
+      }
+      writeConfigurationPath(config, field, value);
     }
-    return this.update(instanceId, expectedRevision, { config, secretRefs }, options);
+    const nextSecretRefs = Object.keys(secretRefs).length > 0 ? Object.freeze(secretRefs) : undefined;
+    return this.update(instanceId, expectedRevision, { config, ...(nextSecretRefs ? { secretRefs: nextSecretRefs } : {}) }, options);
   }
 
   /** @internal Public profile fields only; connection data and credentials never leave their owner. */
@@ -929,12 +1011,78 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     if (defaults === undefined) return explicit;
     return { ...endpointCreationConfiguration(structuredClone(defaults), explicit), id: endpointId };
   }
-  #newConfiguration(endpointId: string, explicit: Readonly<Record<string, unknown>>, instanceId: string): Readonly<Record<string, unknown>> {
-    const config = this.#creationConfiguration(endpointId, explicit);
-    configuredSelfProfile(config);
-    return this.prepareConfiguration(structuredClone(config) as Config, {
+  #prepareNewConfiguration(
+    endpointId: string,
+    explicit: Readonly<Record<string, unknown>>,
+    instanceId: string,
+    explicitSecretRefs?: Readonly<Record<string, string>>,
+  ): Readonly<{ config: Readonly<Record<string, unknown>>; secretRefs?: Readonly<Record<string, string>> }> {
+    const merged = this.#creationConfiguration(endpointId, explicit);
+    const split = splitEnvironmentReferences(merged);
+    const combinedRefs: Record<string, string> = { ...explicitSecretRefs, ...split.secretRefs };
+    const stored = structuredClone(split.config) as Record<string, unknown>;
+    for (const refPath of Object.keys(combinedRefs)) deleteConfigurationPath(stored, refPath);
+    configuredSelfProfile(stored);
+    const config = this.prepareConfiguration(stored as Config, {
       instanceId, endpointId, canonicalId: `${this.descriptor.id}~${instanceId}` as CapabilityId,
     }) as Readonly<Record<string, unknown>>;
+    return {
+      config,
+      ...(Object.keys(combinedRefs).length > 0 ? { secretRefs: Object.freeze(combinedRefs) } : {}),
+    };
+  }
+  #validateConfigurationWithSecrets(
+    config: Readonly<Record<string, unknown>>,
+    secretRefs: Readonly<Record<string, string>> | undefined,
+    instanceId: string,
+    signal?: AbortSignal,
+  ): void | Promise<void> {
+    if (!secretRefs || Object.keys(secretRefs).length === 0) {
+      this.validateConfiguration(config as Config);
+      return;
+    }
+    return this.#resolveValidationConfig(config, secretRefs, instanceId, signal).then(resolved => {
+      this.validateConfiguration(resolved as Config);
+    });
+  }
+  async #resolveValidationConfig(
+    config: Readonly<Record<string, unknown>>,
+    secretRefs: Readonly<Record<string, string>>,
+    instanceId: string,
+    signal?: AbortSignal,
+  ): Promise<Readonly<Record<string, unknown>>> {
+    const resolved: Record<string, unknown> = structuredClone(config);
+    const resolveSignal = signal ?? this.#lifetime.signal;
+    for (const [field, reference] of Object.entries(secretRefs)) {
+      let value: string | undefined;
+      if (this.#options.secrets) {
+        try {
+          value = await this.#options.secrets.resolve(reference, { instanceId, signal: resolveSignal });
+        } catch (error) {
+          if (resolveSignal.aborted) throw error;
+          const vars = environmentReferencesIn(reference).map(item => item.variable);
+          if (vars.length > 0) {
+            throw new AdapterManagementError('invalid_configuration',
+              `Environment variable ${vars.join(', ')} referenced by "${field}" is not set`, { cause: error });
+          }
+          throw error;
+        }
+      } else if (this.#options.configSource?.resolveReference) {
+        value = this.#options.configSource.resolveReference(reference);
+        if (value === undefined || value === '') {
+          const vars = environmentReferencesIn(reference).map(item => item.variable);
+          if (vars.length > 0) {
+            throw new AdapterManagementError('invalid_configuration',
+              `Environment variable ${vars.join(', ')} referenced by "${field}" is not set`);
+          }
+          value = reference;
+        }
+      } else {
+        value = reference;
+      }
+      writeConfigurationPath(resolved, field, value);
+    }
+    return resolved;
   }
   #replace(instanceId: string, update: (record: EndpointDesiredRecord) => EndpointDesiredRecord): readonly EndpointDesiredRecord[] {
     this.#require(instanceId);

@@ -11,12 +11,13 @@ class NativeClient extends EventEmitter {
 }
 class AccountEndpoint extends NativeClient implements Endpoint {
   readonly [endpointSpec] = createEndpointSpecification(this, { start: signal => this.connect(signal), open() {}, close() {}, stop: () => this.disconnect(), send: async () => 'native-message' });
+  constructor(readonly config: Readonly<Record<string, unknown>> = {}) { super(); }
 }
 class AccountAdapter extends Adapter<AccountEndpoint> {
   readonly created: AccountEndpoint[] = [];
   override get configurationIdentityFields(): readonly string[] { return ['id']; }
   override get configurationUpdateFields(): readonly string[] { return ['token', 'baseUrl', 'label', 'smtp.port', 'smtp.secure']; }
-  protected createEndpoint(): AccountEndpoint { const endpoint = new AccountEndpoint(); this.created.push(endpoint); return endpoint; }
+  protected createEndpoint(config: Readonly<Record<string, unknown>>): AccountEndpoint { const endpoint = new AccountEndpoint(config); this.created.push(endpoint); return endpoint; }
 }
 export class AccountRepository implements EndpointDesiredRepository {
   readonly state = new Map<CapabilityId, EndpointDesiredSnapshot>();
