@@ -2419,6 +2419,19 @@ _该 Schema 没有声明字段。_
 | `code-runner.endpoint` | string | 否 | `""` | 后端执行 URL（支持 ${CODE_RUNNER_ENDPOINT}） |
 | `code-runner.token` | string | 否 | — | 后端访问令牌（可选，建议写 ${CODE_RUNNER_TOKEN}） |
 
+### content-hub
+
+[`plugins/utils/content-hub/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/content-hub/schema.json)
+
+> 分层配置（ADR 0050 / 0055） — 层级: `global`、`adapter`、`endpoint`、`conversation`；字段仅全局；会话层字段: 仅开关
+
+| 路径 | 类型 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `content-hub.postdeckPath` | string | 否 | `"/content-hub/postdeck"` | PostDeck 连接的 WebSocket 路径 |
+| `content-hub.postdeckToken` | string | 否 | — | PostDeck 的共享令牌，PostDeck 以 ?access_token= 携带（建议写 ${CONTENT_HUB_TOKEN}）；不填只接受本机连接 |
+| `content-hub.eventsPath` | string | 否 | `"/content-hub/events"` | 接收事件的 HTTP 路径（自影出片通知、没开 WebSocket 的 PostDeck） |
+| `content-hub.eventsToken` | string | 否 | — | 事件 Webhook 的 Bearer 令牌；不填沿用 PostDeck 令牌 |
+
 ### content-moderation
 
 [`plugins/utils/content-moderation/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/content-moderation/schema.json)

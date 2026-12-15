@@ -166,7 +166,7 @@ done < names.txt
 
 ## 包清单
 
-以下 108 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
+以下 109 个非 private 包都需要配置可信发布者（由 `pnpm sync:publishing-manifest` 从各 `package.json` 生成；CI 以 `pnpm check:publishing-manifest` 校验，新增或转为 public 的包须先同步本清单）。
 
 ### `basic/`（5）
 
@@ -288,13 +288,14 @@ done < names.txt
 - [ ] `@zhin.js/service-activity-feedback` — `plugins/services/activity-feedback`
 - [ ] `@zhin.js/service-typesafe` — `plugins/services/typesafe`
 
-### `plugins/utils/`（18）
+### `plugins/utils/`（19）
 
 - [ ] `@zhin.js/plugin-60s` — `plugins/utils/60s`
 - [ ] `@zhin.js/plugin-answers` — `plugins/utils/answers`
 - [ ] `@zhin.js/plugin-bilibili` — `plugins/utils/bilibili`
 - [ ] `@zhin.js/plugin-calendar` — `plugins/utils/calendar`
 - [ ] `@zhin.js/plugin-code-runner` — `plugins/utils/code-runner`
+- [ ] `@zhin.js/plugin-content-hub` — `plugins/utils/content-hub`
 - [ ] `@zhin.js/plugin-content-moderation` — `plugins/utils/content-moderation`
 - [ ] `@zhin.js/plugin-earthquake` — `plugins/utils/earthquake`
 - [ ] `@zhin.js/plugin-group-suite` — `plugins/utils/group-suite`

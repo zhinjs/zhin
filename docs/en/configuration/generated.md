@@ -2419,6 +2419,19 @@ _This Schema declares no fields._
 | `code-runner.endpoint` | string | no | `""` | Backend execute URL (supports ${CODE_RUNNER_ENDPOINT}). |
 | `code-runner.token` | string | no | — | Optional backend token (prefer ${CODE_RUNNER_TOKEN}). |
 
+### content-hub
+
+[`plugins/utils/content-hub/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/content-hub/schema.json)
+
+> Layered configuration (ADR 0050 / 0055) — Levels: `global`, `adapter`, `endpoint`, `conversation`; fields: global only; conversation fields: switch only
+
+| Path | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `content-hub.postdeckPath` | string | no | `"/content-hub/postdeck"` | WebSocket path PostDeck dials. |
+| `content-hub.postdeckToken` | string | no | — | Shared token PostDeck presents as ?access_token= (prefer ${CONTENT_HUB_TOKEN}); without it only loopback peers are accepted. |
+| `content-hub.eventsPath` | string | no | `"/content-hub/events"` | HTTP path for webhook events (AutoReel factory, PostDeck without WebSocket). |
+| `content-hub.eventsToken` | string | no | — | Bearer token for the event webhook; defaults to the PostDeck token. |
+
 ### content-moderation
 
 [`plugins/utils/content-moderation/schema.json`](https://github.com/zhinjs/zhin/blob/main/plugins/utils/content-moderation/schema.json)
