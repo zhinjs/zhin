@@ -342,10 +342,13 @@ describe('KOOK custom TSX console workbench', () => {
     expect(combined).toContain('useLocale');
     expect(combined).toContain('/scope/kook/');
     expect(combined).toContain('WorkbenchDrawer');
-    expect(combined).toContain('WorkbenchHero');
-    expect(combined).toContain('PipelineFlow');
-    expect(combined).toContain('MasterDetailWorkbench');
-    expect(combined).toContain('BotRailItem');
+    expect(combined).toContain('AdapterWorkbenchShell');
+    expect(combined).toContain('AdapterAccountCard');
+    expect(combined).toContain('AdapterEmptyGuide');
+    expect(combined).not.toContain('WorkbenchHero');
+    expect(combined).not.toContain('PipelineFlow');
+    expect(combined).not.toContain('MasterDetailWorkbench');
+    expect(combined).not.toContain('BotRailItem');
     expect(combined).not.toMatch(/<(button|input|select|textarea|table|dialog|h1)\b/u);
 
     for (const name of files.filter((f) => f.endsWith('.tsx'))) {
@@ -362,33 +365,31 @@ describe('KOOK custom TSX console workbench', () => {
     expect(uiAudit.directiveProblems).toEqual([]);
   });
 
-  it('mounts cleanly for empty/null props and renders KOOK emerald WorkbenchHero, 4-step PipelineFlow, MasterDetailWorkbench, 8-level logs & proxies', async () => {
+  it('mounts cleanly for empty/null props and renders soft-card AdapterWorkbenchShell, AdapterAccountCard, AdapterEmptyGuide, 8-level logs & proxies', async () => {
     const { noPropsHtml, emptyObjHtml, nullPropsHtml, populatedHtml, formHtml } =
       await renderPageVariantsInSingleBundle(path.join(pagesDir, 'index.tsx'));
 
     for (const html of [noPropsHtml, emptyObjHtml, nullPropsHtml]) {
       expect(html).toContain('KOOK');
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="emerald"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
+      expect(html).not.toContain('data-slot="master-detail-workbench"');
+      expect(html).not.toContain('data-slot="bot-rail-item"');
       expect(html).toContain('WebSocket');
       expect(html).toContain('Webhook');
       expect(html).not.toMatch(/<button\b(?:(?!<\/button>).)*<button\b/su);
       expect(findDuplicateVisibleLongText(html)).toEqual([]);
     }
 
-    expect(populatedHtml).toContain('data-slot="workbench-hero"');
-    expect(populatedHtml).toContain('data-tone="emerald"');
-    expect(populatedHtml).toContain('data-slot="workbench-metrics"');
+    expect(populatedHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(populatedHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(populatedHtml).not.toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).not.toContain('data-slot="pipeline-flow"');
+    expect(populatedHtml).not.toContain('data-slot="master-detail-workbench"');
+    expect(populatedHtml).not.toContain('data-slot="bot-rail-item"');
     expect(populatedHtml).toContain('tabular-nums');
-    expect(populatedHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
-    expect(populatedHtml.match(/class="console-wb-pipeline-connector"/gu)).toHaveLength(3);
-    expect(populatedHtml).toContain('KOOK 开发者中心');
-    expect(populatedHtml).toContain('WebSocket / Webhook');
-    expect(populatedHtml).toContain('Token &amp; EncryptKey');
-    expect(populatedHtml).toContain('频道与私聊响应');
-    expect(populatedHtml).toContain('data-slot="bot-rail-item"');
     expect(populatedHtml).toContain('kook-ws');
     expect(populatedHtml).toContain('kook-hook');
     expect(populatedHtml).toContain('role="switch"');

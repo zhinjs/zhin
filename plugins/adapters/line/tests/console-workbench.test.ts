@@ -446,12 +446,12 @@ describe('line console workbench', () => {
       { initialStatus: null, initialEndpoints: null, initialDrift: null },
     ]) {
       const html = renderWorkbench(emptyProps);
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="emerald"');
-      expect(html).toContain('data-slot="workbench-metrics"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
-      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
+      expect(html).not.toContain('data-slot="master-detail-workbench"');
+      expect(html).not.toContain('data-slot="bot-rail-item"');
       assertNoNestedButtons(html);
       expect(findDuplicateVisibleTexts(html)).toEqual([]);
     }
@@ -571,16 +571,17 @@ describe('line console workbench', () => {
     };
 
     const zhHtml = renderWorkbench(populatedProps, 'zh-CN');
-    expect(zhHtml).toContain('data-slot="workbench-hero"');
-    expect(zhHtml).toContain('data-tone="emerald"');
-    expect(zhHtml).toContain('data-slot="pipeline-flow"');
-    expect(zhHtml).toContain('data-slot="master-detail-workbench"');
-    expect(zhHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(zhHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(zhHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(zhHtml).not.toContain('data-slot="workbench-hero"');
+    expect(zhHtml).not.toContain('data-slot="pipeline-flow"');
+    expect(zhHtml).not.toContain('data-slot="master-detail-workbench"');
+    expect(zhHtml).not.toContain('data-slot="bot-rail-item"');
     expect(zhHtml).toContain('role="switch"');
     expect(zhHtml).toContain('/scope/line/line-main');
     expect(zhHtml).toContain('21 ms');
     expect(zhHtml).toContain('/v2/bot/info verified Ubot123');
-    expect(zhHtml).toContain('Channel Secret 验签');
+    expect(zhHtml).toContain('Channel Secret');
     assertNoNestedButtons(zhHtml);
     expect(findDuplicateVisibleTexts(zhHtml)).toEqual([]);
 
@@ -590,8 +591,8 @@ describe('line console workbench', () => {
     expect(findDuplicateVisibleTexts(zhGuideHtml)).toEqual([]);
 
     const enHtml = renderWorkbench({ ...populatedProps, localeOverride: 'en' }, 'en');
-    expect(enHtml).toContain('LINE Messaging API Workbench');
-    expect(enHtml).toContain('Copy URL');
+    expect(enHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(enHtml).toContain('Copy Webhook URL');
     expect(enHtml).toContain('/v2/bot/info verified Ubot123');
     assertNoNestedButtons(enHtml);
     expect(findDuplicateVisibleTexts(enHtml)).toEqual([]);

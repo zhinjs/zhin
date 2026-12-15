@@ -29,7 +29,7 @@ export const KOOK_MESSAGES: Readonly<Record<string, string>> = {
   '待刷新确认': 'Refresh Due',
   '持久化就绪': 'Store Ready',
 
-  // PipelineFlow (4 nodes)
+  // Transport & connection labels
   'KOOK 双模实时拓扑链路': 'KOOK Dual-Mode Live Pipeline',
   '实时映射 KOOK 开发者中心、连接通道、加密验签与消息分发': 'Live mapping of KOOK Developer Portal, transport channel, cipher verification & message dispatch.',
   '实例 {0} · {1}': 'Bot {0} · {1}',
@@ -55,14 +55,21 @@ export const KOOK_MESSAGES: Readonly<Record<string, string>> = {
   '忽略策略 {0} · 前缀 {1}': 'Ignore {0} · Prefix {1}',
   '日志 {0} · 超时 {1}ms': 'Log {0} · Timeout {1}ms',
 
-  // MasterDetail & BotRailItem
-  '实例列表': 'Bot Roster',
-  '暂无实例': 'No Bots',
-  '点击上方按钮添加 KOOK 机器人。': 'Add a KOOK bot above to start.',
-  '启停 KOOK 实例 {0}': 'Toggle KOOK bot {0}',
+  // Topbar & Account Cards
+  '{0} 在线 · {1} 异常': '{0} online · {1} error',
+  '{0} / {1} 在线': '{0} / {1} online',
+  '未接入机器人': 'No bots connected',
+  '查看详情': 'View Details',
+  '重试': 'Retry',
+  '知道了': 'Dismiss',
+  '修改凭据': 'Update Credentials',
+  'KOOK 机器人在线运行中，已准备好收发消息。': 'KOOK bot is online and ready to send and receive messages.',
+  '连接启动失败，请检查 Bot Token 后重试。': 'Connection failed. Check Bot Token and try again.',
   'WS': 'WS',
   'Hook': 'Hook',
-  '待配路径': 'Path unset',
+  '启停 KOOK 实例 {0}': 'Toggle KOOK bot {0}',
+  'SDK 日志': 'SDK Log',
+  '已启用代理 :{0}': 'Proxy :{0}',
 
   // Tabs
   '运行态与连通探针': 'Runtime & Probe',

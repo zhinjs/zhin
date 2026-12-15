@@ -4,8 +4,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -15,47 +13,41 @@ import {
   CodeText,
   ConfirmDialog,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
   Grid,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   WorkbenchDrawer,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchHeroMetric,
-  type WorkbenchHeroStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
-import { useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import {
   ActivityIcon,
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
   KeyRoundIcon,
-  LockIcon,
   MessageSquareIcon,
   PencilIcon,
   PlayIcon,
-  PlusIcon,
-  RefreshIcon,
   ShieldCheckIcon,
   SparklesIcon,
   SquareIcon,
   TrashIcon,
-  WebhookIcon,
   WechatIcon,
 } from './icons.js';
 import { WECHAT_MP_WORKBENCH_MESSAGES } from './messages.js';
@@ -122,15 +114,11 @@ function accountConsoleStatus(account: WechatMpMergedAccount): ConsoleStatus {
   return 'neutral';
 }
 
-function railStatusTone(account: WechatMpMergedAccount): WorkbenchStatusTone {
-  if (account.startFailure || account.summary?.lastError || account.summary?.startFailure) return 'danger';
+function accountCardState(account: WechatMpMergedAccount): AdapterAccountCardState {
+  if (account.startFailure || account.summary?.lastError || account.summary?.startFailure) return 'error';
   if (account.summary?.connected || (account.started && account.open)) return 'online';
-  if (account.started || account.desiredEnabled) return 'warning';
-  return 'idle';
-}
-
-function railStatusPulse(account: WechatMpMergedAccount): boolean {
-  return Boolean(account.summary?.connected || (account.started && account.open) || account.desiredEnabled);
+  if (account.started || account.desiredEnabled) return 'connecting';
+  return 'stopped';
 }
 
 function accountStatusLabel(account: WechatMpMergedAccount, msg: WechatMpMessages): string {
@@ -679,149 +667,6 @@ export function WechatMpWorkbench({
     }
   };
 
-  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
-    if (stats.failed > 0) {
-      return { label: msg.heroStatusAttention, tone: 'danger', pulse: true };
-    }
-    if (stats.active > 0) {
-      return { label: msg.heroStatusOnline, tone: 'online', pulse: true };
-    }
-    if (stats.starting > 0) {
-      return { label: msg.heroStatusStarting, tone: 'warning', pulse: true };
-    }
-    return { label: msg.heroStatusIdle, tone: 'idle', pulse: false };
-  }, [msg, stats.active, stats.failed, stats.starting]);
-
-  const heroMetrics = useMemo<readonly WorkbenchHeroMetric[]>(() => [
-    {
-      label: msg.metricActive,
-      value: stats.active,
-      hint: `${msg.metricTotalPrefix} ${accounts.length} ${msg.metricTotalSuffix}`.trim(),
-      tone: stats.active > 0 ? 'success' : 'default',
-    },
-    {
-      label: msg.metricAes,
-      value: stats.encrypted,
-      hint: msg.metricAesHint,
-      tone: stats.encrypted > 0 ? 'primary' : 'default',
-    },
-    {
-      label: msg.metricToken,
-      value: stats.tokenReady,
-      hint: msg.metricTokenHint,
-      tone: stats.tokenReady > 0 ? 'success' : 'default',
-    },
-    {
-      label: msg.metricFailure,
-      value: stats.failed,
-      hint: `${msg.metricDefaultPathPrefix} ${workbench.defaults.path}`,
-      tone: stats.failed > 0 ? 'danger' : 'default',
-    },
-  ], [accounts.length, msg, stats.active, stats.encrypted, stats.failed, stats.tokenReady, workbench.defaults.path]);
-
-  const activeAppId = selectedAccount?.appId ?? '—';
-  const activePath = selectedAccount?.path ?? workbench.defaults.path;
-  const activeWebhookUrl = buildWebhookCallbackUrl(activePath);
-  const activeEncryptMode = selectedAccount?.encryptMode ?? workbench.defaults.encryptMode;
-  const activeReplyMode = selectedAccount?.replyMode ?? workbench.defaults.replyMode;
-  const activeTimeoutMs = selectedAccount?.passiveReplyTimeoutMs ?? workbench.defaults.passiveReplyTimeoutMs;
-  const activeConnected = Boolean(selectedAccount?.summary?.connected || (selectedAccount?.started && selectedAccount?.open));
-  const activeFailed = Boolean(selectedAccount?.startFailure || selectedAccount?.summary?.lastError || selectedAccount?.summary?.startFailure);
-  const activeAesConfigured = selectedAccount?.encodingAESKeyConfigured ?? false;
-  const activeTokenReady = selectedAccount?.tokenActive ?? false;
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const platformStatus: PipelineStepStatus = activeConnected
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : activeAppId !== '—'
-          ? 'active'
-          : 'idle';
-    const webhookStatus: PipelineStepStatus = activeConnected
-      ? 'active'
-      : activeFailed
-        ? 'danger'
-        : selectedAccount?.desiredEnabled
-          ? 'warning'
-          : 'idle';
-    const cryptoStatus: PipelineStepStatus = activeEncryptMode === 'plain'
-      ? (activeConnected ? 'ready' : 'idle')
-      : activeAesConfigured
-        ? 'ready'
-        : 'warning';
-    const replyStatus: PipelineStepStatus = activeConnected
-      ? (activeReplyMode === 'customer_service' && !activeTokenReady ? 'warning' : 'ready')
-      : selectedAccount?.desiredEnabled
-        ? 'active'
-        : 'idle';
-
-    return [
-      {
-        id: 'platform',
-        icon: <WechatIcon />,
-        title: msg.pipePlatformTitle,
-        subtitle: msg.pipePlatformSub,
-        value: activeAppId !== '—' ? `AppID ${activeAppId}` : msg.pipeAppIdUnset,
-        status: platformStatus,
-      },
-      {
-        id: 'webhook',
-        icon: <WebhookIcon />,
-        title: msg.pipeWebhookTitle,
-        subtitle: msg.pipeWebhookSub,
-        value: activeWebhookUrl,
-        status: webhookStatus,
-        action: (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopyValue('pipeline-url', activeWebhookUrl)}
-            className="console-touch"
-          >
-            {copiedTarget === 'pipeline-url' ? <CheckIcon /> : <CopyIcon />}
-            {copiedTarget === 'pipeline-url' ? msg.pipeCopiedUrl : msg.pipeCopyUrl}
-          </Button>
-        ),
-      },
-      {
-        id: 'crypto',
-        icon: <LockIcon />,
-        title: msg.pipeCryptoTitle,
-        subtitle: msg.pipeCryptoSub,
-        value: activeEncryptMode === 'plain'
-          ? msg.encryptPlain
-          : `${encryptModeLabel(activeEncryptMode, msg)} · ${activeAesConfigured ? msg.aesConfigured : msg.aesMissing}`,
-        status: cryptoStatus,
-      },
-      {
-        id: 'reply',
-        icon: <MessageSquareIcon />,
-        title: msg.pipeReplyTitle,
-        subtitle: msg.pipeReplySub,
-        value: activeReplyMode === 'customer_service'
-          ? `${msg.replyCustomerService} · ${activeTokenReady ? msg.tokenValidBadge : msg.tokenPendingBadge}`
-          : `${msg.replyPassive} (${activeTimeoutMs}ms)`,
-        status: replyStatus,
-      },
-    ];
-  }, [
-    activeAesConfigured,
-    activeAppId,
-    activeConnected,
-    activeEncryptMode,
-    activeFailed,
-    activeReplyMode,
-    activeTimeoutMs,
-    activeTokenReady,
-    activeWebhookUrl,
-    copiedTarget,
-    handleCopyValue,
-    msg,
-    selectedAccount?.desiredEnabled,
-  ]);
-
   if (loading) {
     return <LoadingBlock label={msg.loadingLabel} lines={4} />;
   }
@@ -893,206 +738,86 @@ export function WechatMpWorkbench({
       ]
     : [];
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="emerald"
-        icon={<WechatIcon />}
-        title={msg.heroTitle}
-        subtitle={msg.heroSubtitle}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">{msg.heroProtocolBadge}</Badge>
-            <Badge variant={stats.encrypted > 0 ? 'success' : 'secondary'}>
-              {stats.encrypted > 0 ? msg.heroAesReadyBadge : msg.heroPlainBadge}
-            </Badge>
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void loadAll()}
-              className="console-touch"
-            >
-              <RefreshIcon />
-              {msg.heroRefreshBtn}
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={openAddDrawer}
-              className="console-touch"
-            >
-              <PlusIcon />
-              {msg.heroConnectBtn}
-            </Button>
-          </>
-        )}
-        metrics={heroMetrics}
-      />
+  const statusSummary = accounts.length > 0
+    ? stats.failed > 0
+      ? msg.summaryOnlineError.replace('{online}', String(stats.active)).replace('{failed}', String(stats.failed))
+      : msg.summaryOnlineTotal.replace('{online}', String(stats.active)).replace('{total}', String(accounts.length))
+    : msg.summaryEmpty;
 
-      {pageError ? (
-        <ErrorAlert error={pageError} onRetry={() => void loadAll()} />
-      ) : null}
+  const hasDriftImportTargets = drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed');
 
-      {rowError ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{rowError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {actionNotice ? (
-        <Banner tone="neutral">{actionNotice}</Banner>
-      ) : null}
-
-      {status.needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            status.canMigrate ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                onClick={() => promptMigrationConfirm(handleDefaultMigrationConfirm)}
-                className="console-touch"
-              >
-                {msg.migrationConfirmAction}
-              </Button>
-            ) : undefined
+  const topAlert: AdapterWorkbenchAlert | null = pageError
+    ? {
+        tone: 'destructive',
+        message: pageError,
+        actionLabel: msg.actionRetry,
+        onAction: () => void loadAll(),
+      }
+    : rowError
+      ? {
+          tone: 'destructive',
+          message: rowError,
+          actionLabel: msg.actionDismiss,
+          onAction: () => setRowError(null),
+        }
+      : status.needsMigration
+        ? {
+            tone: 'warning',
+            message: msg.migrationBanner,
+            actionLabel: status.canMigrate ? msg.migrationConfirmAction : undefined,
+            onAction: status.canMigrate ? () => promptMigrationConfirm(handleDefaultMigrationConfirm) : undefined,
           }
-        >
-          {msg.migrationBanner}
-        </Banner>
-      ) : null}
+        : drift.hasDivergence && status.canManage
+          ? {
+              tone: 'warning',
+              message: msg.driftBanner,
+              actionLabel: drift.canImport && hasDriftImportTargets
+                ? msg.driftImportBtn
+                : drift.canWriteback && accounts.length > 0
+                  ? msg.driftWritebackBtn
+                  : undefined,
+              actionDisabled: driftBusy,
+              onAction: drift.canImport && hasDriftImportTargets
+                ? () => void handleImportDrifted()
+                : drift.canWriteback && accounts.length > 0
+                  ? () => void handleWriteback()
+                  : undefined,
+            }
+          : null;
 
-      {drift.hasDivergence && status.canManage ? (
-        <Banner
-          tone="warn"
-          action={(
-            <ContentStack direction="row" gap="tight" wrap>
-              {drift.canImport && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed') ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleImportDrifted()}
-                  className="console-touch"
-                >
-                  {msg.driftImportBtn}
-                </Button>
-              ) : null}
-              {drift.canWriteback && accounts.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleWriteback()}
-                  className="console-touch"
-                >
-                  {msg.driftWritebackBtn}
-                </Button>
-              ) : null}
-            </ContentStack>
-          )}
-        >
-          {msg.driftBanner}
-        </Banner>
-      ) : null}
+  const topNotice: AdapterWorkbenchAlert | null = actionNotice
+    ? {
+        tone: 'success',
+        message: actionNotice,
+        actionLabel: msg.actionDismiss,
+        onAction: () => setActionNotice(null),
+      }
+    : null;
 
-      <PipelineFlow
-        title={msg.pipelineTitle}
-        description={
-          selectedAccount
-            ? `${selectedAccount.id} · ${selectedAccount.path} · ${replyModeLabel(selectedAccount.replyMode, msg)}`
-            : msg.pipelineDefaultDesc
-        }
-        actions={(
-          <Badge variant={activeEncryptMode === 'plain' ? 'secondary' : 'success'}>
-            {encryptModeLabel(activeEncryptMode, msg)}
-          </Badge>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{msg.railHeading}</span>
-            <Badge variant="neutral">
-              <span className="tabular-nums">{accounts.length}</span>
-            </Badge>
-          </div>
-        )}
-        rail={
-          accounts.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="messages"
-              title={msg.railEmptyTitle}
-              description={msg.railEmptyDesc}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {accounts.map((account) => {
-                const key = accountKey(account);
-                const busy = Boolean(rowBusyKey && rowBusyKey === key);
-                const isSelected = selectedKeyResolved === key;
-
-                return (
-                  <BotRailItem
-                    key={key}
-                    icon={<WechatIcon />}
-                    title={account.id}
-                    subtitle={account.appId ?? account.path}
-                    status={{
-                      tone: railStatusTone(account),
-                      pulse: railStatusPulse(account),
-                      label: accountStatusLabel(account, msg),
-                    }}
-                    badge={(
-                      <Badge variant={account.encryptMode === 'plain' ? 'neutral' : 'success'}>
-                        {encryptModeShortBadge(account.encryptMode, msg)}
-                      </Badge>
-                    )}
-                    actions={
-                      <Switch
-                        checked={account.desiredEnabled}
-                        disabled={busy || !status.canManage || !account.instanceId}
-                        aria-label={msg.railSwitchAria.replace('{id}', account.id)}
-                        onCheckedChange={() => void handleToggleAccount(account)}
-                      />
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedKey(key)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={(
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={openAddDrawer}
-            className="w-full console-touch"
-          >
-            <PlusIcon />
-            {msg.railAddBtn}
-          </Button>
-        )}
-        stage={(
+  return (
+    <AdapterWorkbenchShell
+      icon={<WechatIcon />}
+      title={msg.shellTitle}
+      statusSummary={statusSummary}
+      addLabel={msg.heroConnectBtn}
+      onAdd={openAddDrawer}
+      onRefresh={() => void loadAll()}
+      refreshing={refreshing}
+      refreshLabel={msg.heroRefreshBtn}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={accounts.length === 0}
+      emptyGuide={(
+        <AdapterEmptyGuide
+          icon={<WechatIcon />}
+          title={msg.emptyTitle}
+          description={msg.emptyDesc}
+          actionLabel={msg.heroConnectBtn}
+          onAction={openAddDrawer}
+        />
+      )}
+      extraSlot={
+        accounts.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{msg.stageTabRuntime}</TabsTrigger>
@@ -1295,29 +1020,7 @@ export function WechatMpWorkbench({
                       </CardContent>
                     </Card>
                   </>
-                ) : (
-                  <EmptyState
-                    illustration="messages"
-                    title={msg.emptyTitle}
-                    description={msg.emptyDesc}
-                    action={{
-                      label: msg.heroConnectBtn,
-                      onSelect: openAddDrawer,
-                      variant: 'primary',
-                    }}
-                    presets={(
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setStageTab('guide')}
-                        className="console-touch"
-                      >
-                        {msg.emptyGuideBtn}
-                      </Button>
-                    )}
-                  />
-                )}
+                ) : null}
               </ContentStack>
             </TabsContent>
 
@@ -1478,7 +1181,7 @@ export function WechatMpWorkbench({
                   </CardContent>
                   <CardFooter>
                     <ContentStack direction="row" gap="tight" wrap>
-                      {drift.canImport && status.canManage && drift.entries.some((e) => e.kind === 'config_only' || e.kind === 'changed') ? (
+                      {drift.canImport && status.canManage && hasDriftImportTargets ? (
                         <Button
                           type="button"
                           variant="secondary"
@@ -1522,84 +1225,233 @@ export function WechatMpWorkbench({
               </ContentStack>
             </TabsContent>
           </Tabs>
-        )}
-      />
-
-      <WorkbenchDrawer
-        open={Boolean(drawerState)}
-        onOpenChange={(open) => {
-          if (!open && !drawerSubmitting) setDrawerState(null);
-        }}
-        size="wide"
-        title={
-          drawerState?.mode === 'add'
-            ? msg.drawerAddTitle
-            : drawerState?.mode === 'replace'
-              ? msg.drawerReplaceTitle
-              : msg.drawerEditTitle
-        }
-        description={
-          drawerState?.mode === 'add'
-            ? msg.drawerAddDesc
-            : drawerState?.mode === 'replace'
-              ? msg.drawerReplaceDesc
-              : msg.drawerEditDesc
-        }
-      >
-        {drawerState ? (
-          <WechatMpAccountForm
-            mode={drawerState.mode}
-            values={drawerValues}
-            defaults={workbench.defaults}
-            onChange={setDrawerValues}
-            onSubmit={handleDrawerSubmit}
-            onCancel={() => setDrawerState(null)}
-            submitting={drawerSubmitting}
-            error={drawerError}
-            {...(drawerState.account?.id ? { originalId: drawerState.account.id } : {})}
-            {...(drawerState.account?.appId ? { originalAppId: drawerState.account.appId } : {})}
-            submitLabel={
-              drawerState.mode === 'add'
-                ? msg.submitAdd
-                : drawerState.mode === 'replace'
-                  ? msg.submitReplace
-                  : msg.submitEdit
+        ) : undefined
+      }
+      overlays={(
+        <>
+          <WorkbenchDrawer
+            open={Boolean(drawerState)}
+            onOpenChange={(open) => {
+              if (!open && !drawerSubmitting) setDrawerState(null);
+            }}
+            size="wide"
+            title={
+              drawerState?.mode === 'add'
+                ? msg.drawerAddTitle
+                : drawerState?.mode === 'replace'
+                  ? msg.drawerReplaceTitle
+                  : msg.drawerEditTitle
             }
-            replaceLabel={msg.submitReplace}
-            idPrefix={drawerState.mode === 'add' ? 'wx-add' : 'wx-edit'}
-            {...(localeOverride ? { localeOverride } : {})}
+            description={
+              drawerState?.mode === 'add'
+                ? msg.drawerAddDesc
+                : drawerState?.mode === 'replace'
+                  ? msg.drawerReplaceDesc
+                  : msg.drawerEditDesc
+            }
+          >
+            {drawerState ? (
+              <WechatMpAccountForm
+                mode={drawerState.mode}
+                values={drawerValues}
+                defaults={workbench.defaults}
+                onChange={setDrawerValues}
+                onSubmit={handleDrawerSubmit}
+                onCancel={() => setDrawerState(null)}
+                submitting={drawerSubmitting}
+                error={drawerError}
+                {...(drawerState.account?.id ? { originalId: drawerState.account.id } : {})}
+                {...(drawerState.account?.appId ? { originalAppId: drawerState.account.appId } : {})}
+                submitLabel={
+                  drawerState.mode === 'add'
+                    ? msg.submitAdd
+                    : drawerState.mode === 'replace'
+                      ? msg.submitReplace
+                      : msg.submitEdit
+                }
+                replaceLabel={msg.submitReplace}
+                idPrefix={drawerState.mode === 'add' ? 'wx-add' : 'wx-edit'}
+                {...(localeOverride ? { localeOverride } : {})}
+              />
+            ) : null}
+          </WorkbenchDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            title={msg.deleteTitle}
+            description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
+            confirmLabel={msg.deleteConfirm}
+            cancelLabel={msg.cancelBtn}
+            variant="destructive"
+            onConfirm={handleConfirmDelete}
           />
-        ) : null}
-      </WorkbenchDrawer>
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-        title={msg.deleteTitle}
-        description={msg.deleteDesc.replace('{id}', deleteTarget?.id ?? '')}
-        confirmLabel={msg.deleteConfirm}
-        cancelLabel={msg.cancelBtn}
-        variant="destructive"
-        onConfirm={handleConfirmDelete}
-      />
+          <ConfirmDialog
+            open={Boolean(migrationPrompt)}
+            onOpenChange={(open) => {
+              if (!open) setMigrationPrompt(null);
+            }}
+            title={msg.migrationDialogTitle}
+            description={msg.migrationDialogDesc}
+            confirmLabel={msg.migrationDialogConfirm}
+            cancelLabel={msg.cancelBtn}
+            onConfirm={async () => {
+              if (migrationPrompt) {
+                await migrationPrompt.run();
+              }
+            }}
+          />
+        </>
+      )}
+    >
+      {accounts.map((account) => {
+        const key = accountKey(account);
+        const busy = Boolean(rowBusyKey && rowBusyKey === key);
+        const probing = Boolean(probeBusyKey && probeBusyKey === key);
+        const cardState = accountCardState(account);
+        const accountError = account.startFailure?.message
+          ?? account.summary?.lastError?.message
+          ?? msg.cardErrorFallback;
 
-      <ConfirmDialog
-        open={Boolean(migrationPrompt)}
-        onOpenChange={(open) => {
-          if (!open) setMigrationPrompt(null);
-        }}
-        title={msg.migrationDialogTitle}
-        description={msg.migrationDialogDesc}
-        confirmLabel={msg.migrationDialogConfirm}
-        cancelLabel={msg.cancelBtn}
-        onConfirm={async () => {
-          if (migrationPrompt) {
-            await migrationPrompt.run();
-          }
-        }}
-      />
-    </ContentStack>
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: msg.fieldEncryptMode,
+            value: encryptModeShortBadge(account.encryptMode, msg),
+          },
+          {
+            label: msg.fieldReplyMode,
+            value: replyModeLabel(account.replyMode, msg),
+          },
+          ...(account.commandPrefix
+            ? [{ label: msg.fieldPrefix, value: account.commandPrefix }]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'select',
+            label: msg.actionViewDetails,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+            },
+          },
+          ...(account.instanceId && status.canUpdate
+            ? [{
+                key: 'edit',
+                label: msg.actionEdit,
+                disabled: busy,
+                onSelect: () => {
+                  setSelectedKey(key);
+                  openEditDrawer(account, 'edit');
+                },
+              }]
+            : []),
+          ...(account.instanceId && status.canReplace
+            ? [{
+                key: 'replace',
+                label: msg.actionReplace,
+                disabled: busy,
+                onSelect: () => {
+                  setSelectedKey(key);
+                  openEditDrawer(account, 'replace');
+                },
+              }]
+            : []),
+          {
+            key: 'probe',
+            label: msg.actionTest,
+            disabled: probing,
+            onSelect: () => {
+              setSelectedKey(key);
+              setStageTab('runtime');
+              void handleTestAccount(account);
+            },
+          },
+          ...(account.instanceId && status.canRemove && status.canManage
+            ? [{
+                key: 'delete',
+                label: msg.actionDelete,
+                variant: 'danger' as const,
+                disabled: busy,
+                onSelect: () => setDeleteTarget(account),
+              }]
+            : []),
+        ];
+
+        return (
+          <AdapterAccountCard
+            key={key}
+            name={account.id}
+            subtitle={account.appId ?? account.path}
+            avatarFallback="WX"
+            state={cardState}
+            statusLabel={accountStatusLabel(account, msg)}
+            selected={selectedKeyResolved === key}
+            enabled={account.desiredEnabled}
+            toggleDisabled={busy || !status.canManage || !account.instanceId}
+            toggleLabel={msg.railSwitchAria.replace('{id}', account.id)}
+            onToggleEnabled={
+              status.canManage && account.instanceId
+                ? () => void handleToggleAccount(account)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary={msg.cardHealthySummary}
+            errorMessage={accountError}
+            footerMeta={`${account.path} · ${account.tokenActive ? msg.tokenValidBadge : msg.tokenPendingBadge}`}
+            secondaryAction={
+              cardState === 'error' && account.instanceId && (status.canReplace || status.canUpdate)
+                ? {
+                    label: msg.actionUpdateCreds,
+                    variant: 'soft',
+                    disabled: busy,
+                    onClick: () => {
+                      setSelectedKey(key);
+                      openEditDrawer(account, status.canReplace ? 'replace' : 'edit');
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: msg.actionOpenChat,
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedKey(key);
+                      if (typeof window !== 'undefined') {
+                        const href = buildScopeChatHref(account.id);
+                        window.history.pushState(null, '', href);
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }
+                    },
+                  }
+                : cardState === 'error' && account.instanceId && status.canManage
+                  ? {
+                      label: msg.actionRetry,
+                      variant: 'primary',
+                      disabled: busy,
+                      loading: busy,
+                      onClick: () => void handleToggleAccount(account),
+                    }
+                  : cardState === 'stopped' && account.instanceId && status.canManage
+                    ? {
+                        label: msg.actionStart,
+                        variant: 'primary',
+                        disabled: busy,
+                        loading: busy,
+                        onClick: () => void handleToggleAccount(account),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

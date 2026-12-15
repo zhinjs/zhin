@@ -532,18 +532,18 @@ describe('wechat-mp console workbench', () => {
     }
   });
 
-  it('renders Wave 2C workbench cleanly with empty {}, null, populated multi-account, probe, and English locale', () => {
+  it('renders soft-card workbench cleanly with empty {}, null, populated multi-account, probe, and English locale', () => {
     for (const emptyProps of [
       { initialStatus: {}, initialWorkbench: {}, initialEndpoints: {}, initialDrift: {} },
       { initialStatus: null, initialWorkbench: null, initialEndpoints: null, initialDrift: null },
     ]) {
       const html = renderWorkbench(emptyProps);
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="emerald"');
-      expect(html).toContain('data-slot="workbench-metrics"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
-      expect(html.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
+      expect(html).not.toContain('data-slot="workbench-hero"');
+      expect(html).not.toContain('data-slot="pipeline-flow"');
+      expect(html).not.toContain('data-slot="master-detail-workbench"');
+      expect(html).not.toContain('data-slot="bot-rail-item"');
       assertNoNestedButtons(html);
     }
 
@@ -663,7 +663,12 @@ describe('wechat-mp console workbench', () => {
       },
     });
 
-    expect(populatedHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(populatedHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(populatedHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(populatedHtml).not.toContain('data-slot="workbench-hero"');
+    expect(populatedHtml).not.toContain('data-slot="pipeline-flow"');
+    expect(populatedHtml).not.toContain('data-slot="master-detail-workbench"');
+    expect(populatedHtml).not.toContain('data-slot="bot-rail-item"');
     expect(populatedHtml).toContain('role="switch"');
     expect(populatedHtml).toContain('/scope/wechat-mp/wx-alpha');
     expect(populatedHtml).toContain('wxalpha111');
@@ -671,7 +676,6 @@ describe('wechat-mp console workbench', () => {
     expect(populatedHtml).toContain('11 ms');
     expect(populatedHtml).toContain('Endpoint 已连接');
     expect(populatedHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'].migrationConfirmAction);
-    expect(populatedHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'].driftWritebackBtn);
     assertNoNestedButtons(populatedHtml);
 
     const enHtml = renderWorkbench(
@@ -716,8 +720,8 @@ describe('wechat-mp console workbench', () => {
       },
       'en',
     );
-    expect(enHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES.en.heroTitle);
-    expect(enHtml.replace(/&amp;/gu, '&')).toContain(WECHAT_MP_WORKBENCH_MESSAGES.en.pipelineTitle);
+    expect(enHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(enHtml).toContain(WECHAT_MP_WORKBENCH_MESSAGES.en.shellTitle);
     expect(enHtml).toContain('/wechat/en');
     assertNoNestedButtons(enHtml);
 
