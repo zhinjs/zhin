@@ -35,6 +35,7 @@ export const PLATFORMS = [
     id: 'segmentfault',
     name: '思否',
     loginCheck: { kind: 'manual' },
+    // 先跳到「如何写文章」说明页，需点「我已知晓，继续撰写」才进编辑器。
     editor: 'https://segmentfault.com/write',
     verified: false,
   },
@@ -63,7 +64,7 @@ export const PLATFORMS = [
     id: 'bilibili',
     name: 'B 站专栏',
     loginCheck: { kind: 'json', url: 'https://api.bilibili.com/x/web-interface/nav', loggedIn: (j) => j?.data?.isLogin === true },
-    editor: 'https://member.bilibili.com/platform/upload/text/edit',
+    editor: 'https://member.bilibili.com/platform/upload/text/new-edit',
     verified: false,
   },
   {
