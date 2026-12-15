@@ -1,0 +1,83 @@
+@import url('theme.css');
+
+body { min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 64px; }
+
+/* 顶栏 */
+.top { display: flex; align-items: center; gap: 12px; padding: 14px 28px 10px; }
+.logo { border-radius: 7px; flex: none; }
+.brand h1 { font-size: 16px; font-weight: 650; }
+.brand p { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+/* 平台页签 */
+.ptabs {
+  display: flex; gap: 4px; padding: 6px 28px 0; overflow-x: auto;
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2;
+}
+.ptab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px 9px; border: 0; background: none;
+  border-bottom: 2px solid transparent; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.ptab:hover { color: var(--text); }
+.ptab.active { color: var(--text); border-bottom-color: var(--accent); }
+.ptab-icon {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px;
+  background: var(--accent); color: #fff; font-size: 11px;
+}
+.badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 11px; display: grid; place-items: center; }
+.badge.bad { background: var(--bad); color: #fff; }
+.dot { width: 7px; height: 7px; border-radius: 50%; }
+.dot.warn { background: var(--warn); }
+
+/* 导入 */
+.import { margin: 16px 28px 0; padding: 16px 18px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--radius); }
+.import-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.import-head h2 { font-size: 15px; }
+.import-grid { display: grid; grid-template-columns: 1.3fr 1fr 1.3fr; gap: 12px; }
+.import-way { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.import-way h3 { font-size: 13.5px; }
+.import-way .hint { margin: 0; }
+.import-way .btn { align-self: flex-start; }
+.drop { cursor: pointer; border-style: dashed; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.row-inline { display: flex; gap: 6px; }
+.row-inline input { flex: 1; min-width: 0; }
+.examples { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+
+/* 工作区 */
+.workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; padding: 16px 28px; align-items: start; }
+.side-col { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 56px; }
+.card-head h2 { font-size: 14px; }
+.card .hint:first-of-type { margin-top: -4px; }
+
+.form { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+.label-name { font-weight: 650; color: var(--text); }
+.req { color: var(--bad); font-size: 11.5px; }
+.where { font-size: 11px; padding: 0 6px; border-radius: 4px; }
+.where.editor { background: var(--ok-soft); color: var(--ok); }
+.where.publish { background: var(--warn-soft); color: var(--warn); }
+.count { color: var(--muted); font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.count.over { color: var(--bad); font-weight: 650; }
+.limit { color: var(--muted); font-size: 12px; }
+.field .hint { margin: 0; }
+.field-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.field-issues .issue { padding: 3px 8px; font-size: 12.5px; }
+input.invalid, textarea.invalid { border-color: var(--bad); }
+
+/* 底栏 */
+.actionbar {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px;
+  padding: 11px 28px; background: var(--card); border-top: 1px solid var(--line); z-index: 3;
+}
+.actionbar .status { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actionbar .status.ok { color: var(--ok); }
+.actionbar .status.bad { color: var(--bad); }
+.actionbar .status.warn { color: var(--warn); }
+.actionbar .status.busy { color: var(--accent); }
+
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: 1fr; }
+  .side-col { position: static; }
+  .import-grid { grid-template-columns: 1fr; }
+}

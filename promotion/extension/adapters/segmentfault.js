@@ -1,5 +1,8 @@
+import { defineAdapter } from '../core/adapter.js';
+import { field } from '../core/schema.js';
+
 /** 思否：Markdown 编辑器（CodeMirror 5），发布前必须加标签。 */
-export default {
+export default defineAdapter({
   id: 'segmentfault',
   name: '思否',
   brand: ['#009a61', '思'],
@@ -9,8 +12,8 @@ export default {
   loginUrl: 'https://segmentfault.com/user/login',
   // 直接打开 /write 会先跳「如何写文章」说明页，带 freshman=1 才进编辑器。
   editor: 'https://segmentfault.com/write?freshman=1',
-  limits: { title: [1, 100], tags: [1] },
-  fields: { tags: 'publish' },
+  format: 'markdown',
+  schema: [field.title({ max: 100 }), field.tags({ minItems: 1, hint: '编辑页下方添加，至少一个' }), field.body()],
   rules: [],
   fill: {
     title: { sel: '#title', method: 'value' },
@@ -19,4 +22,4 @@ export default {
   },
   notes: [],
   verified: true,
-};
+});

@@ -8,7 +8,8 @@
       "16": "icons/16.png",
       "32": "icons/32.png"
     },
-    "default_title": "打开 Zhin 推广发布台"
+    "default_popup": "popup.html",
+    "default_title": "Zhin 推广发布助手"
   },
   "background": {
     "service_worker": "background.js",
@@ -30,6 +31,7 @@
     "https://segmentfault.com/*",
     "https://*.cnblogs.com/*",
     "https://my.oschina.net/*",
+    "https://apiv1.oschina.net/*",
     "https://blog.liucl.cn/*",
     "https://api.bilibili.com/*",
     "https://member.bilibili.com/*",

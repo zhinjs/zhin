@@ -1,104 +1,118 @@
 /**
- * 平台适配器：每个平台一份定义，说明怎么检查登录、去哪写、内容要怎么改、编辑器里哪些框怎么填。
+ * 平台适配器：每个平台一份定义（adapters/*.js），说明怎么检查登录、去哪写、要填哪些字段、内容要怎么改、编辑器里哪些框怎么填。
  *
  * {
  *   id, name, brand: [颜色, 首字], home,
- *   login:   { kind: 'json', url, test(json) → 'logged-in' | 'logged-out' | 'setup' | boolean }
- *          | { kind: 'redirect', url, loggedIn: RegExp }       最终地址匹配即已登录，捕获组存进 ctx
- *          | { kind: 'html', url, loggedIn: RegExp }           页面文本匹配即已登录
+ *   login:   登录检查策略（core/login.js 注册表）：
+ *            { kind: 'json', url, test(json) → 'logged-in' | 'logged-out' | 'setup' | boolean, ctx?(json) → {...} }
+ *          | { kind: 'redirect', url, loggedIn: RegExp }       最终地址匹配即已登录，命名捕获组存进 ctx
+ *          | { kind: 'html', url, loggedIn: RegExp }           页面源码匹配即已登录
  *          | { kind: 'tab', match: 'https://x/*', key }        登录态只在某个标签页的 sessionStorage 里
- *          | { kind: 'none' }
- *   loginUrl,                                    未登录时「去登录」打开的地址
+ *   loginUrl, setupUrl?,                         「去登录」「去开通」打开的地址
  *   editor: string | (ctx) => string,           编辑器地址；ctx 是登录检查拿到的信息（如用户 id）
- *   reuseTab?: true,                            复用已打开的标签页（博客的登录态只在那个标签页里）
+ *   reuseTab?: true,                            复用已登录的标签页（博客的登录态只在那个标签页里）
  *   frame?: string,                             编辑器在同源 iframe 里时，iframe 地址里的特征串
- *   limits: { title?: [min, max], summary?: [min, max], tags?: [min, max] },
- *   fields: { summary?: 'editor' | 'publish', tags?: 'editor' | 'publish' }  这些字段在编辑页还是发布弹窗里填
- *   rules: ['strip-links' | 'strip-images' | 'weixin-code'],  内容合规改写
- *   fill: { title?: Target | Target[], summary?: Target, body: Target, publish?: string },
+ *   format: 'markdown' | 'html',                正文以什么形式进编辑器
+ *   schema: Field[],                            这个平台要填的字段和限制（core/schema.js），发布台按它渲染表单、做检查
+ *   rules: string[],                            内容合规规则名（core/rules.js 注册表）
+ *   transform?({ markdown, values }) → { markdown?, issues? },  平台独有、无法复用的改写
+ *   fill: { body: Target, publish?: string, [字段 key]: Target | Target[] },
  *   notes: string[],                            发布时要人工处理的事项
  *   verified: boolean,                          是否在已登录账号上实测过填写
  * }
- * Target = { sel, method: 'value' | 'insert-text' | 'codemirror' | 'paste-html' | 'weixin-api', format?: 'markdown' | 'html' }
+ * Target = { sel, method: 'value' | 'insert-text' | 'codemirror' | 'paste-html' | 'weixin-api' }
  */
-import { countLinks, linksToText, markdownToHtml, plainText, stripImages } from './markdown.js';
+import { LOGIN_STRATEGIES } from './login.js';
+import { markdownToHtml, plainText } from './markdown.js';
+import { RULES, applyRules } from './rules.js';
+import { validate } from './schema.js';
 
-export const RULE_TEXT = {
-  'strip-links': '站外链接改成纯文本（文字（地址））',
-  'strip-images': '去掉图片',
-  'weixin-code': '代码块改成公众号可横向滚动的样式，换行保留',
-};
+const FILL_METHODS = ['value', 'insert-text', 'codemirror', 'paste-html', 'weixin-api'];
 
-function len(text) {
-  return [...String(text ?? '')].length;
+/**
+ * 定义一个平台适配器：校验结构、补默认值。写错字段（未知规则、未知登录策略、fill 引用了 schema 里没有的字段）
+ * 在扩展加载时就报错，而不是到填写时才静默失效。
+ */
+export function defineAdapter(def) {
+  const fail = (msg) => {
+    throw new Error(`适配器 ${def.id ?? '?'}：${msg}`);
+  };
+  if (!/^[a-z][a-z0-9-]*$/.test(def.id ?? '')) fail('id 只能用小写字母、数字和连字符');
+  if (!def.name) fail('缺少 name');
+  if (!LOGIN_STRATEGIES[def.login?.kind]) fail(`未知的登录检查方式 ${def.login?.kind}`);
+  if (!def.loginUrl?.startsWith('https://')) fail('loginUrl 要是 https 地址');
+  if (!['markdown', 'html'].includes(def.format)) fail('format 只能是 markdown 或 html');
+  if (!Array.isArray(def.schema) || !def.schema.some((f) => f.key === 'body')) fail('schema 里必须有 body');
+  for (const r of def.rules ?? []) if (!RULES[r]) fail(`未知的内容规则 ${r}`);
+  if (def.fill) {
+    const keys = new Set(def.schema.map((f) => f.key));
+    for (const [key, target] of Object.entries(def.fill)) {
+      if (key === 'publish') continue;
+      if (!keys.has(key)) fail(`fill.${key} 在 schema 里没有对应字段`);
+      for (const t of Array.isArray(target) ? target : [target]) {
+        if (!t?.sel || !FILL_METHODS.includes(t.method)) fail(`fill.${key} 的选择器或写入方式不对`);
+      }
+    }
+    if (!def.fill.body) fail('fill 里必须有 body');
+  }
+  return Object.freeze({ rules: [], notes: [], verified: false, ...def });
+}
+
+export const RULE_TEXT = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.label]));
+
+const isEmpty = (v) => v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+
+/**
+ * 这个平台最终要用的字段值：平台单独改过的优先，否则沿用通用稿件（平台自有字段不沿用）。
+ */
+export function platformValues(adapter, post, override = {}) {
+  const values = {};
+  for (const f of adapter.schema) {
+    const own = override?.[f.key];
+    const v = !isEmpty(own) ? own : f.shared === false ? (own ?? '') : post[f.key];
+    values[f.key] = f.type === 'tags' ? [...(v ?? [])] : String(v ?? '').trim();
+  }
+  if (typeof values.body === 'string') values.body = String(!isEmpty(override?.body) ? override.body : post.body ?? '');
+  return values;
 }
 
 /**
  * 按平台规则改写稿件，并给出合规提示。
- * @param adapter 平台适配器
- * @param post 通用稿件
- * @param override 该平台单独改过的字段（空值表示沿用通用稿件）
- * @returns {{ title, summary, tags, keywords, markdown, html, probe, issues: {level: 'error'|'warn'|'info', text}[] }}
+ * @returns {{ values, markdown, html, probe, probeEnd, issues: {key?: string, level: 'error'|'warn'|'info', text}[] }}
  */
 export function adaptPost(adapter, post, override = {}) {
-  const pick = (key) => {
-    const v = override?.[key];
-    return v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length) ? post[key] : v;
-  };
-  const title = String(pick('title') ?? '').trim();
-  const summary = String(pick('summary') ?? '').trim();
-  const tags = [...(pick('tags') ?? [])];
-  const keywords = [...(pick('keywords') ?? [])];
-  let markdown = String(pick('body') ?? '');
-  const issues = [];
-  const rules = adapter.rules ?? [];
-
-  if (rules.includes('strip-images')) {
-    const { text, count } = stripImages(markdown);
-    markdown = text;
-    if (count) issues.push({ level: 'info', text: `去掉了 ${count} 张图片（${adapter.name}不支持外链图片，需要的话发布前手动上传）` });
+  const values = platformValues(adapter, post, override);
+  const issues = validate(adapter.schema, values, adapter.name);
+  // 1. 通用规则流水线；2. 平台独有的改写钩子（可选）。
+  const ruled = applyRules(adapter.rules ?? [], values.body ?? '', { platform: adapter.name });
+  issues.push(...ruled.issues);
+  let markdown = ruled.markdown;
+  if (adapter.transform) {
+    const out = adapter.transform({ markdown, values });
+    markdown = out.markdown ?? markdown;
+    issues.push(...(out.issues ?? []));
   }
-  if (rules.includes('strip-links')) {
-    const { links } = countLinks(markdown);
-    markdown = linksToText(markdown);
-    if (links) issues.push({ level: 'info', text: `${links} 个站外链接改成了纯文本（${adapter.name}不允许站外链接）` });
-  }
-  if (rules.includes('weixin-code') && /^```/m.test(markdown)) {
-    issues.push({ level: 'info', text: '代码块改成了可横向滚动的样式，避免公众号「内容结构检测」拦截' });
-  }
-
-  // 编辑页里要填的字段超限会被编辑器截断，算 error、不让填；发布弹窗里才填的字段只提醒。
-  const check = (label, value, range, level = 'error') => {
-    if (!range) return;
-    const [min, max] = range;
-    const n = len(value);
-    if (max && n > max) issues.push({ level, text: `${label} ${n} 字，超过${adapter.name}上限 ${max} 字` });
-    else if (min && n < min) issues.push({ level, text: `${label} ${n} 字，${adapter.name}至少 ${min} 字` });
-  };
-  const limits = adapter.limits ?? {};
-  if (!title) issues.push({ level: 'error', text: '没有标题' });
-  else check('标题', title, limits.title);
-  if (adapter.fields?.summary) check('摘要', summary, limits.summary, adapter.fields.summary === 'editor' ? 'error' : 'warn');
-  if (limits.tags) {
-    const [min, max] = limits.tags;
-    if (tags.length < min) issues.push({ level: 'warn', text: `标签 ${tags.length} 个，${adapter.name}发布时至少要 ${min} 个` });
-    if (max && tags.length > max) issues.push({ level: 'warn', text: `标签 ${tags.length} 个，${adapter.name}最多 ${max} 个，多出的发布时不会填` });
-  }
-  if (!markdown.trim()) issues.push({ level: 'error', text: '正文是空的' });
-  if (adapter.fields?.summary === 'publish' && summary) issues.push({ level: 'info', text: '摘要在发布弹窗里填，扩展不点发布，发布时复制过去' });
-  if (adapter.fields?.tags === 'publish' && tags.length) issues.push({ level: 'info', text: '标签在发布弹窗里选，发布时按上面的列表填' });
   for (const note of adapter.notes ?? []) issues.push({ level: 'warn', text: note });
   if (!adapter.verified) issues.push({ level: 'warn', text: '这个平台的自动填写还没在已登录账号上实测过' });
 
-  const html = markdownToHtml(markdown, { codeBlock: rules.includes('weixin-code') ? 'weixin' : 'default' });
-  // 填完后用正文开头一段文字确认编辑器里真的有内容。
-  const probe = plainText(markdown).slice(0, 16);
-  return { title, summary, tags, keywords, markdown, html, probe, issues };
+  const html = markdownToHtml(markdown, { codeBlock: ruled.render.codeBlock ?? 'default' });
+  // 填完后用正文开头和结尾各一小段文字确认编辑器里是这次的内容（富文本编辑器读不回原文，只能比对文字）。
+  const text = plainText(markdown);
+  const probe = text.slice(0, 16);
+  const probeEnd = text.length > 16 ? text.slice(-16) : '';
+  return { values, markdown, html, probe, probeEnd, issues };
 }
 
 /** 有 error 级别问题时不允许填写（例如标题超长，填进去会被编辑器截断）。 */
 export function blockingIssues(adapted) {
   return adapted.issues.filter((i) => i.level === 'error');
+}
+
+/** 交给后台填写的内容：只带编辑页里要由扩展填的字段。 */
+export function fillContent(adapter, adapted) {
+  const values = {};
+  for (const f of adapter.schema) if (f.where === 'editor' && f.key !== 'body') values[f.key] = adapted.values[f.key];
+  return { values, markdown: adapted.markdown, html: adapted.html, probe: adapted.probe, probeEnd: adapted.probeEnd };
 }
 
 export function editorUrl(adapter, ctx = {}) {

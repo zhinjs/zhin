@@ -80,7 +80,7 @@ function firstParagraph(md) {
 /**
  * 解析 Markdown 稿件。
  * @param {string} text 原文
- * @param {{ baseUrl?: string }} [options] baseUrl：相对链接的基准地址（README 的目录）
+ * @param {{ baseUrl?: string, imageBaseUrl?: string }} [options] 相对链接、相对图片的基准地址（GitHub 上图片要用 raw 地址）
  * @returns {Post & { source: 'front-matter' | 'readme' }}
  */
 export function parsePost(text, options = {}) {
@@ -99,7 +99,7 @@ export function parsePost(text, options = {}) {
     }
     body = stripBadges(stripRawHtml(body));
   }
-  body = absolutizeLinks(body, options.baseUrl).trim();
+  body = absolutizeLinks(body, options.baseUrl, options.imageBaseUrl ?? options.baseUrl).trim();
   const summary = String(meta.summary ?? meta.description ?? '') || firstParagraph(body).slice(0, 120);
   return {
     title: title.trim(),
@@ -114,7 +114,7 @@ export function parsePost(text, options = {}) {
 
 /**
  * 把常见的仓库地址换成 raw 地址：github.com/o/r → README；github.com/o/r/blob/b/p → raw。
- * 返回 { fetchUrl, baseUrl }，baseUrl 用来把相对链接补成能在网页上打开的地址。
+ * 返回 { fetchUrl, baseUrl, imageBaseUrl }：链接补成能在网页上打开的 blob 地址，图片补成 raw 地址（blob 地址是网页不是图片）。
  */
 export function resolveSource(input) {
   const url = new URL(String(input).trim());
@@ -124,19 +124,18 @@ export function resolveSource(input) {
       return {
         fetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/README.md`,
         baseUrl: `https://github.com/${owner}/${repo}/blob/HEAD/`,
+        imageBaseUrl: `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/`,
       };
     }
     if (kind === 'blob' && branch) {
       const path = rest.join('/');
-      return {
-        fetchUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`,
-        baseUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${path}`,
-      };
+      const raw = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`;
+      return { fetchUrl: raw, baseUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${path}`, imageBaseUrl: raw };
     }
   }
   if (url.hostname === 'raw.githubusercontent.com') {
     const [owner, repo, branch, ...rest] = url.pathname.split('/').filter(Boolean);
-    return { fetchUrl: url.href, baseUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${rest.join('/')}` };
+    return { fetchUrl: url.href, baseUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${rest.join('/')}`, imageBaseUrl: url.href };
   }
-  return { fetchUrl: url.href, baseUrl: url.href };
+  return { fetchUrl: url.href, baseUrl: url.href, imageBaseUrl: url.href };
 }

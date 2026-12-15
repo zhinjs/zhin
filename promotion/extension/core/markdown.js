@@ -8,20 +8,39 @@ export function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+const BARE_URL = /(^|[\s（(：:，,])(https?:\/\/[^\s<>"'`)）]+)/g;
+
+/**
+ * 行内渲染：先把行内代码、图片、链接抽成占位符，剩下的文本转义、给裸地址加链接，最后还原。
+ * 这样裸地址规则不会再跑进已经生成的标签属性里。
+ */
 function inline(text) {
-  return escapeHtml(text)
-    .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, '<img src="$2" alt="$1">')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/(^|[\s（(：:，,])(https?:\/\/[^\s<)）]+)/g, '$1<a href="$2">$2</a>');
+  const tokens = [];
+  const hold = (html) => `\u0000${tokens.push(html) - 1}\u0000`;
+  let s = String(text)
+    .replace(/`([^`]+)`/g, (_, code) => hold(`<code>${escapeHtml(code)}</code>`))
+    .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s"]+)\)/g, (_, alt, src) => hold(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`))
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s"]+)\)/g, (_, label, href) => hold(`<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`));
+  s = s
+    .split(/(\u0000\d+\u0000)/)
+    .map((part) =>
+      /^\u0000\d+\u0000$/.test(part)
+        ? part
+        : part.replace(BARE_URL, (_, pre, url) => `${pre}${hold(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`)}`),
+    )
+    .join('');
+  s = s
+    .split(/(\u0000\d+\u0000)/)
+    .map((part) => (/^\u0000\d+\u0000$/.test(part) ? part : escapeHtml(part).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')))
+    .join('');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
 }
 
 /** 公众号的代码块：pre 要能横向滚动，否则「内容结构检测」会拦；换行用 <br>，否则会被并成一行。 */
 function weixinCode(code) {
   const lines = code.split('\n').map((line) => escapeHtml(line).replace(/^ +/, (m) => '&nbsp;'.repeat(m.length)));
   return (
-    '<pre style="overflow-x:auto;background:#f6f8fa;padding:12px 14px;border-radius:6px;font-size:13px;line-height:1.6;">' +
+    '<pre style="overflow-x:auto;background:#f6f8fa;color:#24292e;padding:12px 14px;border-radius:6px;font-size:13px;line-height:1.6;">' +
     `<code style="white-space:pre;font-family:Menlo,Consolas,monospace;">${lines.join('<br>')}</code></pre>`
   );
 }
@@ -97,24 +116,41 @@ function mapOutsideCode(md, fn) {
     .join('\n');
 }
 
-/** README 常见的原始 HTML（居中 logo、徽章段落、details）去掉；各平台的编辑器多半不认，还会被当成可疑内容。 */
+/**
+ * README 常见的原始 HTML（居中 logo、徽章段落、details、多行注释）去掉；各平台的编辑器多半不认，还会被当成可疑内容。
+ * 只有以标签开头的行才算 HTML 块；行内代码里的 `<div>` 这类文字不算。
+ */
 export function stripRawHtml(md) {
+  const BLOCK = /<(p|div|details|picture|table|center)\b[^>]*>/gi;
+  const CLOSE = /<\/(p|div|details|picture|table|center)>/gi;
   let inCode = false;
+  let inComment = false;
+  let depth = 0;
   const out = [];
-  let skipping = 0;
   for (const line of String(md).split('\n')) {
-    if (/^```/.test(line)) inCode = !inCode;
-    if (inCode || /^```/.test(line)) {
+    if (!inComment && /^```/.test(line)) {
+      inCode = !inCode;
       out.push(line);
       continue;
     }
-    const opens = (line.match(/<(p|div|details|picture|table)\b[^>]*>/gi) ?? []).length;
-    const closes = (line.match(/<\/(p|div|details|picture|table)>/gi) ?? []).length;
-    if (skipping > 0 || opens > 0 || /^\s*<\/?[a-z][^>]*>\s*$/i.test(line) || /^\s*<!--.*-->\s*$/.test(line)) {
-      skipping = Math.max(0, skipping + opens - closes);
+    if (inCode) {
+      out.push(line);
       continue;
     }
-    out.push(line.replace(/<\/?(?:br|img|sup|sub|kbd|span)[^>]*>/gi, ''));
+    if (inComment) {
+      if (line.includes('-->')) inComment = false;
+      continue;
+    }
+    if (/^\s*<!--/.test(line)) {
+      if (!line.includes('-->')) inComment = true;
+      continue;
+    }
+    const bare = line.replace(/`[^`]*`/g, '');
+    if (depth > 0 || /^\s*<\/?[a-z][^>]*>/i.test(bare)) {
+      depth = Math.max(0, depth + (bare.match(BLOCK) ?? []).length - (bare.match(CLOSE) ?? []).length);
+      continue;
+    }
+    out.push(line.replace(/<\/?(?:br|img|sup|sub|kbd|span)\b[^>]*>/gi, ''));
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
@@ -131,18 +167,23 @@ export function stripBadges(md) {
     .join('\n');
 }
 
-/** 相对链接、相对图片改成绝对地址（README 里常见 ./docs/xx.md、./assets/logo.png）。 */
-export function absolutizeLinks(md, base) {
+/**
+ * 相对链接、相对图片改成绝对地址（README 里常见 ./docs/xx.md、./assets/logo.png）。
+ * 图片用 imageBase（GitHub 上要用 raw 地址才是图片本身，blob 地址是网页）。
+ */
+export function absolutizeLinks(md, base, imageBase = base) {
   if (!base) return md;
-  const fix = (url) => {
-    if (/^(https?:|mailto:|#)/i.test(url)) return url;
+  const fix = (url, b) => {
+    if (/^(https?:|mailto:|#|data:)/i.test(url)) return url;
     try {
-      return new URL(url, base).href;
+      return new URL(url, b).href;
     } catch {
       return url;
     }
   };
-  return mapOutsideCode(md, (line) => line.replace(/(!?\[[^\]]*\]\()([^)\s]+)(\))/g, (_, a, url, c) => a + fix(url) + c));
+  return mapOutsideCode(md, (line) =>
+    line.replace(/(!?)(\[[^\]]*\]\()([^)\s]+)(\))/g, (_, bang, a, url, c) => bang + a + fix(url, bang ? imageBase : base) + c),
+  );
 }
 
 /** 不允许站外链接的平台：链接改成「文字（地址）」或裸地址改成不带协议的文本。 */
@@ -153,7 +194,8 @@ export function linksToText(md) {
         const bare = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
         return text.replace(/^https?:\/\//, '').replace(/\/$/, '') === bare ? bare : `${text}（${bare}）`;
       })
-      .replace(/(^|[\s（(：:，,])https?:\/\/([^\s<)）]+)/g, (_, pre, rest) => pre + rest.replace(/\/$/, '')),
+      // 跳过图片地址 `](https://…)`：只改正文里的裸地址。
+      .replace(/(^|[\s（：:，,]|(?<!\])\()https?:\/\/([^\s<)）]+)/g, (_, pre, rest) => pre + rest.replace(/\/$/, '')),
   );
 }
 

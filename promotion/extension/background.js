@@ -1,125 +1,87 @@
 import { ADAPTERS, getAdapter } from './adapters/index.js';
 import { editorUrl } from './core/adapter.js';
 import { fillInPage } from './core/fill-page.js';
+import { checkLogin } from './core/login.js';
 
-const APP_URL = chrome.runtime.getURL('app.html');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** 点扩展图标：打开发布台（已打开就切过去）。发布台是普通标签页，切到编辑器时不会像弹窗那样关掉。 */
-chrome.action.onClicked.addListener(async () => {
-  const [ctx] = await chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [APP_URL] });
-  if (ctx?.tabId !== undefined && ctx.tabId >= 0) {
-    const tab = await chrome.tabs.update(ctx.tabId, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
-  } else await chrome.tabs.create({ url: APP_URL });
-});
-
-// 登录检查得到的上下文（开源中国用户 id、公众号 token），只留在内存和会话存储里。
-async function loadCtx() {
-  const { loginCtx = {} } = await chrome.storage.session.get('loginCtx');
-  return loginCtx;
+/**
+ * 会话存储的读改写全部串行化，避免并发检查/填写时互相覆盖。
+ * loginCtx：登录检查得到的上下文（开源中国用户 id、公众号会话 token、博客已登录标签页），只用来拼各自平台的编辑器地址。
+ * editorTabs：本扩展打开过的编辑器标签页，重填时复用，避免每次新建草稿。
+ */
+let sessionChain = Promise.resolve();
+function updateSession(key, fn) {
+  const run = sessionChain.then(async () => {
+    const { [key]: value = {} } = await chrome.storage.session.get(key);
+    const next = fn(value);
+    await chrome.storage.session.set({ [key]: next });
+    return next;
+  });
+  sessionChain = run.catch(() => {});
+  return run;
 }
-async function saveCtx(id, ctx) {
-  const all = await loadCtx();
-  all[id] = ctx;
-  await chrome.storage.session.set({ loginCtx: all });
-}
-
-/** 已打开、并且还在该平台站点上的编辑器标签页（本扩展打开过的）。 */
-async function trackedTab(id) {
-  const { editorTabs = {} } = await chrome.storage.session.get('editorTabs');
-  const tabId = editorTabs[id];
-  if (tabId === undefined) return null;
-  return chrome.tabs.get(tabId).catch(() => null);
-}
-async function trackTab(id, tabId) {
-  const { editorTabs = {} } = await chrome.storage.session.get('editorTabs');
-  editorTabs[id] = tabId;
-  await chrome.storage.session.set({ editorTabs });
+async function readSession(key) {
+  await sessionChain;
+  const { [key]: value = {} } = await chrome.storage.session.get(key);
+  return value;
 }
 
-async function checkLogin(adapter) {
-  const login = adapter.login ?? { kind: 'none' };
-  const done = (state, extra = {}) => ({ id: adapter.id, state, ...extra });
-  try {
-    if (login.kind === 'none') return done('unknown');
-    if (login.kind === 'tab') {
-      // 登录态只在某个标签页的 sessionStorage 里：逐个看已打开的该站点标签页，只取「有没有」这个布尔值。
-      const tabs = await chrome.tabs.query({ url: login.match });
-      for (const tab of tabs) {
-        const [frame] = await chrome.scripting
-          .executeScript({ target: { tabId: tab.id }, func: (key) => !!sessionStorage.getItem(key), args: [login.key] })
-          .catch(() => []);
-        if (frame?.result) {
-          await saveCtx(adapter.id, { tabId: tab.id });
-          return done('logged-in');
-        }
-      }
-      return done(tabs.length ? 'logged-out' : 'need-tab', { detail: tabs.length ? '已打开的博客标签页都没登录' : '没有打开博客后台' });
-    }
-    const res = await fetch(login.url, { credentials: 'include', redirect: 'follow', signal: AbortSignal.timeout(15_000) });
-    if (res.status === 401 || res.status === 403) return done('logged-out', { detail: `HTTP ${res.status}` });
-    if (!res.ok) return done('error', { detail: `HTTP ${res.status}` });
-    if (login.kind === 'json') {
-      const json = await res.json().catch(() => null);
-      if (!json) return done('error', { detail: '返回的不是 JSON' });
-      const verdict = login.test(json);
-      return done(verdict === true ? 'logged-in' : verdict === false ? 'logged-out' : verdict);
-    }
-    if (login.kind === 'redirect') {
-      const m = login.loggedIn.exec(res.url);
-      if (!m) return done('logged-out');
-      await saveCtx(adapter.id, { ...m.groups });
-      return done('logged-in');
-    }
-    if (login.kind === 'html') return done(login.loggedIn.test(await res.text()) ? 'logged-in' : 'logged-out');
-    return done('unknown');
-  } catch (error) {
-    return done('error', { detail: error instanceof Error ? error.message : String(error) });
-  }
-}
+/** 登录检查要用的浏览器能力（注入给 core/login.js 的策略）。 */
+const loginDeps = {
+  fetch: (url) => fetch(url, { credentials: 'include', redirect: 'follow', signal: AbortSignal.timeout(15_000) }),
+  queryTabs: (pattern) => chrome.tabs.query({ url: pattern }),
+  runInTab: async (tabId, func, args) => {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func, args }).catch(() => []);
+    return frame?.result === true;
+  },
+};
 
 async function checkAll() {
-  const results = await Promise.all(ADAPTERS.map(checkLogin));
-  const logins = Object.fromEntries(results.map((r) => [r.id, { ...r, at: Date.now() }]));
+  const results = await Promise.all(ADAPTERS.map((a) => checkLogin(a, loginDeps)));
+  // 收齐后一次写入；退出登录的平台把旧上下文清掉。
+  await updateSession('loginCtx', () => Object.fromEntries(results.filter((r) => r.ctx).map((r) => [r.id, r.ctx])));
+  const logins = Object.fromEntries(results.map(({ ctx: _ctx, ...r }) => [r.id, { ...r, at: Date.now() }]));
   await chrome.storage.local.set({ logins });
   return logins;
 }
 
-/** 等标签页加载完成；标签页被关闭或超时则失败，三条路径都会移除监听器。 */
-function waitForComplete(tabId, timeoutMs = 30_000) {
+/** 等标签页加载完成；标签页被关闭或超时则失败，所有路径都会移除监听器。 */
+function waitForComplete(tabId, { timeoutMs = 30_000, navigating = false } = {}) {
   return new Promise((resolve, reject) => {
-    const cleanup = () => {
+    // 刚发起导航时旧页面可能还报 complete：先等到 loading，再等 complete。
+    let started = !navigating;
+    let settled = false;
+    const finish = (fn) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
+      clearTimeout(startTimer);
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.tabs.onRemoved.removeListener(onRemoved);
+      fn();
     };
     const onUpdated = (id, info) => {
-      if (id === tabId && info.status === 'complete') {
-        cleanup();
-        resolve();
-      }
+      if (id !== tabId) return;
+      if (info.status === 'loading') started = true;
+      if (started && info.status === 'complete') finish(resolve);
     };
     const onRemoved = (id) => {
-      if (id === tabId) {
-        cleanup();
-        reject(new Error('编辑器标签页被关掉了'));
-      }
+      if (id === tabId) finish(() => reject(new Error('编辑器标签页被关掉了')));
     };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error('编辑器加载超时'));
-    }, timeoutMs);
+    const timer = setTimeout(() => finish(() => reject(new Error('编辑器加载超时'))), timeoutMs);
+    const checkNow = () =>
+      chrome.tabs.get(tabId).then(
+        (tab) => tab.status === 'complete' && finish(resolve),
+        () => {},
+      );
+    // 导航 5 秒还没开始（比如地址没变），就按当前状态继续。
+    const startTimer = setTimeout(() => {
+      started = true;
+      checkNow();
+    }, navigating ? 5000 : 0);
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.tabs.onRemoved.addListener(onRemoved);
-    chrome.tabs.get(tabId).then(
-      (tab) => {
-        if (tab.status === 'complete') {
-          cleanup();
-          resolve();
-        }
-      },
-      () => {},
-    );
   });
 }
 
@@ -158,78 +120,106 @@ async function inject(tabId, adapter, content) {
     });
     const hit = frames.map((f) => f.result).find(Boolean);
     if (hit) return hit;
-    await new Promise((r) => setTimeout(r, 1500));
+    await sleep(1500);
   }
   throw new Error('没找到编辑器所在的页面');
 }
 
-const good = (r) => r.body !== 'failed' && r.body !== 'missing' && r.title !== 'failed' && r.title !== 'missing';
+const bad = (v) => v === 'failed' || v === 'missing';
+const good = (r) => Object.entries(r).every(([k, v]) => k === 'errors' || k === 'publish' || !bad(v));
 
-async function fillOne(adapter, content, appTabId) {
-  const ctx = (await loadCtx())[adapter.id] ?? {};
+/** 找可复用的标签页：博客用登录过的那个；其他平台用本扩展上次打开的编辑器。 */
+async function reusableTab(adapter) {
+  const tabId = adapter.reuseTab ? (await readSession('loginCtx'))[adapter.id]?.tabId : (await readSession('editorTabs'))[adapter.id];
+  if (tabId === undefined) return null;
+  return chrome.tabs.get(tabId).catch(() => null);
+}
+
+async function fillOne(adapter, content, { active }) {
+  const ctx = (await readSession('loginCtx'))[adapter.id] ?? {};
   const url = editorUrl(adapter, ctx);
   await progress(adapter.id, { phase: 'opening' });
 
-  // 复用：博客复用已登录的那个标签页；其他平台复用本扩展上次打开、仍停在该站点的编辑器标签页，避免每次新建草稿。
-  let tab = adapter.reuseTab && ctx.tabId !== undefined ? await chrome.tabs.get(ctx.tabId).catch(() => null) : await trackedTab(adapter.id);
+  let tab = await reusableTab(adapter);
+  let navigating = false;
   if (tab?.url && new URL(tab.url).host === new URL(url).host) {
     // 还停在编辑器上就原地重填（覆盖同一篇草稿）；已经离开编辑器就在这个标签页里重新打开编辑器。
     if (tab.status !== 'complete' || !(await hasEditor(tab.id, adapter))) {
       tab = await chrome.tabs.update(tab.id, { url });
-      // update 返回时旧页面可能还显示 complete，等导航真正开始。
-      await new Promise((r) => setTimeout(r, 500));
+      navigating = true;
     }
-  } else tab = await chrome.tabs.create({ url, active: false });
-  await trackTab(adapter.id, tab.id);
+    if (active) {
+      await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    }
+  } else {
+    tab = await chrome.tabs.create({ url, active });
+    navigating = true;
+  }
+  if (!adapter.reuseTab) await updateSession('editorTabs', (t) => ({ ...t, [adapter.id]: tab.id }));
 
-  await waitForComplete(tab.id);
+  await waitForComplete(tab.id, { navigating });
   await progress(adapter.id, { phase: 'filling', tabId: tab.id });
   let result = await inject(tab.id, adapter, content);
-  if (!good(result)) {
-    // 后台标签页里有的编辑器不完整渲染：切到前台再填一次，填完切回发布台。
+  if (!good(result) && !active) {
+    // 后台标签页里有的编辑器不完整渲染：切到前台再填一次。
     await chrome.tabs.update(tab.id, { active: true });
-    await new Promise((r) => setTimeout(r, 1500));
+    await sleep(1500);
     result = await inject(tab.id, adapter, content);
-    if (appTabId !== undefined) await chrome.tabs.update(appTabId, { active: true }).catch(() => {});
   }
   await progress(adapter.id, { phase: good(result) ? 'done' : 'partial', tabId: tab.id, result });
 }
 
+const running = new Set();
 let queue = Promise.resolve();
-function fillMany(jobs, appTabId) {
-  for (const job of jobs) void progress(job.id, { phase: 'queued' });
-  // 一个接一个填：同时打开太多编辑器容易触发平台风控，也不好看清进度。
+/** 依次填写：同时打开太多编辑器容易触发平台风控，也不好看清进度。同一平台已在队列里就跳过。 */
+function fillMany(jobs, { active = false } = {}) {
+  const fresh = jobs.filter((job) => !running.has(job.id));
+  for (const job of fresh) {
+    running.add(job.id);
+    void progress(job.id, { phase: 'queued' });
+  }
   queue = queue.then(async () => {
-    for (const job of jobs) {
+    for (const job of fresh) {
       const adapter = getAdapter(job.id);
-      if (!adapter?.fill) {
-        await progress(job.id, { phase: 'failed', error: '这个平台还不支持自动填写' });
-        continue;
-      }
       try {
-        await fillOne(adapter, job.content, appTabId);
+        if (!adapter?.fill) throw new Error('这个平台还不支持自动填写');
+        await fillOne(adapter, job.content, { active });
       } catch (error) {
         await progress(job.id, { phase: 'failed', error: error instanceof Error ? error.message : String(error) });
+      } finally {
+        running.delete(job.id);
       }
     }
   });
-  return queue;
+  return fresh.map((j) => j.id);
 }
 
 async function openTab(id, kind) {
+  if (kind === 'page') {
+    // 发布编辑器已经开着就切过去并换到对应页签，否则新开。
+    const url = chrome.runtime.getURL(`editor.html${id ? `#${id}` : ''}`);
+    const [ctx] = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).then((all) =>
+      all.filter((c) => c.documentUrl?.startsWith(chrome.runtime.getURL('editor.html'))),
+    );
+    if (ctx?.tabId >= 0) {
+      const tab = await chrome.tabs.update(ctx.tabId, { url, active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+    } else await chrome.tabs.create({ url });
+    return;
+  }
   const adapter = getAdapter(id);
   if (!adapter) return;
   if (kind === 'editor') {
-    const tab = (adapter.reuseTab ? null : await trackedTab(id)) ?? null;
-    const ctx = (await loadCtx())[id] ?? {};
-    const reuse = adapter.reuseTab && ctx.tabId !== undefined ? await chrome.tabs.get(ctx.tabId).catch(() => null) : tab;
-    if (reuse) {
-      await chrome.tabs.update(reuse.id, { active: true });
-      await chrome.windows.update(reuse.windowId, { focused: true });
+    const tab = await reusableTab(adapter);
+    if (tab) {
+      await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
       return;
     }
+    const ctx = (await readSession('loginCtx'))[id] ?? {};
     const created = await chrome.tabs.create({ url: editorUrl(adapter, ctx) });
-    if (!adapter.reuseTab) await trackTab(id, created.id);
+    if (!adapter.reuseTab) await updateSession('editorTabs', (t) => ({ ...t, [id]: created.id }));
     return;
   }
   const url = kind === 'setup' ? adapter.setupUrl : adapter.loginUrl;
@@ -243,8 +233,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       checkAll().then(sendResponse);
       return true;
     case 'fill':
-      fillMany(message.jobs ?? [], sender.tab?.id);
-      sendResponse({ ok: true });
+      sendResponse({ started: fillMany(message.jobs ?? [], { active: !!message.active }) });
+      return false;
+    case 'status':
+      sendResponse({ running: [...running] });
       return false;
     case 'open':
       openTab(message.id, message.kind).then(() => sendResponse({ ok: true }));

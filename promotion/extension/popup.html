@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img class="logo" src="icon.svg" alt="" width="26" height="26" />
+      <h1>Zhin 推广发布助手</h1>
+      <button id="check" class="icon-btn" type="button" title="重新检查登录" aria-label="重新检查登录">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+    </header>
+
+    <!-- 稿件 -->
+    <section class="card post">
+      <div class="post-head">
+        <span class="eyebrow">稿件</span>
+        <button id="import-toggle" class="link-btn" type="button">导入</button>
+      </div>
+      <p id="post-title" class="post-title"></p>
+      <p id="post-meta" class="post-meta"></p>
+
+      <div id="import" class="import" hidden>
+        <div class="seg" role="tablist" aria-label="导入方式">
+          <button class="seg-btn active" type="button" data-way="url">链接</button>
+          <button class="seg-btn" type="button" data-way="paste">粘贴</button>
+          <button class="seg-btn" type="button" data-way="file">文件</button>
+        </div>
+        <div data-pane="url">
+          <div class="row-inline">
+            <input id="source" type="url" spellcheck="false" placeholder="Markdown / README / GitHub 仓库地址" />
+            <button id="load" class="btn primary sm" type="button">导入</button>
+          </div>
+          <div class="examples">
+            <button class="link-btn" type="button" data-example="https://github.com/zhinjs/zhin">zhinjs/zhin 的 README</button>
+            <button class="link-btn" type="button" data-example="https://raw.githubusercontent.com/zhinjs/zhin/main/promotion/posts/launch.zh.md">推广稿</button>
+          </div>
+        </div>
+        <div data-pane="paste" hidden>
+          <textarea id="paste" class="mono" rows="5" spellcheck="false" placeholder="粘贴 Markdown，可带 front matter"></textarea>
+          <button id="paste-use" class="btn primary sm" type="button">用这段内容</button>
+        </div>
+        <div data-pane="file" hidden>
+          <p class="hint">选文件时弹出菜单会被系统关掉，所以在编辑器页面里选（也可以直接把文件拖进去）。</p>
+          <button id="file-open" class="btn sm" type="button">打开编辑器选择文件</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 平台 -->
+    <section class="platforms-card">
+      <div class="list-head">
+        <label class="check-all"><input id="all" type="checkbox" /> <span>全选可填写的</span></label>
+        <span id="counts" class="muted small"></span>
+      </div>
+      <ul id="platforms" class="platforms" aria-label="平台"></ul>
+    </section>
+
+    <footer class="foot">
+      <button id="fill" class="btn primary" type="button" disabled>批量填入</button>
+      <button id="open-editor" class="btn" type="button">编辑器</button>
+    </footer>
+    <p id="foot-hint" class="foot-hint"></p>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

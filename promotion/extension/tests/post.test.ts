@@ -36,7 +36,10 @@ describe('parsePost', () => {
       '# not a title',
       '```',
     ].join('\n');
-    const post = parsePost(readme, { baseUrl: 'https://github.com/zhinjs/zhin/blob/HEAD/' });
+    const post = parsePost(readme + '\n\n![shot](./docs/shot.png)', {
+      baseUrl: 'https://github.com/zhinjs/zhin/blob/HEAD/',
+      imageBaseUrl: 'https://raw.githubusercontent.com/zhinjs/zhin/HEAD/',
+    });
     expect(post.source).toBe('readme');
     expect(post.title).toBe('Zhin.js');
     expect(post.summary).toBe('TypeScript 聊天机器人框架，见 文档。');
@@ -44,15 +47,21 @@ describe('parsePost', () => {
     expect(post.body).not.toContain('<p');
     expect(post.body).toContain('(https://github.com/zhinjs/zhin/blob/HEAD/docs/index.md)');
     expect(post.body).toContain('# not a title');
+    expect(post.body).toContain('![shot](https://raw.githubusercontent.com/zhinjs/zhin/HEAD/docs/shot.png)');
   });
 });
 
 describe('resolveSource', () => {
   it('maps GitHub repo and blob URLs to raw files', () => {
-    expect(resolveSource('https://github.com/zhinjs/zhin').fetchUrl).toBe('https://raw.githubusercontent.com/zhinjs/zhin/HEAD/README.md');
+    expect(resolveSource('https://github.com/zhinjs/zhin')).toEqual({
+      fetchUrl: 'https://raw.githubusercontent.com/zhinjs/zhin/HEAD/README.md',
+      baseUrl: 'https://github.com/zhinjs/zhin/blob/HEAD/',
+      imageBaseUrl: 'https://raw.githubusercontent.com/zhinjs/zhin/HEAD/',
+    });
     expect(resolveSource('https://github.com/zhinjs/zhin/blob/main/docs/a.md')).toEqual({
       fetchUrl: 'https://raw.githubusercontent.com/zhinjs/zhin/main/docs/a.md',
       baseUrl: 'https://github.com/zhinjs/zhin/blob/main/docs/a.md',
+      imageBaseUrl: 'https://raw.githubusercontent.com/zhinjs/zhin/main/docs/a.md',
     });
   });
 
