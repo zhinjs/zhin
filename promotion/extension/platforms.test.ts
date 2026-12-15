@@ -2,7 +2,7 @@ import { PLATFORMS, looksLikeLoginPage, parsePost } from './platforms.js';
 
 describe('promotion extension platforms', () => {
   it('detects redirects to a sign-in page', () => {
-    expect(looksLikeLoginPage('https://www.v2ex.com/signin?next=%2Fsettings')).toBe(true);
+    expect(looksLikeLoginPage('https://account.cnblogs.com/signin?returnUrl=x')).toBe(true);
     expect(looksLikeLoginPage('https://passport.csdn.net/login')).toBe(true);
     expect(looksLikeLoginPage('https://i.cnblogs.com/posts')).toBe(false);
   });

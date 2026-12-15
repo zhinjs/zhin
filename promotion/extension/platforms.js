@@ -53,10 +53,10 @@ export const PLATFORMS = [
     verified: false,
   },
   {
-    id: 'v2ex',
-    name: 'V2EX（分享创造）',
-    loginCheck: { kind: 'redirect', url: 'https://www.v2ex.com/settings' },
-    editor: 'https://www.v2ex.com/write?node=create',
+    id: 'blog',
+    name: '个人博客 blog.liucl.cn',
+    loginCheck: { kind: 'manual' },
+    editor: 'https://blog.liucl.cn/admin/posts/add',
     verified: false,
   },
   {
