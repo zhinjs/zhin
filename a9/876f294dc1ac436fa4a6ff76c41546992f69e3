@@ -1,0 +1,32 @@
+.changeset/feat-rich-chat-segments-phase2.md
+  h_6f5e45c41d0910 1-7
+packages/host/http/src/console-rpc-extended/inbox-rpc.ts
+  h_6f5e45c41d0910 170,176,180-306
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 1697-1783
+packages/im/zhin/src/instance/console/console-segments.ts
+  h_6f5e45c41d0910 7-9,11-14,32-37,63-78,117,119-120,142,155-158,160,162
+packages/im/zhin/tests/instance/console/console-segments.test.ts
+  h_6f5e45c41d0910 5,78,81-88,91-97,100-193
+packages/im/zhin/tests/instance/console/console-send-content.test.ts
+  h_6f5e45c41d0910 102-112
+plugins/adapters/icqq/src/icqq-inbound.ts
+  h_6f5e45c41d0910 462-480,520-524,635-753
+plugins/adapters/icqq/src/outbound-media.ts
+  h_6f5e45c41d0910 13,16,20-21,23,25-36,38-42,44,126,129,135
+plugins/adapters/icqq/tests/icqq-inbound.test.ts
+  h_6f5e45c41d0910 379-485
+plugins/adapters/icqq/tests/outbound-media.test.ts
+  h_6f5e45c41d0910 91-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a9876f294dc1ac436fa4a6ff76c41546992f69e3",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
