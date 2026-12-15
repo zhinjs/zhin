@@ -1,5 +1,22 @@
 # @zhin.js/adapter-process
 
+## 1.3.14
+
+### Patch Changes
+
+- ce9129f: Support sanitized rich `segments` in live `message.receive` SSE events and `inbox.messages` RPC responses, allow bounded raster `data:image/` URLs on echoed image segments, map legacy `base64://` media URLs to `kind: 'base64'` for untrusted media validation, spool ICQQ `file` attachments with `data:` / `base64` payloads while preserving safe filenames, expose read-only `endpoint.resolve_forward` Console RPC (ADR 0049 `endpoint.view`), and support canonical `entries` in Sandbox `renderForward`.
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+- Updated dependencies [60f7428]
+- Updated dependencies [9dc8cae]
+  - @zhin.js/core@1.15.8
+  - @zhin.js/host-http@1.8.10
+  - @zhin.js/console-protocol@1.10.6
+  - @zhin.js/page@1.3.7
+  - @zhin.js/adapter@1.6.8
+  - @zhin.js/feature-kit@1.1.26
+  - @zhin.js/client@1.5.9
+
 ## 1.3.13
 
 ### Patch Changes

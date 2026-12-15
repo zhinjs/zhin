@@ -1,5 +1,13 @@
 # @zhin.js/scaffold-wizard
 
+## 1.4.13
+
+### Patch Changes
+
+- Updated dependencies [4689513]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/runtime@1.8.5
+
 ## 1.4.12
 
 ### Patch Changes

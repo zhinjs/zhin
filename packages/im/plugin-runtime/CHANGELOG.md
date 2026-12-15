@@ -1,5 +1,11 @@
 # @zhin.js/plugin-runtime
 
+## 1.5.5
+
+### Patch Changes
+
+- 4689513: Replace verbose `__zhin_plugin__...` physical database table names and plugin schedule IDs with clean, readable names (`rss_subscriptions`, `group_suite__checkins`, `group-suite:flush-stats`), with automatic idempotent startup table migration and an offline SQLite migration helper script.
+
 ## 1.5.4
 
 ### Patch Changes

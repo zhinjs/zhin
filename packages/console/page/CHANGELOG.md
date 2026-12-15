@@ -1,5 +1,13 @@
 # @zhin.js/page
 
+## 1.3.7
+
+### Patch Changes
+
+- Updated dependencies [4689513]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/feature-kit@1.1.26
+
 ## 1.3.6
 
 ### Patch Changes

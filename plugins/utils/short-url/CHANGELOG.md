@@ -1,5 +1,13 @@
 # @zhin.js/plugin-short-url
 
+## 1.1.34
+
+### Patch Changes
+
+- @zhin.js/page@1.3.7
+- @zhin.js/skill@1.1.27
+- @zhin.js/tool@1.1.32
+
 ## 1.1.33
 
 ### Patch Changes

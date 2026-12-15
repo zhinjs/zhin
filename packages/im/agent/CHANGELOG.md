@@ -1,5 +1,31 @@
 # @zhin.js/agent
 
+## 1.11.8
+
+### Patch Changes
+
+- 88d7184: Fix native LLM stream timeout cancellation, harness/budget memory leaks, recursive outbound leak inspection, idle session archiving, approval queue abort handling, and orphan tool result repair.
+- e0683da: Use clean short LLM-facing names for specialist agents and plugin tools while keeping internal history, policies, hooks, and session snapshots canonical.
+- 01a94a5: Use short skill names in `## Available skills`, `## Suggested skill`, and `discover(kind="skill")` whenever a skill's short `name` is unique among visible skills, falling back to `qualifiedName` only on name collisions. `load_skill` and `use_capability` continue to accept both short and qualified names.
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+- Updated dependencies [88d7184]
+- Updated dependencies [60f7428]
+- Updated dependencies [e0683da]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/core@1.15.8
+  - @zhin.js/ai@1.9.9
+  - @zhin.js/harness@1.1.5
+  - @zhin.js/database@1.2.8
+  - @zhin.js/adapter@1.6.8
+  - @zhin.js/agent-feature@1.1.27
+  - @zhin.js/feature-kit@1.1.26
+  - @zhin.js/mcp-feature@1.2.6
+  - @zhin.js/permission@1.3.7
+  - @zhin.js/prompt-section@1.1.26
+  - @zhin.js/skill@1.1.27
+  - @zhin.js/tool@1.1.32
+
 ## 1.11.7
 
 ### Patch Changes

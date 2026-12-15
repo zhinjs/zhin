@@ -1,5 +1,13 @@
 # @zhin.js/plugin-ledger
 
+## 1.0.21
+
+### Patch Changes
+
+- @zhin.js/page@1.3.7
+- @zhin.js/skill@1.1.27
+- @zhin.js/tool@1.1.32
+
 ## 1.0.20
 
 ### Patch Changes

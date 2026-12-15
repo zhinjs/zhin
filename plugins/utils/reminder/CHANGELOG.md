@@ -1,5 +1,13 @@
 # @zhin.js/plugin-reminder
 
+## 1.0.31
+
+### Patch Changes
+
+- @zhin.js/page@1.3.7
+- @zhin.js/skill@1.1.27
+- @zhin.js/tool@1.1.32
+
 ## 1.0.30
 
 ### Patch Changes

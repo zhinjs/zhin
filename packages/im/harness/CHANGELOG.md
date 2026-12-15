@@ -1,5 +1,11 @@
 # @zhin.js/harness
 
+## 1.1.5
+
+### Patch Changes
+
+- 88d7184: Fix native LLM stream timeout cancellation, harness/budget memory leaks, recursive outbound leak inspection, idle session archiving, approval queue abort handling, and orphan tool result repair.
+
 ## 1.1.4
 
 ### Patch Changes

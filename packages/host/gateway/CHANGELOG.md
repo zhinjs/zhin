@@ -1,5 +1,21 @@
 # @zhin.js/gateway
 
+## 1.9.9
+
+### Patch Changes
+
+- 9dc8cae: Fix runtime gen-0 snapshot access, gateway supervisor disposal, HTTP lease/SSE leak handling, SQLite log pruning batching, and bounded log tail reading.
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+- Updated dependencies [60f7428]
+- Updated dependencies [9dc8cae]
+  - @zhin.js/plugin-runtime@1.5.5
+  - @zhin.js/host-http@1.8.10
+  - @zhin.js/console-protocol@1.10.6
+  - @zhin.js/database@1.2.8
+  - @zhin.js/runtime@1.8.5
+  - @zhin.js/scaffold-wizard@1.4.13
+
 ## 1.9.8
 
 ### Patch Changes

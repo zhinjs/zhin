@@ -1,5 +1,14 @@
 # @zhin.js/ai
 
+## 1.9.9
+
+### Patch Changes
+
+- 88d7184: Fix native LLM stream timeout cancellation, harness/budget memory leaks, recursive outbound leak inspection, idle session archiving, approval queue abort handling, and orphan tool result repair.
+- e0683da: Use clean short LLM-facing names for specialist agents and plugin tools while keeping internal history, policies, hooks, and session snapshots canonical.
+- Updated dependencies [4689513]
+  - @zhin.js/plugin-runtime@1.5.5
+
 ## 1.9.8
 
 ### Patch Changes

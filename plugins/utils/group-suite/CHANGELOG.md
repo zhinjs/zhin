@@ -1,5 +1,19 @@
 # @zhin.js/plugin-group-suite
 
+## 1.1.45
+
+### Patch Changes
+
+- fc17f22: - `zhin.js`: fall back to `hostEnvironment` in `currentEnvironment()` while `host.runtime.snapshot.generation === 0` so initial startup handoff account environment resolution does not call `snapshots.acquire()` before generation 1 is published.
+  - `@zhin.js/plugin-group-suite`: add `'排行榜'` as a Chinese alias for the `rank` command alongside `'checkin rank'` and `'积分排行'` (without colliding with `game-hub`'s `'排行'`).
+- Updated dependencies [4689513]
+- Updated dependencies [ce9129f]
+- Updated dependencies [60f7428]
+  - @zhin.js/core@1.15.8
+  - @zhin.js/page@1.3.7
+  - @zhin.js/skill@1.1.27
+  - @zhin.js/tool@1.1.32
+
 ## 1.1.44
 
 ### Patch Changes
