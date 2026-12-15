@@ -1,0 +1,28 @@
+.changeset/feat-icqq-quote-source-and-media-refresh.md
+  h_6f5e45c41d0910 1-5
+plugins/adapters/icqq/src/endpoint.ts
+  h_6f5e45c41d0910 20,87,234-237,287,344-349
+plugins/adapters/icqq/src/icqq-inbound.ts
+  h_6f5e45c41d0910 1078-1333,1347-1348
+plugins/adapters/icqq/src/nt-media-refresh.ts
+  h_6f5e45c41d0910 1-187
+plugins/adapters/icqq/tests/_icqq-mock.ts
+  h_6f5e45c41d0910 154
+plugins/adapters/icqq/tests/icqq-inbound.test.ts
+  h_6f5e45c41d0910 3,6,173-176,737-848
+plugins/adapters/icqq/tests/nt-media-refresh.test.ts
+  h_6f5e45c41d0910 1-188
+plugins/adapters/icqq/tests/uni-channel.test.ts
+  h_6f5e45c41d0910 204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "81d2998c49fc01348698b78f8658e5dd3fd83caf",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
