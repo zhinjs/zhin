@@ -11,23 +11,28 @@ import {
   Pencil,
   Play,
   Plus,
-  Radio,
-  RefreshCw,
   Server,
-  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
   Webhook,
 } from 'lucide-react';
-import { translate, useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  translate,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -37,28 +42,18 @@ import {
   ConfirmDialog,
   ContentStack,
   Disclosure,
-  EmptyState,
   FormField,
   Grid,
   Input,
   JsonBlock,
   KeyValueList,
-  LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   Segmented,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  WorkbenchHero,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchHeroStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import { NapcatAccountDialog } from './AccountDialog.js';
 import { NAPCAT_WORKBENCH_DICTIONARY } from './i18n.js';
@@ -703,142 +698,11 @@ export default function NapcatWorkbench(props: NapcatWorkbenchProps = {}) {
     };
   }, [previewMode, liveWssPreview, liveHttpPreview, generatedToken]);
 
-  const heroStatus = useMemo<WorkbenchHeroStatus>(() => {
-    if (stats.online > 0) return { label: t('桥接在线'), tone: 'online', pulse: true };
-    if (stats.issues > 0) return { label: t('链路异常'), tone: 'warning', pulse: true };
-    if (stats.starting > 0) return { label: t('正在建连'), tone: 'warning', pulse: true };
-    return { label: t('等待接入'), tone: 'idle', pulse: false };
-  }, [stats.online, stats.issues, stats.starting, t]);
-
-  // Pipeline state derived from selected bridge (or previewMode when none selected)
-  const activeMode: NapcatConnectionMode = selectedCard ? selectedCard.mode : previewMode;
-  const activeOnline = Boolean(selectedCard?.online);
-  const activeDesired = Boolean(selectedCard?.desiredEnabled);
-  const activeFailed = Boolean(selectedCard?.failureMessage || selectedCard?.startPhase === 'failed');
-  const activeTargetUrl = selectedCard
-    ? (selectedCard.values.url || 'ws://127.0.0.1:3001')
-    : 'ws://127.0.0.1:3001';
-  const activeWssCallback = selectedCard
-    ? previewCallbackUrl(selectedCard.values.path || '/napcat/ws', 'ws')
-    : liveWssPreview;
-  const activeHttpPostCallback = selectedCard
-    ? previewCallbackUrl(selectedCard.values.post_path || '/napcat/event', 'http')
-    : liveHttpPreview;
-  const activeHasToken = selectedCard ? Boolean(selectedCard.values.access_token) : Boolean(generatedToken);
-  const activeTimingText = selectedCard
-    ? selectedCard.mode === 'http'
-      ? `${selectedCard.values.poll_interval || '30000'} ms`
-      : selectedCard.mode === 'wss'
-        ? `${selectedCard.values.heartbeat_interval || '30000'} ms`
-        : `${selectedCard.values.heartbeat_interval || '30000'} / ${selectedCard.values.reconnect_interval || '5000'} ms`
-    : '30000 / 5000 ms';
-  const activeStatsText = selectedCard?.summary?.messageStats
-    ? `↑ ${selectedCard.summary.messageStats.sent} · ↓ ${selectedCard.summary.messageStats.received}`
-    : (selectedCard?.transportLabel || '—');
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const stepClientStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : activeDesired
-          ? 'warning'
-          : 'idle';
-    const stepTransportStatus: PipelineStepStatus = activeOnline
-      ? 'active'
-      : activeFailed
-        ? 'danger'
-        : activeDesired
-          ? 'warning'
-          : 'idle';
-    const stepAuthStatus: PipelineStepStatus = activeHasToken
-      ? (activeOnline ? 'ready' : 'active')
-      : 'idle';
-    const stepDispatchStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeDesired
-        ? 'active'
-        : 'idle';
-
-    const callbackUrl = activeMode === 'wss' ? activeWssCallback : activeHttpPostCallback;
-    const isCallbackMode = activeMode === 'wss' || activeMode === 'http';
-
-    return [
-      {
-        id: 'client',
-        icon: <Cat />,
-        title: t('NapCat 客户端'),
-        subtitle: selectedCard ? selectedCard.id : t('NapCatQQ 节点'),
-        value: activeMode === 'ws'
-          ? t('暴露 WS 服务端')
-          : activeMode === 'wss'
-            ? t('主动回连 Zhin')
-            : t('HTTP API + 上报'),
-        status: stepClientStatus,
-      },
-      {
-        id: 'transport',
-        icon: activeMode === 'http' ? <Webhook /> : <Radio />,
-        title: t('正向 WS / 反向 WS / HTTP'),
-        subtitle: modeBadgeLabel(activeMode, t),
-        value: (
-          <CodeText className="text-xs break-all">
-            {isCallbackMode ? callbackUrl : activeTargetUrl}
-          </CodeText>
-        ),
-        status: stepTransportStatus,
-        action: isCallbackMode ? (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopyValue('pipe-cb', callbackUrl)}
-            className="console-touch"
-          >
-            {copiedId === 'pipe-cb' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-            {copiedId === 'pipe-cb' ? t('已复制') : t('复制回调')}
-          </Button>
-        ) : undefined,
-      },
-      {
-        id: 'auth',
-        icon: <ShieldCheck />,
-        title: t('Access Token 鉴权'),
-        subtitle: t('请求头或查询参数'),
-        value: activeHasToken ? t('Token 已配置') : t('未设置密钥'),
-        status: stepAuthStatus,
-      },
-      {
-        id: 'dispatch',
-        icon: <MessageSquare />,
-        title: t('心跳与消息收发'),
-        subtitle: <span className="tabular-nums">{activeTimingText}</span>,
-        value: <span className="tabular-nums">{activeStatsText}</span>,
-        status: stepDispatchStatus,
-      },
-    ];
-  }, [
-    activeOnline,
-    activeFailed,
-    activeDesired,
-    activeHasToken,
-    activeMode,
-    activeWssCallback,
-    activeHttpPostCallback,
-    activeTargetUrl,
-    activeTimingText,
-    activeStatsText,
-    selectedCard,
-    copiedId,
-    handleCopyValue,
-    t,
-  ]);
-
-  const railStatusTone = (card: NapcatAccountCardModel): WorkbenchStatusTone => {
+  const accountCardState = (card: NapcatAccountCardModel): AdapterAccountCardState => {
     if (card.online) return 'online';
-    if (card.startPhase === 'failed' || card.failureMessage) return 'danger';
-    if (card.startPhase === 'retrying' || card.desiredEnabled) return 'warning';
-    return 'idle';
+    if (card.startPhase === 'failed' || card.failureMessage) return 'error';
+    if (card.retiring || card.startPhase === 'retrying' || card.desiredEnabled) return 'connecting';
+    return 'stopped';
   };
 
   const statusToneAndWord = (card: NapcatAccountCardModel) => {
@@ -993,233 +857,329 @@ export default function NapcatWorkbench(props: NapcatWorkbenchProps = {}) {
         ]
     : [];
 
-  return (
-    <div className="zhin-napcat-wb console-cq">
-      <ContentStack gap="section">
-        <WorkbenchHero
-          tone="cyan"
-          icon={<Cat />}
-          title={t('NapCat 桥接工作台')}
-          subtitle={t('NapCatQQ 连接与账号管理')}
-          status={heroStatus}
-          badges={(
-            <>
-              <Badge variant="outline">OneBot 11 · NapCatQQ</Badge>
-              {runtime ? (
-                <Badge variant="neutral">
-                  <span className="tabular-nums">{`g${runtime.generation} · r${runtime.revision ?? 0}`}</span>
-                </Badge>
-              ) : null}
-            </>
-          )}
-          actions={(
-            <>
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                loading={refreshing}
-                onClick={() => void loadAll(true)}
-                className="console-touch"
-              >
-                <RefreshCw aria-hidden="true" />
-                {t('刷新状态')}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                disabled={!runtime?.canManage}
-                onClick={() => openAddDrawer(previewMode)}
-                className="console-touch"
-              >
-                <Plus aria-hidden="true" />
-                {t('添加账号')}
-              </Button>
-            </>
-          )}
-          metrics={[
-            {
-              label: t('在线桥接'),
-              value: <span className="tabular-nums">{`${stats.online} / ${accountCards.length}`}</span>,
-              hint: stats.issues > 0 ? t('{0} 条异常', stats.issues) : t('握手在线比例'),
-              tone: stats.online > 0 ? 'success' : stats.issues > 0 ? 'warning' : 'default',
-            },
-            {
-              label: t('正向 WS'),
-              value: <span className="tabular-nums">{stats.ws}</span>,
-              hint: t('ws:// 出站'),
-              tone: stats.ws > 0 ? 'primary' : 'default',
-            },
-            {
-              label: t('反向 WS'),
-              value: <span className="tabular-nums">{stats.wss}</span>,
-              hint: t('wss:// 入站'),
-              tone: stats.wss > 0 ? 'primary' : 'default',
-            },
-            {
-              label: t('HTTP Webhook'),
-              value: <span className="tabular-nums">{stats.http}</span>,
-              hint: t('API + POST'),
-              tone: stats.http > 0 ? 'primary' : 'default',
-            },
-          ]}
-        />
+  const statusSummary = accountCards.length > 0
+    ? stats.issues > 0
+      ? t('{0} 在线 · {1} 异常', stats.online, stats.issues)
+      : t('{0} / {1} 在线', stats.online, accountCards.length)
+    : t('暂无桥接实例');
 
-        {loadError ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{loadError}</AlertDescription>
-          </Alert>
-        ) : null}
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: t('刷新状态'),
+        onAction: () => void loadAll(true),
+      }
+    : notice && notice.kind === 'error'
+      ? {
+          tone: 'destructive',
+          message: notice.message,
+          actionLabel: t('关闭提示'),
+          onAction: () => setNotice(undefined),
+        }
+      : runtime?.needsMigration
+        ? {
+            tone: 'warning',
+            message: t('配置文件中的账号等待迁入持久化目录。'),
+            actionLabel: runtime.canMigrate ? t('确认迁移') : undefined,
+            actionDisabled: busyKey === 'migration',
+            onAction: runtime.canMigrate ? handlePromptDefaultMigration : undefined,
+          }
+        : driftAttentionCount > 0
+          ? {
+              tone: 'warning',
+              message: (
+                <>
+                  <span>{t('检测到未同步配置：')}</span>
+                  <CodeText>
+                    {[...attentionDriftEntries.map((e) => e.id), ...driftUnverified.map((u) => u.id)].join(', ')}
+                  </CodeText>
+                </>
+              ),
+              actionLabel: t('配置同步'),
+              onAction: () => setStageTab('reference'),
+            }
+          : null;
 
-        {notice ? (
-          <Alert
-            variant={notice.kind === 'error' ? 'destructive' : 'success'}
-            role={notice.kind === 'error' ? 'alert' : undefined}
-          >
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>{notice.message}</span>
-              <Button type="button" variant="white" size="sm" onClick={() => setNotice(undefined)} className="console-touch">
-                {t('关闭提示')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
+  const topNotice: AdapterWorkbenchAlert | null = notice && notice.kind === 'ok'
+    ? {
+        tone: 'success',
+        message: notice.message,
+        actionLabel: t('关闭提示'),
+        onAction: () => setNotice(undefined),
+      }
+    : null;
 
-        {runtime?.needsMigration ? (
-          <Banner
-            tone="warn"
-            action={
-              runtime.canMigrate ? (
+  const referenceSection = (
+    <ContentStack gap="stack">
+      <Card>
+        <CardHeader>
+          <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
+            <CardTitle>{t('协议客户端配置参考')}</CardTitle>
+            <Segmented<NapcatConnectionMode>
+              aria-label={t('连接模式')}
+              value={previewMode}
+              onValueChange={setPreviewMode}
+              options={[
+                { value: 'ws', label: t('正向 WebSocket') },
+                { value: 'wss', label: t('反向 WebSocket') },
+                { value: 'http', label: t('HTTP + Webhook') },
+              ]}
+            />
+          </ContentStack>
+        </CardHeader>
+        <CardContent>
+          <ContentStack gap="stack">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-body min-w-0">
+                {previewMode === 'wss' ? (
+                  <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0" />
+                ) : previewMode === 'http' ? (
+                  <Webhook aria-hidden="true" className="size-4 shrink-0" />
+                ) : (
+                  <Server aria-hidden="true" className="size-4 shrink-0" />
+                )}
+                <span>
+                  {previewMode === 'wss'
+                    ? t('反向模式：在 NapCat 客户端填入下方地址，使其主动连接 Zhin 网关。')
+                    : previewMode === 'http'
+                      ? t('HTTP 模式：Zhin 通过 HTTP API 下发指令，并接收 NapCat 事件推送。')
+                      : t('正向模式：由 Zhin 主动连接 NapCat 暴露的 WebSocket 服务。')}
+                </span>
+              </div>
+              <ContentStack direction="row" gap="tight" align="center" wrap>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!runtime?.canManage}
+                  onClick={() => openAddDrawer(previewMode)}
+                  className="console-touch"
+                >
+                  <Plus aria-hidden="true" />
+                  {t('使用此模式新建账号')}
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="console-touch">
+                    <ExternalLink aria-hidden="true" />
+                    {t('官方文档')}
+                  </a>
+                </Button>
+              </ContentStack>
+            </div>
+
+            {previewMode !== 'ws' ? (
+              <Grid min="16rem">
+                <FormField
+                  label={previewMode === 'wss' ? t('反向 WS 回调路径') : t('HTTP 事件上报路径')}
+                >
+                  <Input
+                    value={previewMode === 'wss' ? previewPath : previewPostPath}
+                    onChange={(e) =>
+                      previewMode === 'wss'
+                        ? setPreviewPath(e.target.value)
+                        : setPreviewPostPath(e.target.value)
+                    }
+                    placeholder={previewMode === 'wss' ? '/napcat/ws' : '/napcat/event'}
+                  />
+                </FormField>
+                <FormField label={t('NapCat 回调地址预览')}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1 bg-sunken rounded-sub p-3 break-all">
+                      <CodeText>{previewMode === 'wss' ? liveWssPreview : liveHttpPreview}</CodeText>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="white"
+                      size="sm"
+                      onClick={() =>
+                        void handleCopyValue(
+                          'preview-cb',
+                          previewMode === 'wss' ? liveWssPreview : liveHttpPreview,
+                        )
+                      }
+                      className="console-touch"
+                    >
+                      {copiedId === 'preview-cb' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                      {copiedId === 'preview-cb' ? t('已复制') : t('复制回调地址')}
+                    </Button>
+                  </div>
+                </FormField>
+              </Grid>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-sunken rounded-sub p-3">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <KeyRound aria-hidden="true" className="size-4 shrink-0" />
+                <span className="text-label font-medium">{t('快速生成随机密钥')}</span>
+                {generatedToken ? <CodeText className="break-all">{generatedToken}</CodeText> : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="white"
                   size="sm"
-                  loading={busyKey === 'migration'}
-                  onClick={handlePromptDefaultMigration}
+                  onClick={handleQuickGenerateToken}
                   className="console-touch"
                 >
-                  {t('确认迁移')}
+                  <Sparkles aria-hidden="true" />
+                  {t('生成 Access Token')}
                 </Button>
-              ) : undefined
-            }
-          >
-            {t('配置文件中的账号等待迁入持久化目录。')}
-          </Banner>
-        ) : null}
+                {generatedToken ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleCopyValue('preview-token', generatedToken)}
+                    className="console-touch"
+                  >
+                    {copiedId === 'preview-token' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                    {copiedId === 'preview-token' ? t('已复制') : t('复制令牌')}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
 
-        {driftAttentionCount > 0 ? (
-          <Banner
-            tone="warn"
-            action={(
+            <Disclosure summary={t('查看 NapCat 侧 JSON 配置片段')}>
+              <JsonBlock value={snippetJson} />
+            </Disclosure>
+          </ContentStack>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
+            <ContentStack direction="row" gap="tight" align="center" wrap>
+              <CardTitle>{t('配置漂移与目录同步')}</CardTitle>
+              <Badge variant={drift?.authority === 'snapshot' ? 'info' : 'neutral'}>
+                {drift?.authority === 'snapshot' ? t('数据库快照主导') : t('配置文件引导')}
+              </Badge>
+            </ContentStack>
+            {drift?.canWriteback && writebackIds.length > 0 ? (
               <Button
                 type="button"
-                variant="white"
+                variant="secondary"
                 size="sm"
-                onClick={() => setStageTab('reference')}
+                loading={busyKey === 'writeback'}
+                onClick={() => void handleWriteback(writebackIds)}
                 className="console-touch"
               >
-                {t('配置同步')}
+                {t('写回配置')}
               </Button>
-            )}
-          >
-            <span>{t('检测到未同步配置：')}</span>
-            <CodeText>
-              {[...attentionDriftEntries.map((e) => e.id), ...driftUnverified.map((u) => u.id)].join(', ')}
-            </CodeText>
-          </Banner>
-        ) : null}
+            ) : null}
+          </ContentStack>
+        </CardHeader>
+        <CardContent>
+          <ContentStack gap="tight">
+            {driftEntries.length === 0 && driftUnverified.length === 0 ? (
+              <span className="text-sm text-muted-foreground">
+                {t('运行时目录与配置文件一致，无待处理漂移项。')}
+              </span>
+            ) : null}
 
-        <PipelineFlow
-          title={t('NapCat 协议桥接链路')}
-          description={
-            selectedCard
-              ? t('实例 {0} 传输拓扑与 Token 鉴权状态', selectedCard.id)
-              : t('客户端、传输通道、鉴权密钥与心跳收发实时映射')
-          }
-          actions={(
-            <Badge variant={activeOnline ? 'success' : 'neutral'}>
-              {modeShortTag(activeMode)}
-            </Badge>
-          )}
-          steps={pipelineSteps}
-        />
-
-        <MasterDetailWorkbench
-          railWidth="default"
-          railHeader={(
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-md font-medium text-foreground">{t('桥接实例')}</span>
-              <Badge variant="neutral">
-                <span className="tabular-nums">{accountCards.length}</span>
-              </Badge>
-            </div>
-          )}
-          rail={
-            loading ? (
-              <LoadingBlock label={t('加载中…')} lines={3} />
-            ) : accountCards.length === 0 ? (
-              <EmptyState
-                compact
-                illustration="generic"
-                title={t('暂无桥接实例')}
-                description={t('点击下方按钮创建')}
-              />
-            ) : (
-              <div className="flex flex-col gap-1">
-                {accountCards.map((card) => {
-                  const isSelected = selectedCard?.key === card.key;
-                  const busy = busyKey === `start:${card.key}` || busyKey === `stop:${card.key}`;
-                  const info = statusToneAndWord(card);
-                  return (
-                    <BotRailItem
-                      key={card.key}
-                      icon={<Cat />}
-                      title={card.id}
-                      subtitle={
-                        <CodeText className="text-xs">
-                          {formatEndpointSubtitle(card)}
-                        </CodeText>
-                      }
-                      status={{
-                        tone: railStatusTone(card),
-                        pulse: card.online || card.desiredEnabled,
-                        label: info.word,
-                      }}
-                      badge={<Badge variant="neutral">{modeShortTag(card.mode)}</Badge>}
-                      actions={
-                        card.instanceId && runtime?.canManage ? (
-                          <Switch
-                            checked={card.desiredEnabled}
-                            disabled={card.retiring || busy || busyKey !== null}
-                            aria-label={t('启停实例 {0}', card.id)}
-                            onCheckedChange={() => void handleCardMutation(card.desiredEnabled ? 'stop' : 'start', card)}
-                          />
-                        ) : undefined
-                      }
-                      selected={isSelected}
-                      disabled={card.retiring}
-                      onClick={() => setSelectedKey(card.key)}
-                    />
-                  );
-                })}
+            {driftEntries.map((entry) => (
+              <div
+                key={`${entry.kind}:${entry.id}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-sub bg-sunken p-3"
+              >
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <CodeText>{entry.id}</CodeText>
+                  <Badge variant={entry.kind === 'changed' ? 'warning' : 'secondary'}>
+                    {entry.kind === 'config_only'
+                      ? t('仅存在于配置文件')
+                      : entry.origin === 'console'
+                        ? t('控制台新增（未写回）')
+                        : entry.kind === 'snapshot_only'
+                          ? t('仅存在于运行目录')
+                          : t('字段配置存在差异')}
+                  </Badge>
+                  {safeArray<ConfigDriftFieldView>(entry.fields).map((f) => (
+                    <Badge key={f.path} variant="outline">{f.path}</Badge>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {entry.kind === 'config_only' && drift?.canImport ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="white"
+                        size="sm"
+                        loading={busyKey === `import:${entry.id}`}
+                        onClick={() => void handleImport(entry.id, false)}
+                        className="console-touch"
+                      >
+                        {t('导入目录')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        loading={busyKey === `import:${entry.id}`}
+                        onClick={() => void handleImport(entry.id, true)}
+                        className="console-touch"
+                      >
+                        {t('导入并启用')}
+                      </Button>
+                    </>
+                  ) : null}
+                  {entry.kind !== 'config_only' && drift?.canWriteback ? (
+                    <Button
+                      type="button"
+                      variant="white"
+                      size="sm"
+                      loading={busyKey === 'writeback'}
+                      onClick={() => void handleWriteback([entry.id])}
+                      className="console-touch"
+                    >
+                      {t('写回配置')}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-            )
-          }
-          railFooter={(
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={!runtime?.canManage}
-              onClick={() => openAddDrawer(previewMode)}
-              className="w-full console-touch"
-            >
-              <Plus aria-hidden="true" />
-              {t('新增实例')}
-            </Button>
-          )}
-          stage={(
+            ))}
+
+            {driftUnverified.length > 0 ? (
+              <Alert>
+                <AlertDescription>
+                  {t(
+                    '含环境引用未校验：{0}',
+                    driftUnverified.map((u) => `${u.id} (${safeArray<string>(u.paths).join(', ')})`).join('; '),
+                  )}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </ContentStack>
+        </CardContent>
+      </Card>
+    </ContentStack>
+  );
+
+  return (
+    <div className="zhin-napcat-wb console-cq">
+      <AdapterWorkbenchShell
+        icon={<Cat className="size-4" />}
+        title={t('NapCat')}
+        statusSummary={statusSummary}
+        addLabel={t('添加账号')}
+        onAdd={runtime?.canManage ? () => openAddDrawer(previewMode) : undefined}
+        onRefresh={() => void loadAll(true)}
+        refreshing={refreshing || loading}
+        refreshLabel={t('刷新状态')}
+        alert={topAlert}
+        notice={topNotice}
+        isEmpty={accountCards.length === 0}
+        emptyGuide={(
+          <AdapterEmptyGuide
+            icon={<Cat className="size-5" />}
+            title={t('尚未添加 NapCat 桥接实例')}
+            description={t('通过右侧抽屉新增正向 WS、反向 WS 或 HTTP Webhook 桥接实例。')}
+            actionLabel={runtime?.canManage ? t('添加账号') : undefined}
+            onAction={runtime?.canManage ? () => openAddDrawer(previewMode) : undefined}
+          />
+        )}
+        extraSlot={
+          accountCards.length > 0 ? (
             <Tabs
               value={stageTab}
               onValueChange={(next) => setStageTab(next === 'reference' ? 'reference' : 'runtime')}
@@ -1234,13 +1194,7 @@ export default function NapcatWorkbench(props: NapcatWorkbenchProps = {}) {
 
               <TabsContent value="runtime">
                 <ContentStack gap="stack">
-                  {loading ? (
-                    <Card>
-                      <CardContent>
-                        <LoadingBlock label={t('加载中…')} lines={4} />
-                      </CardContent>
-                    </Card>
-                  ) : selectedCard && selectedStatusInfo ? (
+                  {selectedCard && selectedStatusInfo ? (
                     <>
                       <Card>
                         <CardHeader>
@@ -1377,325 +1331,216 @@ export default function NapcatWorkbench(props: NapcatWorkbenchProps = {}) {
                         </CardContent>
                       </Card>
                     </>
-                  ) : (
-                    <Card>
-                      <CardContent>
-                        <EmptyState
-                          illustration="generic"
-                          title={t('尚未添加 NapCat 桥接实例')}
-                          description={t('通过右侧抽屉新增正向 WS、反向 WS 或 HTTP Webhook 桥接实例。')}
-                          action={{
-                            label: t('添加账号'),
-                            variant: 'primary',
-                            icon: Plus,
-                            disabled: !runtime?.canManage,
-                            onSelect: () => openAddDrawer(previewMode),
-                          }}
-                        />
-                      </CardContent>
-                    </Card>
-                  )}
+                  ) : null}
                 </ContentStack>
               </TabsContent>
 
               <TabsContent value="reference">
-                <ContentStack gap="stack">
-                  <Card>
-                    <CardHeader>
-                      <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
-                        <CardTitle>{t('协议客户端配置参考')}</CardTitle>
-                        <Segmented<NapcatConnectionMode>
-                          aria-label={t('连接模式')}
-                          value={previewMode}
-                          onValueChange={setPreviewMode}
-                          options={[
-                            { value: 'ws', label: t('正向 WebSocket') },
-                            { value: 'wss', label: t('反向 WebSocket') },
-                            { value: 'http', label: t('HTTP + Webhook') },
-                          ]}
-                        />
-                      </ContentStack>
-                    </CardHeader>
-                    <CardContent>
-                      <ContentStack gap="stack">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 text-body min-w-0">
-                            {previewMode === 'wss' ? (
-                              <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0" />
-                            ) : previewMode === 'http' ? (
-                              <Webhook aria-hidden="true" className="size-4 shrink-0" />
-                            ) : (
-                              <Server aria-hidden="true" className="size-4 shrink-0" />
-                            )}
-                            <span>
-                              {previewMode === 'wss'
-                                ? t('反向模式：在 NapCat 客户端填入下方地址，使其主动连接 Zhin 网关。')
-                                : previewMode === 'http'
-                                  ? t('HTTP 模式：Zhin 通过 HTTP API 下发指令，并接收 NapCat 事件推送。')
-                                  : t('正向模式：由 Zhin 主动连接 NapCat 暴露的 WebSocket 服务。')}
-                            </span>
-                          </div>
-                          <ContentStack direction="row" gap="tight" align="center" wrap>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              disabled={!runtime?.canManage}
-                              onClick={() => openAddDrawer(previewMode)}
-                              className="console-touch"
-                            >
-                              <Plus aria-hidden="true" />
-                              {t('使用此模式新建账号')}
-                            </Button>
-                            <Button asChild variant="outline" size="sm">
-                              <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="console-touch">
-                                <ExternalLink aria-hidden="true" />
-                                {t('官方文档')}
-                              </a>
-                            </Button>
-                          </ContentStack>
-                        </div>
-
-                        {previewMode !== 'ws' ? (
-                          <Grid min="16rem">
-                            <FormField
-                              label={previewMode === 'wss' ? t('反向 WS 回调路径') : t('HTTP 事件上报路径')}
-                            >
-                              <Input
-                                value={previewMode === 'wss' ? previewPath : previewPostPath}
-                                onChange={(e) =>
-                                  previewMode === 'wss'
-                                    ? setPreviewPath(e.target.value)
-                                    : setPreviewPostPath(e.target.value)
-                                }
-                                placeholder={previewMode === 'wss' ? '/napcat/ws' : '/napcat/event'}
-                              />
-                            </FormField>
-                            <FormField label={t('NapCat 回调地址预览')}>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <div className="min-w-0 flex-1 bg-sunken rounded-sub p-3 break-all">
-                                  <CodeText>{previewMode === 'wss' ? liveWssPreview : liveHttpPreview}</CodeText>
-                                </div>
-                                <Button
-                                  type="button"
-                                  variant="white"
-                                  size="sm"
-                                  onClick={() =>
-                                    void handleCopyValue(
-                                      'preview-cb',
-                                      previewMode === 'wss' ? liveWssPreview : liveHttpPreview,
-                                    )
-                                  }
-                                  className="console-touch"
-                                >
-                                  {copiedId === 'preview-cb' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                                  {copiedId === 'preview-cb' ? t('已复制') : t('复制回调地址')}
-                                </Button>
-                              </div>
-                            </FormField>
-                          </Grid>
-                        ) : null}
-
-                        <div className="flex flex-wrap items-center justify-between gap-3 bg-sunken rounded-sub p-3">
-                          <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <KeyRound aria-hidden="true" className="size-4 shrink-0" />
-                            <span className="text-label font-medium">{t('快速生成随机密钥')}</span>
-                            {generatedToken ? <CodeText className="break-all">{generatedToken}</CodeText> : null}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                              type="button"
-                              variant="white"
-                              size="sm"
-                              onClick={handleQuickGenerateToken}
-                              className="console-touch"
-                            >
-                              <Sparkles aria-hidden="true" />
-                              {t('生成 Access Token')}
-                            </Button>
-                            {generatedToken ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => void handleCopyValue('preview-token', generatedToken)}
-                                className="console-touch"
-                              >
-                                {copiedId === 'preview-token' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                                {copiedId === 'preview-token' ? t('已复制') : t('复制令牌')}
-                              </Button>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        <Disclosure summary={t('查看 NapCat 侧 JSON 配置片段')}>
-                          <JsonBlock value={snippetJson} />
-                        </Disclosure>
-                      </ContentStack>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <ContentStack direction="row" gap="stack" align="center" justify="between" wrap>
-                        <ContentStack direction="row" gap="tight" align="center" wrap>
-                          <CardTitle>{t('配置漂移与目录同步')}</CardTitle>
-                          <Badge variant={drift?.authority === 'snapshot' ? 'info' : 'neutral'}>
-                            {drift?.authority === 'snapshot' ? t('数据库快照主导') : t('配置文件引导')}
-                          </Badge>
-                        </ContentStack>
-                        {drift?.canWriteback && writebackIds.length > 0 ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            loading={busyKey === 'writeback'}
-                            onClick={() => void handleWriteback(writebackIds)}
-                            className="console-touch"
-                          >
-                            {t('写回配置')}
-                          </Button>
-                        ) : null}
-                      </ContentStack>
-                    </CardHeader>
-                    <CardContent>
-                      <ContentStack gap="tight">
-                        {driftEntries.length === 0 && driftUnverified.length === 0 ? (
-                          <span className="text-sm text-muted-foreground">
-                            {t('运行时目录与配置文件一致，无待处理漂移项。')}
-                          </span>
-                        ) : null}
-
-                        {driftEntries.map((entry) => (
-                          <div
-                            key={`${entry.kind}:${entry.id}`}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-sub bg-sunken p-3"
-                          >
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <CodeText>{entry.id}</CodeText>
-                              <Badge variant={entry.kind === 'changed' ? 'warning' : 'secondary'}>
-                                {entry.kind === 'config_only'
-                                  ? t('仅存在于配置文件')
-                                  : entry.origin === 'console'
-                                    ? t('控制台新增（未写回）')
-                                    : entry.kind === 'snapshot_only'
-                                      ? t('仅存在于运行目录')
-                                      : t('字段配置存在差异')}
-                              </Badge>
-                              {safeArray<ConfigDriftFieldView>(entry.fields).map((f) => (
-                                <Badge key={f.path} variant="outline">{f.path}</Badge>
-                              ))}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              {entry.kind === 'config_only' && drift?.canImport ? (
-                                <>
-                                  <Button
-                                    type="button"
-                                    variant="white"
-                                    size="sm"
-                                    loading={busyKey === `import:${entry.id}`}
-                                    onClick={() => void handleImport(entry.id, false)}
-                                    className="console-touch"
-                                  >
-                                    {t('导入目录')}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="primary"
-                                    size="sm"
-                                    loading={busyKey === `import:${entry.id}`}
-                                    onClick={() => void handleImport(entry.id, true)}
-                                    className="console-touch"
-                                  >
-                                    {t('导入并启用')}
-                                  </Button>
-                                </>
-                              ) : null}
-                              {entry.kind !== 'config_only' && drift?.canWriteback ? (
-                                <Button
-                                  type="button"
-                                  variant="white"
-                                  size="sm"
-                                  loading={busyKey === 'writeback'}
-                                  onClick={() => void handleWriteback([entry.id])}
-                                  className="console-touch"
-                                >
-                                  {t('写回配置')}
-                                </Button>
-                              ) : null}
-                            </div>
-                          </div>
-                        ))}
-
-                        {driftUnverified.length > 0 ? (
-                          <Alert>
-                            <AlertDescription>
-                              {t(
-                                '含环境引用未校验：{0}',
-                                driftUnverified.map((u) => `${u.id} (${safeArray<string>(u.paths).join(', ')})`).join('; '),
-                              )}
-                            </AlertDescription>
-                          </Alert>
-                        ) : null}
-                      </ContentStack>
-                    </CardContent>
-                  </Card>
-                </ContentStack>
+                {referenceSection}
               </TabsContent>
             </Tabs>
-          )}
-        />
-      </ContentStack>
+          ) : (
+            referenceSection
+          )
+        }
+        overlays={(
+          <>
+            <NapcatAccountDialog
+              open={drawerOpen}
+              onOpenChange={(open) => {
+                setDrawerOpen(open);
+                if (!open) setDrawerError(undefined);
+              }}
+              editor={editorState}
+              idPattern={safeStatus.idPattern}
+              idHint={locale === 'en' ? safeStatus.idHintI18n?.en ?? safeStatus.idHint : safeStatus.idHint}
+              busy={busyKey === 'drawer'}
+              submitError={drawerError}
+              t={t}
+              onSubmit={handleDrawerSubmit}
+            />
 
-      <NapcatAccountDialog
-        open={drawerOpen}
-        onOpenChange={(open) => {
-          setDrawerOpen(open);
-          if (!open) setDrawerError(undefined);
-        }}
-        editor={editorState}
-        idPattern={safeStatus.idPattern}
-        idHint={locale === 'en' ? safeStatus.idHintI18n?.en ?? safeStatus.idHint : safeStatus.idHint}
-        busy={busyKey === 'drawer'}
-        submitError={drawerError}
-        t={t}
-        onSubmit={handleDrawerSubmit}
-      />
+            <ConfirmDialog
+              open={Boolean(removeTarget)}
+              onOpenChange={(open) => {
+                if (!open) setRemoveTarget(undefined);
+              }}
+              variant="destructive"
+              title={t('确认删除账号')}
+              description={removeTarget ? t('即将移除 NapCat 账号「{0}」，此操作不可恢复。', removeTarget.id) : ''}
+              confirmText={removeTarget?.id}
+              confirmLabel={t('删除')}
+              cancelLabel={t('取消')}
+              onConfirm={async () => {
+                if (removeTarget) {
+                  await handleCardMutation('remove', removeTarget);
+                  setRemoveTarget(undefined);
+                }
+              }}
+            />
 
-      <ConfirmDialog
-        open={Boolean(removeTarget)}
-        onOpenChange={(open) => {
-          if (!open) setRemoveTarget(undefined);
-        }}
-        variant="destructive"
-        title={t('确认删除账号')}
-        description={removeTarget ? t('即将移除 NapCat 账号「{0}」，此操作不可恢复。', removeTarget.id) : ''}
-        confirmText={removeTarget?.id}
-        confirmLabel={t('删除')}
-        cancelLabel={t('取消')}
-        onConfirm={async () => {
-          if (removeTarget) {
-            await handleCardMutation('remove', removeTarget);
-            setRemoveTarget(undefined);
-          }
-        }}
-      />
+            <ConfirmDialog
+              open={Boolean(migrationPrompt)}
+              onOpenChange={(open) => {
+                if (!open) setMigrationPrompt(undefined);
+              }}
+              title={t('确认迁移历史配置账号')}
+              description={t('将把 zhin.config.yml 中的 NapCat 账号导入持久化账号库，保留既有身份标识。')}
+              confirmLabel={t('确认迁移并继续')}
+              cancelLabel={t('取消')}
+              onConfirm={async () => {
+                if (migrationPrompt) {
+                  await migrationPrompt.retry();
+                }
+              }}
+            />
+          </>
+        )}
+      >
+        {accountCards.map((card) => {
+          const cardState = accountCardState(card);
+          const isSelected = selectedCard?.key === card.key;
+          const busy = busyKey === `start:${card.key}` || busyKey === `stop:${card.key}`;
+          const info = statusToneAndWord(card);
+          const metrics: AdapterAccountMetric[] = [
+            { label: t('连接模式'), value: modeShortTag(card.mode) },
+            {
+              label: card.mode === 'http' ? t('轮询间隔') : t('心跳间隔'),
+              value: `${card.mode === 'http' ? (card.values.poll_interval || '30000') : (card.values.heartbeat_interval || '30000')} ms`,
+            },
+            { label: t('访问令牌'), value: card.values.access_token ? t('已配置') : t('未配置') },
+            ...(card.summary?.messageStats
+              ? [{
+                  label: t('消息收发'),
+                  value: `↑ ${card.summary.messageStats.sent} · ↓ ${card.summary.messageStats.received}`,
+                }]
+              : []),
+          ];
 
-      <ConfirmDialog
-        open={Boolean(migrationPrompt)}
-        onOpenChange={(open) => {
-          if (!open) setMigrationPrompt(undefined);
-        }}
-        title={t('确认迁移历史配置账号')}
-        description={t('将把 zhin.config.yml 中的 NapCat 账号导入持久化账号库，保留既有身份标识。')}
-        confirmLabel={t('确认迁移并继续')}
-        cancelLabel={t('取消')}
-        onConfirm={async () => {
-          if (migrationPrompt) {
-            await migrationPrompt.retry();
-          }
-        }}
-      />
+          const menuItems: AdapterAccountMenuItem[] = [
+            {
+              key: 'inspect',
+              label: t('查看详情'),
+              onSelect: () => {
+                setSelectedKey(card.key);
+                setStageTab('runtime');
+              },
+            },
+            ...(card.canEdit
+              ? [{
+                  key: 'edit',
+                  label: t('编辑配置'),
+                  disabled: busyKey !== null,
+                  onSelect: () => {
+                    setSelectedKey(card.key);
+                    openEditDrawer(card);
+                  },
+                }]
+              : []),
+            ...(card.canTest
+              ? [{
+                  key: 'probe',
+                  label: t('运行探针'),
+                  disabled: busyKey !== null,
+                  onSelect: () => {
+                    setSelectedKey(card.key);
+                    setStageTab('runtime');
+                    void handleTestConnection(card);
+                  },
+                }]
+              : []),
+            ...(card.instanceId && runtime?.canManage
+              ? [{
+                  key: 'toggle',
+                  label: card.desiredEnabled ? t('停止') : t('启动'),
+                  disabled: card.retiring || busy || busyKey !== null,
+                  onSelect: () => void handleCardMutation(card.desiredEnabled ? 'stop' : 'start', card),
+                }]
+              : []),
+            ...(card.canRemove
+              ? [{
+                  key: 'delete',
+                  label: t('删除'),
+                  variant: 'danger' as const,
+                  disabled: busyKey !== null,
+                  onSelect: () => setRemoveTarget(card),
+                }]
+              : []),
+          ];
+
+          return (
+            <AdapterAccountCard
+              key={card.key}
+              name={card.id}
+              subtitle={`${modeShortTag(card.mode)} · ${formatEndpointSubtitle(card)}`}
+              avatarFallback="NC"
+              state={cardState}
+              statusLabel={info.word}
+              selected={isSelected}
+              enabled={card.desiredEnabled}
+              toggleDisabled={card.retiring || busy || busyKey !== null}
+              toggleLabel={t('启停实例 {0}', card.id)}
+              onToggleEnabled={
+                card.instanceId && runtime?.canManage
+                  ? () => void handleCardMutation(card.desiredEnabled ? 'stop' : 'start', card)
+                  : undefined
+              }
+              menuItems={menuItems}
+              metrics={metrics}
+              errorMessage={card.failureMessage || t('启动失败')}
+              footerMeta={
+                card.mode === 'wss'
+                  ? (card.values.path || '/napcat/ws')
+                  : card.mode === 'http'
+                    ? (card.values.post_path || '/napcat/event')
+                    : (card.values.url || 'ws://127.0.0.1:3001')
+              }
+              secondaryAction={
+                cardState === 'error' && card.canEdit
+                  ? {
+                      label: t('编辑配置'),
+                      variant: 'soft',
+                      disabled: busyKey !== null,
+                      onClick: () => {
+                        setSelectedKey(card.key);
+                        openEditDrawer(card);
+                      },
+                    }
+                  : !isSelected
+                    ? {
+                        label: t('查看详情'),
+                        variant: 'soft',
+                        onClick: () => {
+                          setSelectedKey(card.key);
+                          setStageTab('runtime');
+                        },
+                      }
+                    : undefined
+              }
+              primaryAction={
+                cardState === 'online'
+                  ? {
+                      label: t('进入对话'),
+                      variant: 'secondary',
+                      onClick: () => {
+                        setSelectedKey(card.key);
+                        navigateSpa(card.scopeUrl);
+                      },
+                    }
+                  : (cardState === 'error' || cardState === 'stopped') && card.instanceId && runtime?.canManage
+                    ? {
+                        label: cardState === 'error' ? t('重试') : t('启动'),
+                        variant: 'primary',
+                        disabled: card.retiring || busy || busyKey !== null,
+                        loading: busy,
+                        onClick: () => void handleCardMutation('start', card),
+                      }
+                    : undefined
+              }
+            />
+          );
+        })}
+      </AdapterWorkbenchShell>
     </div>
   );
 }

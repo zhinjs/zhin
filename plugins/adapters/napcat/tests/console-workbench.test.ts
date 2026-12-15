@@ -115,6 +115,7 @@ describe('NapCat Console Workbench', () => {
       expect(content).not.toMatch(/\bMath\.random\b/u);
       expect(content).not.toMatch(/from\s+['"]node:/u);
       expect(content).not.toContain('AdapterConsolePage');
+      expect(content).not.toMatch(/\b(?:WorkbenchHero|PipelineFlow|MasterDetailWorkbench|BotRailItem)\b/u);
       expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
 
@@ -291,15 +292,14 @@ describe('NapCat Console Workbench', () => {
     expect(replaceRes.runtime.endpoints.some((e) => e.endpointId === 'nc-renamed')).toBe(true);
   });
 
-  it('mounts safely with empty {}, null, and no props using cyan WorkbenchHero, 4-step PipelineFlow, and MasterDetailWorkbench', () => {
+  it('mounts safely with empty {}, null, and no props using AdapterWorkbenchShell and AdapterEmptyGuide', () => {
     const bareHtml = renderToString(React.createElement(NapcatConsolePage));
     expect(bareHtml).toContain('zhin-napcat-wb');
-    expect(bareHtml).toContain('data-slot="workbench-hero"');
-    expect(bareHtml).toContain('data-tone="cyan"');
-    expect(bareHtml).toContain('data-slot="workbench-metrics"');
-    expect(bareHtml).toContain('data-slot="pipeline-flow"');
-    expect(bareHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
-    expect(bareHtml).toContain('data-slot="master-detail-workbench"');
+    expect(bareHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(bareHtml).toContain('data-slot="adapter-empty-guide"');
+    expect(bareHtml).not.toContain('data-slot="workbench-hero"');
+    expect(bareHtml).not.toContain('data-slot="pipeline-flow"');
+    expect(bareHtml).not.toContain('data-slot="master-detail-workbench"');
     assertNoNestedButtons(bareHtml);
     expect(findDuplicateLeafTexts(bareHtml)).toEqual([]);
 
@@ -319,17 +319,15 @@ describe('NapCat Console Workbench', () => {
         ),
       );
       expect(html).toContain('zhin-napcat-wb');
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="cyan"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
       expect(html).toContain('/napcat/ws');
       assertNoNestedButtons(html);
       expect(findDuplicateLeafTexts(html)).toEqual([]);
     }
   });
 
-  it('renders populated MasterDetail rail, BotRailItem Switch, inline probe, /scope/napcat link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
+  it('renders populated AdapterAccountCard grid, Switch, inline probe, /scope/napcat link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
     const populatedProps = {
       initialStatus: {
         canRemove: true,
@@ -426,15 +424,15 @@ describe('NapCat Console Workbench', () => {
         ),
       ),
     );
-    expect(zhHtml).toContain('data-tone="cyan"');
-    expect(zhHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(zhHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(zhHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(zhHtml).not.toContain('data-slot="bot-rail-item"');
     expect(zhHtml).toContain('role="switch"');
     expect(zhHtml).toContain('/scope/napcat/qq-bot-1');
     expect(zhHtml).toContain('qq-bot-2');
     expect(zhHtml).toContain('14 ms');
     expect(zhHtml).toContain('WS 握手连通正常');
     expect(zhHtml).toContain('25000 ms');
-    expect(zhHtml).toContain('legacy-yaml');
     assertNoNestedButtons(zhHtml);
     expect(findDuplicateLeafTexts(zhHtml)).toEqual([]);
 
@@ -455,6 +453,7 @@ describe('NapCat Console Workbench', () => {
       ),
     );
     expect(enRefHtml).toContain(NAPCAT_WORKBENCH_DICTIONARY['协议客户端配置参考']);
+    expect(enRefHtml).toContain('legacy-yaml');
     expect(enRefHtml).toContain('Import &amp; Start');
     expect(enRefHtml).toContain(NAPCAT_WORKBENCH_DICTIONARY['写回配置']);
     expect(enRefHtml).toContain('websocketClients');

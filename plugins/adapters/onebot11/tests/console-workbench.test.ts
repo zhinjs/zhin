@@ -115,6 +115,7 @@ describe('OneBot 11 Console Workbench', () => {
       expect(content).not.toMatch(/\bMath\.random\b/u);
       expect(content).not.toMatch(/from\s+['"]node:/u);
       expect(content).not.toContain('AdapterConsolePage');
+      expect(content).not.toMatch(/\b(?:WorkbenchHero|PipelineFlow|MasterDetailWorkbench|BotRailItem)\b/u);
       expect(content).not.toMatch(/<(?:select|button|input|textarea|table|dialog)\b/u);
       expect(content).not.toMatch(/\b(?:p|m|gap)-(?:0\.5|1\.5|2\.5|7|9|11|13|14|15)\b/u);
 
@@ -273,15 +274,14 @@ describe('OneBot 11 Console Workbench', () => {
     expect(replaceRes.runtime.endpoints.some((e) => e.endpointId === 'ob11-reverse')).toBe(true);
   });
 
-  it('mounts safely with empty {}, null, and no props using indigo WorkbenchHero, 4-step PipelineFlow, and MasterDetailWorkbench', () => {
+  it('mounts safely with empty {}, null, and no props using AdapterWorkbenchShell and AdapterEmptyGuide', () => {
     const bareHtml = renderToString(React.createElement(Onebot11ConsolePage));
     expect(bareHtml).toContain('zhin-onebot11-wb');
-    expect(bareHtml).toContain('data-slot="workbench-hero"');
-    expect(bareHtml).toContain('data-tone="indigo"');
-    expect(bareHtml).toContain('data-slot="workbench-metrics"');
-    expect(bareHtml).toContain('data-slot="pipeline-flow"');
-    expect(bareHtml.match(/data-slot="pipeline-step"/gu)).toHaveLength(4);
-    expect(bareHtml).toContain('data-slot="master-detail-workbench"');
+    expect(bareHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(bareHtml).toContain('data-slot="adapter-empty-guide"');
+    expect(bareHtml).not.toContain('data-slot="workbench-hero"');
+    expect(bareHtml).not.toContain('data-slot="pipeline-flow"');
+    expect(bareHtml).not.toContain('data-slot="master-detail-workbench"');
     assertNoNestedButtons(bareHtml);
     expect(findDuplicateLeafTexts(bareHtml)).toEqual([]);
 
@@ -301,17 +301,15 @@ describe('OneBot 11 Console Workbench', () => {
         ),
       );
       expect(html).toContain('zhin-onebot11-wb');
-      expect(html).toContain('data-slot="workbench-hero"');
-      expect(html).toContain('data-tone="indigo"');
-      expect(html).toContain('data-slot="pipeline-flow"');
-      expect(html).toContain('data-slot="master-detail-workbench"');
+      expect(html).toContain('data-slot="adapter-workbench-shell"');
+      expect(html).toContain('data-slot="adapter-empty-guide"');
       expect(html).toContain('/onebot/v11/ws');
       assertNoNestedButtons(html);
       expect(findDuplicateLeafTexts(html)).toEqual([]);
     }
   });
 
-  it('renders populated MasterDetail rail, BotRailItem Switch, inline probe, /scope/onebot11 link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
+  it('renders populated AdapterAccountCard grid, Switch, inline probe, /scope/onebot11 link, Tab 2 reference & drift, and Drawer form alerts cleanly', () => {
     const populatedProps = {
       initialStatus: {
         canRemove: true,
@@ -405,8 +403,9 @@ describe('OneBot 11 Console Workbench', () => {
         ),
       ),
     );
-    expect(zhHtml).toContain('data-tone="indigo"');
-    expect(zhHtml.match(/data-slot="bot-rail-item"/gu)).toHaveLength(2);
+    expect(zhHtml).toContain('data-slot="adapter-workbench-shell"');
+    expect(zhHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+    expect(zhHtml).not.toContain('data-slot="bot-rail-item"');
     expect(zhHtml).toContain('role="switch"');
     expect(zhHtml).toContain('/scope/onebot11/llonebot');
     expect(zhHtml).toContain('lagrange');
@@ -414,7 +413,6 @@ describe('OneBot 11 Console Workbench', () => {
     expect(zhHtml).toContain('Bearer Token 校验通过');
     expect(zhHtml).toContain('28000 ms');
     expect(zhHtml).toContain('4000 ms');
-    expect(zhHtml).toContain('legacy-ob11');
     assertNoNestedButtons(zhHtml);
     expect(findDuplicateLeafTexts(zhHtml)).toEqual([]);
 
@@ -435,6 +433,7 @@ describe('OneBot 11 Console Workbench', () => {
     );
     expect(enRefHtml).toContain(ONEBOT11_WORKBENCH_DICTIONARY['协议客户端配置参考']);
     expect(enRefHtml).toContain('/onebot/v11/ws');
+    expect(enRefHtml).toContain('legacy-ob11');
     expect(enRefHtml).toContain('Import &amp; Start');
     assertNoNestedButtons(enRefHtml);
     expect(findDuplicateLeafTexts(enRefHtml)).toEqual([]);
