@@ -1,0 +1,14 @@
+plugins/adapters/slack/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 680,688,696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d58bbb70ce6441600991d9947a4cd9aaa2c8e863",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
