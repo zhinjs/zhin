@@ -1,0 +1,111 @@
+name: Promote (manual)
+
+# 推广发布通道。只能手动触发，默认 check：只校验各渠道凭据，不写任何内容。
+# draft 只存草稿；publish 才公开发布，推广门槛达成前不要选。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check = 只校验凭据；draft = 存草稿；publish = 公开发布'
+        type: choice
+        options: [check, draft, publish]
+        default: check
+      post:
+        description: '推广稿路径（draft / publish 用）'
+        type: string
+        default: promotion/posts/launch.zh.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  cnblogs:
+    if: github.repository == 'zhinjs/zhin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 博客园 (MetaWeblog)
+        env:
+          CNBLOGS_BLOG_APP: ${{ secrets.CNBLOGS_BLOG_APP }}
+          CNBLOGS_USER: ${{ secrets.CNBLOGS_USER }}
+          CNBLOGS_TOKEN: ${{ secrets.CNBLOGS_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          POST: ${{ inputs.post }}
+        run: |
+          if [ -z "$CNBLOGS_BLOG_APP" ] || [ -z "$CNBLOGS_USER" ] || [ -z "$CNBLOGS_TOKEN" ]; then
+            echo "::warning::CNBLOGS_BLOG_APP / CNBLOGS_USER / CNBLOGS_TOKEN are not all set; skipping 博客园"
+            exit 0
+          fi
+          case "$POST" in
+            promotion/posts/*.md) ;;
+            *) echo "::error::post must be a .md file under promotion/posts/"; exit 1 ;;
+          esac
+          case "$POST" in *..*) echo "::error::post must not contain .."; exit 1 ;; esac
+          if [ "$MODE" = publish ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::博客园 publish only runs from main"
+            exit 1
+          fi
+          if [ "$MODE" = check ]; then
+            node scripts/promote/cnblogs.mjs check
+          else
+            node scripts/promote/cnblogs.mjs "$MODE" "$POST"
+          fi
+
+  gitee:
+    if: github.repository == 'zhinjs/zhin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitee 镜像
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+          GITEE_OVERWRITE_SHA: ${{ vars.GITEE_OVERWRITE_SHA }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ] || [ -z "$GITEE_REPO" ]; then
+            echo "::warning::GITEE_TOKEN secret or GITEE_REPO variable is not set; skipping Gitee"
+            exit 0
+          fi
+          # git ls-remote 对公开仓库不发送凭据，用只读 API 真正校验令牌、仓库和推送权限。
+          # 令牌从 stdin 传给 curl，不出现在进程参数里。
+          perm=$(printf 'access_token=%s' "$GITEE_TOKEN" \
+            | curl -fsS -G --data @- "https://gitee.com/api/v5/repos/${GITEE_REPO}") \
+            || { echo "::error::Gitee token or repository check failed"; exit 1; }
+          if [ "$(printf '%s' "$perm" | jq -r '.permission.push // false')" != true ]; then
+            echo "::error::Gitee token has no push permission on ${GITEE_REPO}"
+            exit 1
+          fi
+          # 令牌由 credential helper 在运行时从环境变量读取，不写进 URL 和进程参数。
+          remote="https://gitee.com/${GITEE_REPO}.git"
+          git config --global credential.helper '!f() { echo username=oauth2; echo "password=${GITEE_TOKEN}"; }; f'
+          if [ "$MODE" = publish ]; then
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "::error::Gitee publish only runs from main"
+              exit 1
+            fi
+            old_main=$(git ls-remote "$remote" refs/heads/main | cut -f1)
+            # 只在两种情况下推送：远端 main 是本次 HEAD 的祖先（正常的镜像快进），
+            # 或者正好是维护者同意一次性覆盖的旧提交（仓库变量 GITEE_OVERWRITE_SHA，用完删掉）。
+            # 否则说明有人在 Gitee 上直接提交过，拒绝覆盖。
+            if [ -n "$old_main" ] && ! git merge-base --is-ancestor "$old_main" HEAD 2>/dev/null \
+              && [ "$old_main" != "${GITEE_OVERWRITE_SHA:-}" ]; then
+              echo "::error::Gitee main (${old_main}) has commits that are not on GitHub main; refusing to overwrite. To overwrite once, set the repository variable GITEE_OVERWRITE_SHA=${old_main}."
+              exit 1
+            fi
+            git push --force-with-lease="refs/heads/main:${old_main}" "$remote" HEAD:refs/heads/main
+            git push "$remote" --tags || echo "::warning::部分 tag 在 Gitee 上已存在且指向不同提交，未覆盖"
+          else
+            echo "gitee: credentials ok"
+          fi
