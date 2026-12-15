@@ -11,6 +11,7 @@ import {
   TOOL_INDEX_MAX_NAMES_PER_GROUP,
   formatSkillCatalogEntry,
   skillCatalogParts,
+  skillPromptName,
   toolIndexGroup,
   triggerSentence,
   renderSkillCatalog,
@@ -216,6 +217,21 @@ describe('capability catalog', () => {
       for (const source of ['/workspace/node_modules/.pnpm/example@1/tools/add/index.js', './tools/add/index.ts', 'C:\\workspace\\tools\\add.ts']) {
         expect(toolIndexGroup({ fullTool: { source } })).toBe('other');
       }
+    });
+  });
+
+  describe('skillPromptName', () => {
+    it('uses the short name when unique and falls back to qualifiedName on collision', () => {
+      const conv = { name: 'icqq-conversation', qualifiedName: 'icqq__agent__icqq__icqq-conversation' };
+      const admin = { name: 'icqq-group-admin', qualifiedName: 'icqq__agent__icqq__icqq-group-admin' };
+      expect(skillPromptName(conv, [conv, admin])).toBe('icqq-conversation');
+      expect(skillPromptName(admin, [conv, admin])).toBe('icqq-group-admin');
+
+      const deployA = { name: 'deploy', qualifiedName: 'plugin-a__deploy' };
+      const deployB = { name: 'deploy', qualifiedName: 'plugin-b__deploy' };
+      expect(skillPromptName(deployA, [deployA, deployB, conv])).toBe('plugin-a__deploy');
+      expect(skillPromptName(deployB, [deployA, deployB, conv])).toBe('plugin-b__deploy');
+      expect(skillPromptName(conv, [deployA, deployB, conv])).toBe('icqq-conversation');
     });
   });
 });

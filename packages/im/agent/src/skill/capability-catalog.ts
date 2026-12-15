@@ -53,6 +53,30 @@ export interface CatalogEntry {
   readonly keywords?: readonly string[];
 }
 
+export interface NamedCapability {
+  readonly name: string;
+  readonly qualifiedName: string;
+}
+
+/**
+ * Prompt-facing name for a skill: its short `name` when unique among `allSkills`,
+ * otherwise `qualifiedName` so `load_skill` / `use_capability` stays unambiguous.
+ */
+export function skillPromptName(
+  skill: NamedCapability,
+  allSkills: readonly NamedCapability[],
+): string {
+  if (!skill.name) return skill.qualifiedName;
+  let count = 0;
+  for (const candidate of allSkills) {
+    if (candidate.name === skill.name || candidate.qualifiedName === skill.name) {
+      count += 1;
+      if (count > 1) return skill.qualifiedName;
+    }
+  }
+  return skill.name;
+}
+
 /** First sentence of a description, whitespace-collapsed and clipped to `max` characters. */
 export function triggerSentence(description: string, max = SKILL_TRIGGER_MAX_CHARS): string {
   const line = oneLineDescription(description, Number.MAX_SAFE_INTEGER);

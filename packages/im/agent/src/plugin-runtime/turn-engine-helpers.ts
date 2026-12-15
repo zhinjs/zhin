@@ -2,7 +2,7 @@ import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { bindActivityFeedbackTurnSource, inheritActivityFeedbackSource } from '../activity-feedback/operation-source.js';
 import { resolveIngressUserMessage } from '../session/turn-ingress-session.js';
 import { MessageAliasTable, type Usage } from '@zhin.js/ai';
-import { renderAgentCatalog, renderSkillCatalog } from '../skill/capability-catalog.js';
+import { renderAgentCatalog, renderSkillCatalog, skillPromptName } from '../skill/capability-catalog.js';
 import { SKILL_DISCLOSURE_PROMPT_HINT } from '../skill/progressive-disclosure.js';
 import type { AgentDescriptor } from '@zhin.js/agent-feature';
 import type { SkillDescriptor } from '@zhin.js/skill';
@@ -472,6 +472,11 @@ export function buildCapabilityContext(
     description: item.description,
     ...(item.keywords?.length ? { keywords: item.keywords } : {}),
   });
+  const skillEntry = (skill: SkillDescriptor) => ({
+    name: skillPromptName(skill, skills),
+    description: skill.description,
+    ...(skill.keywords?.length ? { keywords: skill.keywords } : {}),
+  });
   if (selected) {
     tail.push(`## Active specialist: ${selected.qualifiedName}\n${selected.description}\n${selected.instructions}`);
   } else {
@@ -483,9 +488,9 @@ export function buildCapabilityContext(
   }
   // Progressive disclosure (#729): names and one-line triggers only; the full
   // instructions arrive through load_skill or intent priming.
-  const neutralSkills = renderSkillCatalog(skills.filter(skill => isSenderNeutralSkill(skill, tools)).map(entry));
+  const neutralSkills = renderSkillCatalog(skills.filter(skill => isSenderNeutralSkill(skill, tools)).map(skillEntry));
   if (neutralSkills) stable.push(SKILL_DISCLOSURE_PROMPT_HINT, neutralSkills);
-  const gatedSkills = renderSkillCatalog(skills.filter(skill => !isSenderNeutralSkill(skill, tools)).map(entry));
+  const gatedSkills = renderSkillCatalog(skills.filter(skill => !isSenderNeutralSkill(skill, tools)).map(skillEntry));
   if (gatedSkills) {
     if (!neutralSkills) tail.push(SKILL_DISCLOSURE_PROMPT_HINT);
     tail.push(gatedSkills);
@@ -495,7 +500,7 @@ export function buildCapabilityContext(
     : '';
   // #1250 b27: a hint only — public Skills are never activated by keyword (primeAgentSkillForIntent).
   const hint = intent?.text ? renderSkillHint(suggestPublicSkillsForIntent(
-    skills, intent.text, intent.loadedSkills)) : '';
+    skills, intent.text, intent.loadedSkills), skills) : '';
   return {
     stable: stable.join('\n\n'),
     tail: [available, hint].filter(Boolean).join('\n\n'),
@@ -505,9 +510,9 @@ export function buildCapabilityContext(
 /** Heading of the per-message public Skill hint (#1250 b27). */
 export const SKILL_HINT_HEADING = '## Suggested skill';
 
-function renderSkillHint(skills: readonly SkillDescriptor[]): string {
-  if (skills.length === 0) return '';
-  const names = skills.map(skill => skill.qualifiedName);
+function renderSkillHint(suggested: readonly SkillDescriptor[], allSkills: readonly SkillDescriptor[]): string {
+  if (suggested.length === 0) return '';
+  const names = suggested.map(skill => skillPromptName(skill, allSkills));
   return [
     SKILL_HINT_HEADING,
     `The current message matches the trigger words of ${names.join(', ')}. If it fits the request, call `
