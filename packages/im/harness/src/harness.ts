@@ -216,6 +216,8 @@ export interface HarnessOptions {
     now?: () => number;
     setTimer?: InboxSetTimer;
   }>;
+  /** Maximum number of closed engagements retained in memory for follow-up / graph inspection (LRU). */
+  readonly maxRetainedClosedEngagements?: number;
   readonly clock?: () => number;
   readonly newId?: () => string;
   readonly remoteTransport?: RemoteMailTransport;
@@ -270,6 +272,8 @@ interface EngagementState {
   pendingTurns: number;
   /** ask / delegate mails without a reply yet. */
   readonly outstanding: Set<MailId>;
+  /** ask / delegate mail ids recorded in `sentDelegations` for this engagement. */
+  readonly delegationIds: MailId[];
   closed: boolean;
   /** Set by the first escalation; the engagement accepts no new collaboration after it. */
   frozen?: { readonly code: HarnessDenyCode; readonly reason: string };
@@ -291,13 +295,22 @@ interface Waiter {
   readonly resolve: (reply: { status: ActorTurnResult['status']; content: string }) => void;
 }
 
+const DEFAULT_MAX_RETAINED_CLOSED_ENGAGEMENTS = 256;
+
 export function createHarness(options: HarnessOptions): Harness {
   const limits = options.limits ?? DEFAULT_GUARD_LIMITS;
   const clock = options.clock ?? Date.now;
+  const maxRetainedClosedEngagements =
+    options.maxRetainedClosedEngagements !== undefined
+    && Number.isFinite(options.maxRetainedClosedEngagements)
+    && options.maxRetainedClosedEngagements >= 0
+      ? Math.floor(options.maxRetainedClosedEngagements)
+      : DEFAULT_MAX_RETAINED_CLOSED_ENGAGEMENTS;
   // Run-scoped so ids never repeat across restarts (#1250 b35).
   const newId = options.newId ?? createRunScopedIdFactory('m');
   const engagements = new Map<EngagementId, EngagementState>();
   const allEngagements = new Map<EngagementId, EngagementState>();
+  const closedEngagements = new Set<EngagementId>();
   const sentDelegations = new Map<MailId, DelegatedMailRecord>();
   const boards = new Map<EngagementId, Map<string, BoardEntry>>();
   const askWaiters = new Map<MailId, Waiter>();
@@ -397,6 +410,22 @@ export function createHarness(options: HarnessOptions): Harness {
     }
   }
 
+  function pruneClosedEngagements(): void {
+    while (closedEngagements.size > maxRetainedClosedEngagements) {
+      const oldestId = closedEngagements.values().next().value;
+      if (oldestId === undefined) break;
+      closedEngagements.delete(oldestId);
+      const evicted = allEngagements.get(oldestId);
+      if (evicted) {
+        for (const mailId of evicted.delegationIds) {
+          sentDelegations.delete(mailId);
+        }
+        allEngagements.delete(oldestId);
+      }
+      boards.delete(oldestId);
+    }
+  }
+
   async function maybeCloseEngagement(state: EngagementState): Promise<void> {
     if (state.closed || state.pendingTurns > 0 || state.outstanding.size > 0) return;
     state.closed = true;
@@ -408,6 +437,9 @@ export function createHarness(options: HarnessOptions): Harness {
     });
     await options.journal.compact?.(state.engagement.id).catch(reportError);
     engagements.delete(state.engagement.id);
+    closedEngagements.delete(state.engagement.id);
+    closedEngagements.add(state.engagement.id);
+    pruneClosedEngagements();
     try { options.onEngagementClosed?.(state.engagement); } catch (error) { reportError(error); }
   }
 
@@ -552,6 +584,7 @@ export function createHarness(options: HarnessOptions): Harness {
       byId: new Map(),
       pendingTurns: 0,
       outstanding: new Set(),
+      delegationIds: [],
       closed: false,
     };
     engagements.set(engagementId, state);
@@ -696,6 +729,7 @@ export function createHarness(options: HarnessOptions): Harness {
       });
     }
     if (request.kind === 'ask' || request.kind === 'delegate') {
+      state.delegationIds.push(mail.id);
       sentDelegations.set(mail.id, {
         id: mail.id,
         engagementId: state.engagement.id,
@@ -880,6 +914,7 @@ export function createHarness(options: HarnessOptions): Harness {
       let carrierMail = original.parentMail;
       if (wasClosed) {
         state.closed = false;
+        closedEngagements.delete(state.engagement.id);
         engagements.set(state.engagement.id, state);
       }
       const snap = options.ledger.snapshot(carrierMail.grantId);
@@ -1002,6 +1037,10 @@ export function createHarness(options: HarnessOptions): Harness {
 
     graph(id) {
       const state = engagements.get(id) ?? allEngagements.get(id);
+      if (state && closedEngagements.has(id)) {
+        closedEngagements.delete(id);
+        closedEngagements.add(id);
+      }
       return state ? graphOf(state) : undefined;
     },
 

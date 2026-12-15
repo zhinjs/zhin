@@ -607,6 +607,41 @@ describe('HttpHost', () => {
     await store.close();
   });
 
+  it('releases the generation admission lease and cancels body when response re-wrapping throws', async () => {
+    const host = createHttpHost({ host: '127.0.0.1', port: 0 });
+    hosts.push(host);
+    const admission = createGenerationAdmissionGate();
+    const bound = bindGenerationAdmission<HttpHost>(host, admission);
+    bound.route('GET', '/error-response', () => Response.error());
+    bound.route('GET', '/locked-body', () => {
+      const response = new Response(new ReadableStream({ start() { /* stays open */ } }));
+      response.body!.getReader();
+      return response;
+    });
+    const store = new SnapshotStore(admissionState(admission));
+    const { port } = await host.listen();
+
+    const releases: number[] = [];
+    const origAcquire = admission.acquire.bind(admission);
+    vi.spyOn(admission, 'acquire').mockImplementation(() => {
+      const release = origAcquire();
+      if (!release) return undefined;
+      return () => {
+        releases.push(1);
+        release();
+      };
+    });
+
+    const errRes = await fetch(`http://127.0.0.1:${port}/error-response`);
+    expect(errRes.status).toBe(500);
+    const lockedRes = await fetch(`http://127.0.0.1:${port}/locked-body`);
+    expect(lockedRes.status).toBe(500);
+
+    // Each request acquired once and released exactly once; store.close() completes without hanging.
+    expect(releases).toHaveLength(2);
+    await store.close();
+  });
+
   it('injects the token-bound principal into handlers without accepting it from the body', async () => {
     const host = createHttpHost({ host: '127.0.0.1', port: 0 });
     hosts.push(host);

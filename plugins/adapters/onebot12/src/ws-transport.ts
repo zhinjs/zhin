@@ -46,7 +46,13 @@ export function createOneBot12Rpc(options: OneBot12RpcOptions): OneBot12Rpc {
 
 export function decodeWsPayload(data: unknown): string {
   if (typeof data === 'string') return data;
-  if (Buffer.isBuffer(data)) return data.toString();
+  if (Buffer.isBuffer(data)) return data.toString('utf8');
+  if (Array.isArray(data)) {
+    const buffers = data.map(chunk =>
+      Buffer.isBuffer(chunk) ? chunk : chunk instanceof ArrayBuffer ? Buffer.from(chunk) : Buffer.from(String(chunk)));
+    return Buffer.concat(buffers).toString('utf8');
+  }
   if (data instanceof ArrayBuffer) return new TextDecoder().decode(data);
+  if (ArrayBuffer.isView(data)) return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8');
   return String(data ?? '');
 }

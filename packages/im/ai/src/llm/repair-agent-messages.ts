@@ -50,8 +50,8 @@ export function repairAgentMessagesForLlm(messages: AgentMessage[]): AgentMessag
       for (let i = normalized.length - 1; i >= 0; i -= 1) {
         const prev = normalized[i]!;
         if (prev.role === 'user') break;
-        if (prev.role === 'assistant' && assistantHasToolCall(prev, message.toolCallId)) {
-          matched = true;
+        if (prev.role === 'assistant') {
+          matched = assistantHasToolCall(prev, message.toolCallId);
           break;
         }
       }

@@ -375,20 +375,26 @@ export class PostgreSQLDialect<S extends Record<string, object> = Record<string,
         throw error;
       }
       
+      let released = false;
+      const releaseOnce = async (): Promise<void> => {
+        if (released) return;
+        released = true;
+        await dialect.releaseClient(client); // 归还连接到池
+      };
+
       return {
         async commit(): Promise<void> {
-          try {
-            await client.query('COMMIT');
-          } finally {
-            await dialect.releaseClient(client); // 归还连接到池
-          }
+          await client.query('COMMIT');
+          await releaseOnce();
         },
         
         async rollback(): Promise<void> {
           try {
-            await client.query('ROLLBACK');
+            if (!released) {
+              await client.query('ROLLBACK');
+            }
           } finally {
-            await dialect.releaseClient(client); // 归还连接到池
+            await releaseOnce();
           }
         },
         

@@ -35,7 +35,7 @@ describe('validation reuse boundaries', () => {
     await successfulRun({ repository: repo, workflow: 'ci.yml', sha, token: 'synthetic', currentRun: 2, fetcher });
     const [url, options] = fetcher.mock.calls[0]! as unknown as [URL, RequestInit];
     expect(url.searchParams.get('head_sha')).toBe(sha);
-    expect(url.searchParams.get('status')).toBe('success');
+    expect(url.searchParams.get('status')).toBeNull();
     expect(options.signal).toBeDefined();
     expect(options.method ?? 'GET').toBe('GET');
   });

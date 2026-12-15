@@ -263,6 +263,32 @@ describe('TurnToolRuntime hard gate', () => {
     expect(queue.list()[0]!.status).toBe('consumed');
   });
 
+  it('returns denied immediately from ToolApprovalQueue.wait() when signal is already aborted', async () => {
+    const queue = new ToolApprovalQueue({ ttlMs: 60_000 });
+    try {
+      const entry = queue.enqueue({
+        toolName: 'group_kick',
+        category: 'group_moderation',
+        sessionKey: 'icqq:g1',
+        turnId: 'turn-abort-1',
+        args: { user_id: 42 },
+      });
+      const alreadyAborted = new AbortController();
+      alreadyAborted.abort();
+      await expect(queue.wait(entry.id, alreadyAborted.signal)).resolves.toBe('denied');
+
+      const midWait = new AbortController();
+      const waiting = queue.wait(entry.id, midWait.signal);
+      midWait.abort();
+      await expect(waiting).resolves.toBe('denied');
+
+      // Entry remains pending until explicitly resolved or expired.
+      expect(queue.resolve(entry.id, true, 'op-1')?.status).toBe('approved');
+    } finally {
+      queue.dispose();
+    }
+  });
+
   it('keeps funds tools disabled unless the Host enables them, then still asks', async () => {
     const execute = vi.fn(async () => 'paid');
     const port = scriptedPort([{ status: 'approved', decision: 'approve-once' }]);

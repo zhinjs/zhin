@@ -3,11 +3,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type {
-  AgentSessionRecord,
-  CreateAgentSessionInput,
+import {
+  agentSessionSourceFields,
+  type AgentSessionRecord,
+  type CreateAgentSessionInput,
 } from './agent-db-models.js';
-import { agentSessionSourceFields } from './agent-db-models.js';
 import { SessionWriteLock } from './session-write-lock.js';
 import { persistenceFailure } from './persistence-error.js';
 
@@ -66,12 +66,12 @@ export class AgentSessionStore implements AgentSessionRepository {
 
   async getOrCreateActive(input: CreateAgentSessionInput): Promise<AgentSessionRecord> {
     return this.creationLock.run(input.session_key, async () => {
+      await this.archiveIdleForKey(input.session_key);
       const existing = await this.findActive(input.session_key);
       if (existing) {
         await this.touch(existing.session_id);
         return existing;
       }
-      await this.archiveIdleForKey(input.session_key);
       const now = Date.now();
       const record: AgentSessionRecord = {
         ...agentSessionSourceFields(input.source),
@@ -161,10 +161,15 @@ export class MemoryAgentSessionStore implements AgentSessionRepository {
   private sessions = new Map<string, AgentSessionRecord>();
   private static readonly MAX_SESSIONS = 2000;
   private static readonly IDLE_ARCHIVE_MS = 7 * 24 * 60 * 60 * 1000;
+  private readonly idleArchiveMs: number;
+
+  constructor(config: AgentSessionStoreConfig = {}) {
+    this.idleArchiveMs = config.sessionIdleArchiveMs ?? MemoryAgentSessionStore.IDLE_ARCHIVE_MS;
+  }
 
   private evictIfNeeded(): void {
     if (this.sessions.size <= MemoryAgentSessionStore.MAX_SESSIONS) return;
-    const cutoff = Date.now() - MemoryAgentSessionStore.IDLE_ARCHIVE_MS;
+    const cutoff = Date.now() - (this.idleArchiveMs > 0 ? this.idleArchiveMs : MemoryAgentSessionStore.IDLE_ARCHIVE_MS);
     for (const [id, s] of this.sessions) {
       if (s.status !== 'active' || s.updated_at < cutoff) {
         this.sessions.delete(id);
@@ -182,6 +187,7 @@ export class MemoryAgentSessionStore implements AgentSessionRepository {
 
   async getOrCreateActive(input: CreateAgentSessionInput): Promise<AgentSessionRecord> {
     return this.creationLock.run(input.session_key, async () => {
+      await this.archiveIdleForKey(input.session_key);
       const existing = await this.findActive(input.session_key);
       if (existing) {
         existing.updated_at = Date.now();
@@ -233,9 +239,10 @@ export class MemoryAgentSessionStore implements AgentSessionRepository {
   }
 
   async archiveIdleForKey(sessionKey: string): Promise<number> {
-    const cutoff = Date.now() - MemoryAgentSessionStore.IDLE_ARCHIVE_MS;
+    if (this.idleArchiveMs <= 0) return 0;
+    const cutoff = Date.now() - this.idleArchiveMs;
     let n = 0;
-    for (const [id, s] of this.sessions) {
+    for (const s of this.sessions.values()) {
       if (s.session_key === sessionKey && s.status === 'active' && s.updated_at < cutoff) {
         s.status = 'archived';
         s.updated_at = Date.now();

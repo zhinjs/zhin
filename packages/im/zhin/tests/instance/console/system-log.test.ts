@@ -130,6 +130,37 @@ describe('SystemLogDatabaseTransport', () => {
     await transport.prune();
     expect(rows.map((row) => row.message)).toEqual(['r2', 'r3']);
   });
+
+  it('prune() batches $in deletes in chunks of 500 to stay under SQLite parameter limit', async () => {
+    const { host, rows } = fakeDatabaseHost();
+    const model = host.models.get(SYSTEM_LOG_TABLE)!;
+    const batchSizes: number[] = [];
+    const origDelete = model.delete.bind(model);
+    vi.spyOn(model, 'delete').mockImplementation(() => {
+      const builder = origDelete();
+      return {
+        where: async (query: Record<string, unknown>) => {
+          const idClause = query.id as { $in?: unknown[] } | undefined;
+          if (idClause && Array.isArray(idClause.$in)) batchSizes.push(idClause.$in.length);
+          return builder.where(query);
+        },
+      };
+    });
+    const transport = new SystemLogDatabaseTransport(host, {
+      ...DEFAULT_SYSTEM_LOG_CONFIG,
+      maxDays: 7,
+      maxRecords: 100,
+    });
+    const now = Date.now();
+    for (let i = 1; i <= 1250; i += 1) {
+      rows.push({ id: i, level: 'info', name: 'a', message: `m${i}`, source: 'a', timestamp: new Date(now - (1250 - i) * 10) });
+    }
+    await transport.prune();
+    expect(batchSizes).toEqual([500, 500, 150]);
+    expect(rows).toHaveLength(100);
+    expect(rows[0]!.id).toBe(1151);
+    expect(rows[99]!.id).toBe(1250);
+  });
 });
 
 describe('SystemLogStore', () => {

@@ -4,6 +4,8 @@ import { rootPluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import {
   hasAgentConfiguration,
   resolveCurrentEnvironment,
+  resolveCurrentSnapshot,
+  resolvePluginEnvironment,
   warnLiteralConfigSecrets,
   warnUnsetConfigEnvPlaceholders,
 } from '../../src/instance/start-command.js';
@@ -160,6 +162,51 @@ describe('resolveCurrentEnvironment generation 0 handoff', () => {
     );
     expect(result).toBe(liveEnvironment);
     expect(acquire).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolveCurrentSnapshot returns runtime.snapshot directly on generation 0 and acquires on generation >= 1', () => {
+    const gen0 = { generation: 0 } as unknown as RuntimeSnapshot;
+    const acquireGen0 = vi.fn(() => {
+      throw new Error('Cannot acquire generation 0 snapshot');
+    });
+    expect(resolveCurrentSnapshot({ snapshot: gen0, snapshots: { acquire: acquireGen0 } })).toBe(gen0);
+    expect(acquireGen0).not.toHaveBeenCalled();
+
+    const gen1 = { generation: 1 } as unknown as RuntimeSnapshot;
+    const release = vi.fn();
+    const acquireGen1 = vi.fn(() => ({ value: gen1, release }));
+    expect(resolveCurrentSnapshot({ snapshot: gen1, snapshots: { acquire: acquireGen1 } })).toBe(gen1);
+    expect(acquireGen1).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolvePluginEnvironment returns undefined on generation 0 and resolves plugin EnvStore on generation >= 1', () => {
+    const acquireGen0 = vi.fn(() => {
+      throw new Error('Cannot acquire generation 0 snapshot');
+    });
+    expect(resolvePluginEnvironment({ snapshot: { generation: 0 }, snapshots: { acquire: acquireGen0 } }, 'demo')).toBeUndefined();
+    expect(acquireGen0).not.toHaveBeenCalled();
+
+    const root = rootPluginId();
+    const pluginId = `${root}/demo`;
+    const pluginEnv = createEnvStore(pluginId as never, runtimeEnv, {});
+    const release = vi.fn();
+    const snapshot = {
+      generation: 1,
+      root,
+      tree: new Map([
+        [pluginId, { id: pluginId, parent: root, instanceKey: 'demo' }],
+      ]),
+      config: new Map(),
+      resources: new Map([[pluginId, new Map<string, unknown>([[envStoreToken.id, pluginEnv]])]]),
+      capabilities: new Map(),
+      projections: new Map(),
+    } as unknown as RuntimeSnapshot;
+    const acquireGen1 = vi.fn(() => ({ value: snapshot, release }));
+
+    expect(resolvePluginEnvironment({ snapshot: { generation: 1 }, snapshots: { acquire: acquireGen1 } }, 'demo')).toBe(pluginEnv);
+    expect(acquireGen1).toHaveBeenCalledTimes(1);
     expect(release).toHaveBeenCalledTimes(1);
   });
 });

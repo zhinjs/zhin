@@ -870,7 +870,11 @@ function createDatabaseConsole(
         const counted = await db.aggregate(table).count('*', 'total').where(filter);
         total = Number(counted[0]?.total ?? 0);
       } catch {
-        const all = await (model.select() as unknown as PromiseLike<unknown[]>);
+        const rawSelection = model.select() as unknown as {
+          where(query: Record<string, unknown>): PromiseLike<unknown[]>;
+        } & PromiseLike<unknown[]>;
+        const fallbackSelection = Object.keys(filter).length > 0 ? rawSelection.where(filter) : rawSelection;
+        const all = await fallbackSelection;
         total = all.length;
       }
       let selection = model.select() as unknown as {
