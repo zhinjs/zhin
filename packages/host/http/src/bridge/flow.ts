@@ -139,6 +139,7 @@ export class InboundBody {
         while (this.#queue.length === 0 && !this.#ended && !this.#failed) {
           await new Promise<void>((resolve) => { this.#waiter = resolve; });
         }
+        if (this.#cancelled) return;
         const chunk = this.#queue.shift();
         if (chunk) {
           this.#buffered -= chunk.byteLength;
@@ -155,6 +156,7 @@ export class InboundBody {
         this.#buffered = 0;
         if (!this.#ended && !this.#failed) this.#options.cancel(reason);
         this.#ended = true;
+        this.#wake();
       },
     }, { highWaterMark: 0 });
   }

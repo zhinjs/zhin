@@ -8,6 +8,7 @@ import {
   parseInstanceMessage,
   type InstanceIpcPort,
 } from '../src/bridge/index.js';
+import { InboundBody } from '../src/bridge/flow.js';
 
 class FakePort extends EventEmitter {
   readonly sent: unknown[] = [];
@@ -162,5 +163,25 @@ describe('openInstanceControlChannel', () => {
     channel.hold();
     channel.close();
     expect(port.unrefCalls).toBe(3);
+  });
+});
+
+describe('InboundBody', () => {
+  it('wakes a pending pull() on cancel() without touching the cancelled controller', async () => {
+    const cancel = vi.fn();
+    const grant = vi.fn();
+    const body = new InboundBody({ window: 1024, grant, cancel });
+    const reader = body.stream.getReader();
+
+    // Start a read that suspends inside pull() waiting for data.
+    const pendingRead = reader.read();
+    await Promise.resolve();
+
+    await reader.cancel('client-gone');
+    const result = await pendingRead;
+    expect(result.done).toBe(true);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledWith('client-gone');
+    expect(body.settled).toBe(true);
   });
 });

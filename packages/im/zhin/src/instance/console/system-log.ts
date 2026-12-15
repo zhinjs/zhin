@@ -130,7 +130,11 @@ export class SystemLogDatabaseTransport implements LogTransport {
           .map((row) => row.id)
           .filter((id) => id != null);
         if (idsToDelete.length > 0) {
-          await model.delete().where({ id: { $in: idsToDelete } });
+          const DELETE_BATCH_SIZE = 500;
+          for (let offset = 0; offset < idsToDelete.length; offset += DELETE_BATCH_SIZE) {
+            const batch = idsToDelete.slice(offset, offset + DELETE_BATCH_SIZE);
+            await model.delete().where({ id: { $in: batch } });
+          }
         }
       }
     } catch {

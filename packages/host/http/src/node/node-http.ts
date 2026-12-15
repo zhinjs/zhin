@@ -94,6 +94,11 @@ function nodeBodyStream(request: IncomingMessage, highWaterMark: number): Readab
  * the connection; a client disconnect cancels the body.
  */
 export async function writeNodeResponse(target: ServerResponse, response: Response): Promise<void> {
+  const body = response.body;
+  if (target.destroyed || target.closed) {
+    void body?.cancel(new Error('Client disconnected')).catch(() => undefined);
+    return;
+  }
   target.statusCode = response.status;
   if (response.statusText) target.statusMessage = response.statusText;
   const cookies = response.headers.getSetCookie();
@@ -102,22 +107,29 @@ export async function writeNodeResponse(target: ServerResponse, response: Respon
     target.setHeader(name, value);
   }
   if (cookies.length > 0) target.setHeader('set-cookie', cookies);
-  const body = response.body;
   if (!body) {
     target.end();
     return;
   }
   const reader = body.getReader();
   let disconnected = false;
+  let streamDone = false;
   let cancelled: Promise<void> | undefined;
+  let activeRead: Promise<ReadableStreamReadResult<Uint8Array>> | undefined;
+  const cancelReader = (): Promise<void> => {
+    cancelled ??= reader.cancel(new Error('Client disconnected')).catch(() => undefined);
+    activeRead?.catch(() => undefined);
+    return cancelled;
+  };
   const onClose = (): void => {
     if (target.writableFinished) return;
     disconnected = true;
-    cancelled = reader.cancel(new Error('Client disconnected')).catch(() => undefined);
+    void cancelReader();
   };
   target.once('close', onClose);
   try {
     let read = reader.read();
+    activeRead = read;
     let first = await raceImmediate(read);
     if (first === PENDING) {
       // Nothing to send yet (SSE): commit the headers now.
@@ -125,13 +137,16 @@ export async function writeNodeResponse(target: ServerResponse, response: Respon
       first = await read;
     }
     if (first.done) {
+      streamDone = true;
       target.end();
       return;
     }
     let chunk: Uint8Array = first.value;
     read = reader.read();
+    activeRead = read;
     const second = await raceImmediate(read);
     if (second !== PENDING && second.done) {
+      streamDone = true;
       target.end(chunk);
       return;
     }
@@ -140,15 +155,20 @@ export async function writeNodeResponse(target: ServerResponse, response: Respon
       if (!target.write(chunk)) await waitForDrain(target);
       if (disconnected || target.destroyed) return;
       const next = await read;
-      if (next.done) break;
+      if (next.done) {
+        streamDone = true;
+        break;
+      }
       chunk = next.value;
       read = reader.read();
+      activeRead = read;
     }
     if (!target.destroyed) target.end();
   } catch (error) {
     if (!disconnected && !target.destroyed) target.destroy(error instanceof Error ? error : new Error(String(error)));
   } finally {
     target.off('close', onClose);
+    if (!streamDone && !cancelled) void cancelReader();
     // A disconnect cancels the body: let its source finish cleaning up first.
     await cancelled;
     try { reader.releaseLock(); } catch { /* read still pending after disconnect */ }
@@ -172,6 +192,7 @@ function raceImmediate<T>(promise: Promise<T>): Promise<T | typeof PENDING> {
 }
 
 function waitForDrain(target: ServerResponse): Promise<void> {
+  if (target.destroyed || target.closed) return Promise.resolve();
   return new Promise((resolve) => {
     const done = (): void => {
       target.off('drain', done);

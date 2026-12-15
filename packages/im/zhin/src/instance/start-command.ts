@@ -333,10 +333,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
       const { document, revision } = await config.read();
       return { document: document as Readonly<Record<string, unknown>>, revision };
     },
-    snapshot: () => {
-      const lease = host.runtime.snapshots.acquire();
-      try { return lease.value; } finally { lease.release(); }
-    },
+    snapshot: () => resolveCurrentSnapshot(host.runtime),
     patch: request => consoleConfigurationStore.patchProject(request),
     expand: expandEnvironment,
     expandStrict: (value: string) => {
@@ -375,13 +372,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
     applyConfiguration: revision => host.runtime.applyConfiguration(revision),
     readApplication: () => host.runtime.configurationApplication,
     environmentName: runtimeEnvironment.name,
-    environmentForPlugin: instanceKey => {
-      const lease = host.runtime.snapshots.acquire();
-      try {
-        const node = [...lease.value.tree.values()].find(item => item.parent === rootPluginId() && item.instanceKey === instanceKey);
-        return node ? lease.value.resources.get(node.id)?.get(envStoreToken.id) as import('@zhin.js/runtime').EnvStore | undefined : undefined;
-      } finally { lease.release(); }
-    },
+    environmentForPlugin: instanceKey => resolvePluginEnvironment(host.runtime, instanceKey),
     configDeclarations: async () => {
       await host.runtime.whenConfigurationReady();
       return host.runtime.configurationSchemas;
@@ -1389,6 +1380,43 @@ export function resolveCurrentEnvironment(
   const lease = runtime.snapshots.acquire();
   try {
     return lease.value.resources.get(lease.value.root)?.get(envStoreToken.id) as EnvStore | undefined ?? hostEnvironment;
+  } finally { lease.release(); }
+}
+
+/**
+ * Resolves the active runtime snapshot, returning `runtime.snapshot` directly during initial
+ * startup handoff while generation 0 has not yet published generation 1 (calling
+ * `snapshots.acquire()` on generation 0 throws).
+ * @internal Exported for tests.
+ */
+export function resolveCurrentSnapshot(
+  runtime: {
+    readonly snapshot: RuntimeSnapshot;
+    readonly snapshots: { acquire(): { readonly value: RuntimeSnapshot; release(): void } };
+  },
+): RuntimeSnapshot {
+  if (runtime.snapshot.generation === 0) return runtime.snapshot;
+  const lease = runtime.snapshots.acquire();
+  try { return lease.value; } finally { lease.release(); }
+}
+
+/**
+ * Resolves a root-child plugin instance's `EnvStore`, returning `undefined` during initial startup
+ * handoff while generation 0 has not yet published generation 1.
+ * @internal Exported for tests.
+ */
+export function resolvePluginEnvironment(
+  runtime: {
+    readonly snapshot: Pick<RuntimeSnapshot, 'generation'>;
+    readonly snapshots: { acquire(): { readonly value: RuntimeSnapshot; release(): void } };
+  },
+  instanceKey: string,
+): EnvStore | undefined {
+  if (runtime.snapshot.generation === 0) return undefined;
+  const lease = runtime.snapshots.acquire();
+  try {
+    const node = [...lease.value.tree.values()].find(item => item.parent === rootPluginId() && item.instanceKey === instanceKey);
+    return node ? lease.value.resources.get(node.id)?.get(envStoreToken.id) as EnvStore | undefined : undefined;
   } finally { lease.release(); }
 }
 
