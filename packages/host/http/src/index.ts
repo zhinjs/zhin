@@ -121,6 +121,8 @@ export {
   type RuntimeEndpointSendInput,
   type RuntimeEndpointResolveForwardInput,
   type RuntimeEndpointResolveForwardResult,
+  type RuntimeEndpointProxyMediaInput,
+  type RuntimeEndpointProxyMediaResult,
   type RuntimeResolvedForwardEntry,
   type PluginInstallPlan,
   type PluginUninstallPlan,
@@ -170,5 +172,18 @@ export {
   loginAuditDetail,
   LOGIN_SUBMIT_WAIT_MS,
 } from './console-rpc-extended/index.js';
+export {
+  proxySafeMediaUrl,
+  sniffImageMimeType,
+  isBlockedMediaHostname,
+  isBlockedMediaIpAddress,
+  MEDIA_PROXY_MAX_BYTES,
+  MEDIA_PROXY_TIMEOUT_MS,
+  MEDIA_PROXY_MAX_REDIRECTS,
+  type MediaProxyDnsLookup,
+  type MediaProxyDnsLookupAddress,
+  type MediaProxyFetch,
+  type ProxySafeMediaOptions,
+} from './media-proxy.js';
 export * from './host-installer.js';
 

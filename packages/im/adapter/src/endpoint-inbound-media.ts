@@ -21,6 +21,12 @@ export interface EndpointInboundMediaPort {
    * the Endpoint's own configuration, never an address taken from a message.
    */
   origins?(): readonly string[];
+  /**
+   * Optional platform-agnostic hook to refresh an expired or inaccessible media URL (for example a
+   * time-limited CDN link) using the Endpoint's active session. Returns a fresh URL to retry, or
+   * `undefined` when the URL cannot be refreshed.
+   */
+  refreshMediaUrl?(url: string): Promise<string | undefined>;
 }
 
 /** The Endpoint's inbound media port; a missing, malformed or throwing declaration is none. */
@@ -29,13 +35,43 @@ export function endpointInboundMediaOf(endpoint: unknown): EndpointInboundMediaP
   try {
     const port = (endpoint as { readonly inboundMedia?: unknown }).inboundMedia;
     if (!port || typeof port !== 'object') return undefined;
-    const declared = port as { readonly roots?: unknown; readonly origins?: unknown };
-    return typeof declared.roots === 'function' || typeof declared.origins === 'function'
+    const declared = port as {
+      readonly roots?: unknown;
+      readonly origins?: unknown;
+      readonly refreshMediaUrl?: unknown;
+    };
+    return typeof declared.roots === 'function'
+      || typeof declared.origins === 'function'
+      || typeof declared.refreshMediaUrl === 'function'
       ? port as EndpointInboundMediaPort
       : undefined;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Optional media-URL refresher declared on the Endpoint's `inboundMedia` port or directly on the
+ * Endpoint instance. A missing or throwing declaration returns `undefined`.
+ */
+export function endpointRefreshMediaUrl(
+  endpoint: unknown,
+): ((url: string) => Promise<string | undefined>) | undefined {
+  const port = endpointInboundMediaOf(endpoint);
+  if (typeof port?.refreshMediaUrl === 'function') {
+    const fn = port.refreshMediaUrl;
+    return (url: string) => fn.call(port, url);
+  }
+  if (!endpoint || typeof endpoint !== 'object') return undefined;
+  try {
+    const direct = (endpoint as { readonly refreshMediaUrl?: unknown }).refreshMediaUrl;
+    if (typeof direct === 'function') {
+      return (url: string) => (direct as (u: string) => Promise<string | undefined>).call(endpoint, url);
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 /** The declared roots, trimmed; a malformed or throwing port declares none. */

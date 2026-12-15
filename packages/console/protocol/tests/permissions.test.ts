@@ -133,6 +133,16 @@ describe('Console permission catalog (ADR 0049 §3)', () => {
       .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'endpoint', adapter: 'icqq', endpoint: '8596238' } });
     expect(resolveConsoleRpcPermission('endpoint.resolve_forward', { data: { adapter: 'icqq', endpointKey: 'a', endpointId: 'b', forwardId: 'f1' } }))
       .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'global' } });
+    expect(resolveConsoleRpcPermission('endpoint.proxy_media', { data: { url: 'https://cdn.example.com/1.png', adapter: 'icqq', endpoint: '8596238' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'endpoint', adapter: 'icqq', endpoint: '8596238' } });
+    expect(resolveConsoleRpcPermission('endpoint.proxy_media', { data: { url: 'https://cdn.example.com/1.png', adapter: 'icqq', endpointKey: '8596238' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'endpoint', adapter: 'icqq', endpoint: '8596238' } });
+    expect(resolveConsoleRpcPermission('endpoint.proxy_media', { data: { url: 'https://cdn.example.com/1.png', adapter: 'icqq', endpointId: '8596238' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'endpoint', adapter: 'icqq', endpoint: '8596238' } });
+    expect(resolveConsoleRpcPermission('endpoint.proxy_media', { data: { url: 'https://cdn.example.com/1.png', adapter: 'icqq', endpoint: 'a', endpointKey: 'b' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'global' } });
+    expect(resolveConsoleRpcPermission('endpoint.proxy_media', { data: { url: 'https://cdn.example.com/1.png' } }))
+      .toMatchObject({ kind: 'exact', permission: 'endpoint.view', target: { kind: 'global' } });
     // Conflicting top-level vs data fields fall back to a global requirement.
     expect(resolveConsoleRpcPermission('endpoint.send_message', { adapter: 'qq', endpointKey: 'a', data: { adapter: 'qq', endpointKey: 'b' } }))
       .toMatchObject({ target: { kind: 'global' } });

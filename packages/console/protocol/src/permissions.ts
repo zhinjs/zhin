@@ -315,6 +315,7 @@ export const CONSOLE_RPC_PERMISSIONS: Readonly<Record<string, ConsolePermission>
   'endpoint.info': P.ENDPOINT_VIEW,
   'endpoint.test': P.ENDPOINT_VIEW,
   'endpoint.resolve_forward': P.ENDPOINT_VIEW,
+  'endpoint.proxy_media': P.ENDPOINT_VIEW,
   'endpoint.friends': P.ENDPOINT_VIEW,
   'endpoint.groups': P.ENDPOINT_VIEW,
   'endpoint.channels': P.ENDPOINT_VIEW,
@@ -804,6 +805,15 @@ function rpcTarget(type: string, permission: ConsolePermission, payloads: readon
     const endpointId = firstString(payloads, 'endpointId');
     if (endpoint && endpointId && endpoint !== endpointId) return GLOBAL_TARGET;
     endpoint ??= endpointId;
+  }
+  if (type === 'endpoint.proxy_media') {
+    if (hasConflict(payloads, 'endpoint') || hasConflict(payloads, 'endpointId')) return GLOBAL_TARGET;
+    const endpointParam = firstString(payloads, 'endpoint');
+    const endpointId = firstString(payloads, 'endpointId');
+    if (endpoint && endpointParam && endpoint !== endpointParam) return GLOBAL_TARGET;
+    if (endpoint && endpointId && endpoint !== endpointId) return GLOBAL_TARGET;
+    if (endpointParam && endpointId && endpointParam !== endpointId) return GLOBAL_TARGET;
+    endpoint ??= endpointParam ?? endpointId;
   }
   if (adapter && endpoint) return Object.freeze({ kind: 'endpoint', adapter, endpoint });
   // Payloads naming only an adapter, or none, can reach every account: global only.

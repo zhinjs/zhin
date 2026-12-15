@@ -5,6 +5,7 @@ import {
   classifyConsoleSendFailure,
   endpointTransportLabel,
   type ConsoleConfigApplicationStatus,
+  type ConsoleProxyMediaKind,
   type ConsoleSendFailure,
   type ConsoleSendFailureStatus,
 } from '@zhin.js/console-protocol';
@@ -712,6 +713,45 @@ export async function dispatchHostResourceConsoleRpc(
           forwardId,
           ...(sceneType ? { sceneType } : {}),
           ...(sceneId ? { sceneId } : {}),
+        });
+        emit({ requestId, data: result });
+      } catch (error) {
+        emit({
+          requestId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return true;
+    }
+    case ENDPOINT_RPC.PROXY_MEDIA: {
+      try {
+        const data = recordField(message.data) ?? message;
+        const url = stringField(data, 'url');
+        const adapter = stringField(data, 'adapter');
+        const endpoint = stringField(data, 'endpoint') || stringField(data, 'endpointKey') || stringField(data, 'endpointId');
+        const rawKind = stringField(data, 'kind');
+        if (!url) {
+          emit({ requestId, error: 'url is required' });
+          return true;
+        }
+        let kind: ConsoleProxyMediaKind | undefined;
+        if (rawKind) {
+          if (rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' || rawKind === 'file') {
+            kind = rawKind;
+          } else {
+            emit({ requestId, error: 'kind must be one of image, video, audio, file' });
+            return true;
+          }
+        }
+        if (!ctx.proxyEndpointMedia) {
+          emit({ requestId, error: 'Media proxy is not configured' });
+          return true;
+        }
+        const result = await ctx.proxyEndpointMedia({
+          url,
+          ...(adapter ? { adapter } : {}),
+          ...(endpoint ? { endpoint } : {}),
+          ...(kind ? { kind } : {}),
         });
         emit({ requestId, data: result });
       } catch (error) {

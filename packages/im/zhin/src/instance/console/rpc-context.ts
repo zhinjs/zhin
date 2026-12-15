@@ -5,8 +5,11 @@ import {
   listEnvFiles,
   readProjectFile,
   saveProjectFile,
+  proxySafeMediaUrl,
   type ConsoleAccess,
   type RuntimeConsoleRpcContext,
+  type RuntimeEndpointProxyMediaInput,
+  type RuntimeEndpointProxyMediaResult,
   type RuntimeEndpointResolveForwardInput,
   type RuntimeEndpointResolveForwardResult,
   type RuntimeEndpointSendInput,
@@ -216,6 +219,15 @@ function createRpcContext(
           }
         }
       : undefined,
+    proxyEndpointMedia: async (input: RuntimeEndpointProxyMediaInput): Promise<RuntimeEndpointProxyMediaResult> => {
+      const refreshMediaUrl = input.adapter && input.endpoint && im?.endpoints.refreshMediaUrl
+        ? (targetUrl: string) => im.endpoints.refreshMediaUrl(input.adapter!, input.endpoint!, targetUrl)
+        : undefined;
+      return proxySafeMediaUrl(input.url, {
+        ...(input.kind ? { kind: input.kind } : {}),
+        ...(refreshMediaUrl ? { refreshMediaUrl } : {}),
+      });
+    },
     requestRestart: onRestart ? () => { onRestart(); } : undefined,
     dbInfo: databaseHost
       ? () => ({

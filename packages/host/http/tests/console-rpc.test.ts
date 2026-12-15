@@ -380,6 +380,54 @@ describe('runtime console RPC', () => {
       .toMatchObject({ requestId: 68, error: 'adapter, endpointId (or endpointKey), and forwardId are required' });
   });
 
+  it('endpoint.proxy_media validates arguments and returns proxied media result', async () => {
+    const calls: unknown[] = [];
+    const ctx = {
+      authScope: 'full' as const,
+      listPages: async () => [],
+      proxyEndpointMedia: async (input: unknown) => {
+        calls.push(input);
+        return {
+          ok: true,
+          dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          mimeType: 'image/png',
+          byteLength: 8,
+        };
+      },
+    };
+    const ok = await dispatchRuntimeConsoleRpc({
+      type: 'endpoint.proxy_media',
+      requestId: 69,
+      data: { url: 'https://cdn.example.com/1.png', adapter: 'icqq', endpoint: '8596238', kind: 'image' },
+    }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.proxy_media', requestId: 69 }, ok)).toMatchObject({
+      requestId: 69,
+      data: {
+        ok: true,
+        dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+        mimeType: 'image/png',
+        byteLength: 8,
+      },
+    });
+    expect(calls).toEqual([{ url: 'https://cdn.example.com/1.png', adapter: 'icqq', endpoint: '8596238', kind: 'image' }]);
+
+    const missing = await dispatchRuntimeConsoleRpc({
+      type: 'endpoint.proxy_media',
+      requestId: 70,
+      data: { adapter: 'icqq', endpoint: '8596238' },
+    }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.proxy_media', requestId: 70 }, missing))
+      .toMatchObject({ requestId: 70, error: 'url is required' });
+
+    const badKind = await dispatchRuntimeConsoleRpc({
+      type: 'endpoint.proxy_media',
+      requestId: 71,
+      data: { url: 'https://cdn.example.com/1.png', kind: 'script' },
+    }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.proxy_media', requestId: 71 }, badKind))
+      .toMatchObject({ requestId: 71, error: 'kind must be one of image, video, audio, file' });
+  });
+
   it('endpoint.send_message reports a classified failure reason instead of a generic message (#1250)', async () => {
     class FakeDeliveryError extends Error {
       constructor(readonly code: string, message: string, readonly disposition: string, readonly receipt?: unknown) { super(message); }
