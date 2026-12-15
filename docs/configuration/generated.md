@@ -559,7 +559,7 @@ outline: [2, 3]
 | `bilibili.dynamics` | array&lt;string&gt; | 否 | — | 白名单动态 ID 列表（字符串） |
 | `bilibili.articles` | array&lt;string \| number&gt; | 否 | — | 白名单专栏（cv 号） |
 | `bilibili.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
-| `bilibili.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `bilibili.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `bilibili.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `bilibili.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}） |
 | `bilibili.endpoints[].biliJct` | string | 否 | — | Cookie bili_jct（建议 ${BILIBILI_BILI_JCT}） |
@@ -612,7 +612,7 @@ outline: [2, 3]
 | `bilibili-live.apiBaseUrl` | string | 否 | `"https://api.bilibili.com"` | — |
 | `bilibili-live.liveApiBaseUrl` | string | 否 | `"https://api.live.bilibili.com"` | — |
 | `bilibili-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
-| `bilibili-live.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `bilibili-live.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `bilibili-live.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `bilibili-live.endpoints[].sessdata` | string | 否 | — | Cookie SESSDATA（建议 ${BILIBILI_SESSDATA}，留空只读） |
 | `bilibili-live.endpoints[].biliJct` | string | 否 | — | Cookie bili_jct（发弹幕必填，建议 ${BILIBILI_BILI_JCT}） |
@@ -651,7 +651,7 @@ outline: [2, 3]
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `dingtalk.apiBaseUrl` | string | 否 | `"https://oapi.dingtalk.com"` | — |
-| `dingtalk.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `dingtalk.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `dingtalk.endpoints[].appKey` | string | 是 | — | Dingtalk app key |
 | `dingtalk.endpoints[].appSecret` | string | 是 | — | Dingtalk app secret |
 | `dingtalk.endpoints[].webhookPath` | string | 否 | — | Dingtalk webhook path |
@@ -707,7 +707,7 @@ outline: [2, 3]
 | `discord.publicKey` | string | 否 | — | Required when connection is interactions (hex Ed25519 public key). |
 | `discord.interactionsPath` | string | 否 | `"/discord/interactions"` | POST path on httpHostToken when connection is interactions. |
 | `discord.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | 否 | `"warn"` | Discord SDK 客户端诊断日志级别（默认 warn） |
-| `discord.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、token 必填，其余覆盖顶层） |
+| `discord.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id、token 必填，其余覆盖顶层） |
 | `discord.endpoints[].token` | string | 是 | — | Discord bot token |
 | `discord.endpoints[].connection` | string: `"gateway"`, `"interactions"` | 否 | — | — |
 | `discord.endpoints[].intents` | array&lt;number&gt; | 否 | — | — |
@@ -760,7 +760,7 @@ outline: [2, 3]
 | `douyin-live.minSendIntervalSec` | number | 否 | `5` | 两次回复的最小间隔（秒），最小 2 |
 | `douyin-live.signerUrl` | string | 否 | — | 外部签名服务 URL（可选） |
 | `douyin-live.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
-| `douyin-live.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `douyin-live.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `douyin-live.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `douyin-live.endpoints[].cookie` | string | 否 | — | 浏览器 Cookie（建议 ${DOUYIN_LIVE_COOKIE}，留空游客连接） |
 | `douyin-live.endpoints[].roomId` | string \| integer | 是 | — | 直播间 web_rid |
@@ -795,7 +795,7 @@ outline: [2, 3]
 
 | 路径 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `email.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `email.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `email.endpoints[].smtp` | object | 是 | — | — |
 | `email.endpoints[].smtp.host` | string | 是 | — | — |
 | `email.endpoints[].smtp.port` | number | 是 | — | — |
@@ -855,7 +855,7 @@ outline: [2, 3]
 | `github.auto_reply_repos` | array \| string | 否 | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
 | `github.bot_login` | string | 否 | — | Override App bot login (default {slug}[bot]) |
 | `github.workspace_root` | string | 否 | — | Managed git workspace root |
-| `github.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表 |
+| `github.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表 |
 | `github.endpoints[].app_id` | string \| number | 是 | — | GitHub App ID |
 | `github.endpoints[].private_key` | string | 是 | — | GitHub App private key (PEM content or file path) |
 | `github.endpoints[].webhook_secret` | string | 否 | — | Webhook HMAC secret; enables httpHostToken POST route |
@@ -906,7 +906,7 @@ outline: [2, 3]
 | `icqq.qqnt` | boolean | 否 | `true` | 是否使用 QQNT 协议（默认 true） |
 | `icqq.ntLogin` | boolean | 否 | — | 是否使用 NT 登录方式 |
 | `icqq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"warn"` | ICQQ SDK 日志级别（默认 warn） |
-| `icqq.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `icqq.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `icqq.endpoints[].id` | string | 是 | — | QQ uin |
 | `icqq.endpoints[].password` | string | 否 | — | 本 endpoint 的 QQ 密码 |
 | `icqq.endpoints[].platform` | number: `1`, `2`, `3`, `4`, `5`, `6`, `7` | 否 | — | 登录设备平台：1=Android, 2=aPad, 3=Watch, 4=iMac, 5=iPad, 6=Tim, 7=Custom |
@@ -979,7 +979,7 @@ outline: [2, 3]
 | `ipad-wechat.verification.port` | integer | 否 | `8443` | — |
 | `ipad-wechat.verification.publicOrigin` | string | 否 | — | 手机可访问的 https 源，如 https://192.168.1.10:8443 |
 | `ipad-wechat.verification.timeoutMs` | integer | 否 | `600000` | 等待完成验证的时长 |
-| `ipad-wechat.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `ipad-wechat.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `ipad-wechat.endpoints[].id` | string | 是 | — | 账号名（Endpoint id） |
 | `ipad-wechat.endpoints[].dataDir` | string | 否 | — | SDK 状态根目录（勿多进程共用） |
 | `ipad-wechat.endpoints[].loginTimeoutMs` | integer | 否 | — | 首次扫码/恢复登录的超时 |
@@ -1034,7 +1034,7 @@ outline: [2, 3]
 | `juejin.notify.id` | string \| number | 是 | — | 会话 ID（私聊填账号，群聊填群号） |
 | `juejin.articles` | array&lt;string&gt; | 否 | — | 白名单文章 ID 或链接（留空不轮询） |
 | `juejin.commandPrefix` | string | 否 | `""` | 命令前缀（默认为空，如 /；账号可覆盖） |
-| `juejin.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `juejin.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `juejin.endpoints[].id` | string | 是 | — | 账号本地标识 |
 | `juejin.endpoints[].cookie` | string | 否 | — | 登录 Cookie（含 sessionid，建议 ${JUEJIN_COOKIE}） |
 | `juejin.endpoints[].articles` | array&lt;string&gt; | 否 | — | 白名单文章 ID 或链接（留空不轮询） |
@@ -1081,7 +1081,7 @@ outline: [2, 3]
 | `kook.max_retry` | number | 否 | `3` | — |
 | `kook.ignore` | string: `"bot"`, `"self"` | 否 | `"bot"` | — |
 | `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"info"` | KOOK SDK 日志级别（默认 info） |
-| `kook.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、token 必填，其余覆盖顶层） |
+| `kook.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id、token 必填，其余覆盖顶层） |
 | `kook.endpoints[].token` | string | 是 | — | KOOK bot token |
 | `kook.endpoints[].connection` | string: `"websocket"`, `"webhook"` | 否 | — | — |
 | `kook.endpoints[].webhookPath` | string | 否 | — | — |
@@ -1129,7 +1129,7 @@ outline: [2, 3]
 | `lark.apiBaseUrl` | string | 否 | — | — |
 | `lark.isFeishu` | boolean | 否 | `true` | — |
 | `lark.logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | 否 | `"error"` | 飞书 / Lark SDK 自身日志的级别（默认 error） |
-| `lark.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `lark.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `lark.endpoints[].appId` | string | 是 | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | 是 | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | 否 | — | Lark encrypt key |
@@ -1181,7 +1181,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `line.webhookPath` | string | 否 | `"/line/webhook"` | — |
 | `line.apiBaseUrl` | string | 否 | `"https://api.line.me"` | — |
-| `line.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `line.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `line.endpoints[].channelSecret` | string | 是 | — | LINE channel secret |
 | `line.endpoints[].channelAccessToken` | string | 是 | — | LINE channel access token |
 | `line.endpoints[].webhookPath` | string | 否 | — | — |
@@ -1217,7 +1217,7 @@ outline: [2, 3]
 | `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | 否 | `"ws"` | ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken) |
 | `milky.reconnect_interval` | number | 否 | `5000` | — |
 | `milky.heartbeat_interval` | number | 否 | `30000` | — |
-| `milky.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `milky.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `milky.endpoints[].connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | 否 | — | — |
 | `milky.endpoints[].baseUrl` | string | 是 | — | Milky HTTP API base URL (required); WS event path is derived as ws(s)://host/event |
 | `milky.endpoints[].path` | string | 否 | — | Path for webhook / reverse-wss |
@@ -1256,7 +1256,7 @@ outline: [2, 3]
 | `napcat.reconnect_interval` | number | 否 | `5000` | — |
 | `napcat.heartbeat_interval` | number | 否 | `30000` | — |
 | `napcat.poll_interval` | number | 否 | `30000` | — |
-| `napcat.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `napcat.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `napcat.endpoints[].connection` | string: `"ws"`, `"wss"`, `"http"` | 否 | — | — |
 | `napcat.endpoints[].url` | string | 否 | — | NapCat WebSocket URL (required for connection: ws) |
 | `napcat.endpoints[].path` | string | 否 | — | WS path for reverse-wss |
@@ -1297,7 +1297,7 @@ outline: [2, 3]
 | `onebot11.connection` | string: `"ws"`, `"wss"` | 否 | `"ws"` | connection: ws (forward WS client, default) or wss (reverse WS via httpHostToken) |
 | `onebot11.reconnect_interval` | number | 否 | `5000` | — |
 | `onebot11.heartbeat_interval` | number | 否 | `30000` | — |
-| `onebot11.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `onebot11.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `onebot11.endpoints[].connection` | string: `"ws"`, `"wss"` | 否 | — | — |
 | `onebot11.endpoints[].url` | string | 否 | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot11.endpoints[].path` | string | 否 | — | WS path for reverse-wss (connection: wss) |
@@ -1335,7 +1335,7 @@ outline: [2, 3]
 | `onebot12.connection` | string: `"ws"`, `"webhook"`, `"wss"` | 否 | `"ws"` | ws (default), webhook (httpHostToken POST), or wss (reverse WS via httpHostToken) |
 | `onebot12.reconnect_interval` | number | 否 | `5000` | — |
 | `onebot12.heartbeat_interval` | number | 否 | `30000` | — |
-| `onebot12.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（需指定 id、platform、userId） |
+| `onebot12.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（需指定 id、platform、userId） |
 | `onebot12.endpoints[].connection` | string: `"ws"`, `"webhook"`, `"wss"` | 否 | — | — |
 | `onebot12.endpoints[].url` | string | 否 | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot12.endpoints[].path` | string | 否 | — | HTTP/WS path for webhook or reverse-wss |
@@ -1381,7 +1381,7 @@ outline: [2, 3]
 | `qq.gatewayUrl` | string | 否 | — | — |
 | `qq.webhookPath` | string | 否 | `"/qq/webhook"` | POST path on httpHostToken for webhook/middleware modes. |
 | `qq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | 否 | `"off"` | QQ 官方 SDK 自身日志的级别（默认 off） |
-| `qq.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、appid、secret 必填，其余覆盖顶层） |
+| `qq.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id、appid、secret 必填，其余覆盖顶层） |
 | `qq.endpoints[].appid` | string | 是 | — | QQ official bot app ID |
 | `qq.endpoints[].secret` | string | 是 | — | QQ official bot secret |
 | `qq.endpoints[].mode` | string: `"websocket"`, `"webhook"`, `"middleware"` | 否 | — | — |
@@ -1448,7 +1448,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `sandbox.streaming` | boolean | 否 | `true` | Stream replies while generating (false sends only final replies). |
 | `sandbox.streamingIntervalMs` | number | 否 | `500` | Minimum interval between stream updates (ms). |
-| `sandbox.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `sandbox.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `sandbox.endpoints[].owner` | string | 否 | — | Sandbox owner user ID |
 | `sandbox.endpoints[].streaming` | boolean | 否 | — | Stream replies while generating (false sends only final replies). |
 | `sandbox.endpoints[].streamingIntervalMs` | number | 否 | — | Minimum interval between stream updates (ms). |
@@ -1502,7 +1502,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `satori.connection` | string: `"ws"`, `"webhook"` | 否 | `"ws"` | ws (default) or webhook (httpHostToken POST route) |
 | `satori.heartbeat_interval` | number | 否 | `10000` | WS PING interval in milliseconds |
-| `satori.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id、baseUrl、platform、userId 必填） |
+| `satori.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id、baseUrl、platform、userId 必填） |
 | `satori.endpoints[].baseUrl` | string | 是 | — | Satori SDK HTTP/WS base URL (e.g. http://127.0.0.1:5140) |
 | `satori.endpoints[].connection` | string: `"ws"`, `"webhook"` | 否 | — | — |
 | `satori.endpoints[].token` | string | 否 | — | Bearer token for API and WS IDENTIFY |
@@ -1542,7 +1542,7 @@ outline: [2, 3]
 | `slack.webhookPath` | string | 否 | `"/slack/events"` | — |
 | `slack.clientPingTimeout` | number | 否 | `15000` | Socket Mode client ping timeout (ms) |
 | `slack.logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"warn"` | Slack SDK（WebClient / SocketModeClient）日志的级别（默认 warn） |
-| `slack.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `slack.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `slack.endpoints[].token` | string | 是 | — | Bot User OAuth Token (xoxb-...) |
 | `slack.endpoints[].signingSecret` | string | 否 | — | Required for HTTP Events API (socketMode: false) |
 | `slack.endpoints[].appToken` | string | 否 | — | App-Level Token (xapp-...) for Socket Mode |
@@ -1594,7 +1594,7 @@ outline: [2, 3]
 | `telegram.webhook.secretToken` | string | 否 | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | 否 | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | 否 | `"https://api.telegram.org"` | — |
-| `telegram.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `telegram.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `telegram.endpoints[].token` | string | 是 | — | Telegram bot token |
 | `telegram.endpoints[].polling` | boolean | 否 | — | — |
 | `telegram.endpoints[].webhook` | object | 否 | — | — |
@@ -1640,7 +1640,7 @@ outline: [2, 3]
 | `wechat-mp.encryptMode` | string: `"plain"`, `"compatible"`, `"secure"` | 否 | — | Default follows encrypt: 'plain' when encrypt=false, 'compatible' when encrypt=true |
 | `wechat-mp.replyMode` | string: `"passive"`, `"customer_service"` | 否 | `"passive"` | — |
 | `wechat-mp.passiveReplyTimeoutMs` | number | 否 | `4500` | — |
-| `wechat-mp.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `wechat-mp.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `wechat-mp.endpoints[].appId` | string | 是 | — | WeChat MP app ID |
 | `wechat-mp.endpoints[].appSecret` | string | 是 | — | WeChat MP app secret |
 | `wechat-mp.endpoints[].token` | string | 是 | — | WeChat MP callback token |
@@ -1680,7 +1680,7 @@ outline: [2, 3]
 | --- | --- | --- | --- | --- |
 | `wecom.webhookPath` | string | 否 | `"/wecom/callback"` | — |
 | `wecom.apiBaseUrl` | string | 否 | `"https://qyapi.weixin.qq.com"` | — |
-| `wecom.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `wecom.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `wecom.endpoints[].corpId` | string | 是 | — | WeCom corp ID |
 | `wecom.endpoints[].agentSecret` | string | 是 | — | WeCom agent secret |
 | `wecom.endpoints[].token` | string | 是 | — | WeCom callback token |
@@ -1722,7 +1722,7 @@ outline: [2, 3]
 | `weixin-ilink.longPollTimeoutMs` | number | 否 | `35000` | — |
 | `weixin-ilink.dataDir` | string | 否 | `"data/weixin-ilink"` | Endpoint state root for credentials, cursors, context tokens, and media |
 | `weixin-ilink.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | 否 | `"warn"` | 微信 iLink 协议日志输出级别（默认 warn） |
-| `weixin-ilink.endpoints` | array&lt;object&gt; | 是 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
+| `weixin-ilink.endpoints` | array&lt;object&gt; | 否 | — | 多账号配置列表（id 必填，其余覆盖顶层） |
 | `weixin-ilink.endpoints[].botToken` | string | 否 | — | iLink bot token; omit to load endpoint state or start QR login |
 | `weixin-ilink.endpoints[].id` | string | 是 | — | Weixin iLink bot name |
 | `weixin-ilink.endpoints[].botAgent` | string | 否 | — | — |

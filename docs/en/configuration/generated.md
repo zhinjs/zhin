@@ -559,7 +559,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `bilibili.dynamics` | array&lt;string&gt; | no | — | Allowed dynamics (posts), as dynamic IDs quoted as strings (the number in t.bilibili.com/&lt;id&gt; or bilibili.com/opus/&lt;id&gt;). Each is resolved to its comment area at startup (image post type=11 / text post type=17); dynamics that cannot be resolved are skipped. No site-wide search. |
 | `bilibili.articles` | array&lt;string \| number&gt; | no | — | Allowed articles, as cv IDs (cv123 or 123); comment area type=12. No site-wide search. |
 | `bilibili.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
-| `bilibili.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `bilibili.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `bilibili.endpoints[].id` | string | yes | — | Local endpoint name, not a Bilibili account ID. |
 | `bilibili.endpoints[].sessdata` | string | no | — | SESSDATA cookie, acting as your account. Reference ${BILIBILI_SESSDATA}; never commit it to the repository. |
 | `bilibili.endpoints[].biliJct` | string | no | — | bili_jct cookie (CSRF token). Reference ${BILIBILI_BILI_JCT}. |
@@ -612,7 +612,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `bilibili-live.apiBaseUrl` | string | no | `"https://api.bilibili.com"` | — |
 | `bilibili-live.liveApiBaseUrl` | string | no | `"https://api.live.bilibili.com"` | — |
 | `bilibili-live.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
-| `bilibili-live.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `bilibili-live.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `bilibili-live.endpoints[].id` | string | yes | — | Local endpoint name, not a Bilibili account ID. |
 | `bilibili-live.endpoints[].sessdata` | string | no | — | SESSDATA cookie, acting as your account. Reference ${BILIBILI_SESSDATA}; never commit it. Omit to listen anonymously. |
 | `bilibili-live.endpoints[].biliJct` | string | no | — | bili_jct cookie (csrf token) needed to send danmaku. Reference ${BILIBILI_BILI_JCT}. |
@@ -651,7 +651,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dingtalk.apiBaseUrl` | string | no | `"https://oapi.dingtalk.com"` | — |
-| `dingtalk.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `dingtalk.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `dingtalk.endpoints[].appKey` | string | yes | — | Dingtalk app key |
 | `dingtalk.endpoints[].appSecret` | string | yes | — | Dingtalk app secret |
 | `dingtalk.endpoints[].webhookPath` | string | no | — | Dingtalk webhook path |
@@ -707,7 +707,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `discord.publicKey` | string | no | — | Required when connection is interactions (hex Ed25519 public key). |
 | `discord.interactionsPath` | string | no | `"/discord/interactions"` | POST path on httpHostToken when connection is interactions. |
 | `discord.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"debug"` | no | `"warn"` | Level of Discord SDK client diagnostic logs (default warn). |
-| `discord.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry defines an endpoint. id and token are required; other fields override instance defaults. |
+| `discord.endpoints` | array&lt;object&gt; | no | — | Multiple accounts: each entry defines an endpoint. id and token are required; other fields override instance defaults. |
 | `discord.endpoints[].token` | string | yes | — | Discord bot token |
 | `discord.endpoints[].connection` | string: `"gateway"`, `"interactions"` | no | — | — |
 | `discord.endpoints[].intents` | array&lt;number&gt; | no | — | — |
@@ -760,7 +760,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `douyin-live.minSendIntervalSec` | number | no | `5` | Minimum seconds between two replies, at least 2. |
 | `douyin-live.signerUrl` | string | no | — | Optional external signer (GET ?stub=&lt;X-MS-STUB&gt; returns the signature). The package ships no platform signing script; without it the socket connects unsigned and the platform may refuse. |
 | `douyin-live.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
-| `douyin-live.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `douyin-live.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `douyin-live.endpoints[].id` | string | yes | — | Local endpoint name, not a Douyin account ID. |
 | `douyin-live.endpoints[].cookie` | string | no | — | Full browser cookie string. Reference ${DOUYIN_LIVE_COOKIE}; never commit it. Omit to request a guest ttwid at startup. |
 | `douyin-live.endpoints[].roomId` | string \| integer | yes | — | Live room web_rid (the number after live.douyin.com/); use your own room only. |
@@ -795,7 +795,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 
 | Path | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `email.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `email.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `email.endpoints[].smtp` | object | yes | — | — |
 | `email.endpoints[].smtp.host` | string | yes | — | — |
 | `email.endpoints[].smtp.port` | number | yes | — | — |
@@ -855,7 +855,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `github.auto_reply_repos` | array \| string | no | — | Repos whose Issue/PR comments auto-trigger AI without @bot |
 | `github.bot_login` | string | no | — | Override App bot login (default {slug}[bot]) |
 | `github.workspace_root` | string | no | — | Managed git workspace root |
-| `github.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: mount multiple endpoints in one plugin instance. |
+| `github.endpoints` | array&lt;object&gt; | no | — | Multiple accounts: mount multiple endpoints in one plugin instance. |
 | `github.endpoints[].app_id` | string \| number | yes | — | GitHub App ID |
 | `github.endpoints[].private_key` | string | yes | — | GitHub App private key (PEM content or file path) |
 | `github.endpoints[].webhook_secret` | string | no | — | Webhook HMAC secret; enables httpHostToken POST route |
@@ -906,7 +906,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `icqq.qqnt` | boolean | no | `true` | Use the QQNT protocol (default true). |
 | `icqq.ntLogin` | boolean | no | — | Use the NT login method. |
 | `icqq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"warn"` | Level of the ICQQ SDK's own log lines (default warn). Its per-message lines with the message text (recv from / succeed to send) only appear at debug or below, escaped onto one line. |
-| `icqq.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `icqq.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `icqq.endpoints[].id` | string | yes | — | QQ uin |
 | `icqq.endpoints[].password` | string | no | — | QQ password for this endpoint. |
 | `icqq.endpoints[].platform` | number: `1`, `2`, `3`, `4`, `5`, `6`, `7` | no | — | Login device platform: 1=Android, 2=aPad, 3=Watch, 4=iMac, 5=iPad, 6=Tim, 7=Custom. |
@@ -979,7 +979,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `ipad-wechat.verification.port` | integer | no | `8443` | — |
 | `ipad-wechat.verification.publicOrigin` | string | no | — | 手机可访问的 https 源，如 https://192.168.1.10:8443 |
 | `ipad-wechat.verification.timeoutMs` | integer | no | `600000` | 等待完成验证的时长 |
-| `ipad-wechat.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `ipad-wechat.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `ipad-wechat.endpoints[].id` | string | yes | — | 账号名（Endpoint id） |
 | `ipad-wechat.endpoints[].dataDir` | string | no | — | SDK 状态根目录（勿多进程共用） |
 | `ipad-wechat.endpoints[].loginTimeoutMs` | integer | no | — | 首次扫码/恢复登录的超时 |
@@ -1034,7 +1034,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `juejin.notify.id` | string \| number | yes | — | Conversation id: your account for a private chat, or the group id. |
 | `juejin.articles` | array&lt;string&gt; | no | — | Allowed articles: article IDs (quoted strings) or https://juejin.cn/post/&lt;id&gt; links. Only these articles are polled; there is no site-wide search. Empty means nothing is polled. |
 | `juejin.commandPrefix` | string | no | `""` | Command prefix (empty by default, e.g. /; overridable per account). |
-| `juejin.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `juejin.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `juejin.endpoints[].id` | string | yes | — | Local endpoint name, not a Juejin account ID. |
 | `juejin.endpoints[].cookie` | string | no | — | Full Juejin web login Cookie header (must include sessionid), acting as your account. Reference ${JUEJIN_COOKIE}; never commit it to the repository. |
 | `juejin.endpoints[].articles` | array&lt;string&gt; | no | — | Allowed articles: article IDs (quoted strings) or https://juejin.cn/post/&lt;id&gt; links. Only these articles are polled; there is no site-wide search. Empty means nothing is polled. |
@@ -1081,7 +1081,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `kook.max_retry` | number | no | `3` | — |
 | `kook.ignore` | string: `"bot"`, `"self"` | no | `"bot"` | — |
 | `kook.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"info"` | Level of the KOOK SDK's own log lines (default info); per-message dumps appear only at debug or below. |
-| `kook.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry defines an endpoint. id and token are required; other fields override instance defaults. |
+| `kook.endpoints` | array&lt;object&gt; | no | — | Multiple accounts: each entry defines an endpoint. id and token are required; other fields override instance defaults. |
 | `kook.endpoints[].token` | string | yes | — | KOOK bot token |
 | `kook.endpoints[].connection` | string: `"websocket"`, `"webhook"` | no | — | — |
 | `kook.endpoints[].webhookPath` | string | no | — | — |
@@ -1129,7 +1129,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `lark.apiBaseUrl` | string | no | — | — |
 | `lark.isFeishu` | boolean | no | `true` | — |
 | `lark.logLevel` | string: `"fatal"`, `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"` | no | `"error"` | Level of the Lark/Feishu SDK's own log lines (default error). |
-| `lark.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `lark.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `lark.endpoints[].appId` | string | yes | — | Lark app ID |
 | `lark.endpoints[].appSecret` | string | yes | — | Lark app secret |
 | `lark.endpoints[].encryptKey` | string | no | — | Lark encrypt key |
@@ -1181,7 +1181,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `line.webhookPath` | string | no | `"/line/webhook"` | — |
 | `line.apiBaseUrl` | string | no | `"https://api.line.me"` | — |
-| `line.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `line.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `line.endpoints[].channelSecret` | string | yes | — | LINE channel secret |
 | `line.endpoints[].channelAccessToken` | string | yes | — | LINE channel access token |
 | `line.endpoints[].webhookPath` | string | no | — | — |
@@ -1217,7 +1217,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `milky.connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | no | `"ws"` | ws (default), sse (EventSource client), webhook or wss (webhook/wss via httpHostToken) |
 | `milky.reconnect_interval` | number | no | `5000` | — |
 | `milky.heartbeat_interval` | number | no | `30000` | — |
-| `milky.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `milky.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `milky.endpoints[].connection` | string: `"ws"`, `"sse"`, `"webhook"`, `"wss"` | no | — | — |
 | `milky.endpoints[].baseUrl` | string | yes | — | Milky HTTP API base URL (required); WS event path is derived as ws(s)://host/event |
 | `milky.endpoints[].path` | string | no | — | Path for webhook / reverse-wss |
@@ -1256,7 +1256,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `napcat.reconnect_interval` | number | no | `5000` | — |
 | `napcat.heartbeat_interval` | number | no | `30000` | — |
 | `napcat.poll_interval` | number | no | `30000` | — |
-| `napcat.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `napcat.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `napcat.endpoints[].connection` | string: `"ws"`, `"wss"`, `"http"` | no | — | — |
 | `napcat.endpoints[].url` | string | no | — | NapCat WebSocket URL (required for connection: ws) |
 | `napcat.endpoints[].path` | string | no | — | WS path for reverse-wss |
@@ -1297,7 +1297,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `onebot11.connection` | string: `"ws"`, `"wss"` | no | `"ws"` | connection: ws (forward WS client, default) or wss (reverse WS via httpHostToken) |
 | `onebot11.reconnect_interval` | number | no | `5000` | — |
 | `onebot11.heartbeat_interval` | number | no | `30000` | — |
-| `onebot11.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `onebot11.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `onebot11.endpoints[].connection` | string: `"ws"`, `"wss"` | no | — | — |
 | `onebot11.endpoints[].url` | string | no | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot11.endpoints[].path` | string | no | — | WS path for reverse-wss (connection: wss) |
@@ -1335,7 +1335,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `onebot12.connection` | string: `"ws"`, `"webhook"`, `"wss"` | no | `"ws"` | ws (default), webhook (httpHostToken POST), or wss (reverse WS via httpHostToken) |
 | `onebot12.reconnect_interval` | number | no | `5000` | — |
 | `onebot12.heartbeat_interval` | number | no | `30000` | — |
-| `onebot12.endpoints` | array&lt;object&gt; | yes | — | Each endpoint explicitly selects platform and userId. id is the local account name; other connection fields override instance defaults. |
+| `onebot12.endpoints` | array&lt;object&gt; | no | — | Each endpoint explicitly selects platform and userId. id is the local account name; other connection fields override instance defaults. |
 | `onebot12.endpoints[].connection` | string: `"ws"`, `"webhook"`, `"wss"` | no | — | — |
 | `onebot12.endpoints[].url` | string | no | — | OneBot implementation WebSocket URL (required for connection: ws) |
 | `onebot12.endpoints[].path` | string | no | — | HTTP/WS path for webhook or reverse-wss |
@@ -1381,7 +1381,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `qq.gatewayUrl` | string | no | — | — |
 | `qq.webhookPath` | string | no | `"/qq/webhook"` | POST path on httpHostToken for webhook/middleware modes. |
 | `qq.logLevel` | string: `"trace"`, `"debug"`, `"info"`, `"warn"`, `"error"`, `"fatal"`, `"mark"`, `"off"` | no | `"off"` | Level of the QQ official SDK's own log lines (default off). |
-| `qq.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry defines an endpoint. id, appid and secret are required; other fields override instance defaults. |
+| `qq.endpoints` | array&lt;object&gt; | no | — | Multiple accounts: each entry defines an endpoint. id, appid and secret are required; other fields override instance defaults. |
 | `qq.endpoints[].appid` | string | yes | — | QQ official bot app ID |
 | `qq.endpoints[].secret` | string | yes | — | QQ official bot secret |
 | `qq.endpoints[].mode` | string: `"websocket"`, `"webhook"`, `"middleware"` | no | — | — |
@@ -1448,7 +1448,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `sandbox.streaming` | boolean | no | `true` | Stream replies while generating (false sends only final replies). |
 | `sandbox.streamingIntervalMs` | number | no | `500` | Minimum interval between stream updates (ms). |
-| `sandbox.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `sandbox.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `sandbox.endpoints[].owner` | string | no | — | Sandbox owner user ID |
 | `sandbox.endpoints[].streaming` | boolean | no | — | Stream replies while generating (false sends only final replies). |
 | `sandbox.endpoints[].streamingIntervalMs` | number | no | — | Minimum interval between stream updates (ms). |
@@ -1502,7 +1502,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `satori.connection` | string: `"ws"`, `"webhook"` | no | `"ws"` | ws (default) or webhook (httpHostToken POST route) |
 | `satori.heartbeat_interval` | number | no | `10000` | WS PING interval in milliseconds |
-| `satori.endpoints` | array&lt;object&gt; | yes | — | Multiple accounts: each entry selects an explicit platform and userId. id and baseUrl are required; remaining fields override instance defaults. |
+| `satori.endpoints` | array&lt;object&gt; | no | — | Multiple accounts: each entry selects an explicit platform and userId. id and baseUrl are required; remaining fields override instance defaults. |
 | `satori.endpoints[].baseUrl` | string | yes | — | Satori SDK HTTP/WS base URL (e.g. http://127.0.0.1:5140) |
 | `satori.endpoints[].connection` | string: `"ws"`, `"webhook"` | no | — | — |
 | `satori.endpoints[].token` | string | no | — | Bearer token for API and WS IDENTIFY |
@@ -1542,7 +1542,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `slack.webhookPath` | string | no | `"/slack/events"` | — |
 | `slack.clientPingTimeout` | number | no | `15000` | Socket Mode client ping timeout (ms) |
 | `slack.logLevel` | string: `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"warn"` | Level of Slack SDK (WebClient / SocketModeClient) log lines (default warn). |
-| `slack.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `slack.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `slack.endpoints[].token` | string | yes | — | Bot User OAuth Token (xoxb-...) |
 | `slack.endpoints[].signingSecret` | string | no | — | Required for HTTP Events API (socketMode: false) |
 | `slack.endpoints[].appToken` | string | no | — | App-Level Token (xapp-...) for Socket Mode |
@@ -1594,7 +1594,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `telegram.webhook.secretToken` | string | no | — | Verified via X-Telegram-Bot-Api-Secret-Token. |
 | `telegram.allowedUpdates` | array&lt;string&gt; | no | `["message","callback_query"]` | — |
 | `telegram.apiBaseUrl` | string | no | `"https://api.telegram.org"` | — |
-| `telegram.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `telegram.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `telegram.endpoints[].token` | string | yes | — | Telegram bot token |
 | `telegram.endpoints[].polling` | boolean | no | — | — |
 | `telegram.endpoints[].webhook` | object | no | — | — |
@@ -1640,7 +1640,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `wechat-mp.encryptMode` | string: `"plain"`, `"compatible"`, `"secure"` | no | — | Default follows encrypt: 'plain' when encrypt=false, 'compatible' when encrypt=true |
 | `wechat-mp.replyMode` | string: `"passive"`, `"customer_service"` | no | `"passive"` | — |
 | `wechat-mp.passiveReplyTimeoutMs` | number | no | `4500` | — |
-| `wechat-mp.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `wechat-mp.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `wechat-mp.endpoints[].appId` | string | yes | — | WeChat MP app ID |
 | `wechat-mp.endpoints[].appSecret` | string | yes | — | WeChat MP app secret |
 | `wechat-mp.endpoints[].token` | string | yes | — | WeChat MP callback token |
@@ -1680,7 +1680,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | --- | --- | --- | --- | --- |
 | `wecom.webhookPath` | string | no | `"/wecom/callback"` | — |
 | `wecom.apiBaseUrl` | string | no | `"https://qyapi.weixin.qq.com"` | — |
-| `wecom.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `wecom.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `wecom.endpoints[].corpId` | string | yes | — | WeCom corp ID |
 | `wecom.endpoints[].agentSecret` | string | yes | — | WeCom agent secret |
 | `wecom.endpoints[].token` | string | yes | — | WeCom callback token |
@@ -1722,7 +1722,7 @@ These fields use the Runtime schema reader for trusted plugins’ `config: Schem
 | `weixin-ilink.longPollTimeoutMs` | number | no | `35000` | — |
 | `weixin-ilink.dataDir` | string | no | `"data/weixin-ilink"` | Endpoint state root for credentials, cursors, context tokens, and media |
 | `weixin-ilink.logLevel` | string: `"off"`, `"error"`, `"warn"`, `"info"`, `"debug"` | no | `"warn"` | Level of Weixin iLink protocol log lines (default warn). |
-| `weixin-ilink.endpoints` | array&lt;object&gt; | yes | — | Multi-account list (id required; other fields override top-level). |
+| `weixin-ilink.endpoints` | array&lt;object&gt; | no | — | Multi-account list (id required; other fields override top-level). |
 | `weixin-ilink.endpoints[].botToken` | string | no | — | iLink bot token; omit to load endpoint state or start QR login |
 | `weixin-ilink.endpoints[].id` | string | yes | — | Weixin iLink bot name |
 | `weixin-ilink.endpoints[].botAgent` | string | no | — | — |
