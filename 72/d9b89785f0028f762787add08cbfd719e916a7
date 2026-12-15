@@ -1,0 +1,38 @@
+.changeset/feat-migrate-workbench-kook-line-email-wechatmp.md
+  h_6f5e45c41d0910 1-8
+plugins/adapters/email/pages/index/EmailWorkbench.tsx
+  h_6f5e45c41d0910 14-16,19-21,23,94,96,98,100,652-694,696-698,700-730,732-755,894,969-1024,1026-1136
+plugins/adapters/email/pages/index/workbench.ts
+  h_6f5e45c41d0910 158-166
+plugins/adapters/email/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 410-415,556-561,566,581-582
+plugins/adapters/kook/pages/index/KookWorkbench.tsx
+  h_6f5e45c41d0910 16-25,122,126,129,132,135,138,141,144,147,150,153,156,159,161,427-429,744,818-844,846-892,895,898,901-902,904-908,1151,1296-1359,1362-1418,1420-1522
+plugins/adapters/kook/pages/index/messages.ts
+  h_6f5e45c41d0910 32,58-67,70-72
+plugins/adapters/kook/tests/kook-console-page.test.ts
+  h_6f5e45c41d0910 345-351,368,374-379,386-391
+plugins/adapters/line/pages/index/LineWorkbench.tsx
+  h_6f5e45c41d0910 16-18,21-23,25,101,103,105,107,656-698,700-702,704-734,736-759,891,974-1026,1028-1138
+plugins/adapters/line/pages/index/workbench.ts
+  h_6f5e45c41d0910 66-76
+plugins/adapters/line/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 449-454,574-579,584,594-595
+plugins/adapters/wechat-mp/pages/index/WechatMpWorkbench.tsx
+  h_6f5e45c41d0910 28-37,117-118,120-121,741-761,763-820,1023,1184,1228-1243,1245-1289,1291-1455
+plugins/adapters/wechat-mp/pages/index/messages.ts
+  h_6f5e45c41d0910 203-213,416-426
+plugins/adapters/wechat-mp/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 535,541-546,666-671,723-724
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "72d9b89785f0028f762787add08cbfd719e916a7",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
