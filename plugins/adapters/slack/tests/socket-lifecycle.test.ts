@@ -62,3 +62,30 @@ it('retains only allowlisted connection reasons and never logs raw SDK URLs or t
   expect(slackSocketConnectionError(new Error('wss://secret/?token=private')).message).not.toContain('private');
   expect(slackSocketConnectionError({ original: { message: 'Slack Stream proxy gateway identity changed; update fixed upstream before retrying' } }).message).toContain('fault proxy refused');
 });
+
+it('preserves Slack PlatformError auth/API codes with auth classification hints without leaking secrets', () => {
+  for (const authCode of ['invalid_auth', 'not_authed', 'token_revoked', 'account_inactive', 'missing_scope']) {
+    const err = slackSocketConnectionError({
+      code: 'slack_webapi_platform_error',
+      message: `An API error occurred: ${authCode} https://wss-secret.slack.com/?token=xapp-secret`,
+      data: { ok: false, error: authCode },
+    });
+    expect(err.message).toContain(authCode);
+    expect(err.message).toMatch(/401|token/iu);
+    expect(err.message).not.toContain('xapp-secret');
+    expect(err.message).not.toContain('wss-secret');
+  }
+
+  expect(
+    slackSocketConnectionError({ original: { message: 'An API error occurred: invalid_auth' } }).message,
+  ).toContain('invalid_auth');
+  expect(
+    slackSocketConnectionError({ data: { ok: false, error: 'ratelimited' } }).message,
+  ).toBe('Slack Socket Mode API error (ratelimited)');
+  expect(
+    slackSocketConnectionError({ statusCode: 401, message: 'wss://secret/?token=leak' }).message,
+  ).toContain('401');
+  expect(
+    slackSocketConnectionError({ statusCode: 401, message: 'wss://secret/?token=leak' }).message,
+  ).not.toContain('leak');
+});

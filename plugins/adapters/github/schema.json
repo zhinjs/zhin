@@ -31,7 +31,6 @@
     },
     "endpoints": {
       "type": "array",
-      "minItems": 1,
       "description": "多账号配置列表",
       "items": {
         "type": "object",
@@ -158,9 +157,6 @@
       }
     }
   },
-  "required": [
-    "endpoints"
-  ],
   "$defs": {
     "selfProfileFallback": {
       "type": "object",

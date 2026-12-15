@@ -55,6 +55,11 @@ describe('wecom custom workbench contract & static gates', () => {
     expect(specKeys).toEqual(
       expect.arrayContaining(['corpId', 'agentId', 'agentSecret', 'token', 'encodingAESKey', 'webhookPath', 'apiBaseUrl']),
     );
+    const byKey = new Map(wecomConsoleSpec.fields.map((field) => [field.key, field]));
+    expect(byKey.get('corpId')?.secret).not.toBe(true);
+    expect(byKey.get('agentSecret')?.secret).toBe(true);
+    expect(byKey.get('token')?.secret).toBe(true);
+    expect(byKey.get('encodingAESKey')?.secret).toBe(true);
   });
 
   it('extracts valid page metadata without section or duplicate title keywords', () => {
@@ -236,7 +241,7 @@ describe('wecom workbench RPC & crypto helpers', () => {
         id: 'wecom-2',
         instanceId: 'wecom-inst-1',
         values: {
-          corpId: '••••••',
+          corpId: 'ww123',
           agentId: '1000002',
           agentSecret: '••••••',
           token: '••••••',
@@ -248,7 +253,8 @@ describe('wecom workbench RPC & crypto helpers', () => {
       },
     );
 
-    expect(baseline.original.corpId).toBe('');
+    expect(baseline.original.corpId).toBe('ww123');
+    expect(baseline.hasMaskedCorpId).toBe(false);
     expect(baseline.original.agentId).toBe('1000002');
     expect(baseline.original.webhookPath).toBe('/wecom/hook');
     expect(baseline.original.apiBaseUrl).toBe('https://proxy.example.com');
@@ -269,13 +275,35 @@ describe('wecom workbench RPC & crypto helpers', () => {
       },
     });
 
-    // Changing identity (agentId) triggers replace and demands full credentials
-    const replaceMissingRes = validateAndBuildWecomEditPayload(
+    // Changing identity (agentId) triggers replace and allows leaving existing saved secrets blank
+    const replaceReuseRes = validateAndBuildWecomEditPayload(
       { ...baseline.original, agentId: '1000009' },
       baseline,
       t,
     );
-    expect(replaceMissingRes.ok).toBe(false);
+    expect(replaceReuseRes).toEqual({
+      ok: true,
+      payload: {
+        action: 'replace',
+        instanceId: 'wecom-inst-1',
+        id: 'wecom-2',
+        values: {
+          corpId: 'ww123',
+          agentId: '1000009',
+          webhookPath: '/wecom/hook',
+          apiBaseUrl: 'https://proxy.example.com',
+          commandPrefix: '#',
+        },
+      },
+    });
+
+    // Clearing non-secret corpId on replace is still rejected
+    const replaceMissingCorpRes = validateAndBuildWecomEditPayload(
+      { ...baseline.original, corpId: '', agentId: '1000009' },
+      baseline,
+      t,
+    );
+    expect(replaceMissingCorpRes.ok).toBe(false);
   });
 });
 

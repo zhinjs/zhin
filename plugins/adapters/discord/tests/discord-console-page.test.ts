@@ -13,6 +13,7 @@ import { createAdapterHarness } from '../../test-utils/endpoint.js';
 import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js';
 import definition from '../adapters/discord/index.js';
 import { createDiscordConsoleRpc } from '../src/console.js';
+import { discordConsoleSpec } from '../src/console-spec.js';
 import { parseDiscordIntentsInput, resolveDiscordConfig } from '../src/protocol.js';
 import { DISCORD_SDK_LOG_LEVELS } from '../src/sdk-logger.js';
 
@@ -631,5 +632,10 @@ describe('Discord custom TSX console workbench', () => {
         expectedRevision: statusAfterClear.runtime.revision,
       }, callCtx),
     ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  it('marks token as secret in discordConsoleSpec', () => {
+    const tokenField = discordConsoleSpec.fields.find((f) => f.key === 'token');
+    expect(tokenField?.secret).toBe(true);
   });
 });

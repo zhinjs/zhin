@@ -491,4 +491,9 @@ describe('OneBot 11 Console Workbench', () => {
       ),
     ).not.toThrow();
   });
+
+  it('marks access_token as secret in onebot11ConsoleSpec', () => {
+    const tokenField = onebot11ConsoleSpec.fields.find((f) => f.key === 'access_token');
+    expect(tokenField?.secret).toBe(true);
+  });
 });

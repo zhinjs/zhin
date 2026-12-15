@@ -145,7 +145,7 @@ describe('Slack logLevel config, schema, and console-spec', () => {
     const Ajv2020 = require('ajv/dist/2020.js').default;
     const schema = JSON.parse(readFileSync(new URL('../schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);
-    expect(validate({ logLevel: 'error', endpoints: [{ id: 's1', token: 'xoxb-1', logLevel: 'debug' }] })).toBe(true);
-    expect(validate({ endpoints: [{ id: 's1', token: 'xoxb-1', logLevel: 'invalid' }] })).toBe(false);
+    expect(validate({ logLevel: 'error', endpoints: [{ id: 's1', token: 'xoxb-1', appToken: 'xapp-1', logLevel: 'debug' }] })).toBe(true);
+    expect(validate({ endpoints: [{ id: 's1', token: 'xoxb-1', appToken: 'xapp-1', logLevel: 'invalid' }] })).toBe(false);
   });
 });

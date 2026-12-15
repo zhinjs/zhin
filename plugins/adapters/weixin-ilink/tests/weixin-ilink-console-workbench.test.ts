@@ -10,6 +10,8 @@ import {
 } from '@zhin.js/console-ui';
 import { checkPluginPageUi } from '../../../../basic/cli/src/plugin-check/page-checks.js';
 import WeixinIlinkPage, { meta as weixinIlinkPageMeta } from '../pages/index/index.js';
+import { WEIXIN_WORKBENCH_MESSAGES } from '../pages/index/messages.js';
+import { validateWeixinForm } from '../pages/index/WeixinAccountForm.js';
 import {
   mergeWeixinAccounts,
   normalizeWeixinDrift,
@@ -237,5 +239,25 @@ describe('weixin-ilink console workbench UI', () => {
     expect(visibleHtml).toContain('在线账号');
     expect(visibleHtml).toContain('活跃轮询');
     expect(visibleHtml).toContain('正在加载微信 iLink 运维状态…');
+  });
+
+  it('allows empty botToken in add, edit, and replace modes so QR login onboarding works', () => {
+    const baseValues = {
+      id: 'wx-qr-1',
+      botToken: '',
+      botAgent: 'clawbot',
+      baseUrl: 'https://ilinkai.weixin.qq.com',
+      cdnBaseUrl: '',
+      longPollTimeoutMs: '35000',
+      logLevel: 'warn' as const,
+      prefixMode: 'inherit' as const,
+      commandPrefix: '',
+    };
+    expect(validateWeixinForm(baseValues, 'add', WEIXIN_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
+    expect(validateWeixinForm(baseValues, 'edit', WEIXIN_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
+    expect(validateWeixinForm(baseValues, 'replace', WEIXIN_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
+    expect(validateWeixinForm({ ...baseValues, id: '  ' }, 'add', WEIXIN_WORKBENCH_MESSAGES['zh-CN'])).toBe(
+      WEIXIN_WORKBENCH_MESSAGES['zh-CN'].validationIdRequired,
+    );
   });
 });

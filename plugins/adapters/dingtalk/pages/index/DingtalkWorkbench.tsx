@@ -421,14 +421,32 @@ export function DingtalkWorkbench({
         const addResult = (await runCasMutation('endpoint-add', {
           id: payload.id,
           values: payload.values,
-        })) as { runtime?: { generation?: number; revision?: number | null } } | undefined;
+        })) as {
+          readonly instanceId?: string;
+          readonly runtime?: {
+            readonly generation?: number;
+            readonly revision?: number | null;
+            readonly endpoints?: readonly {
+              readonly endpointId?: string;
+              readonly instanceId?: string;
+              readonly removed?: boolean;
+              readonly retiring?: boolean;
+            }[];
+          };
+        } | undefined;
 
-        setSelectedKey(payload.id);
+        const created = addResult?.runtime?.endpoints?.find(
+          (ep) => ep.endpointId === payload.id && !ep.removed && !ep.retiring,
+        );
+        const createdInstanceId = created?.instanceId ?? addResult?.instanceId;
+
+        setSelectedKey(createdInstanceId ?? payload.id);
 
         if (payload.autoStart) {
           const nextGen = addResult?.runtime?.generation ?? runtime?.generation ?? 0;
           const nextRev = addResult?.runtime?.revision ?? runtime?.revision ?? null;
           await callDingtalkPluginRpc(pluginId, 'endpoint-start', {
+            ...(createdInstanceId ? { instanceId: createdInstanceId } : {}),
             id: payload.id,
             expectedGeneration: nextGen,
             expectedRevision: nextRev,

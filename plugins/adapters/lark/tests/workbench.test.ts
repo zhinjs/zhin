@@ -68,6 +68,11 @@ describe('lark custom workbench contract & static gates', () => {
     }
     const logField = larkConsoleSpec.fields.find((field) => field.key === 'logLevel');
     expect(logField?.options?.map((opt) => opt.value)).toEqual([...LARK_SDK_LOG_LEVELS]);
+    const byKey = new Map(larkConsoleSpec.fields.map((field) => [field.key, field]));
+    expect(byKey.get('appSecret')?.secret).toBe(true);
+    expect(byKey.get('encryptKey')?.secret).toBe(true);
+    expect(byKey.get('verificationToken')?.secret).toBe(true);
+    expect(byKey.get('appId')?.secret).not.toBe(true);
   });
 
   it('extracts valid page metadata without section or duplicate title keywords', () => {

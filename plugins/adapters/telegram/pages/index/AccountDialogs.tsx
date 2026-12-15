@@ -76,6 +76,160 @@ function isEnvReference(value: string | undefined): boolean {
   return /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/u.test(value.trim());
 }
 
+const WEBHOOK_ONLY_FIELDS = new Set([
+  'webhook.domain',
+  'webhook.path',
+  'webhook.secretToken',
+]);
+
+export interface BuildTelegramSubmitInput {
+  readonly isEdit: boolean;
+  readonly account?: TelegramAccountView;
+  readonly accountId: string;
+  readonly identityChanged: boolean;
+  readonly values: Readonly<Record<string, string>>;
+  readonly initialValues: Readonly<Record<string, string>>;
+  readonly touchedCommandPrefix: boolean;
+  readonly autoStart: boolean;
+  readonly fieldMap: ReadonlyMap<string, AdapterConsoleFieldView>;
+  readonly t: PluginUiText['t'];
+}
+
+export type BuildTelegramSubmitResult =
+  | { readonly ok: true; readonly payload: AccountEditorSubmitPayload }
+  | { readonly ok: false; readonly error: string };
+
+export function buildTelegramAccountSubmitPayload(input: BuildTelegramSubmitInput): BuildTelegramSubmitResult {
+  const {
+    isEdit,
+    account,
+    accountId,
+    identityChanged,
+    values,
+    initialValues,
+    touchedCommandPrefix,
+    autoStart,
+    fieldMap,
+    t,
+  } = input;
+
+  const trimmedId = accountId.trim();
+  if (!trimmedId) {
+    return { ok: false, error: t('账号 ID 不能为空') };
+  }
+
+  const targetKind: AccountEditorSubmitPayload['kind'] = !isEdit
+    ? 'add'
+    : identityChanged
+      ? 'replace'
+      : 'update';
+
+  const isPolling = values.polling !== 'false';
+  const tokenTrimmed = (values.token ?? '').trim();
+  if (targetKind === 'add') {
+    if (!tokenTrimmed || tokenTrimmed === '••••••') {
+      return { ok: false, error: t('Bot Token 不能为空') };
+    }
+  }
+
+  const webhookDomainTrimmed = (values['webhook.domain'] ?? '').trim();
+  if (!isPolling) {
+    if (!webhookDomainTrimmed || !/^https?:\/\//iu.test(webhookDomainTrimmed)) {
+      return { ok: false, error: t('Webhook 模式必须填写公网域名（以 http:// 或 https:// 开头）') };
+    }
+  }
+
+  const apiBaseUrlTrimmed = (values.apiBaseUrl ?? '').trim();
+  if (apiBaseUrlTrimmed && !/^https?:\/\//iu.test(apiBaseUrlTrimmed)) {
+    return { ok: false, error: t('自定义 Bot API 地址需以 http:// 或 https:// 开头') };
+  }
+
+  const intervalRaw = (values.streamingIntervalMs ?? '').trim();
+  if (intervalRaw) {
+    const intervalNum = Number(intervalRaw);
+    if (!Number.isInteger(intervalNum) || intervalNum < 0) {
+      return { ok: false, error: t('流式刷新间隔必须是非负整数（毫秒）') };
+    }
+  }
+
+  const submitValues: Record<string, string> = {};
+  const rawKeys = targetKind === 'update'
+    ? [...MUTABLE_FIELDS]
+    : [
+        'token',
+        'polling',
+        'webhook.domain',
+        'webhook.path',
+        'webhook.secretToken',
+        'streaming',
+        'streamingIntervalMs',
+        'apiBaseUrl',
+        'commandPrefix',
+      ];
+
+  const keysToProcess = isPolling
+    ? rawKeys.filter((key) => !WEBHOOK_ONLY_FIELDS.has(key))
+    : rawKeys;
+
+  for (const key of keysToProcess) {
+    const field = fieldMap.get(key);
+    const rawVal = values[key] ?? '';
+    const isPrefix = key === 'commandPrefix';
+    const cleaned = isPrefix ? (rawVal.trim() === '' ? '' : rawVal) : rawVal.trim();
+
+    if (key === 'streamingIntervalMs') {
+      if (cleaned) submitValues[key] = cleaned;
+      continue;
+    }
+
+    if (key === 'streaming') {
+      if (cleaned === 'true' || cleaned === 'false') {
+        submitValues[key] = cleaned;
+      }
+      continue;
+    }
+
+    if (field?.secret || field?.env || key === 'token' || key === 'webhook.secretToken') {
+      if (cleaned && cleaned !== '••••••') {
+        submitValues[key] = cleaned;
+      }
+      continue;
+    }
+
+    if (isPrefix) {
+      const hadInitial = Object.hasOwn(initialValues, 'commandPrefix');
+      if (cleaned !== '' || touchedCommandPrefix || hadInitial) {
+        submitValues.commandPrefix = cleaned;
+      }
+      continue;
+    }
+
+    if (!cleaned) {
+      if (
+        targetKind === 'update' &&
+        Object.hasOwn(initialValues, key) &&
+        initialValues[key] !== ''
+      ) {
+        submitValues[key] = '';
+      }
+      continue;
+    }
+
+    submitValues[key] = cleaned;
+  }
+
+  return {
+    ok: true,
+    payload: {
+      kind: targetKind,
+      ...(isEdit && account?.instanceId ? { instanceId: account.instanceId } : {}),
+      id: trimmedId,
+      values: submitValues,
+      ...(targetKind === 'add' ? { autoStart } : {}),
+    },
+  };
+}
+
 export function AccountEditorDialog({
   mode,
   status,
@@ -186,119 +340,26 @@ export function AccountEditorDialog({
     if (!mode.open || submitting) return;
     setFormError(null);
 
-    if (!trimmedId) {
-      setFormError(t('账号 ID 不能为空'));
+    const built = buildTelegramAccountSubmitPayload({
+      isEdit,
+      account: isEdit ? mode.account : undefined,
+      accountId,
+      identityChanged,
+      values,
+      initialValues,
+      touchedCommandPrefix,
+      autoStart,
+      fieldMap,
+      t,
+    });
+    if (!built.ok) {
+      setFormError(built.error);
       return;
-    }
-
-    const targetKind: AccountEditorSubmitPayload['kind'] = !isEdit
-      ? 'add'
-      : identityChanged
-        ? 'replace'
-        : 'update';
-
-    const tokenTrimmed = (values.token ?? '').trim();
-    if (targetKind === 'add' || targetKind === 'replace') {
-      if (!tokenTrimmed || tokenTrimmed === '••••••') {
-        setFormError(t('Bot Token 不能为空'));
-        return;
-      }
-    }
-
-    const webhookDomainTrimmed = (values['webhook.domain'] ?? '').trim();
-    if (!isPolling) {
-      if (!webhookDomainTrimmed || !/^https?:\/\//iu.test(webhookDomainTrimmed)) {
-        setFormError(t('Webhook 模式必须填写公网域名（以 http:// 或 https:// 开头）'));
-        return;
-      }
-    }
-
-    const apiBaseUrlTrimmed = (values.apiBaseUrl ?? '').trim();
-    if (apiBaseUrlTrimmed && !/^https?:\/\//iu.test(apiBaseUrlTrimmed)) {
-      setFormError(t('自定义 Bot API 地址需以 http:// 或 https:// 开头'));
-      return;
-    }
-
-    const intervalRaw = (values.streamingIntervalMs ?? '').trim();
-    if (intervalRaw) {
-      const intervalNum = Number(intervalRaw);
-      if (!Number.isInteger(intervalNum) || intervalNum < 0) {
-        setFormError(t('流式刷新间隔必须是非负整数（毫秒）'));
-        return;
-      }
-    }
-
-    const submitValues: Record<string, string> = {};
-    const keysToProcess = targetKind === 'update'
-      ? [...MUTABLE_FIELDS]
-      : [
-          'token',
-          'polling',
-          'webhook.domain',
-          'webhook.path',
-          'webhook.secretToken',
-          'streaming',
-          'streamingIntervalMs',
-          'apiBaseUrl',
-          'commandPrefix',
-        ];
-
-    for (const key of keysToProcess) {
-      const field = fieldMap.get(key);
-      const rawVal = values[key] ?? '';
-      const isPrefix = key === 'commandPrefix';
-      const cleaned = isPrefix ? (rawVal.trim() === '' ? '' : rawVal) : rawVal.trim();
-
-      if (key === 'streamingIntervalMs') {
-        if (cleaned) submitValues[key] = cleaned;
-        continue;
-      }
-
-      if (key === 'streaming') {
-        if (cleaned === 'true' || cleaned === 'false') {
-          submitValues[key] = cleaned;
-        }
-        continue;
-      }
-
-      if (field?.secret || field?.env || key === 'token' || key === 'webhook.secretToken') {
-        if (cleaned && cleaned !== '••••••') {
-          submitValues[key] = cleaned;
-        }
-        continue;
-      }
-
-      if (isPrefix) {
-        const hadInitial = Object.hasOwn(initialValues, 'commandPrefix');
-        if (cleaned !== '' || touchedCommandPrefix || hadInitial) {
-          submitValues.commandPrefix = cleaned;
-        }
-        continue;
-      }
-
-      if (!cleaned) {
-        if (
-          targetKind === 'update' &&
-          Object.hasOwn(initialValues, key) &&
-          initialValues[key] !== ''
-        ) {
-          submitValues[key] = '';
-        }
-        continue;
-      }
-
-      submitValues[key] = cleaned;
     }
 
     setSubmitting(true);
     try {
-      await onSubmit({
-        kind: targetKind,
-        ...(isEdit && mode.account.instanceId ? { instanceId: mode.account.instanceId } : {}),
-        id: trimmedId,
-        values: submitValues,
-        ...(targetKind === 'add' ? { autoStart } : {}),
-      });
+      await onSubmit(built.payload);
       onClose();
     } catch (error) {
       setFormError(errorText(error, i18n));
@@ -399,7 +460,7 @@ export function AccountEditorDialog({
         <Grid min="16rem">
           <FormField
             label={renderFieldLabel('token', 'Bot Token (机器人令牌)')}
-            required={!isEdit || identityChanged}
+            required={!isEdit}
             hint={
               isEdit
                 ? t('留空保留原令牌；修改需通过 getMe 核验同一 Bot 身份，支持 ${ENV_VAR}')
@@ -589,37 +650,6 @@ export function AccountEditorDialog({
                   onChange={(e) => setFieldValue('apiBaseUrl', e.target.value)}
                 />
               </FormField>
-
-              {isPolling ? (
-                <>
-                  <FormField
-                    label={renderFieldLabel('webhook.domain', 'Webhook 公网域名')}
-                    hint={fieldText(fieldMap.get('webhook.domain'), locale, 'description')}
-                    htmlFor={`${baseId}-webhookDomain-adv`}
-                  >
-                    <Input
-                      id={`${baseId}-webhookDomain-adv`}
-                      value={values['webhook.domain'] ?? ''}
-                      placeholder="https://bot.example.com"
-                      disabled={submitting}
-                      onChange={(e) => setFieldValue('webhook.domain', e.target.value)}
-                    />
-                  </FormField>
-                  <FormField
-                    label={renderFieldLabel('webhook.path', 'Webhook 本地路由')}
-                    hint={fieldText(fieldMap.get('webhook.path'), locale, 'description')}
-                    htmlFor={`${baseId}-webhookPath-adv`}
-                  >
-                    <Input
-                      id={`${baseId}-webhookPath-adv`}
-                      value={values['webhook.path'] ?? ''}
-                      placeholder={DEFAULT_WEBHOOK_PATH}
-                      disabled={submitting}
-                      onChange={(e) => setFieldValue('webhook.path', e.target.value)}
-                    />
-                  </FormField>
-                </>
-              ) : null}
             </Grid>
           </div>
         </Disclosure>

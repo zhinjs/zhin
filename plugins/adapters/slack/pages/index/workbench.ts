@@ -168,6 +168,11 @@ export const SLACK_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
   '账号 ID': 'Account ID',
   '保存更改': 'Save Changes',
   '确认替换并保存': 'Confirm Replace',
+  '确认替换并启动': 'Replace & Start',
+  '替换后立即启动连接': 'Start connection immediately after replacing',
+  '账号已替换并正在启动连接': 'Account replaced and starting connection',
+  '账号已替换，请按需启动连接': 'Account replaced; start it when ready',
+  '留空保持原值': 'Leave blank to keep current value',
   '保存并启动': 'Save & Start',
   '创建账号': 'Create App',
   '取消': 'Cancel',
@@ -180,8 +185,8 @@ export const SLACK_DICTIONARY: Readonly<Record<string, string>> = Object.freeze(
   '代理端口必须是 1–65535 之间的整数': 'Proxy port must be an integer between 1 and 65535',
   'Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）':
     'Socket Mode proxy requires a valid TLS hostname (not slack.com and no spaces)',
-  '检测到修改了账号身份或不可只读核验凭据（账号 ID / App Token / Signing Secret）：保存将执行「替换账号」，请填写当前模式所需的完整 Token 与密钥':
-    'Account ID, App Token, or Signing Secret changed: saving executes account replacement (appToken/signingSecret cannot be verified via auth.test alone). Enter full credentials for the selected mode.',
+  '检测到修改了账号身份或凭据（账号 ID / App Token / Signing Secret）：保存将执行「替换账号」，未修改的密钥可留空保持原值':
+    'Account ID, App Token, or Signing Secret changed: saving replaces the account; leave unchanged secrets blank to keep current values.',
   '保存后立即启动连接': 'Start connection immediately after saving',
   '流式输出、心跳与本地代理（高级）':
     'Streaming, Ping Timeout & Loopback Proxies (Advanced)',
@@ -617,6 +622,16 @@ export function fieldText(
     return (locale === 'en' ? field.placeholderI18n?.en : undefined) || field.placeholder || '';
   }
   return (locale === 'en' ? field.groupI18n?.en : undefined) || field.group || '';
+}
+
+export const SLACK_POLL_INTERVAL_MS = 3000;
+
+export function shouldPollSlackAccounts(
+  accounts: readonly Pick<SlackAccountView, 'online' | 'phase'>[],
+): boolean {
+  return accounts.some(
+    (acc) => !acc.online && (acc.phase === 'starting' || acc.phase === 'reconnecting' || acc.phase === 'retrying'),
+  );
 }
 
 export function buildAccountViews(

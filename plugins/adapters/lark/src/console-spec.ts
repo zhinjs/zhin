@@ -22,6 +22,7 @@ export const larkConsoleSpec = {
     {
       key: 'appSecret',
       required: true,
+      secret: true,
       env: true,
       label: '飞书 App Secret',
       labelI18n: { en: 'Lark App Secret' },
@@ -70,6 +71,7 @@ export const larkConsoleSpec = {
     },
     {
       key: 'encryptKey',
+      secret: true,
       env: true,
       label: 'Encrypt Key (事件加密密钥)',
       labelI18n: { en: 'Event Encrypt Key' },
@@ -82,6 +84,7 @@ export const larkConsoleSpec = {
     },
     {
       key: 'verificationToken',
+      secret: true,
       env: true,
       label: 'Verification Token (验证令牌)',
       labelI18n: { en: 'Verification Token' },

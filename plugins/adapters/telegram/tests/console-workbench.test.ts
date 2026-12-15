@@ -16,7 +16,13 @@ import { TelegramAdapter } from '../src/adapter.js';
 import { createTelegramConsoleRpc } from '../src/console.js';
 import { telegramConsoleSpec } from '../src/console-spec.js';
 import TelegramWorkbenchPage, { meta as pageMeta } from '../pages/index/index.js';
-import { AccountEditorDialog, ConnectionTestDialog, DeleteAccountDialog, MigrationConfirmDialog } from '../pages/index/AccountDialogs.js';
+import {
+  AccountEditorDialog,
+  ConnectionTestDialog,
+  DeleteAccountDialog,
+  MigrationConfirmDialog,
+  buildTelegramAccountSubmitPayload,
+} from '../pages/index/AccountDialogs.js';
 import { OnboardingGuidePanel } from '../pages/index/OnboardingGuidePanel.js';
 import {
   TELEGRAM_ADAPTER_KEY,
@@ -529,5 +535,83 @@ describe('telegram console workbench', () => {
     expect(pageMeta.section).toBeUndefined();
     expect(pageMeta.keywords?.['zh-CN']).not.toContain(pageMeta.title);
     expect(pageMeta.keywords?.en).not.toContain(pageMeta.titleI18n?.en);
+  });
+
+  it('omits residual webhook fields in Polling mode and allows blank token on edit/replace', () => {
+    const fieldMap = new Map(telegramConsoleSpec.fields.map((f) => [f.key, f]));
+
+    // Polling mode must not submit residual webhook.* fields
+    const pollingAdd = buildTelegramAccountSubmitPayload({
+      isEdit: false,
+      accountId: 'tg-poll',
+      identityChanged: false,
+      values: {
+        polling: 'true',
+        token: '123456:AAH_TEST',
+        'webhook.domain': 'https://stale.example.com',
+        'webhook.path': '/telegram/stale',
+        'webhook.secretToken': 'stale-secret',
+      },
+      initialValues: {},
+      touchedCommandPrefix: false,
+      autoStart: true,
+      fieldMap,
+      t: noopI18n.t,
+    });
+    expect(pollingAdd).toEqual({
+      ok: true,
+      payload: {
+        kind: 'add',
+        id: 'tg-poll',
+        autoStart: true,
+        values: {
+          polling: 'true',
+          token: '123456:AAH_TEST',
+        },
+      },
+    });
+
+    // Replace on edit allows leaving token blank to reuse saved secret and still omits webhook fields in Polling mode
+    const pollingReplace = buildTelegramAccountSubmitPayload({
+      isEdit: true,
+      account: {
+        id: 'tg-old',
+        instanceId: 'inst-tg-1',
+        desiredEnabled: true,
+        configuredValues: { polling: 'false', 'webhook.domain': 'https://old.example.com' },
+        mode: 'webhook',
+        webhookPath: '/telegram/webhook',
+        streaming: true,
+        streamingIntervalMs: '500',
+        running: true,
+        online: true,
+        phase: 'online',
+      },
+      accountId: 'tg-new',
+      identityChanged: true,
+      values: {
+        polling: 'true',
+        token: '',
+        'webhook.domain': 'https://old.example.com',
+        'webhook.path': '/telegram/webhook',
+        'webhook.secretToken': 'old-secret',
+      },
+      initialValues: { polling: 'false', 'webhook.domain': 'https://old.example.com' },
+      touchedCommandPrefix: false,
+      autoStart: false,
+      fieldMap,
+      t: noopI18n.t,
+    });
+    expect(pollingReplace).toEqual({
+      ok: true,
+      payload: {
+        kind: 'replace',
+        instanceId: 'inst-tg-1',
+        id: 'tg-new',
+        values: {
+          polling: 'true',
+        },
+      },
+    });
   });
 });

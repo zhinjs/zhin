@@ -65,6 +65,7 @@ export const onebot11ConsoleSpec = {
     },
     {
       key: 'access_token',
+      secret: true,
       env: true,
       label: 'Access Token (访问令牌)',
       labelI18n: { en: 'Access Token' },

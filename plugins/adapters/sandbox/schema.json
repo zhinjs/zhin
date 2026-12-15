@@ -123,9 +123,6 @@
       }
     }
   },
-  "required": [
-    "endpoints"
-  ],
   "$defs": {
     "selfProfileFallback": {
       "type": "object",

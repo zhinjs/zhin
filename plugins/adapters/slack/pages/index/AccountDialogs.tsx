@@ -108,6 +108,197 @@ function buildPrefillValues(
   return prefill;
 }
 
+export interface BuildSlackSubmitInput {
+  readonly isEdit: boolean;
+  readonly account?: SlackAccountView;
+  readonly accountId: string;
+  readonly identityChanged: boolean;
+  readonly values: Readonly<Record<string, string>>;
+  readonly initialValues: Readonly<Record<string, string>>;
+  readonly touchedCommandPrefix: boolean;
+  readonly autoStart: boolean;
+  readonly fieldMap: ReadonlyMap<string, AdapterConsoleFieldView>;
+  readonly t: PluginUiText['t'];
+}
+
+export type BuildSlackSubmitResult =
+  | { readonly ok: true; readonly payload: AccountEditorSubmitPayload }
+  | { readonly ok: false; readonly error: string };
+
+export function buildSlackAccountSubmitPayload(input: BuildSlackSubmitInput): BuildSlackSubmitResult {
+  const {
+    isEdit,
+    account,
+    accountId,
+    identityChanged,
+    values,
+    initialValues,
+    touchedCommandPrefix,
+    autoStart,
+    fieldMap,
+    t,
+  } = input;
+
+  const trimmedId = accountId.trim();
+  if (!trimmedId) {
+    return { ok: false, error: t('账号 ID 不能为空') };
+  }
+
+  const targetKind: AccountEditorSubmitPayload['kind'] = !isEdit
+    ? 'add'
+    : identityChanged
+      ? 'replace'
+      : 'update';
+
+  const isSocketMode = values.socketMode !== 'false';
+  const tokenTrimmed = (values.token ?? '').trim();
+  const appTokenTrimmed = (values.appToken ?? '').trim();
+  const signingSecretTrimmed = (values.signingSecret ?? '').trim();
+
+  if (targetKind === 'add') {
+    if (!tokenTrimmed || tokenTrimmed === '••••••') {
+      return { ok: false, error: t('Bot User OAuth Token (xoxb-) 不能为空') };
+    }
+    if (isSocketMode && (!appTokenTrimmed || appTokenTrimmed === '••••••')) {
+      return { ok: false, error: t('Socket Mode 必须填写 App-Level Token (xapp-)') };
+    }
+    if (!isSocketMode && (!signingSecretTrimmed || signingSecretTrimmed === '••••••')) {
+      return { ok: false, error: t('HTTP Events 模式必须填写 Signing Secret') };
+    }
+  } else if (isEdit && account) {
+    if (!account.tokenDisplay && (!tokenTrimmed || tokenTrimmed === '••••••')) {
+      return { ok: false, error: t('Bot User OAuth Token (xoxb-) 不能为空') };
+    }
+    if (isSocketMode && !account.appTokenDisplay && (!appTokenTrimmed || appTokenTrimmed === '••••••')) {
+      return { ok: false, error: t('Socket Mode 必须填写 App-Level Token (xapp-)') };
+    }
+    if (!isSocketMode && !account.signingSecretDisplay && (!signingSecretTrimmed || signingSecretTrimmed === '••••••')) {
+      return { ok: false, error: t('HTTP Events 模式必须填写 Signing Secret') };
+    }
+  }
+
+  const pingRaw = (values.clientPingTimeout ?? '').trim();
+  if (pingRaw) {
+    const pingNum = Number(pingRaw);
+    if (!Number.isInteger(pingNum) || pingNum <= 0) {
+      return { ok: false, error: t('心跳超时时间必须是正整数（毫秒）') };
+    }
+  }
+
+  const intervalRaw = (values.streamingIntervalMs ?? '').trim();
+  if (intervalRaw) {
+    const intervalNum = Number(intervalRaw);
+    if (!Number.isInteger(intervalNum) || intervalNum < 0) {
+      return { ok: false, error: t('流式刷新间隔必须是非负整数（毫秒）') };
+    }
+  }
+
+  const webProxyPortRaw = (values['webApiProxy.port'] ?? '').trim();
+  if (webProxyPortRaw) {
+    const p = Number(webProxyPortRaw);
+    if (!Number.isInteger(p) || p < 1 || p > 65535) {
+      return { ok: false, error: t('代理端口必须是 1–65535 之间的整数') };
+    }
+  }
+
+  const streamProxyPortRaw = (values['streamProxy.port'] ?? '').trim();
+  const streamProxyHostRaw = (values['streamProxy.serverName'] ?? '').trim();
+  if (streamProxyPortRaw) {
+    const p = Number(streamProxyPortRaw);
+    if (!Number.isInteger(p) || p < 1 || p > 65535) {
+      return { ok: false, error: t('代理端口必须是 1–65535 之间的整数') };
+    }
+    if (!streamProxyHostRaw || /[\s/:@?#]/u.test(streamProxyHostRaw) || streamProxyHostRaw === 'slack.com') {
+      return { ok: false, error: t('Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）') };
+    }
+  } else if (streamProxyHostRaw && (/[\s/:@?#]/u.test(streamProxyHostRaw) || streamProxyHostRaw === 'slack.com')) {
+    return { ok: false, error: t('Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）') };
+  }
+
+  const submitValues: Record<string, string> = {};
+  const rawKeys = targetKind === 'update'
+    ? [...MUTABLE_FIELDS]
+    : [
+        'token',
+        'appToken',
+        'signingSecret',
+        'socketMode',
+        'webhookPath',
+        'clientPingTimeout',
+        'streaming',
+        'streamingIntervalMs',
+        'logLevel',
+        'webApiProxy.port',
+        'streamProxy.port',
+        'streamProxy.serverName',
+        'commandPrefix',
+      ];
+
+  const keysToProcess = rawKeys.filter((key) => {
+    if (isSocketMode && (key === 'webhookPath' || key === 'signingSecret')) return false;
+    if (!isSocketMode && key === 'appToken') return false;
+    return true;
+  });
+
+  for (const key of keysToProcess) {
+    const field = fieldMap.get(key);
+    const rawVal = values[key] ?? '';
+    const isPrefix = key === 'commandPrefix';
+    const cleaned = isPrefix ? (rawVal.trim() === '' ? '' : rawVal) : rawVal.trim();
+
+    if (key === 'clientPingTimeout' || key === 'streamingIntervalMs' || key === 'webApiProxy.port' || key === 'streamProxy.port') {
+      if (cleaned) submitValues[key] = cleaned;
+      continue;
+    }
+
+    if (key === 'streaming') {
+      if (cleaned === 'true' || cleaned === 'false') {
+        submitValues[key] = cleaned;
+      }
+      continue;
+    }
+
+    if (field?.secret || field?.env || key === 'token' || key === 'appToken' || key === 'signingSecret') {
+      if (cleaned && cleaned !== '••••••') {
+        submitValues[key] = cleaned;
+      }
+      continue;
+    }
+
+    if (isPrefix) {
+      const hadInitial = Object.hasOwn(initialValues, 'commandPrefix');
+      if (cleaned !== '' || touchedCommandPrefix || hadInitial) {
+        submitValues.commandPrefix = cleaned;
+      }
+      continue;
+    }
+
+    if (!cleaned) {
+      if (
+        targetKind === 'update' &&
+        Object.hasOwn(initialValues, key) &&
+        initialValues[key] !== ''
+      ) {
+        submitValues[key] = '';
+      }
+      continue;
+    }
+
+    submitValues[key] = cleaned;
+  }
+
+  return {
+    ok: true,
+    payload: {
+      kind: targetKind,
+      ...(isEdit && account?.instanceId ? { instanceId: account.instanceId } : {}),
+      id: trimmedId,
+      values: submitValues,
+      ...(targetKind === 'add' || targetKind === 'replace' ? { autoStart } : {}),
+    },
+  };
+}
+
 export function SlackAccountForm({
   kind,
   account,
@@ -131,7 +322,9 @@ export function SlackAccountForm({
     isEdit ? buildPrefillValues(kind, account, status.fields ?? []) : {},
   );
   const [touchedCommandPrefix, setTouchedCommandPrefix] = useState(false);
-  const [autoStart, setAutoStart] = useState(() => !isEdit);
+  const [autoStart, setAutoStart] = useState(() =>
+    isEdit && account ? Boolean(account.desiredEnabled || account.running) : true,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(initialError);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -154,7 +347,7 @@ export function SlackAccountForm({
       setAccountId(account.id);
       setValues(nextPrefill);
       setInitialValues(nextPrefill);
-      setAutoStart(false);
+      setAutoStart(Boolean(account.desiredEnabled || account.running));
     } else {
       setAccountId('');
       setValues(nextPrefill);
@@ -225,164 +418,26 @@ export function SlackAccountForm({
     if (submitting) return;
     setFormError(null);
 
-    if (!trimmedId) {
-      setFormError(t('账号 ID 不能为空'));
+    const built = buildSlackAccountSubmitPayload({
+      isEdit,
+      account,
+      accountId,
+      identityChanged,
+      values,
+      initialValues,
+      touchedCommandPrefix,
+      autoStart,
+      fieldMap,
+      t,
+    });
+    if (!built.ok) {
+      setFormError(built.error);
       return;
-    }
-
-    const targetKind: AccountEditorSubmitPayload['kind'] = !isEdit
-      ? 'add'
-      : identityChanged
-        ? 'replace'
-        : 'update';
-
-    const tokenTrimmed = (values.token ?? '').trim();
-    const appTokenTrimmed = (values.appToken ?? '').trim();
-    const signingSecretTrimmed = (values.signingSecret ?? '').trim();
-
-    if (targetKind === 'add' || targetKind === 'replace') {
-      if (!tokenTrimmed || tokenTrimmed === '••••••') {
-        setFormError(t('Bot User OAuth Token (xoxb-) 不能为空'));
-        return;
-      }
-      if (isSocketMode && (!appTokenTrimmed || appTokenTrimmed === '••••••')) {
-        setFormError(t('Socket Mode 必须填写 App-Level Token (xapp-)'));
-        return;
-      }
-      if (!isSocketMode && (!signingSecretTrimmed || signingSecretTrimmed === '••••••')) {
-        setFormError(t('HTTP Events 模式必须填写 Signing Secret'));
-        return;
-      }
-    } else if (isEdit && account) {
-      if (isSocketMode && !account.appTokenDisplay && !appTokenTrimmed) {
-        setFormError(t('Socket Mode 必须填写 App-Level Token (xapp-)'));
-        return;
-      }
-      if (!isSocketMode && !account.signingSecretDisplay && !signingSecretTrimmed) {
-        setFormError(t('HTTP Events 模式必须填写 Signing Secret'));
-        return;
-      }
-    }
-
-    const pingRaw = (values.clientPingTimeout ?? '').trim();
-    if (pingRaw) {
-      const pingNum = Number(pingRaw);
-      if (!Number.isInteger(pingNum) || pingNum <= 0) {
-        setFormError(t('心跳超时时间必须是正整数（毫秒）'));
-        return;
-      }
-    }
-
-    const intervalRaw = (values.streamingIntervalMs ?? '').trim();
-    if (intervalRaw) {
-      const intervalNum = Number(intervalRaw);
-      if (!Number.isInteger(intervalNum) || intervalNum < 0) {
-        setFormError(t('流式刷新间隔必须是非负整数（毫秒）'));
-        return;
-      }
-    }
-
-    const webProxyPortRaw = (values['webApiProxy.port'] ?? '').trim();
-    if (webProxyPortRaw) {
-      const p = Number(webProxyPortRaw);
-      if (!Number.isInteger(p) || p < 1 || p > 65535) {
-        setFormError(t('代理端口必须是 1–65535 之间的整数'));
-        return;
-      }
-    }
-
-    const streamProxyPortRaw = (values['streamProxy.port'] ?? '').trim();
-    const streamProxyHostRaw = (values['streamProxy.serverName'] ?? '').trim();
-    if (streamProxyPortRaw) {
-      const p = Number(streamProxyPortRaw);
-      if (!Number.isInteger(p) || p < 1 || p > 65535) {
-        setFormError(t('代理端口必须是 1–65535 之间的整数'));
-        return;
-      }
-      if (!streamProxyHostRaw || /[\s/:@?#]/u.test(streamProxyHostRaw) || streamProxyHostRaw === 'slack.com') {
-        setFormError(t('Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）'));
-        return;
-      }
-    } else if (streamProxyHostRaw && (/[\s/:@?#]/u.test(streamProxyHostRaw) || streamProxyHostRaw === 'slack.com')) {
-      setFormError(t('Socket Mode 代理须同时填写有效 TLS 主机名（不能为 slack.com 或含空白符）'));
-      return;
-    }
-
-    const submitValues: Record<string, string> = {};
-    const keysToProcess = targetKind === 'update'
-      ? [...MUTABLE_FIELDS]
-      : [
-          'token',
-          'appToken',
-          'signingSecret',
-          'socketMode',
-          'webhookPath',
-          'clientPingTimeout',
-          'streaming',
-          'streamingIntervalMs',
-          'logLevel',
-          'webApiProxy.port',
-          'streamProxy.port',
-          'streamProxy.serverName',
-          'commandPrefix',
-        ];
-
-    for (const key of keysToProcess) {
-      const field = fieldMap.get(key);
-      const rawVal = values[key] ?? '';
-      const isPrefix = key === 'commandPrefix';
-      const cleaned = isPrefix ? (rawVal.trim() === '' ? '' : rawVal) : rawVal.trim();
-
-      if (key === 'clientPingTimeout' || key === 'streamingIntervalMs' || key === 'webApiProxy.port' || key === 'streamProxy.port') {
-        if (cleaned) submitValues[key] = cleaned;
-        continue;
-      }
-
-      if (key === 'streaming') {
-        if (cleaned === 'true' || cleaned === 'false') {
-          submitValues[key] = cleaned;
-        }
-        continue;
-      }
-
-      if (field?.secret || field?.env || key === 'token' || key === 'appToken' || key === 'signingSecret') {
-        if (cleaned && cleaned !== '••••••') {
-          submitValues[key] = cleaned;
-        }
-        continue;
-      }
-
-      if (isPrefix) {
-        const hadInitial = Object.hasOwn(initialValues, 'commandPrefix');
-        if (cleaned !== '' || touchedCommandPrefix || hadInitial) {
-          submitValues.commandPrefix = cleaned;
-        }
-        continue;
-      }
-
-      if (!cleaned) {
-        if (
-          targetKind === 'update' &&
-          Object.hasOwn(initialValues, key) &&
-          initialValues[key] !== ''
-        ) {
-          submitValues[key] = '';
-        }
-        continue;
-      }
-
-      submitValues[key] = cleaned;
     }
 
     setSubmitting(true);
     try {
-      await onSubmit({
-        kind: targetKind,
-        ...(isEdit && account?.instanceId ? { instanceId: account.instanceId } : {}),
-        id: trimmedId,
-        values: submitValues,
-        ...(targetKind === 'add' ? { autoStart } : {}),
-      });
+      await onSubmit(built.payload);
       onCancel?.();
     } catch (error) {
       setFormError(errorText(error, i18n));
@@ -408,7 +463,7 @@ export function SlackAccountForm({
           <Alert variant="warning">
             <AlertCircle className="size-4" aria-hidden="true" />
             <AlertDescription>
-              {t('检测到修改了账号身份或不可只读核验凭据（账号 ID / App Token / Signing Secret）：保存将执行「替换账号」，请填写当前模式所需的完整 Token 与密钥')}
+              {t('检测到修改了账号身份或凭据（账号 ID / App Token / Signing Secret）：保存将执行「替换账号」，未修改的密钥可留空保持原值')}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -442,7 +497,7 @@ export function SlackAccountForm({
         <Grid min="16rem">
           <FormField
             label={renderFieldLabel('token', 'Bot User OAuth Token')}
-            required={!isEdit}
+            required={!isEdit || !account?.tokenDisplay}
             hint={
               isEdit
                 ? t('留空保留原令牌；修改需通过 auth.test 核验同一 Workspace 与 Bot，支持 ${ENV_VAR}')
@@ -455,7 +510,7 @@ export function SlackAccountForm({
               type="password"
               autoComplete="off"
               value={values.token ?? ''}
-              placeholder={isEdit ? '••••••' : 'xoxb-...'}
+              placeholder={isEdit ? t('留空保持原值') : 'xoxb-...'}
               onChange={(e) => setFieldValue('token', e.target.value)}
             />
           </FormField>
@@ -463,7 +518,7 @@ export function SlackAccountForm({
           {isSocketMode ? (
             <FormField
               label={renderFieldLabel('appToken', 'App-Level Token (Socket Mode)')}
-              required={!isEdit || identityChanged || !account?.appTokenDisplay}
+              required={!isEdit || !account?.appTokenDisplay}
               hint={
                 isEdit
                   ? t('留空保留原 App Token；修改将触发替换账号，支持填写 ${ENV_VAR}')
@@ -476,7 +531,7 @@ export function SlackAccountForm({
                 type="password"
                 autoComplete="off"
                 value={values.appToken ?? ''}
-                placeholder={isEdit ? '••••••' : 'xapp-...'}
+                placeholder={isEdit ? t('留空保持原值') : 'xapp-...'}
                 disabled={isEdit && !status.runtime?.canReplace}
                 onChange={(e) => setFieldValue('appToken', e.target.value)}
               />
@@ -484,7 +539,7 @@ export function SlackAccountForm({
           ) : (
             <FormField
               label={renderFieldLabel('signingSecret', 'Signing Secret (签名密钥)')}
-              required={!isEdit || identityChanged || !account?.signingSecretDisplay}
+              required={!isEdit || !account?.signingSecretDisplay}
               hint={
                 isEdit
                   ? t('留空保留原 Signing Secret；修改将触发替换账号，支持填写 ${ENV_VAR}')
@@ -497,7 +552,7 @@ export function SlackAccountForm({
                 type="password"
                 autoComplete="off"
                 value={values.signingSecret ?? ''}
-                placeholder={isEdit ? '••••••' : 'Slack signing secret'}
+                placeholder={isEdit ? t('留空保持原值') : 'Slack signing secret'}
                 disabled={isEdit && !status.runtime?.canReplace}
                 onChange={(e) => setFieldValue('signingSecret', e.target.value)}
               />
@@ -578,10 +633,10 @@ export function SlackAccountForm({
           </ContentStack>
         ) : null}
 
-        {!isEdit ? (
+        {!isEdit || identityChanged ? (
           <div className="flex items-center justify-between gap-4 rounded-sub bg-sunken p-3">
             <label htmlFor={`${baseId}-autostart`} className="text-body font-medium cursor-pointer">
-              {t('保存后立即启动连接')}
+              {identityChanged ? t('替换后立即启动连接') : t('保存后立即启动连接')}
             </label>
             <Switch
               id={`${baseId}-autostart`}
@@ -638,55 +693,6 @@ export function SlackAccountForm({
                   onChange={(e) => setFieldValue('clientPingTimeout', e.target.value)}
                 />
               </FormField>
-
-              {isSocketMode ? (
-                <FormField
-                  label={renderFieldLabel('webhookPath', 'HTTP Events 本地路由')}
-                  hint={fieldText(fieldMap.get('webhookPath'), locale, 'description')}
-                  htmlFor={`${baseId}-webhookPath-adv`}
-                >
-                  <Input
-                    id={`${baseId}-webhookPath-adv`}
-                    value={values.webhookPath ?? ''}
-                    placeholder={DEFAULT_WEBHOOK_PATH}
-                    onChange={(e) => setFieldValue('webhookPath', e.target.value)}
-                  />
-                </FormField>
-              ) : (
-                <FormField
-                  label={renderFieldLabel('appToken', 'App-Level Token (Socket Mode)')}
-                  hint={fieldText(fieldMap.get('appToken'), locale, 'description')}
-                  htmlFor={`${baseId}-appToken-adv`}
-                >
-                  <Input
-                    id={`${baseId}-appToken-adv`}
-                    type="password"
-                    autoComplete="off"
-                    value={values.appToken ?? ''}
-                    placeholder={isEdit ? '••••••' : 'xapp-...'}
-                    disabled={isEdit && !status.runtime?.canReplace}
-                    onChange={(e) => setFieldValue('appToken', e.target.value)}
-                  />
-                </FormField>
-              )}
-
-              {isSocketMode ? (
-                <FormField
-                  label={renderFieldLabel('signingSecret', 'Signing Secret (签名密钥)')}
-                  hint={fieldText(fieldMap.get('signingSecret'), locale, 'description')}
-                  htmlFor={`${baseId}-signingSecret-adv`}
-                >
-                  <Input
-                    id={`${baseId}-signingSecret-adv`}
-                    type="password"
-                    autoComplete="off"
-                    value={values.signingSecret ?? ''}
-                    placeholder={isEdit ? '••••••' : 'Slack signing secret'}
-                    disabled={isEdit && !status.runtime?.canReplace}
-                    onChange={(e) => setFieldValue('signingSecret', e.target.value)}
-                  />
-                </FormField>
-              ) : null}
 
               <FormField
                 label={renderFieldLabel('webApiProxy.port', 'Web API 代理端口')}
@@ -755,7 +761,7 @@ export function SlackAccountForm({
               className="console-touch"
             >
               {identityChanged
-                ? t('确认替换并保存')
+                ? (autoStart ? t('确认替换并启动') : t('确认替换并保存'))
                 : isEdit
                   ? t('保存更改')
                   : autoStart
