@@ -28,5 +28,11 @@
     "name": "line",
     "text": "kind: 'line'",
     "reason": "Same ResultBatchPlan kind (type member and the plan the builder returns), not the LINE platform."
+  },
+  {
+    "file": "packages/im/zhin/src/instance/console/console-segments.ts",
+    "name": "qq",
+    "text": "strings('target', 'name', 'qq', 'id')",
+    "reason": "'qq' is a field name of the OneBot-style `at` segment payload that the Console keeps when sanitising segments, not a platform comparison."
   }
 ]
