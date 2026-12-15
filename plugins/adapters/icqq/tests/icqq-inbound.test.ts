@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { genDmMessageId, genGroupMessageId } from "@icqqjs/icqq";
 import {
   InboundMessageDeduper,
   icqqElementsToSegments,
@@ -121,6 +122,7 @@ describe("IcqqMessageEvent.source", () => {
     expect(p?.content).toEqual([
       { type: "text", data: { text: "抱歉，我无法查看您发送的图片。" } },
     ]);
+    const expectedGroupId = genGroupMessageId(201193925, 8596238, 6127, 1260414771, 1780306134);
     expect(
       resolveIcqqQuoteIdFromEvent({
         post_type: "message",
@@ -130,7 +132,88 @@ describe("IcqqMessageEvent.source", () => {
         group_id: 201193925,
         source,
       } as any),
-    ).toBe("6127:1260414771");
+    ).toBe(expectedGroupId);
+  });
+
+  it("QQNT 群 source 含 64 位 msg_id 时生成标准 28 字符 base64 message_id（而非 64 位 msg_id）", () => {
+    const source = {
+      seq: 6127,
+      rand: 1260414771,
+      time: 1780306134,
+      user_id: 8596238,
+      msg_id: 72057595200663298n,
+      message: "原群消息",
+    };
+    const expected = genGroupMessageId(201193925, 8596238, 6127, 1260414771, 1780306134);
+    expect(expected).toHaveLength(28);
+    expect(resolveQuoteIdFromIcqqSource({ ...source, group_id: 201193925 })).toBe(expected);
+    expect(resolveQuoteIdFromIcqqSource(source, { groupId: 201193925, messageType: "group" })).toBe(expected);
+    expect(
+      resolveIcqqQuoteIdFromEvent({
+        post_type: "message",
+        user_id: 1659488338,
+        time: 1780306622,
+        message_type: "group",
+        group_id: 201193925,
+        source,
+      } as any),
+    ).toBe(expected);
+    const content = resolveInboundContent({
+      post_type: "message",
+      user_id: 1659488338,
+      time: 1780306622,
+      message_type: "group",
+      group_id: 201193925,
+      message: [{ type: "text", text: "回复内容" }],
+      raw_message: "回复内容",
+      source,
+    } as any);
+    expect(content[0]).toEqual({ type: "reply", data: { message_id: expected } });
+  });
+
+  it("QQNT 私聊 source 含 64 位 msg_id 时生成标准 base64 DM message_id", () => {
+    const source = {
+      seq: 44049,
+      rand: 1260414771,
+      time: 1780049842,
+      user_id: 1659488338,
+      msg_id: 72057595200663298n,
+      message: "原私聊消息",
+    };
+    const expected = genDmMessageId(1659488338, 44049, 1260414771, 1780049842);
+    expect(
+      resolveIcqqQuoteIdFromEvent({
+        post_type: "message",
+        user_id: 1659488338,
+        time: 1780049900,
+        message_type: "private",
+        source,
+      } as any),
+    ).toBe(expected);
+  });
+
+  it("缺少 rand/time 时降级为 seq（不回退到 64 位 msg_id）", () => {
+    expect(
+      resolveQuoteIdFromIcqqSource(
+        { seq: 6127, user_id: 8596238, msg_id: 72057595200663298n },
+        { groupId: 201193925, messageType: "group" },
+      ),
+    ).toBe("6127");
+    expect(
+      resolveQuoteIdFromIcqqSource(
+        { seq: 6127, rand: 99, msg_id: 72057595200663298n },
+        { groupId: 201193925, messageType: "group" },
+      ),
+    ).toBe("6127:99");
+  });
+
+  it("仅在 message_id 与 seq 均缺失时才回退到 msg_id", () => {
+    expect(
+      resolveQuoteIdFromIcqqSource({ msg_id: 72057595200663298n }),
+    ).toBe("72057595200663298");
+    expect(
+      resolveQuoteIdFromIcqqSource({ msg_id: "72057595200663298" }),
+    ).toBe("72057595200663298");
   });
 
   it("messageLookupFromIcqqSource 解析正文", () => {

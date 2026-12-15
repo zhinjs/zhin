@@ -65,6 +65,7 @@ export class MilkyWebhookEndpoint extends MilkyClient implements Endpoint {
     this.#management = createMilkyEndpointManagement({
       callApi: request => call(request).then(response => readMilkyResponse(response, request.action)),
     });
+    const readTransportState = (): 'open' | 'stopped' => (this.#started ? 'open' : 'stopped');
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       // Media URLs the protocol server hands out may use its own port (#1250 第 48 批).
@@ -75,6 +76,7 @@ export class MilkyWebhookEndpoint extends MilkyClient implements Endpoint {
       management: this.#management, control: this.#control,
       profile: createMilkySelfProfile({ call: request => call(request).then(response => readMilkyResponse(response, request.action)),
         reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
+      get transportState() { return readTransportState(); },
     });
     forwardMilkyClientEvents(this, (name, payload) => {
       void this[endpointSpec].events.run(() => {

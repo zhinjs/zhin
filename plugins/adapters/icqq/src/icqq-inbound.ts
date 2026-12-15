@@ -50,12 +50,13 @@ export interface IcqqMessageEvent extends IcqqEventBase {
 /** oicq 引用源消息（与 MessageEvent.source 对齐） */
 export interface IcqqMessageSource {
   message_id?: string;
-  msg_id?: string;
+  msg_id?: string | number | bigint;
   seq?: number;
   rand?: number;
   time?: number;
   user_id?: number;
   group_id?: number;
+  message_type?: string;
   raw_message?: string;
   /** 元素数组，或 NT 推送的纯文本摘要 */
   message?: IcqqMessageElement[] | string;
@@ -845,25 +846,107 @@ export function findIcqqNestedMessageSource(
   return walk(root, 0);
 }
 
+export interface IcqqQuoteContext {
+  readonly groupId?: number;
+  readonly messageType?: string;
+}
+
+function toUint32(value: unknown): number | undefined {
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  if (typeof value === "string" && !value.trim()) return undefined;
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) return undefined;
+  return n;
+}
+
+function toFiniteInt(value: unknown): number | undefined {
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  if (typeof value === "string" && !value.trim()) return undefined;
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) return undefined;
+  return n;
+}
+
+function encodeIcqqGroupMessageId(
+  gid: number,
+  uin: number,
+  seq: number,
+  rand: number,
+  time: number,
+  pktnum = 1,
+): string {
+  const buf = Buffer.allocUnsafe(21);
+  buf.writeUInt32BE(gid, 0);
+  buf.writeUInt32BE(uin, 4);
+  buf.writeInt32BE(seq & 0xffffffff, 8);
+  buf.writeInt32BE(rand & 0xffffffff, 12);
+  buf.writeUInt32BE(time, 16);
+  buf.writeUInt8(pktnum > 1 ? pktnum : 1, 20);
+  return buf.toString("base64");
+}
+
+function encodeIcqqDmMessageId(
+  uin: number,
+  seq: number,
+  rand: number,
+  time: number,
+  flag = 0,
+): string {
+  const buf = Buffer.allocUnsafe(17);
+  buf.writeUInt32BE(uin, 0);
+  buf.writeInt32BE(seq & 0xffffffff, 4);
+  buf.writeInt32BE(rand & 0xffffffff, 8);
+  buf.writeUInt32BE(time, 12);
+  buf.writeUInt8(flag, 16);
+  return buf.toString("base64");
+}
+
 /** 从 oicq MessageEvent.source 解析被引用消息的 message_id */
 export function resolveQuoteIdFromIcqqSource(
   source: unknown,
+  context?: IcqqQuoteContext,
 ): string | undefined {
   if (!source || typeof source !== "object") return undefined;
   const s = source as IcqqMessageSource;
   if (s.message_id != null && String(s.message_id).trim()) {
     return String(s.message_id).trim();
   }
+  const seq = toFiniteInt(s.seq);
+  const rand = toFiniteInt(s.rand);
+  const time = toUint32(s.time);
+  const userId = toUint32(s.user_id ?? s.sender?.user_id);
+  const groupId = toUint32(s.group_id ?? context?.groupId);
+
+  if (
+    groupId != null &&
+    groupId > 0 &&
+    userId != null &&
+    seq != null &&
+    rand != null &&
+    time != null
+  ) {
+    return encodeIcqqGroupMessageId(groupId, userId, seq, rand, time);
+  }
+
+  const messageType = s.message_type ?? context?.messageType;
+  if (
+    messageType === "private" &&
+    groupId == null &&
+    userId != null &&
+    seq != null &&
+    rand != null &&
+    time != null
+  ) {
+    return encodeIcqqDmMessageId(userId, seq, rand, time);
+  }
+
+  // NT 引用源常仅有 seq/rand，无 message_id；优先于 64 位 msg_id，避免破坏 getChatHistory(seq)
+  if (seq != null) {
+    return rand != null ? `${seq}:${rand}` : String(seq);
+  }
+
   if (s.msg_id != null && String(s.msg_id).trim()) {
     return String(s.msg_id).trim();
-  }
-  // NT 引用源常仅有 seq/rand，无 message_id
-  if (s.seq != null && String(s.seq) !== "") {
-    const seq = String(s.seq);
-    if (s.rand != null && String(s.rand) !== "") {
-      return `${seq}:${s.rand}`;
-    }
-    return seq;
   }
   return undefined;
 }
@@ -887,12 +970,13 @@ function icqqSourceToContentSegments(
 /** Convert an ICQQ source into the adapter-local lookup payload. */
 export function messageLookupFromIcqqSource(
   source: unknown,
+  context?: IcqqQuoteContext,
 ): IcqqMessageLookup | null {
   if (!source || typeof source !== "object") return null;
   const s = source as IcqqMessageSource;
   const body = icqqSourceMessageBody(s);
   const content = icqqSourceToContentSegments(s);
-  const messageId = resolveQuoteIdFromIcqqSource(source);
+  const messageId = resolveQuoteIdFromIcqqSource(source, context);
   if (!messageId && !content.length) return null;
   const senderRaw = s.sender;
   const senderFromUserId =
@@ -918,13 +1002,21 @@ export function messageLookupFromIcqqSource(
   };
 }
 
+function icqqQuoteContextFromEvent(data: IcqqMessageEvent): IcqqQuoteContext {
+  return {
+    groupId: data.group_id,
+    messageType: data.message_type ?? data.type,
+  };
+}
+
 /** 从事件顶层字段解析引用 message_id（与 message 段互补） */
 export function resolveIcqqQuoteIdFromEvent(
   data: IcqqMessageEvent,
 ): string | undefined {
+  const quoteCtx = icqqQuoteContextFromEvent(data);
   const fromSource =
-    resolveQuoteIdFromIcqqSource(data.source) ??
-    resolveQuoteIdFromIcqqSource(findIcqqNestedMessageSource(data));
+    resolveQuoteIdFromIcqqSource(data.source, quoteCtx) ??
+    resolveQuoteIdFromIcqqSource(findIcqqNestedMessageSource(data), quoteCtx);
   if (fromSource) return fromSource;
 
   const ext = data as IcqqMessageEvent & Record<string, unknown>;
@@ -965,9 +1057,10 @@ function mergeReplyFromSource(
   data: IcqqMessageEvent,
 ): MessageSegment[] {
   if (quoteIdFromSegments(content)) return content;
+  const quoteCtx = icqqQuoteContextFromEvent(data);
   const quoteId =
-    resolveQuoteIdFromIcqqSource(data.source) ??
-    resolveQuoteIdFromIcqqSource(findIcqqNestedMessageSource(data));
+    resolveQuoteIdFromIcqqSource(data.source, quoteCtx) ??
+    resolveQuoteIdFromIcqqSource(findIcqqNestedMessageSource(data), quoteCtx);
   if (!quoteId) return content;
   return [
     { type: "reply", data: { message_id: quoteId } },

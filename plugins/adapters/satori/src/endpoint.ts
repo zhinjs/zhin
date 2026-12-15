@@ -102,6 +102,7 @@ export class SatoriWsEndpoint extends SatoriClient implements Endpoint {
     this.#logger = getAdapterLogger('satori', options.config.id);
     this.#options = options;
     this.#management = createSatoriEndpointManagement(call);
+    const readTransportState = () => this.#lifecycle.state;
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       // Media URLs the protocol server hands out may use its own port (#1250 第 48 批).
@@ -112,6 +113,7 @@ export class SatoriWsEndpoint extends SatoriClient implements Endpoint {
       management: this.#management, control: this.#control,
       profile: createSatoriSelfProfile({ call, platform: options.config.platform, accountId: options.config.userId,
         reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
+      get transportState() { return readTransportState(); },
     });
     forwardSatoriClientEvents(this, (name, payload) => {
       void this[endpointSpec].events.run(() => {
@@ -395,6 +397,7 @@ export class SatoriWebhookEndpoint extends SatoriClient implements Endpoint {
     this.#logger = getAdapterLogger('satori', options.config.id);
     this.#options = options;
     this.#management = createSatoriEndpointManagement(call);
+    const readTransportState = (): 'open' | 'stopped' => (this.#started ? 'open' : 'stopped');
     this[endpointSpec] = createEndpointSpecification(this, {
       name: options.config.id,
       // Media URLs the protocol server hands out may use its own port (#1250 第 48 批).
@@ -405,6 +408,7 @@ export class SatoriWebhookEndpoint extends SatoriClient implements Endpoint {
       management: this.#management, control: this.#control,
       profile: createSatoriSelfProfile({ call, platform: options.config.platform, accountId: options.config.userId,
         reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
+      get transportState() { return readTransportState(); },
     });
     forwardSatoriClientEvents(this, (name, payload) => {
       void this[endpointSpec].events.run(() => {

@@ -26,9 +26,10 @@ function resolveSafeDataUrl(value: string, kind: MediaKind): string | undefined 
   if (!value.startsWith('data:')) return undefined
   const separator = value.indexOf(',')
   if (separator < 0) return undefined
-  const header = value.slice('data:'.length, separator).toLowerCase()
+  const header = value.slice('data:'.length, separator).trim().toLowerCase()
   if (!header.endsWith(';base64')) return undefined
-  const mime = header.slice(0, -';base64'.length)
+  const rawMime = header.slice(0, -';base64'.length)
+  const mime = rawMime.split(';')[0]?.trim().toLowerCase() ?? ''
   if (!SAFE_DATA_MIME[kind].has(mime)) return undefined
   const payload = compactBase64(value.slice(separator + 1))
   return payload ? `data:${mime};base64,${payload}` : undefined

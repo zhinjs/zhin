@@ -263,11 +263,13 @@ export class KookWebhookEndpoint extends RuntimeKookClient implements Endpoint {
     super(kookWebhookClientOptions(options.config), { name: options.config.id }, options.config.apiProxy);
     this.#logger = getAdapterLogger('kook', options.config.id);
     this.#options = options;
+    const readTransportState = (): 'open' | 'stopped' => (this.#started ? 'open' : 'stopped');
     this[endpointSpec] = createEndpointSpecification(this, {
       start: signal => this.#startFramework(signal), open: () => this.#openFramework(), close: () => this.#closeFramework(),
       stop: () => this.#stopFramework(), send: request => this.#sendFramework(request), name: options.config.id,
       management: this.#management, control: this.#control,
       profile: createKookSelfProfile({ client: this, reportAccount: id => this[endpointSpec].reportSelfUserId(id) }),
+      get transportState() { return readTransportState(); },
     });
   }
 

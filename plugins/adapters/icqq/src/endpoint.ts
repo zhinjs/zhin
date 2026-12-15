@@ -1366,7 +1366,10 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       name: normalized.groupName,
     });
     const quoteId = resolveIcqqQuoteIdFromEvent(data);
-    const quoted = messageLookupFromIcqqSource(findIcqqNestedMessageSource(data));
+    const quoted = messageLookupFromIcqqSource(findIcqqNestedMessageSource(data), {
+      groupId: data.group_id,
+      messageType: data.message_type ?? data.type,
+    });
     if (quoteId && quoted) {
       this.#contentResolver.remember(quoteId, Object.freeze({
         ref: Object.freeze({ conversation, id: quoteId }),

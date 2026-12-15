@@ -98,6 +98,8 @@ export interface EndpointRuntimeSummary {
   readonly connectedAt?: number;
   /** Process-local per-endpoint message counters since startup. */
   readonly messageStats?: Readonly<{ readonly sent: number; readonly received: number }>;
+  /** Cached non-blocking contact counts from EndpointManagement roster lists. */
+  readonly contacts?: Readonly<{ readonly friends?: number; readonly groups?: number; readonly channels?: number }>;
   /** Per conversation kind: what the Console may offer there (`quote` = native quote-reply). */
   readonly kinds?: EndpointRuntimeKindFeatures;
 }
@@ -171,14 +173,53 @@ interface EndpointRuntimeContext {
   messageStats?(endpointId: string): Readonly<{ readonly sent: number; readonly received: number }> | undefined;
 }
 
+const CONTACTS_CACHE_TTL_MS = 60_000;
+
+interface ContactsCacheEntry {
+  readonly contacts?: Readonly<{ readonly friends?: number; readonly groups?: number; readonly channels?: number }>;
+  readonly updatedAt: number;
+}
+
 /** Owns generation-leased Endpoint discovery, control, management, and Console delivery. */
 export class EndpointRuntime {
+  readonly #contactsCache = new Map<string, ContactsCacheEntry>();
+  readonly #contactsInFlight = new Set<string>();
+
   constructor(private readonly context: EndpointRuntimeContext) {}
 
   warmProfiles(): void {
     this.#withLease((snapshot) => {
       requireAdapters(snapshot).warmProfiles();
     }, undefined);
+    this.warmContacts();
+  }
+
+  /**
+   * Non-blocking, TTL-cached contact count warmup for online endpoints declaring
+   * `listFriends`, `listGroups`, or `listChannels`. Never blocks `list()`/`get()`.
+   */
+  warmContacts(): void {
+    const now = Date.now();
+    const pending: Array<{ readonly id: CapabilityId; readonly caps: readonly EndpointManagementCapability[] }> = [];
+    this.#withLease((snapshot) => {
+      const index = requireAdapters(snapshot);
+      for (const row of index.describe()) {
+        if (!row.connected) continue;
+        const hasRoster = row.managementCapabilities.includes('listFriends')
+          || row.managementCapabilities.includes('listGroups')
+          || row.managementCapabilities.includes('listChannels');
+        if (!hasRoster) continue;
+        const key = String(row.id);
+        if (this.#contactsInFlight.has(key)) continue;
+        const cached = this.#contactsCache.get(key);
+        if (cached && now - cached.updatedAt < CONTACTS_CACHE_TTL_MS) continue;
+        pending.push({ id: row.id, caps: row.managementCapabilities });
+      }
+    }, undefined);
+
+    for (const item of pending) {
+      void this.#refreshContacts(item.id, item.caps);
+    }
   }
 
   list(): readonly EndpointRuntimeSummary[] {
@@ -186,6 +227,7 @@ export class EndpointRuntime {
     return this.#withLease<readonly EndpointRuntimeSummary[]>((snapshot) =>
       requireAdapters(snapshot).describe().map((row) => {
         const messageStats = this.context.messageStats?.(String(row.id));
+        const contacts = this.#contactsCache.get(String(row.id))?.contacts;
         return Object.freeze({
           ...loginFacts(flows, row, adapterTypeName(snapshot.tree.get(row.owner)?.packageName) ?? row.name,
             requireAdapters(snapshot).loginDeclaration(row.id)),
@@ -207,6 +249,7 @@ export class EndpointRuntime {
           ...(row.avatarUrl !== undefined ? { avatarUrl: row.avatarUrl } : {}),
           ...(row.connectedAt !== undefined ? { connectedAt: row.connectedAt } : {}),
           ...(messageStats !== undefined ? { messageStats } : {}),
+          ...(contacts !== undefined ? { contacts } : {}),
           ...kindFeatures(requireAdapters(snapshot), row.id),
         });
       }), Object.freeze([]));
@@ -232,6 +275,7 @@ export class EndpointRuntime {
       const row = index.describe().find((item) => item.id === id);
       if (!row) return null;
       const messageStats = this.context.messageStats?.(String(row.id));
+      const contacts = this.#contactsCache.get(String(row.id))?.contacts;
       return Object.freeze({
         ...loginFacts(flows, row, adapterTypeName(snapshot.tree.get(row.owner)?.packageName) ?? row.name, index.loginDeclaration(row.id)),
         name: row.name,
@@ -250,6 +294,7 @@ export class EndpointRuntime {
         ...(row.avatarUrl !== undefined ? { avatarUrl: row.avatarUrl } : {}),
         ...(row.connectedAt !== undefined ? { connectedAt: row.connectedAt } : {}),
         ...(messageStats !== undefined ? { messageStats } : {}),
+        ...(contacts !== undefined ? { contacts } : {}),
         ...kindFeatures(index, row.id),
       });
     }, null);
@@ -519,6 +564,73 @@ export class EndpointRuntime {
       }
       return await run(control);
     } finally { this.context.release(lease); }
+  }
+
+  async #refreshContacts(
+    id: CapabilityId,
+    caps: readonly EndpointManagementCapability[],
+  ): Promise<void> {
+    const key = String(id);
+    if (this.#contactsInFlight.has(key)) return;
+    this.#contactsInFlight.add(key);
+    let lease: SnapshotLease | undefined;
+    try {
+      lease = this.context.retain();
+      const index = requireAdapters(lease.value);
+      const activeLease = lease;
+      const management = index.management(id, {
+        assertActive: () => {
+          if (!activeLease.active) {
+            throw new EndpointDeliveryError('operation_scope_ended', 'Contacts warmup scope has ended', 'not_sent');
+          }
+        },
+        signal: activeLease.stopSignal,
+      });
+      if (!management) return;
+
+      const wantFriends = caps.includes('listFriends') && typeof management.listFriends === 'function';
+      const wantGroups = caps.includes('listGroups') && typeof management.listGroups === 'function';
+      const wantChannels = caps.includes('listChannels') && typeof management.listChannels === 'function';
+
+      const [friendsRes, groupsRes, channelsRes] = await Promise.allSettled([
+        wantFriends ? management.listFriends!({}) : Promise.resolve(undefined),
+        wantGroups ? management.listGroups!({}) : Promise.resolve(undefined),
+        wantChannels ? management.listChannels!({}) : Promise.resolve(undefined),
+      ]);
+
+      const friends = wantFriends && friendsRes.status === 'fulfilled' && Array.isArray(friendsRes.value)
+        ? friendsRes.value.length
+        : undefined;
+      const groups = wantGroups && groupsRes.status === 'fulfilled' && Array.isArray(groupsRes.value)
+        ? groupsRes.value.length
+        : undefined;
+      const channels = wantChannels && channelsRes.status === 'fulfilled' && Array.isArray(channelsRes.value)
+        ? channelsRes.value.length
+        : undefined;
+
+      const next: { friends?: number; groups?: number; channels?: number } = {};
+      if (friends !== undefined) next.friends = friends;
+      if (groups !== undefined) next.groups = groups;
+      if (channels !== undefined) next.channels = channels;
+
+      const hasAny = friends !== undefined || groups !== undefined || channels !== undefined;
+      const prev = this.#contactsCache.get(key);
+      this.#contactsCache.set(key, {
+        contacts: hasAny ? Object.freeze(next) : prev?.contacts,
+        updatedAt: Date.now(),
+      });
+    } catch {
+      const prev = this.#contactsCache.get(key);
+      this.#contactsCache.set(key, {
+        contacts: prev?.contacts,
+        updatedAt: Date.now(),
+      });
+    } finally {
+      if (lease?.active) {
+        try { this.context.release(lease); } catch { /* ignore */ }
+      }
+      this.#contactsInFlight.delete(key);
+    }
   }
 
   #withLease<T>(operation: (snapshot: RuntimeSnapshot) => T, fallback: T): T {
