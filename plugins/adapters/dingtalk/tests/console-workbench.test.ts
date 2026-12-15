@@ -252,10 +252,13 @@ describe('dingtalk console workbench backend & contracts', () => {
     expect(combined).toContain('useLocale');
     expect(combined).toContain('resolveDingtalkPluginId');
     expect(combined).toContain('/scope/');
-    expect(combined).toContain('WorkbenchHero');
-    expect(combined).toContain('PipelineFlow');
-    expect(combined).toContain('MasterDetailWorkbench');
-    expect(combined).toContain('BotRailItem');
+    expect(combined).toContain('AdapterWorkbenchShell');
+    expect(combined).toContain('AdapterAccountCard');
+    expect(combined).toContain('AdapterEmptyGuide');
+    expect(combined).not.toContain('WorkbenchHero');
+    expect(combined).not.toContain('PipelineFlow');
+    expect(combined).not.toContain('MasterDetailWorkbench');
+    expect(combined).not.toContain('BotRailItem');
     expect(combined).toContain('WorkbenchDrawer');
     expect(workbenchTs).toContain('buildWebhookUrl');
     expect(workbenchTs).toContain('endpointKey');
@@ -434,6 +437,8 @@ describe('dingtalk workbench SSR, normalizers & RPC client', () => {
     const t = DINGTALK_WORKBENCH_MESSAGES['zh-CN'];
     expect(validateDingtalkForm(emptyDingtalkFormValues(), 'add', t)).toBe(t.valIdRequired);
     expect(validateDingtalkForm({ ...emptyDingtalkFormValues(), id: 'dt-1' }, 'add', t)).toBe(t.valAppKeyRequired);
+    // Replace allows blank appKey/appSecret so backend inheritSecretFields reuses saved secrets
+    expect(validateDingtalkForm({ ...emptyDingtalkFormValues(), id: 'dt-renamed', appKey: '', appSecret: '' }, 'replace', t)).toBeNull();
 
     const status = normalizeStatus({
       fields: [
@@ -499,7 +504,10 @@ describe('dingtalk workbench SSR, normalizers & RPC client', () => {
       const nullHtml = renderWorkbench({ initialStatus: null, initialEndpoints: null, initialDrift: null }, locale);
       expect(emptyObjHtml.length).toBeGreaterThan(200);
       expect(nullHtml.length).toBeGreaterThan(200);
-      expect(emptyObjHtml).toContain('console-wb-hero');
+      expect(emptyObjHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(emptyObjHtml).toContain('data-slot="adapter-empty-guide"');
+      expect(emptyObjHtml).not.toContain('data-slot="workbench-hero"');
+      expect(emptyObjHtml).not.toContain('data-slot="pipeline-flow"');
 
       const auditEmpty = extractTextAndButtonAudit(emptyObjHtml);
       expect(auditEmpty.nestedButtons).toBe(false);
@@ -613,11 +621,15 @@ describe('dingtalk workbench SSR, normalizers & RPC client', () => {
 
     for (const locale of ['zh-CN', 'en'] as const) {
       const runtimeHtml = renderWorkbench({ ...populatedProps, initialTab: 'runtime' }, locale);
+      expect(runtimeHtml).toContain('data-slot="adapter-workbench-shell"');
+      expect(runtimeHtml).toContain('data-slot="adapter-account-grid"');
+      expect(runtimeHtml.match(/data-slot="adapter-account-card"/gu)).toHaveLength(2);
+      expect(runtimeHtml).not.toContain('data-slot="workbench-hero"');
       expect(runtimeHtml).toContain('dt-stream');
       expect(runtimeHtml).toContain('/scope/dingtalk/');
       expect(runtimeHtml).toContain('28 ms');
       expect(runtimeHtml).toContain('Stream gateway reachable');
-      expect(runtimeHtml).toContain(locale === 'en' ? 'DingTalk Bot Workbench' : '钉钉机器人工作台');
+      expect(runtimeHtml).toContain(locale === 'en' ? 'DingTalk' : '钉钉');
       const runtimeAudit = extractTextAndButtonAudit(runtimeHtml);
       expect(runtimeAudit.nestedButtons).toBe(false);
       expect(runtimeAudit.unbalancedButtons).toBe(false);

@@ -217,12 +217,12 @@ export function LarkAccountForm({
           <FormField
             label={msg.formAppIdLabel}
             htmlFor={`${baseId}-appId`}
-            required={!isEdit || !baseline?.hasMaskedAppId || identityChanged}
+            required={!isEdit || !baseline?.hasMaskedAppId}
           >
             <Input
               id={`${baseId}-appId`}
               value={values.appId}
-              placeholder={isEdit && baseline?.hasMaskedAppId && !identityChanged ? keepMaskedPh : 'cli_a1b2c3d4e5f6'}
+              placeholder={isEdit && baseline?.hasMaskedAppId ? keepMaskedPh : 'cli_a1b2c3d4e5f6'}
               disabled={submitting}
               onChange={(event) => onChange({ ...values, appId: event.target.value })}
             />
@@ -231,13 +231,13 @@ export function LarkAccountForm({
           <FormField
             label={msg.formAppSecretLabel}
             htmlFor={`${baseId}-appSecret`}
-            required={!isEdit || identityChanged}
+            required={!isEdit || (!baseline?.hasMaskedAppSecret && !baseline?.original.appSecret)}
           >
             <Input
               id={`${baseId}-appSecret`}
               type="password"
               value={values.appSecret}
-              placeholder={isEdit && baseline?.hasMaskedAppSecret && !identityChanged ? keepMaskedPh : '${LARK_APP_SECRET}'}
+              placeholder={isEdit && baseline?.hasMaskedAppSecret ? keepMaskedPh : '${LARK_APP_SECRET}'}
               disabled={submitting}
               onChange={(event) => onChange({ ...values, appSecret: event.target.value })}
             />
@@ -256,7 +256,7 @@ export function LarkAccountForm({
                   <Input
                     id={`${baseId}-encryptKey`}
                     value={values.encryptKey}
-                    placeholder={isEdit && baseline?.hasMaskedEncryptKey && !identityChanged ? keepMaskedPh : '32-char Encrypt Key'}
+                    placeholder={isEdit && baseline?.hasMaskedEncryptKey ? keepMaskedPh : '32-char Encrypt Key'}
                     disabled={submitting}
                     className="min-w-0 flex-1"
                     onChange={(event) => onChange({ ...values, encryptKey: event.target.value })}
@@ -280,7 +280,7 @@ export function LarkAccountForm({
                   <Input
                     id={`${baseId}-verifyToken`}
                     value={values.verificationToken}
-                    placeholder={isEdit && baseline?.hasMaskedVerificationToken && !identityChanged ? keepMaskedPh : '24-char Verify Token'}
+                    placeholder={isEdit && baseline?.hasMaskedVerificationToken ? keepMaskedPh : '24-char Verify Token'}
                     disabled={submitting}
                     className="min-w-0 flex-1"
                     onChange={(event) => onChange({ ...values, verificationToken: event.target.value })}

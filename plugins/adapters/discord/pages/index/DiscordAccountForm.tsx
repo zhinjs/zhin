@@ -147,7 +147,7 @@ export function DiscordAccountForm({
       <FormField
         label={t('Bot Token (机器人令牌)')}
         htmlFor="discord-field-token"
-        required={editor.mode === 'add' || editorReplacing}
+        required={editor.mode === 'add'}
         hint={editor.mode === 'edit' && editor.originalValues.token === '••••••' ? t('已配置（留空保持不变）') : undefined}
       >
         <Input
@@ -273,11 +273,20 @@ export function DiscordAccountForm({
                 />
               </FormField>
 
-              <FormField label={t('Ed25519 公钥 (Public Key)')} htmlFor="discord-field-publicKey" required>
+              <FormField
+                label={t('Ed25519 公钥 (Public Key)')}
+                htmlFor="discord-field-publicKey"
+                required={editor.mode === 'add' || !editor.originalValues.publicKey}
+                hint={editor.mode === 'edit' && editor.originalValues.publicKey ? t('已配置（留空保持不变）') : undefined}
+              >
                 <Input
                   id="discord-field-publicKey"
                   value={editor.values.publicKey ?? ''}
-                  placeholder={t('64 位十六进制公钥字符串')}
+                  placeholder={
+                    editor.mode === 'edit' && editor.originalValues.publicKey
+                      ? t('已配置（留空保持不变）')
+                      : t('64 位十六进制公钥字符串')
+                  }
                   disabled={isBusy}
                   onChange={(e) => onChange((cur) => (
                     cur ? { ...cur, values: { ...cur.values, publicKey: e.target.value } } : cur
@@ -301,66 +310,64 @@ export function DiscordAccountForm({
         </Card>
       )}
 
-      <Grid min="13rem">
-        <FormField
-          label={t('指令前缀')}
-          htmlFor="discord-field-commandPrefix"
-          hint={t('仅用于该账号的指令触发前缀（如 / 或 !）；留空则沿用全局配置。')}
-        >
-          <ContentStack gap="tight">
-            <Input
-              id="discord-field-commandPrefix"
-              value={editor.disablePrefix ? '' : (editor.values.commandPrefix ?? '')}
-              placeholder="/ !"
-              disabled={isBusy || editor.disablePrefix}
-              onChange={(e) => onChange((cur) => (
-                cur ? { ...cur, values: { ...cur.values, commandPrefix: e.target.value } } : cur
-              ))}
-            />
-            <ContentStack direction="row" gap="tight" align="center">
-              <Checkbox
-                id="discord-disable-prefix"
-                checked={editor.disablePrefix}
-                disabled={isBusy}
-                onCheckedChange={(checked) => onChange((cur) => (
-                  cur ? { ...cur, disablePrefix: checked === true } : cur
-                ))}
-              />
-              <label htmlFor="discord-disable-prefix" className="console-form-field-hint cursor-pointer">
-                {t('禁用此账号的指令前缀（仅响应 @提及或私聊）')}
-              </label>
-            </ContentStack>
-          </ContentStack>
-        </FormField>
-
-        <FormField label={t('SDK 日志级别（4 档）')} htmlFor="discord-field-logLevel">
-          <SelectField
-            id="discord-field-logLevel"
-            value={editor.values.logLevel ?? 'warn'}
-            disabled={isBusy}
-            onValueChange={(val) => onChange((cur) => (
-              cur ? { ...cur, values: { ...cur.values, logLevel: val } } : cur
-            ))}
-            options={(() => {
-              const serverOpts = fieldLookup.get('logLevel')?.options;
-              if (serverOpts && serverOpts.length > 0) {
-                return serverOpts.map((opt) => ({
-                  value: opt.value,
-                  label: pickI18nText(locale, opt.label, opt.labelI18n) ?? opt.label,
-                }));
-              }
-              return DISCORD_LOG_LEVEL_OPTIONS.map((opt) => ({
-                value: opt.value,
-                label: locale === 'en' ? opt.enLabel : opt.zhLabel,
-              }));
-            })()}
-          />
-        </FormField>
-      </Grid>
-
-      <Disclosure summary={t('高级参数（状态活动与网络代理）')}>
+      <Disclosure summary={t('更多设置')}>
         <ContentStack gap="stack">
           <Grid min="13rem">
+            <FormField
+              label={t('指令前缀')}
+              htmlFor="discord-field-commandPrefix"
+              hint={t('仅用于该账号的指令触发前缀（如 / 或 !）；留空则沿用全局配置。')}
+            >
+              <ContentStack gap="tight">
+                <Input
+                  id="discord-field-commandPrefix"
+                  value={editor.disablePrefix ? '' : (editor.values.commandPrefix ?? '')}
+                  placeholder="/ !"
+                  disabled={isBusy || editor.disablePrefix}
+                  onChange={(e) => onChange((cur) => (
+                    cur ? { ...cur, values: { ...cur.values, commandPrefix: e.target.value } } : cur
+                  ))}
+                />
+                <ContentStack direction="row" gap="tight" align="center">
+                  <Checkbox
+                    id="discord-disable-prefix"
+                    checked={editor.disablePrefix}
+                    disabled={isBusy}
+                    onCheckedChange={(checked) => onChange((cur) => (
+                      cur ? { ...cur, disablePrefix: checked === true } : cur
+                    ))}
+                  />
+                  <label htmlFor="discord-disable-prefix" className="console-form-field-hint cursor-pointer">
+                    {t('禁用此账号的指令前缀（仅响应 @提及或私聊）')}
+                  </label>
+                </ContentStack>
+              </ContentStack>
+            </FormField>
+
+            <FormField label={t('SDK 日志级别（4 档）')} htmlFor="discord-field-logLevel">
+              <SelectField
+                id="discord-field-logLevel"
+                value={editor.values.logLevel ?? 'warn'}
+                disabled={isBusy}
+                onValueChange={(val) => onChange((cur) => (
+                  cur ? { ...cur, values: { ...cur.values, logLevel: val } } : cur
+                ))}
+                options={(() => {
+                  const serverOpts = fieldLookup.get('logLevel')?.options;
+                  if (serverOpts && serverOpts.length > 0) {
+                    return serverOpts.map((opt) => ({
+                      value: opt.value,
+                      label: pickI18nText(locale, opt.label, opt.labelI18n) ?? opt.label,
+                    }));
+                  }
+                  return DISCORD_LOG_LEVEL_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: locale === 'en' ? opt.enLabel : opt.zhLabel,
+                  }));
+                })()}
+              />
+            </FormField>
+
             <FormField label={t('状态活动名称')} htmlFor="discord-field-activity-name">
               <Input
                 id="discord-field-activity-name"

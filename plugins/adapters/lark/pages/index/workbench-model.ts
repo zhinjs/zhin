@@ -417,10 +417,10 @@ export function validateAndBuildLarkEditPayload(
 
   const replacing = isLarkIdentityModified(form, baseline);
   if (replacing) {
-    if (!form.appId.trim()) {
+    if (!form.appId.trim() && !baseline.hasMaskedAppId) {
       return { ok: false, error: t('修改账号 ID、平台域名或 App ID 会重建接入实例，请重新确认 App ID') };
     }
-    if (!form.appSecret.trim()) {
+    if (!form.appSecret.trim() && !baseline.hasMaskedAppSecret && !baseline.original.appSecret.trim()) {
       return { ok: false, error: t('修改账号标识会重建接入实例，请重新填写 App Secret') };
     }
 

@@ -426,7 +426,7 @@ export function AccountEditorDialog({
           <Alert variant="warning">
             <AlertCircle className="size-4" aria-hidden="true" />
             <AlertDescription>
-              {t('检测到修改了账号 ID：保存将执行「替换账号」，请填写完整的 Bot Token，新实例不会继承旧会话状态')}
+              {t('检测到修改了账号 ID：保存将执行「替换账号」，Bot Token 留空可沿用已保存密钥，新实例不会继承旧会话状态')}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -457,42 +457,26 @@ export function AccountEditorDialog({
           </FormField>
         </Grid>
 
-        <Grid min="16rem">
-          <FormField
-            label={renderFieldLabel('token', 'Bot Token (机器人令牌)')}
-            required={!isEdit}
-            hint={
-              isEdit
-                ? t('留空保留原令牌；修改需通过 getMe 核验同一 Bot 身份，支持 ${ENV_VAR}')
-                : fieldText(fieldMap.get('token'), locale, 'description')
-            }
-            htmlFor={`${baseId}-token`}
-          >
-            <Input
-              id={`${baseId}-token`}
-              type="password"
-              autoComplete="off"
-              value={values.token ?? ''}
-              placeholder={isEdit ? '••••••' : '123456789:AAH...'}
-              disabled={submitting}
-              onChange={(e) => setFieldValue('token', e.target.value)}
-            />
-          </FormField>
-
-          <FormField
-            label={t('命令前缀')}
-            hint={t('可选：配置命令前缀（如 /、!），留空继承全局默认；编辑时清空可设为无前缀')}
-            htmlFor={`${baseId}-commandPrefix`}
-          >
-            <Input
-              id={`${baseId}-commandPrefix`}
-              value={values.commandPrefix ?? ''}
-              placeholder="/ "
-              disabled={submitting}
-              onChange={(e) => setFieldValue('commandPrefix', e.target.value)}
-            />
-          </FormField>
-        </Grid>
+        <FormField
+          label={renderFieldLabel('token', 'Bot Token (机器人令牌)')}
+          required={!isEdit}
+          hint={
+            isEdit
+              ? t('留空保留原令牌；修改需通过 getMe 核验同一 Bot 身份，支持 ${ENV_VAR}')
+              : fieldText(fieldMap.get('token'), locale, 'description')
+          }
+          htmlFor={`${baseId}-token`}
+        >
+          <Input
+            id={`${baseId}-token`}
+            type="password"
+            autoComplete="off"
+            value={values.token ?? ''}
+            placeholder={isEdit ? '••••••' : '123456789:AAH...'}
+            disabled={submitting}
+            onChange={(e) => setFieldValue('token', e.target.value)}
+          />
+        </FormField>
 
         {!isPolling ? (
           <div className="flex flex-col gap-3 rounded-sub border p-3">
@@ -600,9 +584,23 @@ export function AccountEditorDialog({
           </div>
         ) : null}
 
-        <Disclosure summary={t('流式草稿回复与自定义 API 反代（高级）')}>
+        <Disclosure summary={t('更多设置')}>
           <div className="flex flex-col gap-4 pt-2">
             <Grid min="14rem">
+              <FormField
+                label={t('命令前缀')}
+                hint={t('可选：配置命令前缀（如 /、!），留空继承全局默认；编辑时清空可设为无前缀')}
+                htmlFor={`${baseId}-commandPrefix`}
+              >
+                <Input
+                  id={`${baseId}-commandPrefix`}
+                  value={values.commandPrefix ?? ''}
+                  placeholder="/"
+                  disabled={submitting}
+                  onChange={(e) => setFieldValue('commandPrefix', e.target.value)}
+                />
+              </FormField>
+
               <FormField
                 label={t('流式草稿回复 (streaming)')}
                 hint={fieldText(fieldMap.get('streaming'), locale, 'description')}
