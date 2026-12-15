@@ -500,6 +500,7 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       deferredStats: plan.deferredStats,
       deferredController: plan.controller,
       toolCatalog: plan.catalog,
+      ...(plan.toolDisplayNames ? { toolDisplayNames: plan.toolDisplayNames } : {}),
       toolLoading: 'deferred',
       conversationPersistence: 'none',
       maxIterations,

@@ -521,6 +521,7 @@ async function* runInteractiveTurn(
         deferredStats: plan.deferredStats,
         deferredController: plan.controller,
         toolCatalog: plan.catalog,
+        ...(plan.toolDisplayNames ? { toolDisplayNames: plan.toolDisplayNames } : {}),
         toolLoading: 'deferred',
         conversationPersistence: 'session',
         progressSink: createProgressSink(host, context.turn, reply),

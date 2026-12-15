@@ -95,14 +95,18 @@ describe('createCollaborationDirectory', () => {
     expect(dir.get('a')!.description).toBe('first');
   });
 
-  it('carries the qualified name and marks a bare name another plugin also uses (#1250 purpose keys)', () => {
+  it('exposes qualified names on bare-name collision without dropping the second agent and resolves both short and qualified names', () => {
     const dir = build([
-      agent('a', { qualifiedName: 'p1__a' }),
-      agent('a', { qualifiedName: 'p2__a' }),
-      agent('b', { qualifiedName: 'p1__b' }),
+      agent('a', { qualifiedName: 'p1__a', description: 'first a' }),
+      agent('a', { qualifiedName: 'p2__a', description: 'second a' }),
+      agent('b', { qualifiedName: 'p1__b', description: 'unique b' }),
     ]);
-    expect(dir.get('a')).toMatchObject({ qualifiedName: 'p1__a', bareNameShared: true });
-    expect(dir.get('b')!.qualifiedName).toBe('p1__b');
+    expect(dir.list().map((item) => item.name)).toEqual(['b', 'p1__a', 'p2__a']);
+    expect(dir.get('a')).toBeUndefined();
+    expect(dir.get('p1__a')).toMatchObject({ name: 'p1__a', qualifiedName: 'p1__a', bareNameShared: true, description: 'first a' });
+    expect(dir.get('p2__a')).toMatchObject({ name: 'p2__a', qualifiedName: 'p2__a', bareNameShared: true, description: 'second a' });
+    expect(dir.get('b')).toMatchObject({ name: 'b', qualifiedName: 'p1__b', description: 'unique b' });
+    expect(dir.get('p1__b')).toBe(dir.get('b'));
     expect(dir.get('b')).not.toHaveProperty('bareNameShared');
   });
 

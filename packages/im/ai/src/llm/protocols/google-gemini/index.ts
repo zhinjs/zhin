@@ -218,7 +218,7 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
   const repaired = effective.preRepaired ? effective.messages : repairAgentMessagesForLlm(effective.messages);
-  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), 'google');
+  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), 'google', effective.toolDisplayNames);
   const mediaCaps = modelMediaCapabilities(model);
   const cachePlan = emitCachePlan({
     protocol: 'google',

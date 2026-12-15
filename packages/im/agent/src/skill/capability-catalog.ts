@@ -115,12 +115,19 @@ function renderEntries(
 }
 
 /**
- * Domain of a catalog tool: its MCP server, else its owner (plugin id, or the `builtin:` area),
- * else ungrouped. Skill membership is not a tool property, so the owner is the grouping data.
+ * Domain of a catalog tool: its MCP server, else its owner leaf (stripping leading `root/` or
+ * `app/` path segments, or the `builtin:` area), else ungrouped. Skill membership is not a tool
+ * property, so the owner is the grouping data.
  */
 export function toolIndexGroup(item: { readonly owner?: string; readonly mcpServer?: string; readonly fullTool: { readonly source?: string } }): string {
   if (item.mcpServer) return `mcp:${item.mcpServer}`;
-  if (item.owner) return item.owner;
+  if (item.owner) {
+    const trimmed = item.owner.trim();
+    if (trimmed) {
+      const stripped = trimmed.includes('/') ? trimmed.split('/').filter(Boolean).at(-1) : trimmed;
+      return stripped || TOOL_INDEX_UNGROUPED;
+    }
+  }
   // Legacy catalogs carry semantic sources; entry paths are diagnostics, never domains.
   const source = item.fullTool.source?.trim();
   if (source?.startsWith('plugin:')) return source.slice('plugin:'.length) || TOOL_INDEX_UNGROUPED;

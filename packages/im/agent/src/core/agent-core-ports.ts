@@ -126,6 +126,8 @@ export interface AgentLoopTurnInput {
   interactiveRun?: InteractiveRun;
   /** Tool name aliases: LLM-facing name → actual tool name */
   toolAliases?: Record<string, string>;
+  /** Canonical → LLM-facing short display name map for tools in this turn. */
+  toolDisplayNames?: Readonly<Record<string, string>>;
   /** Optional TurnEvent tap (processStream / diagnostics) */
   onTurnEvent?: (event: TurnEvent) => void;
   /** Ordered public event journal for this stream turn. */

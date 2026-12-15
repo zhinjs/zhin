@@ -289,8 +289,9 @@ export const createCollaborationTools: CreateCollaborationTools = (binding, opti
   const target = (args: Args, action: string): { name: string } | { refused: string } => {
     const name = text(args, 'agent');
     if (!name) return { refused: `${action} refused: provide agent (an agent name from the agents tool).` };
-    if (!directory.get(name)) return { refused: `${action} refused (unknown_agent): no agent named "${name}". Use the agents tool to list who you can contact.` };
-    return { name };
+    const found = directory.get(name);
+    if (!found) return { refused: `${action} refused (unknown_agent): no agent named "${name}". Use the agents tool to list who you can contact.` };
+    return { name: found.name };
   };
 
   const specs: ToolSpec[] = [

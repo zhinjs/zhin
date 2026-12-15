@@ -72,4 +72,47 @@ describe('Gemini tool-name wire codec', () => {
     const deepseek = JSON.stringify(agentMessagesToAiSdk(messages, undefined, { sdk: 'deepseek' }));
     expect(deepseek).toContain('"toolName":"60s__skill__60s-life__weather"');
   });
+
+  it('rewrites outbound tool declarations and history via displayNames and maps inbound calls back to canonical', () => {
+    const canonical = 'icqq__agent__icqq__skill__icqq-group-admin__set_mute';
+    const displayNames = { [canonical]: 'set_mute' };
+    const codec = createToolNameCodec([canonical, 'bash'], 'openai', displayNames);
+
+    expect(codec.toWire(canonical)).toBe('set_mute');
+    expect(codec.toWire('bash')).toBe('bash');
+    expect(codec.fromWire('set_mute')).toBe(canonical);
+    expect(codec.fromWire(canonical)).toBe(canonical);
+    expect(codec.fromWire('bash')).toBe('bash');
+
+    const toolSet = llmToolsToAiSdk([tool(canonical), tool('bash')], { sdk: 'openai', toolNames: codec })!;
+    expect(Object.keys(toolSet)).toEqual(['set_mute', 'bash']);
+
+    const messages: AgentMessage[] = [
+      { role: 'user', content: [{ type: 'text', text: '禁言' }], timestamp: 0 },
+      {
+        role: 'assistant', api: 'ai-sdk', provider: 'openai', model: 'm', timestamp: 1,
+        usage: { ...EMPTY_TOKEN_USAGE }, stopReason: 'toolCalls',
+        content: [{ type: 'toolCall', id: 'c1', name: canonical, arguments: { user: '123' } }],
+      },
+      { role: 'toolResult', toolCallId: 'c1', toolName: canonical, content: [{ type: 'text', text: 'ok' }], isError: false, timestamp: 2 },
+    ];
+    const wireMessages = JSON.stringify(agentMessagesToAiSdk(messages, undefined, { sdk: 'openai', toolNames: codec }));
+    expect(wireMessages).toContain('"toolName":"set_mute"');
+    expect(wireMessages).not.toContain(canonical);
+  });
+
+  it('composes displayNames with Gemini sanitization losslessly', () => {
+    const uniqueDigit = '60s__skill__60s-life__weather';
+    const collidingDigit = '60s__skill__60s-life__duanzi';
+    const displayNames = {
+      [uniqueDigit]: 'weather',
+      [collidingDigit]: '60s__duanzi',
+    };
+    const codec = createToolNameCodec([uniqueDigit, collidingDigit], 'google', displayNames);
+
+    expect(codec.toWire(uniqueDigit)).toBe('weather');
+    expect(codec.fromWire('weather')).toBe(uniqueDigit);
+    expect(codec.toWire(collidingDigit)).toBe('_60s__duanzi');
+    expect(codec.fromWire('_60s__duanzi')).toBe(collidingDigit);
+  });
 });

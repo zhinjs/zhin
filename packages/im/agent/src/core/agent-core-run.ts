@@ -144,6 +144,7 @@ export async function* runAgentLoopTextTurnRun(
     execPolicyConfig, proseSystemPrompt, systemPrompt, systemPromptCacheBreakpoint,
     agentTools, deferredController, catalog, turnResidentTools, refreshResolvedTools,
     harness, effectiveHarnessProfile, maxIterations, explorationBudget, spinDetector, executableTools,
+    toolDisplayNames,
   } = setup;
   let llmTools = setup.initialLlmTools;
 
@@ -194,6 +195,7 @@ export async function* runAgentLoopTextTurnRun(
     systemPromptCacheBreakpoint,
     messages: loaded.messages,
     tools: llmTools,
+    ...(toolDisplayNames ? { toolDisplayNames } : {}),
   });
 
   // Progress-aware budget: maxIterations is soft, extended while progressing.
@@ -538,6 +540,7 @@ export async function* runAgentLoopTextTurnRun(
         systemPromptCacheBreakpoint,
         messages: [...loaded.messages, ...state.turnTranscript],
         tools: llmTools,
+        ...(toolDisplayNames ? { toolDisplayNames } : {}),
       });
     }
   } finally {

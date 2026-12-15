@@ -95,6 +95,8 @@ export interface AgentContext {
   systemPromptCacheBreakpoint?: number;
   messages: AgentMessage[];
   tools: LlmTool[];
+  /** See {@link Context.toolDisplayNames}. */
+  toolDisplayNames?: Readonly<Record<string, string>>;
 }
 
 function defaultConvertToLlm(messages: AgentMessage[]): AgentMessage[] {
@@ -338,6 +340,7 @@ export async function* agentLoop(
         systemPromptCacheBreakpoint: initialContext.systemPromptCacheBreakpoint,
         messages: llmMessages,
         tools: tools.length > 0 ? tools : undefined,
+        ...(initialContext.toolDisplayNames ? { toolDisplayNames: initialContext.toolDisplayNames } : {}),
         preRepaired: true,
       };
     };
@@ -512,6 +515,7 @@ export function agentContextFrom(context: Context): AgentContext {
     systemPromptCacheBreakpoint: context.systemPromptCacheBreakpoint,
     messages: [...context.messages],
     tools: context.tools ? [...context.tools] : [],
+    ...(context.toolDisplayNames ? { toolDisplayNames: context.toolDisplayNames } : {}),
   };
 }
 

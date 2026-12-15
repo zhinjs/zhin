@@ -23,6 +23,7 @@ import type { SessionSystem } from '../session/session-system.js';
 import type { AgentTurnExecutionContext } from './agent-runtime.js';
 import type { TurnTerminalProjection } from '../turn/execute-agent-turn.js';
 import { createScheduleCapabilityPlan } from './schedule-capability-plan.js';
+import { createToolDisplayNameMap, toolDisplayDescriptorFromCapability } from '../tool/tool-display-names.js';
 import { segmentKindForLayer } from '../prompt/prompt-assembly-registry.js';
 import type { PromptSegment } from '../prompt/segments/types.js';
 import { labelThirdPartyGuidance } from '../prompt/third-party-guidance.js';
@@ -149,6 +150,7 @@ export async function* runScheduleTurn(
     modelSdk: prompt.modelSdk,
     segments: Object.freeze([...turnSegments, ...(context.capabilities.promptSegments ?? [])]),
   });
+  const toolDisplayNames = createToolDisplayNameMap(plan.capabilities.map(toolDisplayDescriptorFromCapability)).record;
   const stream = host.promptController.scheduleStream({
     turnId: context.turn.identity.turnId,
     intent: context.turn.intent,
@@ -189,6 +191,7 @@ export async function* runScheduleTurn(
       promptHooks: hooks,
       signal,
       toolCatalog: [],
+      ...(toolDisplayNames ? { toolDisplayNames } : {}),
       toolLoading: 'direct',
       conversationPersistence: 'none',
       generation: context.turn.identity.generation,
@@ -448,6 +451,22 @@ const byQualifiedName = <T extends { qualifiedName: string }>(a: T, b: T): numbe
   (a.qualifiedName < b.qualifiedName ? -1 : a.qualifiedName > b.qualifiedName ? 1 : 0);
 
 /**
+ * LLM-facing short name for a specialist agent: returns `agent.name` when unique
+ * among `allAgents`, falling back to `agent.qualifiedName` on collision.
+ */
+export function agentPromptName(
+  agent: Pick<AgentDescriptor, 'name' | 'qualifiedName'>,
+  allAgents: readonly Pick<AgentDescriptor, 'name' | 'qualifiedName'>[],
+): string {
+  const distinct = new Set(
+    allAgents
+      .filter((candidate) => candidate.name === agent.name)
+      .map((candidate) => candidate.qualifiedName),
+  );
+  return distinct.size <= 1 ? agent.name : agent.qualifiedName;
+}
+
+/**
  * `stable`: sender-neutral catalog (system prefix, cached). `tail`: entries that depend on the
  * sender's permissions, the bot's role or the selected specialist, plus the public Skill hint for
  * the current message's `intent` (current message runtime tail).
@@ -478,12 +497,16 @@ export function buildCapabilityContext(
     ...(skill.keywords?.length ? { keywords: skill.keywords } : {}),
   });
   if (selected) {
-    tail.push(`## Active specialist: ${selected.qualifiedName}\n${selected.description}\n${selected.instructions}`);
+    tail.push(`## Active specialist: ${agentPromptName(selected, agents)}\n${selected.description}\n${selected.instructions}`);
   } else {
     const sorted = [...agents].sort(byQualifiedName);
+    const agentEntry = (agent: AgentDescriptor) => ({
+      name: agentPromptName(agent, agents),
+      description: agent.description,
+    });
     // The whole Agent catalog disappears when a specialist is selected. Keep that
     // selection-dependent section in the tail without exposing it to specialists.
-    const catalog = renderAgentCatalog(sorted.map(entry));
+    const catalog = renderAgentCatalog(sorted.map(agentEntry));
     if (catalog) tail.push(catalog);
   }
   // Progressive disclosure (#729): names and one-line triggers only; the full

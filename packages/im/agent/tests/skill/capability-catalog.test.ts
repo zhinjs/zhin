@@ -205,7 +205,10 @@ describe('capability catalog', () => {
     it('derives the domain from the MCP server, else the tool owner', () => {
       const fullTool = (source?: string) => ({ source });
       expect(toolIndexGroup({ mcpServer: 'git', fullTool: fullTool('mcp:git') })).toBe('mcp:git');
-      expect(toolIndexGroup({ owner: 'root/calendar', fullTool: fullTool('/packages/calendar/tools/add/index.js') })).toBe('root/calendar');
+      expect(toolIndexGroup({ owner: 'root/calendar', fullTool: fullTool('/packages/calendar/tools/add/index.js') })).toBe('calendar');
+      expect(toolIndexGroup({ owner: 'app/icqq', fullTool: fullTool('/packages/icqq/tools/mute/index.js') })).toBe('icqq');
+      expect(toolIndexGroup({ owner: 'root/app/icqq', fullTool: fullTool('/packages/icqq/tools/mute/index.js') })).toBe('icqq');
+      expect(toolIndexGroup({ owner: 'root', fullTool: fullTool('/tools/add/index.js') })).toBe('root');
       expect(toolIndexGroup({ owner: 'root/calendar', mcpServer: 'git', fullTool: fullTool('/packages/calendar/tools/add/index.js') })).toBe('mcp:git');
       expect(toolIndexGroup({ fullTool: fullTool('plugin:calendar') })).toBe('calendar');
       expect(toolIndexGroup({ fullTool: fullTool('builtin:context') })).toBe('builtin:context');

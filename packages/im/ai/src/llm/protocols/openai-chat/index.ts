@@ -60,7 +60,7 @@ function encodeOpenAiChatRequest(input: ProtocolEncodeInput): EncodedNativeReque
     ? withStructuredOutputInstruction(context, options.outputSchema)
     : context;
   const repaired = effective.preRepaired ? effective.messages : repairAgentMessagesForLlm(effective.messages);
-  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk);
+  const toolNames = createToolNameCodec((effective.tools ?? []).map((t) => t.name), model.sdk, effective.toolDisplayNames);
   const midSystemRole = model.compat?.midConversationSystem ?? 'system';
   const isGroq = isGroqGateway(undefined, endpoint.baseUrl);
   const reasoningField = isGroq ? 'reasoning' : 'reasoning_content';

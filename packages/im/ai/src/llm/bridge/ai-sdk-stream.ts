@@ -429,7 +429,7 @@ export async function* streamViaAiSdk(
     options,
     model.compat,
   );
-  const toolNames = createToolNameCodec((context.tools ?? []).map((t) => t.name), model.sdk);
+  const toolNames = createToolNameCodec((context.tools ?? []).map((t) => t.name), model.sdk, context.toolDisplayNames);
   const { system: systemText, systemParts, messages } = contextToAiSdkPrompt(
     context,
     model.input.filter((kind): kind is 'image' | 'audio' | 'video' | 'file' => kind !== 'text'),
@@ -621,7 +621,7 @@ export async function generateTextViaAiSdk(
     options,
     model.compat,
   );
-  const toolNames = createToolNameCodec((context.tools ?? []).map((t) => t.name), model.sdk);
+  const toolNames = createToolNameCodec((context.tools ?? []).map((t) => t.name), model.sdk, context.toolDisplayNames);
   const { system: systemText, systemParts, messages } = contextToAiSdkPrompt(
     context,
     model.input.filter((kind): kind is 'image' | 'audio' | 'video' | 'file' => kind !== 'text'),
