@@ -1,0 +1,24 @@
+.changeset/fix-startup-env-gen0-and-rank-alias.md
+  h_6f5e45c41d0910 1-7
+packages/im/zhin/src/instance/start-command.ts
+  h_6f5e45c41d0910 45,328,1375-1394
+packages/im/zhin/tests/instance/start-command.test.ts
+  h_6f5e45c41d0910 2-9,124-165
+plugins/utils/group-suite/README.md
+  h_6f5e45c41d0910 87
+plugins/utils/group-suite/commands/rank/index.ts
+  h_6f5e45c41d0910 9
+plugins/utils/group-suite/tests/command-aliases.test.ts
+  h_6f5e45c41d0910 76,96,119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fc17f22ef5293241a11614c3b81f8489dfc79831",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
