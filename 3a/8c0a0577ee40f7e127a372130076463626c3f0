@@ -1,0 +1,64 @@
+.changeset/fix-adapters-onboarding-workbenches-and-schemas.md
+  h_6f5e45c41d0910 1-37
+plugins/adapters/dingtalk/pages/index/DingtalkWorkbench.tsx
+  h_6f5e45c41d0910 424-443,449
+plugins/adapters/discord/src/console-spec.ts
+  h_6f5e45c41d0910 13
+plugins/adapters/discord/tests/discord-console-page.test.ts
+  h_6f5e45c41d0910 16,636-640
+plugins/adapters/lark/src/console-spec.ts
+  h_6f5e45c41d0910 25,74,87
+plugins/adapters/lark/tests/workbench.test.ts
+  h_6f5e45c41d0910 71-75
+plugins/adapters/onebot11/src/console-spec.ts
+  h_6f5e45c41d0910 68
+plugins/adapters/onebot11/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 494-498
+plugins/adapters/onebot12/src/console-spec.ts
+  h_6f5e45c41d0910 101
+plugins/adapters/onebot12/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 549-553
+plugins/adapters/slack/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 111-301,325-327,350,421-434,440,466,500,513,521,534,542,555,636,639,764
+plugins/adapters/slack/pages/index/SlackWorkbench.tsx
+  h_6f5e45c41d0910 73,87,216,226-228,230,263,276-285,296-299,301,323-326,352-383,389-392,394-408,413-440
+plugins/adapters/slack/pages/index/workbench.ts
+  h_6f5e45c41d0910 171-175,188-189,627-636
+plugins/adapters/slack/schema.json
+  h_6f5e45c41d0910 166-189
+plugins/adapters/slack/src/socket-error.ts
+  h_6f5e45c41d0910 2-81,84,88-104,106-109
+plugins/adapters/slack/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 31,48,679-826
+plugins/adapters/slack/tests/sdk-logger-bridge.test.ts
+  h_6f5e45c41d0910 148-149
+plugins/adapters/slack/tests/socket-lifecycle.test.ts
+  h_6f5e45c41d0910 65-91
+plugins/adapters/telegram/pages/index/AccountDialogs.tsx
+  h_6f5e45c41d0910 79-232,343-356,362,463
+plugins/adapters/telegram/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 19-25,539-616
+plugins/adapters/wecom/pages/index/WecomAccountForm.tsx
+  h_6f5e45c41d0910 170,175,198,204,215,221,243,249
+plugins/adapters/wecom/pages/index/workbench-model.ts
+  h_6f5e45c41d0910 379,382,385,388
+plugins/adapters/wecom/src/console-spec.ts
+  h_6f5e45c41d0910 36,50,64
+plugins/adapters/wecom/tests/workbench.test.ts
+  h_6f5e45c41d0910 58-62,244,256-257,278-279,284-306
+plugins/adapters/weixin-ilink/pages/index/WeixinAccountForm.tsx
+  h_6f5e45c41d0910 47
+plugins/adapters/weixin-ilink/tests/weixin-ilink-console-workbench.test.ts
+  h_6f5e45c41d0910 13-14,243-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a8c0a0577ee40f7e127a372130076463626c3f0",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
