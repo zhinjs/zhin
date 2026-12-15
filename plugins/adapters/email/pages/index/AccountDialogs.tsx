@@ -336,7 +336,7 @@ export function EmailAccountForm({
 
     const smtpPass = (values['smtp.auth.pass'] ?? '').trim();
     const imapPass = (values['imap.password'] ?? '').trim();
-    if (targetKind === 'add' || targetKind === 'replace') {
+    if (targetKind === 'add') {
       if (!smtpPass || smtpPass === '••••••') {
         setFormError(t('SMTP 授权码 / 密码不能为空'));
         return;
@@ -470,7 +470,7 @@ export function EmailAccountForm({
           <Alert variant="warning">
             <AlertCircle className="size-4" aria-hidden="true" />
             <AlertDescription>
-              {t('检测到修改了身份字段（账号 ID / SMTP 主机或账号 / IMAP 主机或账号）：保存将执行「替换账号」，请填写完整的 SMTP 与 IMAP 授权码')}
+              {t('检测到修改了身份字段（账号 ID / SMTP 主机或账号 / IMAP 主机或账号）：保存将执行「替换账号」，留空授权码将沿用已保存凭据')}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -573,7 +573,7 @@ export function EmailAccountForm({
             </FormField>
             <FormField
               label={renderFieldLabel('smtp.auth.pass', 'SMTP 授权码 / 密码')}
-              required={!isEdit || identityChanged}
+              required={!isEdit}
               hint={isEdit ? t('留空保留原授权码；如使用环境变量请填 ${ENV_VAR}') : undefined}
               htmlFor={`${baseId}-smtpPass`}
             >
@@ -644,7 +644,7 @@ export function EmailAccountForm({
             </FormField>
             <FormField
               label={renderFieldLabel('imap.password', 'IMAP 授权码 / 密码')}
-              required={!isEdit || identityChanged}
+              required={!isEdit}
               hint={isEdit ? t('留空保留原授权码；如使用环境变量请填 ${ENV_VAR}') : undefined}
               htmlFor={`${baseId}-imapPass`}
             >

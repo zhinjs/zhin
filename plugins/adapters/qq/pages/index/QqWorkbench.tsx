@@ -492,6 +492,13 @@ export function QqWorkbench({
       return;
     }
 
+    const targetId = drawerValues.id.trim();
+    const wasRunning = Boolean(
+      drawerState.account?.desiredEnabled
+      || drawerState.account?.started
+      || drawerState.account?.summary?.connected,
+    );
+
     const execute = async (confirmMigration: boolean) => {
       setDrawerSubmitting(true);
       try {
@@ -501,9 +508,36 @@ export function QqWorkbench({
           { ...cas, ...(confirmMigration ? { confirmMigration: true } : {}) },
           effectiveOp === 'add' ? undefined : targetInstanceId,
         );
-        const res = await callPluginRpc<{ message?: string }>(pluginId, 'qq-endpoint-save', payload);
+        const res = await callPluginRpc<{
+          message?: string;
+          revision?: number;
+          execution?: { status?: string };
+          endpoints?: readonly {
+            instanceId?: string;
+            endpointId?: string;
+            desiredEnabled?: boolean;
+            removed?: boolean;
+            retiring?: boolean;
+          }[];
+        }>(pluginId, 'qq-endpoint-save', payload);
+        const created = res?.endpoints?.find(
+          (ep) => ep.endpointId === targetId && !ep.removed && !ep.retiring,
+        );
+        if (
+          effectiveOp === 'replace'
+          && wasRunning
+          && res?.execution?.status !== 'failed'
+          && created?.instanceId
+          && !created.desiredEnabled
+        ) {
+          await callPluginRpc<unknown>(pluginId, 'endpoint-start', {
+            instanceId: created.instanceId,
+            expectedGeneration: cas.generation,
+            expectedRevision: res.revision ?? cas.revision,
+          });
+        }
         if (res?.message) setActionNotice(res.message);
-        setSelectedKey(targetInstanceId ?? drawerValues.id.trim());
+        setSelectedKey(created?.instanceId ?? targetInstanceId ?? targetId);
         setDrawerState(null);
         await loadAll({ silent: true });
       } finally {

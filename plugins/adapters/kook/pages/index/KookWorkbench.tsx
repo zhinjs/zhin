@@ -474,7 +474,7 @@ export default function KookWorkbench({
       readonly baseGeneration?: number;
       readonly baseRevision?: number | null;
       readonly onError?: (message: string) => void;
-      readonly onSuccess?: (result: AdapterConsoleMutationResult) => void;
+      readonly onSuccess?: (result: AdapterConsoleMutationResult) => void | Promise<void>;
     },
   ) => {
     if (!pluginId || !runtime || !runtime.canManage || runtimeBlocked) return;
@@ -492,7 +492,7 @@ export default function KookWorkbench({
         });
         if (!mountedRef.current) return;
         setPendingMigration(undefined);
-        options?.onSuccess?.(result);
+        await options?.onSuccess?.(result);
         if (result.execution?.status === 'failed') {
           setNotice({ tone: 'destructive', message: t('配置已保存，但执行启动失败，请查看账号状态与密钥。') });
         }
@@ -604,18 +604,38 @@ export default function KookWorkbench({
     }
 
     const action = !isEdit ? 'add' : isReplace ? 'replace' : 'update';
+    const targetId = editor.id.trim();
+    const prevAccount = isReplace && editor.instanceId
+      ? accounts.find((acc) => acc.instanceId === editor.instanceId)
+      : undefined;
+    const wasRunning = Boolean(
+      prevAccount?.desiredEnabled || prevAccount?.started || prevAccount?.summary?.connected,
+    );
     const payload = !isEdit
-      ? { id: editor.id.trim(), values: prepared.values }
+      ? { id: targetId, values: prepared.values }
       : isReplace
-        ? { instanceId: editor.instanceId, id: editor.id.trim(), values: prepared.values }
+        ? { instanceId: editor.instanceId, id: targetId, values: prepared.values }
         : { instanceId: editor.instanceId, values: prepared.values };
 
     await runMutation(`dialog:${action}`, action, payload, {
       baseGeneration: editor.baseGeneration,
       baseRevision: editor.baseRevision,
       onError: (msg) => setEditorError(msg),
-      onSuccess: () => {
-        setSelectedId(editor.id.trim());
+      onSuccess: async (replaceRes) => {
+        if (isReplace && wasRunning && replaceRes.execution?.status !== 'failed') {
+          const created = (replaceRes.runtime?.endpoints ?? []).find(
+            (ep) => ep.endpointId === targetId && !ep.removed && !ep.retiring,
+          );
+          if (created && !created.desiredEnabled) {
+            await callKookPluginRpc<AdapterConsoleMutationResult>(pluginId, 'endpoint-start', {
+              instanceId: created.instanceId,
+              expectedGeneration: replaceRes.runtime.generation,
+              expectedRevision: replaceRes.runtime.revision,
+            });
+          }
+        }
+        if (!mountedRef.current) return;
+        setSelectedId(targetId);
         setEditor(undefined);
         setNotice({
           tone: 'success',

@@ -210,7 +210,7 @@ export function LineAccountForm({
 
     const secretTrimmed = (values.channelSecret ?? '').trim();
     const tokenTrimmed = (values.channelAccessToken ?? '').trim();
-    if (targetKind === 'add' || targetKind === 'replace') {
+    if (targetKind === 'add') {
       if (!secretTrimmed || secretTrimmed === '••••••') {
         setFormError(t('Channel Secret 不能为空'));
         return;
@@ -310,7 +310,7 @@ export function LineAccountForm({
           <Alert variant="warning">
             <AlertCircle className="size-4" aria-hidden="true" />
             <AlertDescription>
-              {t('检测到修改了账号 ID：保存将执行「替换账号」，请重新填写完整的 Channel Secret 与 Channel Access Token，新实例不会继承旧会话状态')}
+              {t('检测到修改了账号 ID：保存将执行「替换账号」，留空密钥将沿用已保存凭据，新实例不会继承旧会话状态')}
             </AlertDescription>
           </Alert>
         ) : null}

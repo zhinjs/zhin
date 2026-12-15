@@ -368,12 +368,48 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
     }
 
     if (payload.kind === 'replace') {
-      await runCasMutation('endpoint-replace', {
+      const prevAccount = accounts.find(
+        (acc) => (payload.instanceId && acc.instanceId === payload.instanceId) || acc.id === payload.id,
+      );
+      const wasRunning = Boolean(prevAccount?.running || prevAccount?.online);
+      const replaceResult = await runCasMutation('endpoint-replace', {
         instanceId: payload.instanceId,
         id: payload.id,
         values: payload.values,
       });
       setSelectedId(payload.id);
+
+      if (wasRunning) {
+        try {
+          const typed = replaceResult as {
+            execution?: { status?: string };
+            runtime?: {
+              generation?: number;
+              revision?: number | null;
+              endpoints?: readonly RuntimeEndpointMetadata[];
+            };
+          } | undefined;
+          if (typed?.execution?.status !== 'failed') {
+            const nextGen = typed?.runtime?.generation ?? runtime?.generation ?? 0;
+            const nextRev = typed?.runtime?.revision ?? runtime?.revision ?? null;
+            const created = typed?.runtime?.endpoints?.find(
+              (ep) => ep.endpointId === payload.id && !ep.removed && !ep.retiring,
+            );
+            if (!created?.desiredEnabled) {
+              await callPluginRpc(pluginId, 'endpoint-start', {
+                ...(created?.instanceId ? { instanceId: created.instanceId } : {}),
+                id: payload.id,
+                expectedGeneration: nextGen,
+                expectedRevision: nextRev,
+              });
+            }
+          }
+        } catch (startErr) {
+          setActionError(errorText(startErr, i18n));
+        } finally {
+          await fetchAll(false);
+        }
+      }
       return;
     }
 

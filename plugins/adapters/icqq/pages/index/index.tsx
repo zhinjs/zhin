@@ -589,29 +589,81 @@ export default function IcqqWorkbenchPage() {
   const handleSaveAccount = async (form: IcqqAccountFormValues) => {
     setBusyKey('dialog:save');
     setDialogError(null);
+    type IcqqMutationResponse = {
+      readonly execution?: { readonly status?: string };
+      readonly runtime?: {
+        readonly generation?: number;
+        readonly revision?: number | null;
+        readonly endpoints?: readonly {
+          readonly instanceId?: string;
+          readonly endpointId?: string;
+          readonly desiredEnabled?: boolean;
+          readonly removed?: boolean;
+          readonly retiring?: boolean;
+        }[];
+      };
+    };
+    const startCreatedEndpoint = async (res: IcqqMutationResponse | undefined, targetId: string) => {
+      if (res?.execution?.status === 'failed') return;
+      const created = res?.runtime?.endpoints?.find(
+        (ep) => ep.endpointId === targetId && !ep.removed && !ep.retiring,
+      );
+      if (created?.desiredEnabled) return;
+      const nextGen = res?.runtime?.generation ?? expectedGeneration;
+      const nextRev = res?.runtime?.revision ?? expectedRevision;
+      await pluginRpc(pluginId, 'endpoint-start', {
+        ...(created?.instanceId ? { instanceId: created.instanceId } : {}),
+        id: targetId,
+        ...(nextGen !== undefined ? { expectedGeneration: nextGen } : {}),
+        ...(nextRev !== undefined ? { expectedRevision: nextRev } : {}),
+      });
+    };
     try {
       if (dialogMode === 'add') {
         const values = accountPayloadFromForm(form, 'add');
-        await pluginRpc(pluginId, 'endpoint-add', {
+        const addRes = await pluginRpc<IcqqMutationResponse>(pluginId, 'endpoint-add', {
           id: form.id,
           values,
           ...casFields(),
         });
         setSelectedEndpointId(form.id);
         setStageTab('stage');
-        pushNotice('ok', `已创建 ICQQ 账号 ${form.id}`);
+        try {
+          await startCreatedEndpoint(addRes, form.id);
+          pushNotice('ok', `已创建并正在启动 ICQQ 账号 ${form.id}…`);
+        } catch (startErr) {
+          pushNotice('warn', `已创建 ICQQ 账号 ${form.id}，但自动启动失败：${describeError(startErr, '请手动启动')}`);
+        }
       } else if (dialogMode === 'edit' && editTarget) {
         const values = accountPayloadFromForm(form, 'edit', editTarget.configured);
         const identityChanged = form.id !== editTarget.id;
         if (identityChanged) {
-          await pluginRpc(pluginId, 'endpoint-replace', {
+          const prevAccount = accounts.find(
+            (a) => (editTarget.instanceId && a.instanceId === editTarget.instanceId) || a.endpointId === editTarget.id,
+          );
+          const wasRunning = Boolean(
+            prevAccount?.desiredEnabled
+            || prevAccount?.online
+            || prevAccount?.transportState === 'connecting'
+            || prevAccount?.transportState === 'reconnecting',
+          );
+          const replaceRes = await pluginRpc<IcqqMutationResponse>(pluginId, 'endpoint-replace', {
             instanceId: editTarget.instanceId,
             id: form.id,
             values,
             ...casFields(),
           });
           setSelectedEndpointId(form.id);
-          pushNotice('ok', `已将账号 ${editTarget.id} 替换为 ${form.id}`);
+          if (wasRunning) {
+            try {
+              await startCreatedEndpoint(replaceRes, form.id);
+              pushNotice('ok', `已将账号 ${editTarget.id} 替换为 ${form.id} 并重新启动`);
+            } catch (startErr) {
+              pushNotice('warn', `已将账号 ${editTarget.id} 替换为 ${form.id}，但自动启动失败：${describeError(startErr, '请手动启动')}`);
+            }
+          } else {
+            pushNotice('ok', `已将账号 ${editTarget.id} 替换为 ${form.id}`);
+          }
         } else {
           await pluginRpc(pluginId, 'endpoint-update', {
             instanceId: editTarget.instanceId,

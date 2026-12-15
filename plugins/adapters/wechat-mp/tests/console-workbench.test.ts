@@ -750,4 +750,27 @@ describe('wechat-mp console workbench', () => {
     expect(formHtml).toContain('/wechat/alpha');
     assertNoNestedButtons(formHtml);
   });
+
+  it('allows blank secrets on wechat-mp replace while enforcing them on add', () => {
+    const base = {
+      ...emptyWechatMpFormValues(),
+      id: 'wx-renamed',
+      appId: 'wx1234567890abcdef',
+      appSecret: '',
+      token: '',
+      encryptMode: 'secure' as const,
+      encodingAESKey: '',
+    };
+    expect(validateWechatMpForm(base, 'add', WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'])).toBe(
+      WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'].validationSecretRequired,
+    );
+    expect(validateWechatMpForm(base, 'replace', WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
+    expect(
+      validateWechatMpForm(
+        { ...base, encodingAESKey: 'too-short' },
+        'replace',
+        WECHAT_MP_WORKBENCH_MESSAGES['zh-CN'],
+      ),
+    ).toContain('43');
+  });
 });

@@ -63,7 +63,7 @@ export function validateQqForm(
 ): string | null {
   if (!values.id.trim()) return msg.validationIdRequired;
   if (!values.appid.trim()) return msg.validationAppIdRequired;
-  if ((formMode === 'add' || formMode === 'replace') && !values.secret.trim()) {
+  if (formMode === 'add' && !values.secret.trim()) {
     return msg.validationSecretRequired;
   }
   if (values.prefixMode === 'custom' && !values.commandPrefix.trim()) {
@@ -111,7 +111,7 @@ export function QqAccountForm({
     : mode === 'replace' || identityChanged
       ? 'replace'
       : 'update';
-  const requiresSecretForSubmit = effectiveOp === 'add' || effectiveOp === 'replace';
+  const requiresSecretForSubmit = effectiveOp === 'add';
 
   const handleCopyWebhook = async () => {
     try {
@@ -202,7 +202,7 @@ export function QqAccountForm({
         <FormField
           label={msg.formSecretLabel}
           required={requiresSecretForSubmit}
-          hint={mode === 'edit' && secretConfigured ? msg.formSecretEditPlaceholder : undefined}
+          hint={mode !== 'add' && (secretConfigured || mode === 'replace') ? msg.formSecretEditPlaceholder : undefined}
           htmlFor={`${idPrefix}-secret`}
         >
           <Input
@@ -210,7 +210,11 @@ export function QqAccountForm({
             type="password"
             value={values.secret}
             onChange={(event) => onChange({ ...values, secret: event.target.value })}
-            placeholder={mode === 'edit' && secretConfigured ? '••••••' : msg.formSecretPlaceholder}
+            placeholder={
+              mode !== 'add'
+                ? (locale === 'en' ? 'Leave blank to keep saved secret' : '留空则沿用已保存密钥')
+                : msg.formSecretPlaceholder
+            }
             disabled={submitting}
             autoComplete="new-password"
           />

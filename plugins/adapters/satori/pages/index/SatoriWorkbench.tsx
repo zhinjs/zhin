@@ -382,24 +382,80 @@ export function SatoriWorkbench({
           ...(confirmMigration || request.confirmMigration ? { confirmMigration: true } : {}),
         };
 
+        const startCreatedAccount = async (
+          mutationRes: {
+            readonly execution?: { readonly status?: string };
+            readonly runtime?: {
+              readonly generation?: number;
+              readonly revision?: number | null;
+              readonly endpoints?: readonly {
+                readonly instanceId?: string;
+                readonly endpointId?: string;
+                readonly desiredEnabled?: boolean;
+                readonly removed?: boolean;
+                readonly retiring?: boolean;
+              }[];
+            };
+          } | undefined,
+        ) => {
+          if (mutationRes?.execution?.status === 'failed') return undefined;
+          const created = mutationRes?.runtime?.endpoints?.find(
+            (ep) => ep.endpointId === request.id && !ep.removed && !ep.retiring,
+          );
+          if (!created?.desiredEnabled) {
+            await mutateSatoriAccount(targetPluginId, 'start', {
+              ...(created?.instanceId ? { instanceId: created.instanceId } : {}),
+              id: request.id,
+              expectedGeneration: mutationRes?.runtime?.generation ?? cas.generation,
+              expectedRevision: mutationRes?.runtime?.revision ?? cas.revision,
+            });
+          }
+          return created?.instanceId;
+        };
+
+        let nextSelectedKey = drawerForm.instanceId ?? request.id;
+
         if (request.action === 'add') {
-          await mutateSatoriAccount(targetPluginId, 'add', {
+          const addRes = await mutateSatoriAccount(targetPluginId, 'add', {
             id: request.id,
             values: request.values,
             ...casPayload,
           });
-          setNotice({ tone: 'success', message: msg.noticeSaved.replace('{0}', request.id) });
+          try {
+            const startedId = await startCreatedAccount(addRes);
+            if (startedId) nextSelectedKey = startedId;
+            setNotice({ tone: 'success', message: msg.noticeStarted.replace('{0}', request.id) });
+          } catch (startErr) {
+            setNotice({ tone: 'destructive', message: formatSatoriRpcError(startErr, locale) });
+          }
         } else if (request.action === 'replace') {
           if (!drawerForm.instanceId) {
             throw new Error('Missing instanceId for endpoint-replace');
           }
-          await mutateSatoriAccount(targetPluginId, 'replace', {
+          const prevAccount = rows.find(
+            (item) => item.instanceId === drawerForm.instanceId || item.id === drawerForm.originalId,
+          );
+          const wasRunning = Boolean(prevAccount?.enabled || prevAccount?.started || prevAccount?.connected);
+          const replaceRes = await mutateSatoriAccount(targetPluginId, 'replace', {
             instanceId: drawerForm.instanceId,
             id: request.id,
             values: request.values,
             ...casPayload,
           });
-          setNotice({ tone: 'success', message: msg.noticeReplaced.replace('{0}', request.id) });
+          const created = replaceRes?.runtime?.endpoints?.find(
+            (ep) => ep.endpointId === request.id && !ep.removed && !ep.retiring,
+          );
+          if (created?.instanceId) nextSelectedKey = created.instanceId;
+          if (wasRunning) {
+            try {
+              await startCreatedAccount(replaceRes);
+              setNotice({ tone: 'success', message: msg.noticeReplaced.replace('{0}', request.id) });
+            } catch (startErr) {
+              setNotice({ tone: 'destructive', message: formatSatoriRpcError(startErr, locale) });
+            }
+          } else {
+            setNotice({ tone: 'success', message: msg.noticeReplaced.replace('{0}', request.id) });
+          }
         } else {
           if (!drawerForm.instanceId) {
             throw new Error('Missing instanceId for endpoint-update');
@@ -412,7 +468,7 @@ export function SatoriWorkbench({
           setNotice({ tone: 'success', message: msg.noticeUpdated.replace('{0}', request.id) });
         }
 
-        setSelectedKey(drawerForm.instanceId ?? request.id);
+        setSelectedKey(nextSelectedKey);
         setDrawerOpen(false);
         await refreshAll(targetPluginId, { silent: true });
       } finally {

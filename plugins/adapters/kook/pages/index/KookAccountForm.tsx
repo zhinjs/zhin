@@ -115,7 +115,7 @@ export function KookAccountForm({
         <FormField
           label={t('Bot Token (机器人令牌)')}
           htmlFor="kook-field-token"
-          required={editor.mode === 'add' || editorReplacing}
+          required={editor.mode === 'add'}
           hint={editor.mode === 'edit' && editor.originalValues.token === '••••••' ? t('已配置（留空保持不变）') : undefined}
         >
           <Input
@@ -166,7 +166,7 @@ export function KookAccountForm({
                 <FormField
                   label={t('Verify Token')}
                   htmlFor="kook-field-verify-token"
-                  required
+                  required={editor.mode === 'add' || editor.originalValues.verify_token !== '••••••'}
                   hint={t('使用加密随机生成器填充，建议保存后同步到 KOOK 开发者后台。')}
                 >
                   <ContentStack direction="row" gap="tight" align="center">

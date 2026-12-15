@@ -59,15 +59,16 @@ export function validateWechatMpForm(
   const trimmedSecret = values.appSecret.trim();
   const trimmedToken = values.token.trim();
   const trimmedAesKey = values.encodingAESKey.trim();
-  const requiresCredentials = effectiveOp === 'add' || effectiveOp === 'replace';
+  const requiresAppId = effectiveOp === 'add' || effectiveOp === 'replace';
+  const requiresSecrets = effectiveOp === 'add';
   const timeoutNum = Number(values.passiveReplyTimeoutMs.trim() || String(defaults.passiveReplyTimeoutMs));
 
   if (!trimmedId) return msg.validationIdRequired;
-  if (requiresCredentials && !trimmedAppId) return msg.validationAppIdRequired;
-  if (requiresCredentials && !trimmedSecret) return msg.validationSecretRequired;
-  if (requiresCredentials && !trimmedToken) return msg.validationTokenRequired;
+  if (requiresAppId && !trimmedAppId) return msg.validationAppIdRequired;
+  if (requiresSecrets && !trimmedSecret) return msg.validationSecretRequired;
+  if (requiresSecrets && !trimmedToken) return msg.validationTokenRequired;
   if (values.encryptMode !== 'plain') {
-    if (requiresCredentials && !trimmedAesKey) return msg.validationAesRequired;
+    if (requiresSecrets && !trimmedAesKey) return msg.validationAesRequired;
     if (trimmedAesKey && !/^[A-Za-z0-9]{43}$/u.test(trimmedAesKey)) {
       return msg.validationAesLength.replace('{len}', String(trimmedAesKey.length));
     }
@@ -121,7 +122,8 @@ export function WechatMpAccountForm({
       ? 'replace'
       : 'update';
 
-  const requiresCredentials = effectiveOp === 'add' || effectiveOp === 'replace';
+  const requiresAppId = effectiveOp === 'add' || effectiveOp === 'replace';
+  const requiresSecrets = effectiveOp === 'add';
   const displayError = error ?? generatorError;
 
   const handleCopy = async (field: 'url' | 'token' | 'aes', text: string) => {
@@ -191,7 +193,7 @@ export function WechatMpAccountForm({
 
           <FormField
             label={msg.formAppIdLabel}
-            required={requiresCredentials}
+            required={requiresAppId}
             hint={mode === 'edit' && !originalAppId ? msg.formAppIdEditHint : undefined}
             htmlFor={`${idPrefix}-appid`}
           >
@@ -207,8 +209,8 @@ export function WechatMpAccountForm({
 
           <FormField
             label={msg.formSecretLabel}
-            required={requiresCredentials}
-            hint={mode === 'edit' ? msg.formSecretEditPlaceholder : undefined}
+            required={requiresSecrets}
+            hint={mode !== 'add' ? msg.formSecretEditPlaceholder : undefined}
             htmlFor={`${idPrefix}-secret`}
           >
             <Input
@@ -216,7 +218,7 @@ export function WechatMpAccountForm({
               type="password"
               value={values.appSecret}
               onChange={(event) => onChange({ ...values, appSecret: event.target.value })}
-              placeholder={mode === 'edit' ? '••••••' : msg.formSecretPlaceholder}
+              placeholder={mode !== 'add' ? '••••••' : msg.formSecretPlaceholder}
               disabled={submitting}
               autoComplete="new-password"
             />
@@ -260,7 +262,7 @@ export function WechatMpAccountForm({
 
         <FormField
           label={msg.formTokenLabel}
-          required={requiresCredentials}
+          required={requiresSecrets}
           htmlFor={`${idPrefix}-token`}
         >
           <ContentStack direction="row" gap="tight" align="center" wrap>
@@ -269,7 +271,7 @@ export function WechatMpAccountForm({
               className="min-w-0 flex-1"
               value={values.token}
               onChange={(event) => onChange({ ...values, token: event.target.value })}
-              placeholder={mode === 'edit' ? msg.formTokenEditPlaceholder : msg.formTokenPlaceholder}
+              placeholder={mode !== 'add' ? msg.formTokenEditPlaceholder : msg.formTokenPlaceholder}
               disabled={submitting}
               autoComplete="off"
             />
@@ -346,7 +348,7 @@ export function WechatMpAccountForm({
               </Badge>
             </span>
           )}
-          required={values.encryptMode !== 'plain' && requiresCredentials}
+          required={values.encryptMode !== 'plain' && requiresSecrets}
           htmlFor={`${idPrefix}-aes-key`}
         >
           <ContentStack direction="row" gap="tight" align="center" wrap>
@@ -355,7 +357,7 @@ export function WechatMpAccountForm({
               className="min-w-0 flex-1"
               value={values.encodingAESKey}
               onChange={(event) => onChange({ ...values, encodingAESKey: event.target.value })}
-              placeholder={mode === 'edit' ? msg.formAesKeyEditPlaceholder : msg.formAesKeyPlaceholder}
+              placeholder={mode !== 'add' ? msg.formAesKeyEditPlaceholder : msg.formAesKeyPlaceholder}
               disabled={submitting}
               autoComplete="off"
             />

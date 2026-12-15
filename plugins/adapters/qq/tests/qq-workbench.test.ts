@@ -470,6 +470,21 @@ describe('QQ flagship workbench SSR layout regression', () => {
     expect(formHtml).toContain('role="alert"');
     expect(formHtml).toContain('校验错误示例');
     expect(formHtml).toContain('/qq/webhook');
+    expect(formHtml).toContain('留空则沿用已保存密钥');
     assertNoNestedButtons(formHtml);
+  });
+
+  it('allows blank secret on replace and edit while still requiring it on add', () => {
+    const base = {
+      ...emptyQqFormValues(),
+      id: 'qq-main',
+      appid: '102030405',
+      secret: '',
+    };
+    expect(validateQqForm(base, 'add', QQ_WORKBENCH_MESSAGES['zh-CN'])).toBe(
+      QQ_WORKBENCH_MESSAGES['zh-CN'].validationSecretRequired,
+    );
+    expect(validateQqForm(base, 'edit', QQ_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
+    expect(validateQqForm(base, 'replace', QQ_WORKBENCH_MESSAGES['zh-CN'])).toBeNull();
   });
 });
