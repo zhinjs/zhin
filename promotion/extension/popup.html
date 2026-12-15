@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { font: 13px/1.5 system-ui, sans-serif; width: 360px; margin: 12px; }
+      table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+      td { padding: 4px 2px; border-bottom: 1px solid #eee; }
+      .logged-in { color: #15803d; } .logged-out { color: #b91c1c; } .error { color: #a16207; }
+      input[type=text] { width: 100%; box-sizing: border-box; }
+      button { cursor: pointer; }
+      #status { color: #555; min-height: 1.5em; }
+    </style>
+  </head>
+  <body>
+    <label>推广稿地址<input id="source" type="text" /></label>
+    <p><button id="load">载入推广稿</button> <button id="check">检查登录状态</button></p>
+    <div id="status"></div>
+    <table id="platforms"></table>
+    <p style="color:#666">「填入」会打开编辑器、填好标题，并把正文 Markdown 复制到剪贴板；不会点发布。</p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
