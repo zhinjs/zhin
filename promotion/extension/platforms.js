@@ -55,7 +55,7 @@ export const PLATFORMS = [
   },
   {
     id: 'blog',
-    name: '个人博客 blog.liucl.cn',
+    name: '个人博客',
     loginCheck: { kind: 'manual' },
     editor: 'https://blog.liucl.cn/admin/posts/add',
     verified: false,

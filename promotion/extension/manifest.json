@@ -1,11 +1,24 @@
 {
   "manifest_version": 3,
   "name": "Zhin 推广发布助手",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "用浏览器里已登录的账号，把 Zhin 推广稿填进各中文技术平台的编辑器。",
-  "action": { "default_popup": "popup.html" },
-  "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["scripting", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    },
+    "default_title": "Zhin 推广发布助手"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "scripting",
+    "storage"
+  ],
   "host_permissions": [
     "https://raw.githubusercontent.com/*",
     "https://*.juejin.cn/*",
@@ -21,5 +34,11 @@
     "https://api.bilibili.com/*",
     "https://member.bilibili.com/*",
     "https://mp.weixin.qq.com/*"
-  ]
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
 }

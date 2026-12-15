@@ -2,94 +2,167 @@ import { PLATFORMS, parsePost } from './platforms.js';
 
 const DEFAULT_SOURCE = 'https://raw.githubusercontent.com/zhinjs/zhin/main/promotion/posts/launch.zh.md';
 const $ = (id) => document.getElementById(id);
-const STATE_TEXT = { 'logged-in': '已登录', 'logged-out': '未登录', error: '检查失败', manual: '打开确认' };
+const STATE_TEXT = {
+  'logged-in': '已登录',
+  'logged-out': '未登录',
+  error: '检查失败',
+  manual: '需确认',
+  pending: '检查中',
+};
+// 各平台的识别色和首字，用来画列表里的小图标。
+const BRAND = {
+  juejin: ['#1e80ff', '掘'],
+  zhihu: ['#1772f6', '知'],
+  csdn: ['#fc5531', 'C'],
+  segmentfault: ['#009a61', '思'],
+  cnblogs: ['#2a6fb6', '博'],
+  oschina: ['#2dbe60', 'O'],
+  blog: ['#5b5fe0', '凉'],
+  bilibili: ['#fb7299', 'B'],
+  weixin: ['#07c160', '公'],
+};
+
 let post;
+let states = new Map();
 let fillResults = {};
 
-function render(states = []) {
-  const byId = new Map(states.map((s) => [s.id, s]));
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function setStatus(text, isError = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('error', isError);
+}
+
+function lastFillText(id) {
+  const last = fillResults[id];
+  if (!last) return undefined;
+  const when = new Date(last.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  if (last.error) return `${when} 填入失败：${last.error}`;
+  return last.titleFilled ? `${when} 已填好标题` : `${when} 没找到标题框，需手动粘贴`;
+}
+
+function render() {
   $('platforms').replaceChildren(
     ...PLATFORMS.map((p) => {
-      const tr = document.createElement('tr');
-      const state = byId.get(p.id)?.state;
-      const name = document.createElement('td');
-      name.textContent = p.verified ? p.name : `${p.name}（待实测）`;
-      const st = document.createElement('td');
-      st.textContent = state ? STATE_TEXT[state] : '—';
-      if (state) st.className = state;
-      const act = document.createElement('td');
-      const btn = document.createElement('button');
-      btn.textContent = '填入';
+      const [color, letter] = BRAND[p.id] ?? ['#6b7180', p.name[0]];
+      const state = states.get(p.id)?.state ?? 'pending';
+
+      const avatar = el('span', 'avatar', letter);
+      avatar.style.background = color;
+
+      const name = el('div', 'name', p.name);
+      if (!p.verified) name.append(el('span', 'tag', '待实测'));
+      const meta = el('div', 'meta');
+      meta.append(name, el('div', 'sub', lastFillText(p.id) ?? hostOf(p.editor)));
+
+      const pill = el('span', `pill ${state}`, STATE_TEXT[state]);
+      const detail = states.get(p.id)?.detail;
+      if (detail) pill.title = detail;
+
+      const btn = el('button', state === 'logged-in' ? 'fill' : 'fill ghost', '填入');
+      btn.type = 'button';
       btn.disabled = !post;
-      btn.onclick = () => fill(p);
-      act.append(btn);
-      const last = fillResults[p.id];
-      if (last) {
-        btn.title = last.error ? `上次填入失败：${last.error}` : last.titleFilled ? '上次已填好标题' : '上次没找到标题框';
-        btn.textContent = last.titleFilled ? '填入 ✓' : '填入 !';
-      }
-      tr.append(name, st, act);
-      return tr;
+      btn.title = post ? `打开${p.name}编辑器并填入标题` : '先载入推广稿';
+      btn.onclick = () => fill(p, btn);
+
+      const row = el('li', 'row');
+      row.append(avatar, meta, pill, btn);
+      return row;
     }),
   );
+  const count = (pred) => [...states.values()].filter(pred).length;
+  const checked = states.size > 0;
+  $('n-ok').textContent = checked ? count((s) => s.state === 'logged-in') : '–';
+  $('n-manual').textContent = checked ? count((s) => s.state === 'manual') : '–';
+  $('n-bad').textContent = checked ? count((s) => s.state === 'logged-out' || s.state === 'error') : '–';
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 async function load() {
   const source = $('source').value.trim() || DEFAULT_SOURCE;
   await chrome.storage.local.set({ source });
-  $('status').textContent = '载入中…';
+  const title = $('post-title');
+  title.className = 'post-title muted';
+  title.textContent = '载入中…';
+  $('post-meta').textContent = '';
   try {
     const res = await fetch(source, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     post = parsePost(await res.text());
-    $('status').textContent = `已载入：${post.title}`;
+    title.className = 'post-title';
+    title.textContent = post.title;
+    $('post-meta').textContent = `正文 ${post.body.length.toLocaleString('zh-CN')} 字 · ${hostOf(source)}`;
   } catch (error) {
     post = undefined;
-    $('status').textContent = `载入失败：${error.message}`;
+    title.className = 'post-title error';
+    title.textContent = `载入失败：${error.message}`;
+    $('post-meta').textContent = '展开「稿件来源」检查地址';
   }
-  render(lastStates);
+  render();
 }
 
-let lastStates = [];
 async function check() {
-  $('status').textContent = '检查中…';
+  const btn = $('check');
+  btn.classList.add('spinning');
+  btn.disabled = true;
   try {
-    lastStates = await chrome.runtime.sendMessage({ type: 'check-all' });
+    const result = await chrome.runtime.sendMessage({ type: 'check-all' });
+    states = new Map(result.map((s) => [s.id, s]));
+    setStatus('');
   } catch (error) {
-    $('status').textContent = `检查失败：${error.message}`;
-    return;
+    setStatus(`登录检查失败：${error.message}`, true);
+  } finally {
+    btn.classList.remove('spinning');
+    btn.disabled = false;
+    render();
   }
-  const ok = lastStates.filter((s) => s.state === 'logged-in').length;
-  const manual = lastStates.filter((s) => s.state === 'manual').length;
-  $('status').textContent = `${ok} 个已登录，${manual} 个需打开编辑器确认`;
-  render(lastStates);
 }
 
 let filling = false;
-async function fill(platform) {
-  if (filling) return;
+async function fill(platform, btn) {
+  if (filling || !post) return;
   filling = true;
+  btn.disabled = true;
+  btn.textContent = '打开中';
   try {
     await navigator.clipboard.writeText(post.body);
-    // 编辑器标签页一激活 popup 就会关闭；结果由后台存下并用角标提示，下次打开 popup 时显示在按钮上。
+    // 编辑器标签页一激活弹窗就会关闭；结果由后台存下并用角标提示，下次打开弹窗时显示在该行下方。
     const result = await chrome.runtime.sendMessage({ type: 'open-editor', id: platform.id, title: post.title });
-    $('status').textContent = result?.error
-      ? `${platform.name}：${result.error}`
-      : result?.titleFilled
-        ? `${platform.name}：标题已填，正文已复制，粘贴进编辑器后检查再发布`
-        : `${platform.name}：没找到标题框，标题和正文需手动粘贴（正文已复制）`;
+    if (result?.error) setStatus(`${platform.name}：${result.error}`, true);
+    else
+      setStatus(
+        result?.titleFilled
+          ? `${platform.name}：标题已填，正文已复制，粘贴后检查再发布`
+          : `${platform.name}：没找到标题框，标题和正文需手动粘贴`,
+      );
   } catch (error) {
-    $('status').textContent = `${platform.name}：${error.message}`;
+    setStatus(`${platform.name}：${error.message}`, true);
   } finally {
     filling = false;
+    render();
   }
 }
 
 $('load').onclick = load;
 $('check').onclick = check;
+$('source').addEventListener('change', load);
 chrome.action.setBadgeText({ text: '' });
 chrome.storage.local.get(['source', 'results']).then(({ source, results }) => {
   $('source').value = source || DEFAULT_SOURCE;
   fillResults = results ?? {};
   render();
+  load();
+  check();
 });

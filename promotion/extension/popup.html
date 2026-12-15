@@ -2,22 +2,46 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <style>
-      body { font: 13px/1.5 system-ui, sans-serif; width: 360px; margin: 12px; }
-      table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-      td { padding: 4px 2px; border-bottom: 1px solid #eee; }
-      .logged-in { color: #15803d; } .logged-out { color: #b91c1c; } .error { color: #a16207; }
-      input[type=text] { width: 100%; box-sizing: border-box; }
-      button { cursor: pointer; }
-      #status { color: #555; min-height: 1.5em; }
-    </style>
+    <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <label>推广稿地址<input id="source" type="text" /></label>
-    <p><button id="load">载入推广稿</button> <button id="check">检查登录状态</button></p>
-    <div id="status"></div>
-    <table id="platforms"></table>
-    <p style="color:#666">「填入」会打开编辑器、填好标题，并把正文 Markdown 复制到剪贴板；不会点发布。</p>
+    <header class="top">
+      <img class="logo" src="icon.svg" alt="" width="28" height="28" />
+      <div class="brand">
+        <h1>Zhin 推广发布助手</h1>
+        <p>用已登录的账号把推广稿填进各平台</p>
+      </div>
+      <button id="check" class="icon-btn" type="button" title="重新检查登录状态" aria-label="重新检查登录状态">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+    </header>
+
+    <section class="card post" aria-live="polite">
+      <div class="post-head">
+        <span class="eyebrow">推广稿</span>
+        <button id="load" class="link-btn" type="button">重新载入</button>
+      </div>
+      <h2 id="post-title" class="post-title muted">载入中…</h2>
+      <p id="post-meta" class="post-meta"></p>
+      <details class="source">
+        <summary>稿件来源</summary>
+        <input id="source" type="url" spellcheck="false" />
+        <p class="hint">合并进 main 之前，可改成分支上的 raw 链接。</p>
+      </details>
+    </section>
+
+    <section class="summary" aria-live="polite">
+      <span class="chip ok"><b id="n-ok">–</b> 已登录</span>
+      <span class="chip warn"><b id="n-manual">–</b> 需确认</span>
+      <span class="chip bad"><b id="n-bad">–</b> 未登录/失败</span>
+    </section>
+
+    <ul id="platforms" class="list"></ul>
+
+    <footer class="foot">
+      <span id="status" class="status" role="status"></span>
+      <span class="note">只填标题、复制正文，从不点发布</span>
+    </footer>
     <script type="module" src="popup.js"></script>
   </body>
 </html>
