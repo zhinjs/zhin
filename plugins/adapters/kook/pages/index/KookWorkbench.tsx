@@ -2,30 +2,32 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Check,
-  Cloud,
   Copy,
   ExternalLink,
   Gamepad2,
   MessageSquare,
   Pencil,
   Play,
-  Plus,
-  Radio,
-  RefreshCw,
-  ShieldCheck,
   SlidersHorizontal,
   Square,
   Trash2,
   Webhook,
 } from 'lucide-react';
-import { useLocale } from '@zhin.js/client';
+import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
+  useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
+  type AdapterWorkbenchAlert,
+} from '@zhin.js/client';
 import {
   Alert,
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -33,34 +35,23 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  Chip,
   CodeText,
   ConfirmDialog,
   ContentStack,
   Disclosure,
-  EmptyState,
-  ErrorAlert,
   FormField,
   Grid,
   Input,
   KeyValueList,
-  LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   WorkbenchDrawer,
-  WorkbenchHero,
   usePageChrome,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import { KookAccountForm, type KookEditorState } from './KookAccountForm.js';
 import { KOOK_MESSAGES } from './messages.js';
@@ -128,47 +119,46 @@ function summarizeStatus(
   t: (zh: string, ...args: readonly (string | number)[]) => string,
 ): {
   readonly badge: ConsoleStatus;
-  readonly railTone: WorkbenchStatusTone;
-  readonly pulse: boolean;
+  readonly cardState: AdapterAccountCardState;
   readonly label: string;
 } {
   if (summary?.pendingLogin || summary?.phase === 'awaiting_assist') {
-    return { badge: 'warning', railTone: 'warning', pulse: true, label: t('等待登录') };
+    return { badge: 'warning', cardState: 'verify', label: t('等待登录') };
   }
   if (summary?.connected && summary.status === 'online') {
-    return { badge: 'ok', railTone: 'online', pulse: true, label: t('在线') };
+    return { badge: 'ok', cardState: 'online', label: t('在线') };
   }
   if (summary?.phase === 'retrying') {
-    return { badge: 'warning', railTone: 'warning', pulse: true, label: t('重连等待') };
+    return { badge: 'warning', cardState: 'connecting', label: t('重连等待') };
   }
   if (summary?.phase === 'failed' || (runtimeEndpoint?.execution?.status === 'failed' && runtimeEndpoint.execution.action === 'start')) {
-    return { badge: 'danger', railTone: 'danger', pulse: false, label: t('启动失败') };
+    return { badge: 'danger', cardState: 'error', label: t('启动失败') };
   }
   if (summary?.phase === 'starting' || (runtimeEndpoint?.execution?.status === 'pending' && runtimeEndpoint.execution.action === 'start')) {
-    return { badge: 'progress', railTone: 'warning', pulse: true, label: t('启动中') };
+    return { badge: 'progress', cardState: 'connecting', label: t('启动中') };
   }
   if (summary?.transportState === 'connecting') {
-    return { badge: 'progress', railTone: 'warning', pulse: true, label: t('连接中') };
+    return { badge: 'progress', cardState: 'connecting', label: t('连接中') };
   }
   if (summary?.transportState === 'reconnecting') {
-    return { badge: 'warning', railTone: 'warning', pulse: true, label: t('重连中') };
+    return { badge: 'warning', cardState: 'connecting', label: t('重连中') };
   }
   if (summary?.transportState === 'stopped' || (runtimeEndpoint && !runtimeEndpoint.desiredEnabled)) {
-    return { badge: 'neutral', railTone: 'idle', pulse: false, label: t('已停止') };
+    return { badge: 'neutral', cardState: 'stopped', label: t('已停止') };
   }
   if (summary?.transportState === 'open') {
-    return { badge: 'ok', railTone: 'online', pulse: true, label: t('已连接') };
+    return { badge: 'ok', cardState: 'online', label: t('已连接') };
   }
   if (summary?.transportState === 'closed') {
-    return { badge: 'danger', railTone: 'danger', pulse: false, label: t('已断开') };
+    return { badge: 'danger', cardState: 'error', label: t('已断开') };
   }
   if (summary?.transportState === 'idle') {
-    return { badge: 'neutral', railTone: 'idle', pulse: false, label: t('未连接') };
+    return { badge: 'neutral', cardState: 'stopped', label: t('未连接') };
   }
   if (runtimeEndpoint?.started) {
-    return { badge: 'ok', railTone: 'online', pulse: true, label: t('启用中') };
+    return { badge: 'ok', cardState: 'online', label: t('启用中') };
   }
-  return { badge: 'neutral', railTone: 'idle', pulse: false, label: t('离线') };
+  return { badge: 'neutral', cardState: 'stopped', label: t('离线') };
 }
 
 function describeMutationError(
@@ -275,7 +265,6 @@ export default function KookWorkbench({
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stageTab, setStageTab] = useState<'runtime' | 'guide'>('runtime');
-  const [previewMode, setPreviewMode] = useState<'websocket' | 'webhook'>('websocket');
   const [guideWebhookPath, setGuideWebhookPath] = useState('/kook/webhook');
   const [copiedKey, setCopiedKey] = useState<string | undefined>(undefined);
 
@@ -435,9 +424,9 @@ export default function KookWorkbench({
       else ws += 1;
       if (acc.values['apiProxy.port'] || acc.values['streamProxy.port']) proxy += 1;
       const st = summarizeStatus(acc.summary, acc.runtimeEndpoint, t);
-      if (st.railTone === 'online') online += 1;
-      else if (st.railTone === 'danger') failed += 1;
-      else if (st.railTone === 'warning') starting += 1;
+      if (st.cardState === 'online') online += 1;
+      else if (st.cardState === 'error') failed += 1;
+      else if (st.cardState === 'connecting' || st.cardState === 'verify') starting += 1;
     }
     return { online, ws, webhook, proxy, starting, failed };
   }, [accounts, t]);
@@ -751,18 +740,8 @@ export default function KookWorkbench({
     [status.fields],
   );
 
-  const heroStatus = useMemo(() => {
-    if (stats.online > 0) return { label: t('网关在线'), tone: 'online' as const, pulse: true };
-    if (stats.failed > 0) return { label: t('实例异常'), tone: 'warning' as const, pulse: true };
-    if (stats.starting > 0) return { label: t('正在建连'), tone: 'warning' as const, pulse: true };
-    return { label: t('等待接入'), tone: 'idle' as const, pulse: false };
-  }, [stats.failed, stats.online, stats.starting, t]);
-
   const activeCfg = selectedAccount?.values ?? {};
-  const activeMode = selectedAccount
-    ? (activeCfg.connection === 'webhook' ? 'webhook' : 'websocket')
-    : previewMode;
-  const isWebhookMode = activeMode === 'webhook';
+  const isWebhookMode = activeCfg.connection === 'webhook';
   const activeWebhookUrl = buildWebhookPreviewUrl(
     selectedAccount ? activeCfg.webhookPath : guideWebhookPath,
   );
@@ -770,9 +749,6 @@ export default function KookWorkbench({
   const activeState = selectedAccount
     ? summarizeStatus(selectedAccount.summary, selectedAccount.runtimeEndpoint, t)
     : undefined;
-  const activeOnline = activeState?.railTone === 'online';
-  const activeFailed = activeState?.railTone === 'danger';
-  const activeDesired = Boolean(selectedAccount?.desiredEnabled);
   const activeLogLevel = activeCfg.logLevel || 'info';
   const activeIgnore = activeCfg.ignore || 'bot';
   const activeTimeout = activeCfg.timeout || '10000';
@@ -783,80 +759,6 @@ export default function KookWorkbench({
     : activePrefix === ''
       ? t('无前缀')
       : activePrefix;
-  const activeTokenArmed = Boolean(activeCfg.token);
-  const activeEncryptArmed = Boolean(activeCfg.encrypt_key);
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const stepStatus = (readyWhen: boolean): PipelineStepStatus => (
-      activeOnline ? (readyWhen ? 'ready' : 'active') : activeFailed ? 'danger' : activeDesired ? 'warning' : 'idle'
-    );
-    return [
-      {
-        id: 'portal',
-        icon: <Cloud />,
-        title: t('KOOK 开发者中心'),
-        subtitle: t('应用令牌与机器人配置'),
-        value: activeCfg['apiProxy.port'] ? t('回环代理 :{0}', activeCfg['apiProxy.port']) : t('直连 kookapp.cn'),
-        status: stepStatus(activeTokenArmed),
-      },
-      {
-        id: 'transport',
-        icon: isWebhookMode ? <Webhook /> : <Radio />,
-        title: t('WebSocket / Webhook'),
-        subtitle: isWebhookMode ? t('HTTPS 推送回调') : t('WSS 全双工长连接'),
-        value: isWebhookMode
-          ? <CodeText className="break-all">{activeWebhookUrl}</CodeText>
-          : 'wss://gateway.kookapp.cn',
-        status: activeOnline ? 'active' : activeFailed ? 'danger' : activeDesired ? 'warning' : 'idle',
-        action: isWebhookMode ? (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => copyText('pipeline-url', activeWebhookUrl)}
-            className="console-touch"
-          >
-            {copiedKey === 'pipeline-url' ? <Check /> : <Copy />}
-            {copiedKey === 'pipeline-url' ? t('已复制') : t('复制回调')}
-          </Button>
-        ) : undefined,
-      },
-      {
-        id: 'auth',
-        icon: <ShieldCheck />,
-        title: t('Token & EncryptKey'),
-        subtitle: isWebhookMode ? t('Verify Token + AES-256') : t('Bot Token 鉴权握手'),
-        value: activeTokenArmed
-          ? (isWebhookMode && activeEncryptArmed ? 'Token · EncryptKey ✓' : t('凭据已配置'))
-          : t('待配置令牌'),
-        status: activeTokenArmed ? (activeOnline ? 'ready' : 'active') : 'idle',
-      },
-      {
-        id: 'dispatch',
-        icon: <MessageSquare />,
-        title: t('频道与私聊响应'),
-        subtitle: t('忽略策略 {0} · 前缀 {1}', activeIgnore, activePrefixDisplay),
-        value: t('日志 {0} · 超时 {1}ms', activeLogLevel, activeTimeout),
-        status: activeOnline ? 'ready' : activeDesired ? 'active' : 'idle',
-      },
-    ];
-  }, [
-    activeCfg,
-    activeDesired,
-    activeEncryptArmed,
-    activeFailed,
-    activeIgnore,
-    activeLogLevel,
-    activeOnline,
-    activePrefixDisplay,
-    activeTimeout,
-    activeTokenArmed,
-    activeWebhookUrl,
-    copiedKey,
-    copyText,
-    isWebhookMode,
-    t,
-  ]);
 
   const selectedTestKey = selectedAccount ? (selectedAccount.canonicalId || selectedAccount.id) : '';
   const selectedTestOutcome = selectedTestKey
@@ -913,266 +815,97 @@ export default function KookWorkbench({
     return items.length > 0 ? items : drift.configOnly;
   }, [drift]);
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="emerald"
-        icon={<Gamepad2 />}
-        title={t('KOOK 机器人工作台')}
-        subtitle={t('KOOK 机器人连接与状态管理')}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">WS · Webhook</Badge>
-            {!canManage && status.fields.length > 0 ? <Badge variant="neutral">{t('只读模式')}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void loadAll(true)}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {t('刷新状态')}
-            </Button>
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                disabled={mutationLocked}
-                onClick={() => openAddDialog('websocket')}
-                className="console-touch"
-              >
-                <Plus />
-                {t('添加 KOOK 机器人')}
-              </Button>
-            ) : null}
-          </>
-        )}
-        metrics={[
-          {
-            label: t('在线机器人'),
-            value: stats.online,
-            hint: t('共 {0} 个实例', accounts.length),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: t('模式分布'),
-            value: `${stats.ws} / ${stats.webhook}`,
-            hint: t('WS / Webhook'),
-            tone: accounts.length > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('日志与代理'),
-            value: t('{0} 项代理', stats.proxy),
-            hint: t('8 档日志可控'),
-            tone: stats.proxy > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('控制台状态'),
-            value: runtime?.needsMigration
-              ? t('需确认迁移')
-              : runtimeBlocked
-                ? t('待刷新确认')
-                : canManage
-                  ? t('持久化就绪')
-                  : t('只读模式'),
-            tone: runtime?.needsMigration || runtimeBlocked ? 'warning' : 'default',
-          },
-        ]}
-      />
+  const statusSummary = accounts.length > 0
+    ? stats.failed > 0
+      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
+      : t('{0} / {1} 在线', stats.online, accounts.length)
+    : t('未接入机器人');
 
-      {loadError ? <ErrorAlert error={loadError} onRetry={() => void loadAll(true)} /> : null}
-
-      {notice ? (
-        <Alert variant={notice.tone}>
-          <AlertDescription>{notice.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {runtimeBlocked ? (
-        <Banner
-          tone="warn"
-          action={(
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              onClick={() => void loadAll(true)}
-              className="console-touch"
-            >
-              <RefreshCw />
-              {t('刷新清单')}
-            </Button>
-          )}
-        >
-          {t('刷新账号清单后再操作（并发修订号已变化或上次提交结果待核实）。')}
-        </Banner>
-      ) : null}
-
-      {runtime?.needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            runtime.canMigrate && runtimeEndpoints.length > 0 ? (
-              <Button
-                type="button"
-                variant="white"
-                size="sm"
-                disabled={Boolean(busyKey)}
-                onClick={handleMigrateNow}
-                className="console-touch"
-              >
-                {t('立即迁移')}
-              </Button>
-            ) : undefined
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: t('重试'),
+        onAction: () => void loadAll(true),
+      }
+    : runtimeBlocked
+      ? {
+          tone: 'warning',
+          message: t('刷新账号清单后再操作（并发修订号已变化或上次提交结果待核实）。'),
+          actionLabel: t('刷新清单'),
+          onAction: () => void loadAll(true),
+        }
+      : runtime?.needsMigration
+        ? {
+            tone: 'warning',
+            message: t('首次修改前需迁移现有配置文件账号；迁移后以控制台数据库为准。'),
+            actionLabel: runtime.canMigrate && runtimeEndpoints.length > 0 ? t('立即迁移') : undefined,
+            actionDisabled: Boolean(busyKey),
+            onAction: runtime.canMigrate && runtimeEndpoints.length > 0 ? handleMigrateNow : undefined,
           }
-        >
-          {t('首次修改前需迁移现有配置文件账号；迁移后以控制台数据库为准。')}
-        </Banner>
-      ) : null}
+        : drift?.hasDivergence && driftImportTargets.length > 0 && canManage
+          ? {
+              tone: 'warning',
+              message: t('检测到未导入的 YAML 账号配置差异，可在下方列表或接入指引页同步。'),
+              actionLabel: t('一键导入配置'),
+              actionDisabled: mutationLocked,
+              onAction: () => void handleImportDrift(driftImportTargets[0]!.id, false),
+            }
+          : !canManage && status.fields.length > 0
+            ? {
+                tone: 'default',
+                message: t('仅支持只读查看（当前环境未启用账号持久化仓库）。'),
+              }
+            : null;
 
-      {drift?.hasDivergence && driftImportTargets.length > 0 && canManage ? (
-        <Banner
-          tone="warn"
-          action={(
+  const topNotice: AdapterWorkbenchAlert | null = notice
+    ? {
+        tone: notice.tone,
+        message: notice.message,
+        actionLabel: t('知道了'),
+        onAction: () => setNotice(undefined),
+      }
+    : null;
+
+  return (
+    <AdapterWorkbenchShell
+      icon={<Gamepad2 className="size-4" />}
+      title="KOOK"
+      statusSummary={statusSummary}
+      addLabel={t('添加 KOOK 机器人')}
+      onAdd={canAdd ? () => openAddDialog('websocket') : undefined}
+      addDisabled={mutationLocked}
+      onRefresh={() => void loadAll(true)}
+      refreshing={refreshing || loading}
+      refreshLabel={t('刷新状态')}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={accounts.length === 0}
+      emptyGuide={(
+        <AdapterEmptyGuide
+          icon={<Gamepad2 className="size-5" />}
+          title={t('尚未配置 KOOK 机器人')}
+          description={t('先添加首个 KOOK Bot Token，即可启用 WebSocket 长连接或 Webhook 回调并直达会话。')}
+          actionLabel={canAdd ? t('创建 WebSocket 机器人') : undefined}
+          onAction={canAdd ? () => openAddDialog('websocket') : undefined}
+          actionDisabled={mutationLocked}
+          secondaryAction={canAdd ? (
             <Button
               type="button"
-              variant="white"
+              variant="secondary"
               size="sm"
               disabled={mutationLocked}
-              onClick={() => void handleImportDrift(driftImportTargets[0]!.id, false)}
+              onClick={() => openAddDialog('webhook', guideWebhookPath)}
               className="console-touch"
             >
-              {t('一键导入配置')}
+              <Webhook className="size-4" />
+              {t('创建 Webhook 机器人')}
             </Button>
-          )}
-        >
-          {t('检测到未导入的 YAML 账号配置差异，可在下方列表或接入指引页同步。')}
-        </Banner>
-      ) : null}
-
-      <PipelineFlow
-        title={t('KOOK 双模实时拓扑链路')}
-        description={
-          selectedAccount
-            ? t('实例 {0} · {1}', selectedAccount.id, isWebhookMode ? t('Webhook 回调') : t('WebSocket 长连接'))
-            : t('实时映射 KOOK 开发者中心、连接通道、加密验签与消息分发')
-        }
-        actions={(
-          <ContentStack direction="row" gap="tight" align="center" wrap>
-            {!selectedAccount ? (
-              <>
-                <Chip
-                  pressed={previewMode === 'websocket'}
-                  onPressedChange={() => setPreviewMode('websocket')}
-                  className="console-touch"
-                >
-                  {t('预览 WS')}
-                </Chip>
-                <Chip
-                  pressed={previewMode === 'webhook'}
-                  onPressedChange={() => setPreviewMode('webhook')}
-                  className="console-touch"
-                >
-                  {t('预览 Webhook')}
-                </Chip>
-              </>
-            ) : null}
-            <Badge variant={activeOnline ? 'success' : 'neutral'}>
-              {activeOnline ? t('运行中') : t('未激活')}
-            </Badge>
-          </ContentStack>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{t('实例列表')}</span>
-            <Badge variant="neutral"><span className="tabular-nums">{accounts.length}</span></Badge>
-          </div>
-        )}
-        rail={
-          loading && accounts.length === 0 ? (
-            <LoadingBlock label={t('正在加载 KOOK 账号…')} lines={3} />
-          ) : accounts.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={t('暂无实例')}
-              description={t('点击上方按钮添加 KOOK 机器人。')}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {accounts.map((acc) => {
-                const st = summarizeStatus(acc.summary, acc.runtimeEndpoint, t);
-                const isWebhook = acc.values.connection === 'webhook';
-                const logLv = acc.values.logLevel || 'info';
-                const subText = isWebhook
-                  ? (acc.values.webhookPath || '/kook/webhook')
-                  : (acc.values['streamProxy.port'] ? `proxy :${acc.values['streamProxy.port']}` : `log:${logLv}`);
-                const isSelected = selectedAccount?.id === acc.id;
-
-                return (
-                  <BotRailItem
-                    key={acc.instanceId ?? acc.id}
-                    icon={<Gamepad2 />}
-                    title={acc.id}
-                    subtitle={subText}
-                    status={{
-                      tone: st.railTone,
-                      pulse: st.pulse,
-                      label: st.label,
-                    }}
-                    badge={(
-                      <div className="inline-flex items-center gap-1">
-                        <Badge variant={isWebhook ? 'info' : 'neutral'}>
-                          {isWebhook ? t('Hook') : t('WS')}
-                        </Badge>
-                        <Badge variant="outline">{logLv}</Badge>
-                      </div>
-                    )}
-                    actions={
-                      acc.instanceId && canManage ? (
-                        <Switch
-                          checked={acc.desiredEnabled}
-                          disabled={mutationLocked || acc.retiring}
-                          aria-label={t('启停 KOOK 实例 {0}', acc.id)}
-                          onCheckedChange={() => handleToggleStartStop(acc)}
-                        />
-                      ) : undefined
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedId(acc.id)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={(
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={canAdd ? mutationLocked : false}
-            onClick={() => openAddDialog('websocket')}
-            className="w-full console-touch"
-          >
-            <Plus />
-            {t('新增接入')}
-          </Button>
-        )}
-        stage={(
+          ) : undefined}
+        />
+      )}
+      extraSlot={
+        accounts.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{t('运行态与连通探针')}</TabsTrigger>
@@ -1415,41 +1148,7 @@ export default function KookWorkbench({
                       </CardContent>
                     </Card>
                   </>
-                ) : (
-                  <Card>
-                    <CardContent>
-                      <EmptyState
-                        icon={Gamepad2}
-                        title={t('尚未配置 KOOK 机器人')}
-                        description={t('先添加首个 KOOK Bot Token，即可启用 WebSocket 长连接或 Webhook 回调并直达会话。')}
-                      />
-                      <ContentStack direction="row" gap="tight" justify="center" wrap className="pt-2">
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          disabled={canAdd ? mutationLocked : false}
-                          onClick={() => openAddDialog('websocket')}
-                          className="console-touch"
-                        >
-                          <Plus />
-                          {t('创建 WebSocket 机器人')}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={canAdd ? mutationLocked : false}
-                          onClick={() => openAddDialog('webhook', guideWebhookPath)}
-                          className="console-touch"
-                        >
-                          <Webhook />
-                          {t('创建 Webhook 机器人')}
-                        </Button>
-                      </ContentStack>
-                    </CardContent>
-                  </Card>
-                )}
+                ) : null}
               </ContentStack>
             </TabsContent>
 
@@ -1594,91 +1293,232 @@ export default function KookWorkbench({
               </ContentStack>
             </TabsContent>
           </Tabs>
-        )}
-      />
-
-      <WorkbenchDrawer
-        open={Boolean(editor)}
-        onOpenChange={(open) => {
-          if (!open && !busyKey) {
-            setEditor(undefined);
-            setEditorError(undefined);
-          }
-        }}
-        size="wide"
-        title={
-          editor?.mode === 'edit'
-            ? (editor.id.trim() !== (editor.originalId ?? '') ? t('替换 KOOK 机器人') : t('编辑 KOOK 机器人'))
-            : t('接入新 KOOK 机器人')
-        }
-        description={
-          editor?.mode === 'edit'
-            ? t('账号「{0}」详情', editor.originalId ?? editor.id)
-            : t('填写 KOOK Bot Token 并选择 WebSocket 或 Webhook 连接模式。')
-        }
-      >
-        {editor ? (
-          <KookAccountForm
-            editor={editor}
-            onChange={setEditor}
-            onSave={handleDialogSave}
-            onCancel={() => {
-              setEditor(undefined);
-              setEditorError(undefined);
+        ) : undefined
+      }
+      overlays={(
+        <>
+          <WorkbenchDrawer
+            open={Boolean(editor)}
+            onOpenChange={(open) => {
+              if (!open && !busyKey) {
+                setEditor(undefined);
+                setEditorError(undefined);
+              }
             }}
-            busyKey={busyKey}
-            error={editorError}
-            copiedKey={copiedKey}
-            onCopyUrl={copyText}
-            fieldLookup={fieldLookup}
-            locale={locale}
-            t={t}
+            size="wide"
+            title={
+              editor?.mode === 'edit'
+                ? (editor.id.trim() !== (editor.originalId ?? '') ? t('替换 KOOK 机器人') : t('编辑 KOOK 机器人'))
+                : t('接入新 KOOK 机器人')
+            }
+            description={
+              editor?.mode === 'edit'
+                ? t('账号「{0}」详情', editor.originalId ?? editor.id)
+                : t('填写 KOOK Bot Token 并选择 WebSocket 或 Webhook 连接模式。')
+            }
+          >
+            {editor ? (
+              <KookAccountForm
+                editor={editor}
+                onChange={setEditor}
+                onSave={handleDialogSave}
+                onCancel={() => {
+                  setEditor(undefined);
+                  setEditorError(undefined);
+                }}
+                busyKey={busyKey}
+                error={editorError}
+                copiedKey={copiedKey}
+                onCopyUrl={copyText}
+                fieldLookup={fieldLookup}
+                locale={locale}
+                t={t}
+              />
+            ) : null}
+          </WorkbenchDrawer>
+
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onOpenChange={(open) => {
+              if (!open && !busyKey) setDeleteTarget(undefined);
+            }}
+            title={t('确认删除账号')}
+            description={deleteTarget ? t('确定删除 KOOK 账号「{0}」吗？该账号连接会被停止并从控制台清单移除。', deleteTarget.id) : undefined}
+            confirmLabel={t('确认删除')}
+            cancelLabel={t('取消')}
+            variant="destructive"
+            onConfirm={async () => {
+              if (!deleteTarget?.instanceId) return;
+              const target = deleteTarget;
+              await runMutation(`remove:${target.instanceId}`, 'remove', { instanceId: target.instanceId }, {
+                onSuccess: () => {
+                  setDeleteTarget(undefined);
+                  if (selectedId === target.id) setSelectedId(null);
+                  setNotice({ tone: 'success', message: t('已删除账号「{0}」。', target.id) });
+                },
+              });
+            }}
           />
-        ) : null}
-      </WorkbenchDrawer>
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open && !busyKey) setDeleteTarget(undefined);
-        }}
-        title={t('确认删除账号')}
-        description={deleteTarget ? t('确定删除 KOOK 账号「{0}」吗？该账号连接会被停止并从控制台清单移除。', deleteTarget.id) : undefined}
-        confirmLabel={t('确认删除')}
-        cancelLabel={t('取消')}
-        variant="destructive"
-        onConfirm={async () => {
-          if (!deleteTarget?.instanceId) return;
-          const target = deleteTarget;
-          await runMutation(`remove:${target.instanceId}`, 'remove', { instanceId: target.instanceId }, {
-            onSuccess: () => {
-              setDeleteTarget(undefined);
-              if (selectedId === target.id) setSelectedId(null);
-              setNotice({ tone: 'success', message: t('已删除账号「{0}」。', target.id) });
+          <ConfirmDialog
+            open={Boolean(pendingMigration)}
+            onOpenChange={(open) => {
+              if (!open && !busyKey) setPendingMigration(undefined);
+            }}
+            title={t('确认迁移')}
+            description={t('确认迁移以下账号并继续当前操作？原有账号身份与历史将保留。')}
+            confirmLabel={t('确认迁移')}
+            cancelLabel={t('取消')}
+            onConfirm={async () => {
+              await pendingMigration?.execute();
+            }}
+          >
+            {pendingMigration && pendingMigration.ids.length > 0 ? (
+              <ContentStack direction="row" gap="tight" wrap>
+                {pendingMigration.ids.map((id) => <Badge key={id} variant="outline">{id}</Badge>)}
+              </ContentStack>
+            ) : null}
+          </ConfirmDialog>
+        </>
+      )}
+    >
+      {accounts.map((acc) => {
+        const st = summarizeStatus(acc.summary, acc.runtimeEndpoint, t);
+        const isWebhook = acc.values.connection === 'webhook';
+        const logLv = acc.values.logLevel || 'info';
+        const testKey = acc.canonicalId || acc.id;
+        const subText = isWebhook
+          ? (acc.values.webhookPath || '/kook/webhook')
+          : (acc.values['streamProxy.port'] ? `proxy :${acc.values['streamProxy.port']}` : `log:${logLv}`);
+        const isBusyHere = Boolean(
+          (busyKey && acc.instanceId && busyKey.endsWith(`:${acc.instanceId}`))
+          || busyKey === `test:${testKey}`,
+        );
+
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: t('传输模式'),
+            value: isWebhook ? 'Webhook' : 'WebSocket',
+          },
+          {
+            label: t('SDK 日志'),
+            value: logLv,
+          },
+          ...(acc.values.commandPrefix
+            ? [{ label: t('指令前缀'), value: acc.values.commandPrefix }]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'select',
+            label: t('查看详情'),
+            onSelect: () => {
+              setSelectedId(acc.id);
+              setStageTab('runtime');
             },
-          });
-        }}
-      />
+          },
+          ...(acc.instanceId && runtime?.canUpdate
+            ? [{
+                key: 'edit',
+                label: t('编辑配置'),
+                disabled: mutationLocked || isBusyHere,
+                onSelect: () => {
+                  setSelectedId(acc.id);
+                  openEditDialog(acc);
+                },
+              }]
+            : []),
+          {
+            key: 'probe',
+            label: t('运行探针'),
+            disabled: Boolean(busyKey),
+            onSelect: () => {
+              setSelectedId(acc.id);
+              setStageTab('runtime');
+              void handleTestConnection(testKey);
+            },
+          },
+          ...(acc.instanceId && status.canRemove && canManage
+            ? [{
+                key: 'delete',
+                label: t('删除'),
+                variant: 'danger' as const,
+                disabled: mutationLocked || isBusyHere,
+                onSelect: () => setDeleteTarget(acc),
+              }]
+            : []),
+        ];
 
-      <ConfirmDialog
-        open={Boolean(pendingMigration)}
-        onOpenChange={(open) => {
-          if (!open && !busyKey) setPendingMigration(undefined);
-        }}
-        title={t('确认迁移')}
-        description={t('确认迁移以下账号并继续当前操作？原有账号身份与历史将保留。')}
-        confirmLabel={t('确认迁移')}
-        cancelLabel={t('取消')}
-        onConfirm={async () => {
-          await pendingMigration?.execute();
-        }}
-      >
-        {pendingMigration && pendingMigration.ids.length > 0 ? (
-          <ContentStack direction="row" gap="tight" wrap>
-            {pendingMigration.ids.map((id) => <Badge key={id} variant="outline">{id}</Badge>)}
-          </ContentStack>
-        ) : null}
-      </ConfirmDialog>
-    </ContentStack>
+        return (
+          <AdapterAccountCard
+            key={acc.instanceId ?? acc.id}
+            name={acc.id}
+            subtitle={subText}
+            avatarFallback="KK"
+            state={st.cardState}
+            statusLabel={st.label}
+            selected={selectedAccount?.id === acc.id}
+            enabled={acc.desiredEnabled}
+            toggleDisabled={mutationLocked || acc.retiring}
+            toggleLabel={t('启停 KOOK 实例 {0}', acc.id)}
+            onToggleEnabled={acc.instanceId && canManage ? () => handleToggleStartStop(acc) : undefined}
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary={t('KOOK 机器人在线运行中，已准备好收发消息。')}
+            errorMessage={acc.summary?.lastError?.message || t('连接启动失败，请检查 Bot Token 后重试。')}
+            footerMeta={
+              acc.values['apiProxy.port']
+                ? `${isWebhook ? 'Webhook' : 'WebSocket'} · ${t('已启用代理 :{0}', acc.values['apiProxy.port'])}`
+                : (isWebhook ? 'Webhook' : 'WebSocket')
+            }
+            secondaryAction={
+              st.cardState === 'error' && acc.instanceId && runtime?.canUpdate
+                ? {
+                    label: t('修改凭据'),
+                    variant: 'soft',
+                    disabled: mutationLocked || isBusyHere,
+                    onClick: () => {
+                      setSelectedId(acc.id);
+                      openEditDialog(acc);
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              st.cardState === 'online'
+                ? {
+                    label: t('进入会话'),
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedId(acc.id);
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState(null, '', kookScopeHref(acc.id));
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }
+                    },
+                  }
+                : st.cardState === 'error' && acc.instanceId && canManage
+                  ? {
+                      label: t('重试'),
+                      variant: 'primary',
+                      disabled: mutationLocked || isBusyHere,
+                      loading: isBusyHere,
+                      onClick: () => handleToggleStartStop(acc),
+                    }
+                  : st.cardState === 'stopped' && acc.instanceId && canManage
+                    ? {
+                        label: t('启动'),
+                        variant: 'primary',
+                        disabled: mutationLocked || isBusyHere,
+                        loading: isBusyHere,
+                        onClick: () => handleToggleStartStop(acc),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }

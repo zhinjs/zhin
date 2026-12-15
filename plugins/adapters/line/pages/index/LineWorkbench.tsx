@@ -9,17 +9,20 @@ import {
   MessageSquare,
   Pencil,
   Play,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
   Square,
   Trash2,
-  Webhook,
 } from 'lucide-react';
 import {
+  AdapterAccountCard,
+  AdapterEmptyGuide,
+  AdapterWorkbenchShell,
   PluginRpcError,
   useLocale,
+  type AdapterAccountCardState,
+  type AdapterAccountMenuItem,
+  type AdapterAccountMetric,
   type AdapterConsoleStatus,
+  type AdapterWorkbenchAlert,
   type PluginUiText,
 } from '@zhin.js/client';
 import {
@@ -27,8 +30,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Banner,
-  BotRailItem,
   Button,
   Card,
   CardContent,
@@ -37,24 +38,15 @@ import {
   CardTitle,
   CodeText,
   ContentStack,
-  EmptyState,
-  ErrorAlert,
   KeyValueList,
   LoadingBlock,
-  MasterDetailWorkbench,
-  PipelineFlow,
   StatusBadge,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  WorkbenchHero,
   type ConsoleStatus,
   type KeyValueItem,
-  type PipelineStep,
-  type PipelineStepStatus,
-  type WorkbenchStatusTone,
 } from '@zhin.js/console-ui';
 import {
   AccountEditorDrawer,
@@ -106,17 +98,13 @@ export interface LineWorkbenchProps {
   readonly initialTab?: 'runtime' | 'guide';
 }
 
-function railStatusTone(account: LineAccountView): WorkbenchStatusTone {
+function accountCardState(account: LineAccountView): AdapterAccountCardState {
   if (account.online) return 'online';
-  if (account.phase === 'failed') return 'danger';
+  if (account.phase === 'failed') return 'error';
   if (account.phase === 'starting' || account.phase === 'retrying' || account.phase === 'reconnecting' || account.running) {
-    return 'warning';
+    return 'connecting';
   }
-  return 'idle';
-}
-
-function railStatusPulse(account: LineAccountView): boolean {
-  return Boolean(account.online || account.phase === 'starting' || account.phase === 'retrying');
+  return 'stopped';
 }
 
 function accountConsoleStatus(account: LineAccountView): ConsoleStatus {
@@ -580,103 +568,6 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
   const origin = defaultPreviewOrigin();
   const activeWebhookPath = selectedAccount?.webhookPath ?? DEFAULT_WEBHOOK_PATH;
   const activeWebhookUrl = buildWebhookUrl(origin, activeWebhookPath);
-  const activeOnline = Boolean(selectedAccount?.online);
-  const activeFailed = selectedAccount?.phase === 'failed';
-  const activeRunning = Boolean(selectedAccount?.running);
-
-  const heroStatus = useMemo(() => {
-    if (stats.online > 0) {
-      return { label: t('网关在线'), tone: 'online' as const, pulse: true };
-    }
-    if (stats.failed > 0) {
-      return { label: t('实例异常'), tone: 'danger' as const, pulse: false };
-    }
-    if (stats.starting > 0) {
-      return { label: t('正在建连'), tone: 'warning' as const, pulse: true };
-    }
-    return { label: t('等待接入'), tone: 'idle' as const, pulse: false };
-  }, [stats.failed, stats.online, stats.starting, t]);
-
-  const pipelineSteps = useMemo<readonly PipelineStep[]>(() => {
-    const devStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : selectedAccount
-          ? 'active'
-          : 'idle';
-    const webhookStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeFailed
-        ? 'danger'
-        : activeRunning
-          ? 'active'
-          : 'idle';
-    const signatureStatus: PipelineStepStatus = selectedAccount?.channelSecretDisplay
-      ? (activeOnline ? 'ready' : 'active')
-      : 'idle';
-    const replyStatus: PipelineStepStatus = activeOnline
-      ? 'ready'
-      : activeRunning
-        ? 'active'
-        : 'idle';
-
-    return [
-      {
-        id: 'developers',
-        icon: <MessageCircle className="size-4" />,
-        title: t('LINE Developers'),
-        subtitle: t('Messaging API 频道与令牌'),
-        value: selectedAccount ? selectedAccount.id : 'developers.line.biz',
-        status: devStatus,
-      },
-      {
-        id: 'webhook',
-        icon: <Webhook className="size-4" />,
-        title: t('Webhook URL'),
-        subtitle: t('公网 HTTPS 回调接收'),
-        value: activeWebhookUrl,
-        status: webhookStatus,
-        action: (
-          <Button
-            type="button"
-            variant="white"
-            size="sm"
-            onClick={() => void handleCopyUrl(activeWebhookUrl, 'pipeline')}
-            className="console-touch"
-          >
-            {copiedTarget === 'pipeline' ? <Check className="size-4" /> : <Copy className="size-4" />}
-            {copiedTarget === 'pipeline' ? t('已复制') : t('一键复制')}
-          </Button>
-        ),
-      },
-      {
-        id: 'signature',
-        icon: <ShieldCheck className="size-4" />,
-        title: t('Channel Secret 验签'),
-        subtitle: t('x-line-signature HMAC-SHA256'),
-        value: selectedAccount?.channelSecretDisplay ? t('密钥已配置') : t('待配置密钥'),
-        status: signatureStatus,
-      },
-      {
-        id: 'messaging',
-        icon: <MessageSquare className="size-4" />,
-        title: t('Messaging API 回复'),
-        subtitle: t('Reply / Push 自动回复'),
-        value: selectedAccount ? selectedAccount.apiBaseUrl : DEFAULT_API_BASE_URL,
-        status: replyStatus,
-      },
-    ];
-  }, [
-    activeFailed,
-    activeOnline,
-    activeRunning,
-    activeWebhookUrl,
-    copiedTarget,
-    handleCopyUrl,
-    selectedAccount,
-    t,
-  ]);
 
   if (loading) {
     return <LoadingBlock label={t('正在加载 LINE 工作台…')} lines={4} />;
@@ -762,253 +653,110 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
       ]
     : [];
 
-  return (
-    <ContentStack gap="section">
-      <WorkbenchHero
-        tone="emerald"
-        icon={<MessageCircle className="size-4" />}
-        title={t('LINE Messaging API 工作台')}
-        subtitle={t('LINE 频道账号与 Webhook 管理')}
-        status={heroStatus}
-        badges={(
-          <>
-            <Badge variant="outline">Messaging API v2</Badge>
-            {stats.customApi > 0 ? <Badge variant="info">{t('自定义 API 端点')}</Badge> : null}
-          </>
-        )}
-        actions={(
-          <>
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              loading={refreshing}
-              onClick={() => void fetchAll(false)}
-              className="console-touch"
-            >
-              <RefreshCw className="size-4" aria-hidden="true" />
-              {t('刷新状态')}
-            </Button>
-            {canAdd ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setEditorMode({ open: true, kind: 'add' })}
-                className="console-touch"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t('添加 LINE 账号')}
-              </Button>
-            ) : null}
-          </>
-        )}
-        metrics={[
-          {
-            label: t('在线频道'),
-            value: stats.online,
-            hint: t('共 {0} 个账号', accounts.length),
-            tone: stats.online > 0 ? 'success' : 'default',
-          },
-          {
-            label: t('运行实例'),
-            value: stats.running,
-            hint: t('已启用接收'),
-            tone: stats.running > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('Webhook 路由'),
-            value: stats.routes,
-            hint: t('HTTPS POST'),
-            tone: stats.routes > 0 ? 'primary' : 'default',
-          },
-          {
-            label: t('自定义 API'),
-            value: stats.customApi,
-            hint: t('api.line.me'),
-            tone: stats.customApi > 0 ? 'warning' : 'default',
-          },
-        ]}
-      />
+  const statusSummary = accounts.length > 0
+    ? stats.failed > 0
+      ? t('{0} 在线 · {1} 异常', stats.online, stats.failed)
+      : t('{0} / {1} 在线', stats.online, accounts.length)
+    : t('未接入频道');
 
-      {loadError ? (
-        <ErrorAlert error={loadError} onRetry={() => void fetchAll(true)} />
-      ) : null}
-
-      {actionError ? (
-        <ErrorAlert error={actionError} onRetry={() => setActionError(null)} />
-      ) : null}
-
-      {actionNotice ? (
-        <Banner tone="neutral">{actionNotice}</Banner>
-      ) : null}
-
-      {hasLoaded && !loadError && !canWrite && status.configStore === false ? (
-        <Banner tone="neutral">{t('权限不足或仅只读查看：无法修改账号配置')}</Banner>
-      ) : null}
-
-      {needsMigration ? (
-        <Banner
-          tone="warn"
-          action={
-            <Button
-              type="button"
-              variant="white"
-              size="sm"
-              className="console-touch"
-              onClick={() => {
-                if (accounts.length === 0) {
-                  setEditorMode({ open: true, kind: 'add' });
-                  return;
+  const topAlert: AdapterWorkbenchAlert | null = loadError
+    ? {
+        tone: 'destructive',
+        message: loadError,
+        actionLabel: t('重试'),
+        onAction: () => void fetchAll(true),
+      }
+    : actionError
+      ? {
+          tone: 'destructive',
+          message: actionError,
+          actionLabel: t('知道了'),
+          onAction: () => setActionError(null),
+        }
+      : needsMigration
+        ? {
+            tone: 'warning',
+            message: t('首次使用请确认迁移 YAML 账号清单'),
+            actionLabel: t('确认迁移'),
+            onAction: () => {
+              if (accounts.length === 0) {
+                setEditorMode({ open: true, kind: 'add' });
+                return;
+              }
+              const first = accounts[0]!;
+              setPendingMutation(() => async () => {
+                try {
+                  await callPluginRpc(pluginId, 'endpoint-import', {
+                    id: first.id,
+                    start: first.running,
+                    expectedGeneration: runtime?.generation ?? 0,
+                    expectedRevision: runtime?.revision ?? null,
+                    confirmMigration: true,
+                  });
+                  await fetchAll(false);
+                } catch (err) {
+                  setActionError(errorText(err, i18n));
                 }
-                const first = accounts[0]!;
-                setPendingMutation(() => async () => {
-                  try {
-                    await callPluginRpc(pluginId, 'endpoint-import', {
-                      id: first.id,
-                      start: first.running,
-                      expectedGeneration: runtime?.generation ?? 0,
-                      expectedRevision: runtime?.revision ?? null,
-                      confirmMigration: true,
-                    });
-                    await fetchAll(false);
-                  } catch (err) {
-                    setActionError(errorText(err, i18n));
-                  }
-                });
-                setMigrationDialogOpen(true);
-              }}
-            >
-              {t('确认迁移')}
-            </Button>
+              });
+              setMigrationDialogOpen(true);
+            },
           }
-        >
-          {t('首次使用请确认迁移 YAML 账号清单')}
-        </Banner>
-      ) : null}
+        : drift.hasDivergence && canWrite
+          ? {
+              tone: 'warning',
+              message: t('发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回'),
+              actionLabel: drift.canImport && importTargets.length > 0
+                ? t('从配置导入')
+                : drift.canWriteback && accounts.length > 0
+                  ? t('写回配置文件')
+                  : undefined,
+              actionDisabled: driftBusy,
+              onAction: drift.canImport && importTargets.length > 0
+                ? () => void handleImportDrifted()
+                : drift.canWriteback && accounts.length > 0
+                  ? () => void handleWriteback()
+                  : undefined,
+            }
+          : hasLoaded && !loadError && !canWrite && status.configStore === false
+            ? {
+                tone: 'default',
+                message: t('权限不足或仅只读查看：无法修改账号配置'),
+              }
+            : null;
 
-      {drift.hasDivergence && canWrite ? (
-        <Banner
-          tone="warn"
-          action={(
-            <ContentStack direction="row" gap="tight" wrap>
-              {drift.canImport && importTargets.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleImportDrifted()}
-                  className="console-touch"
-                >
-                  {t('从配置导入')}
-                </Button>
-              ) : null}
-              {drift.canWriteback && accounts.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="white"
-                  size="sm"
-                  loading={driftBusy}
-                  onClick={() => void handleWriteback()}
-                  className="console-touch"
-                >
-                  {t('写回配置文件')}
-                </Button>
-              ) : null}
-            </ContentStack>
-          )}
-        >
-          {t('发现运行时账号与 zhin.config.yml 不一致，可按需导入或写回')}
-        </Banner>
-      ) : null}
+  const topNotice: AdapterWorkbenchAlert | null = actionNotice
+    ? {
+        tone: 'success',
+        message: actionNotice,
+        actionLabel: t('知道了'),
+        onAction: () => setActionNotice(null),
+      }
+    : null;
 
-      <PipelineFlow
-        title={t('LINE Webhook 与回复链路')}
-        description={
-          selectedAccount
-            ? `${selectedAccount.id} · ${selectedAccount.webhookPath} · ${selectedAccount.apiBaseUrl}`
-            : t('追踪 LINE Developers Webhook 事件投递、X-Line-Signature 验签与回复出站链路')
-        }
-        actions={(
-          <Badge variant={activeOnline ? 'success' : 'neutral'}>
-            {activeOnline ? t('链路在线') : t('待连接')}
-          </Badge>
-        )}
-        steps={pipelineSteps}
-      />
-
-      <MasterDetailWorkbench
-        railWidth="default"
-        railHeader={(
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-md font-medium text-foreground">{t('LINE 频道实例')}</span>
-            <Badge variant="neutral" className="tabular-nums">{accounts.length}</Badge>
-          </div>
-        )}
-        rail={
-          accounts.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="generic"
-              title={t('暂无频道')}
-              description={t('点击下方新增频道')}
-            />
-          ) : (
-            <div className="flex flex-col gap-1">
-              {accounts.map((account) => {
-                const isSelected = selectedAccount?.id === account.id;
-                const isBusy = busyId === account.id;
-                const isProxy = account.apiBaseUrl !== DEFAULT_API_BASE_URL;
-                return (
-                  <BotRailItem
-                    key={account.id}
-                    icon={<MessageCircle className="size-4" />}
-                    title={account.id}
-                    subtitle={<CodeText tone="plain">{account.webhookPath}</CodeText>}
-                    status={{
-                      tone: railStatusTone(account),
-                      pulse: railStatusPulse(account),
-                      label: accountStatusLabel(account, i18n),
-                    }}
-                    badge={(
-                      <Badge variant={isProxy ? 'warning' : 'info'}>
-                        {isProxy ? 'Proxy' : 'Webhook'}
-                      </Badge>
-                    )}
-                    actions={
-                      canWrite && account.instanceId ? (
-                        <Switch
-                          checked={account.running}
-                          disabled={isBusy}
-                          aria-label={t('启停账号 {0}', account.id)}
-                          onCheckedChange={(checked) => void handleToggleStart(account, checked)}
-                        />
-                      ) : undefined
-                    }
-                    selected={isSelected}
-                    onClick={() => setSelectedId(account.id)}
-                  />
-                );
-              })}
-            </div>
-          )
-        }
-        railFooter={
-          canAdd ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditorMode({ open: true, kind: 'add' })}
-              className="w-full console-touch"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t('添加账号')}
-            </Button>
-          ) : undefined
-        }
-        stage={(
+  return (
+    <AdapterWorkbenchShell
+      icon={<MessageCircle className="size-4" />}
+      title="LINE"
+      statusSummary={statusSummary}
+      addLabel={t('添加 LINE 账号')}
+      onAdd={canAdd ? () => setEditorMode({ open: true, kind: 'add' }) : undefined}
+      onRefresh={() => void fetchAll(false)}
+      refreshing={refreshing}
+      refreshLabel={t('刷新状态')}
+      alert={topAlert}
+      notice={topNotice}
+      isEmpty={accounts.length === 0}
+      emptyGuide={(
+        <AdapterEmptyGuide
+          icon={<MessageCircle className="size-5" />}
+          title={t('尚未配置 LINE 频道')}
+          description={t('添加一个 Messaging API 频道后即可在此查看运行态、运行 endpoint.test 探针并进入对话。')}
+          actionLabel={canAdd ? t('添加 LINE 账号') : undefined}
+          onAction={canAdd ? () => setEditorMode({ open: true, kind: 'add' }) : undefined}
+        />
+      )}
+      extraSlot={
+        accounts.length > 0 ? (
           <Tabs value={stageTab} onValueChange={(next) => setStageTab(next === 'guide' ? 'guide' : 'runtime')}>
             <TabsList>
               <TabsTrigger value="runtime">{t('运行态与连通探针')}</TabsTrigger>
@@ -1140,22 +888,7 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
                       </ContentStack>
                     </CardContent>
                   </Card>
-                ) : (
-                  <EmptyState
-                    illustration="record"
-                    title={t('尚未配置 LINE 频道')}
-                    description={t('添加一个 Messaging API 频道后即可在此查看运行态、运行 endpoint.test 探针并进入对话。')}
-                    action={
-                      canAdd
-                        ? {
-                            label: t('添加 LINE 账号'),
-                            variant: 'primary',
-                            onSelect: () => setEditorMode({ open: true, kind: 'add' }),
-                          }
-                        : undefined
-                    }
-                  />
-                )}
+                ) : null}
               </ContentStack>
             </TabsContent>
 
@@ -1238,36 +971,170 @@ export function LineWorkbench(props: LineWorkbenchProps = {}) {
               </ContentStack>
             </TabsContent>
           </Tabs>
-        )}
-      />
+        ) : undefined
+      }
+      overlays={(
+        <>
+          <AccountEditorDrawer
+            mode={editorMode}
+            status={status}
+            onClose={() => setEditorMode({ open: false })}
+            onSubmit={handleEditorSubmit}
+            i18n={i18n}
+          />
 
-      <AccountEditorDrawer
-        mode={editorMode}
-        status={status}
-        onClose={() => setEditorMode({ open: false })}
-        onSubmit={handleEditorSubmit}
-        i18n={i18n}
-      />
+          <DeleteAccountDialog
+            target={deleteTarget}
+            onClose={() => setDeleteTarget(null)}
+            onConfirm={handleDeleteAccount}
+            i18n={i18n}
+          />
 
-      <DeleteAccountDialog
-        target={deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteAccount}
-        i18n={i18n}
-      />
+          <MigrationConfirmDialog
+            open={migrationDialogOpen}
+            onClose={() => {
+              setMigrationDialogOpen(false);
+              setPendingMutation(null);
+            }}
+            onConfirm={async () => {
+              if (pendingMutation) await pendingMutation();
+              setPendingMutation(null);
+            }}
+            i18n={i18n}
+          />
+        </>
+      )}
+    >
+      {accounts.map((account) => {
+        const cardState = accountCardState(account);
+        const isBusy = busyId === account.id;
+        const isProbing = probeBusyId === account.id;
+        const isProxy = account.apiBaseUrl !== DEFAULT_API_BASE_URL;
 
-      <MigrationConfirmDialog
-        open={migrationDialogOpen}
-        onClose={() => {
-          setMigrationDialogOpen(false);
-          setPendingMutation(null);
-        }}
-        onConfirm={async () => {
-          if (pendingMutation) await pendingMutation();
-          setPendingMutation(null);
-        }}
-        i18n={i18n}
-      />
-    </ContentStack>
+        const metrics: AdapterAccountMetric[] = [
+          {
+            label: t('Webhook 路径'),
+            value: account.webhookPath,
+          },
+          {
+            label: t('API Base URL'),
+            value: isProxy ? t('自定义反代') : t('官方直连'),
+          },
+          ...(account.commandPrefix
+            ? [{ label: t('命令前缀'), value: account.commandPrefix }]
+            : []),
+        ];
+
+        const menuItems: AdapterAccountMenuItem[] = [
+          {
+            key: 'select',
+            label: t('查看详情'),
+            onSelect: () => {
+              setSelectedId(account.id);
+              setStageTab('runtime');
+            },
+          },
+          ...(canWrite
+            ? [{
+                key: 'edit',
+                label: t('编辑配置'),
+                disabled: isBusy,
+                onSelect: () => {
+                  setSelectedId(account.id);
+                  setEditorMode({ open: true, kind: 'edit', account });
+                },
+              }]
+            : []),
+          {
+            key: 'probe',
+            label: t('运行探针'),
+            disabled: isProbing,
+            onSelect: () => {
+              setSelectedId(account.id);
+              setStageTab('runtime');
+              void handleTestConnection(account);
+            },
+          },
+          ...(canRemove && account.instanceId
+            ? [{
+                key: 'delete',
+                label: t('删除'),
+                variant: 'danger' as const,
+                disabled: isBusy,
+                onSelect: () => setDeleteTarget(account),
+              }]
+            : []),
+        ];
+
+        return (
+          <AdapterAccountCard
+            key={account.id}
+            name={account.id}
+            subtitle={account.webhookPath}
+            avatarFallback="LN"
+            state={cardState}
+            statusLabel={accountStatusLabel(account, i18n)}
+            selected={selectedAccount?.id === account.id}
+            enabled={account.running}
+            toggleDisabled={isBusy}
+            toggleLabel={t('启停账号 {0}', account.id)}
+            onToggleEnabled={
+              canWrite && account.instanceId
+                ? (checked) => void handleToggleStart(account, checked)
+                : undefined
+            }
+            menuItems={menuItems}
+            metrics={metrics}
+            healthySummary={t('LINE 频道在线运行中，已准备好接收 Webhook 事件。')}
+            errorMessage={account.lastErrorMessage || t('连接启动失败，请检查 Channel Secret 与 Access Token 后重试。')}
+            footerMeta={`Webhook · ${isProxy ? t('自定义反代') : t('官方直连')}`}
+            secondaryAction={
+              cardState === 'error' && canWrite
+                ? {
+                    label: t('修改凭据'),
+                    variant: 'soft',
+                    disabled: isBusy,
+                    onClick: () => {
+                      setSelectedId(account.id);
+                      setEditorMode({ open: true, kind: 'edit', account });
+                    },
+                  }
+                : undefined
+            }
+            primaryAction={
+              cardState === 'online'
+                ? {
+                    label: t('进入聊天'),
+                    variant: 'secondary',
+                    onClick: () => {
+                      setSelectedId(account.id);
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState(null, '', accountChatHref(account.id));
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }
+                    },
+                  }
+                : cardState === 'error' && canWrite && account.instanceId
+                  ? {
+                      label: t('重试'),
+                      variant: 'primary',
+                      disabled: isBusy,
+                      loading: isBusy,
+                      onClick: () => void handleToggleStart(account, true),
+                    }
+                  : cardState === 'stopped' && canWrite && account.instanceId
+                    ? {
+                        label: t('启动账号'),
+                        variant: 'primary',
+                        disabled: isBusy,
+                        loading: isBusy,
+                        onClick: () => void handleToggleStart(account, true),
+                      }
+                    : undefined
+            }
+          />
+        );
+      })}
+    </AdapterWorkbenchShell>
   );
 }
