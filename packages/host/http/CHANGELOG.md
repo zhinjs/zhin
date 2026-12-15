@@ -1,5 +1,14 @@
 # @zhin.js/host-http
 
+## 1.8.12
+
+### Patch Changes
+
+- ff77021: Add the authenticated, SSRF-safe `endpoint.proxy_media` Console RPC (`endpoint.view` permission), `proxySafeMediaUrl` helper with DNS/IP/redirect validation, streaming size caps, magic-byte raster image MIME sniffing, and optional platform-agnostic `refreshMediaUrl` endpoint retry hook.
+- Updated dependencies [ff77021]
+- Updated dependencies [5c4911e]
+  - @zhin.js/console-protocol@1.10.7
+
 ## 1.8.11
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @zhin.js/adapter-email
 
+## 1.1.49
+
+### Patch Changes
+
+- d419fa8: Allow blank secret fields during adapter `endpoint-replace` so saved credentials are preserved, fix `douyin-live` `endpoint-start` after `endpoint-add`, auto-start newly added `icqq`/`satori`/`milky` endpoints, and auto-restart running endpoints after `endpoint-replace` across these adapters.
+- Updated dependencies [ff77021]
+- Updated dependencies [90f95fc]
+- Updated dependencies [5c4911e]
+  - @zhin.js/console-protocol@1.10.7
+  - @zhin.js/adapter@1.6.10
+  - @zhin.js/core@1.15.10
+  - @zhin.js/client@1.5.11
+
 ## 1.1.48
 
 ### Patch Changes

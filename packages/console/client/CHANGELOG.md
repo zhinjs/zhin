@@ -1,5 +1,22 @@
 # @zhin.js/client
 
+## 1.5.11
+
+### Patch Changes
+
+- 90f95fc: Fix GitHub endpoint `transportState` reporting so `endpoint.list` accurately reflects `online` when running, introduce unified minimal `AdapterWorkbenchShell` / `AdapterAccountCard` / `AdapterEmptyGuide` primitives in `@zhin.js/client`, and migrate the Top 5 adapters (`github`, `slack`, `icqq`, `qq`, `weixin-ilink`) and generic `AdapterConsolePage` onto the unified workbench shell.
+- 5c4911e: Fix ICQQ QQNT quote ID resolution and three adapter/console audit gaps:
+
+  - **ICQQ QQNT quote ID**: `resolveQuoteIdFromIcqqSource()` now generates the standard 28-char base64 group `message_id` (and standard DM `message_id`) from `group_id`/`user_id`/`seq`/`rand`/`time`, falls back to `seq`/`seq:rand` when fields are incomplete, and only uses 64-bit `msg_id` as a last resort so `getMsg()`/`deleteMsg()`/`getChatHistory(seq)` and inbound `message.id` matching work reliably under QQNT.
+  - **Console voice playback**: `resolveMediaSrc()` in `@zhin.js/client` strips optional MIME parameters (such as `;codecs=opus` produced by browser `MediaRecorder`) before checking `SAFE_DATA_MIME`, while continuing to reject unsafe MIME types such as `image/svg+xml`.
+  - **Non-WS adapter `transportState`**: Expose live `transportState` on Discord Interactions, Satori (WS & Webhook), WeChat MP, WeCom, LINE, Milky Webhook, OneBot 12 Webhook, and KOOK Webhook endpoints so they report online status accurately and participate in profile/avatar warming.
+  - **Endpoint `contacts` counts**: Extend `ConsoleEndpointSummary.contacts` with `channels?: number` and add a non-blocking, 60s TTL-cached `warmContacts()` warmup on `EndpointRuntime` (triggered alongside `warmProfiles()`) so `endpoint.list` and `endpoint.info` include friend/group/channel counts without blocking on network I/O.
+
+- Updated dependencies [ff77021]
+- Updated dependencies [5c4911e]
+  - @zhin.js/console-protocol@1.10.7
+  - @zhin.js/contract@1.1.41
+
 ## 1.5.10
 
 ### Patch Changes

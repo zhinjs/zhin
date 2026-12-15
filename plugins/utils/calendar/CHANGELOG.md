@@ -1,5 +1,15 @@
 # @zhin.js/plugin-calendar
 
+## 0.1.40
+
+### Patch Changes
+
+- Updated dependencies [ff77021]
+- Updated dependencies [90f95fc]
+- Updated dependencies [5c4911e]
+  - @zhin.js/host-http@1.8.12
+  - @zhin.js/client@1.5.11
+
 ## 0.1.39
 
 ### Patch Changes
