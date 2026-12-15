@@ -1,0 +1,38 @@
+.changeset/feat-migrate-workbench-onebot-napcat-satori.md
+  h_6f5e45c41d0910 1-8
+plugins/adapters/napcat/pages/index/NapcatWorkbench.tsx
+  h_6f5e45c41d0910 20-30,701,703-705,860-1017,1022,1025-1026,1028-1059,1062,1064-1065,1068,1070-1138,1140-1182,1197,1334,1339,1342-1543
+plugins/adapters/napcat/pages/index/i18n.ts
+  h_6f5e45c41d0910 15-18
+plugins/adapters/napcat/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 118,295,298-302,322-323,330,427-429,456
+plugins/adapters/onebot11/pages/index/Onebot11Workbench.tsx
+  h_6f5e45c41d0910 19-29,665,667-669,796-939,944,947-948,950-981,984,986-987,990,992-1060,1062-1104,1119,1256,1261,1264-1456
+plugins/adapters/onebot11/pages/index/i18n.ts
+  h_6f5e45c41d0910 15-18
+plugins/adapters/onebot11/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 118,277,280-284,304-305,312,406-408,436
+plugins/adapters/onebot12/pages/index/Onebot12Workbench.tsx
+  h_6f5e45c41d0910 17-27,701,703-705,866-1028,1033,1036-1037,1039-1072,1075,1077-1078,1081,1083-1102,1104-1198,1213,1347,1352,1355-1553
+plugins/adapters/onebot12/pages/index/i18n.ts
+  h_6f5e45c41d0910 16-19
+plugins/adapters/onebot12/tests/console-workbench.test.ts
+  h_6f5e45c41d0910 118,292,295-300,316-317,333,338,438-440
+plugins/adapters/satori/pages/index/SatoriWorkbench.tsx
+  h_6f5e45c41d0910 29-31,33-36,99-100,102-103,762-856,859-863,866-867,869-926,929-978,983-985,987-988,990-1019,1180,1185,1188-1393
+plugins/adapters/satori/pages/index/messages.ts
+  h_6f5e45c41d0910 81-82,283-284
+plugins/adapters/satori/tests/satori-console-workbench.test.ts
+  h_6f5e45c41d0910 140,309,316-320,330,334,460-462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02216dded0f75bedc3bddccec0bdb872bb1ec04b",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
