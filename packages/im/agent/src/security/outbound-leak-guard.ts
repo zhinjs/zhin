@@ -162,6 +162,30 @@ export class OutboundLeakInspector {
     return this.inspect(text.slice(0, end));
   }
 
+  #inspectValue(value: unknown, findings: LeakFinding[], seen: WeakSet<object>): unknown {
+    if (typeof value === 'string') {
+      const inspection = this.inspect(value);
+      findings.push(...inspection.findings);
+      return inspection.text;
+    }
+    if (!value || typeof value !== 'object') return value;
+    if (value instanceof Date || value instanceof RegExp || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+      return value;
+    }
+    if (seen.has(value)) return value;
+    seen.add(value);
+    try {
+      if (Array.isArray(value)) {
+        return value.map((item) => this.#inspectValue(item, findings, seen));
+      }
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, this.#inspectValue(item, findings, seen)]),
+      );
+    } finally {
+      seen.delete(value);
+    }
+  }
+
   /** Inspects the text elements of an outbound message. */
   inspectOutput(output: readonly AgentOutputElement[]): Readonly<{ output: readonly AgentOutputElement[]; findings: readonly LeakFinding[] }> {
     const findings: LeakFinding[] = [];
@@ -169,20 +193,8 @@ export class OutboundLeakInspector {
       if (element.type === 'message') {
         // Inspect nested strings too: share titles/URLs and media references
         // are model-controlled content just like text segments.
-        const inspectValue = (value: unknown): unknown => {
-          if (typeof value === 'string') {
-            const inspection = this.inspect(value);
-            findings.push(...inspection.findings);
-            return inspection.text;
-          }
-          if (Array.isArray(value)) return value.map(inspectValue);
-          if (value && typeof value === 'object') {
-            return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, inspectValue(item)]));
-          }
-          return value;
-        };
         const segments = element.segments.map(segment => ({
-          ...segment, data: inspectValue(segment.data) as typeof segment.data,
+          ...segment, data: this.#inspectValue(segment.data, findings, new WeakSet<object>()) as typeof segment.data,
         }));
         return { ...element, segments };
       }
@@ -195,19 +207,10 @@ export class OutboundLeakInspector {
     return Object.freeze({ output: findings.length > 0 ? Object.freeze(next) : output, findings: Object.freeze(findings) });
   }
 
-  /** Inspects the string arguments of an outbound tool call. */
+  /** Inspects the string arguments (including nested objects and arrays) of an outbound tool call. */
   inspectArguments(input: Readonly<Record<string, unknown>>): Readonly<{ input: Readonly<Record<string, unknown>>; findings: readonly LeakFinding[] }> {
     const findings: LeakFinding[] = [];
-    const next: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(input)) {
-      if (typeof value !== 'string') {
-        next[key] = value;
-        continue;
-      }
-      const inspection = this.inspect(value);
-      findings.push(...inspection.findings);
-      next[key] = inspection.text;
-    }
+    const next = this.#inspectValue(input, findings, new WeakSet<object>()) as Record<string, unknown>;
     return Object.freeze({ input: findings.length > 0 ? Object.freeze(next) : input, findings: Object.freeze(findings) });
   }
 }

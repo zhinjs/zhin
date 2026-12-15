@@ -54,17 +54,29 @@ type FailCode = 'budget_exceeded' | 'grant_closed' | 'unknown_grant' | 'invalid_
 const zero = (): Mutable => ({ modelCalls: 0, tokens: 0, wallMs: 0, sideEffects: 0 });
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
+const DEFAULT_MAX_CLOSED_ROOTS = 256;
+
 export interface InMemoryBudgetLedgerOptions {
   readonly idFactory?: () => GrantId;
+  /** Maximum number of closed root subtrees retained in memory (LRU). */
+  readonly maxClosedRoots?: number;
 }
 
 export class InMemoryBudgetLedger implements BudgetLedger {
   private readonly nodes = new Map<GrantId, Node>();
+  private readonly closedRoots = new Set<GrantId>();
   private readonly idFactory: () => GrantId;
+  private readonly maxClosedRoots: number;
 
   constructor(options: InMemoryBudgetLedgerOptions = {}) {
     // Run-scoped so grant ids never repeat across restarts (#1250 b35).
     this.idFactory = options.idFactory ?? createRunScopedIdFactory('g');
+    this.maxClosedRoots =
+      options.maxClosedRoots !== undefined
+      && Number.isFinite(options.maxClosedRoots)
+      && options.maxClosedRoots >= 0
+        ? Math.floor(options.maxClosedRoots)
+        : DEFAULT_MAX_CLOSED_ROOTS;
   }
 
   openRoot(amounts: BudgetAmounts): GrantId {
@@ -109,7 +121,13 @@ export class InMemoryBudgetLedger implements BudgetLedger {
     const node = this.nodes.get(grantId);
     if (!node) return fail('unknown_grant', `unknown grant ${grantId}`);
     this.closeNode(node);
-    return { ok: true, value: this.snap(node) };
+    const snapshot = this.snap(node);
+    if (!node.parent) {
+      this.closedRoots.delete(node.id);
+      this.closedRoots.add(node.id);
+      this.pruneClosedRoots();
+    }
+    return { ok: true, value: snapshot };
   }
 
   snapshot(grantId: GrantId): BudgetSnapshot | undefined {
@@ -123,6 +141,24 @@ export class InMemoryBudgetLedger implements BudgetLedger {
     this.nodes.set(id, node);
     parent?.children.push(node);
     return node;
+  }
+
+  private pruneClosedRoots(): void {
+    while (this.closedRoots.size > this.maxClosedRoots) {
+      const oldestId = this.closedRoots.values().next().value;
+      if (oldestId === undefined) break;
+      this.closedRoots.delete(oldestId);
+      const root = this.nodes.get(oldestId);
+      if (root) this.deleteSubtree(root);
+    }
+  }
+
+  private deleteSubtree(node: Node): void {
+    for (const child of node.children) {
+      this.deleteSubtree(child);
+    }
+    node.children.length = 0;
+    this.nodes.delete(node.id);
   }
 
   private closeNode(node: Node): void {

@@ -207,13 +207,19 @@ export class ToolApprovalQueue {
     const entry = this.#entries.get(id);
     if (!entry) return Promise.resolve('expired');
     if (entry.status !== 'pending') return Promise.resolve(settlementOf(entry.status));
+    if (signal?.aborted) return Promise.resolve('denied');
     return new Promise((resolve) => {
-      const onAbort = () => resolve('denied');
-      signal?.addEventListener('abort', onAbort, { once: true });
-      entry.waiters.push((settlement) => {
+      const waiter = (settlement: ToolApprovalSettlement) => {
         signal?.removeEventListener('abort', onAbort);
         resolve(settlement);
-      });
+      };
+      const onAbort = () => {
+        const index = entry.waiters.indexOf(waiter);
+        if (index >= 0) entry.waiters.splice(index, 1);
+        resolve('denied');
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      entry.waiters.push(waiter);
     });
   }
 

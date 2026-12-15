@@ -26,6 +26,18 @@ export async function* parseSseStream(
   let dataLines: string[] = [];
   let dataBytes = 0;
 
+  const onAbort = () => {
+    void reader.cancel(signal ? abortError(signal) : undefined).catch(() => undefined);
+  };
+  if (signal) {
+    if (signal.aborted) {
+      onAbort();
+      reader.releaseLock();
+      throw abortError(signal);
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+  }
+
   const flush = (): SseEvent | undefined => {
     if (dataLines.length === 0 && eventName === undefined) return undefined;
     const event: SseEvent = {
@@ -89,6 +101,7 @@ export async function* parseSseStream(
     const tail = flush();
     if (tail) yield tail;
   } finally {
+    signal?.removeEventListener('abort', onAbort);
     void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }

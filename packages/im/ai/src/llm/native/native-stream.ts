@@ -75,7 +75,7 @@ function observeNativeRequest(
 async function* withChunkTimeout(
   source: AsyncGenerator<SseEvent>,
   chunkMs: number | undefined,
-  onTimeout?: () => void,
+  onTimeout?: (error: Error) => void,
   firstChunkMs?: number | undefined,
 ): AsyncGenerator<SseEvent> {
   if ((!chunkMs || chunkMs <= 0) && (!firstChunkMs || firstChunkMs <= 0)) {
@@ -99,8 +99,8 @@ async function* withChunkTimeout(
           source.next(),
           new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
-              onTimeout?.();
               const timeoutErr = Object.assign(new Error(`LLM stream chunk timed out after ${activeTimeoutMs}ms`), { name: 'TimeoutError' });
+              onTimeout?.(timeoutErr);
               reject(timeoutErr);
             }, activeTimeoutMs);
           }),
@@ -209,15 +209,19 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
   let attempt = 0;
   let prepared: Awaited<ReturnType<typeof prepareWireCall>>;
   let response: Response;
+  let timeoutController: AbortController;
+  let attemptSignal: AbortSignal;
   while (true) {
     try {
+      timeoutController = new AbortController();
+      attemptSignal = AbortSignal.any(signal ? [signal, timeoutController.signal] : [timeoutController.signal]);
       prepared = await prepareWireCall(input, true);
       observeNativeRequest(input.options?.onRequest, prepared.encoded.observation);
       response = await input.endpoint.fetch(prepared.wireCtx.url, {
         method: 'POST',
         headers: prepared.wireCtx.headers,
         body: JSON.stringify(prepared.wireCtx.body),
-        signal,
+        signal: attemptSignal,
       });
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '');
@@ -248,9 +252,9 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
   const chunkMs = input.model.streamTimeout?.chunkMs;
   const firstChunkMs = input.model.streamTimeout?.firstChunkMs;
   const sseStream = withChunkTimeout(
-    parseSseStream(response.body, signal),
+    parseSseStream(response.body, attemptSignal),
     chunkMs,
-    () => { void response.body?.cancel().catch(() => undefined); },
+    (timeoutErr) => { timeoutController.abort(timeoutErr); },
     firstChunkMs,
   );
   const unwrapPayload = input.endpoint.wireHook?.unwrapPayload;
@@ -284,6 +288,8 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
   let finished: ProtocolDecoderResult;
   while (true) {
     try {
+      const timeoutController = new AbortController();
+      const attemptSignal = AbortSignal.any(signal ? [signal, timeoutController.signal] : [timeoutController.signal]);
       const prepared = await prepareWireCall(input, false);
       observeNativeRequest(input.options?.onRequest, prepared.encoded.observation);
       const session = prepared.driver.createDecoderSession({
@@ -296,7 +302,7 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
         method: 'POST',
         headers: prepared.wireCtx.headers,
         body: JSON.stringify(prepared.wireCtx.body),
-        signal,
+        signal: attemptSignal,
       });
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '');
@@ -305,9 +311,9 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
       const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (contentType.includes('text/event-stream') && response.body) {
         const sseStream = withChunkTimeout(
-          parseSseStream(response.body, signal),
+          parseSseStream(response.body, attemptSignal),
           input.model.streamTimeout?.chunkMs,
-          () => { void response.body?.cancel().catch(() => undefined); },
+          (timeoutErr) => { timeoutController.abort(timeoutErr); },
           input.model.streamTimeout?.firstChunkMs,
         );
         for await (const event of consumeSseIntoSession(sseStream, session, unwrapPayload)) {
