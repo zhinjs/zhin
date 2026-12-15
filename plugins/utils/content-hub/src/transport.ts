@@ -37,7 +37,11 @@ export function mountContentHub(http: Pick<HttpHost, 'ws' | 'route'>, config: Re
       const fresh = await hub.receive(parseEvent(raw, origin));
       return json(200, { ok: true, duplicate: !fresh });
     } catch (error) {
-      if (error instanceof ProtocolError || error instanceof SyntaxError) return json(400, { ok: false, error: error.message });
+      // Protocol: an unreadable event is still answered 2xx, so the sender drops it instead of retrying forever.
+      if (error instanceof ProtocolError || error instanceof SyntaxError) {
+        warn(`内容中枢 webhook 收到无效事件：${error.message}`);
+        return json(200, { ok: false, rejected: true, error: error.message });
+      }
       warn(`内容中枢 webhook 处理失败：${error instanceof Error ? error.message : String(error)}`);
       return json(500, { ok: false, error: 'internal error' });
     }

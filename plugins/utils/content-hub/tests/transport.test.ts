@@ -65,7 +65,9 @@ describe('content-hub transport', () => {
     expect(await (await post({ v: 1, type: 'event', event: { id: 'f1', kind: 'factory.failed', level: 'normal' } }, auth)).json())
       .toEqual({ ok: true, duplicate: true });
     expect(sent).toEqual(['🔵 自影｜自影出片失败\n原因：已发布，不能改']);
-    expect((await post({ kind: 'x' }, auth)).status).toBe(400);
+    const rejected = await post({ kind: 'x' }, auth);
+    expect(rejected.status).toBe(200);
+    expect(await rejected.json()).toMatchObject({ ok: false, rejected: true });
   });
 
   it('takes the webhook token only from the Authorization header and caps chunked bodies', async () => {

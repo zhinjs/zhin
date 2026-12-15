@@ -87,12 +87,13 @@ export class ProtocolVersionError extends ProtocolError {
   constructor(readonly type: unknown, version: unknown) { super(`不支持的协议版本 ${String(version)}`); }
 }
 
-const MAX_FRAME = 256 * 1024;
+/** Protocol cap for one message (PostDeck trims or drops anything larger). */
+const MAX_FRAME = 64 * 1024;
 
 export function parseInbound(raw: string | Uint8Array): InboundMessage {
   if (typeof raw !== 'string' && raw.byteLength > MAX_FRAME) throw new ProtocolError('消息过大');
   const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
-  if (text.length > MAX_FRAME) throw new ProtocolError('消息过大');
+  if (typeof raw === 'string' && Buffer.byteLength(raw) > MAX_FRAME) throw new ProtocolError('消息过大');
   let value: unknown;
   try { value = JSON.parse(text); } catch { throw new ProtocolError('不是合法的 JSON'); }
   const message = record(value, '消息');

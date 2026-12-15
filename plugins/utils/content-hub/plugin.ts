@@ -54,7 +54,8 @@ export default definePlugin<ContentHubConfig>({
         let lost = 0;
         await state.update<number>(DROPPED_KEY, previous => {
           const seen = previous ?? 0;
-          lost = hello.droppedEvents > seen ? hello.droppedEvents - seen : hello.droppedEvents < seen ? hello.droppedEvents : 0;
+          // A smaller count means PostDeck was reinstalled or cleared: start over from the new value.
+          lost = hello.droppedEvents > seen ? hello.droppedEvents - seen : 0;
           return hello.droppedEvents;
         });
         if (lost > 0) await hub.notice('normal', `⚠ PostDeck 离线期间有 ${lost} 条事件没存下，去 PostDeck 的发布记录里看看`);

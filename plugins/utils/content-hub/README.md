@@ -53,7 +53,7 @@ Authorization: Bearer <令牌>
   "title": "…", "source": { "tag": "clip-2026-12-16-chengyu", "order": "ord-…" } }
 ```
 
-请求体可以是裸事件，也可以是 `{ "v": 1, "type": "event", "event": { … } }`，最大 64 KiB。令牌只认 `Authorization: Bearer`，不认查询串。返回 2xx 即算收到；重复的事件返回 `duplicate: true`，不会再通知一次。
+请求体可以是裸事件，也可以是 `{ "v": 1, "type": "event", "event": { … } }`，最大 64 KiB（WebSocket 单条消息同样）。读不懂的事件也返回 2xx（`rejected: true`），发送方不会一直重试。令牌只认 `Authorization: Bearer`，不认查询串。返回 2xx 即算收到；重复的事件返回 `duplicate: true`，不会再通知一次。
 
 自影这边：在 `autoreel.config.json` 的通知里用 `zhin` 预设，地址填 `https://你的域名/content-hub/events`，令牌放环境变量 `ZHIN_HUB_TOKEN`（值等于这里的 `eventsToken`）。
 
