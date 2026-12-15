@@ -1,15 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Zhin 推广发布助手",
-  "version": "0.3.0",
-  "description": "用浏览器里已登录的账号，把 Zhin 推广稿填进各中文技术平台的编辑器。",
+  "version": "0.4.0",
+  "description": "用浏览器里已登录的账号，把稿件按各中文技术平台的要求改好、填进编辑器（不点发布）。",
   "action": {
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
       "32": "icons/32.png"
     },
-    "default_title": "Zhin 推广发布助手"
+    "default_title": "打开 Zhin 推广发布台"
   },
   "background": {
     "service_worker": "background.js",
@@ -25,6 +24,7 @@
     "https://juejin.cn/*",
     "https://www.zhihu.com/*",
     "https://zhuanlan.zhihu.com/*",
+    "https://g-api.csdn.net/*",
     "https://editor.csdn.net/*",
     "https://mp.csdn.net/*",
     "https://segmentfault.com/*",
