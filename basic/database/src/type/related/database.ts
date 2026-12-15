@@ -488,7 +488,7 @@ export class RelatedDatabase<
           }
         }
         if (subClauses.length) {
-          clauses.push(subClauses.join(' OR '));
+          clauses.push(`(${subClauses.join(' OR ')})`);
         }
       } else if (key === '$not' && (condition as any).$not) {
         const [subClause, subParams] = this.parseCondition(

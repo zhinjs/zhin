@@ -169,15 +169,18 @@ export class GhClient {
       : undefined;
     return new Promise((resolve, reject) => {
       const proc = spawn('gh', fullArgs, { stdio: ['pipe', 'pipe', 'pipe'], env, signal });
-      let stdout = '';
-      let stderr = '';
-      proc.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
-      proc.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+      const stdoutChunks: Buffer[] = [];
+      const stderrChunks: Buffer[] = [];
+      proc.stdout.on('data', (d: Buffer) => { stdoutChunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)); });
+      proc.stderr.on('data', (d: Buffer) => { stderrChunks.push(Buffer.isBuffer(d) ? d : Buffer.from(d)); });
+      proc.stdin.on('error', () => {});
       proc.on('error', (err: NodeJS.ErrnoException) => {
         if (err.code === 'ENOENT') reject(new Error('gh CLI 未安装，请先安装: https://cli.github.com/'));
         else reject(err);
       });
       proc.on('close', (code) => {
+        const stdout = Buffer.concat(stdoutChunks).toString('utf8');
+        const stderr = Buffer.concat(stderrChunks).toString('utf8');
         if (code === 0) resolve(stdout);
         else
           reject(
@@ -551,7 +554,13 @@ export class GhClient {
    */
   safeReason(text: string): string {
     // This client's exact credentials first, then the repository-wide rules (`Authorization: token …`, `token=…`).
-    const masked = redactSecretText(redactGithubSecrets(text, [this._appAuth?.privateKey, this._resolvedKey ?? undefined, this.token]))
+    const installationTokens = Array.from(this._installationTokens.values(), entry => entry.token);
+    const masked = redactSecretText(redactGithubSecrets(text, [
+      this._appAuth?.privateKey,
+      this._resolvedKey ?? undefined,
+      this.token,
+      ...installationTokens,
+    ]))
       .replace(/\s+/g, ' ').trim();
     return masked.length > MAX_REASON_CHARS ? `${masked.slice(0, MAX_REASON_CHARS)}…` : masked;
   }
@@ -1074,6 +1083,7 @@ export function redactGithubSecrets(text: string, secrets: readonly (string | un
     if (typeof secret === 'string' && secret.trim().length >= 4) out = out.split(secret.trim()).join('***');
   }
   return out
+    .replace(/(x-access-token:)[^@\s/]+@/gi, '$1***@')
     .replace(/-----BEGIN [^-]+-----[\s\S]*?(?:-----END [^-]+-----|$)/g, '***')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/g, '***')
     .replace(/\b(?:ghp|gho|ghs|ghu|ghr|github_pat)_[A-Za-z0-9_]{8,}/g, '***')

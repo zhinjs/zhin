@@ -291,7 +291,11 @@ export abstract class Database<D=any,S extends Record<string, object>=Record<str
         return result;
       } catch (error) {
         frame.active = false;
-        await trxContext.rollback();
+        try {
+          await trxContext.rollback();
+        } catch {
+          // Preserve the original callback or commit error if rollback also fails.
+        }
         throw error;
       }
     } finally {
