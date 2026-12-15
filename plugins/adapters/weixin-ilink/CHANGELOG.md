@@ -1,5 +1,18 @@
 # @zhin.js/adapter-weixin-ilink
 
+## 1.2.12
+
+### Patch Changes
+
+- 90f95fc: Fix GitHub endpoint `transportState` reporting so `endpoint.list` accurately reflects `online` when running, introduce unified minimal `AdapterWorkbenchShell` / `AdapterAccountCard` / `AdapterEmptyGuide` primitives in `@zhin.js/client`, and migrate the Top 5 adapters (`github`, `slack`, `icqq`, `qq`, `weixin-ilink`) and generic `AdapterConsolePage` onto the unified workbench shell.
+- Updated dependencies [ff77021]
+- Updated dependencies [90f95fc]
+- Updated dependencies [5c4911e]
+  - @zhin.js/console-protocol@1.10.7
+  - @zhin.js/adapter@1.6.10
+  - @zhin.js/core@1.15.10
+  - @zhin.js/client@1.5.11
+
 ## 1.2.11
 
 ### Patch Changes

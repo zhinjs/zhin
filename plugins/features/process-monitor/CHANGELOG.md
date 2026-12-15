@@ -1,5 +1,13 @@
 # @zhin.js/process-monitor
 
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [90f95fc]
+- Updated dependencies [5c4911e]
+  - @zhin.js/client@1.5.11
+
 ## 1.1.35
 
 ### Patch Changes

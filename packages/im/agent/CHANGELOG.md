@@ -1,5 +1,14 @@
 # @zhin.js/agent
 
+## 1.11.10
+
+### Patch Changes
+
+- Updated dependencies [ff77021]
+- Updated dependencies [5c4911e]
+  - @zhin.js/adapter@1.6.10
+  - @zhin.js/core@1.15.10
+
 ## 1.11.9
 
 ### Patch Changes
