@@ -1,3 +1,4 @@
+import { formatPluginScheduleId, parseLegacyPluginResourceName } from '@zhin.js/plugin-runtime';
 import { parseCron } from '@zhin.js/schedule';
 import type {
   ConsoleRpcExtendedCtx,
@@ -36,6 +37,17 @@ function lastRunFields(job: ScheduleJobRow): Record<string, unknown> {
   };
 }
 
+function cleanScheduleId(id: string): string {
+  const parsed = parseLegacyPluginResourceName(id);
+  return parsed ? formatPluginScheduleId(parsed.owner, parsed.logicalName) : id;
+}
+
+function cleanSchedulePlugin(plugin: string | undefined): string | undefined {
+  if (!plugin) return undefined;
+  const stripped = plugin.replace(/^(?:root|app)\//, '');
+  return stripped || plugin;
+}
+
 export function listSchedule(ctx: ConsoleScheduleListCtx, d: Record<string, unknown> = {}): Promise<ExtendedRpcResult> | ExtendedRpcResult {
   const locale = typeof d.locale === 'string' && d.locale.trim() ? d.locale.trim() : undefined;
   const host = ctx.scheduleHost as { list?: () => unknown } | undefined;
@@ -51,20 +63,22 @@ export function listSchedule(ctx: ConsoleScheduleListCtx, d: Record<string, unkn
         && typeof (job as ScheduleJobRow).cron === 'string')
       .map((job) => {
         const title = localizedTitle(job, locale);
+        const id = cleanScheduleId(job.id);
+        const plugin = cleanSchedulePlugin((job as { plugin?: string }).plugin);
         return {
-        id: job.id,
+        id,
         cron: job.cron,
         ...(typeof job.description === 'string' ? { description: job.description } : {}),
         // #1250: plugin polling is not a user reminder; title is localized, displayName never falls back to a bare id when a title exists.
         kind: job.kind === 'user-task' ? 'user-task' : 'plugin-internal',
         ...(title ? { title } : {}),
         ...(job.titleI18n && typeof job.titleI18n === 'object' ? { titleI18n: job.titleI18n } : {}),
-        displayName: title ?? (typeof job.description === 'string' && job.description ? job.description : job.id),
+        displayName: title ?? (typeof job.description === 'string' && job.description ? job.description : id),
         ...lastRunFields(job),
         // console cron 页渲染字段（由 schedule host 提供时透传）
         expression: (job as { expression?: string }).expression ?? job.cron,
         running: (job as { running?: boolean }).running ?? true,
-        ...((job as { plugin?: string }).plugin ? { plugin: (job as { plugin?: string }).plugin } : {}),
+        ...(plugin ? { plugin } : {}),
         ...((job as { nextExecution?: number }).nextExecution
           ? { nextExecution: (job as { nextExecution?: number }).nextExecution } : {}),
         };

@@ -1,7 +1,8 @@
 import type { PluginId } from './identity.js';
 import {
   OwnerScopedResourceHost,
-  qualifyOwnedResourceName,
+  formatPluginScheduleId,
+  stripPluginOwnerRootSegments,
 } from './owner-scoped-resource-host.js';
 import { createToken, createRootPrivateToken, scopeSetupFinalizer } from './token.js';
 import { generationAdmissionBinder, generationAdmissionSource, type GenerationAdmissionGate } from './admission.js';
@@ -70,7 +71,7 @@ export interface ScheduleHost {
 
 /** Scoped scheduling surface exposed to a Plugin setup function. */
 export function qualifyPluginScheduleId(owner: PluginId, id: string): string {
-  return qualifyOwnedResourceName(owner, id);
+  return formatPluginScheduleId(owner, id);
 }
 
 const stageRegistration: unique symbol = Symbol('StageScheduleRegistration');
@@ -90,12 +91,34 @@ export class PluginScheduleHost extends OwnerScopedResourceHost {
   readonly #host: ScheduleHost;
   readonly #admission?: GenerationAdmissionGate;
   readonly #operation: OwnerOperation;
+  readonly #owned: Map<string, string>;
 
-  constructor(owner: PluginId, host: ScheduleHost, admission?: GenerationAdmissionGate) {
+  constructor(
+    owner: PluginId,
+    host: ScheduleHost,
+    admission?: GenerationAdmissionGate,
+    owned: Map<string, string> = new Map(),
+  ) {
     super(owner);
     this.#host = host;
     this.#admission = admission;
     this.#operation = new OwnerOperation(admission, 'Schedule');
+    this.#owned = owned;
+  }
+
+  protected override qualify(id: string): string {
+    return formatPluginScheduleId(super.owner, id);
+  }
+
+  protected override unqualify(name: string): string | undefined {
+    const recorded = this.#owned.get(name);
+    if (recorded !== undefined) return recorded;
+    const segments = stripPluginOwnerRootSegments(super.owner);
+    if (segments.length === 0) {
+      return name.includes(':') ? undefined : name;
+    }
+    const prefix = `${segments.join('/')}:`;
+    return name.startsWith(prefix) ? name.slice(prefix.length) : undefined;
   }
 
   register(job: ScheduleJobRegistration): () => void {
@@ -110,14 +133,16 @@ export class PluginScheduleHost extends OwnerScopedResourceHost {
   /** @internal Derive a fresh candidate without reopening this owner facade. */
   [prepareProjection](gate: GenerationAdmissionGate): PluginScheduleHost {
     return this.#operation.prepareProjection(() => {
-      const candidate = new PluginScheduleHost(super.owner, this.#host, gate);
+      const candidate = new PluginScheduleHost(super.owner, this.#host, gate, this.#owned);
       candidate[scopeSetupFinalizer]('seal');
       return candidate;
     });
   }
 
   #register(job: ScheduleJobRegistration): () => void {
-    return this.#host.register({ ...job, id: this.qualify(job.id), owner: super.owner,
+    const qualifiedId = this.qualify(job.id);
+    this.#owned.set(qualifiedId, job.id);
+    return this.#host.register({ ...job, id: qualifiedId, owner: super.owner,
       isActive: () => this.#admission?.active ?? true,
       execute: () => this.#operation.run(() => job.execute()),
     });
@@ -141,7 +166,7 @@ export class PluginScheduleHost extends OwnerScopedResourceHost {
 
   /** @internal Bound by generation publication. */
   [generationAdmissionBinder](gate: GenerationAdmissionGate): PluginScheduleHost {
-    const facade = new PluginScheduleHost(super.owner, this.#host, gate);
+    const facade = new PluginScheduleHost(super.owner, this.#host, gate, this.#owned);
     facade[scopeSetupFinalizer]('dispose');
     return facade;
   }

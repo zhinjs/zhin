@@ -1,7 +1,9 @@
 import type { PluginId } from './identity.js';
 import {
   OwnerScopedResourceHost,
-  qualifyOwnedResourceName,
+  formatPluginTableName,
+  legacyPluginTableName,
+  stripPluginOwnerRootSegments,
 } from './owner-scoped-resource-host.js';
 import { createRootPrivateToken, createToken, scopeSetupFinalizer } from './token.js';
 import { PluginStateStore, type PersistentStatePort } from './persistent-state.js';
@@ -262,6 +264,8 @@ export interface DatabaseHost {
   readonly started: boolean;
   /** Register a table schema before `start` (column defs match `@zhin.js/database`). */
   define(name: string, definition: Record<string, unknown>, options?: DatabaseTableOptions): void;
+  /** Optional: record a legacy physical table name to rename from on `start()`. */
+  registerTableMigration?(legacyName: string, cleanName: string): void;
   /** Names of tables registered via `define` (Console `db:tables`). */
   tables(): readonly string[];
   models: {
@@ -290,7 +294,7 @@ export interface DatabaseHost {
  * Every owner, including the root plugin, uses the same private namespace.
  */
 export function qualifyPluginResourceName(owner: PluginId, name: string): string {
-  return qualifyOwnedResourceName(owner, name);
+  return formatPluginTableName(owner, name);
 }
 
 /** Owner-bound persistence facade without Console administration or raw DB access. */
@@ -300,16 +304,46 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
   readonly #host: DatabaseHost;
   readonly #admission?: GenerationAdmissionGate;
   readonly #operation: OwnerOperation;
+  readonly #owned: Map<string, string>;
 
-  constructor(owner: PluginId, host: DatabaseHost, admission?: GenerationAdmissionGate) {
+  constructor(
+    owner: PluginId,
+    host: DatabaseHost,
+    admission?: GenerationAdmissionGate,
+    owned: Map<string, string> = new Map(),
+  ) {
     super(owner);
     this.#host = host;
     this.#admission = admission;
     this.#operation = new OwnerOperation(admission, 'Database');
+    this.#owned = owned;
     this.models = Object.freeze({ get: (name: string) => this.#operation.setup(() => {
       const model = this.#host.models.get(this.qualify(name));
       return model ? this.#bindModel(model) : undefined;
     }) });
+  }
+
+  protected override qualify(name: string): string {
+    return formatPluginTableName(super.owner, name);
+  }
+
+  protected override unqualify(name: string): string | undefined {
+    const recorded = this.#owned.get(name);
+    if (recorded !== undefined) return recorded;
+    const segments = stripPluginOwnerRootSegments(super.owner);
+    if (segments.length === 0) {
+      return name.includes('__') ? undefined : name;
+    }
+    const ownerSlug = segments.map((segment) => segment.replace(/[^a-zA-Z0-9]/g, '_')).join('__');
+    const doublePrefix = `${ownerSlug}__`;
+    if (name.startsWith(doublePrefix)) {
+      const logical = name.slice(doublePrefix.length);
+      return logical && !logical.includes('__') ? logical : undefined;
+    }
+    if (name.startsWith(`${ownerSlug}_`) && !name.includes('__')) {
+      return name;
+    }
+    return undefined;
   }
 
   get state(): PluginStateStore {
@@ -319,7 +353,7 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
 
   /** @internal Bound by generation publication, never a plugin authoring operation. */
   [generationAdmissionBinder](gate: GenerationAdmissionGate): PluginDatabaseHost {
-    const facade = new PluginDatabaseHost(super.owner, this.#host, gate);
+    const facade = new PluginDatabaseHost(super.owner, this.#host, gate, this.#owned);
     facade[scopeSetupFinalizer]();
     return facade;
   }
@@ -341,9 +375,17 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
   }
 
   define(name: string, definition: Record<string, unknown>, options?: DatabaseTableOptions): void {
-    this.#operation.setup(() => options === undefined
-      ? this.#host.define(this.qualify(name), definition)
-      : this.#host.define(this.qualify(name), definition, options));
+    this.#operation.setup(() => {
+      const physical = this.qualify(name);
+      const legacy = legacyPluginTableName(super.owner, name);
+      this.#owned.set(physical, name);
+      if (legacy !== physical) {
+        this.#host.registerTableMigration?.(legacy, physical);
+      }
+      return options === undefined
+        ? this.#host.define(physical, definition)
+        : this.#host.define(physical, definition, options);
+    });
   }
 
   tables(): readonly string[] {
@@ -354,8 +396,9 @@ export class PluginDatabaseHost extends OwnerScopedResourceHost {
   }
 
   async transaction<T>(callback: (transaction: DatabaseHostTransaction) => Promise<T>): Promise<T> {
-    if (!this.#host.transaction) throw new Error('Database Host does not support transactions');
-    return this.#execute(() => this.#host.transaction!(async transaction => {
+    const runTransaction = this.#host.transaction?.bind(this.#host);
+    if (!runTransaction) throw new Error('Database Host does not support transactions');
+    return this.#execute(() => runTransaction(async transaction => {
       let active = true;
       const requireActive = () => { if (!active) throw new Error('Database transaction is already closed'); };
       try {
@@ -436,9 +479,10 @@ export function guardTransactionModel(model: DatabaseHostModel, check: () => voi
     where(query) { check(); return aggregation(source.where(query)); },
     then(resolve, reject) { return Promise.resolve().then(() => { check(); return source; }).then(resolve, reject); },
   });
+  const aggregateFn = model.aggregate;
   return {
     select: <Fields extends string[]>(...fields: SelectFields<Fields>) => { check(); return selection(model.select<Fields>(...fields)); },
-    ...(model.aggregate ? { aggregate: () => { check(); return aggregation(model.aggregate!()); } } : {}),
+    ...(aggregateFn ? { aggregate: () => { check(); return aggregation(aggregateFn.call(model)); } } : {}),
     insert: async row => { check(); return model.insert(row); },
     update: patch => { check(); return { where: async query => { check(); return model.update(patch).where(query); } }; },
     delete: () => { check(); return { where: async query => { check(); return model.delete().where(query); } }; },

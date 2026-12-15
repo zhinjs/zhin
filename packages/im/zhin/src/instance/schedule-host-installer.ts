@@ -1,6 +1,8 @@
 import { CalendarScheduler } from '@zhin.js/schedule';
 import { formatCompact, getLogger } from '@zhin.js/logger';
 import {
+  formatPluginScheduleId,
+  parseLegacyPluginResourceName,
   scheduleHostToken,
   scheduleRootHostToken,
   PluginScheduleHost,
@@ -39,6 +41,26 @@ const ERROR_SECRET_RULES: ReadonlyArray<readonly [RegExp, string]> = [
  */
 export function redactScheduleError(message: string): string {
   return ERROR_SECRET_RULES.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), message);
+}
+
+function formatSchedulePluginLabel(owner: PluginId | undefined, id: string): string {
+  if (owner) {
+    const stripped = String(owner).replace(/^(?:root|app)\//, '');
+    return stripped || String(owner);
+  }
+  const parsed = parseLegacyPluginResourceName(id);
+  if (parsed) {
+    const stripped = String(parsed.owner).replace(/^(?:root|app)\//, '');
+    return stripped || String(parsed.owner);
+  }
+  const colon = id.indexOf(':');
+  if (colon > 0) return id.slice(0, colon);
+  return id.split('/')[0]!;
+}
+
+function normalizeListedScheduleId(id: string): string {
+  const parsed = parseLegacyPluginResourceName(id);
+  return parsed ? formatPluginScheduleId(parsed.owner, parsed.logicalName) : id;
 }
 
 function displayOf(job: ScheduleJobDisplay): ScheduleJobDisplay {
@@ -119,8 +141,9 @@ export function createScheduleHost(now: () => number = Date.now): ScheduleHost &
         if (!meta) return [];
         const snap = scheduler.get(meta.physicalId);
         const lastRun = lastRuns.get(id);
+        const cleanId = normalizeListedScheduleId(id);
         return [Object.freeze({
-          id,
+          id: cleanId,
           cron: meta.cron,
           description: meta.description,
           owner: meta.owner,
@@ -130,7 +153,7 @@ export function createScheduleHost(now: () => number = Date.now): ScheduleHost &
           expression: meta.cron,
           running: snap ? !snap.paused && !snap.cancelled : true,
           nextExecution: snap?.nextRunAt ? snap.nextRunAt.getTime() : undefined,
-          plugin: meta.owner ?? id.split('/')[0],
+          plugin: formatSchedulePluginLabel(meta.owner, cleanId),
         })];
       }));
     },

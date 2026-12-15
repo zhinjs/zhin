@@ -445,7 +445,8 @@
     "export * from './token.js';",
     "export{GenerationAdmissionGate,bindGenerationAdmission,createGenerationAdmissionGate,generationAdmissionBinder,generationAdmissionSource,type GenerationAdmissionBindable,type GenerationAdmissionSource,}from './admission.js';",
     "export{OwnerOperation}from './owner-operation.js';",
-    "export{createPluginEventChannel,type PluginEventChannel}from './plugin-events.js';"
+    "export{createPluginEventChannel,type PluginEventChannel}from './plugin-events.js';",
+    "export{formatPluginTableName,formatPluginScheduleId,legacyPluginTableName,parseLegacyPluginResourceName,}from './owner-scoped-resource-host.js';"
   ],
   "prompt-section": [
     "export * from './definition.js';",
