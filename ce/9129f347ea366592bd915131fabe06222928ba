@@ -1,0 +1,62 @@
+.changeset/feat-unified-chat-media-and-forward.md
+  h_6f5e45c41d0910 1-10
+packages/console/protocol/src/index.ts
+  h_6f5e45c41d0910 45
+packages/console/protocol/src/permissions.ts
+  h_6f5e45c41d0910 317,801-807
+packages/console/protocol/tests/permissions.test.ts
+  h_6f5e45c41d0910 130-135
+packages/host/http/src/console-rpc-extended/inbox-rpc.ts
+  h_6f5e45c41d0910 290-301,311-313,318
+packages/host/http/src/console-rpc-handlers.ts
+  h_6f5e45c41d0910 693-724
+packages/host/http/src/console-rpc.ts
+  h_6f5e45c41d0910 265,296-316
+packages/host/http/src/index.ts
+  h_6f5e45c41d0910 122-124
+packages/host/http/tests/console-rpc-extended.test.ts
+  h_6f5e45c41d0910 1577,1582,1586
+packages/host/http/tests/console-rpc.test.ts
+  h_6f5e45c41d0910 341-382
+packages/im/core/src/built/generic-segment-mapper.ts
+  h_6f5e45c41d0910 45-62
+packages/im/core/src/plugin-runtime/im/inbound-runtime.ts
+  h_6f5e45c41d0910 474,495,596
+packages/im/core/src/plugin-runtime/im/message-events.ts
+  h_6f5e45c41d0910 4,92
+packages/im/core/src/plugin-runtime/im/outbound-delivery-runtime.ts
+  h_6f5e45c41d0910 226,238,294-312
+packages/im/core/tests/plugin-runtime/outbound-media-trust.test.ts
+  h_6f5e45c41d0910 70-89
+packages/im/zhin/src/instance/console/console-segments.ts
+  h_6f5e45c41d0910 1-154
+packages/im/zhin/src/instance/console/conversation-history-routes.ts
+  h_6f5e45c41d0910 3,7,84
+packages/im/zhin/src/instance/console/events.ts
+  h_6f5e45c41d0910 12,17,28,43
+packages/im/zhin/src/instance/console/inbox.ts
+  h_6f5e45c41d0910 9,57,87
+packages/im/zhin/src/instance/console/rpc-context.ts
+  h_6f5e45c41d0910 10-11,13,15,21,155-218
+packages/im/zhin/tests/instance/console/console-segments.test.ts
+  h_6f5e45c41d0910 1-249
+plugins/adapters/icqq/src/outbound-media.ts
+  h_6f5e45c41d0910 25-38,43-44,47-54,58,71,86,93-95,101-114,117-122,126-141,143,145,147-149,154-155,160,168
+plugins/adapters/icqq/tests/outbound-media.test.ts
+  h_6f5e45c41d0910 56-90
+plugins/adapters/sandbox/pages/index/segments/cards.tsx
+  h_6f5e45c41d0910 130-136,142-158
+plugins/adapters/sandbox/tests/sandbox-segment-renderers.test.ts
+  h_6f5e45c41d0910 122-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce9129f347ea366592bd915131fabe06222928ba",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
