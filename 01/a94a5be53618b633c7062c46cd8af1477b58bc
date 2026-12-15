@@ -1,0 +1,28 @@
+.changeset/fix-skill-catalog-short-names.md
+  h_6f5e45c41d0910 1-5
+packages/im/agent/src/plugin-runtime/deferred-capability-plan.ts
+  h_6f5e45c41d0910 19,655,874,881
+packages/im/agent/src/plugin-runtime/turn-engine-helpers.ts
+  h_6f5e45c41d0910 5,475-479,491,493,503,513-515
+packages/im/agent/src/skill/capability-catalog.ts
+  h_6f5e45c41d0910 56-79
+packages/im/agent/tests/plugin-runtime/deferred-capability-plan.test.ts
+  h_6f5e45c41d0910 897-959
+packages/im/agent/tests/plugin-runtime/public-skill-hint.test.ts
+  h_6f5e45c41d0910 162-193
+packages/im/agent/tests/prompt/stable-prefix.test.ts
+  h_6f5e45c41d0910 108-109
+packages/im/agent/tests/skill/capability-catalog.test.ts
+  h_6f5e45c41d0910 14,222-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "01a94a5be53618b633c7062c46cd8af1477b58bc",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
