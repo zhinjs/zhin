@@ -269,6 +269,6 @@ S1 → S2 依赖；S3 可与 S1 并行；S4 依赖 S1（及 S2）。真实登录
    - 服务商 / 模型级：网络错误、5xx、连续超时（含首包超时）。切换时跳过失败账号所在服务商的其余候选：网络错误跳过整个服务商，5xx / 超时跳过同模型的账号池（同服务商的其他模型仍可接）。
    - 协议不兼容：`unsupported-parameter` 时，所选模型若声明了 `unsupportedRequestOptions` 且调用方带了这些参数，去掉后再问一次（不再坚持「直连主模型严格校验」）；否则顺位跳过该候选。均不冷却。
    - 不可切：上下文超长、内容拦截、取消、400 类请求被拒。
-3. **事件。** `ModelFallbackEndpoint` 增加 `serviceId`；`ModelFallbackReason` 增加 `rate_limit`。
+3. **事件。** `ModelFallbackEndpoint` 增加 `serviceId`；`ModelFallbackReason` 增加 `rate_limit`；同模型换 Key 的切换提示为「本轮由同服务商备用账号回答」（`ACCOUNT_FALLBACK_NOTICE`）。429 的冷却只在确实切到池内账号后才写入；跳过表是进程共享的，被冷却的账号 + 模型也会被旁听判定链跳过。
 
 **后果。** 多 Key 部署不必为每个 Key 手写 Profile 与备用链；一个 Key 被限流或拒绝不再让请求换模型。单纯的 403 从「不切换」改为「切换但不冷却」。感知（perception）链与旁听判定（ambient）链本次未展开账号池。

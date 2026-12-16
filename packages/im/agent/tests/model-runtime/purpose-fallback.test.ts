@@ -7,7 +7,7 @@ import { normalizeProviderGraph, type ExecutionBinding, type ProviderExecution }
 import { assistant, graphFixture, HOST } from '../../../ai/tests/provider/fixtures.js';
 import { modelRuntimeFixture } from '../helpers/model-runtime.js';
 import { TurnTraceCollector } from '../../src/trace/turn-trace.js';
-import { traceModelFallback, traceModelFallbackSkip, turnUsageTarget } from '../../src/model-runtime/purpose-fallback.js';
+import { selectedPurposeProfileId, traceModelFallback, traceModelFallbackSkip, turnUsageTarget } from '../../src/model-runtime/purpose-fallback.js';
 
 const dailyQuota = () => Object.assign(new Error('quota'), {
   statusCode: 429,
@@ -268,7 +268,7 @@ describe('service account pool (ProviderAccount.priority)', () => {
       // k1 (priority 1) before k2 (priority 2); same Profile and model.
       expect(answered).toEqual(['text@k1']);
       expect(registry.list().map(entry => entry.accountId)).toEqual(['account']);
-      expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ reason: 'auth',
+      expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ reason: 'auth', notice: '本轮由同服务商备用账号回答',
         to: expect.objectContaining({ profileId: 'text', accountId: 'k1', serviceId: 'service' }) })]);
     } finally { await scope.release(); }
   });
@@ -292,6 +292,29 @@ describe('service account pool (ProviderAccount.priority)', () => {
       expect(scope.modelFallbacks?.().map(event => [event.reason, event.to.accountId])).toEqual([['rate_limit', 'k1'], ['rate_limit', 'k2']]);
       expect(registry.list().map(entry => entry.accountId).sort()).toEqual(['account', 'k1']);
     } finally { await scope.release(); }
+  });
+
+  it('does not cool a 429 account down when no pool account can take over', async () => {
+    // Both pool accounts are already skipped: the 429 has nowhere to go inside the pool.
+    const { acquire, registry } = poolSetup({ account: rateLimited });
+    const until = Date.now() + 60_000;
+    registry.markUnavailable({ accountId: 'k1', model: 'text', reason: 'auth', until });
+    registry.markUnavailable({ accountId: 'k2', model: 'text', reason: 'auth', until });
+    const scope = await acquire();
+    try {
+      await expect(scope.chat.completion.complete(scope.chat.model, context)).rejects.toThrow();
+      expect(registry.unavailable('account', 'text')).toBeUndefined();
+    } finally { await scope.release(); }
+  });
+
+  it('declares the primary Profile while another key of its pool can answer', () => {
+    const registry = new ModelAvailabilityRegistry();
+    const graph = poolGraph();
+    const input = { graph, context: { rootId: 'root', hostOwnerId: HOST, ownerId: HOST, operationId: 'op' }, purpose: 'chat' as const, registry };
+    registry.markUnavailable({ accountId: 'account', model: 'text', reason: 'rate_limit', until: Date.now() + 60_000 });
+    expect(selectedPurposeProfileId(input)).toBe('text');
+    for (const id of ['k1', 'k2']) registry.markUnavailable({ accountId: id, model: 'text', reason: 'auth', until: Date.now() + 60_000 });
+    expect(selectedPurposeProfileId(input)).toBe('backup');
   });
 
   it('starts the next operation on the next key while the first one cools down', async () => {

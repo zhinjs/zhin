@@ -104,6 +104,14 @@ export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "rate
 
 /** User-visible note for a turn answered by a fallback model. */
 export const MODEL_FALLBACK_NOTICE = "本轮由备用模型回答";
+/** User-visible note for a turn answered by another account (key) of the same service, same model. */
+export const ACCOUNT_FALLBACK_NOTICE = "本轮由同服务商备用账号回答";
+
+/** The note for a switch from `from` to `to`: same service and model is an account switch. */
+export function fallbackNotice(from: ModelFallbackEndpoint, to: ModelFallbackEndpoint): ModelFallbackNotice {
+  return samePool(from, to) ? ACCOUNT_FALLBACK_NOTICE : MODEL_FALLBACK_NOTICE;
+}
+export type ModelFallbackNotice = typeof MODEL_FALLBACK_NOTICE | typeof ACCOUNT_FALLBACK_NOTICE;
 
 /** Cooldown for a non-daily quota without a provider reset hint. */
 export const QUOTA_FALLBACK_COOLDOWN_MS = 60 * 60_000;
@@ -257,7 +265,7 @@ export interface ModelFallbackEvent {
   readonly at: number;
   /** When `from` may be tried again (epoch ms). */
   readonly fromUntil?: number;
-  readonly notice: typeof MODEL_FALLBACK_NOTICE;
+  readonly notice: ModelFallbackNotice;
 }
 
 /**
@@ -590,7 +598,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
   const switchTo = (target: ActiveTarget, from: ModelFallbackEndpoint, reason: ModelFallbackReason, at: number, until?: number) => {
     active = target;
     report(Object.freeze({ purpose: options.purpose, from, to: target.endpoint, reason, phase: "request",
-      at, ...(until !== undefined ? { fromUntil: until } : {}), notice: MODEL_FALLBACK_NOTICE }));
+      at, ...(until !== undefined ? { fromUntil: until } : {}), notice: fallbackNotice(from, target.endpoint) }));
   };
 
   /**
@@ -704,6 +712,8 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           let until: number | undefined;
           /** Which candidates the switch may go to (see `advance`). */
           let filter: Parameters<typeof advance>[1] = {};
+          /** A cooldown applied only once the switch found a target (a 429 must not leave its pool). */
+          let markOnSwitch: (() => number) | undefined;
           const now = registry.now();
           if (failure) {
             // Account level: cool down only this account; its pool's next account keeps the model.
@@ -718,8 +728,8 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             // A 429 with another account of the same pool: switch now instead of waiting it out.
             reason = "rate_limit";
             const classification = classify(cause);
-            until = registry.markUnavailable({ accountId: current.endpoint.accountId, model: current.endpoint.model,
-              reason, until: modelFallbackResetAt(classification, now) }).until;
+            markOnSwitch = () => registry.markUnavailable({ accountId: current.endpoint.accountId, model: current.endpoint.model,
+              reason: "rate_limit", until: modelFallbackResetAt(classification, now) }).until;
             filter = { only: poolMember(current.endpoint) };
           } else if (causeKind === "network" || causeKind === "server") {
             // Same-model retries first (#1250 fallback-skips-network-and-5xx): switch on the request they give up on.
@@ -737,11 +747,14 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             // more; otherwise pass it over for this request. Nothing is cooled down.
             const key = endpointKey(current.endpoint);
             // A fallback in use already runs without them (`pruneFallbackStreamOptions`).
-            if (!current.switched && !pruned.has(key) && hasUnsupportedOptions(current.model, streamOptions)) {
+            if (!current.switched && !pruned.has(key) && hasUnsupportedOptions(current.model, streamOptions)
+              && !streamed && streamOptions?.retryAllowed?.() !== false) {
               pruned.add(key);
               continue;
             }
             reason = "unsupported_parameter";
+            // A model-level mismatch: the other keys of the same pool would reject it the same way.
+            filter = { pass: (endpoint) => samePool(endpoint, current.endpoint) };
           } else {
             if (causeKind !== "timeout") {
               if (final) skipped(current.endpoint, causeKind, "not_switching");
@@ -780,6 +793,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             skipped(current.endpoint, causeKind, "exhausted");
             throw error;
           }
+          if (markOnSwitch) until = markOnSwitch();
           switchTo(target, current.endpoint, reason, now, until);
         }
       }

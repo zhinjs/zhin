@@ -1,5 +1,5 @@
 import {
-  createFallbackCompletionPort, MODEL_FALLBACK_NOTICE, modelAvailability,
+  createFallbackCompletionPort, fallbackNotice, modelAvailability,
   type FallbackCompletionOptions, type ModelAvailabilityRegistry, type ModelFallbackCandidate, type ModelFallbackEndpoint,
   type ModelFallbackEvent,
 } from '@zhin.js/ai';
@@ -28,7 +28,7 @@ export class ModelFallbackLog {
   record = (event: ModelFallbackEvent): void => {
     this.#events.push(event);
     logger.warn(formatCompact({ op: 'model_fallback', purpose: event.purpose, from: `${event.from.accountId}/${event.from.model}`,
-      to: `${event.to.accountId}/${event.to.model}`, reason: event.reason, phase: event.phase, detail: MODEL_FALLBACK_NOTICE }));
+      to: `${event.to.accountId}/${event.to.model}`, reason: event.reason, phase: event.phase, detail: event.notice }));
     for (const listener of this.#listeners) {
       try { listener(event); } catch { /* Observers never change the answer. */ }
     }
@@ -156,7 +156,8 @@ export async function resolvePurposeExecution(input: Readonly<{
       }
       rest = candidates.slice(index + 1);
       const event: ModelFallbackEvent = Object.freeze({ purpose, from: endpoint(primary), to: candidate.endpoint,
-        reason: skipped.reason, phase: 'selection', at: registry.now(), fromUntil: skipped.until, notice: MODEL_FALLBACK_NOTICE });
+        reason: skipped.reason, phase: 'selection', at: registry.now(), fromUntil: skipped.until,
+        notice: fallbackNotice(endpoint(primary), candidate.endpoint) });
       registry.recordFallback(event);
       input.onFallback?.(event);
       break;
@@ -187,7 +188,8 @@ export async function resolvePurposeExecution(input: Readonly<{
 
 /**
  * The Profile a purpose would answer with right now, without resolving anything: its
- * primary, or the first configured fallback not being skipped while the primary is.
+ * primary, or the first configured fallback not being skipped while the primary is. A Profile
+ * counts as not skipped while any account of its account pool is not (it answers from that one).
  * Used for declarations made before resolution (the summary candidate's binding).
  */
 export function selectedPurposeProfileId(input: Readonly<{
@@ -198,11 +200,14 @@ export function selectedPurposeProfileId(input: Readonly<{
 }>): string | undefined {
   const registry = input.registry ?? modelAvailability;
   const ids = providerPurposeSelections({ graph: input.graph, context: input.context, purpose: input.purpose }).map(entry => entry.id);
+  // A Profile is available while its own account or another account of its pool is not skipped.
   const available = (id: string) => {
     const profile = input.graph.profiles[id];
     const account = profile && input.graph.accounts[profile.accountId];
     const model = account && input.graph.services[account.serviceId]?.models[profile.model];
-    return Boolean(model) && !registry.unavailable(account!.id, model!.id);
+    if (!model) return false;
+    return [account!, ...providerAccountPool({ graph: input.graph, accountId: account!.id })]
+      .some(member => !registry.unavailable(member.id, model.id));
   };
   if (!ids.length || ids.length === 1 || available(ids[0]!)) return ids[0];
   return ids.slice(1).find(available) ?? ids[0];

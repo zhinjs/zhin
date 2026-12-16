@@ -88,7 +88,7 @@ purposes:
 - **写入即替换整条链**：在 Console 保存某个用途、导入 `ai.plan.yml`，或重新运行向导（`zhin setup --ai` / scaffold-wizard 生成的是不带 `fallbacks` 的 `chat: { profile }`）再导入，都会替换该用途的整条备用链；要保留备用模型，写入时请把 `fallbacks` 一并写上。
 - **报错指明位置**：备用链写错（引用不存在的 Profile、重复、包含主项），或删除仍被某条链引用的 Profile 时，错误会指出具体路径，例如 `purposes.adapters.qq.chat.fallbacks[1]`。
 - **每层各管各的链**：场景 / Adapter 覆盖了聊天模型，就只用该层写的备用链；摘要、旁听没单独配置时沿用部署聊天及其备用链。生图和六类决策不支持备用链；个人 Session 自选的聊天模型也不带备用链。
-- **能看到**：用了备用模型的回合在 `zhin trace` 中标记「本轮由备用模型回答」（`model_fallbacks`，含原因与换到的模型），日志为 `model_fallback`；模型失败却没有切换时，trace 记 `model_fallback_skips`（时间线 `fallback_skipped`），日志为 `fallback_skipped`，并写明原因：`no_fallbacks`（没配备用模型）、`not_switching`（这类错误不切换，或只超时了一次）、`exhausted`（备用模型都试过、被跳过或接不住）、`streamed`（已向用户输出了文字）、`retry_forbidden`（调用方不允许再试）。Console 用途页可读取当前被跳过的模型和最近的切换记录。
+- **能看到**：用了备用模型的回合在 `zhin trace` 中标记「本轮由备用模型回答」（只换了同服务商的 Key、模型没变时为「本轮由同服务商备用账号回答」）（`model_fallbacks`，含原因与换到的模型），日志为 `model_fallback`；模型失败却没有切换时，trace 记 `model_fallback_skips`（时间线 `fallback_skipped`），日志为 `fallback_skipped`，并写明原因：`no_fallbacks`（没配备用模型）、`not_switching`（这类错误不切换，或只超时了一次）、`exhausted`（备用模型都试过、被跳过或接不住）、`streamed`（已向用户输出了文字）、`retry_forbidden`（调用方不允许再试）。Console 用途页可读取当前被跳过的模型和最近的切换记录。
 
 ### 服务商账号池（priority）
 

@@ -1053,4 +1053,28 @@ describe('graded fallback over account pools', () => {
     expect((await completion.complete(model('m', 'k0'), context)).provider).toBe('x');
     expect(registry.list()).toEqual([]);
   });
+
+  it('does not ask the other keys of the pool again after a protocol mismatch', async () => {
+    const sibling = port('k1');
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat', registry: new ModelAvailabilityRegistry(),
+      primary: { endpoint: endpoint('p', 'k0', 's'), model: model('m', 'k0'),
+        completion: port('k0', [new ProviderProtocolError('unsupported-parameter')]).completion },
+      fallbacks: [candidate('p', 'k1', 's', sibling.completion), candidate('r', 'x', 'other', port('x').completion)],
+    });
+    expect((await completion.complete(model('m', 'k0'), context)).provider).toBe('x');
+    expect(sibling.calls).toHaveLength(0);
+  });
+
+  it('does not re-ask with stripped options when the caller allows no other attempt', async () => {
+    const strict = { ...model('m', 'k0'), unsupportedRequestOptions: ['temperature'] } as Model;
+    const primary = port('k0', [new ProviderProtocolError('unsupported-parameter')]);
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat', registry: new ModelAvailabilityRegistry(),
+      primary: { endpoint: endpoint('p', 'k0', 's'), model: strict, completion: primary.completion },
+      fallbacks: [candidate('r', 'x', 'other', port('x').completion)],
+    });
+    await expect(completion.complete(strict, context, { temperature: 0.5, retryAllowed: () => false })).rejects.toThrow();
+    expect(primary.calls).toHaveLength(1);
+  });
 });
