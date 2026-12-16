@@ -134,6 +134,8 @@ describe('icqq capability profile', () => {
     for (const action of ['recall', 'poke', 'forward', 'reaction', 'mute']) {
       expect(caps.has(`actions.${action}`), action).toBe(false);
     }
+    // The Console reads messaging.recall too (endpoint summaries' kinds): off here as well.
+    expect(caps.has('messaging.recall')).toBe(false);
   });
 });
 
