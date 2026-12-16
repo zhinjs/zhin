@@ -79,6 +79,8 @@ export interface Model {
   promptFamily?: string;
   nativeDeferredTools?: boolean;
   promptCacheRouting?: 'driver';
+  /** Driver-declared request option keys rejected by this model's protocol; pruned on fallback. */
+  unsupportedRequestOptions?: readonly import('../../provider/driver.js').LanguageRequestOptionKey[];
   midConversationSystem?: 'system' | 'developer' | 'none';
   baseUrl?: string;
   compat?: OpenAiCompatFlags;

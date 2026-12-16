@@ -158,6 +158,7 @@ export {
   modelFallbackFailure,
   modelFallbackResetAt,
   nextPacificMidnight,
+  pruneFallbackStreamOptions,
   requiredInputModalities,
 } from './llm/index.js';
 export type {

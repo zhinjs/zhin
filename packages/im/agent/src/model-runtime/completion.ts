@@ -156,6 +156,9 @@ export function resolveModelDescriptor(
   const midConversationSystem = traits.midConversationSystem ?? compat?.midConversationSystem;
   const promptCacheRouting = traits.promptCacheRouting
     ?? (binding.service.driver.id === 'codex-subscription' || protocol === 'codex-responses' ? 'driver' : undefined);
+  const unsupportedRequestOptions = traits.unsupportedRequestOptions?.length
+    ? Object.freeze([...traits.unsupportedRequestOptions])
+    : undefined;
   const toolCalling = binding.model.toolCalling ?? serviceModel?.toolCalling ?? catalog.toolCalling;
   const nativeDeferredTools = traits.nativeDeferredTools !== undefined
     ? traits.nativeDeferredTools
@@ -195,6 +198,7 @@ export function resolveModelDescriptor(
     ...(promptFamily ? { promptFamily } : {}),
     ...(nativeDeferredTools !== undefined ? { nativeDeferredTools } : {}),
     ...(promptCacheRouting ? { promptCacheRouting } : {}),
+    ...(unsupportedRequestOptions ? { unsupportedRequestOptions } : {}),
     ...(midConversationSystem ? { midConversationSystem } : {}),
     ...(baseUrl ? { baseUrl } : {}),
     ...(compat ? { compat } : {}),

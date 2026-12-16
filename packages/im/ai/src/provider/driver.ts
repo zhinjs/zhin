@@ -1,6 +1,6 @@
 import type { DecisionQuestions, DecisionResult, JsonValue } from '../decision/types.js';
 import type { AssistantMessage } from '../llm/types/agent-message.js';
-import type { AssistantStreamEvent } from '../llm/llm-api-runtime.js';
+import type { AssistantStreamEvent, StreamOptions } from '../llm/llm-api-runtime.js';
 import type { ImageGenerateRequest, ImageGenerateResult } from '../image-generation.js';
 import type { AuthenticationMethod, ExecutionBinding, JsonObject, LanguageRequest, ProviderCallContext, ProviderService, ProviderDriverReference, ModelDefinition, ModelKind, ModelProfile } from './types.js';
 import type { ProviderBindingResources } from './resources.js';
@@ -137,6 +137,9 @@ export interface ProviderExecutionPolicy {
   /** Whole-attempt timeout; zero explicitly disables it. */
   readonly requestTimeoutMs?: number;
 }
+/** Request option keys in {@link StreamOptions} that a driver may declare unsupported. */
+export type LanguageRequestOptionKey = keyof Omit<StreamOptions, 'signal'>;
+
 export interface ProviderExecutionTraits {
   /** Parsed Profile controls, projected by the selected Driver, never SDK config. */
   readonly executionPolicy?: ProviderExecutionPolicy;
@@ -145,6 +148,8 @@ export interface ProviderExecutionTraits {
   /** The protocol owns cache routing; framework-generated routing hints are omitted. */
   readonly promptCacheRouting?: 'driver';
   readonly midConversationSystem?: 'system' | 'developer' | 'none';
+  /** Request options rejected by this protocol/driver; pruned automatically on cross-driver fallback. */
+  readonly unsupportedRequestOptions?: readonly LanguageRequestOptionKey[];
 }
 export interface DescribeProviderModelInput<S = JsonObject, P = JsonObject> {
   readonly service: ProviderService<S>;

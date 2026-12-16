@@ -43,7 +43,8 @@
  *   thinking is turned off for that request; Gemini needs `thoughtSignature`
  *   and Mistral 9-character tool ids, otherwise the fallback is skipped).
  * - A switched request runs with the fallback's own `maxTokens` and execution
- *   policy (same-model retries, per-attempt timeout).
+ *   policy (same-model retries, per-attempt timeout), and prunes any caller
+ *   `StreamOptions` declared unsupported by the fallback model/driver.
  * - A model that failed this way is skipped (per account + model, in memory)
  *   until its reset time: the provider's reset hint when it sent one, otherwise
  *   the next midnight in America/Los_Angeles for a per-day quota, otherwise a
@@ -62,6 +63,7 @@ import {
   resolveProviderResilienceConfig,
   type ProviderErrorClassification,
 } from "./provider-resilience.js";
+import { ProviderProtocolError } from "../providers/errors.js";
 import { estimateAgentMessagesTokens } from "../compaction/agent-message-tokens.js";
 import { estimateTextTokens } from "../compaction/token-counter.js";
 
@@ -72,7 +74,11 @@ import { estimateTextTokens } from "../compaction/token-counter.js";
  * `invalid_response`: the interjection judge's answer was unusable (ADR 0066 D2). Only that judge
  * switches on it (it has no side effects to repeat); it never marks a model unavailable.
  */
-export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "timeout" | "network" | "server" | "context_overflow" | "invalid_response";
+/**
+ * `unsupported_parameter`: a fallback candidate rejected a request option it does not support;
+ * switches to the next fallback without marking the candidate globally unavailable.
+ */
+export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "timeout" | "network" | "server" | "context_overflow" | "invalid_response" | "unsupported_parameter";
 
 /** User-visible note for a turn answered by a fallback model. */
 export const MODEL_FALLBACK_NOTICE = "本轮由备用模型回答";
@@ -437,6 +443,39 @@ function fitFor(target: Model, context: Context): { readonly ok: true; readonly 
   return { ok: true, noThinking: transcript === "no-thinking" };
 }
 
+/**
+ * Adapt caller `StreamOptions` for a fallback target model:
+ * - Clamp `maxTokens` to the fallback model's declared limit.
+ * - Disable thinking when the open tool-loop transcript requires it (`noThinking`).
+ * - Omit framework-generated prompt cache routing hints when the fallback driver owns cache routing.
+ * - Strip any request option declared in `target.unsupportedRequestOptions`.
+ */
+export function pruneFallbackStreamOptions(
+  target: Pick<Model, "maxTokens" | "promptCacheRouting" | "unsupportedRequestOptions">,
+  streamOptions: StreamOptions | undefined,
+  adjustments: Readonly<{ noThinking?: boolean }> = {},
+): StreamOptions {
+  const adapted: StreamOptions = { ...streamOptions };
+  if (adapted.maxTokens !== undefined && target.maxTokens > 0) {
+    adapted.maxTokens = Math.min(adapted.maxTokens, target.maxTokens);
+  }
+  if (adjustments.noThinking) {
+    adapted.thinkingLevel = "off";
+  }
+  if (target.promptCacheRouting === "driver") {
+    delete adapted.promptCacheKey;
+    delete adapted.promptCacheRetention;
+  }
+  if (target.unsupportedRequestOptions?.length) {
+    const mutable = adapted as Record<string, unknown>;
+    for (const key of target.unsupportedRequestOptions) {
+      if ((key as string) === "signal") continue;
+      delete mutable[key];
+    }
+  }
+  return adapted;
+}
+
 function endpointKey(endpoint: ModelFallbackEndpoint): string {
   return JSON.stringify([endpoint.accountId, endpoint.model]);
 }
@@ -537,13 +576,11 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
     const port = createResilientCompletionPort(target.completion, {
       config: resolveProviderResilienceConfig(target.model.executionPolicy),
     });
-    const maxTokens = streamOptions?.maxTokens !== undefined && target.model.maxTokens > 0
-      ? Math.min(streamOptions.maxTokens, target.model.maxTokens) : streamOptions?.maxTokens;
-    return port[method](target.model, context, {
-      ...streamOptions,
-      ...(maxTokens !== undefined ? { maxTokens } : {}),
-      ...(fit.ok && fit.noThinking ? { thinkingLevel: "off" as const } : {}),
-    }).then(message => options.annotate ? options.annotate(message, target.endpoint) : message);
+    const adaptedOptions = pruneFallbackStreamOptions(target.model, streamOptions, {
+      noThinking: fit.ok && fit.noThinking,
+    });
+    return port[method](target.model, context, adaptedOptions)
+      .then(message => options.annotate ? options.annotate(message, target.endpoint) : message);
   };
 
   /**
@@ -624,6 +661,10 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             timeouts.delete(endpointKey(current.endpoint));
             reason = "timeout";
             until = operationSkip(current.endpoint, "timeout");
+          } else if (current.switched && isUnsupportedParameterError(cause)) {
+            // A fallback candidate rejected a request parameter its protocol does not support:
+            // continue to the next fallback without marking this candidate globally unavailable.
+            reason = "unsupported_parameter";
           } else {
             if (causeKind !== "timeout") {
               if (final) skipped(current.endpoint, causeKind, "not_switching");
@@ -702,4 +743,14 @@ function countsAsTimeout(kind: ProviderErrorClassification["kind"]): boolean {
 /** `AbortSignal.timeout()` aborts with a DOMException named `TimeoutError`: the caller's own deadline. */
 function isCallerTimeout(reason: unknown): boolean {
   return typeof DOMException !== "undefined" && reason instanceof DOMException && reason.name === "TimeoutError";
+}
+
+/** Whether `error` (or the cause wrapped by `ProviderRequestError`) is a protocol `unsupported-parameter` rejection. */
+function isUnsupportedParameterError(error: unknown): boolean {
+  const inner = error instanceof ProviderRequestError ? error.cause : error;
+  if (inner instanceof ProviderProtocolError) return inner.code === "unsupported-parameter";
+  return Boolean(
+    inner && typeof inner === "object"
+    && (inner as { readonly code?: unknown }).code === "unsupported-parameter",
+  );
 }
