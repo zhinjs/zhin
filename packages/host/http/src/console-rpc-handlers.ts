@@ -15,6 +15,9 @@ import type {
   RuntimeConsoleRpcMessage,
   RuntimeConsoleRpcReply,
 } from './console-rpc.js';
+import { formatCompact, getLogger } from '@zhin.js/logger';
+
+const sendLogger = getLogger('console');
 
 /** Canonical Console wire fields → runtime conversation address. */
 export function wireConversation(
@@ -683,6 +686,15 @@ export async function dispatchHostResourceConsoleRpc(
         emit({ requestId, data: { messageId: result.messageId } });
       } catch (error) {
         const failure = consoleSendFailure(error);
+        // The Console only shows the classified reason: the underlying error goes to the log (as the HTTP route does).
+        const data = recordField(message.data) ?? message;
+        sendLogger.warn(formatCompact({
+          op: 'console_message_send_failed', adapter: String(data.adapter ?? ''), endpoint: String(data.endpointKey ?? ''),
+          target: `${String(data.channelType ?? data.type ?? '')}:${String(data.channelId ?? data.id ?? '')}`,
+          code: failure?.code, reason: failure?.reason,
+          error: error instanceof Error ? error.message : String(error),
+          cause: error instanceof Error && error.cause !== undefined ? (error.cause instanceof Error ? error.cause.message : String(error.cause)) : undefined,
+        }));
         emit({
           requestId,
           error: failure ? CONSOLE_SEND_FAILURE_MESSAGES[failure.reason] : error instanceof Error ? error.message : String(error),
