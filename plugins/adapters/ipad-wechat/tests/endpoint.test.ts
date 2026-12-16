@@ -250,6 +250,17 @@ describe('IpadWechatEndpoint', () => {
     expect(events.find(event => event.kind.startsWith('fail:'))).toMatchObject({ kind: 'fail:challenge_expired', message: expect.stringMatching(/二维码已过期/u) });
   });
 
+  it('keeps a QR login that WeChat already authenticated when NewInit times out', async () => {
+    writeFileSync(join(directory, 'client-state.json'), '{}');
+    const client = new FakeIpadClient();
+    client.onRun = async () => ({ status: 'login_incomplete', online: null,
+      login: { method: 'qr', status: 'timeout', auth: { output: { kind: 'manual_auth', status: { kind: 'authenticated' } } } } } as unknown as RunResult);
+    const { h } = await setup(client);
+    try { await h.start().catch(() => undefined); } finally { await h.stop(); }
+    expect(existsSync(`${directory}.abandoned-login`)).toBe(false);
+    expect(existsSync(join(directory, 'client-state.json'))).toBe(true);
+  });
+
   it('never moves the state of a session restore that failed', async () => {
     writeFileSync(join(directory, 'client-state.json'), '{}');
     const client = new FakeIpadClient();

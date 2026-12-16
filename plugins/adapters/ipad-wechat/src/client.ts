@@ -62,6 +62,7 @@ import {
 const INBOUND_MEDIA_TTL_MS = 24 * 60 * 60 * 1000;
 const DIRECTORY_CACHE_MS = 10 * 60 * 1000;
 const QR_FILE = 'login-qrcode.png';
+const SAVED_QR_FALLBACK_TTL_MS = 4 * 60 * 1000;
 /**
  * Finite QR login results that leave the account directory unable to log in again: the SDK keeps
  * the last QR step and replays it on every `run()` (`expired` / `rejected` again, or polling a QR
@@ -330,9 +331,16 @@ export class IpadWechatClient extends EventEmitter {
           try { await currentClient.close(); } catch { closed = false; /* best-effort close before new login attempt */ }
           if (this.#stopping || signal.aborted) return;
           if (abandon && closed) await this.#abandonLoginState();
+          if (this.#stopping || signal.aborted) return;
           const sdk = this.#sdk ?? await this.#loadSdk();
           this.#sdk = sdk;
-          currentClient = await sdk.createClient({ dataDir: config.dataDir, signConfig: { mode: 'local' } });
+          const next = await sdk.createClient({ dataDir: config.dataDir, signConfig: { mode: 'local' } });
+          if (this.#stopping || signal.aborted) {
+            // A stop arrived while the new client was created: disconnect only closes the old one.
+            await Promise.resolve(next.close()).catch(() => undefined);
+            return;
+          }
+          currentClient = next;
           this.#client = currentClient;
           this.#attach(currentClient);
           this.#beginLogin();
@@ -342,7 +350,9 @@ export class IpadWechatClient extends EventEmitter {
           const status = result.login.status;
           if (status === 'verification_required' && await this.#verify(currentClient, signal)) continue;
           // The next start must get a new QR instead of replaying this one (see ABANDONED_QR_STATUSES).
-          if (result.login.method === 'qr' && ABANDONED_QR_STATUSES.has(status)) this.#abandonLogin = true;
+          // Never after the QR was authenticated: a timeout during NewInit resumes the logged-in account.
+          if (result.login.method === 'qr' && ABANDONED_QR_STATUSES.has(status)
+            && result.login.auth?.output?.status?.kind !== 'authenticated') this.#abandonLogin = true;
           throw new IpadWechatLoginError(status, loginFailureMessage(status, Boolean(this.#options.config.verification)));
         }
         throw new Error('ipad-wechat: the SDK run ended without a stop request');
@@ -478,6 +488,9 @@ export class IpadWechatClient extends EventEmitter {
       expires_at?: number | null;
     };
     if (output.kind === 'qr_code' || output.kind === 'qr_status') this.#qrLogin = true;
+    // Once WeChat authenticated the QR the directory holds a logged-in account: relogin must resume it.
+    if (output.kind === 'manual_auth'
+      && (output as { status?: { kind?: string } }).status?.kind === 'authenticated') this.#qrLogin = false;
     if (output.kind === 'qr_code' && output.accepted && output.image) {
       const png = Uint8Array.from(output.image);
       const file = path.join(this.#options.config.dataDir, QR_FILE);
@@ -496,9 +509,14 @@ export class IpadWechatClient extends EventEmitter {
   }
 
   async #showSavedQr(output: { expires_at?: number | null }): Promise<void> {
-    const expiresAt = resolveQrExpiresAt(output, this.#options.config.loginTimeoutMs);
+    const file = path.join(this.#options.config.dataDir, QR_FILE);
+    // Without a server expiry, judge the saved QR by when it was written (WeChat QR codes last ~5 minutes).
+    const known = typeof output.expires_at === 'number' && Number.isFinite(output.expires_at) && output.expires_at > 0;
+    const expiresAt = known
+      ? resolveQrExpiresAt(output, this.#options.config.loginTimeoutMs)
+      : ((await stat(file).catch(() => undefined))?.mtimeMs ?? 0) + SAVED_QR_FALLBACK_TTL_MS;
     if (expiresAt <= Date.now()) return;
-    const png = await readFile(path.join(this.#options.config.dataDir, QR_FILE)).catch(() => undefined);
+    const png = await readFile(file).catch(() => undefined);
     if (!png?.length) return;
     this.#login.qrCode(new Uint8Array(png), expiresAt);
     this.#qrShown = true;
