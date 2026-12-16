@@ -21,6 +21,9 @@ const CLAUDE_SUBSCRIPTION_MODEL_SUGGESTIONS = Object.freeze([
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (suggestion)' },
 ].map(item => Object.freeze(item)));
 const codexCacheRouting = 'driver';
+const CODEX_UNSUPPORTED_REQUEST_OPTIONS = Object.freeze([
+  'temperature', 'maxTokens', 'promptCacheKey', 'promptCacheRetention',
+] as const);
 const codexProtocols = [{ name: 'codex-responses', kind: 'language' }] as const;
 const claudeProtocols = [{ name: 'anthropic-messages', kind: 'language' }] as const;
 type ProfileInput = Readonly<{ service: ProviderService<FixedServiceOptions>; model: ModelDefinition }>;
@@ -62,7 +65,11 @@ export const codexProvider = defineProvider({
   support: { status: 'standard', notice: CODEX_CLIENT_NOTICE },
   identity: service => serviceIdentity({ product: 'codex-subscription', service: service.options }),
   modelContracts: modelContracts(codexProtocols),
-  describeModel: ({ service, model, profile }) => ({ ...executionTraits({ family: 'openai', service: service.options, parameters: profile.parameters, model }), promptCacheRouting: codexCacheRouting }),
+  describeModel: ({ service, model, profile }) => ({
+    ...executionTraits({ family: 'openai', service: service.options, parameters: profile.parameters, model }),
+    promptCacheRouting: codexCacheRouting,
+    unsupportedRequestOptions: CODEX_UNSUPPORTED_REQUEST_OPTIONS,
+  }),
   serviceSchema: codexServiceSchema(codexBase),
   profileSchema: codexProfileSchema,
   authentication: { methods: ['oauth'], oauth: codexOAuth },
@@ -80,16 +87,14 @@ export const codexProvider = defineProvider({
   }),
   createExecution(input) {
     return sdkExecution(input, {
-      family: 'openai', api: 'responses', sessionHeader: 'session_id', forceStreamingGeneration: true, promptCacheRouting: codexCacheRouting,
+      family: 'openai', api: 'responses', sessionHeader: 'session_id', forceStreamingGeneration: true,
+      promptCacheRouting: codexCacheRouting,
+      unsupportedRequestOptions: CODEX_UNSUPPORTED_REQUEST_OPTIONS,
       // Required before SDK history conversion; a wire-only store=false is too late.
       providerOptions: { openai: { store: false } },
       headers(grant) {
         const account = grant.metadata?.chatgptAccountId;
         return { 'user-agent': userAgent, originator: 'zhin', ...(typeof account === 'string' ? { 'chatgpt-account-id': account } : {}) };
-      },
-      validateRequest(request) {
-        if (request.options?.temperature !== undefined || request.options?.maxTokens !== undefined
-          || request.options?.promptCacheKey !== undefined || request.options?.promptCacheRetention !== undefined) throw new ProviderProtocolError('unsupported-parameter');
       },
       wireHook: {
         transformRequest(ctx) {

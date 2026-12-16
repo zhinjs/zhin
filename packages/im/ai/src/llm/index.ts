@@ -132,6 +132,7 @@ export {
   modelFallbackFailure,
   modelFallbackResetAt,
   nextPacificMidnight,
+  pruneFallbackStreamOptions,
   requiredInputModalities,
 } from './model-fallback.js';
 export type {

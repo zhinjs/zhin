@@ -2,9 +2,10 @@ import { z } from 'zod';
 import {
   AUTH_FALLBACK_COOLDOWN_MS, CONSECUTIVE_TIMEOUTS_TO_SWITCH, MODEL_FALLBACK_NOTICE, TIMEOUT_FALLBACK_COOLDOWN_MS,
   TIMEOUT_GLOBAL_OPERATIONS, TIMEOUT_GLOBAL_WINDOW_MS, fallbackTranscriptFit, ModelAvailabilityRegistry, QUOTA_FALLBACK_COOLDOWN_MS,
-  createFallbackCompletionPort, modelFallbackFailure, modelFallbackResetAt, nextPacificMidnight,
+  createFallbackCompletionPort, modelFallbackFailure, modelFallbackResetAt, nextPacificMidnight, pruneFallbackStreamOptions,
   type ModelFallbackEvent,
 } from '../../src/llm/model-fallback.js';
+import { ProviderProtocolError } from '../../src/providers/errors.js';
 import { ProviderRequestError, classifyProviderError, createResilientCompletionPort } from '../../src/llm/provider-resilience.js';
 import { EMPTY_TOKEN_USAGE, type AssistantMessage } from '../../src/llm/types/agent-message.js';
 import type { LlmCompletionPort } from '../../src/llm/llm-api-runtime.js';
@@ -760,5 +761,248 @@ describe('the network / 5xx switch follows what the same-model retries actually 
     expect(run.backup.calls).toHaveLength(0);
     expect(run.retries).toEqual([]);
     expect(run.skips).toEqual([expect.objectContaining({ kind: 'network', reason: 'retry_forbidden' })]);
+  });
+});
+
+describe('cross-driver fallback unsupported option pruning', () => {
+  it('pruneFallbackStreamOptions strips driver-declared unsupported options and driver-owned cache hints without mutating input', () => {
+    const controller = new AbortController();
+    const input = Object.freeze({
+      temperature: 0.7,
+      maxTokens: 4096,
+      promptCache: true,
+      promptCacheKey: 'zhin:chat:deepseek:deepseek-chat',
+      promptCacheRetention: 'in_memory' as const,
+      sessionId: 'session-1',
+      thinkingLevel: 'medium' as const,
+      toolChoice: 'auto' as const,
+      outputSchema: { type: 'object' },
+      signal: controller.signal,
+    });
+
+    const codexLike = pruneFallbackStreamOptions(
+      {
+        maxTokens: 8192,
+        promptCacheRouting: 'driver',
+        unsupportedRequestOptions: ['temperature', 'maxTokens', 'promptCacheKey', 'promptCacheRetention'],
+      },
+      input,
+    );
+    expect(codexLike).not.toHaveProperty('temperature');
+    expect(codexLike).not.toHaveProperty('maxTokens');
+    expect(codexLike).not.toHaveProperty('promptCacheKey');
+    expect(codexLike).not.toHaveProperty('promptCacheRetention');
+    expect(codexLike).toMatchObject({
+      promptCache: true,
+      sessionId: 'session-1',
+      thinkingLevel: 'medium',
+      toolChoice: 'auto',
+      outputSchema: { type: 'object' },
+      signal: controller.signal,
+    });
+
+    const driverCacheOnly = pruneFallbackStreamOptions(
+      { maxTokens: 2048, promptCacheRouting: 'driver' },
+      input,
+    );
+    expect(driverCacheOnly).not.toHaveProperty('promptCacheKey');
+    expect(driverCacheOnly).not.toHaveProperty('promptCacheRetention');
+    expect(driverCacheOnly.temperature).toBe(0.7);
+    expect(driverCacheOnly.maxTokens).toBe(2048);
+
+    const customDriver = pruneFallbackStreamOptions(
+      { maxTokens: 2048, unsupportedRequestOptions: ['temperature', 'thinkingLevel', 'outputSchema'] },
+      input,
+      { noThinking: true },
+    );
+    expect(customDriver).not.toHaveProperty('temperature');
+    expect(customDriver).not.toHaveProperty('thinkingLevel');
+    expect(customDriver).not.toHaveProperty('outputSchema');
+    expect(customDriver.maxTokens).toBe(2048);
+    expect(customDriver.promptCacheKey).toBe('zhin:chat:deepseek:deepseek-chat');
+  });
+
+  it('prunes unsupported options on request-time fallback while preserving strict validation on direct calls and keeping options for later fallbacks', async () => {
+    const registry = new ModelAvailabilityRegistry({ now: () => 0 });
+    const primaryModel = model('deepseek-chat', 'deepseek');
+    const codexModel: Model = {
+      ...model('gpt-5.3-codex', 'codex'),
+      promptCacheRouting: 'driver',
+      unsupportedRequestOptions: ['temperature', 'maxTokens', 'promptCacheKey', 'promptCacheRetention'],
+    };
+    const thirdModel = model('claude-sonnet', 'anthropic');
+
+    let receivedByCodex: Record<string, unknown> | undefined;
+    const codexValidateAndReply: LlmCompletionPort = {
+      complete: async (m, _c, opts) => {
+        if (opts?.temperature !== undefined || opts?.maxTokens !== undefined
+          || opts?.promptCacheKey !== undefined || opts?.promptCacheRetention !== undefined) {
+          throw Object.assign(new Error('unsupported-parameter'), { code: 'unsupported-parameter' });
+        }
+        receivedByCodex = { ...opts };
+        return reply('codex answer', m.id);
+      },
+      completeSimple: async (m, _c, opts) => codexValidateAndReply.complete(m, _c, opts),
+    };
+
+    const callerOptions = {
+      temperature: 0.6,
+      maxTokens: 2048,
+      promptCache: true,
+      promptCacheKey: 'zhin:chat:deepseek:deepseek-chat',
+      promptCacheRetention: 'in_memory' as const,
+      sessionId: 'sess-42',
+      outputSchema: { type: 'object' },
+    };
+
+    // Direct call to codex primary must NOT prune unsupported options (strict validation preserved).
+    const directCodexPort = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry,
+      primary: { endpoint: { profileId: 'codex', accountId: 'codex-acct', model: codexModel.id }, model: codexModel, completion: codexValidateAndReply },
+      fallbacks: [{
+        endpoint: { profileId: 'third', accountId: 'third-acct', model: thirdModel.id },
+        resolve: async () => ({ model: thirdModel, completion: port('third').completion }),
+      }],
+    });
+    await expect(directCodexPort.complete(codexModel, context, callerOptions)).rejects.toMatchObject({ code: 'unsupported-parameter' });
+
+    // Request-time fallback from primary -> codex prunes unsupported options and succeeds.
+    const fallbackPort = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry,
+      primary: {
+        endpoint: { profileId: 'primary', accountId: 'deepseek-acct', model: primaryModel.id },
+        model: primaryModel,
+        completion: port('deepseek', [billing]).completion,
+      },
+      fallbacks: [{
+        endpoint: { profileId: 'codex', accountId: 'codex-acct', model: codexModel.id },
+        resolve: async () => ({ model: codexModel, completion: codexValidateAndReply }),
+      }],
+    });
+    const replyMsg = await fallbackPort.complete(primaryModel, context, callerOptions);
+    expect(replyMsg.model).toBe('gpt-5.3-codex');
+    expect(receivedByCodex).toBeDefined();
+    expect(receivedByCodex).not.toHaveProperty('temperature');
+    expect(receivedByCodex).not.toHaveProperty('maxTokens');
+    expect(receivedByCodex).not.toHaveProperty('promptCacheKey');
+    expect(receivedByCodex).not.toHaveProperty('promptCacheRetention');
+    expect(receivedByCodex).toMatchObject({
+      promptCache: true,
+      sessionId: 'sess-42',
+      outputSchema: { type: 'object' },
+    });
+
+    // If the first fallback (codex) also fails, a second fallback that supports those options still receives them.
+    let receivedByThird: Record<string, unknown> | undefined;
+    const chainedPort = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry: new ModelAvailabilityRegistry({ now: () => 0 }),
+      primary: {
+        endpoint: { profileId: 'primary', accountId: 'deepseek-acct', model: primaryModel.id },
+        model: primaryModel,
+        completion: port('deepseek', [billing]).completion,
+      },
+      fallbacks: [
+        {
+          endpoint: { profileId: 'codex', accountId: 'codex-acct', model: codexModel.id },
+          resolve: async () => ({
+            model: codexModel,
+            completion: port('codex', [unauthorized]).completion,
+          }),
+        },
+        {
+          endpoint: { profileId: 'third', accountId: 'third-acct', model: thirdModel.id },
+          resolve: async () => ({
+            model: thirdModel,
+            completion: {
+              complete: async (m, _c, opts) => { receivedByThird = { ...opts }; return reply('third answer', m.id); },
+              completeSimple: async (m, _c, opts) => { receivedByThird = { ...opts }; return reply('third answer', m.id); },
+            },
+          }),
+        },
+      ],
+    });
+    const thirdReply = await chainedPort.complete(primaryModel, context, callerOptions);
+    expect(thirdReply.model).toBe('claude-sonnet');
+    expect(receivedByThird).toMatchObject({
+      temperature: 0.6,
+      maxTokens: 100,
+      promptCache: true,
+      promptCacheKey: 'zhin:chat:deepseek:deepseek-chat',
+      promptCacheRetention: 'in_memory',
+      sessionId: 'sess-42',
+    });
+  });
+
+  it('continues to the next fallback when a fallback candidate rejects with ProviderProtocolError(unsupported-parameter)', async () => {
+    const registry = new ModelAvailabilityRegistry({ now: () => 0 });
+    const primaryModel = model('deepseek-chat', 'deepseek');
+    const strictFallbackModel = model('strict-protocol', 'strict');
+    const nextFallbackModel = model('claude-sonnet', 'anthropic');
+    const events: ModelFallbackEvent[] = [];
+    const skips: Array<{ kind: string; reason: string }> = [];
+
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry,
+      onFallback: event => events.push(event),
+      onFallbackSkipped: event => skips.push({ kind: event.kind, reason: event.reason }),
+      primary: {
+        endpoint: { profileId: 'primary', accountId: 'deepseek-acct', model: primaryModel.id },
+        model: primaryModel,
+        completion: port('deepseek', [billing]).completion,
+      },
+      fallbacks: [
+        {
+          endpoint: { profileId: 'strict', accountId: 'strict-acct', model: strictFallbackModel.id },
+          resolve: async () => ({
+            model: strictFallbackModel,
+            completion: port('strict', [new ProviderProtocolError('unsupported-parameter')]).completion,
+          }),
+        },
+        {
+          endpoint: { profileId: 'next', accountId: 'anthropic-acct', model: nextFallbackModel.id },
+          resolve: async () => ({
+            model: nextFallbackModel,
+            completion: port('claude-sonnet').completion,
+          }),
+        },
+      ],
+    });
+
+    const fallbackReply = await completion.complete(primaryModel, context, { temperature: 0.7 });
+    expect(fallbackReply.model).toBe('claude-sonnet');
+    expect(skips).toEqual([]);
+    expect(events.map(event => ({ from: event.from.model, to: event.to.model, reason: event.reason }))).toEqual([
+      { from: 'deepseek-chat', to: 'strict-protocol', reason: 'billing' },
+      { from: 'strict-protocol', to: 'claude-sonnet', reason: 'unsupported_parameter' },
+    ]);
+    // Request-specific protocol incompatibility must not mark the candidate globally unavailable.
+    expect(registry.unavailable('strict-acct', 'strict-protocol')).toBeUndefined();
+
+    // When no later fallback remains after an unsupported-parameter rejection, report exhausted (not not_switching).
+    const exhaustedSkips: Array<{ kind: string; reason: string }> = [];
+    const singleFallback = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry: new ModelAvailabilityRegistry({ now: () => 0 }),
+      onFallbackSkipped: event => exhaustedSkips.push({ kind: event.kind, reason: event.reason }),
+      primary: {
+        endpoint: { profileId: 'primary', accountId: 'deepseek-acct', model: primaryModel.id },
+        model: primaryModel,
+        completion: port('deepseek', [billing]).completion,
+      },
+      fallbacks: [{
+        endpoint: { profileId: 'strict', accountId: 'strict-acct', model: strictFallbackModel.id },
+        resolve: async () => ({
+          model: strictFallbackModel,
+          completion: port('strict', [new ProviderProtocolError('unsupported-parameter')]).completion,
+        }),
+      }],
+    });
+    await expect(singleFallback.complete(primaryModel, context, { temperature: 0.7 }))
+      .rejects.toMatchObject({ code: 'unsupported-parameter' });
+    expect(exhaustedSkips).toEqual([{ kind: 'unknown', reason: 'exhausted' }]);
   });
 });

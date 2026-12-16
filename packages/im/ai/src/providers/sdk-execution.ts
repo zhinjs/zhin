@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { JSONValue } from 'ai';
-import type { CredentialGrant, ProviderCreateExecutionOptions, ProviderExecution } from '../provider/driver.js';
+import type { CredentialGrant, LanguageRequestOptionKey, ProviderCreateExecutionOptions, ProviderExecution } from '../provider/driver.js';
 import type { LanguageRequest } from '../provider/types.js';
 import type { Model } from '../llm/types/model.js';
 import { resolveEffectiveOutputTokens } from '../llm/llm-api-runtime.js';
@@ -41,6 +41,8 @@ export interface SdkExecutionConfiguration {
   readonly image?: boolean;
   readonly forceStreamingGeneration?: boolean;
   readonly promptCacheRouting?: 'driver';
+  /** Request option keys rejected by this protocol/driver on direct calls and pruned on fallback. */
+  readonly unsupportedRequestOptions?: readonly LanguageRequestOptionKey[];
   /** Native API-key drivers keep their existing proxy-root normalization. */
   readonly normalizeEndpoint?: boolean;
   readonly providerOptions?: Record<string, Record<string, JSONValue>>;
@@ -211,6 +213,7 @@ export function sdkExecution(
       provider: input.binding.service.id,
       api: 'ai-sdk', sdk: configuration.family,
       ...(configuration.promptCacheRouting ? { promptCacheRouting: configuration.promptCacheRouting } : {}),
+      ...(configuration.unsupportedRequestOptions?.length ? { unsupportedRequestOptions: configuration.unsupportedRequestOptions } : {}),
       input: [...(input.binding.model.input ?? ['text'])],
       reasoning: input.binding.model.thinking,
       toolCallReasoning: configuration.toolCallReasoning
@@ -316,8 +319,15 @@ export function sdkExecution(
     return { combined, token: first.token, fetch: checked, sessionId, grant: first };
   }
 
-  async function call(request: LanguageRequest, signal: AbortSignal) {
+  function validateLanguageRequest(request: LanguageRequest): void {
+    if (configuration.unsupportedRequestOptions?.some(key => request.options?.[key] !== undefined)) {
+      throw new ProviderProtocolError('unsupported-parameter');
+    }
     configuration.validateRequest?.(request);
+  }
+
+  async function call(request: LanguageRequest, signal: AbortSignal) {
+    validateLanguageRequest(request);
     if (parameters.imageGeneration !== undefined) throw new ProviderProtocolError('unsupported-parameter');
     if (parameters.safetySettings && configuration.family !== 'google') throw new ProviderProtocolError('unsupported-parameter');
     const { combined, token, fetch } = await prepare(signal, request.options?.requestTimeoutMs, request.options?.onResponseStart);
@@ -358,7 +368,7 @@ export function sdkExecution(
   }
 
   async function callNative(request: LanguageRequest, signal: AbortSignal) {
-    configuration.validateRequest?.(request);
+    validateLanguageRequest(request);
     if (parameters.imageGeneration !== undefined) throw new ProviderProtocolError('unsupported-parameter');
     if (parameters.safetySettings && configuration.family !== 'google') throw new ProviderProtocolError('unsupported-parameter');
     const { combined, token, fetch, sessionId, grant } = await prepare(
