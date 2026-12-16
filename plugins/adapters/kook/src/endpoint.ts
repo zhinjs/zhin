@@ -14,6 +14,7 @@ import {
   type EndpointSendRequest,
   type EndpointTransportState,
   type EndpointManagementRequest,
+  avatarField,
   createEndpointOperation,
   type EndpointGroupRequest,
 } from 'zhin.js/adapter';
@@ -66,6 +67,7 @@ function kookInboundPayload(
     sender: {
       id: msg.authorId,
       name: senderDisplayName(msg) || undefined,
+      ...(msg.authorAvatar ? { avatar: msg.authorAvatar } : {}),
       ...(platform ? { platform } : {}),
     },
     endpointId,
@@ -474,6 +476,7 @@ export function createKookEndpointManagement(
         groups.push({
           group_id: String(guild.id),
           name: String(guild.name ?? guild.id),
+          ...avatarField(guild.icon),
         });
       }
       return groups;
@@ -486,6 +489,7 @@ export function createKookEndpointManagement(
         if (guild?.id == null) continue;
         const guildId = String(guild.id);
         const guildName = String(guild.name ?? guildId);
+        const guildIcon = avatarField(guild.icon);
         for (const channel of await operation.run(() => client.getChannelList(guildId))) {
           if (channel?.id == null) continue;
           if (channel.is_category) continue;
@@ -494,6 +498,7 @@ export function createKookEndpointManagement(
             id: String(channel.id),
             name: channel.name ? String(channel.name) : undefined,
             parent: { type: 'guild', id: guildId, name: guildName },
+            ...guildIcon,
           });
         }
       }

@@ -1,4 +1,4 @@
-import { type EndpointManagementRequest } from 'zhin.js/adapter';
+import { avatarField, type EndpointManagementRequest, type SenderProfile } from 'zhin.js/adapter';
 import { EventEmitter } from 'node:events';
 import type { LineFetch } from './endpoint.js';
 import type { LineEvent, ResolvedLineConfig } from './protocol.js';
@@ -6,6 +6,7 @@ import type { LineEvent, ResolvedLineConfig } from './protocol.js';
 export interface LineGroupMember {
   readonly user_id: string;
   readonly nickname: string;
+  readonly avatar?: string;
 }
 
 interface LineGroupMemberIds { readonly memberIds?: string[]; readonly next?: string; }
@@ -57,8 +58,24 @@ export class LineApiClient extends EventEmitter {
     return await response.json() as T;
   }
 
+  /** Messaging API user profile (`GET /v2/bot/profile/{userId}`; `/v2/profile` is LINE Login's). */
   getProfile(userId: string): Promise<unknown> {
-    return this.request(`/v2/profile/${encodeURIComponent(userId)}`);
+    return this.request(`/v2/bot/profile/${encodeURIComponent(userId)}`);
+  }
+
+  /**
+   * A message sender's display name and picture: the group / room member profile inside a group
+   * (works for users who have not added the bot), else the user profile.
+   */
+  async getSenderProfile(userId: string, groupId: string | undefined, signal?: AbortSignal): Promise<SenderProfile | undefined> {
+    const path = groupId
+      ? `/v2/bot/${groupId.startsWith('R') ? 'room' : 'group'}/${encodeURIComponent(groupId)}/member/${encodeURIComponent(userId)}`
+      : `/v2/bot/profile/${encodeURIComponent(userId)}`;
+    const profile = await this.request<{ displayName?: unknown; pictureUrl?: unknown }>(path, { signal });
+    return {
+      ...(typeof profile.displayName === 'string' ? { name: profile.displayName } : {}),
+      ...avatarField(profile.pictureUrl),
+    };
   }
 
   getGroupMemberIds(groupId: string, start?: string): Promise<LineGroupMemberIds> {
@@ -83,10 +100,10 @@ export class LineApiClient extends EventEmitter {
 
     return Promise.all(ids.map(async (userId) => {
       try {
-        const profile = await this.request<{ displayName?: string }>(
+        const profile = await this.request<{ displayName?: string; pictureUrl?: unknown }>(
           `/v2/bot/${kind}/${encodeURIComponent(groupId)}/member/${encodeURIComponent(userId)}`, { signal: request.signal },
         );
-        return { user_id: userId, nickname: String(profile.displayName ?? userId) };
+        return { user_id: userId, nickname: String(profile.displayName ?? userId), ...avatarField(profile.pictureUrl) };
       } catch (error) {
         if (request.signal?.aborted) throw error;
         return { user_id: userId, nickname: userId };

@@ -6,12 +6,16 @@ export interface EndpointFriend {
   readonly user_id: number | string;
   readonly nickname: string;
   readonly remark: string;
+  /** Public HTTP(S) avatar address, when the platform lists one (Console chat). */
+  readonly avatar?: string;
 }
 
 export interface EndpointGroup {
   /** 数字平台（QQ 系）用 number；Slack/LINE/微信系用 string。 */
   readonly group_id: number | string;
   readonly name: string;
+  /** Public HTTP(S) group picture, when the platform lists one (Console chat). */
+  readonly avatar?: string;
 }
 
 export interface EndpointChannelParent {
@@ -23,6 +27,8 @@ export interface EndpointChannelParent {
 export interface EndpointChannel {
   readonly id: string;
   readonly name?: string;
+  /** Public HTTP(S) picture of the channel (or its guild), when the platform lists one. */
+  readonly avatar?: string;
   readonly parent?: EndpointChannelParent;
 }
 
@@ -134,6 +140,7 @@ export interface EndpointManagement {
   listFriends?(request?: EndpointManagementRequest): Promise<readonly EndpointFriend[]>;
   listGroups?(request?: EndpointManagementRequest): Promise<readonly EndpointGroup[]>;
   listChannels?(request?: EndpointManagementRequest): Promise<readonly EndpointChannel[]>;
+  /** Platform-shaped member rows; a public HTTP(S) `avatar` string on a row is shown by the Console. */
   listGroupMembers?(request: EndpointGroupRequest): Promise<readonly unknown[]>;
   listRequests?(request?: EndpointManagementRequest): Promise<readonly EndpointPendingRequest[]>;
   approveRequest?(request: EndpointApproveRequest): Promise<void>;

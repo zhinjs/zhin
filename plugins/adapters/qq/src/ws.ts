@@ -9,7 +9,7 @@ import {
   type ApproveJoinRequestOptions,
   type Sendable,
 } from 'qq-official-bot';
-import type { EndpointTransportState } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointTransportState } from 'zhin.js/adapter';
 import type { MediaRef, Segment } from '@zhin.js/im-contract';
 import type { QqOutboundMessage } from './outbound.js';
 import type { QqReplySource } from './passive-reply.js';
@@ -96,7 +96,7 @@ export function normalizeQqMessage(raw: unknown): QqInboundMessage | null {
     message?: unknown;
     sender?: { user_id?: string | number; user_name?: string; roles?: (string | number)[] };
     member?: { roles?: (string | number)[] };
-    author?: { member_openid?: string; user_openid?: string; id?: string; username?: string };
+    author?: { member_openid?: string; user_openid?: string; id?: string; username?: string; avatar?: string };
     /** AT 事件载荷：被 @ 的用户列表；is_you 标识当前机器人，bot 标识机器人账号 */
     mentions?: Array<{ id?: string | number; bot?: boolean; is_you?: boolean; member_openid?: string; member_role?: string }>;
   };
@@ -134,6 +134,7 @@ export function normalizeQqMessage(raw: unknown): QqInboundMessage | null {
   );
   const content = extractTextContent(msg.message) || msg.raw_message || '';
   const segments = extractCanonicalSegments(msg.message);
+  const authorAvatar = publicAvatarUrl(msg.author?.avatar);
   const rawRoles = msg.member?.roles ?? msg.sender?.roles;
   const authorRoles = Array.isArray(rawRoles) ? rawRoles.map(String) : undefined;
   // 统一按 mentions 判定 @：is_you 精确标识当前机器人（群载荷实测字段）。
@@ -152,6 +153,7 @@ export function normalizeQqMessage(raw: unknown): QqInboundMessage | null {
     channelId,
     authorId,
     authorName: msg.sender?.user_name || msg.author?.username || authorId,
+    ...(authorAvatar ? { authorAvatar } : {}),
     authorRoles,
     timestamp: Date.now(),
     guildId: msg.guild_id != null ? String(msg.guild_id) : undefined,

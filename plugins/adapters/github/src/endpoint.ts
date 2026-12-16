@@ -174,7 +174,7 @@ export class GithubEndpoint extends GhClient implements Endpoint {
       conversation,
       message: { conversation, id: comment.id },
       content,
-      sender: { id: comment.sender, name: comment.sender },
+      sender: { id: comment.sender, name: comment.sender, ...(comment.senderAvatar ? { avatar: comment.senderAvatar } : {}) },
       endpointId: this.#options.config.id,
       metadata: Object.freeze({
         repo: comment.repo,

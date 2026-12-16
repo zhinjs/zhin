@@ -346,7 +346,7 @@ export class JuejinEndpoint extends JuejinClient implements Endpoint {
       conversation,
       message: { conversation, id: comment.id },
       content: comment.text,
-      sender: { id: comment.userId, name: comment.userName ?? comment.userId },
+      sender: { id: comment.userId, name: comment.userName ?? comment.userId, ...(comment.userAvatar ? { avatar: comment.userAvatar } : {}) },
       endpointId: this.#options.config.id,
       ...(comment.parentId !== comment.id ? { replyTo: { id: comment.parentId } } : {}),
       metadata: Object.freeze({

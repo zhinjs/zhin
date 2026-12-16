@@ -236,7 +236,7 @@ export class DouyinLiveEndpoint extends DouyinLiveClient implements Endpoint {
       conversation,
       message: { conversation, id },
       content: chat.text,
-      sender: { id: senderId, name: chat.nickname },
+      sender: { id: senderId, name: chat.nickname, ...(chat.avatar ? { avatar: chat.avatar } : {}) },
       endpointId: this.#options.config.id,
       metadata: Object.freeze({ roomId: chat.roomId ?? roomId, liveDanmaku: true }),
     });

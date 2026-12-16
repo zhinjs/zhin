@@ -45,6 +45,7 @@ import {
   type EndpointMemberRequest,
   type EndpointMuteRequest,
   type EndpointManagementRequest,
+  avatarField,
 } from 'zhin.js/adapter';
 import type { HttpHost } from '@zhin.js/host-http';
 import { formatCompact, getAdapterLogger, truncatePreview } from '@zhin.js/logger';
@@ -59,6 +60,7 @@ import {
   qqInboundConversation,
   qqOutboundKind,
   resolveOutboundMessageId,
+  qqSenderAvatar,
   senderDisplayName,
   type QqInboundMessage,
   type ResolvedQqHttpConfig,
@@ -289,6 +291,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
       sender: {
         id: msg.authorId,
         name: senderDisplayName(msg) || undefined,
+        ...avatarField(qqSenderAvatar(this.#options.config.appid, msg)),
         ...(platform ? { platform } : {}),
       },
       endpointId: this.#options.config.id,
@@ -592,6 +595,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
       sender: {
         id: msg.authorId,
         name: senderDisplayName(msg) || undefined,
+        ...avatarField(qqSenderAvatar(this.#options.config.appid, msg)),
         ...(platform ? { platform } : {}),
       },
       endpointId: this.#options.config.id,

@@ -9,7 +9,7 @@
  * - 风控错误码立即熔断，停止轮询与发送，不自动重试。
  */
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
-import { createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, type EndpointSendRequest, type EndpointTransportState, type EndpointPreviousIdentity } from 'zhin.js/adapter';
+import { avatarField, createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, type EndpointSendRequest, type EndpointTransportState, type EndpointPreviousIdentity } from 'zhin.js/adapter';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { generateQrCode } from 'zhin.js/qrcode';
@@ -40,6 +40,7 @@ import {
   type BilibiliCommentArea,
   type BilibiliNotificationKind,
   type BilibiliResourceKind,
+  bilibiliAvatarUrl,
   type BilibiliReply,
   type BilibiliEndpointConfig,
   type ResolvedBilibiliConfig,
@@ -727,7 +728,7 @@ export class BilibiliEndpoint extends BilibiliClient implements Endpoint {
       conversation,
       message: { conversation, id: String(reply.rpid) },
       content: reply.content?.message ?? '',
-      sender: { id: mid, name: reply.member?.uname ?? mid },
+      sender: { id: mid, name: reply.member?.uname ?? mid, ...avatarField(bilibiliAvatarUrl(reply.member?.avatar)) },
       endpointId: this.#options.config.id,
       ...(addressedToMe ? { mentioned: true } : {}),
       ...(reply.parent && String(reply.parent) !== String(reply.rpid) ? { replyTo: { id: String(reply.parent) } } : {}),

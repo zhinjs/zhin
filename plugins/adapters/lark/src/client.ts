@@ -22,7 +22,10 @@ import {
   type EndpointManagementRequest,
   type EndpointGroupRequest,
   InboundDeduper,
+  SenderProfileCache,
   TtlLookupCache,
+  avatarField,
+  type SenderProfile,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
@@ -179,6 +182,8 @@ export class LarkClient extends SdkClient {
   readonly #lifecycle: EndpointLifecycle;
   readonly #cardSources = new Map<string, { conversation: ConversationRef; time: number }>();
   readonly #seen = new InboundDeduper({ ttlMs: 300_000, maxEntries: 10_000 });
+  /** Message events carry only an open_id: names and avatars come from contact `users.get` (cached). */
+  readonly #senderProfiles = new SenderProfileCache({ lookup: (openId, signal) => this.#readSenderProfile(openId, signal) });
   readonly #chatManagers = new TtlLookupCache<string, { owner?: string; admins: ReadonlySet<string> } | undefined>({
     ttlMs: LARK_CHAT_MANAGER_CACHE_TTL_MS,
   });
@@ -469,12 +474,18 @@ export class LarkClient extends SdkClient {
       : undefined;
     const mentioned = isLarkBotMentioned(msg, hasLarkPersonalMention(msg) ? await this.#botOpenId() : undefined);
     const replyToId = msg.parent_id || msg.root_id;
+    const profile = msg.sender?.sender_id?.open_id ? this.#senderProfiles.peek(msg.sender.sender_id.open_id) : undefined;
     await this.publishEvent('message.receive', {
       event: nativeEvent,
       conversation,
       message: { conversation, id: generateMessageId(msg) },
       content: formatInboundContent(msg),
-      ...(senderId ? { sender: { id: senderId, ...(role ? { platform: { standing: role } } : {}) } } : {}),
+      ...(senderId ? { sender: {
+        id: senderId,
+        ...(profile?.name ? { name: profile.name } : {}),
+        ...(profile?.avatar ? { avatar: profile.avatar } : {}),
+        ...(role ? { platform: { standing: role } } : {}),
+      } } : {}),
       endpointId: this.#options.config.id,
       ...(mentioned ? { mentioned: true } : {}),
       ...(replyToId ? { replyTo: { id: replyToId } } : {}),
@@ -548,6 +559,22 @@ export class LarkClient extends SdkClient {
         error: error instanceof Error ? error.message : String(error),
       }));
     });
+  }
+
+  /** Contact `users.get` by open_id (needs a contact read scope); unavailable = no name / avatar. */
+  async #readSenderProfile(openId: string, signal: AbortSignal): Promise<SenderProfile | undefined> {
+    const response = await this.#request(`/contact/v3/users/${encodeURIComponent(openId)}`, {
+      method: 'GET',
+      params: { user_id_type: 'open_id' },
+      signal,
+    });
+    if (response.code !== 0) return undefined;
+    const user = (response.data as { user?: { name?: unknown; avatar?: { avatar_72?: unknown; avatar_240?: unknown } } } | undefined)?.user;
+    if (!user) return undefined;
+    return {
+      ...(typeof user.name === 'string' && user.name ? { name: user.name } : {}),
+      ...avatarField(user.avatar?.avatar_72 ?? user.avatar?.avatar_240),
+    };
   }
 
   async getUserInfo(

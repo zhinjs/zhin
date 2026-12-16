@@ -391,7 +391,7 @@ function mapMessageRow(row: Record<string, unknown>): Record<string, unknown> {
   return {
     id: row.id,
     platformMessageId: row.platform_message_id,
-    sender: actorFromStoredRow(row, 'sender'),
+    sender: { ...actorFromStoredRow(row, 'sender'), ...storedSenderAvatar(row.sender_payload) },
     content: row.content,
     raw: row.raw,
     timestamp: row.created_at,
@@ -445,6 +445,16 @@ function readMessageObservation(raw: unknown): Record<string, unknown> {
         ? { rendering: entry.rendering } : {}),
       ...(segments && segments.length > 0 ? { segments } : {}),
     };
+  } catch { return {}; }
+}
+
+/** `sender_payload` holds `{ avatar }` (inbound rows since the avatar field); older rows hold `{}`. */
+function storedSenderAvatar(payload: unknown): { avatar?: string } {
+  if (typeof payload !== 'string' || payload.length < 3) return {};
+  try {
+    const value: unknown = JSON.parse(payload);
+    const avatar = value && typeof value === 'object' ? (value as { avatar?: unknown }).avatar : undefined;
+    return typeof avatar === 'string' && /^https?:\/\//iu.test(avatar) ? { avatar } : {};
   } catch { return {}; }
 }
 

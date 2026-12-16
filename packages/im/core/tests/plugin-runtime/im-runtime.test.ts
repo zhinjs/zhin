@@ -2791,6 +2791,25 @@ describe('IM Runtime', () => {
     await store.close();
   });
 
+  it('keeps an adapter-reported http(s) sender avatar and drops any other value', async () => {
+    const fixture = await createFixture([], []);
+    const events: RuntimeMessageEvent[] = [];
+    fixture.im.messageEvents.subscribe((event) => events.push(event));
+    const conversation = { endpoint: { id: String(fixture.adapter.id), adapter: 'memory' }, kind: 'group' as const, id: 'room-avatar' };
+    await receive(fixture.im, {
+      conversation, message: { conversation, id: 'avatar-1' }, content: 'a',
+      sender: { id: 'alice', avatar: 'https://cdn.example.test/alice.png' },
+    });
+    await receive(fixture.im, {
+      conversation, message: { conversation, id: 'avatar-2' }, content: 'b',
+      sender: { id: 'bob', avatar: 'javascript:alert(1)' },
+    });
+    const inbound = events.filter((event) => event.direction === 'inbound');
+    expect(inbound[0]?.sender).toMatchObject({ id: 'alice', avatar: 'https://cdn.example.test/alice.png' });
+    expect(inbound[1]?.sender).toEqual(expect.objectContaining({ id: 'bob' }));
+    expect(inbound[1]?.sender).not.toHaveProperty('avatar');
+  });
+
   it('publishes inbound and outbound events through the message event source', async () => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent);

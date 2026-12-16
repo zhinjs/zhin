@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /**
  * Bilibili 直播弹幕协议（Experimental，非官方 Web 接口）。
  *
@@ -183,6 +183,8 @@ export interface LiveDanmaku {
   /** 发送者 uid；未登录收弹幕时平台给 0。 */
   readonly uid: string;
   readonly uname: string;
+  /** Sender avatar (`info[0][15].user.base.face`, newer `DANMU_MSG`), as `https`. */
+  readonly face?: string;
   readonly timestamp: number;
 }
 
@@ -199,7 +201,15 @@ export function parseDanmaku(body: unknown): LiveDanmaku | undefined {
   const metaList = Array.isArray(meta) ? meta : [];
   const timestamp = typeof metaList[4] === 'number' ? metaList[4] : Date.now();
   const id = danmakuId(metaList[15]);
-  return Object.freeze({ ...(id ? { id } : {}), text: text.trim(), uid, uname, timestamp });
+  const face = danmakuFace(metaList[15]);
+  return Object.freeze({ ...(id ? { id } : {}), text: text.trim(), uid, uname, ...(face ? { face } : {}), timestamp });
+}
+
+function danmakuFace(extraHolder: unknown): string | undefined {
+  if (!extraHolder || typeof extraHolder !== 'object') return undefined;
+  const face = (extraHolder as { user?: { base?: { face?: unknown } } }).user?.base?.face;
+  if (typeof face !== 'string') return undefined;
+  return publicAvatarUrl(face.replace(/^http:\/\//iu, 'https://'));
 }
 
 function danmakuId(extraHolder: unknown): string | undefined {

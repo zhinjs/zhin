@@ -190,6 +190,8 @@ export function isSegmentContent(value: unknown): value is Segment {
 export interface MessageSenderRef {
   readonly id: string;
   readonly name?: string;
+  /** Public HTTP(S) avatar address reported by the Adapter; the Runtime drops anything else. */
+  readonly avatar?: string;
   /** Normalized platform standing (ADR 0056 §1); the Runtime drops it in private chats. */
   readonly platform?: PlatformStanding;
   /** Highest zhin chat role effective in this conversation (ADR 0056 §2). Set by the Runtime only. */

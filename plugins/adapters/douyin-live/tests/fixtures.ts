@@ -31,6 +31,8 @@ export interface ChatFixture {
   readonly uid?: bigint | number;
   readonly idStr?: string;
   readonly nickname?: string;
+  /** avatarThumb.urlList[0] */
+  readonly avatar?: string;
   readonly msgId?: bigint | number;
   readonly roomId?: bigint | number;
   readonly createTime?: number;
@@ -39,7 +41,7 @@ export interface ChatFixture {
 
 export function chatPayload(chat: ChatFixture): Uint8Array {
   const common = message([1, 'WebcastChatMessage'], [2, chat.msgId], [3, chat.roomId], [4, chat.createTime]);
-  const user = message([1, chat.uid], [3, chat.nickname], [1028, chat.idStr]);
+  const user = message([1, chat.uid], [3, chat.nickname], [9, chat.avatar === undefined ? undefined : message([1, chat.avatar])], [1028, chat.idStr]);
   return message([1, common], [2, user], [3, chat.text], [15, chat.eventTime]);
 }
 

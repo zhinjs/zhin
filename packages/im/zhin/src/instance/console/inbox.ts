@@ -77,7 +77,9 @@ export function buildInboxMessageRow(
     sender_name: event.direction === 'outbound'
       ? null
       : (event.sender?.name ?? null),
-    sender_payload: '{}',
+    sender_payload: event.direction === 'inbound' && event.sender?.avatar
+      ? JSON.stringify({ avatar: event.sender.avatar })
+      : '{}',
     content: event.contentPreview,
     raw: JSON.stringify({
       $console: 'zhin.message-observation/1',

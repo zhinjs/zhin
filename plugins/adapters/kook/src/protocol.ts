@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /** KOOK protocol helpers. Canonicalization is owned by Core. */
 
 import { createDecipheriv, timingSafeEqual } from 'node:crypto';
@@ -92,6 +92,7 @@ export interface KookWebhookEventData {
     readonly author?: {
       readonly id?: string;
       readonly username?: string;
+      readonly avatar?: string;
       readonly bot?: boolean;
       readonly roles?: number[];
     };
@@ -116,6 +117,8 @@ export interface KookInboundMessage {
   readonly channelId: string;
   readonly authorId: string;
   readonly authorName: string;
+  /** Public avatar address (`img.kookapp.cn`), when the event carries one. */
+  readonly authorAvatar?: string;
   readonly authorBot?: boolean;
   readonly authorRoles?: number[];
   readonly timestamp: number;
@@ -425,11 +428,18 @@ export function normalizeKookWebhookEvent(
     authorName: event.extra?.author?.username
       || event.extra?.author?.id
       || String(event.author_id),
+    ...kookAuthorAvatar(event.extra?.author?.avatar),
     authorBot,
     authorRoles: event.extra?.author?.roles,
     timestamp: event.msg_timestamp ?? Date.now(),
     guildId: event.extra?.guild_id,
   };
+}
+
+/** `{ authorAvatar }` for a public avatar address, else `{}`. */
+export function kookAuthorAvatar(value: unknown): { authorAvatar?: string } {
+  const authorAvatar = publicAvatarUrl(value);
+  return authorAvatar ? { authorAvatar } : {};
 }
 
 /** Native Card return-val events; routing and actor must come from the click event. */

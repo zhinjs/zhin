@@ -27,6 +27,8 @@ import {
   type EndpointSendRequest,
   type EndpointManagementRequest,
   type EndpointGroupRequest,
+  avatarField,
+  publicAvatarUrl,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
@@ -627,6 +629,13 @@ function asRecord(value: unknown): Record<string, unknown> {
  * 数据走协议 API：guild.list / channel.list / guild.member.list。
  * @see https://satori.chat/zh-CN/resources/member.html
  */
+/** A member row with a top-level `avatar`: its guild avatar, else its account's (Console member list). */
+function withSatoriMemberAvatar(member: unknown): unknown {
+  const row = asRecord(member);
+  const avatar = publicAvatarUrl(row.avatar) ?? publicAvatarUrl(asRecord(row.user).avatar);
+  return avatar ? { ...row, avatar } : member;
+}
+
 export function createSatoriEndpointManagement(api: SatoriManagementApi): EndpointManagement {
   return Object.freeze<EndpointManagement>({
     async listGroups(request: EndpointManagementRequest = {}): Promise<readonly EndpointGroup[]> {
@@ -637,6 +646,7 @@ export function createSatoriEndpointManagement(api: SatoriManagementApi): Endpoi
         groups.push({
           group_id: String(guild.id),
           name: String(guild.name ?? guild.id),
+          ...avatarField(guild.avatar),
         });
       }
       return groups;
@@ -648,6 +658,7 @@ export function createSatoriEndpointManagement(api: SatoriManagementApi): Endpoi
         if (guild.id == null) continue;
         const guildId = String(guild.id);
         const guildName = String(guild.name ?? guildId);
+        const guildAvatar = avatarField(guild.avatar);
         for (const channelValue of await listSatoriPages(api, { resource: 'channel', params: { guild_id: guildId }, signal: request.signal })) {
           const channel = asRecord(channelValue);
           if (channel.id == null) continue;
@@ -657,6 +668,7 @@ export function createSatoriEndpointManagement(api: SatoriManagementApi): Endpoi
             id: String(channel.id),
             name: channel.name != null ? String(channel.name) : undefined,
             parent: { type: 'guild', id: guildId, name: guildName },
+            ...guildAvatar,
           });
         }
       }
@@ -665,7 +677,7 @@ export function createSatoriEndpointManagement(api: SatoriManagementApi): Endpoi
     async listGroupMembers({ groupId, signal }: EndpointGroupRequest): Promise<readonly unknown[]> {
       // 平台形状（GuildMember[]）原样返回，再规范化 1.3 的 GuildRole 角色
       const members = await listSatoriPages(api, { resource: 'guild.member', params: { guild_id: groupId }, signal });
-      return members.map(member => withSatoriGuildRoles(member));
+      return members.map(member => withSatoriMemberAvatar(withSatoriGuildRoles(member)));
     },
     async listFriends(request: EndpointManagementRequest = {}): Promise<readonly EndpointFriend[]> {
       const friends: EndpointFriend[] = [];
@@ -678,6 +690,7 @@ export function createSatoriEndpointManagement(api: SatoriManagementApi): Endpoi
           user_id: friend.user.id,
           nickname: name || nick || friend.user.id,
           remark: nick,
+          ...avatarField(friend.user.avatar),
         });
       }
       return friends;

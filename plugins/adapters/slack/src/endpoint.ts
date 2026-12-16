@@ -6,7 +6,7 @@ import { SocketModeClient } from '@slack/socket-mode';
 import { createSlackWebApiAgent } from './web-api-proxy.js';
 import { createSlackStreamAgent } from './stream-proxy.js';
 import { slackSocketConnectionError } from './socket-error.js';
-import { createSlackSelfProfile } from './self-profile.js';
+import { createSlackSelfProfile, readSlackSenderProfile } from './self-profile.js';
 import { slackWebClientOptions, slackDeliveryError } from './web-client.js';
 import { bridgeSlackSdkLogger, DEFAULT_SLACK_SDK_LOG_LEVEL } from './sdk-logger.js';
 import {
@@ -24,6 +24,7 @@ import {
   type EndpointManagementRequest,
   createEndpointOperation,
   type EndpointGroupRequest,
+  SenderProfileCache,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
@@ -87,6 +88,8 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
 
   readonly #options: SlackEndpointOptions;
   readonly #inboundFilter = createSlackInboundFilterState();
+  /** Message events carry only a user id: names and avatars come from `users.info` (cached). */
+  readonly #senderProfiles = new SenderProfileCache({ lookup: (userId, signal) => readSlackSenderProfile(this, userId, signal) });
   readonly #messageChannelMap = new Map<string, string>();
   #socket?: SlackSocketLike;
   readonly #lifecycle: ReturnType<typeof createEndpointLifecycle>;
@@ -256,13 +259,14 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
         channelType: msg.channel_type,
         threadId: threadTs,
       });
+      const profile = msg.user ? this.#senderProfiles.peek(msg.user) : undefined;
       void this[endpointSpec].events.emit('message.receive', {
         conversation,
         event: original,
         ...(typeof msg.ts === 'string' && Number.isFinite(Number(msg.ts)) ? { platformSentAt: Number(msg.ts) * 1_000 } : {}),
         message: { conversation, id: msg.ts },
         content: formatInboundContent(msg),
-        sender: { id: msg.user ?? msg.channel ?? '' },
+        sender: { id: msg.user ?? msg.channel ?? '', ...(profile?.name ? { name: profile.name } : {}), ...(profile?.avatar ? { avatar: profile.avatar } : {}) },
         endpointId: this.#options.config.id,
         ...(msg.type === 'app_mention' ? { mentioned: true } : {}),
         metadata: Object.freeze({

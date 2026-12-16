@@ -77,7 +77,7 @@ The adapter package must declare a direct `@zhin.js/feature-kit` dependency. Cus
 | `Adapter.createEndpoint(config, execution)` | Construct the real Endpoint only when its account starts; execution fixes canonical identity, instance and cancellation |
 | `Endpoint` | A structural interface, with no public framework base class |
 | `[endpointSpec]` | Attach framework hooks with `createEndpointSpecification(this, hooks)` without overriding SDK APIs |
-| `events.message()` | Publish normalized messages with framework-supplied account identity; sender identity must come from a real user |
+| `events.message()` | Publish normalized messages with framework-supplied account identity; sender identity must come from a real user. Put the platform's public HTTP(S) avatar address in `sender.avatar` (shown by the Console chat; the framework drops any other value; never a link that embeds a token or signature); platforms whose events carry only a user id look up name and avatar in the background with `SenderProfileCache`, never holding a message |
 | specification `send()` | Encode and send messages, returning confirmed ids or ordered `{ parts }` evidence |
 
 ## Common tasks

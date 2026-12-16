@@ -24,6 +24,8 @@ export * from './endpoint-content.js';
 export * from './endpoint-inbound-media.js';
 export * from './endpoint-stream.js';
 export * from './endpoint-profile.js';
+/** @public Sender / conversation avatar address helpers. */
+export * from './avatar.js';
 /** @public ADR 0058 login declaration and Endpoint login control port. */
 export * from './login-capability.js';
 export * from './endpoint-client.js';

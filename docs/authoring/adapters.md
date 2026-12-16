@@ -76,7 +76,7 @@ export default defineAdapter<TerminalConfig>({
 | `Adapter.createEndpoint(config, execution)` | 只在账号启动时构造真实 Endpoint；execution 固定 canonical identity、instance 和取消信号 |
 | `Endpoint` | 只有结构 interface，框架不提供公开可继承基类 |
 | `[endpointSpec]` | 通过 `createEndpointSpecification(this, hooks)` 绑定框架钩子，不覆盖原生 SDK API |
-| `events.message()` | 上报规范化消息，框架补全账号身份；发送者只能来自真实用户身份 |
+| `events.message()` | 上报规范化消息，框架补全账号身份；发送者只能来自真实用户身份。`sender.avatar` 填平台给的公开 HTTP(S) 头像地址（Console 聊天显示，框架丢弃其它值；不要填带 token 或签名的下载链接）；事件只带用户 id 的平台用 `SenderProfileCache` 在后台查名字和头像，不阻塞消息 |
 | specification 的 `send()` | 转换并发送消息，返回确认的消息 id 或有序 `{ parts }` 证据 |
 
 ## 常见需求

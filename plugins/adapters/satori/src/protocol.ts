@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /** Satori protocol helpers. Spec: https://satori.chat/zh-CN/protocol/overview.html */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -88,7 +88,7 @@ export interface SatoriMessage {
   readonly content?: string;
   readonly channel?: SatoriChannel;
   readonly user?: SatoriUser;
-  readonly member?: { readonly user?: SatoriUser; readonly nick?: string };
+  readonly member?: { readonly user?: SatoriUser; readonly nick?: string; readonly avatar?: string };
   readonly created_at?: number;
   readonly updated_at?: number;
 }
@@ -108,7 +108,7 @@ export interface SatoriEventBody {
   readonly message?: SatoriMessage;
   readonly channel?: SatoriChannel;
   readonly user?: SatoriUser;
-  readonly guild?: { readonly id: string; readonly name?: string };
+  readonly guild?: { readonly id: string; readonly name?: string; readonly avatar?: string };
   readonly member?: SatoriGuildMember;
   /**
    * 事件里的好友。本地字段，原因见 {@link SatoriFriend}。
@@ -445,11 +445,13 @@ export function satoriInboundConversation(
 
 export function resolveInboundSender(
   body: SatoriEventBody & { message: SatoriMessage },
-): { id: string; name?: string } {
+): { id: string; name?: string; avatar?: string } {
   const user = body.user ?? body.message.user ?? body.message.member?.user;
   const name = user?.name ?? body.message.member?.nick;
   const id = user?.id ?? name ?? '';
-  return name && name !== id ? { id, name } : { id };
+  // The member's guild avatar wins over the account's (Satori GuildMember.avatar).
+  const avatar = publicAvatarUrl(body.member?.avatar ?? body.message.member?.avatar) ?? publicAvatarUrl(user?.avatar);
+  return { id, ...(name && name !== id ? { name } : {}), ...(avatar ? { avatar } : {}) };
 }
 
 /**
