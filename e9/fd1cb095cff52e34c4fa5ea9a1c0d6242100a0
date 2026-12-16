@@ -1,0 +1,34 @@
+.changeset/fix-ai-fallback-prune-unsupported-options.md
+  h_6f5e45c41d0910 1-6
+packages/im/agent/src/model-runtime/completion.ts
+  h_6f5e45c41d0910 159-161,201
+packages/im/agent/tests/model-runtime/driver-cache-routing.test.ts
+  h_6f5e45c41d0910 2,4,6,68-183
+packages/im/ai/src/index.ts
+  h_6f5e45c41d0910 161
+packages/im/ai/src/llm/index.ts
+  h_6f5e45c41d0910 135
+packages/im/ai/src/llm/model-fallback.ts
+  h_6f5e45c41d0910 46-47,66,77-81,446-478,579-583,664-667,747-756
+packages/im/ai/src/llm/types/model.ts
+  h_6f5e45c41d0910 82-83
+packages/im/ai/src/provider/driver.ts
+  h_6f5e45c41d0910 3,140-142,151-152
+packages/im/ai/src/providers/sdk-execution.ts
+  h_6f5e45c41d0910 3,44-45,216,322-325,327-330,371
+packages/im/ai/src/providers/subscriptions.ts
+  h_6f5e45c41d0910 24-26,68-72,90-92
+packages/im/ai/tests/llm/model-fallback.test.ts
+  h_6f5e45c41d0910 5,8,766-1008
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e9fd1cb095cff52e34c4fa5ea9a1c0d6242100a0",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
