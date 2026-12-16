@@ -1,0 +1,32 @@
+.changeset/feat-ai-account-pool-and-tiered-failover.md
+  h_6f5e45c41d0910 1-8
+packages/im/agent/src/model-runtime/purpose-fallback.ts
+  h_6f5e45c41d0910 70-97,124-128,136,139-164,171,173-176
+packages/im/agent/tests/model-runtime/purpose-fallback.test.ts
+  h_6f5e45c41d0910 224-303
+packages/im/ai/src/llm/model-fallback.ts
+  h_6f5e45c41d0910 81,92-93,197,203-207,223-230,499-513,533,554-566,568-579,660,695-696,704,707,711-717,719,723,725,729,731,749,766
+packages/im/ai/src/provider/graph.ts
+  h_6f5e45c41d0910 101-104,107,113,115
+packages/im/ai/src/provider/plan.ts
+  h_6f5e45c41d0910 226,237-246,249
+packages/im/ai/src/provider/selection.ts
+  h_6f5e45c41d0910 106-114
+packages/im/ai/src/provider/types.ts
+  h_6f5e45c41d0910 53-54
+packages/im/ai/tests/llm/model-fallback.test.ts
+  h_6f5e45c41d0910 1009-1164
+packages/im/ai/tests/provider/graph-selection.test.ts
+  h_6f5e45c41d0910 60-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68261c85174e0b94277aac5e84673b111c846ad2",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
