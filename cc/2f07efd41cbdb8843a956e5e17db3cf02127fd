@@ -1,0 +1,22 @@
+.changeset/fix-agent-unattended-turn-ingress-no-interactive-ports.md
+  h_6f5e45c41d0910 1-5
+packages/im/agent/src/collaboration/actor-turn.ts
+  h_6f5e45c41d0910 386-389
+packages/im/agent/src/plugin-runtime/ingress/request.ts
+  h_6f5e45c41d0910 279-282,324,335-339
+packages/im/agent/src/plugin-runtime/ingress/scene-event-ingress.ts
+  h_6f5e45c41d0910 27,567-584,587,607-608,610-613,624-628
+packages/im/agent/tests/plugin-runtime/scene-event-ingress.test.ts
+  h_6f5e45c41d0910 1-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cc2f07efd41cbdb8843a956e5e17db3cf02127fd",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
