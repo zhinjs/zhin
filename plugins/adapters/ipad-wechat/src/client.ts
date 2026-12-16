@@ -14,7 +14,7 @@
  */
 import { EventEmitter } from 'node:events';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CapabilityId } from 'zhin.js';
 import {
@@ -61,6 +61,14 @@ import {
 
 const INBOUND_MEDIA_TTL_MS = 24 * 60 * 60 * 1000;
 const DIRECTORY_CACHE_MS = 10 * 60 * 1000;
+const QR_FILE = 'login-qrcode.png';
+/**
+ * Finite QR login results that leave the account directory unable to log in again: the SDK keeps
+ * the last QR step and replays it on every `run()` (`expired` / `rejected` again, or polling a QR
+ * that is about to expire), and has no public way to request a new one. `verification_required`
+ * and `init_rejected` are not here: their saved state is what the verification page resumes.
+ */
+const ABANDONED_QR_STATUSES: ReadonlySet<string> = new Set(['expired', 'timeout', 'qr_rejected', 'trust_rejected', 'rejected']);
 
 export interface IpadWechatEndpointOptions {
   readonly id: CapabilityId;
@@ -100,6 +108,30 @@ function describe(error: unknown): string {
   return String(error);
 }
 
+/** Chinese, actionable Console text for a start failure (no paths, no credentials). */
+export function startFailureMessage(error: unknown): string {
+  if (error instanceof IpadWechatLoginError) return error.message;
+  const codes: string[] = [];
+  for (let current: unknown = error, depth = 0; current && depth < 4; current = (current as { cause?: unknown }).cause, depth += 1) {
+    if (typeof current !== 'object') break;
+    const { code, message } = current as { code?: unknown; message?: unknown };
+    if (typeof code === 'string') codes.push(code);
+    if (typeof message === 'string') codes.push(message);
+  }
+  const text = codes.join(' ');
+  if (/cannot load @wchats\/ipad|ERR_MODULE_NOT_FOUND|SIGN_MODULE_MISSING/u.test(text)) {
+    return '没有安装微信 iPad SDK：在机器人项目里安装 @wchats/ipad 和 @wchats/ipad-sign（两者版本一致，需要 GitHub Packages 访问令牌），然后重启账号';
+  }
+  if (/SIGN_NATIVE_UNAVAILABLE/u.test(text)) {
+    return '签名模块不支持当前平台：只支持 macOS arm64/x64 与 Linux x64/arm64（glibc），Alpine 等 musl 系统不支持';
+  }
+  if (/STATE_IN_USE/u.test(text)) {
+    return '账号目录正被另一个进程使用：同一个 dataDir 同时只能交给一个 Zhin 进程，先停掉另一个再重启账号';
+  }
+  if (/LONG_LINK_ACTIVE|CLIENT_BUSY/u.test(text)) return '上一次登录还没结束，稍等几秒再重试';
+  return `微信 iPad 账号启动失败（${describe(error)}），详情见 zhin logs`;
+}
+
 function resolveQrExpiresAt(output: { expires_at?: number | null }, fallbackTimeoutMs: number): number {
   const raw = output.expires_at;
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
@@ -120,6 +152,12 @@ export class IpadWechatClient extends EventEmitter {
   #runAbort?: AbortController;
   #attemptAbort?: AbortController;
   #reloginRequested = false;
+  /** The SDK delivered QR steps in this login (a first QR login, not a restore). */
+  #qrLogin = false;
+  /** A QR has been shown in the current Console login flow. */
+  #qrShown = false;
+  /** Move the unfinished QR login state aside once the SDK client is closed. */
+  #abandonLogin = false;
   #ready?: Deferred;
   #state: EndpointTransportState = 'idle';
   #open = false;
@@ -181,7 +219,11 @@ export class IpadWechatClient extends EventEmitter {
     this.#state = 'connecting';
     this.#stopping = false;
     this.#disconnecting = undefined;
+    this.#abandonLogin = false;
     const { config } = this.#options;
+    // The Console login panel follows the whole start, so a missing SDK or a busy directory
+    // is shown there with its reason instead of only a generic start failure.
+    this.#beginLogin();
     try {
       this.#sdk = await this.#loadSdk();
       await mkdir(config.dataDir, { recursive: true, mode: 0o700 });
@@ -189,7 +231,6 @@ export class IpadWechatClient extends EventEmitter {
       this.#client = await this.#sdk.createClient({ dataDir: config.dataDir, signConfig: { mode: 'local' } });
       this.#attach(this.#client);
       void this.#sweepInboundMedia();
-      this.#login.connecting();
       this.#runAbort = new AbortController();
       this.#ready = deferred();
       this.#run = this.#runLoop(this.#client, this.#runAbort.signal);
@@ -198,10 +239,21 @@ export class IpadWechatClient extends EventEmitter {
       try { await this.#ready.promise; } finally { signal?.removeEventListener('abort', abort); }
       this.#logger.info(formatCompact({ op: 'connect', endpoint: config.id, account: this.account ?? 'unknown' }));
     } catch (error) {
+      // A failed run already reported its outcome; this covers failures before the run.
+      if (!this.#stopping && !signal?.aborted && !this.#runFailed) this.#login.fail('unknown', startFailureMessage(error));
       await this.disconnectTransport();
       this.#logger.error(formatCompact({ op: 'connect', ok: false, error: describe(error) }));
       throw error;
     }
+  }
+
+  #runFailed = false;
+
+  #beginLogin(): void {
+    this.#qrLogin = false;
+    this.#qrShown = false;
+    this.#runFailed = false;
+    this.#login.connecting();
   }
 
   async #loadSdk(): Promise<IpadSdk> {
@@ -217,6 +269,7 @@ export class IpadWechatClient extends EventEmitter {
     };
     on('message', (message: MessageContext) => this.#onMessage(message));
     on('online.ready', () => {
+      this.#qrLogin = false;
       this.#state = 'open';
       this.reportSelf(client.account);
       this.#login.online();
@@ -271,27 +324,34 @@ export class IpadWechatClient extends EventEmitter {
           this.#state = 'connecting';
           this.#open = false;
           for (const detach of this.#detach.splice(0)) detach();
-          try { await currentClient.close(); } catch { /* best-effort close before new login attempt */ }
+          // An unfinished QR login would only resume the same QR: start over for a new one.
+          const abandon = this.#qrLogin;
+          let closed = true;
+          try { await currentClient.close(); } catch { closed = false; /* best-effort close before new login attempt */ }
           if (this.#stopping || signal.aborted) return;
+          if (abandon && closed) await this.#abandonLoginState();
           const sdk = this.#sdk ?? await this.#loadSdk();
           this.#sdk = sdk;
           currentClient = await sdk.createClient({ dataDir: config.dataDir, signConfig: { mode: 'local' } });
           this.#client = currentClient;
           this.#attach(currentClient);
-          this.#login.connecting();
+          this.#beginLogin();
           continue;
         }
         if (result?.status === 'login_incomplete') {
           const status = result.login.status;
           if (status === 'verification_required' && await this.#verify(currentClient, signal)) continue;
-          throw new IpadWechatLoginError(status, loginFailureMessage(status));
+          // The next start must get a new QR instead of replaying this one (see ABANDONED_QR_STATUSES).
+          if (result.login.method === 'qr' && ABANDONED_QR_STATUSES.has(status)) this.#abandonLogin = true;
+          throw new IpadWechatLoginError(status, loginFailureMessage(status, Boolean(this.#options.config.verification)));
         }
         throw new Error('ipad-wechat: the SDK run ended without a stop request');
       }
     } catch (error) {
       if (this.#stopping) return;
       this.#state = 'closed';
-      this.#login.fail(error instanceof IpadWechatLoginError ? loginErrorCode(error.status) : 'network', describe(error));
+      this.#runFailed = true;
+      this.#login.fail(error instanceof IpadWechatLoginError ? loginErrorCode(error.status) : 'network', startFailureMessage(error));
       this.#logger.error(formatCompact({ op: 'run', ok: false, error: describe(error) }));
       this.#ready?.reject(error);
       void this.#platform('system.offline', { account: currentClient.account, error: describe(error) });
@@ -325,6 +385,24 @@ export class IpadWechatClient extends EventEmitter {
       signal.removeEventListener('abort', abort);
       await server.close().catch(() => undefined);
       await rm(urlFile, { force: true });
+    }
+  }
+
+  /**
+   * Move an unfinished first QR login aside (`<dataDir>.abandoned-login`, replacing an older one) so
+   * the next `createClient` starts a new device trust and QR. Only called for a QR login the SDK
+   * itself reported as unfinished, after the client closed: it holds no logged-in session.
+   */
+  async #abandonLoginState(): Promise<void> {
+    const { dataDir } = this.#options.config;
+    const target = `${dataDir}.abandoned-login`;
+    try {
+      await rm(target, { recursive: true, force: true });
+      await rename(dataDir, target);
+      await mkdir(dataDir, { recursive: true, mode: 0o700 });
+      this.#logger.info(formatCompact({ op: 'login_state_reset', moved: target }));
+    } catch (error) {
+      this.#logger.warn(formatCompact({ op: 'login_state_reset', ok: false, error: describe(error) }));
     }
   }
 
@@ -374,8 +452,11 @@ export class IpadWechatClient extends EventEmitter {
     try { client?.stop(); } catch { /* not running */ }
     await this.#run?.catch(() => undefined);
     for (const detach of this.#detach.splice(0)) detach();
+    let closed = true;
     try { await client?.close(); }
-    catch (error) { this.#logger.warn(formatCompact({ op: 'close', ok: false, error: describe(error) })); }
+    catch (error) { closed = false; this.#logger.warn(formatCompact({ op: 'close', ok: false, error: describe(error) })); }
+    if (this.#abandonLogin && closed) await this.#abandonLoginState();
+    this.#abandonLogin = false;
     this.#login.dispose();
     this.#client = undefined;
     this.#run = undefined;
@@ -396,17 +477,31 @@ export class IpadWechatClient extends EventEmitter {
       phase?: string;
       expires_at?: number | null;
     };
+    if (output.kind === 'qr_code' || output.kind === 'qr_status') this.#qrLogin = true;
     if (output.kind === 'qr_code' && output.accepted && output.image) {
       const png = Uint8Array.from(output.image);
-      const file = path.join(this.#options.config.dataDir, 'login-qrcode.png');
+      const file = path.join(this.#options.config.dataDir, QR_FILE);
       await writeFile(file, png, { mode: 0o600 });
       const expiresAt = resolveQrExpiresAt(output, this.#options.config.loginTimeoutMs);
       this.#login.qrCode(png, expiresAt);
+      this.#qrShown = true;
       this.#logger.info(formatCompact({ op: 'login_qrcode', file }));
     } else if (output.kind === 'qr_status' && output.phase) {
+      // A resumed QR login (restart, relogin) replays only the latest status, never the QR step:
+      // show the QR saved when it was issued, while it is still valid.
+      if (!this.#qrShown && output.phase === 'waiting_scan') await this.#showSavedQr(output);
       this.#login.qrStatus(output.phase);
       this.#logger.info(formatCompact({ op: 'login_qr_status', phase: output.phase }));
     }
+  }
+
+  async #showSavedQr(output: { expires_at?: number | null }): Promise<void> {
+    const expiresAt = resolveQrExpiresAt(output, this.#options.config.loginTimeoutMs);
+    if (expiresAt <= Date.now()) return;
+    const png = await readFile(path.join(this.#options.config.dataDir, QR_FILE)).catch(() => undefined);
+    if (!png?.length) return;
+    this.#login.qrCode(new Uint8Array(png), expiresAt);
+    this.#qrShown = true;
   }
 
   /** NewInit pages are handed to plugins as a platform event, then ACKed. */
@@ -604,13 +699,19 @@ export class IpadWechatClient extends EventEmitter {
   }
 }
 
-function loginFailureMessage(status: string): string {
+function loginFailureMessage(status: string, verificationConfigured = false): string {
   switch (status) {
     case 'verification_required':
-      return 'ipad-wechat: WeChat requires device verification; configure `verification` (TLS key/cert) or finish it with the SDK login example in the same dataDir';
-    case 'risk': return 'ipad-wechat: login blocked by WeChat risk control';
-    case 'expired': case 'timeout': return 'ipad-wechat: the QR code expired before it was confirmed';
-    default: return `ipad-wechat: login ended with status ${status}`;
+      return verificationConfigured
+        ? '微信要求验证这台新设备，但设备验证没有完成（超时或页面被关闭），重新登录后再试'
+        : '微信要求验证这台新设备：在账号设置里配置「设备验证页」（HTTPS 证书和手机能访问的地址）后重新登录，见适配器文档';
+    case 'risk': return '微信风控拦截了这次登录，换个时间或网络再试';
+    case 'expired': return '二维码已过期，点「刷新二维码」或重新启动账号会生成新的二维码';
+    case 'timeout': return '等待扫码超时，点「刷新二维码」或重新启动账号会生成新的二维码';
+    case 'rejected': case 'qr_rejected': return '微信拒绝了这次扫码登录，重新启动账号会生成新的二维码';
+    case 'trust_rejected': return '微信拒绝了这台设备的登录请求，稍后重新启动账号再试';
+    case 'init_rejected': return '登录成功但初始化同步被微信拒绝，稍后重新启动账号再试';
+    default: return `微信登录没有完成（${status}），重新启动账号再试`;
   }
 }
 

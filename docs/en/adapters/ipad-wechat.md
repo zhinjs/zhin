@@ -72,6 +72,8 @@ ipad-wechat:
 Starting the account calls the SDK's `run()`: it restores a saved session, otherwise it logs in by QR code.
 
 - The QR code appears in the Console login panel and is written to `<account dir>/login-qrcode.png` (mode 0600).
+- A QR code expires after about 5 minutes and the SDK polls at most 180 times per run (about 3–5 minutes). Restarting the account while the last QR is still valid shows it again; "Refresh QR", or a start after the QR expired, timed out or was rejected, moves the unfinished QR login state to `<account dir>.abandoned-login` (only the latest one is kept) and starts over with a new QR. A session that has logged in before (restore) is never moved.
+- The reason a start failed (SDK not installed, unsupported platform, directory in use, QR expired, device verification needed …) is shown on the account card in Console.
 - The account is online once the SDK confirms the first business heartbeat (`online.ready`).
 - Stopping an account only stops and closes locally; it **never logs out of WeChat**.
 
@@ -124,7 +126,7 @@ The plugin page `/ipad-wechat` shows account status, tests the connection and ad
 | `SIGN_NATIVE_UNAVAILABLE` | No native signing file for this platform (only macOS arm64/x64 and Linux x64/arm64 glibc; musl such as Alpine is unsupported) |
 | `STATE_IN_USE` | Another process holds the same `dataDir`; one running instance per account directory |
 | Start fails mentioning `verification` | WeChat asks for device verification; configure `verification` as above, or log in once with the SDK login example in the same directory |
-| QR code expired | Restart the account in Console to get a new QR code |
+| QR code expired | Click "Refresh QR" or restart the account in Console to get a new QR code (the old QR state moves to `<account dir>.abandoned-login`) |
 | A send reports `unknown` | The outcome is unknown (e.g. the link dropped while writing); the SDK does not resend, check whether it arrived before retrying by hand |
 | A group mention is not highlighted | An outbound `mention` without `name` uses the wxid instead of the nickname |
 

@@ -529,10 +529,15 @@ export function buildAccountViews(
               ? 'starting'
               : 'offline');
 
+    // The Endpoint's own reason (SDK missing, QR expired, verification needed …) beats the generic
+    // framework start-failure summary, which only names an error category.
+    const loginFailure = !online && flow?.state === 'failed' ? flow.lastOutcome?.message : undefined;
     const activeStep = flow?.steps?.find((step) => step.id === flow.currentStep) ?? flow?.steps?.[flow.steps.length - 1];
-    const challengeStep = [...(flow?.steps ?? [])]
-      .reverse()
-      .find((step) => step.challenge !== undefined);
+    // Only a running flow shows its challenge: a failed / cancelled flow's last QR is stale and
+    // would keep the account looking "pending login" (and the page on its fast poll).
+    const challengeStep = flow && flow.state !== 'active'
+      ? undefined
+      : [...(flow?.steps ?? [])].reverse().find((step) => step.challenge !== undefined);
     const activeChallenge = challengeStep?.challenge;
 
     let qrChallenge: IpadWechatAccountView['qrChallenge'];
@@ -613,8 +618,8 @@ export function buildAccountViews(
       ...(configuredValues.dataDir ? { dataDir: configuredValues.dataDir } : {}),
       startAttempt: rt?.startAttempt ?? summary?.startAttempt ?? 0,
       ...(rt?.nextRetryAt ?? summary?.nextRetryAt ? { nextRetryAt: rt?.nextRetryAt ?? summary?.nextRetryAt } : {}),
-      ...(summary?.lastError?.message || rt?.startFailure?.message
-        ? { lastErrorMessage: summary?.lastError?.message || rt?.startFailure?.message }
+      ...(loginFailure || summary?.lastError?.message || rt?.startFailure?.message
+        ? { lastErrorMessage: loginFailure || summary?.lastError?.message || rt?.startFailure?.message }
         : {}),
       ...(activeStep?.title || summary?.loginStep?.title
         ? { loginStepTitle: activeStep?.title || summary?.loginStep?.title }

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,20 +8,45 @@ import { EndpointDeliveryError } from '@zhin.js/im-contract';
 import plugin from '../plugin.ts';
 import adapterDefinition from '../adapters/ipad-wechat/index.ts';
 import { IpadWechatEndpoint, IpadWechatLoginError, resolveIpadWechatConfig } from '../src/index.js';
+import { startFailureMessage } from '../src/client.js';
 import type { RunResult } from '../src/sdk.js';
 import { createEndpointHarness, createTestEventGateway } from '../../test-utils/endpoint.js';
 import { FakeIpadClient, fakeSdk, message } from './fake-sdk.js';
 
 let directory: string;
 beforeEach(() => { directory = mkdtempSync(join(tmpdir(), 'ipad-wechat-')); });
-afterEach(() => { rmSync(directory, { recursive: true, force: true }); });
+afterEach(() => {
+  rmSync(directory, { recursive: true, force: true });
+  rmSync(`${directory}.abandoned-login`, { recursive: true, force: true });
+});
 
-async function setup(client = new FakeIpadClient(), receive = vi.fn(async (_payload: unknown) => undefined)) {
+/** Records what the Endpoint shows in the Console login panel. */
+function recordingAssist() {
+  const events: Array<{ kind: string; value?: unknown; message?: string }> = [];
+  const assist = {
+    beginFlow: () => ({
+      step: (_kind: string, title: string) => { events.push({ kind: 'step', value: title }); },
+      challenge: (challenge: { kind: string; media?: { qrImage?: string } }) => {
+        events.push({ kind: `challenge:${challenge.kind}`, value: challenge.media?.qrImage });
+        return new Promise(() => undefined);
+      },
+      verifying: () => { events.push({ kind: 'verifying' }); },
+      online: () => { events.push({ kind: 'online' }); },
+      fail: (code: string, message?: string) => { events.push({ kind: `fail:${code}`, ...(message ? { message } : {}) }); },
+    }),
+    cancelOwned: () => 0,
+  };
+  return { events, assist: assist as never };
+}
+
+async function setup(client = new FakeIpadClient(), receive = vi.fn(async (_payload: unknown) => undefined),
+  extra: Partial<ConstructorParameters<typeof IpadWechatEndpoint>[0]> = {}) {
   const sdk = fakeSdk(client);
   const h = await createEndpointHarness(() => new IpadWechatEndpoint({
     id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'bot'),
     config: resolveIpadWechatConfig({ id: 'bot', dataDir: directory }),
     sdk,
+    ...extra,
   }), { capabilities: ['inbound', 'outbound'], gateway: createTestEventGateway({ receive }) });
   return { h, client, sdk, receive, endpoint: h.endpoint as IpadWechatEndpoint };
 }
@@ -168,9 +193,120 @@ describe('IpadWechatEndpoint', () => {
     const { h } = await setup(client);
     try {
       const error = await h.start().catch(failure => failure);
-      expect(String(error?.message ?? error)).toMatch(/verification/u);
+      expect(String(error?.message ?? error)).toMatch(/设备验证页/u);
       expect([...readFileSync(join(directory, 'login-qrcode.png'))]).toEqual([0x89, 0x50, 0x4e, 0x47]);
     } finally { await h.stop(); }
     expect(IpadWechatLoginError).toBeTypeOf('function');
+    // The verification challenge stays in the account directory for the verification page.
+    expect(existsSync(`${directory}.abandoned-login`)).toBe(false);
+  });
+
+  it('shows the saved QR again when the SDK resumes a QR login without a new QR step', async () => {
+    writeFileSync(join(directory, 'login-qrcode.png'), Buffer.from([1, 2, 3]));
+    const client = new FakeIpadClient();
+    const expiresAt = Math.floor(Date.now() / 1000) + 120;
+    client.onRun = async (options) => {
+      // What the SDK replays on a restart: the latest qr_status only.
+      await options.onLoginStep?.({ request_id: 'r2', sequence: 2, state_version: 2, return_code: 0,
+        output: { kind: 'qr_status', phase: 'waiting_scan', verification_required: false, message: '', expires_at: expiresAt } } as never);
+      return { status: 'login_incomplete', login: { method: 'qr', status: 'timeout' }, online: null } as unknown as RunResult;
+    };
+    const { events, assist } = recordingAssist();
+    const { h } = await setup(client, undefined, { loginAssist: assist });
+    try {
+      await h.start().catch(() => undefined);
+    } finally { await h.stop(); }
+    const qr = events.find(event => event.kind === 'challenge:qrcode');
+    expect(qr?.value).toBe(`data:image/png;base64,${Buffer.from([1, 2, 3]).toString('base64')}`);
+  });
+
+  it('does not show a saved QR that already expired', async () => {
+    writeFileSync(join(directory, 'login-qrcode.png'), Buffer.from([1, 2, 3]));
+    const client = new FakeIpadClient();
+    client.onRun = async (options) => {
+      await options.onLoginStep?.({ request_id: 'r2', sequence: 2, state_version: 2, return_code: 0,
+        output: { kind: 'qr_status', phase: 'waiting_scan', verification_required: false, message: '', expires_at: Math.floor(Date.now() / 1000) - 5 } } as never);
+      return { status: 'login_incomplete', login: { method: 'qr', status: 'expired' }, online: null } as unknown as RunResult;
+    };
+    const { events, assist } = recordingAssist();
+    const { h } = await setup(client, undefined, { loginAssist: assist });
+    try { await h.start().catch(() => undefined); } finally { await h.stop(); }
+    expect(events.some(event => event.kind === 'challenge:qrcode')).toBe(false);
+  });
+
+  it('moves an expired QR login aside so the next start gets a new QR, and says why', async () => {
+    writeFileSync(join(directory, 'client-state.json'), '{}');
+    const client = new FakeIpadClient();
+    client.onRun = async () => ({ status: 'login_incomplete', login: { method: 'qr', status: 'expired' }, online: null } as unknown as RunResult);
+    const { events, assist } = recordingAssist();
+    const { h } = await setup(client, undefined, { loginAssist: assist });
+    try {
+      await h.start().catch(() => undefined);
+    } finally { await h.stop(); }
+    expect(client.closed).toBe(true);
+    expect(existsSync(join(`${directory}.abandoned-login`, 'client-state.json'))).toBe(true);
+    expect(existsSync(join(directory, 'client-state.json'))).toBe(false);
+    expect(existsSync(directory)).toBe(true);
+    expect(events.find(event => event.kind.startsWith('fail:'))).toMatchObject({ kind: 'fail:challenge_expired', message: expect.stringMatching(/二维码已过期/u) });
+  });
+
+  it('never moves the state of a session restore that failed', async () => {
+    writeFileSync(join(directory, 'client-state.json'), '{}');
+    const client = new FakeIpadClient();
+    client.onRun = async () => ({ status: 'login_incomplete', login: { method: 'restore', status: 'rejected' }, online: null } as unknown as RunResult);
+    const { h } = await setup(client);
+    try { await h.start().catch(() => undefined); } finally { await h.stop(); }
+    expect(existsSync(`${directory}.abandoned-login`)).toBe(false);
+    expect(existsSync(join(directory, 'client-state.json'))).toBe(true);
+  });
+
+  it('starts over with a new QR when relogin is requested during a QR login', async () => {
+    writeFileSync(join(directory, 'client-state.json'), '{}');
+    const client = new FakeIpadClient();
+    let runs = 0;
+    let issued!: () => void;
+    const qrIssued = new Promise<void>(resolve => { issued = resolve; });
+    client.onRun = async (options) => {
+      runs += 1;
+      if (runs > 1) return undefined; // second run goes online
+      await options.onLoginStep?.({ request_id: 'r1', sequence: 1, state_version: 1, return_code: 0,
+        output: { kind: 'qr_code', message: '', accepted: true, image: [9], check_time: null, expires_at: null } } as never);
+      issued();
+      await new Promise<void>(resolve => options.signal?.addEventListener('abort', () => resolve(), { once: true }));
+      return { status: 'stopped', login: { method: 'qr', status: 'stopped' }, online: null } as unknown as RunResult;
+    };
+    const { h, sdk, endpoint } = await setup(client);
+    try {
+      const started = h.start();
+      await qrIssued;
+      await (endpoint as unknown as { reloginTransport(): Promise<void> }).reloginTransport();
+      await started;
+      expect(endpoint.transportState).toBe('open');
+      expect(sdk.created).toHaveLength(2);
+      expect(existsSync(join(`${directory}.abandoned-login`, 'client-state.json'))).toBe(true);
+    } finally { await h.stop(); }
+  });
+
+  it('shows why the account could not start when the SDK is not installed', async () => {
+    const { events, assist } = recordingAssist();
+    const h = await createEndpointHarness(() => new IpadWechatEndpoint({
+      id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'bot'),
+      config: resolveIpadWechatConfig({ id: 'bot', dataDir: directory }),
+      sdk: async () => { throw new Error('ipad-wechat: cannot load @wchats/ipad. Install it', { cause: Object.assign(new Error('x'), { code: 'ERR_MODULE_NOT_FOUND' }) }); },
+      loginAssist: assist,
+    }), { capabilities: ['inbound', 'outbound'], gateway: createTestEventGateway({ receive: vi.fn(async () => undefined) }) });
+    try { await expect(h.start()).rejects.toThrow(/cannot load/u); } finally { await h.stop(); }
+    expect(events.find(event => event.kind.startsWith('fail:'))?.message).toMatch(/没有安装微信 iPad SDK/u);
+  });
+});
+
+describe('startFailureMessage', () => {
+  it.each([
+    [Object.assign(new Error('SIGN_NATIVE_UNAVAILABLE'), { code: 'SIGN_NATIVE_UNAVAILABLE' }), /不支持当前平台/u],
+    [Object.assign(new Error('STATE_IN_USE'), { code: 'GenericFailure' }), /另一个进程/u],
+    [Object.assign(new Error('SIGN_MODULE_MISSING'), { code: 'SIGN_MODULE_MISSING' }), /没有安装/u],
+    [new Error('boom'), /启动失败（boom）/u],
+  ])('%s', (error, expected) => {
+    expect(startFailureMessage(error)).toMatch(expected);
   });
 });
