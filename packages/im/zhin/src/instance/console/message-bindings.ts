@@ -1,11 +1,14 @@
-import type { RuntimeMessageEventSource } from '@zhin.js/core/runtime';
+import type { RuntimeMessageEventSource, RuntimeSceneEventSource } from '@zhin.js/core/runtime';
 import type { ConsoleEventHub } from '@zhin.js/host-http';
 import type { DatabaseHost } from '@zhin.js/plugin-runtime';
 import { publishMessageEvent } from './events.js';
-import { InboxMessageRecorder, type InboxRuntimePort } from './inbox.js';
+import { InboxEndpointNames, InboxMessageRecorder, type InboxRuntimePort } from './inbox.js';
+import { reactionFactFromSceneSignal, recordConsoleReaction } from './reactions.js';
 
 export interface ConsoleMessageRuntimePort extends InboxRuntimePort {
   readonly messageEvents: RuntimeMessageEventSource;
+  /** Stored scene facts; message reactions are pushed to and recorded for the Console chat. */
+  readonly sceneEvents?: RuntimeSceneEventSource;
 }
 
 interface MessageBinding {
@@ -36,14 +39,25 @@ export class ConsoleMessageBindings {
       return () => this.#release(im, existing);
     }
 
+    const names = new InboxEndpointNames(im);
     const inbox = this.#databaseHost
-      ? new InboxMessageRecorder(im, this.#databaseHost)
+      ? new InboxMessageRecorder(names, this.#databaseHost)
       : undefined;
     const unsubscribe = im.messageEvents.subscribe((event) => {
       publishMessageEvent(this.#hub, event);
       inbox?.record(event);
     });
-    const binding: MessageBinding = { refs: 1, dispose: unsubscribe };
+    const unsubscribeScene = im.sceneEvents?.subscribe((signal) => {
+      const fact = reactionFactFromSceneSignal(signal, (capabilityId) => names.get(capabilityId));
+      if (fact) recordConsoleReaction(this.#hub, this.#databaseHost, fact);
+    });
+    const binding: MessageBinding = {
+      refs: 1,
+      dispose: () => {
+        unsubscribe();
+        unsubscribeScene?.();
+      },
+    };
     this.#bindings.set(im, binding);
     return () => this.#release(im, binding);
   }

@@ -244,6 +244,33 @@ describe('icqq plugin runtime adapter', () => {
     await endpoint.stop();
   });
 
+  it('names a group reaction by the full message_id, not only its seq', async () => {
+    const observed: Parameters<EndpointEventGateway['receive']>[0][] = [];
+    const endpoint = await createEndpoint({
+      events: createTestEndpointEventGateway({
+        async receive(event) {
+          observed.push(event);
+        },
+      }),
+    });
+    await endpoint.start(new AbortController().signal);
+    endpoint.open();
+    const getChatHistory = vi.fn(async () => [{ seq: 42, message_id: 'full-message-id' }]);
+    vi.mocked(endpoint.endpoint.pickGroup).mockReturnValue({ getChatHistory } as never);
+
+    endpoint.endpoint.emit('notice.group', {
+      post_type: 'notice', notice_type: 'group', sub_type: 'reaction',
+      group_id: 100, user_id: 3, id: '66', type: 1, set: true, seq: 42, time: 1_700_000_000,
+    });
+
+    await vi.waitFor(() => expect(observed).toContainEqual(expect.objectContaining({
+      name: 'notice.receive',
+      payload: expect.objectContaining({ messageId: 'full-message-id', reaction: '66', operation: 'added' }),
+    })));
+    expect(getChatHistory).toHaveBeenCalledWith(42, 1);
+    await endpoint.stop();
+  });
+
   it('keeps the replacement TCP session alive when config HMR retires the old endpoint', async () => {
     const reconnectingConfig = resolveIcqqConfig({ id: '10001', autoReconnect: true });
     const previous = await createEndpoint({ config: reconnectingConfig });

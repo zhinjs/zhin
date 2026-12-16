@@ -351,7 +351,8 @@ const SYSTEM_TABLES: ReadonlySet<string> = new Set([
   'ai_announcements', 'ai_control_state', 'ai_decision_events', 'ai_group_rules', 'ai_scene_members',
   'ai_session_events', 'ai_session_ops', 'ai_session_profiles', 'ai_user_profiles', 'ai_user_relations',
   // Instance-owned: the Console logs page, the unified inbox (plugin-runtime).
-  'systemlog', 'unified_inbox_message', 'unified_inbox_notice', 'unified_inbox_request',
+  'systemlog', 'unified_inbox_message', 'unified_inbox_notice', 'unified_inbox_reaction',
+  'unified_inbox_request',
 ]);
 
 /** Whether `name` is one of zhin's own tables: readable from the Console, never writable. */

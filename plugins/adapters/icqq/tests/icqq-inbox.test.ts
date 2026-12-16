@@ -84,6 +84,12 @@ describe('icqqNoticeDedupeKey', () => {
     expect(icqqNoticeDedupeKey({ ...base, user_id: 2 })).not.toBe(icqqNoticeDedupeKey({ ...base, user_id: 3 }));
   });
 
+  it('同一人同一秒对不同消息的表情回应不撞键', () => {
+    const base = { post_type: 'notice', notice_type: 'group', sub_type: 'reaction', group_id: 888, user_id: 2, time: 1, id: '66', set: true };
+    expect(icqqNoticeDedupeKey({ ...base, seq: 1 })).not.toBe(icqqNoticeDedupeKey({ ...base, seq: 2 }));
+    expect(icqqNoticeDedupeKey({ ...base, seq: 1 })).not.toBe(icqqNoticeDedupeKey({ ...base, seq: 1, set: false }));
+  });
+
   it('重复投递同一通知键相同', () => {
     const raw = { post_type: 'notice', notice_type: 'group', sub_type: 'increase', group_id: 888, user_id: 2, time: 1 };
     expect(icqqNoticeDedupeKey(raw)).toBe(icqqNoticeDedupeKey({ ...raw }));

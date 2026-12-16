@@ -19,5 +19,6 @@ declare module 'zhin.js' {
     unified_inbox_message: object;
     unified_inbox_request: object;
     unified_inbox_notice: object;
+    unified_inbox_reaction: object;
   }
 }
