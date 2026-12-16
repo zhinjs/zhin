@@ -250,6 +250,14 @@ export class OutboundDeliveryRuntime {
             }
           } catch (error) {
             receipt = receiptFromEndpointError(error, true, request.conversation, payloadLength);
+            // A plain SDK / adapter error becomes an unknown delivery with a generic code; keep what it said.
+            if (!(error instanceof EndpointDeliveryError)) {
+              logger.warn(formatCompact({
+                op: 'outbound_endpoint_error', adapter, target: `${request.conversation.kind}:${request.conversation.id}`,
+                code: receipt.failure?.code, status: receipt.status,
+                error: error instanceof Error ? error.message : String(error),
+              }));
+            }
           }
 
           const evidence = projectPartEvidence(receipt, contentSources);
