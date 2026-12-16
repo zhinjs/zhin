@@ -5,6 +5,8 @@ export const SIDE_EVENT_PUSH = {
   NOTICE_RECEIVE: 'notice.receive',
   REQUEST_RECEIVE: 'request.receive',
   MESSAGE_RECEIVE: 'message.receive',
+  /** A reaction added to or removed from a message (live; `inbox.messages` rows carry the current set). */
+  MESSAGE_REACTION: 'message.reaction',
   ENDPOINT_LIFECYCLE: 'endpoint.lifecycle',
   LOGIN_PENDING: 'endpoint.login.pending',
   LOGIN_EXPIRED: 'endpoint.login.expired',
@@ -164,6 +166,20 @@ export interface ConsoleNoticeEventData extends ConsoleEndpointEventData {
   readonly timestamp: number;
 }
 
+export interface ConsoleMessageReactionEventData extends ConsoleEndpointEventData {
+  readonly conversation: NonNullable<ConsoleMessageEventData['conversation']>;
+  readonly channelType: string;
+  readonly channelId: string;
+  /** Platform id of the reacted message (`inbox.messages` `platformMessageId`). */
+  readonly messageId: string;
+  /** Who reacted; the account itself is its endpoint key. Absent when the platform does not say. */
+  readonly actor?: Readonly<{ id: string; name?: string }>;
+  /** Platform reaction value (same vocabulary as `endpoint.react_message` `emoji`). */
+  readonly reaction: string;
+  readonly operation: 'added' | 'removed';
+  readonly timestamp: number;
+}
+
 export interface ConsoleMessageEventData extends ConsoleEndpointEventData {
   /** Exact runtime identity; includes parent and thread when present. */
   readonly conversation?: Readonly<{
@@ -270,6 +286,7 @@ export interface ConsoleEventPayloadMap {
   readonly 'notice.receive': ConsoleNoticeEventData;
   readonly 'request.receive': ConsoleRequestEventData;
   readonly 'message.receive': ConsoleMessageEventData;
+  readonly 'message.reaction': ConsoleMessageReactionEventData;
   readonly 'endpoint.lifecycle': ConsoleEndpointEventData;
   readonly 'endpoint.login.pending': ConsoleLoginTask;
   readonly 'endpoint.login.expired': ConsoleLoginTask;

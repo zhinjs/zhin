@@ -8,6 +8,10 @@ import { channelFromStoredRow, normalizeParent } from './endpoint-rpc.js';
 export const TABLE_MESSAGE = 'unified_inbox_message';
 export const TABLE_REQUEST = 'unified_inbox_request';
 export const TABLE_NOTICE = 'unified_inbox_notice';
+export const TABLE_REACTION = 'unified_inbox_reaction';
+/** Reaction facts replayed per conversation page (newest kept when a chat has more). */
+const MAX_REACTION_ROWS = 5000;
+const MAX_REACTION_ACTORS = 20;
 const MAX_INBOX_OFFSET = 10_000;
 const CONSUMED_NOT_WIRED =
   '收件箱已读标记未接线：unified_inbox_request/notice 表未注册或 DatabaseHost 未启动';
@@ -173,8 +177,87 @@ export async function listInboxMessages(
     .sort((a, b) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0))
     .slice(0, limit)
     .map(mapMessageRow);
-  const messages = await enrichReplySegments(rawMessages, rows, where, ctx);
+  const enriched = await enrichReplySegments(rawMessages, rows, where, ctx);
+  const messages = await attachReactions(enriched, where, ctx);
   return { data: { messages, inboxEnabled: enabled } };
+}
+
+export interface InboxMessageReaction {
+  readonly emoji: string;
+  readonly count: number;
+  /** Who reacted (first {@link MAX_REACTION_ACTORS}); the account itself is its endpoint name. */
+  readonly actors: readonly Readonly<{ id: string; name?: string }>[];
+}
+
+/**
+ * Replays `unified_inbox_reaction` facts (oldest first) into each message's current reactions:
+ * one actor counts once per emoji, a removal takes that actor's reaction back.
+ */
+export function foldInboxReactions(
+  rows: readonly Record<string, unknown>[],
+  messageIds: ReadonlySet<string>,
+): Map<string, InboxMessageReaction[]> {
+  const byMessage = new Map<string, Map<string, Map<string, { id: string; name?: string } | null>>>();
+  const ordered = rows.slice().sort((a, b) =>
+    Number(a.created_at ?? 0) - Number(b.created_at ?? 0) || Number(a.id ?? 0) - Number(b.id ?? 0));
+  for (const row of ordered) {
+    const messageId = row.platform_message_id != null ? String(row.platform_message_id) : '';
+    const emoji = row.reaction != null ? String(row.reaction) : '';
+    if (!messageId || !emoji || !messageIds.has(messageId)) continue;
+    let emojis = byMessage.get(messageId);
+    if (!emojis) byMessage.set(messageId, emojis = new Map());
+    let actors = emojis.get(emoji);
+    const actorId = row.actor_id != null && String(row.actor_id) !== '' ? String(row.actor_id) : '';
+    if (row.operation === 'removed') {
+      if (!actors) continue;
+      if (actorId) actors.delete(actorId);
+      else {
+        // Someone unknown took a reaction back: drop one anonymous count.
+        const anonymous = [...actors.keys()].find((key) => key.startsWith('\0'));
+        if (anonymous) actors.delete(anonymous);
+      }
+      if (actors.size === 0) emojis.delete(emoji);
+      continue;
+    }
+    if (!actors) emojis.set(emoji, actors = new Map());
+    const name = row.actor_name != null && String(row.actor_name) !== ''
+      ? String(row.actor_name)
+      : actorId ? actors.get(actorId)?.name : undefined;
+    if (actorId) actors.set(actorId, { id: actorId, ...(name ? { name } : {}) });
+    else actors.set(`\0${String(row.id ?? actors.size)}`, null);
+  }
+  const result = new Map<string, InboxMessageReaction[]>();
+  for (const [messageId, emojis] of byMessage) {
+    const reactions = [...emojis].map(([emoji, actors]) => ({
+      emoji,
+      count: actors.size,
+      actors: [...actors.values()].filter((actor) => actor !== null).slice(0, MAX_REACTION_ACTORS),
+    }));
+    if (reactions.length > 0) result.set(messageId, reactions);
+  }
+  return result;
+}
+
+async function attachReactions(
+  messages: Record<string, unknown>[],
+  conversationWhere: Record<string, unknown>,
+  ctx: ConsoleRpcExtendedCtx,
+): Promise<Record<string, unknown>[]> {
+  const ids = new Set(messages
+    .map((message) => message.platformMessageId != null ? String(message.platformMessageId) : '')
+    .filter(Boolean));
+  if (ids.size === 0) return messages;
+  const { rows } = await readInboxRows(ctx, TABLE_REACTION, conversationWhere, {
+    orderBy: { field: 'created_at', direction: 'DESC' },
+    limit: MAX_REACTION_ROWS,
+  });
+  if (rows.length === 0) return messages;
+  const reactions = foldInboxReactions(rows.slice(0, MAX_REACTION_ROWS), ids);
+  if (reactions.size === 0) return messages;
+  return messages.map((message) => {
+    const list = reactions.get(String(message.platformMessageId ?? ''));
+    return list ? { ...message, reactions: list } : message;
+  });
 }
 
 interface ReplyContextSummary {

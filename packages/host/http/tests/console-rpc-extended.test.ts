@@ -1587,6 +1587,31 @@ describe('dispatchExtendedConsoleRpc', () => {
       }
     });
 
+    it('inbox.messages carries each message\'s current reactions', async () => {
+      const base = { adapter: 'icqq', endpoint_id: 'bot', channel_id: '888', channel_type: 'group', sender_id: 'u1', content: 'x', raw: null };
+      const reaction = { adapter: 'icqq', endpoint_id: 'bot', channel_id: '888', channel_type: 'group', channel_parent_type: null, channel_parent_id: null };
+      const result = await dispatchExtendedConsoleRpc('inbox.messages', { adapter: 'icqq', endpointKey: 'bot', channelId: '888', channelType: 'group' }, makeCtx({ databaseHost: makeInboxDb({
+        unified_inbox_message: [
+          { ...base, id: 1, platform_message_id: 'm1', created_at: 1000 },
+          { ...base, id: 2, platform_message_id: 'm2', created_at: 2000 },
+        ],
+        unified_inbox_reaction: [
+          { ...reaction, id: 1, platform_message_id: 'm1', actor_id: 'a', actor_name: 'Alice', reaction: '66', operation: 'added', created_at: 1100 },
+          { ...reaction, id: 2, platform_message_id: 'm1', actor_id: 'b', reaction: '66', operation: 'added', created_at: 1200 },
+          // the same person twice counts once
+          { ...reaction, id: 3, platform_message_id: 'm1', actor_id: 'a', reaction: '66', operation: 'added', created_at: 1300 },
+          { ...reaction, id: 4, platform_message_id: 'm1', actor_id: 'b', reaction: '76', operation: 'added', created_at: 1400 },
+          { ...reaction, id: 5, platform_message_id: 'm1', actor_id: 'b', reaction: '76', operation: 'removed', created_at: 1500 },
+          { ...reaction, id: 6, platform_message_id: 'other', actor_id: 'b', reaction: '66', operation: 'added', created_at: 1600 },
+        ],
+      }) }));
+      const rows = (result as { data: { messages: Record<string, unknown>[] } }).data.messages;
+      expect(rows.find(row => row.platformMessageId === 'm1')?.reactions).toEqual([
+        { emoji: '66', count: 2, actors: [{ id: 'a', name: 'Alice' }, { id: 'b' }] },
+      ]);
+      expect(rows.find(row => row.platformMessageId === 'm2')).not.toHaveProperty('reactions');
+    });
+
     it('drops a malformed stored conversation but keeps the recorded direction', async () => {
       const base = { adapter: 'icqq', endpoint_id: 'bot', channel_id: 'friend', channel_type: 'private', sender_id: 'bot', content: 'x', created_at: 8000 };
       const bad = [

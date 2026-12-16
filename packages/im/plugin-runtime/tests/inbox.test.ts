@@ -7,6 +7,7 @@ import {
   INBOX_REQUEST_DEFINITION,
   INBOX_TABLE_MESSAGE,
   INBOX_TABLE_NOTICE,
+  INBOX_TABLE_REACTION,
   INBOX_TABLE_REQUEST,
   insertInboxRow,
 } from '../src/inbox.js';
@@ -98,18 +99,19 @@ describe('inbox table definitions', () => {
 });
 
 describe('defineInboxTables', () => {
-  it('defines all three tables and is idempotent', () => {
+  it('defines every inbox table and is idempotent', () => {
     const host = fakeHost();
     defineInboxTables(host);
     expect(host.tables()).toEqual([
       INBOX_TABLE_MESSAGE,
       INBOX_TABLE_REQUEST,
       INBOX_TABLE_NOTICE,
+      INBOX_TABLE_REACTION,
     ]);
     expect(host.defined.get(INBOX_TABLE_REQUEST)).toBe(INBOX_REQUEST_DEFINITION);
     // 第二次调用不重复 define
     defineInboxTables(host);
-    expect(host.tables()).toHaveLength(3);
+    expect(host.tables()).toHaveLength(4);
   });
 
   it('skips tables that are already defined', () => {
@@ -117,7 +119,7 @@ describe('defineInboxTables', () => {
     host.define(INBOX_TABLE_MESSAGE, { custom: true });
     defineInboxTables(host);
     expect(host.defined.get(INBOX_TABLE_MESSAGE)).toEqual({ custom: true });
-    expect(host.tables()).toHaveLength(3);
+    expect(host.tables()).toHaveLength(4);
   });
 
   it('does nothing once the host has started', () => {

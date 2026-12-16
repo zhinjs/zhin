@@ -26,6 +26,7 @@ import { sanitizeConsoleSegments } from './console-segments.js';
 import { listPages } from './entry-projection.js';
 import { CONSOLE_SEND_CONTENT_ERROR, consoleSendContent } from './console-send-content.js';
 import { createExtendedConsoleRpcContext } from './rpc-extended-context.js';
+import { recordConsoleReaction } from './reactions.js';
 import type {
   ConsoleRpcComposition,
   ConsoleRpcRequestIdentity,
@@ -160,7 +161,22 @@ function createRpcContext(
       ? async (input: RuntimeEndpointMessageAtInput) => { await im.endpoints.recallAt(input); }
       : undefined,
     reactEndpointMessage: im
-      ? async (input: RuntimeEndpointMessageAtInput & { readonly emoji: string }) => { await im.endpoints.reactAt(input); }
+      ? async (input: RuntimeEndpointMessageAtInput & { readonly emoji: string }) => {
+          await im.endpoints.reactAt(input);
+          // Platforms do not always echo the account's own reaction as a notice: record it now.
+          const summary = im.endpoints.get(input.adapter, input.endpointKey);
+          if (!summary) return;
+          const endpointName = summary.name || input.endpointKey;
+          recordConsoleReaction(hub, databaseHost, {
+            conversation: { ...input.conversation, endpoint: summary.endpoint } as ConversationRef,
+            endpointName,
+            messageId: input.messageId,
+            actor: { id: endpointName },
+            reaction: input.emoji,
+            operation: 'added',
+            timestamp: Date.now(),
+          });
+        }
       : undefined,
     resolveEndpointForward: im && composition.snapshots
       ? async (input: RuntimeEndpointResolveForwardInput): Promise<RuntimeEndpointResolveForwardResult> => {

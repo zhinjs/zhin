@@ -32,6 +32,8 @@ export function icqqNoticeDedupeKey(payload: Record<string, unknown>): string {
     payload.operator_id,
     payload.notice_type ?? payload.type,
     payload.sub_type,
+    // 群表情回应：同一人同一秒内对不同消息、不同表情、加和取消各是一件事
+    ...(payload.sub_type === 'reaction' ? [payload.seq, payload.id, payload.set] : []),
   ].join('_')}`;
 }
 

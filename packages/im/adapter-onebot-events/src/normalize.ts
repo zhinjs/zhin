@@ -32,7 +32,15 @@ export function resolveSideEventDedupeKey(
   // 群事件的 scope 是群号：不带成员和操作人时，同一群的两次入群（平台不给 time 时尤甚）会撞成同一个键，后一次被当重复丢掉。
   const member = data.group_id != null ? (data.user_id ?? '') : '';
   const operator = data.operator_id ?? '';
-  return `${kind}:${time}_${type}_${scope}_${sub}_${member}_${operator}`;
+  const base = `${kind}:${time}_${type}_${scope}_${sub}_${member}_${operator}`;
+  // 表情回应：同一人同一时刻对不同消息、不同表情、加和取消各是一件事（icqq 的回应还不带 time）。
+  if (sub === 'reaction' || /reaction|emoji_like/u.test(String(type))) {
+    const message = data.message_id ?? data.seq ?? '';
+    const emoji = data.emoji_id ?? data.code ?? data.id ?? '';
+    const set = data.set ?? '';
+    return `${base}_${String(message)}_${String(emoji)}_${String(set)}`;
+  }
+  return base;
 }
 
 function resolveNotifyNoticeParts(

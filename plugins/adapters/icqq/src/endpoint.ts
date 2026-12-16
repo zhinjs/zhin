@@ -146,6 +146,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
   readonly #guildCatalog = new IcqqGuildCatalog();
   readonly #inboundDeduper = new InboundMessageDeduper();
   readonly #sideEventDeduper = new InboundMessageDeduper();
+  readonly #groupMessageIds = new Map<string, string>();
+  #reactionDispatch: Promise<void> = Promise.resolve();
   readonly #loginAssistOwner = Object.freeze({});
   #open = false;
   #retiring = false;
@@ -887,6 +889,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
         const id = (typeof rawId === 'string' || (typeof rawId === 'number' && Number.isFinite(rawId))) && String(rawId).trim() !== ''
           ? String(rawId) : undefined;
         parts.push({ ...(id ? { messageId: id } : {}), ...(sourceIndices ? { sourceIndices } : {}) });
+        if (id && conversation.kind === 'group') this.#rememberGroupMessageId(id);
         this.#logger.info(
           `send ${conversation.kind}:${conversation.id} | id: ${id ?? '-'} | ${truncatePreview(preview, 80)}`,
         );
@@ -1351,6 +1354,7 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
       });
       if (!this.#started) return;
     }
+    if (data.group_id != null && data.message_id != null) this.#rememberGroupMessageId(String(data.message_id));
     const normalized = normalizeIcqqInboundMessage(data);
     if (!normalized) {
       this.#logger.debug(formatCompact({
@@ -1501,10 +1505,83 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.#dispatchIcqqSideEvent(payload);
   }
 
-  #onNoticeEvent(payload: Record<string, unknown> | null): void {
-    if (!payload || !isIcqqNoticePayload(payload)) return;
+  #onNoticeEvent(input: Record<string, unknown> | null): void {
+    if (!input || !isIcqqNoticePayload(input)) return;
+    // icqq group reactions carry no time: stamp the receipt, so a later add / remove of the same
+    // reaction is a new event (dedupe and the conversation journal key on it) and replays in order.
+    const payload = input.sub_type === 'reaction' && input.time == null
+      ? { ...input, time: Math.floor(Date.now() / 1000) }
+      : input;
     if (!this.#sideEventDeduper.shouldProcess(icqqNoticeDedupeKey(payload))) return;
+    if (payload.sub_type === 'reaction') {
+      // icqq only names the reacted message by seq; the Console and the conversation journal key
+      // messages by their full message_id, so resolve it before the notice goes out. Reactions go
+      // out one at a time, in arrival order, even when a lookup is slow.
+      const task = this.#reactionDispatch.then(async () => {
+        const messageId = isIcqqGroupReactionWithoutMessageId(payload)
+          ? await this.#resolveReactionMessageId(payload).catch(() => undefined)
+          : undefined;
+        if (!this.#started || this.#stopped || this.#retiring) return;
+        this.#dispatchIcqqSideEvent(messageId ? { ...payload, message_id: messageId } : payload);
+      });
+      this.#reactionDispatch = task.catch(() => undefined);
+      return;
+    }
     this.#dispatchIcqqSideEvent(payload);
+  }
+
+  /** group:seq → full message_id of group messages this account saw or sent (bounded, newest kept). */
+  #rememberGroupMessageId(messageId: string, known?: { groupId: number; seq: number }): void {
+    let key: string;
+    if (known) {
+      key = `${known.groupId}:${known.seq}`;
+    } else {
+      let parsed: { group_id: number; seq: number };
+      try {
+        parsed = parseGroupMessageId(messageId);
+      } catch {
+        return;
+      }
+      if (!(parsed.group_id > 0) || !(parsed.seq > 0)) return;
+      key = `${parsed.group_id}:${parsed.seq}`;
+    }
+    this.#groupMessageIds.delete(key);
+    this.#groupMessageIds.set(key, messageId);
+    if (this.#groupMessageIds.size > GROUP_MESSAGE_ID_CACHE_LIMIT) {
+      const oldest = this.#groupMessageIds.keys().next().value;
+      if (oldest !== undefined) this.#groupMessageIds.delete(oldest);
+    }
+  }
+
+  async #resolveReactionMessageId(payload: Record<string, unknown>): Promise<string | undefined> {
+    const groupId = Number(payload.group_id);
+    const seq = Number(payload.seq);
+    const cached = this.#groupMessageIds.get(`${groupId}:${seq}`);
+    if (cached) return cached;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const history = await Promise.race([
+        this.pickGroup(groupId).getChatHistory(seq, 1),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('timeout')), REACTION_MESSAGE_LOOKUP_TIMEOUT_MS);
+        }),
+      ]);
+      const found = history.find((message) => Number(message.seq) === seq);
+      if (!found?.message_id) return undefined;
+      this.#rememberGroupMessageId(found.message_id, { groupId, seq });
+      return found.message_id;
+    } catch (error) {
+      this.#logger.debug(formatCompact({
+        op: 'icqq_reaction_message_lookup_failed',
+        endpoint: this.endpointName,
+        group: groupId,
+        seq,
+        error: describeUnknownError(error),
+      }));
+      return undefined;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
   async #listPendingRequests(): Promise<readonly EndpointPendingRequest[]> {
@@ -1653,6 +1730,17 @@ function describeUnknownError(error: unknown): string {
     }
   }
   return String(error);
+}
+
+const GROUP_MESSAGE_ID_CACHE_LIMIT = 2000;
+const REACTION_MESSAGE_LOOKUP_TIMEOUT_MS = 5000;
+
+/** icqq `notice.group.reaction`: names the message by `seq` only. */
+export function isIcqqGroupReactionWithoutMessageId(payload: Record<string, unknown>): boolean {
+  return payload.sub_type === 'reaction'
+    && payload.message_id == null
+    && Number(payload.group_id) > 0
+    && Number(payload.seq) > 0;
 }
 
 function resolveIcqqGroupReactionTarget(

@@ -244,6 +244,40 @@ describe('icqq plugin runtime adapter', () => {
     await endpoint.stop();
   });
 
+  it('names a group reaction by the full message_id, not only its seq', async () => {
+    const observed: Parameters<EndpointEventGateway['receive']>[0][] = [];
+    const endpoint = await createEndpoint({
+      events: createTestEndpointEventGateway({
+        async receive(event) {
+          observed.push(event);
+        },
+      }),
+    });
+    await endpoint.start(new AbortController().signal);
+    endpoint.open();
+    let answer!: (messages: unknown[]) => void;
+    const getChatHistory = vi.fn(() => new Promise<unknown[]>((resolve) => { answer = resolve; }));
+    vi.mocked(endpoint.endpoint.pickGroup).mockReturnValue({ getChatHistory } as never);
+
+    // Real icqq reaction notices carry no time. An add and its removal, while the lookup is slow:
+    // both go out, in arrival order, and neither is taken for a duplicate of the other.
+    const reaction = { post_type: 'notice', notice_type: 'group', sub_type: 'reaction', group_id: 100, user_id: 3, id: '66', type: 1, seq: 42 };
+    endpoint.endpoint.emit('notice.group', { ...reaction, set: true });
+    endpoint.endpoint.emit('notice.group', { ...reaction, set: false });
+    await vi.waitFor(() => expect(getChatHistory).toHaveBeenCalledTimes(1));
+    answer([{ seq: 42, message_id: 'full-message-id' }]);
+
+    await vi.waitFor(() => expect(observed.filter(event => event.name === 'notice.receive')).toHaveLength(2));
+    const notices = observed.filter(event => event.name === 'notice.receive').map(event => event.payload as Record<string, unknown>);
+    expect(notices.map(notice => [notice.messageId, notice.operation])).toEqual([
+      ['full-message-id', 'added'],
+      ['full-message-id', 'removed'],
+    ]);
+    expect(notices[0]!.id).not.toBe(notices[1]!.id);
+    expect(getChatHistory).toHaveBeenCalledWith(42, 1);
+    await endpoint.stop();
+  });
+
   it('keeps the replacement TCP session alive when config HMR retires the old endpoint', async () => {
     const reconnectingConfig = resolveIcqqConfig({ id: '10001', autoReconnect: true });
     const previous = await createEndpoint({ config: reconnectingConfig });

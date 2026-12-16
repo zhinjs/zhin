@@ -16,20 +16,32 @@ export interface InboxRuntimePort {
   };
 }
 
-/** Converts IM messages to durable inbox rows while owning endpoint identity caching. */
-export class InboxMessageRecorder {
+/** Capability id → the account's display name, cached once visible ('' until then). */
+export class InboxEndpointNames {
   readonly #im: InboxRuntimePort;
-  readonly #databaseHost: DatabaseHost;
   readonly #endpointIds = new Map<string, string>();
 
-  constructor(im: InboxRuntimePort, databaseHost: DatabaseHost) {
+  constructor(im: InboxRuntimePort) {
     this.#im = im;
+  }
+
+  get(capabilityId: string): string {
+    return resolveEndpointId(this.#im, capabilityId, this.#endpointIds);
+  }
+}
+
+/** Converts IM messages to durable inbox rows while owning endpoint identity caching. */
+export class InboxMessageRecorder {
+  readonly #names: InboxEndpointNames;
+  readonly #databaseHost: DatabaseHost;
+
+  constructor(im: InboxRuntimePort | InboxEndpointNames, databaseHost: DatabaseHost) {
+    this.#names = im instanceof InboxEndpointNames ? im : new InboxEndpointNames(im);
     this.#databaseHost = databaseHost;
   }
 
   record(event: RuntimeMessageEvent): void {
-    const row = buildInboxMessageRow(event, (capabilityId) =>
-      resolveEndpointId(this.#im, capabilityId, this.#endpointIds));
+    const row = buildInboxMessageRow(event, (capabilityId) => this.#names.get(capabilityId));
     void insertInboxRow(this.#databaseHost, INBOX_TABLE_MESSAGE, row).catch((error: unknown) => {
       logger.warn(formatCompact({
         op: 'inbox_message_insert',

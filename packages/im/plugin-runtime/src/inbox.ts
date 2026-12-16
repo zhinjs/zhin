@@ -11,6 +11,8 @@ import { createToken } from './token.js';
 export const INBOX_TABLE_MESSAGE = 'unified_inbox_message';
 export const INBOX_TABLE_REQUEST = 'unified_inbox_request';
 export const INBOX_TABLE_NOTICE = 'unified_inbox_notice';
+/** 消息表情回应的增删事实（按时间回放得出每条消息当前的回应）。 */
+export const INBOX_TABLE_REACTION = 'unified_inbox_reaction';
 
 export const INBOX_MESSAGE_QUERY_COLUMNS = {
   direction: { type: 'text', nullable: true },
@@ -77,11 +79,29 @@ export const INBOX_NOTICE_DEFINITION: Record<string, unknown> = {
   consumed_at: { type: 'bigint', nullable: true },
 };
 
+export const INBOX_REACTION_DEFINITION: Record<string, unknown> = {
+  id: { type: 'integer', primary: true, autoIncrement: true },
+  adapter: { type: 'text', nullable: false },
+  endpoint_id: { type: 'text', nullable: false },
+  channel_id: { type: 'text', nullable: false },
+  channel_type: { type: 'text', nullable: false },
+  channel_parent_type: { type: 'text', nullable: true },
+  channel_parent_id: { type: 'text', nullable: true },
+  platform_message_id: { type: 'text', nullable: false },
+  actor_id: { type: 'text', nullable: true },
+  actor_name: { type: 'text', nullable: true },
+  reaction: { type: 'text', nullable: false },
+  /** 'added' | 'removed' */
+  operation: { type: 'text', nullable: false },
+  created_at: { type: 'bigint', nullable: false },
+};
+
 export const INBOX_TABLE_DEFINITIONS: Readonly<Record<string, Record<string, unknown>>> =
   Object.freeze({
     [INBOX_TABLE_MESSAGE]: INBOX_MESSAGE_DEFINITION,
     [INBOX_TABLE_REQUEST]: INBOX_REQUEST_DEFINITION,
     [INBOX_TABLE_NOTICE]: INBOX_NOTICE_DEFINITION,
+    [INBOX_TABLE_REACTION]: INBOX_REACTION_DEFINITION,
   });
 
 /**
