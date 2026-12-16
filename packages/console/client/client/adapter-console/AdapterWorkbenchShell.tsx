@@ -182,6 +182,14 @@ const STATE_DOT_CLASS: Readonly<Record<AdapterAccountCardState, string>> = {
   stopped: 'bg-muted-foreground',
 };
 
+const STATE_DOT_COLOR: Readonly<Record<AdapterAccountCardState, string>> = {
+  online: 'hsl(var(--console-ok))',
+  connecting: 'hsl(var(--console-primary))',
+  verify: 'hsl(var(--console-warn))',
+  error: 'hsl(var(--console-danger))',
+  stopped: 'hsl(var(--console-ink-muted))',
+};
+
 function PlusIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -433,7 +441,8 @@ export function AdapterWorkbenchShell({
           <div className="flex min-w-0 items-center gap-2.5">
             {icon ? (
               <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink"
+                style={{ width: 32, height: 32 }}
                 aria-hidden="true"
               >
                 {icon}
@@ -554,34 +563,53 @@ export function AdapterAccountCard({
     <Card
       className={cn(
         'flex flex-col gap-3 p-4 transition-colors',
-        selected && 'ring-2 ring-primary/30',
         className,
       )}
+      style={selected ? { boxShadow: '0 0 0 2px hsl(var(--console-primary) / 0.25)' } : undefined}
       data-slot="adapter-account-card"
       data-state={state}
     >
       {/* Top row */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="relative size-10 shrink-0">
+          <div
+            className="relative h-10 w-10 shrink-0"
+            style={{ position: 'relative', width: 40, height: 40, minWidth: 40, minHeight: 40 }}
+          >
             {showImg ? (
-              <img
-                src={avatarUrl}
-                alt={name}
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="size-10 rounded-full bg-sunken object-cover"
-              />
+              <div
+                className="h-10 w-10 overflow-hidden rounded-full bg-sunken"
+                style={{ width: 40, height: 40, minWidth: 40, minHeight: 40, borderRadius: '9999px', overflow: 'hidden' }}
+              >
+                <img
+                  src={avatarUrl}
+                  alt={name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="h-10 w-10 rounded-full bg-sunken object-cover"
+                  style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '9999px', display: 'block' }}
+                />
+              </div>
             ) : (
-              <div className="flex size-10 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink">
+              <div
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink"
+                style={{ width: 40, height: 40, minWidth: 40, minHeight: 40, borderRadius: '9999px', overflow: 'hidden' }}
+              >
                 {initialsOf(name, avatarFallback)}
               </div>
             )}
             <span
               className={cn(
-                'absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-surface',
+                'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full',
                 STATE_DOT_CLASS[state],
               )}
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: '9999px',
+                border: '2px solid hsl(var(--console-surface))',
+                backgroundColor: STATE_DOT_COLOR[state],
+              }}
               aria-hidden="true"
             />
           </div>
@@ -753,7 +781,10 @@ export function AdapterEmptyGuide({
     <Card className={cn('p-6', className)} data-slot="adapter-empty-guide">
       <div className="flex flex-col items-center gap-4 text-center">
         {icon ? (
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-sunken text-ink">
+          <span
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sunken text-ink"
+            style={{ width: 48, height: 48 }}
+          >
             {icon}
           </span>
         ) : null}
