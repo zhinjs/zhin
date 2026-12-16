@@ -622,7 +622,7 @@ export class SceneEventIngress {
         }),
       }) as TurnRequest;
       const result = await this.deps.executeTurn(request);
-      if (result.status === 'completed' && result.output.length > 0 && !deliveredViaPort && !signal.aborted) {
+      if (result.status === 'completed' && Array.isArray(result.output) && result.output.length > 0 && !deliveredViaPort && !signal.aborted) {
         await deliverOutput(result.output);
       }
       return result;

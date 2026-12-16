@@ -157,10 +157,10 @@ describe('SceneEventIngress (wake contract)', () => {
     const first = harness({ projectRoot: '/tmp/project-a' });
     const second = harness({ projectRoot: '/tmp/project-b' });
     for (const instance of [first, second]) {
-      instance.executeTurn.mockImplementationOnce(async (request) => {
-        await request.ports.reply.send([]);
-        return { status: 'completed' as const };
-      });
+      instance.executeTurn.mockImplementationOnce(async () => ({
+        status: 'completed' as const,
+        output: [{ type: 'text' as const, content: 'hi' }],
+      }));
       await instance.emit(ev('member.joined', { member: { id: 'u1' } }));
       await instance.clock.advance(4_000);
       expect(instance.onSpoke).toHaveBeenCalledExactlyOnceWith('icqq:g1');

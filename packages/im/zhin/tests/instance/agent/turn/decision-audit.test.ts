@@ -111,10 +111,11 @@ function harness(sessions?: SessionProfileStore) {
   let timers: { run: () => void }[] = [];
   const store = new MemoryConversationEventStore();
   const log = new DecisionEventLog();
-  const executeTurn = vi.fn(async (request: any) => {
-    await request.ports.reply.send([{ type: 'message', segments: [{ type: 'text', data: { text: 'hi' } }] }]);
-    return { status: 'completed' as const, output: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
-  });
+  const executeTurn = vi.fn(async (_request: any) => ({
+    status: 'completed' as const,
+    output: [{ type: 'text' as const, content: 'hi' }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+  }));
   const ingress = new SceneEventIngress({
     projectRoot: '/tmp/project',
     triggerConfig: () => ({ sceneEvents: { conversations: ['icqq:g1'] } }),
