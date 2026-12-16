@@ -1569,6 +1569,34 @@ describe('migrate: release-age exclusions, allowBuilds and retired packages (#12
     expect(output).toContain('项目未设置 minimumReleaseAge（packageManager 固定的 pnpm 10 默认不启用），不写 minimumReleaseAgeExclude');
   });
 
+  it('writes no minimumReleaseAgeExclude for plugins/* workspace members when pnpm 10 is pinned and minimumReleaseAge is unset', () => {
+    bot({ packageManager: 'pnpm@10.30.0' }, "packages:\n  - '.'\n  - 'plugins/*'\n");
+    fs.mkdirSync(path.join(tmp, 'plugins', 'weather'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'plugins', 'weather', 'package.json'), JSON.stringify({
+      name: 'weather',
+      dependencies: { '@zhin.js/command': '1.0.0' },
+    }, null, 2));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const result = upgradeProjectDependencies(tmp, { dryRun: false, includePinned: true });
+    const output = log.mock.calls.flat().join('\n');
+    expect(JSON.parse(fs.readFileSync(path.join(tmp, 'plugins', 'weather', 'package.json'), 'utf8')).dependencies['@zhin.js/command']).toBe('9.4.2');
+    expect(workspace()).not.toHaveProperty('minimumReleaseAgeExclude');
+    expect(output).toContain('项目未设置 minimumReleaseAge（packageManager 固定的 pnpm 10 默认不启用），不写 minimumReleaseAgeExclude');
+    expect(result.updatedFiles).not.toContain('pnpm-workspace.yaml');
+    log.mockRestore();
+
+    // When the gate does apply (e.g. minimumReleaseAge configured), member-only deps still get excluded.
+    bot({ packageManager: 'pnpm@10.30.0' }, "packages:\n  - '.'\n  - 'plugins/*'\nminimumReleaseAge: 1440\n");
+    fs.writeFileSync(path.join(tmp, 'plugins', 'weather', 'package.json'), JSON.stringify({
+      name: 'weather',
+      dependencies: { '@zhin.js/command': '1.0.0' },
+    }, null, 2));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const gated = upgradeProjectDependencies(tmp, { dryRun: false, includePinned: true });
+    expect(workspace().minimumReleaseAgeExclude).toContain('@zhin.js/command@9.4.2');
+    expect(gated.updatedFiles).toContain('pnpm-workspace.yaml');
+  });
+
   it('removes the pinned Zhin exclusions an older CLI wrote where no minimumReleaseAge applies, keeping the user\'s own entries (#1250)', () => {
     const left = "packages:\n  - '.'\n# old migrate\nminimumReleaseAgeExclude:\n  - zhin.js@1.9.2\n  - '@zhin.js/cli@1.9.2'\n  - '@zhin.js/adapter-icqq'\n  - '@zhin.js/*'\n  - left-pad@1.3.0\n";
     const pkgPath = bot({ packageManager: 'pnpm@10.30.0' }, left);

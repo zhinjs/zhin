@@ -139,6 +139,16 @@ export interface UpgradePackageJsonOptions {
   pnpmVersion?: PnpmVersionProbe;
 }
 
+/**
+ * Whether `zhin migrate` should write `minimumReleaseAgeExclude` entries into
+ * `pnpm-workspace.yaml` for this project: only for pnpm projects where the release-age gate may
+ * apply (a configured `minimumReleaseAge > 0`, or pnpm 11+ / unpinned `packageManager`).
+ */
+function shouldWriteMinimumReleaseAgeExclude(dir: string, pkg: Record<string, any>): boolean {
+  if (!usesPnpm(dir, pkg)) return false;
+  return releaseAgeGateMayApply(dir, pkg, pinnedPnpmVersion(pkg) ?? pinnedPnpmMajor(pkg));
+}
+
 export function upgradePackageJson(pkgPath: string, options: UpgradePackageJsonOptions): boolean {
   const pkg = fs.readJsonSync(pkgPath);
 
@@ -307,11 +317,11 @@ export function upgradePackageJson(pkgPath: string, options: UpgradePackageJsonO
   // exclusions are written unless the gate is off under every pnpm (see releaseAgeGateMayApply).
   if (usesPnpm(path.dirname(pkgPath), pkg)) {
     const dir = path.dirname(pkgPath);
-    const pnpmMajor = pinnedPnpmMajor(pkg);
-    const pinnedPnpm = pinnedPnpmVersion(pkg);
-    if (releaseAgeGateMayApply(dir, pkg, pinnedPnpm ?? pnpmMajor)) {
+    if (shouldWriteMinimumReleaseAgeExclude(dir, pkg)) {
       syncReleaseAgeExclusions(dir, releases, options.dryRun);
     } else {
+      const pnpmMajor = pinnedPnpmMajor(pkg);
+      const pinnedPnpm = pinnedPnpmVersion(pkg);
       // #1250 migrate-runs-installed-old-cli: older CLIs (1.9.x) wrote the exclusions here too.
       if (pruneReleaseAgeExclusions(dir, options.dryRun).length > 0) options.yamlChanged?.add('pnpm-workspace.yaml');
       if (releases.size > 0 && fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'))) {
@@ -805,10 +815,11 @@ export function upgradeProjectDependencies(
   const memberReleases = new Map<string, string>();
   const members = upgradeWorkspacePackages(root, { dryRun, lookup, releases: memberReleases, rootKept });
   // A package only members declare has no root target to conflict with: its release still needs
-  // the release-age exclusion, or pnpm 11 keeps the member on the old version during the cooldown.
-  const rootDeclared = new Set(collectZhinDeps(fs.readJsonSync(pkgPath)).map(entry => entry.dep));
+  // the release-age exclusion when the gate may apply, or pnpm 11 keeps the member on the old version during the cooldown.
+  const rootPkg = fs.readJsonSync(pkgPath);
+  const rootDeclared = new Set(collectZhinDeps(rootPkg).map(entry => entry.dep));
   const memberOnly = new Map([...memberReleases].filter(([name]) => !rootDeclared.has(name)));
-  if (memberOnly.size > 0 && usesPnpm(root, fs.readJsonSync(pkgPath)) && syncReleaseAgeExclusions(root, memberOnly, dryRun).length > 0) {
+  if (memberOnly.size > 0 && shouldWriteMinimumReleaseAgeExclude(root, rootPkg) && syncReleaseAgeExclusions(root, memberOnly, dryRun).length > 0) {
     yamlChanged.add('pnpm-workspace.yaml');
   }
   return { pkgChanged, members, updatedFiles: [...(pkgChanged ? ['package.json'] : []), ...members.map(member => `${member}/package.json`), ...yamlChanged] };
