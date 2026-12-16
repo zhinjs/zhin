@@ -256,3 +256,19 @@ S1 → S2 依赖；S3 可与 S1 并行；S4 依赖 S1（及 S2）。真实登录
 9. **可观测。** 每次切换在回合 trace 里记 `model_fallbacks[]`（原 / 答复 Profile、账号、模型、原因 `quota_exhausted|billing|auth|timeout|context_overflow`、阶段 `selection|request`、原模型恢复时间、`notice: 「本轮由备用模型回答」`）并加时间线 `model_fallback`。Console 管理视图（`GET /agent/inference`，已登记 `agent.view` 权限，无新路由）对 Host 管理员增加只读 `modelAvailability`：`notice`、`unavailable[]`（跳过中的账号 + 模型及恢复时间）、`recentFallbacks[]`（最近 20 次切换）。
 
 **后果。** 免费档日配额耗尽不再让渠道整天只回错误；没有配置备用链的部署行为不变。备用模型的上下文窗口、提示词族与主模型可能不同：中途切换时本回合已组装的提示与压缩阈值仍按主模型计算，下一回合起主项若仍在跳过期，整回合按备用模型选型。
+
+## 增补：服务商账号池与分级 Fallback（2026-12）
+
+**背景。** 同一服务商常配多个 Key（主号、备用号）。上一节的备用链只在 Profile 之间切换：一个 Key 被限流或拒绝时，只能换到另一个模型，或者给每个 Key 都手写一个同模型 Profile 再串成链。网络失败与 5xx 则相反：换到同服务商的另一个 Key 通常一样失败，白白多等一轮重试。
+
+**决定。**
+
+1. **有序账号池。** `ProviderAccount` 增加可选 `priority`（安全整数，越小越先；不填排在填了的后面，按配置顺序，老配置不变）。同一服务商、同一所有者的其他账号组成选中账号的账号池（`providerAccountPool`）。运行时把用途链里每一项展开为「该项 + 它的账号池」：同一 Profile（模型与参数不变）在池内其他账号上执行（`pooledExecutionBinding`，`ProfileRef.pooled` 标记；解析时只接受同服务商、同所有者的账号，否则 `stale-reference`）。链里显式写的 Profile 恰好落在池内某个账号 + 模型上时，以它自己的 Profile 顶替该位置，不重复尝试。导入时不写 `priority` 保留旧值，`null` 清除。
+2. **分级。**
+   - 账号级：`quota_exhausted`、`billing`、`auth`（401 / 403 / 凭据错误码），以及池内仍有可用账号时的 429（`rate_limit`）。只冷却当前账号 + 模型（单纯的 403 只切换、不冷却，因为它可能是网关对这次请求的内容 / 地区拒绝；有池内备用的 429 冷却 `Retry-After` 或 1 分钟），下一个候选按顺序就是池内的下一个 Key；池用完才到下一个备用模型。没有池内备用的 429 维持原行为（不切换，同模型重试）。
+   - 服务商 / 模型级：网络错误、5xx、连续超时（含首包超时）。切换时跳过失败账号所在服务商的其余候选：网络错误跳过整个服务商，5xx / 超时跳过同模型的账号池（同服务商的其他模型仍可接）。
+   - 协议不兼容：`unsupported-parameter` 时，所选模型若声明了 `unsupportedRequestOptions` 且调用方带了这些参数，去掉后再问一次（不再坚持「直连主模型严格校验」）；否则顺位跳过该候选。均不冷却。
+   - 不可切：上下文超长、内容拦截、取消、400 类请求被拒。
+3. **事件。** `ModelFallbackEndpoint` 增加 `serviceId`；`ModelFallbackReason` 增加 `rate_limit`。
+
+**后果。** 多 Key 部署不必为每个 Key 手写 Profile 与备用链；一个 Key 被限流或拒绝不再让请求换模型。单纯的 403 从「不切换」改为「切换但不冷却」。感知（perception）链与旁听判定（ambient）链本次未展开账号池。

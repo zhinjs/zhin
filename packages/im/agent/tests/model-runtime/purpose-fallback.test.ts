@@ -21,9 +21,12 @@ const badRequest = () => Object.assign(new Error('unsupported parameter'), { sta
 function graph() {
   const base = graphFixture();
   const owner = { rootId: 'root', ownerId: HOST, revision: 1 };
-  const account = (id: string) => ({ ...owner, id, serviceId: 'service', incarnation: id, authentication: { method: 'none' } });
+  // Each fallback on a service of its own: one account per service, so no account pool (see the pool tests below).
+  const account = (id: string) => ({ ...owner, id, serviceId: `service-${id}`, incarnation: id, authentication: { method: 'none' } });
   const profile = (id: string, accountId: string) => ({ ...owner, id, accountId, model: 'text', parameters: {} });
+  const service = (id: string) => ({ ...base.services.service, id: `service-${id}` });
   return normalizeProviderGraph({ ...base,
+    services: { ...base.services, 'service-cnb': service('cnb'), 'service-deep': service('deep') },
     accounts: { ...base.accounts, cnb: account('cnb'), deep: account('deep') },
     profiles: { ...base.profiles, cnb: profile('cnb', 'cnb'), deep: profile('deep', 'deep') },
     purposes: { defaults: { chat: 'text', chatFallbacks: ['cnb', 'deep'], summary: 'text', summaryFallbacks: ['deep'] },
@@ -58,7 +61,7 @@ describe('purpose fallbacks in the model runtime (#1250)', () => {
       const answer = await scope.chat.completion.complete(scope.chat.model, context);
       expect(answer.content).toEqual([{ type: 'text', text: 'from cnb' }]);
       // Usage is attributed to the answering Profile's service.
-      expect(answer.provider).toBe('service');
+      expect(answer.provider).toBe('service-cnb');
       expect(answered).toEqual(['cnb']);
       expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ purpose: 'chat', reason: 'quota_exhausted', phase: 'request',
         from: expect.objectContaining({ profileId: 'text' }), to: expect.objectContaining({ profileId: 'cnb' }), notice: '本轮由备用模型回答' })]);
@@ -128,13 +131,15 @@ describe('purpose fallbacks in the model runtime (#1250)', () => {
     } finally { await scope.release(); }
   });
 
-  it('does not switch on a plain 403', async () => {
+  it('switches on a plain 403 (account level) without cooling the account down', async () => {
     const forbidden = () => Object.assign(new Error('region blocked'), { statusCode: 403 });
     const { acquire, answered, registry } = setup({ account: forbidden });
     const scope = await acquire();
     try {
-      await expect(scope.chat.completion.complete(scope.chat.model, context)).rejects.toMatchObject({ statusCode: 403 });
-      expect(answered).toEqual([]);
+      const answer = await scope.chat.completion.complete(scope.chat.model, context);
+      expect(answer.content).toEqual([{ type: 'text', text: 'from cnb' }]);
+      expect(answered).toEqual(['cnb']);
+      expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ reason: 'auth' })]);
       expect(registry.list()).toEqual([]);
     } finally { await scope.release(); }
   });
@@ -150,7 +155,7 @@ describe('purpose fallbacks in the model runtime (#1250)', () => {
       expect(turnUsageTarget(scope, summarySwitch!)).toBeUndefined();
       await scope.chat.completion.complete(scope.chat.model, context);
       const chatSwitch = scope.modelFallbacks?.().find(event => event.purpose === 'chat');
-      expect(turnUsageTarget(scope, chatSwitch!)).toEqual({ provider: 'service', model: 'text' });
+      expect(turnUsageTarget(scope, chatSwitch!)).toEqual({ provider: 'service-cnb', model: 'text' });
     } finally { await scope.release(); }
   });
 
@@ -219,6 +224,105 @@ describe('purpose fallbacks in the model runtime (#1250)', () => {
       expect(snapshot.model_fallbacks).toEqual([expect.objectContaining({ purpose: 'chat', from_profile_id: 'text', to_profile_id: 'cnb',
         reason: 'quota_exhausted', phase: 'request', notice: '本轮由备用模型回答' })]);
       expect(snapshot.timeline.some(entry => entry.kind === 'model_fallback' && entry.detail.startsWith('本轮由备用模型回答'))).toBe(true);
+    } finally { await scope.release(); }
+  });
+});
+
+describe('service account pool (ProviderAccount.priority)', () => {
+  // A long Retry-After: the same-model retries of a fallback in use give up at once.
+  const rateLimited = () => Object.assign(new Error('slow down'), { statusCode: 429, responseHeaders: { 'retry-after': '3600' } });
+  const contextOverflow = () => Object.assign(new Error('prompt is too long: maximum context length exceeded'), { statusCode: 400 });
+  /** `account` with pool siblings `k2` (priority 2) and `k1` (priority 1) on `service`; `other` on its own service. */
+  function poolGraph() {
+    const base = graphFixture();
+    const owner = { rootId: 'root', ownerId: HOST, revision: 1 };
+    const account = (id: string, serviceId: string, priority?: number) => ({ ...owner, id, serviceId, incarnation: id,
+      authentication: { method: 'none' }, ...(priority !== undefined ? { priority } : {}) });
+    return normalizeProviderGraph({ ...base,
+      services: { ...base.services, other: { ...base.services.service, id: 'other' } },
+      accounts: { ...base.accounts, k2: account('k2', 'service', 2), k1: account('k1', 'service', 1), o: account('o', 'other') },
+      profiles: { ...base.profiles, backup: { ...owner, id: 'backup', accountId: 'o', model: 'text', parameters: {} } },
+      purposes: { defaults: { chat: 'text', chatFallbacks: ['backup'] } } });
+  }
+  function poolSetup(failing: Record<string, () => Error>) {
+    const registry = new ModelAvailabilityRegistry();
+    const answered: string[] = [];
+    const executionFor = (binding: ExecutionBinding): ProviderExecution => ({ language: {
+      generate: async () => {
+        const fail = failing[binding.account.id];
+        if (fail) throw fail();
+        answered.push(`${binding.profile.id}@${binding.account.id}`);
+        return { ...assistant(`from ${binding.account.id}`), provider: binding.account.id };
+      },
+      stream: async () => (async function* () { yield { type: 'done' as const, message: assistant() }; })(),
+    } });
+    const fixture = modelRuntimeFixture({ graph: poolGraph(), executionFor, modelAvailability: registry });
+    return { ...fixture, registry, answered };
+  }
+
+  it('keeps the model on the next key by priority when an account is rejected, cooling down only that account', async () => {
+    const { acquire, answered, registry } = poolSetup({ account: unauthorized });
+    const scope = await acquire();
+    try {
+      await scope.chat.completion.complete(scope.chat.model, context);
+      // k1 (priority 1) before k2 (priority 2); same Profile and model.
+      expect(answered).toEqual(['text@k1']);
+      expect(registry.list().map(entry => entry.accountId)).toEqual(['account']);
+      expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ reason: 'auth',
+        to: expect.objectContaining({ profileId: 'text', accountId: 'k1', serviceId: 'service' }) })]);
+    } finally { await scope.release(); }
+  });
+
+  it('moves to the fallback model only once every key of the pool failed', async () => {
+    const { acquire, answered } = poolSetup({ account: dailyQuota, k1: unauthorized, k2: dailyQuota });
+    const scope = await acquire();
+    try {
+      await scope.chat.completion.complete(scope.chat.model, context);
+      expect(answered).toEqual(['backup@o']);
+      expect(scope.modelFallbacks?.().map(event => event.to.accountId)).toEqual(['k1', 'k2', 'o']);
+    } finally { await scope.release(); }
+  });
+
+  it('switches a 429 to the next key at once, and does not leave the pool for it', async () => {
+    const { acquire, answered, registry } = poolSetup({ account: rateLimited, k1: rateLimited, k2: rateLimited });
+    const scope = await acquire();
+    try {
+      await expect(scope.chat.completion.complete(scope.chat.model, context)).rejects.toMatchObject({ kind: 'rate_limit' });
+      expect(answered).toEqual([]);
+      expect(scope.modelFallbacks?.().map(event => [event.reason, event.to.accountId])).toEqual([['rate_limit', 'k1'], ['rate_limit', 'k2']]);
+      expect(registry.list().map(entry => entry.accountId).sort()).toEqual(['account', 'k1']);
+    } finally { await scope.release(); }
+  });
+
+  it('starts the next operation on the next key while the first one cools down', async () => {
+    const { acquire, answered, registry } = poolSetup({});
+    registry.markUnavailable({ accountId: 'account', model: 'text', reason: 'rate_limit', until: Date.now() + 60_000 });
+    const scope = await acquire();
+    try {
+      await scope.chat.completion.complete(scope.chat.model, context);
+      expect(answered).toEqual(['text@k1']);
+    } finally { await scope.release(); }
+  });
+
+  it('skips the rest of the pool on a 5xx and goes straight to the other service', async () => {
+    const { acquire, answered } = poolSetup({ account: outage });
+    const scope = await acquire();
+    try {
+      const resilient = createResilientCompletionPort(scope.chat.completion, { config: { maxRetries: 1 }, sleep: async () => undefined });
+      await resilient.complete(scope.chat.model, context);
+      expect(answered).toEqual(['backup@o']);
+      expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ reason: 'server', to: expect.objectContaining({ accountId: 'o' }) })]);
+    } finally { await scope.release(); }
+  });
+
+  it('switches neither key nor service on a context overflow', async () => {
+    const { acquire, answered, registry } = poolSetup({ account: contextOverflow });
+    const scope = await acquire();
+    try {
+      await expect(scope.chat.completion.complete(scope.chat.model, context)).rejects.toThrow();
+      expect(answered).toEqual([]);
+      expect(scope.modelFallbacks?.()).toEqual([]);
+      expect(registry.list()).toEqual([]);
     } finally { await scope.release(); }
   });
 });

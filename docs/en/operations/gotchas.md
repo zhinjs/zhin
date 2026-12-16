@@ -50,14 +50,15 @@ So the most common production change, upgrading a package, always restarts the i
 
 **Symptom**: a purpose has `fallbacks`, yet when the primary model fails the turn fails without trying the fallback.
 
-**Why**: only errors another account can fix switch:
+**Why**: only errors another account, service or model can fix switch (account-level errors first move to the next key of the same service, see the account pool in [Fallback models](../ai/model-policy.md#fallback-models)):
 
 | Switches | Does not switch |
 | --- | --- |
-| Quota used up, out of credit | Rate limit (429) |
-| Key rejected (401, `UNAUTHENTICATED`, `API_KEY_INVALID` and similar) | A plain 403 (a gateway refusing by content or region) |
-| The same model timing out twice in a row within one request | A one-off timeout (retried on the same model) |
-| Network errors and 5xx once the same-model retries (`providerResilience`) are used up | Rejected requests (400 and similar), content blocks, context overflow |
+| Quota used up, out of credit, key rejected (401, `UNAUTHENTICATED`, `API_KEY_INVALID` and similar), 403 | Rate limit (429) when the service has no other account |
+| Rate limit (429) when the service has another account (moves to its next key only) | A one-off timeout (retried on the same model) |
+| The same model timing out twice in a row within one request | Rejected requests (400 and similar), content blocks, context overflow, cancellation |
+| Network errors and 5xx once the same-model retries (`providerResilience`) are used up | |
+| Protocol mismatch (`unsupported-parameter`, when dropping the unsupported options does not help) | |
 
 A request that already streamed text to the user never switches, and a fallback that cannot serve the request (no image support for the conversation's images, the context does not fit, it cannot continue the open tool call) is passed over.
 

@@ -1,6 +1,7 @@
 import type { ProviderDefinition } from './driver.js';
 import { ProviderError, type ExecutionBinding, type ProviderGraph } from './types.js';
 import { providerPlanFingerprint } from './plan.js';
+import { providerAccountPool } from './selection.js';
 
 declare const resourceValue: unique symbol;
 export interface ProviderResourceKey<T> { readonly id: symbol; readonly [resourceValue]?: (value: T) => T }
@@ -33,9 +34,12 @@ function identity(binding: ExecutionBinding): string {
 function retainedByGraph(entry: StateEntry, graph: ProviderGraph): boolean {
   if (entry.binding.profile.rootId !== graph.rootId) return false;
   return Object.values(graph.profiles).some(profile => {
-    const account = graph.accounts[profile.accountId], service = account && graph.services[account.serviceId];
+    const own = graph.accounts[profile.accountId], service = own && graph.services[own.serviceId];
     const model = service?.models[profile.model];
-    return !!account && !!service && !!model && identity({ graphRevision: graph.revision, profile, account, service, model }) === entry.identity;
+    if (!own || !service || !model) return false;
+    // A Profile also runs on the other accounts of its account pool.
+    return [own, ...providerAccountPool({ graph, accountId: own.id })]
+      .some(account => identity({ graphRevision: graph.revision, profile, account, service, model }) === entry.identity);
   });
 }
 /** Per-runtime cache owner. It stores only driver data, and cannot self-retain a generation. */

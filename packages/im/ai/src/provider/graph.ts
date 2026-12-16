@@ -31,6 +31,11 @@ function integer(input: unknown, minimum = 1): number {
   if (!Number.isSafeInteger(input) || Number(input) < minimum) return invalid();
   return Number(input);
 }
+/** An account pool order (`ProviderAccount.priority`): any safe integer, smaller first. */
+export function accountPriority(input: unknown): number {
+  if (!Number.isSafeInteger(input)) return invalid();
+  return Number(input);
+}
 function optional<T>(value: unknown, parse: (input: unknown) => T): T | undefined {
   return value === undefined ? undefined : parse(value);
 }
@@ -100,14 +105,16 @@ function service(input: unknown, key: string, rootId: string): ProviderService {
 }
 function account(input: unknown, key: string, rootId: string): ProviderAccount {
   const raw = object(input);
-  fields(raw, [...RESOURCE_FIELDS, 'serviceId', 'incarnation', 'authentication']);
+  fields(raw, [...RESOURCE_FIELDS, 'serviceId', 'incarnation', 'authentication', 'priority']);
   const auth = object(raw.authentication);
   fields(auth, ['method', 'source']);
   if (!['none', 'api-key', 'oauth'].includes(String(auth.method))) return invalid();
   const source = optional(auth.source, text);
   if (source !== undefined && (auth.method !== 'api-key' || parseEnvUri(source) === undefined)) return invalid();
+  const priority = optional(raw.priority, accountPriority);
   return Object.freeze({ ...resource(raw, key, rootId), serviceId: text(raw.serviceId), incarnation: text(raw.incarnation),
-    authentication: Object.freeze({ method: auth.method, ...(source !== undefined ? { source } : {}) }) as ProviderAccount['authentication'] });
+    authentication: Object.freeze({ method: auth.method, ...(source !== undefined ? { source } : {}) }) as ProviderAccount['authentication'],
+    ...(priority !== undefined ? { priority } : {}) });
 }
 function profile(input: unknown, key: string, rootId: string): ModelProfile {
   const raw = object(input);

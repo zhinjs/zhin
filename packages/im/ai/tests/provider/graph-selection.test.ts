@@ -1,5 +1,5 @@
 import { normalizeProviderGraph } from '../../src/provider/graph.js';
-import { createProfileReference, persistentProfileSelection, resolveProviderProfile } from '../../src/provider/selection.js';
+import { createProfileReference, persistentProfileSelection, pooledExecutionBinding, providerAccountPool, resolveProviderProfile } from '../../src/provider/selection.js';
 import { context, graphFixture, HOST } from './fixtures.js';
 
 describe('provider graph and scoped model selection', () => {
@@ -93,4 +93,32 @@ it('uses a separate deployment ambient Language Profile, inherits chat only when
     profile: { id: 'text' }, source: { level: 'default', purpose: 'ambient', inheritedFrom: 'chat' },
   });
   expect(() => normalizeProviderGraph({ ...changed, purposes: { ...changed.purposes, endpoints: { e: { ambient: 'ambient' } } } })).toThrow('invalid-graph');
+});
+it('orders an account pool by priority and runs a Profile on a pool account only through a pooled reference', () => {
+  const base = graphFixture();
+  const owner = { rootId: 'root', ownerId: HOST, revision: 1 };
+  const account = (id: string, serviceId = 'service', priority?: number) => ({ ...owner, id, serviceId, incarnation: id,
+    authentication: { method: 'none' }, ...(priority !== undefined ? { priority } : {}) });
+  const graph = normalizeProviderGraph({ ...base,
+    services: { ...base.services, other: { ...base.services.service, id: 'other' } },
+    accounts: { ...base.accounts, plain: account('plain'), late: account('late', 'service', 5), early: account('early', 'service', -1),
+      elsewhere: account('elsewhere', 'other', 0) } });
+  expect(graph.accounts.early.priority).toBe(-1);
+  expect(providerAccountPool({ graph, accountId: 'account' }).map(entry => entry.id)).toEqual(['early', 'late', 'plain']);
+  expect(() => normalizeProviderGraph({ ...graph, accounts: { ...graph.accounts, late: { ...graph.accounts.late, priority: 1.5 } } }))
+    .toThrow('invalid-graph');
+
+  const own = resolveProviderProfile({ graph, context, kind: 'language', purpose: 'chat' });
+  const pooled = pooledExecutionBinding({ binding: own, account: graph.accounts.early });
+  const ref = createProfileReference({ binding: pooled, kind: 'language' });
+  expect(ref).toMatchObject({ id: 'text', accountId: 'early', pooled: true });
+  const resolved = resolveProviderProfile({ graph, context, kind: 'language', profile: ref });
+  expect(resolved.account.id).toBe('early');
+  expect(resolved.profile.accountId).toBe('account');
+  // Never another service's account, and never without the pooled mark.
+  expect(() => pooledExecutionBinding({ binding: own, account: graph.accounts.elsewhere })).toThrow('forbidden');
+  expect(() => resolveProviderProfile({ graph, context, kind: 'language', profile: { ...ref, accountId: 'elsewhere', accountIncarnation: 'elsewhere' } }))
+    .toThrow('stale-reference');
+  const { pooled: _mark, ...unmarked } = ref;
+  expect(() => resolveProviderProfile({ graph, context, kind: 'language', profile: unmarked as typeof ref })).toThrow('stale-reference');
 });

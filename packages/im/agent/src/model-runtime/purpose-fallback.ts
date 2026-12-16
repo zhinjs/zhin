@@ -4,7 +4,7 @@ import {
   type ModelFallbackEvent,
 } from '@zhin.js/ai';
 import {
-  createProfileReference, providerPurposeSelections,
+  createProfileReference, pooledExecutionBinding, providerAccountPool, providerPurposeSelections,
   type ExecutionBinding, type InferenceOperationScope, type LanguagePurpose, type ProviderSelectionSource,
 } from '@zhin.js/ai/provider';
 import { formatCompact, getLogger } from '@zhin.js/logger';
@@ -68,7 +68,17 @@ export class ModelFallbackLog {
 }
 
 function endpoint(binding: ExecutionBinding): ModelFallbackEndpoint {
-  return Object.freeze({ profileId: binding.profile.id, accountId: binding.account.id, model: binding.model.id });
+  return Object.freeze({ profileId: binding.profile.id, accountId: binding.account.id, model: binding.model.id,
+    serviceId: binding.service.id });
+}
+
+/**
+ * One chain entry followed by its account pool: the same Profile (model and parameters) on the
+ * other accounts of its service, by `ProviderAccount.priority` (#account-pool).
+ */
+function withAccountPool(graph: InferenceOperationScope['graph'], binding: ExecutionBinding): readonly ExecutionBinding[] {
+  return [binding, ...providerAccountPool({ graph, accountId: binding.account.id })
+    .map(account => pooledExecutionBinding({ binding, account }))];
 }
 
 /**
@@ -94,15 +104,32 @@ export async function resolvePurposeExecution(input: Readonly<{
   const selections = providerPurposeSelections({ graph: scope.graph, context: scope.context, purpose });
   // Only the chain the primary belongs to (an explicit Profile or session choice has none).
   const chain = selections[0]?.id === primary.profile.id ? selections.slice(1) : [];
-  const candidates: ModelFallbackCandidate[] = [];
+  const configured: ExecutionBinding[] = [];
   for (const { id, source } of chain) {
     const profile = scope.graph.profiles[id];
     const account = profile && scope.graph.accounts[profile.accountId];
     const service = account && scope.graph.services[account.serviceId];
     const model = service?.models[profile.model];
     if (!profile || !account || !service || !model) continue;
-    const declaration: ExecutionBinding = Object.freeze({ graphRevision: scope.graph.revision, profile, account, service, model,
-      ...(source ? { source: source as ProviderSelectionSource } : {}) });
+    configured.push(Object.freeze({ graphRevision: scope.graph.revision, profile, account, service, model,
+      ...(source ? { source: source as ProviderSelectionSource } : {}) }));
+  }
+  const accountModel = (binding: ExecutionBinding) => JSON.stringify([binding.account.id, binding.model.id]);
+  // A configured fallback on an account + model of a pool is that pool member (its own Profile).
+  const explicit = new Map<string, ExecutionBinding>();
+  for (const binding of configured) if (!explicit.has(accountModel(binding))) explicit.set(accountModel(binding), binding);
+  // The primary's own account pool comes first, then each fallback followed by its pool.
+  const declarations = [primary, ...configured].flatMap(binding => withAccountPool(scope.graph, binding)
+    .map((member, index) => index === 0 ? member : explicit.get(accountModel(member)) ?? member)).slice(1);
+  const profileAccount = (binding: ExecutionBinding) => JSON.stringify([binding.profile.id, binding.account.id]);
+  const seen = new Set([accountModel(primary), profileAccount(primary)]);
+  const candidates: ModelFallbackCandidate[] = [];
+  for (const declaration of declarations) {
+    // A configured entry is tried once; a pool member only on an account + model not already in the order.
+    const pooled = declaration.account.id !== declaration.profile.accountId;
+    if (seen.has(pooled ? accountModel(declaration) : profileAccount(declaration))) continue;
+    seen.add(accountModel(declaration)); seen.add(profileAccount(declaration));
+    const source = declaration.source;
     let pending: Promise<ModelExecutionBundle> | undefined;
     const resolve = () => pending ??= (async () => {
       scope.signal.throwIfAborted();
