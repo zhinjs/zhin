@@ -1,0 +1,18 @@
+.changeset/fix-cli-migrate-pnpm10-minimum-release-age.md
+  h_6f5e45c41d0910 1-5
+basic/cli/src/commands/migrate.ts
+  h_6f5e45c41d0910 142-151,320,323-324,818-820,822
+basic/cli/tests/cli-write-side.test.ts
+  h_6f5e45c41d0910 1572-1599
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17aaf1c20200efd108b88269fce67374e8db9c8c",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
