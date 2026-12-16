@@ -179,7 +179,27 @@ interface TransactionContext {
 
 /** Thrown inside a transaction when the instance does not come up; carries its log tail. */
 class InstanceStartFailure extends Error {
-  constructor(message: string, readonly logTail: readonly string[]) { super(message); this.name = 'InstanceStartFailure'; }
+  constructor(message: string, readonly logTail: readonly string[]) { super(withFatalLine(message, logTail)); this.name = 'InstanceStartFailure'; }
+}
+
+// eslint-disable-next-line no-control-regex
+const ANSI_ESCAPE = /\u001b\[[0-9;]*[A-Za-z]/gu;
+const MAX_FATAL_LINE = 400;
+
+/**
+ * The instance's own fatal error, appended to the supervisor's exit message: the CLI prints an
+ * uncaught startup error as `zhin: <message>` and exits 1, so "Instance exited unexpectedly
+ * (code 1)" alone names no cause, and the Console shows only this message up front.
+ */
+function withFatalLine(message: string, logTail: readonly string[]): string {
+  for (let index = logTail.length - 1; index >= 0; index--) {
+    const line = logTail[index]!.replace(ANSI_ESCAPE, '').trim();
+    if (!line.startsWith('zhin: ')) continue;
+    const fatal = line.slice('zhin: '.length).trim();
+    if (!fatal || message.includes(fatal)) return message;
+    return `${message}: ${fatal.length > MAX_FATAL_LINE ? `${fatal.slice(0, MAX_FATAL_LINE)}…` : fatal}`;
+  }
+  return message;
 }
 
 export class GatewayPackageService {

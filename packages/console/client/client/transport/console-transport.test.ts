@@ -354,6 +354,79 @@ describe("ConsoleTransport REST/SSE transport", () => {
     manager.disconnect();
   });
 
+  describe('page reloads around dependency transactions', () => {
+    function setup() {
+      const { win } = installBrowserGlobals();
+      const reload = vi.fn();
+      (win.location as unknown as { reload: () => void }).reload = reload;
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      const manager = new ConsoleTransport({ fetch: vi.fn() as never, packageOperationTimeout: 60_000 });
+      const broadcast = (type: string, data: unknown = {}, delivery: 'live' | 'history' = 'live') =>
+        (manager as unknown as { handleBroadcast(message: unknown): void }).handleBroadcast({ type, data, delivery });
+      return { manager, reload, broadcast };
+    }
+
+    it('reloads on hmr:reload when nothing holds the page', () => {
+      const { reload, broadcast } = setup();
+      broadcast('hmr:reload', { generation: 2 });
+      expect(reload).toHaveBeenCalledTimes(1);
+      broadcast('hmr:reload', { generation: 3 }, 'history');
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('defers the reload of a restarted instance until the transaction result arrives', () => {
+      const { manager, reload, broadcast } = setup();
+      broadcast('gateway.packages.progress', { type: 'start', id: 't1' });
+      broadcast('gateway.packages.progress', { type: 'phase', id: 't1', phase: 'start-instance' });
+      broadcast('hmr:reload', { generation: 1 });
+      broadcast('system:restarting');
+      expect(reload).not.toHaveBeenCalled();
+      expect(manager.reloadDeferred).toBe(true);
+      broadcast('gateway.packages.progress', { type: 'result', id: 't1', result: {} });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(manager.reloadDeferred).toBe(false);
+    });
+
+    it('keeps the page while a hold is taken, reloading once the last hold is released', () => {
+      const { manager, reload, broadcast } = setup();
+      const first = manager.holdReload();
+      const second = manager.holdReload();
+      broadcast('gateway.packages.progress', { type: 'start', id: 't1' });
+      broadcast('hmr:reload', { generation: 1 });
+      broadcast('gateway.packages.progress', { type: 'result', id: 't1', result: {} });
+      first();
+      first();
+      expect(reload).not.toHaveBeenCalled();
+      second();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('releasing a hold without a requested reload does not reload', () => {
+      const { manager, reload } = setup();
+      manager.holdReload()();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('forgets a transaction whose result never arrives after a quiet packageOperationTimeout', async () => {
+      const { reload, broadcast } = setup();
+      broadcast('gateway.packages.progress', { type: 'start', id: 't1' });
+      broadcast('hmr:reload', { generation: 1 });
+      await vi.advanceTimersByTimeAsync(50_000);
+      broadcast('gateway.packages.progress', { type: 'output', id: 't1', stream: 'stdout', chunk: 'x' });
+      await vi.advanceTimersByTimeAsync(50_000);
+      expect(reload).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_001);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores progress of a transaction it never saw start', () => {
+      const { reload, broadcast } = setup();
+      broadcast('gateway.packages.progress', { type: 'phase', id: 'late', phase: 'done' });
+      broadcast('hmr:reload', { generation: 2 });
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('recovers typed history before live SSE and preserves event metadata', async () => {
     installBrowserGlobals();
     const encoder = new TextEncoder();

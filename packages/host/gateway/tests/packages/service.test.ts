@@ -254,6 +254,23 @@ describe('GatewayPackageService transactions', () => {
     }
   });
 
+  it('names the instance\'s own fatal error in the failure, not only the exit code', async () => {
+    // The CLI prints an uncaught startup error as `zhin: <message>` before exiting 1: the Console shows only `error` up front.
+    class FatalInstance extends FakeInstance {
+      override async start(): Promise<void> {
+        if (this.starts.length === 0) {
+          this.print('\u001b[31mzhin: Plugin root/ipad-wechat declares metadata.displayName in both manifest and code\u001b[39m');
+        }
+        return super.start();
+      }
+    }
+    const instance = new FatalInstance('running', attempt => (attempt === 0 ? 'fail' : 'ready'));
+    const result = await service({ instance }).install(['pg'], { principal: owner });
+    expect(result).toMatchObject({ ok: false, status: 'rolledBack', failedPhase: 'start-instance',
+      error: 'Instance exited unexpectedly (code 1): Plugin root/ipad-wechat declares metadata.displayName in both manifest and code' });
+    expect(result.logTail).toContain('boom from instance');
+  });
+
   it('reports rollbackFailed with the original error when the rollback cannot complete', async () => {
     const instance = new FakeInstance('running', () => 'fail');
     const pm = fakePackageManager({ fail: args => args[0] === 'install' });
