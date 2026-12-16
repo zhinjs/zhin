@@ -327,6 +327,28 @@ describe('service account pool (ProviderAccount.priority)', () => {
     } finally { await scope.release(); }
   });
 
+  it('starts the next operation on the other service while the primary is skipped for an outage', async () => {
+    const { acquire, answered, registry } = poolSetup({});
+    registry.markUnavailable({ accountId: 'account', model: 'text', reason: 'server', until: Date.now() + 60_000 });
+    const scope = await acquire();
+    try {
+      await scope.chat.completion.complete(scope.chat.model, context);
+      expect(answered).toEqual(['backup@o']);
+      expect(scope.modelFallbacks?.()).toEqual([expect.objectContaining({ phase: 'selection', reason: 'server',
+        to: expect.objectContaining({ accountId: 'o' }) })]);
+    } finally { await scope.release(); }
+  });
+
+  it('does not come back to the outaged service after the chosen fallback fails too', async () => {
+    const { acquire, answered, registry } = poolSetup({ o: unauthorized });
+    registry.markUnavailable({ accountId: 'account', model: 'text', reason: 'network', until: Date.now() + 60_000 });
+    const scope = await acquire();
+    try {
+      await expect(scope.chat.completion.complete(scope.chat.model, context)).rejects.toThrow();
+      expect(answered).toEqual([]);
+    } finally { await scope.release(); }
+  });
+
   it('skips the rest of the pool on a 5xx and goes straight to the other service', async () => {
     const { acquire, answered } = poolSetup({ account: outage });
     const scope = await acquire();
