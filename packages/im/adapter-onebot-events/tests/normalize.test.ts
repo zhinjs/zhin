@@ -66,6 +66,16 @@ describe('side-event normalize', () => {
   });
 
   describe('resolveSideEventDedupeKey', () => {
+    it('tells reactions of one person apart by message, emoji and add / remove', () => {
+      const icqq = { notice_type: 'group', sub_type: 'reaction', group_id: 1, user_id: 2, time: 5, seq: 10, id: '66', set: true };
+      const key = resolveSideEventDedupeKey(icqq, 'notice');
+      expect(resolveSideEventDedupeKey({ ...icqq, seq: 11 }, 'notice')).not.toBe(key);
+      expect(resolveSideEventDedupeKey({ ...icqq, id: '76' }, 'notice')).not.toBe(key);
+      expect(resolveSideEventDedupeKey({ ...icqq, set: false }, 'notice')).not.toBe(key);
+      const napcat = { notice_type: 'group_msg_emoji_like', group_id: 1, user_id: 2, time: 5, message_id: 9 };
+      expect(resolveSideEventDedupeKey({ ...napcat, code: '1' }, 'notice')).not.toBe(resolveSideEventDedupeKey({ ...napcat, code: '2' }, 'notice'));
+    });
+
     it('优先使用 flag', () => {
       expect(resolveSideEventDedupeKey({ flag: 'abc' }, 'request')).toBe('request:abc');
     });

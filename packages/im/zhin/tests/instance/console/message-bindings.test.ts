@@ -65,7 +65,7 @@ describe('ConsoleMessageBindings', () => {
 });
 
 describe('ConsoleMessageBindings reactions', () => {
-  it('pushes and records message reactions, keying the account itself by its endpoint name', async () => {
+  it('pushes and records message reactions under the account name, keying the account itself by it', async () => {
     const hub = createConsoleEventHub({ runtimeId: 'message-reactions-test' });
     const sceneListeners = new Set<(signal: RuntimeSceneEventSignal) => void>();
     const inserted: Record<string, unknown>[] = [];
@@ -76,7 +76,7 @@ describe('ConsoleMessageBindings reactions', () => {
     const source = createMessageSource();
     const release = bindings.acquire({
       ...source.im,
-      endpoints: { get: () => ({ name: 'bot' }) },
+      endpoints: { get: () => ({ name: '10001' }) },
       sceneEvents: {
         subscribe(listener) {
           sceneListeners.add(listener);
@@ -88,7 +88,7 @@ describe('ConsoleMessageBindings reactions', () => {
     const emit = (actorId: string, operation: 'added' | 'removed') => {
       for (const listener of sceneListeners) listener({
         sequence: 1,
-        selfIds: ['10001'],
+        selfIds: ['99999'],
         event: {
           type: 'message.reaction_changed', eventId: `e-${actorId}-${operation}`, conversation, timestamp: 5000,
           message: { conversation, id: 'm1' }, actor: { id: actorId, displayName: 'A' }, reaction: '66', operation,
@@ -96,19 +96,19 @@ describe('ConsoleMessageBindings reactions', () => {
       });
     };
     emit('20002', 'added');
-    emit('10001', 'removed');
+    emit('99999', 'removed');
     await Promise.resolve();
 
     const items = hub.history({ after: 0 }).items;
     expect(items.map(item => item.type)).toEqual(['message.reaction', 'message.reaction']);
     expect(items[0]!.data).toMatchObject({
-      adapter: 'icqq', endpointKey: 'bot', channelType: 'group', channelId: '888',
+      adapter: 'icqq', endpointKey: '10001', channelType: 'group', channelId: '888',
       messageId: 'm1', actor: { id: '20002', name: 'A' }, reaction: '66', operation: 'added', timestamp: 5000,
     });
-    expect(items[1]!.data).toMatchObject({ actor: { id: 'bot' }, operation: 'removed' });
+    expect(items[1]!.data).toMatchObject({ actor: { id: '10001' }, operation: 'removed' });
     expect(inserted).toEqual([
-      expect.objectContaining({ adapter: 'icqq', endpoint_id: 'bot', channel_id: '888', channel_type: 'group', platform_message_id: 'm1', actor_id: '20002', actor_name: 'A', reaction: '66', operation: 'added', created_at: 5000 }),
-      expect.objectContaining({ actor_id: 'bot', operation: 'removed' }),
+      expect.objectContaining({ adapter: 'icqq', endpoint_id: '10001', channel_id: '888', channel_type: 'group', platform_message_id: 'm1', actor_id: '20002', actor_name: 'A', reaction: '66', operation: 'added', created_at: 5000 }),
+      expect.objectContaining({ actor_id: '10001', operation: 'removed' }),
     ]);
 
     release();

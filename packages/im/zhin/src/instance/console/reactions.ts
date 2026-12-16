@@ -66,7 +66,8 @@ export function recordConsoleReaction(
   const channel = conversationToInboxChannel(fact.conversation);
   hub.publish(SIDE_EVENT_PUSH.MESSAGE_REACTION, {
     adapter: fact.conversation.endpoint.adapter,
-    endpointKey: localEndpointName(String(fact.conversation.endpoint.id)),
+    // The account's name: the Console's endpoint key, and `endpoint_id` of the inbox rows.
+    endpointKey: fact.endpointName,
     conversation: fact.conversation,
     channelType: channel.channelType,
     channelId: channel.channelId,
@@ -98,7 +99,7 @@ export function recordConsoleReaction(
   });
 }
 
-/** Same endpoint key `message.receive` pushes carry (last segment of the capability id). */
+/** Fallback name while the account is not yet visible: the capability id's last segment. */
 function localEndpointName(capabilityId: string): string {
   return capabilityId.split('\0').pop() ?? capabilityId;
 }
