@@ -24,6 +24,7 @@ import type {
   AgentOutputElement,
   AiControlPlane,
   DecisionEventLog,
+  DeliveryIntent,
   DeliveryOutcome,
   SceneFactStore,
   SessionProfileStore,
@@ -563,8 +564,27 @@ export class SceneEventIngress {
     const startedAt = Date.now();
     this.#turnIds.set(batch.key, turnId);
     let released: 'completed' | 'failed' = 'failed';
+    const deliverOutput = async (output: readonly AgentOutputElement[]) => {
+      // A wake whose turn was stopped never speaks (ADR 0048 H3).
+      if (admission?.signal.aborted) return { status: 'suppressed' as const };
+      const outboundVerdict = checkControlAtOutbound(this.deps.controlPlane?.(), controlTarget);
+      if (outboundVerdict.blocked) {
+        logControlBlocked('scene_event_outbound_blocked_control', batch.key, outboundVerdict);
+        auditControlOutbound(audit, outboundVerdict, { source: 'scene_event' });
+        auditOutbound(audit, { status: 'suppressed' }, { source: 'scene_event', control: true });
+        return { status: 'suppressed' as const };
+      }
+      const delivered = await this.deps.deliver(conversation, output);
+      auditOutbound(audit, delivered, { source: 'scene_event' });
+      if (delivered.status === 'sent') {
+        spoke = true;
+        admission?.markDelivered();
+      }
+      return delivered;
+    };
     const run = () => withTimeout(async (timeoutSignal) => {
       const signal = admission ? AbortSignal.any([timeoutSignal, admission.signal]) : timeoutSignal;
+      let deliveredViaPort = false;
       const request: TurnRequest = Object.freeze({
         identity: Object.freeze({ traceId: randomUUID(), turnId }),
         origin: Object.freeze({ kind: 'im' as const, conversation, platform, endpoint, scope, sceneId: conversation.id }),
@@ -584,25 +604,13 @@ export class SceneEventIngress {
           filesystem: Object.freeze({ workspaceRoot: this.deps.projectRoot, access: 'read-only' as const }),
         }),
         signal,
+        // Unattended turns cannot expose interactive ports (reply / approval / question);
+        // outbound delivery goes through `delivery` and post-turn outcome delivery.
         ports: Object.freeze({
-          reply: Object.freeze({
-            send: async (output: readonly AgentOutputElement[]) => {
-              // A wake whose turn was stopped never speaks (ADR 0048 H3).
-              if (admission?.signal.aborted) return { status: 'suppressed' as const };
-              const outboundVerdict = checkControlAtOutbound(this.deps.controlPlane?.(), controlTarget);
-              if (outboundVerdict.blocked) {
-                logControlBlocked('scene_event_outbound_blocked_control', batch.key, outboundVerdict);
-                auditControlOutbound(audit, outboundVerdict, { source: 'scene_event' });
-                auditOutbound(audit, { status: 'suppressed' }, { source: 'scene_event', control: true });
-                return { status: 'suppressed' as const };
-              }
-              const delivered = await this.deps.deliver(conversation, output);
-              auditOutbound(audit, delivered, { source: 'scene_event' });
-              if (delivered.status === 'sent') {
-                spoke = true;
-                admission?.markDelivered();
-              }
-              return delivered;
+          delivery: Object.freeze({
+            deliver: async (intent: DeliveryIntent) => {
+              deliveredViaPort = true;
+              return deliverOutput(intent.output);
             },
           }),
           ...(readContext && commitContext ? {
@@ -613,7 +621,11 @@ export class SceneEventIngress {
           } : {}),
         }),
       }) as TurnRequest;
-      return this.deps.executeTurn(request);
+      const result = await this.deps.executeTurn(request);
+      if (result.status === 'completed' && Array.isArray(result.output) && result.output.length > 0 && !deliveredViaPort && !signal.aborted) {
+        await deliverOutput(result.output);
+      }
+      return result;
     }, this.deps.timeoutMs());
     const outcome = await (admission && mailbox
       ? runInMailTurn({ mailbox, mail: admission.mail, batch: admission.batch }, run)

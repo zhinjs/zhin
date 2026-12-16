@@ -383,9 +383,10 @@ async function runActorTurnWithModel(options: ActorTurnRunnerOptions, run: Actor
       ...(rootTurn.ports.operationEvidence ? { operationEvidence: rootTurn.ports.operationEvidence } : {}),
       // Actor tool events land in the root journal for one audit trail.
       journal: createScopedTraceJournal(rootTurn.ports.journal, { turnId, sessionKey }),
-      // Approvals and questions always reach the human principal (invariant 4).
-      ...(rootTurn.ports.approval ? { approval: rootTurn.ports.approval } : {}),
-      ...(rootTurn.ports.question ? { question: rootTurn.ports.question } : {}),
+      // Approvals and questions always reach the human principal (invariant 4),
+      // except on unattended turns which cannot expose interactive ports.
+      ...(!policy.unattended && rootTurn.ports.approval ? { approval: rootTurn.ports.approval } : {}),
+      ...(!policy.unattended && rootTurn.ports.question ? { question: rootTurn.ports.question } : {}),
       ...(selfProfile ? { selfProfile } : {}),
     }),
   });

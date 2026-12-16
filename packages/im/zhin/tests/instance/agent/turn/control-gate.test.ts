@@ -171,10 +171,9 @@ function sceneHarness(plane: AiControlPlane, onTurn?: () => Promise<void>) {
   const store = new MemoryConversationEventStore();
   const log = new DecisionEventLog();
   const deliver = vi.fn(async () => ({ status: 'sent' as const }));
-  const executeTurn = vi.fn(async (request: any) => {
+  const executeTurn = vi.fn(async (_request: any) => {
     await onTurn?.();
-    await request.ports.reply.send([{ type: 'message', segments: [{ type: 'text', data: { text: 'hi' } }] }]);
-    return { status: 'completed' as const, output: [], usage: {} };
+    return { status: 'completed' as const, output: [{ type: 'text' as const, content: 'hi' }], usage: {} };
   });
   const sessions = new SessionProfileStore();
   const observe = vi.spyOn(sessions, 'observeInbound');

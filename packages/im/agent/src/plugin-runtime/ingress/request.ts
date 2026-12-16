@@ -276,6 +276,10 @@ export function createRuntimeTurnRequest(
       })
     : undefined;
 
+  const ports = access.policy.unattended
+    ? omitInteractivePorts(input.ports)
+    : input.ports;
+
   return Object.freeze({
     identity: Object.freeze({ traceId: input.traceId, turnId: input.turnId }),
     origin,
@@ -317,7 +321,7 @@ export function createRuntimeTurnRequest(
     }),
     signal: input.signal,
     ports: Object.freeze({
-      ...input.ports,
+      ...ports,
       ...(clientAdapter ? { client: Object.freeze({
         adapter: clientAdapter,
         get: () => message.$client,
@@ -326,6 +330,11 @@ export function createRuntimeTurnRequest(
       ...(conversationContext ? { conversationContext } : {}),
     }),
   });
+}
+
+function omitInteractivePorts(ports: TurnRequestPorts): TurnRequestPorts {
+  const { reply: _reply, approval: _approval, question: _question, ...nonInteractive } = ports;
+  return nonInteractive;
 }
 
 function boundReferenceContent(
