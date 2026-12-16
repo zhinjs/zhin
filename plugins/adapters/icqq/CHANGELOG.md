@@ -1,5 +1,26 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.20
+
+### Patch Changes
+
+- 9871d4f: Console chat can recall (撤回) a message and add an emoji reaction (回应): new `endpoint.recall_message` and `endpoint.react_message` RPCs (permission `endpoint.operate`) reach the account's existing recall / reaction control through `EndpointRuntime.recallAt` / `reactAt`. The platform decides who may recall and until when; an account without the operation answers 「当前账号不支持…」.
+
+  Endpoint summaries' `kinds` also say per conversation kind whether recall (`recall.timeLimitSeconds`, the window for a plain member's own messages) and reactions (`reaction.emojis`, the platform's vocabulary with labels) are offered, so the Console can show 撤回 / 回应 only where they work.
+
+  icqq: guild channels also turn off `messaging.recall`, so no surface offers recall there.
+
+- 49641b5: Bound `IcqqContentResolver` observed-message cache with an LRU capacity cap (default 2000 entries) and TTL eviction (default 24 hours) to prevent unbounded memory growth in long-running bots.
+- Updated dependencies [9871d4f]
+- Updated dependencies [175b82e]
+- Updated dependencies [085f9c1]
+- Updated dependencies [dbeb74d]
+- Updated dependencies [07b2f9b]
+  - @zhin.js/core@1.15.12
+  - @zhin.js/adapter@1.6.12
+  - @zhin.js/client@1.5.13
+  - @zhin.js/adapter-onebot-events@0.0.29
+
 ## 1.2.19
 
 ### Patch Changes

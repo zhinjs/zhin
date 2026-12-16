@@ -1,5 +1,21 @@
 # @zhin.js/host-http
 
+## 1.8.14
+
+### Patch Changes
+
+- 9871d4f: Console chat can recall (撤回) a message and add an emoji reaction (回应): new `endpoint.recall_message` and `endpoint.react_message` RPCs (permission `endpoint.operate`) reach the account's existing recall / reaction control through `EndpointRuntime.recallAt` / `reactAt`. The platform decides who may recall and until when; an account without the operation answers 「当前账号不支持…」.
+
+  Endpoint summaries' `kinds` also say per conversation kind whether recall (`recall.timeLimitSeconds`, the window for a plain member's own messages) and reactions (`reaction.emojis`, the platform's vocabulary with labels) are offered, so the Console can show 撤回 / 回应 only where they work.
+
+  icqq: guild channels also turn off `messaging.recall`, so no surface offers recall there.
+
+- 175b82e: Console chat avatars for every adapter that can supply them. Inbound senders gain an optional public `avatar` (HTTP(S) only; the Runtime drops anything else), which the live `message.receive` push carries and the message history (`inbox.messages`) now returns (stored in the existing `sender_payload` column). `EndpointFriend` / `EndpointGroup` / `EndpointChannel` gain an optional `avatar`, and member rows may carry one. Adapters: Discord (member / account avatar, guild icons, members), KOOK (author avatar, guild icons; members already carry `avatar`), GitHub (`sender.avatar_url`), Satori (member / user avatar, guild avatar, friends, members), QQ official (guild `author.avatar`; group / C2C openids via `q.qlogo.cn/qqapp`), Bilibili (comment / notification avatar), Bilibili live (`DANMU_MSG` face), Douyin live (`avatarThumb`), Juejin (`avatar_large`). Slack, LINE and Feishu events carry only a user id: a new non-blocking `SenderProfileCache` looks up the sender's name and avatar (`users.info`, group member / user profile, contact `users.get`) in the background, so the user's later messages carry them without delaying or reordering any message. LINE `getProfile` now calls the Messaging API path `/v2/bot/profile/{userId}`.
+- 07b2f9b: Log why a Console send failed: the `endpoint.send_message` RPC now writes `console_message_send_failed` (adapter, endpoint, target, code, reason, error and its cause) like the HTTP route, and the outbound delivery runtime logs `outbound_endpoint_error` when an endpoint throws a plain error that becomes an unknown delivery. Before, such failures showed 「发送结果未知」 in the Console with nothing in the log.
+- Updated dependencies [9871d4f]
+- Updated dependencies [175b82e]
+  - @zhin.js/console-protocol@1.10.8
+
 ## 1.8.13
 
 ### Patch Changes

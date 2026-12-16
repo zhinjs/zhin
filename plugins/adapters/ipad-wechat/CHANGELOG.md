@@ -1,5 +1,26 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.19
+
+### Patch Changes
+
+- dbeb74d: Console 安装插件时实例直接重启、看不到原因：
+
+  - `@zhin.js/adapter-ipad-wechat`：`plugin.ts` 不再重复声明 `metadata.displayName`（package.json 已声明），此前运行时拒绝加载，实例启动即退出、安装回滚。新增全仓检查，官方插件不能在清单和代码里同时声明 displayName / displayNameI18n / icon。
+  - `@zhin.js/gateway`：实例启动失败时，依赖事务的 `error` 带上实例自己打印的致命错误（`zhin: …` 行），不再只有「Instance exited unexpectedly (code 1)」。
+  - `@zhin.js/client`：依赖事务进行中（`gateway.packages.progress` start → result）以及调用方 `holdReload()` 期间，`hmr:reload` / `system:restarting` 推迟到释放后再刷新页面，事务回执和失败原因不再被整页刷新清掉。
+
+- 782383c: fix(ipad-wechat): 理顺扫码登录流程。重启或重新登录时 SDK 只重放上次的扫码状态，不再发二维码，Console 之前看不到码，现在会重新显示已保存且仍有效的二维码；二维码过期、超时或被拒后账号目录会一直报「过期」，现在把这次没完成的扫码状态移到 `<账号目录>.abandoned-login` 再换新码，「刷新二维码」也会真正换码；没装 SDK、平台不支持、目录被占用、需要设备验证等失败原因改为中文显示在 Console 账号卡片上，失败的登录不再残留过期二维码。
+- Updated dependencies [9871d4f]
+- Updated dependencies [175b82e]
+- Updated dependencies [085f9c1]
+- Updated dependencies [dbeb74d]
+- Updated dependencies [07b2f9b]
+  - @zhin.js/console-protocol@1.10.8
+  - @zhin.js/core@1.15.12
+  - @zhin.js/adapter@1.6.12
+  - @zhin.js/client@1.5.13
+
 ## 0.0.18
 
 ### Patch Changes

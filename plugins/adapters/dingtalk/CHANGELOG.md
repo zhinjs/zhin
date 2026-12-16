@@ -1,5 +1,20 @@
 # @zhin.js/adapter-dingtalk
 
+## 1.1.52
+
+### Patch Changes
+
+- Updated dependencies [9871d4f]
+- Updated dependencies [175b82e]
+- Updated dependencies [085f9c1]
+- Updated dependencies [dbeb74d]
+- Updated dependencies [07b2f9b]
+  - @zhin.js/console-protocol@1.10.8
+  - @zhin.js/host-http@1.8.14
+  - @zhin.js/core@1.15.12
+  - @zhin.js/adapter@1.6.12
+  - @zhin.js/client@1.5.13
+
 ## 1.1.51
 
 ### Patch Changes

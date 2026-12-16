@@ -1,5 +1,20 @@
 # @zhin.js/cli
 
+## 1.10.13
+
+### Patch Changes
+
+- 17aaf1c: 修复 `zhin migrate` 在固定 pnpm 10 且未设置 `minimumReleaseAge` 的工作区里，扫描升级 `plugins/*` 子包时仍向 `pnpm-workspace.yaml` 写入 `minimumReleaseAgeExclude` 的问题：根包与工作区子包共用同一套 `shouldWriteMinimumReleaseAgeExclude` 判定。
+- Updated dependencies [9871d4f]
+- Updated dependencies [175b82e]
+- Updated dependencies [dbeb74d]
+- Updated dependencies [07b2f9b]
+  - @zhin.js/console-protocol@1.10.8
+  - @zhin.js/host-http@1.8.14
+  - @zhin.js/gateway@1.9.13
+  - @zhin.js/runtime@1.8.5
+  - @zhin.js/pagemanager@1.3.11
+
 ## 1.10.12
 
 ### Patch Changes
