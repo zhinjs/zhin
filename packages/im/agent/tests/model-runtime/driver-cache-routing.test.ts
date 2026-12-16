@@ -132,7 +132,7 @@ it('prunes unsupported DeepSeek request options when falling back at request tim
       }),
       fetch: () => async (url, init) => {
         const req = new Request(url, init);
-        if (req.url.includes('api.deepseek.com')) {
+        if (new URL(req.url).hostname === 'api.deepseek.com') {
           return new Response(JSON.stringify({ error: { message: 'Insufficient Balance' } }), {
             status: 402,
             headers: { 'content-type': 'application/json' },
