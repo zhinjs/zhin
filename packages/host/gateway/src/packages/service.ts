@@ -179,7 +179,8 @@ interface TransactionContext {
 
 /** Thrown inside a transaction when the instance does not come up; carries its log tail. */
 class InstanceStartFailure extends Error {
-  constructor(message: string, readonly logTail: readonly string[]) { super(withFatalLine(message, logTail)); this.name = 'InstanceStartFailure'; }
+  /** `ownLines`: what this start printed, searched for the fatal line (the tail may hold earlier starts of the transaction). */
+  constructor(message: string, readonly logTail: readonly string[], ownLines: readonly string[] = []) { super(withFatalLine(message, ownLines)); this.name = 'InstanceStartFailure'; }
 }
 
 // eslint-disable-next-line no-control-regex
@@ -791,6 +792,11 @@ export class GatewayPackageService {
       const failureTail = fallback?.length ? fallback : instance.status().lastFailure?.logTail;
       return Object.freeze([...(failureTail ?? [])]);
     };
+    // Lines of this start only: a rollback restart must not name the failed start's fatal error.
+    const startMark = instance.logs?.tail(1).at(-1)?.seq ?? -1;
+    const own = (failure?: readonly string[]): readonly string[] => instance.logs
+      ? instance.logs.tail().filter(line => line.seq > startMark).map(line => line.line)
+      : failure ?? [];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const starting = instance.start();
     starting.catch(() => undefined);
@@ -802,7 +808,8 @@ export class GatewayPackageService {
         }),
       ]);
     } catch (error) {
-      throw new InstanceStartFailure(failureMessage(error), tail(error instanceof InstanceStartError ? error.failure.logTail : undefined));
+      const failureTail = error instanceof InstanceStartError ? error.failure.logTail : undefined;
+      throw new InstanceStartFailure(failureMessage(error), tail(failureTail), own(failureTail));
     } finally {
       clearTimeout(timer);
     }
@@ -810,13 +817,13 @@ export class GatewayPackageService {
     await new Promise<void>((resolvePromise, reject) => {
       const onFailure = (failure: InstanceFailure): void => {
         cleanup();
-        reject(new InstanceStartFailure(`Instance failed after ready: ${failure.message}`, tail(failure.logTail)));
+        reject(new InstanceStartFailure(`Instance failed after ready: ${failure.message}`, tail(failure.logTail), own(failure.logTail)));
       };
       const cleanup = (): void => { clearTimeout(stable); instance.off('failure', onFailure); };
       const stable = setTimeout(() => {
         cleanup();
         if (instance.state === 'running') resolvePromise();
-        else reject(new InstanceStartFailure(`Instance is ${instance.state} after ready`, tail()));
+        else reject(new InstanceStartFailure(`Instance is ${instance.state} after ready`, tail(), own()));
       }, stableMs);
       instance.on('failure', onFailure);
     });

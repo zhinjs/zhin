@@ -401,6 +401,17 @@ describe("ConsoleTransport REST/SSE transport", () => {
       expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('a delayed system:restarting reload waits for a transaction that started meanwhile', async () => {
+      const { reload, broadcast } = setup();
+      broadcast('system:restarting');
+      await vi.advanceTimersByTimeAsync(1_000);
+      broadcast('gateway.packages.progress', { type: 'start', id: 't1' });
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(reload).not.toHaveBeenCalled();
+      broadcast('gateway.packages.progress', { type: 'result', id: 't1', result: {} });
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
     it('releasing a hold without a requested reload does not reload', () => {
       const { manager, reload } = setup();
       manager.holdReload()();

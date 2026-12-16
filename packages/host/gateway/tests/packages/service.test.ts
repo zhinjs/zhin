@@ -271,6 +271,19 @@ describe('GatewayPackageService transactions', () => {
     expect(result.logTail).toContain('boom from instance');
   });
 
+  it('does not name the failed start\'s fatal error for a later rollback restart', async () => {
+    class FatalOnceInstance extends FakeInstance {
+      override async start(): Promise<void> {
+        if (this.starts.length === 0) this.print('zhin: first start failed');
+        return super.start();
+      }
+    }
+    const instance = new FatalOnceInstance('running', () => 'fail');
+    const result = await service({ instance }).install(['pg'], { principal: owner });
+    expect(result.error).toBe('Instance exited unexpectedly (code 1): first start failed');
+    expect(result.restartError).toBe('Instance exited unexpectedly (code 1)');
+  });
+
   it('reports rollbackFailed with the original error when the rollback cannot complete', async () => {
     const instance = new FakeInstance('running', () => 'fail');
     const pm = fakePackageManager({ fail: args => args[0] === 'install' });

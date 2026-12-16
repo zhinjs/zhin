@@ -454,7 +454,8 @@ export class ConsoleTransport {
       return;
     }
     this.pendingReload = false;
-    if (delayMs > 0) setTimeout(() => window.location.reload(), delayMs);
+    // A delayed reload checks again when it fires: a transaction or hold may have started meanwhile.
+    if (delayMs > 0) setTimeout(() => { if (!this.disposed) this.requestReload(0); }, delayMs);
     else window.location.reload();
   }
 
@@ -477,6 +478,9 @@ export class ConsoleTransport {
     // Only a transaction seen starting is tracked: a late event of an unseen one must not hold reloads.
     if (event.type !== 'start' && !previous) return;
     // A lost result must not hold reloads for ever: any event of the transaction renews the wait.
+    // Gateway frames are not replayed from history, so a result sent while the stream reconnects
+    // across the instance restart is lost; a tab that only watched the transaction then reloads
+    // after this quiet period (the tab that ran it holds the page through holdReload anyway).
     const expiry = setTimeout(() => {
       this.packageTransactions.delete(event.id as string);
       this.flushReload();
