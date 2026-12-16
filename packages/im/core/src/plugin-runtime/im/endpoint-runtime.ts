@@ -105,8 +105,23 @@ export interface EndpointRuntimeSummary {
   readonly kinds?: EndpointRuntimeKindFeatures;
 }
 
+/** One reaction the Console may offer: the platform value (`emoji` of `react_message`) and its label. */
+export type EndpointRuntimeReactionOption = Readonly<{ value: string; label?: string }>;
+
+/**
+ * Console-facing facts of one conversation kind, read from the capability profile:
+ * `quote` = native quote-reply; `recall` = messages can be recalled (`timeLimitSeconds`: the platform's
+ * window for a plain member's own messages); `reaction` = message reactions and their vocabulary
+ * (empty `emojis` = any value the platform accepts).
+ */
+export type EndpointRuntimeKindFacts = Readonly<{
+  quote: boolean;
+  recall?: Readonly<{ timeLimitSeconds?: number }>;
+  reaction?: Readonly<{ emojis: readonly EndpointRuntimeReactionOption[] }>;
+}>;
+
 /** Console-facing per-kind facts of an Endpoint, read from its capability profile. */
-export type EndpointRuntimeKindFeatures = Readonly<Partial<Record<'private' | 'group' | 'channel', Readonly<{ quote: boolean }>>>>;
+export type EndpointRuntimeKindFeatures = Readonly<Partial<Record<'private' | 'group' | 'channel', EndpointRuntimeKindFacts>>>;
 
 /** Login facts of one Endpoint for `login.relogin` / `login.refresh`. */
 export interface EndpointLoginAccess {
@@ -773,12 +788,65 @@ function kindFeatures(index: AdapterIndex, id: CapabilityId): { kinds?: Endpoint
   let kinds: EndpointCapabilities['kinds'];
   try { kinds = index.capabilities(id).kinds; } catch { return {}; }
   if (!kinds) return {};
-  const features: Partial<Record<'private' | 'group' | 'channel', Readonly<{ quote: boolean }>>> = {};
+  let profile: ReturnType<AdapterIndex['capabilityProfile']>;
+  try { profile = index.capabilityProfile(id); } catch { profile = undefined; }
+  const features: Partial<Record<'private' | 'group' | 'channel', EndpointRuntimeKindFacts>> = {};
   for (const kind of ['private', 'group', 'channel'] as const) {
     const facts = kinds[kind];
-    if (facts) features[kind] = Object.freeze({ quote: facts.quote === true });
+    if (!facts) continue;
+    const section = profile ? resolveStaticCapabilities(profile, [kind]) : undefined;
+    // Where the profile speaks about recall / reactions at all, its resolved section decides per kind
+    // (a `false` there is pruned away); only a profile silent on them leaves it to `operations`.
+    const recall = facts.recall && (!profileMentions(profile, 'recall') || section?.actions?.recall || section?.messaging?.recall)
+      ? recallFacts(section) : undefined;
+    const reaction = facts.reaction && (!profileMentions(profile, 'reaction') || section?.actions?.reaction || section?.messaging?.reaction)
+      ? reactionFacts(section, kind) : undefined;
+    features[kind] = Object.freeze({
+      quote: facts.quote === true,
+      ...(recall ? { recall } : {}),
+      ...(reaction ? { reaction } : {}),
+    });
   }
   return { kinds: Object.freeze(features) };
+}
+
+type StaticSection = ReturnType<typeof resolveStaticCapabilities>;
+
+/** The profile declares `recall` / `reaction` (on or off) in some section. */
+function profileMentions(profile: ReturnType<AdapterIndex['capabilityProfile']>, name: 'recall' | 'reaction'): boolean {
+  if (!profile) return false;
+  const sections: unknown[] = [profile.default, profile.private, profile.group, profile.channel, profile.thread, ...Object.values(profile.kinds ?? {})];
+  return sections.some(section => {
+    const value = section as { actions?: Record<string, unknown>; messaging?: Record<string, unknown> } | undefined;
+    return value?.actions?.[name] !== undefined || value?.messaging?.[name] !== undefined;
+  });
+}
+
+function recallFacts(section: StaticSection | undefined): EndpointRuntimeKindFacts['recall'] {
+  const action = section?.actions?.recall;
+  const messaging = section?.messaging?.recall;
+  const limit = (action ? action.params?.timeLimitSeconds : undefined) ?? (messaging ? messaging.timeLimitSeconds : undefined);
+  return Object.freeze(typeof limit === 'number' && Number.isFinite(limit) && limit > 0 ? { timeLimitSeconds: limit } : {});
+}
+
+function reactionFacts(section: StaticSection | undefined, kind: 'private' | 'group' | 'channel'): EndpointRuntimeKindFacts['reaction'] {
+  const action = section?.actions?.reaction;
+  const messaging = section?.messaging?.reaction;
+  // Only the Endpoint's `operations` say so while the segment vocabulary is scoped to other kinds: nothing here.
+  const vocabulary = section?.messaging?.segments?.reaction;
+  if (!action && !messaging && vocabulary?.scopes && !vocabulary.scopes.includes(kind)) return undefined;
+  const values = (action ? action.params?.emojis : undefined) ?? (messaging ? messaging.emojis : undefined) ?? [];
+  // Labels come from the segment policy's reaction vocabulary (`segments.reaction.values`) where it covers this kind.
+  const labels = new Map<string, string>(
+    vocabulary && (!vocabulary.scopes || vocabulary.scopes.includes(kind))
+      ? vocabulary.values.map(item => [item.value, item.label] as const)
+      : [],
+  );
+  const emojis = [...new Set(values)].map(value => {
+    const label = labels.get(value);
+    return Object.freeze(label ? { value, label } : { value });
+  });
+  return Object.freeze({ emojis: Object.freeze(emojis) });
 }
 
 /**
