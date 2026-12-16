@@ -146,7 +146,13 @@ export async function resolvePurposeExecution(input: Readonly<{
   let rest: readonly ModelFallbackCandidate[] = candidates;
   const skipped = candidates.length ? registry.unavailable(primary.account.id, primary.model.id) : undefined;
   if (skipped) {
+    // A primary skipped for a service-level failure (network, 5xx, timeouts) passes over its
+    // service the same way a request-time switch does: the other keys would fail the same way.
+    const outage = skipped.reason === 'network' || skipped.reason === 'server' || skipped.reason === 'timeout';
+    const sameOutage = (target: ModelFallbackEndpoint) => outage && target.serviceId === primary.service.id
+      && (skipped.reason === 'network' || target.model === primary.model.id);
     for (const [index, candidate] of candidates.entries()) {
+      if (sameOutage(candidate.endpoint)) continue;
       if (registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model)) continue;
       try {
         chosen = await (candidate as Resolvable).bundle();
