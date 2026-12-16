@@ -24,7 +24,25 @@ describe('SecretInput', () => {
 
     expect(input?.props?.type).toBe('password');
     expect(String(input?.props?.className ?? '')).toContain('pr-9');
+    expect(input?.props?.style).toMatchObject({ width: '100%', paddingRight: 36 });
+
+    const wrapper = allNodes(tree).find((n) => n.props?.['data-slot'] === 'secret-input');
+    expect(wrapper?.props?.style).toMatchObject({
+      position: 'relative',
+      display: 'flex',
+      alignItems: 'center',
+      width: '100%',
+    });
+
     expect(toggle?.props?.type).toBe('button');
+    expect(toggle?.props?.style).toMatchObject({
+      position: 'absolute',
+      right: 6,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      width: 28,
+      height: 28,
+    });
     expect(toggle?.props?.['aria-label']).toBe('显示密钥');
     expect(toggle?.props?.['aria-pressed']).toBe(false);
     expect(toggle?.props?.disabled).toBe(false);

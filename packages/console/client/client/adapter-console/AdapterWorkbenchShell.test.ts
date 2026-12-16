@@ -335,6 +335,17 @@ describe('AdapterWorkbenchShell', () => {
       boxShadow: '0 0 0 2px hsl(var(--console-primary) / 0.25)',
     });
 
+    const statusDot = nodes.find(
+      (n) => n.type === 'span' && n.props?.['aria-hidden'] === 'true' && typeof n.props?.style === 'object',
+    );
+    expect(statusDot?.props?.style).toMatchObject({
+      position: 'absolute',
+      right: -2,
+      bottom: -2,
+      width: 12,
+      height: 12,
+    });
+
     const allClassNames = nodes
       .map((n) => (typeof n.props?.className === 'string' ? n.props.className : ''))
       .join(' ');

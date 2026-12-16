@@ -604,6 +604,9 @@ export function AdapterAccountCard({
                 STATE_DOT_CLASS[state],
               )}
               style={{
+                position: 'absolute',
+                right: -2,
+                bottom: -2,
                 width: 12,
                 height: 12,
                 borderRadius: '9999px',
