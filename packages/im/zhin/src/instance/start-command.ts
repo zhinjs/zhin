@@ -191,13 +191,16 @@ export async function runStartCommand(options: StartCommandOptions): Promise<voi
     }));
   });
   try {
-    await runProcessStartCommand(options);
+    for (;;) {
+      const outcome = await runProcessStartCommand(options);
+      if (outcome !== 'restart') break;
+    }
   } finally {
     disposeRejections();
   }
 }
 
-async function runProcessStartCommand(options: StartCommandOptions): Promise<void> {
+async function runProcessStartCommand(options: StartCommandOptions): Promise<'stop' | 'restart'> {
   await assertNoPendingInstanceMigration(options.root);
   // Fail before any I/O-heavy setup with the exact v1 → v2 migration steps.
   await assertNotLegacyConfig(options.root);
@@ -214,7 +217,8 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   // Gateway control channel (ADR 0054 §3): present when the supervisor spawned this instance.
   const controlChannel = openInstanceControlChannel();
   if (!controlChannel && options.standaloneHttp !== true && !parsed.standalone) throw new InstanceGatewayRequiredError();
-  const restartSupported = controlChannel !== undefined && !parsed.once;
+  const inProcessRestartSupported = !controlChannel && parsed.standalone && !parsed.once;
+  const restartSupported = (controlChannel !== undefined || inProcessRestartSupported) && !parsed.once;
   if (!parsed.noWatch && !parsed.once) ensureTypeScriptSpecifierRemap();
   const packageManifest = JSON.parse(await readFile(join(options.root, 'package.json'), 'utf8'));
   if (Array.isArray(packageManifest.zhin?.plugins) && packageManifest.zhin.plugins.length) throw new Error('Legacy package.json zhin.plugins detected; run zhin migrate instances');
@@ -644,12 +648,38 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   assistantStatus.bindUsageEndpoints(() => im.endpoints.list().map(row => ({ id: row.id, name: row.name, adapter: row.endpoint.adapter })));
   // `usage-stats` names `schedule:<id>` sessions after the job's label (#1250 b63).
   assistantStatus.bindUsageScheduleJobs(() => readScheduleJobLabels(host.runtime.snapshots));
+  let restartRequested = false;
+  let signalStopRequested = false;
   function requestProcessRestart(reason: string): Promise<void> {
+    if (signalStopRequested) return Promise.resolve();
     // ADR 0054 §3: restarts belong to the gateway. It answers `restart-request` with `shutdown`
     // and starts a fresh instance once this one has exited.
-    if (restartSupported) {
-      controlChannel!.requestRestart(reason);
+    if (controlChannel && !parsed.once) {
+      controlChannel.requestRestart(reason);
       return Promise.resolve();
+    }
+    // Single-process / standalone CLI mode (`--single-process` / `--standalone`): tear down the
+    // current generation cleanly within the shutdown budget and re-bootstrap a fresh instance in
+    // this process so Console / chat restarts recover instead of hanging or dying.
+    if (inProcessRestartSupported) {
+      if (restartRequested) return stopping ?? Promise.resolve();
+      restartRequested = true;
+      getLogger('runtime').info(formatCompact({ op: 'single_process_restart', reason }));
+      const budgetTimer = setTimeout(() => {
+        if (signalStopRequested) return;
+        options.writeError(`${JSON.stringify({ forcedExit: 'budget', stillStopping: [...stoppingComponents] })}\n`);
+        exitProcess(Number(process.exitCode || 1));
+      }, DEFAULT_SHUTDOWN_BUDGET_MS);
+      budgetTimer.unref?.();
+      return control.stop()
+        .catch((error: unknown) => {
+          restartRequested = false;
+          options.writeError(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+          process.exitCode = 1;
+        })
+        .finally(() => {
+          clearTimeout(budgetTimer);
+        });
     }
     // Not supervised (or `--once`): nothing would bring the process back, so only stop it.
     // Never force an exit here: the caller (an embedding, a test worker) owns its process.
@@ -774,7 +804,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
     // normally so the requested exit code (130 for a signal) stands.
     if (stopping) {
       await stopping;
-      return;
+      return restartRequested && !signalStopRequested ? 'restart' : 'stop';
     }
     // A failed start may already have started the database, schedule and Agent hosts:
     // run the full stop sequence instead of closing HTTP only. The start error wins.
@@ -863,7 +893,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
     await control.stop();
     controlChannel?.close();
     if (failures.length) throw new AccountStartupError(failures);
-    return;
+    return 'stop';
   }
   // ADR 0040 §6：启动完成后接续生效中 / 待校验的自我变更（健康检查、回滚、回报）。
   void selfChangeApply.started().catch(reportSelfChangeRecoverError);
@@ -878,7 +908,11 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
   };
   const disposeProcessLifecycle = installProcessLifecycle({
     process: nodeProcessLifecycleAdapter,
-    requestStop: () => control.stop(),
+    requestStop: () => {
+      signalStopRequested = true;
+      restartRequested = false;
+      return control.stop();
+    },
     describePending: () => [...stoppingComponents],
     reportForcedExit: (reason, pending) => {
       options.writeError(`${JSON.stringify({ forcedExit: reason, stillStopping: pending })}\n`);
@@ -890,6 +924,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<voi
     controlChannel?.close();
     disposeProcessLifecycle();
   }
+  return restartRequested && !signalStopRequested ? 'restart' : 'stop';
 }
 
 function reportSelfChangeRecoverError(error: unknown): void {
