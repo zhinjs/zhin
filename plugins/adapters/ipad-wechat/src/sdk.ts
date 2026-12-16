@@ -72,6 +72,8 @@ export interface LongLinkDelivery {
 export interface LoginResult {
   readonly method: 'qr' | 'restore' | null;
   readonly status: string;
+  /** Manual (QR) authentication result; `authenticated` means the account logged in and only NewInit remained. */
+  readonly auth?: Readonly<{ output?: Readonly<{ status?: Readonly<{ kind?: string }> }> }> | null;
 }
 
 export type RunResult =

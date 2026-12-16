@@ -42,6 +42,7 @@ import {
   accountStatusMeta,
   buildAccountViews,
   callPluginRpc,
+  isAccountPendingLogin,
   normalizeDrift,
   normalizeStatus,
   sortAccountsForRail,
@@ -570,6 +571,27 @@ describe('ipad-wechat console workbench backend & contracts', () => {
     expect(accountStatusMeta(ordered[0]!, mockI18n)).toMatchObject({ kind: 'progress', railTone: 'warning', pulse: true });
     expect(accountStatusMeta(ordered[1]!, mockI18n)).toMatchObject({ kind: 'ok', railTone: 'online', pulse: true });
     expect(accountStatusMeta(ordered[2]!, mockI18n)).toMatchObject({ kind: 'neutral', railTone: 'idle', pulse: false });
+  });
+
+  it('shows the login failure reason and drops the stale QR of a failed flow', () => {
+    const status = normalizeStatus({
+      configured: [{ id: 'ipad-failed', instanceId: 'i1', values: {} }],
+      runtime: {
+        adapterId: 'ipad-wechat', generation: 1, revision: 1,
+        endpoints: [{ instanceId: 'i1', canonicalId: 'ipad-failed', endpointId: 'ipad-failed', revision: 1, desiredEnabled: true, epoch: 1,
+          started: false, admitted: false, startPhase: 'failed', startFailure: { code: 'IpadWechatLoginError', category: 'unknown', message: 'The account failed to start (IpadWechatLoginError)' } }],
+      },
+    });
+    const failedFlow = {
+      id: 'f1', adapter: 'ipad-wechat', endpointKey: 'ipad-failed', startedAt: 1, updatedAt: 2, revision: 3, attempt: 1, state: 'failed',
+      steps: [{ id: 's1', kind: 'challenge', status: 'failed', title: '微信扫码登录', at: 1,
+        challenge: { id: 'c1', kind: 'qrcode', title: '微信扫码登录', actions: [], media: { qrImage: 'data:image/png;base64,AAAA' } } }],
+      lastOutcome: { result: 'failed', code: 'challenge_expired', message: '二维码已过期，点「刷新二维码」或重新启动账号会生成新的二维码' },
+    } as never;
+    const [view] = buildAccountViews(status, [], [failedFlow], []);
+    expect(view!.lastErrorMessage).toMatch(/二维码已过期/u);
+    expect(view!.qrChallenge).toBeUndefined();
+    expect(isAccountPendingLogin(view!)).toBe(false);
   });
 
   it('renders empty workbench and populated QR/online stages via SSR safely without throwing', () => {
