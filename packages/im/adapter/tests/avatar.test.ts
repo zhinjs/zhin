@@ -57,6 +57,38 @@ describe('SenderProfileCache', () => {
     expect(lookup).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps serving a stale profile while refreshing, and keeps it when the refresh fails', async () => {
+    let now = 0;
+    let fail = false;
+    const lookup = vi.fn(async () => {
+      if (fail) throw new Error('down');
+      return { name: 'Alice', avatar: 'https://cdn.example.test/a.png' };
+    });
+    const cache = new SenderProfileCache({ lookup, ttlMs: 1_000, failureTtlMs: 100, now: () => now });
+    cache.peek('a');
+    await flush();
+    now = 1_500;
+    fail = true;
+    expect(cache.peek('a')).toEqual({ name: 'Alice', avatar: 'https://cdn.example.test/a.png' });
+    await flush();
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(cache.peek('a')).toEqual({ name: 'Alice', avatar: 'https://cdn.example.test/a.png' });
+    await flush();
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('never writes back a lookup started before clear()', async () => {
+    let release!: () => void;
+    const lookup = vi.fn(() => new Promise<{ name: string }>((resolve) => { release = () => resolve({ name: 'old' }); }));
+    const cache = new SenderProfileCache({ lookup });
+    cache.peek('u');
+    cache.clear();
+    release();
+    await flush();
+    await flush();
+    expect(cache.peek('u')).toBeUndefined();
+  });
+
   it('ignores an empty user id', () => {
     const lookup = vi.fn(async () => ({ name: 'x' }));
     expect(new SenderProfileCache({ lookup }).peek('')).toBeUndefined();

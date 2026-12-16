@@ -45,43 +45,56 @@ export interface SenderProfileCacheOptions {
 
 /**
  * Per-account cache of sender display names and avatars for platforms whose message events carry
- * only a user id (Slack, LINE, Feishu). `peek` never waits: it answers from the cache and starts a
- * background lookup for a missing / stale user, so messages keep their order and latency; that
- * user's later messages carry the profile. Concurrent misses share one lookup; failures are
+ * only a user id (Slack, LINE, Feishu). `peek` never waits: it answers from the cache (a stale
+ * profile until its refresh lands) and starts a background lookup for a missing / stale user, so
+ * messages keep their order and latency; that user's later messages carry the profile. Concurrent misses share one lookup; failures are
  * remembered briefly.
  */
 export class SenderProfileCache {
   readonly #options: SenderProfileCacheOptions;
-  /** `null` = looked up, nothing usable (kept `failureTtlMs`). */
-  readonly #cache: TtlLookupCache<string, SenderProfile | null>;
+  /**
+   * `profile: null` = looked up, nothing usable. Entries live twice the refresh age so a stale
+   * profile keeps serving while its refresh runs (stale-while-revalidate).
+   */
+  readonly #cache: TtlLookupCache<string, { readonly profile: SenderProfile | null; readonly refreshAt: number }>;
   readonly #pending = new Set<string>();
+  /** Bumped by `clear()`: lookups started before it never write back. */
+  #generation = 0;
 
   constructor(options: SenderProfileCacheOptions) {
     this.#options = options;
     this.#cache = new TtlLookupCache({
-      ttlMs: options.ttlMs ?? 3_600_000,
+      ttlMs: this.#ttl() * 2,
       maxEntries: options.maxEntries ?? 2_000,
       ...(options.now ? { now: options.now } : {}),
     });
   }
 
-  /** The user's cached profile; on a miss starts its lookup and answers `undefined`. */
+  /** The user's cached profile (possibly stale); on a miss or a stale entry starts its lookup. */
   peek(userId: string): SenderProfile | undefined {
     if (!userId) return undefined;
-    const cached = this.#cache.get(userId);
-    if (cached !== undefined) return cached ?? undefined;
-    if (!this.#pending.has(userId) && this.#pending.size < MAX_PENDING_LOOKUPS) {
-      this.#pending.add(userId);
-      void this.#lookup(userId).then((profile) => {
-        this.#cache.set(userId, profile, profile ? undefined : (this.#options.failureTtlMs ?? 300_000));
-      }).finally(() => { this.#pending.delete(userId); });
-    }
-    return undefined;
+    const entry = this.#cache.get(userId);
+    if (!entry || entry.refreshAt <= this.#now()) this.#refresh(userId, entry?.profile ?? null);
+    return entry?.profile ?? undefined;
   }
 
   /** Forget everything (account restarted with other credentials). */
   clear(): void {
+    this.#generation += 1;
     this.#cache.clear();
+  }
+
+  #refresh(userId: string, previous: SenderProfile | null): void {
+    if (this.#pending.has(userId) || this.#pending.size >= MAX_PENDING_LOOKUPS) return;
+    this.#pending.add(userId);
+    const generation = this.#generation;
+    void this.#lookup(userId).then((profile) => {
+      if (generation !== this.#generation) return;
+      // A failed refresh keeps the profile it had; only a never-found user is remembered as empty.
+      const kept = profile ?? previous;
+      const age = profile ? this.#ttl() : (this.#options.failureTtlMs ?? 300_000);
+      this.#cache.set(userId, { profile: kept, refreshAt: this.#now() + age }, kept ? this.#ttl() * 2 : age);
+    }).finally(() => { this.#pending.delete(userId); });
   }
 
   async #lookup(userId: string): Promise<SenderProfile | null> {
@@ -91,6 +104,14 @@ export class SenderProfileCache {
     } catch {
       return null;
     }
+  }
+
+  #ttl(): number {
+    return this.#options.ttlMs ?? 3_600_000;
+  }
+
+  #now(): number {
+    return (this.#options.now ?? Date.now)();
   }
 }
 
