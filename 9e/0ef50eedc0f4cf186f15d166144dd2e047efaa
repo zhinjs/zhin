@@ -1,0 +1,18 @@
+.changeset/fix-single-process-console-restart-hang.md
+  h_6f5e45c41d0910 1-5
+packages/im/zhin/src/instance/start-command.ts
+  h_6f5e45c41d0910 194-197,203,220-221,651-652,654,657-658,661-683,807,896,911-915,927
+packages/im/zhin/tests/instance/start/restart-shutdown.test.ts
+  h_6f5e45c41d0910 370-521
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e0ef50eedc0f4cf186f15d166144dd2e047efaa",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
