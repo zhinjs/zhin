@@ -67,8 +67,34 @@ export class ModelFallbackLog {
   }
 }
 
-function endpoint(binding: ExecutionBinding): ModelFallbackEndpoint {
-  return Object.freeze({ profileId: binding.profile.id, accountId: binding.account.id, model: binding.model.id });
+function endpoint(binding: ExecutionBinding, tier?: ModelFallbackEndpoint['tier']): ModelFallbackEndpoint {
+  return Object.freeze({
+    profileId: binding.profile.id,
+    accountId: binding.account.id,
+    model: binding.model.id,
+    serviceId: binding.service.id,
+    ...(tier ? { tier } : {}),
+  });
+}
+
+function siblingServiceAccounts(
+  graph: InferenceOperationScope['graph'],
+  base: ExecutionBinding['account'],
+): readonly ExecutionBinding['account'][] {
+  return Object.values(graph.accounts)
+    .filter(account => account.id !== base.id
+      && account.serviceId === base.serviceId
+      && account.ownerId === base.ownerId
+      && typeof account.priority === 'number')
+    .sort((a, b) => {
+      const pa = a.priority ?? Number.MAX_SAFE_INTEGER;
+      const pb = b.priority ?? Number.MAX_SAFE_INTEGER;
+      return pa !== pb ? pa - pb : a.id.localeCompare(b.id);
+    });
+}
+
+function isServiceOutageReason(reason: ModelFallbackEvent['reason']): boolean {
+  return reason === 'network' || reason === 'server' || reason === 'timeout';
 }
 
 /**
@@ -95,6 +121,37 @@ export async function resolvePurposeExecution(input: Readonly<{
   // Only the chain the primary belongs to (an explicit Profile or session choice has none).
   const chain = selections[0]?.id === primary.profile.id ? selections.slice(1) : [];
   const candidates: ModelFallbackCandidate[] = [];
+  const seen = new Set<string>([JSON.stringify([primary.account.id, primary.model.id])]);
+  const pushCandidate = (declaration: ExecutionBinding, tier: 'account' | 'explicit', source?: ProviderSelectionSource) => {
+    const key = JSON.stringify([declaration.account.id, declaration.model.id]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    let pending: Promise<ModelExecutionBundle> | undefined;
+    const resolve = () => pending ??= (async () => {
+      scope.signal.throwIfAborted();
+      const binding = await scope.resolve({ kind: 'language', purpose,
+        profile: createProfileReference({ binding: declaration, kind: 'language' }) });
+      return createExecutionBundle({ scope, binding: { ...binding, ...(source ? { source } : {}) }, purpose });
+    })();
+    candidates.push(Object.freeze({ endpoint: endpoint(declaration, tier),
+      resolve: async () => { const resolved = await resolve(); return { model: resolved.model, completion: resolved.completion }; },
+      bundle: resolve }) as ModelFallbackCandidate & { bundle: () => Promise<ModelExecutionBundle> });
+  };
+  const pushSiblingAccounts = (base: ExecutionBinding, source?: ProviderSelectionSource) => {
+    for (const siblingAccount of siblingServiceAccounts(scope.graph, base.account)) {
+      const siblingDeclaration: ExecutionBinding = Object.freeze({
+        graphRevision: scope.graph.revision,
+        profile: base.profile,
+        account: siblingAccount,
+        service: base.service,
+        model: base.model,
+        ...(source ? { source } : {}),
+      });
+      pushCandidate(siblingDeclaration, 'account', source);
+    }
+  };
+  // Stepped account pool: expand sibling accounts of the primary service before moving to fallback profiles.
+  pushSiblingAccounts(primary, primary.source);
   for (const { id, source } of chain) {
     const profile = scope.graph.profiles[id];
     const account = profile && scope.graph.accounts[profile.accountId];
@@ -103,23 +160,20 @@ export async function resolvePurposeExecution(input: Readonly<{
     if (!profile || !account || !service || !model) continue;
     const declaration: ExecutionBinding = Object.freeze({ graphRevision: scope.graph.revision, profile, account, service, model,
       ...(source ? { source: source as ProviderSelectionSource } : {}) });
-    let pending: Promise<ModelExecutionBundle> | undefined;
-    const resolve = () => pending ??= (async () => {
-      scope.signal.throwIfAborted();
-      const binding = await scope.resolve({ kind: 'language', purpose,
-        profile: createProfileReference({ binding: declaration, kind: 'language' }) });
-      return createExecutionBundle({ scope, binding: { ...binding, ...(source ? { source } : {}) }, purpose });
-    })();
-    candidates.push(Object.freeze({ endpoint: endpoint(declaration),
-      resolve: async () => { const resolved = await resolve(); return { model: resolved.model, completion: resolved.completion }; },
-      bundle: resolve }) as ModelFallbackCandidate & { bundle: () => Promise<ModelExecutionBundle> });
+    pushCandidate(declaration, 'explicit', source as ProviderSelectionSource | undefined);
+    pushSiblingAccounts(declaration, source as ProviderSelectionSource | undefined);
   }
   type Resolvable = ModelFallbackCandidate & { bundle: () => Promise<ModelExecutionBundle> };
   let chosen: ModelExecutionBundle | undefined;
   let rest: readonly ModelFallbackCandidate[] = candidates;
   const skipped = candidates.length ? registry.unavailable(primary.account.id, primary.model.id) : undefined;
   if (skipped) {
+    const skipSameService = isServiceOutageReason(skipped.reason);
     for (const [index, candidate] of candidates.entries()) {
+      if (skipSameService
+        && candidate.endpoint.tier === 'account'
+        && candidate.endpoint.serviceId === primary.service.id
+        && candidate.endpoint.model === primary.model.id) continue;
       if (registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model)) continue;
       try {
         chosen = await (candidate as Resolvable).bundle();

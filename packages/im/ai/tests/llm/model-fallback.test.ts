@@ -1006,3 +1006,159 @@ describe('cross-driver fallback unsupported option pruning', () => {
     expect(exhaustedSkips).toEqual([{ kind: 'unknown', reason: 'exhausted' }]);
   });
 });
+
+describe('service account pool and 4-bucket tiered failover', () => {
+  it('Bucket 1 (quota/billing/auth): steps through sibling accounts on the same service before falling back to another service', async () => {
+    const registry = new ModelAvailabilityRegistry({ now: () => 1_000 });
+    const dsModel = model('deepseek-chat', 'deepseek');
+    const backupServiceModel = model('gpt-5', 'openai');
+    const key1 = port('ds-key-1', [geminiDaily]);
+    const key2 = port('ds-key-2', [billing]);
+    const oai = port('oai-key-1');
+    const events: Array<{ from: string; to: string; reason: string }> = [];
+
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry,
+      onFallback: event => events.push({ from: event.from.accountId, to: event.to.accountId, reason: event.reason }),
+      primary: {
+        endpoint: { profileId: 'ds-chat', accountId: 'ds-key-1', model: 'deepseek-chat', serviceId: 'deepseek' },
+        model: dsModel,
+        completion: key1.completion,
+      },
+      fallbacks: [
+        {
+          endpoint: { profileId: 'ds-chat', accountId: 'ds-key-2', model: 'deepseek-chat', serviceId: 'deepseek', tier: 'account' },
+          resolve: async () => ({ model: dsModel, completion: key2.completion }),
+        },
+        {
+          endpoint: { profileId: 'oai-gpt5', accountId: 'oai-key-1', model: 'gpt-5', serviceId: 'openai', tier: 'explicit' },
+          resolve: async () => ({ model: backupServiceModel, completion: oai.completion }),
+        },
+      ],
+    });
+
+    const answer = await completion.complete(dsModel, context);
+    expect(answer.model).toBe('oai-key-1');
+    expect(events).toEqual([
+      { from: 'ds-key-1', to: 'ds-key-2', reason: 'quota_exhausted' },
+      { from: 'ds-key-2', to: 'oai-key-1', reason: 'billing' },
+    ]);
+    expect(registry.unavailable('ds-key-1', 'deepseek-chat')?.reason).toBe('quota_exhausted');
+    expect(registry.unavailable('ds-key-2', 'deepseek-chat')?.reason).toBe('billing');
+    expect(registry.unavailable('oai-key-1', 'gpt-5')).toBeUndefined();
+  });
+
+  it('Bucket 1 (rate_limit): switches to a healthy sibling account on the same service, but never jumps to a different service', async () => {
+    const now = 10_000;
+    const registry = new ModelAvailabilityRegistry({ now: () => now });
+    const dsModel = model('deepseek-chat', 'deepseek');
+    const backupServiceModel = model('gpt-5', 'openai');
+    const rateLimitedWithRetryAfter = () => Object.assign(new Error('429 too many requests'), {
+      statusCode: 429,
+      responseHeaders: { 'retry-after': '15' },
+    });
+    const key1 = port('ds-key-1', [rateLimitedWithRetryAfter()]);
+    const key2 = port('ds-key-2');
+    const oai = port('oai-key-1');
+    const events: Array<{ from: string; to: string; reason: string }> = [];
+
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry,
+      onFallback: event => events.push({ from: event.from.accountId, to: event.to.accountId, reason: event.reason }),
+      primary: {
+        endpoint: { profileId: 'ds-chat', accountId: 'ds-key-1', model: 'deepseek-chat', serviceId: 'deepseek' },
+        model: dsModel,
+        completion: key1.completion,
+      },
+      fallbacks: [
+        {
+          endpoint: { profileId: 'ds-chat', accountId: 'ds-key-2', model: 'deepseek-chat', serviceId: 'deepseek', tier: 'account' },
+          resolve: async () => ({ model: dsModel, completion: key2.completion }),
+        },
+        {
+          endpoint: { profileId: 'oai-gpt5', accountId: 'oai-key-1', model: 'gpt-5', serviceId: 'openai', tier: 'explicit' },
+          resolve: async () => ({ model: backupServiceModel, completion: oai.completion }),
+        },
+      ],
+    });
+
+    const answer = await completion.complete(dsModel, context);
+    expect(answer.model).toBe('ds-key-2');
+    expect(events).toEqual([{ from: 'ds-key-1', to: 'ds-key-2', reason: 'rate_limit' }]);
+    expect(oai.calls).toHaveLength(0);
+    expect(registry.unavailable('ds-key-1', 'deepseek-chat')?.until).toBe(now + 15_000);
+
+    // When all sibling accounts are rate-limited, do NOT jump to another service (report not_switching).
+    const dsModelNoRetry: Model = { ...dsModel, executionPolicy: { maxRetries: 0 } };
+    const skips: Array<{ from: string; kind: string; reason: string }> = [];
+    const exhaustedPort = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry: new ModelAvailabilityRegistry({ now: () => now }),
+      onFallbackSkipped: event => skips.push({ from: event.from.accountId, kind: event.kind, reason: event.reason }),
+      primary: {
+        endpoint: { profileId: 'ds-chat', accountId: 'ds-key-1', model: 'deepseek-chat', serviceId: 'deepseek' },
+        model: dsModelNoRetry,
+        completion: port('ds-key-1', [rateLimitedWithRetryAfter()]).completion,
+      },
+      fallbacks: [
+        {
+          endpoint: { profileId: 'ds-chat', accountId: 'ds-key-2', model: 'deepseek-chat', serviceId: 'deepseek', tier: 'account' },
+          resolve: async () => ({ model: dsModelNoRetry, completion: port('ds-key-2', [rateLimitedWithRetryAfter()]).completion }),
+        },
+        {
+          endpoint: { profileId: 'oai-gpt5', accountId: 'oai-key-1', model: 'gpt-5', serviceId: 'openai', tier: 'explicit' },
+          resolve: async () => ({ model: backupServiceModel, completion: oai.completion }),
+        },
+      ],
+    });
+    await expect(exhaustedPort.complete(dsModelNoRetry, context)).rejects.toThrow(/429|too many requests|限流/i);
+    expect(oai.calls).toHaveLength(0);
+    expect(skips).toEqual([{ from: 'ds-key-2', kind: 'rate_limit', reason: 'not_switching' }]);
+  });
+
+  it('Bucket 2 (server/network outage): skips all remaining sibling accounts on the same service and jumps straight to the next service', async () => {
+    const registry = new ModelAvailabilityRegistry({ now: () => 1_000 });
+    const dsModel = model('deepseek-chat', 'deepseek');
+    const backupServiceModel = model('gpt-5', 'openai');
+    const server503 = Object.assign(new Error('503 service unavailable'), { statusCode: 503 });
+    const key1 = port('ds-key-1', [server503]);
+    const key2 = port('ds-key-2');
+    const key3 = port('ds-key-3');
+    const oai = port('oai-key-1');
+    const events: Array<{ from: string; to: string; reason: string }> = [];
+
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat',
+      registry,
+      onFallback: event => events.push({ from: event.from.accountId, to: event.to.accountId, reason: event.reason }),
+      primary: {
+        endpoint: { profileId: 'ds-chat', accountId: 'ds-key-1', model: 'deepseek-chat', serviceId: 'deepseek' },
+        model: dsModel,
+        completion: key1.completion,
+      },
+      fallbacks: [
+        {
+          endpoint: { profileId: 'ds-chat', accountId: 'ds-key-2', model: 'deepseek-chat', serviceId: 'deepseek', tier: 'account' },
+          resolve: async () => ({ model: dsModel, completion: key2.completion }),
+        },
+        {
+          endpoint: { profileId: 'ds-chat', accountId: 'ds-key-3', model: 'deepseek-chat', serviceId: 'deepseek', tier: 'account' },
+          resolve: async () => ({ model: dsModel, completion: key3.completion }),
+        },
+        {
+          endpoint: { profileId: 'oai-gpt5', accountId: 'oai-key-1', model: 'gpt-5', serviceId: 'openai', tier: 'explicit' },
+          resolve: async () => ({ model: backupServiceModel, completion: oai.completion }),
+        },
+      ],
+    });
+
+    const answer = await completion.complete(dsModel, context);
+    expect(answer.model).toBe('oai-key-1');
+    expect(key2.calls).toHaveLength(0);
+    expect(key3.calls).toHaveLength(0);
+    expect(oai.calls).toHaveLength(1);
+    expect(events).toEqual([{ from: 'ds-key-1', to: 'oai-key-1', reason: 'server' }]);
+  });
+});

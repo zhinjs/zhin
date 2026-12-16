@@ -221,4 +221,84 @@ describe('purpose fallbacks in the model runtime (#1250)', () => {
       expect(snapshot.timeline.some(entry => entry.kind === 'model_fallback' && entry.detail.startsWith('本轮由备用模型回答'))).toBe(true);
     } finally { await scope.release(); }
   });
+
+  it('expands service-level priority account pool for account errors and skips siblings on service outage', async () => {
+    const base = graphFixture();
+    const owner = { rootId: 'root', ownerId: HOST, revision: 1 };
+    const pooledGraph = normalizeProviderGraph({
+      ...base,
+      services: {
+        ...base.services,
+        backup: { ...base.services.service, id: 'backup' },
+      },
+      accounts: {
+        key1: { ...owner, id: 'key1', serviceId: 'service', incarnation: 'k1', priority: 0, authentication: { method: 'none' } },
+        key3: { ...owner, id: 'key3', serviceId: 'service', incarnation: 'k3', priority: 2, authentication: { method: 'none' } },
+        key2: { ...owner, id: 'key2', serviceId: 'service', incarnation: 'k2', priority: 1, authentication: { method: 'none' } },
+        backupAcct: { ...owner, id: 'backupAcct', serviceId: 'backup', incarnation: 'b1', authentication: { method: 'none' } },
+      },
+      profiles: {
+        primary: { ...owner, id: 'primary', accountId: 'key1', model: 'text', parameters: {} },
+        backup: { ...owner, id: 'backup', accountId: 'backupAcct', model: 'text', parameters: {} },
+      },
+      purposes: { defaults: { chat: 'primary', chatFallbacks: ['backup'] } },
+    });
+
+    const attempted: string[] = [];
+    const buildPoolFixture = (failing: Record<string, () => Error>, registry = new ModelAvailabilityRegistry()) => {
+      const executionFor = (binding: ExecutionBinding): ProviderExecution => ({ language: {
+        generate: async () => {
+          attempted.push(binding.account.id);
+          const fail = failing[binding.account.id];
+          if (fail) throw fail();
+          return { ...assistant(`from ${binding.account.id}`), provider: binding.account.id };
+        },
+        stream: async () => (async function* () { yield { type: 'done' as const, message: assistant() }; })(),
+      } });
+      return { ...modelRuntimeFixture({ graph: pooledGraph, executionFor, modelAvailability: registry }), registry };
+    };
+
+    // 1. Account-level errors step through priority order: key1 -> key2 -> key3 (before backup service).
+    attempted.length = 0;
+    const accountPool = buildPoolFixture({ key1: dailyQuota, key2: unauthorized });
+    const scope1 = await accountPool.acquire();
+    try {
+      const answer = await scope1.chat.completion.complete(scope1.chat.model, context);
+      expect(answer.content).toEqual([{ type: 'text', text: 'from key3' }]);
+      expect(answer.provider).toBe('service');
+      expect(attempted).toEqual(['key1', 'key2', 'key3']);
+      expect(scope1.modelFallbacks?.().map(e => `${e.from.accountId}->${e.to.accountId}:${e.reason}`)).toEqual([
+        'key1->key2:quota_exhausted',
+        'key2->key3:auth',
+      ]);
+    } finally { await scope1.release(); }
+
+    // 2. Service-level 503 outage on key1 skips sibling accounts key2 & key3 and jumps straight to backup service.
+    attempted.length = 0;
+    const outagePool = buildPoolFixture({ key1: outage });
+    const scope2 = await outagePool.acquire();
+    try {
+      const answer = await scope2.chat.completion.complete(scope2.chat.model, context);
+      expect(answer.content).toEqual([{ type: 'text', text: 'from backupAcct' }]);
+      expect(answer.provider).toBe('backup');
+      expect(attempted).toEqual(['key1', 'backupAcct']);
+    } finally { await scope2.release(); }
+
+    // 3. Selection phase: account-level cooldown picks key2; service-level cooldown skips key2 & key3 and picks backupAcct.
+    const selRegistry = new ModelAvailabilityRegistry();
+    selRegistry.markUnavailable({ accountId: 'key1', model: 'text', reason: 'quota_exhausted', until: Date.now() + 60_000 });
+    const selPool1 = buildPoolFixture({}, selRegistry);
+    const scope3 = await selPool1.acquire();
+    try {
+      expect(scope3.chat.binding.account.id).toBe('key2');
+    } finally { await scope3.release(); }
+
+    selRegistry.clear();
+    selRegistry.markUnavailable({ accountId: 'key1', model: 'text', reason: 'server', until: Date.now() + 60_000 });
+    const selPool2 = buildPoolFixture({}, selRegistry);
+    const scope4 = await selPool2.acquire();
+    try {
+      expect(scope4.chat.binding.account.id).toBe('backupAcct');
+    } finally { await scope4.release(); }
+  });
 });

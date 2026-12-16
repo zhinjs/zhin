@@ -103,7 +103,15 @@ export function resolveProviderProfile<K extends ModelKind>(input: ResolveProvid
   if (!id) throw new ProviderError('not-configured');
   const profile = Object.hasOwn(graph.profiles, id) ? graph.profiles[id] : undefined;
   if (!profile) throw new ProviderError('profile-not-found');
-  const account = graph.accounts[profile.accountId];
+  const primaryAccount = graph.accounts[profile.accountId];
+  const requestedAccount = reference && reference.accountId !== profile.accountId
+    ? (Object.hasOwn(graph.accounts, reference.accountId) ? graph.accounts[reference.accountId] : undefined)
+    : primaryAccount;
+  const account = requestedAccount && primaryAccount
+    && requestedAccount.serviceId === primaryAccount.serviceId
+    && requestedAccount.ownerId === primaryAccount.ownerId
+    ? requestedAccount
+    : primaryAccount;
   const service = account && graph.services[account.serviceId];
   if (!account || !service) throw new ProviderError('invalid-graph');
   if ((profile.ownerId !== context.ownerId && profile.ownerId !== context.hostOwnerId)

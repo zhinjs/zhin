@@ -98,15 +98,21 @@ function service(input: unknown, key: string, rootId: string): ProviderService {
     driver: Object.freeze({ id: text(driver.id), owner: text(driver.owner), contractVersion: text(driver.contractVersion) }),
     options: jsonObject(raw.options), models: dictionary(raw.models, model) });
 }
+function accountPriority(input: unknown): number {
+  if (typeof input !== 'number' || !Number.isInteger(input) || input < 0) return invalid();
+  return input;
+}
 function account(input: unknown, key: string, rootId: string): ProviderAccount {
   const raw = object(input);
-  fields(raw, [...RESOURCE_FIELDS, 'serviceId', 'incarnation', 'authentication']);
+  fields(raw, [...RESOURCE_FIELDS, 'serviceId', 'incarnation', 'authentication', 'priority']);
   const auth = object(raw.authentication);
   fields(auth, ['method', 'source']);
   if (!['none', 'api-key', 'oauth'].includes(String(auth.method))) return invalid();
   const source = optional(auth.source, text);
   if (source !== undefined && (auth.method !== 'api-key' || parseEnvUri(source) === undefined)) return invalid();
+  const priority = optional(raw.priority, accountPriority);
   return Object.freeze({ ...resource(raw, key, rootId), serviceId: text(raw.serviceId), incarnation: text(raw.incarnation),
+    ...(priority !== undefined ? { priority } : {}),
     authentication: Object.freeze({ method: auth.method, ...(source !== undefined ? { source } : {}) }) as ProviderAccount['authentication'] });
 }
 function profile(input: unknown, key: string, rootId: string): ModelProfile {

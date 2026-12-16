@@ -57,6 +57,58 @@ describe('provider graph and scoped model selection', () => {
     expect(() => normalizeProviderGraph({ ...changed, purposes: { ...changed.purposes, scenes: { s: { summary: 'other' } } } })).toThrow('invalid-graph');
     expect(() => resolveProviderProfile({ graph: changed, context, kind: 'decision', purpose: 'chat' })).toThrow('unsupported-capability');
   });
+  it('validates account priority and resolves sibling account references on the same service', () => {
+    const graph = graphFixture();
+    const sibling = { ...graph.accounts.account, id: 'backup-key', incarnation: 'inc-backup', priority: 1 };
+    const withPool = normalizeProviderGraph({
+      ...graph,
+      services: { ...graph.services, other: { ...graph.services.service, id: 'other' } },
+      accounts: {
+        account: { ...graph.accounts.account, priority: 0 },
+        'backup-key': sibling,
+        'other-svc-key': { ...graph.accounts.account, id: 'other-svc-key', serviceId: 'other', incarnation: 'inc-other' },
+      },
+    });
+    expect(withPool.accounts.account.priority).toBe(0);
+    expect(withPool.accounts['backup-key'].priority).toBe(1);
+    expect(() => normalizeProviderGraph({
+      ...graph,
+      accounts: { account: { ...graph.accounts.account, priority: -1 } },
+    })).toThrow('invalid-graph');
+
+    const siblingBinding = resolveProviderProfile({
+      graph: withPool,
+      context,
+      kind: 'language',
+      profile: createProfileReference({
+        binding: {
+          graphRevision: withPool.revision,
+          profile: withPool.profiles.text,
+          account: withPool.accounts['backup-key'],
+          service: withPool.services.service,
+          model: withPool.services.service.models.text,
+        },
+        kind: 'language',
+      }),
+    });
+    expect(siblingBinding.account.id).toBe('backup-key');
+    expect(siblingBinding.service.id).toBe('service');
+
+    // Cross-service account substitution on the same profile is still rejected as stale-reference.
+    expect(() => resolveProviderProfile({
+      graph: withPool,
+      context,
+      kind: 'language',
+      profile: {
+        id: 'text',
+        rootId: 'root',
+        revision: 1,
+        accountId: 'other-svc-key',
+        accountIncarnation: 'inc-other',
+        kind: 'language',
+      } as never,
+    })).toThrow('stale-reference');
+  });
 });
 
 it('derives ordered inheritance and per-purpose provenance from the same selection result', () => {

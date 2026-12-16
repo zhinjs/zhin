@@ -78,7 +78,7 @@ import { estimateTextTokens } from "../compaction/token-counter.js";
  * `unsupported_parameter`: a fallback candidate rejected a request option it does not support;
  * switches to the next fallback without marking the candidate globally unavailable.
  */
-export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "timeout" | "network" | "server" | "context_overflow" | "invalid_response" | "unsupported_parameter";
+export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "rate_limit" | "timeout" | "network" | "server" | "context_overflow" | "invalid_response" | "unsupported_parameter";
 
 /** User-visible note for a turn answered by a fallback model. */
 export const MODEL_FALLBACK_NOTICE = "本轮由备用模型回答";
@@ -89,6 +89,8 @@ export const QUOTA_FALLBACK_COOLDOWN_MS = 60 * 60_000;
 export const BILLING_FALLBACK_COOLDOWN_MS = 60 * 60_000;
 /** Cooldown for a rejected credential; a fixed key is picked up after this. */
 export const AUTH_FALLBACK_COOLDOWN_MS = 15 * 60_000;
+/** Default cooldown for a rate-limited account when a sibling account on the same service takes over. */
+export const RATE_LIMIT_FALLBACK_COOLDOWN_MS = 60_000;
 /** Cooldown after repeated timeouts: short, a slow model usually recovers soon. */
 export const TIMEOUT_FALLBACK_COOLDOWN_MS = 5 * 60_000;
 /** Cooldown after several operations gave up on a model for network errors / 5xx (same as timeouts). */
@@ -192,9 +194,15 @@ export function modelFallbackResetAt(
     }
     return now + QUOTA_FALLBACK_COOLDOWN_MS;
   }
+  if (failure.kind === "rate_limit") return now + RATE_LIMIT_FALLBACK_COOLDOWN_MS;
   if (failure.kind === "timeout") return now + TIMEOUT_FALLBACK_COOLDOWN_MS;
   if (failure.kind === "network" || failure.kind === "server") return now + TRANSIENT_FALLBACK_COOLDOWN_MS;
   return now + (failure.kind === "billing" ? BILLING_FALLBACK_COOLDOWN_MS : AUTH_FALLBACK_COOLDOWN_MS);
+}
+
+/** Whether a fallback reason indicates a service/model outage rather than an account-specific limit. */
+export function isServiceLevelFallbackReason(reason: ModelFallbackReason): boolean {
+  return reason === "network" || reason === "server" || reason === "timeout";
 }
 
 /** One account + model that is skipped until `until` (epoch ms). */
@@ -212,6 +220,14 @@ export interface ModelFallbackEndpoint {
   readonly profileId: string;
   readonly accountId: string;
   readonly model: string;
+  /** Owning service id, used to distinguish same-service sibling accounts from cross-service fallbacks. */
+  readonly serviceId?: string;
+  /**
+   * Candidate origin in the failover chain:
+   * - `'account'`: auto-expanded sibling account in the same service's ordered account pool.
+   * - `'explicit'`: explicitly configured fallback profile.
+   */
+  readonly tier?: "account" | "explicit";
 }
 
 /** One switch to a fallback model; `phase: 'selection'` = the primary was already being skipped. */
@@ -480,6 +496,21 @@ function endpointKey(endpoint: ModelFallbackEndpoint): string {
   return JSON.stringify([endpoint.accountId, endpoint.model]);
 }
 
+function isSameServiceModel(a: ModelFallbackEndpoint, b: ModelFallbackEndpoint): boolean {
+  return Boolean(a.serviceId && b.serviceId && a.serviceId === b.serviceId && a.model === b.model);
+}
+
+function isSiblingPoolCandidate(from: ModelFallbackEndpoint, candidate: ModelFallbackEndpoint): boolean {
+  return candidate.tier !== "explicit" && isSameServiceModel(from, candidate) && candidate.accountId !== from.accountId;
+}
+
+type AdvanceFilter = Readonly<{
+  /** Bucket 2 (service/model outage): skip remaining sibling accounts on the same service + model. */
+  skipSameServiceOf?: ModelFallbackEndpoint;
+  /** Bucket 1 (`rate_limit`): switch only to a healthy sibling account on the same service + model. */
+  onlySameServiceOf?: ModelFallbackEndpoint;
+}>;
+
 interface ActiveTarget extends ModelFallbackTarget {
   /** Fallbacks run with their own execution policy; the selected model keeps the caller's. */
   readonly switched: boolean;
@@ -499,7 +530,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
   /** This port serves one operation; its identity counts distinct operations for global timeout skips. */
   const operation = {};
   let active: ActiveTarget = { ...options.primary, switched: false };
-  let next = 0;
+  const consumed = new Set<number>();
   const timeouts = new Map<string, number>();
   /** Set after repeated timeouts when the attempt could not continue (its signal was aborted). */
   let pending: { readonly from: ModelFallbackEndpoint; readonly until?: number } | undefined;
@@ -520,10 +551,32 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
     quietly(() => options.onFallbackSkipped?.(Object.freeze({ purpose: options.purpose, from, kind, reason, at: registry.now() })));
   };
 
+  /** Whether another healthy sibling account on the same service + model remains available. */
+  const hasSiblingCandidate = (from: ModelFallbackEndpoint): boolean => {
+    if (!from.serviceId) return false;
+    for (let i = 0; i < options.fallbacks.length; i++) {
+      if (consumed.has(i)) continue;
+      const candidate = options.fallbacks[i]!;
+      if (!isSiblingPoolCandidate(from, candidate.endpoint)) continue;
+      if (registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model)) continue;
+      return true;
+    }
+    return false;
+  };
+
   /** The next configured candidate that is not skipped, resolves and can serve `context`. */
-  const advance = async (context: Context): Promise<ActiveTarget | undefined> => {
-    while (next < options.fallbacks.length) {
-      const candidate = options.fallbacks[next++]!;
+  const advance = async (context: Context, filter?: AdvanceFilter): Promise<ActiveTarget | undefined> => {
+    for (let i = 0; i < options.fallbacks.length; i++) {
+      if (consumed.has(i)) continue;
+      const candidate = options.fallbacks[i]!;
+      if (filter?.skipSameServiceOf && isSiblingPoolCandidate(filter.skipSameServiceOf, candidate.endpoint)) {
+        consumed.add(i);
+        continue;
+      }
+      if (filter?.onlySameServiceOf && !isSiblingPoolCandidate(filter.onlySameServiceOf, candidate.endpoint)) {
+        continue;
+      }
+      consumed.add(i);
       if (registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model)) continue;
       let resolved: Omit<ModelFallbackTarget, "endpoint">;
       try {
@@ -604,7 +657,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
         const from = pending;
         pending = undefined;
         if (streamOptions?.retryAllowed?.() !== false) {
-          const target = await advance(context);
+          const target = await advance(context, { skipSameServiceOf: from.from });
           if (target) switchTo(target, from.from, "timeout", registry.now(), from.until);
         }
       }
@@ -639,7 +692,8 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           const cause = signal?.aborted ? signal.reason : error;
           // A first-response deadline (`no_response`) is never retried by `provider-resilience`,
           // so it switches immediately on the first occurrence using the caller's signal.
-          const classified = classify(cause).kind;
+          const classifiedInfo = classify(cause);
+          const classified = classifiedInfo.kind;
           const causeKind = countsAsTimeout(classified) ? "timeout" : classified;
           if (signal?.aborted && (causeKind !== "timeout" || isCallerTimeout(cause))) throw error;
           const failure = signal?.aborted ? undefined : modelFallbackFailure(error);
@@ -647,23 +701,34 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           const final = current.switched || streamOptions?.willRetry?.(error) !== true;
           let reason: ModelFallbackReason;
           let until: number | undefined;
+          let advanceFilter: AdvanceFilter | undefined;
           const now = registry.now();
           if (failure) {
+            // Bucket 1 (account-level): cool down only this [accountId, model], try sibling account first.
             reason = failure.kind;
             until = registry.markUnavailable({ accountId: current.endpoint.accountId, model: current.endpoint.model,
               reason: failure.kind, until: modelFallbackResetAt(failure, now) }).until;
+          } else if (causeKind === "rate_limit" && hasSiblingCandidate(current.endpoint)) {
+            // Bucket 1 (`rate_limit` with sibling account): switch within the same service's account pool.
+            if (!final) throw error;
+            reason = "rate_limit";
+            until = registry.markUnavailable({ accountId: current.endpoint.accountId, model: current.endpoint.model,
+              reason: "rate_limit", until: modelFallbackResetAt(classifiedInfo, now) }).until;
+            advanceFilter = { onlySameServiceOf: current.endpoint };
           } else if (causeKind === "network" || causeKind === "server") {
-            // Same-model retries first (#1250 fallback-skips-network-and-5xx): switch on the request they give up on.
+            // Bucket 2 (service/model outage): skip sibling accounts on the same service + model.
             if (!final) throw error;
             reason = causeKind;
             until = operationSkip(current.endpoint, causeKind);
+            advanceFilter = { skipSameServiceOf: current.endpoint };
           } else if (classified === "no_response") {
+            // Bucket 2 (service/model outage): skip sibling accounts on the same service + model.
             timeouts.delete(endpointKey(current.endpoint));
             reason = "timeout";
             until = operationSkip(current.endpoint, "timeout");
+            advanceFilter = { skipSameServiceOf: current.endpoint };
           } else if (current.switched && isUnsupportedParameterError(cause)) {
-            // A fallback candidate rejected a request parameter its protocol does not support:
-            // continue to the next fallback without marking this candidate globally unavailable.
+            // Bucket 3 (protocol/capability incompatibility): skip only this candidate without cooldown.
             reason = "unsupported_parameter";
           } else {
             if (causeKind !== "timeout") {
@@ -681,6 +746,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             timeouts.delete(key);
             reason = "timeout";
             until = operationSkip(current.endpoint, "timeout");
+            advanceFilter = { skipSameServiceOf: current.endpoint };
           }
           // Text already reached the user, or the caller forbids another attempt: no switch.
           if (streamed || streamOptions?.retryAllowed?.() === false) {
@@ -697,7 +763,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             }
             attemptSignal = callerSignal;
           }
-          const target = await advance(context);
+          const target = await advance(context, advanceFilter);
           if (!target) {
             skipped(current.endpoint, causeKind, "exhausted");
             throw error;

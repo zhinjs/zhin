@@ -223,7 +223,7 @@ export async function reviewProviderPlan(options: ReviewProviderPlanOptions): Pr
     if (services[id] !== previous) changes.services[previous ? 'updated' : 'created'].push(id);
   }
   for (const [alias, value] of Object.entries(sourceAccounts)) {
-    const raw = record(value); keys(raw, ['service', 'auth', 'label']);
+    const raw = record(value); keys(raw, ['service', 'auth', 'label', 'priority']);
     const id = maps.accounts[alias], previous = graph.accounts[id]; own(previous);
     const serviceId = reference('services', raw.service);
     const service = services[serviceId];
@@ -234,8 +234,19 @@ export async function reviewProviderPlan(options: ReviewProviderPlanOptions): Pr
       // Replacement is an explicit remove/new identity and reviewed rebind, never an update by name.
       throw new ProviderError('plan-conflict');
     }
+    let priority: number | undefined;
+    if (raw.priority === undefined) {
+      priority = previous?.priority;
+    } else if (raw.priority === null) {
+      priority = undefined;
+    } else if (typeof raw.priority === 'number' && Number.isInteger(raw.priority) && raw.priority >= 0) {
+      priority = raw.priority;
+    } else {
+      throw new ProviderError('invalid-plan');
+    }
     accounts[id] = retainRevision(previous, { id, rootId: graph.rootId, ownerId, revision: (previous?.revision ?? 0) + 1,
       ...label(raw.label, previous, alias), serviceId,
+      ...(priority !== undefined ? { priority } : {}),
       incarnation: previous?.incarnation ?? text(options.createId('incarnation')), authentication });
     if (accounts[id] !== previous) changes.accounts[previous ? 'updated' : 'created'].push(id);
   }

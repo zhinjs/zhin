@@ -50,6 +50,8 @@ export interface ProviderAccount extends ProviderResource {
   readonly serviceId: string;
   readonly incarnation: string;
   readonly authentication: AccountAuthentication;
+  /** Optional stepped failover order within a service's account pool (lower = higher priority). */
+  readonly priority?: number;
 }
 export interface ModelProfile<Parameters = JsonObject> extends ProviderResource {
   readonly accountId: string;
