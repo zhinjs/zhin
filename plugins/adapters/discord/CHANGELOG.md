@@ -1,5 +1,18 @@
 # @zhin.js/adapter-discord
 
+## 1.1.52
+
+### Patch Changes
+
+- 1333036: Add reusable revealable `SecretInput` component in `@zhin.js/client` and adopt it across adapter account forms so users can inspect pasted tokens, secrets, and `${ENV_VAR}` references while keeping masked placeholders disabled; polish ICQQ `AccountFormDialog` protocol version presets (`Chip`) and QSign hint copy.
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+- Updated dependencies [553e666]
+  - @zhin.js/client@1.5.12
+  - @zhin.js/adapter@1.6.11
+  - @zhin.js/core@1.15.11
+  - @zhin.js/host-http@1.8.13
+
 ## 1.1.51
 
 ### Patch Changes

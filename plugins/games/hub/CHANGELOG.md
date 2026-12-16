@@ -1,5 +1,12 @@
 # @zhin.js/plugin-game-hub
 
+## 1.1.48
+
+### Patch Changes
+
+- 5fd054c: Converge official business plugin Console pages onto ADR 0063 soft-card standards: remove redundant `WorkbenchHero` / `PipelineFlow` banners in favor of `usePageChrome` actions, compact status bars, `StatGrid`/`StatCard` KPI surfaces, borderless sunken sub-cards, and concise user-facing copy.
+  - @zhin.js/game-kit@1.2.12
+
 ## 1.1.47
 
 ### Patch Changes

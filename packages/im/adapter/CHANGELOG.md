@@ -1,5 +1,11 @@
 # @zhin.js/adapter
 
+## 1.6.11
+
+### Patch Changes
+
+- 553e666: Add platform-agnostic `EndpointInboundMediaPort.fetchMedia` hook (`endpointFetchMedia`, `AdapterIndex.fetchInboundMedia`, `EndpointRuntime.fetchMedia`) and wire it into SSRF-safe `proxySafeMediaUrl` / `endpoint.proxy_media` with 10 MiB cap and magic-byte validation, plus authenticated media fetching for Slack (`files.slack.com` / `*.slack-files.com` / `files-origin.slack.com`), Lark (`open.feishu.cn` / `open.larksuite.com`), and WeCom (`qyapi.weixin.qq.com`).
+
 ## 1.6.10
 
 ### Patch Changes

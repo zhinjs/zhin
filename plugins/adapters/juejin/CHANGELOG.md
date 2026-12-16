@@ -1,5 +1,13 @@
 # @zhin.js/adapter-juejin
 
+## 0.1.28
+
+### Patch Changes
+
+- Updated dependencies [553e666]
+  - @zhin.js/adapter@1.6.11
+  - @zhin.js/core@1.15.11
+
 ## 0.1.27
 
 ### Patch Changes

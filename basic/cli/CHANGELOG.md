@@ -1,5 +1,14 @@
 # @zhin.js/cli
 
+## 1.10.12
+
+### Patch Changes
+
+- Updated dependencies [553e666]
+  - @zhin.js/host-http@1.8.13
+  - @zhin.js/runtime@1.8.5
+  - @zhin.js/gateway@1.9.12
+
 ## 1.10.11
 
 ### Patch Changes

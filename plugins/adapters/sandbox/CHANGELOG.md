@@ -1,5 +1,17 @@
 # @zhin.js/adapter-process
 
+## 1.3.17
+
+### Patch Changes
+
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+- Updated dependencies [553e666]
+  - @zhin.js/client@1.5.12
+  - @zhin.js/adapter@1.6.11
+  - @zhin.js/core@1.15.11
+  - @zhin.js/host-http@1.8.13
+
 ## 1.3.16
 
 ### Patch Changes

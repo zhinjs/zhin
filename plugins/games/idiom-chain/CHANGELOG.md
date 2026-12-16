@@ -1,5 +1,13 @@
 # @zhin.js/plugin-idiom-chain
 
+## 1.1.48
+
+### Patch Changes
+
+- Updated dependencies [553e666]
+  - @zhin.js/core@1.15.11
+  - @zhin.js/game-kit@1.2.12
+
 ## 1.1.47
 
 ### Patch Changes

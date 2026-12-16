@@ -1,5 +1,19 @@
 # @zhin.js/adapter-onebot12
 
+## 1.1.51
+
+### Patch Changes
+
+- 02216dd: Migrate OneBot 11, OneBot 12, NapCat, and Satori console workbenches onto the unified soft-card `AdapterWorkbenchShell`, `AdapterAccountCard`, and `AdapterEmptyGuide` layout, removing legacy `WorkbenchHero`, `PipelineFlow`, `MasterDetailWorkbench`, and `BotRailItem` usage.
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+- Updated dependencies [553e666]
+  - @zhin.js/client@1.5.12
+  - @zhin.js/adapter@1.6.11
+  - @zhin.js/core@1.15.11
+  - @zhin.js/host-http@1.8.13
+  - @zhin.js/adapter-onebot-events@0.0.28
+
 ## 1.1.50
 
 ### Patch Changes
