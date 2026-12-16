@@ -8,7 +8,7 @@ tier: Experimental
 本页由 [`plugins/adapters/ipad-wechat/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/ipad-wechat/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=bbe94a9e8059b475 -->
+<!-- sync-adapter-docs:sha256=c153df0be0e467f0 -->
 
 # @zhin.js/adapter-ipad-wechat
 
