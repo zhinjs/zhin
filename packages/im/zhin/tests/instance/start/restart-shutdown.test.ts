@@ -367,3 +367,155 @@ describe.skipIf(process.platform === 'win32')('process signal shutdown', () => {
     expect(result.output).toContain('"forcedExit":"repeated-signal"');
   }, 60_000);
 });
+
+/**
+ * Starts a real `--single-process` instance without a gateway, triggers a Console `system:restart`
+ * RPC over its standalone HTTP server, and observes in-process re-bootstrap or budget forced exit.
+ */
+function startSingleProcessAndRestart(
+  root: string,
+  port: number,
+  mode: 'normal' | 'early' | 'hang' = 'normal',
+): Promise<{
+  code: number | null;
+  output: string;
+  killed: boolean;
+  starts: number;
+  reconnected: boolean;
+}> {
+  const script = `
+    import { runStartCommand } from ${JSON.stringify(entry)};
+    await runStartCommand({
+      root: ${JSON.stringify(root)},
+      args: ['--single-process', '--no-watch'],
+      writeOutput: value => process.stdout.write(value),
+      writeError: value => process.stderr.write(value),
+    });
+  `;
+  return new Promise((done, reject) => {
+    const child = spawn(process.execPath, ['--import', tsx, '--input-type=module', '-e', script], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: withoutGatewayMarker(process.env),
+    });
+    let output = '';
+    let stdout = '';
+    let killed = false;
+    let starts = 0;
+    let reconnected = false;
+    let restartTriggered = false;
+    let finishing = false;
+
+    const triggerRestart = async (): Promise<void> => {
+      for (;;) {
+        try {
+          const response = await fetch(`http://127.0.0.1:${port}/api/console/request`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ type: 'system:restart', requestId: 'single-process-restart' }),
+          });
+          if (response.ok) {
+            output += 'restart-requested\n';
+            return;
+          }
+        } catch {
+          // Server not listening yet.
+        }
+        await new Promise(r => setTimeout(r, 150).unref());
+      }
+    };
+
+    const verifyReconnectedAndStop = async (): Promise<void> => {
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        try {
+          const response = await fetch(`http://127.0.0.1:${port}/api/system/status`);
+          if (response.ok) {
+            reconnected = true;
+            break;
+          }
+        } catch {
+          // Still binding HTTP after restart.
+        }
+        await new Promise(r => setTimeout(r, 150).unref());
+      }
+      child.kill('SIGINT');
+    };
+
+    let restartCompleted = false;
+    child.stdout!.on('data', (chunk) => {
+      const text = String(chunk);
+      stdout += text;
+      output += text;
+      if (text.includes('single_process_restart')) restartCompleted = true;
+      const matches = stdout.match(/"started":\s*true/gu);
+      const nextStarts = matches ? matches.length : 0;
+      if (nextStarts > starts) {
+        starts = nextStarts;
+        if (starts === 1 && mode !== 'early' && !restartTriggered) {
+          restartTriggered = true;
+          void triggerRestart();
+        } else if (restartCompleted && !finishing) {
+          finishing = true;
+          void verifyReconnectedAndStop();
+        }
+      }
+    });
+    child.stderr!.on('data', (chunk) => {
+      const text = String(chunk);
+      output += text;
+      if (text.includes('single_process_restart')) restartCompleted = true;
+    });
+
+    if (mode === 'early') {
+      restartTriggered = true;
+      void triggerRestart();
+    }
+
+    const timer = setTimeout(() => { killed = true; child.kill('SIGKILL'); }, 30_000);
+    child.once('error', reject);
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      done({ code, output, killed, starts, reconnected });
+    });
+  });
+}
+
+describe.skipIf(process.platform === 'win32')('single-process console restart', () => {
+  it('re-bootstraps a fresh generation in-process on system:restart so Console reconnects instead of hanging', async () => {
+    const { root, port } = await project();
+    await writeFile(join(root, 'zhin.config.yml'), `configVersion: 2\nplugins: {}\nhttp:\n  host: 127.0.0.1\n  port: ${port}\n`);
+    const result = await startSingleProcessAndRestart(root, port, 'normal');
+    expect(result.killed, result.output).toBe(false);
+    expect(result.output).toContain('restart-requested');
+    expect(result.output).not.toContain('restartUnavailable');
+    expect(result.output).not.toContain('EADDRINUSE');
+    expect(result.starts, result.output).toBeGreaterThanOrEqual(2);
+    expect(result.reconnected, result.output).toBe(true);
+    expect(result.code, result.output).toBe(0);
+    expect(await portIsFree(port)).toBe(true);
+  }, 60_000);
+
+  it('recovers cleanly when system:restart arrives while the first generation is still starting', async () => {
+    const { root, port } = await project({ slow: true });
+    await writeFile(join(root, 'zhin.config.yml'), `configVersion: 2\nplugins: {}\nhttp:\n  host: 127.0.0.1\n  port: ${port}\n`);
+    const result = await startSingleProcessAndRestart(root, port, 'early');
+    expect(result.killed, result.output).toBe(false);
+    expect(result.output).toContain('restart-requested');
+    expect(result.output).not.toContain('Root lifecycle is stopping');
+    expect(result.starts, result.output).toBeGreaterThanOrEqual(1);
+    expect(result.reconnected, result.output).toBe(true);
+    expect(result.code, result.output).toBe(0);
+    expect(await portIsFree(port)).toBe(true);
+  }, 60_000);
+
+  it('force-exits after the shutdown budget if teardown hangs during single-process restart', async () => {
+    const { root, port } = await project({ hang: true });
+    await writeFile(join(root, 'zhin.config.yml'), `configVersion: 2\nplugins: {}\nhttp:\n  host: 127.0.0.1\n  port: ${port}\n`);
+    const result = await startSingleProcessAndRestart(root, port, 'hang');
+    expect(result.killed, result.output).toBe(false);
+    expect(result.output).toContain('restart-requested');
+    expect(result.output).toContain('"forcedExit":"budget"');
+    expect(result.output).toContain('"runtime"');
+    expect(result.code, result.output).toBe(1);
+  }, 60_000);
+});
