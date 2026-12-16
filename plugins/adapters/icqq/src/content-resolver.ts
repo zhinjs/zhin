@@ -11,10 +11,30 @@ import type {
 } from '@zhin.js/im-contract';
 import { normalizeForwardMsgResponse } from './forward-msg.js';
 
+const DEFAULT_MAX_ENTRIES = 2000;
+const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
+
+export interface IcqqContentResolverOptions {
+  /** Maximum number of remembered messages retained in the LRU cache. Defaults to 2000. */
+  readonly maxEntries?: number;
+  /** Time-to-live in milliseconds for remembered messages. Defaults to 24 hours. */
+  readonly ttlMs?: number;
+  /** Clock function used for TTL evaluation. Defaults to `Date.now`. */
+  readonly now?: () => number;
+}
+
+interface RememberedMessage {
+  readonly message: ConversationMessage;
+  readonly expiresAt: number;
+}
+
 /** Owns ICQQ-observed message content and recursive merged-forward expansion. */
 export class IcqqContentResolver {
   readonly #client: Client;
-  readonly #messages = new Map<string, ConversationMessage>();
+  readonly #messages = new Map<string, RememberedMessage>();
+  readonly #maxEntries: number;
+  readonly #ttlMs: number;
+  readonly #now: () => number;
 
   readonly port: EndpointContentPort = Object.freeze({
     resolve: (
@@ -23,12 +43,58 @@ export class IcqqContentResolver {
     ) => this.#resolve(reference, context),
   });
 
-  constructor(client: Client) {
+  constructor(client: Client, options: IcqqContentResolverOptions = {}) {
     this.#client = client;
+    this.#maxEntries =
+      typeof options.maxEntries === 'number' && Number.isFinite(options.maxEntries) && options.maxEntries >= 0
+        ? Math.floor(options.maxEntries)
+        : DEFAULT_MAX_ENTRIES;
+    this.#ttlMs =
+      typeof options.ttlMs === 'number' && Number.isFinite(options.ttlMs) && options.ttlMs >= 0
+        ? options.ttlMs
+        : DEFAULT_TTL_MS;
+    this.#now = options.now ?? Date.now;
   }
 
   remember(messageId: string, message: ConversationMessage): void {
-    this.#messages.set(messageId, message);
+    if (this.#maxEntries <= 0 || this.#ttlMs <= 0) {
+      this.#messages.clear();
+      return;
+    }
+    const now = this.#now();
+    this.#messages.delete(messageId);
+    this.#messages.set(messageId, {
+      message,
+      expiresAt: now + this.#ttlMs,
+    });
+    this.#pruneExpired(now, this.#messages.size > this.#maxEntries);
+    while (this.#messages.size > this.#maxEntries) {
+      const oldestKey = this.#messages.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.#messages.delete(oldestKey);
+    }
+  }
+
+  #lookupMessage(messageId: string): ConversationMessage | undefined {
+    const entry = this.#messages.get(messageId);
+    if (!entry) return undefined;
+    if (this.#now() >= entry.expiresAt) {
+      this.#messages.delete(messageId);
+      return undefined;
+    }
+    this.#messages.delete(messageId);
+    this.#messages.set(messageId, entry);
+    return entry.message;
+  }
+
+  #pruneExpired(now: number, fullScan: boolean): void {
+    for (const [id, entry] of this.#messages) {
+      if (now >= entry.expiresAt) {
+        this.#messages.delete(id);
+      } else if (!fullScan) {
+        break;
+      }
+    }
   }
 
   async #resolve(
@@ -37,7 +103,7 @@ export class IcqqContentResolver {
   ) {
     context.signal.throwIfAborted();
     if (reference.kind === 'message') {
-      const cached = this.#messages.get(reference.message.id);
+      const cached = this.#lookupMessage(reference.message.id);
       return cached
         ? Object.freeze({ status: 'resolved' as const, reference, value: cached })
         : Object.freeze({ status: 'not_found' as const, code: 'icqq_message_not_observed' });
