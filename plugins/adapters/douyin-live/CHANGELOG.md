@@ -1,5 +1,17 @@
 # @zhin.js/adapter-douyin-live
 
+## 0.1.29
+
+### Patch Changes
+
+- 0ac8285: Migrate bilibili-live, douyin-live, ipad-wechat, and milky console workbenches onto the unified soft-card `AdapterWorkbenchShell`, `AdapterAccountCard`, and `AdapterEmptyGuide` primitives from `@zhin.js/client`, removing legacy `WorkbenchHero`, `PipelineFlow`, `MasterDetailWorkbench`, and `BotRailItem` layouts while preserving all live-room, QR login, SSE/Webhook diagnostics, blank-secret-on-replace, and auto-start behaviors.
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+- Updated dependencies [553e666]
+  - @zhin.js/client@1.5.12
+  - @zhin.js/adapter@1.6.11
+  - @zhin.js/core@1.15.11
+
 ## 0.1.28
 
 ### Patch Changes

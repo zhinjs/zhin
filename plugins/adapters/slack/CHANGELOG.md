@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.51
+
+### Patch Changes
+
+- 1333036: Add reusable revealable `SecretInput` component in `@zhin.js/client` and adopt it across adapter account forms so users can inspect pasted tokens, secrets, and `${ENV_VAR}` references while keeping masked placeholders disabled; polish ICQQ `AccountFormDialog` protocol version presets (`Chip`) and QSign hint copy.
+- 553e666: Add platform-agnostic `EndpointInboundMediaPort.fetchMedia` hook (`endpointFetchMedia`, `AdapterIndex.fetchInboundMedia`, `EndpointRuntime.fetchMedia`) and wire it into SSRF-safe `proxySafeMediaUrl` / `endpoint.proxy_media` with 10 MiB cap and magic-byte validation, plus authenticated media fetching for Slack (`files.slack.com` / `*.slack-files.com` / `files-origin.slack.com`), Lark (`open.feishu.cn` / `open.larksuite.com`), and WeCom (`qyapi.weixin.qq.com`).
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+- Updated dependencies [553e666]
+  - @zhin.js/client@1.5.12
+  - @zhin.js/adapter@1.6.11
+  - @zhin.js/core@1.15.11
+  - @zhin.js/host-http@1.8.13
+
 ## 1.1.50
 
 ### Patch Changes

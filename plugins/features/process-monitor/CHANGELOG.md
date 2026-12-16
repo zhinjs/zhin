@@ -1,5 +1,14 @@
 # @zhin.js/process-monitor
 
+## 1.1.37
+
+### Patch Changes
+
+- 5fd054c: Converge official business plugin Console pages onto ADR 0063 soft-card standards: remove redundant `WorkbenchHero` / `PipelineFlow` banners in favor of `usePageChrome` actions, compact status bars, `StatGrid`/`StatCard` KPI surfaces, borderless sunken sub-cards, and concise user-facing copy.
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+  - @zhin.js/client@1.5.12
+
 ## 1.1.36
 
 ### Patch Changes

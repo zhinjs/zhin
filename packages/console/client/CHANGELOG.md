@@ -1,5 +1,12 @@
 # @zhin.js/client
 
+## 1.5.12
+
+### Patch Changes
+
+- 1333036: Add reusable revealable `SecretInput` component in `@zhin.js/client` and adopt it across adapter account forms so users can inspect pasted tokens, secrets, and `${ENV_VAR}` references while keeping masked placeholders disabled; polish ICQQ `AccountFormDialog` protocol version presets (`Chip`) and QSign hint copy.
+- 9dafeea: Default `AdapterWorkbenchShell` to compact embedded mode (`embedded = true`) without duplicate `<h1>`, platform icon, or refresh button when hosted inside Console's scope layout, and add automatic `?edit=<id>` deep-link handling with URL cleanup.
+
 ## 1.5.11
 
 ### Patch Changes

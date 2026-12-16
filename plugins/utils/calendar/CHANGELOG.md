@@ -1,5 +1,16 @@
 # @zhin.js/plugin-calendar
 
+## 0.1.41
+
+### Patch Changes
+
+- 5fd054c: Converge official business plugin Console pages onto ADR 0063 soft-card standards: remove redundant `WorkbenchHero` / `PipelineFlow` banners in favor of `usePageChrome` actions, compact status bars, `StatGrid`/`StatCard` KPI surfaces, borderless sunken sub-cards, and concise user-facing copy.
+- Updated dependencies [1333036]
+- Updated dependencies [9dafeea]
+- Updated dependencies [553e666]
+  - @zhin.js/client@1.5.12
+  - @zhin.js/host-http@1.8.13
+
 ## 0.1.40
 
 ### Patch Changes
