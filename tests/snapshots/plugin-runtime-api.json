@@ -224,7 +224,7 @@
     "export * from './message-outcome.js';",
     "export * from './outbound-renderer.js';",
     "export * from './outbound-segments.js';",
-    "export type{CaptureEndpointOperationInput,CapturedEndpointOperation,EndpointRuntimeDetail,EndpointRuntimeFailure,EndpointRuntimeSummary,EndpointRuntimePhase,RuntimeEndpointEditInput,RuntimeEndpointMessageInput,RuntimeEndpointReactionInput,RuntimeEndpointRemoveReactionInput,RuntimeEndpointSendInput,RuntimeEndpointTypingInput,}from './endpoint-runtime.js';",
+    "export type{CaptureEndpointOperationInput,CapturedEndpointOperation,EndpointRuntimeDetail,EndpointRuntimeFailure,EndpointRuntimeSummary,EndpointRuntimePhase,RuntimeEndpointEditInput,RuntimeEndpointMessageAtInput,RuntimeEndpointMessageInput,RuntimeEndpointReactAtInput,RuntimeEndpointReactionInput,RuntimeEndpointRemoveReactionInput,RuntimeEndpointSendInput,RuntimeEndpointTypingInput,}from './endpoint-runtime.js';",
     "export type{CoreReplyStream,OpenReplyStreamOptions,ReplyStreamSnapshot,ConfirmedReplyContent}from './progressive-reply.js';",
     "export type{InteractionClaimResolution}from './interaction-runtime.js';",
     "export type{MessageOrigin,RoomInboundRouteInput,RoomMembershipPort,RoomRouteDecision,}from './inbound-origin.js';",
