@@ -1,0 +1,22 @@
+.changeset/fix-adapter-account-card-avatar-size.md
+  h_6f5e45c41d0910 5
+packages/console/client/client/adapter-console/AdapterWorkbenchShell.test.ts
+  h_6f5e45c41d0910 338-348
+packages/console/client/client/adapter-console/AdapterWorkbenchShell.tsx
+  h_6f5e45c41d0910 607-609
+packages/console/client/client/adapter-console/SecretInput.test.ts
+  h_6f5e45c41d0910 27-36,38-45
+packages/console/client/client/adapter-console/SecretInput.tsx
+  h_6f5e45c41d0910 73,91,100,120-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "09d3768ab81a0e196e615a574bc5e6213c42ce44",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
