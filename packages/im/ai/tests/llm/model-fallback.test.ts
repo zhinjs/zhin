@@ -259,11 +259,13 @@ describe('review follow-ups (#1250 / #1270)', () => {
     completeSimple: async () => reply('unused', 'gemini'),
   });
 
-  it('switches on a rejected credential but not on a plain 403', async () => {
+  it('switches on a rejected credential and on a plain 403, cooling down only the rejected credential', async () => {
     const plain = recording('cnb');
     const blocked = chain(failing(forbidden), [{ id: 'cnb', model: model('cnb-model', 'cnb-account'), port: plain.port }]);
-    await expect(blocked.completion.complete(blocked.primaryModel, context)).rejects.toBe(forbidden);
-    expect(plain.calls).toHaveLength(0);
+    expect((await blocked.completion.complete(blocked.primaryModel, context)).provider).toBe('cnb');
+    expect(plain.calls).toHaveLength(1);
+    expect(blocked.events.map(event => event.reason)).toEqual(['auth']);
+    // A plain 403 may be a gateway's content or region refusal of this request: nothing is cooled down.
     expect(blocked.registry.list()).toEqual([]);
     expect(modelFallbackFailure(forbidden)).toBeUndefined();
 
@@ -855,7 +857,7 @@ describe('cross-driver fallback unsupported option pruning', () => {
       outputSchema: { type: 'object' },
     };
 
-    // Direct call to codex primary must NOT prune unsupported options (strict validation preserved).
+    // A selected model that rejects them is asked once more without the options it declares unsupported.
     const directCodexPort = createFallbackCompletionPort({
       purpose: 'chat',
       registry,
@@ -865,7 +867,11 @@ describe('cross-driver fallback unsupported option pruning', () => {
         resolve: async () => ({ model: thirdModel, completion: port('third').completion }),
       }],
     });
-    await expect(directCodexPort.complete(codexModel, context, callerOptions)).rejects.toMatchObject({ code: 'unsupported-parameter' });
+    expect((await directCodexPort.complete(codexModel, context, callerOptions)).model).toBe('gpt-5.3-codex');
+    expect(receivedByCodex).not.toHaveProperty('temperature');
+    expect(receivedByCodex).toMatchObject({ sessionId: 'sess-42' });
+    expect(registry.list()).toEqual([]);
+    receivedByCodex = undefined;
 
     // Request-time fallback from primary -> codex prunes unsupported options and succeeds.
     const fallbackPort = createFallbackCompletionPort({
@@ -1004,5 +1010,71 @@ describe('cross-driver fallback unsupported option pruning', () => {
     await expect(singleFallback.complete(primaryModel, context, { temperature: 0.7 }))
       .rejects.toMatchObject({ code: 'unsupported-parameter' });
     expect(exhaustedSkips).toEqual([{ kind: 'unknown', reason: 'exhausted' }]);
+  });
+});
+
+describe('graded fallback over account pools', () => {
+  const endpoint = (profileId: string, accountId: string, serviceId: string, modelId = 'm') => ({ profileId, accountId, model: modelId, serviceId });
+  const candidate = (profileId: string, accountId: string, serviceId: string, completion: LlmCompletionPort, modelId = 'm') => ({
+    endpoint: endpoint(profileId, accountId, serviceId, modelId),
+    resolve: async () => ({ model: model(modelId, accountId), completion }),
+  });
+  const network = Object.assign(new Error('fetch failed'), { code: 'ECONNRESET' });
+
+  it('passes over every account of the service on a network failure, and only the pool (same model) on a 5xx', async () => {
+    const calls: string[] = [];
+    const answering = (name: string): LlmCompletionPort => ({
+      complete: async () => { calls.push(name); return reply(name, name); },
+      completeSimple: async () => reply(name, name),
+    });
+    const build = (error: unknown) => createFallbackCompletionPort({
+      purpose: 'chat', registry: new ModelAvailabilityRegistry(),
+      primary: { endpoint: endpoint('p', 'k0', 's'), model: model('m', 'k0'), completion: port('k0', [error]).completion },
+      fallbacks: [
+        candidate('p', 'k1', 's', answering('k1')),
+        candidate('q', 'k2', 's', answering('k2-other-model'), 'n'),
+        candidate('r', 'x', 'other', answering('x')),
+      ],
+    });
+    expect((await build(network).complete(model('m', 'k0'), context)).provider).toBe('x');
+    expect((await build(Object.assign(new Error('bad gateway'), { statusCode: 502 })).complete(model('m', 'k0'), context)).provider)
+      .toBe('k2-other-model');
+    expect(calls).toEqual(['x', 'k2-other-model']);
+  });
+
+  it('passes over a model rejecting a parameter it does not declare, without cooling it down', async () => {
+    const registry = new ModelAvailabilityRegistry();
+    const rejecting = port('k0', [new ProviderProtocolError('unsupported-parameter')]).completion;
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat', registry,
+      primary: { endpoint: endpoint('p', 'k0', 's'), model: model('m', 'k0'), completion: rejecting },
+      fallbacks: [candidate('r', 'x', 'other', port('x').completion)],
+    });
+    expect((await completion.complete(model('m', 'k0'), context)).provider).toBe('x');
+    expect(registry.list()).toEqual([]);
+  });
+
+  it('does not ask the other keys of the pool again after a protocol mismatch', async () => {
+    const sibling = port('k1');
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat', registry: new ModelAvailabilityRegistry(),
+      primary: { endpoint: endpoint('p', 'k0', 's'), model: model('m', 'k0'),
+        completion: port('k0', [new ProviderProtocolError('unsupported-parameter')]).completion },
+      fallbacks: [candidate('p', 'k1', 's', sibling.completion), candidate('r', 'x', 'other', port('x').completion)],
+    });
+    expect((await completion.complete(model('m', 'k0'), context)).provider).toBe('x');
+    expect(sibling.calls).toHaveLength(0);
+  });
+
+  it('does not re-ask with stripped options when the caller allows no other attempt', async () => {
+    const strict = { ...model('m', 'k0'), unsupportedRequestOptions: ['temperature'] } as Model;
+    const primary = port('k0', [new ProviderProtocolError('unsupported-parameter')]);
+    const completion = createFallbackCompletionPort({
+      purpose: 'chat', registry: new ModelAvailabilityRegistry(),
+      primary: { endpoint: endpoint('p', 'k0', 's'), model: strict, completion: primary.completion },
+      fallbacks: [candidate('r', 'x', 'other', port('x').completion)],
+    });
+    await expect(completion.complete(strict, context, { temperature: 0.5, retryAllowed: () => false })).rejects.toThrow();
+    expect(primary.calls).toHaveLength(1);
   });
 });

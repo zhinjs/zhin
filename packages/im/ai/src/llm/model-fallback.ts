@@ -7,11 +7,28 @@
  * account can fix, the request is re-issued on the next configured fallback of
  * the same purpose.
  *
+ * Candidates: the purpose's own chain with each entry's account pool expanded after it (the
+ * other accounts of the same service, same model, by `ProviderAccount.priority`). Failures
+ * are graded:
+ * - Account level: `quota_exhausted`, `billing`, `auth` (401 / 402 / 403) and a 429
+ *   `rate_limit` when another account of the same pool remains. Only the failing account is
+ *   cooled down (a rejected credential, quota, billing or 429; a plain 403, which may be a
+ *   gateway's content or region refusal, is not cooled down), and the next candidate is the
+ *   next account of the pool with the same model; when the pool is used up the chain moves on
+ *   to the next fallback model. A 429 without another pool account does not switch.
+ * - Service / model level: network errors, 5xx and repeated timeouts pass over the rest of
+ *   the failing account's pool (for network errors every account of the service) and switch
+ *   to the next other service or model.
+ * - Protocol mismatch (`unsupported-parameter`): the selected model is asked once more without
+ *   the request options it declares unsupported; otherwise the candidate is passed over for
+ *   this request. Nothing is cooled down.
+ * - Never switching: context overflow, content refusals (`safety_block`), bad requests and
+ *   cancellation.
+ *
  * Rules:
- * - Switching classes: `quota_exhausted`, `billing`, and `auth` only when the
- *   credential itself was rejected (401, `UNAUTHENTICATED`, `API_KEY_*`-style
- *   codes). A plain 403 (often a gateway's content or region refusal) does not
- *   switch and does not mark the model.
+ * - Switching classes: `quota_exhausted`, `billing`, `auth` (credential rejected: 401,
+ *   `UNAUTHENTICATED`, `API_KEY_*`-style codes; or a plain 403, which switches without being
+ *   marked), and `rate_limit` within an account pool (see above).
  * - Timeouts of the provider attempt (the resilience per-attempt timer, anything
  *   `classifyProviderError` calls `timeout`, but never a caller-supplied signal's
  *   `TimeoutError`) switch only after {@link CONSECUTIVE_TIMEOUTS_TO_SWITCH} consecutive
@@ -29,7 +46,8 @@
  *   Like timeouts the switch is operation-local; the model is skipped globally
  *   ({@link TRANSIENT_FALLBACK_COOLDOWN_MS}) only when {@link TIMEOUT_GLOBAL_OPERATIONS} distinct
  *   operations gave up on it within {@link TIMEOUT_GLOBAL_WINDOW_MS}.
- * - Rate limits, bad requests, content refusals and context overflow never switch.
+ * - Rate limits without another pool account, bad requests, content refusals and context
+ *   overflow never switch.
  * - A failure that is not switched is reported (`onFallbackSkipped`) with why: no fallback is
  *   configured, the failure class does not switch, or every fallback was tried / passed over.
  * - Switching happens per request, from the current transcript. A failed
@@ -78,10 +96,22 @@ import { estimateTextTokens } from "../compaction/token-counter.js";
  * `unsupported_parameter`: a fallback candidate rejected a request option it does not support;
  * switches to the next fallback without marking the candidate globally unavailable.
  */
-export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "timeout" | "network" | "server" | "context_overflow" | "invalid_response" | "unsupported_parameter";
+/**
+ * `rate_limit`: a 429 of one account switches only to another account of the same service pool
+ * (same model); without one the same-model retries of `provider-resilience` handle it.
+ */
+export type ModelFallbackReason = "quota_exhausted" | "billing" | "auth" | "rate_limit" | "timeout" | "network" | "server" | "context_overflow" | "invalid_response" | "unsupported_parameter";
 
 /** User-visible note for a turn answered by a fallback model. */
 export const MODEL_FALLBACK_NOTICE = "本轮由备用模型回答";
+/** User-visible note for a turn answered by another account (key) of the same service, same model. */
+export const ACCOUNT_FALLBACK_NOTICE = "本轮由同服务商备用账号回答";
+
+/** The note for a switch from `from` to `to`: same service and model is an account switch. */
+export function fallbackNotice(from: ModelFallbackEndpoint, to: ModelFallbackEndpoint): ModelFallbackNotice {
+  return samePool(from, to) ? ACCOUNT_FALLBACK_NOTICE : MODEL_FALLBACK_NOTICE;
+}
+export type ModelFallbackNotice = typeof MODEL_FALLBACK_NOTICE | typeof ACCOUNT_FALLBACK_NOTICE;
 
 /** Cooldown for a non-daily quota without a provider reset hint. */
 export const QUOTA_FALLBACK_COOLDOWN_MS = 60 * 60_000;
@@ -89,6 +119,8 @@ export const QUOTA_FALLBACK_COOLDOWN_MS = 60 * 60_000;
 export const BILLING_FALLBACK_COOLDOWN_MS = 60 * 60_000;
 /** Cooldown for a rejected credential; a fixed key is picked up after this. */
 export const AUTH_FALLBACK_COOLDOWN_MS = 15 * 60_000;
+/** Cooldown of a rate-limited (429) account without a provider `Retry-After` when its pool has another account. */
+export const RATE_LIMIT_ACCOUNT_COOLDOWN_MS = 60_000;
 /** Cooldown after repeated timeouts: short, a slow model usually recovers soon. */
 export const TIMEOUT_FALLBACK_COOLDOWN_MS = 5 * 60_000;
 /** Cooldown after several operations gave up on a model for network errors / 5xx (same as timeouts). */
@@ -193,6 +225,7 @@ export function modelFallbackResetAt(
     return now + QUOTA_FALLBACK_COOLDOWN_MS;
   }
   if (failure.kind === "timeout") return now + TIMEOUT_FALLBACK_COOLDOWN_MS;
+  if (failure.kind === "rate_limit") return now + RATE_LIMIT_ACCOUNT_COOLDOWN_MS;
   if (failure.kind === "network" || failure.kind === "server") return now + TRANSIENT_FALLBACK_COOLDOWN_MS;
   return now + (failure.kind === "billing" ? BILLING_FALLBACK_COOLDOWN_MS : AUTH_FALLBACK_COOLDOWN_MS);
 }
@@ -212,6 +245,12 @@ export interface ModelFallbackEndpoint {
   readonly profileId: string;
   readonly accountId: string;
   readonly model: string;
+  /**
+   * The provider service the account belongs to. Candidates of the same service and model are
+   * one account pool: an account-level failure moves to the next of them first, a service-level
+   * failure (network, 5xx, repeated timeouts) passes over all of them.
+   */
+  readonly serviceId?: string;
 }
 
 /** One switch to a fallback model; `phase: 'selection'` = the primary was already being skipped. */
@@ -226,7 +265,7 @@ export interface ModelFallbackEvent {
   readonly at: number;
   /** When `from` may be tried again (epoch ms). */
   readonly fromUntil?: number;
-  readonly notice: typeof MODEL_FALLBACK_NOTICE;
+  readonly notice: ModelFallbackNotice;
 }
 
 /**
@@ -499,7 +538,10 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
   /** This port serves one operation; its identity counts distinct operations for global timeout skips. */
   const operation = {};
   let active: ActiveTarget = { ...options.primary, switched: false };
-  let next = 0;
+  /** Candidates used, unusable or passed over for the rest of this operation (by index). */
+  const tried = new Set<number>();
+  /** Targets whose unsupported request options are stripped after an `unsupported-parameter` rejection. */
+  const pruned = new Set<string>();
   const timeouts = new Map<string, number>();
   /** Set after repeated timeouts when the attempt could not continue (its signal was aborted). */
   let pending: { readonly from: ModelFallbackEndpoint; readonly until?: number } | undefined;
@@ -520,10 +562,21 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
     quietly(() => options.onFallbackSkipped?.(Object.freeze({ purpose: options.purpose, from, kind, reason, at: registry.now() })));
   };
 
-  /** The next configured candidate that is not skipped, resolves and can serve `context`. */
-  const advance = async (context: Context): Promise<ActiveTarget | undefined> => {
-    while (next < options.fallbacks.length) {
-      const candidate = options.fallbacks[next++]!;
+  /**
+   * The next configured candidate that is not skipped, resolves and can serve `context`.
+   * `only`: consider just the candidates it accepts, leaving the others for a later switch
+   * (a rate limit moves within the account pool only). `pass`: pass over the candidates it
+   * accepts for the rest of the operation (a service-level failure skips the whole pool).
+   */
+  const advance = async (context: Context, filter: Readonly<{
+    only?: (endpoint: ModelFallbackEndpoint) => boolean;
+    pass?: (endpoint: ModelFallbackEndpoint) => boolean;
+  }> = {}): Promise<ActiveTarget | undefined> => {
+    for (const [index, candidate] of options.fallbacks.entries()) {
+      if (tried.has(index)) continue;
+      if (filter.only && !filter.only(candidate.endpoint)) continue;
+      tried.add(index);
+      if (filter.pass?.(candidate.endpoint)) continue;
       if (registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model)) continue;
       let resolved: Omit<ModelFallbackTarget, "endpoint">;
       try {
@@ -545,7 +598,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
   const switchTo = (target: ActiveTarget, from: ModelFallbackEndpoint, reason: ModelFallbackReason, at: number, until?: number) => {
     active = target;
     report(Object.freeze({ purpose: options.purpose, from, to: target.endpoint, reason, phase: "request",
-      at, ...(until !== undefined ? { fromUntil: until } : {}), notice: MODEL_FALLBACK_NOTICE }));
+      at, ...(until !== undefined ? { fromUntil: until } : {}), notice: fallbackNotice(from, target.endpoint) }));
   };
 
   /**
@@ -569,9 +622,19 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
     }
   };
 
+  /** A remaining candidate of the same account pool (same service and model) that is not being skipped. */
+  const poolMember = (of: ModelFallbackEndpoint) => (endpoint: ModelFallbackEndpoint) =>
+    samePool(endpoint, of) && endpoint.accountId !== of.accountId;
+  const hasPoolMember = (of: ModelFallbackEndpoint) => options.fallbacks.some((candidate, index) =>
+    !tried.has(index) && poolMember(of)(candidate.endpoint)
+    && !registry.unavailable(candidate.endpoint.accountId, candidate.endpoint.model));
+
   /** The fallback's own execution policy and output limit; thinking off when the transcript requires it. */
   const invoke = (method: keyof LlmCompletionPort, target: ActiveTarget, context: Context, streamOptions: StreamOptions | undefined) => {
-    if (!target.switched) return target.completion[method](target.model, context, streamOptions);
+    if (!target.switched) {
+      const adapted = pruned.has(endpointKey(target.endpoint)) ? stripUnsupportedOptions(target.model, streamOptions) : streamOptions;
+      return target.completion[method](target.model, context, adapted);
+    }
     const fit = fitFor(target.model, context);
     const port = createResilientCompletionPort(target.completion, {
       config: resolveProviderResilienceConfig(target.model.executionPolicy),
@@ -604,7 +667,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
         const from = pending;
         pending = undefined;
         if (streamOptions?.retryAllowed?.() !== false) {
-          const target = await advance(context);
+          const target = await advance(context, { pass: serviceFailure(from.from, "timeout") });
           if (target) switchTo(target, from.from, "timeout", registry.now(), from.until);
         }
       }
@@ -647,24 +710,51 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
           const final = current.switched || streamOptions?.willRetry?.(error) !== true;
           let reason: ModelFallbackReason;
           let until: number | undefined;
+          /** Which candidates the switch may go to (see `advance`). */
+          let filter: Parameters<typeof advance>[1] = {};
+          /** A cooldown applied only once the switch found a target (a 429 must not leave its pool). */
+          let markOnSwitch: (() => number) | undefined;
           const now = registry.now();
           if (failure) {
+            // Account level: cool down only this account; its pool's next account keeps the model.
             reason = failure.kind;
             until = registry.markUnavailable({ accountId: current.endpoint.accountId, model: current.endpoint.model,
               reason: failure.kind, until: modelFallbackResetAt(failure, now) }).until;
+          } else if (!signal?.aborted && causeKind === "auth") {
+            // A plain 403 (not a rejected credential): another account may be allowed. It may be a
+            // gateway's content or region refusal of this request, so nothing is cooled down.
+            reason = "auth";
+          } else if (!signal?.aborted && causeKind === "rate_limit" && hasPoolMember(current.endpoint)) {
+            // A 429 with another account of the same pool: switch now instead of waiting it out.
+            reason = "rate_limit";
+            const classification = classify(cause);
+            markOnSwitch = () => registry.markUnavailable({ accountId: current.endpoint.accountId, model: current.endpoint.model,
+              reason: "rate_limit", until: modelFallbackResetAt(classification, now) }).until;
+            filter = { only: poolMember(current.endpoint) };
           } else if (causeKind === "network" || causeKind === "server") {
             // Same-model retries first (#1250 fallback-skips-network-and-5xx): switch on the request they give up on.
             if (!final) throw error;
             reason = causeKind;
             until = operationSkip(current.endpoint, causeKind);
+            filter = { pass: serviceFailure(current.endpoint, causeKind) };
           } else if (classified === "no_response") {
             timeouts.delete(endpointKey(current.endpoint));
             reason = "timeout";
             until = operationSkip(current.endpoint, "timeout");
-          } else if (current.switched && isUnsupportedParameterError(cause)) {
-            // A fallback candidate rejected a request parameter its protocol does not support:
-            // continue to the next fallback without marking this candidate globally unavailable.
+            filter = { pass: serviceFailure(current.endpoint, "timeout") };
+          } else if (!signal?.aborted && isUnsupportedParameterError(cause)) {
+            // Protocol mismatch: strip the options the model declares unsupported and ask it once
+            // more; otherwise pass it over for this request. Nothing is cooled down.
+            const key = endpointKey(current.endpoint);
+            // A fallback in use already runs without them (`pruneFallbackStreamOptions`).
+            if (!current.switched && !pruned.has(key) && hasUnsupportedOptions(current.model, streamOptions)
+              && !streamed && streamOptions?.retryAllowed?.() !== false) {
+              pruned.add(key);
+              continue;
+            }
             reason = "unsupported_parameter";
+            // A model-level mismatch: the other keys of the same pool would reject it the same way.
+            filter = { pass: (endpoint) => samePool(endpoint, current.endpoint) };
           } else {
             if (causeKind !== "timeout") {
               if (final) skipped(current.endpoint, causeKind, "not_switching");
@@ -681,6 +771,7 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             timeouts.delete(key);
             reason = "timeout";
             until = operationSkip(current.endpoint, "timeout");
+            filter = { pass: serviceFailure(current.endpoint, "timeout") };
           }
           // Text already reached the user, or the caller forbids another attempt: no switch.
           if (streamed || streamOptions?.retryAllowed?.() === false) {
@@ -697,11 +788,12 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             }
             attemptSignal = callerSignal;
           }
-          const target = await advance(context);
+          const target = await advance(context, filter);
           if (!target) {
             skipped(current.endpoint, causeKind, "exhausted");
             throw error;
           }
+          if (markOnSwitch) until = markOnSwitch();
           switchTo(target, current.endpoint, reason, now, until);
         }
       }
@@ -753,4 +845,33 @@ function isUnsupportedParameterError(error: unknown): boolean {
     inner && typeof inner === "object"
     && (inner as { readonly code?: unknown }).code === "unsupported-parameter",
   );
+}
+
+/** Two endpoints of one account pool: the same service and model (service known on both). */
+function samePool(a: ModelFallbackEndpoint, b: ModelFallbackEndpoint): boolean {
+  return a.serviceId !== undefined && a.serviceId === b.serviceId && a.model === b.model;
+}
+
+/**
+ * Candidates a service-level failure of `from` passes over: every account of its service for a
+ * network failure (the service cannot be reached), its account pool (same model) for 5xx and
+ * timeouts (another model of the service may still answer).
+ */
+function serviceFailure(from: ModelFallbackEndpoint, kind: "network" | "server" | "timeout"): (endpoint: ModelFallbackEndpoint) => boolean {
+  return (endpoint) => from.serviceId !== undefined && endpoint.serviceId === from.serviceId
+    && (kind === "network" || endpoint.model === from.model);
+}
+
+/** Whether the caller's options carry any option `model` declares unsupported. */
+function hasUnsupportedOptions(model: Pick<Model, "unsupportedRequestOptions">, options: StreamOptions | undefined): boolean {
+  return Boolean(options && model.unsupportedRequestOptions?.some(key => (key as string) !== "signal"
+    && (options as Record<string, unknown>)[key] !== undefined));
+}
+
+/** The caller's options without those `model` declares unsupported. */
+function stripUnsupportedOptions(model: Pick<Model, "unsupportedRequestOptions">, options: StreamOptions | undefined): StreamOptions | undefined {
+  if (!options || !model.unsupportedRequestOptions?.length) return options;
+  const adapted = { ...options } as Record<string, unknown>;
+  for (const key of model.unsupportedRequestOptions) if ((key as string) !== "signal") delete adapted[key];
+  return adapted as StreamOptions;
 }

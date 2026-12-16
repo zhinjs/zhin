@@ -1,6 +1,6 @@
 import {
   ProviderError, type ExecutionBinding, type InferencePurpose, type ModelKind, type ProfileRef,
-  type ProviderCallContext, type ProviderGraph, type ScopedModelSelection, type ProfileView, type ProfileSelection, type ProviderSelectionSource, type DecisionPurpose,
+  type ProviderCallContext, type ProviderGraph, type ProviderAccount, type ScopedModelSelection, type ProfileView, type ProfileSelection, type ProviderSelectionSource, type DecisionPurpose,
 } from './types.js';
 import { ambientJudgeChain } from './ambient-judge.js';
 
@@ -82,9 +82,31 @@ export function createProfileReference<K extends ModelKind>(input: Readonly<{
   binding: ExecutionBinding; kind: K;
 }>): ProfileRef<K> {
   if (!input.binding.model.kinds.includes(input.kind)) throw new ProviderError('unsupported-capability');
+  const pooled = input.binding.account.id !== input.binding.profile.accountId;
   return Object.freeze({ id: input.binding.profile.id, rootId: input.binding.profile.rootId,
     revision: input.binding.profile.revision, accountId: input.binding.account.id,
-    accountIncarnation: input.binding.account.incarnation, kind: input.kind }) as ProfileRef<K>;
+    accountIncarnation: input.binding.account.incarnation, kind: input.kind, ...(pooled ? { pooled: true } : {}) }) as ProfileRef<K>;
+}
+/**
+ * The account pool behind one account: the other accounts of the same service and the same
+ * owner, ordered by `priority` (smaller first; accounts without one last, in configuration
+ * order). The account itself is not included: it answers first.
+ */
+export function providerAccountPool(input: Readonly<{ graph: ProviderGraph; accountId: string }>): readonly ProviderAccount[] {
+  const own = Object.hasOwn(input.graph.accounts, input.accountId) ? input.graph.accounts[input.accountId] : undefined;
+  if (!own) return Object.freeze([]);
+  const rank = (account: ProviderAccount) => account.priority ?? Number.POSITIVE_INFINITY;
+  return Object.freeze(Object.values(input.graph.accounts)
+    .map((account, index) => ({ account, index }))
+    .filter(({ account }) => account.id !== own.id && account.serviceId === own.serviceId && account.ownerId === own.ownerId)
+    .sort((a, b) => (rank(a.account) - rank(b.account)) || (a.index - b.index))
+    .map(({ account }) => account));
+}
+/** A Profile executed on another account of its pool (see {@link providerAccountPool}). */
+export function pooledExecutionBinding(input: Readonly<{ binding: ExecutionBinding; account: ProviderAccount }>): ExecutionBinding {
+  const { binding, account } = input;
+  if (account.serviceId !== binding.service.id || account.ownerId !== binding.profile.ownerId) throw new ProviderError('forbidden');
+  return Object.freeze({ ...binding, account });
 }
 export function persistentProfileSelection<K extends ModelKind>(reference: ProfileRef<K>): ProfileSelection<K> {
   return Object.freeze({ id: reference.id, rootId: reference.rootId, accountId: reference.accountId,
@@ -103,9 +125,16 @@ export function resolveProviderProfile<K extends ModelKind>(input: ResolveProvid
   if (!id) throw new ProviderError('not-configured');
   const profile = Object.hasOwn(graph.profiles, id) ? graph.profiles[id] : undefined;
   if (!profile) throw new ProviderError('profile-not-found');
-  const account = graph.accounts[profile.accountId];
-  const service = account && graph.services[account.serviceId];
-  if (!account || !service) throw new ProviderError('invalid-graph');
+  const own = graph.accounts[profile.accountId];
+  const service = own && graph.services[own.serviceId];
+  if (!own || !service) throw new ProviderError('invalid-graph');
+  // A pooled reference runs the Profile on another account of its own account's pool.
+  let account = own;
+  if (reference?.pooled === true && reference.accountId !== own.id) {
+    const pooled = Object.hasOwn(graph.accounts, reference.accountId) ? graph.accounts[reference.accountId] : undefined;
+    if (!pooled || pooled.serviceId !== own.serviceId || pooled.ownerId !== own.ownerId) throw new ProviderError('stale-reference');
+    account = pooled;
+  }
   if ((profile.ownerId !== context.ownerId && profile.ownerId !== context.hostOwnerId)
     || profile.ownerId !== account.ownerId
     || (service.ownerId !== account.ownerId && service.ownerId !== context.hostOwnerId)) throw new ProviderError('forbidden');

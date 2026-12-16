@@ -227,3 +227,16 @@ it('rejects undefined or invisible Decision Profiles at save and import (ADR 004
   await expect(reviewer(privateGraph, 'alice')({ version: 1, purposes: { decisions: { tools: { profile: 'private', mode: 'active' } } } },
     { profiles: { private: 'alice' } })).rejects.toThrow('forbidden');
 });
+it('keeps an account pool priority until it is changed or cleared', async () => {
+  const withPriority = { ...document, accounts: { ...document.accounts, secondary: { ...document.accounts.secondary, priority: 2 } } };
+  const first = await reviewer()(withPriority);
+  const secondary = first.bindings.accounts.secondary;
+  expect(first.graph.accounts[secondary].priority).toBe(2);
+  const kept = await reviewer(first.graph)({ version: 1, accounts: { secondary: { service: 'products', auth: { method: 'oauth' } } },
+    services: document.services }, first.bindings);
+  expect(kept.graph.accounts[secondary].priority).toBe(2);
+  const cleared = await reviewer(first.graph)({ version: 1, accounts: { secondary: { service: 'products', auth: { method: 'oauth' }, priority: null } },
+    services: document.services }, first.bindings);
+  expect(cleared.graph.accounts[secondary]).not.toHaveProperty('priority');
+  await expect(reviewer()({ ...document, accounts: { primary: { ...document.accounts.primary, priority: 'first' } } })).rejects.toThrow('invalid-plan');
+});

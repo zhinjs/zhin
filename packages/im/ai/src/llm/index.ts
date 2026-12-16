@@ -119,6 +119,8 @@ export {
   CONSECUTIVE_TIMEOUTS_TO_SWITCH,
   MAX_FALLBACK_SKIP_MS,
   MODEL_FALLBACK_NOTICE,
+  ACCOUNT_FALLBACK_NOTICE,
+  fallbackNotice,
   ModelAvailabilityRegistry,
   QUOTA_FALLBACK_COOLDOWN_MS,
   TIMEOUT_FALLBACK_COOLDOWN_MS,
@@ -142,6 +144,7 @@ export type {
   ModelFallbackEndpoint,
   ModelFallbackEvent,
   ModelFallbackReason,
+  ModelFallbackNotice,
   ModelFallbackTarget,
   ModelUnavailability,
 } from './model-fallback.js';

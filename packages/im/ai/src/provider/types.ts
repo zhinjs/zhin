@@ -50,6 +50,13 @@ export interface ProviderAccount extends ProviderResource {
   readonly serviceId: string;
   readonly incarnation: string;
   readonly authentication: AccountAuthentication;
+  /**
+   * Order of this account in its service's account pool: smaller is tried first. Accounts
+   * without one follow those with one, in configuration order. A selected Profile's own
+   * account always answers first; the other accounts of the same service (same owner)
+   * back it up in this order with the same model before any configured fallback.
+   */
+  readonly priority?: number;
 }
 export interface ModelProfile<Parameters = JsonObject> extends ProviderResource {
   readonly accountId: string;
@@ -142,6 +149,12 @@ export interface ProfileRef<K extends ModelKind = ModelKind> {
   readonly accountId: string;
   readonly accountIncarnation: string;
   readonly kind: K;
+  /**
+   * The Profile runs on another account of its own account's service pool (`accountId`),
+   * not on the account the Profile names. Set only by `createProfileReference` for a pooled
+   * binding; resolution then checks pool membership instead of the Profile's account.
+   */
+  readonly pooled?: true;
   readonly [profileKind]: K;
 }
 /** Durable selection pins resource/account identity, not a past configuration revision. */

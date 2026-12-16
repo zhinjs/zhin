@@ -1027,6 +1027,7 @@ export class InferenceManagementService {
           service: account.serviceId,
           auth: account.authentication,
           ...(account.label ? { label: account.label } : {}),
+          ...(account.priority !== undefined ? { priority: account.priority } : {}),
         },
       ])
     );
