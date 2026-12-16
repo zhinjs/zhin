@@ -70,6 +70,7 @@ function EyeOffIcon() {
  */
 export function SecretInput({
   className,
+  style,
   wrapperClassName,
   disabled,
   value,
@@ -87,6 +88,7 @@ export function SecretInput({
     <div
       data-slot="secret-input"
       className={cn('relative flex w-full items-center', wrapperClassName)}
+      style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}
     >
       <Input
         {...props}
@@ -95,6 +97,7 @@ export function SecretInput({
         defaultValue={defaultValue}
         disabled={disabled}
         className={cn('pr-9', className)}
+        style={{ ...style, width: '100%', paddingRight: 36 }}
       />
       <button
         type="button"
@@ -114,6 +117,18 @@ export function SecretInput({
             ? 'cursor-not-allowed opacity-40'
             : 'hover:bg-sunken hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         )}
+        style={{
+          position: 'absolute',
+          right: 6,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          width: 28,
+          height: 28,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 6,
+        }}
       >
         {effectiveRevealed ? <EyeOffIcon /> : <EyeIcon />}
       </button>

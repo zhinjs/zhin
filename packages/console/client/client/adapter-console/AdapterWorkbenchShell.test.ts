@@ -303,4 +303,54 @@ describe('AdapterWorkbenchShell', () => {
     env2.rerender();
     expect(onEditById).toHaveBeenCalledTimes(1); // deps unchanged unless children/editQuery/onEditById change
   });
+
+  it('renders AdapterAccountCard avatar with explicit inline 40x40 dimensions and no Tailwind v3.4 size-* classes', () => {
+    const env = createHookEnv();
+    const mod = env.load(file('./AdapterWorkbenchShell.tsx'));
+    const CardComp = mod.AdapterAccountCard as (...args: unknown[]) => unknown;
+
+    const tree = env.mount(() =>
+      CardComp({
+        name: 'ICQQ Bot',
+        subtitle: '1659488338',
+        avatarUrl: 'https://q1.qlogo.cn/g?b=qq&nk=1659488338&s=640',
+        state: 'online',
+        selected: true,
+      }),
+    );
+
+    const nodes = allNodes(tree);
+    const img = nodes.find((n) => n.type === 'img');
+    expect(img).toBeDefined();
+    expect(img?.props?.style).toMatchObject({
+      width: 40,
+      height: 40,
+      objectFit: 'cover',
+      borderRadius: '9999px',
+      display: 'block',
+    });
+
+    const card = nodes.find((n) => n.props?.['data-slot'] === 'adapter-account-card');
+    expect(card?.props?.style).toMatchObject({
+      boxShadow: '0 0 0 2px hsl(var(--console-primary) / 0.25)',
+    });
+
+    const statusDot = nodes.find(
+      (n) => n.type === 'span' && n.props?.['aria-hidden'] === 'true' && typeof n.props?.style === 'object',
+    );
+    expect(statusDot?.props?.style).toMatchObject({
+      position: 'absolute',
+      right: -2,
+      bottom: -2,
+      width: 12,
+      height: 12,
+    });
+
+    const allClassNames = nodes
+      .map((n) => (typeof n.props?.className === 'string' ? n.props.className : ''))
+      .join(' ');
+    expect(allClassNames).not.toMatch(/\bsize-10\b/);
+    expect(allClassNames).not.toMatch(/\bsize-3\b/);
+    expect(allClassNames).not.toMatch(/\bring-2\b/);
+  });
 });
