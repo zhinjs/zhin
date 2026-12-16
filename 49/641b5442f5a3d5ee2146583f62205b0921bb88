@@ -1,0 +1,18 @@
+.changeset/fix-icqq-content-resolver-bounded-lru.md
+  h_6f5e45c41d0910 1-5
+plugins/adapters/icqq/src/content-resolver.ts
+  h_6f5e45c41d0910 14-30,34-37,46,48-56,60-97,106
+plugins/adapters/icqq/tests/content-resolver.test.ts
+  h_6f5e45c41d0910 1-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "49641b5442f5a3d5ee2146583f62205b0921bb88",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
