@@ -1,0 +1,20 @@
+packages/im/agent/src/plugin-runtime/ingress/scene-event-ingress.ts
+  h_6f5e45c41d0910 625
+packages/im/zhin/tests/instance/agent/turn/control-gate.test.ts
+  h_6f5e45c41d0910 174,176
+packages/im/zhin/tests/instance/agent/turn/decision-audit.test.ts
+  h_6f5e45c41d0910 114-118
+packages/im/zhin/tests/instance/agent/turn/scene-event-wake.test.ts
+  h_6f5e45c41d0910 160-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "95553b6aa78007eba68d713ebda11776644475aa",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
