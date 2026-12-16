@@ -1,5 +1,22 @@
 # @zhin.js/agent
 
+## 1.11.12
+
+### Patch Changes
+
+- cc1d91f: 服务商有序账号池与分级 Fallback：`ProviderAccount` 新增可选 `priority`（数字越小越优先，不填排在最后，兼容老配置），运行时把同一服务商下其余账号按顺位展开在当前模型之后（同一 Profile、同一模型）。失败分四级处理：账号级（401 / 402 / 403、额度用完，以及有同服务商备用账号时的 429）只冷却当前账号、先切同服务商下一个 Key 保原模型，Key 用完再切备用模型（单纯的 403 切换但不冷却）；服务商 / 模型级（网络失败、5xx、连续超时）跳过同服务商其余 Key（网络失败跳过整个服务商，5xx / 超时跳过同模型的账号池），直切下一个备用服务商或模型；协议不兼容（`unsupported-parameter`）先去掉模型声明不支持的参数再问一次，否则顺位跳过，不冷却；上下文超长、内容拦截、取消不切换。
+- cc2f07e: Fix unattended `TurnIngress` construction in `SceneEventIngress.wakeScene` (and guard unattended `TurnRequest`/`ActorTurn` paths) so unattended turns never pass interactive ports (`reply`, `approval`, `question`) to `createTurnIngress()`, preserving non-interactive outbound delivery.
+- e9fd1cb: Prune driver-declared unsupported request options (and driver-owned prompt cache routing hints) when switching to a cross-driver fallback model at request time, and continue to the next fallback candidate if a fallback rejects with `ProviderProtocolError('unsupported-parameter')`. Direct calls to a primary model preserve strict parameter validation.
+- 168cbd3: 账号池：主模型因网络错误、5xx 或超时被全局跳过时，下一次请求在选择阶段也跳过同服务商的其他 Key（网络错误跳过整个服务商，5xx / 超时跳过同模型的账号池），直接用下一个备用服务商或模型，与请求中途切换的规则一致（移植自 #1571）。
+- Updated dependencies [9871d4f]
+- Updated dependencies [175b82e]
+- Updated dependencies [cc1d91f]
+- Updated dependencies [e9fd1cb]
+- Updated dependencies [07b2f9b]
+  - @zhin.js/core@1.15.12
+  - @zhin.js/adapter@1.6.12
+  - @zhin.js/ai@1.9.10
+
 ## 1.11.11
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @zhin.js/plugin-lottery
 
+## 1.1.40
+
+### Patch Changes
+
+- Updated dependencies [085f9c1]
+- Updated dependencies [dbeb74d]
+  - @zhin.js/client@1.5.13
+
 ## 1.1.39
 
 ### Patch Changes
