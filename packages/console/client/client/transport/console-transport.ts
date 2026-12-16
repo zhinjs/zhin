@@ -84,6 +84,12 @@ export class ConsoleTransport {
   private durableCursorBlocked = false;
   private disposed = false;
   private connectionGeneration = 0;
+  /** Callers that need the page to stay (a dependency transaction's receipt on screen). */
+  private reloadHolds = new Set<symbol>();
+  /** Dependency transactions seen starting on the event stream, each forgotten after its result or a quiet `packageOperationTimeout`. */
+  private packageTransactions = new Map<string, ReturnType<typeof setTimeout>>();
+  /** A page reload asked for while held: done once nothing holds it any more. */
+  private pendingReload = false;
 
   constructor(config: ConsoleTransportConfig = {}, callbacks: ConsoleTransportCallbacks = {}) {
     this.config = {
@@ -421,10 +427,76 @@ export class ConsoleTransport {
     return this.state;
   }
 
+  /**
+   * Keeps the page from reloading on `hmr:reload` / `system:restarting` until the returned
+   * release is called (idempotent). A dependency transaction stops and starts the instance, whose
+   * new generation asks every Console to reload: without a hold the page reloads mid-transaction
+   * and its receipt (result, failure reason, 需要配置 cards) is lost. A reload asked for while
+   * held runs once the last hold is released and no transaction is running.
+   */
+  holdReload(): () => void {
+    const hold = Symbol('reload-hold');
+    this.reloadHolds.add(hold);
+    return () => {
+      if (this.reloadHolds.delete(hold)) this.flushReload();
+    };
+  }
+
+  /** A reload is waiting for {@link holdReload} releases or a running dependency transaction. */
+  get reloadDeferred(): boolean {
+    return this.pendingReload;
+  }
+
+  private requestReload(delayMs: number): void {
+    if (this.reloadHolds.size || this.packageTransactions.size) {
+      if (!this.pendingReload) console.info('[HMR] Reload deferred until the dependency transaction result is dismissed');
+      this.pendingReload = true;
+      return;
+    }
+    this.pendingReload = false;
+    // A delayed reload checks again when it fires: a transaction or hold may have started meanwhile.
+    if (delayMs > 0) setTimeout(() => { if (!this.disposed) this.requestReload(0); }, delayMs);
+    else window.location.reload();
+  }
+
+  private flushReload(): void {
+    if (!this.pendingReload || this.disposed || this.reloadHolds.size || this.packageTransactions.size) return;
+    console.info('[HMR] Reloading after the dependency transaction');
+    this.requestReload(0);
+  }
+
+  /** Follows `gateway.packages.progress` so a reload never lands while a transaction runs. */
+  private trackPackageTransaction(data: unknown): void {
+    const event = data && typeof data === 'object' ? data as { type?: unknown; id?: unknown } : undefined;
+    if (typeof event?.id !== 'string') return;
+    const previous = this.packageTransactions.get(event.id);
+    if (previous) clearTimeout(previous);
+    if (event.type === 'result') {
+      if (this.packageTransactions.delete(event.id)) this.flushReload();
+      return;
+    }
+    // Only a transaction seen starting is tracked: a late event of an unseen one must not hold reloads.
+    if (event.type !== 'start' && !previous) return;
+    // A lost result must not hold reloads for ever: any event of the transaction renews the wait.
+    // Gateway frames are not replayed from history, so a result sent while the stream reconnects
+    // across the instance restart is lost; a tab that only watched the transaction then reloads
+    // after this quiet period (the tab that ran it holds the page through holdReload anyway).
+    const expiry = setTimeout(() => {
+      this.packageTransactions.delete(event.id as string);
+      this.flushReload();
+    }, this.config.packageOperationTimeout);
+    (expiry as { unref?: () => void }).unref?.();
+    this.packageTransactions.set(event.id, expiry);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disconnect();
     this.disposed = true;
+    for (const timer of this.packageTransactions.values()) clearTimeout(timer);
+    this.packageTransactions.clear();
+    this.reloadHolds.clear();
+    this.pendingReload = false;
     this.connectedListeners.clear();
     this.eventListeners.clear();
     this.recoveryGapListeners.clear();
@@ -743,14 +815,18 @@ export class ConsoleTransport {
       }
       return;
     }
+    if (t === GATEWAY_PACKAGES_PROGRESS && message.delivery !== 'history') {
+      this.trackPackageTransaction(message.data);
+      return;
+    }
     if (t === "hmr:reload" && message.delivery !== 'history') {
       console.info(`[HMR] File changed, reloading...`);
-      window.location.reload();
+      this.requestReload(0);
       return;
     }
     if (t === "system:restarting" && message.delivery !== 'history') {
       console.info("[System] Server restarting, will reload shortly...");
-      setTimeout(() => window.location.reload(), 3000);
+      this.requestReload(3000);
       return;
     }
   }
