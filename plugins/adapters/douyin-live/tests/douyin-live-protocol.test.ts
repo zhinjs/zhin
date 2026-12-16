@@ -58,6 +58,14 @@ describe('douyin live frames', () => {
     });
   });
 
+  it('reads the sender avatar thumbnail and ignores a non-http one', () => {
+    const avatar = 'https://p3.douyinpic.com/aweme/100x100/avatar.jpeg';
+    const withAvatar = decodeWebcastFrame(chatFrame({ text: 'hi', uid: 1, nickname: 'a', msgId: 5, avatar }, { gzip: false }))!;
+    expect(parseChatMessage(withAvatar.response!.messages[0]!)?.avatar).toBe(avatar);
+    const unsafe = decodeWebcastFrame(chatFrame({ text: 'hi', uid: 1, nickname: 'a', msgId: 6, avatar: 'javascript:x' }, { gzip: false }))!;
+    expect(parseChatMessage(unsafe.response!.messages[0]!)).not.toHaveProperty('avatar');
+  });
+
   it('decodes an uncompressed payload too', () => {
     const decoded = decodeWebcastFrame(chatFrame({ text: 'raw', uid: 1, nickname: 'a', msgId: 5 }, { gzip: false }))!;
     expect(parseChatMessage(decoded.response!.messages[0]!)?.text).toBe('raw');

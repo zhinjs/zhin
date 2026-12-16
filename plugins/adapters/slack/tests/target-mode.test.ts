@@ -36,6 +36,7 @@ it('keeps the real Slack WebClient and exact ingress envelope without creating a
     expect(received.client).toBe(endpoint);
     expect((received.payload as { event: unknown }).event).toBe(envelope);
     expect(await harness.send({ conversation: { endpoint: { id: harness.canonicalId, adapter: 'slack' }, kind: 'private', id: 'D1' }, payload: 'reply' })).toContain('1700000001.001');
-    expect(api.mock.calls.map(([method]) => method)).toEqual(['auth.test', 'chat.postMessage']);
+    // `users.info` is the background sender-profile lookup (name / avatar), not part of the ingress or send path.
+    expect(api.mock.calls.map(([method]) => method).filter(method => method !== 'users.info')).toEqual(['auth.test', 'chat.postMessage']);
   } finally { await harness.stop(); }
 });

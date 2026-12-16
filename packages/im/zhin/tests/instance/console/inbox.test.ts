@@ -151,6 +151,14 @@ describe('buildInboxMessageRow', () => {
     });
   });
 
+  it('keeps the inbound sender avatar in sender_payload (never for outbound rows)', () => {
+    const avatar = 'https://cdn.example.test/u/10001.png';
+    expect(buildInboxMessageRow(inboundEvent({ sender: { id: '10001', avatar } }), resolveEndpoint).sender_payload)
+      .toBe(JSON.stringify({ avatar }));
+    expect(buildInboxMessageRow(inboundEvent({ direction: 'outbound', sender: { id: '10001', avatar } }), resolveEndpoint).sender_payload)
+      .toBe('{}');
+  });
+
   it('maps outbound events: sender is the endpoint itself', () => {
     const rendering = { forms: ['text'] as const, fallbacks: ['interactive_text_policy'] as const };
     const row = buildInboxMessageRow(
@@ -236,6 +244,21 @@ describe('InboxMessageRecorder', () => {
     const table = rows.get(INBOX_TABLE_MESSAGE)!;
     expect(table.map((row) => row.endpoint_id)).toEqual(['', '8596238', '8596238']);
     expect(getEndpointCalls).toBe(2);
+  });
+
+  it('end-to-end: the stored sender avatar comes back on inbox.messages', async () => {
+    const { host } = fakeDatabaseHost([INBOX_TABLE_MESSAGE]);
+    const recorder = new InboxMessageRecorder(fakeIm('1234').im, host);
+    const avatar = 'https://cdn.example.test/u/10001.png';
+    recorder.record(inboundEvent({ sender: { id: '10001', name: '张三', avatar } }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const result = await dispatchExtendedConsoleRpc(
+      'inbox.messages',
+      { adapter: 'icqq', endpointKey: '1234', channelId: '888', channelType: 'group' },
+      { fullScope: true, projectRoot: '/tmp/project', databaseHost: { models: host.models } },
+    );
+    const data = (result as { data: { messages: Record<string, unknown>[] } }).data;
+    expect(data.messages[0]!.sender).toEqual({ id: '10001', name: '张三', avatar });
   });
 
   it('end-to-end: rows written by the recorder are readable via console-rpc-extended', async () => {

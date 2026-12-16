@@ -87,6 +87,8 @@ export interface DiscordInboundMessage {
   readonly channelKind: 'private' | 'group' | 'channel';
   readonly authorId: string;
   readonly authorName: string;
+  /** Public CDN address of the author's (guild or global) avatar. */
+  readonly authorAvatar?: string;
   readonly authorBot?: boolean;
   readonly createdTimestamp: number;
   readonly guildId?: string;
@@ -594,6 +596,32 @@ export function formatSlashCommandContent(interaction: Record<string, unknown>):
 const THREAD_CHANNEL_TYPES = new Set([10, 11, 12]);
 
 /** Parent channel of a raw API channel object when it is a thread. */
+const DISCORD_CDN = 'https://cdn.discordapp.com';
+
+/**
+ * Avatar of a raw API user (`{ id, avatar, discriminator }`): the custom avatar hash, else the
+ * default avatar Discord itself shows (`(id >> 22) % 6`, or `discriminator % 5` for legacy tags).
+ */
+export function discordUserAvatarUrl(user: Record<string, unknown> | undefined): string | undefined {
+  const id = typeof user?.id === 'string' ? user.id : undefined;
+  if (!id || !/^\d{1,20}$/u.test(id)) return undefined;
+  const hash = typeof user?.avatar === 'string' && /^(a_)?[0-9a-f]{32}$/u.test(user.avatar) ? user.avatar : undefined;
+  if (hash) return `${DISCORD_CDN}/avatars/${id}/${hash}.${hash.startsWith('a_') ? 'gif' : 'png'}?size=128`;
+  const discriminator = Number(user?.discriminator ?? 0);
+  const index = discriminator > 0 ? discriminator % 5 : Number((BigInt(id) >> 22n) % 6n);
+  return `${DISCORD_CDN}/embed/avatars/${index}.png`;
+}
+
+/** discord.js `displayAvatarURL()` of a member / user, when the object has one. */
+export function discordDisplayAvatar(entity: unknown): string | undefined {
+  const target = entity as { displayAvatarURL?: (options?: { size?: number }) => string } | null | undefined;
+  if (!target || typeof target.displayAvatarURL !== 'function') return undefined;
+  try {
+    const url = target.displayAvatarURL({ size: 128 });
+    return typeof url === 'string' && url.startsWith('https://') ? url : undefined;
+  } catch { return undefined; }
+}
+
 export function discordThreadParentOf(channel: unknown): string | undefined {
   if (!channel || typeof channel !== 'object') return undefined;
   const raw = channel as { type?: unknown; parent_id?: unknown };
@@ -605,6 +633,7 @@ export function interactionToInboundMessage(interaction: Record<string, unknown>
   const user = member?.user
     ?? (interaction.user as Record<string, unknown> | undefined);
   const guildId = interaction.guild_id != null ? String(interaction.guild_id) : undefined;
+  const authorAvatar = discordUserAvatarUrl(user);
   // ADR 0056 §1: guild-level names only (the interaction bitfield includes channel overwrites).
   const platformPermissions = guildId ? discordGuildPermissionNamesFromChannelBitfield(member?.permissions) : [];
   const authorRoles = guildId && Array.isArray(member?.roles)
@@ -619,6 +648,7 @@ export function interactionToInboundMessage(interaction: Record<string, unknown>
     ...(discordThreadParentOf(interaction.channel) ? { threadParentId: discordThreadParentOf(interaction.channel)! } : {}),
     authorId: String(user?.id ?? ''),
     authorName: String(user?.username ?? user?.id ?? ''),
+    ...(authorAvatar ? { authorAvatar } : {}),
     createdTimestamp: Date.now(),
     guildId,
     ...(platformPermissions.length ? { platformPermissions } : {}),

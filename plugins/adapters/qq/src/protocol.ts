@@ -82,6 +82,8 @@ export interface QqInboundMessage {
   readonly channelId: string;
   readonly authorId: string;
   readonly authorName: string;
+  /** Public avatar address the event carries (guild `author.avatar`). */
+  readonly authorAvatar?: string;
   readonly authorRoles?: string[];
   readonly timestamp: number;
   readonly guildId?: string;
@@ -294,4 +296,17 @@ export function resolveOutboundMessageId(result: unknown): string {
     );
   }
   return String(id);
+}
+
+const QQ_OPENID = /^[0-9A-F]{32}$/iu;
+
+/**
+ * Sender avatar: the address the event carries (guild messages), else the public avatar QQ serves
+ * for a group / C2C openid under this bot's appid (`q.qlogo.cn/qqapp/<appid>/<openid>`).
+ */
+export function qqSenderAvatar(appid: string, msg: Pick<QqInboundMessage, 'authorAvatar' | 'authorId' | 'channelKind'>): string | undefined {
+  if (msg.authorAvatar) return msg.authorAvatar;
+  if (msg.channelKind !== 'group' && msg.channelKind !== 'private') return undefined;
+  if (!/^\d{1,20}$/u.test(appid) || !QQ_OPENID.test(msg.authorId)) return undefined;
+  return `https://q.qlogo.cn/qqapp/${appid}/${msg.authorId}/100`;
 }

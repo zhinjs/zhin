@@ -66,6 +66,11 @@ export interface EndpointIncomingMessage<TSegment = unknown> {
   readonly sender?: Readonly<{
     id: string;
     name?: string;
+    /**
+     * Public HTTP(S) address of the sender's avatar, when the platform hands one out (Console chat
+     * shows it). Never a URL that embeds credentials (a bot token, a signed download link).
+     */
+    avatar?: string;
     /** ADR 0056 §1 platform standing; declare which fields you report in `profile.scene.platformStanding`. */
     platform?: PlatformStanding;
   }>;

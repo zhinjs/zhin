@@ -1,4 +1,4 @@
-import { createEndpointOperation, type EndpointProfile } from 'zhin.js/adapter';
+import { createEndpointOperation, type EndpointProfile, type SenderProfile } from 'zhin.js/adapter';
 import type { WebClient } from '@slack/web-api';
 
 interface SlackSelfProfileOptions {
@@ -21,4 +21,18 @@ export function createSlackSelfProfile({ client, accountId }: SlackSelfProfileOp
         ...(typeof profile?.image_512 === 'string' ? { avatar: profile.image_512 } : {}) };
     },
   });
+}
+
+/** A Slack user's display name and avatar (`users.info`, needs `users:read`) for inbound senders. */
+export async function readSlackSenderProfile(
+  client: Pick<WebClient, 'users'>,
+  userId: string,
+  signal: AbortSignal,
+): Promise<SenderProfile | undefined> {
+  const response = await createEndpointOperation({ signal }).prepare(() => client.users.info({ user: userId }));
+  if (!response.ok || response.user?.id !== userId) return undefined;
+  const profile = response.user.profile;
+  const name = profile?.display_name || profile?.real_name || response.user.real_name || response.user.name;
+  const avatar = profile?.image_72 ?? profile?.image_192 ?? profile?.image_48;
+  return { ...(typeof name === 'string' && name ? { name } : {}), ...(typeof avatar === 'string' ? { avatar } : {}) };
 }

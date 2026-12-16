@@ -1,4 +1,4 @@
-import type { EndpointChildLease, EndpointEvent, PeerRegistry } from '@zhin.js/adapter';
+import { publicAvatarUrl, type EndpointChildLease, type EndpointEvent, type PeerRegistry } from '@zhin.js/adapter';
 import type { CommandExecutionBudget, CommandOperationController } from '@zhin.js/command/internal/execution';
 import type { OperationResourceView } from '@zhin.js/feature-kit';
 import { normalizePlatformStanding, type DeliveryReceipt, type UserInteraction } from '@zhin.js/im-contract';
@@ -842,9 +842,11 @@ export class InboundRuntime {
 function adapterSender(sender: MessageSenderRef | undefined): MessageSenderRef | undefined {
   if (!sender || typeof sender !== 'object' || typeof sender.id !== 'string') return sender;
   const platform = normalizePlatformStanding((sender as { platform?: unknown }).platform);
+  const avatar = publicAvatarUrl((sender as { avatar?: unknown }).avatar);
   return Object.freeze({
     id: sender.id,
     ...(sender.name !== undefined ? { name: sender.name } : {}),
+    ...(avatar ? { avatar } : {}),
     ...(platform ? { platform } : {}),
   });
 }

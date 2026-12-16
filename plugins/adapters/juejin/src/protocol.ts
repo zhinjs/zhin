@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /**
  * 掘金（Juejin）评论协议辅助（Experimental，非官方 Web 接口）。
  *
@@ -250,12 +250,18 @@ export interface JuejinComment {
   readonly parentId: string;
   readonly userId: string;
   readonly userName?: string;
+  readonly userAvatar?: string;
   readonly text: string;
   /** 秒级时间戳。 */
   readonly ctime: number;
   readonly diggCount: number;
   /** 平台标记的「作者」评论（白名单是自己的文章，所以作者 = 自己）。 */
   readonly isAuthor: boolean;
+}
+
+function userAvatarOf(user: JuejinUserInfo | undefined): { userAvatar?: string } {
+  const userAvatar = publicAvatarUrl(user?.avatar_large);
+  return userAvatar ? { userAvatar } : {};
 }
 
 /**
@@ -272,6 +278,7 @@ export function flattenComments(articleId: string, entries: readonly JuejinComme
     out.push(Object.freeze({
       kind: 'comment' as const, id, articleId, rootId: id, parentId: id, userId,
       ...(entry.user_info?.user_name ? { userName: entry.user_info.user_name } : {}),
+      ...userAvatarOf(entry.user_info),
       text: info.comment_content ?? '', ctime: Number(info.ctime) || 0, diggCount: Number(info.digg_count) || 0,
       isAuthor: entry.is_author === true,
     }));
@@ -284,6 +291,7 @@ export function flattenComments(articleId: string, entries: readonly JuejinComme
         kind: 'reply' as const, id: reply.reply_id, articleId, rootId: id,
         parentId: isJuejinId(target) ? target : id, userId: reply.user_id,
         ...(child.user_info?.user_name ? { userName: child.user_info.user_name } : {}),
+        ...userAvatarOf(child.user_info),
         text: reply.reply_content ?? '', ctime: Number(reply.ctime) || 0, diggCount: Number(reply.digg_count) || 0,
         isAuthor: child.is_author === true,
       }));

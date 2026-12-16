@@ -48,6 +48,7 @@ import {
 } from './gateway.js';
 import {
   discordChannelOf,
+  discordDisplayAvatar,
   discordInboundConversation,
   formatButtonContent,
   formatButtonSegments,
@@ -250,6 +251,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
       sender: {
         id: msg.authorId,
         name: senderDisplayName(msg) || undefined,
+        ...(msg.authorAvatar ? { avatar: msg.authorAvatar } : {}),
         ...(platform ? { platform } : {}),
       },
       endpointId: this.#options.config.id,
@@ -647,6 +649,7 @@ export class DiscordInteractionsEndpoint extends DiscordRestClient implements En
       sender: {
         id: msg.authorId,
         name: senderDisplayName(msg) || undefined,
+        ...(msg.authorAvatar ? { avatar: msg.authorAvatar } : {}),
         ...(platform ? { platform } : {}),
       },
       endpointId: this.#options.config.id,
@@ -761,6 +764,21 @@ async function resolveDiscordContent(
  * 数据源为 discord.js SDK 缓存：guilds.cache / guild.channels.cache / guild.members。
  * listChannels 会过滤带 CHANNEL_OBFUSCATED flag 的混淆频道（见 channel-visibility.ts）。
  */
+function memberAvatar(member: unknown): { avatar?: string } {
+  const avatar = discordDisplayAvatar(member);
+  return avatar ? { avatar } : {};
+}
+
+/** The guild's icon (`iconURL()`), when it set one. */
+function discordGuildIcon(guild: unknown): string | undefined {
+  const target = guild as { iconURL?: (options?: { size?: number }) => string | null } | null | undefined;
+  if (!target || typeof target.iconURL !== 'function') return undefined;
+  try {
+    const url = target.iconURL({ size: 128 });
+    return typeof url === 'string' && url.startsWith('https://') ? url : undefined;
+  } catch { return undefined; }
+}
+
 export function createDiscordEndpointManagement(
   requireClient: () => DiscordClientTransport,
 ): EndpointManagement {
@@ -792,9 +810,11 @@ export function createDiscordEndpointManagement(
         const groups: EndpointGroup[] = [];
         for (const guild of requireClient().guilds.cache.values()) {
           if (!guild?.id) continue;
+          const avatar = discordGuildIcon(guild);
           groups.push({
             group_id: String(guild.id),
             name: String(guild.name ?? guild.id),
+            ...(avatar ? { avatar } : {}),
           });
         }
         return groups;
@@ -807,6 +827,7 @@ export function createDiscordEndpointManagement(
           if (!guild?.id) continue;
           const guildId = String(guild.id);
           const guildName = String(guild.name ?? guildId);
+          const guildIcon = discordGuildIcon(guild);
           for (const channel of guild.channels?.cache?.values() ?? []) {
             if (!channel?.id) continue;
             if (channel.type !== ChannelType.GuildText) continue;
@@ -816,6 +837,7 @@ export function createDiscordEndpointManagement(
               id: String(channel.id),
               name: channel.name ? String(channel.name) : undefined,
               parent: { type: 'guild', id: guildId, name: guildName },
+              ...(guildIcon ? { avatar: guildIcon } : {}),
             });
           }
         }
@@ -835,6 +857,7 @@ export function createDiscordEndpointManagement(
       return [...members.values()].map((member) => ({
         id: member.id,
         username: member.user.username,
+        ...memberAvatar(member),
         nickname: member.nickname,
         roles: member.roles.cache.map((role) => role.id),
         joined_at: member.joinedAt?.toISOString(),

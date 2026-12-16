@@ -274,7 +274,7 @@ export interface BilibiliReply {
   readonly parent: number;
   readonly ctime: number;
   readonly like?: number;
-  readonly member?: { readonly mid?: string; readonly uname?: string };
+  readonly member?: { readonly mid?: string; readonly uname?: string; readonly avatar?: string };
   readonly content?: { readonly message?: string };
   readonly up_action?: unknown;
   readonly replies?: readonly BilibiliReply[] | null;
@@ -395,7 +395,7 @@ export function flattenReplies(replies: readonly BilibiliReply[] | null | undefi
 /** One item of `x/msgfeed/reply` / `x/msgfeed/at` (fields we consume). */
 export interface BilibiliNotificationItem {
   readonly id: number;
-  readonly user?: { readonly mid?: number; readonly nickname?: string };
+  readonly user?: { readonly mid?: number; readonly nickname?: string; readonly avatar?: string };
   readonly item?: {
     readonly type?: string;
     /** 评论区 type：1 视频、11 图文动态、12 专栏、17 文字动态；其余忽略。 */
@@ -477,7 +477,11 @@ export function notificationToComment(
       root,
       parent: Number(item.target_id) || root,
       ctime: Number(entry.reply_time ?? entry.at_time ?? 0),
-      member: { mid: String(mid), ...(entry.user?.nickname ? { uname: entry.user.nickname } : {}) },
+      member: {
+        mid: String(mid),
+        ...(entry.user?.nickname ? { uname: entry.user.nickname } : {}),
+        ...(typeof entry.user?.avatar === 'string' ? { avatar: entry.user.avatar } : {}),
+      },
       content: { message: item.source_content ?? '' },
     },
   };
@@ -545,4 +549,13 @@ export function formatOutboundText(payload: unknown): string {
         return '';
     }
   }).join('').trim();
+}
+
+/** A Bilibili avatar (`member.avatar` / `face`, often `http://i0.hdslb.com/…`) as an `https` address. */
+export function bilibiliAvatarUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const absolute = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
+  return /^http:\/\/[^/]*hdslb\.com\//iu.test(absolute) ? `https://${absolute.slice('http://'.length)}` : absolute;
 }

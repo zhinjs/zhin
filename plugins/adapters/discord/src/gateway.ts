@@ -29,6 +29,7 @@ import {
 } from './sdk-logger.js';
 import {
   activityTypeCode,
+  discordDisplayAvatar,
   resolveChannelKind,
   type DiscordButtonInbound,
   type DiscordInboundMessage,
@@ -100,6 +101,7 @@ export function normalizeDiscordMessage(raw: unknown): DiscordInboundMessage | n
     }
   }
 
+  const authorAvatar = discordDisplayAvatar(member) ?? discordDisplayAvatar(msg.author);
   return {
     id: msg.id,
     event: raw,
@@ -110,6 +112,7 @@ export function normalizeDiscordMessage(raw: unknown): DiscordInboundMessage | n
     ...(threadParentOf(msg.channel) ? { threadParentId: threadParentOf(msg.channel)! } : {}),
     authorId: msg.author.id,
     authorName: member?.displayName || msg.author.displayName || msg.author.username,
+    ...(authorAvatar ? { authorAvatar } : {}),
     authorBot: msg.author.bot,
     createdTimestamp: msg.createdTimestamp,
     guildId: guild?.id,

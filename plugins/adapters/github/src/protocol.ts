@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /**
  * GitHub webhook / comment helpers — no legacy Adapter/Endpoint / segment-mapper.
  * Canonicalization is owned by gateway/core before endpoint.send.
@@ -70,6 +70,8 @@ export interface GithubInboundComment {
   readonly id: string;
   readonly channelId: string;
   readonly sender: string;
+  /** `sender.avatar_url` (avatars.githubusercontent.com), when the payload has one. */
+  readonly senderAvatar?: string;
   readonly content: string;
   readonly repo: string;
   readonly kind: 'issue_comment' | 'pr_review_comment' | 'pr_review';
@@ -319,6 +321,11 @@ export function headerValue(
 }
 
 
+function senderAvatarOf(sender: { avatar_url?: unknown }): { senderAvatar?: string } {
+  const senderAvatar = publicAvatarUrl(sender.avatar_url);
+  return senderAvatar ? { senderAvatar } : {};
+}
+
 export function parseIssueCommentInbound(payload: IssueCommentPayload): GithubInboundComment | null {
   if (payload.action !== 'created' || !payload.comment) return null;
   const repo = payload.repository.full_name;
@@ -327,6 +334,7 @@ export function parseIssueCommentInbound(payload: IssueCommentPayload): GithubIn
     id: String(payload.comment.id),
     channelId: buildChannelId(repo, isPR ? 'pr' : 'issue', payload.issue.number),
     sender: payload.sender.login,
+    ...senderAvatarOf(payload.sender),
     content: payload.comment.body,
     repo,
     kind: 'issue_comment',
@@ -344,6 +352,7 @@ export function parsePrReviewCommentInbound(payload: PRReviewCommentPayload): Gi
     id: String(payload.comment.id),
     channelId: buildChannelId(repo, 'pr', payload.pull_request.number),
     sender: payload.sender.login,
+    ...senderAvatarOf(payload.sender),
     content: body,
     repo,
     kind: 'pr_review_comment',
@@ -365,6 +374,7 @@ export function parsePrReviewInbound(payload: PRReviewPayload): GithubInboundCom
     id: String(payload.review.id),
     channelId: buildChannelId(repo, 'pr', payload.pull_request.number),
     sender: payload.sender.login,
+    ...senderAvatarOf(payload.sender),
     content: body,
     repo,
     kind: 'pr_review',

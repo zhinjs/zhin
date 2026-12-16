@@ -126,6 +126,8 @@ export interface ConsoleProxyMediaResult {
 export interface ConsoleEventActor {
   readonly id: string;
   readonly name?: string;
+  /** Public HTTP(S) avatar address reported by the Adapter (message senders only). */
+  readonly avatar?: string;
 }
 
 export interface ConsoleEventParent {

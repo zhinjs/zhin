@@ -231,7 +231,7 @@ export class BilibiliLiveEndpoint extends BilibiliLiveClient implements Endpoint
       conversation,
       message: { conversation, id },
       content: danmaku.text,
-      sender: { id: senderId, name: danmaku.uname },
+      sender: { id: senderId, name: danmaku.uname, ...(danmaku.face ? { avatar: danmaku.face } : {}) },
       endpointId: this.#options.config.id,
       metadata: Object.freeze({ roomId, liveDanmaku: true }),
     });

@@ -1,4 +1,4 @@
-import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
+import { publicAvatarUrl, type EndpointProfileConfiguration } from 'zhin.js/adapter';
 /**
  * 抖音直播弹幕协议（Experimental，非官方 Web 协议）。
  *
@@ -288,15 +288,23 @@ export interface DouyinLiveChat {
   /** 发送者 user id；取不到时为 `'0'`。 */
   readonly uid: string;
   readonly nickname: string;
+  /** 发送者头像缩略图（`user.avatarThumb.urlList[0]`），取不到时为空。 */
+  readonly avatar?: string;
   /** 平台内部 room_id（`common.roomId`），取不到时为空。 */
   readonly roomId?: string;
   /** 毫秒时间戳。 */
   readonly timestamp: number;
 }
 
+/** `Image.urlList[0]` of a user's avatarThumb; a malformed picture never drops the message. */
+function avatarThumbUrl(bytes: ReturnType<typeof asBytes>): string | undefined {
+  if (!bytes) return undefined;
+  try { return publicAvatarUrl(asString(first(readProtoFields(bytes), 1))); } catch { return undefined; }
+}
+
 /**
  * 解 `ChatMessage`：common 1（method 1 / msgId 2 / roomId 3 / createTime 4）、
- * user 2（id 1 / nickName 3 / idStr 1028）、content 3、eventTime 15。
+ * user 2（id 1 / nickName 3 / avatarThumb 9 → urlList 1 / idStr 1028）、content 3、eventTime 15。
  */
 export function parseChatMessage(message: WebcastMessage, now: () => number = Date.now): DouyinLiveChat | undefined {
   if (message.method !== DOUYIN_CHAT_METHOD) return undefined;
@@ -312,6 +320,7 @@ export function parseChatMessage(message: WebcastMessage, now: () => number = Da
     const numericId = asUint(first(user, 1));
     const uid = /^\d+$/.test(idStr) && !/^0+$/.test(idStr) ? idStr : numericId.toString();
     const nickname = asString(first(user, 3)).trim() || uid;
+    const avatar = avatarThumbUrl(asBytes(first(user, 9)));
     const commonMsgId = asUint(first(common, 2));
     const msgId = commonMsgId !== 0n ? commonMsgId.toString() : message.msgId !== '0' ? message.msgId : undefined;
     const roomId = asUint(first(common, 3));
@@ -325,6 +334,7 @@ export function parseChatMessage(message: WebcastMessage, now: () => number = Da
       text,
       uid,
       nickname,
+      ...(avatar ? { avatar } : {}),
       ...(roomId !== 0n ? { roomId: roomId.toString() } : {}),
       timestamp,
     });

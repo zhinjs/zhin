@@ -7,6 +7,7 @@ import {
   type EndpointManagement,
   type EndpointSendRequest,
   type EndpointGroupRequest,
+  SenderProfileCache,
 } from 'zhin.js/adapter';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
@@ -60,6 +61,13 @@ export class LineClient extends LineApiClient {
   readonly #fetch: LineFetch;
   #routeReleases: HttpRouteRegistration[] = [];
   #replyTokenCache = new Map<string, { token: string; timestamp: number }>();
+  /** Webhook events carry only a user id: names and pictures come from the profile APIs (cached). */
+  readonly #senderProfiles = new SenderProfileCache({
+    lookup: (key, signal) => {
+      const [groupId, userId] = key.split('\0');
+      return this.getSenderProfile(userId!, groupId || undefined, signal);
+    },
+  });
   readonly #admissions = new Map<string, { readonly promise: Promise<void>; expires: number }>();
   #open = false;
   #started = false;
@@ -228,12 +236,20 @@ export class LineClient extends LineApiClient {
     if ('replyToken' in event && typeof event.replyToken === 'string') {
       this.#replyTokenCache.set(conversation.id, { token: event.replyToken, timestamp: Date.now() });
     }
+    const userId = event.source.userId;
+    const profile = userId
+      ? this.#senderProfiles.peek(`${event.source.groupId ?? event.source.roomId ?? ''}\0${userId}`)
+      : undefined;
     await this.publishAccepted('message.receive', {
       event,
       conversation,
       message: { conversation, id: generateMessageId(event) },
       content: formatInboundContent(event),
-      ...(event.source.userId ? { sender: { id: event.source.userId } } : {}),
+      ...(userId ? { sender: {
+        id: userId,
+        ...(profile?.name ? { name: profile.name } : {}),
+        ...(profile?.avatar ? { avatar: profile.avatar } : {}),
+      } } : {}),
       endpointId: this.#options.config.id,
       metadata: Object.freeze({
         eventType: event.type,

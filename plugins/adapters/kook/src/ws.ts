@@ -12,6 +12,7 @@ import { createEndpointLifecycle, type EndpointTransportState } from 'zhin.js/ad
 import { getAdapterLogger } from '@zhin.js/logger';
 import { bridgeKookSdkLogger, DEFAULT_KOOK_SDK_LOG_LEVEL, isKookSdkLogLevel } from './sdk-logger.js';
 import {
+  kookAuthorAvatar,
   type KookInboundMessage,
   type ResolvedKookConfig,
   type ResolvedKookWebhookConfig,
@@ -29,7 +30,7 @@ export function normalizeKookMessage(raw: unknown): KookInboundMessage | null {
     timestamp?: number;
     raw_message?: string;
     channel_id?: string | number;
-    author?: { info?: { nickname?: string; username?: string; bot?: boolean; roles?: number[] }; bot?: boolean; roles?: number[] };
+    author?: { info?: { nickname?: string; username?: string; avatar?: string; bot?: boolean; roles?: number[] }; bot?: boolean; roles?: number[] };
     message?: Array<{ type?: string; text?: string }>;
     channel?: { info?: { guild_id?: string } };
   };
@@ -66,6 +67,7 @@ export function normalizeKookMessage(raw: unknown): KookInboundMessage | null {
     authorName: author?.info?.nickname
       || author?.info?.username
       || String(msg.author_id),
+    ...kookAuthorAvatar(author?.info?.avatar),
     authorBot: author?.bot === true || author?.info?.bot === true,
     authorRoles: author?.info?.roles ?? author?.roles,
     timestamp: msg.timestamp ?? Date.now(),
