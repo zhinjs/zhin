@@ -119,6 +119,7 @@ export {
   type RuntimeConsoleRpcMessage,
   type RuntimeConsoleRpcReply,
   type RuntimeEndpointSendInput,
+  type RuntimeEndpointMessageAtInput,
   type RuntimeEndpointResolveForwardInput,
   type RuntimeEndpointResolveForwardResult,
   type RuntimeEndpointProxyMediaInput,

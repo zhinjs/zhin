@@ -262,6 +262,10 @@ export type RuntimeConsoleRpcContext = {
   listEndpoints?(): Promise<readonly ConsoleEndpointSummary[]>;
   getEndpoint?(adapter: string, endpointKey: string): Promise<ConsoleEndpointSummary | null>;
   sendEndpointMessage?(input: RuntimeEndpointSendInput): Promise<{ messageId: string }>;
+  /** Recall (withdraw) a message of the account; the platform decides who may and until when. */
+  recallEndpointMessage?(input: RuntimeEndpointMessageAtInput): Promise<void>;
+  /** Add an emoji reaction (回应) to a message of the account. */
+  reactEndpointMessage?(input: RuntimeEndpointMessageAtInput & { readonly emoji: string }): Promise<void>;
   resolveEndpointForward?(input: RuntimeEndpointResolveForwardInput): Promise<RuntimeEndpointResolveForwardResult>;
   proxyEndpointMedia?(input: RuntimeEndpointProxyMediaInput): Promise<RuntimeEndpointProxyMediaResult>;
   /** Optional Database host surface (CLI wires DatabaseHost from plugin-runtime). */
@@ -292,6 +296,14 @@ export type RuntimeEndpointSendInput = {
   readonly content: unknown;
   /** Quote-reply this platform message (only where the Endpoint declares `messaging.quote`). */
   readonly replyTo?: Readonly<{ messageId: string }>;
+};
+
+/** A message of an account, addressed like a send (`endpoint.recall_message` / `endpoint.react_message`). */
+export type RuntimeEndpointMessageAtInput = {
+  readonly adapter: string;
+  readonly endpointKey: string;
+  readonly conversation: ConversationAddress;
+  readonly messageId: string;
 };
 
 export type RuntimeEndpointResolveForwardInput = {

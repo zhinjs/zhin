@@ -321,6 +321,8 @@ export const CONSOLE_RPC_PERMISSIONS: Readonly<Record<string, ConsolePermission>
   'endpoint.channels': P.ENDPOINT_VIEW,
   'endpoint.group_members': P.ENDPOINT_VIEW,
   'endpoint.send_message': P.ENDPOINT_OPERATE,
+  'endpoint.recall_message': P.ENDPOINT_OPERATE,
+  'endpoint.react_message': P.ENDPOINT_OPERATE,
   'endpoint.delete_friend': P.ENDPOINT_OPERATE,
   'endpoint.group_kick': P.ENDPOINT_OPERATE,
   'endpoint.group_mute': P.ENDPOINT_OPERATE,

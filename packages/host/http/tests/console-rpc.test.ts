@@ -1104,3 +1104,36 @@ it('does not map removed model authorities and keeps inference writes behind age
     expect(authorizeConsoleHttp(userPrincipal('admin'), 'POST', `/agent/inference/${route}`).allowed).toBe(true);
   }
 });
+
+describe('endpoint.recall_message / endpoint.react_message', () => {
+  const data = { adapter: 'icqq', endpointKey: '1689919782', channelType: 'group', channelId: '742600824', messageId: 'm-1' };
+
+  it('passes the addressed message to the Host and answers success', async () => {
+    const recalled: unknown[] = [];
+    const reacted: unknown[] = [];
+    const ctx = {
+      authScope: 'full' as const, listPages: async () => [],
+      recallEndpointMessage: async (input: unknown) => { recalled.push(input); },
+      reactEndpointMessage: async (input: unknown) => { reacted.push(input); },
+    };
+    const recall = await dispatchRuntimeConsoleRpc({ type: 'endpoint.recall_message', requestId: 1, data }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.recall_message', requestId: 1 }, recall)).toMatchObject({ requestId: 1, data: { success: true } });
+    expect(recalled).toEqual([{ adapter: 'icqq', endpointKey: '1689919782', conversation: { kind: 'group', id: '742600824' }, messageId: 'm-1' }]);
+
+    const react = await dispatchRuntimeConsoleRpc({ type: 'endpoint.react_message', requestId: 2, data: { ...data, emoji: '76' } }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.react_message', requestId: 2 }, react)).toMatchObject({ requestId: 2, data: { success: true } });
+    expect(reacted).toEqual([{ adapter: 'icqq', endpointKey: '1689919782', conversation: { kind: 'group', id: '742600824' }, messageId: 'm-1', emoji: '76' }]);
+  });
+
+  it('requires the message id (and an emoji to react) and explains an unsupported account', async () => {
+    const ctx = {
+      authScope: 'full' as const, listPages: async () => [],
+      recallEndpointMessage: async () => { throw Object.assign(new Error('Endpoint does not support recall.'), { code: 'unsupported_operation' }); },
+      reactEndpointMessage: async () => {},
+    };
+    const missing = await dispatchRuntimeConsoleRpc({ type: 'endpoint.react_message', requestId: 3, data }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.react_message', requestId: 3 }, missing)).toMatchObject({ error: expect.stringContaining('emoji') });
+    const unsupported = await dispatchRuntimeConsoleRpc({ type: 'endpoint.recall_message', requestId: 4, data }, ctx);
+    expect(pickRpcReply({ type: 'endpoint.recall_message', requestId: 4 }, unsupported)).toMatchObject({ error: '当前账号不支持撤回消息', data: { code: 'unsupported_operation' } });
+  });
+});

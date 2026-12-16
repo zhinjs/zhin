@@ -42,6 +42,8 @@ export const ENDPOINT_RPC = {
   INFO: 'endpoint.info',
   TEST: 'endpoint.test',
   SEND_MESSAGE: 'endpoint.send_message',
+  RECALL_MESSAGE: 'endpoint.recall_message',
+  REACT_MESSAGE: 'endpoint.react_message',
   RESOLVE_FORWARD: 'endpoint.resolve_forward',
   PROXY_MEDIA: 'endpoint.proxy_media',
   FRIENDS: 'endpoint.friends',
@@ -574,7 +576,20 @@ export interface ConsoleEndpointSummary {
 }
 
 /** Console-facing facts of one Endpoint per conversation kind (see `ConsoleEndpointSummary.kinds`). */
-export type ConsoleEndpointKindFeatures = Readonly<Partial<Record<'private' | 'group' | 'channel', Readonly<{ quote: boolean }>>>>;
+export type ConsoleEndpointKindFeatures = Readonly<Partial<Record<'private' | 'group' | 'channel', ConsoleEndpointKindFacts>>>;
+
+/**
+ * One conversation kind of an Endpoint. `quote`: `endpoint.send_message` takes `replyTo`.
+ * `recall`: `endpoint.recall_message` is supported there; `timeLimitSeconds` is the platform's window
+ * for a plain member's own messages (absent = none declared). `reaction`: `endpoint.react_message` is
+ * supported there; `emojis` is the vocabulary (`value` goes into `emoji`), empty when the platform
+ * declares none. Both are absent on older Hosts and where unsupported.
+ */
+export type ConsoleEndpointKindFacts = Readonly<{
+  quote: boolean;
+  recall?: Readonly<{ timeLimitSeconds?: number }>;
+  reaction?: Readonly<{ emojis: readonly Readonly<{ value: string; label?: string }>[] }>;
+}>;
 
 export const SIDE_EVENT_NAMES = {
   ...SIDE_EVENT_PUSH,

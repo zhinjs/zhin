@@ -100,6 +100,7 @@ export default defineAdapter<IcqqEndpointConfig>({
     },
     channel: {
       // Guild channels: text and media in and out; no recall, poke, forward, reaction or management actions.
+      messaging: { recall: false },
       actions: {
         recall: false,
         poke: false,

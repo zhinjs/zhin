@@ -703,6 +703,46 @@ export async function dispatchHostResourceConsoleRpc(
       }
       return true;
     }
+    case ENDPOINT_RPC.RECALL_MESSAGE:
+    case ENDPOINT_RPC.REACT_MESSAGE: {
+      // 撤回 / 回应 of one message in the Console chat; the platform enforces who may and its time window.
+      const recall = type === ENDPOINT_RPC.RECALL_MESSAGE;
+      const data = recordField(message.data) ?? message;
+      const adapter = stringField(data, 'adapter');
+      const endpointKey = stringField(data, 'endpointKey');
+      const channelId = stringField(data, 'channelId');
+      const channelType = stringField(data, 'channelType');
+      const messageId = stringField(data, 'messageId');
+      const emoji = stringField(data, 'emoji');
+      if (!adapter || !endpointKey || !channelId || !channelType || !messageId || (!recall && !emoji)) {
+        emit({ requestId, error: recall
+          ? 'adapter, endpointKey, channelId, channelType, and messageId are required'
+          : 'adapter, endpointKey, channelId, channelType, messageId, and emoji are required' });
+        return true;
+      }
+      if (!(recall ? ctx.recallEndpointMessage : ctx.reactEndpointMessage)) {
+        emit({ requestId, error: recall ? 'Message recall is not configured' : 'Message reactions are not configured' });
+        return true;
+      }
+      const input = { adapter, endpointKey, conversation: wireConversation(channelType, channelId, data.parent), messageId };
+      try {
+        if (recall) await ctx.recallEndpointMessage!(input);
+        else await ctx.reactEndpointMessage!({ ...input, emoji });
+        emit({ requestId, data: { success: true } });
+      } catch (error) {
+        const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+        sendLogger.warn(formatCompact({
+          op: recall ? 'console_message_recall_failed' : 'console_message_react_failed',
+          adapter, endpoint: endpointKey, target: `${channelType}:${channelId}`, code,
+          error: error instanceof Error ? error.message : String(error),
+        }));
+        emit({ requestId, error: code === 'unsupported_operation'
+          ? (recall ? '当前账号不支持撤回消息' : '当前账号不支持消息回应')
+          : (recall ? `撤回失败：${error instanceof Error ? error.message : String(error)}` : `回应失败：${error instanceof Error ? error.message : String(error)}`),
+          ...(code ? { data: { code } } : {}) });
+      }
+      return true;
+    }
     case ENDPOINT_RPC.RESOLVE_FORWARD: {
       try {
         const data = recordField(message.data) ?? message;

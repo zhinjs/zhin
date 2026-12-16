@@ -2140,6 +2140,36 @@ describe('IM Runtime', () => {
     await fixture.store.close();
   });
 
+  it('summarizes recall and reaction facts per conversation kind for the Console', async () => {
+    const fixture = await createFixture([], [], undefined, undefined, undefined, {
+      endpointControl: { recall: async () => undefined, addReaction: async () => null },
+      adapterProfile: {
+        default: {
+          messaging: {
+            segments: { reaction: { scopes: ['group'], values: [{ value: '76', label: '赞' }, { value: '66', label: '爱心' }] } },
+            recall: { timeLimitSeconds: 120 },
+          },
+          actions: { recall: { scopes: ['private', 'group'], params: { timeLimitSeconds: 120 } } },
+        },
+        group: { actions: { reaction: { scopes: ['group'], params: { emojis: ['76', '66', '99'] } } } },
+        channel: { messaging: { recall: false }, actions: { recall: false } },
+      },
+    });
+    try {
+      const kinds = fixture.im.endpoints.list()[0]!.kinds;
+      expect(kinds?.group).toEqual({
+        quote: false,
+        recall: { timeLimitSeconds: 120 },
+        reaction: { emojis: [{ value: '76', label: '赞' }, { value: '66', label: '爱心' }, { value: '99' }] },
+      });
+      expect(kinds?.private).toEqual({ quote: false, recall: { timeLimitSeconds: 120 } });
+      expect(kinds?.channel).toEqual({ quote: false });
+    } finally {
+      await fixture.adapters.stop();
+      await fixture.store.close();
+    }
+  });
+
   it('sends a Console replyTo as a leading reply segment only where the profile declares quote', async () => {
     const sent: unknown[] = [];
     const fixture = await createFixture([], sent, undefined, undefined, undefined, {
