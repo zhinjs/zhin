@@ -13,6 +13,7 @@ import {
   type RuntimeEndpointResolveForwardInput,
   type RuntimeEndpointResolveForwardResult,
   type RuntimeEndpointSendInput,
+  type RuntimeEndpointMessageAtInput,
   type RuntimeResolvedForwardEntry,
 } from '@zhin.js/host-http';
 import type { ConversationRef, ConversationReference, ForwardEntry } from '@zhin.js/im-contract';
@@ -154,6 +155,12 @@ function createRpcContext(
           if (!content) throw new TypeError(CONSOLE_SEND_CONTENT_ERROR);
           return im.endpoints.send({ ...input, content });
         }
+      : undefined,
+    recallEndpointMessage: im
+      ? async (input: RuntimeEndpointMessageAtInput) => { await im.endpoints.recallAt(input); }
+      : undefined,
+    reactEndpointMessage: im
+      ? async (input: RuntimeEndpointMessageAtInput & { readonly emoji: string }) => { await im.endpoints.reactAt(input); }
       : undefined,
     resolveEndpointForward: im && composition.snapshots
       ? async (input: RuntimeEndpointResolveForwardInput): Promise<RuntimeEndpointResolveForwardResult> => {

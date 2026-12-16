@@ -146,6 +146,19 @@ export interface RuntimeEndpointMessageInput {
   readonly message: MessageRef;
 }
 
+/** A message addressed the way the Console addresses an account (adapter + endpoint key + conversation). */
+export interface RuntimeEndpointMessageAtInput {
+  readonly adapter: string;
+  readonly endpointKey: string;
+  readonly conversation: ConversationAddress;
+  /** Native platform message id. */
+  readonly messageId: string;
+}
+
+export interface RuntimeEndpointReactAtInput extends RuntimeEndpointMessageAtInput {
+  readonly emoji: string;
+}
+
 export interface RuntimeEndpointEditInput extends RuntimeEndpointMessageInput {
   readonly content: unknown;
 }
@@ -466,6 +479,30 @@ export class EndpointRuntime {
   async removeReaction(input: RuntimeEndpointRemoveReactionInput): Promise<void> {
     await this.#withControl({ target: input.message.conversation, method: 'removeReaction',
       run: control => control.removeReaction!({ message: input.message, reactionId: input.reactionId }) });
+  }
+
+  /** Recalls a message of an account addressed by adapter + endpoint key (Console). */
+  async recallAt(input: RuntimeEndpointMessageAtInput): Promise<void> {
+    await this.recall({ message: this.#messageAt(input) });
+  }
+
+  /** Adds an emoji reaction to a message of an account addressed by adapter + endpoint key (Console). */
+  async reactAt(input: RuntimeEndpointReactAtInput): Promise<string | null> {
+    return this.addReaction({ message: this.#messageAt(input), emoji: input.emoji,
+      sceneType: input.conversation.kind, channelId: input.conversation.id });
+  }
+
+  #messageAt(input: RuntimeEndpointMessageAtInput): MessageRef {
+    const lease = this.context.acquire();
+    try {
+      const index = requireAdapters(lease.value);
+      const resolved = index.resolve(input.adapter, input.endpointKey);
+      if (!resolved) throw new EndpointDeliveryError('endpoint_not_found', 'The account no longer exists.', 'not_sent');
+      return { id: input.messageId, conversation: {
+        ...input.conversation,
+        endpoint: { id: String(resolved), adapter: index.clientAdapter(resolved) },
+      } };
+    } finally { this.context.release(lease); }
   }
 
   async recall(input: RuntimeEndpointMessageInput): Promise<void> {
