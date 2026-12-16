@@ -160,7 +160,7 @@ export async function resolvePurposeExecution(input: Readonly<{
         logger.warn(`fallback ${candidate.endpoint.profileId} for ${purpose} is unusable: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
-      rest = candidates.slice(index + 1);
+      rest = candidates.slice(index + 1).filter(later => !sameOutage(later.endpoint));
       const event: ModelFallbackEvent = Object.freeze({ purpose, from: endpoint(primary), to: candidate.endpoint,
         reason: skipped.reason, phase: 'selection', at: registry.now(), fromUntil: skipped.until,
         notice: fallbackNotice(endpoint(primary), candidate.endpoint) });
