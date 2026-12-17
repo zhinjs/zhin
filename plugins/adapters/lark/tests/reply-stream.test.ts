@@ -22,7 +22,7 @@ async function setup(streaming?: boolean, fail?: 'card' | 'message' | 'card-capa
   const f = await createEndpointHarness(() => new LarkEndpoint({ id: 'lark-stream-fixture' as never,
     config: resolveLarkConfig({ id: 'fixture', appId: 'synthetic', appSecret: 'synthetic', apiBaseUrl: 'https://example.invalid/open-apis', streaming }),
     http: createHttpHost({ host: '127.0.0.1', port: 0 }), fetch,
-  }), { name: 'lark', capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  }), { name: 'lark', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   await f.start(); f.open();
   const lease = f.index.acquire(f.canonicalId);
   const request: EndpointStreamRequest = { conversation: { endpoint: { adapter: 'lark', id: f.canonicalId }, kind: 'group', id: 'oc-1' },

@@ -34,9 +34,12 @@ export default defineAdapter<KookEndpointConfig>({
         },
         quote: true,
         recall: {},
+        // Any standard emoji or a guild emoji id.
+        reaction: {},
       },
       actions: {
         recall: { scopes: ['private', 'group', 'channel'] },
+        reaction: { scopes: ['private', 'channel'], params: { own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
       delivery: { send: true, proactive: true, spool: true },

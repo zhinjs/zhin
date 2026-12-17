@@ -1,11 +1,11 @@
 import { getAdapterLogger } from '@zhin.js/logger';
 import type { IncomingNotice } from '@zhin.js/core';
-import { receiveKookSideEvent } from '../src/side-event-dispatch.js';
+import { kookReactionValue, receiveKookSideEvent } from '../src/side-event-dispatch.js';
 import type { KookWebhookEventData } from '../src/protocol.js';
 
-function receive(event: KookWebhookEventData): IncomingNotice {
+function receive(event: KookWebhookEventData, selfId?: string): IncomingNotice {
   const emit = vi.fn(async (_name: string, _payload: unknown) => undefined);
-  expect(receiveKookSideEvent(emit, 'bot', event, getAdapterLogger('kook', 'test'))).toBe(true);
+  expect(receiveKookSideEvent(emit, 'bot', event, getAdapterLogger('kook', 'test'), selfId)).toBe(true);
   return emit.mock.calls[0]![1] as IncomingNotice;
 }
 
@@ -55,5 +55,19 @@ describe('KOOK notice conversation projection', () => {
     expect(notice.conversation).toBeUndefined();
     expect(notice.actor?.id).toBe('reactor');
     expect(notice.metadata).toMatchObject({ extra: { body: { chat_code: 'chat' } } });
+  });
+
+  it('puts a private reaction by the other party into the private chat with them once the Bot id is known', () => {
+    const event: KookWebhookEventData = { type: 255, channel_type: 'PERSON', target_id: 'bot', author_id: '1',
+      extra: { type: 'private_added_reaction', body: { user_id: 'reactor', chat_code: 'chat', msg_id: 'message', emoji: { id: '[#128077;]' } } } };
+    expect(receive(event, 'self')).toMatchObject({ conversation: { kind: 'private', id: 'reactor' }, reaction: '👍', operation: 'added' });
+    const own = { ...event, extra: { ...event.extra!, body: { ...event.extra!.body!, user_id: 'self' } } };
+    expect(receive(own, 'self').conversation).toBeUndefined();
+  });
+
+  it('decodes KOOK standard emoji and keeps guild emoji ids', () => {
+    expect(kookReactionValue('[#128077;]')).toBe('👍');
+    expect(kookReactionValue('[#10084;][#65039;]')).toBe('❤️');
+    expect(kookReactionValue('1015054289/2/H20B7O7s8c08c08c')).toBe('1015054289/2/H20B7O7s8c08c08c');
   });
 });

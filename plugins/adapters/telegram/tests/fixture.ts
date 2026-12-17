@@ -9,7 +9,7 @@ export function telegramFixture(options: TelegramEndpointOptions,
   gateway?: { receive?(payload: unknown): unknown }, sideEvents?: Parameters<typeof createTestEventGateway>[1],
   events?: EndpointEventGateway) {
   return createEndpointHarness(() => new TelegramEndpoint(options), {
-    id: options.config.id, name: 'telegram', capabilities: ['inbound', 'outbound'], operations: ['recall'],
+    id: options.config.id, name: 'telegram', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'],
     gateway: events ?? createTestEventGateway(gateway, sideEvents),
   });
 }

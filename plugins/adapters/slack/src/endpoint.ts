@@ -370,6 +370,7 @@ export class SlackEndpoint extends WebClient implements Endpoint, SlackWebhookHa
             this.#options.config.id,
             event,
             this.#logger,
+            this.#botUserId,
           );
           return;
         }

@@ -6,6 +6,7 @@ import { defineAdapter } from 'zhin.js/adapter';
 import {
   type LarkEndpointConfig,
 } from '../../src/protocol.js';
+import { LARK_REACTIONS } from '../../src/reaction.js';
 
 export { LarkEndpoint } from '../../src/endpoint.js';
 export type { LarkEndpointOptions, LarkFetch } from '../../src/endpoint.js';
@@ -28,11 +29,13 @@ export default defineAdapter<LarkEndpointConfig>({
         },
         quote: true,
         recall: {},
+        reaction: { emojis: [...LARK_REACTIONS] },
         // ADR 0064 §5：端点以流式卡片承载回复（配置 streaming: false 时关闭，装配期告警提示不一致）。
         streaming: { mode: 'card' },
       },
       actions: {
         recall: { scopes: ['private', 'group', 'channel'] },
+        reaction: { scopes: ['private', 'group'], params: { emojis: [...LARK_REACTIONS], own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
       delivery: { send: true, proactive: true, spool: true },

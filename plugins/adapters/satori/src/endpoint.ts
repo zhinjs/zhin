@@ -50,6 +50,7 @@ import {
   withSatoriGuildRoles,
   isSelfMentioned,
   mapGuildEmojiNotice,
+  mapSatoriReactionNotice,
   parseMessageRef,
   resolveInboundSender,
   satoriInboundConversation,
@@ -91,6 +92,7 @@ export class SatoriWsEndpoint extends SatoriClient implements Endpoint {
   #lastSn: number | undefined;
   readonly #management: EndpointManagement;
   readonly #call: SatoriActionCaller;
+  readonly #sentIds = new SatoriSentMessageIds();
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: request => this.#recall(request),
     addReaction: request => this.#addReaction(request),
@@ -176,6 +178,7 @@ export class SatoriWsEndpoint extends SatoriClient implements Endpoint {
       channel: conversation.id,
       messageId: msgId || undefined,
     }));
+    if (msgId) this.#sentIds.remember(conversation.id, msgId);
     return msgId ? formatMessageId(conversation.id, msgId) : '';
   }
 
@@ -196,6 +199,7 @@ export class SatoriWsEndpoint extends SatoriClient implements Endpoint {
         identity: this[endpointSpec].identity,
         selfId: this.#options.config.userId,
         platform: this.#options.config.platform,
+        resolveMessageId: (channelId, messageId) => this.#sentIds.resolve(channelId, messageId),
         events: this[endpointSpec].events,
         warnReceive: (channel, error) => {
           this.#logger.warn(formatCompact({
@@ -386,6 +390,7 @@ export class SatoriWebhookEndpoint extends SatoriClient implements Endpoint {
   #started = false;
   readonly #management: EndpointManagement;
   readonly #call: SatoriActionCaller;
+  readonly #sentIds = new SatoriSentMessageIds();
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: request => this.#recall(request),
     addReaction: request => this.#addReaction(request),
@@ -472,6 +477,7 @@ export class SatoriWebhookEndpoint extends SatoriClient implements Endpoint {
       channel: conversation.id,
       messageId: msgId || undefined,
     }));
+    if (msgId) this.#sentIds.remember(conversation.id, msgId);
     return msgId ? formatMessageId(conversation.id, msgId) : '';
   }
 
@@ -492,6 +498,7 @@ export class SatoriWebhookEndpoint extends SatoriClient implements Endpoint {
         identity: this[endpointSpec].identity,
         selfId: this.#options.config.userId,
         platform: this.#options.config.platform,
+        resolveMessageId: (channelId, messageId) => this.#sentIds.resolve(channelId, messageId),
         events: this[endpointSpec].events,
         warnReceive: (channel, error) => {
           this.#logger.warn(formatCompact({
@@ -547,8 +554,9 @@ function deliverSatoriInbound(body: SatoriEventBody, input: {
   readonly events: EndpointEventSink;
   readonly warnReceive: (channel: string, error: unknown) => void;
   readonly warnEvent: (event: string, error: unknown) => void;
+  readonly resolveMessageId?: (channelId: string, messageId: string) => string;
 }): Promise<unknown> {
-  const notice = mapGuildEmojiNotice(body, input.endpointId);
+  const notice = mapGuildEmojiNotice(body, input.endpointId) ?? mapSatoriReactionNotice(body, input.endpointId, input.resolveMessageId);
   if (notice) {
     return input.events.emit('notice.receive', notice).catch(error => input.warnEvent('notice.receive', error));
   }
@@ -773,4 +781,27 @@ async function removeSatoriReaction(call: SatoriActionCaller, request: EndpointR
 /** A transport connection may multiplex logins; this Endpoint admits only its selected account. */
 function matchesSatoriLogin(config: { readonly platform: string; readonly userId: string }, login: SatoriLogin | undefined): boolean {
   return login?.platform === config.platform && login.user?.id === config.userId;
+}
+
+/**
+ * The account's own sent messages: their receipt id is `channel:id`, while reaction events name only `id`.
+ * Remembers the newest sends so a reaction on one is recorded under the receipt id (bounded).
+ */
+class SatoriSentMessageIds {
+  readonly #ids = new Set<string>();
+
+  remember(channelId: string, messageId: string): void {
+    const key = formatMessageId(channelId, messageId);
+    this.#ids.delete(key);
+    this.#ids.add(key);
+    if (this.#ids.size > 2000) {
+      const oldest = this.#ids.values().next().value;
+      if (oldest !== undefined) this.#ids.delete(oldest);
+    }
+  }
+
+  resolve(channelId: string, messageId: string): string {
+    const key = formatMessageId(channelId, messageId);
+    return this.#ids.has(key) ? key : messageId;
+  }
 }

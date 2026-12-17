@@ -224,6 +224,7 @@ describe('qq protocol helpers', () => {
         'GROUP_MEMBER',
         'GUILDS',
         'GUILD_MEMBERS',
+        'GUILD_MESSAGE_REACTIONS',
         'DIRECT_MESSAGE',
         'PUBLIC_GUILD_MESSAGES',
       ]);

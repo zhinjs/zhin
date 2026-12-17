@@ -75,12 +75,13 @@ export async function receiveOneBotLikeSideEvent(
         ? { messageId: String(raw.message_id) }
         // icqq 群表情回应只给被回应消息的 seq
         : parts.sub_type === 'emoji_reaction' && raw.seq != null ? { messageId: `seq:${String(raw.seq)}` } : {}),
-      ...(raw.emoji_id != null || raw.code != null
-        ? { reaction: String(raw.emoji_id ?? raw.code) }
+      ...(oneBotReactionEmoji(raw) !== undefined
+        ? { reaction: oneBotReactionEmoji(raw)! }
         : parts.sub_type === 'emoji_reaction' && raw.id != null ? { reaction: String(raw.id) } : {}),
       ...(parts.sub_type === 'emoji_reaction'
         ? {
-          operation: raw.set === false || /delete|remove/i.test(String(raw.sub_type ?? noticeType))
+          // icqq `set`, NapCat `is_add`, Lagrange `sub_type: remove`.
+          operation: raw.set === false || raw.is_add === false || /delete|remove/i.test(String(raw.sub_type ?? noticeType))
             ? 'removed' as const
             : 'added' as const,
         }
@@ -191,6 +192,19 @@ function sideEventValue(subType: string, raw: OneBotLikeRawEvent): { value?: str
   // eslint-disable-next-line no-control-regex
   const flat = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   return { value: flat.length > 40 ? `${flat.slice(0, 39)}…` : flat };
+}
+
+/**
+ * The reaction emoji of a OneBot-like notice: `emoji_id` (LLOneBot), `code` (Lagrange) or NapCat's
+ * `likes[0].emoji_id` (`group_msg_emoji_like` carries the changed face in a one-item list).
+ */
+export function oneBotReactionEmoji(raw: OneBotLikeRawEvent): string | undefined {
+  if (raw.emoji_id != null || raw.code != null) return String(raw.emoji_id ?? raw.code);
+  const likes = (raw as { likes?: unknown }).likes;
+  const first = Array.isArray(likes) ? likes[0] as { emoji_id?: unknown } | undefined : undefined;
+  return first && (typeof first.emoji_id === 'string' || typeof first.emoji_id === 'number') && String(first.emoji_id) !== ''
+    ? String(first.emoji_id)
+    : undefined;
 }
 
 function oneBotConversation(sceneType: string, raw: OneBotLikeRawEvent) {

@@ -125,6 +125,10 @@ pnpm --filter @zhin.js/adapter-lark test
 | 群里 @机器人不触发 AI | 确认应用已开启机器人能力并有读取机器人信息的权限（`bot/v3/info` 失败时按旧规则判定）；仍不触发时使用显式 AI 前缀 |
 | 能收不能发 | 检查机器人消息权限、可见范围与应用是否已加入群聊 |
 
+
+## 表情回复
+
+Console 聊天窗口和工具可以给消息加表情回复，也会显示别人加的回复。需要在开发者后台订阅 `im.message.reaction.created_v1`（消息被 reaction）和 `im.message.reaction.deleted_v1`（消息被取消 reaction），并开通 `im:message.reactions:read`（读）与 `im:message.reactions:write_only`（写）权限。飞书的 `emoji_type` 与常见表情互转（`THUMBSUP` ↔ 👍），对不上的平台表情原样显示为 emoji_type。反应事件不带会话，适配器先按见过或发过的消息找会话，找不到时调用获取消息接口查。
 ## 飞书长连接接收
 
 `endpoints[].mode` 支持 `webhook`（兼容默认）和 `websocket`。长连接适用于企业自建飞书应用；开发者后台「事件与回调」选择「使用长连接接收事件」，订阅 `im.message.receive_v1`，启用机器人并发布到测试范围。

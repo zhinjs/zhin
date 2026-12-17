@@ -8,7 +8,7 @@ import { resolveLarkConfig, type LarkMessage } from '../src/protocol.js';
 it('keeps senderless Lark events and messages without inventing an unknown person or querying that person’s roles', async () => {
   const http = createHttpHost({ host: '127.0.0.1', port: 0 }), receive = vi.fn(async (_message: unknown) => undefined);
   const fetch = vi.fn(async () => ({ ok: true, status: 200, text: async () => '', json: async () => ({ code: 0, tenant_access_token: 'synthetic-token', expire: 7200 }) }));
-  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall'] });
+  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall', 'reaction'] });
   try {
     await harness.start(); harness.open(); fetch.mockClear();
     const event: LarkMessage = { message_id: 'native-message', chat_id: 'actual-group', chat_type: 'group', message_type: 'text', content: '{"text":"senderless"}' };
@@ -24,7 +24,7 @@ it('marks a group message as mentioning the bot only when the bot itself is @-ed
   const http = createHttpHost({ host: '127.0.0.1', port: 0 }), receive = vi.fn(async (_message: unknown) => undefined);
   const fetch = vi.fn(async (url: string) => ({ ok: true, status: 200, text: async () => '',
     json: async () => (String(url).endsWith('/bot/v3/info') ? { code: 0, bot: { open_id: 'ou_bot' } } : { code: 0, tenant_access_token: 'synthetic-token', expire: 7200 }) }));
-  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall'] });
+  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall', 'reaction'] });
   try {
     await harness.start(); harness.open();
     const base: LarkMessage = { chat_id: 'actual-group', chat_type: 'group', message_type: 'text', content: '{"text":"hi"}' };
@@ -49,7 +49,7 @@ it('logs a failed bot open_id lookup and falls back to the old any-@ rule', asyn
   const fetch = vi.fn(async (url: string) => String(url).endsWith('/bot/v3/info')
     ? { ok: false, status: 403, text: async () => '', json: async () => ({ code: 99991672, msg: 'no permission' }) }
     : { ok: true, status: 200, text: async () => '', json: async () => ({ code: 0, tenant_access_token: 'synthetic-token', expire: 7200 }) });
-  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'lookup-fails', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall'] });
+  const harness = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'), config: resolveLarkConfig({ id: 'lookup-fails', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }), { gateway: createTestEventGateway({ receive }), operations: ['recall', 'reaction'] });
   try {
     await harness.start(); harness.open();
     harness.endpoint.admit({ chat_id: 'actual-group', chat_type: 'group', message_type: 'text', content: '{"text":"hi"}', message_id: 'm1', mentions: [{ key: '@_user_1', id: { open_id: 'ou_someone' } }] });

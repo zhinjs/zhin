@@ -20,6 +20,7 @@ import {
   type EndpointControl,
   type EndpointRecallRequest,
   type EndpointReactionRequest,
+  type EndpointRemoveReactionRequest,
   type EndpointGroup,
   type EndpointManagement,
   type EndpointSendRequest,
@@ -63,7 +64,7 @@ import {
   type ResolvedDiscordInteractionsConfig,
 } from './protocol.js';
 import { registerDiscordInteractionRoutes } from './webhook.js';
-import { receiveDiscordGuildMemberSideEvent } from './side-event-dispatch.js';
+import { receiveDiscordGuildMemberSideEvent, receiveDiscordReactionSideEvent } from './side-event-dispatch.js';
 import {
   discordGuildPermissionNamesFromChannelBitfield, discordPermissionNames, discordSenderStanding, discordStandingFromPermissions,
 } from './sender-standing.js';
@@ -103,6 +104,7 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: request => this.#recallMessage(request),
     addReaction: request => this.#addReaction(request),
+    removeReaction: request => this.#removeReaction(request),
   });
   readonly #content: EndpointContentPort = Object.freeze({
     resolve: (reference: ConversationReference, context: EndpointContentResolveContext) =>
@@ -162,6 +164,15 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
             this.#options.config.id,
             'member_increase',
             member,
+            this.#logger,
+          );
+        },
+        onReaction: (reaction) => {
+          if (this.#connection !== abort) return;
+          receiveDiscordReactionSideEvent(
+            (name, payload) => this[endpointSpec].events.emit(name, payload),
+            this.#options.config.id,
+            reaction,
             this.#logger,
           );
         },
@@ -309,6 +320,22 @@ export class DiscordGatewayEndpoint extends Client implements Endpoint {
     const native = await operation.prepare(() => channel.messages.fetch(message.id));
     await operation.run(() => native.react(emoji));
     return emoji;
+  }
+
+  async #removeReaction({ message, reactionId, signal }: EndpointRemoveReactionRequest): Promise<void> {
+    const channelId = discordChannelOf(message.conversation);
+    if (!channelId || !message.id || !reactionId) return;
+    const client = this.#requireClient();
+    const operation = createEndpointOperation({ signal });
+    const channel = await operation.prepare(() => client.channels.fetch(channelId));
+    if (!channel?.isTextBased() || !channel.messages) throw new Error(`Channel ${channelId} 不是文本频道`);
+    const native = await operation.prepare(() => channel.messages.fetch(message.id));
+    // Custom emoji are keyed by id (`name:id` / `<:name:id>`), Unicode emoji by the emoji itself.
+    const key = /(\d{5,})>?$/u.exec(reactionId)?.[1] ?? reactionId;
+    const reaction = native.reactions.resolve(key);
+    const selfId = client.user?.id;
+    if (!reaction || !selfId) return;
+    await operation.run(() => reaction.users.remove(selfId));
   }
 
   async #emitPlatformEvent(name: string, event: unknown): Promise<void> {

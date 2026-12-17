@@ -381,6 +381,44 @@ export function mapGuildEmojiNotice(body: SatoriEventBody, endpointId: string): 
 }
 
 /**
+ * `reaction-added` / `reaction-removed` → `notice.<scene>.emoji_reaction`，会话取事件里的频道（与消息同一形状）。
+ * 回应值用表情 id（`reaction.create` 的 emoji_id 收的就是它）。
+ * @see https://satori.chat/zh-CN/resources/reaction.html
+ */
+export function mapSatoriReactionNotice(
+  body: SatoriEventBody,
+  endpointId: string,
+  /** Platform message id → the id the account knows it by (its own sends: `channel:id`). */
+  resolveMessageId: (channelId: string, messageId: string) => string = (_channel, id) => id,
+): IncomingNotice | undefined {
+  if (body.type !== 'reaction-added' && body.type !== 'reaction-removed') return undefined;
+  const emoji = normalizeSatoriEmoji(body.emoji);
+  const messageId = body.message?.id;
+  const channel = body.channel ?? body.message?.channel;
+  if (!emoji || !messageId || !channel?.id) return undefined;
+  const kind = isPrivateChannel(channel) ? 'private' as const : 'group' as const;
+  const operation = body.type === 'reaction-removed' ? 'removed' as const : 'added' as const;
+  const user = body.user ?? body.operator;
+  return buildNotice(body, {
+    id: ['satori', body.type, channel.id, messageId, user?.id ?? '', emoji.id, String(body.sn ?? body.timestamp ?? Date.now())].join(':'),
+    clientAdapter: 'satori',
+    endpointId,
+    type: 'notice',
+    conversation: {
+      kind,
+      id: channel.id,
+      ...(kind === 'group' && body.guild?.id ? { parent: { kind: 'channel' as const, id: body.guild.id } } : {}),
+    },
+    name: composeSideEventName('notice', kind === 'private' ? 'friend' : 'group', 'emoji_reaction'),
+    ...(user?.id ? { actor: senderFromId(user.id, user.name) } : {}),
+    messageId: resolveMessageId(channel.id, messageId),
+    reaction: emoji.id,
+    operation,
+    timestamp: typeof body.timestamp === 'number' ? body.timestamp : Date.now(),
+  });
+}
+
+/**
  * 被动回复的 referrer 只在这次入站处理结束前有效。
  * 处理返回的 Promise 结算后，同一异步资源里更晚的发送不再附带它。
  * @see https://satori.chat/zh-CN/advanced/passive.html

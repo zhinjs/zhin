@@ -18,7 +18,7 @@ export async function kookFixture(factory: () => KookWebsocketEndpoint | KookWeb
       vi.spyOn(endpoint, key as never).mockImplementation(value as never);
     }
     return endpoint;
-  }, { name: 'kook', capabilities: ['inbound', 'outbound'], operations: ['recall'],
+  }, { name: 'kook', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'],
     gateway: events ?? createTestEventGateway(gateway, sideEvents) });
   return { ...fixture,
     get management() { return fixture.index.management(fixture.canonicalId)!; },

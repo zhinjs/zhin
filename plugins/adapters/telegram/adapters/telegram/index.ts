@@ -6,6 +6,7 @@ import { TelegramAdapter } from '../../src/adapter.js';
 import {
   type TelegramEndpointConfig,
 } from '../../src/protocol.js';
+import { TELEGRAM_REACTIONS } from '../../src/reaction.js';
 
 export { TelegramEndpoint } from '../../src/endpoint.js';
 export type { TelegramEndpointOptions, TelegramFetch } from '../../src/endpoint.js';
@@ -31,11 +32,17 @@ export default defineAdapter<TelegramEndpointConfig>({
         // 媒体、贴纸、按钮回调都是非文本段。
         inboundTextAuthoredBySender: true,
         recall: { timeLimitSeconds: 172800 },
+        reaction: { emojis: [...TELEGRAM_REACTIONS] },
       },
       actions: {
         recall: {
           scopes: ['private', 'group', 'channel'],
           params: { timeLimitSeconds: 172800 },
+        },
+        // A Bot sets at most one reaction per message, from Telegram's fixed list.
+        reaction: {
+          scopes: ['private', 'group', 'channel'],
+          params: { emojis: [...TELEGRAM_REACTIONS], own: true, others: true, cancellable: true },
         },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },

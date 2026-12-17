@@ -56,7 +56,7 @@ async function createEndpoint(fetch: LarkFetch) {
   }), { gateway: createTestEventGateway({
       receive: vi.fn(async () => Object.freeze({ matched: false })),
       send: vi.fn(async () => 'sent'),
-    }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   await harness.start(); harness.open(); harnesses.push(harness);
   return harness;
 }

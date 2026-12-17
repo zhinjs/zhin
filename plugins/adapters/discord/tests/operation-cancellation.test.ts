@@ -93,3 +93,17 @@ it('defers local attachment opening to the native SDK instead of creating an unc
     expect(attachment.attachment).toBe(filename);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+it('takes back the account\'s own reaction, by emoji or by custom emoji id', async () => {
+  const removeUser = vi.fn(async () => undefined), resolve = vi.fn((_key: string) => ({ users: { remove: removeUser } }));
+  const f = await gatewayFixture({ user: { id: 'self' }, channels: { fetch: async () => ({ isTextBased: () => true,
+    messages: { fetch: async () => ({ reactions: { resolve } }) } }) } });
+  try {
+    const port = f.index.control(f.canonicalId, 'reaction');
+    if (!port?.removeReaction) throw new Error('Expected Discord removeReaction');
+    const message = { conversation: f.conversation, id: 'message' };
+    await port.removeReaction({ message, reactionId: '👍' });
+    await port.removeReaction({ message, reactionId: 'blob:123456789' });
+    expect(resolve.mock.calls.map(([key]) => key)).toEqual(['👍', '123456789']);
+    expect(removeUser).toHaveBeenCalledWith('self');
+  } finally { await f.stop(); }
+});

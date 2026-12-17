@@ -36,8 +36,10 @@ export function resolveSideEventDedupeKey(
   // 表情回应：同一人同一时刻对不同消息、不同表情、加和取消各是一件事（icqq 的回应还不带 time）。
   if (sub === 'reaction' || /reaction|emoji_like/u.test(String(type))) {
     const message = data.message_id ?? data.seq ?? '';
-    const emoji = data.emoji_id ?? data.code ?? data.id ?? '';
-    const set = data.set ?? '';
+    const likes = (data as { likes?: unknown }).likes;
+    const liked = Array.isArray(likes) ? (likes[0] as { emoji_id?: unknown } | undefined)?.emoji_id : undefined;
+    const emoji = data.emoji_id ?? data.code ?? liked ?? data.id ?? '';
+    const set = data.set ?? (data as { is_add?: unknown }).is_add ?? '';
     return `${base}_${String(message)}_${String(emoji)}_${String(set)}`;
   }
   return base;

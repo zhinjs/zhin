@@ -40,7 +40,7 @@ import {
   normalizeKookMessage,
   type KookClientTransport,
 } from './ws.js';
-import { recallKookMessage, sendKookOutbound } from './outbound.js';
+import { recallKookMessage, sendKookOutbound, setKookReaction } from './outbound.js';
 import { KookSenderRoleResolver } from './sender-roles.js';
 import { receiveKookSideEvent } from './side-event-dispatch.js';
 import { createKookSelfProfile } from './self-profile.js';
@@ -94,6 +94,12 @@ export class KookWebsocketEndpoint extends RuntimeKookClient implements Endpoint
   readonly #management: EndpointManagement = createKookEndpointManagement(() => this.#requireClient(), this.#roles);
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: request => recallKookMessage(this.#requireClient(), request),
+    addReaction: async ({ message, emoji, signal }) => {
+      await setKookReaction(this.#requireClient(), { message, emoji, operation: 'add', ...(signal ? { signal } : {}) });
+      return emoji.trim();
+    },
+    removeReaction: ({ message, reactionId, signal }) =>
+      setKookReaction(this.#requireClient(), { message, emoji: reactionId, operation: 'delete', ...(signal ? { signal } : {}) }),
   });
 
   constructor(options: KookEndpointOptions) {
@@ -209,7 +215,8 @@ export class KookWebsocketEndpoint extends RuntimeKookClient implements Endpoint
           void this.admitButton(raw).catch(error => this.#logger.warn(formatCompact({ op: 'kook_button_failed', error: error instanceof Error ? error.message : 'dispatch failed' })));
           return;
         }
-        receiveKookSideEvent((name, payload) => this[endpointSpec].events.emit(name, payload), this.#options.config.id, raw, this.#logger);
+        receiveKookSideEvent((name, payload) => this[endpointSpec].events.emit(name, payload), this.#options.config.id, raw, this.#logger,
+          this.self_id != null ? String(this.self_id) : undefined);
       }).catch(() => this.#logger.debug('Native callback was not admitted'));
     });
   }
@@ -259,6 +266,12 @@ export class KookWebhookEndpoint extends RuntimeKookClient implements Endpoint {
   readonly #management: EndpointManagement = createKookEndpointManagement(() => this.#requireClient(), this.#roles);
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: request => recallKookMessage(this.#requireClient(), request),
+    addReaction: async ({ message, emoji, signal }) => {
+      await setKookReaction(this.#requireClient(), { message, emoji, operation: 'add', ...(signal ? { signal } : {}) });
+      return emoji.trim();
+    },
+    removeReaction: ({ message, reactionId, signal }) =>
+      setKookReaction(this.#requireClient(), { message, emoji: reactionId, operation: 'delete', ...(signal ? { signal } : {}) }),
   });
 
   constructor(options: KookWebhookEndpointOptions) {
@@ -370,6 +383,7 @@ export class KookWebhookEndpoint extends RuntimeKookClient implements Endpoint {
         this.#options.config.id,
         event,
         this.#logger,
+        this.selfId,
       )) return;
       const message = normalizeKookWebhookEvent(event, {
         ignore: this.#options.config.ignore,

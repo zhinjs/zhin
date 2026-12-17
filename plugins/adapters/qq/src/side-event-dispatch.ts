@@ -2,6 +2,7 @@ import { receiveOneBotLikeSideEvent, type OneBotLikeRawEvent } from '@zhin.js/ad
 import type { EndpointEventEmitter } from 'zhin.js/adapter';
 import { formatCompact, type getAdapterLogger } from '@zhin.js/logger';
 import type { ApproveJoinRequestOptions } from 'qq-official-bot';
+import { qqReactionNotice } from './reaction.js';
 
 export interface QqSideEventCaller {
   approveGroupJoinRequest?(
@@ -93,8 +94,22 @@ export function receiveQqSideEvent(
   eventName: string,
   raw: unknown,
   logger: ReturnType<typeof getAdapterLogger>,
+  /** Platform message id of a channel message → the id the account knows it by (its own sends: the receipt). */
+  resolveMessageId?: (channelId: string, messageId: string) => string,
 ): void {
   if (!emit) return;
+  const reaction = qqReactionNotice(raw, endpointKey, resolveMessageId);
+  if (reaction) {
+    void emit('notice.receive', reaction).catch((err) => {
+      logger.warn(formatCompact({
+        op: 'qq_side_event_failed',
+        endpoint: endpointKey,
+        event: eventName,
+        error: err instanceof Error ? err.message : String(err),
+      }));
+    });
+    return;
+  }
   const mapped = toOneBotLikeRaw(eventName, raw);
   if (!mapped) return;
   const isJoinRequest = eventName === 'notice.group.join_request';

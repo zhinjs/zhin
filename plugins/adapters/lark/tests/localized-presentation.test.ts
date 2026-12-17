@@ -13,7 +13,7 @@ it('passes operation language through the endpoint to generated link buttons wit
       if (!url.includes('/auth/')) bodies.push(JSON.parse(String(options?.body)));
       return { ok: true, status: 200, text: async () => '', json: async () => url.includes('/auth/') ? { code: 0, tenant_access_token: 'fixture', expire: 7200 } : { code: 0, data: { message_id: 'message-1' } } };
     },
-  }), { capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  }), { capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   await endpoint.start(); endpoint.open();
   const payload = [{ type: 'share', data: { title: '保留中文标题', description: '原文内容', url: 'https://example.test/article' } },
     { type: 'keyboard', data: { rows: [[{ label: '确认', payload: 'unchanged-action' }]] } }];

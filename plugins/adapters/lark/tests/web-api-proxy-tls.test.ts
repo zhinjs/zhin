@@ -58,7 +58,7 @@ it('version-paired Undici fetch uses its dispatcher with verified official ident
   const proxy = await createTcpFaultProxy({ upstreamHost: '127.0.0.1', upstreamPort: (server.address() as { port: number }).port, port: 0, controlPort: 0 });
   const original = tls.connect.bind(tls);
   const connect = vi.spyOn(tls, 'connect').mockImplementation(options => original({ ...options as tls.ConnectionOptions, ca: cert.cert }));
-  const endpoint = await createEndpointHarness(() => new LarkEndpoint({ http: createHttpHost({ host: '127.0.0.1', port: 0 }), id: 'fixture', config: resolveLarkConfig({ id: 'fixture', appId: 'fixture', appSecret: 'fixture', webApiProxy: { port: proxy.port } }) }), { capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  const endpoint = await createEndpointHarness(() => new LarkEndpoint({ http: createHttpHost({ host: '127.0.0.1', port: 0 }), id: 'fixture', config: resolveLarkConfig({ id: 'fixture', appId: 'fixture', appSecret: 'fixture', webApiProxy: { port: proxy.port } }) }), { capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   try {
     await endpoint.start(); endpoint.open();
     await expect(endpoint.send({ conversation, payload: 'first' })).rejects.toMatchObject({ code: 'delivery_unconfirmed', disposition: 'unknown' });
@@ -109,7 +109,7 @@ it('default endpoint uses direct global fetch without a fault dispatcher', async
       : { code: 0, data: { message_id: 'direct-receipt' } })));
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
-  const endpoint = await createEndpointHarness(() => new LarkEndpoint({ http: createHttpHost({ host: '127.0.0.1', port: 0 }), id: 'fixture', config: resolveLarkConfig({ id: 'fixture', appId: 'fixture', appSecret: 'fixture', apiBaseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/open-apis` }) }), { capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  const endpoint = await createEndpointHarness(() => new LarkEndpoint({ http: createHttpHost({ host: '127.0.0.1', port: 0 }), id: 'fixture', config: resolveLarkConfig({ id: 'fixture', appId: 'fixture', appSecret: 'fixture', apiBaseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/open-apis` }) }), { capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   try { await endpoint.start(); endpoint.open(); await expect(endpoint.send({ conversation, payload: 'direct' })).resolves.toBe('direct-receipt'); expect(calls).toBe(2); }
   finally { await endpoint.stop(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });

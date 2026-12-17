@@ -1,5 +1,6 @@
 import { TelegramClient, type TelegramFetch } from './telegram-client.js';
 import { createTelegramStreaming } from './streaming.js';
+import { telegramReactionNotices, toTelegramReactionEmoji, type TelegramMessageReactionUpdated } from './reaction.js';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, createEndpointLifecycle,
   type EndpointLifecycle, type EndpointContentPort, type EndpointContentResolveContext,
@@ -123,6 +124,25 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
   });
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: ({ message, signal }) => this.recallMessage(message, signal),
+    // A Bot holds at most one reaction per message: setting one replaces the previous one.
+    addReaction: async ({ message, emoji, signal }) => {
+      if (!message.id || message.id.startsWith('telegram-')) return null;
+      const reaction = toTelegramReactionEmoji(emoji);
+      await this.callApi('setMessageReaction', {
+        chat_id: message.conversation.id,
+        message_id: Number(message.id),
+        reaction: [{ type: 'emoji', emoji: reaction }],
+      }, signal);
+      return reaction;
+    },
+    removeReaction: async ({ message, signal }) => {
+      if (!message.id || message.id.startsWith('telegram-')) return;
+      await this.callApi('setMessageReaction', {
+        chat_id: message.conversation.id,
+        message_id: Number(message.id),
+        reaction: [],
+      }, signal);
+    },
   });
   readonly #content: EndpointContentPort = Object.freeze({
     resolve: (reference: ConversationReference, context: EndpointContentResolveContext) => this.#resolveContent(reference, context.signal),
@@ -606,6 +626,24 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
     });
   }
 
+  async #receiveReaction(reaction: TelegramMessageReactionUpdated, updateId: number): Promise<void> {
+    if (!reaction.chat || !Number.isSafeInteger(reaction.message_id)) return;
+    const kind = resolveTelegramChannelType(reaction.chat.type);
+    const notices = telegramReactionNotices(reaction, {
+      endpointId: this.#options.config.id,
+      updateId,
+      sceneType: kind === 'private' ? 'friend' : kind,
+    });
+    for (const notice of notices) {
+      await this[endpointSpec].events.emit('notice.receive', notice).catch((error: unknown) => {
+        this.#logger.warn(formatCompact({
+          op: 'telegram_reaction_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      });
+    }
+  }
+
   async #receiveUpdate(update: TelegramUpdate, signal: AbortSignal): Promise<void> {
     const eventName = update.message
       ? 'message'
@@ -618,6 +656,7 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
       this.#applyChatMemberUpdate(update.chat_member);
       this.#applyChatMemberUpdate(update.my_chat_member);
       await this[endpointSpec].events.emitAccepted('platform.receive', Object.freeze({ name: eventName, event: update }));
+      if (update.message_reaction) await this.#receiveReaction(update.message_reaction, update.update_id);
       return;
     }
     signal.throwIfAborted();

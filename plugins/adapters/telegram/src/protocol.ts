@@ -1,3 +1,4 @@
+import type { TelegramMessageReactionUpdated } from './reaction.js';
 import type { EndpointProfileConfiguration } from 'zhin.js/adapter';
 /**
  * Telegram Bot API protocol helpers — no legacy Adapter/Endpoint / segment-mapper.
@@ -182,6 +183,8 @@ export interface TelegramUpdate {
   readonly chat_member?: TelegramChatMemberUpdated;
   /** The Bot's own member status changed. */
   readonly my_chat_member?: TelegramChatMemberUpdated;
+  /** A user changed their reactions to a message (needs `message_reaction` in `allowed_updates`; groups: Bot is an admin). */
+  readonly message_reaction?: TelegramMessageReactionUpdated;
 }
 
 export interface TelegramChatMemberUpdated {
@@ -315,8 +318,9 @@ export function resolveTelegramConfig(config: TelegramEndpointConfig): ResolvedT
   const webhookSource = config.webhook;
   const mode: 'polling' | 'webhook' = polling === false ? 'webhook' : 'polling';
   const apiBaseUrl = (config.apiBaseUrl ?? 'https://api.telegram.org').replace(/\/$/, '');
-  // chat_member / my_chat_member keep the cached sender standing fresh (ADR 0056 §1).
-  const allowedUpdates = config.allowedUpdates ?? ['message', 'callback_query', 'chat_member', 'my_chat_member'];
+  // chat_member / my_chat_member keep the cached sender standing fresh (ADR 0056 §1);
+  // message_reaction brings reactions to the Console chat.
+  const allowedUpdates = config.allowedUpdates ?? ['message', 'callback_query', 'chat_member', 'my_chat_member', 'message_reaction'];
   const webhook = mode === 'webhook'
     ? {
       domain: webhookSource?.domain ?? '',

@@ -53,7 +53,7 @@ async function candidate(receive: (event: EndpointEvent) => Promise<unknown>) {
   class CandidateAdapter extends Adapter<TelegramEndpoint> { protected createEndpoint() { return endpoint; } }
   const slot = createCapabilitySlot({ owner: root, feature: adapterFeatureId, localName: 'telegram',
     source: '/adapters/telegram/index.ts',
-    definition: defineAdapter({ capabilities: ['inbound', 'outbound'], operations: ['recall'], createAdapter: () => new CandidateAdapter() }),
+    definition: defineAdapter({ capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], createAdapter: () => new CandidateAdapter() }),
   });
   const snapshot: RuntimeSnapshot = {
     generation: 1, root,

@@ -50,6 +50,7 @@ import {
   type ResolvedLarkConfig,
 } from './protocol.js';
 import { registerLarkWebhookRoutes } from './webhook.js';
+import { larkReactionNotice, toLarkEmojiType, type LarkReactionEvent, type LarkReactionEventType } from './reaction.js';
 import { createLarkLongConnection, type LarkLongConnectionFactory } from './long-connection.js';
 import { openLarkReplyStream, supportsLarkReplyStream } from './reply-stream.js';
 import { createLarkInboundMediaFetcher } from './inbound-media.js';
@@ -59,6 +60,7 @@ const OUTBOUND_TIMEOUT_MS = 30_000;
 /** Bot-info lookup for mention checks: bounded, and retried at most once a minute after a failure. */
 const BOT_OPEN_ID_TIMEOUT_MS = 5_000;
 const BOT_OPEN_ID_RETRY_MS = 60_000;
+const LARK_MESSAGE_CHAT_CACHE_LIMIT = 5_000;
 
 export type LarkFetch = (
   url: string,
@@ -165,7 +167,23 @@ export class LarkClient extends SdkClient {
       return typeof info.owner_id === 'string' && info.owner_id ? { standing: 'member' } : undefined;
     },
   });
-  protected readonly endpointControl: EndpointControl = createRecallEndpointControl((id, signal) => this.recallMessage(id, { signal }));
+  protected readonly endpointControl: EndpointControl = Object.freeze<EndpointControl>({
+    ...createRecallEndpointControl((id, signal) => this.recallMessage(id, { signal })),
+    addReaction: async ({ message, emoji, signal }) => {
+      if (!message.id || message.id.startsWith('outbound:')) return null;
+      const data = await this.#request(`/im/v1/messages/${encodeURIComponent(message.id)}/reactions`, {
+        method: 'POST', signal, body: { reaction_type: { emoji_type: toLarkEmojiType(emoji) } },
+      });
+      const reactionId = (data.data as { reaction_id?: unknown } | undefined)?.reaction_id;
+      return typeof reactionId === 'string' && reactionId ? reactionId : null;
+    },
+    removeReaction: async ({ message, reactionId, signal }) => {
+      if (!message.id || message.id.startsWith('outbound:') || !reactionId) return;
+      await this.#request(`/im/v1/messages/${encodeURIComponent(message.id)}/reactions/${encodeURIComponent(reactionId)}`, {
+        method: 'DELETE', signal,
+      });
+    },
+  });
   protected get endpointStreaming(): import('zhin.js/adapter').EndpointStreaming | undefined {
     return this.config.streaming !== false ? { mode: 'card',
       minIntervalMs: this.config.streamingIntervalMs ?? 1000,
@@ -181,6 +199,8 @@ export class LarkClient extends SdkClient {
   #started = false;
   readonly #lifecycle: EndpointLifecycle;
   readonly #cardSources = new Map<string, { conversation: ConversationRef; time: number }>();
+  /** message_id → its chat: reaction events name only the message (newest kept, bounded). */
+  readonly #messageChats = new Map<string, { id: string; kind: 'private' | 'group' }>();
   readonly #seen = new InboundDeduper({ ttlMs: 300_000, maxEntries: 10_000 });
   /** Message events carry only an open_id: names and avatars come from contact `users.get` (cached). */
   readonly #senderProfiles = new SenderProfileCache({ lookup: (openId, signal) => this.#readSenderProfile(openId, signal) });
@@ -266,6 +286,7 @@ export class LarkClient extends SdkClient {
               else this.#logger.warn('lark_inbound_startup_buffer_full');
             },
             cardAction: (event) => { if (active && this.#open && generation === this.#startupGeneration) this.admitCardAction(event); },
+            reaction: (event, type, eventId) => { if (active && this.#open && generation === this.#startupGeneration) this.admitReaction(event, type, eventId); },
             disconnected: () => { if (!active) return; active = false; transport.close(); handle.notifyClosed(); },
           });
           handle.onForceClose(() => { active = false; transport.close(); });
@@ -352,6 +373,9 @@ export class LarkClient extends SdkClient {
       }
       if (data.code !== 0) throw new EndpointDeliveryError('delivery_unconfirmed', 'Malformed platform response', 'unknown');
       const messageId = requireMessageId(data.data?.message_id);
+      if (conversation.kind === 'private' || conversation.kind === 'group') {
+        this.#rememberMessageChat(messageId, { id: conversation.id, kind: conversation.kind });
+      }
       if (content.msg_type === 'interactive') {
         const now = Date.now();
         for (const [id, source] of this.#cardSources) if (now - source.time > 300_000) this.#cardSources.delete(id);
@@ -467,6 +491,7 @@ export class LarkClient extends SdkClient {
 
   async #emitInbound(msg: LarkMessage, conversation: ConversationRef, nativeEvent: unknown): Promise<void> {
     const chatType = resolveChatType(msg.chat_id, msg.chat_type);
+    if (msg.message_id && msg.chat_id) this.#rememberMessageChat(msg.message_id, { id: msg.chat_id, kind: chatType });
     const senderId = resolveSender(msg);
     // ADR 0056 §1：群主 / 群管理员 / 成员 → sender.platform.standing（飞书群无原生角色与权限位）；未知不上报。
     const role = senderId && chatType === 'group' && msg.chat_id
@@ -522,6 +547,53 @@ export class LarkClient extends SdkClient {
     if (entry.owner !== undefined && entry.owner === senderId) return 'owner';
     if (entry.admins.has(senderId)) return 'admin';
     return entry.owner !== undefined ? 'member' : undefined;
+  }
+
+  #rememberMessageChat(messageId: string, chat: { id: string; kind: 'private' | 'group' }): void {
+    this.#messageChats.delete(messageId);
+    this.#messageChats.set(messageId, chat);
+    if (this.#messageChats.size > LARK_MESSAGE_CHAT_CACHE_LIMIT) this.#messageChats.delete(this.#messageChats.keys().next().value!);
+  }
+
+  /** The chat of a message: remembered from what this account saw or sent, else looked up (message, then chat mode). */
+  async #messageChat(messageId: string): Promise<{ id: string; kind: 'private' | 'group' } | undefined> {
+    const known = this.#messageChats.get(messageId);
+    if (known) return known;
+    try {
+      const data = await this.#request(`/im/v1/messages/${encodeURIComponent(messageId)}`, { method: 'GET' });
+      const item = (data.data as { items?: Array<{ chat_id?: unknown }> } | undefined)?.items?.[0];
+      const chatId = typeof item?.chat_id === 'string' ? item.chat_id : undefined;
+      if (!chatId) return undefined;
+      const info = await this.getChatInfo(chatId) as { chat_mode?: unknown } | null;
+      const mode = info?.chat_mode;
+      const chat = { id: chatId, kind: mode === 'p2p' ? 'private' as const : typeof mode === 'string' ? 'group' as const : resolveChatType(chatId) };
+      this.#rememberMessageChat(messageId, chat);
+      return chat;
+    } catch (error) {
+      this.#logger.debug(formatCompact({ op: 'lark_reaction_message_lookup_failed',
+        ...(error instanceof LarkRequestError ? { httpStatus: error.status, platformCode: error.platformCode } : {}) }));
+      return undefined;
+    }
+  }
+
+  /** `im.message.reaction.created_v1` / `deleted_v1` → a reaction notice in the message's chat. */
+  admitReaction(event: LarkReactionEvent, type: LarkReactionEventType, eventId?: string): void {
+    if (!this.#open || !event?.message_id) return;
+    void this.receiveInboundCallback(async () => {
+      if (eventId && !this.#seen.shouldProcess(`reaction:${eventId}`)) return;
+      const chat = await this.#messageChat(event.message_id!);
+      if (!chat || !this.#open) return;
+      const appId = this.#options.config.appId;
+      const actorId = event.operator_type === 'app'
+        ? (event.app_id && event.app_id === appId ? (await this.#botOpenId()) ?? event.app_id : event.app_id)
+        : event.user_id?.open_id ?? event.user_id?.user_id ?? event.user_id?.union_id;
+      const notice = larkReactionNotice({
+        event, type, chat, endpointId: this.#options.config.id,
+        ...(actorId ? { actorId } : {}), ...(eventId ? { eventId } : {}),
+      });
+      if (notice) await this.publishEvent('notice.receive', notice);
+    }).catch((error) => this.#logger.warn(formatCompact({ op: 'lark_reaction_receive_failed',
+      error: error instanceof Error ? error.message : String(error) })));
   }
 
   /** Only correlate callbacks to a card actually sent by this endpoint. */

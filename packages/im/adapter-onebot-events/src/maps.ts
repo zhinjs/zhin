@@ -13,6 +13,8 @@ export const ONEBOT_NOTICE_PARTS_MAP: Record<string, SideEventParts> = {
   group_transfer: { scene_type: 'group', sub_type: 'transfer' },
   group_card: { scene_type: 'group', sub_type: 'card_change' },
   group_msg_emoji_like: { scene_type: 'group', sub_type: 'emoji_reaction' },
+  // Lagrange.OneBot: notice_type `reaction`, sub_type `add` / `remove`, `code` = face id.
+  reaction: { scene_type: 'group', sub_type: 'emoji_reaction' },
   'group.increase': { scene_type: 'group', sub_type: 'member_increase' },
   'group.decrease': { scene_type: 'group', sub_type: 'member_decrease' },
   'group.admin': { scene_type: 'group', sub_type: 'admin_change' },

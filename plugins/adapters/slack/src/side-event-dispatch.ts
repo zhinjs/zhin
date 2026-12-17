@@ -3,6 +3,8 @@ import type { EndpointEventEmitter } from 'zhin.js/adapter';
 import { formatCompact, type getAdapterLogger } from '@zhin.js/logger';
 import { slackInboundConversation, type SlackEvent } from './protocol.js';
 import { mapSlackNoticeParts } from './side-event-map.js';
+import { formatSlackMessageRef } from './slack-message-ref.js';
+import { slackReactionToEmoji } from './slack-reaction.js';
 
 export function receiveSlackSideEvent(
   emit: EndpointEventEmitter,
@@ -10,6 +12,8 @@ export function receiveSlackSideEvent(
   configId: string,
   event: SlackEvent,
   logger: ReturnType<typeof getAdapterLogger>,
+  /** The Bot's own user id: its sent messages are known by `channel:ts` (the send receipt), not by `ts`. */
+  botUserId?: string,
 ): void {
   if (!emit) return;
   const eventType = String(event.type ?? '');
@@ -33,7 +37,13 @@ export function receiveSlackSideEvent(
     channel ?? '',
     user ?? '',
     String(record.ts ?? record.event_ts ?? ''),
+    ...(reactionEvent ? [stringField(item.ts) ?? '', stringField(record.reaction) ?? ''] : []),
   ].join(':');
+  const reactedTs = reactionEvent ? stringField(item.ts) : undefined;
+  const reactedMessageId = reactedTs && channel && botUserId && stringField(record.item_user) === botUserId
+    ? formatSlackMessageRef(channel, reactedTs)
+    : reactedTs;
+  const reaction = reactionEvent ? stringField(record.reaction) : undefined;
   void emit('notice.receive', buildNotice(record, {
     id: `slack:${dedupeKey}`,
     clientAdapter: 'slack',
@@ -45,8 +55,8 @@ export function receiveSlackSideEvent(
     target: senderFromId(
       memberEvent ? user : stringField(record.item_user),
     ),
-    messageId: reactionEvent ? stringField(item.ts) : stringField(record.deleted_ts),
-    reaction: reactionEvent ? stringField(record.reaction) : undefined,
+    messageId: reactionEvent ? reactedMessageId : stringField(record.deleted_ts),
+    reaction: reaction ? slackReactionToEmoji(reaction) : undefined,
     operation: reactionEvent ? (eventType === 'reaction_removed' ? 'removed' : 'added') : undefined,
     timestamp: toMillis(record.event_ts ?? record.ts),
   })).catch((err) => {
