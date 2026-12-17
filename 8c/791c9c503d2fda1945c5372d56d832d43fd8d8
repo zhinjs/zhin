@@ -1,0 +1,20 @@
+packages/im/agent/evals/framework/live-model.ts
+  h_6f5e45c41d0910 53
+packages/im/agent/evals/framework/scripted-model.ts
+  h_6f5e45c41d0910 238,375
+packages/im/agent/src/tool/deferred-resolution.ts
+  h_6f5e45c41d0910 124-125,134,136-144,146-154,156-161
+packages/im/ai/src/llm/agent-loop.ts
+  h_6f5e45c41d0910 177-179,181-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c791c9c503d2fda1945c5372d56d832d43fd8d8",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
