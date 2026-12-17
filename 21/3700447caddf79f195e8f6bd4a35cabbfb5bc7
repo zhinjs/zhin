@@ -1,0 +1,16 @@
+basic/cli/src/commands/new-plugin-manifest.ts
+  h_6f5e45c41d0910 321
+scripts/build-plugin-runtime-entries.mjs
+  h_6f5e45c41d0910 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "213700447caddf79f195e8f6bd4a35cabbfb5bc7",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
