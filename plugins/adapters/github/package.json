@@ -36,7 +36,7 @@
     "directory": "plugins/adapters/github"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/adapters/github/tests",
     "prepublishOnly": "pnpm run build",

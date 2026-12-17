@@ -30,7 +30,7 @@
     "directory": "plugins/adapters/juejin"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/adapters/juejin/tests",
     "prepublishOnly": "pnpm run build",

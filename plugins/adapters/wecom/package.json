@@ -29,7 +29,7 @@
     "directory": "plugins/adapters/wecom"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/adapters/wecom/tests",
     "prepublishOnly": "pnpm run build",

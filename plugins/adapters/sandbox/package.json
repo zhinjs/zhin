@@ -39,7 +39,7 @@
     "directory": "plugins/adapters/sandbox"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/adapters/sandbox/tests",
     "prepublishOnly": "pnpm run build",

@@ -34,7 +34,7 @@
     "schema.json"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/utils/short-url/tests",
     "prepublishOnly": "pnpm run build",

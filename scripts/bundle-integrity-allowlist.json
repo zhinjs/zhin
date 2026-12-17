@@ -16,5 +16,19 @@
   "@zhin.js/ai": {
     "src/llm/native/types.ts": "test-only error helper imported by tests/llm/*; not part of the public exports surface",
     "src/llm/protocols/index.ts": "test-only barrel imported by tests/llm/protocol-drivers.test.ts; not part of the public exports surface"
+  },
+  "@zhin.js/plugin-text-adventure": {
+    "src/story-path.ts": "test-only graph helper imported by tests/story.test.ts; not part of the public exports surface"
+  },
+  "@zhin.js/plugin-calendar": {
+    "src/cli/auth.ts": "dev-only CLI auth script run directly via `tsx src/cli/auth.ts`; not part of the published runtime exports"
+  },
+  "@zhin.js/plugin-group-suite": {
+    "src/analysis.ts": "test-only helper imported by tests/analysis-card.test.ts; not part of the public exports surface",
+    "src/analysis-card.ts": "test-only helper imported by tests/analysis-card.test.ts; not part of the public exports surface"
+  },
+  "@zhin.js/plugin-lottery": {
+    "src/agent/prompts.ts": "test-only prompt helper imported by tests/agent-surface.test.ts; not part of the public exports surface",
+    "src/agent/read-skills.ts": "reached only through src/agent/prompts.ts (test-only)"
   }
 }
