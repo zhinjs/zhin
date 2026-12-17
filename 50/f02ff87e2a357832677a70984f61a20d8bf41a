@@ -1,0 +1,124 @@
+.changeset/perf-reduce-heap-memory.md
+  h_6f5e45c41d0910 6-12,14-36,38-41,43-62,66-67
+plugins/adapters/bilibili-live/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/bilibili/package.json
+  h_6f5e45c41d0910 33
+plugins/adapters/dingtalk/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/discord/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/douyin-live/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/email/package.json
+  h_6f5e45c41d0910 19
+plugins/adapters/github/package.json
+  h_6f5e45c41d0910 39
+plugins/adapters/ipad-wechat/package.json
+  h_6f5e45c41d0910 19
+plugins/adapters/juejin/package.json
+  h_6f5e45c41d0910 33
+plugins/adapters/kook/package.json
+  h_6f5e45c41d0910 33
+plugins/adapters/lark/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/line/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/milky/package.json
+  h_6f5e45c41d0910 26
+plugins/adapters/napcat/package.json
+  h_6f5e45c41d0910 26
+plugins/adapters/onebot11/package.json
+  h_6f5e45c41d0910 26
+plugins/adapters/onebot12/package.json
+  h_6f5e45c41d0910 26
+plugins/adapters/qq/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/sandbox/package.json
+  h_6f5e45c41d0910 42
+plugins/adapters/satori/package.json
+  h_6f5e45c41d0910 26
+plugins/adapters/slack/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/telegram/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/wechat-mp/package.json
+  h_6f5e45c41d0910 19
+plugins/adapters/wecom/package.json
+  h_6f5e45c41d0910 32
+plugins/adapters/weixin-ilink/package.json
+  h_6f5e45c41d0910 20
+plugins/features/process-monitor/package.json
+  h_6f5e45c41d0910 39
+plugins/games/blackjack/package.json
+  h_6f5e45c41d0910 36
+plugins/games/dice-duel/package.json
+  h_6f5e45c41d0910 36
+plugins/games/dungeon-expedition/package.json
+  h_6f5e45c41d0910 37
+plugins/games/guess-number/package.json
+  h_6f5e45c41d0910 36
+plugins/games/hub/package.json
+  h_6f5e45c41d0910 38
+plugins/games/roulette/package.json
+  h_6f5e45c41d0910 38
+plugins/games/rps/package.json
+  h_6f5e45c41d0910 36
+plugins/games/text-adventure/package.json
+  h_6f5e45c41d0910 36
+plugins/games/tic-tac-toe/package.json
+  h_6f5e45c41d0910 36
+plugins/services/activity-feedback/package.json
+  h_6f5e45c41d0910 34
+plugins/services/typesafe/package.json
+  h_6f5e45c41d0910 34
+plugins/utils/60s/package.json
+  h_6f5e45c41d0910 37
+plugins/utils/answers/package.json
+  h_6f5e45c41d0910 36
+plugins/utils/bilibili/package.json
+  h_6f5e45c41d0910 38
+plugins/utils/calendar/package.json
+  h_6f5e45c41d0910 42
+plugins/utils/code-runner/package.json
+  h_6f5e45c41d0910 37
+plugins/utils/content-moderation/package.json
+  h_6f5e45c41d0910 37
+plugins/utils/earthquake/package.json
+  h_6f5e45c41d0910 39
+plugins/utils/group-suite/package.json
+  h_6f5e45c41d0910 41
+plugins/utils/ledger/package.json
+  h_6f5e45c41d0910 39
+plugins/utils/link-poster/package.json
+  h_6f5e45c41d0910 36
+plugins/utils/lottery/package.json
+  h_6f5e45c41d0910 40
+plugins/utils/music/package.json
+  h_6f5e45c41d0910 38
+plugins/utils/nettools/package.json
+  h_6f5e45c41d0910 39
+plugins/utils/qrcode/package.json
+  h_6f5e45c41d0910 37
+plugins/utils/reminder/package.json
+  h_6f5e45c41d0910 38
+plugins/utils/repeater/package.json
+  h_6f5e45c41d0910 36
+plugins/utils/rss/package.json
+  h_6f5e45c41d0910 38
+plugins/utils/short-url/package.json
+  h_6f5e45c41d0910 37
+scripts/bundle-integrity-allowlist.json
+  h_6f5e45c41d0910 19-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "50f02ff87e2a357832677a70984f61a20d8bf41a",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
