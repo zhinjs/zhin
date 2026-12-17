@@ -1,0 +1,52 @@
+packages/im/ai/src/llm/model-fallback.ts
+  h_6f5e45c41d0910 1-6
+packages/im/ai/src/llm/model-fallback/availability.ts
+  h_6f5e45c41d0910 1-293
+packages/im/ai/src/llm/model-fallback/fitness.ts
+  h_6f5e45c41d0910 1-161
+packages/im/ai/src/llm/model-fallback/port.ts
+  h_6f5e45c41d0910 1-391
+packages/im/ai/src/llm/protocols/anthropic/decode.ts
+  h_6f5e45c41d0910 1-400
+packages/im/ai/src/llm/protocols/anthropic/encode.ts
+  h_6f5e45c41d0910 1-405
+packages/im/ai/src/llm/protocols/anthropic/index.ts
+  h_6f5e45c41d0910 1-3,5,8
+packages/im/ai/src/llm/protocols/google-gemini/decode.ts
+  h_6f5e45c41d0910 1-129
+packages/im/ai/src/llm/protocols/google-gemini/encode.ts
+  h_6f5e45c41d0910 1-276
+packages/im/ai/src/llm/protocols/google-gemini/index.ts
+  h_6f5e45c41d0910 1-4,6,9
+packages/im/ai/src/llm/protocols/google-gemini/schema.ts
+  h_6f5e45c41d0910 1-134
+packages/im/ai/src/llm/protocols/openai-chat/decode.ts
+  h_6f5e45c41d0910 1-167
+packages/im/ai/src/llm/protocols/openai-chat/encode.ts
+  h_6f5e45c41d0910 1-223
+packages/im/ai/src/llm/protocols/openai-chat/index.ts
+  h_6f5e45c41d0910 1-3,6
+packages/im/ai/src/llm/protocols/openai-responses/decode.ts
+  h_6f5e45c41d0910 1-298
+packages/im/ai/src/llm/protocols/openai-responses/encode.ts
+  h_6f5e45c41d0910 1-196
+packages/im/ai/src/llm/protocols/openai-responses/index.ts
+  h_6f5e45c41d0910 1-3,6
+packages/im/ai/src/llm/provider-resilience.ts
+  h_6f5e45c41d0910 2-5
+packages/im/ai/src/llm/provider-resilience/classify.ts
+  h_6f5e45c41d0910 1-604
+packages/im/ai/src/llm/provider-resilience/port.ts
+  h_6f5e45c41d0910 1-289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b0aaa837de797c9810d827d9feba1ea9b4bb8a1d",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
