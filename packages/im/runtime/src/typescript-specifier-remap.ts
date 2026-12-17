@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
-import { register } from 'node:module';
-import { isAbsolute, relative, sep } from 'node:path';
+import { createRequire, register } from 'node:module';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { MessageChannel, type MessagePort } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -38,6 +38,200 @@ export async function resolve(
   return inheritGenerationRevision(specifier, context.parentURL, resolved);
 }
 
+interface LoadResult {
+  readonly format: string;
+  readonly source?: string | ArrayBuffer | Uint8Array;
+  readonly shortCircuit?: boolean;
+}
+
+/**
+ * ESM load hook: transpiles local `.tsx` / `.jsx` modules outside `node_modules`
+ * directly in the shared module graph, avoiding `tsx/esm/api` namespace cloning
+ * (`?tsx-namespace=...`) that duplicates hundreds of `node_modules` scripts and
+ * appends large inline base64 source maps to already-compiled `.js` files.
+ */
+export async function load(
+  url: string,
+  context: { readonly format?: string | null; readonly importAttributes?: Record<string, string> },
+  nextLoad: (
+    url: string,
+    context: { readonly format?: string | null; readonly importAttributes?: Record<string, string> },
+  ) => Promise<LoadResult>,
+): Promise<LoadResult> {
+  if (!url.startsWith('file:')) return nextLoad(url, context);
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return nextLoad(url, context);
+  }
+  const pathname = parsed.pathname;
+  if (!pathname.endsWith('.tsx') && !pathname.endsWith('.jsx')) {
+    return nextLoad(url, context);
+  }
+  let filePath: string;
+  try {
+    filePath = fileURLToPath(parsed);
+  } catch {
+    return nextLoad(url, context);
+  }
+  if (filePath.split(/[\\/]/u).includes('node_modules')) {
+    return nextLoad(url, context);
+  }
+  const raw = await readFile(filePath, 'utf8');
+  const transpiled = await transpileJsxSource(filePath, raw, pathname.endsWith('.tsx') ? 'tsx' : 'jsx');
+  if (transpiled === undefined) return nextLoad(url, context);
+  return {
+    format: 'module',
+    source: transpiled,
+    shortCircuit: true,
+  };
+}
+
+interface EsbuildTransformModule {
+  transform(
+    input: string,
+    options: Record<string, unknown>,
+  ): Promise<{ readonly code: string }>;
+}
+
+interface JsxTranspileConfig {
+  readonly mode: 'automatic' | 'transform';
+  readonly jsxImportSource: string;
+  readonly jsxFactory?: string;
+  readonly jsxFragment?: string;
+}
+
+let cachedEsbuild: Promise<EsbuildTransformModule | null> | undefined;
+const jsxConfigCache = new Map<string, JsxTranspileConfig>();
+
+async function loadEsbuildFor(filePath: string): Promise<EsbuildTransformModule | null> {
+  cachedEsbuild ??= (async () => {
+    const bases = [filePath, join(process.cwd(), 'package.json'), import.meta.url];
+    for (const base of bases) {
+      try {
+        const req = createRequire(base);
+        const resolved = req.resolve('esbuild');
+        return (await import(pathToFileURL(resolved).href)) as EsbuildTransformModule;
+      } catch {
+        // Try next resolution base.
+      }
+    }
+    return null;
+  })();
+  return cachedEsbuild;
+}
+
+async function resolveJsxConfig(filePath: string, source: string): Promise<JsxTranspileConfig> {
+  const pragmaImport = source.match(/@jsxImportSource\s+([^\s*]+)/u)?.[1];
+  const pragmaFactory = source.match(/@jsx\s+([^\s*]+)/u)?.[1];
+  const pragmaFrag = source.match(/@jsxFrag\s+([^\s*]+)/u)?.[1];
+  if (pragmaImport) return { mode: 'automatic', jsxImportSource: pragmaImport };
+  if (pragmaFactory) {
+    return {
+      mode: 'transform',
+      jsxImportSource: 'zhin.js',
+      jsxFactory: pragmaFactory,
+      ...(pragmaFrag ? { jsxFragment: pragmaFrag } : {}),
+    };
+  }
+  const dir = dirname(filePath);
+  const cached = jsxConfigCache.get(dir);
+  if (cached !== undefined) return cached;
+  let current = dir;
+  while (true) {
+    const candidate = join(current, 'tsconfig.json');
+    try {
+      const text = await readFile(candidate, 'utf8');
+      const jsxMode = text.match(/"jsx"\s*:\s*"([^"]+)"/u)?.[1];
+      const jsxImportSource = text.match(/"jsxImportSource"\s*:\s*"([^"]+)"/u)?.[1];
+      const jsxFactory = text.match(/"jsxFactory"\s*:\s*"([^"]+)"/u)?.[1];
+      const jsxFragment = text.match(/"jsxFragmentFactory"\s*:\s*"([^"]+)"/u)?.[1];
+      if (jsxMode || jsxImportSource || jsxFactory || jsxFragment) {
+        const config: JsxTranspileConfig = jsxMode === 'react' || (jsxFactory && !jsxImportSource)
+          ? {
+            mode: 'transform',
+            jsxImportSource: 'zhin.js',
+            ...(jsxFactory ? { jsxFactory } : {}),
+            ...(jsxFragment ? { jsxFragment } : {}),
+          }
+          : {
+            mode: 'automatic',
+            jsxImportSource: jsxImportSource ?? 'zhin.js',
+          };
+        jsxConfigCache.set(dir, config);
+        return config;
+      }
+      if (!/"extends"\s*:/u.test(text)) break;
+    } catch {
+      // No tsconfig.json at this level.
+    }
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  const fallback: JsxTranspileConfig = { mode: 'automatic', jsxImportSource: 'zhin.js' };
+  jsxConfigCache.set(dir, fallback);
+  return fallback;
+}
+
+async function transpileJsxSource(
+  filePath: string,
+  source: string,
+  loader: 'tsx' | 'jsx',
+): Promise<string | undefined> {
+  const jsxConfig = await resolveJsxConfig(filePath, source);
+  const esbuild = await loadEsbuildFor(filePath);
+  if (esbuild) {
+    const result = await esbuild.transform(source, {
+      loader,
+      format: 'esm',
+      target: 'node22',
+      jsx: jsxConfig.mode,
+      ...(jsxConfig.mode === 'automatic'
+        ? { jsxImportSource: jsxConfig.jsxImportSource }
+        : {
+          ...(jsxConfig.jsxFactory ? { jsxFactory: jsxConfig.jsxFactory } : {}),
+          ...(jsxConfig.jsxFragment ? { jsxFragment: jsxConfig.jsxFragment } : {}),
+        }),
+      sourcemap: false,
+      sourcefile: filePath,
+    });
+    return result.code;
+  }
+  try {
+    const req = createRequire(filePath);
+    const ts = (await import(pathToFileURL(req.resolve('typescript')).href)) as {
+      default?: {
+        transpileModule: (input: string, options: Record<string, unknown>) => { outputText: string };
+        ModuleKind: { ESNext: number };
+        ScriptTarget: { ES2022: number };
+        JsxEmit: { React: number; ReactJSX: number };
+      };
+    };
+    const compiler = ts.default;
+    if (compiler) {
+      return compiler.transpileModule(source, {
+        fileName: filePath,
+        compilerOptions: {
+          module: compiler.ModuleKind.ESNext,
+          target: compiler.ScriptTarget.ES2022,
+          jsx: jsxConfig.mode === 'transform' ? compiler.JsxEmit.React : compiler.JsxEmit.ReactJSX,
+          ...(jsxConfig.mode === 'automatic'
+            ? { jsxImportSource: jsxConfig.jsxImportSource }
+            : {
+              ...(jsxConfig.jsxFactory ? { jsxFactory: jsxConfig.jsxFactory } : {}),
+              ...(jsxConfig.jsxFragment ? { jsxFragmentFactory: jsxConfig.jsxFragment } : {}),
+            }),
+        },
+      }).outputText;
+    }
+  } catch {
+    // Fall back to nextLoad when neither esbuild nor typescript is resolvable.
+  }
+  return undefined;
+}
+
 let registered = false;
 
 /**
@@ -52,12 +246,15 @@ const pendingAcks = new Map<number, () => void>();
 export function ensureTypeScriptSpecifierRemap(): void {
   if (registered) return;
   registered = true;
+  const hookUrl = import.meta.url.includes('/_chunks/')
+    ? new URL('../typescript-specifier-remap.js', import.meta.url).href
+    : import.meta.url;
   const channel = new MessageChannel();
   try {
-    register(import.meta.url, { data: { port: channel.port2 }, transferList: [channel.port2] });
+    register(hookUrl, { data: { port: channel.port2 }, transferList: [channel.port2] });
   } catch {
     // Loaders without transferable data still get the TypeScript remap.
-    register(import.meta.url);
+    register(hookUrl);
     channel.port1.close();
     return;
   }

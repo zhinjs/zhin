@@ -117,14 +117,17 @@ export function bundleEntries(packageDir) {
     seenOut.add(out);
     entries.push({ subpath, out, source, importTarget });
   }
-  const binTargets = typeof manifest.bin === 'string'
-    ? [manifest.bin]
-    : manifest.bin && typeof manifest.bin === 'object'
-      ? Object.values(manifest.bin)
-      : [];
-  for (const binTarget of binTargets) {
-    if (typeof binTarget !== 'string') continue;
-    const match = /^\.\/lib\/(.+)\.js$/u.exec(binTarget);
+  const extraTargets = [
+    ...(typeof manifest.bin === 'string'
+      ? [manifest.bin]
+      : manifest.bin && typeof manifest.bin === 'object'
+        ? Object.values(manifest.bin)
+        : []),
+    ...(typeof manifest.zhin?.entry === 'string' ? [manifest.zhin.entry] : []),
+  ];
+  for (const target of extraTargets) {
+    if (typeof target !== 'string') continue;
+    const match = /^\.\/lib\/(.+)\.js$/u.exec(target);
     if (!match) continue;
     const out = match[1];
     if (seenOut.has(out)) continue;
@@ -133,7 +136,7 @@ export function bundleEntries(packageDir) {
       .find((candidate) => fs.existsSync(path.join(packageDir, candidate)));
     if (!source) continue;
     seenOut.add(out);
-    entries.push({ subpath: null, out, source, importTarget: binTarget });
+    entries.push({ subpath: null, out, source, importTarget: target });
   }
   for (const extra of pluginConventionEntries(packageDir, manifest)) {
     if (!seenOut.has(extra.out)) {
@@ -159,6 +162,7 @@ export function bundleOptions(packageDir, entries) {
     target: 'node22',
     packages: 'external',
     minify: true,
+    charset: 'ascii',
     legalComments: 'none',
     sourcemap: true,
     sourcesContent: false,
