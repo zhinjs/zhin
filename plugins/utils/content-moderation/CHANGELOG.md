@@ -1,5 +1,11 @@
 # @zhin.js/plugin-content-moderation
 
+## 1.1.54
+
+### Patch Changes
+
+- @zhin.js/core@1.15.16
+
 ## 1.1.53
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.56
+
+### Patch Changes
+
+- Updated dependencies [986d64a]
+  - @zhin.js/adapter@1.6.16
+  - @zhin.js/core@1.15.16
+
 ## 1.1.55
 
 ### Patch Changes
