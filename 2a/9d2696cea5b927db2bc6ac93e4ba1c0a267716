@@ -1,0 +1,48 @@
+.changeset/perf-reduce-heap-memory.md
+  h_6f5e45c41d0910 1-14
+packages/im/ai/package.json
+  h_6f5e45c41d0910 61
+packages/im/core/package.json
+  h_6f5e45c41d0910 64
+packages/im/zhin/package.json
+  h_6f5e45c41d0910 109
+packages/im/zhin/src/instance/agent/self-change-sandbox.ts
+  h_6f5e45c41d0910 61-67,72
+plugins/adapters/icqq/package.json
+  h_6f5e45c41d0910 32
+plugins/games/idiom-chain/package.json
+  h_6f5e45c41d0910 36
+plugins/games/idiom-chain/src/chain-command.ts
+  h_6f5e45c41d0910 4,35
+plugins/games/idiom-chain/src/idiom-provider.ts
+  h_6f5e45c41d0910 4,25-32,36,38,40-70,73,75,77,84-103,113,118,129-130,133,145-146
+plugins/games/idiom-chain/tests/lazy-load.test.ts
+  h_6f5e45c41d0910 1-29
+plugins/games/word-riddle/package.json
+  h_6f5e45c41d0910 37
+plugins/games/word-riddle/src/riddle-command.ts
+  h_6f5e45c41d0910 4,21
+plugins/games/word-riddle/src/riddle-provider.ts
+  h_6f5e45c41d0910 5,7,29-32,34-35,37-66,76-81,83-105,108,126,128,130,139-165,167,171,183,189,198
+plugins/games/word-riddle/tests/lazy-load.test.ts
+  h_6f5e45c41d0910 1-34
+scripts/build-plugin-runtime-entries.mjs
+  h_6f5e45c41d0910 2,5,37-43,72-86,135-138
+scripts/bundle-integrity-allowlist.json
+  h_6f5e45c41d0910 4,10-18
+scripts/bundle-package.mjs
+  h_6f5e45c41d0910 15-19,29,34-95,104,117,120-125,143-144,154,156-168,171-185,187,190-203,205,210,212,216,224
+scripts/check-bundle-integrity.mjs
+  h_6f5e45c41d0910 28,112-115,117,153,166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2a9d2696cea5b927db2bc6ac93e4ba1c0a267716",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
