@@ -1,0 +1,14 @@
+scripts/bundle-package.test.ts
+  h_6f5e45c41d0910 1,46,51,53,57-58,60-64,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d137aeab21a963ac8b4b39dfbb6eeec5f2d503d8",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
