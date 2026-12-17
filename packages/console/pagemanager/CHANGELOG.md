@@ -1,5 +1,17 @@
 # @zhin.js/pagemanager
 
+## 1.3.12
+
+### Patch Changes
+
+- Updated dependencies [5e5da1e]
+  - @zhin.js/plugin-runtime@1.5.6
+  - @zhin.js/layout@1.1.32
+  - @zhin.js/page@1.3.8
+  - @zhin.js/feature-kit@1.1.27
+  - @zhin.js/runtime@1.8.6
+  - @zhin.js/contract@1.1.43
+
 ## 1.3.11
 
 ### Patch Changes
