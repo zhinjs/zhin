@@ -5,7 +5,7 @@
  * SWC TypeScript stripper (~25 MB) or `tsx` + `esbuild --service` (~40 MB).
  */
 import { copyFile, lstat, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
-import { dirname, extname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 
 const ALWAYS_IGNORED_DIRS = new Set(['.git', '.zhin', 'node_modules']);
 const ROOT_ONLY_IGNORED_DIRS = new Set(['dist', 'lib', 'client', 'coverage', 'data', 'logs', 'tests', '__tests__']);
@@ -164,10 +164,17 @@ export async function buildProjectAot(projectRoot: string, options: { clean?: bo
         target: 'node22',
         jsx: 'automatic',
         jsxImportSource: 'zhin.js',
-        sourcefile: sourcePath,
+        minify: true,
+        legalComments: 'none',
+        sourcemap: 'external',
+        sourcefile: relative(dirname(targetPath), sourcePath),
       });
       await mkdir(dirname(targetPath), { recursive: true });
-      await writeFile(targetPath, transformed.code, 'utf8');
+      const mapSuffix = transformed.map ? `//# sourceMappingURL=${basename(targetPath)}.map\n` : '';
+      await writeFile(targetPath, `${transformed.code}${mapSuffix}`, 'utf8');
+      if (transformed.map) {
+        await writeFile(`${targetPath}.map`, transformed.map, 'utf8');
+      }
     }));
   }
 
