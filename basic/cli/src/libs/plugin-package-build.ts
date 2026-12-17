@@ -119,15 +119,52 @@ function resolveTsconfig(cwd: string): string | null {
   return null;
 }
 
-async function intrinsicBuildServer(cwd: string): Promise<void> {
-  const hasSrc = fs.existsSync(path.join(cwd, "src"));
-  if (!hasSrc) return;
+async function collectServerEntries(srcDir: string, out: string[] = []): Promise<string[]> {
+  const entries = await fs.readdir(srcDir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(srcDir, entry.name);
+    if (entry.isDirectory()) {
+      await collectServerEntries(full, out);
+    } else if (
+      entry.isFile() &&
+      /\.(?:ts|tsx|mts|cts)$/u.test(entry.name) &&
+      !entry.name.endsWith(".d.ts") &&
+      !/\.(?:test|spec)\.[cm]?tsx?$/u.test(entry.name)
+    ) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+async function intrinsicBuildServer(cwd: string, production: boolean): Promise<void> {
+  const srcDir = path.join(cwd, "src");
+  if (!fs.existsSync(srcDir)) return;
+  const entryPoints = await collectServerEntries(srcDir);
+  if (entryPoints.length > 0) {
+    await esbuild.build({
+      absWorkingDir: cwd,
+      entryPoints,
+      outbase: srcDir,
+      outdir: path.join(cwd, "lib"),
+      bundle: false,
+      platform: "node",
+      format: "esm",
+      target: "node22",
+      jsx: "automatic",
+      jsxImportSource: "zhin.js",
+      minify: production,
+      legalComments: production ? "none" : "inline",
+      sourcemap: true,
+      logLevel: "warning",
+    });
+  }
   const tsconfig = resolveTsconfig(cwd);
   if (!tsconfig) {
     logger.warn(formatCompact( { cmd: "build", op: "skip_tsc", reason: "no tsconfig" }));
     return;
   }
-  const r = spawn.sync("npx", ["tsc", "-p", tsconfig], {
+  const r = spawn.sync("npx", ["tsc", "-p", tsconfig, "--emitDeclarationOnly"], {
     cwd,
     stdio: "inherit",
     shell: false,
@@ -161,8 +198,9 @@ async function intrinsicBuildClient(
     format: "esm",
     target: "es2022",
     jsx: "automatic",
-    sourcemap: !production,
+    sourcemap: true,
     minify: production,
+    legalComments: production ? "none" : "inline",
     logLevel: "warning",
     external: [...CLIENT_EXTERNAL],
   });
@@ -176,7 +214,7 @@ async function intrinsicSmartBuild(
     await fs.remove(path.join(cwd, "lib")).catch(() => {});
     await fs.remove(path.join(cwd, "dist")).catch(() => {});
   }
-  await intrinsicBuildServer(cwd);
+  await intrinsicBuildServer(cwd, options.production);
   if (fs.existsSync(path.join(cwd, "client"))) {
     await intrinsicBuildClient(cwd, options.production);
   }

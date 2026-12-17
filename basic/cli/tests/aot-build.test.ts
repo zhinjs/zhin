@@ -72,6 +72,10 @@ describe('buildProjectAot pnpm workspace compatibility', () => {
     const compiledRoot = join(root, '.zhin', 'dist', 'plugin.js');
     const rootMod = await import(`${pathToFileURL(compiledRoot).href}?v=1`);
     expect(rootMod.loadedTag).toBe('from-shared');
+    const rootJs = await readFile(compiledRoot, 'utf8');
+    const rootMap = await readFile(`${compiledRoot}.map`, 'utf8');
+    expect(rootJs).toContain('//# sourceMappingURL=plugin.js.map');
+    expect(rootMap).toContain('plugin.ts');
 
     // Incremental rebuild and clean rebuild stay idempotent and preserve source node_modules
     await buildProjectAot(root);

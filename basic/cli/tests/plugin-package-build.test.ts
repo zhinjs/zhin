@@ -2,7 +2,7 @@ import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { shouldUseSmartBuildInCwd } from '../src/libs/plugin-package-build.js';
+import { performSmartBuild, shouldUseSmartBuildInCwd } from '../src/libs/plugin-package-build.js';
 
 const fixtures: string[] = [];
 
@@ -42,5 +42,25 @@ describe('shouldUseSmartBuildInCwd', () => {
     await fs.outputFile(path.join(directory, 'plugin.yml'), 'name: legacy\n');
 
     expect(shouldUseSmartBuildInCwd(directory)).toBe(false);
+  });
+
+  it('minifies server output, strips comments, and emits external source maps in production mode', async () => {
+    const directory = await createPackage({
+      name: 'minify-plugin',
+      type: 'module',
+      zhin: { protocol: 1, type: 'plugin', entry: './plugin.ts' },
+    });
+    await fs.outputFile(
+      path.join(directory, 'src', 'index.ts'),
+      '/** Long comment removed in production */\nexport function computeAnswer(longInputValue: number): number {\n  return longInputValue + 42;\n}\n',
+    );
+
+    await performSmartBuild(directory, 'minify-plugin', { clean: true, production: true });
+
+    const js = await fs.readFile(path.join(directory, 'lib', 'index.js'), 'utf8');
+    const map = await fs.readFile(path.join(directory, 'lib', 'index.js.map'), 'utf8');
+    expect(js).not.toContain('Long comment removed in production');
+    expect(js).toContain('//# sourceMappingURL=index.js.map');
+    expect(map).toContain('computeAnswer');
   });
 });
