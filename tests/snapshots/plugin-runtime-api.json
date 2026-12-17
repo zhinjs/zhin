@@ -488,6 +488,7 @@
     "export * from './source-ownership.js';",
     "export * from './topology-transaction.js';",
     "export * from './typescript-specifier-remap.js';",
+    "export * from '@zhin.js/plugin-runtime';",
     "export{readPluginConfigSchema}from './plugin-config-schema.js';"
   ],
   "runtime/config-file": [
