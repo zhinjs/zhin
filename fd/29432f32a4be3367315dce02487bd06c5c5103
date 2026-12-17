@@ -1,0 +1,38 @@
+packages/im/agent/src/core/agent-loop-turn-setup.ts
+  h_6f5e45c41d0910 360
+packages/im/agent/src/tool/deferred-resolution.ts
+  h_6f5e45c41d0910 115-116,118,123-130,132,135-141
+packages/im/ai/src/compaction/context-budget.ts
+  h_6f5e45c41d0910 18-20
+packages/im/ai/src/llm/bridge/ai-sdk-messages.ts
+  h_6f5e45c41d0910 21,378-380,382,387
+packages/im/ai/src/llm/protocols/anthropic/index.ts
+  h_6f5e45c41d0910 27,338-340,342-343,348-349,365-367,807-811
+packages/im/ai/src/llm/protocols/google-gemini/index.ts
+  h_6f5e45c41d0910 21,377-378,380,539-543
+packages/im/ai/src/llm/protocols/openai-chat/index.ts
+  h_6f5e45c41d0910 31,159-161,392-396
+packages/im/ai/src/llm/protocols/openai-responses/index.ts
+  h_6f5e45c41d0910 23,168-170,495-499
+packages/im/ai/src/llm/protocols/shared.ts
+  h_6f5e45c41d0910 314-342
+packages/im/ai/src/llm/protocols/types.ts
+  h_6f5e45c41d0910 179-187,190
+packages/im/ai/src/llm/types/tool.ts
+  h_6f5e45c41d0910 17-20,22-26
+packages/im/ai/tests/compaction/context-budget.test.ts
+  h_6f5e45c41d0910 10,16-18
+packages/im/ai/tests/llm/protocol-invariants.test.ts
+  h_6f5e45c41d0910 1-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd29432f32a4be3367315dce02487bd06c5c5103",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
