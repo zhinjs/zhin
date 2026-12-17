@@ -37,7 +37,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
+    "build": "pnpm run clean && node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/utils/lottery/tests",
     "prepublishOnly": "pnpm run build",
