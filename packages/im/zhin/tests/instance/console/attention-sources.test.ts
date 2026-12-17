@@ -244,4 +244,19 @@ describe('attention sources wired to the instance', () => {
     driftOf.sandbox = [...driftOf.sandbox!, { id: 'gone', kind: 'snapshot_only', instanceId: 'i1', desiredEnabled: true }];
     expect(await sources.endpointConfigDrift!()).toEqual([{ instanceKey: 'sandbox', adapter: 'sandbox', configOnly: [], savedOnly: ['gone'], changed: [] }]);
   });
+
+  it('extracts unset env var placeholders only from unverified endpoint paths of snapshot-managed adapters', async () => {
+    const { unverifiedEndpointEnvVars } = await import('../../../src/instance/console/attention-sources.js');
+    const vars = unverifiedEndpointEnvVars(
+      {
+        proxy: '${MY_PROXY}',
+        endpoints: [
+          { id: 'zhin', token: '${KOOK_ZHIN_TOKEN}', extra: '${OTHER_VAR}' },
+          { id: 'other', token: '${OTHER_TOKEN}' },
+        ],
+      },
+      [{ id: 'zhin', paths: ['token'] }],
+    );
+    expect([...vars]).toEqual(['KOOK_ZHIN_TOKEN']);
+  });
 });
