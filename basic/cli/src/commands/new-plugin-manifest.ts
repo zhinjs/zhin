@@ -322,6 +322,7 @@ if (!process.argv.includes('--clean')) {
           : { minify: true }),
         legalComments: 'none',
         sourcemap: 'external',
+        sourcesContent: false,
         sourcefile: relative(dirname(target), source),
       });
       code = minified.code + (minified.map ? '//# sourceMappingURL=' + basename(target) + '.map\n' : '');

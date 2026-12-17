@@ -156,6 +156,7 @@ async function intrinsicBuildServer(cwd: string, production: boolean): Promise<v
       minify: production,
       legalComments: production ? "none" : "inline",
       sourcemap: true,
+      sourcesContent: !production,
       logLevel: "warning",
     });
   }
@@ -199,6 +200,7 @@ async function intrinsicBuildClient(
     target: "es2022",
     jsx: "automatic",
     sourcemap: true,
+    sourcesContent: !production,
     minify: production,
     legalComments: production ? "none" : "inline",
     logLevel: "warning",

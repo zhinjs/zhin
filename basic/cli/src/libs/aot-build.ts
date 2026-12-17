@@ -167,6 +167,7 @@ export async function buildProjectAot(projectRoot: string, options: { clean?: bo
         minify: true,
         legalComments: 'none',
         sourcemap: 'external',
+        sourcesContent: false,
         sourcefile: relative(dirname(targetPath), sourcePath),
       });
       await mkdir(dirname(targetPath), { recursive: true });

@@ -161,7 +161,7 @@ export function bundleOptions(packageDir, entries) {
     minify: true,
     legalComments: 'none',
     sourcemap: true,
-    sourcesContent: true,
+    sourcesContent: false,
     chunkNames: `${BUNDLE_CHUNK_DIR}/[name]-[hash]`,
     tsconfig: 'tsconfig.json',
     metafile: true,
