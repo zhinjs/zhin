@@ -1,5 +1,17 @@
 # @zhin.js/adapter-wechat-mp
 
+## 1.1.53
+
+### Patch Changes
+
+- Updated dependencies [5e5da1e]
+  - @zhin.js/core@1.15.13
+  - @zhin.js/host-http@1.8.15
+  - @zhin.js/page@1.3.8
+  - @zhin.js/adapter@1.6.13
+  - @zhin.js/feature-kit@1.1.27
+  - @zhin.js/client@1.5.14
+
 ## 1.1.52
 
 ### Patch Changes

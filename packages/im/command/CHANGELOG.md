@@ -1,5 +1,14 @@
 # @zhin.js/command
 
+## 1.5.8
+
+### Patch Changes
+
+- Updated dependencies [5e5da1e]
+  - @zhin.js/plugin-runtime@1.5.6
+  - @zhin.js/feature-kit@1.1.27
+  - @zhin.js/permission@1.3.8
+
 ## 1.5.7
 
 ### Patch Changes
