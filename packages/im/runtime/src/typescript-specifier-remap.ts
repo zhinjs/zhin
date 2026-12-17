@@ -95,8 +95,15 @@ interface EsbuildTransformModule {
   ): Promise<{ readonly code: string }>;
 }
 
+interface JsxTranspileConfig {
+  readonly mode: 'automatic' | 'transform';
+  readonly jsxImportSource: string;
+  readonly jsxFactory?: string;
+  readonly jsxFragment?: string;
+}
+
 let cachedEsbuild: Promise<EsbuildTransformModule | null> | undefined;
-const jsxImportSourceCache = new Map<string, string>();
+const jsxConfigCache = new Map<string, JsxTranspileConfig>();
 
 async function loadEsbuildFor(filePath: string): Promise<EsbuildTransformModule | null> {
   cachedEsbuild ??= (async () => {
@@ -115,23 +122,46 @@ async function loadEsbuildFor(filePath: string): Promise<EsbuildTransformModule 
   return cachedEsbuild;
 }
 
-async function resolveJsxImportSource(filePath: string, source: string): Promise<string> {
-  const pragma = source.match(/@jsxImportSource\s+([^\s*]+)/u);
-  if (pragma?.[1]) return pragma[1];
+async function resolveJsxConfig(filePath: string, source: string): Promise<JsxTranspileConfig> {
+  const pragmaImport = source.match(/@jsxImportSource\s+([^\s*]+)/u)?.[1];
+  const pragmaFactory = source.match(/@jsx\s+([^\s*]+)/u)?.[1];
+  const pragmaFrag = source.match(/@jsxFrag\s+([^\s*]+)/u)?.[1];
+  if (pragmaImport) return { mode: 'automatic', jsxImportSource: pragmaImport };
+  if (pragmaFactory) {
+    return {
+      mode: 'transform',
+      jsxImportSource: 'zhin.js',
+      jsxFactory: pragmaFactory,
+      ...(pragmaFrag ? { jsxFragment: pragmaFrag } : {}),
+    };
+  }
   const dir = dirname(filePath);
-  const cached = jsxImportSourceCache.get(dir);
+  const cached = jsxConfigCache.get(dir);
   if (cached !== undefined) return cached;
   let current = dir;
   while (true) {
     const candidate = join(current, 'tsconfig.json');
     try {
       const text = await readFile(candidate, 'utf8');
-      const match = text.match(/"jsxImportSource"\s*:\s*"([^"]+)"/u);
-      if (match?.[1]) {
-        jsxImportSourceCache.set(dir, match[1]);
-        return match[1];
+      const jsxMode = text.match(/"jsx"\s*:\s*"([^"]+)"/u)?.[1];
+      const jsxImportSource = text.match(/"jsxImportSource"\s*:\s*"([^"]+)"/u)?.[1];
+      const jsxFactory = text.match(/"jsxFactory"\s*:\s*"([^"]+)"/u)?.[1];
+      const jsxFragment = text.match(/"jsxFragmentFactory"\s*:\s*"([^"]+)"/u)?.[1];
+      if (jsxMode || jsxImportSource || jsxFactory || jsxFragment) {
+        const config: JsxTranspileConfig = jsxMode === 'react' || (jsxFactory && !jsxImportSource)
+          ? {
+            mode: 'transform',
+            jsxImportSource: 'zhin.js',
+            ...(jsxFactory ? { jsxFactory } : {}),
+            ...(jsxFragment ? { jsxFragment } : {}),
+          }
+          : {
+            mode: 'automatic',
+            jsxImportSource: jsxImportSource ?? 'zhin.js',
+          };
+        jsxConfigCache.set(dir, config);
+        return config;
       }
-      // Stop walking once we hit a tsconfig.json without jsxImportSource (unless it extends another).
       if (!/"extends"\s*:/u.test(text)) break;
     } catch {
       // No tsconfig.json at this level.
@@ -140,8 +170,9 @@ async function resolveJsxImportSource(filePath: string, source: string): Promise
     if (parent === current) break;
     current = parent;
   }
-  jsxImportSourceCache.set(dir, 'zhin.js');
-  return 'zhin.js';
+  const fallback: JsxTranspileConfig = { mode: 'automatic', jsxImportSource: 'zhin.js' };
+  jsxConfigCache.set(dir, fallback);
+  return fallback;
 }
 
 async function transpileJsxSource(
@@ -149,15 +180,20 @@ async function transpileJsxSource(
   source: string,
   loader: 'tsx' | 'jsx',
 ): Promise<string | undefined> {
-  const jsxImportSource = await resolveJsxImportSource(filePath, source);
+  const jsxConfig = await resolveJsxConfig(filePath, source);
   const esbuild = await loadEsbuildFor(filePath);
   if (esbuild) {
     const result = await esbuild.transform(source, {
       loader,
       format: 'esm',
       target: 'node22',
-      jsx: 'automatic',
-      jsxImportSource,
+      jsx: jsxConfig.mode,
+      ...(jsxConfig.mode === 'automatic'
+        ? { jsxImportSource: jsxConfig.jsxImportSource }
+        : {
+          ...(jsxConfig.jsxFactory ? { jsxFactory: jsxConfig.jsxFactory } : {}),
+          ...(jsxConfig.jsxFragment ? { jsxFragment: jsxConfig.jsxFragment } : {}),
+        }),
       sourcemap: false,
       sourcefile: filePath,
     });
@@ -170,7 +206,7 @@ async function transpileJsxSource(
         transpileModule: (input: string, options: Record<string, unknown>) => { outputText: string };
         ModuleKind: { ESNext: number };
         ScriptTarget: { ES2022: number };
-        JsxEmit: { ReactJSX: number };
+        JsxEmit: { React: number; ReactJSX: number };
       };
     };
     const compiler = ts.default;
@@ -180,8 +216,13 @@ async function transpileJsxSource(
         compilerOptions: {
           module: compiler.ModuleKind.ESNext,
           target: compiler.ScriptTarget.ES2022,
-          jsx: compiler.JsxEmit.ReactJSX,
-          jsxImportSource,
+          jsx: jsxConfig.mode === 'transform' ? compiler.JsxEmit.React : compiler.JsxEmit.ReactJSX,
+          ...(jsxConfig.mode === 'automatic'
+            ? { jsxImportSource: jsxConfig.jsxImportSource }
+            : {
+              ...(jsxConfig.jsxFactory ? { jsxFactory: jsxConfig.jsxFactory } : {}),
+              ...(jsxConfig.jsxFragment ? { jsxFragmentFactory: jsxConfig.jsxFragment } : {}),
+            }),
         },
       }).outputText;
     }
