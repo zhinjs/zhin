@@ -1,5 +1,15 @@
 # zhin.js
 
+## 1.11.17
+
+### Patch Changes
+
+- 986d64a: ADR 0069 P2: after importing adapter accounts into the database (first-boot seed or manual `endpoint-import`), back up `zhin.config.yml` to `.zhin/backups/endpoint-import-<timestamp>/` and atomically clear the imported `endpoints` entries (degrading gracefully on read-only filesystems). Under `authority: 'snapshot'`, empty or plugin-only adapter blocks no longer synthesize a fake singleton `config_only` drift entry.
+- be19211: Suppress false-positive `plugin.config` missing-env warnings for `${VAR}` placeholders in `zhin.config.yml` `endpoints` when the adapter is already managed by persisted database accounts holding real credentials (`drift.unverified`).
+- Updated dependencies [986d64a]
+  - @zhin.js/adapter@1.6.16
+  - @zhin.js/core@1.15.16
+
 ## 1.11.16
 
 ### Patch Changes

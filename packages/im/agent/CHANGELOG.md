@@ -1,5 +1,16 @@
 # @zhin.js/agent
 
+## 1.11.17
+
+### Patch Changes
+
+- e143522: Unify deferred-tool translation through `ProtocolCapabilities` and `resolveProtocolTools()`, split protocol drivers into `encode`/`decode`/`index` modules, and modularize `provider-resilience` and `model-fallback`.
+- Updated dependencies [986d64a]
+- Updated dependencies [e143522]
+  - @zhin.js/adapter@1.6.16
+  - @zhin.js/ai@1.9.15
+  - @zhin.js/core@1.15.16
+
 ## 1.11.16
 
 ### Patch Changes
