@@ -69,11 +69,15 @@ export async function buildPluginRuntimeEntries(packageRoot = process.cwd()) {
       });
       throw new Error(`Cannot build ${relative(root, source)}:\n${detail}`);
     }
+    const rel = relative(root, source).split('\\').join('/');
+    const isPageEntry = rel.startsWith('pages/');
     let finalCode = transpiled.outputText;
     if (esbuild) {
       const minified = await esbuild.transform(transpiled.outputText, {
         loader: 'js',
-        minify: true,
+        ...(isPageEntry
+          ? { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false }
+          : { minify: true }),
         legalComments: 'none',
         sourcemap: 'external',
         sourcefile: relative(dirname(output), source),
@@ -85,7 +89,6 @@ export async function buildPluginRuntimeEntries(packageRoot = process.cwd()) {
     }
     await writeFile(output, `${GENERATED_MARKER}${finalCode}`, 'utf8');
     outputs.push(output);
-    const rel = relative(root, source).split('\\').join('/');
     if (/^pages\/[a-z0-9][a-z0-9-]*\/index\.tsx$/u.test(rel)) {
       await emitPrebuiltClientBundle(root, source, rel.split('/')[1]);
     }

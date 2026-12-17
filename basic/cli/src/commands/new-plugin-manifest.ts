@@ -311,11 +311,15 @@ if (!process.argv.includes('--clean')) {
         + ts.flattenDiagnosticMessageText(errors[0].messageText, '\n'));
     }
     const target = source.replace(/\.tsx?$/u, '.js');
+    const rel = relative(root, source).split('\\\\').join('/');
+    const isPageEntry = rel.startsWith('pages/');
     let code = output.outputText;
     if (esbuild) {
       const minified = await esbuild.transform(code, {
         loader: 'js',
-        minify: true,
+        ...(isPageEntry
+          ? { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false }
+          : { minify: true }),
         legalComments: 'none',
         sourcemap: 'external',
         sourcefile: relative(dirname(target), source),

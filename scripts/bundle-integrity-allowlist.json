@@ -20,9 +20,6 @@
   "@zhin.js/plugin-text-adventure": {
     "src/story-path.ts": "test-only graph helper imported by tests/story.test.ts; not part of the public exports surface"
   },
-  "@zhin.js/plugin-calendar": {
-    "src/cli/auth.ts": "dev-only CLI auth script run directly via `tsx src/cli/auth.ts`; not part of the published runtime exports"
-  },
   "@zhin.js/plugin-group-suite": {
     "src/analysis.ts": "test-only helper imported by tests/analysis-card.test.ts; not part of the public exports surface",
     "src/analysis-card.ts": "test-only helper imported by tests/analysis-card.test.ts; not part of the public exports surface"

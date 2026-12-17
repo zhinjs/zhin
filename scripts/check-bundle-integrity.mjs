@@ -168,9 +168,10 @@ async function checkPackage(packageDir) {
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: process.platform === 'win32',
     });
-    const bundled = exportNames(packageDir, entries.map((entry) => `${BUNDLE_OUT_DIR}/${entry.out}.js`));
-    const reference = exportNames(packageDir, entries.map((entry) => `${REFERENCE_DIR}/${entry.out}.js`));
-    for (const entry of entries) {
+    const exportEntries = entries.filter((entry) => entry.subpath !== null);
+    const bundled = exportNames(packageDir, exportEntries.map((entry) => `${BUNDLE_OUT_DIR}/${entry.out}.js`));
+    const reference = exportNames(packageDir, exportEntries.map((entry) => `${REFERENCE_DIR}/${entry.out}.js`));
+    for (const entry of exportEntries) {
       const got = bundled[`${BUNDLE_OUT_DIR}/${entry.out}.js`];
       const want = reference[`${REFERENCE_DIR}/${entry.out}.js`];
       if (got?.error) { problems.push(`exports["${entry.subpath}"] fails to import: ${got.error}`); continue; }
