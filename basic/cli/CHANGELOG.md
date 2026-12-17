@@ -1,5 +1,21 @@
 # @zhin.js/cli
 
+## 1.10.16
+
+### Patch Changes
+
+- 6f49f4f: Second-wave V8 heap memory optimizations:
+  - Emit pure ASCII JS bundles (`charset: 'ascii'`) so V8 stores `Script.source` as 1-byte Latin1 instead of 2-byte UTF-16 (~5–6 MB saved across Zhin packages).
+  - Transpile local `.tsx`/`.jsx` files directly in `@zhin.js/runtime`'s shared ESM loader hook without `tsx/esm/api` namespace cloning (`?tsx-namespace=...`), eliminating duplicate `node_modules` loading and inline base64 source map bloat (~8–12 MB saved).
+  - Bundle the remaining 7 core packages (`@zhin.js/database`, `@zhin.js/adapter`, `@zhin.js/command`, `@zhin.js/host-http`, `@zhin.js/gateway`, `@zhin.js/runtime`, `@zhin.js/plugin-runtime`) with `bundle-package.mjs` (~4–5 MB saved).
+- Updated dependencies [6f49f4f]
+  - @zhin.js/gateway@1.9.16
+  - @zhin.js/host-http@1.8.17
+  - @zhin.js/plugin-runtime@1.5.7
+  - @zhin.js/runtime@1.8.7
+  - @zhin.js/pagemanager@1.3.14
+  - @zhin.js/scaffold-wizard@1.4.15
+
 ## 1.10.15
 
 ### Patch Changes

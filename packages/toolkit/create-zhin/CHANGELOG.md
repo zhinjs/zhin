@@ -1,5 +1,13 @@
 # create-zhin-app
 
+## 1.3.16
+
+### Patch Changes
+
+- Updated dependencies [6f49f4f]
+  - @zhin.js/plugin-runtime@1.5.7
+  - @zhin.js/scaffold-wizard@1.4.15
+
 ## 1.3.15
 
 ### Patch Changes

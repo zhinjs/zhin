@@ -1,5 +1,20 @@
 # @zhin.js/adapter-satori
 
+## 1.1.56
+
+### Patch Changes
+
+- 6f49f4f: Second-wave V8 heap memory optimizations:
+  - Emit pure ASCII JS bundles (`charset: 'ascii'`) so V8 stores `Script.source` as 1-byte Latin1 instead of 2-byte UTF-16 (~5–6 MB saved across Zhin packages).
+  - Transpile local `.tsx`/`.jsx` files directly in `@zhin.js/runtime`'s shared ESM loader hook without `tsx/esm/api` namespace cloning (`?tsx-namespace=...`), eliminating duplicate `node_modules` loading and inline base64 source map bloat (~8–12 MB saved).
+  - Bundle the remaining 7 core packages (`@zhin.js/database`, `@zhin.js/adapter`, `@zhin.js/command`, `@zhin.js/host-http`, `@zhin.js/gateway`, `@zhin.js/runtime`, `@zhin.js/plugin-runtime`) with `bundle-package.mjs` (~4–5 MB saved).
+- Updated dependencies [6f49f4f]
+  - @zhin.js/adapter@1.6.15
+  - @zhin.js/core@1.15.15
+  - @zhin.js/host-http@1.8.17
+  - @zhin.js/page@1.3.9
+  - @zhin.js/feature-kit@1.1.28
+
 ## 1.1.55
 
 ### Patch Changes
