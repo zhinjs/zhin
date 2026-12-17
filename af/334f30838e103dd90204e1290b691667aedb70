@@ -1,0 +1,24 @@
+.changeset/perf-cli-build-minify-sourcemap.md
+  h_6f5e45c41d0910 1-8
+basic/cli/src/commands/new-plugin-manifest.ts
+  h_6f5e45c41d0910 232,259-262,298-299,313-326
+basic/cli/src/libs/aot-build.ts
+  h_6f5e45c41d0910 8,167-170,173-177
+basic/cli/src/libs/plugin-package-build.ts
+  h_6f5e45c41d0910 122-161,167,201,203,217
+basic/cli/tests/aot-build.test.ts
+  h_6f5e45c41d0910 75-78
+basic/cli/tests/plugin-package-build.test.ts
+  h_6f5e45c41d0910 5,46-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "af334f30838e103dd90204e1290b691667aedb70",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
