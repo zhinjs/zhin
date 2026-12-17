@@ -117,6 +117,24 @@ export function bundleEntries(packageDir) {
     seenOut.add(out);
     entries.push({ subpath, out, source, importTarget });
   }
+  const binTargets = typeof manifest.bin === 'string'
+    ? [manifest.bin]
+    : manifest.bin && typeof manifest.bin === 'object'
+      ? Object.values(manifest.bin)
+      : [];
+  for (const binTarget of binTargets) {
+    if (typeof binTarget !== 'string') continue;
+    const match = /^\.\/lib\/(.+)\.js$/u.exec(binTarget);
+    if (!match) continue;
+    const out = match[1];
+    if (seenOut.has(out)) continue;
+    const source = ['ts', 'tsx', 'mts']
+      .map((extension) => `src/${out}.${extension}`)
+      .find((candidate) => fs.existsSync(path.join(packageDir, candidate)));
+    if (!source) continue;
+    seenOut.add(out);
+    entries.push({ subpath: null, out, source, importTarget: binTarget });
+  }
   for (const extra of pluginConventionEntries(packageDir, manifest)) {
     if (!seenOut.has(extra.out)) {
       seenOut.add(extra.out);
