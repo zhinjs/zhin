@@ -11,7 +11,7 @@ type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Rec
 /** CI jobs that receive the package credential (read-only; no actions: write / github.token). */
 const CI_CREDENTIAL_PERMISSIONS = { contents: 'read', packages: 'read' };
 /** Jobs that install through `prepare-workspace` instead of an inline install step. */
-const PREPARED_JOBS = ['checks', 'package-verify', 'docs'];
+const PREPARED_JOBS = ['checks', 'l4-eval', 'package-verify', 'docs'];
 const PREPARE_WORKSPACE = './.github/actions/prepare-workspace';
 
 function expectNoCredentialOutside(steps: Step[], allowed: readonly Step[]) {
@@ -72,7 +72,7 @@ describe('untrusted candidate CI credential isolation', () => {
 
   it('preserves the protected matrix identities and isolated live-database gate', () => {
     const { config } = read('full-validation');
-    expect(Object.keys(config.jobs)).toEqual(['platform-installed', 'database-live', 'gateway-e2e', 'test', ...PREPARED_JOBS]);
+    expect(Object.keys(config.jobs)).toEqual(['platform-installed', 'database-live', 'gateway-e2e', 'test', 'coverage-merge', ...PREPARED_JOBS]);
     expect(config.jobs['platform-installed'].strategy.matrix.platform).toEqual(['onebot11', 'napcat', 'telegram', 'qq']);
     expect(config.jobs['platform-installed'].strategy['fail-fast']).toBe(true);
     expect(config.jobs['database-live'].permissions).toEqual({ contents: 'read' });
@@ -91,12 +91,16 @@ describe('untrusted candidate CI credential isolation', () => {
       mongodb: { image: 'mongo:7' },
       redis: { image: 'redis:8' },
     });
+    expect(config.jobs['coverage-merge'].permissions).toEqual({ contents: 'read' });
+    expect(JSON.stringify(config.jobs['coverage-merge'])).not.toMatch(/secrets\.|github\.token|gh run cancel/);
     expect(config.jobs.test.name).toBeUndefined();
-    const matrix = config.jobs.test.strategy.matrix;
-    expect(matrix.os.flatMap((os: string) => matrix['node-version'].map((node: number) => `test (${os}, ${node})`))).toEqual([
+    const entries: Array<{ os: string; 'node-version': number; shard: number; 'total-shards': number }> = config.jobs.test.strategy.matrix.include;
+    const osNodePairs = [...new Set(entries.map(entry => `test (${entry.os}, ${entry['node-version']})`))];
+    expect(osNodePairs).toEqual([
       'test (ubuntu-latest, 22)', 'test (ubuntu-latest, 24)', 'test (ubuntu-latest, 26)',
       'test (windows-latest, 22)', 'test (windows-latest, 24)', 'test (windows-latest, 26)',
     ]);
+    expect(entries.filter(entry => entry.os === 'ubuntu-latest' && entry['node-version'] === 24)).toHaveLength(4);
     expect(readFileSync(new URL('../../.npmrc', import.meta.url), 'utf8')).toContain('//npm.pkg.github.com/:_authToken=${NPM_TOKEN}');
   });
 });
