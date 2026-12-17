@@ -1,0 +1,28 @@
+.changeset/fix-anthropic-deferred-tools.md
+  h_6f5e45c41d0910 5-9
+packages/im/ai/src/llm/bridge/ai-sdk-prompt-cache.ts
+  h_6f5e45c41d0910 70-81,84-85
+packages/im/ai/src/llm/native/native-stream.ts
+  h_6f5e45c41d0910 172-177,182-183,190-191
+packages/im/ai/src/llm/protocols/anthropic/index.ts
+  h_6f5e45c41d0910 241,339,345-346,354
+packages/im/ai/src/llm/protocols/google-gemini/index.ts
+  h_6f5e45c41d0910 348,351
+packages/im/ai/src/llm/protocols/openai-chat/index.ts
+  h_6f5e45c41d0910 191
+packages/im/ai/src/llm/protocols/openai-responses/index.ts
+  h_6f5e45c41d0910 159
+packages/im/ai/tests/llm/protocol-drivers.test.ts
+  h_6f5e45c41d0910 1217-1254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ffe2700e204a002ed6aa613023e342fda663d3ec",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
