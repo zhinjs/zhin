@@ -34,7 +34,7 @@ async function run(responses: ReturnType<typeof assistantTextReply>[]) {
     persistSnapshot: async () => undefined,
   });
   const declared: string[][] = [];
-  const llm = wireMockLlmApi({ models: ['m'], responder: (context) => { declared.push((context.tools ?? []).map(entry => entry.name)); return responses.shift() ?? assistantTextReply('{"segments":[{"type":"text","data":{"text":"done"}}]}'); } });
+  const llm = wireMockLlmApi({ models: ['m'], responder: (context) => { declared.push((context.tools ?? []).filter(entry => !entry.deferLoading).map(entry => entry.name)); return responses.shift() ?? assistantTextReply('{"segments":[{"type":"text","data":{"text":"done"}}]}'); } });
   const host = {
     contextRepository: { loadContext: async () => ({ messages: [] }), appendMessages: async (_s: string, _m: AgentMessage[]) => undefined },
     getTurnExecution: () => executionBundle({ model: { api: 'fixture', provider: llm.provider.name, input: ['text'], contextWindow: 0, maxTokens: 8192, ...llm.runtime.model(llm.provider.name, 'm') }, completion: llm.runtime }),

@@ -176,8 +176,18 @@ export interface ProtocolDecoderSession {
   finish(): ProtocolDecoderResult;
 }
 
+export interface ProtocolCapabilities {
+  /** Protocol supports native server-side deferred tool search (e.g. Anthropic tool_search_tool). */
+  readonly nativeDeferredTools: boolean;
+  /** Protocol supports explicit prompt caching breakpoints on tools/messages/system. */
+  readonly explicitPromptCache: boolean;
+  /** Protocol supports native JSON Schema structured output. */
+  readonly nativeStructuredOutput: boolean;
+}
+
 export interface LlmProtocolDriver {
   readonly protocol: NativeProtocol;
+  readonly capabilities: ProtocolCapabilities;
   encodeRequest(input: ProtocolEncodeInput): EncodedNativeRequest;
   createDecoderSession(ctx: ProtocolDecoderContext): ProtocolDecoderSession;
   decodeNonStreamingFrames(payload: unknown, headers?: Headers): readonly unknown[];

@@ -357,7 +357,7 @@ export async function prepareAgentLoopTurnSetup(
   let initialLlmTools = directTools
     ? agentToolsToLlmTools(agentTools, { harnessProfile: effectiveHarnessProfile })
     : buildLlmToolsForProvider({
-        nativeDeferredTools: llmModel.nativeDeferredTools === true, catalog, apiTools: agentTools,
+        catalog, apiTools: agentTools,
         alwaysLoaded: turnResidentTools(), sessionLoadedNames: deferredController?.loadedToolNames() ?? [],
         harnessProfile: effectiveHarnessProfile,
       });

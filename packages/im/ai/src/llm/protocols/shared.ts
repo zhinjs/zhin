@@ -311,6 +311,35 @@ export function toolJsonSchema(tool: LlmTool): Record<string, unknown> {
   return { type: 'object', properties: {} };
 }
 
+export interface ProtocolToolResolution {
+  readonly tools: readonly LlmTool[];
+  readonly hasDeferredTools: boolean;
+}
+
+/**
+ * Translates the unified Agent tool list (`deferLoading` + `discoveryFallback`)
+ * into the wire-level tool subset for a specific protocol:
+ * - Protocols with native server-side deferred tool search (e.g. Anthropic):
+ *   drop `discoveryFallback` meta tools and keep deferred tools so the driver
+ *   can emit vendor-native search + `defer_loading: true`.
+ * - Protocols without native deferred tool search (OpenAI / Gemini / MiniMax / etc.):
+ *   omit `deferLoading: true` tools from the wire payload and retain
+ *   `discoveryFallback` meta tools only when deferred tools exist.
+ */
+export function resolveProtocolTools(
+  tools: readonly LlmTool[] | undefined,
+  options: { readonly nativeDeferredTools: boolean },
+): ProtocolToolResolution {
+  if (!tools || tools.length === 0) return { tools: [], hasDeferredTools: false };
+  const hasDeferred = tools.some((t) => t.deferLoading === true);
+  if (options.nativeDeferredTools && hasDeferred) {
+    const filtered = tools.filter((t) => !t.discoveryFallback);
+    return { tools: filtered, hasDeferredTools: filtered.some((t) => t.deferLoading === true) };
+  }
+  const filtered = tools.filter((t) => !t.deferLoading && (hasDeferred || !t.discoveryFallback));
+  return { tools: filtered, hasDeferredTools: false };
+}
+
 export function buildAuthHeaders(endpoint: NativeLlmEndpointConfig, protocol: NativeProtocol): Record<string, string> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   const token = endpoint.token;

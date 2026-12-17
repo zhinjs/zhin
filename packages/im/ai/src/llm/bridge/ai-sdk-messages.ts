@@ -18,6 +18,7 @@ import { repairAgentMessagesForLlm } from '../repair-agent-messages.js';
 import type { LlmTool } from '../types/tool.js';
 import { geminiCompatibleSchema } from '../json-schema-zod.js';
 import { createToolNameCodec, type ToolNameCodec } from './tool-name-wire.js';
+import { resolveProtocolTools } from '../protocols/shared.js';
 import { RUNTIME_CONTEXT_MARKER } from '../types/runtime-context.js';
 import { splitSystemPrompt, type SystemPromptSplit } from '../prompt-cache.js';
 
@@ -374,15 +375,16 @@ export function llmToolsToAiSdk(
   tools: LlmTool[] | undefined,
   options?: { sdk?: string; toolNames?: ToolNameCodec },
 ): ToolSet | undefined {
-  if (!tools?.length) return undefined;
-  const toolNames = options?.toolNames ?? createToolNameCodec(tools.map((t) => t.name), options?.sdk);
+  const resolved = resolveProtocolTools(tools, { nativeDeferredTools: options?.sdk === 'anthropic' });
+  if (!resolved.tools.length) return undefined;
+  const toolNames = options?.toolNames ?? createToolNameCodec(resolved.tools.map((t) => t.name), options?.sdk);
   const out: ToolSet = {};
-  for (const llmTool of tools) {
+  for (const llmTool of resolved.tools) {
     const base = tool({
       description: llmTool.description,
       inputSchema: toolInputSchema(llmTool, options?.sdk),
     });
-    if (llmTool.deferLoading) {
+    if (resolved.hasDeferredTools && llmTool.deferLoading) {
       out[toolNames.toWire(llmTool.name)] = {
         ...base,
         providerOptions: {

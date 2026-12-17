@@ -112,24 +112,51 @@ export async function persistDeferredToolSnapshot(
 }
 
 export interface BuildLlmToolsOptions {
-  readonly nativeDeferredTools: boolean;
+  /** @deprecated Protocol drivers translate deferred tools automatically based on vendor capabilities. */
+  readonly nativeDeferredTools?: boolean;
   readonly catalog: readonly ToolCatalogItem[];
-  readonly apiTools: readonly AgentTool[];
+  readonly apiTools?: readonly AgentTool[];
   readonly alwaysLoaded: ReadonlySet<string>;
   readonly sessionLoadedNames: readonly string[];
   readonly harnessProfile?: HarnessProfile;
 }
+
+const TOOL_SEARCH_FALLBACK_NAMES = new Set(['discover', 'load_tool']);
+
+/**
+ * Builds one unified provider-agnostic `LlmTool[]` from the turn catalog.
+ * Each tool carries semantic flags (`deferLoading` / `discoveryFallback`), and
+ * each protocol driver translates them into its vendor-native format (e.g.
+ * Anthropic `tool_search_tool_bm25` + `defer_loading`, or local `discover`/`load_tool`
+ * fallback on protocols without server-side tool search).
+ */
 export function buildLlmToolsForProvider(input: BuildLlmToolsOptions): LlmTool[] {
   const { catalog, apiTools, alwaysLoaded, sessionLoadedNames, harnessProfile } = input;
   const toolOptions = harnessProfile ? { harnessProfile } : undefined;
-  const loaded = new Set([...alwaysLoaded, ...sessionLoadedNames]);
-  if (input.nativeDeferredTools) {
-    return catalog
-      .filter(item => item.source !== 'meta')
-      .map(item => ({
-        ...agentToolToLlmTool(item.fullTool, toolOptions),
-        deferLoading: !loaded.has(item.name),
-      }));
+  const apiByName = new Map((apiTools ?? []).map((t) => [t.name, t]));
+  const eagerNames = new Set([
+    ...alwaysLoaded,
+    ...sessionLoadedNames,
+    ...apiByName.keys(),
+  ]);
+  const hasDeferred = catalog.some((item) => item.source !== 'meta' && !eagerNames.has(item.name));
+  const out: LlmTool[] = [];
+  for (const item of catalog) {
+    if (item.source === 'meta') {
+      if (TOOL_SEARCH_FALLBACK_NAMES.has(item.name)) {
+        if (hasDeferred) {
+          const metaTool = apiByName.get(item.name) ?? item.fullTool;
+          out.push({ ...agentToolToLlmTool(metaTool, toolOptions), discoveryFallback: true });
+        }
+      } else if (apiByName.has(item.name)) {
+        out.push(agentToolToLlmTool(apiByName.get(item.name)!, toolOptions));
+      }
+      continue;
+    }
+    const eager = eagerNames.has(item.name);
+    const sourceTool = (eager ? apiByName.get(item.name) : undefined) ?? item.fullTool;
+    const base = agentToolToLlmTool(sourceTool, toolOptions);
+    out.push(eager ? base : { ...base, deferLoading: true });
   }
-  return apiTools.map(t => agentToolToLlmTool(t, toolOptions));
+  return out;
 }

@@ -350,7 +350,6 @@ export function createTurnCompletionRuntime<TLlmTools extends ReturnType<typeof 
     const nextLlmTools = withReplyTransition((directTools
       ? agentToolsToLlmTools(nextAgentTools, { harnessProfile: params.harnessProfile })
       : buildLlmToolsForProvider({
-          nativeDeferredTools: llmModel.nativeDeferredTools === true,
           catalog,
           apiTools: nextAgentTools,
           alwaysLoaded: turnResidentTools(),
