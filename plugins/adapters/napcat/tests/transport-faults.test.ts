@@ -27,7 +27,7 @@ async function endpoint(sockets: ReturnType<typeof socket>[]) {
   return await createEndpointHarness(() => new NapCatWsEndpoint({
     id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'napcat'), config,
     createWebSocket: () => { const ws = sockets[next++]!; queueMicrotask(() => ws.emit('open')); return ws; },
-  }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway() });
+  }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway() });
 }
 const request = { conversation: { endpoint: { adapter: 'napcat', id: 'fault-bot' }, kind: 'private' as const, id: '123' }, payload: 'hello' };
 afterEach(() => vi.useRealTimers());
@@ -102,7 +102,7 @@ describe('napcat transport fault ownership', () => {
     let accept!: (connection: unknown) => void;
     const http = { ws: () => ({ onConnection(fn: typeof accept) { accept = fn; return vi.fn(); } }) };
     const bot = await createEndpointHarness(() => new NapCatWssEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'napcat'), http: http as never,
-      config: resolveNapCatConfig({ connection: 'wss', id: 'reverse', path: '/test', access_token: 'test', heartbeat_interval: 10 }) as never }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway() });
+      config: resolveNapCatConfig({ connection: 'wss', id: 'reverse', path: '/test', access_token: 'test', heartbeat_interval: 10 }) as never }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway() });
     const connect = (ws: ReturnType<typeof socket>) => accept(wsConnectionFromMock({ socket: ws, request: { headers: { authorization: 'Bearer test' }, url: '/', socket: { remoteAddress: '127.0.0.1' } } }));
     const first = socket(), second = socket();
     await bot.start(); connect(first); await vi.advanceTimersByTimeAsync(0);
@@ -141,7 +141,7 @@ it('hands off the first frame in the same turn as socket open', async () => {
     createWebSocket: () => { queueMicrotask(() => {
       ws.emit('open');
       ws.emit('message', JSON.stringify({ post_type: 'message', message_type: 'private', message_id: 111, user_id: 123, message: 'first' }));
-    }); return ws; } }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway() });
+    }); return ws; } }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway() });
   const handoff = vi.spyOn(bot.endpoint, 'ingest');
   await bot.start(); expect(handoff).toHaveBeenCalledOnce(); await bot.stop();
 });
@@ -151,7 +151,7 @@ it('serializes concurrent reverse replacements and refuses connections queued du
   let accept!: (connection: unknown) => void;
   const http = { ws: () => ({ onConnection(fn: typeof accept) { accept = fn; return vi.fn(); } }) };
   const bot = await createEndpointHarness(() => new NapCatWssEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'napcat'), http: http as never,
-    config: resolveNapCatConfig({ connection: 'wss', id: 'reverse', path: '/test', access_token: 'test', heartbeat_interval: 10 }) as never }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway() });
+    config: resolveNapCatConfig({ connection: 'wss', id: 'reverse', path: '/test', access_token: 'test', heartbeat_interval: 10 }) as never }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway() });
   const connect = (ws: ReturnType<typeof socket>) => accept(wsConnectionFromMock({ socket: ws, request: { headers: { authorization: 'Bearer test' }, url: '/', socket: { remoteAddress: '127.0.0.1' } } }));
   const first = socket(), second = socket(), third = socket();
   await bot.start(); connect(first); connect(second); connect(third); await vi.advanceTimersByTimeAsync(0);
@@ -173,7 +173,7 @@ it('owns initial connection refusal and resets lifecycle without orphan rejectio
   const ws = socket();
   const refused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
   const bot = await createEndpointHarness(() => new NapCatWsEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'napcat'), config,
-    createWebSocket: () => { queueMicrotask(() => { ws.emit('error', refused); ws.emit('close', 1006, ''); }); return ws; } }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway() });
+    createWebSocket: () => { queueMicrotask(() => { ws.emit('error', refused); ws.emit('close', 1006, ''); }); return ws; } }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway() });
   await expect(bot.start()).rejects.toBe(refused);
   // The owning Index retires the failed initial execution rather than retaining an idle SDK.
   expect(bot.index.describe()[0]?.transportState).toBe('stopped');

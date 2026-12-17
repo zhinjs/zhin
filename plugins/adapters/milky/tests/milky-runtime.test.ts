@@ -349,7 +349,7 @@ describe('milky plugin runtime adapter', () => {
       config: baseConfig,
       callApi: vi.fn(async () => response),
       createWebSocket: () => { const socket = createMockWs(); queueMicrotask(() => socket.emitOpen()); return socket; },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
 
     const error = await endpoint.endpoint.call('get_login_info').catch((cause) => cause);
     expect(error).toMatchObject({
@@ -370,7 +370,7 @@ describe('milky plugin runtime adapter', () => {
       config: baseConfig,
       callApi: vi.fn(async () => ({})),
       createWebSocket: () => { const socket = createMockWs(); queueMicrotask(() => socket.emitOpen()); return socket; },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEndpointEventGateway({ receive: events }) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEndpointEventGateway({ receive: events }) });
     const rawEvent = {
       event_type: 'message_receive',
       time: 1,
@@ -416,7 +416,7 @@ describe('milky plugin runtime adapter', () => {
       config: baseConfig,
       callApi: vi.fn(async () => ({})),
       createWebSocket: () => { const socket = createMockWs(); queueMicrotask(() => socket.emitOpen()); return socket; },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEndpointEventGateway({ receive: vi.fn() }) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEndpointEventGateway({ receive: vi.fn() }) });
     const request = vi.fn();
     endpoint.endpoint.on('request.group', request);
 
@@ -453,7 +453,7 @@ describe('milky plugin runtime adapter', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) });
 
     await endpoint.start();
     endpoint.open();
@@ -499,7 +499,7 @@ describe('milky plugin runtime adapter', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
     await endpoint.start();
     endpoint.endpoint.ingest({
       event_type: 'message_receive',
@@ -533,7 +533,7 @@ describe('milky plugin runtime adapter', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({
         receive: vi.fn(async () => Object.freeze({ matched: false })),
         send: vi.fn(async () => 'sent'),
       }, undefined) });
@@ -565,7 +565,7 @@ describe('milky plugin runtime adapter', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
     await endpoint.start();
     endpoint.open();
     ws.emitMessage(JSON.stringify({
@@ -600,7 +600,7 @@ describe('milky plugin runtime adapter', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
     await endpoint.start();
     endpoint.open();
     endpoint.endpoint.ingest({
@@ -640,7 +640,7 @@ describe('milky plugin runtime adapter', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined) });
     await endpoint.start();
     endpoint.open();
     endpoint.endpoint.ingest({
@@ -710,7 +710,7 @@ describe('milky plugin runtime adapter', () => {
           close() { /* noop */ },
         };
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) });
     await endpoint.start();
     endpoint.open();
     onMessage(JSON.stringify({
@@ -783,7 +783,7 @@ describe('milky plugin runtime adapter', () => {
         path: '/milky/webhook',
       }) as ReturnType<typeof resolveMilkyConfig> & { connection: 'webhook' },
       callApi: vi.fn(async () => ({})),
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) });
 
     await endpoint.start();
     const { port } = await http.listen();
@@ -845,7 +845,7 @@ describe('milky ws lifecycle', () => {
         });
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
     const endpoint = await createGeneration();
 
     await expect(endpoint.start()).rejects.toThrow('Milky WS 关闭');
@@ -874,7 +874,7 @@ describe('milky ws lifecycle', () => {
         });
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
 
     await endpoint.start();
     sockets[0]!.emitClose(1006, 'lost');
@@ -899,7 +899,7 @@ describe('milky ws lifecycle', () => {
         queueMicrotask(() => ws.emitOpen());
         return ws;
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
 
     await endpoint.start();
     await new Promise((resolve) => setTimeout(resolve, 70));
@@ -939,7 +939,7 @@ describe('milky reverse ws lifecycle', () => {
         heartbeat_interval: 20,
       }) as never,
       callApi: vi.fn(async () => ({})),
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
 
     await endpoint.start();
     endpoint.open();
@@ -977,7 +977,7 @@ describe('milky reverse ws lifecycle', () => {
         path: '/milky/ws',
       }) as never,
       callApi: vi.fn(async () => ({})),
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
     const releaseFirst = vi.fn();
     const releaseSecond = vi.fn();
     const acceptClientSocket = vi.spyOn(endpoint.endpoint, 'acceptWebSocket')
@@ -1025,7 +1025,7 @@ describe('milky sse lifecycle', () => {
           close() { /* noop */ },
         };
       },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
     const endpoint = await createGeneration();
 
     await expect(endpoint.start()).rejects.toThrow('boom');
@@ -1058,7 +1058,7 @@ describe('milky sse lifecycle', () => {
           queueMicrotask(() => resolveClosed());
         },
       }),
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
 
     // 基座语义：stop-during-connect 静默 settle（主动停止），start 不再 reject
     const startPromise = endpoint.start();
@@ -1074,7 +1074,7 @@ describe('milky inbound media origins (#1250 第 48 批)', () => {
       config: baseConfig,
       callApi: vi.fn(async () => ({})),
       createWebSocket: () => { const socket = createMockWs(); queueMicrotask(() => socket.emitOpen()); return socket; },
-    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
+    }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway({ receive: vi.fn(), send: vi.fn(async () => 'sent') }, undefined) });
     try {
       await h.start();
       expect(h.index.inboundMediaOrigins(h.canonicalId)).toEqual(['http://127.0.0.1:8080']);

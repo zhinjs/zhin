@@ -27,7 +27,7 @@ it('does not consume a native message ID while closed before the same Client is 
   const receive = vi.fn();
   const harness = await createEndpointHarness(() => new NapCatWsEndpoint({ id, config,
     createWebSocket: () => { queueMicrotask(() => socket.emit('open')); return socket; },
-  }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'],
+  }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'],
     gateway: createTestEndpointEventGateway({ async receive(event) { if (event.name === 'message.receive') receive(event.payload); } }) });
   try {
     await harness.start(); harness.open(); await harness.close();
@@ -54,7 +54,7 @@ it('does not hold close for an incomplete Host HTTP body and rejects its parsed 
   if (config.connection !== 'http') throw new Error('Expected an HTTP fixture');
   const receive = vi.fn();
   const harness = await createEndpointHarness(() => new NapCatHttpEndpoint({ id, config, http }), {
-    name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'],
+    name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'],
     gateway: createTestEndpointEventGateway({ async receive(event) { if (event.name === 'message.receive') receive(event.payload); } }),
   });
   let pending: ReturnType<typeof request> | undefined;

@@ -1,11 +1,11 @@
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { createNapCatEndpointControl } from './control.js';
 import { toCanonicalSegments } from '@zhin.js/core';
 /**
  * NapCat HTTP endpoint — POST inbound events + HTTP API outbound.
  */
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification,
-  createRecallEndpointControl,
   type EndpointControl,
   type EndpointManagement,
   type EndpointSendRequest,
@@ -58,7 +58,7 @@ export class NapCatHttpEndpoint extends NapcatClient implements Endpoint {
   readonly #options: NapCatHttpEndpointOptions;
   readonly #inboundDeduper = new InboundMessageDeduper();
   readonly #management: EndpointManagement = createNapCatEndpointManagement(this);
-  readonly #control: EndpointControl = createRecallEndpointControl((id, signal) => this.#recallMessage(id, signal));
+  readonly #control: EndpointControl = createNapCatEndpointControl(request => this.requestApi(request), (id, signal) => this.#recallMessage(id, signal));
   readonly #content = createNapCatContentPort(request => this.requestApi(request));
   #routeReleases: HttpRouteRegistration[] = [];
   #open = false;

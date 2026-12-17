@@ -20,7 +20,7 @@ async function fixture() {
   if (config.connection !== 'webhook') throw new Error('Wrong fixture configuration');
   const h = await createEndpointHarness(() => new MilkyWebhookEndpoint({
     id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'milky'), http, config,
-  }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   await h.start(); h.open();
   return { ...h, pending,
     reply(index: number, envelope: unknown) { pending[index]!.writeHead(200, { 'Content-Type': 'application/json' }); pending[index]!.end(JSON.stringify(envelope)); },

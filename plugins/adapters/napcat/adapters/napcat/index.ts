@@ -1,6 +1,7 @@
 /**
  * Convention entry: discover `adapters/napcat/index.ts` → defineAdapter.
  */
+import { QQ_FACE_REACTION_IDS, QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
 import { defineAdapter } from 'zhin.js/adapter';
 import { NapcatAdapter } from '../../src/adapter.js';
 import type { NapCatEndpointConfig } from '../../src/protocol.js';
@@ -31,6 +32,8 @@ export default defineAdapter<NapCatEndpointConfig>({
         segments: {
           outboundMedia: ['url', 'base64', 'path'],
           interactive: 'text',
+          // Group reactions take QQ face ids (set_msg_emoji_like); private chats have none.
+          reaction: { scopes: ['group'], values: QQ_FACE_REACTIONS },
         },
         quote: true,
         // ADR 0067 D8：入站文本段只来自消息数组里的 text 段（或剥掉 CQ 码的字符串），引用是 reply 段 / replyTo，
@@ -40,6 +43,7 @@ export default defineAdapter<NapCatEndpointConfig>({
       },
       actions: {
         recall: { scopes: ['private', 'group'] },
+        reaction: { scopes: ['group'], params: { emojis: [...QQ_FACE_REACTION_IDS], own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group'] },
         announce: { scopes: ['group'], requiresRole: 'admin' },
       },
@@ -47,7 +51,10 @@ export default defineAdapter<NapCatEndpointConfig>({
     },
     // ADR 0056 §1：群消息带 sender.role，归一为 sender.platform.standing。
     // ADR 0056 §1：发言者与机器人自身的群内地位（get_group_member_info self，供 bot:* permit）。
-    group: { scene: { platformStanding: { standing: true }, selfStanding: { standing: true } } },
+    group: {
+      messaging: { reaction: { emojis: [...QQ_FACE_REACTION_IDS] } },
+      scene: { platformStanding: { standing: true }, selfStanding: { standing: true } },
+    },
   },
   createAdapter: context => new NapcatAdapter(context),
 });

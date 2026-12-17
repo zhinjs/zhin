@@ -132,10 +132,10 @@ describe('milky endpoint management wiring', () => {
 
     const callApi = vi.fn(async () => ({ status: 'ok' as const, retcode: 0, data: { friends: [{ user_id: 10001, nickname: 'Alice' }] } }));
     const endpoints = [
-      await createEndpointHarness(() => new MilkyWsEndpoint({ id: endpointKey, config: wsConfig, callApi, createWebSocket: createSocket }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
-      await createEndpointHarness(() => new MilkyWssEndpoint({ id: endpointKey, http: httpStub, config: wssConfig, callApi }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
-      await createEndpointHarness(() => new MilkySseEndpoint({ id: endpointKey, config: sseConfig, callApi, createSseStream: options => { queueMicrotask(() => options.onOpen?.()); return { closed: new Promise<void>(() => undefined), close() {} }; } }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
-      await createEndpointHarness(() => new MilkyWebhookEndpoint({ id: endpointKey, http: httpStub, config: webhookConfig, callApi }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new MilkyWsEndpoint({ id: endpointKey, config: wsConfig, callApi, createWebSocket: createSocket }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new MilkyWssEndpoint({ id: endpointKey, http: httpStub, config: wssConfig, callApi }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new MilkySseEndpoint({ id: endpointKey, config: sseConfig, callApi, createSseStream: options => { queueMicrotask(() => options.onOpen?.()); return { closed: new Promise<void>(() => undefined), close() {} }; } }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new MilkyWebhookEndpoint({ id: endpointKey, http: httpStub, config: webhookConfig, callApi }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
     ];
     for (const endpoint of endpoints) {
       await endpoint.start(); endpoint.open();
@@ -155,7 +155,7 @@ describe('milky reverse WebSocket access (ADR 0054 §3)', () => {
     const ws = vi.fn((_path: string, _options?: unknown) => ({ onConnection: (listener: (connection: unknown) => void) => { accept = listener; return () => undefined; } }));
     const http = { ws, route: vi.fn(() => () => undefined) } as unknown as HttpHost;
     const config = resolveMilkyConfig({ connection: 'wss', id: 'acl-milky', baseUrl: 'http://127.0.0.1:3000', path: '/milky', ...(accessToken ? { access_token: accessToken } : {}) }) as MilkyWssConfig;
-    const endpoint = await createEndpointHarness(() => new MilkyWssEndpoint({ id: endpointKey, http, config, callApi: vi.fn(async () => ({ status: 'ok' as const, retcode: 0, data: {} })) }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) });
+    const endpoint = await createEndpointHarness(() => new MilkyWssEndpoint({ id: endpointKey, http, config, callApi: vi.fn(async () => ({ status: 'ok' as const, retcode: 0, data: {} })) }), { name: 'milky', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) });
     await endpoint.start();
     const connect = (request: { authorization?: string; url?: string; ip: string }) => {
       const socket = createSocket();

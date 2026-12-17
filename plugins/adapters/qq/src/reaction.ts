@@ -1,3 +1,4 @@
+import { QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
 import { buildNotice, composeSideEventName, senderFromId, type IncomingNotice } from '@zhin.js/core';
 
 /**
@@ -8,15 +9,7 @@ import { buildNotice, composeSideEventName, senderFromId, type IncomingNotice } 
  * emoji（type 2）用表情本身（`👍`）。出站 `parseQqEmoji` 认这两种写法。
  * @see https://bot.q.qq.com/wiki/develop/api-v2/server-inter/channel/manage/reaction/reaction.html
  */
-export const QQ_GUILD_REACTIONS: readonly Readonly<{ value: string; label: string }>[] = Object.freeze([
-  { value: '76', label: '赞' }, { value: '66', label: '爱心' }, { value: '124', label: 'OK' },
-  { value: '99', label: '鼓掌' }, { value: '144', label: '喝彩' }, { value: '320', label: '庆祝' },
-  { value: '319', label: '比心' }, { value: '299', label: '牛啊' }, { value: '297', label: '拜谢' },
-  { value: '182', label: '笑哭' }, { value: '179', label: 'doge' }, { value: '264', label: '捂脸' },
-  { value: '271', label: '吃瓜' }, { value: '269', label: '暗中观察' }, { value: '268', label: '问号脸' },
-  { value: '270', label: 'emm' }, { value: '106', label: '委屈' }, { value: '285', label: '摸鱼' },
-  { value: '104', label: '哈欠' }, { value: '267', label: '头秃' }, { value: '326', label: '生气' },
-].map((item) => Object.freeze(item)));
+export const QQ_GUILD_REACTIONS = QQ_FACE_REACTIONS;
 
 /** QQ 表态对象 `{ type, id }` → 回应值（见上）；认不出时返回 undefined。 */
 export function qqReactionValue(emoji: unknown): string | undefined {
