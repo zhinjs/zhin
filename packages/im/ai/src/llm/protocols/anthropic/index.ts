@@ -238,7 +238,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
           blocks.push({ type: 'text', text: unsupportedMediaPlaceholder(p) });
         }
       }
-      if (blocks.length === 0) blocks.push({ type: 'text', text: '' });
+      if (blocks.length === 0) blocks.push({ type: 'text', text: '(empty)' });
       pushAnthropicMessage('user', blocks);
     } else if (msg.role === 'assistant') {
       const thinkingBlocks: Record<string, unknown>[] = [];
@@ -336,13 +336,14 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
   } else if (effective.tools && effective.tools.length > 0) {
     let lastCacheableToolIdx = -1;
     for (let i = effective.tools.length - 1; i >= 0; i -= 1) {
-      if (!effective.tools[i]?.deferLoading) {
+      if (isMiniMax || !effective.tools[i]?.deferLoading) {
         lastCacheableToolIdx = i;
         break;
       }
     }
     const tools: Array<Record<string, unknown>> = effective.tools.map((tool, idx) => {
-      if (tool.deferLoading) hasDeferredTools = true;
+      const isDeferred = !isMiniMax && Boolean(tool.deferLoading);
+      if (isDeferred) hasDeferredTools = true;
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
       obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -350,7 +351,7 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
         name: wireName,
         description: tool.description,
         input_schema: schema,
-        ...(tool.deferLoading ? { defer_loading: true } : {}),
+        ...(isDeferred ? { defer_loading: true } : {}),
         ...(cachePlan.breakpoints.tools && idx === lastCacheableToolIdx ? { cache_control: { type: 'ephemeral' } } : {}),
       };
     });

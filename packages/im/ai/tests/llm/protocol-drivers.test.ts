@@ -1214,5 +1214,43 @@ describe('Pluggable 4-protocol LLM drivers & registry', () => {
       expect(noDeferredTools[0]?.name).toBe('only_normal');
       expect(noDeferredTools[0]?.cache_control).toEqual({ type: 'ephemeral' });
     });
+
+    it('guards non-reasoning models from thinking/reasoning 400s across OpenAI Chat, OpenAI Responses, and Gemini', () => {
+      const dummyFetch = async () => new Response();
+
+      // OpenAI Chat: non-reasoning gpt-4o must not send reasoning_effort
+      const chatDriver = getProtocolDriver('openai-chat');
+      const chatEncoded = chatDriver.encodeRequest({
+        endpoint: { family: 'openai', modelId: 'gpt-4o', baseUrl: 'https://api.openai.com/v1', token: 'sk', fetch: dummyFetch },
+        model: baseModel({ sdk: 'openai', id: 'gpt-4o', reasoning: false }),
+        context: { systemPrompt: '', messages: [createUserMessage('hi')] },
+        options: { thinkingLevel: 'medium' },
+        stream: true,
+      });
+      expect(chatEncoded.body.reasoning_effort).toBeUndefined();
+
+      // OpenAI Responses: non-reasoning gpt-4.1 must not send reasoning.effort
+      const respDriver = getProtocolDriver('openai-responses');
+      const respEncoded = respDriver.encodeRequest({
+        endpoint: { family: 'openai', modelId: 'gpt-4.1', baseUrl: 'https://api.openai.com/v1', token: 'sk', fetch: dummyFetch },
+        model: baseModel({ sdk: 'openai', id: 'gpt-4.1', reasoning: false }),
+        context: { systemPrompt: '', messages: [createUserMessage('hi')] },
+        options: { thinkingLevel: 'medium' },
+        stream: true,
+      });
+      expect(respEncoded.body.reasoning).toBeUndefined();
+
+      // Gemini: non-thinking gemini-2.0-flash must not send thinkingConfig
+      const geminiDriver = getProtocolDriver('google');
+      const geminiEncoded = geminiDriver.encodeRequest({
+        endpoint: { family: 'google', modelId: 'gemini-2.0-flash', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', token: 'sk', fetch: dummyFetch },
+        model: baseModel({ sdk: 'google', id: 'gemini-2.0-flash', reasoning: false }),
+        context: { systemPrompt: '', messages: [createUserMessage('hi')] },
+        options: { thinkingLevel: 'off' },
+        stream: true,
+      });
+      const genConfig = geminiEncoded.body.generationConfig as Record<string, unknown> | undefined;
+      expect(genConfig?.thinkingConfig).toBeUndefined();
+    });
   });
 });

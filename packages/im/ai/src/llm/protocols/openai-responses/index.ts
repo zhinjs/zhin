@@ -156,7 +156,7 @@ function encodeOpenAiResponsesRequest(inputConfig: ProtocolEncodeInput): Encoded
     stream,
     ...(maxTokens !== undefined ? { max_output_tokens: maxTokens } : {}),
     ...(includeTemp ? { temperature: options.temperature } : {}),
-    ...(thinkingLevel && thinkingLevel !== 'off' ? { reasoning: { effort: thinkingLevel } } : {}),
+    ...(isReasoning && thinkingLevel && thinkingLevel !== 'off' ? { reasoning: { effort: thinkingLevel } } : {}),
     ...(!storeEnabled ? { store: false } : {}),
     ...(include.length > 0 ? { include } : {}),
     ...(cachePlan.promptCacheKey ? { prompt_cache_key: cachePlan.promptCacheKey } : {}),
