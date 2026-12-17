@@ -166,9 +166,11 @@ describe('workflow routing contracts', () => {
     expect(full.on).toHaveProperty('workflow_call');
     expect(full.on).not.toHaveProperty('pull_request');
     expect(full.on).not.toHaveProperty('push');
-    expect(full.jobs.test.strategy.matrix['node-version']).toEqual([22, 24, 26]);
-    expect(full.jobs.test.strategy.matrix.os).toEqual(['ubuntu-latest', 'windows-latest']);
+    const matrixInclude: Array<{ os: string; 'node-version': number }> = full.jobs.test.strategy.matrix.include;
+    expect([...new Set(matrixInclude.map(entry => entry['node-version']))]).toEqual([22, 24, 26]);
+    expect([...new Set(matrixInclude.map(entry => entry.os))]).toEqual(['ubuntu-latest', 'windows-latest']);
     expect(JSON.stringify(full.jobs.test)).toContain('--coverage');
+    expect(JSON.stringify(full.jobs['coverage-merge'])).toContain('merge-coverage.mjs');
   });
 
   it('has a read-only evidence phase and isolated script-free version tooling', () => {

@@ -12,7 +12,7 @@ const tsx = pathToFileURL(join(repo, 'node_modules/tsx/dist/esm/index.mjs')).hre
 const entry = pathToFileURL(join(repo, 'packages/im/zhin/src/instance/start-command.ts')).href;
 const lifecycleEntry = pathToFileURL(join(repo, 'packages/im/zhin/src/instance/process-lifecycle.ts')).href;
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
+afterAll(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 
 function freePort(): Promise<number> {
   return new Promise((done, reject) => {
@@ -173,7 +173,7 @@ function startAndRestart(root: string, port: number, mode: 'restart' | 'early-re
   });
 }
 
-describe('process restart shutdown', () => {
+describe.concurrent('process restart shutdown', () => {
   it('requests the restart from the gateway, stops on shutdown without lingering handles and frees the port', async () => {
     const root = await mkdtemp(join(tmpdir(), 'zhin-restart-'));
     roots.push(root);
@@ -327,7 +327,7 @@ function startAndSignal(root: string, signals: readonly NodeJS.Signals[], gapMs 
   });
 }
 
-describe.skipIf(process.platform === 'win32')('process signal shutdown', () => {
+describe.skipIf(process.platform === 'win32').concurrent('process signal shutdown', () => {
   it('waits for actual startup when HTTP listens before a slow generation is ready', async () => {
     const { root, port } = await project({ slow: true });
     const result = await startAndSignal(root, ['SIGINT']);
@@ -480,7 +480,7 @@ function startSingleProcessAndRestart(
   });
 }
 
-describe.skipIf(process.platform === 'win32')('single-process console restart', () => {
+describe.skipIf(process.platform === 'win32').concurrent('single-process console restart', () => {
   it('re-bootstraps a fresh generation in-process on system:restart so Console reconnects instead of hanging', async () => {
     const { root, port } = await project();
     await writeFile(join(root, 'zhin.config.yml'), `configVersion: 2\nplugins: {}\nhttp:\n  host: 127.0.0.1\n  port: ${port}\n`);

@@ -43,7 +43,7 @@ async function freePort() {
       });
   });
 }
-it.each(['apply', 'finalize'])(
+it.concurrent.each(['apply', 'finalize'])(
   'rejects inherited dry-run before dispatching inference %s',
   async (operation) => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'inference-cli-dryrun-')));
@@ -93,7 +93,7 @@ it.each(['apply', 'finalize'])(
   // must cover them, not the 10 s default that a cold tsx start on a busy machine exceeds.
   70_000
 );
-it('rejects inherited dry-run before a preview can create a key, output, database or backup', async () => {
+it.concurrent('rejects inherited dry-run before a preview can create a key, output, database or backup', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'inference-cli-preview-')));
   try {
     const config = join(root, 'zhin.config.json'),
@@ -118,7 +118,7 @@ it('rejects inherited dry-run before a preview can create a key, output, databas
     await rm(root, { recursive: true, force: true });
   }
 }, 40_000);
-it('executes the actual offline CLI, then boots its finalized Root with authenticated model management and no provider request', async () => {
+it.concurrent('executes the actual offline CLI, then boots its finalized Root with authenticated model management and no provider request', async () => {
   const root = await mkdtemp(join(tmpdir(), 'inference-cli-upgrade-')),
     port = await freePort();
   try {

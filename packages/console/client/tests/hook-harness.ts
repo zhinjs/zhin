@@ -48,6 +48,20 @@ export const isComponent = (node: ElementNode, name: string): boolean => {
   return !!type && typeof type === 'object' && (type as { displayName?: string }).displayName === name;
 };
 
+const compiledCache = new Map<string, (require: (name: string) => unknown, module: { exports: Record<string, unknown> }, exports: Record<string, unknown>) => void>();
+
+function compileModule(file: string, extraExports: readonly string[]) {
+  const key = `${file}|${extraExports.join(',')}`;
+  let fn = compiledCache.get(key);
+  if (!fn) {
+    const source = readFileSync(file, 'utf8') + (extraExports.length ? `\nexport { ${extraExports.join(', ')} };` : '');
+    const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
+    fn = new Function('require', 'module', 'exports', compiled) as typeof fn;
+    compiledCache.set(key, fn!);
+  }
+  return fn!;
+}
+
 /**
  * 最小 React hooks 运行时：把 TS/TSX 源文件（及其相对导入）转译后用假 hooks 执行，
  * 这样可以在 node 环境里驱动真实的 hook 与事件处理函数，HTTP 边界仍是真实的 remoteApi。
@@ -103,8 +117,7 @@ export function createHookEnv() {
     if (hit) return hit as Record<string, (...args: unknown[]) => unknown>;
     const module = { exports: {} as Record<string, unknown> };
     cache.set(key, module.exports);
-    const source = readFileSync(file, 'utf8') + (extraExports.length ? `\nexport { ${extraExports.join(', ')} };` : '');
-    const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
+    const fn = compileModule(file, extraExports);
     const req = (name: string): unknown => {
       if (name === 'react') return { ...nodeRequire('react'), ...hooks };
       if (name.startsWith('.')) {
@@ -116,7 +129,7 @@ export function createHookEnv() {
       if (name === '@zhin.js/console-ui') return load(consoleUiEntry);
       return createRequire(file)(name);
     };
-    new Function('require', 'module', 'exports', compiled)(req, module, module.exports);
+    fn(req, module, module.exports);
     cache.set(key, module.exports);
     return module.exports as Record<string, (...args: unknown[]) => unknown>;
   }

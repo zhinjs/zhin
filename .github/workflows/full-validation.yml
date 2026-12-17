@@ -350,8 +350,51 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        node-version: [22, 24, 26]
+        include:
+          - os: ubuntu-latest
+            node-version: 22
+            shard: 1
+            total-shards: 2
+          - os: ubuntu-latest
+            node-version: 22
+            shard: 2
+            total-shards: 2
+          - os: ubuntu-latest
+            node-version: 24
+            shard: 1
+            total-shards: 4
+          - os: ubuntu-latest
+            node-version: 24
+            shard: 2
+            total-shards: 4
+          - os: ubuntu-latest
+            node-version: 24
+            shard: 3
+            total-shards: 4
+          - os: ubuntu-latest
+            node-version: 24
+            shard: 4
+            total-shards: 4
+          - os: ubuntu-latest
+            node-version: 26
+            shard: 1
+            total-shards: 2
+          - os: ubuntu-latest
+            node-version: 26
+            shard: 2
+            total-shards: 2
+          - os: windows-latest
+            node-version: 22
+            shard: 1
+            total-shards: 1
+          - os: windows-latest
+            node-version: 24
+            shard: 1
+            total-shards: 1
+          - os: windows-latest
+            node-version: 26
+            shard: 1
+            total-shards: 1
     steps:
       - name: setup pnpm
         uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v4
@@ -427,26 +470,58 @@ jobs:
 
       - name: run tests with coverage
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
-        run: pnpm vitest run --reporter=verbose --coverage
+        run: >-
+          pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
+          --coverage --coverage.reporter=json
+          --coverage.thresholds.lines=0 --coverage.thresholds.branches=0
+
+      - name: upload coverage shard
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: coverage/coverage-final.json
+          retention-days: 1
 
       # The full suite exercises POSIX durability contracts such as directory
       # fsync. Windows remains an install/build compatibility gate; runtime
       # semantics are covered across every supported Node version on Linux.
       - name: run tests (other supported runtimes)
         if: ${{ runner.os != 'Windows' && !(matrix.os == 'ubuntu-latest' && matrix.node-version == 24) }}
-        run: pnpm vitest run
+        run: pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
+
+  coverage-merge:
+    needs: test
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: setup node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+
+      - name: download coverage shards
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: coverage-shard-*
+          path: coverage-shards
+
+      - name: merge coverage shards and enforce thresholds
+        run: node scripts/ci/merge-coverage.mjs coverage-shards --out coverage --lines 45 --branches 35 --expected-shards 4
 
       # Public tokenless uploads require Codecov tokenless access to be enabled.
       # Reporting must not reintroduce long-lived secrets into candidate jobs.
       - name: Upload coverage reports to Codecov
-        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
-          fail_ci_if_error: false
-      - name: Upload test results to Codecov
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.node-version == 24 }}
-        uses: codecov/test-results-action@0fa95f0e1eeaafde2c782583b36b28ad0d8c77d3 # v1.2.1
-        with:
+          files: coverage/lcov.info
           fail_ci_if_error: false
 
   # The extra gates that only run once (Node 24, Linux) are split out of the
