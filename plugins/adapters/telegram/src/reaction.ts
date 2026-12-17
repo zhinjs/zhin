@@ -104,7 +104,11 @@ export class TelegramOwnReactions {
     return previous;
   }
 
-  delete(chatId: string, messageId: string): void {
-    this.#byMessage.delete(`${chatId}:${messageId}`);
+  /** Forgets the reaction held on a message and returns it, if any. */
+  take(chatId: string, messageId: string): string | undefined {
+    const key = `${chatId}:${messageId}`;
+    const held = this.#byMessage.get(key);
+    this.#byMessage.delete(key);
+    return held;
   }
 }
