@@ -1,0 +1,20 @@
+basic/cli/src/commands/new-plugin-manifest.ts
+  h_6f5e45c41d0910 314-315,320-322
+scripts/build-plugin-runtime-entries.mjs
+  h_6f5e45c41d0910 72-73,78-80
+scripts/bundle-package.mjs
+  h_6f5e45c41d0910 120-137
+scripts/check-bundle-integrity.mjs
+  h_6f5e45c41d0910 171-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2de552f45444bbfb5cd8d90d7f2ce53a2b73d2f6",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
