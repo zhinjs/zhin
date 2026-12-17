@@ -1,0 +1,28 @@
+.changeset/perf-slim-im-tarballs.md
+  h_6f5e45c41d0910 1-7
+basic/cli/src/commands/new-plugin-manifest.ts
+  h_6f5e45c41d0910 325
+basic/cli/src/libs/aot-build.ts
+  h_6f5e45c41d0910 170
+basic/cli/src/libs/plugin-package-build.ts
+  h_6f5e45c41d0910 159,203
+packages/console/protocol/package.json
+  h_6f5e45c41d0910 16
+packages/host/http/package.json
+  h_6f5e45c41d0910 26
+scripts/build-plugin-runtime-entries.mjs
+  h_6f5e45c41d0910 83
+scripts/bundle-package.mjs
+  h_6f5e45c41d0910 164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "59c53a2a7e56db4192d228f2ca706faf91276e49",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
