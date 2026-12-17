@@ -36,7 +36,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/features/process-monitor/tests",
     "prepublishOnly": "pnpm run build",

@@ -12,8 +12,11 @@
  *   module-level state (Tokens, singletons, caches) exists once — never bundle subpaths separately.
  * - Other packages stay external (`packages: 'external'`), so cross-package identity is unchanged.
  * - Dynamic `import()` of package files stays a separate chunk (esbuild's splitting default).
- * - `keepNames` keeps `Function#name` / `Class#name` when esbuild renames colliding identifiers.
- * - Source maps are written next to the output (not enabled at run time by default).
+ * - `minify: true` (whitespace + syntax + identifiers) and `legalComments: 'none'` minimize V8
+ *   `Script.source` heap retention; external `.map` source maps preserve full stack-trace mapping.
+ * - For official plugin packages (`zhin.type === 'plugin'`), relative imports from `plugin.ts` and
+ *   convention directories (`commands/`, `adapters/`, etc.) into `src/` are automatically added as
+ *   entry points so `build-plugin-runtime-entries.mjs` rewrites to `lib/` stay valid.
  * - `lib/` is removed first, so no stale per-file `tsc` output survives; declarations come from
  *   `tsc --emitDeclarationOnly` afterwards.
  * - `--copy from=to` copies non-code assets (e.g. Markdown prompts) into `lib/`.
@@ -23,10 +26,72 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const BUNDLE_OUT_DIR = 'lib';
 export const BUNDLE_CHUNK_DIR = '_chunks';
+
+const PLUGIN_CAPABILITY_DIRS = [
+  'adapters',
+  'agents',
+  'tools',
+  'hooks',
+  'handlers',
+  'commands',
+  'components',
+  'mcps',
+  'middlewares',
+  'pages',
+  'prompt-sections',
+  'schedules',
+  'skills',
+];
+
+function collectTsFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectTsFiles(full, out);
+    else if (/\.(?:ts|tsx|mts|cts)$/u.test(entry.name) && !/\.d\.(?:ts|mts)$/u.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * Discovers `src/*` targets imported by `plugin.ts` or convention directories in a plugin package,
+ * so `build-plugin-runtime-entries.mjs` rewrites (`../src/foo.js` -> `../lib/foo.js`) resolve cleanly.
+ */
+export function pluginConventionEntries(packageDir, manifest) {
+  if (manifest.zhin?.type !== 'plugin') return [];
+  const files = [];
+  const pluginTs = path.join(packageDir, 'plugin.ts');
+  if (fs.existsSync(pluginTs)) files.push(pluginTs);
+  for (const dir of PLUGIN_CAPABILITY_DIRS) collectTsFiles(path.join(packageDir, dir), files);
+
+  const srcRoot = path.join(packageDir, 'src');
+  const seenOut = new Set();
+  const entries = [];
+  const importPattern = /(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/gu;
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    const fileDir = path.dirname(file);
+    for (const match of text.matchAll(importPattern)) {
+      const spec = match[1];
+      const resolved = path.resolve(fileDir, spec);
+      const rel = path.relative(srcRoot, resolved).split(path.sep).join('/');
+      if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
+      const out = rel.replace(/\.(?:js|mjs|cjs|ts|tsx|mts|cts)$/u, '');
+      if (seenOut.has(out)) continue;
+      const source = ['ts', 'tsx', 'mts']
+        .map((ext) => `src/${out}.${ext}`)
+        .find((candidate) => fs.existsSync(path.join(packageDir, candidate)));
+      if (!source) continue;
+      seenOut.add(out);
+      entries.push({ subpath: null, out, source, importTarget: `./${BUNDLE_OUT_DIR}/${out}.js` });
+    }
+  }
+  return entries;
+}
 
 /** Maps each `exports` subpath with a `./lib/*.js` import target to its source file. */
 export function bundleEntries(packageDir) {
@@ -36,6 +101,7 @@ export function bundleEntries(packageDir) {
     throw new Error(`${manifest.name}: package.json has no exports map to bundle`);
   }
   const entries = [];
+  const seenOut = new Set();
   for (const [subpath, target] of Object.entries(exportsField)) {
     const importTarget = typeof target === 'string' ? target : target?.import ?? target?.default;
     if (typeof importTarget !== 'string') continue;
@@ -48,7 +114,14 @@ export function bundleEntries(packageDir) {
     if (!source) {
       throw new Error(`${manifest.name}: exports["${subpath}"] → ${importTarget} has no source file src/${out}.ts`);
     }
+    seenOut.add(out);
     entries.push({ subpath, out, source, importTarget });
+  }
+  for (const extra of pluginConventionEntries(packageDir, manifest)) {
+    if (!seenOut.has(extra.out)) {
+      seenOut.add(extra.out);
+      entries.push(extra);
+    }
   }
   if (entries.length === 0) throw new Error(`${manifest.name}: no exports subpath points into ./lib`);
   return { name: manifest.name, entries };
@@ -67,7 +140,8 @@ export function bundleOptions(packageDir, entries) {
     platform: 'node',
     target: 'node22',
     packages: 'external',
-    keepNames: true,
+    minify: true,
+    legalComments: 'none',
     sourcemap: true,
     sourcesContent: true,
     chunkNames: `${BUNDLE_CHUNK_DIR}/[name]-[hash]`,
@@ -77,33 +151,69 @@ export function bundleOptions(packageDir, entries) {
   };
 }
 
-/** Resolves the package's own esbuild (a devDependency of the package being built). */
+/** Resolves esbuild from the package being built, falling back to the workspace's zhin package. */
 export async function loadEsbuild(packageDir) {
-  const require = createRequire(path.join(packageDir, 'package.json'));
-  return import(pathToFileURL(require.resolve('esbuild')).href);
+  const candidates = [
+    path.join(packageDir, 'package.json'),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'im', 'zhin', 'package.json'),
+  ];
+  for (const manifest of candidates) {
+    try {
+      const require = createRequire(manifest);
+      return await import(pathToFileURL(require.resolve('esbuild')).href);
+    } catch {
+      // Try next candidate.
+    }
+  }
+  throw new Error(`esbuild not found from ${packageDir}`);
 }
 
-function parseCopies(argv) {
+/** Parses extra `--entry src/<path>.ts` arguments (e.g. child-process worker scripts). */
+export function parseExtraEntries(packageDir, sources) {
+  return sources.map((source) => {
+    const normalized = source.replace(/^\.\//u, '');
+    const match = /^src\/(.+)\.(?:ts|tsx|mts)$/u.exec(normalized);
+    if (!match) throw new Error(`--entry expects src/<path>.ts, got ${source}`);
+    const out = match[1];
+    if (!fs.existsSync(path.join(packageDir, normalized))) {
+      throw new Error(`--entry source file not found: ${normalized}`);
+    }
+    return { subpath: null, out, source: normalized, importTarget: `./${BUNDLE_OUT_DIR}/${out}.js` };
+  });
+}
+
+function parseArgs(argv) {
   const copies = [];
+  const extraEntries = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    const value = arg === '--copy' ? argv[++index] : arg.startsWith('--copy=') ? arg.slice('--copy='.length) : null;
-    if (value === null) throw new Error(`unknown argument: ${arg}`);
-    const [from, to] = value?.split('=') ?? [];
-    if (!from || !to) throw new Error(`--copy expects from=to, got ${value}`);
-    copies.push({ from, to });
+    if (arg === '--copy' || arg.startsWith('--copy=')) {
+      const value = arg === '--copy' ? argv[++index] : arg.slice('--copy='.length);
+      const [from, to] = value?.split('=') ?? [];
+      if (!from || !to) throw new Error(`--copy expects from=to, got ${value}`);
+      copies.push({ from, to });
+      continue;
+    }
+    if (arg === '--entry' || arg.startsWith('--entry=')) {
+      const value = arg === '--entry' ? argv[++index] : arg.slice('--entry='.length);
+      if (!value) throw new Error(`--entry expects src/<path>.ts, got ${value}`);
+      extraEntries.push(value);
+      continue;
+    }
+    throw new Error(`unknown argument: ${arg}`);
   }
-  return copies;
+  return { copies, extraEntries };
 }
 
 async function main() {
   const packageDir = process.cwd();
-  const copies = parseCopies(process.argv.slice(2));
+  const { copies, extraEntries } = parseArgs(process.argv.slice(2));
   const { name, entries } = bundleEntries(packageDir);
+  const allEntries = [...entries, ...parseExtraEntries(packageDir, extraEntries)];
   const esbuild = await loadEsbuild(packageDir);
 
   fs.rmSync(path.join(packageDir, BUNDLE_OUT_DIR), { recursive: true, force: true });
-  const result = await esbuild.build(bundleOptions(packageDir, entries));
+  const result = await esbuild.build(bundleOptions(packageDir, allEntries));
 
   for (const { from, to } of copies) {
     fs.cpSync(path.join(packageDir, from), path.join(packageDir, to), { recursive: true });
@@ -111,7 +221,7 @@ async function main() {
 
   const outputs = Object.keys(result.metafile.outputs).filter((file) => file.endsWith('.js'));
   const inputs = Object.keys(result.metafile.inputs).length;
-  console.log(`${name}: bundled ${inputs} source files into ${outputs.length} files (${entries.length} entries)`);
+  console.log(`${name}: bundled ${inputs} source files into ${outputs.length} files (${allEntries.length} entries)`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

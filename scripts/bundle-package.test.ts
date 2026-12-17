@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,23 +43,28 @@ describe('bundle-package', () => {
     expect(() => bundleEntries(root)).toThrow(/src\/missing\.ts/u);
   });
 
-  it('keeps module state shared by several subpaths in one chunk and keeps class names', async () => {
+  it('keeps module state shared by several subpaths in one chunk, minifies output, and emits external source maps', async () => {
     const root = await fixture({
       '.': { import: './lib/index.js' },
       './tool': { import: './lib/tool/index.js' },
     }, {
-      'src/state.ts': 'export class Token {}\nexport const token = new Token();\n',
+      'src/state.ts': '/** Long comment stripped by minify */\nexport class Token {}\nexport const token = new Token();\n',
       'src/index.ts': "import { token } from './state.js';\nexport const rootToken = token;\n",
-      'src/tool/index.ts': "import { token, Token } from '../state.js';\nexport const toolToken = token;\nexport const tokenClassName = Token.name;\n",
+      'src/tool/index.ts': "import { token, Token } from '../state.js';\nexport const toolToken = token;\nexport const isTokenInstance = token instanceof Token;\n",
     });
     const esbuild = await import(pathToFileURL(agentRequire.resolve('esbuild')).href);
     const result = await esbuild.build(bundleOptions(root, bundleEntries(root).entries));
-    const owners = Object.values(result.metafile.outputs as Record<string, { inputs: Record<string, unknown> }>)
-      .filter((output) => 'src/state.ts' in output.inputs);
+    const owners = Object.entries(result.metafile.outputs as Record<string, { inputs: Record<string, unknown> }>)
+      .filter(([, output]) => 'src/state.ts' in output.inputs);
     expect(owners).toHaveLength(1);
+    const [chunkRelPath] = owners[0]!;
+    const chunkCode = await readFile(join(root, chunkRelPath), 'utf8');
+    const chunkMap = await readFile(join(root, `${chunkRelPath}.map`), 'utf8');
+    expect(chunkCode).not.toContain('Long comment stripped by minify');
+    expect(chunkMap).toContain('Token');
     const rootModule = await import(pathToFileURL(join(root, 'lib/index.js')).href);
     const toolModule = await import(pathToFileURL(join(root, 'lib/tool/index.js')).href);
     expect(rootModule.rootToken).toBe(toolModule.toolToken);
-    expect(toolModule.tokenClassName).toBe('Token');
+    expect(toolModule.isTokenInstance).toBe(true);
   });
 });

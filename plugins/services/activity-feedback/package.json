@@ -31,7 +31,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/services/activity-feedback/tests",
     "prepublishOnly": "pnpm run build",

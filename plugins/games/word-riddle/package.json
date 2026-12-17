@@ -34,7 +34,7 @@
   ],
   "scripts": {
     "build:data": "node scripts/build-char-riddles.mjs",
-    "build": "pnpm run build:data && tsc && node -e \"import('node:fs/promises').then(fs=>fs.mkdir('lib/data',{recursive:true}).then(()=>fs.copyFile('src/data/char-riddles.json','lib/data/char-riddles.json')))\"",
+    "build": "pnpm run build:data && node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly && node -e \"import('node:fs/promises').then(fs=>fs.mkdir('lib/data',{recursive:true}).then(()=>fs.copyFile('src/data/char-riddles.json','lib/data/char-riddles.json')))\"",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/games/word-riddle/tests",
     "prepublishOnly": "pnpm run build",

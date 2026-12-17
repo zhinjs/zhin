@@ -16,7 +16,7 @@
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/adapters/ipad-wechat/tests",
     "prepublishOnly": "pnpm run build",

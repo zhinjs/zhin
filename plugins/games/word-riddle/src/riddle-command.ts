@@ -1,12 +1,10 @@
 import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import { createMessages } from 'zhin.js/i18n';
 import { continueGame, endRound, startGame } from './game-flow.js';
-import { riddleCount, type RiddleType } from './riddles-catalog.js';
+import { cachedRiddleCount, type RiddleType } from './riddle-provider.js';
 
 import { typeLabel } from './engine.js';
 import type { SessionService } from './session-service.js';
-
-const counts = riddleCount();
 
 
 const messages = createMessages({
@@ -20,6 +18,7 @@ const messages = createMessages({
 export function getRiddleHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand'> = {}): string {
   const locale = message.locale ?? 'zh-CN';
   const command = message.formatCommand?.('riddle');
+  const counts = cachedRiddleCount();
   return [formatGameHelp({ presentation: message, title: { 'zh-CN': '🧩 猜谜（字谜 + 猜成语）', en: '🧩 Chinese Character and Idiom Riddles' }, commandPath: 'riddle', actions: ['start', 'continue', 'quit'] }),
     messages(locale, 'counts', { chars: counts.char.toLocaleString(locale), idioms: counts.idiom.toLocaleString(locale) }),
     // 子命令与命令名同一种语言（plugins/games/README.md「命令命名约定」）。

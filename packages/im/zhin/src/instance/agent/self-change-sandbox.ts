@@ -58,11 +58,18 @@ export function runTrialExclusive<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+function resolveDefaultRunnerPath(): string {
+  const sibling = fileURLToPath(new URL('./self-change-sandbox-runner.js', import.meta.url));
+  if (existsSync(sibling)) return sibling;
+  const fromChunk = fileURLToPath(new URL('../instance/agent/self-change-sandbox-runner.js', import.meta.url));
+  return existsSync(fromChunk) ? fromChunk : sibling;
+}
+
 export function createSelfChangeSandboxLoader(options: SelfChangeSandboxOptions): SelfChangeSandboxLoader {
   const projectRoot = resolve(options.projectRoot);
   const tmpRoot = options.tmpRoot ?? tmpdir();
   const now = options.now ?? Date.now;
-  const runner = options.runner ?? fileURLToPath(new URL('./self-change-sandbox-runner.js', import.meta.url));
+  const runner = options.runner ?? resolveDefaultRunnerPath();
   const swept = sweepStaleTrialDirs(tmpRoot, now()).catch(() => undefined);
   return request => runTrialExclusive(async () => {
     await swept;

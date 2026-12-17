@@ -1,7 +1,7 @@
 import { formatGameHelp, gameCommandFeedback, gameCommandHint, channelKey, type GamePlayer, type GameReply } from '@zhin.js/game-kit';
 import { createMessages, resolveLocale, type Locale } from 'zhin.js/i18n';
 import { continueGame, startGame } from './game-flow.js';
-import { idiomCount, modeLabel, promptLine, type MatchMode } from './engine.js';
+import { cachedIdiomCount, modeLabel, promptLine, type MatchMode } from './idiom-provider.js';
 
 import type { SessionService } from './session-service.js';
 
@@ -32,7 +32,7 @@ export function getChainHelp(message: Pick<GamePlayer, 'locale' | 'formatCommand
   const locale = message.locale ?? 'zh-CN';
   const command = message.formatCommand?.('chain');
   return [formatGameHelp({ presentation: message, title: { 'zh-CN': '📜 成语接龙（文字接龙 · 四字成语）', en: '📜 Chinese Idiom Chain' }, commandPath: 'chain', actions: ['continue', 'forfeit'] }),
-    messages(locale, 'dictionary', { count: idiomCount() }),
+    messages(locale, 'dictionary', { count: cachedIdiomCount() }),
     ...(command ? [messages(locale, 'pinyin', { command: `${command} ${chainStartAction('pinyin', locale)}` }),
       messages(locale, 'char', { command: `${command} ${chainStartAction('char', locale)}` })] : []),
     messages(locale, 'instructions'),

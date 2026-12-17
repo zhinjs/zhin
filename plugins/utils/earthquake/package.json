@@ -36,7 +36,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "check": "tsc -p tsconfig.check.json",
     "clean": "rimraf lib",
     "test": "vitest run --root ../../.. plugins/utils/earthquake/tests",

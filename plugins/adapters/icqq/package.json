@@ -29,7 +29,7 @@
     "directory": "plugins/adapters/icqq"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib",
     "test": "pnpm run test:types && vitest run --root ../../.. plugins/adapters/icqq/tests",
     "test:types": "tsc -p tsconfig.type-tests.json",
