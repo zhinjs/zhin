@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AdapterDefinition } from '@zhin.js/adapter';
+import { QQ_FACE_REACTIONS } from '../../packages/im/adapter-onebot-events/src/reactions.js';
 import defineDingTalkAdapter from '../../plugins/adapters/dingtalk/adapters/dingtalk/index.js';
 import defineDiscordAdapter from '../../plugins/adapters/discord/adapters/discord/index.js';
 import defineEmailAdapter from '../../plugins/adapters/email/adapters/email/index.js';
@@ -58,8 +59,8 @@ const EXPECTED: Record<string, AdapterDefinition['segments']> = {
   kook: { outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
   lark: { outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
   line: { outboundMedia: ['url'], interactive: 'text' },
-  milky: { outboundMedia: ['url', 'base64'], interactive: 'text' },
-  napcat: { outboundMedia: ['url', 'base64', 'path'], interactive: 'text' },
+  milky: { outboundMedia: ['url', 'base64'], interactive: 'text', reaction: { scopes: ['group'], values: [...QQ_FACE_REACTIONS] } },
+  napcat: { outboundMedia: ['url', 'base64', 'path'], interactive: 'text', reaction: { scopes: ['group'], values: [...QQ_FACE_REACTIONS] } },
   onebot11: { outboundMedia: ['url', 'base64'], interactive: 'text' },
   onebot12: { outboundMedia: ['url', 'path', 'base64', 'upload'], interactive: 'text' },
   qq: {

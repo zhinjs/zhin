@@ -42,11 +42,16 @@ export function normalizeSlackReactionName(emoji: string): string {
   if (trimmed.startsWith(':') && trimmed.endsWith(':') && trimmed.length > 2) {
     return trimmed.slice(1, -1);
   }
+  return stripColons(trimmed);
+}
+
+/** Drops leading and trailing `:` (a linear scan, not a backtracking regex). */
+function stripColons(text: string): string {
   let start = 0;
-  let end = trimmed.length;
-  while (start < end && trimmed[start] === ':') start++;
-  while (end > start && trimmed[end - 1] === ':') end--;
-  return trimmed.slice(start, end);
+  let end = text.length;
+  while (start < end && text[start] === ':') start++;
+  while (end > start && text[end - 1] === ':') end--;
+  return text.slice(start, end);
 }
 
 /**
@@ -54,7 +59,7 @@ export function normalizeSlackReactionName(emoji: string): string {
  * 其余保留名字。
  */
 export function slackReactionToEmoji(name: string): string {
-  const trimmed = name.trim().replace(/^:+|:+$/gu, '');
+  const trimmed = stripColons(name.trim());
   const base = trimmed.split('::')[0] ?? trimmed;
   return SLACK_TO_UNICODE.get(base) ?? trimmed;
 }
