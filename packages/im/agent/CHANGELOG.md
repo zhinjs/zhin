@@ -1,5 +1,12 @@
 # @zhin.js/agent
 
+## 1.11.16
+
+### Patch Changes
+
+- Updated dependencies [fc74a7f]
+  - @zhin.js/ai@1.9.14
+
 ## 1.11.15
 
 ### Patch Changes
