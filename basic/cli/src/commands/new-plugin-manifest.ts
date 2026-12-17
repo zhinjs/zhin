@@ -320,6 +320,7 @@ if (!process.argv.includes('--clean')) {
         ...(isPageEntry
           ? { minifyWhitespace: true, minifySyntax: false, minifyIdentifiers: false }
           : { minify: true }),
+        charset: 'ascii',
         legalComments: 'none',
         sourcemap: 'external',
         sourcesContent: false,

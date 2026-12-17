@@ -159,6 +159,7 @@ export function bundleOptions(packageDir, entries) {
     target: 'node22',
     packages: 'external',
     minify: true,
+    charset: 'ascii',
     legalComments: 'none',
     sourcemap: true,
     sourcesContent: false,

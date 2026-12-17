@@ -726,6 +726,56 @@ process.stdout.write(JSON.stringify(steps));
       else process.env.CI = prevCi;
     }
   });
+
+  it('loads local .tsx directly in the shared ESM graph without duplicating node_modules', async () => {
+    const root = await fixture();
+    const jsxPkg = join(root, 'node_modules/test-jsx');
+    const sharedPkg = join(root, 'node_modules/shared-dep');
+    await mkdir(jsxPkg, { recursive: true });
+    await mkdir(sharedPkg, { recursive: true });
+    await writeFile(join(root, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'test-jsx' },
+    }));
+    await writeFile(join(jsxPkg, 'package.json'), JSON.stringify({
+      type: 'module',
+      exports: { './jsx-runtime': './jsx-runtime.js' },
+    }));
+    await writeFile(
+      join(jsxPkg, 'jsx-runtime.js'),
+      'export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment=Symbol();\n',
+    );
+    await writeFile(join(sharedPkg, 'package.json'), JSON.stringify({
+      name: 'shared-dep',
+      type: 'module',
+      exports: { '.': './index.js' },
+    }));
+    await writeFile(join(sharedPkg, 'index.js'), 'export const token = Symbol("shared-dep-token");\n');
+    const tsFile = join(root, 'commands/status/plain.ts');
+    const tsxFile = join(root, 'commands/status/index.tsx');
+    await writeFile(tsFile, "import { token } from 'shared-dep';\nexport const fromTs = token;\n");
+    await writeFile(tsxFile, "import { token } from 'shared-dep';\nexport const fromTsx = token;\nexport const view = <card ok={true} />;\n");
+
+    const scenario = join(root, 'verify.mjs');
+    const runtimeEntryUrl = pathToFileURL(join(process.cwd(), 'packages/im/runtime/lib/index.js')).href;
+    await writeFile(scenario, [
+      `import { NativeDevelopmentModuleRuntime } from ${JSON.stringify(runtimeEntryUrl)};`,
+      `let fallbackCalls = 0;`,
+      `const runtime = new NativeDevelopmentModuleRuntime({`,
+      `  projectRoot: ${JSON.stringify(root)},`,
+      `  watch: false,`,
+      `  tsxLoader: { async load() { fallbackCalls++; throw new Error('tsxLoader should not be called'); } },`,
+      `});`,
+      `const a = await runtime.load(${JSON.stringify(tsFile)});`,
+      `const b = await runtime.load(${JSON.stringify(tsxFile)});`,
+      `await runtime.close();`,
+      `console.log(JSON.stringify({ sameInstance: a.fromTs === b.fromTsx, ok: b.view.props.ok, fallbackCalls }));`,
+    ].join('\n'));
+
+    const { stdout } = await execFileAsync(process.execPath, [...inheritedStripTypeArguments, scenario], {
+      cwd: process.cwd(),
+    });
+    expect(JSON.parse(stdout.trim())).toEqual({ sameInstance: true, ok: true, fallbackCalls: 0 });
+  });
 });
 
 async function fixture(): Promise<string> {

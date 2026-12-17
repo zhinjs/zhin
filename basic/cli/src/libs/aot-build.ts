@@ -165,6 +165,7 @@ export async function buildProjectAot(projectRoot: string, options: { clean?: bo
         jsx: 'automatic',
         jsxImportSource: 'zhin.js',
         minify: true,
+        charset: 'ascii',
         legalComments: 'none',
         sourcemap: 'external',
         sourcesContent: false,
