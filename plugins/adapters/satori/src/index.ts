@@ -14,6 +14,7 @@ export {
   satoriFriendApproveParams,
   satoriReactionParams,
   mapGuildEmojiNotice,
+  mapSatoriReactionNotice,
   satoriMessageCreateParams,
   withSatoriReferrer,
   isPrivateChannel,

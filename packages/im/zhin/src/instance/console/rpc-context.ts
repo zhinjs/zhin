@@ -162,7 +162,10 @@ function createRpcContext(
       : undefined,
     reactEndpointMessage: im
       ? async (input: RuntimeEndpointMessageAtInput & { readonly emoji: string }) => {
-          await im.endpoints.reactAt(input);
+          // `null` means the adapter cannot react to this message (wrong conversation kind, a local
+          // id): nothing was set on the platform, so nothing is recorded.
+          const reactionId = await im.endpoints.reactAt(input);
+          if (reactionId === null) throw new Error('这条消息不能回应');
           // Platforms do not always echo the account's own reaction as a notice: record it now.
           const summary = im.endpoints.get(input.adapter, input.endpointKey);
           if (!summary) return;

@@ -78,7 +78,7 @@ describe('lark webhook offline contracts', () => {
     }), {
       name: `lark-http-${label}`,
       capabilities: ['inbound', 'outbound'],
-      operations: ['recall'],
+      operations: ['recall', 'reaction'],
       gateway: createTestEventGateway({ receive: payload => { received.push(textOf(payload)); } }),
     });
     return { harness, received };
@@ -166,7 +166,7 @@ describe('lark webhook offline contracts', () => {
     }), {
       name: 'lark-http-queue',
       capabilities: ['inbound', 'outbound'],
-      operations: ['recall'],
+      operations: ['recall', 'reaction'],
       gateway: createTestEndpointEventGateway({ async receive(event) { names.push(event.name); } }),
     });
     try {
@@ -319,7 +319,7 @@ describe('lark long-connection offline contracts', () => {
     }), {
       name: `lark-ws-${label}`,
       capabilities: ['inbound', 'outbound'],
-      operations: ['recall'],
+      operations: ['recall', 'reaction'],
       gateway: createTestEventGateway({ receive: payload => { received.push(textOf(payload)); } }),
     });
     return { harness, received, sessions };

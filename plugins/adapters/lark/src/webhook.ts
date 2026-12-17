@@ -2,6 +2,7 @@
  * Lark/Feishu webhook HTTP: signature → decrypt → verification token → challenge/event → admit.
  */
 import type { LarkCardAction } from './cards.js';
+import { isLarkReactionEventType, type LarkReactionEvent, type LarkReactionEventType } from './reaction.js';
 import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
 import { readTextBody } from '@zhin.js/host-http-contract';
 import { formatCompact, getLogger } from '@zhin.js/logger';
@@ -30,6 +31,7 @@ export interface LarkWebhookHandler {
    */
   offerInbound?(msg: LarkMessage, nativeEvent?: unknown, platformName?: string, epoch?: number): 'queued' | 'admitted' | 'dropped' | 'overflow' | 'stale';
   admitCardAction?(event: LarkCardAction): void;
+  admitReaction?(event: LarkReactionEvent, type: LarkReactionEventType, eventId?: string): void;
 }
 
 export function registerLarkWebhookRoutes(
@@ -120,6 +122,10 @@ export async function handleLarkWebhookRequest(
     }
 
     if (headerEventType === 'card.action.trigger' && handler.isOpen) handler.admitCardAction?.(event.event as LarkCardAction);
+    if (isLarkReactionEventType(headerEventType) && handler.isOpen) {
+      const eventId = (event as LarkEventBody & { header?: { event_id?: unknown } }).header?.event_id;
+      handler.admitReaction?.(event.event as LarkReactionEvent, headerEventType, typeof eventId === 'string' ? eventId : undefined);
+    }
 
     if (messageEvent) {
       // Pre-admission deliveries must survive until open. A handler without a queue keeps the old drop.

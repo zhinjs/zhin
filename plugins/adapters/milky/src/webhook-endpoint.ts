@@ -1,11 +1,11 @@
 import { createMilkySelfProfile } from './self-profile.js';
+import { createMilkyEndpointControl, milkyReactionNotice } from './reaction.js';
 /**
  * Milky webhook endpoint — httpHostToken POST inbound + baseUrl HTTP API outbound.
  */
 import { acceptHttpIngress } from 'imhelper';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification,
-  createRecallEndpointControl,
   type EndpointControl,
   type EndpointManagement,
   type EndpointSendRequest,
@@ -52,7 +52,7 @@ export class MilkyWebhookEndpoint extends MilkyClient implements Endpoint {
   readonly #options: MilkyWebhookEndpointOptions;
   readonly #management: EndpointManagement;
   readonly #call: MilkyActionCaller;
-  readonly #control: EndpointControl = createRecallEndpointControl((id, signal) => this.#recallMessage({ id, signal }));
+  readonly #control: EndpointControl = createMilkyEndpointControl((request) => this.#call(request), (id, signal) => this.#recallMessage({ id, signal }));
   #routeReleases: HttpRouteRegistration[] = [];
   #started = false;
 
@@ -138,6 +138,11 @@ export class MilkyWebhookEndpoint extends MilkyClient implements Endpoint {
 
   #admitRaw(event: MilkyEvent): void {
     if (event.self_id != null) this[endpointSpec].reportSelfUserId(String(event.self_id));
+    const reaction = milkyReactionNotice(event, this.#options.config.id);
+    if (reaction) {
+      void this[endpointSpec].events.emit('notice.receive', reaction).catch((error: unknown) => this.#warnPlatformEvent(error));
+      return;
+    }
     const data = parseMessageReceiveData(event);
     if (!data) return;
     this.#admitMessage(data, event);

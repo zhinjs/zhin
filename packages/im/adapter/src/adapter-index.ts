@@ -974,6 +974,10 @@ export function endpointKindCapabilities(
   operations: readonly AdapterOperation[] = [],
 ): NonNullable<EndpointCapabilities['kinds']> {
   const kinds: Partial<Record<(typeof KIND_VIEWS)[number], EndpointKindCapabilities>> = {};
+  // A profile that declares reactions says per kind where they exist (`actions.reaction.scopes`);
+  // the merged `operations` (which include profile-implied ones) only fill in for a profile that
+  // never mentions them, such as Discord's gateway-only reactions.
+  const profileDeclaresReaction = operationsImpliedByProfile(profile).includes('reaction');
   for (const kind of KIND_VIEWS) {
     const section = resolveStaticCapabilities(profile, [kind]);
     const feedback = section.feedback;
@@ -988,7 +992,7 @@ export function endpointKindCapabilities(
       } : {}),
       // `operations` may add what a static profile cannot say (e.g. Discord reactions exist only on the
       // gateway transport, so they live in the Adapter's per-Endpoint `operations`).
-      reaction: Boolean(section.actions?.reaction) || operations.includes('reaction'),
+      reaction: Boolean(section.actions?.reaction) || (!profileDeclaresReaction && operations.includes('reaction')),
       edit: section.messaging?.edit === true || operations.includes('edit'),
       recall: Boolean(section.actions?.recall || section.messaging?.recall) || operations.includes('recall'),
       spool: section.delivery?.spool === true,

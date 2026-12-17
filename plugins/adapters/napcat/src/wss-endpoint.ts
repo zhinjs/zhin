@@ -1,4 +1,5 @@
 import { EndpointDeliveryError } from '@zhin.js/im-contract';
+import { createNapCatEndpointControl } from './control.js';
 import { toCanonicalSegments } from '@zhin.js/core';
 /**
  * NapCat reverse WSS endpoint — accepts inbound WebSocket from NapCat.
@@ -6,7 +7,6 @@ import { toCanonicalSegments } from '@zhin.js/core';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification,
   createEndpointLifecycle,
-  createRecallEndpointControl,
   type EndpointLifecycle,
   type EndpointControl,
   type EndpointManagement,
@@ -57,7 +57,7 @@ export class NapCatWssEndpoint extends NapcatClient implements Endpoint {
   readonly #options: NapCatWssEndpointOptions;
   readonly #inboundDeduper = new InboundMessageDeduper();
   readonly #management: EndpointManagement = createNapCatEndpointManagement(this);
-  readonly #control: EndpointControl = createRecallEndpointControl((id, signal) => this.#recallMessage(id, signal));
+  readonly #control: EndpointControl = createNapCatEndpointControl(request => this.requestApi(request), (id, signal) => this.#recallMessage(id, signal));
   readonly #content = createNapCatContentPort(request => this.requestApi(request));
   readonly #connectionLifecycle: EndpointLifecycle;
   #wsRelease?: () => void;

@@ -229,7 +229,7 @@ describe('lark plugin runtime adapter', () => {
     }), { gateway: createTestEventGateway({
         receive: vi.fn(async () => Object.freeze({ matched: false })),
         send: vi.fn(async () => 'sent'),
-      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     const { port } = await http.listen();
@@ -256,7 +256,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch: mockFetchOk(),
-    }), { gateway: createTestEventGateway(gateway, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway(gateway, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     const { port } = await http.listen();
@@ -300,7 +300,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch: mockFetchOk(),
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     const { port } = await http.listen();
@@ -334,7 +334,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch: mockFetchOk(),
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     const { port } = await http.listen();
@@ -376,7 +376,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config,
       fetch: mockFetchOk(),
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     const { port } = await http.listen();
@@ -410,7 +410,7 @@ describe('lark plugin runtime adapter', () => {
         http,
         config: resolveLarkConfig({ id: 'noauth-lark', appId: 'cli_test', appSecret: 'secret-test' }),
         fetch: mockFetchOk(),
-      }), { gateway: createTestEventGateway({ receive: vi.fn(async () => Object.freeze({ matched: false })), send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+      }), { gateway: createTestEventGateway({ receive: vi.fn(async () => Object.freeze({ matched: false })), send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
       await endpoint.start();
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unauthenticated'));
       await endpoint.stop();
@@ -429,7 +429,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch: mockFetchOk(),
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     endpoint.endpoint.admit(textMessage({ chat_id: 'oc_p2pchat', chat_type: 'p2p' }));
@@ -466,7 +466,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch,
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     const results: Record<string, boolean> = {};
@@ -510,7 +510,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch,
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     for (const index of [0, 1, 2]) {
@@ -536,7 +536,7 @@ describe('lark plugin runtime adapter', () => {
     const endpoint = await createEndpointHarness(() => new LarkEndpoint({
       id: capabilityId(rootPluginId(), adapterFeature, 'lark'),
       gateway: { receive, send: vi.fn(async () => 'sent') }, http, config: baseConfig, fetch,
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     endpoint.open();
     try {
@@ -567,7 +567,7 @@ describe('lark plugin runtime adapter', () => {
       http,
       config: baseConfig,
       fetch: mockFetchOk(),
-    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+    }), { gateway: createTestEventGateway({ receive, send: vi.fn(async () => 'sent') }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     await http.listen();
     endpoint.endpoint.admit(textMessage());
@@ -591,7 +591,7 @@ describe('lark plugin runtime adapter', () => {
     }), { gateway: createTestEventGateway({
         receive: vi.fn(async () => Object.freeze({ matched: false })),
         send: vi.fn(async () => 'sent'),
-      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     await http.listen();
     const id = await endpoint.send({ conversation: groupConversation, payload: 'pong' });
@@ -642,7 +642,7 @@ describe('lark plugin runtime adapter', () => {
     }), { gateway: createTestEventGateway({
         receive: vi.fn(async () => Object.freeze({ matched: false })),
         send: vi.fn(async () => 'sent'),
-      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     await http.listen();
     const id = await endpoint.send({
@@ -717,7 +717,7 @@ describe('lark plugin runtime adapter', () => {
     }), { gateway: createTestEventGateway({
         receive: vi.fn(async () => Object.freeze({ matched: false })),
         send: vi.fn(async () => 'sent'),
-      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     await http.listen();
     await expect(endpoint.send({
@@ -751,7 +751,7 @@ describe('lark plugin runtime adapter', () => {
     }), { gateway: createTestEventGateway({
         receive: vi.fn(async () => Object.freeze({ matched: false })),
         send: vi.fn(async () => 'sent'),
-      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+      }, undefined), capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
     await endpoint.start();
     await http.listen();
     expect(endpoint.index.client('test-endpoint', endpoint.canonicalId))

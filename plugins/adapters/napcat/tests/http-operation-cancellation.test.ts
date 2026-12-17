@@ -33,7 +33,7 @@ it('aborts the actual HTTP request for one semantic caller while a native siblin
   const http = { route: () => () => undefined } as unknown as HttpHost;
   const bot = await createEndpointHarness(() => new NapCatHttpEndpoint({
     id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'napcat'), config, http,
-  }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   cleanups.push(() => bot.stop());
   {
     await bot.start();

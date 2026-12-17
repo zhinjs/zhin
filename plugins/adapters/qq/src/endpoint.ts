@@ -54,6 +54,7 @@ import type { CapabilityId } from 'zhin.js';
 import { collectOutboundImageSizes, formatOutboundMessages } from './outbound.js';
 import { QqActiveMessageGate, QqPassiveReplyLedger } from './passive-reply.js';
 import { sendQqMessages } from './qq-send.js';
+import { QqSentMessageIds } from './reaction.js';
 import {
   formatInboundContent,
   parseCompoundMessageId,
@@ -110,6 +111,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
   /** Recent msg_id / event_id per conversation, so replies go out as passive messages. */
   readonly #passiveReplies = new QqPassiveReplyLedger();
   readonly #activeGate = new QqActiveMessageGate();
+  readonly #sentIds = new QqSentMessageIds();
   readonly #lifecycle: EndpointLifecycle;
   #cleanup?: () => Promise<void>;
   readonly #management: EndpointManagement = createQqEndpointManagement(() => this.#requireBot(), () => this.#open && this.#connection !== undefined);
@@ -248,6 +250,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
       throw failure;
     }
     const messageId = `${kind}-${conversation.id}:${resolveOutboundMessageId(result)}`;
+    this.#sentIds.remember(messageId);
     this.#logger.info(
       `send ${kind}:${conversation.id}`
       + ` | id: ${messageId}`
@@ -378,6 +381,7 @@ export class QqWebsocketEndpoint extends Bot<ReceiverMode.WEBSOCKET> implements 
           eventName,
           raw,
           this.#logger,
+          (channelId, messageId) => this.#sentIds.resolve(channelId, messageId),
         );
       }).catch(() => this.#logger.debug('Native callback was not admitted'));
     });
@@ -424,6 +428,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
   /** Recent msg_id / event_id per conversation, so replies go out as passive messages. */
   readonly #passiveReplies = new QqPassiveReplyLedger();
   readonly #activeGate = new QqActiveMessageGate();
+  readonly #sentIds = new QqSentMessageIds();
   readonly #lifecycle: EndpointLifecycle;
   #cleanup?: () => Promise<void>;
   readonly #management: EndpointManagement = createQqEndpointManagement(() => this.#requireBot(), () => this.#open && this.#connection !== undefined);
@@ -553,6 +558,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
       throw failure;
     }
     const messageId = `${kind}-${conversation.id}:${resolveOutboundMessageId(result)}`;
+    this.#sentIds.remember(messageId);
     this.#logger.info(
       `send ${kind}:${conversation.id}`
       + ` | id: ${messageId}`
@@ -682,6 +688,7 @@ export class QqHttpEndpoint extends Bot<ReceiverMode.MIDDLEWARE, 'koa'> implemen
           eventName,
           raw,
           this.#logger,
+          (channelId, messageId) => this.#sentIds.resolve(channelId, messageId),
         );
       }).catch(() => this.#logger.debug('Native callback was not admitted'));
     });
@@ -814,10 +821,11 @@ function isCompoundMessageId(id: string): boolean {
   try { parseCompoundMessageId(id); return true; } catch { return false; }
 }
 
-/** `type:id`（1 系统表情 / 2 emoji）或单个 Unicode emoji（→ type 2 + 码点）。 */
+/** `type:id`（1 系统表情 / 2 emoji）、QQ 表情 id（→ type 1）或单个 Unicode emoji（→ type 2 + 码点）。 */
 export function parseQqEmoji(value: string): { type: 1 | 2; id: `${number}` } | null {
   const explicit = /^([12]):(\d+)$/.exec(value.trim());
   if (explicit) return { type: Number(explicit[1]) as 1 | 2, id: explicit[2] as `${number}` };
+  if (/^\d+$/.test(value.trim())) return { type: 1, id: value.trim() as `${number}` };
   const chars = [...value.trim().replace(/\uFE0F/g, '')];
   if (chars.length !== 1) return null;
   const code = chars[0]!.codePointAt(0)!;

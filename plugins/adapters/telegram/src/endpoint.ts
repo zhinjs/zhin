@@ -1,5 +1,6 @@
 import { TelegramClient, type TelegramFetch } from './telegram-client.js';
 import { createTelegramStreaming } from './streaming.js';
+import { TelegramOwnReactions, telegramReactionNotices, toTelegramReactionEmoji, type TelegramMessageReactionUpdated } from './reaction.js';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, createEndpointLifecycle,
   type EndpointLifecycle, type EndpointContentPort, type EndpointContentResolveContext,
@@ -98,6 +99,9 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
   readonly #admittedUpdates = new InboundDeduper({ maxEntries: ADMITTED_UPDATE_LIMIT });
   readonly #inflightUpdates = new Map<number, Promise<void>>();
   #botUserId?: number;
+  /** The Bot's one reaction per message (Telegram does not report the Bot's own changes back). */
+  readonly #ownReactions = new TelegramOwnReactions();
+  #ownReactionSeq = 0;
   #botUsername?: string;
   #botName?: string;
   readonly #chatMemberCache = new TtlLookupCache<string, ChatMemberPermit>({
@@ -123,6 +127,31 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
   });
   readonly #control: EndpointControl = Object.freeze<EndpointControl>({
     recall: ({ message, signal }) => this.recallMessage(message, signal),
+    // A Bot holds at most one reaction per message: setting one replaces the previous one.
+    addReaction: async ({ message, emoji, signal }) => {
+      if (!message.id || message.id.startsWith('telegram-')) return null;
+      const reaction = toTelegramReactionEmoji(emoji);
+      await this.callApi('setMessageReaction', {
+        chat_id: message.conversation.id,
+        message_id: Number(message.id),
+        reaction: [{ type: 'emoji', emoji: reaction }],
+      }, signal);
+      const replaced = this.#ownReactions.set(message.conversation.id, message.id, reaction);
+      if (replaced && replaced !== reaction) await this.#emitOwnReactionRemoved(message, replaced);
+      return reaction;
+    },
+    removeReaction: async ({ message, signal }) => {
+      if (!message.id || message.id.startsWith('telegram-')) return;
+      await this.callApi('setMessageReaction', {
+        chat_id: message.conversation.id,
+        message_id: Number(message.id),
+        reaction: [],
+      }, signal);
+      // `reaction: []` clears whatever the Bot holds there, which may be a later reaction than the
+      // one asked for (activity feedback taking back its marker after a Console reaction replaced it).
+      const cleared = this.#ownReactions.take(message.conversation.id, message.id);
+      if (cleared) await this.#emitOwnReactionRemoved(message, cleared);
+    },
   });
   readonly #content: EndpointContentPort = Object.freeze({
     resolve: (reference: ConversationReference, context: EndpointContentResolveContext) => this.#resolveContent(reference, context.signal),
@@ -606,6 +635,60 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
     });
   }
 
+  /**
+   * Telegram sends no `message_reaction` for the Bot's own changes, and a Bot holds one reaction per
+   * message: report a reaction the Bot no longer holds (replaced or cleared) as taken back, so the
+   * Console count matches the platform. `self_id` lets the host map the Bot's id to this account.
+   */
+  async #emitOwnReactionRemoved(
+    message: { readonly id: string; readonly conversation: { readonly id: string; readonly kind: string } },
+    held: string,
+  ): Promise<void> {
+    if (!this.#botUserId) return;
+    const kind = message.conversation.kind;
+    const update: TelegramMessageReactionUpdated & { readonly self_id: string } = {
+      chat: { id: Number(message.conversation.id), type: kind === 'private' ? 'private' : kind === 'channel' ? 'channel' : 'supergroup' },
+      message_id: Number(message.id),
+      user: { id: this.#botUserId, is_bot: true, first_name: '' },
+      date: Math.floor(Date.now() / 1000),
+      old_reaction: [{ type: 'emoji', emoji: held }],
+      new_reaction: [],
+      self_id: String(this.#botUserId),
+    };
+    const notices = telegramReactionNotices(update, {
+      endpointId: this.#options.config.id,
+      // Negative ids never collide with platform update ids.
+      updateId: -(Date.now() * 100 + (++this.#ownReactionSeq % 100)),
+      sceneType: kind === 'private' ? 'friend' : kind === 'channel' ? 'channel' : 'group',
+    });
+    for (const notice of notices) {
+      await this[endpointSpec].events.emit('notice.receive', notice).catch((error: unknown) => {
+        this.#logger.warn(formatCompact({
+          op: 'telegram_reaction_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      });
+    }
+  }
+
+  async #receiveReaction(reaction: TelegramMessageReactionUpdated, updateId: number): Promise<void> {
+    if (!reaction.chat || !Number.isSafeInteger(reaction.message_id)) return;
+    const kind = resolveTelegramChannelType(reaction.chat.type);
+    const notices = telegramReactionNotices(reaction, {
+      endpointId: this.#options.config.id,
+      updateId,
+      sceneType: kind === 'private' ? 'friend' : kind,
+    });
+    for (const notice of notices) {
+      await this[endpointSpec].events.emit('notice.receive', notice).catch((error: unknown) => {
+        this.#logger.warn(formatCompact({
+          op: 'telegram_reaction_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      });
+    }
+  }
+
   async #receiveUpdate(update: TelegramUpdate, signal: AbortSignal): Promise<void> {
     const eventName = update.message
       ? 'message'
@@ -618,6 +701,7 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
       this.#applyChatMemberUpdate(update.chat_member);
       this.#applyChatMemberUpdate(update.my_chat_member);
       await this[endpointSpec].events.emitAccepted('platform.receive', Object.freeze({ name: eventName, event: update }));
+      if (update.message_reaction) await this.#receiveReaction(update.message_reaction, update.update_id);
       return;
     }
     signal.throwIfAborted();

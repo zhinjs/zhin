@@ -6,6 +6,7 @@ import { defineAdapter } from 'zhin.js/adapter';
 import {
   type LarkEndpointConfig,
 } from '../../src/protocol.js';
+import { LARK_REACTIONS } from '../../src/reaction.js';
 
 export { LarkEndpoint } from '../../src/endpoint.js';
 export type { LarkEndpointOptions, LarkFetch } from '../../src/endpoint.js';
@@ -28,13 +29,17 @@ export default defineAdapter<LarkEndpointConfig>({
         },
         quote: true,
         recall: {},
+        reaction: { emojis: [...LARK_REACTIONS] },
         // ADR 0064 §5：端点以流式卡片承载回复（配置 streaming: false 时关闭，装配期告警提示不一致）。
         streaming: { mode: 'card' },
       },
       actions: {
         recall: { scopes: ['private', 'group', 'channel'] },
+        reaction: { scopes: ['private', 'group'], params: { emojis: [...LARK_REACTIONS], own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '🤔' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0056 §1：群消息按 chat.get 的群主 / 群管理员归一 standing。

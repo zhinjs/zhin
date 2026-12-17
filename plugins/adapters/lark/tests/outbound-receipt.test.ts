@@ -20,7 +20,7 @@ async function setup(body: unknown, status = 200, networkFailure = false) {
     id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'),
     http: createHttpHost({ host: '127.0.0.1', port: 0 }),
     config: resolveLarkConfig({ id: 'test', appId: 'app', appSecret: 'test', apiBaseUrl: 'https://example.invalid' }), fetch,
-  }), { capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  }), { capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   cleanups.push(() => endpoint.stop());
   await endpoint.start(); endpoint.open();
   const request = { conversation: { endpoint: { id: 'test', adapter: 'lark' }, kind: 'group' as const, id: 'oc_test' }, payload: 'hello' };

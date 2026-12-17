@@ -20,6 +20,8 @@ export function receiveKookSideEvent(
   configId: string,
   raw: unknown,
   logger: ReturnType<typeof getAdapterLogger>,
+  /** The Bot's user id: a private reaction by someone else lives in the private chat with them. */
+  selfId?: string,
 ): boolean {
   const noticeType = extractKookNoticeType(raw);
   if (!noticeType) return false;
@@ -35,15 +37,19 @@ export function receiveKookSideEvent(
   const memberEvent = noticeType === 'joined_guild' || noticeType === 'exited_guild';
   // Guild ids and private chat_code values are not outbound channel/user ids.
   const channelId = !memberEvent ? body?.channel_id : undefined;
+  const reactionEvent = noticeType.includes('reaction');
+  // A private chat is known by the other party's user id (chat_code is not an outbound id). Only with the
+  // Bot's own id known is a reactor provably that other party; the Bot's own reaction names no peer.
+  const privateReactor = reactionEvent && noticeType.startsWith('private_') && selfId && userId != null
+    && String(userId) !== '' && String(userId) !== selfId ? String(userId) : undefined;
   const conversation = channelId ? {
     kind: 'channel' as const,
     id: channelId,
     ...(guildId ? { parent: { kind: 'channel' as const, id: guildId } } : {}),
-  } : undefined;
-  const sceneType = conversation ? 'channel'
+  } : privateReactor ? { kind: 'private' as const, id: privateReactor } : undefined;
+  const sceneType = conversation?.kind === 'channel' ? 'channel'
     : noticeType.includes('private') ? 'friend' : parts.scene_type;
   const sceneId = channelId ?? guildId ?? '';
-  const reactionEvent = noticeType.includes('reaction');
   void emit('notice.receive', buildNotice(event, {
     id: event.msg_id || `kook:${noticeType}:${event.msg_timestamp ?? Date.now()}:${sceneId}:${body?.msg_id ?? ''}:${String(userId ?? '')}`,
     clientAdapter: 'kook',
@@ -54,7 +60,7 @@ export function receiveKookSideEvent(
     actor: memberEvent ? undefined : senderFromId(userId),
     target: memberEvent ? senderFromId(userId) : undefined,
     messageId: body?.msg_id,
-    reaction: reactionEvent ? body?.emoji?.id : undefined,
+    reaction: reactionEvent && body?.emoji?.id ? kookReactionValue(body.emoji.id) : undefined,
     operation: reactionEvent ? (noticeType.includes('deleted') ? 'removed' : 'added') : undefined,
     timestamp: event.msg_timestamp ?? Date.now(),
   })).catch((err) => {
@@ -66,4 +72,13 @@ export function receiveKookSideEvent(
     }));
   });
   return true;
+}
+
+/** KOOK 事件里标准表情写成 `[#128077;]`（码点，可多段），换成表情本身；服务器表情 id 原样保留。 */
+export function kookReactionValue(id: string): string {
+  if (!/^(?:\[#\d+;\])+$/u.test(id)) return id;
+  return id.replace(/\[#(\d+);\]/gu, (whole, code: string) => {
+    const point = Number(code);
+    return Number.isSafeInteger(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : whole;
+  });
 }

@@ -6,6 +6,9 @@ import { QqAdapter } from '../../src/adapter.js';
 import {
   type QqEndpointConfig,
 } from '../../src/protocol.js';
+import { QQ_GUILD_REACTIONS } from '../../src/reaction.js';
+
+const QQ_GUILD_REACTION_IDS = QQ_GUILD_REACTIONS.map((item) => item.value);
 
 export {
   QqHttpEndpoint,
@@ -49,8 +52,12 @@ export default defineAdapter<QqEndpointConfig>({
       },
       actions: {
         recall: { scopes: ['private', 'group', 'channel'] },
+        // 表情表态只有频道消息有（群聊、单聊机器人没有接口）。
+        reaction: { scopes: ['channel'], params: { emojis: QQ_GUILD_REACTION_IDS, own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '269' },
       delivery: { send: true, requiresMessageSeq: true, spool: true },
     },
     private: {
@@ -78,7 +85,9 @@ export default defineAdapter<QqEndpointConfig>({
           interactive: 'native',
           // QQ 消息按钮最多 5 行 × 5 个；超出的选项由 core 改成序号文本（#1250）。
           interactiveLimits: { maxButtons: 25 },
+          reaction: { scopes: ['channel'], values: QQ_GUILD_REACTIONS },
         },
+        reaction: { emojis: QQ_GUILD_REACTION_IDS },
       },
       prompt: {
         text: '文字子频道 @全体成员使用 mention target "all"（发送为 <qqbot-at-everyone />），机器人需要拥有发送 @全体成员的权限。图文卡片不能发到频道。',

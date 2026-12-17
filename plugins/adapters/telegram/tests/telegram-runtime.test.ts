@@ -1005,7 +1005,7 @@ describe('telegram sender standing cache', () => {
   });
 
   it('subscribes to chat_member updates by default', () => {
-    expect(resolveTelegramConfig({ id: 'x', token: 't' }).allowedUpdates).toEqual(['message', 'callback_query', 'chat_member', 'my_chat_member']);
+    expect(resolveTelegramConfig({ id: 'x', token: 't' }).allowedUpdates).toEqual(['message', 'callback_query', 'chat_member', 'my_chat_member', 'message_reaction']);
   });
 });
 

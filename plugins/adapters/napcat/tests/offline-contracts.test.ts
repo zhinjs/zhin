@@ -99,7 +99,7 @@ describe('napcat forward WebSocket admission', () => {
       name: 'napcat-candidate',
       id: 'candidate',
       capabilities: ['inbound', 'outbound'],
-      operations: ['recall'],
+      operations: ['recall', 'reaction'],
       gateway: tracker.gateway,
     }).then(harness => ({ ...harness, ws, received, settled: tracker.settled }));
   }
@@ -174,7 +174,7 @@ describe('napcat account isolation', () => {
       }), {
         name: `napcat-${label}`,
         capabilities: ['inbound', 'outbound'],
-        operations: ['recall'],
+        operations: ['recall', 'reaction'],
         gateway: createTestEventGateway({ receive: (payload) => { received.push(textsOf(payload)); } }),
       });
       return { harness, received, ws };
@@ -227,7 +227,7 @@ describe('napcat account isolation', () => {
     }), {
       name: 'napcat-replaced',
       capabilities: ['inbound', 'outbound'],
-      operations: ['recall'],
+      operations: ['recall', 'reaction'],
       gateway: tracker.gateway,
     });
     const connect = (ws: ReturnType<typeof socket>) => accept(wsConnectionFromMock({
@@ -277,7 +277,7 @@ describe('napcat account isolation', () => {
       }), {
         name: `napcat-${label}`,
         capabilities: ['inbound', 'outbound'],
-        operations: ['recall'],
+        operations: ['recall', 'reaction'],
         gateway: createTestEventGateway({ receive: (payload) => { received[label].push(textsOf(payload)); } }),
       });
     }
@@ -361,7 +361,7 @@ describe('napcat HTTP offline contracts', () => {
       }), {
         name: `napcat-${label}`,
         capabilities: ['inbound', 'outbound'],
-        operations: ['recall'],
+        operations: ['recall', 'reaction'],
         gateway: tracker.gateway,
       });
       return { harness, received, settled: tracker.settled };

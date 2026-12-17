@@ -8,7 +8,7 @@ tier: Advanced
 本页由 [`plugins/adapters/qq/README.md`](https://github.com/zhinjs/zhin/tree/main/plugins/adapters/qq/README.md) 自动生成。请修改包内 README 后运行 `pnpm sync:adapter-docs`。
 :::
 
-<!-- sync-adapter-docs:sha256=b3fa90a9bcbe3780 -->
+<!-- sync-adapter-docs:sha256=2d2f27c736225a86 -->
 
 # @zhin.js/adapter-qq
 
@@ -93,7 +93,7 @@ WebSocket Identify 的 `intents` **必须与开放平台已开通的权限一致
 
 | `botKind` | 频道消息 intent | 共用 intents |
 |-----------|-----------------|--------------|
-| `public`（默认，公域） | `PUBLIC_GUILD_MESSAGES`（仅 @） | `GROUP_AND_C2C_EVENT`, `GROUP_MEMBER`, `GUILDS`, `GUILD_MEMBERS`, `DIRECT_MESSAGE` |
+| `public`（默认，公域） | `PUBLIC_GUILD_MESSAGES`（仅 @） | `GROUP_AND_C2C_EVENT`, `GROUP_MEMBER`, `GUILDS`, `GUILD_MEMBERS`, `GUILD_MESSAGE_REACTIONS`, `DIRECT_MESSAGE` |
 | `private`（私域） | `GUILD_MESSAGES`（频道全量） | 同上 |
 
 公域机器人订阅 `GUILD_MESSAGES` 会 Identify 失败断连。显式配置 `intents` 时优先于 `botKind`。
@@ -117,6 +117,7 @@ qq:
         - GROUP_MEMBER
         - GUILDS
         - GUILD_MEMBERS
+        - GUILD_MESSAGE_REACTIONS
         - DIRECT_MESSAGE
         - PUBLIC_GUILD_MESSAGES
     - id: private-bot
@@ -128,6 +129,7 @@ qq:
         - GROUP_MEMBER
         - GUILDS
         - GUILD_MEMBERS
+        - GUILD_MESSAGE_REACTIONS
         - DIRECT_MESSAGE
         - GUILD_MESSAGES
 ```

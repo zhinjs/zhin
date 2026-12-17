@@ -20,7 +20,7 @@ it.each(['close', 'stop'] as const)('owns a slow role lookup through %s and reje
   });
   const h = await createEndpointHarness(() => new LarkEndpoint({ id: capabilityId(rootPluginId(), featureId('zhin.adapter'), 'lark'),
     config: resolveLarkConfig({ id: 'synthetic', appId: 'synthetic-app', appSecret: 'synthetic-secret' }), http, fetch }),
-    { gateway: createTestEventGateway({ receive }), operations: ['recall'] });
+    { gateway: createTestEventGateway({ receive }), operations: ['recall', 'reaction'] });
   const event: LarkMessage = { message_id: 'accepted', chat_id: 'group', chat_type: 'group', sender: { sender_id: { open_id: 'user' } }, message_type: 'text', content: '{"text":"hello"}' };
   let closing: Promise<void> | undefined;
   try {

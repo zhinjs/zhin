@@ -26,7 +26,7 @@ async function setup() {
     config: resolveLarkConfig({ id: 'test', appId: 'app', appSecret: 'secret', apiBaseUrl: 'https://example.invalid' }),
     fetch,
     fetchMedia: network.fetchMedia,
-  }), { capabilities: ['inbound', 'outbound'], operations: ['recall'] });
+  }), { capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'] });
   cleanups.push(() => endpoint.stop());
   await endpoint.start(); endpoint.open();
   const conversation = { endpoint: { id: 'test', adapter: 'lark' }, kind: 'group' as const, id: 'oc_test' };

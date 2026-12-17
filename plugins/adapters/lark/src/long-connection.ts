@@ -3,6 +3,7 @@ import * as lark from '@larksuiteoapi/node-sdk';
 import { getAdapterLogger } from '@zhin.js/logger';
 import { createLarkStreamAgent } from './stream-proxy.js';
 import type { LarkMessage, ResolvedLarkConfig } from './protocol.js';
+import type { LarkReactionEvent, LarkReactionEventType } from './reaction.js';
 import { bridgeLarkSdkLogger, DEFAULT_LARK_SDK_LOG_LEVEL, toLarkLoggerLevel } from './sdk-logger.js';
 
 export interface LarkLongConnection {
@@ -14,12 +15,14 @@ export interface LarkLongConnectionOptions {
   readonly config: ResolvedLarkConfig;
   readonly receive: (message: LarkMessage, nativeEvent?: unknown) => void;
   readonly cardAction?: (event: LarkCardAction) => void;
+  /** Message reactions (`im.message.reaction.created_v1` / `deleted_v1`). */
+  readonly reaction?: (event: LarkReactionEvent, type: LarkReactionEventType, eventId?: string) => void;
   readonly disconnected: () => void;
 }
 export type LarkLongConnectionFactory = (options: LarkLongConnectionOptions) => LarkLongConnection;
 
 /** The SDK owns wire framing / acknowledgements / ping; Zhin owns reconnect. */
-export const createLarkLongConnection: LarkLongConnectionFactory = ({ config, receive, cardAction, disconnected }) => {
+export const createLarkLongConnection: LarkLongConnectionFactory = ({ config, receive, cardAction, reaction, disconnected }) => {
   let cancelled = false;
   let ready = false;
   let settleReady!: () => void;
@@ -61,6 +64,12 @@ export const createLarkLongConnection: LarkLongConnectionFactory = ({ config, re
     'im.message.receive_v1': (event) => {
       if (!cancelled) receive({ ...event.message, sender: event.sender }, event);
       // No downstream send is awaited: SDK ACK remains within its 3-second window.
+    },
+    'im.message.reaction.created_v1': (event: LarkReactionEvent & { event_id?: string }) => {
+      if (!cancelled) reaction?.(event, 'im.message.reaction.created_v1', event.event_id);
+    },
+    'im.message.reaction.deleted_v1': (event: LarkReactionEvent & { event_id?: string }) => {
+      if (!cancelled) reaction?.(event, 'im.message.reaction.deleted_v1', event.event_id);
     },
   });
   let healthTimer: ReturnType<typeof setInterval> | undefined;

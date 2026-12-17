@@ -2,6 +2,7 @@
  * Convention entry: discover `adapters/milky/index.ts` → defineAdapter.
  */
 import { defineAdapter } from 'zhin.js/adapter';
+import { QQ_FACE_REACTION_IDS, QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
 import { MilkyAdapter } from '../../src/adapter.js';
 import {
   type MilkyEndpointConfig,
@@ -34,6 +35,8 @@ export default defineAdapter<MilkyEndpointConfig>({
         segments: {
           outboundMedia: ['url', 'base64'],
           interactive: 'text',
+          // 群消息表情回应（`send_group_message_reaction`），值是 QQ 表情 id。
+          reaction: { scopes: ['group'], values: QQ_FACE_REACTIONS },
         },
         quote: true,
         recall: {},
@@ -41,12 +44,21 @@ export default defineAdapter<MilkyEndpointConfig>({
       actions: {
         recall: { scopes: ['private', 'group'] },
         quoteReply: { scopes: ['private', 'group'] },
+        reaction: {
+          scopes: ['group'],
+          params: { emojis: [...QQ_FACE_REACTION_IDS], own: true, others: true, cancellable: true },
+        },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '269' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0056 §1：群消息 group_member.role → sender.platform.standing。
     // ADR 0056 §1：发言者与机器人自身的群内地位（get_group_member_info self，供 bot:* permit）。
-    group: { scene: { platformStanding: { standing: true }, selfStanding: { standing: true } } },
+    group: {
+      scene: { platformStanding: { standing: true }, selfStanding: { standing: true } },
+      messaging: { reaction: { emojis: [...QQ_FACE_REACTION_IDS] } },
+    },
   },
   createAdapter: context => new MilkyAdapter(context),
 });

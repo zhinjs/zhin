@@ -14,6 +14,7 @@ const SHARED = [
   'GROUP_MEMBER',
   'GUILDS',
   'GUILD_MEMBERS',
+  'GUILD_MESSAGE_REACTIONS',
   'DIRECT_MESSAGE',
 ] as const;
 

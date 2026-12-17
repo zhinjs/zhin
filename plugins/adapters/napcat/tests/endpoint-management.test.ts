@@ -126,9 +126,9 @@ describe('napcat endpoint management wiring', () => {
     }) as NapCatHttpConfig;
 
     const endpoints = [
-      await createEndpointHarness(() => new NapCatWsEndpoint({ id: endpointKey, config: wsConfig, createWebSocket: createSocket }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
-      await createEndpointHarness(() => new NapCatWssEndpoint({ id: endpointKey, http: httpStub, config: wssConfig }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
-      await createEndpointHarness(() => new NapCatHttpEndpoint({ id: endpointKey, http: httpStub, config: httpConfig }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new NapCatWsEndpoint({ id: endpointKey, config: wsConfig, createWebSocket: createSocket }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new NapCatWssEndpoint({ id: endpointKey, http: httpStub, config: wssConfig }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
+      await createEndpointHarness(() => new NapCatHttpEndpoint({ id: endpointKey, http: httpStub, config: httpConfig }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) }),
     ];
     for (const endpoint of endpoints) {
       await endpoint.start(); endpoint.open();
@@ -151,7 +151,7 @@ describe('napcat reverse WebSocket access (ADR 0054 §3)', () => {
     const ws = vi.fn((_path: string, _options?: unknown) => ({ onConnection: (listener: (connection: unknown) => void) => { accept = listener; return () => undefined; } }));
     const http = { ws, route: vi.fn(() => () => undefined) } as unknown as HttpHost;
     const config = resolveNapCatConfig({ connection: 'wss', id: 'acl-napcat', path: '/napcat', ...(accessToken ? { access_token: accessToken } : {}) }) as NapCatWssConfig;
-    const endpoint = await createEndpointHarness(() => new NapCatWssEndpoint({ id: endpointKey, http, config }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall'], gateway: createTestEventGateway(gateway, undefined) });
+    const endpoint = await createEndpointHarness(() => new NapCatWssEndpoint({ id: endpointKey, http, config }), { name: 'napcat', capabilities: ['inbound', 'outbound'], operations: ['recall', 'reaction'], gateway: createTestEventGateway(gateway, undefined) });
     await endpoint.start();
     const connect = (request: { authorization?: string; url?: string; ip: string }) => {
       const socket = createSocket();

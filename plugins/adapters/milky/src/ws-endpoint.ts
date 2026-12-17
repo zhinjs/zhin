@@ -1,11 +1,11 @@
 import { createMilkySelfProfile } from './self-profile.js';
+import { createMilkyEndpointControl, milkyReactionNotice } from './reaction.js';
 /**
  * Milky WS client endpoint — outbound connect to Milky protocol server.
  */
 import WebSocket from 'ws';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification,
-  createRecallEndpointControl,
   createEndpointLifecycle,
   type EndpointConnectHandle,
   type EndpointControl,
@@ -65,7 +65,7 @@ export class MilkyWsEndpoint extends MilkyClient implements Endpoint {
   readonly #options: MilkyWsEndpointOptions;
   readonly #management: EndpointManagement;
   readonly #call: MilkyActionCaller;
-  readonly #control: EndpointControl = createRecallEndpointControl((id, signal) => this.#recallMessage({ id, signal }));
+  readonly #control: EndpointControl = createMilkyEndpointControl((request) => this.#call(request), (id, signal) => this.#recallMessage({ id, signal }));
   readonly #lifecycle: EndpointLifecycle;
   #ws?: MilkyWsSocket;
   #clientSocketRelease?: () => void;
@@ -167,6 +167,11 @@ export class MilkyWsEndpoint extends MilkyClient implements Endpoint {
 
   #admitRaw(event: MilkyEvent): void {
     if (event.self_id != null) this[endpointSpec].reportSelfUserId(String(event.self_id));
+    const reaction = milkyReactionNotice(event, this.#options.config.id);
+    if (reaction) {
+      void this[endpointSpec].events.emit('notice.receive', reaction).catch((error: unknown) => this.#warnPlatformEvent(error));
+      return;
+    }
     const data = parseMessageReceiveData(event);
     if (!data) return;
     this.#admitMessage(data, event);

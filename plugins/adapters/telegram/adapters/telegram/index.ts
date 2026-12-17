@@ -6,6 +6,7 @@ import { TelegramAdapter } from '../../src/adapter.js';
 import {
   type TelegramEndpointConfig,
 } from '../../src/protocol.js';
+import { TELEGRAM_REACTIONS } from '../../src/reaction.js';
 
 export { TelegramEndpoint } from '../../src/endpoint.js';
 export type { TelegramEndpointOptions, TelegramFetch } from '../../src/endpoint.js';
@@ -31,14 +32,22 @@ export default defineAdapter<TelegramEndpointConfig>({
         // 媒体、贴纸、按钮回调都是非文本段。
         inboundTextAuthoredBySender: true,
         recall: { timeLimitSeconds: 172800 },
+        reaction: { emojis: [...TELEGRAM_REACTIONS] },
       },
       actions: {
         recall: {
           scopes: ['private', 'group', 'channel'],
           params: { timeLimitSeconds: 172800 },
         },
+        // A Bot sets at most one reaction per message, from Telegram's fixed list.
+        reaction: {
+          scopes: ['private', 'group', 'channel'],
+          params: { emojis: [...TELEGRAM_REACTIONS], own: true, others: true, cancellable: true },
+        },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '👀' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0064 §5：仅私聊以草稿消息流式回复（端点 supports 只接受私聊）。

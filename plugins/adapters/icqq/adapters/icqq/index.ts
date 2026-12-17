@@ -2,6 +2,7 @@
  * Convention entry: discover `adapters/icqq/index.ts` → defineAdapter.
  */
 import { defineAdapter, resolvePlatformRole } from 'zhin.js/adapter';
+import { QQ_FACE_REACTIONS } from '@zhin.js/adapter-onebot-events';
 import { IcqqAdapter } from '../../src/adapter.js';
 import type { IcqqEndpointConfig } from '../../src/protocol.js';
 
@@ -9,15 +10,7 @@ export { IcqqEndpoint } from '../../src/endpoint.js';
 export type { IcqqEndpointOptions } from '../../src/endpoint.js';
 
 /** Group reactions take QQ system face ids. Private chats have none. */
-const ICQQ_REACTIONS = [
-  { value: '76', label: '赞' }, { value: '66', label: '爱心' }, { value: '124', label: 'OK' },
-  { value: '99', label: '鼓掌' }, { value: '144', label: '喝彩' }, { value: '320', label: '庆祝' },
-  { value: '319', label: '比心' }, { value: '299', label: '牛啊' }, { value: '297', label: '拜谢' },
-  { value: '182', label: '笑哭' }, { value: '179', label: 'doge' }, { value: '264', label: '捂脸' },
-  { value: '271', label: '吃瓜' }, { value: '269', label: '暗中观察' }, { value: '268', label: '问号脸' },
-  { value: '270', label: 'emm' }, { value: '106', label: '委屈' }, { value: '285', label: '摸鱼' },
-  { value: '104', label: '哈欠' }, { value: '267', label: '头秃' }, { value: '326', label: '生气' },
-];
+const ICQQ_REACTIONS = QQ_FACE_REACTIONS;
 
 /** QQ group mute: 1 minute to 30 days (0 lifts it, which is the `unmute` action). */
 const ICQQ_MUTE_SECONDS = { min: 60, max: 2592000 } as const;

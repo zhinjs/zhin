@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Sendable } from 'kook-client';
-import { EndpointDeliveryError, isMediaRef } from '@zhin.js/im-contract';
+import { EndpointDeliveryError, isMediaRef, type MessageRef } from '@zhin.js/im-contract';
 import { fetchOutboundMedia, isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import { createEndpointOperation, type EndpointRecallRequest, type EndpointSendRequest } from 'zhin.js/adapter';
 import { formatOutboundKmarkdown } from './protocol.js';
@@ -129,5 +129,24 @@ export async function recallKookMessage(client: KookClientTransport, { message, 
     const code = error instanceof Error ? /error with code\((\d+)\):/.exec(error.message)?.[1] : undefined;
     if (code && Number(code) !== 408 && !(Number(code) >= 500 && Number(code) < 600)) throw new EndpointDeliveryError('platform_rejected', `KOOK deletion rejected (code=${code})`, 'rejected');
     throw new EndpointDeliveryError('delivery_unconfirmed', 'KOOK deletion outcome is unknown', 'unknown');
+  }
+}
+
+/**
+ * 消息回应（KOOK「表情回应」）：频道消息走 `/v3/message/*-reaction`，私信走 `/v3/direct-message/*-reaction`。
+ * 标准表情直接传 Unicode 表情，服务器表情传其 id；删除不带 user_id 时删的是自己的回应。
+ * @see https://developer.kookapp.cn/doc/http/message
+ */
+export async function setKookReaction(
+  client: KookClientTransport,
+  input: { readonly message: MessageRef; readonly emoji: string; readonly operation: 'add' | 'delete'; readonly signal?: AbortSignal },
+): Promise<void> {
+  const { message, emoji, operation } = input;
+  if (!message.id.trim() || !emoji.trim()) throw new EndpointDeliveryError('invalid_payload', 'KOOK reaction requires a message ID and an emoji', 'not_sent');
+  const scope = message.conversation.kind === 'private' ? 'direct-message' : 'message';
+  const result = await createEndpointOperation({ signal: input.signal }).run(() =>
+    client.request.post(`/v3/${scope}/${operation}-reaction`, { msg_id: message.id, emoji: emoji.trim() })) as unknown as { code?: unknown } | undefined;
+  if (result && typeof result === 'object' && typeof result.code === 'number' && result.code !== 0) {
+    throw new EndpointDeliveryError('platform_rejected', `KOOK rejected the reaction (code=${result.code})`, 'rejected');
   }
 }

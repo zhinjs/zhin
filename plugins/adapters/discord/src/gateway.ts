@@ -47,12 +47,13 @@ export const DEFAULT_INTENTS = [
   GatewayIntentBits.DirectMessages,
   GatewayIntentBits.GuildMembers,
   GatewayIntentBits.GuildMessageReactions,
+  GatewayIntentBits.DirectMessageReactions,
 ];
 
 /** Native SDK surface; tests inject transport below the Client rather than replacing its identity. */
 export type DiscordClientTransport = Client;
 export function discordClientOptions(intents: readonly number[], gatewayFaultProxyUrl?: string, restOptions: Partial<RESTOptions> = {}): ClientOptions {
-  return { rest: { ...restOptions, retries: 0, rejectOnRateLimit: () => true }, intents: [...intents], partials: [Partials.Channel], ...(gatewayFaultProxyUrl ? { ws: { buildStrategy: manager => new DiscordFaultProxyStrategy(manager, gatewayFaultProxyUrl) } } : {}) };
+  return { rest: { ...restOptions, retries: 0, rejectOnRateLimit: () => true }, intents: [...intents], partials: [Partials.Channel, Partials.Message, Partials.Reaction, Partials.User], ...(gatewayFaultProxyUrl ? { ws: { buildStrategy: manager => new DiscordFaultProxyStrategy(manager, gatewayFaultProxyUrl) } } : {}) };
 }
 
 /** Normalized standing word (`owner` / `admin` / `member`); `undefined` outside a guild. */
@@ -278,6 +279,56 @@ export interface DiscordGatewayConnectHandlers {
   onButton(interaction: DiscordButtonInbound): void;
   onGuildMemberAdd?(member: { guildId: string; userId: string; userName?: string }): void;
   onGuildMemberRemove?(member: { guildId: string; userId: string; userName?: string }): void;
+  onReaction?(reaction: DiscordReactionInbound): void;
+}
+
+/** One reaction added to / removed from a message (gateway `MESSAGE_REACTION_ADD` / `_REMOVE`). */
+export interface DiscordReactionInbound {
+  readonly operation: 'added' | 'removed';
+  readonly messageId: string;
+  readonly channelId: string;
+  readonly channelKind: 'private' | 'group' | 'channel';
+  readonly guildId?: string;
+  readonly threadParentId?: string;
+  readonly userId: string;
+  readonly userName?: string;
+  /** Unicode emoji, or `name:id` for a custom emoji (what `message.react` takes back). */
+  readonly reaction: string;
+}
+
+/** discord.js `(MessageReaction | PartialMessageReaction, User | PartialUser)` → reaction fact; null when incomplete. */
+export function normalizeDiscordReaction(
+  operation: 'added' | 'removed',
+  rawReaction: unknown,
+  rawUser: unknown,
+): DiscordReactionInbound | null {
+  const reaction = rawReaction as {
+    emoji?: { id?: string | null; name?: string | null };
+    message?: { id?: string; channelId?: string; guildId?: string | null; channel?: unknown };
+  } | null | undefined;
+  const user = rawUser as { id?: string; username?: string | null; globalName?: string | null } | null | undefined;
+  const message = reaction?.message;
+  const emoji = reaction?.emoji;
+  if (!message?.id || !message.channelId || !user?.id || !emoji) return null;
+  const value = emoji.id ? (emoji.name ? `${emoji.name}:${emoji.id}` : emoji.id) : emoji.name;
+  if (!value) return null;
+  const channel = message.channel as { type?: number } | null | undefined;
+  const channelKind = channel?.type !== undefined
+    ? resolveChannelKind(channel.type)
+    : message.guildId ? 'channel' : 'private';
+  const threadParentId = threadParentOf(channel);
+  const userName = user.globalName || user.username || undefined;
+  return {
+    operation,
+    messageId: message.id,
+    channelId: message.channelId,
+    channelKind,
+    ...(message.guildId ? { guildId: message.guildId } : {}),
+    ...(threadParentId ? { threadParentId } : {}),
+    userId: user.id,
+    ...(userName ? { userName } : {}),
+    reaction: value,
+  };
 }
 
 export async function connectDiscordGatewayClient(
@@ -355,6 +406,16 @@ export async function connectDiscordGatewayClient(
         return ack ? awaitOwnedAck(ack, signal) : undefined;
       }).catch(() => logger.debug('Native callback was not admitted'));
     });
+
+    const onReaction = (event: string, operation: 'added' | 'removed', reaction: unknown, user: unknown) => {
+      void handlers.receive(() => {
+        handlers.onPlatformEvent(event, reaction);
+        const normalized = normalizeDiscordReaction(operation, reaction, user);
+        if (normalized) handlers.onReaction?.(normalized);
+      }).catch(() => logger.debug('Native callback was not admitted'));
+    };
+    client.on('messageReactionAdd', (reaction, user) => onReaction('messageReactionAdd', 'added', reaction, user));
+    client.on('messageReactionRemove', (reaction, user) => onReaction('messageReactionRemove', 'removed', reaction, user));
 
     client.on('guildMemberAdd', (raw) => {
       void handlers.receive(() => {
