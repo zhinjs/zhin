@@ -1,0 +1,26 @@
+.changeset/adr-0069-p2-import-and-clear.md
+  h_6f5e45c41d0910 1-6
+packages/im/adapter/src/adapter.ts
+  h_6f5e45c41d0910 288-299,345,359-360,371,377-378,382-400,1182-1186
+packages/im/adapter/src/endpoint-config-drift.ts
+  h_6f5e45c41d0910 54-60,79-84,265-267,273,277-281
+packages/im/adapter/tests/endpoint-config-drift.test.ts
+  h_6f5e45c41d0910 59,518-555
+packages/im/zhin/src/instance/runtime-endpoints/config-source.ts
+  h_6f5e45c41d0910 3-5,9,22-30,84-156
+packages/im/zhin/src/instance/start-command.ts
+  h_6f5e45c41d0910 9,342-351
+packages/im/zhin/tests/instance/runtime-endpoints/config-source.test.ts
+  h_6f5e45c41d0910 66-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "986d64a404896538b3be343dbb21e147da583c67",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
