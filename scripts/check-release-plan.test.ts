@@ -5,24 +5,16 @@ import path from 'node:path';
 import { findVersionedReleaseBaseline } from './release-version-coverage.mjs';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach((root) => rmSync(root, {
-  recursive: true,
-  force: true,
-  // Git/OS can briefly retain entries after the child exits (notably on macOS).
-  maxRetries: 3,
-  retryDelay: 50,
-})));
+let templateRoot: string | undefined;
 
-function fixture() {
-  const root = mkdtempSync(path.join(tmpdir(), 'zhin-release-gate-test-'));
-  roots.push(root);
+function getTemplateRoot(): string {
+  if (templateRoot) return templateRoot;
+  const root = mkdtempSync(path.join(tmpdir(), 'zhin-release-gate-template-'));
   const write = (file: string, content: string) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), content);
   };
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-  const commit = () => { git('add', '.'); git('commit', '-qm', 'fixture'); };
-  const manifest = (version: string) => write('packages/demo/package.json', JSON.stringify({ name: '@test/demo', version }));
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'test@example.invalid');
   git('config', 'user.name', 'Release test');
@@ -33,13 +25,44 @@ function fixture() {
   write('.changeset/fix.md', '---\n"@test/demo": patch\n---\nFix demo.\n');
   write('packages/demo/src/index.ts', 'export const value = 1;\n');
   write('packages/demo/CHANGELOG.md', '# Demo\n\n## 1.1.0\n');
-  manifest('1.1.0');
+  write('packages/demo/package.json', JSON.stringify({ name: '@test/demo', version: '1.1.0' }));
   mkdirSync(path.join(root, 'scripts'));
   for (const file of ['check-release-plan.mjs', 'release-version-coverage.mjs', 'registry-version-collisions.mjs']) {
     cpSync(new URL(file, import.meta.url), path.join(root, 'scripts', file));
   }
-  commit();
+  git('add', '.');
+  git('commit', '-qm', 'fixture');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  templateRoot = root;
+  return root;
+}
+
+afterEach(() => roots.splice(0).forEach((root) => rmSync(root, {
+  recursive: true,
+  force: true,
+  // Git/OS can briefly retain entries after the child exits (notably on macOS).
+  maxRetries: 3,
+  retryDelay: 50,
+})));
+
+afterAll(() => {
+  if (templateRoot) {
+    rmSync(templateRoot, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    templateRoot = undefined;
+  }
+});
+
+function fixture() {
+  const root = mkdtempSync(path.join(tmpdir(), 'zhin-release-gate-test-'));
+  roots.push(root);
+  cpSync(getTemplateRoot(), root, { recursive: true });
+  const write = (file: string, content: string) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  };
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const commit = () => { git('add', '.'); git('commit', '-qm', 'fixture'); };
+  const manifest = (version: string) => write('packages/demo/package.json', JSON.stringify({ name: '@test/demo', version }));
   const bump = ({ version = '1.1.1', changelog = true, consume = true } = {}) => {
     manifest(version);
     if (changelog) write('packages/demo/CHANGELOG.md', `# Demo\n\n## ${version}\n\n### Patch Changes\n\nFix demo.\n\n## 1.1.0\n`);

@@ -47,6 +47,8 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/full-validation.yml
+    with:
+      mode: release
     secrets:
       PERSONAL_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
 
@@ -106,6 +108,7 @@ jobs:
           test "$remote" = "$GITHUB_SHA" || { echo "main advanced; rerun the release batch before generating versions"; exit 1; }
       # No publish input, npm token, production environment or OIDC permission.
       - name: open or update version PR
+        id: changesets
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           version: pnpm bump
@@ -113,7 +116,17 @@ jobs:
           title: "chore: update versions"
           createGithubReleases: false
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || secrets.GITHUB_TOKEN }}
+      # Auto-merge is restricted strictly to the generated version PR ("chore: update versions").
+      - name: enable auto-merge for version PR
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pullRequestNumber }}
+        run: |
+          title="$(gh pr view "$PR_NUMBER" --json title --jq '.title')"
+          test "$title" = "chore: update versions" || { echo "Refusing auto-merge for non-version PR: $title"; exit 1; }
+          gh pr merge "$PR_NUMBER" --auto --squash
 
   publish:
     needs: [plan, approve-publication]
