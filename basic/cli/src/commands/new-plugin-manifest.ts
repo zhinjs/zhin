@@ -318,7 +318,7 @@ if (!process.argv.includes('--clean')) {
       const minified = await esbuild.transform(code, {
         loader: 'js',
         ...(isPageEntry
-          ? { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false }
+          ? { minifyWhitespace: true, minifySyntax: false, minifyIdentifiers: false }
           : { minify: true }),
         legalComments: 'none',
         sourcemap: 'external',
