@@ -1,0 +1,14 @@
+packages/im/runtime/src/typescript-specifier-remap.ts
+  h_6f5e45c41d0910 98-104,106,125-137,139,146-163,173-175,183,190-196,209,219-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "51cc26462db4878117eb527c7a9f72f9f8ec4ff4",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
