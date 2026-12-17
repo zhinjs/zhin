@@ -188,7 +188,7 @@ function encodeOpenAiChatRequest(input: ProtocolEncodeInput): EncodedNativeReque
     } else if (GROQ_REASONING_EFFORT_RE.test(endpoint.modelId) && thinkingLevel && thinkingLevel !== 'off') {
       body.reasoning_effort = thinkingLevel;
     }
-  } else if (thinkingLevel && thinkingLevel !== 'off' && endpoint.family === 'openai') {
+  } else if (thinkingLevel && thinkingLevel !== 'off' && endpoint.family === 'openai' && isReasoning) {
     body.reasoning_effort = thinkingLevel;
   }
 

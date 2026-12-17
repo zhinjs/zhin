@@ -169,14 +169,26 @@ async function prepareWireCall(input: NativeLlmCallInput, stream: boolean) {
   return { protocol, driver, encoded, wireCtx };
 }
 
+const SAFE_ERROR_TOKEN_RE = /^[A-Za-z0-9_.-]{1,64}$/u;
+
+function safeErrorToken(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (typeof value === 'string' && SAFE_ERROR_TOKEN_RE.test(value)) return value;
+  return undefined;
+}
+
 function logNativeError(input: NativeLlmCallInput, error: unknown): void {
   const facts = classifyProviderError(error);
+  const errorType = error instanceof NormalizedProviderError ? safeErrorToken(error.type) : undefined;
+  const errorCode = error instanceof NormalizedProviderError ? safeErrorToken(error.code) : undefined;
   logger.warn(formatCompact({
     op: 'native_llm_stream_error',
     provider: input.model.provider,
     model: input.model.id,
     kind: facts.kind,
     ...(facts.status ? { status: facts.status } : {}),
+    ...(errorType ? { error_type: errorType } : {}),
+    ...(errorCode ? { error_code: errorCode } : {}),
   }));
 }
 

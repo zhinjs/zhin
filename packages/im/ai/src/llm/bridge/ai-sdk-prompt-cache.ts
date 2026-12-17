@@ -67,13 +67,22 @@ export function applyPromptCacheToTools(
   if (!tools || !ctx.enabled || ctx.sdk !== 'anthropic') return tools;
   const names = Object.keys(tools);
   if (names.length === 0) return tools;
-  const lastName = names[names.length - 1];
-  const last = tools[lastName];
-  if (!last) return tools;
+  // Anthropic forbids `cache_control` on `defer_loading: true` tools; attach to the last non-deferred tool.
+  let targetName: string | undefined;
+  for (let i = names.length - 1; i >= 0; i -= 1) {
+    const candidate = tools[names[i]] as { providerOptions?: { anthropic?: { deferLoading?: boolean } } } | undefined;
+    if (candidate && candidate.providerOptions?.anthropic?.deferLoading !== true) {
+      targetName = names[i];
+      break;
+    }
+  }
+  if (!targetName) return tools;
+  const target = tools[targetName];
+  if (!target) return tools;
   return {
     ...tools,
-    [lastName]: {
-      ...last,
+    [targetName]: {
+      ...target,
       providerOptions: ANTHROPIC_EPHEMERAL_CACHE,
     },
   };

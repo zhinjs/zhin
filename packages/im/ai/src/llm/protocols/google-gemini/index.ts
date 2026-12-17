@@ -345,9 +345,10 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
     : thinkingLevel === 'low' ? 1024
       : thinkingLevel === 'medium' ? 4096
         : thinkingLevel === 'high' ? 8192 : undefined;
+  const supportsGeminiThinking = model.reasoning === true || /gemini-(?:2\.5|3)/iu.test(endpoint.modelId);
   const googleThinkingConfig = explicitThinkingConfig !== undefined
     ? explicitThinkingConfig
-    : thinkingLevel
+    : thinkingLevel && supportsGeminiThinking
       ? (isGemini3
           ? { thinkingLevel: thinkingLevel === 'off' ? 'minimal' : thinkingLevel }
           : thinkingLevel === 'off' && isGemini25Pro
