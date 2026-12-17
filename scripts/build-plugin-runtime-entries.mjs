@@ -76,7 +76,7 @@ export async function buildPluginRuntimeEntries(packageRoot = process.cwd()) {
       const minified = await esbuild.transform(transpiled.outputText, {
         loader: 'js',
         ...(isPageEntry
-          ? { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false }
+          ? { minifyWhitespace: true, minifySyntax: false, minifyIdentifiers: false }
           : { minify: true }),
         legalComments: 'none',
         sourcemap: 'external',
