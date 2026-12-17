@@ -41,6 +41,47 @@ interface LogModel {
 /** Files whose change invalidates cached plugin / configuration reads (with the runtime generation). */
 const REVISION_FILES = Object.freeze(['package.json', ...ROOT_CONFIG_FILE_NAMES]);
 
+const ENV_REF_PATTERN = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/gu;
+
+function readNestedPath(root: unknown, path: string): unknown {
+  let current: unknown = root;
+  for (const segment of path.split('.')) {
+    if (!current || typeof current !== 'object' || Array.isArray(current)) return undefined;
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current;
+}
+
+/**
+ * Env var names referenced at `unverified` paths of a snapshot-managed adapter's `zhin.config.yml`
+ * block: those accounts already hold their real credentials in the database, so the file's
+ * `${VAR}` placeholder is not read at runtime and should not trigger a `plugin.config` warning.
+ */
+export function unverifiedEndpointEnvVars(
+  pluginBlock: unknown,
+  unverified: readonly { readonly id: string; readonly paths: readonly string[] }[],
+): Set<string> {
+  const vars = new Set<string>();
+  if (!pluginBlock || typeof pluginBlock !== 'object' || Array.isArray(pluginBlock)) return vars;
+  const block = pluginBlock as Record<string, unknown>;
+  const list = Array.isArray(block.endpoints) ? block.endpoints : null;
+  for (const item of unverified) {
+    const entry = list
+      ? list.find((candidate): candidate is Record<string, unknown> =>
+          !!candidate && typeof candidate === 'object' && !Array.isArray(candidate) && (candidate as Record<string, unknown>).id === item.id)
+      : block;
+    if (!entry) continue;
+    for (const path of item.paths) {
+      const value = readNestedPath(entry, path);
+      if (typeof value !== 'string') continue;
+      for (const match of value.matchAll(ENV_REF_PATTERN)) {
+        if (match[1]) vars.add(match[1]);
+      }
+    }
+  }
+  return vars;
+}
+
 /**
  * Wires `attention.list` to the instance's existing runtime state. Accounts and login tasks are
  * read live; plugins, configuration, MCP and logs are meant to be shared through an
@@ -120,22 +161,53 @@ export function createAttentionSources(composition: ConsoleRpcComposition, optio
       plugins: async (): Promise<AttentionPluginsRead> => {
         const lease = snapshots.acquire();
         let declared: Awaited<ReturnType<typeof buildManagedPluginList>>;
-        try { declared = await buildManagedPluginList(projectRoot, pluginLifecycleFile, lease.value); }
+        const snapshotUnverified = new Map<string, readonly { readonly id: string; readonly paths: readonly string[] }[]>();
+        try {
+          declared = await buildManagedPluginList(projectRoot, pluginLifecycleFile, lease.value);
+          const index = lease.value.projections.get(adapterFeatureId);
+          if (isAdapterIndex(index)) {
+            for (const adapter of index.adapters()) {
+              const node = lease.value.tree.get(adapter.descriptor.owner);
+              if (!node || node.parent !== lease.value.root) continue;
+              try {
+                const drift = await adapter.configDrift();
+                if (drift.authority === 'snapshot' && drift.unverified.length > 0) {
+                  snapshotUnverified.set(node.instanceKey, drift.unverified);
+                }
+              } catch { /* ignore */ }
+            }
+          }
+        }
         finally { lease.release(); }
         // Only declared (manageable) plugins have a management state; same reads as GET /plugins.
         const manageable = declared.filter(plugin => plugin.manageable);
         // The dependency graph is project-wide: check it once here instead of once per inspect.
         const checkOnce = typeof pluginManagement.checkDependencies === 'function' && manageable.length > 0;
-        const [dependencies, settled] = await Promise.all([
+        const [dependencies, settled, rawConfig] = await Promise.all([
           checkOnce ? pluginManagement.checkDependencies!() : undefined,
           Promise.allSettled(manageable.map(plugin => checkOnce
             ? pluginManagement.inspect!(plugin.instanceKey, { dependencies: 'skip' })
             : pluginManagement.inspect!(plugin.instanceKey))),
+          snapshotUnverified.size > 0 && typeof configuration.readDocument === 'function'
+            ? configuration.readDocument().catch(() => null)
+            : Promise.resolve(null),
         ]);
         // A failed inspect keeps its plugin's key, so it is reported for that plugin alone.
-        const states = settled.map((result, index): AttentionPluginInspection => result.status === 'fulfilled'
-          ? { status: 'fulfilled', value: result.value }
-          : { status: 'rejected', instanceKey: manageable[index]!.instanceKey, reason: result.reason });
+        const states = settled.map((result, index): AttentionPluginInspection => {
+          if (result.status !== 'fulfilled') {
+            return { status: 'rejected', instanceKey: manageable[index]!.instanceKey, reason: result.reason };
+          }
+          const value = result.value;
+          const unverified = snapshotUnverified.get(value.instanceKey);
+          if (unverified && rawConfig && value.validation?.missingEnv.length) {
+            const ignored = unverifiedEndpointEnvVars(rawConfig[value.instanceKey], unverified);
+            if (ignored.size > 0) {
+              const missingEnv = value.validation.missingEnv.filter(name => !ignored.has(name));
+              return { status: 'fulfilled', value: { ...value, validation: { ...value.validation, missingEnv } } };
+            }
+          }
+          return { status: 'fulfilled', value };
+        });
         return { states, ...(dependencies ? { dependencies } : {}) };
       },
     } : {}),
