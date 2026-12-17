@@ -1,6 +1,7 @@
 import { createMessages, type Locale } from 'zhin.js/i18n';
 /**
  * 成语词库适配层 — 基于 npm `chinese-idiom-chengyu`（MIT，~3 万成语）
+ * 首次使用成语接龙指令时懒加载，空闲 30 分钟后自动释放缓存池以降低常驻堆内存。
  * @see https://www.npmjs.com/package/chinese-idiom-chengyu
  */
 import { createRequire } from 'node:module';
@@ -21,27 +22,83 @@ interface ChengyuLib {
   getDefinition: (word: string) => string;
 }
 
-const chengyu = require('chinese-idiom-chengyu') as ChengyuLib;
-const { WORD_PINYIN_MAP } = require('chinese-idiom-chengyu/src/tools/parse.js') as {
-  WORD_PINYIN_MAP: Map<string, string>;
-};
-const Util = require('chinese-idiom-chengyu/src/tools/util.js') as {
-  pinyinToLetters: (pinyin: string) => string;
-};
+interface LoadedChengyu {
+  chengyu: ChengyuLib;
+  wordPinyinMap: Map<string, string>;
+  util: { pinyinToLetters: (pinyin: string) => string };
+}
+
+/** Built-in four-character idiom count from `chinese-idiom-chengyu` (avoids eager load on startup). */
+export const BUILTIN_IDIOM_COUNT = 29502;
 
 const FOUR_CHAR = /^[\u4e00-\u9fff]{4}$/;
 const SEARCH_OPTS = { word: true, pinyin: false } as const;
+const IDLE_RELEASE_MS = 30 * 60 * 1000;
 
+let loaded: LoadedChengyu | null = null;
 let fourCharPool: string[] | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function touchIdleTimer(): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    releaseIdiomCache();
+  }, IDLE_RELEASE_MS);
+  idleTimer.unref?.();
+}
+
+function clearChengyuRequireCache(): void {
+  for (const id of Object.keys(require.cache)) {
+    if (id.includes('chinese-idiom-chengyu')) {
+      delete require.cache[id];
+    }
+  }
+}
+
+function ensureChengyu(): LoadedChengyu {
+  touchIdleTimer();
+  if (loaded) return loaded;
+  const chengyu = require('chinese-idiom-chengyu') as ChengyuLib;
+  const { WORD_PINYIN_MAP } = require('chinese-idiom-chengyu/src/tools/parse.js') as {
+    WORD_PINYIN_MAP: Map<string, string>;
+  };
+  const util = require('chinese-idiom-chengyu/src/tools/util.js') as {
+    pinyinToLetters: (pinyin: string) => string;
+  };
+  loaded = { chengyu, wordPinyinMap: WORD_PINYIN_MAP, util };
+  return loaded;
+}
 
 function buildFourCharPool(): string[] {
+  touchIdleTimer();
   if (fourCharPool) return fourCharPool;
+  const { wordPinyinMap } = ensureChengyu();
   const pool: string[] = [];
-  for (const word of WORD_PINYIN_MAP.keys()) {
+  for (const word of wordPinyinMap.keys()) {
     if (FOUR_CHAR.test(word)) pool.push(word);
   }
   fourCharPool = pool;
   return pool;
+}
+
+/** Releases cached idiom pools and `chinese-idiom-chengyu` module state so V8 GC can reclaim them. */
+export function releaseIdiomCache(): void {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  fourCharPool = null;
+  loaded = null;
+  clearChengyuRequireCache();
+}
+
+export function isIdiomDictionaryLoaded(): boolean {
+  return loaded !== null || fourCharPool !== null;
+}
+
+/** Returns the live count when loaded, or the built-in count without triggering eager loading. */
+export function cachedIdiomCount(): number {
+  return fourCharPool ? fourCharPool.length : BUILTIN_IDIOM_COUNT;
 }
 
 export function idiomCount(): number {
@@ -53,12 +110,12 @@ export function normalizeInput(raw: string): string {
 }
 
 export function isKnownIdiom(text: string): boolean {
-  return WORD_PINYIN_MAP.has(text);
+  return ensureChengyu().wordPinyinMap.has(text);
 }
 
 export function getGloss(text: string): string | undefined {
   try {
-    return chengyu.getDefinition(text);
+    return ensureChengyu().chengyu.getDefinition(text);
   } catch {
     return undefined;
   }
@@ -69,10 +126,11 @@ export function lastChar(idiom: string): string {
 }
 
 export function lastSyllableNoTone(idiom: string): string {
-  const py = WORD_PINYIN_MAP.get(idiom);
+  const { wordPinyinMap, util } = ensureChengyu();
+  const py = wordPinyinMap.get(idiom);
   if (!py) return '';
   const tail = py.split(' ').pop() ?? '';
-  return Util.pinyinToLetters(tail);
+  return util.pinyinToLetters(tail);
 }
 
 export function modeLabel(mode: MatchMode, locale?: Locale): string {
@@ -84,7 +142,8 @@ export function getValidNext(
   mode: MatchMode,
   used: Set<string>,
 ): IdiomEntry[] {
-  if (!WORD_PINYIN_MAP.has(prevIdiom)) return [];
+  const { chengyu, wordPinyinMap } = ensureChengyu();
+  if (!wordPinyinMap.has(prevIdiom)) return [];
 
   const raw =
     mode === 'char'

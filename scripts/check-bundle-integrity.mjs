@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BUNDLE_OUT_DIR, bundleEntries, bundleOptions, loadEsbuild } from './bundle-package.mjs';
+import { BUNDLE_OUT_DIR, bundleEntries, bundleOptions, loadEsbuild, parseExtraEntries } from './bundle-package.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WORKSPACE_DIRS = ['basic', 'packages', 'plugins'];
@@ -109,8 +109,12 @@ async function checkPackage(packageDir) {
   const libDir = path.join(packageDir, BUNDLE_OUT_DIR);
   if (!fs.existsSync(libDir)) return [`${name}: ${BUNDLE_OUT_DIR}/ is missing — run its build first`];
 
+  const build = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')).scripts?.build ?? '';
+  const extraEntrySources = [...build.matchAll(/--entry[ =](\S+)/gu)].map((match) => match[1]);
+  const allEntries = [...entries, ...parseExtraEntries(packageDir, extraEntrySources)];
+
   // Same options as the real build, without writing: the expected file set and the input→output map.
-  const result = await esbuild.build({ ...bundleOptions(packageDir, entries), write: false, logLevel: 'silent' });
+  const result = await esbuild.build({ ...bundleOptions(packageDir, allEntries), write: false, logLevel: 'silent' });
   const owners = new Map();
   for (const [output, meta] of Object.entries(result.metafile.outputs)) {
     for (const input of Object.keys(meta.inputs)) {
@@ -140,14 +144,13 @@ async function checkPackage(packageDir) {
   for (const file of expected) {
     if (!actual.includes(file)) problems.push(`${BUNDLE_OUT_DIR}/${file} is missing (rebuild the package)`);
   }
-  const build = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')).scripts?.build ?? '';
   for (const [, from, to] of build.matchAll(/--copy[ =](\S+?)=(\S+)/gu)) {
     const source = listFiles(path.join(packageDir, from));
     const copied = new Set(listFiles(path.join(packageDir, to)));
     for (const file of source) if (!copied.has(file)) problems.push(`${to}/${file} is missing (--copy ${from}=${to})`);
   }
   for (const entry of entries) {
-    if (!actual.includes(`${entry.out}.d.ts`)) problems.push(`exports["${entry.subpath}"] has no ${BUNDLE_OUT_DIR}/${entry.out}.d.ts`);
+    if (!actual.includes(`${entry.out}.d.ts`)) problems.push(`exports["${entry.subpath ?? entry.out}"] has no ${BUNDLE_OUT_DIR}/${entry.out}.d.ts`);
   }
   // 4. no output points back into src/
   for (const file of actual.filter((candidate) => candidate.endsWith('.js'))) {
@@ -160,7 +163,7 @@ async function checkPackage(packageDir) {
   fs.rmSync(referenceDir, { recursive: true, force: true });
   try {
     const tsc = path.join(packageDir, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
-    execFileSync(tsc, ['-p', 'tsconfig.json', '--outDir', REFERENCE_DIR, '--declaration', 'false', '--declarationMap', 'false'], {
+    execFileSync(tsc, ['-p', 'tsconfig.json', '--outDir', REFERENCE_DIR, '--declaration', 'false', '--declarationMap', 'false', '--noCheck'], {
       cwd: packageDir,
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: process.platform === 'win32',

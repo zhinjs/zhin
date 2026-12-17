@@ -61,7 +61,7 @@
     "lib"
   ],
   "scripts": {
-    "build": "rimraf lib && tsc",
+    "build": "node ../../../scripts/bundle-package.mjs && tsc --emitDeclarationOnly",
     "clean": "rimraf lib"
   },
   "dependencies": {

@@ -106,7 +106,7 @@
     "lib"
   ],
   "scripts": {
-    "build": "rimraf lib && tsc",
+    "build": "node ../../../scripts/bundle-package.mjs --entry src/instance/agent/self-change-sandbox-runner.ts && tsc --emitDeclarationOnly",
     "clean": "rimraf lib"
   },
   "dependencies": {

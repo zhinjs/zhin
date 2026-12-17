@@ -1,10 +1,20 @@
 {
   "$comment": "Source files with runtime code that no exports entry reaches (check:bundle-integrity rule 2). They were never importable from the published package (the exports map blocks deep imports); list each with why it is not an entry.",
   "@zhin.js/agent": {
+    "src/internal/as-private.ts": "pure identity type-narrowing helper (agent => agent); inlined away by esbuild minifySyntax",
     "src/pipeline/index.ts": "test-only barrel (tests/pipeline); not part of the public surface",
     "src/pipeline/turn-planner.ts": "reached only through src/pipeline/index.ts (test-only)",
     "src/pipeline/turn-runner.ts": "reached only through src/pipeline/index.ts (test-only)",
     "src/pipeline/turn-trigger.ts": "reached only through src/pipeline/index.ts (test-only)",
     "src/resource-hub/public-api.ts": "typedoc entry (typedoc.json); AgentResourceHub itself is exported from the package root"
+  },
+  "@zhin.js/core": {
+    "src/feature/command-public-api.ts": "typedoc entry (typedoc.json); command feature API is exported from ./feature/command",
+    "src/feature/middleware-public-api.ts": "typedoc entry (typedoc.json); middleware feature API is exported from ./feature/middleware",
+    "src/plugin-runtime/im/public-api.ts": "typedoc entry (typedoc.json); IM runtime API is exported from ./runtime"
+  },
+  "@zhin.js/ai": {
+    "src/llm/native/types.ts": "test-only error helper imported by tests/llm/*; not part of the public exports surface",
+    "src/llm/protocols/index.ts": "test-only barrel imported by tests/llm/protocol-drivers.test.ts; not part of the public exports surface"
   }
 }
