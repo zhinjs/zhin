@@ -56,6 +56,7 @@ class ConfigFile implements EndpointConfigSource {
   revision = 'r1';
   block: Record<string, unknown> | undefined;
   readonly writes: Array<{ endpoints: readonly Readonly<Record<string, unknown>>[]; expectedRevision: string }> = [];
+  clearImportedEndpoints?: EndpointConfigSource['clearImportedEndpoints'];
   constructor(block: Record<string, unknown> | undefined) { this.block = block; }
   async read() { return { config: structuredClone(this.block), revision: this.revision }; }
   async writeEndpoints(_owner: PluginId, endpoints: readonly Readonly<Record<string, unknown>>[], expectedRevision: string) {
@@ -512,5 +513,43 @@ describe('placeholderVariable', () => {
     const started = performance.now();
     expect(placeholderVariable('_'.repeat(50_000) + 'x', 'main', '_'.repeat(50_000))).toBe('X_MAIN');
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('ADR 0069: import-and-clear and empty-block single source of truth', () => {
+  it('reports zero drift when zhin.config.yml has no endpoints key (empty or plugin-only block) under snapshot authority', async () => {
+    const empty = await fixture({ saved: [saved('zhin', { token: SECRET })], block: {} });
+    expect(await empty.adapter.configDrift()).toMatchObject({ authority: 'snapshot', entries: [], unverified: [] });
+
+    const pluginOnly = await fixture({ saved: [saved('zhin', { token: SECRET })], block: { commandPrefix: '/' } });
+    expect(await pluginOnly.adapter.configDrift()).toMatchObject({ authority: 'snapshot', entries: [], unverified: [] });
+  });
+
+  it('calls clearImportedEndpoints after durable DB commit and tolerates read-only clear failures', async () => {
+    const root = await fixture({
+      saved: [saved('old', {})],
+      block: { endpoints: [{ id: 'old' }, { id: 'new', secret: '${NEW_SECRET}' }] },
+    });
+    const cleared: Array<{ ids: readonly string[]; rev: string }> = [];
+    root.configFile.clearImportedEndpoints = async (_owner, ids, rev) => {
+      cleared.push({ ids, rev });
+      return { cleared: true, revision: 'r2' };
+    };
+    const result = await root.adapter.importConfigured('new', 1);
+    expect(result.revision).toBe(2);
+    expect(cleared).toEqual([{ ids: ['new'], rev: 'r1' }]);
+
+    // Read-only failure during cleanup must never fail the already-committed DB import.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const ro = await fixture({
+      saved: [saved('old', {})],
+      block: { endpoints: [{ id: 'old' }, { id: 'ro-bot', secret: '${NEW_SECRET}' }] },
+    });
+    ro.configFile.clearImportedEndpoints = async () => { throw new Error('EROFS: read-only file system'); };
+    const roResult = await ro.adapter.importConfigured('ro-bot', 1);
+    expect(roResult.revision).toBe(2);
+    expect(ro.repository.state.get(ro.slot.id)!.endpoints.some(e => e.endpointId === 'ro-bot')).toBe(true);
+    expect([...warn.mock.calls, ...log.mock.calls].flat().join('\n')).toContain('endpoint_import_clear_skipped');
   });
 });
