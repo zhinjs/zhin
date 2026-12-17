@@ -1,5 +1,13 @@
 # @zhin.js/handler
 
+## 1.1.29
+
+### Patch Changes
+
+- Updated dependencies [5e5da1e]
+  - @zhin.js/plugin-runtime@1.5.6
+  - @zhin.js/feature-kit@1.1.27
+
 ## 1.1.28
 
 ### Patch Changes

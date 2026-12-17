@@ -1,5 +1,12 @@
 # @zhin.js/feature-kit
 
+## 1.1.27
+
+### Patch Changes
+
+- Updated dependencies [5e5da1e]
+  - @zhin.js/plugin-runtime@1.5.6
+
 ## 1.1.26
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @zhin.js/cli
 
+## 1.10.14
+
+### Patch Changes
+
+- Updated dependencies [5e5da1e]
+  - @zhin.js/plugin-runtime@1.5.6
+  - @zhin.js/host-http@1.8.15
+  - @zhin.js/console-protocol@1.10.9
+  - @zhin.js/pagemanager@1.3.12
+  - @zhin.js/gateway@1.9.14
+  - @zhin.js/runtime@1.8.6
+  - @zhin.js/scaffold-wizard@1.4.14
+
 ## 1.10.13
 
 ### Patch Changes

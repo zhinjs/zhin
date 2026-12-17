@@ -1,5 +1,24 @@
 # zhin.js
 
+## 1.11.14
+
+### Patch Changes
+
+- 5e5da1e: Console 聊天能看到消息回应：Host 把 `message.reaction_changed` 记进新表 `unified_inbox_reaction` 并推送 `message.reaction` 事件，`inbox.messages` 每条消息带上当前回应（表情、人数、谁回应的）；Console 里自己的回应在成功后立即记下。ICQQ 群表情回应只给 seq，现在会换成完整 message_id（缓存，查不到再拉一条群历史），并修正回应通知的去重键。表情回应通知的去重键带上消息、表情和加/取消，同一人的不同回应不再被会话日志当重复丢掉；ICQQ 回应按到达时刻打时间、按到达顺序发出。
+- Updated dependencies [5e5da1e]
+  - @zhin.js/plugin-runtime@1.5.6
+  - @zhin.js/core@1.15.13
+  - @zhin.js/host-http@1.8.15
+  - @zhin.js/console-protocol@1.10.9
+  - @zhin.js/adapter@1.6.13
+  - @zhin.js/command@1.5.8
+  - @zhin.js/component@1.2.8
+  - @zhin.js/feature-kit@1.1.27
+  - @zhin.js/middleware@1.1.30
+  - @zhin.js/permission@1.3.8
+  - @zhin.js/prompt-section@1.1.27
+  - @zhin.js/schedule-feature@1.1.27
+
 ## 1.11.13
 
 ### Patch Changes
