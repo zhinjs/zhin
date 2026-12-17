@@ -1,0 +1,18 @@
+.github/workflows/full-validation.yml
+  h_6f5e45c41d0910 8-12,433,439,445,449,455,466,475,497,572-592,643
+.github/workflows/publish.yml
+  h_6f5e45c41d0910 50-51,111,119-129
+tests/docs/self-delivery-ci-credentials.test.ts
+  h_6f5e45c41d0910 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "383b49f699e0b0d5c9437415aabb0cd10ac17cee",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
