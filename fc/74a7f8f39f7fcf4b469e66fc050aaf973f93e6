@@ -1,0 +1,20 @@
+.changeset/fix-anthropic-deferred-tools.md
+  h_6f5e45c41d0910 1-8
+packages/im/ai/src/llm/native/native-stream.ts
+  h_6f5e45c41d0910 172-192,195,202
+packages/im/ai/src/llm/protocols/anthropic/index.ts
+  h_6f5e45c41d0910 42-45,337-344,354,357-359
+packages/im/ai/tests/llm/protocol-drivers.test.ts
+  h_6f5e45c41d0910 1143-1216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fc74a7f8f39f7fcf4b469e66fc050aaf973f93e6",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
