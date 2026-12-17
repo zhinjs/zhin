@@ -28,6 +28,7 @@ import {
   normalizeUserParts,
   parseToolArgs,
   serializeRawToolArgs,
+  resolveProtocolTools,
   shouldEnsureNativeToolCallReasoning,
   toDataUrl,
   toolJsonSchema,
@@ -155,8 +156,9 @@ function encodeOpenAiChatRequest(input: ProtocolEncodeInput): EncodedNativeReque
   };
 
   const obsTools: NativeObservationTool[] = [];
-  if (effective.tools && effective.tools.length > 0) {
-    body.tools = effective.tools.map((tool) => {
+  const wireTools = resolveProtocolTools(effective.tools, { nativeDeferredTools: false }).tools;
+  if (wireTools.length > 0) {
+    body.tools = wireTools.map((tool) => {
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
       obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -387,6 +389,11 @@ function decodeOpenAiChatNonStreamingFrames(payload: unknown, headers?: Headers)
 
 export const openAiChatDriver: LlmProtocolDriver = {
   protocol: 'openai-chat',
+  capabilities: {
+    nativeDeferredTools: false,
+    explicitPromptCache: false,
+    nativeStructuredOutput: true,
+  },
   encodeRequest: encodeOpenAiChatRequest,
   createDecoderSession: createOpenAiChatDecoderSession,
   decodeNonStreamingFrames: decodeOpenAiChatNonStreamingFrames,

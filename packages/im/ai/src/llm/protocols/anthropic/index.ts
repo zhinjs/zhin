@@ -24,6 +24,7 @@ import {
   modelMediaCapabilities,
   normalizeUserParts,
   parseToolArgs,
+  resolveProtocolTools,
   serializeRawToolArgs,
   toolJsonSchema,
   unsupportedMediaPlaceholder,
@@ -334,15 +335,18 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
     }];
     body.tool_choice = { type: 'tool', name: ZHIN_STRUCTURED_OUTPUT_TOOL };
   } else if (effective.tools && effective.tools.length > 0) {
+    const resolvedTools = resolveProtocolTools(effective.tools, {
+      nativeDeferredTools: !isMiniMax,
+    });
     let lastCacheableToolIdx = -1;
-    for (let i = effective.tools.length - 1; i >= 0; i -= 1) {
-      if (isMiniMax || !effective.tools[i]?.deferLoading) {
+    for (let i = resolvedTools.tools.length - 1; i >= 0; i -= 1) {
+      if (!resolvedTools.tools[i]?.deferLoading) {
         lastCacheableToolIdx = i;
         break;
       }
     }
-    const tools: Array<Record<string, unknown>> = effective.tools.map((tool, idx) => {
-      const isDeferred = !isMiniMax && Boolean(tool.deferLoading);
+    const tools: Array<Record<string, unknown>> = resolvedTools.tools.map((tool, idx) => {
+      const isDeferred = resolvedTools.hasDeferredTools && Boolean(tool.deferLoading);
       if (isDeferred) hasDeferredTools = true;
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
@@ -358,7 +362,9 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
     if (hasDeferredTools && !tools.some((t) => typeof t.name === 'string' && t.name.startsWith('tool_search_tool_'))) {
       tools.unshift({ ...ANTHROPIC_TOOL_SEARCH_TOOL });
     }
-    body.tools = tools;
+    if (tools.length > 0) {
+      body.tools = tools;
+    }
     if (options?.toolChoice !== undefined) {
       if (options.toolChoice === 'none') {
         body.tool_choice = { type: 'none' };
@@ -798,6 +804,11 @@ function decodeAnthropicNonStreamingFrames(payload: unknown, headers?: Headers):
 
 export const anthropicDriver: LlmProtocolDriver = {
   protocol: 'anthropic',
+  capabilities: {
+    nativeDeferredTools: true,
+    explicitPromptCache: true,
+    nativeStructuredOutput: true,
+  },
   encodeRequest: encodeAnthropicRequest,
   createDecoderSession: createAnthropicDecoderSession,
   decodeNonStreamingFrames: decodeAnthropicNonStreamingFrames,

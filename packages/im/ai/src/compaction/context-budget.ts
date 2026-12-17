@@ -15,10 +15,9 @@ export async function estimateContextFixedTokens(input: Pick<Context, 'systemPro
     : input.systemPrompt;
   let tokens = estimateTextTokens(systemPrompt);
   if (input.outputSchema && !promptSchema) tokens += estimateTextTokens(JSON.stringify(input.outputSchema));
-  // Anthropic 的延迟工具虽随请求发送，尚未披露时不占固定上下文。
-  const loadedTools = input.model?.sdk === 'anthropic'
-    ? input.tools?.filter(tool => !tool.deferLoading)
-    : input.tools;
+  // Deferred tools never count against eager fixed context on any protocol:
+  // native-search protocols defer them on the server, other protocols omit them on the wire.
+  const loadedTools = input.tools?.filter(tool => !tool.deferLoading);
   for (const tool of loadedTools ?? []) {
     let parameters: unknown = tool.inputJsonSchema;
     if (!parameters && tool.parameters) {

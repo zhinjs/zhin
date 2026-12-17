@@ -20,6 +20,7 @@ import {
   modelMediaCapabilities,
   normalizeUserParts,
   parseToolArgs,
+  resolveProtocolTools,
   serializeRawToolArgs,
   toDataUrl,
   toolJsonSchema,
@@ -164,8 +165,9 @@ function encodeOpenAiResponsesRequest(inputConfig: ProtocolEncodeInput): Encoded
   };
 
   const obsTools: NativeObservationTool[] = [];
-  if (effective.tools && effective.tools.length > 0) {
-    body.tools = effective.tools.map((tool) => {
+  const wireTools = resolveProtocolTools(effective.tools, { nativeDeferredTools: false }).tools;
+  if (wireTools.length > 0) {
+    body.tools = wireTools.map((tool) => {
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
       obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -490,6 +492,11 @@ function decodeOpenAiResponsesNonStreamingFrames(payload: unknown, headers?: Hea
 
 export const openAiResponsesDriver: LlmProtocolDriver = {
   protocol: 'openai-responses',
+  capabilities: {
+    nativeDeferredTools: false,
+    explicitPromptCache: false,
+    nativeStructuredOutput: true,
+  },
   encodeRequest: encodeOpenAiResponsesRequest,
   createDecoderSession: createOpenAiResponsesDecoderSession,
   decodeNonStreamingFrames: decodeOpenAiResponsesNonStreamingFrames,

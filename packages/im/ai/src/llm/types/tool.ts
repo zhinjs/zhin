@@ -14,8 +14,16 @@ export interface LlmTool {
   inputJsonSchema?: Record<string, unknown>;
   /** @deprecated No effect: tool pre-execution was removed (#1250 第 56 批); tools run only when the model calls them. */
   preExecutable?: boolean;
-  /** Anthropic advanced tool use: defer schema from context until referenced */
+  /**
+   * Semantic hint that this tool is deferred (not eagerly loaded into the prompt).
+   * Protocol drivers translate this according to their vendor capabilities.
+   */
   deferLoading?: boolean;
+  /**
+   * Marks a local tool-discovery meta tool (e.g. `discover`, `load_tool`) used as
+   * the fallback on protocols without native server-side tool search.
+   */
+  discoveryFallback?: boolean;
 }
 
 export interface ParsedToolCall {

@@ -18,6 +18,7 @@ import {
   isMidConversationSystem,
   modelMediaCapabilities,
   normalizeUserParts,
+  resolveProtocolTools,
   toolJsonSchema,
   unsupportedMediaPlaceholder,
 } from '../shared.js';
@@ -373,9 +374,10 @@ function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRequest {
     ...(googleOpts.cachedContent ? { cachedContent: googleOpts.cachedContent } : {}),
   };
   const obsTools: NativeObservationTool[] = [];
-  if (effective.tools && effective.tools.length > 0) {
+  const wireTools = resolveProtocolTools(effective.tools, { nativeDeferredTools: false }).tools;
+  if (wireTools.length > 0) {
     body.tools = [{
-      functionDeclarations: effective.tools.map((tool) => {
+      functionDeclarations: wireTools.map((tool) => {
         const wireName = toolNames.toWire(tool.name);
         const schema = sanitizeSchemaForGemini(toolJsonSchema(tool));
         obsTools.push({ name: wireName, description: tool.description, inputSchema: schema });
@@ -534,6 +536,11 @@ function decodeGoogleNonStreamingFrames(payload: unknown, headers?: Headers): re
 
 export const googleGeminiDriver: LlmProtocolDriver = {
   protocol: 'google',
+  capabilities: {
+    nativeDeferredTools: false,
+    explicitPromptCache: false,
+    nativeStructuredOutput: true,
+  },
   encodeRequest: encodeGoogleRequest,
   createDecoderSession: createGoogleDecoderSession,
   decodeNonStreamingFrames: decodeGoogleNonStreamingFrames,

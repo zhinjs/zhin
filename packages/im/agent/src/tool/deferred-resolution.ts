@@ -112,24 +112,31 @@ export async function persistDeferredToolSnapshot(
 }
 
 export interface BuildLlmToolsOptions {
-  readonly nativeDeferredTools: boolean;
+  /** @deprecated Protocol drivers translate deferred tools automatically based on vendor capabilities. */
+  readonly nativeDeferredTools?: boolean;
   readonly catalog: readonly ToolCatalogItem[];
-  readonly apiTools: readonly AgentTool[];
+  readonly apiTools?: readonly AgentTool[];
   readonly alwaysLoaded: ReadonlySet<string>;
   readonly sessionLoadedNames: readonly string[];
   readonly harnessProfile?: HarnessProfile;
 }
+
+/**
+ * Builds one unified provider-agnostic `LlmTool[]` from the turn catalog.
+ * Each tool carries semantic flags (`deferLoading` / `discoveryFallback`), and
+ * each protocol driver translates them into its vendor-native format (e.g.
+ * Anthropic `tool_search_tool_bm25` + `defer_loading`, or local `discover`/`load_tool`
+ * fallback on protocols without server-side tool search).
+ */
 export function buildLlmToolsForProvider(input: BuildLlmToolsOptions): LlmTool[] {
-  const { catalog, apiTools, alwaysLoaded, sessionLoadedNames, harnessProfile } = input;
+  const { catalog, alwaysLoaded, sessionLoadedNames, harnessProfile } = input;
   const toolOptions = harnessProfile ? { harnessProfile } : undefined;
   const loaded = new Set([...alwaysLoaded, ...sessionLoadedNames]);
-  if (input.nativeDeferredTools) {
-    return catalog
-      .filter(item => item.source !== 'meta')
-      .map(item => ({
-        ...agentToolToLlmTool(item.fullTool, toolOptions),
-        deferLoading: !loaded.has(item.name),
-      }));
-  }
-  return apiTools.map(t => agentToolToLlmTool(t, toolOptions));
+  return catalog.map((item) => {
+    const base = agentToolToLlmTool(item.fullTool, toolOptions);
+    if (item.source === 'meta') {
+      return { ...base, discoveryFallback: true };
+    }
+    return loaded.has(item.name) ? base : { ...base, deferLoading: true };
+  });
 }

@@ -7,13 +7,15 @@ import { withStructuredOutputInstruction } from '../../src/llm/bridge/prompt-str
 import type { LlmTool } from '../../src/llm/types/tool.js';
 
 describe('fixed request budget', () => {
-  it('counts an Anthropic deferred schema only after disclosure, without applying deferral to other SDKs', async () => {
+  it('counts deferred schemas only after disclosure across all SDKs', async () => {
     const deferred: LlmTool = { name: 'lookup', description: '查询', deferLoading: true,
       parameters: z.object({ query: z.string().describe('字段说明'.repeat(100)) }) };
     expect(await estimateContextFixedTokens({ systemPrompt: '', tools: [deferred], model: { sdk: 'anthropic' } })).toBe(0);
     expect(await estimateContextFixedTokens({ systemPrompt: '', tools: [{ ...deferred, deferLoading: false }], model: { sdk: 'anthropic' } }))
       .toBeGreaterThan(400);
-    expect(await estimateContextFixedTokens({ systemPrompt: '', tools: [deferred], model: { sdk: 'openai' } })).toBeGreaterThan(400);
+    expect(await estimateContextFixedTokens({ systemPrompt: '', tools: [deferred], model: { sdk: 'openai' } })).toBe(0);
+    expect(await estimateContextFixedTokens({ systemPrompt: '', tools: [{ ...deferred, deferLoading: false }], model: { sdk: 'openai' } }))
+      .toBeGreaterThan(400);
   });
 
   it.each(['openai', 'google'])('counts the complete %s wire schema including enum and descriptions', async (sdk) => {
