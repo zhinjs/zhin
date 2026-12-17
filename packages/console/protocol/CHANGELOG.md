@@ -1,5 +1,11 @@
 # @zhin.js/console-protocol
 
+## 1.10.10
+
+### Patch Changes
+
+- 59c53a2: Exclude unused `src/` TypeScript files from published npm tarballs (`publishConfig.exports` already points only to `lib/`), reducing `zhin.js` production install size.
+
 ## 1.10.9
 
 ### Patch Changes

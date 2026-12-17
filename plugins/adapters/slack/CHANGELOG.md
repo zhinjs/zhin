@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.54
+
+### Patch Changes
+
+- 97d1aba: 补齐各平台的消息表情回应（发送、接收、取消），值与 Console 选择器一致：Slack 表情名与 Unicode 互转；官方 QQ 频道消息回应（订阅 GUILD_MESSAGE_REACTIONS）；Discord 接收回应与取消；Telegram 发送/接收（订阅 message_reaction）；飞书发送/接收/取消（im.message.reaction.created_v1 / deleted_v1）；KOOK 发送/取消；Satori 接收；NapCat（set_msg_emoji_like）与 Milky（send_group_message_reaction / group_message_reaction）群回应；OneBot11 接收 NapCat、Lagrange 格式的回应通知。QQ 系适配器共享 QQ 表情回应清单。
+
+  能力画像声明了回应时，各会话类型能否回应按 `actions.reaction.scopes` 判断，不再因任一类型能回应就全部算能回应（以前活动反馈会在不能回应的会话里贴 ⏳）。新接入回应的适配器在活动反馈里改用平台认得的表情（Telegram、KOOK 用 👀，飞书用 🤔，QQ 系用表情 269），不能回应的会话照旧发状态文字。Telegram 机器人每条消息只能有一个回应，换回应时把被替换的那个报成取消，Console 计数与平台一致。Console 回应在适配器表示这条消息不能回应时报错，不再记一条平台上不存在的回应。
+
+- 2a9d269: 大幅降低生产实例 V8 堆内存基线占用：
+  - 核心包与官方插件打包脚本（`scripts/bundle-package.mjs`）开启完整 `minify`（空白、语法与标识符压缩）并移除 `keepNames` 与注释，保留外部 `.map` source map 供排错还原；新增对官方插件约定目录入口（`plugin.ts`、`commands/`、`adapters/` 等）及 `--entry` 独立子进程脚本的自动支持。
+  - 将 `@zhin.js/core`、`@zhin.js/ai`、`zhin.js` 以及全部 57 个官方插件接入 `bundle-package.mjs`，并同步在 `scripts/build-plugin-runtime-entries.mjs` 中为全部官方插件的运行时入口开启 `minify` 与外部 `.map`。
+  - `@zhin.js/plugin-idiom-chain` 与 `@zhin.js/plugin-word-riddle` 改为首次使用指令时按需懒加载词典/字库，并支持 30 分钟空闲自动释放缓存池，消除启动即常驻的 ~16.7 MB / 35.6 万个词典活对象。
+- Updated dependencies [97d1aba]
+- Updated dependencies [2a9d269]
+- Updated dependencies [59c53a2]
+  - @zhin.js/adapter@1.6.14
+  - @zhin.js/core@1.15.14
+  - @zhin.js/host-http@1.8.16
+  - @zhin.js/console-protocol@1.10.10
+  - @zhin.js/host-http-contract@1.2.1
+  - @zhin.js/client@1.5.15
+
 ## 1.1.53
 
 ### Patch Changes

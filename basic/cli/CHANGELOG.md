@@ -1,5 +1,20 @@
 # @zhin.js/cli
 
+## 1.10.15
+
+### Patch Changes
+
+- af334f3: 对齐 CLI 构建命令与新插件模板至极致低内存产物标准（`minify: true`、无 `keepNames`、`legalComments: 'none'`、保留外部 `.map`）：
+  - `zhin build` 生产模式下使用 esbuild 压缩构建服务端 `src/`（保留外部 `.js.map`）并用 `tsc --emitDeclarationOnly` 生成类型声明；客户端 `client/` 生产构建同步保留外部 `.map` 以便堆栈还原。
+  - `zhin build --aot` 开启 `minify: true`、`legalComments: 'none'` 与外部 `.js.map`。
+  - `zhin new` 生成的 `scripts/build-runtime-entries.mjs` 在检测到 `esbuild` 时自动压缩运行时入口并输出外部 `.map`（`--clean` 同步清理）。
+- Updated dependencies [59c53a2]
+  - @zhin.js/host-http@1.8.16
+  - @zhin.js/console-protocol@1.10.10
+  - @zhin.js/runtime@1.8.6
+  - @zhin.js/gateway@1.9.15
+  - @zhin.js/pagemanager@1.3.13
+
 ## 1.10.14
 
 ### Patch Changes

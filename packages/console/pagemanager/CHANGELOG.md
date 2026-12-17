@@ -1,5 +1,12 @@
 # @zhin.js/pagemanager
 
+## 1.3.13
+
+### Patch Changes
+
+- @zhin.js/runtime@1.8.6
+- @zhin.js/contract@1.1.44
+
 ## 1.3.12
 
 ### Patch Changes
