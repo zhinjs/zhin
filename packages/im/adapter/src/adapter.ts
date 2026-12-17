@@ -285,8 +285,18 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
     const revision = this.#revision;
     const records = this.#desired();
     const document = await source.read(this.descriptor.owner, options.signal);
-    const seeds = configuredEndpointSeeds(document.config, this.descriptor.name, source.resolveIdentifier?.bind(source));
-    const { entries, unverified } = compareEndpointDirectories(seeds, records, this.#secretKey(source, options.sensitiveFields),
+    const secretKey = this.#secretKey(source, options.sensitiveFields);
+    const persistedIds = new Set(records.map(record => record.endpointId));
+    const seeds = configuredEndpointSeeds(document.config, this.descriptor.name, source.resolveIdentifier?.bind(source),
+      { omitEmptySingleton: true, isSecretKey: secretKey, hasPersistedId: id => persistedIds.has(id) });
+    // ADR 0069: once `endpoints` has been cleared (absent from `zhin.config.yml`) and no singleton
+    // account fields remain in the file, persisted database accounts are the sole source of truth.
+    const hasEndpointsKey = document.config !== undefined && Object.hasOwn(document.config, 'endpoints');
+    if (seeds.length === 0 && !hasEndpointsKey) {
+      return Object.freeze({ authority: 'snapshot', revision, configRevision: document.revision,
+        entries: Object.freeze([]), unverified: Object.freeze([]) });
+    }
+    const { entries, unverified } = compareEndpointDirectories(seeds, records, secretKey,
       source.resolveReference?.bind(source));
     return Object.freeze({ authority: 'snapshot', revision, configRevision: document.revision, entries, unverified });
   }
@@ -332,7 +342,7 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
           instanceId, endpointId, canonicalId: existing.desired.canonicalId,
         }) as Readonly<Record<string, unknown>>;
         await this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options.signal);
-        return this.#commit({
+        const committed = await this.#commit({
           expectedRevision,
           next: () => this.#replace(instanceId, record => {
             // The file has the account now: missing from it later is drift again (no `origin`).
@@ -346,6 +356,8 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
             if (child.desired.desiredEnabled) await this.#supervise(child, { restart: true });
           } },
         }, mutation);
+        await this.#clearImportedFromConfig([endpointId], document.revision, options.signal);
+        return committed;
       }
       const seedId = (seed.singleton ? this.descriptor.id : `${this.descriptor.id}~${endpointId}`) as CapabilityId;
       const taken = this.#children.has(seedId) || this.#canonical.has(seedId);
@@ -356,13 +368,34 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
       await this.#validateConfigurationWithSecrets(config, secretRefs, instanceId, options.signal);
       const record: EndpointDesiredRecord = Object.freeze({ instanceId, canonicalId,
         endpointId, revision: 1, desiredEnabled: start === true, config, ...(secretRefs ? { secretRefs } : {}) });
-      return this.#commit({
+      const committed = await this.#commit({
         expectedRevision,
         next: () => [...this.#desired(), record],
         execution: { instanceId, action: 'add',
           ...(start === true ? { run: () => this.#supervise(this.#require(instanceId), { restart: true }) } : {}) },
       }, mutation);
+      await this.#clearImportedFromConfig([endpointId], document.revision, options.signal);
+      return committed;
     });
+  }
+
+  /**
+   * ADR 0069: after a durable DB commit, best-effort clear the imported account entries from
+   * `zhin.config.yml` (backed up first; read-only filesystems log a warning and never throw).
+   */
+  async #clearImportedFromConfig(endpointIds: readonly string[], expectedRevision: string, signal?: AbortSignal): Promise<void> {
+    const clear = this.#options.configSource?.clearImportedEndpoints;
+    if (!clear || endpointIds.length === 0) return;
+    try {
+      const outcome = await clear(this.descriptor.owner, endpointIds, expectedRevision, signal);
+      if (!outcome.cleared && outcome.reason && outcome.reason !== 'nothing-to-clear') {
+        logger.warn(formatCompact({ op: 'endpoint_import_clear_skipped', adapter: this.descriptor.name,
+          endpoints: endpointIds.join(','), reason: outcome.reason }));
+      }
+    } catch (error) {
+      logger.warn(formatCompact({ op: 'endpoint_import_clear_skipped', adapter: this.descriptor.name,
+        endpoints: endpointIds.join(','), reason: error instanceof Error ? error.message : String(error) }));
+    }
   }
 
   /**
@@ -1146,6 +1179,11 @@ export abstract class Adapter<E extends AnyEndpoint = AnyEndpoint, Config = Read
         throw error;
       }
       this.#install(committed);
+      if (expectedRevision === null && this.#options.initial.length > 0 && this.#options.configSource?.clearImportedEndpoints) {
+        const seededIds = this.#options.initial.map(record => record.endpointId);
+        void this.#options.configSource.read(this.descriptor.owner, options?.signal)
+          .then(doc => this.#clearImportedFromConfig(seededIds, doc.revision, options?.signal), () => undefined);
+      }
       return committed;
     });
     this.#mutation = commit;

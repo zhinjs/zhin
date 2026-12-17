@@ -6,7 +6,7 @@ import { migrateConversationColumns, migrateInboxColumns } from '@zhin.js/core/r
 import type { StructuredDatabase } from '@zhin.js/database';
 import { assertNoPendingInstanceMigration } from '@zhin.js/gateway/project';
 import { assertNotLegacyConfig } from '@zhin.js/gateway/project';
-import { access, readFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { PluginManagementActivity } from '@zhin.js/gateway/plugin-management';
 import { join, relative, resolve } from 'node:path';
 import chalk from 'chalk';
@@ -339,6 +339,16 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     },
     snapshot: () => resolveCurrentSnapshot(host.runtime),
     patch: request => consoleConfigurationStore.patchProject(request),
+    backup: async () => {
+      const { source, format } = await consoleConfigurationStore.readSource();
+      const ext = format === 'yaml' ? 'yml' : format;
+      const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
+      const dir = join(options.root, '.zhin', 'backups', `endpoint-import-${stamp}`);
+      await mkdir(dir, { recursive: true });
+      const target = join(dir, `zhin.config.${ext}`);
+      await writeFile(target, source, 'utf8');
+      return target;
+    },
     expand: expandEnvironment,
     expandStrict: (value: string) => {
       try { return String(currentEnvironment().expand(value)); } catch { return undefined; }

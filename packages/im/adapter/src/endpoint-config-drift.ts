@@ -51,6 +51,13 @@ export interface EndpointConfigSource {
    */
   writeEndpoints(owner: PluginId, endpoints: readonly Readonly<Record<string, unknown>>[], expectedRevision: string,
     signal?: AbortSignal): Promise<EndpointConfigWriteResult>;
+  /**
+   * ADR 0069: remove already-imported account entries from `<instance>` in `zhin.config.yml`
+   * after the database commit succeeds (backing up the file first; read-only filesystems degrade
+   * gracefully and return `{ cleared: false, reason }` without throwing).
+   */
+  clearImportedEndpoints?(owner: PluginId, endpointIds: readonly string[], expectedRevision: string,
+    signal?: AbortSignal): Promise<EndpointConfigClearResult>;
   /** Resolve an account id written as `${VAR}` (ids only; never used for other fields). */
   resolveIdentifier?(value: string): string;
   /**
@@ -67,6 +74,12 @@ export interface EndpointConfigWriteResult {
   readonly revision: string;
   /** Unset `${VAR}` names the saved file references (from validation). */
   readonly missingEnv?: readonly string[];
+}
+
+export interface EndpointConfigClearResult {
+  readonly cleared: boolean;
+  readonly revision?: string;
+  readonly reason?: string;
 }
 
 /**
@@ -249,15 +262,23 @@ export function configurationLeafPaths(value: unknown, prefix = ''): string[] {
 
 /** Account entries of one instance block, expanded like the startup seed; invalid entries are skipped. */
 export function configuredEndpointSeeds(config: Readonly<Record<string, unknown>> | undefined, localName: string,
-  resolveIdentifier: (value: string) => string = value => value): readonly ConfiguredEndpointSeed[] {
+  resolveIdentifier: (value: string) => string = value => value,
+  options: Readonly<{ omitEmptySingleton?: boolean; isSecretKey?: (key: string) => boolean; hasPersistedId?: (id: string) => boolean }> = {},
+): readonly ConfiguredEndpointSeed[] {
   const block = config ?? {};
   const list = block.endpoints;
   const resolveId = (value: string) => (value.includes('${') ? resolveIdentifier(value) : value).trim();
   if (list !== undefined && !Array.isArray(list)) return Object.freeze([]);
   if (!list || list.length === 0) {
+    if (options.omitEmptySingleton && list !== undefined && list.length === 0) return Object.freeze([]);
     const configured = typeof block.id === 'string' ? resolveId(block.id) : '';
     const endpointId = configured || localName;
     const seed = endpointCreationConfiguration(block, {});
+    if (options.omitEmptySingleton && typeof block.id !== 'string' && !options.hasPersistedId?.(endpointId)) {
+      const hasAccountCredential = configurationLeafPaths(seed).some(path =>
+        isCredentialValue(path, readConfigurationPath(seed, path), options.isSecretKey));
+      if (!hasAccountCredential) return Object.freeze([]);
+    }
     return Object.freeze([Object.freeze({ endpointId, singleton: true,
       config: Object.freeze(typeof block.id === 'string' ? { ...seed, id: endpointId } : seed) })]);
   }

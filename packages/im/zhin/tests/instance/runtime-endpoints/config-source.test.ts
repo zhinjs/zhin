@@ -63,4 +63,59 @@ describe('instance endpoint configuration source (#1250)', () => {
       expect(message).not.toContain('tok${en-1');
     }
   });
+
+  it('ADR 0069: backs up and clears imported endpoints (removes key when empty, keeps remaining entries otherwise)', async () => {
+    const patch = vi.fn().mockResolvedValue({ status: 'saved', revision: 'rev-2', paths: [], restartRequired: false, message: '' });
+    const backup = vi.fn().mockResolvedValue('/tmp/backup/zhin.config.yml');
+    const multiDoc = {
+      configVersion: 2,
+      plugins: { qq: '@zhin.js/adapter-qq' },
+      qq: { commandPrefix: '/', endpoints: [{ id: '${QQ_ID}', secret: '${QQ_SECRET}' }, { id: 'bot2', secret: '${QQ_SECRET2}' }] },
+    };
+    const source = createEndpointConfigSource({
+      read: async () => ({ document: multiDoc, revision: 'rev-1' }),
+      snapshot: () => snapshot,
+      patch,
+      backup,
+      expand: value => value.replace('${QQ_ID}', '10001'),
+    });
+
+    // Clearing one of two entries keeps the remaining entry.
+    await expect(source.clearImportedEndpoints!(owner, ['10001'], 'rev-1')).resolves.toEqual({ cleared: true, revision: 'rev-2' });
+    expect(backup).toHaveBeenCalledTimes(1);
+    expect(patch).toHaveBeenCalledWith({
+      expectedRevision: 'rev-1',
+      patches: [{ op: 'set', path: ['qq', 'endpoints'], value: [{ id: 'bot2', secret: '${QQ_SECRET2}' }] }],
+    });
+
+    // Clearing all entries removes the `endpoints` key while leaving `commandPrefix` untouched.
+    patch.mockClear();
+    backup.mockClear();
+    await expect(source.clearImportedEndpoints!(owner, ['10001', 'bot2'], 'rev-1')).resolves.toEqual({ cleared: true, revision: 'rev-2' });
+    expect(backup).toHaveBeenCalledTimes(1);
+    expect(patch).toHaveBeenCalledWith({
+      expectedRevision: 'rev-1',
+      patches: [{ op: 'remove', path: ['qq', 'endpoints'] }],
+    });
+  });
+
+  it('ADR 0069: skips clearing without mutating config when backup fails on a read-only filesystem', async () => {
+    const patch = vi.fn();
+    const warn = vi.fn();
+    const backup = vi.fn().mockRejectedValue(new Error('EROFS'));
+    const source = createEndpointConfigSource({
+      read: async () => ({ document, revision: 'rev-1' }),
+      snapshot: () => snapshot,
+      patch,
+      backup,
+      warn,
+      expand: value => value.replace('${QQ_ID}', '10001'),
+    });
+    await expect(source.clearImportedEndpoints!(owner, ['10001'], 'rev-1')).resolves.toEqual({
+      cleared: false,
+      reason: 'backup-failed: EROFS',
+    });
+    expect(patch).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
 });

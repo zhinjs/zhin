@@ -1,9 +1,12 @@
 import {
   AdapterManagementError,
+  configurationLeafPaths,
+  hasEnvironmentReference,
+  type EndpointConfigClearResult,
   type EndpointConfigSource,
   type EndpointSecretResolver,
 } from '@zhin.js/adapter';
-import type { ConsoleConfigProjectPatchResult } from '@zhin.js/console-protocol';
+import type { ConsoleConfigPatchOperation, ConsoleConfigProjectPatchResult } from '@zhin.js/console-protocol';
 import { environmentReferencesIn, readPluginConfigurationMap, type PluginId, type RuntimeSnapshot } from '@zhin.js/plugin-runtime';
 import { getLogger } from '@zhin.js/logger';
 import { isSecretConfigKey, parsePluginConfigSchema, type JsonSchema } from '@zhin.js/runtime';
@@ -16,7 +19,15 @@ export interface EndpointConfigSourceOptions {
   readonly snapshot: () => RuntimeSnapshot;
   /** Revision-checked, validated project write (`ConsoleConfigurationStore.patchProject`). */
   readonly patch: (request: Readonly<{ expectedRevision: string;
-    patches: readonly Readonly<{ op: 'set'; path: readonly string[]; value: unknown }>[] }>) => Promise<ConsoleConfigProjectPatchResult>;
+    patches: readonly ConsoleConfigPatchOperation[] }>) => Promise<ConsoleConfigProjectPatchResult>;
+  /**
+   * ADR 0069: backs up `zhin.config.yml` before clearing imported `endpoints` (e.g. into
+   * `.zhin/backups/endpoint-import-<timestamp>/`). If the filesystem is read-only and backup
+   * fails, clearing is skipped so `zhin.config.yml` is never mutated without a backup.
+   */
+  readonly backup?: () => Promise<string | undefined>;
+  /** Warning sink for read-only fallback when clearing imported `endpoints` is skipped. */
+  readonly warn?: (message: string) => void;
   /** Expands `${VAR}` against the current environment (missing → empty). */
   readonly expand: (value: string) => string;
   /**
@@ -69,6 +80,79 @@ export function createEndpointConfigSource(options: EndpointConfigSourceOptions)
       if (result.status === 'conflict') throw new AdapterManagementError('conflict', 'The configuration file changed; reload before writing back');
       if (result.status === 'invalid') throw new AdapterManagementError('invalid_configuration', 'The written-back configuration does not validate');
       throw new AdapterManagementError('commit_unknown', 'Configuration save outcome is unconfirmed');
+    },
+    async clearImportedEndpoints(owner: PluginId, endpointIds: readonly string[], expectedRevision: string, signal?: AbortSignal): Promise<EndpointConfigClearResult> {
+      const warn = options.warn ?? (message => getLogger('endpoints').warn(message));
+      const instance = instanceOf(options.snapshot(), owner);
+      if (!instance) return Object.freeze({ cleared: false, reason: 'no-config-block' });
+      const targetIds = new Set(endpointIds.map(id => id.trim()).filter(Boolean));
+      if (targetIds.size === 0) return Object.freeze({ cleared: false, reason: 'nothing-to-clear' });
+      try {
+        const { document, revision } = await options.read();
+        signal?.throwIfAborted();
+        if (revision !== expectedRevision) return Object.freeze({ cleared: false, reason: 'conflict' });
+        const stored = readPluginConfigurationMap(document)[instance.instanceKey];
+        if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+          return Object.freeze({ cleared: false, reason: 'nothing-to-clear' });
+        }
+        const block = stored as Record<string, unknown>;
+        const patches: ConsoleConfigPatchOperation[] = [];
+        if (Array.isArray(block.endpoints)) {
+          const resolveId = (value: string) => (value.includes('${') ? options.expand(value) : value).trim();
+          const remaining = block.endpoints.filter((entry) => {
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return true;
+            const rawId = (entry as Record<string, unknown>).id;
+            if (typeof rawId !== 'string') return true;
+            return !targetIds.has(resolveId(rawId));
+          });
+          if (remaining.length === block.endpoints.length) {
+            return Object.freeze({ cleared: false, reason: 'nothing-to-clear' });
+          }
+          if (remaining.length === 0) {
+            patches.push({ op: 'remove', path: [instance.instanceKey, 'endpoints'] });
+          } else {
+            patches.push({ op: 'set', path: [instance.instanceKey, 'endpoints'], value: structuredClone(remaining) });
+          }
+        } else {
+          // Singleton adapter block: remove `id` and credential-like fields only, keeping plugin-level settings.
+          const pathsToRemove = new Set<string>();
+          if (typeof block.id === 'string') pathsToRemove.add('id');
+          for (const leaf of configurationLeafPaths(block)) {
+            if (leaf === 'id') continue;
+            const segments = leaf.split('.');
+            let current: unknown = block;
+            for (const seg of segments) {
+              current = current && typeof current === 'object' ? (current as Record<string, unknown>)[seg] : undefined;
+            }
+            if (segments.some(seg => isSecretConfigKey(seg)) || hasEnvironmentReference(current)) {
+              pathsToRemove.add(leaf);
+            }
+          }
+          if (pathsToRemove.size === 0) return Object.freeze({ cleared: false, reason: 'nothing-to-clear' });
+          for (const leaf of pathsToRemove) {
+            patches.push({ op: 'remove', path: [instance.instanceKey, ...leaf.split('.')] });
+          }
+        }
+        if (options.backup) {
+          try {
+            await options.backup();
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            warn(`跳过清理 ${instance.instanceKey} 已导入的配置文件账号（备份失败，可能为只读环境）：${reason}`);
+            return Object.freeze({ cleared: false, reason: `backup-failed: ${reason}` });
+          }
+        }
+        const result = await options.patch({ expectedRevision, patches });
+        if (result.status === 'saved') {
+          return Object.freeze({ cleared: true, revision: result.revision });
+        }
+        warn(`跳过清理 ${instance.instanceKey} 已导入的配置文件账号（配置写入返回 ${result.status}）`);
+        return Object.freeze({ cleared: false, reason: result.status });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        warn(`跳过清理 ${instance.instanceKey} 已导入的配置文件账号：${reason}`);
+        return Object.freeze({ cleared: false, reason });
+      }
     },
     resolveIdentifier: (value: string) => options.expand(value),
     ...(options.expandStrict ? { resolveReference: options.expandStrict } : {}),
