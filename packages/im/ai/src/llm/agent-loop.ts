@@ -174,11 +174,14 @@ async function executeToolCallsInTurn(options: ExecuteToolCallsOptions): Promise
 
   /** Auto-load a deferred tool the model called directly; mutates the turn's shared tool list. */
   const loadMissingTool = async (name: string): Promise<void> => {
-    if (config.isAnswering?.() || !config.resolveMissingTool || tools.some((t) => t.name === name)) return;
+    if (config.isAnswering?.() || !config.resolveMissingTool) return;
+    const existingIdx = tools.findIndex((t) => t.name === name);
+    if (existingIdx >= 0 && !tools[existingIdx]?.deferLoading) return;
     const resolved = await config.resolveMissingTool(name, signal);
-    if (resolved && !tools.some((t) => t.name === resolved.name)) {
-      tools.push(resolved);
-    }
+    if (!resolved) return;
+    const idx = tools.findIndex((t) => t.name === resolved.name);
+    if (idx >= 0) tools[idx] = resolved;
+    else tools.push(resolved);
   };
 
   const runOne = async (

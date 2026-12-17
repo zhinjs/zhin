@@ -235,7 +235,7 @@ export function createScriptedModel(script: readonly ScriptStep[], options: Scri
     const actor = actorOfSession(sessionId);
     const queue = queues.get(actor) ?? [];
     const cursor = cursors.get(actor) ?? 0;
-    const offeredTools = (context.tools ?? []).map((tool) => tool.name);
+    const offeredTools = (context.tools ?? []).filter((tool) => !tool.deferLoading).map((tool) => tool.name);
     const step = queue[cursor];
     const calls = step && 'toolCalls' in step ? step.toolCalls : [];
     requests.push({
@@ -372,7 +372,7 @@ function scriptedUsage(step: ScriptStep): AssistantMessage['usage'] {
 
 /** JSON of the tool definitions a request carries (what the provider bills as tool schema). */
 export function toolSchemaTextOf(context: Context): string {
-  return JSON.stringify((context.tools ?? []).map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.inputJsonSchema ?? tool.parameters })));
+  return JSON.stringify((context.tools ?? []).filter((tool) => !tool.deferLoading).map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.inputJsonSchema ?? tool.parameters })));
 }
 
 /** Image media blocks across the request's messages. */

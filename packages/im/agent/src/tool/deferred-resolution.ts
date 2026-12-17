@@ -121,6 +121,8 @@ export interface BuildLlmToolsOptions {
   readonly harnessProfile?: HarnessProfile;
 }
 
+const TOOL_SEARCH_FALLBACK_NAMES = new Set(['discover', 'load_tool']);
+
 /**
  * Builds one unified provider-agnostic `LlmTool[]` from the turn catalog.
  * Each tool carries semantic flags (`deferLoading` / `discoveryFallback`), and
@@ -129,14 +131,32 @@ export interface BuildLlmToolsOptions {
  * fallback on protocols without server-side tool search).
  */
 export function buildLlmToolsForProvider(input: BuildLlmToolsOptions): LlmTool[] {
-  const { catalog, alwaysLoaded, sessionLoadedNames, harnessProfile } = input;
+  const { catalog, apiTools, alwaysLoaded, sessionLoadedNames, harnessProfile } = input;
   const toolOptions = harnessProfile ? { harnessProfile } : undefined;
-  const loaded = new Set([...alwaysLoaded, ...sessionLoadedNames]);
-  return catalog.map((item) => {
-    const base = agentToolToLlmTool(item.fullTool, toolOptions);
+  const apiByName = new Map((apiTools ?? []).map((t) => [t.name, t]));
+  const eagerNames = new Set([
+    ...alwaysLoaded,
+    ...sessionLoadedNames,
+    ...apiByName.keys(),
+  ]);
+  const hasDeferred = catalog.some((item) => item.source !== 'meta' && !eagerNames.has(item.name));
+  const out: LlmTool[] = [];
+  for (const item of catalog) {
     if (item.source === 'meta') {
-      return { ...base, discoveryFallback: true };
+      if (TOOL_SEARCH_FALLBACK_NAMES.has(item.name)) {
+        if (hasDeferred) {
+          const metaTool = apiByName.get(item.name) ?? item.fullTool;
+          out.push({ ...agentToolToLlmTool(metaTool, toolOptions), discoveryFallback: true });
+        }
+      } else if (apiByName.has(item.name)) {
+        out.push(agentToolToLlmTool(apiByName.get(item.name)!, toolOptions));
+      }
+      continue;
     }
-    return loaded.has(item.name) ? base : { ...base, deferLoading: true };
-  });
+    const eager = eagerNames.has(item.name);
+    const sourceTool = (eager ? apiByName.get(item.name) : undefined) ?? item.fullTool;
+    const base = agentToolToLlmTool(sourceTool, toolOptions);
+    out.push(eager ? base : { ...base, deferLoading: true });
+  }
+  return out;
 }

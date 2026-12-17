@@ -50,7 +50,7 @@ export function createLiveModel(options: LiveModelOptions): ScriptedModel {
       });
       requests.push({
         index,
-        offeredTools: (context.tools ?? []).map((tool) => tool.name),
+        offeredTools: (context.tools ?? []).filter((tool) => !tool.deferLoading).map((tool) => tool.name),
         toolCalls: message.content.flatMap((block) => (block.type === 'toolCall' ? [block.name] : [])),
         lastUserText: lastUserText(context),
         inputText: contextText(context),
