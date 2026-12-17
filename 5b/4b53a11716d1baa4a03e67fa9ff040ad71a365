@@ -1,0 +1,32 @@
+.github/workflows/full-validation.yml
+  h_6f5e45c41d0910 353-397,473-484,491-517,524
+basic/cli/tests/cli-consolidation.test.ts
+  h_6f5e45c41d0910 1,12-22,26,37-38,48-54,72-73,78-81,84
+packages/console/client/tests/hook-harness.ts
+  h_6f5e45c41d0910 51-64,120,132
+packages/im/zhin/tests/instance/inference/migration-cli.test.ts
+  h_6f5e45c41d0910 46,96,121
+packages/im/zhin/tests/instance/start/restart-shutdown.test.ts
+  h_6f5e45c41d0910 15,176,330,483
+scripts/check-release-plan.test.ts
+  h_6f5e45c41d0910 8,10-12,28,33-34,36-65
+scripts/ci/merge-coverage.mjs
+  h_6f5e45c41d0910 1-263
+scripts/ci/merge-coverage.test.ts
+  h_6f5e45c41d0910 1-50
+scripts/ci/validation-plan.test.ts
+  h_6f5e45c41d0910 169-171,173
+tests/docs/self-delivery-ci-credentials.test.ts
+  h_6f5e45c41d0910 75,94-95,97-99,103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b4b53a11716d1baa4a03e67fa9ff040ad71a365",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
