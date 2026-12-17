@@ -1,0 +1,16 @@
+docs/adr/0069-endpoint-config-single-source.md
+  h_6f5e45c41d0910 1-87
+docs/adr/index.md
+  h_6f5e45c41d0910 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "acc194149e9e11a669dd108ff3dd3e11827dbe89",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
