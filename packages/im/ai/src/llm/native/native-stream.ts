@@ -169,14 +169,37 @@ async function prepareWireCall(input: NativeLlmCallInput, stream: boolean) {
   return { protocol, driver, encoded, wireCtx };
 }
 
+function extractSanitizedErrorMessage(error: unknown): string | undefined {
+  let raw: string | undefined;
+  if (error instanceof NormalizedProviderError) {
+    const data = error.data && typeof error.data === 'object' ? error.data as Record<string, unknown> : undefined;
+    const nested = data?.error && typeof data.error === 'object' ? data.error as Record<string, unknown> : undefined;
+    if (typeof nested?.message === 'string' && nested.message.trim()) raw = nested.message;
+    else if (typeof data?.message === 'string' && data.message.trim()) raw = data.message;
+    else if (error.message) raw = error.message;
+  } else if (error instanceof Error && error.message) {
+    raw = error.message;
+  }
+  if (!raw) return undefined;
+  const sanitized = raw
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/giu, 'Bearer [REDACTED]')
+    .replace(/\b(?:sk|pk|rk|ak|ghp|gho|ghu|ghs|xoxb|xoxp|AIza)[A-Za-z0-9._-]{8,}\b/gu, '[REDACTED]')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  if (!sanitized) return undefined;
+  return sanitized.length > 240 ? `${sanitized.slice(0, 237)}...` : sanitized;
+}
+
 function logNativeError(input: NativeLlmCallInput, error: unknown): void {
   const facts = classifyProviderError(error);
+  const message = extractSanitizedErrorMessage(error);
   logger.warn(formatCompact({
     op: 'native_llm_stream_error',
     provider: input.model.provider,
     model: input.model.id,
     kind: facts.kind,
     ...(facts.status ? { status: facts.status } : {}),
+    ...(message ? { message } : {}),
   }));
 }
 

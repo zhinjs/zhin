@@ -39,6 +39,10 @@ import type {
 
 export const ZHIN_STRUCTURED_OUTPUT_TOOL = 'zhin_structured_output';
 const ANTHROPIC_DEFER_BETA = 'advanced-tool-use-2025-11-20';
+const ANTHROPIC_TOOL_SEARCH_TOOL = {
+  type: 'tool_search_tool_bm25_20251119',
+  name: 'tool_search_tool_bm25',
+} as const;
 
 function isCacheableAnthropicBlock(block: Record<string, unknown> | undefined): block is Record<string, unknown> {
   if (!block) return false;
@@ -330,7 +334,14 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
     }];
     body.tool_choice = { type: 'tool', name: ZHIN_STRUCTURED_OUTPUT_TOOL };
   } else if (effective.tools && effective.tools.length > 0) {
-    const tools = effective.tools.map((tool, idx, arr) => {
+    let lastCacheableToolIdx = -1;
+    for (let i = effective.tools.length - 1; i >= 0; i -= 1) {
+      if (!effective.tools[i]?.deferLoading) {
+        lastCacheableToolIdx = i;
+        break;
+      }
+    }
+    const tools: Array<Record<string, unknown>> = effective.tools.map((tool, idx) => {
       if (tool.deferLoading) hasDeferredTools = true;
       const schema = toolJsonSchema(tool);
       const wireName = toolNames.toWire(tool.name);
@@ -340,9 +351,12 @@ function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativeReques
         description: tool.description,
         input_schema: schema,
         ...(tool.deferLoading ? { defer_loading: true } : {}),
-        ...(cachePlan.breakpoints.tools && idx === arr.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
+        ...(cachePlan.breakpoints.tools && idx === lastCacheableToolIdx ? { cache_control: { type: 'ephemeral' } } : {}),
       };
     });
+    if (hasDeferredTools && !tools.some((t) => typeof t.name === 'string' && t.name.startsWith('tool_search_tool_'))) {
+      tools.unshift({ ...ANTHROPIC_TOOL_SEARCH_TOOL });
+    }
     body.tools = tools;
     if (options?.toolChoice !== undefined) {
       if (options.toolChoice === 'none') {

@@ -1140,5 +1140,79 @@ describe('Pluggable 4-protocol LLM drivers & registry', () => {
         { type: 'text', text: 'Answer' },
       ]);
     });
+
+    it('Anthropic deferred tools: injects tool_search_tool_bm25 and places cache_control on the last non-deferred tool only', () => {
+      const driver = getProtocolDriver('anthropic');
+      const endpoint = {
+        family: 'anthropic' as const,
+        modelId: 'claude-sonnet-5-5',
+        baseUrl: 'https://api.anthropic.com/v1',
+        token: 'sk-ant-test',
+        fetch: async () => new Response(),
+      };
+      const model = baseModel({ sdk: 'anthropic', id: 'claude-sonnet-5-5' });
+
+      // Mix of normal + deferred tools (last tool is deferred)
+      const mixed = driver.encodeRequest({
+        endpoint,
+        model,
+        context: {
+          systemPrompt: 'sys',
+          messages: [createUserMessage('hi')],
+          tools: [
+            { name: 'normal_a', description: 'a', inputJsonSchema: { type: 'object', properties: {} } },
+            { name: 'normal_b', description: 'b', inputJsonSchema: { type: 'object', properties: {} } },
+            { name: 'deferred_c', description: 'c', deferLoading: true, inputJsonSchema: { type: 'object', properties: {} } },
+            { name: 'deferred_d', description: 'd', deferLoading: true, inputJsonSchema: { type: 'object', properties: {} } },
+          ],
+        },
+        stream: true,
+      });
+      expect(mixed.headers['anthropic-beta']).toBe('advanced-tool-use-2025-11-20');
+      const mixedTools = mixed.body.tools as Array<Record<string, unknown>>;
+      expect(mixedTools[0]).toEqual({ type: 'tool_search_tool_bm25_20251119', name: 'tool_search_tool_bm25' });
+      expect(mixedTools.find((t) => t.name === 'normal_a')?.cache_control).toBeUndefined();
+      expect(mixedTools.find((t) => t.name === 'normal_b')?.cache_control).toEqual({ type: 'ephemeral' });
+      expect(mixedTools.find((t) => t.name === 'deferred_c')?.defer_loading).toBe(true);
+      expect(mixedTools.find((t) => t.name === 'deferred_c')?.cache_control).toBeUndefined();
+      expect(mixedTools.find((t) => t.name === 'deferred_d')?.defer_loading).toBe(true);
+      expect(mixedTools.find((t) => t.name === 'deferred_d')?.cache_control).toBeUndefined();
+
+      // All tools deferred: still injects tool_search_tool_bm25 and puts NO cache_control on deferred tools
+      const allDeferred = driver.encodeRequest({
+        endpoint,
+        model,
+        context: {
+          systemPrompt: 'sys',
+          messages: [createUserMessage('hi')],
+          tools: [
+            { name: 'deferred_only', description: 'd', deferLoading: true, inputJsonSchema: { type: 'object', properties: {} } },
+          ],
+        },
+        stream: true,
+      });
+      const allDeferredTools = allDeferred.body.tools as Array<Record<string, unknown>>;
+      expect(allDeferredTools[0]).toEqual({ type: 'tool_search_tool_bm25_20251119', name: 'tool_search_tool_bm25' });
+      expect(allDeferredTools.some((t) => t.defer_loading === true && t.cache_control !== undefined)).toBe(false);
+
+      // No deferred tools: no tool_search_tool_bm25, cache_control stays on last tool
+      const noDeferred = driver.encodeRequest({
+        endpoint,
+        model,
+        context: {
+          systemPrompt: 'sys',
+          messages: [createUserMessage('hi')],
+          tools: [
+            { name: 'only_normal', description: 'n', inputJsonSchema: { type: 'object', properties: {} } },
+          ],
+        },
+        stream: true,
+      });
+      expect(noDeferred.headers['anthropic-beta']).toBeUndefined();
+      const noDeferredTools = noDeferred.body.tools as Array<Record<string, unknown>>;
+      expect(noDeferredTools).toHaveLength(1);
+      expect(noDeferredTools[0]?.name).toBe('only_normal');
+      expect(noDeferredTools[0]?.cache_control).toEqual({ type: 'ephemeral' });
+    });
   });
 });
