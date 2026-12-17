@@ -1,5 +1,14 @@
 # @zhin.js/host-http
 
+## 1.8.16
+
+### Patch Changes
+
+- 59c53a2: Exclude unused `src/` TypeScript files from published npm tarballs (`publishConfig.exports` already points only to `lib/`), reducing `zhin.js` production install size.
+- Updated dependencies [59c53a2]
+  - @zhin.js/console-protocol@1.10.10
+  - @zhin.js/host-http-contract@1.2.1
+
 ## 1.8.15
 
 ### Patch Changes

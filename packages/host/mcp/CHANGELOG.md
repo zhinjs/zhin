@@ -1,5 +1,12 @@
 # @zhin.js/mcp
 
+## 1.1.42
+
+### Patch Changes
+
+- Updated dependencies [59c53a2]
+  - @zhin.js/host-http-contract@1.2.1
+
 ## 1.1.41
 
 ### Patch Changes

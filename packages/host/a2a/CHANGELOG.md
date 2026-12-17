@@ -1,5 +1,12 @@
 # @zhin.js/a2a
 
+## 1.1.36
+
+### Patch Changes
+
+- Updated dependencies [59c53a2]
+  - @zhin.js/host-http-contract@1.2.1
+
 ## 1.1.35
 
 ### Patch Changes

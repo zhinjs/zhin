@@ -1,5 +1,14 @@
 # @zhin.js/gateway
 
+## 1.9.15
+
+### Patch Changes
+
+- Updated dependencies [59c53a2]
+  - @zhin.js/host-http@1.8.16
+  - @zhin.js/console-protocol@1.10.10
+  - @zhin.js/runtime@1.8.6
+
 ## 1.9.14
 
 ### Patch Changes
