@@ -1,6 +1,6 @@
 {
   "name": "@zhin.js/plugin-dice-duel",
-  "version": "1.1.51",
+  "version": "1.1.52",
   "description": "Two players roll dice and compare, best of three.",
   "keywords": [
     "zhin.js",
