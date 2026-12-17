@@ -38,6 +38,8 @@ export default defineAdapter<LarkEndpointConfig>({
         reaction: { scopes: ['private', 'group'], params: { emojis: [...LARK_REACTIONS], own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '🤔' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0056 §1：群消息按 chat.get 的群主 / 群管理员归一 standing。

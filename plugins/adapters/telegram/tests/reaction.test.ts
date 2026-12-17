@@ -2,7 +2,7 @@ import { capabilityId, featureId, rootPluginId } from 'zhin.js';
 import { telegramDeliveryFixture } from './fixture.js';
 import { resolveTelegramConfig } from '../src/protocol.js';
 import type { TelegramFetch } from '../src/telegram-client.js';
-import { telegramReactionNotices, telegramReactionValue, toTelegramReactionEmoji } from '../src/reaction.js';
+import { TelegramOwnReactions, telegramReactionNotices, telegramReactionValue, toTelegramReactionEmoji } from '../src/reaction.js';
 
 const group = { id: -100, type: 'supergroup' as const, title: 'G' };
 
@@ -46,5 +46,23 @@ describe('Telegram reactions', () => {
         { chat_id: '-100', message_id: 7, reaction: [] },
       ]);
     } finally { await bot.stop(); }
+  });
+});
+
+describe('TelegramOwnReactions', () => {
+  it('returns the reaction a new one replaces, and forgets a taken-back one', () => {
+    const own = new TelegramOwnReactions();
+    expect(own.set('-100', '7', '👍')).toBeUndefined();
+    expect(own.set('-100', '7', '❤')).toBe('👍');
+    expect(own.set('-100', '8', '👍')).toBeUndefined();
+    own.delete('-100', '7');
+    expect(own.set('-100', '7', '🔥')).toBeUndefined();
+  });
+
+  it('stays bounded', () => {
+    const own = new TelegramOwnReactions();
+    for (let index = 0; index < 2100; index += 1) own.set('1', String(index), '👍');
+    expect(own.set('1', '0', '❤')).toBeUndefined();
+    expect(own.set('1', '2099', '❤')).toBe('👍');
   });
 });

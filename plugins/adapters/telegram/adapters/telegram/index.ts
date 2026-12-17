@@ -46,6 +46,8 @@ export default defineAdapter<TelegramEndpointConfig>({
         },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '👀' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0064 §5：仅私聊以草稿消息流式回复（端点 supports 只接受私聊）。

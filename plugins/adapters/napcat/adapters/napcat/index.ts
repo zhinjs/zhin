@@ -47,6 +47,8 @@ export default defineAdapter<NapCatEndpointConfig>({
         quoteReply: { scopes: ['private', 'group'] },
         announce: { scopes: ['group'], requiresRole: 'admin' },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '269' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0056 §1：群消息带 sender.role，归一为 sender.platform.standing。

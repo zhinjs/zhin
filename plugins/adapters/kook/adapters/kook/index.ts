@@ -42,6 +42,8 @@ export default defineAdapter<KookEndpointConfig>({
         reaction: { scopes: ['private', 'channel'], params: { own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '👀' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0056 §1：服务器频道消息按服务器主 / 管理员角色归一 standing，并上报角色与权限位。

@@ -85,3 +85,15 @@ describe('activity-feedback config-resolver (capability driven)', () => {
     });
   });
 });
+
+describe('status-message feedback with a platform reaction emoji', () => {
+  const feedback = { mode: 'status-message' as const, emoji: '269' };
+  it('reacts with the declared emoji where the kind can react, and keeps the old defaults elsewhere', () => {
+    const reacting = { reaction: true, feedback } as ActivityFeedbackKindCapabilities;
+    const plain = { reaction: false, feedback } as ActivityFeedbackKindCapabilities;
+    expect(resolveActivityFeedbackPhaseConfig(reacting, undefined, 'queued', 'group')).toMatchObject({ type: 'reaction', emoji: '269' });
+    expect(resolveActivityFeedbackPhaseConfig(plain, undefined, 'queued', 'private')).toEqual({ type: 'none' });
+    expect(resolveActivityFeedbackPhaseConfig(plain, undefined, 'thinking', 'private')).toMatchObject({ type: 'message' });
+    expect(resolveActivityFeedbackPhaseConfig(reacting, undefined, 'active', 'group')).toMatchObject({ type: 'message' });
+  });
+});

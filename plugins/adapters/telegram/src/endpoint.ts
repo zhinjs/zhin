@@ -1,6 +1,6 @@
 import { TelegramClient, type TelegramFetch } from './telegram-client.js';
 import { createTelegramStreaming } from './streaming.js';
-import { telegramReactionNotices, toTelegramReactionEmoji, type TelegramMessageReactionUpdated } from './reaction.js';
+import { TelegramOwnReactions, telegramReactionNotices, toTelegramReactionEmoji, type TelegramMessageReactionUpdated } from './reaction.js';
 import {
   createEndpointSpecification, endpointSpec, type Endpoint, type EndpointSpecification, createEndpointLifecycle,
   type EndpointLifecycle, type EndpointContentPort, type EndpointContentResolveContext,
@@ -99,6 +99,9 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
   readonly #admittedUpdates = new InboundDeduper({ maxEntries: ADMITTED_UPDATE_LIMIT });
   readonly #inflightUpdates = new Map<number, Promise<void>>();
   #botUserId?: number;
+  /** The Bot's one reaction per message (Telegram does not report the Bot's own changes back). */
+  readonly #ownReactions = new TelegramOwnReactions();
+  #ownReactionSeq = 0;
   #botUsername?: string;
   #botName?: string;
   readonly #chatMemberCache = new TtlLookupCache<string, ChatMemberPermit>({
@@ -133,6 +136,8 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
         message_id: Number(message.id),
         reaction: [{ type: 'emoji', emoji: reaction }],
       }, signal);
+      const replaced = this.#ownReactions.set(message.conversation.id, message.id, reaction);
+      if (replaced && replaced !== reaction) await this.#emitOwnReactionReplaced(message, replaced);
       return reaction;
     },
     removeReaction: async ({ message, signal }) => {
@@ -142,6 +147,7 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
         message_id: Number(message.id),
         reaction: [],
       }, signal);
+      this.#ownReactions.delete(message.conversation.id, message.id);
     },
   });
   readonly #content: EndpointContentPort = Object.freeze({
@@ -624,6 +630,40 @@ export class TelegramEndpoint extends TelegramClient implements Endpoint {
         this.#inflightUpdates.delete(update.update_id);
       }
     });
+  }
+
+  /**
+   * Setting a reaction replaces the Bot's previous one on that message, and Telegram sends no
+   * `message_reaction` for the Bot's own change: report the replaced one as taken back, so the
+   * Console count matches the platform.
+   */
+  async #emitOwnReactionReplaced(
+    message: { readonly id: string; readonly conversation: { readonly id: string; readonly kind: string } },
+    replaced: string,
+  ): Promise<void> {
+    if (!this.#botUserId) return;
+    const kind = message.conversation.kind;
+    const notices = telegramReactionNotices({
+      chat: { id: Number(message.conversation.id), type: kind === 'private' ? 'private' : kind === 'channel' ? 'channel' : 'supergroup' },
+      message_id: Number(message.id),
+      user: { id: this.#botUserId, is_bot: true, first_name: '' },
+      date: Math.floor(Date.now() / 1000),
+      old_reaction: [{ type: 'emoji', emoji: replaced }],
+      new_reaction: [],
+    }, {
+      endpointId: this.#options.config.id,
+      // Negative ids never collide with platform update ids.
+      updateId: -(Date.now() * 100 + (++this.#ownReactionSeq % 100)),
+      sceneType: kind === 'private' ? 'friend' : kind === 'channel' ? 'channel' : 'group',
+    });
+    for (const notice of notices) {
+      await this[endpointSpec].events.emit('notice.receive', notice).catch((error: unknown) => {
+        this.#logger.warn(formatCompact({
+          op: 'telegram_reaction_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      });
+    }
   }
 
   async #receiveReaction(reaction: TelegramMessageReactionUpdated, updateId: number): Promise<void> {

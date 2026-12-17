@@ -83,3 +83,28 @@ export function telegramReactionNotices(
     timestamp,
   }));
 }
+
+const OWN_REACTION_LIMIT = 2000;
+
+/** The Bot's current reaction per message (bounded; the oldest entries go first). */
+export class TelegramOwnReactions {
+  readonly #byMessage = new Map<string, string>();
+
+  /** Records `emoji` and returns the reaction it replaced, if any. */
+  set(chatId: string, messageId: string, emoji: string): string | undefined {
+    const key = `${chatId}:${messageId}`;
+    const previous = this.#byMessage.get(key);
+    this.#byMessage.delete(key);
+    this.#byMessage.set(key, emoji);
+    while (this.#byMessage.size > OWN_REACTION_LIMIT) {
+      const oldest = this.#byMessage.keys().next().value;
+      if (oldest === undefined) break;
+      this.#byMessage.delete(oldest);
+    }
+    return previous;
+  }
+
+  delete(chatId: string, messageId: string): void {
+    this.#byMessage.delete(`${chatId}:${messageId}`);
+  }
+}

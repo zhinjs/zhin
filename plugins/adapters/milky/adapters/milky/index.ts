@@ -49,6 +49,8 @@ export default defineAdapter<MilkyEndpointConfig>({
           params: { emojis: [...QQ_FACE_REACTION_IDS], own: true, others: true, cancellable: true },
         },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '269' },
       delivery: { send: true, proactive: true, spool: true },
     },
     // ADR 0056 §1：群消息 group_member.role → sender.platform.standing。

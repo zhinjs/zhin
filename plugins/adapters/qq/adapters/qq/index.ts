@@ -56,6 +56,8 @@ export default defineAdapter<QqEndpointConfig>({
         reaction: { scopes: ['channel'], params: { emojis: QQ_GUILD_REACTION_IDS, own: true, others: true, cancellable: true } },
         quoteReply: { scopes: ['private', 'group', 'channel'] },
       },
+      // 活动反馈：能回应的会话里先贴这个平台认得的表情（默认的 ⏳ 平台不收），其余照旧发状态文字。
+      feedback: { mode: 'status-message', emoji: '269' },
       delivery: { send: true, requiresMessageSeq: true, spool: true },
     },
     private: {
