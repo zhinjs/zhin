@@ -1,0 +1,18 @@
+.changeset/suppress-unverified-endpoint-missing-env.md
+  h_6f5e45c41d0910 1-5
+packages/im/zhin/src/instance/console/attention-sources.ts
+  h_6f5e45c41d0910 44-84,164-180,186,191-193,196-210
+packages/im/zhin/tests/instance/console/attention-sources.test.ts
+  h_6f5e45c41d0910 247-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be192111b0059ce6420fe254ed23dee9df9a6a2e",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
