@@ -1,0 +1,48 @@
+.changeset/perf-heap-wave2.md
+  h_6f5e45c41d0910 1-76
+basic/cli/src/commands/new-plugin-manifest.ts
+  h_6f5e45c41d0910 323
+basic/cli/src/libs/aot-build.ts
+  h_6f5e45c41d0910 168
+basic/cli/src/libs/plugin-package-build.ts
+  h_6f5e45c41d0910 157,206
+basic/database/package.json
+  h_6f5e45c41d0910 50
+packages/host/gateway/package.json
+  h_6f5e45c41d0910 85
+packages/host/gateway/src/http/gateway-version.ts
+  h_6f5e45c41d0910 7-16
+packages/host/http/package.json
+  h_6f5e45c41d0910 29
+packages/im/adapter/package.json
+  h_6f5e45c41d0910 19
+packages/im/command/package.json
+  h_6f5e45c41d0910 24
+packages/im/plugin-runtime/package.json
+  h_6f5e45c41d0910 19
+packages/im/runtime/package.json
+  h_6f5e45c41d0910 34
+packages/im/runtime/src/index.ts
+  h_6f5e45c41d0910 1
+packages/im/runtime/src/typescript-specifier-remap.ts
+  h_6f5e45c41d0910 2-3,41-193,208-210,213,216
+packages/im/runtime/tests/native-development-runtime.test.ts
+  h_6f5e45c41d0910 729-778
+scripts/build-plugin-runtime-entries.mjs
+  h_6f5e45c41d0910 81
+scripts/bundle-integrity-allowlist.json
+  h_6f5e45c41d0910 30-33
+scripts/bundle-package.mjs
+  h_6f5e45c41d0910 162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6f49f4f28b61da6e03a93760fd08c69bc4df1344",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
