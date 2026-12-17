@@ -80,6 +80,7 @@ export async function buildPluginRuntimeEntries(packageRoot = process.cwd()) {
           : { minify: true }),
         legalComments: 'none',
         sourcemap: 'external',
+        sourcesContent: false,
         sourcefile: relative(dirname(output), source),
       });
       finalCode = `${minified.code}//# sourceMappingURL=${basename(output)}.map\n`;
