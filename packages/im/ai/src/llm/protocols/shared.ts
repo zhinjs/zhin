@@ -64,7 +64,17 @@ export function canReplayReasoningState(
     [targetModel.id, endpoint?.modelId].filter((v): v is string => Boolean(v)),
   );
   if (msg.providerStateScope) {
-    return targetModelIds.size === 0 || targetModelIds.has(msg.providerStateScope.model);
+    if (targetModelIds.size > 0 && !targetModelIds.has(msg.providerStateScope.model)) {
+      return false;
+    }
+    const scopeProto = msg.providerStateScope.protocol;
+    if (scopeProto && endpoint?.family) {
+      const familyMatches = scopeProto === endpoint.family
+        || scopeProto.startsWith(`${endpoint.family}-`)
+        || scopeProto.startsWith(`${endpoint.family}_`);
+      if (!familyMatches) return false;
+    }
+    return true;
   }
   if (msg.model && targetModelIds.size > 0 && !targetModelIds.has(msg.model)) {
     return false;

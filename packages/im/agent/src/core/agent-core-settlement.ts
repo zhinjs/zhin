@@ -243,6 +243,7 @@ export function createTurnContextCallbacks(params: {
       const scheduled = compactionRuntime.schedulePostTurnCompaction(sessionId, async (bgSignal) => {
         let childScope: ModelExecutionScope | undefined;
         try {
+          if (bgSignal.aborted) return;
           const current = await repo.loadContext(sessionId);
           if (bgSignal.aborted || current.messages.length < 2) return;
           const reservedTokens = await fixedPromptTokens();
@@ -272,7 +273,6 @@ export function createTurnContextCallbacks(params: {
             toldLedger: host.toldLedger?.render(sessionId),
             mode: 'text',
             persistSummary: true,
-            loopHooks,
             isPostTurnBackground: true,
           });
         } finally {

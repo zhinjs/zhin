@@ -124,6 +124,7 @@ export function createGeminiCachingFetch(
       body: JSON.stringify({ model: `models/${model}`, ...prefix, ttl: `${Math.round(ttlMs / 1000)}s` }),
       ...(signal ? { signal } : {}),
     }).catch(() => undefined);
+    if (signal?.aborted) return undefined;
     const created = response?.ok ? await response.json().catch(() => undefined) as { name?: unknown } | undefined : undefined;
     if (typeof created?.name !== 'string') {
       stats.failed += 1;

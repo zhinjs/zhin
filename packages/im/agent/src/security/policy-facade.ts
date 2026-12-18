@@ -241,6 +241,9 @@ export async function runTurnToolPolicies(input: TurnToolPolicyInput): Promise<T
           reason: safety.reason ?? 'unsafe Bash command',
         });
       }
+      // Evaluate ALL hard-deny layers before returning any approval_required decision so an
+      // approval on one layer can never bypass a hard-deny on another (e.g. read-only workspace or exec-policy deny).
+      let pendingApproval: TurnToolPolicyDecision | undefined;
       for (const path of extractBashReadPaths(command)) {
         const sensitiveRead = checkFilePermission(
           toolRequesterRoleToFileRole(requesterRole),
@@ -248,11 +251,13 @@ export async function runTurnToolPolicies(input: TurnToolPolicyInput): Promise<T
           path,
         );
         const decision = turnFilePermissionDecision(sensitiveRead, 'bash-sensitive-read', authorizedInput);
-        if (decision) return decision;
+        if (decision?.status === 'denied') return decision;
+        if (decision && !pendingApproval) pendingApproval = decision;
       }
       const permission = checkBashFilePermission(toolRequesterRoleToFileRole(requesterRole), command);
       const decision = turnFilePermissionDecision(permission, 'bash-file-permission', authorizedInput);
-      if (decision) return decision;
+      if (decision?.status === 'denied') return decision;
+      if (decision && !pendingApproval) pendingApproval = decision;
       if (input.turn.policy.filesystem?.access === 'read-only' && permission.fileOperation !== null && permission.fileOperation !== 'read') {
         return Object.freeze({
           status: 'denied',
@@ -263,8 +268,15 @@ export async function runTurnToolPolicies(input: TurnToolPolicyInput): Promise<T
       if (input.turn.policy.shell?.security) {
         const exec = checkTurnExecPolicy(command, input.turn.policy.shell);
         if (!exec.allowed) {
-          if (exec.needsApproval) {
+          if (!exec.needsApproval) {
             return Object.freeze({
+              status: 'denied',
+              policy: 'exec-policy',
+              reason: exec.reason ?? 'shell command denied',
+            });
+          }
+          if (!pendingApproval) {
+            pendingApproval = Object.freeze({
               status: 'approval_required',
               policy: 'exec-policy',
               reason: exec.reason ?? 'shell command requires approval',
@@ -273,13 +285,9 @@ export async function runTurnToolPolicies(input: TurnToolPolicyInput): Promise<T
               requiresOwner: true,
             });
           }
-          return Object.freeze({
-            status: 'denied',
-            policy: 'exec-policy',
-            reason: exec.reason ?? 'shell command denied',
-          });
         }
       }
+      if (pendingApproval) return pendingApproval;
     }
   }
   const memoryDecision = checkMemoryWriteScope(input, authorizedInput);

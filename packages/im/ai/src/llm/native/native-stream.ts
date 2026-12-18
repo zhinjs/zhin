@@ -283,7 +283,8 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
         let rawPayload: unknown;
         try {
           rawPayload = await response.json();
-        } catch {
+        } catch (jsonErr) {
+          if (attemptSignal.aborted) throw jsonErr;
           throw new ProviderProtocolError('invalid-response');
         }
         const payload = unwrapPayload ? unwrapPayload(rawPayload) : rawPayload;
@@ -393,7 +394,8 @@ export async function generateViaNativeLlm(input: NativeLlmCallInput): Promise<A
         let rawPayload: unknown;
         try {
           rawPayload = await response.json();
-        } catch {
+        } catch (jsonErr) {
+          if (attemptSignal.aborted) throw jsonErr;
           throw new ProviderProtocolError('invalid-response');
         }
         const payload = unwrapPayload ? unwrapPayload(rawPayload) : rawPayload;

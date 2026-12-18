@@ -713,25 +713,50 @@ export class TurnToolExecutionAuthority implements ToolExecutionAuthority {
   }
 }
 
-function racePromiseWithAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) {
-    void work.catch(() => undefined);
-    return Promise.reject(signal.reason ?? new DOMException('Tool call was aborted.', 'AbortError'));
-  }
+const TOOL_ABORT_GRACE_MS = 5_000;
+
+/**
+ * Allows a tool that ignores cancellation a short grace period after `signal` aborts to finish
+ * and record its real side-effect settlement, while guaranteeing a genuinely hung tool cannot
+ * permanently lock the session lane or leak `SnapshotLease`.
+ */
+function racePromiseWithAbort<T>(work: Promise<T>, signal: AbortSignal, graceMs = TOOL_ABORT_GRACE_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      // Prevent late unhandled rejections if a hung tool eventually fails after cancellation.
-      void work.catch(() => undefined);
-      reject(signal.reason ?? new DOMException('Tool call was aborted.', 'AbortError'));
+    let settled = false;
+    let graceTimer: NodeJS.Timeout | undefined;
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      if (graceTimer) clearTimeout(graceTimer);
     };
-    signal.addEventListener('abort', onAbort, { once: true });
+    const armGrace = () => {
+      if (settled || graceTimer) return;
+      graceTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        // Prevent late unhandled rejections if a hung tool eventually fails after detachment.
+        void work.catch(() => undefined);
+        reject(signal.reason ?? new DOMException('Tool call was aborted.', 'AbortError'));
+      }, graceMs);
+      graceTimer.unref?.();
+    };
+    const onAbort = () => armGrace();
+    if (signal.aborted) {
+      armGrace();
+    } else {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
     work.then(
       (value) => {
-        signal.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        cleanup();
         resolve(value);
       },
       (err) => {
-        signal.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        cleanup();
         reject(err);
       },
     );

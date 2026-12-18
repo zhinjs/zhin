@@ -412,7 +412,9 @@ export class AgentCompactionRuntime {
     const controller = new AbortController();
     this.#inFlightPostTurn.set(sessionId, controller);
     void Promise.resolve()
-      .then(() => (controller.signal.aborted ? undefined : run(controller.signal)))
+      // Always invoke `run` even if aborted synchronously before the microtask runs so caller
+      // `finally` cleanup (e.g. releasing a retained delegation) is guaranteed to execute.
+      .then(() => run(controller.signal))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         // Post-turn compaction is strictly best-effort; turn-boundary compaction remains the fallback.

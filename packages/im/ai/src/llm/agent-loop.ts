@@ -318,6 +318,7 @@ export async function* agentLoop(
   yield { type: 'agent_start' };
 
   while (!signal?.aborted) {
+    thinkingDisabledByCompaction = false;
     let iterationLimit = maxIterations;
     for (let iteration = 0; ; iteration++) {
       if (config.nextIterationLimit) iterationLimit = config.nextIterationLimit(iteration, iterationLimit);

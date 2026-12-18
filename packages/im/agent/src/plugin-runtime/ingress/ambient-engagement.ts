@@ -1191,6 +1191,9 @@ export class AmbientEngagement {
     }
 
     const recent = await input.readRecent().catch(() => []);
+    if (this.#disposed || input.signal?.aborted || this.#latest.get(input.key) !== ticket) {
+      return { kind: 'skipped', reason: 'superseded' };
+    }
     if (recent.length === 0) return { kind: 'skipped', reason: 'no_context' };
     let judgment: EngagementJudgment;
     touch(this.#lastJudged, input.key, now);
@@ -1203,7 +1206,7 @@ export class AmbientEngagement {
         recent,
         inConversation,
         ...(lastSpoke === undefined ? {} : { minutesSinceBotSpoke: Math.round((now - lastSpoke) / 60_000) }),
-        signal: AbortSignal.timeout(JUDGE_TIMEOUT_MS),
+        signal: AbortSignal.any([sleepSignal, AbortSignal.timeout(JUDGE_TIMEOUT_MS)]),
       });
     } catch (error) {
       return { kind: 'skipped', reason: 'judge_failed', failure: engagementJudgeFailure(error) };

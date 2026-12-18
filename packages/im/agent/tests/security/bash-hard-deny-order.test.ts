@@ -57,4 +57,27 @@ describe('runTurnToolPolicies Bash hard-deny precedence', () => {
       expect(decision.policy).toBe('workspace-access');
     }
   });
+
+  it('hard-denies shell.security=deny even when bash-sensitive-read would otherwise ask owner approval', async () => {
+    const turn = {
+      ...makeTurnContext('read-write', ['owner']),
+      policy: {
+        shell: { security: 'deny', allowlist: [], approvalMode: 'ask' },
+        filesystem: {
+          access: 'read-write',
+          workspaceRoot: process.cwd(),
+          workingDirectory: process.cwd(),
+        },
+      },
+    } as unknown as TurnContext;
+    const decision = await runTurnToolPolicies({
+      turn,
+      tool: { name: 'bash', description: 'bash', execute: async () => '' },
+      input: { command: 'strings .env' },
+    });
+    expect(decision.status).toBe('denied');
+    if (decision.status === 'denied') {
+      expect(decision.policy).toBe('exec-policy');
+    }
+  });
 });

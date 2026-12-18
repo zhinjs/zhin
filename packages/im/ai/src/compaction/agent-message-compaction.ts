@@ -140,9 +140,11 @@ function agentMessageToTranscriptLine(message: AgentMessage): string {
 }
 
 function clipLineToTokenBudget(line: string, maxTokens: number): string {
-  if (estimateTextTokens(line) <= maxTokens) return line;
-  // Conservative char cap (~2 chars/token for CJK-heavy text) so a single giant tool output never overflows summary.
-  const maxChars = Math.max(256, maxTokens * 2);
+  const estimatedTokens = estimateTextTokens(line);
+  if (estimatedTokens <= maxTokens) return line;
+  // Scale proportionally from the line's actual token density so CJK (~1 char/token) never overflows or yields negative counts.
+  const maxChars = Math.max(256, Math.floor(line.length * (maxTokens / estimatedTokens)));
+  if (maxChars >= line.length) return line;
   return `${line.slice(0, maxChars)}\n...[truncated ${line.length - maxChars} chars for compaction]`;
 }
 
