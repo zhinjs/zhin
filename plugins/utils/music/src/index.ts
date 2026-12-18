@@ -14,6 +14,14 @@ export {
 } from './music-lib.js';
 export { createMusicServices } from './sources/index.js';
 export {
+  MUSIC_REQUEST_TIMEOUT_MS,
+  MusicRequestError,
+  isMusicRequestError,
+  describeMusicError,
+  musicRequest,
+  type MusicRequestErrorKind,
+} from './http.js';
+export {
   sessionKey,
   resolveMessageIds,
   MusicSearchSessions,

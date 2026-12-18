@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import type { MusicSearchService, MusicDetail, MusicInfo } from '../types.js';
 import type { CredentialStore } from '../credential-store.js';
+import { isMusicRequestError, musicRequest } from '../http.js';
 
 const md5 = (text: string) => crypto.createHash('md5').update(text).digest('hex');
 
@@ -24,7 +25,7 @@ export class QQMusicService implements MusicSearchService {
   async search(keyword: string, limit = 10): Promise<MusicInfo[]> {
     try {
       const cookie = await this.#credentials.get('qq', 'cookie');
-      const response = await fetch(MUSICU_API, {
+      const data = await musicRequest(MUSICU_API, {
         method: 'POST',
         headers: getHeaders(cookie),
         body: JSON.stringify({
@@ -42,9 +43,7 @@ export class QQMusicService implements MusicSearchService {
             },
           },
         }),
-      });
-
-      const data = (await response.json()) as { code?: number; search?: { data?: { body?: { song?: { list?: any[] }; item_song?: any[] } } } };
+      }, (response) => response.json() as Promise<{ code?: number; search?: { data?: { body?: { song?: { list?: any[] }; item_song?: any[] } } } }>);
       if (data.code !== undefined && +data.code !== 0) return [];
 
       const body = data.search?.data?.body ?? {};
@@ -74,6 +73,7 @@ export class QQMusicService implements MusicSearchService {
         };
       });
     } catch (error) {
+      if (isMusicRequestError(error)) throw error;
       console.error('QQ Music search failed:', error);
       return [];
     }
@@ -91,8 +91,7 @@ export class QQMusicService implements MusicSearchService {
       },
     }));
 
-    const response = await fetch(url, { method: 'GET' });
-    const result = await response.json() as any;
+    const result = await musicRequest(url, { method: 'GET' }, (response) => response.json() as Promise<any>);
 
     const trackInfo = result?.songinfo?.data?.track_info;
     if (!trackInfo) throw new Error('Music not found');
@@ -119,7 +118,7 @@ export class QQMusicService implements MusicSearchService {
       try {
         const uin = /uin=o?(\d+)/.exec(cookie)?.[1] ?? '0';
         const songMid = mid ?? id;
-        const response = await fetch(MUSICU_API, {
+        const result = await musicRequest(MUSICU_API, {
           method: 'POST',
           headers: getHeaders(cookie),
           body: JSON.stringify({
@@ -144,9 +143,7 @@ export class QQMusicService implements MusicSearchService {
               },
             },
           }),
-        });
-
-        const result = await response.json() as any;
+        }, (response) => response.json() as Promise<any>);
         if (result.vkey && +result.vkey.code === 0) {
           const purl = result.vkey.data?.midurlinfo?.[0]?.purl;
           if (purl) return `https://ws.stream.qqmusic.qq.com/${purl}`;
@@ -172,11 +169,10 @@ export class QQMusicService implements MusicSearchService {
       url.searchParams.set('outCharset', 'utf-8');
       url.searchParams.set('nobase64', '1');
 
-      const response = await fetch(url, {
+      const data = await musicRequest(url, {
         method: 'GET',
         headers: { Referer: 'https://y.qq.com' },
-      });
-      const data = (await response.json()) as { lyric?: string };
+      }, (response) => response.json() as Promise<{ lyric?: string }>);
       return data.lyric ?? null;
     } catch (error) {
       console.error('QQ Music get lyric failed:', error);

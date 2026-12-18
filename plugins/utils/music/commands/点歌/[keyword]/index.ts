@@ -57,7 +57,10 @@ export default defineCommand<MusicConfig, string, Message>({
     }
 
     const pageSize = (config as MusicConfig | undefined)?.pageSize ?? 5;
-    const result = await searchMusic(use(musicRuntimeToken), keyword, source, pageSize);
+    const result = await searchMusic(use(musicRuntimeToken), keyword, source, pageSize, locale);
+    if (!result.success) {
+      return t(locale, 'searchFailed', { source: sourceName(source, locale), error: result.error });
+    }
     if (result.total === 0) {
       return t(locale, 'noMatch', { source: sourceName(source, locale), keyword });
     }

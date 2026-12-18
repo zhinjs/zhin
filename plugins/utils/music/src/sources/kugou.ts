@@ -1,4 +1,5 @@
 import type { MusicSearchService, MusicDetail, MusicInfo } from '../types.js';
+import { isMusicRequestError, musicRequest } from '../http.js';
 
 interface KugouSearchItem {
   hash: string;
@@ -33,10 +34,9 @@ export class KugouMusicService implements MusicSearchService {
       url.searchParams.set('pagesize', String(limit));
       url.searchParams.set('showtype', '1');
 
-      const response = await fetch(url, { method: 'GET' });
-      const data = (await response.json()) as {
+      const data = await musicRequest(url, { method: 'GET' }, (response) => response.json() as Promise<{
         data?: { info?: KugouSearchItem[] };
-      };
+      }>);
 
       const items = data.data?.info ?? [];
       return items.slice(0, limit).map((item) => ({
@@ -48,7 +48,8 @@ export class KugouMusicService implements MusicSearchService {
         duration: item.duration,
         url: `https://www.kugou.com/song/#hash=${item.hash}`,
       }));
-    } catch {
+    } catch (error) {
+      if (isMusicRequestError(error)) throw error;
       return [];
     }
   }
@@ -60,8 +61,7 @@ export class KugouMusicService implements MusicSearchService {
     url.searchParams.set('mid', 'music');
     url.searchParams.set('platid', '4');
 
-    const response = await fetch(url, { method: 'GET' });
-    const result = (await response.json()) as {
+    const result = await musicRequest(url, { method: 'GET' }, (response) => response.json() as Promise<{
       data?: {
         song_name?: string;
         author_name?: string;
@@ -70,7 +70,7 @@ export class KugouMusicService implements MusicSearchService {
         play_url?: string;
         timelength?: number;
       };
-    };
+    }>);
     const info = result.data;
     if (!info) throw new Error('Music not found');
 

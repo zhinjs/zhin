@@ -2,21 +2,22 @@ import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from '../i18n.js';
 import type { QrLoginProvider, QrCreateResult, QrPollResult } from './types.js';
 import { extractSetCookies } from './types.js';
+import { describeMusicError, musicRequest } from '../http.js';
 
 const QR_IMAGE_API = 'https://api.qrserver.com/v1/create-qr-code/';
 
 export class NeteaseLoginProvider implements QrLoginProvider {
   async createQr(locale: Locale = 'zh-CN'): Promise<QrCreateResult> {
     const timestampMs = Date.now();
-    const keyResp = await fetch(
+    const keyData = await musicRequest(
       `https://music.163.com/api/login/qrcode/unikey?type=1&timestamp=${timestampMs}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: `type=1&timestamp=${timestampMs}`,
       },
+      (response) => response.json() as Promise<{ code: number; unikey?: string }>,
     );
-    const keyData = (await keyResp.json()) as { code: number; unikey?: string };
     if (keyData.code !== 200 || !keyData.unikey) {
       throw new Error(t(locale, 'neteaseQr'));
     }
@@ -33,15 +34,15 @@ export class NeteaseLoginProvider implements QrLoginProvider {
   async pollQr(pollData: Record<string, string>, locale: Locale = 'zh-CN'): Promise<QrPollResult> {
     const { unikey } = pollData;
     try {
-      const response = await fetch(
+      const { response, data } = await musicRequest(
         'https://music.163.com/api/login/qrcode/client/login',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: `key=${unikey}&type=1`,
         },
+        async (response) => ({ response, data: (await response.json()) as { code: number; message?: string } }),
       );
-      const data = (await response.json()) as { code: number; message?: string };
 
       switch (data.code) {
         case 801:
@@ -64,7 +65,7 @@ export class NeteaseLoginProvider implements QrLoginProvider {
     } catch (err) {
       return {
         status: 'error',
-        message: t(locale, 'pollFailed', { error: err instanceof Error ? err.message : String(err) }),
+        message: t(locale, 'pollFailed', { error: describeMusicError(err, locale) }),
       };
     }
   }
