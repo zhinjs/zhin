@@ -370,11 +370,11 @@ export async function* agentLoop(
       toolsStale = false;
     }
 
-    // Defer proactive compaction inside a tool loop when the active turn already carries signed
-    // Anthropic thinking blocks: rewriting the prefix mid-turn invalidates the thinking signature
-    // and breaks prompt caching. Actual overflow is still handled by `onContextOverflow` below.
-    const deferProactiveCompaction = iteration > 0 && hasActiveTurnSignedThinking(messages);
-    const transformed = config.transformContext && !deferProactiveCompaction
+    // Proactive compaction runs only at turn start (iteration === 0, clean turn boundary).
+    // Running it mid-tool-loop (iteration > 0) breaks prompt caching across providers and
+    // invalidates signed Anthropic thinking blocks mid-turn; true context overflow mid-loop
+    // is handled reactively by `onContextOverflow` below.
+    const transformed = iteration === 0 && config.transformContext
       ? await config.transformContext(messages, signal)
       : messages;
     if (transformed !== messages) repairer.reset();
