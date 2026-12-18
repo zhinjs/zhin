@@ -296,11 +296,11 @@ export function createFallbackCompletionPort(options: FallbackCompletionOptions)
             skipped(current.endpoint, causeKind, streamed ? "streamed" : "retry_forbidden");
             throw error;
           }
-          // The attempt's signal is gone (resilience timer): for retried timeouts, the next
-          // attempt switches; for `no_response` (never retried), switch immediately with the
-          // caller's signal rather than the expired per-attempt signal.
+          // The attempt's signal is gone (resilience timer): for retried timeouts that still have
+          // a retry left, the next attempt switches; for `no_response` or the final retry, switch
+          // immediately with the caller's signal rather than letting the attempt fail without fallback.
           if (signal?.aborted) {
-            if (classified !== "no_response") {
+            if (classified !== "no_response" && streamOptions?.willRetry?.(error) === true) {
               pending = { from: current.endpoint, ...(until !== undefined ? { until } : {}) };
               throw error;
             }

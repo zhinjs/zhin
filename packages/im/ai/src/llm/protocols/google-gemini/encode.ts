@@ -8,6 +8,7 @@ import { isLlmAgentMessage } from "../../types/agent-message.js";
 import {
   asRecord,
   buildAuthHeaders,
+  canReplayReasoningState,
   extractToolResultText,
   GS_URI_RE,
   isMidConversationSystem,
@@ -131,20 +132,22 @@ export function encodeGoogleRequest(input: ProtocolEncodeInput): EncodedNativeRe
       if (wireParts.length === 0) wireParts.push({ text: '' });
       rawContents.push({ role: 'user', parts: wireParts });
     } else if (msg.role === 'assistant') {
+      const replayReasoning = canReplayReasoningState(msg, model, endpoint);
       const thoughtParts: Record<string, unknown>[] = [];
       const textParts: Record<string, unknown>[] = [];
       const callParts: Record<string, unknown>[] = [];
       for (const block of msg.content) {
         if (block.type === 'thinking') {
+          if (!replayReasoning) continue;
           const sig = block.providerOptions?.google?.thoughtSignature;
           if (block.thinking || (sig && typeof block.thinking === 'string')) {
             thoughtParts.push({ thought: true, text: block.thinking, ...(sig ? { thoughtSignature: sig } : {}) });
           }
         } else if (block.type === 'text' && block.text) {
-          const sig = block.providerOptions?.google?.thoughtSignature;
+          const sig = replayReasoning ? block.providerOptions?.google?.thoughtSignature : undefined;
           textParts.push({ text: block.text, ...(sig ? { thoughtSignature: sig } : {}) });
         } else if (block.type === 'toolCall') {
-          const sig = block.providerOptions?.google?.thoughtSignature
+          const sig = (replayReasoning ? block.providerOptions?.google?.thoughtSignature : undefined)
             ?? (isGemini3 ? 'skip_thought_signature_validator' : undefined);
           callParts.push({
             functionCall: {

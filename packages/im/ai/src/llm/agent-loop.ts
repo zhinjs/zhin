@@ -6,7 +6,7 @@ import type { LlmTool, ParsedToolCall } from './types/tool.js';
 import { isContextOverflowError } from '../compaction/agent-message-compaction.js';
 import { estimateAgentMessagesTokens } from '../compaction/agent-message-tokens.js';
 import type { LlmCompletionPort, LlmToolChoice, StreamOptions } from './llm-api-runtime.js';
-import { createIncrementalRepair } from './repair-agent-messages.js';
+import { createIncrementalRepair, stripProviderOpaqueAssistantState } from './repair-agent-messages.js';
 import { validateToolCall } from './validate-tool-call.js';
 import { isTieredParallelTool, mergeToolsAppendOnly } from './tiered-tool-buckets.js';
 export interface BeforeToolCallContext {
@@ -288,6 +288,7 @@ export async function* agentLoop(
   // function names cannot call them (#1250).
   let toolsStale = false;
   let toolsDisabledForAnswering = false;
+  let thinkingDisabledByCompaction = false;
 
   const isAnsweringStep = (): boolean =>
     toolsDisabledForAnswering || config.isAnswering?.() === true;
@@ -310,13 +311,14 @@ export async function* agentLoop(
       ...(toolChoice !== undefined ? { toolChoice } : {}),
       signal,
       sessionId: config.sessionId,
-      thinkingLevel: config.reasoning,
+      thinkingLevel: thinkingDisabledByCompaction ? 'off' : config.reasoning,
     };
   };
 
   yield { type: 'agent_start' };
 
   while (!signal?.aborted) {
+    thinkingDisabledByCompaction = false;
     let iterationLimit = maxIterations;
     for (let iteration = 0; ; iteration++) {
       if (config.nextIterationLimit) iterationLimit = config.nextIterationLimit(iteration, iterationLimit);
@@ -330,7 +332,11 @@ export async function* agentLoop(
       toolsStale = false;
     }
 
-    const transformed = config.transformContext
+    // Proactive compaction runs only at turn start (iteration === 0, clean turn boundary).
+    // Running it mid-tool-loop (iteration > 0) breaks prompt caching across providers and
+    // invalidates signed Anthropic thinking blocks mid-turn; true context overflow mid-loop
+    // is handled reactively by `onContextOverflow` below.
+    const transformed = iteration === 0 && config.transformContext
       ? await config.transformContext(messages, signal)
       : messages;
     if (transformed !== messages) repairer.reset();
@@ -364,7 +370,11 @@ export async function* agentLoop(
           const compacted = await config.onContextOverflow(messages, signal);
           if (compacted?.length) {
             repairer.reset();
-            messages.splice(0, messages.length, ...compacted);
+            const sanitized = stripProviderOpaqueAssistantState(compacted);
+            if (iteration > 0) {
+              thinkingDisabledByCompaction = true;
+            }
+            messages.splice(0, messages.length, ...sanitized);
           }
           if (!signal?.aborted) {
             const candidate = await buildLlmContext();

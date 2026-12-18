@@ -1040,11 +1040,13 @@ export class AmbientEngagement {
   readonly #lastJudged = new Map<string, number>();
   readonly #judge?: EngagementJudge;
   readonly #now: () => number;
-  readonly #sleep: (ms: number) => Promise<void>;
+  readonly #sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   readonly #latest = new Map<string, number>();
+  readonly #pendingSleeps = new Map<string, AbortController>();
   readonly #lastSpoke = new Map<string, number>();
   readonly #interjections = new Map<string, number[]>();
   readonly #conversationReplies = new Map<string, number[]>();
+  #disposed = false;
 
   constructor(options: AmbientEngagementOptions) {
     const config = options.config;
@@ -1060,7 +1062,31 @@ export class AmbientEngagement {
       ? config.minConfidence : DEFAULT_AMBIENT_MIN_CONFIDENCE)), mode: config.mode === 'shadow' ? 'shadow' : 'active' });
     this.#judge = options.judge;
     this.#now = options.now ?? Date.now;
-    this.#sleep = options.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
+    this.#sleep = options.sleep
+      ? (ms) => options.sleep!(ms)
+      : (ms, signal) => {
+          if (ms <= 0 || signal?.aborted) return Promise.resolve();
+          return new Promise<void>((resolve) => {
+            const onAbort = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            const timer = setTimeout(() => {
+              signal?.removeEventListener('abort', onAbort);
+              resolve();
+            }, ms);
+            timer.unref?.();
+            signal?.addEventListener('abort', onAbort, { once: true });
+          });
+        };
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    for (const controller of this.#pendingSleeps.values()) {
+      controller.abort();
+    }
+    this.#pendingSleeps.clear();
   }
 
   enabledFor(platform: string, groupId: string): boolean {
@@ -1100,19 +1126,38 @@ export class AmbientEngagement {
     readonly readRecent: () => Promise<readonly string[]>;
     /** Judge for this call only (the generation's `purposes.ambient` judge chain); default: the configured judge. */
     readonly judge?: EngagementJudge;
+    readonly signal?: AbortSignal;
   }): Promise<AmbientDecision> {
+    if (this.#disposed || input.signal?.aborted) {
+      return { kind: 'skipped', reason: 'superseded' };
+    }
     const ticket = (this.#latest.get(input.key) ?? 0) + 1;
     this.#latest.set(input.key, ticket);
+    // Immediately wake any superseded ticket sleeping on this conversation key so its lease drains.
+    this.#pendingSleeps.get(input.key)?.abort();
+    const sleepController = new AbortController();
+    this.#pendingSleeps.set(input.key, sleepController);
+    const onExternalAbort = () => sleepController.abort();
+    input.signal?.addEventListener('abort', onExternalAbort, { once: true });
     try {
-      return await this.#consider(input, ticket);
+      return await this.#consider(input, ticket, sleepController.signal);
     } finally {
+      input.signal?.removeEventListener('abort', onExternalAbort);
+      if (this.#pendingSleeps.get(input.key) === sleepController) {
+        this.#pendingSleeps.delete(input.key);
+      }
       // Only a pending call needs its ticket; the next message in this group starts again at 1.
       if (this.#latest.get(input.key) === ticket) this.#latest.delete(input.key);
     }
   }
 
-  async #consider(input: Parameters<AmbientEngagement['consider']>[0], ticket: number): Promise<AmbientDecision> {
-    await this.#sleep(this.#config.quietMs);
+  async #consider(
+    input: Parameters<AmbientEngagement['consider']>[0],
+    ticket: number,
+    sleepSignal: AbortSignal,
+  ): Promise<AmbientDecision> {
+    await this.#sleep(this.#config.quietMs, sleepSignal);
+    if (this.#disposed || input.signal?.aborted) return { kind: 'skipped', reason: 'superseded' };
 
     let now: number;
     let lastSpoke: number | undefined;
@@ -1121,7 +1166,9 @@ export class AmbientEngagement {
     let conversationReplies: number[];
     for (;;) {
       // A newer message in the same group judges the whole burst instead.
-      if (this.#latest.get(input.key) !== ticket) return { kind: 'skipped', reason: 'superseded' };
+      if (this.#disposed || input.signal?.aborted || this.#latest.get(input.key) !== ticket) {
+        return { kind: 'skipped', reason: 'superseded' };
+      }
       now = this.#now();
       lastSpoke = this.#lastSpoke.get(input.key);
       inConversation = lastSpoke !== undefined && now - lastSpoke < this.#config.conversationWindowMs;
@@ -1140,10 +1187,13 @@ export class AmbientEngagement {
       const lastJudged = this.#lastJudged.get(input.key);
       const wait = lastJudged === undefined ? 0 : lastJudged + this.#config.judgeIntervalMs - now;
       if (wait <= 0) break;
-      await this.#sleep(wait);
+      await this.#sleep(wait, sleepSignal);
     }
 
     const recent = await input.readRecent().catch(() => []);
+    if (this.#disposed || input.signal?.aborted || this.#latest.get(input.key) !== ticket) {
+      return { kind: 'skipped', reason: 'superseded' };
+    }
     if (recent.length === 0) return { kind: 'skipped', reason: 'no_context' };
     let judgment: EngagementJudgment;
     touch(this.#lastJudged, input.key, now);
@@ -1156,7 +1206,7 @@ export class AmbientEngagement {
         recent,
         inConversation,
         ...(lastSpoke === undefined ? {} : { minutesSinceBotSpoke: Math.round((now - lastSpoke) / 60_000) }),
-        signal: AbortSignal.timeout(JUDGE_TIMEOUT_MS),
+        signal: AbortSignal.any([sleepSignal, AbortSignal.timeout(JUDGE_TIMEOUT_MS)]),
       });
     } catch (error) {
       return { kind: 'skipped', reason: 'judge_failed', failure: engagementJudgeFailure(error) };

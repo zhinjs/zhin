@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { stripAssistantProviderState } from '../llm/repair-agent-messages.js';
 import type { AssistantMessage, ProviderStateScope, AgentMessage } from '../llm/types/agent-message.js';
 import type { Context } from '../llm/types/context.js';
 import type { ExecutionBinding, ProviderCallContext } from './types.js';
@@ -23,12 +24,7 @@ export function projectProviderState(input: Readonly<{ context: Context; scope: 
     if (message.role !== 'assistant') return message;
     const assistant = message as AssistantMessage;
     if (sameScope(assistant.providerStateScope, input.scope)) return assistant;
-    const { providerStateScope: _scope, ...rest } = assistant;
-    return { ...rest, content: assistant.content.filter(block => block.type !== 'thinking').map(block => {
-      if (!('providerOptions' in block)) return block;
-      const { providerOptions: _options, ...content } = block;
-      return content;
-    }) };
+    return stripAssistantProviderState(assistant);
   });
   return { ...input.context, messages };
 }

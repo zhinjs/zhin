@@ -409,7 +409,8 @@ export class TurnToolRuntime {
       });
       // ADR 0067 D2.1: `schedule_add` / `schedule_preview` read this turn's provenance while they run.
       const invocation = { ...toolInvocationFromTurn(this.turn), ...(effects ? { effects } : {}) };
-      const output = await runWithTurnProvenance(this.provenance, async () => tool.execute(effectiveInput, invocation));
+      const execution = runWithTurnProvenance(this.provenance, async () => tool.execute(effectiveInput, invocation));
+      const output = await racePromiseWithAbort(execution, this.turn.signal);
       // #1250: a tool that returned `{ error }` (or an MCP `isError` result) failed, even though it did not throw.
       const errorResult = toolErrorResultMessage(output);
       this.#observeOutput(tool, effectiveInput, output, errorResult !== undefined);
@@ -710,6 +711,56 @@ export class TurnToolExecutionAuthority implements ToolExecutionAuthority {
   ) {
     return this.#runtime.execute(tool.name, input, toolUseId, cause);
   }
+}
+
+const TOOL_ABORT_GRACE_MS = 5_000;
+
+/**
+ * Allows a tool that ignores cancellation a short grace period after `signal` aborts to finish
+ * and record its real side-effect settlement, while guaranteeing a genuinely hung tool cannot
+ * permanently lock the session lane or leak `SnapshotLease`.
+ */
+function racePromiseWithAbort<T>(work: Promise<T>, signal: AbortSignal, graceMs = TOOL_ABORT_GRACE_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    let graceTimer: NodeJS.Timeout | undefined;
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      if (graceTimer) clearTimeout(graceTimer);
+    };
+    const armGrace = () => {
+      if (settled || graceTimer) return;
+      graceTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        // Prevent late unhandled rejections if a hung tool eventually fails after detachment.
+        void work.catch(() => undefined);
+        reject(signal.reason ?? new DOMException('Tool call was aborted.', 'AbortError'));
+      }, graceMs);
+      graceTimer.unref?.();
+    };
+    const onAbort = () => armGrace();
+    if (signal.aborted) {
+      armGrace();
+    } else {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+    work.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      },
+    );
+  });
 }
 
 function freezeToolExecutionCause(cause?: ToolExecutionCause): ToolExecutionCause | undefined {

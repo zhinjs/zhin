@@ -9,6 +9,7 @@ import { isRuntimeContextMarkerText } from "../../types/runtime-context.js";
 import {
   asRecord,
   buildAuthHeaders,
+  canReplayReasoningState,
   extractToolResultText,
   GS_URI_RE,
   isMidConversationSystem,
@@ -167,10 +168,16 @@ export function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativ
         const otherBlocks = combined.filter((b) => asRecord(b)?.type !== 'tool_result');
         prev.content = [...toolResults, ...otherBlocks];
       } else {
-        const thinking = combined.filter((b) => b.type === 'thinking' || b.type === 'redacted_thinking');
+        // Merging two separate assistant responses breaks Anthropic's verbatim thinking-block
+        // invariant; drop thinking/redacted_thinking from the synthesized merged turn.
         const text = combined.filter((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking' && b.type !== 'tool_use');
         const toolUse = combined.filter((b) => b.type === 'tool_use');
-        prev.content = [...thinking, ...text, ...toolUse];
+        const merged = [...text, ...toolUse];
+        if (merged.length > 0) {
+          prev.content = merged;
+        } else {
+          messages.pop();
+        }
       }
       return;
     }
@@ -229,11 +236,13 @@ export function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativ
       if (blocks.length === 0) blocks.push({ type: 'text', text: '(empty)' });
       pushAnthropicMessage('user', blocks);
     } else if (msg.role === 'assistant') {
+      const replayReasoning = canReplayReasoningState(msg, model, endpoint);
       const thinkingBlocks: Record<string, unknown>[] = [];
       const textBlocks: Record<string, unknown>[] = [];
       const toolBlocks: Record<string, unknown>[] = [];
       for (const block of msg.content) {
         if (block.type === 'thinking') {
+          if (!replayReasoning) continue;
           const sig = block.providerOptions?.anthropic?.signature;
           const redacted = block.providerOptions?.anthropic?.redactedData;
           if (redacted) thinkingBlocks.push({ type: 'redacted_thinking', data: redacted });
@@ -255,6 +264,9 @@ export function encodeAnthropicRequest(input: ProtocolEncodeInput): EncodedNativ
       };
       pushAnthropicMessage('user', [item]);
     }
+  }
+  if (messages.length === 0 || messages[0]?.role !== 'user') {
+    messages.unshift({ role: 'user', content: [{ type: 'text', text: '(continue)' }] });
   }
 
   const cachePlan = emitCachePlan({

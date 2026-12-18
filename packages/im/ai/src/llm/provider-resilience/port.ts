@@ -151,16 +151,20 @@ export function createResilientCompletionPort(
     } catch (error) {
       if (controller?.signal.aborted && !callerSignal?.aborted) {
         const reason: unknown = controller.signal.reason;
-        if (reason instanceof FirstResponseTimeoutError || reason instanceof AttemptTimeoutError) {
-          reportEvent({
-            type: "timeout",
-            model: model.id,
-            attempt: attemptNumber,
-            phase: reason instanceof FirstResponseTimeoutError ? "first_response" : "request",
-            timeoutMs: reason instanceof FirstResponseTimeoutError ? reason.timeoutMs : timeoutMs,
-          });
+        const isAbortFromAttempt = error === reason
+          || (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'));
+        if (isAbortFromAttempt) {
+          if (reason instanceof FirstResponseTimeoutError || reason instanceof AttemptTimeoutError) {
+            reportEvent({
+              type: "timeout",
+              model: model.id,
+              attempt: attemptNumber,
+              phase: reason instanceof FirstResponseTimeoutError ? "first_response" : "request",
+              timeoutMs: reason instanceof FirstResponseTimeoutError ? reason.timeoutMs : timeoutMs,
+            });
+          }
+          throw reason;
         }
-        throw reason;
       }
       throw error;
     } finally {

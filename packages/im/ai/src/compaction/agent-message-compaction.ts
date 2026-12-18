@@ -13,6 +13,7 @@ import {
 } from '../llm/types/agent-message.js';
 
 import { projectPromptContext } from '../memory/prompt-context.js';
+import { stripProviderOpaqueAssistantState } from '../llm/repair-agent-messages.js';
 import type { Model } from '../llm/types/model.js';
 import { createContext } from '../llm/index.js';
 import type { LlmCompletionPort } from '../llm/llm-api-runtime.js';
@@ -21,6 +22,7 @@ import {
   DEFAULT_CONTEXT_TOKENS,
   MAX_CONSECUTIVE_AUTOCOMPACT_FAILURES,
 } from './compaction.js';
+import { estimateTextTokens } from './token-counter.js';
 import {
   estimateAgentMessageTokens,
   estimateAgentMessagesTokens,
@@ -137,6 +139,36 @@ function agentMessageToTranscriptLine(message: AgentMessage): string {
   return `[${message.role}] ${JSON.stringify(message)}`;
 }
 
+function clipLineToTokenBudget(line: string, maxTokens: number): string {
+  const estimatedTokens = estimateTextTokens(line);
+  if (estimatedTokens <= maxTokens) return line;
+  // Scale proportionally from the line's actual token density so CJK (~1 char/token) never overflows or yields negative counts.
+  const maxChars = Math.max(256, Math.floor(line.length * (maxTokens / estimatedTokens)));
+  if (maxChars >= line.length) return line;
+  return `${line.slice(0, maxChars)}\n...[truncated ${line.length - maxChars} chars for compaction]`;
+}
+
+function chunkTranscriptLines(lines: readonly string[], maxChunkTokens: number): string[] {
+  const chunks: string[] = [];
+  const perLineCap = Math.max(512, Math.floor(maxChunkTokens * 0.6));
+  let current: string[] = [];
+  let currentTokens = 0;
+  for (const rawLine of lines) {
+    const line = clipLineToTokenBudget(rawLine, perLineCap);
+    const lineTokens = estimateTextTokens(line) + 1;
+    if (current.length > 0 && currentTokens + lineTokens > maxChunkTokens) {
+      chunks.push(current.join('\n'));
+      current = [line];
+      currentTokens = lineTokens;
+    } else {
+      current.push(line);
+      currentTokens += lineTokens;
+    }
+  }
+  if (current.length > 0) chunks.push(current.join('\n'));
+  return chunks;
+}
+
 async function summarizeAgentMessages(
   transport: LlmCompletionPort,
   model: Model,
@@ -154,35 +186,43 @@ async function summarizeAgentMessages(
     systemPrompt += `\n\nAdditional instructions: ${customInstructions}`;
   }
 
-  const conversation = projectPromptContext(messages).map(agentMessageToTranscriptLine).join('\n');
-  let userContent = '';
-  if (previousSummary) {
-    userContent += `Previous summary:\n${previousSummary}\n\n`;
-  }
-  userContent += `New conversation:\n${conversation}\n\nGenerate the updated full summary.`;
+  const lines = projectPromptContext(messages).map(agentMessageToTranscriptLine);
+  const summaryWindow = model.contextWindow && model.contextWindow > 0 ? model.contextWindow : DEFAULT_CONTEXT_TOKENS;
+  const maxChunkTokens = Math.max(2048, Math.floor(summaryWindow * 0.6));
+  const chunks = chunkTranscriptLines(lines, maxChunkTokens);
 
+  let rollingSummary = previousSummary;
   try {
-    signal?.throwIfAborted();
-    const assistant = await transport.completeSimple(
-      model,
-      createContext(systemPrompt, [createUserMessage(userContent)]),
-      signal ? { signal } : undefined,
-    );
-    signal?.throwIfAborted();
-    // 只接纳完整文本摘要，不能把截断片段或请求工具的响应写成历史事实。
-    if (assistant.stopReason !== 'stop' || assistant.content.some(block => block.type === 'toolCall')) {
-      throw new Error(`Summarization did not complete: ${assistant.stopReason}`);
+    for (const conversation of chunks) {
+      let userContent = '';
+      if (rollingSummary) {
+        userContent += `Previous summary:\n${rollingSummary}\n\n`;
+      }
+      userContent += `New conversation:\n${conversation}\n\nGenerate the updated full summary.`;
+
+      signal?.throwIfAborted();
+      const assistant = await transport.completeSimple(
+        model,
+        createContext(systemPrompt, [createUserMessage(userContent)]),
+        signal ? { signal } : undefined,
+      );
+      signal?.throwIfAborted();
+      // 只接纳完整文本摘要，不能把截断片段或请求工具的响应写成历史事实。
+      if (assistant.stopReason !== 'stop' || assistant.content.some(block => block.type === 'toolCall')) {
+        throw new Error(`Summarization did not complete: ${assistant.stopReason}`);
+      }
+      const text = assistant.content
+        .filter(b => b.type === 'text')
+        .map(b => (b.type === 'text' ? b.text : ''))
+        .join('\n')
+        .trim();
+      // 空摘要视为失败：不能把占位文本当真摘要注入（会静默丢历史）
+      if (!text) {
+        throw new Error('Summarization returned empty content');
+      }
+      rollingSummary = text;
     }
-    const text = assistant.content
-      .filter(b => b.type === 'text')
-      .map(b => (b.type === 'text' ? b.text : ''))
-      .join('\n')
-      .trim();
-    // 空摘要视为失败：不能把占位文本当真摘要注入（会静默丢历史）
-    if (!text) {
-      throw new Error('Summarization returned empty content');
-    }
-    return text;
+    return rollingSummary ?? DEFAULT_SUMMARY_FALLBACK;
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : String(e);
     logger.warn(formatCompact({ summarize: 'fail', error: truncatePreview(message) }));
@@ -270,12 +310,13 @@ export async function compactAgentMessages(params: {
   if (summaryTokens >= beforeTokens) {
     throw new Error('Summarization did not reduce context tokens');
   }
+  const keptMessages = stripProviderOpaqueAssistantState(toKeep);
   return {
     summary,
-    keptMessages: toKeep,
+    keptMessages,
     compactedCount: toCompact.length,
     savedTokens: Math.max(0, estimateAgentMessagesTokens(projectPromptContext(messages))
-      - estimateAgentMessagesTokens(projectPromptContext([summaryAsAgentUserMessage(summary), ...toKeep]))),
+      - estimateAgentMessagesTokens(projectPromptContext([summaryAsAgentUserMessage(summary), ...keptMessages]))),
   };
 }
 
