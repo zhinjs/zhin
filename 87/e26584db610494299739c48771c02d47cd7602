@@ -1,0 +1,46 @@
+.changeset/fix-anthropic-thinking-compaction-4xx-log.md
+  h_6f5e45c41d0910 6-9
+packages/im/agent/src/core/agent-core-settlement.ts
+  h_6f5e45c41d0910 35-36,235-281,283-285
+packages/im/agent/src/memory/compaction-runtime.ts
+  h_6f5e45c41d0910 1,333,416-417,419-423
+packages/im/agent/src/plugin-runtime/ingress/ambient-engagement.ts
+  h_6f5e45c41d0910 1043,1045,1049,1065-1089,1129,1131-1133,1136-1141,1143,1145-1148,1154-1160,1169-1171,1190
+packages/im/agent/src/plugin-runtime/ingress/ingress-ambient-stage.ts
+  h_6f5e45c41d0910 271
+packages/im/agent/src/plugin-runtime/ingress/unified-mailbox-spine.ts
+  h_6f5e45c41d0910 690
+packages/im/agent/src/security/policy-facade.ts
+  h_6f5e45c41d0910 263-282
+packages/im/agent/src/tool/turn-tool-runtime.ts
+  h_6f5e45c41d0910 412-413,716-740
+packages/im/agent/tests/memory/ambient-cancel.test.ts
+  h_6f5e45c41d0910 1-36
+packages/im/agent/tests/security/bash-hard-deny-order.test.ts
+  h_6f5e45c41d0910 1-60
+packages/im/ai/src/compaction/agent-message-compaction.ts
+  h_6f5e45c41d0910 25,142-169,187-190,192,194-221,223
+packages/im/ai/src/llm/context-overflow.ts
+  h_6f5e45c41d0910 24-25
+packages/im/ai/src/llm/gemini-context-cache.ts
+  h_6f5e45c41d0910 84-88,91-99,120,125,177
+packages/im/ai/src/llm/model-fallback/port.ts
+  h_6f5e45c41d0910 299-301,303
+packages/im/ai/src/llm/native/native-stream.ts
+  h_6f5e45c41d0910 263-264,281-292,317-333
+packages/im/ai/src/llm/provider-resilience/port.ts
+  h_6f5e45c41d0910 154-166
+packages/im/ai/tests/llm/resilience-and-stream-hardening.test.ts
+  h_6f5e45c41d0910 1-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "87e26584db610494299739c48771c02d47cd7602",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
