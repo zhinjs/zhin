@@ -8,7 +8,6 @@
  * Legacy rows that still carry a rendered header in `name` are read as facts. Stored history is never
  * mutated and `name` is never sent to a provider.
  */
-import { stripAssistantProviderState } from '../llm/repair-agent-messages.js';
 import {
   isEventMessage,
   type AgentMessage,
@@ -282,14 +281,14 @@ function prefixFirstText(message: TextMessage, header: string): TextMessage {
   const content = message.content as Array<{ type: string; text?: string; contextRef?: unknown; ephemeral?: boolean; perTurn?: boolean; presentation?: string }>;
   let index = content.findIndex(block => block.type === 'text' && block.presentation === 'user-input');
   if (index < 0) index = content.findIndex(block => block.type === 'text' && typeof block.text === 'string' && !block.contextRef && !block.ephemeral && !block.perTurn);
-  const next = index < 0
-    ? { ...message, content: [{ type: 'text', text: header }, ...message.content] } as TextMessage
-    : {
-        ...message,
-        content: content.map((part, i) => i === index ? { ...part, text: `${header}\n${content[index]!.text ?? ''}` } : part),
-      } as TextMessage;
-  // Mutating an assistant message's text invalidates provider-signed thinking/reasoning state.
-  return next.role === 'assistant' ? stripAssistantProviderState(next) : next;
+  if (index < 0) {
+    return { ...message, content: [{ type: 'text', text: header }, ...message.content] } as TextMessage;
+  }
+  const block = content[index]!;
+  return {
+    ...message,
+    content: content.map((part, i) => i === index ? { ...part, text: `${header}\n${block.text ?? ''}` } : part),
+  } as TextMessage;
 }
 
 function mergeFacts(before: ParticipantFacts, after: ParticipantFacts, beforeTs: number, afterTs: number): ParticipantFacts {

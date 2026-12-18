@@ -128,6 +128,8 @@ export interface ProviderStateScope {
   readonly protocol: string;
   readonly sessionKey?: string;
   readonly epoch?: string;
+  /** SHA-256 of the assistant's content blocks when stamped; any later rewrite invalidates opaque reasoning state. */
+  readonly contentDigest?: string;
 }
 
 export interface AssistantMessage extends AgentMessageBase {

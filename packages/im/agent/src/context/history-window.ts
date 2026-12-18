@@ -7,7 +7,7 @@ import type { AgentStartupConfig } from '../config/agent-startup.js';
  * are untouched), measured on what the model really gets (after projection), and always starts at
  * a turn boundary so a tool call and its results, or a merged turn, never get split.
  */
-import { estimateAgentMessagesTokens, lastTurnStart, projectPromptContext, stripAssistantProviderState, type AgentMessage, type AssistantMessage } from '@zhin.js/ai';
+import { estimateAgentMessagesTokens, lastTurnStart, projectPromptContext, type AgentMessage, type AssistantMessage } from '@zhin.js/ai';
 
 export type HistoryScene = 'group' | 'private' | 'masterPrivate';
 export type HistoryTokensConfig = NonNullable<NonNullable<AgentStartupConfig['context']>['historyTokens']>;
@@ -437,8 +437,7 @@ export function projectAssistantHistoryPlainText<T extends AgentMessage>(message
     });
     if (!msgChanged) return message;
     changed = true;
-    // Rewriting structured JSON into plain text invalidates provider-signed thinking/reasoning state.
-    return stripAssistantProviderState({ ...assistant, content }) as T;
+    return { ...assistant, content } as T;
   });
   return changed ? out : messages;
 }
