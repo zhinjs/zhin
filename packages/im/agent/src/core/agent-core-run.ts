@@ -303,30 +303,32 @@ export async function* runAgentLoopTextTurnRun(
     state,
   });
 
+  const { schedulePostTurnCompaction, ...turnContextCallbacks } = createTurnContextCallbacks({
+    input,
+    persistentConversation,
+    providerAlias,
+    modelId,
+    hasTools,
+    llmModel,
+    outputSchema,
+    historyTracker,
+    historyWindow,
+    compactionRuntime,
+    completionPort,
+    summaryExecution,
+    contextWindow,
+    fixedPromptTokens,
+    systemPrompt,
+    systemPromptCacheBreakpoint,
+    state,
+  });
+
   const loopConfig = {
     model: llmModel,
     transport: completionPort,
     maxIterations,
     sessionId,
-    ...createTurnContextCallbacks({
-      input,
-      persistentConversation,
-      providerAlias,
-      modelId,
-      hasTools,
-      llmModel,
-      outputSchema,
-      historyTracker,
-      historyWindow,
-      compactionRuntime,
-      completionPort,
-      summaryExecution,
-      contextWindow,
-      fixedPromptTokens,
-      systemPrompt,
-      systemPromptCacheBreakpoint,
-      state,
-    }),
+    ...turnContextCallbacks,
     getSteeringMessages: promptHooks?.getSteeringMessages
       ? () => queuedMessages(() => promptHooks.getSteeringMessages!()) : undefined,
     getFollowUpMessages: promptHooks?.getFollowUpMessages
@@ -656,12 +658,17 @@ export async function* runAgentLoopTextTurnRun(
     thinking,
     stoppedReason: stopped ?? (input.interactiveRun && state.lastAssistantNeedsHostReply ? state.lastAssistantText : undefined),
     // A host fallback is absent from the model transcript, so it cannot cover its canonical event.
-    projectConversation: (delivered) => appendConversationBatches(
-      repo,
-      sessionId,
-      conversationBatches,
-      replyPhases ? undefined : hostReply && delivered ? { ...delivered, contextRefs: undefined } : delivered,
-      conversationPhaseFacts,
-    ),
+    projectConversation: async (delivered) => {
+      await appendConversationBatches(
+        repo,
+        sessionId,
+        conversationBatches,
+        replyPhases ? undefined : hostReply && delivered ? { ...delivered, contextRefs: undefined } : delivered,
+        conversationPhaseFacts,
+      );
+      if (persistentConversation && !stopped) {
+        schedulePostTurnCompaction(repo);
+      }
+    },
   };
 }

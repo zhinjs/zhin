@@ -226,6 +226,33 @@ export function createTurnContextCallbacks(params: {
         loopHooks,
       });
     },
+    schedulePostTurnCompaction: (repo: import('@zhin.js/ai').ContextRepository) => {
+      if (!persistentConversation) return;
+      if (host.config.compaction?.enabled === false || host.config.compaction?.auto === false) return;
+      if (typeof compactionRuntime.schedulePostTurnCompaction !== 'function') return;
+      compactionRuntime.schedulePostTurnCompaction(sessionId, async (bgSignal) => {
+        const current = await repo.loadContext(sessionId);
+        if (bgSignal.aborted || current.messages.length < 2) return;
+        const reservedTokens = await fixedPromptTokens();
+        if (bgSignal.aborted) return;
+        await compactionRuntime.transformContext(current.messages, bgSignal, {
+          host,
+          sessionId,
+          transport: completionPort,
+          model: llmModel,
+          resolveExecution: summaryExecution,
+          compactionConfig: host.config.compaction,
+          contextWindow,
+          reservedTokens,
+          ...alignedCompactionOptions(reservedTokens, current.messages, false),
+          toldLedger: host.toldLedger?.render(sessionId),
+          mode: 'text',
+          persistSummary: true,
+          loopHooks,
+          isPostTurnBackground: true,
+        });
+      });
+    },
   };
 }
 

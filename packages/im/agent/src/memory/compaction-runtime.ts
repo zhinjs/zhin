@@ -43,6 +43,8 @@ export interface CompactionRuntimeOptions {
   keepRecentMessages?: number;
   /** Prior rolling summary to preserve during incremental compaction. */
   previousSummary?: string;
+  /** Internal flag: true when invoked from post-turn background compaction so it does not abort itself. */
+  isPostTurnBackground?: boolean;
 }
 
 export interface ContextBudgetCoordinationInput {
@@ -332,6 +334,7 @@ const MAX_COMPACTION_SESSIONS = 5000;
 export class AgentCompactionRuntime {
   readonly #states = new Map<string, AgentCompactionState>();
   readonly #previousSummaries = new Map<string, string>();
+  readonly #inFlightPostTurn = new Map<string, AbortController>();
   private readonly maxSessions: number;
   #alignment?: AgentCompactionRuntimeOptions;
 
@@ -383,12 +386,53 @@ export class AgentCompactionRuntime {
     return this.#states.size;
   }
 
+  get postTurnInFlightCount(): number {
+    return this.#inFlightPostTurn.size;
+  }
+
+  abortPostTurnCompaction(sessionId: string): void {
+    const active = this.#inFlightPostTurn.get(sessionId);
+    if (!active) return;
+    this.#inFlightPostTurn.delete(sessionId);
+    active.abort();
+  }
+
+  /**
+   * Schedules a best-effort background compaction after a turn's reply has already been delivered
+   * and persisted. Automatically deduplicated per session and aborted if a new turn starts or the
+   * runtime is cleared.
+   */
+  schedulePostTurnCompaction(
+    sessionId: string,
+    run: (signal: AbortSignal) => Promise<void>,
+  ): boolean {
+    if (this.#inFlightPostTurn.has(sessionId)) return false;
+    const controller = new AbortController();
+    this.#inFlightPostTurn.set(sessionId, controller);
+    void Promise.resolve()
+      .then(() => (controller.signal.aborted ? undefined : run(controller.signal)))
+      .catch(() => {
+        // Post-turn compaction is strictly best-effort; turn-boundary compaction remains the fallback.
+      })
+      .finally(() => {
+        if (this.#inFlightPostTurn.get(sessionId) === controller) {
+          this.#inFlightPostTurn.delete(sessionId);
+        }
+      });
+    return true;
+  }
+
   clear(): void {
+    for (const controller of this.#inFlightPostTurn.values()) {
+      controller.abort();
+    }
+    this.#inFlightPostTurn.clear();
     this.#states.clear();
     this.#previousSummaries.clear();
   }
 
   clearSession(sessionId: string): void {
+    this.abortPostTurnCompaction(sessionId);
     this.#states.delete(sessionId);
     this.#previousSummaries.delete(sessionId);
   }
@@ -418,6 +462,9 @@ export class AgentCompactionRuntime {
     signal: AbortSignal | undefined,
     options: CompactionRuntimeOptions,
   ): Promise<AgentMessage[]> {
+    if (!options.isPostTurnBackground) {
+      this.abortPostTurnCompaction(options.sessionId);
+    }
     if (signal?.aborted) return messages;
 
     const cfg = resolveAgentCompactionConfig(
