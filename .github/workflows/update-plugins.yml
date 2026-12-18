@@ -11,6 +11,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Dispatch CI on the registry PR branch when it was pushed with GITHUB_TOKEN.
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,6 +22,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      HAS_PR_TOKEN: ${{ secrets.PLUGIN_REGISTRY_PR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
 
@@ -33,12 +37,13 @@ jobs:
       # Opens or updates one PR from the fixed branch below. If plugins.json is
       # unchanged versus main, no PR is opened (and a stale one is closed).
       #
-      # PRs opened with GITHUB_TOKEN do not trigger other workflows, so the
-      # required CI checks will not run on them. Set the optional
-      # PLUGIN_REGISTRY_PR_TOKEN secret (fine-grained PAT with contents and
-      # pull-requests write on this repo) to have CI run automatically;
-      # otherwise a maintainer must re-trigger CI on the PR.
+      # PRs opened with GITHUB_TOKEN do not start pull_request workflows (GitHub
+      # only queues them as "action_required"), so the next step dispatches CI
+      # on the PR branch instead. If the optional PLUGIN_REGISTRY_PR_TOKEN
+      # secret (fine-grained PAT with contents and pull-requests write) is set,
+      # the PR triggers CI by itself and no dispatch is needed.
       - name: Open or update registry PR
+        id: cpr
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
           token: ${{ secrets.PLUGIN_REGISTRY_PR_TOKEN || secrets.GITHUB_TOKEN }}
@@ -53,3 +58,15 @@ jobs:
             Automated refresh of `docs/public/plugins.json` from npm by the
             **Update Plugin Registry** workflow (`scripts/update-plugins.mjs`).
             Each scheduled run updates this same PR.
+
+      # workflow_dispatch is the one event GITHUB_TOKEN may start. The run
+      # checks out the branch head, which is the PR head SHA, so the required
+      # `checks` status lands on the PR.
+      - name: Run CI on registry PR
+        if: >-
+          env.HAS_PR_TOKEN != 'true'
+          && (steps.cpr.outputs.pull-request-operation == 'created'
+              || steps.cpr.outputs.pull-request-operation == 'updated')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref chore/update-plugin-registry
