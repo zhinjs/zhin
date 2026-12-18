@@ -277,9 +277,11 @@ function readCandidatePlannedPackages(range) {
 }
 
 /**
- * Per package: files the candidate changed that are also changed since the package's release
- * baseline (its version tag, or the version commit awaiting a tag), so a version PR's own bump
- * does not count as an unreleased change.
+ * Per package: files the candidate changed. When the package's release baseline (its version tag,
+ * or the version commit awaiting a tag) lies inside the candidate's own range, only files also
+ * changed after it count, so a version PR's bump (alone or in a merge group) is not an unreleased
+ * change. A baseline at or before the merge base filters nothing: a PR that reverts a file main
+ * changed after the tag still changes the package.
  */
 function readCandidateCoveragePackages({ packages, tagToCommit, versionedBaselines }, range) {
   const diffByBaseline = new Map();
@@ -289,12 +291,20 @@ function readCandidateCoveragePackages({ packages, tagToCommit, versionedBaselin
     }
     return diffByBaseline.get(baselineCommit);
   };
+  const insideRangeCache = new Map();
+  const insideRange = (commit) => {
+    if (!insideRangeCache.has(commit)) {
+      const isAncestor = (ancestor, descendant) => spawnSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], { cwd: root }).status === 0;
+      insideRangeCache.set(commit, !isAncestor(commit, range.mergeBase) && isAncestor(range.mergeBase, commit));
+    }
+    return insideRangeCache.get(commit);
+  };
   return packages.map((pkg) => {
     const prefix = `${pkg.directory}/`;
     let changedFiles = range.changedFiles.filter((file) => file.startsWith(prefix));
     const baselineRef = versionedBaselines.get(pkg.name) ?? `${pkg.name}@${pkg.version}`;
-    const baselineCommit = versionedBaselines.has(pkg.name) ? baselineRef : tagToCommit.get(baselineRef);
-    if (changedFiles.length > 0 && baselineCommit) {
+    const baselineCommit = tagToCommit.get(baselineRef) ?? (versionedBaselines.has(pkg.name) ? baselineRef : undefined);
+    if (changedFiles.length > 0 && baselineCommit && insideRange(baselineCommit)) {
       const sinceBaseline = changedSince(baselineCommit);
       changedFiles = changedFiles.filter((file) => sinceBaseline.has(file));
     }

@@ -671,6 +671,14 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
     });
 
+    it('accepts a version commit already tagged inside the candidate range', () => {
+      const repo = fixture();
+      const base = repo.git('rev-parse', 'HEAD');
+      repo.bump();
+      repo.git('tag', '@test/demo@1.1.1');
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
+    });
+
     it('measures from the merge base, ignoring changes main made after the PR branched', () => {
       const repo = fixture();
       const branchPoint = branch(repo);
@@ -684,6 +692,19 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       repo.git('checkout', '-q', 'feature');
       expect(branchPoint).not.toBe(mainTip);
       expect(repo.check({ PR_SCOPE_BASE: mainTip }).status).toBe(0);
+    });
+
+    it('rejects a PR that reverts a file main changed after the tag', () => {
+      const repo = fixture();
+      repo.bump();
+      repo.git('tag', '@test/demo@1.1.1');
+      repo.write('packages/demo/src/index.ts', 'export const value = 5;\n');
+      repo.write('.changeset/main-fix.md', '---\n"@test/demo": patch\n---\nMain fix.\n');
+      repo.commit();
+      const base = branch(repo);
+      repo.write('packages/demo/src/index.ts', 'export const value = 1;\n');
+      repo.commit();
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(1);
     });
 
     it('rejects a malformed base', () => {
