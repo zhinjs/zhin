@@ -7,6 +7,7 @@ import {
 import { resolveMessageIds } from '../../../src/session.js';
 import { messages as t, sourceName as displayName } from '../../../src/i18n.js';
 import { musicRuntimeToken } from '../../../src/runtime.js';
+import { describeMusicError } from '../../../src/http.js';
 
 const QR_LOGIN_SOURCES: Record<string, QrLoginSource> = {
   qq: 'qq',
@@ -50,7 +51,7 @@ export default defineCommand<unknown, string, Message>({
     try {
       qrResult = await runtime.logins.start(source, key, locale);
     } catch (err) {
-      return t(locale, 'qrFailed', { source: sourceName, error: err instanceof Error ? err.message : String(err) });
+      return t(locale, 'qrFailed', { source: sourceName, error: describeMusicError(err, locale) });
     }
 
     const replyFn = input?.$reply;

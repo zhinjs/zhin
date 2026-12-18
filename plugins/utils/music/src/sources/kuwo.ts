@@ -1,4 +1,5 @@
 import type { MusicSearchService, MusicDetail, MusicInfo } from '../types.js';
+import { isMusicRequestError, musicRequest } from '../http.js';
 
 interface KuwoSearchItem {
   rid: number;
@@ -24,8 +25,7 @@ export class KuwoMusicService implements MusicSearchService {
       url.searchParams.set('mobi', '1');
       url.searchParams.set('vipver', '1');
 
-      const response = await fetch(url, { method: 'GET' });
-      const text = await response.text();
+      const text = await musicRequest(url, { method: 'GET' }, (response) => response.text());
       const data = JSON.parse(text.replace(/'/g, '"')) as {
         abslist?: KuwoSearchItem[];
       };
@@ -40,7 +40,8 @@ export class KuwoMusicService implements MusicSearchService {
         duration: item.duration,
         url: `https://www.kuwo.cn/play_detail/${item.rid}`,
       }));
-    } catch {
+    } catch (error) {
+      if (isMusicRequestError(error)) throw error;
       return [];
     }
   }
@@ -50,11 +51,10 @@ export class KuwoMusicService implements MusicSearchService {
     url.searchParams.set('mid', id);
     url.searchParams.set('httpsStatus', '1');
 
-    const response = await fetch(url, {
+    const result = await musicRequest(url, {
       method: 'GET',
       headers: { Referer: 'https://www.kuwo.cn/', csrf: id },
-    });
-    const result = (await response.json()) as {
+    }, (response) => response.json() as Promise<{
       data?: {
         name?: string;
         artist?: string;
@@ -63,7 +63,7 @@ export class KuwoMusicService implements MusicSearchService {
         albumpic?: string;
         duration?: number;
       };
-    };
+    }>);
     const info = result.data;
     if (!info) throw new Error('Music not found');
 
@@ -82,11 +82,10 @@ export class KuwoMusicService implements MusicSearchService {
 
   async getAudioUrl(id: string): Promise<string> {
     const url = `https://antiserver.kuwo.cn/anti.s?type=convert_url3&rid=${id}&format=mp3`;
-    const response = await fetch(url, {
+    const text = await musicRequest(url, {
       method: 'GET',
       redirect: 'follow',
-    });
-    const text = await response.text();
+    }, (response) => response.text());
     const match = /http[^\s]+/.exec(text);
     if (match) return match[0];
     throw new Error('Audio URL not found');

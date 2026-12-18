@@ -29,5 +29,6 @@ export default defineAgentTool<{
       String(keyword),
       source,
       typeof limit === 'number' ? limit : 5,
+      context.locale,
     ),
 });
