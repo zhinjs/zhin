@@ -6,7 +6,12 @@ import type { LlmTool, ParsedToolCall } from './types/tool.js';
 import { isContextOverflowError } from '../compaction/agent-message-compaction.js';
 import { estimateAgentMessagesTokens } from '../compaction/agent-message-tokens.js';
 import type { LlmCompletionPort, LlmToolChoice, StreamOptions } from './llm-api-runtime.js';
-import { createIncrementalRepair, stripProviderOpaqueAssistantState } from './repair-agent-messages.js';
+import { isInvalidReasoningStateError } from './provider-resilience.js';
+import {
+  createIncrementalRepair,
+  hasProviderOpaqueAssistantState,
+  stripProviderOpaqueAssistantState,
+} from './repair-agent-messages.js';
 import { validateToolCall } from './validate-tool-call.js';
 import { isTieredParallelTool, mergeToolsAppendOnly } from './tiered-tool-buckets.js';
 export interface BeforeToolCallContext {
@@ -389,6 +394,30 @@ export async function* agentLoop(
           } catch (retryError) {
             error = retryError as Error; // eslint-disable-line no-ex-assign -- intentional re-assignment for retry
           }
+        }
+      }
+      if (
+        !assistant!
+        && requestContext
+        && !signal?.aborted
+        && isInvalidReasoningStateError(error)
+        && hasProviderOpaqueAssistantState(messages)
+      ) {
+        // Self-heal poisoned persisted history (e.g. legacy invalid thinking signature or expired
+        // item_reference): strip provider-opaque assistant state once and retry cleanly.
+        repairer.reset();
+        const sanitized = stripProviderOpaqueAssistantState(messages);
+        if (iteration > 0) {
+          thinkingDisabledByCompaction = true;
+        }
+        messages.splice(0, messages.length, ...sanitized);
+        try {
+          const retryContext = await buildLlmContext();
+          if (!signal?.aborted) {
+            assistant = await config.transport.complete(config.model, retryContext, buildStepStreamOptions());
+          }
+        } catch (retryError) {
+          error = retryError as Error; // eslint-disable-line no-ex-assign -- intentional re-assignment for retry
         }
       }
       if (!assistant!) {

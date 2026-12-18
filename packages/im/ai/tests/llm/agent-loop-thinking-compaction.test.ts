@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { compactAgentMessages } from '../../src/compaction/agent-message-compaction.js';
 import { agentLoop } from '../../src/llm/agent-loop.js';
+import { classifyProviderError, isInvalidReasoningStateError } from '../../src/llm/provider-resilience.js';
 import type { AgentMessage, AssistantMessage, Model, StreamOptions } from '../../src/llm/types.js';
 import { ProviderResponseError } from '../../src/llm/provider-error-facts.js';
 
@@ -177,5 +178,56 @@ describe('agentLoop Anthropic signed thinking + compaction safety', () => {
     const keptAssistant = result.keptMessages.find((m) => m.role === 'assistant') as AssistantMessage;
     expect(keptAssistant.providerStateScope).toBeUndefined();
     expect(keptAssistant.content).toEqual([{ type: 'text', text: 'kept reply' }]);
+  });
+
+  it('self-heals poisoned persisted history when provider rejects invalid thinking signature', async () => {
+    const raw400 = Object.assign(new Error('HTTP 400'), {
+      statusCode: 400,
+      responseBody: JSON.stringify({
+        type: 'error',
+        error: { type: 'invalid_request_error', message: 'messages.3.content.0: Invalid `signature` in `thinking` block' },
+      }),
+    });
+    const classification = classifyProviderError(raw400);
+    expect(classification).toMatchObject({ kind: 'bad_request', status: 400, invalidReasoningState: true });
+    const safeError = new ProviderResponseError(classification);
+    expect(isInvalidReasoningStateError(safeError)).toBe(true);
+
+    let call = 0;
+    const seenMessages: AgentMessage[][] = [];
+    const transport = {
+      complete: vi.fn(async (_model: Model, ctx: { messages: AgentMessage[] }) => {
+        call += 1;
+        seenMessages.push(ctx.messages);
+        if (call === 1) throw safeError;
+        return makeAssistant([{ type: 'text', text: 'recovered reply' }], 'stop');
+      }),
+    };
+
+    const poisonedHistory: AgentMessage[] = [
+      { role: 'user', content: [{ type: 'text', text: 'earlier' }], timestamp: 1 },
+      {
+        ...makeAssistant([
+          { type: 'thinking', thinking: '', providerOptions: { anthropic: { signature: 'bad-legacy-sig' } } },
+          { type: 'text', text: 'earlier reply' },
+        ]),
+        timestamp: 2,
+      },
+    ];
+    const prompt: AgentMessage = { role: 'user', content: [{ type: 'text', text: 'hello now' }], timestamp: 3 };
+    const finalMessages: AssistantMessage[] = [];
+    for await (const ev of agentLoop(
+      prompt,
+      { systemPrompt: 'sys', messages: poisonedHistory, tools: [] },
+      { model: testModel, transport, reasoning: 'medium' },
+    )) {
+      if (ev.type === 'message_end') finalMessages.push(ev.message);
+    }
+
+    expect(call).toBe(2);
+    expect(finalMessages.at(-1)?.stopReason).toBe('stop');
+    expect(finalMessages.at(-1)?.content).toEqual([{ type: 'text', text: 'recovered reply' }]);
+    const retriedHistoryAssistant = seenMessages[1]!.find((m) => m.role === 'assistant') as AssistantMessage;
+    expect(retriedHistoryAssistant.content).toEqual([{ type: 'text', text: 'earlier reply' }]);
   });
 });

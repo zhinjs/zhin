@@ -105,6 +105,17 @@ export function repairAgentMessagesForLlm(messages: AgentMessage[]): AgentMessag
   return out;
 }
 
+export function hasProviderOpaqueAssistantState(messages: readonly AgentMessage[]): boolean {
+  return messages.some((msg) => {
+    if (msg.role !== 'assistant' || !Array.isArray(msg.content)) return false;
+    const assistant = msg as AssistantMessage;
+    if (assistant.providerStateScope !== undefined) return true;
+    return assistant.content.some(
+      (block) => block.type === 'thinking' || ('providerOptions' in block && block.providerOptions !== undefined),
+    );
+  });
+}
+
 export function stripAssistantProviderState(assistant: AssistantMessage): AssistantMessage {
   const { providerStateScope: _scope, ...rest } = assistant;
   const content = assistant.content
