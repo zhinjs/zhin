@@ -155,8 +155,9 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
   #generation = 0;
   /** 连续重连失败计数，open 成功后复位。 */
   #attempt = 0;
-  /** 重连循环单例旗标（防叠套）。 */
-  #reconnectRunning = false;
+  /** 重连循环单调令牌（0 表示无活跃循环；stop() 立即清零，避免旧循环 finally 竞态卡死）。 */
+  #activeReconnectToken = 0;
+  #nextReconnectToken = 0;
   #reconnectTimer?: NodeJS.Timeout;
   #reconnectWake?: (elapsed: boolean) => void;
   #heartbeatTimer?: NodeJS.Timeout;
@@ -223,6 +224,7 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
   async stop(): Promise<void> {
     const wasActive = this.#state !== 'stopped';
     this.#state = 'stopped';
+    this.#activeReconnectToken = 0;
     this.#awaitingWatchdogClose = false;
     this.#attempt = 0;
     this.stopHeartbeat();
@@ -376,20 +378,20 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
     }
   }
 
-  /** 武装重连循环（单例，防叠套）。 */
+  /** 武装重连循环（令牌单例，防叠套且不受旧循环 finally 竞态影响）。 */
   #scheduleReconnect(): void {
-    if (this.#reconnectRunning) return;
-    this.#reconnectRunning = true;
-    void this.#reconnectLoop().finally(() => {
-      this.#reconnectRunning = false;
-    });
+    if (this.#activeReconnectToken !== 0) return;
+    const token = ++this.#nextReconnectToken;
+    this.#activeReconnectToken = token;
+    void this.#reconnectLoop(token);
   }
 
-  async #reconnectLoop(): Promise<void> {
+  async #reconnectLoop(token: number): Promise<void> {
     const config = this.#reconnect;
     const connect = this.#connect;
-    if (!config || !connect) return;
-    while (this.#state === 'reconnecting') {
+    try {
+      if (!config || !connect) return;
+      while (this.#state === 'reconnecting' && this.#activeReconnectToken === token) {
       if (this.#attempt >= config.maxAttempts) {
         this.#state = 'closed';
         logger.warn(formatCompact({
@@ -414,7 +416,7 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
         attempt: this.#attempt + 1,
       }));
       const elapsed = await this.#sleep(delay);
-      if (!elapsed || this.#currentState() !== 'reconnecting') return;
+      if (!elapsed || this.#currentState() !== 'reconnecting' || this.#activeReconnectToken !== token) return;
       const generation = this.#generation + 1;
       try {
         await this.#runConnect(connect);
@@ -443,10 +445,14 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
         }));
         continue;
       }
+      if (this.#activeReconnectToken === token) this.#activeReconnectToken = 0;
       this.#state = 'open';
       this.#attempt = 0;
       logger.info(formatCompact({ op: 'reconnect', endpoint: this.#name, ok: true }));
       return;
+    }
+    } finally {
+      if (this.#activeReconnectToken === token) this.#activeReconnectToken = 0;
     }
   }
 

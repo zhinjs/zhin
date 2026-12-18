@@ -51,6 +51,31 @@ class ProcessTransport implements MessageTransport {
   async close(): Promise<void> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return;
     this.child.kill();
-    await new Promise<void>((resolve) => this.child.once('exit', () => resolve()));
+    await new Promise<void>((resolve) => {
+      let forceTimer: NodeJS.Timeout | undefined;
+      const finish = () => {
+        clearTimeout(killTimer);
+        if (forceTimer) clearTimeout(forceTimer);
+        this.child.off('exit', finish);
+        resolve();
+      };
+      const killTimer = setTimeout(() => {
+        if (this.child.exitCode !== null || this.child.signalCode !== null) {
+          finish();
+          return;
+        }
+        let killed = false;
+        try { killed = this.child.kill('SIGKILL'); } catch { killed = false; }
+        if (!killed) {
+          finish();
+          return;
+        }
+        // Keep waiting for OS reap/'exit', with a bounded fallback for uninterruptible children.
+        forceTimer = setTimeout(finish, 1_000);
+        forceTimer.unref?.();
+      }, 2_000);
+      killTimer.unref?.();
+      this.child.once('exit', finish);
+    });
   }
 }

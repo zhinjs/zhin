@@ -309,6 +309,7 @@ export class InboundRuntime {
         conversation,
         enrichedSender,
         incoming: input,
+        signal: operationSignal,
         routeRequest: {
           conversation,
           senderId: String(enrichedSender?.id ?? ''),

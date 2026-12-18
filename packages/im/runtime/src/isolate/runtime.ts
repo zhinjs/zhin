@@ -202,12 +202,19 @@ class IsolatedInstance implements IsolatedPluginHandle {
         this.#fail(error);
         void this.transport.close();
       }, timeoutMs);
+      timer.unref?.();
       this.#pending.set(id, {
         resolve: (value) => resolve(value as TResult),
         reject,
         timer,
       });
-      this.transport.send({ type: 'request', id, method, payload });
+      try {
+        this.transport.send({ type: 'request', id, method, payload });
+      } catch (sendError) {
+        this.#pending.delete(id);
+        clearTimeout(timer);
+        reject(sendError instanceof Error ? sendError : new Error(String(sendError)));
+      }
     });
   }
 
@@ -281,6 +288,7 @@ class IsolatedInstance implements IsolatedPluginHandle {
         if (!method) throw new Error(`Host RPC method is not allowed: ${message.method}`);
         const value = await method(message.input, { owner: this.owner });
         assertCloneable(value, `Host RPC result for ${message.method}`);
+        if (this.#closed || this.#status === 'failed') return;
         this.transport.send({ type: 'host-result', id: message.id, ok: true, value });
       });
       if (!handled) {
@@ -288,12 +296,17 @@ class IsolatedInstance implements IsolatedPluginHandle {
       }
       await handled;
     } catch (error) {
-      this.transport.send({
-        type: 'host-result',
-        id: message.id,
-        ok: false,
-        error: serializeError(error),
-      });
+      if (this.#closed || this.#status === 'failed') return;
+      try {
+        this.transport.send({
+          type: 'host-result',
+          id: message.id,
+          ok: false,
+          error: serializeError(error),
+        });
+      } catch {
+        // Transport already closed while host RPC was in flight; nothing left to deliver.
+      }
     }
   }
 
