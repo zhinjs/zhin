@@ -1,5 +1,13 @@
 # @zhin.js/plugin-music
 
+## 1.1.54
+
+### Patch Changes
+
+- db1bb9d: fix(music): 给音乐平台的所有网络请求加超时：每次请求（含读响应体）最多 10 秒，选歌最多串行 3 次请求。接口卡住时点歌、选歌、扫码登录不再要等约 5 分钟，而是回复「请求 xxx 超时（10 秒无响应），请稍后再试」；搜索超时或连不上时不再误报「未找到相关歌曲」。`searchMusic` 失败时返回 `{ success: false, error }`。
+- Updated dependencies [ff7f2fd]
+  - @zhin.js/core@1.15.17
+
 ## 1.1.53
 
 ### Patch Changes

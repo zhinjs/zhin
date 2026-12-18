@@ -1,5 +1,17 @@
 # zhin.js
 
+## 1.11.18
+
+### Patch Changes
+
+- Updated dependencies [ff7f2fd]
+- Updated dependencies [28c47f2]
+  - @zhin.js/adapter@1.6.17
+  - @zhin.js/core@1.15.17
+  - @zhin.js/schedule@1.1.6
+  - @zhin.js/host-http@1.8.18
+  - @zhin.js/kernel@1.7.4
+
 ## 1.11.17
 
 ### Patch Changes

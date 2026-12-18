@@ -1,5 +1,12 @@
 # @zhin.js/kernel
 
+## 1.7.4
+
+### Patch Changes
+
+- Updated dependencies [28c47f2]
+  - @zhin.js/schedule@1.1.6
+
 ## 1.7.3
 
 ### Patch Changes
