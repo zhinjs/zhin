@@ -263,6 +263,13 @@ commit as the baseline for packages awaiting publication. Package changes added 
 commit still need a changeset; a package with neither a tag nor a valid version record is blocked.
 Tags are created by the real publish flow and never need to be created ahead of time.
 
+CI (pull requests, the merge queue and pushes to main) passes the comparison base `PR_SCOPE_BASE`.
+Coverage then only looks at packages the candidate changed since it diverged from that base, and only
+counts changesets the candidate itself added or edited (plus the dependents they propagate to).
+Changesets already pending on main do not count: a version PR may consume them first, and a PR that
+relied on them would only fail in the merge queue, evicting the PRs queued behind it. Local runs and
+full validation do not set the variable and keep checking the whole repository.
+
 Internal peer dependencies use `workspace:^` so compatible internal minor releases publish as caret
 ranges instead of exact versions, which would otherwise push unrelated upstream packages to major. Private examples do not participate in Changesets versioning or tags.
 
