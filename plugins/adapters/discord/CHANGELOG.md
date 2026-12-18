@@ -1,5 +1,14 @@
 # @zhin.js/adapter-discord
 
+## 1.1.58
+
+### Patch Changes
+
+- Updated dependencies [ff7f2fd]
+  - @zhin.js/adapter@1.6.17
+  - @zhin.js/core@1.15.17
+  - @zhin.js/host-http@1.8.18
+
 ## 1.1.57
 
 ### Patch Changes

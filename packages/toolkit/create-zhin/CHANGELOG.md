@@ -1,5 +1,11 @@
 # create-zhin-app
 
+## 1.3.17
+
+### Patch Changes
+
+- @zhin.js/scaffold-wizard@1.4.16
+
 ## 1.3.16
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @zhin.js/host-http
 
+## 1.8.18
+
+### Patch Changes
+
+- Updated dependencies [28c47f2]
+  - @zhin.js/schedule@1.1.6
+
 ## 1.8.17
 
 ### Patch Changes

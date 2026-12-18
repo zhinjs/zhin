@@ -1,5 +1,14 @@
 # @zhin.js/gateway
 
+## 1.9.17
+
+### Patch Changes
+
+- Updated dependencies [ff7f2fd]
+  - @zhin.js/runtime@1.8.8
+  - @zhin.js/scaffold-wizard@1.4.16
+  - @zhin.js/host-http@1.8.18
+
 ## 1.9.16
 
 ### Patch Changes
