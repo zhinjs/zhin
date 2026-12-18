@@ -9,6 +9,7 @@ const logger = getLogger('telegram');
 const RETRY_DELAY_MS = 2_000;
 const BACKOFF_DELAY_MS = 10_000;
 const MAX_CONSECUTIVE_FAILURES = 5;
+const MAX_POISON_UPDATE_RETRIES = 3;
 const DEFAULT_POLL_TIMEOUT_SEC = 30;
 
 export interface TelegramPollingHost {
@@ -29,6 +30,8 @@ export async function runTelegramPollLoop(
   abortSignal: AbortSignal,
 ): Promise<void> {
   let consecutiveFailures = 0;
+  let failedUpdateId: number | undefined;
+  let updateFailures = 0;
   while (!abortSignal.aborted) {
     try {
       const updates = await host.callApi<TelegramUpdate[]>('getUpdates', {
@@ -37,15 +40,46 @@ export async function runTelegramPollLoop(
         allowed_updates: host.allowedUpdates,
       }, abortSignal);
       host.setPollingHealthy?.(true);
+      let handledAny = false;
+      let skippedPoison = false;
       for (const update of updates) {
         // A transport may resolve after cancellation; never admit that late batch.
         if (abortSignal.aborted) return;
         if (update.update_id < host.getUpdateOffset()) continue;
-        await host.handleUpdate(update);
-        // Acknowledgement follows successful framework admission, never receipt.
-        host.setUpdateOffset(update.update_id + 1);
+        try {
+          await host.handleUpdate(update);
+          // Acknowledgement follows successful framework admission, never receipt.
+          host.setUpdateOffset(update.update_id + 1);
+          failedUpdateId = undefined;
+          updateFailures = 0;
+          handledAny = true;
+        } catch (updateErr) {
+          if (abortSignal.aborted) return;
+          if (failedUpdateId === update.update_id) {
+            updateFailures += 1;
+          } else {
+            failedUpdateId = update.update_id;
+            updateFailures = 1;
+          }
+          if (updateFailures >= MAX_POISON_UPDATE_RETRIES) {
+            logger.error(formatCompact({
+              op: 'poll_skip_poison_update',
+              update_id: update.update_id,
+              attempts: updateFailures,
+              error: updateErr instanceof Error ? updateErr.message : String(updateErr),
+            }));
+            host.setUpdateOffset(update.update_id + 1);
+            failedUpdateId = undefined;
+            updateFailures = 0;
+            skippedPoison = true;
+            continue;
+          }
+          throw updateErr;
+        }
       }
-      consecutiveFailures = 0;
+      if (!skippedPoison || handledAny) {
+        consecutiveFailures = 0;
+      }
     } catch (err) {
       if (abortSignal.aborted) return;
       host.setPollingHealthy?.(false);
