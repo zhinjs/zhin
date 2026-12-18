@@ -267,31 +267,8 @@ function latestToolExecutionCause(messages: readonly AgentMessage[]): ToolExecut
 }
 
 /**
- * True when the active turn (after the latest `user` message) already contains an assistant
- * message with a cryptographically signed Anthropic `thinking` / `redacted_thinking` block.
- * Proactive compaction mid-tool-loop must be deferred in that state because rewriting the history
- * prefix invalidates Anthropic's thinking signature and triggers HTTP 400 (`invalid_request_error`).
- */
-function hasActiveTurnSignedThinking(messages: readonly AgentMessage[]): boolean {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const msg = messages[i];
-    if (!msg) continue;
-    if (msg.role === 'user') break;
-    if (msg.role === 'assistant' && Array.isArray(msg.content)) {
-      for (const block of msg.content) {
-        if (block.type === 'thinking') {
-          const anth = block.providerOptions?.anthropic;
-          if (anth?.signature || anth?.redactedData) return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * Strips `thinking` blocks from assistant messages after a forced overflow compaction rewrites the
- * history prefix, preventing stale pre-compaction signatures from being re-sent to Anthropic.
+ * Strips `thinking` blocks from assistant messages after an emergency mid-turn overflow compaction
+ * rewrites the history prefix, so no protocol receives stale pre-compaction reasoning blocks.
  */
 function stripThinkingBlocksAfterCompaction(messages: readonly AgentMessage[]): AgentMessage[] {
   let changed = false;
@@ -405,12 +382,13 @@ export async function* agentLoop(
         const failedTokens = estimateAgentMessagesTokens(requestContext.messages);
         let retryContext: Context | undefined;
         try {
-          const hadSignedThinking = hasActiveTurnSignedThinking(messages);
           const compacted = await config.onContextOverflow(messages, signal);
           if (compacted?.length) {
             repairer.reset();
-            const sanitized = hadSignedThinking ? stripThinkingBlocksAfterCompaction(compacted) : compacted;
-            if (hadSignedThinking) thinkingDisabledByCompaction = true;
+            const sanitized = stripThinkingBlocksAfterCompaction(compacted);
+            if (sanitized.length !== compacted.length || sanitized.some((m, idx) => m !== compacted[idx])) {
+              thinkingDisabledByCompaction = true;
+            }
             messages.splice(0, messages.length, ...sanitized);
           }
           if (!signal?.aborted) {
