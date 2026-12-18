@@ -1,0 +1,30 @@
+.changeset/fix-core-adapter-runtime-lifecycle.md
+  h_6f5e45c41d0910 1-10
+packages/im/adapter/src/endpoint-lifecycle.ts
+  h_6f5e45c41d0910 158-160,227,381,383-387,391,395
+packages/im/adapter/tests/endpoint-lifecycle-stop-restart.test.ts
+  h_6f5e45c41d0910 1-55
+packages/im/core/src/plugin-runtime/im/im-runtime.ts
+  h_6f5e45c41d0910 439-450
+packages/im/core/src/plugin-runtime/im/inbound-dedup.ts
+  h_6f5e45c41d0910 139,180-181,183-201,203,335,340,367
+packages/im/core/src/plugin-runtime/im/inbound-runtime.ts
+  h_6f5e45c41d0910 312
+packages/im/core/tests/inbound-dedup-abort.test.ts
+  h_6f5e45c41d0910 1-33
+packages/im/runtime/src/isolate/runtime.ts
+  h_6f5e45c41d0910 205,211-217,291,299-309
+packages/im/runtime/src/isolate/transport.ts
+  h_6f5e45c41d0910 54-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff7f2fd52779fa63f461c50adc4f962721b068ea",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
