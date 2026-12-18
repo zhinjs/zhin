@@ -1,0 +1,14 @@
+packages/im/ai/src/llm/agent-loop.ts
+  h_6f5e45c41d0910 270-271,388-391
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c6ee8ded54107dc7afb5085b5aa1b5d29f30929",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
