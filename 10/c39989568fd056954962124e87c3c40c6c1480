@@ -1,0 +1,22 @@
+.changeset/fix-anthropic-thinking-compaction-4xx-log.md
+  h_6f5e45c41d0910 3,6
+packages/im/agent/src/core/agent-core-run.ts
+  h_6f5e45c41d0910 306-325,331,661-672
+packages/im/agent/src/core/agent-core-settlement.ts
+  h_6f5e45c41d0910 229-255
+packages/im/agent/src/memory/compaction-runtime.ts
+  h_6f5e45c41d0910 46-47,337,389-424,426-429,435,465-467
+packages/im/agent/tests/memory/post-turn-compaction.test.ts
+  h_6f5e45c41d0910 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "10c39989568fd056954962124e87c3c40c6c1480",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
