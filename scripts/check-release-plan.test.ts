@@ -74,7 +74,7 @@ function fixture() {
       cwd: root,
       encoding: 'utf8',
       // Fixture packages are not on npm; the registry lookup is covered by registry-version-collisions.test.ts.
-      env: { ...process.env, INIT_CWD: path.resolve(import.meta.dirname, '..'), GITHUB_HEAD_REF: '', GITHUB_BASE_REF: '', ZHIN_RELEASE_REGISTRY_CHECK: 'off', ...env },
+      env: { ...process.env, INIT_CWD: path.resolve(import.meta.dirname, '..'), GITHUB_HEAD_REF: '', GITHUB_BASE_REF: '', PR_SCOPE_BASE: '', ZHIN_RELEASE_REGISTRY_CHECK: 'off', ...env },
     });
     return { status: result.status, output: result.stdout + result.stderr };
   };
@@ -589,5 +589,108 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(repo.check().status).toBe(1);
     });
   });
-});
 
+  describe('candidate coverage (PR_SCOPE_BASE)', () => {
+    // The template's main carries a pending `.changeset/fix.md` for @test/demo that no PR added.
+    const branch = (repo: ReturnType<typeof fixture>) => {
+      const base = repo.git('rev-parse', 'HEAD');
+      repo.git('checkout', '-qb', 'feature');
+      return base;
+    };
+
+    it('rejects a PR that only leans on a changeset pending on main', () => {
+      const repo = fixture();
+      const base = branch(repo);
+      repo.write('packages/demo/src/index.ts', 'export const value = 2;\n');
+      repo.commit();
+      expect(repo.check().status).toBe(0);
+      const result = repo.check({ PR_SCOPE_BASE: base });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('missing patch changesets of their own');
+      expect(result.output).toContain('packages/demo/src/index.ts');
+    });
+
+    it('fails the same PR in the merge queue once a version PR consumed main\'s changeset', () => {
+      const repo = fixture();
+      repo.git('checkout', '-qb', 'feature');
+      repo.write('packages/demo/src/index.ts', 'export const value = 2;\n');
+      repo.commit();
+      repo.git('checkout', '-q', 'main');
+      repo.bump();
+      const queueBase = repo.git('rev-parse', 'HEAD');
+      repo.git('merge', '--no-ff', '-qm', 'Merge feature', 'feature');
+      expect(repo.check().status).toBe(1);
+      expect(repo.check({ PR_SCOPE_BASE: queueBase }).status).toBe(1);
+    });
+
+    it('accepts a PR with its own changeset', () => {
+      const repo = fixture();
+      const base = branch(repo);
+      repo.write('packages/demo/src/index.ts', 'export const value = 2;\n');
+      repo.write('.changeset/own.md', '---\n"@test/demo": patch\n---\nOwn fix.\n');
+      repo.commit();
+      const result = repo.check({ PR_SCOPE_BASE: base });
+      expect(result.output).toContain('Release plan check passed');
+      expect(result.status).toBe(0);
+    });
+
+    it('accepts an empty changeset only while the PR changes nothing publishable', () => {
+      const repo = fixture();
+      const base = branch(repo);
+      repo.write('.changeset/empty.md', '---\n---\n');
+      repo.write('packages/demo/tests/example.test.ts', 'it("works", () => {});\n');
+      repo.commit();
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
+      repo.write('packages/demo/src/index.ts', 'export const value = 2;\n');
+      repo.commit();
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(1);
+    });
+
+    it('accepts a dependent bumped by the PR\'s own changeset', () => {
+      const repo = fixture();
+      repo.write('packages/dependent/package.json', JSON.stringify({
+        // An exact range: a demo patch leaves it, so Changesets bumps the dependent too.
+        name: '@test/dependent', version: '1.1.0', dependencies: { '@test/demo': '1.1.0' },
+      }));
+      repo.write('packages/dependent/src/index.ts', 'export const dependent = 1;\n');
+      repo.write('packages/dependent/CHANGELOG.md', '# Dependent\n\n## 1.1.0\n');
+      repo.commit();
+      repo.git('tag', '@test/dependent@1.1.0');
+      const base = branch(repo);
+      repo.write('packages/dependent/src/index.ts', 'export const dependent = 2;\n');
+      repo.write('.changeset/own.md', '---\n"@test/demo": patch\n---\nOwn fix.\n');
+      repo.commit();
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
+    });
+
+    it('accepts a version PR', () => {
+      const repo = fixture();
+      const base = repo.git('rev-parse', 'HEAD');
+      repo.git('checkout', '-qb', 'changeset-release/main');
+      repo.bump();
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
+    });
+
+    it('measures from the merge base, ignoring changes main made after the PR branched', () => {
+      const repo = fixture();
+      const branchPoint = branch(repo);
+      repo.write('docs.md', 'unrelated\n');
+      repo.commit();
+      repo.git('checkout', '-q', 'main');
+      repo.bump();
+      repo.write('packages/demo/src/index.ts', 'export const value = 9;\n');
+      repo.commit();
+      const mainTip = repo.git('rev-parse', 'HEAD');
+      repo.git('checkout', '-q', 'feature');
+      expect(branchPoint).not.toBe(mainTip);
+      expect(repo.check({ PR_SCOPE_BASE: mainTip }).status).toBe(0);
+    });
+
+    it('rejects a malformed base', () => {
+      const repo = fixture();
+      const result = repo.check({ PR_SCOPE_BASE: 'main' });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('PR_SCOPE_BASE must be a full commit SHA');
+    });
+  });
+});

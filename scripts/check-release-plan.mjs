@@ -229,7 +229,77 @@ function readWorkspacePackagesWithVersionTags({ packages, existingTags, tagToCom
         changedFiles: allChanged.filter((file) => file.startsWith(prefix)),
       };
     });
-  return { packages: coveragePackages, versionedCount: versionedBaselines.size };
+  return { packages: coveragePackages, versionedCount: versionedBaselines.size, versionedBaselines };
+}
+
+function gitOutput(args) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0) {
+    process.stderr.write(result.stdout);
+    process.stderr.write(result.stderr);
+    process.exit(result.status ?? 1);
+  }
+  return result.stdout.trim();
+}
+
+/**
+ * CI passes the candidate's comparison base (`PR_SCOPE_BASE`: the PR base, the merge group base
+ * or the commit before a push). Coverage then only looks at what this candidate itself changed,
+ * measured from where it diverged from that base, and only counts changesets it added or edited
+ * itself: main's pending changesets disappear once a version PR consumes them, so a PR that
+ * leaned on them would pass its own CI and then fail — and evict every PR behind it — in the
+ * merge queue. Without the variable (local runs, full validation) the check stays repository-wide.
+ */
+function readCandidateRange() {
+  const base = process.env.PR_SCOPE_BASE?.trim();
+  if (!base) return undefined;
+  if (!/^[0-9a-f]{40}$/u.test(base) || /^0+$/u.test(base)) {
+    console.error(`PR_SCOPE_BASE must be a full commit SHA (got ${JSON.stringify(base)}).`);
+    process.exit(1);
+  }
+  const mergeBase = gitOutput(['merge-base', base, 'HEAD']);
+  const changedFiles = gitOutput(['diff', '--name-only', `${mergeBase}..HEAD`]).split('\n').filter(Boolean);
+  const ownChangesets = gitOutput(['diff', '--name-only', '--diff-filter=d', `${mergeBase}..HEAD`, '--', '.changeset'])
+    .split('\n')
+    .filter((file) => /^\.changeset\/[^/]+\.md$/u.test(file) && !/^\.changeset\/README\.md$/iu.test(file));
+  return { base, mergeBase, changedFiles, ownChangesets };
+}
+
+/**
+ * Packages released by the candidate's own changesets, dependents included (`changeset status
+ * --since` reads only changesets added or edited since the merge base).
+ */
+function readCandidatePlannedPackages(range) {
+  // `--since` exits 1 when packages changed but it finds no changeset, so skip it then.
+  if (range.ownChangesets.length === 0) return new Set();
+  const candidatePlan = readChangesetStatus([`--since=${range.mergeBase}`]);
+  return new Set(candidatePlan.releases.filter((release) => release.type !== 'none').map((release) => release.name));
+}
+
+/**
+ * Per package: files the candidate changed that are also changed since the package's release
+ * baseline (its version tag, or the version commit awaiting a tag), so a version PR's own bump
+ * does not count as an unreleased change.
+ */
+function readCandidateCoveragePackages({ packages, tagToCommit, versionedBaselines }, range) {
+  const diffByBaseline = new Map();
+  const changedSince = (baselineCommit) => {
+    if (!diffByBaseline.has(baselineCommit)) {
+      diffByBaseline.set(baselineCommit, new Set(gitOutput(['diff', '--name-only', `${baselineCommit}..HEAD`]).split('\n').filter(Boolean)));
+    }
+    return diffByBaseline.get(baselineCommit);
+  };
+  return packages.map((pkg) => {
+    const prefix = `${pkg.directory}/`;
+    let changedFiles = range.changedFiles.filter((file) => file.startsWith(prefix));
+    const baselineRef = versionedBaselines.get(pkg.name) ?? `${pkg.name}@${pkg.version}`;
+    const baselineCommit = versionedBaselines.has(pkg.name) ? baselineRef : tagToCommit.get(baselineRef);
+    if (changedFiles.length > 0 && baselineCommit) {
+      const sinceBaseline = changedSince(baselineCommit);
+      changedFiles = changedFiles.filter((file) => sinceBaseline.has(file));
+    }
+    return { name: pkg.name, version: pkg.version, directory: pkg.directory, changedFiles };
+  });
 }
 
 const versionPolicy = JSON.parse(fs.readFileSync(versionPolicyPath, 'utf8'));
@@ -314,23 +384,27 @@ if (forbiddenDeclarations.length > 0) {
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zhin-release-plan-'));
 const outputPath = path.join(tempDir, 'release-plan.json');
 
+/** `changeset status --output` → release plan JSON; extra args (e.g. `--since`) are passed through. */
+function readChangesetStatus(extraArgs = []) {
+  const changesetBin = resolveChangesetBin();
+  const args = ['status', ...extraArgs, '--output', outputPath];
+  const result = changesetBin
+    ? spawnSync(process.execPath, [changesetBin, ...args], { cwd: root, encoding: 'utf8' })
+    : spawnSync('pnpm', ['changeset', ...args], { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0) {
+    process.stderr.write(result.stdout);
+    process.stderr.write(result.stderr);
+    process.exit(result.status ?? 1);
+  }
+  return JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+}
+
 try {
   // With no declarations, versioning has already consumed the plan (or there
   // are no releases). Changesets status would reject version PR diffs against
   // main before our history-based coverage check can validate them.
   let plan = { releases: [] };
-  if (declarations.length > 0) {
-    const changesetBin = resolveChangesetBin();
-    const result = changesetBin
-      ? spawnSync(process.execPath, [changesetBin, 'status', '--output', outputPath], { cwd: root, encoding: 'utf8' })
-      : spawnSync('pnpm', ['changeset', 'status', '--output', outputPath], { cwd: root, encoding: 'utf8' });
-    if (result.status !== 0) {
-      process.stderr.write(result.stdout);
-      process.stderr.write(result.stderr);
-      process.exit(result.status ?? 1);
-    }
-    plan = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
-  }
+  if (declarations.length > 0) plan = readChangesetStatus();
   const prereleases = findPrereleaseReleases(plan.releases);
   if (prereleases.length > 0) {
     console.error(PRERELEASE_UNSUPPORTED);
@@ -420,12 +494,24 @@ try {
     plannedPackages,
     approvedMinors,
   );
-  const uncovered = findUncoveredPackageChanges({
-    packages: coverage.packages,
-    plannedPackages,
-  });
+  const candidateRange = readCandidateRange();
+  const uncovered = candidateRange
+    ? findUncoveredPackageChanges({
+      packages: readCandidateCoveragePackages(
+        { packages: workspacePackages, tagToCommit, versionedBaselines: coverage.versionedBaselines },
+        candidateRange,
+      ),
+      plannedPackages: readCandidatePlannedPackages(candidateRange),
+    })
+    : findUncoveredPackageChanges({
+      packages: coverage.packages,
+      plannedPackages,
+    });
   if (uncovered.length > 0) {
-    console.error('Publishable package changes are missing patch changesets:');
+    console.error(candidateRange
+      ? `Publishable package changes since ${candidateRange.base.slice(0, 12)} are missing patch changesets of their own `
+        + '(changesets already pending on the base branch do not count: a version PR may consume them first):'
+      : 'Publishable package changes are missing patch changesets:');
     for (const pkg of uncovered) {
       console.error(`- ${pkg.name}@${pkg.version}`);
       for (const file of pkg.changedFiles) console.error(`  - ${file}`);
