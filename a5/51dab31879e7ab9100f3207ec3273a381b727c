@@ -1,0 +1,34 @@
+.changeset/fix-anthropic-thinking-compaction-4xx-log.md
+  h_6f5e45c41d0910 5
+packages/im/ai/src/compaction/agent-message-compaction.ts
+  h_6f5e45c41d0910 16,274,277,280
+packages/im/ai/src/llm/agent-loop.ts
+  h_6f5e45c41d0910 9,372-373
+packages/im/ai/src/llm/protocols/anthropic/encode.ts
+  h_6f5e45c41d0910 12,171-172,175-180,239,245,268-270
+packages/im/ai/src/llm/protocols/google-gemini/encode.ts
+  h_6f5e45c41d0910 11,135,141,147,150
+packages/im/ai/src/llm/protocols/openai-responses/encode.ts
+  h_6f5e45c41d0910 12,80,84
+packages/im/ai/src/llm/protocols/shared.ts
+  h_6f5e45c41d0910 53-82
+packages/im/ai/src/llm/repair-agent-messages.ts
+  h_6f5e45c41d0910 108-139
+packages/im/ai/src/provider/state.ts
+  h_6f5e45c41d0910 2,27
+packages/im/ai/tests/llm/agent-loop-thinking-compaction.test.ts
+  h_6f5e45c41d0910 2,136-180
+packages/im/ai/tests/llm/protocol-reasoning-isolation.test.ts
+  h_6f5e45c41d0910 1-220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a551dab31879e7ab9100f3207ec3273a381b727c",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
