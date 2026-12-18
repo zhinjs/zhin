@@ -1,0 +1,30 @@
+.changeset/fix-schedule-telegram-icqq-hardening.md
+  h_6f5e45c41d0910 1-10
+basic/schedule/src/planning/solar-planner.ts
+  h_6f5e45c41d0910 84
+basic/schedule/src/resolvers/calendar-cron.ts
+  h_6f5e45c41d0910 27
+basic/schedule/src/store/sqlite-store.ts
+  h_6f5e45c41d0910 14-15,25-33,35,50-52,54-86,114
+basic/schedule/src/utils/zoned-clock.ts
+  h_6f5e45c41d0910 162-169
+basic/schedule/tests/midnight-dst-and-sqlite.test.ts
+  h_6f5e45c41d0910 1-54
+plugins/adapters/icqq/src/endpoint.ts
+  h_6f5e45c41d0910 169-170,535,538-539,541-544,546-552,586-590,632-648,650
+plugins/adapters/telegram/src/polling.ts
+  h_6f5e45c41d0910 12,33-34,43-44,49-81
+plugins/adapters/telegram/tests/polling-poison-pill.test.ts
+  h_6f5e45c41d0910 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "28c47f27385b3cfecd30b06f9d513973f4498b64",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
