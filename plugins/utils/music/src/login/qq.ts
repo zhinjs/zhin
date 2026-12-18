@@ -2,6 +2,7 @@ import type { Locale } from 'zhin.js/i18n';
 import { messages as t } from '../i18n.js';
 import type { QrLoginProvider, QrCreateResult, QrPollResult } from './types.js';
 import { extractSetCookies } from './types.js';
+import { describeMusicError, musicRequest } from '../http.js';
 
 function hashPtqrtoken(qrsig: string): number {
   let hash = 0;
@@ -34,11 +35,10 @@ export class QQLoginProvider implements QrLoginProvider {
     xloginUrl.searchParams.set('low_login', '0');
     xloginUrl.searchParams.set('qlogin_auto_login', '1');
 
-    const xloginResp = await fetch(xloginUrl.toString(), {
+    const xloginCookies = await musicRequest(xloginUrl.toString(), {
       headers: commonHeaders(),
       redirect: 'manual',
-    });
-    const xloginCookies = extractSetCookies(xloginResp.headers);
+    }, async (response) => extractSetCookies(response.headers));
     const loginSigMatch = xloginCookies.match(/pt_login_sig=([^;]+)/);
     const loginSig = loginSigMatch?.[1] ?? '';
 
@@ -54,17 +54,18 @@ export class QQLoginProvider implements QrLoginProvider {
     qrUrl.searchParams.set('daid', DAID);
     qrUrl.searchParams.set('pt_3rd_aid', PT_3RD_AID);
 
-    const qrResp = await fetch(qrUrl.toString(), {
+    const { qrCookies, buffer } = await musicRequest(qrUrl.toString(), {
       headers: commonHeaders({
         Cookie: loginSig ? `pt_login_sig=${loginSig}` : '',
       }),
       redirect: 'manual',
-    });
-    const qrCookies = extractSetCookies(qrResp.headers);
+    }, async (response) => ({
+      qrCookies: extractSetCookies(response.headers),
+      buffer: Buffer.from(await response.arrayBuffer()),
+    }));
     const qrsigMatch = qrCookies.match(/qrsig=([^;]+)/);
     const qrsig = qrsigMatch?.[1] ?? '';
 
-    const buffer = Buffer.from(await qrResp.arrayBuffer());
     const imageBase64 = buffer.toString('base64');
     const ptqrtoken = String(hashPtqrtoken(qrsig));
 
@@ -102,11 +103,10 @@ export class QQLoginProvider implements QrLoginProvider {
       const cookieParts = [`qrsig=${qrsig}`];
       if (loginSig) cookieParts.push(`pt_login_sig=${loginSig}`);
 
-      const response = await fetch(url.toString(), {
+      const { response, text } = await musicRequest(url.toString(), {
         headers: commonHeaders({ Cookie: cookieParts.join('; ') }),
         redirect: 'manual',
-      });
-      const text = await response.text();
+      }, async (response) => ({ response, text: await response.text() }));
 
       if (text.includes('二维码未失效')) {
         return { status: 'waiting', message: t(locale, 'waiting') };
@@ -118,7 +118,7 @@ export class QQLoginProvider implements QrLoginProvider {
         return { status: 'expired', message: t(locale, 'expired') };
       }
       if (text.includes('登录成功') || text.includes('ptsigx')) {
-        return this.handleLoginSuccess(text, response.headers, locale);
+        return await this.handleLoginSuccess(text, response.headers, locale);
       }
 
       if (!text) {
@@ -129,7 +129,7 @@ export class QQLoginProvider implements QrLoginProvider {
     } catch (err) {
       return {
         status: 'error',
-        message: t(locale, 'pollFailed', { error: err instanceof Error ? err.message : String(err) }),
+        message: t(locale, 'pollFailed', { error: describeMusicError(err, locale) }),
       };
     }
   }
@@ -137,11 +137,10 @@ export class QQLoginProvider implements QrLoginProvider {
   private async handleLoginSuccess(text: string, headers: Headers, locale: Locale): Promise<QrPollResult> {
     const redirectMatch = text.match(/'(https?:\/\/[^']+)'/);
     if (redirectMatch) {
-      const redirectResp = await fetch(redirectMatch[1]!, {
+      const cookie = await musicRequest(redirectMatch[1]!, {
         headers: commonHeaders(),
         redirect: 'manual',
-      });
-      const cookie = extractSetCookies(redirectResp.headers);
+      }, async (response) => extractSetCookies(response.headers));
       if (cookie) {
         return { status: 'confirmed', message: t(locale, 'confirmed'), cookie };
       }

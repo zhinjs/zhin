@@ -3,22 +3,37 @@ import { messages as t, sourceName as displayName } from './i18n.js';
 import { sourceConfigMap, formatDuration } from './config.js';
 import type { MusicInfo, MusicDetail, MusicSource } from './types.js';
 import type { MusicRuntime } from './runtime.js';
+import { describeMusicError } from './http.js';
 
 export async function searchMusic(
   runtime: MusicRuntime,
   keyword: string,
   source?: MusicSource,
   limit = 5,
-): Promise<{
-  success: true;
-  keyword: string;
-  source: MusicSource;
-  results: MusicInfo[];
-  total: number;
-}> {
+  locale: Locale = 'zh-CN',
+): Promise<
+  | {
+      success: true;
+      keyword: string;
+      source: MusicSource;
+      results: MusicInfo[];
+      total: number;
+    }
+  | {
+      success: false;
+      keyword: string;
+      source: MusicSource;
+      error: string;
+    }
+> {
   const s: MusicSource = source ?? 'qq';
   const service = runtime.services[s];
-  const results = await service.search(keyword, limit);
+  let results: MusicInfo[];
+  try {
+    results = await service.search(keyword, limit);
+  } catch (error) {
+    return { success: false, keyword, source: s, error: describeMusicError(error, locale) };
+  }
   return {
     success: true,
     keyword,
@@ -39,7 +54,7 @@ export async function shareMusicDetail(runtime: MusicRuntime, id: string, source
   } catch (error) {
     return {
       success: false as const,
-      error: error instanceof Error ? error.message : String(error),
+      error: describeMusicError(error, locale),
     };
   }
 }

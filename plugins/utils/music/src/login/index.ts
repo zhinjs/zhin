@@ -6,6 +6,7 @@ import type { QrLoginProvider, QrLoginSource, QrPollResult } from './types.js';
 import { QQLoginProvider } from './qq.js';
 import { NeteaseLoginProvider } from './netease.js';
 import type { CredentialStore } from '../credential-store.js';
+import { describeMusicError } from '../http.js';
 
 export type { QrLoginSource, QrPollResult, QrLoginProvider } from './types.js';
 
@@ -135,7 +136,7 @@ export class QrLoginRuntime {
       if (this.#active.get(key) === session) this.#active.delete(key);
       return {
         status: 'error',
-        message: t(session.locale, 'pollError', { error: error instanceof Error ? error.message : String(error) }),
+        message: t(session.locale, 'pollError', { error: describeMusicError(error, session.locale) }),
       };
     }
 
