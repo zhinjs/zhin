@@ -1,0 +1,22 @@
+.changeset/fix-ai-invalid-reasoning-state-self-heal.md
+  h_6f5e45c41d0910 1-5
+packages/im/ai/src/llm/agent-loop.ts
+  h_6f5e45c41d0910 9-14,399-422
+packages/im/ai/src/llm/provider-resilience/classify.ts
+  h_6f5e45c41d0910 64-70,447-472,573-580
+packages/im/ai/src/llm/repair-agent-messages.ts
+  h_6f5e45c41d0910 108-118
+packages/im/ai/tests/llm/agent-loop-thinking-compaction.test.ts
+  h_6f5e45c41d0910 4,182-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dae3fd4251f28ac1f10f03860adcf18f40d63073",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
