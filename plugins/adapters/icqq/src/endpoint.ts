@@ -166,6 +166,8 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
   readonly #content: EndpointContentPort;
   readonly loginControl: IcqqLoginControl;
   #reloginTimer?: ReturnType<typeof setTimeout>;
+  #reloginHandshakeTimer?: ReturnType<typeof setTimeout>;
+  #pendingReloginReason?: 'kickoff' | 'login_network' | 'login_failed' | 'relogin_failed';
   #reloginAttempts = 0;
   /** Error code of the failure the automatic relogin is retrying (reported when it gives up). */
   #lastAutoFailure: 'network' | 'unknown' = 'network';
@@ -530,12 +532,24 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     }
     if (this.#reloginInFlight) return this.#reloginInFlight;
     if (resetAttempts) this.#reloginAttempts = 0;
+    this.#pendingReloginReason = undefined;
     const task = this.#performRelogin(resetAttempts);
     this.#reloginInFlight = task;
-    void task.catch(() => undefined).finally(() => {
+    let reloginFailed = false;
+    void task.catch(() => { reloginFailed = true; }).finally(() => {
       if (this.#reloginInFlight === task) this.#reloginInFlight = undefined;
-      if (this.#started && !this.#stopped && !this.#retiring && !this.isOnline()) {
+      const pendingReason = this.#pendingReloginReason;
+      this.#pendingReloginReason = undefined;
+      if (!this.#started || this.#stopped || this.#retiring || this.isOnline()) return;
+      if (reloginFailed) {
         this.#scheduleRelogin('relogin_failed');
+      } else if (pendingReason) {
+        // An async system.login.error / kickoff arrived while this.login() was still in flight.
+        this.#scheduleRelogin(pendingReason);
+      } else if (!this.#login.busy && !this.#login.awaitingPerson) {
+        // Bound silent-drop handshakes (where login() resolves without online/error/challenge)
+        // with a 30s watchdog instead of immediately racing a normal qsign handshake.
+        this.#armReloginHandshakeWatchdog();
       }
     });
     return task;
@@ -569,7 +583,11 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     if (this.#login.busy) return;
     // A failed verification or an expired challenge waits for the person (next: relogin / refresh).
     if (reason === 'relogin_failed' && this.#login.awaitingPerson) return;
-    if (this.#reloginTimer || this.#reloginInFlight) return;
+    if (this.#reloginInFlight) {
+      this.#pendingReloginReason ??= reason;
+      return;
+    }
+    if (this.#reloginTimer) return;
     if (this.#reloginAttempts >= ICQQ_RELOGIN_ATTEMPTS) {
       // Exhausted: the attempt ends and waits for the person.
       if (!this.#login.awaitingPerson) {
@@ -611,7 +629,25 @@ export class IcqqEndpoint extends ManagedIcqqClient implements Endpoint {
     this.#reloginTimer.unref?.();
   }
 
+  #armReloginHandshakeWatchdog(): void {
+    this.#clearReloginHandshakeWatchdog();
+    this.#reloginHandshakeTimer = setTimeout(() => {
+      this.#reloginHandshakeTimer = undefined;
+      if (!this.#started || this.#stopped || this.#retiring || this.isOnline()) return;
+      if (this.#login.busy || this.#login.awaitingPerson || this.#reloginInFlight || this.#reloginTimer) return;
+      this.#scheduleRelogin('relogin_failed');
+    }, 30_000);
+    this.#reloginHandshakeTimer.unref?.();
+  }
+
+  #clearReloginHandshakeWatchdog(): void {
+    if (!this.#reloginHandshakeTimer) return;
+    clearTimeout(this.#reloginHandshakeTimer);
+    this.#reloginHandshakeTimer = undefined;
+  }
+
   #clearReloginTimer(): void {
+    this.#clearReloginHandshakeWatchdog();
     if (!this.#reloginTimer) return;
     clearTimeout(this.#reloginTimer);
     this.#reloginTimer = undefined;

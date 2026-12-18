@@ -159,7 +159,14 @@ export class ZonedClock {
   nextLocalDayStart(date: Date): Date {
     const p = this.partsAt(date);
     // 用墙钟日期 +1 天换算（而非当日零点 + 固定 24h），避免 DST 秋季回拨日（25h 的一天）原地踏步
-    return this.toUtc(p.year, p.month, p.day + 1, 0, 0, 0);
+    const candidate = this.toUtc(p.year, p.month, p.day + 1, 0, 0, 0);
+    const cp = this.partsAt(candidate);
+    // 某些正偏移时区（如 Asia/Beirut）在 00:00 触发夏令时春跳，00:00 不存在会导致 toUtc 折返到当日 23:00；
+    // 若结果仍停留在同一天，推进到次日 01:00（跨过 00:00 空洞）。
+    if (cp.year === p.year && cp.month === p.month && cp.day === p.day) {
+      return this.toUtc(p.year, p.month, p.day + 1, 1, 0, 0);
+    }
+    return candidate;
   }
 }
 

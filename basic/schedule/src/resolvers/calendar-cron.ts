@@ -4,7 +4,6 @@ import { getDatePartsInTimezone } from '../utils/timezone.js';
 import { getZonedClock } from '../utils/zoned-clock.js';
 
 const MAX_SCAN_DAYS = 400;
-const MS_PER_DAY = 86_400_000;
 
 function getCalendarExactTimeNextRun(
   from: Date,
@@ -25,7 +24,7 @@ function getCalendarExactTimeNextRun(
       return candidate;
     }
 
-    cursor = new Date(cursor.getTime() + MS_PER_DAY);
+    cursor = clock.nextLocalDayStart(cursor);
   }
 
   return null;

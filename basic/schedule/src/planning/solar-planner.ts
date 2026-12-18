@@ -81,7 +81,7 @@ function findNextTimeOnDay(
         continue;
       }
       for (const second of fields.second) {
-        if (hour === parts.hour && minute === parts.minute && second <= parts.second) {
+        if (hour === parts.hour && minute === parts.minute && second < parts.second) {
           continue;
         }
         const candidate = clock.toUtc(parts.year, parts.month, parts.day, hour, minute, second);
