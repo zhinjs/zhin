@@ -1,0 +1,22 @@
+packages/im/adapter/src/endpoint-lifecycle.ts
+  h_6f5e45c41d0910 386,392-394,419,448,454-456
+packages/im/core/src/plugin-runtime/im/im-runtime.ts
+  h_6f5e45c41d0910 440-442,445-450,453,456-457
+packages/im/core/src/plugin-runtime/im/inbound-dedup.ts
+  h_6f5e45c41d0910 143
+packages/im/runtime/src/isolate/runtime.ts
+  h_6f5e45c41d0910 291,299
+packages/im/runtime/src/isolate/transport.ts
+  h_6f5e45c41d0910 55,58,63-65,67-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e822e9372b9bd50d1f4a0e6a4e30e5f3a24831d",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
