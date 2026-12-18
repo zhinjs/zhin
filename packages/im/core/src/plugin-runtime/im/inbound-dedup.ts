@@ -136,6 +136,7 @@ export class InboundDeduper {
     senderId: string,
     messageId: unknown,
     compute: () => InboundArbitrationDecision | undefined,
+    signal?: AbortSignal,
   ): InboundArbitration {
     const key = this.#keyOf(conversation, senderId, messageId);
     if (key === undefined) return { kind: 'unkeyed' };
@@ -176,12 +177,30 @@ export class InboundDeduper {
       return entry.takenOverBy === endpointId ? { kind: 'handle', routed: true } : { kind: 'duplicate' };
     }
     if (entry.targetSeen) return { kind: 'duplicate' };
-    const target = entry.waiters;
+    if (signal?.aborted) return { kind: 'duplicate' };
+    const owned = entry;
     const settle = new Promise<'handle' | 'duplicate'>((resolve) => {
-      target.push({ endpointId, resolve });
+      let settled = false;
+      const done = (outcome: 'handle' | 'duplicate') => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        resolve(outcome);
+      };
+      const waiter = { endpointId, resolve: done };
+      const onAbort = () => {
+        const idx = owned.waiters.indexOf(waiter);
+        if (idx >= 0) owned.waiters.splice(idx, 1);
+        if (owned.waiters.length === 0 && owned.timer !== undefined) {
+          clearTimeout(owned.timer);
+          owned.timer = undefined;
+        }
+        done('duplicate');
+      };
+      owned.waiters.push(waiter);
+      signal?.addEventListener('abort', onAbort, { once: true });
     });
-    if (entry.timer === undefined) {
-      const owned = entry;
+    if (owned.timer === undefined) {
       owned.timer = setTimeout(() => this.#takeOver(owned), this.graceMs);
       owned.timer.unref?.();
     }
@@ -313,11 +332,12 @@ export async function arbitrateRoomInboundDeduplication(input: {
   readonly enrichedSender: MessageSenderRef | undefined;
   readonly incoming: IncomingMessage;
   readonly routeRequest: InboundRoomRouteRequest;
+  readonly signal?: AbortSignal;
 }): Promise<{
   readonly recordOnly?: 'duplicate' | 'dedup_error';
   readonly routedTarget: boolean;
 }> {
-  const { origin, deduper, roomMembership, conversation, enrichedSender, incoming, routeRequest } = input;
+  const { origin, deduper, roomMembership, conversation, enrichedSender, incoming, routeRequest, signal } = input;
   let recordOnly: 'duplicate' | 'dedup_error' | undefined;
   let routedTarget = false;
   let pendingSettle: { readonly target: string; readonly listed: boolean; readonly settle: () => Promise<'handle' | 'duplicate'> } | undefined;
@@ -344,7 +364,7 @@ export async function arbitrateRoomInboundDeduplication(input: {
               }));
               return undefined;
             }
-          });
+          }, signal);
           switch (verdict.kind) {
             case 'handle':
               routedTarget = verdict.routed;

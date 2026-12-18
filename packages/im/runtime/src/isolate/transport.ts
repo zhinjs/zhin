@@ -51,6 +51,20 @@ class ProcessTransport implements MessageTransport {
   async close(): Promise<void> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return;
     this.child.kill();
-    await new Promise<void>((resolve) => this.child.once('exit', () => resolve()));
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(killTimer);
+        this.child.off('exit', finish);
+        resolve();
+      };
+      const killTimer = setTimeout(() => {
+        if (this.child.exitCode === null && this.child.signalCode === null) {
+          try { this.child.kill('SIGKILL'); } catch { /* process may have just exited */ }
+        }
+        finish();
+      }, 2_000);
+      killTimer.unref?.();
+      this.child.once('exit', finish);
+    });
   }
 }

@@ -436,8 +436,18 @@ export class ImRuntime implements OutboundMessageService {
     const gateway: OutboundMessageService = {
       send: async (request: SendRequest) => gate.enter(() => this.send(request))
         ?? failedDeliveryReceipt('generation_not_admitted'),
-      registerInteractiveHandler: (prefix, handler) =>
-        this.#interactions.register(prefix, handler, gate),
+      registerInteractiveHandler: (prefix, handler) => {
+        const unregister = this.#interactions.register(prefix, handler, gate);
+        let unsubDeactivate: (() => void) | undefined;
+        const unsubActivate = gate.onActivate(() => {
+          unsubDeactivate = gate.onDeactivate(unregister);
+        });
+        return () => {
+          unsubActivate();
+          unsubDeactivate?.();
+          unregister();
+        };
+      },
     };
     return Object.freeze(gateway);
   }
