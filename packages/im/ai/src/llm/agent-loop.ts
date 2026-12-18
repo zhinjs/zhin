@@ -266,6 +266,45 @@ function latestToolExecutionCause(messages: readonly AgentMessage[]): ToolExecut
   return undefined;
 }
 
+/**
+ * True when the active turn (after the latest `user` message) already contains an assistant
+ * message with a cryptographically signed Anthropic `thinking` / `redacted_thinking` block.
+ * Proactive compaction mid-tool-loop must be deferred in that state because rewriting the history
+ * prefix invalidates Anthropic's thinking signature and triggers HTTP 400 (`invalid_request_error`).
+ */
+function hasActiveTurnSignedThinking(messages: readonly AgentMessage[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (!msg) continue;
+    if (msg.role === 'user') break;
+    if (msg.role === 'assistant' && Array.isArray(msg.content)) {
+      for (const block of msg.content) {
+        if (block.type === 'thinking') {
+          const anth = block.providerOptions?.anthropic;
+          if (anth?.signature || anth?.redactedData) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Strips `thinking` blocks from assistant messages after a forced overflow compaction rewrites the
+ * history prefix, preventing stale pre-compaction signatures from being re-sent to Anthropic.
+ */
+function stripThinkingBlocksAfterCompaction(messages: readonly AgentMessage[]): AgentMessage[] {
+  let changed = false;
+  const next = messages.map((msg) => {
+    if (msg.role !== 'assistant' || !Array.isArray(msg.content)) return msg;
+    const filtered = msg.content.filter(block => block.type !== 'thinking');
+    if (filtered.length === msg.content.length) return msg;
+    changed = true;
+    return { ...msg, content: filtered };
+  });
+  return changed ? next : [...messages];
+}
+
 export async function* agentLoop(
   prompts: AgentMessage | AgentMessage[],
   initialContext: AgentContext,
@@ -288,6 +327,7 @@ export async function* agentLoop(
   // function names cannot call them (#1250).
   let toolsStale = false;
   let toolsDisabledForAnswering = false;
+  let thinkingDisabledByCompaction = false;
 
   const isAnsweringStep = (): boolean =>
     toolsDisabledForAnswering || config.isAnswering?.() === true;
@@ -310,7 +350,7 @@ export async function* agentLoop(
       ...(toolChoice !== undefined ? { toolChoice } : {}),
       signal,
       sessionId: config.sessionId,
-      thinkingLevel: config.reasoning,
+      thinkingLevel: thinkingDisabledByCompaction ? 'off' : config.reasoning,
     };
   };
 
@@ -330,7 +370,11 @@ export async function* agentLoop(
       toolsStale = false;
     }
 
-    const transformed = config.transformContext
+    // Defer proactive compaction inside a tool loop when the active turn already carries signed
+    // Anthropic thinking blocks: rewriting the prefix mid-turn invalidates the thinking signature
+    // and breaks prompt caching. Actual overflow is still handled by `onContextOverflow` below.
+    const deferProactiveCompaction = iteration > 0 && hasActiveTurnSignedThinking(messages);
+    const transformed = config.transformContext && !deferProactiveCompaction
       ? await config.transformContext(messages, signal)
       : messages;
     if (transformed !== messages) repairer.reset();
@@ -361,10 +405,13 @@ export async function* agentLoop(
         const failedTokens = estimateAgentMessagesTokens(requestContext.messages);
         let retryContext: Context | undefined;
         try {
+          const hadSignedThinking = hasActiveTurnSignedThinking(messages);
           const compacted = await config.onContextOverflow(messages, signal);
           if (compacted?.length) {
             repairer.reset();
-            messages.splice(0, messages.length, ...compacted);
+            const sanitized = hadSignedThinking ? stripThinkingBlocksAfterCompaction(compacted) : compacted;
+            if (hadSignedThinking) thinkingDisabledByCompaction = true;
+            messages.splice(0, messages.length, ...sanitized);
           }
           if (!signal?.aborted) {
             const candidate = await buildLlmContext();

@@ -170,6 +170,21 @@ async function prepareWireCall(input: NativeLlmCallInput, stream: boolean) {
 }
 
 const SAFE_ERROR_TOKEN_RE = /^[A-Za-z0-9_.-]{1,64}$/u;
+const SAFE_ERROR_FIELD_RE = /\b(?:messages|tools|system|thinking|output_config|tool_choice|max_tokens|temperature|top_p|model|input|contents|generationConfig)(?:(?:\.\d+|\[\d+\]|\.[a-z_][a-z0-9_]*){0,8})\b/u;
+
+const SAFE_ERROR_REASON_PATTERNS: readonly (readonly [RegExp, string])[] = [
+  [/invalid\b[^.\n]{0,40}\bsignature|\bsignature\b[^.\n]{0,40}\binvalid|\bsignature\b[^.\n]{0,40}\bthinking/iu, 'invalid_thinking_signature'],
+  [/expected\b[^.\n]{0,40}\b(?:thinking|redacted_thinking)|\bredacted_thinking\b[^.\n]{0,40}\bfound/iu, 'thinking_block_required'],
+  [/thinking\b[^.\n]{0,40}\bcannot be modified|modified\b[^.\n]{0,40}\bthinking/iu, 'thinking_block_modified'],
+  [/\btool_search\b|\bdefer_loading\b/iu, 'tool_search_or_deferred_invalid'],
+  [/\bcache_control\b/iu, 'cache_control_invalid'],
+  [/\btool_use_id\b|tool_result[^.\n]{0,40}tool_use/iu, 'tool_use_id_mismatch'],
+  [/text content blocks must be non-empty|content[^.\n]{0,30}(?:must be non-empty|cannot be empty)/iu, 'empty_content_block'],
+  [/\binput_schema\b|invalid[^.\n]{0,30}\btool/iu, 'invalid_tool_schema'],
+  [/extra inputs are not permitted|unknown parameter|unrecognized|not supported/iu, 'unsupported_parameter'],
+  [/field required|missing required/iu, 'field_required'],
+  [/prompt is too long|maximum context length|context_length_exceeded|too many tokens/iu, 'context_length_exceeded'],
+];
 
 function safeErrorToken(value: unknown): string | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -177,10 +192,30 @@ function safeErrorToken(value: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Extracts only a whitelisted API schema path (e.g. `messages.5.content.0.thinking.signature`)
+ * and fixed diagnostic enum from a 4xx provider error message, never echoing raw upstream text.
+ */
+function extractSafeBadRequestDetails(error: unknown): { errorField?: string; errorReason?: string } {
+  if (!(error instanceof NormalizedProviderError) || !error.message) return {};
+  if (!error.statusCode || error.statusCode < 400 || error.statusCode >= 500) return {};
+  const fieldMatch = SAFE_ERROR_FIELD_RE.exec(error.message);
+  const errorField = fieldMatch?.[0];
+  let errorReason: string | undefined;
+  for (const [pattern, label] of SAFE_ERROR_REASON_PATTERNS) {
+    if (pattern.test(error.message)) {
+      errorReason = label;
+      break;
+    }
+  }
+  return { ...(errorField ? { errorField } : {}), ...(errorReason ? { errorReason } : {}) };
+}
+
 function logNativeError(input: NativeLlmCallInput, error: unknown): void {
   const facts = classifyProviderError(error);
   const errorType = error instanceof NormalizedProviderError ? safeErrorToken(error.type) : undefined;
   const errorCode = error instanceof NormalizedProviderError ? safeErrorToken(error.code) : undefined;
+  const { errorField, errorReason } = extractSafeBadRequestDetails(error);
   logger.warn(formatCompact({
     op: 'native_llm_stream_error',
     provider: input.model.provider,
@@ -189,6 +224,8 @@ function logNativeError(input: NativeLlmCallInput, error: unknown): void {
     ...(facts.status ? { status: facts.status } : {}),
     ...(errorType ? { error_type: errorType } : {}),
     ...(errorCode ? { error_code: errorCode } : {}),
+    ...(errorField ? { error_field: errorField } : {}),
+    ...(errorReason ? { error_reason: errorReason } : {}),
   }));
 }
 
