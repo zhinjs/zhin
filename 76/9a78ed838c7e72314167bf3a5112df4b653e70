@@ -1,0 +1,26 @@
+.changeset/fix-ai-invalid-reasoning-state-self-heal.md
+  h_6f5e45c41d0910 3,6-8
+packages/im/agent/src/context/history-window.ts
+  h_6f5e45c41d0910 10,440-441
+packages/im/agent/src/media/inline-binary.ts
+  h_6f5e45c41d0910 12,112
+packages/im/agent/tests/memory/assistant-rewrite-strips-thinking.test.ts
+  h_6f5e45c41d0910 1-57
+packages/im/ai/src/index.ts
+  h_6f5e45c41d0910 27-28
+packages/im/ai/src/llm/index.ts
+  h_6f5e45c41d0910 46-50
+packages/im/ai/src/memory/participant-header.ts
+  h_6f5e45c41d0910 11,285-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "769a78ed838c7e72314167bf3a5112df4b653e70",
+  "prompts": {},
+  "humans": {
+    "h_6f5e45c41d0910": {
+      "author": "lc-cn <1659488338@qq.com>"
+    }
+  }
+}
