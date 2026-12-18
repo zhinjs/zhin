@@ -679,6 +679,18 @@ describe.skipIf(process.platform === 'win32')('release plan gate across versioni
       expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
     });
 
+    it('accepts a version PR built on an older main', () => {
+      const repo = fixture();
+      repo.git('checkout', '-qb', 'changeset-release/main');
+      repo.bump();
+      repo.git('checkout', '-q', 'main');
+      repo.write('docs.md', 'newer main\n');
+      repo.commit();
+      const base = repo.git('rev-parse', 'HEAD');
+      repo.git('merge', '--no-ff', '-qm', 'Merge version PR', 'changeset-release/main');
+      expect(repo.check({ PR_SCOPE_BASE: base }).status).toBe(0);
+    });
+
     it('measures from the merge base, ignoring changes main made after the PR branched', () => {
       const repo = fixture();
       const branchPoint = branch(repo);

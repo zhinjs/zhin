@@ -278,7 +278,7 @@ function readCandidatePlannedPackages(range) {
 
 /**
  * Per package: files the candidate changed. When the package's release baseline (its version tag,
- * or the version commit awaiting a tag) lies inside the candidate's own range, only files also
+ * or the version commit awaiting a tag) is in the candidate's own commits (`mergeBase..HEAD`), only files also
  * changed after it count, so a version PR's bump (alone or in a merge group) is not an unreleased
  * change. A baseline at or before the merge base filters nothing: a PR that reverts a file main
  * changed after the tag still changes the package.
@@ -295,7 +295,8 @@ function readCandidateCoveragePackages({ packages, tagToCommit, versionedBaselin
   const insideRange = (commit) => {
     if (!insideRangeCache.has(commit)) {
       const isAncestor = (ancestor, descendant) => spawnSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], { cwd: root }).status === 0;
-      insideRangeCache.set(commit, !isAncestor(commit, range.mergeBase) && isAncestor(range.mergeBase, commit));
+      // Git's `mergeBase..HEAD`: also true for a version commit built on an older main.
+      insideRangeCache.set(commit, isAncestor(commit, 'HEAD') && !isAncestor(commit, range.mergeBase));
     }
     return insideRangeCache.get(commit);
   };
