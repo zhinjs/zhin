@@ -9,7 +9,7 @@
  *
  * 一次线性扫描（每个字符只看一次，data URL 前缀只回看有限长度），构造输入也不会退化为平方复杂度。
  */
-import type { AgentMessage, AssistantMessage, Context, LlmCompletionPort, UserMessage } from '@zhin.js/ai';
+import { stripAssistantProviderState, type AgentMessage, type AssistantMessage, type Context, type LlmCompletionPort, type UserMessage } from '@zhin.js/ai';
 import type { Segment } from '@zhin.js/im-contract';
 import type { AgentOutputElement } from '../outbound/agent-output.js';
 import { EXPLORATION_TOOLS } from '../core/tool-calls-user-format.js';
@@ -109,7 +109,7 @@ export function omitInlineBinaryInAssistantMessage<T extends AgentMessage>(messa
     changed = true;
     return { ...block, text };
   });
-  return changed ? { ...assistant, content } as T : message;
+  return changed ? stripAssistantProviderState({ ...assistant, content }) as T : message;
 }
 
 /** {@link omitInlineBinaryInAssistantMessage} over a message list (same array when nothing changed). */

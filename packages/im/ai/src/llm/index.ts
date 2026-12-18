@@ -43,7 +43,11 @@ export {
   createUserMessage,
   renderContextMessage,
 } from './types/agent-message.js';
-export { repairAgentMessagesForLlm } from './repair-agent-messages.js';
+export {
+  repairAgentMessagesForLlm,
+  stripAssistantProviderState,
+  stripProviderOpaqueAssistantState,
+} from './repair-agent-messages.js';
 
 export type {
   Model,

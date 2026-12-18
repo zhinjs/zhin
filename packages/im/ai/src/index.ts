@@ -24,6 +24,8 @@ export {
   isLlmAgentMessage,
   isEventMessage,
   repairAgentMessagesForLlm,
+  stripAssistantProviderState,
+  stripProviderOpaqueAssistantState,
   EMPTY_TOKEN_USAGE,
   DEFAULT_STEERING_MODE,
   DEFAULT_FOLLOW_UP_MODE,
