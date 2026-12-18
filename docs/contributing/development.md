@@ -235,6 +235,11 @@ Git 历史中是否存在消费 patch changeset、提升 patch 版本并新增�
 升版提交，以该提交作为待发布包的校验基线。升版提交之后新增的包内改动仍需 changeset；
 既没有 tag、也没有有效升版记录的包会被拦截。tag 由实际发布流程创建，无需提前补造。
 
+CI（PR、合并队列、推送 main）会传入比较基线 `PR_SCOPE_BASE`，覆盖检查此时只看本次候选
+自分叉点以来改动的包，并且只认本次候选自己新增或修改的 changeset（含它们触发的依赖传播）。
+main 上已有的待发 changeset 不算：版本 PR 可能先把它们消费掉，靠它们通过的 PR 会在合并
+队列里才失败，并连带踢出排在后面的 PR。本地运行和全量验收不传该变量，仍检查整个仓库。
+
 内部 `peerDependencies` 使用 `workspace:^`，避免兼容的内部 minor 升级被发布成精确版本，
 进而把无关的上游包推成 major。私有示例包不参与 Changesets version/tag。
 
