@@ -241,8 +241,21 @@ function contextRevision(path: AgentMessageRow[], summaries: AgentSummaryRecord[
 
 const MAX_HOT_CONTEXT_SESSIONS = 64;
 
+/** Newest rows a session read considers; older rows fall out of the tree and alias numbering. */
+const SESSION_ROW_READ_LIMIT = 10_000;
+
 function isRowId(id: number | undefined): id is number {
   return typeof id === 'number';
+}
+
+/**
+ * A row whose alias identity a cold load counts only while it sits in the tail (older rows are
+ * reduced to identities for user/assistant roles only). The hot context cannot follow that, so it
+ * is not extended past such a row.
+ */
+function hasTailOnlyAliasIdentity(row: AgentMessageRow): boolean {
+  if (row.role === 'user' || row.role === 'assistant') return false;
+  return Object.keys(payloadAliasIdentity(row.payload)).length > 0;
 }
 /** Ids per `$in` page when a context load reads rows by id (well under SQLite's variable limit). */
 const ROWS_BY_ID_PAGE = 200;
@@ -263,7 +276,10 @@ interface CachedSessionTail {
     readonly tailIds: readonly number[];
     readonly summaryAnchorId: number | undefined;
     readonly summaryKeys: readonly unknown[];
+    /** Owned by this entry alone; extending copies it, so an older entry never sees later rows. */
     readonly aliases: RowAliasAssigner;
+    /** Session rows a cold load would read; extension stops before the read limit truncates it. */
+    readonly sessionRows: number;
   };
 }
 
@@ -303,7 +319,8 @@ export class DatabaseContextRepository implements ContextRepository {
     const cached = this.hotContextCache.get(sessionId);
     if (cached && cached.summarySig === summarySig && cached.activeLeafId === session?.active_leaf_message_id) {
       const latest = await this.probeLatestMessageRowId(sessionId);
-      if (latest.supported && latest.latestRowId === cached.latestRowId) {
+      // An append may have replaced or dropped the entry while the probe ran; never reinstate it.
+      if (latest.supported && latest.latestRowId === cached.latestRowId && this.hotContextCache.get(sessionId) === cached) {
         this.hotContextCache.delete(sessionId);
         this.hotContextCache.set(sessionId, cached);
         const clonedMessages = structuredClone(cached.messages) as AgentMessage[];
@@ -354,7 +371,8 @@ export class DatabaseContextRepository implements ContextRepository {
     }
     const pathIds = pathRows.map(row => row.id);
     const tailIds = tail.map(row => row.id);
-    const extendable = pathIds.every(isRowId) && tailIds.every(isRowId);
+    const extendable = pathIds.every(isRowId) && tailIds.every(isRowId)
+      && allRows.length < SESSION_ROW_READ_LIMIT && !tail.some(hasTailOnlyAliasIdentity);
     this.rememberHotContext(sessionId, {
       latestRowId,
       activeLeafId: session?.active_leaf_message_id,
@@ -370,6 +388,7 @@ export class DatabaseContextRepository implements ContextRepository {
               summaryAnchorId: summary?.anchor_message_id ?? undefined,
               summaryKeys,
               aliases: aliasAssigner,
+              sessionRows: allRows.length,
             },
           }
         : {}),
@@ -400,8 +419,11 @@ export class DatabaseContextRepository implements ContextRepository {
     this.hotContextCache.delete(sessionId);
     const extension = cached?.extension;
     if (!cached || !extension || (extension.pathIds.at(-1) ?? null) !== parentId) return;
-    if (!rows.every(row => isRowId(row.id))) return;
+    if (!rows.every(row => isRowId(row.id)) || rows.some(hasTailOnlyAliasIdentity)) return;
+    const sessionRows = extension.sessionRows + rows.length;
+    if (sessionRows >= SESSION_ROW_READ_LIMIT) return;
     try {
+      const aliases = extension.aliases.clone();
       const messages = [...cached.messages];
       const anchors = [...cached.anchors];
       const pathIds = [...extension.pathIds];
@@ -411,7 +433,7 @@ export class DatabaseContextRepository implements ContextRepository {
         const id = row.id as number;
         pathIds.push(id);
         latestRowId = latestRowId === undefined || id > latestRowId ? id : latestRowId;
-        const metadata = extension.aliases.assign(row.payload);
+        const metadata = aliases.assign(row.payload);
         if (extension.summaryAnchorId && id <= extension.summaryAnchorId) continue;
         tailIds.push(id);
         const parsed = agentMessageRowToLlm(row);
@@ -439,7 +461,7 @@ export class DatabaseContextRepository implements ContextRepository {
         revision: contextRevisionOf(pathIds, extension.summaryKeys),
         messages,
         anchors,
-        extension: { ...extension, pathIds, tailIds },
+        extension: { ...extension, pathIds, tailIds, aliases, sessionRows },
       });
     } catch {
       this.hotContextCache.delete(sessionId);
@@ -471,6 +493,7 @@ export class DatabaseContextRepository implements ContextRepository {
       const previousLeafId = parentId;
       let lastId: number | undefined;
       const inserted: AgentMessageRow[] = [];
+      let guessedId = false;
 
       for (let i = 0; i < newMessages.length; i += 1) {
         const message = newMessages[i]!;
@@ -478,8 +501,10 @@ export class DatabaseContextRepository implements ContextRepository {
         row.session_id = sessionId;
         row.parent_id = parentId;
         let id = await insertAgentMessageRow(this.messageModel, row);
+        // A guessed id (latest row of the session) may belong to another writer; do not cache it.
         if (id == null) {
           id = (await this.selectLatestSessionMessageId(sessionId)) ?? undefined;
+          guessedId = true;
         }
         inserted.push({ ...row, id });
         if (id != null) {
@@ -491,7 +516,7 @@ export class DatabaseContextRepository implements ContextRepository {
         await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
       }
       await this.sessionStore.touch(sessionId);
-      if (lastId != null) this.extendHotContext(sessionId, previousLeafId, inserted, lastId);
+      if (lastId != null && !guessedId) this.extendHotContext(sessionId, previousLeafId, inserted, lastId);
       else this.hotContextCache.delete(sessionId);
     });
   }
@@ -739,7 +764,7 @@ export class DatabaseContextRepository implements ContextRepository {
         .select('id', 'parent_id', 'role', 'timestamp')
         .where({ session_id: sessionId });
       if (isMessageQueryChain(probe)) {
-        const rows = [...((await probe.orderBy('timestamp', 'DESC').limit(10_000)) as AgentMessageRow[])];
+        const rows = [...((await probe.orderBy('timestamp', 'DESC').limit(SESSION_ROW_READ_LIMIT)) as AgentMessageRow[])];
         rows.sort((a, b) => a.timestamp - b.timestamp || (a.id ?? 0) - (b.id ?? 0));
         return rows;
       }
@@ -770,7 +795,7 @@ export class DatabaseContextRepository implements ContextRepository {
     try {
       const probe = this.messageModel.select().where({ session_id: sessionId });
       if (isMessageQueryChain(probe)) {
-        const rows = [...((await probe.orderBy('timestamp', 'DESC').limit(10_000)) as AgentMessageRow[])];
+        const rows = [...((await probe.orderBy('timestamp', 'DESC').limit(SESSION_ROW_READ_LIMIT)) as AgentMessageRow[])];
         rows.sort((a, b) => a.timestamp - b.timestamp || (a.id ?? 0) - (b.id ?? 0));
         return rows;
       }

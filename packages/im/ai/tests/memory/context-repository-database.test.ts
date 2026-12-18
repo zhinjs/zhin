@@ -337,6 +337,36 @@ describe('DatabaseContextRepository (sqlite)', () => {
     sumSpy.mockRestore();
   });
 
+  it('stops extending the hot context where a cold load would see a different window', async () => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const summaryModel = db.models.get('agent_summaries')!;
+    const createRepo = () => new DatabaseContextRepository(messageModel, summaryModel, sessionStore, { tailMessageLimit: 2 });
+    const repository = createRepo();
+    const user = (i: number) => ({ ...createUserMessage(`u${i}`, undefined, i, { subjectId: 'user' }), messageId: `u-${i}` });
+
+    // A non-chat row with a platform id counts for aliases only while it sits in the tail.
+    await repository.loadContext(sessionId);
+    await repository.appendMessages(sessionId, [{ role: 'note', messageId: 'n-1', timestamp: 1 } as never]);
+    await repository.loadContext(sessionId);
+    for (let i = 2; i <= 5; i += 1) {
+      await repository.appendMessages(sessionId, [user(i)]);
+      const hot = await repository.loadContext(sessionId);
+      expect(hot.messages).toEqual((await createRepo().loadContext(sessionId)).messages);
+    }
+
+    // Near the session read limit the cold window slides; the entry must not outgrow it.
+    await repository.appendMessages(sessionId, Array.from({ length: 9_994 }, (_, index) => user(index + 6)));
+    await repository.loadContext(sessionId);
+    for (let i = 0; i < 3; i += 1) {
+      await repository.appendMessages(sessionId, [user(20_000 + i)]);
+      const hot = await repository.loadContext(sessionId);
+      expect(hot.messages).toEqual((await createRepo().loadContext(sessionId)).messages);
+      expect(await repository.saveCompactionSummary(sessionId, `s${i}`, hot.messages.slice(0, 1))).toBe(true);
+      await repository.loadContext(sessionId);
+    }
+  }, 60_000);
+
   it('drops the hot context when an append does not continue its active path', async () => {
     const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
     const messageModel = db.models.get('agent_messages')!;

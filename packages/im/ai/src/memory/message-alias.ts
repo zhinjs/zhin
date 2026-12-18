@@ -269,6 +269,15 @@ export interface RowAliasMetadata {
 export class RowAliasAssigner {
   readonly #state: AliasState = { counter: 0, byId: new Map(), byAlias: new Map() };
 
+  /** Independent copy: assigning on one never changes the other. */
+  clone(): RowAliasAssigner {
+    const copy = new RowAliasAssigner();
+    copy.#state.counter = this.#state.counter;
+    for (const [id, alias] of this.#state.byId) copy.#state.byId.set(id, alias);
+    for (const [alias, id] of this.#state.byAlias) copy.#state.byAlias.set(alias, id);
+    return copy;
+  }
+
   assign(payload: unknown): RowAliasMetadata | undefined {
     const identity = payloadIdentity(payload);
     const parts = assignParts(messageParts(identity.messageId, identity.messageIds), this.#state);
