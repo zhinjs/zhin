@@ -61,6 +61,13 @@ export interface ProviderErrorClassification {
    * content or region refusal and is not marked (#1250 chat-purpose-no-fallback).
    */
   readonly credential?: true;
+  /**
+   * `bad_request` only: the provider rejected stale or corrupted opaque reasoning state
+   * in history (e.g. Anthropic invalid thinking signature, Gemini thoughtSignature,
+   * OpenAI Responses encrypted_content / item_reference). Safe boolean signal for
+   * one-shot self-healing retry after stripping provider-opaque assistant state.
+   */
+  readonly invalidReasoningState?: true;
 }
 
 export interface ProviderResilienceConfig {
@@ -437,6 +444,32 @@ const PER_DAY_LIMIT_PATTERN = /\bper day \((?:RPD|TPD)\)/i;
 const GOOGLE_STATUS_PATTERN =
   /\b(RESOURCE_EXHAUSTED|UNAVAILABLE|INTERNAL|DEADLINE_EXCEEDED|UNAUTHENTICATED|PERMISSION_DENIED)\b/;
 
+const INVALID_REASONING_STATE_PATTERNS: readonly RegExp[] = [
+  /invalid\s+(?:`?signature`?\s+in\s+`?thinking`?|thinking\s+signature)/i,
+  /thinking\b[^.\n]{0,80}\bcannot be modified/i,
+  /\b(?:redacted_)?thinking\b[^.\n]{0,80}\bsignature\b/i,
+  /\bthought[_ ]?signature\b/i,
+  /\b(?:encrypted_content|item_reference)\b/i,
+  /item with id ['"]?rs_[^'"\s]+['"]? not found/i,
+];
+
+function isInvalidReasoningStateText(text: string): boolean {
+  return INVALID_REASONING_STATE_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+export function isInvalidReasoningStateError(error: unknown): boolean {
+  const inner = unwrap(error);
+  if (inner instanceof ProviderResponseError) {
+    return inner.classification.invalidReasoningState === true;
+  }
+  const rec = record(inner);
+  if (!rec) return typeof inner === "string" && isInvalidReasoningStateText(inner);
+  const parts: string[] = [];
+  if (typeof rec.message === "string") parts.push(rec.message);
+  if (typeof rec.responseBody === "string") parts.push(rec.responseBody);
+  return parts.length > 0 && isInvalidReasoningStateText(parts.join("\n"));
+}
+
 export function classifyProviderError(
   error: unknown
 ): ProviderErrorClassification {
@@ -537,7 +570,14 @@ export function classifyProviderError(
   }
   // Model-specific rejections (unknown model, unsupported parameter) may succeed elsewhere.
   if (status !== undefined && status >= 400)
-    return { kind: "bad_request", retryable: false, status };
+    return {
+      kind: "bad_request",
+      retryable: false,
+      status,
+      ...(status === 400 && isInvalidReasoningStateText(`${message}\n${responseBody}`)
+        ? { invalidReasoningState: true as const }
+        : {}),
+    };
 
   // Errors without an HTTP status (e.g. an error chunk inside a stream) still carry the Google RPC status.
   const rpcStatus = google?.status ?? GOOGLE_STATUS_PATTERN.exec(message)?.[1];

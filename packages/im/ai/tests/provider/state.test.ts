@@ -34,4 +34,34 @@ describe('provider-owned opaque history', () => {
     expect((projectProviderState({ context: { systemPrompt: '', messages: [legacy] }, scope }).messages[0] as AssistantMessage).content)
       .toEqual([{ type: 'text', text: 'answer' }, { type: 'toolCall', id: 'call', name: 'read', arguments: {} }]);
   });
+  it('strips opaque reasoning state when downstream history projection rewrites assistant text', () => {
+    const rewritten: AssistantMessage = {
+      ...signed,
+      content: signed.content.map((block) => (
+        block.type === 'text' ? { ...block, text: `[id:m2;user_id:bot]\n${block.text}` } : block
+      )),
+    };
+    const projected = projectProviderState({ context: { systemPrompt: '', messages: [rewritten] }, scope });
+    const message = projected.messages[0] as AssistantMessage;
+    expect(message.content).toEqual([
+      { type: 'text', text: '[id:m2;user_id:bot]\nanswer' },
+      { type: 'toolCall', id: 'call', name: 'read', arguments: {} },
+    ]);
+    expect(message.providerStateScope).toBeUndefined();
+  });
+  it('strips opaque reasoning state when toolCall arguments are mutated', () => {
+    const trimmed: AssistantMessage = {
+      ...signed,
+      content: signed.content.map((block) => (
+        block.type === 'toolCall' ? { ...block, arguments: { trimmed: true } } : block
+      )),
+    };
+    const projected = projectProviderState({ context: { systemPrompt: '', messages: [trimmed] }, scope });
+    const message = projected.messages[0] as AssistantMessage;
+    expect(message.content).toEqual([
+      { type: 'text', text: 'answer' },
+      { type: 'toolCall', id: 'call', name: 'read', arguments: { trimmed: true } },
+    ]);
+    expect(message.providerStateScope).toBeUndefined();
+  });
 });
