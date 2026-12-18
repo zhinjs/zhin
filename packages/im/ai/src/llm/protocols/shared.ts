@@ -50,6 +50,36 @@ export function shouldEnsureNativeToolCallReasoning(model: {
   return true;
 }
 
+/**
+ * Provider-signed thinking / reasoning state (Anthropic thinking signatures, Gemini
+ * `thoughtSignature`, OpenAI Responses `item_reference` / `encrypted_content`) is bound to the
+ * originating provider and model. Replaying it across a model or provider switch triggers HTTP 400.
+ */
+export function canReplayReasoningState(
+  msg: Pick<AssistantMessage, 'provider' | 'model' | 'providerStateScope'>,
+  targetModel: Pick<Model, 'provider' | 'id' | 'sdk'>,
+  endpoint?: Pick<NativeLlmEndpointConfig, 'family' | 'modelId'>,
+): boolean {
+  const targetModelIds = new Set(
+    [targetModel.id, endpoint?.modelId].filter((v): v is string => Boolean(v)),
+  );
+  if (msg.providerStateScope) {
+    return targetModelIds.size === 0 || targetModelIds.has(msg.providerStateScope.model);
+  }
+  if (msg.model && targetModelIds.size > 0 && !targetModelIds.has(msg.model)) {
+    return false;
+  }
+  if (msg.provider) {
+    const targetProviders = new Set(
+      [targetModel.provider, targetModel.sdk, endpoint?.family].filter((v): v is string => Boolean(v)),
+    );
+    if (targetProviders.size > 0 && !targetProviders.has(msg.provider)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export type NormalizedUserPart =
   | { readonly type: 'text'; readonly text: string }
   | {

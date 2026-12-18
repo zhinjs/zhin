@@ -6,7 +6,7 @@ import type { LlmTool, ParsedToolCall } from './types/tool.js';
 import { isContextOverflowError } from '../compaction/agent-message-compaction.js';
 import { estimateAgentMessagesTokens } from '../compaction/agent-message-tokens.js';
 import type { LlmCompletionPort, LlmToolChoice, StreamOptions } from './llm-api-runtime.js';
-import { createIncrementalRepair } from './repair-agent-messages.js';
+import { createIncrementalRepair, stripProviderOpaqueAssistantState } from './repair-agent-messages.js';
 import { validateToolCall } from './validate-tool-call.js';
 import { isTieredParallelTool, mergeToolsAppendOnly } from './tiered-tool-buckets.js';
 export interface BeforeToolCallContext {
@@ -266,22 +266,6 @@ function latestToolExecutionCause(messages: readonly AgentMessage[]): ToolExecut
   return undefined;
 }
 
-/**
- * Strips `thinking` blocks from assistant messages after an emergency mid-turn overflow compaction
- * rewrites the history prefix, so no protocol receives stale pre-compaction reasoning blocks.
- */
-function stripThinkingBlocksAfterCompaction(messages: readonly AgentMessage[]): AgentMessage[] {
-  let changed = false;
-  const next = messages.map((msg) => {
-    if (msg.role !== 'assistant' || !Array.isArray(msg.content)) return msg;
-    const filtered = msg.content.filter(block => block.type !== 'thinking');
-    if (filtered.length === msg.content.length) return msg;
-    changed = true;
-    return { ...msg, content: filtered };
-  });
-  return changed ? next : [...messages];
-}
-
 export async function* agentLoop(
   prompts: AgentMessage | AgentMessage[],
   initialContext: AgentContext,
@@ -385,8 +369,8 @@ export async function* agentLoop(
           const compacted = await config.onContextOverflow(messages, signal);
           if (compacted?.length) {
             repairer.reset();
-            const sanitized = stripThinkingBlocksAfterCompaction(compacted);
-            if (sanitized.length !== compacted.length || sanitized.some((m, idx) => m !== compacted[idx])) {
+            const sanitized = stripProviderOpaqueAssistantState(compacted);
+            if (iteration > 0) {
               thinkingDisabledByCompaction = true;
             }
             messages.splice(0, messages.length, ...sanitized);

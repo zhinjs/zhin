@@ -9,6 +9,7 @@ import type { Model } from "../../types/model.js";
 import {
   asRecord,
   buildAuthHeaders,
+  canReplayReasoningState,
   extractToolResultText,
   GS_URI_RE,
   isMidConversationSystem,
@@ -76,9 +77,11 @@ export function encodeOpenAiResponsesRequest(inputConfig: ProtocolEncodeInput): 
       }
       input.push({ role: 'user', content: content.length ? content : [{ type: 'input_text', text: '' }] });
     } else if (msg.role === 'assistant') {
+      const replayReasoning = canReplayReasoningState(msg, model, endpoint);
       const textParts: string[] = [];
       for (const block of msg.content) {
         if (block.type === 'thinking') {
+          if (!replayReasoning) continue;
           const itemId = block.providerOptions?.openai?.itemId;
           const encrypted = block.providerOptions?.openai?.reasoningEncryptedContent;
           if (itemId && storeEnabled) {

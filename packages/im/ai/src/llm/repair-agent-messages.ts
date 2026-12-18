@@ -105,6 +105,38 @@ export function repairAgentMessagesForLlm(messages: AgentMessage[]): AgentMessag
   return out;
 }
 
+export function stripAssistantProviderState(assistant: AssistantMessage): AssistantMessage {
+  const { providerStateScope: _scope, ...rest } = assistant;
+  const content = assistant.content
+    .filter((block) => block.type !== 'thinking')
+    .map((block) => {
+      if (!('providerOptions' in block) || block.providerOptions === undefined) return block;
+      const { providerOptions: _options, ...cleanBlock } = block;
+      return cleanBlock;
+    });
+  return { ...rest, content };
+}
+
+/**
+ * Strips provider-opaque reasoning state (`thinking` blocks, block-level `providerOptions`, and
+ * `providerStateScope`) from assistant messages whose surrounding history was rewritten (e.g.
+ * compaction). Drops assistant messages whose content becomes completely empty.
+ */
+export function stripProviderOpaqueAssistantState(messages: readonly AgentMessage[]): AgentMessage[] {
+  const out: AgentMessage[] = [];
+  for (const msg of messages) {
+    if (msg.role !== 'assistant' || !Array.isArray(msg.content)) {
+      out.push(msg);
+      continue;
+    }
+    const stripped = stripAssistantProviderState(msg as AssistantMessage);
+    if (stripped.content.length > 0) {
+      out.push(stripped);
+    }
+  }
+  return out;
+}
+
 /**
  * 增量修复器：为 append-only 消息流的循环调用方（agentLoop）持有修复不变量。
  * 修复边界取最后一个 user 消息——边界前的回合组已闭合，修复结果不随追加变化；

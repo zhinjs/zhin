@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { compactAgentMessages } from '../../src/compaction/agent-message-compaction.js';
 import { agentLoop } from '../../src/llm/agent-loop.js';
 import type { AgentMessage, AssistantMessage, Model, StreamOptions } from '../../src/llm/types.js';
 import { ProviderResponseError } from '../../src/llm/provider-error-facts.js';
@@ -131,5 +132,50 @@ describe('agentLoop Anthropic signed thinking + compaction safety', () => {
     expect(seenOptions[2]?.thinkingLevel).toBe('off');
     const retryAssistant = seenMessages[2]!.find(m => m.role === 'assistant') as AssistantMessage;
     expect(retryAssistant.content.some(b => b.type === 'thinking')).toBe(false);
+  });
+
+  it('compactAgentMessages strips stale thinking, providerOptions, and providerStateScope from keptMessages', async () => {
+    const scope = {
+      serviceId: 'svc',
+      accountId: 'acc',
+      accountIncarnation: 'inc-1',
+      model: testModel.id,
+      protocol: 'anthropic',
+    };
+    const messages: AgentMessage[] = [
+      { role: 'user', content: [{ type: 'text', text: 'old '.repeat(400) }], timestamp: 1 },
+      {
+        ...makeAssistant([{ type: 'text', text: 'old reply '.repeat(400) }]),
+        timestamp: 2,
+      },
+      {
+        ...makeAssistant([
+          { type: 'thinking', thinking: 'kept thought', providerOptions: { anthropic: { signature: 'sig-kept' } } },
+          { type: 'text', text: 'kept reply', providerOptions: { google: { thoughtSignature: 'g-sig' } } },
+        ]),
+        providerStateScope: scope,
+        timestamp: 3,
+      },
+      { role: 'user', content: [{ type: 'text', text: 'latest question' }], timestamp: 4 },
+    ];
+
+    const transport = {
+      complete: vi.fn(),
+      completeSimple: vi.fn(async () => makeAssistant([{ type: 'text', text: 'short summary' }], 'stop')),
+    };
+
+    const result = await compactAgentMessages({
+      transport,
+      model: testModel,
+      messages,
+      keepRecentTokens: 1,
+      minKeepCount: 2,
+      keepRecentMessages: 2,
+    });
+
+    expect(result.compactedCount).toBe(2);
+    const keptAssistant = result.keptMessages.find((m) => m.role === 'assistant') as AssistantMessage;
+    expect(keptAssistant.providerStateScope).toBeUndefined();
+    expect(keptAssistant.content).toEqual([{ type: 'text', text: 'kept reply' }]);
   });
 });

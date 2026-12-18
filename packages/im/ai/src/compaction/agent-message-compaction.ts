@@ -13,6 +13,7 @@ import {
 } from '../llm/types/agent-message.js';
 
 import { projectPromptContext } from '../memory/prompt-context.js';
+import { stripProviderOpaqueAssistantState } from '../llm/repair-agent-messages.js';
 import type { Model } from '../llm/types/model.js';
 import { createContext } from '../llm/index.js';
 import type { LlmCompletionPort } from '../llm/llm-api-runtime.js';
@@ -270,12 +271,13 @@ export async function compactAgentMessages(params: {
   if (summaryTokens >= beforeTokens) {
     throw new Error('Summarization did not reduce context tokens');
   }
+  const keptMessages = stripProviderOpaqueAssistantState(toKeep);
   return {
     summary,
-    keptMessages: toKeep,
+    keptMessages,
     compactedCount: toCompact.length,
     savedTokens: Math.max(0, estimateAgentMessagesTokens(projectPromptContext(messages))
-      - estimateAgentMessagesTokens(projectPromptContext([summaryAsAgentUserMessage(summary), ...toKeep]))),
+      - estimateAgentMessagesTokens(projectPromptContext([summaryAsAgentUserMessage(summary), ...keptMessages]))),
   };
 }
 
