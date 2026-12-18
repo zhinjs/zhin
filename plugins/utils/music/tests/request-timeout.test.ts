@@ -53,6 +53,14 @@ describe('musicRequest', () => {
     return `http://127.0.0.1:${(server!.address() as AddressInfo).port}/api`;
   }
 
+  it('reports a refused connection as a network error', async () => {
+    const url = await listen(() => {});
+    server!.closeAllConnections();
+    await new Promise<void>((resolve) => server!.close(() => resolve()));
+    server = undefined;
+    await expect(musicRequest(url, {}, (r) => r.json(), 1_000)).rejects.toMatchObject({ kind: 'network' });
+  });
+
   it('gives up on a server that never answers', async () => {
     const url = await listen(() => { /* never respond */ });
     const started = Date.now();
@@ -82,11 +90,18 @@ describe('musicRequest', () => {
   });
 
   it('reports connection failures as network errors and leaves parse errors alone', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) });
+    }));
     await expect(musicRequest('https://u.y.qq.com/x', {}, (r) => r.json())).rejects.toMatchObject({
       kind: 'network',
       host: 'u.y.qq.com',
     });
+
+    // A request the runtime rejects up front (e.g. a non-Latin-1 cookie) is not a network outage.
+    const invalidHeader = new TypeError('Cannot convert argument to a ByteString');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw invalidHeader; }));
+    await expect(musicRequest('https://u.y.qq.com/x', {}, (r) => r.json())).rejects.toBe(invalidHeader);
 
     vi.stubGlobal('fetch', vi.fn(async () => ({}) as Response));
     await expect(

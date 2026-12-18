@@ -41,6 +41,10 @@ function hostOf(input: string | URL): string {
   }
 }
 
+function isConnectionFailure(error: unknown): boolean {
+  return error instanceof TypeError && error.cause !== undefined;
+}
+
 function isTimeoutError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'TimeoutError';
 }
@@ -49,7 +53,7 @@ function isTimeoutError(error: unknown): boolean {
  * 带超时地请求音乐平台，并在同一超时内读完响应体。
  *
  * - 超时（含读响应体时超时）→ `MusicRequestError('timeout')`
- * - 连接失败（DNS、拒绝连接等，`fetch` 本身抛错）→ `MusicRequestError('network')`
+ * - 连接失败（DNS、拒绝连接等，`fetch` 抛出带 cause 的 TypeError）→ `MusicRequestError('network')`
  * - `read` 里的解析错误、调用方自己的 `signal` 取消照原样抛出
  */
 export async function musicRequest<T>(
@@ -69,7 +73,9 @@ export async function musicRequest<T>(
     response = await fetch(input, { ...init, signal });
   } catch (error) {
     if (timedOut(error)) throw new MusicRequestError('timeout', host, timeoutMs, { cause: error });
-    if (init.signal?.aborted) throw error;
+    // undici 的连接失败是带 cause（ECONNREFUSED、ENOTFOUND…）的 `TypeError: fetch failed`；
+    // 没有 cause 的错误（如 Cookie 里有非 Latin-1 字符）是请求本身有问题，不要报成网络故障。
+    if (init.signal?.aborted || !isConnectionFailure(error)) throw error;
     throw new MusicRequestError('network', host, timeoutMs, { cause: error });
   }
   try {

@@ -28,6 +28,9 @@ export async function searchMusic(
 > {
   const s: MusicSource = source ?? 'qq';
   const service = runtime.services[s];
+  if (!service) {
+    return { success: false, keyword, source: s, error: t(locale, 'unsupported', { source: s }) };
+  }
   let results: MusicInfo[];
   try {
     results = await service.search(keyword, limit);
