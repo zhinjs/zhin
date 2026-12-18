@@ -81,10 +81,22 @@ export function createGeminiCachingFetch(
 
   async function remove(url: string, name: string, headers: HeadersInit | undefined): Promise<void> {
     stats.deleted += 1;
-    await baseFetch(`${apiRoot(url)}/${name}`, { method: 'DELETE', headers }).catch(() => undefined);
+    await baseFetch(`${apiRoot(url)}/${name}`, {
+      method: 'DELETE',
+      headers,
+      signal: AbortSignal.timeout(5_000),
+    }).catch(() => undefined);
   }
 
-  async function resolveCache(url: string, model: string, body: Record<string, unknown>, headers: HeadersInit | undefined, stableParts: unknown[] | undefined, sceneTail: boolean): Promise<string | undefined> {
+  async function resolveCache(
+    url: string,
+    model: string,
+    body: Record<string, unknown>,
+    headers: HeadersInit | undefined,
+    stableParts: unknown[] | undefined,
+    sceneTail: boolean,
+    signal: AbortSignal | null | undefined,
+  ): Promise<string | undefined> {
     const prefix = Object.fromEntries(PREFIX_FIELDS.filter((field) => body[field] !== undefined).map((field) => [field, body[field]]));
     if (sceneTail) prefix.systemInstruction = { ...(body.systemInstruction as object), parts: stableParts };
     if (unsupported.has(model)) return undefined;
@@ -105,10 +117,12 @@ export function createGeminiCachingFetch(
       if (entry.name) stats.reused += 1;
       return entry.name;
     }
+    if (signal?.aborted) return undefined;
     const response = await baseFetch(`${apiRoot(url)}/cachedContents`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ model: `models/${model}`, ...prefix, ttl: `${Math.round(ttlMs / 1000)}s` }),
+      ...(signal ? { signal } : {}),
     }).catch(() => undefined);
     const created = response?.ok ? await response.json().catch(() => undefined) as { name?: unknown } | undefined : undefined;
     if (typeof created?.name !== 'string') {
@@ -160,7 +174,7 @@ export function createGeminiCachingFetch(
     const system = body.systemInstruction as { parts?: Array<{ text?: string }> } | undefined;
     const sceneTail = Array.isArray(system?.parts) && system.parts.length > 1;
     const stableParts = sceneTail ? system!.parts!.slice(0, -1) : undefined;
-    const name = await resolveCache(url, model, body, init.headers, stableParts, sceneTail);
+    const name = await resolveCache(url, model, body, init.headers, stableParts, sceneTail, init.signal);
     if (!name) return baseFetch(input, init);
 
     const slim: Record<string, unknown> = { ...body, cachedContent: name };

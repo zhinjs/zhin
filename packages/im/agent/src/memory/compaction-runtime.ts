@@ -1,3 +1,4 @@
+import { formatCompact, getLogger } from '@zhin.js/logger';
 import type { Locale } from '@zhin.js/plugin-runtime';
 import { managementMessages as t } from '../init/management-messages.js';
 import { projectPromptContext, AUTOCOMPACT_BUFFER_TOKENS, autoCompactAgentMessagesIfNeeded, createAgentCompactionState, estimateAgentMessagesTokens, findKeepRecentStartIndex, type AgentCompactionConfig, type AgentCompactionState, type AgentCompactionExecution, type Context, type ContextRepository, type Model, type AgentMessage, type LlmCompletionPort } from '@zhin.js/ai';
@@ -329,6 +330,7 @@ const TOLD_LEDGER_SUMMARY_INSTRUCTION = 'The user has already been told the foll
   + '(under "Already told the user") so later turns neither repeat nor contradict them:';
 
 const MAX_COMPACTION_SESSIONS = 5000;
+const compactionLogger = getLogger('AgentCompactionRuntime');
 
 /** One Agent host's compaction state and operations. */
 export class AgentCompactionRuntime {
@@ -411,8 +413,14 @@ export class AgentCompactionRuntime {
     this.#inFlightPostTurn.set(sessionId, controller);
     void Promise.resolve()
       .then(() => (controller.signal.aborted ? undefined : run(controller.signal)))
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         // Post-turn compaction is strictly best-effort; turn-boundary compaction remains the fallback.
+        compactionLogger.debug(formatCompact({
+          op: 'post_turn_compaction_failed',
+          session: sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        }));
       })
       .finally(() => {
         if (this.#inFlightPostTurn.get(sessionId) === controller) {

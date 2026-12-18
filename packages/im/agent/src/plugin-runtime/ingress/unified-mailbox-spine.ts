@@ -687,6 +687,7 @@ export class AgentTurnIngressRoute implements IngressRoute {
 
   dispose(): void {
     this.#options.assistantStatus?.bindUsageTraces(() => undefined);
+    this.#ambient?.dispose();
     this.#coldField.dispose();
     this.#memberLifecycle.dispose();
     this.#stopAnnouncementSweep();

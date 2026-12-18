@@ -260,6 +260,8 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
   let response: Response;
   let timeoutController: AbortController;
   let attemptSignal: AbortSignal;
+  let nonStreamingFrames: readonly unknown[] | undefined;
+  const unwrapPayload = input.endpoint.wireHook?.unwrapPayload;
   while (true) {
     try {
       timeoutController = new AbortController();
@@ -275,6 +277,18 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
       if (!response.ok) {
         const bodyText = await response.text().catch(() => '');
         throw new NormalizedProviderError(response.status, bodyText, response.headers, { protocol: prepared.protocol });
+      }
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      if (!contentType.includes('text/event-stream') && (contentType.includes('application/json') || contentType.includes('+json'))) {
+        let rawPayload: unknown;
+        try {
+          rawPayload = await response.json();
+        } catch {
+          throw new ProviderProtocolError('invalid-response');
+        }
+        const payload = unwrapPayload ? unwrapPayload(rawPayload) : rawPayload;
+        nonStreamingFrames = prepared.driver.decodeNonStreamingFrames(payload, response.headers);
+        break;
       }
       if (!response.body) {
         throw new NormalizedProviderError(502, 'Empty response body from LLM endpoint', response.headers, { protocol: prepared.protocol });
@@ -298,18 +312,25 @@ export async function* streamViaNativeLlm(input: NativeLlmCallInput): AsyncGener
     options: input.options,
     encoded: prepared.encoded,
   });
-  const chunkMs = input.model.streamTimeout?.chunkMs;
-  const firstChunkMs = input.model.streamTimeout?.firstChunkMs;
-  const sseStream = withChunkTimeout(
-    parseSseStream(response.body, attemptSignal),
-    chunkMs,
-    (timeoutErr) => { timeoutController.abort(timeoutErr); },
-    firstChunkMs,
-  );
-  const unwrapPayload = input.endpoint.wireHook?.unwrapPayload;
   let finished: ProtocolDecoderResult;
   try {
-    yield* consumeSseIntoSession(sseStream, session, unwrapPayload);
+    if (nonStreamingFrames) {
+      for (const frame of nonStreamingFrames) {
+        for (const event of session.pushFrame(frame)) {
+          yield event;
+        }
+      }
+    } else {
+      const chunkMs = input.model.streamTimeout?.chunkMs;
+      const firstChunkMs = input.model.streamTimeout?.firstChunkMs;
+      const sseStream = withChunkTimeout(
+        parseSseStream(response.body!, attemptSignal),
+        chunkMs,
+        (timeoutErr) => { timeoutController.abort(timeoutErr); },
+        firstChunkMs,
+      );
+      yield* consumeSseIntoSession(sseStream, session, unwrapPayload);
+    }
     finished = session.finish();
   } catch (error) {
     logNativeError(input, error);

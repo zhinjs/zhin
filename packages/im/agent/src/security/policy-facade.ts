@@ -233,26 +233,6 @@ export async function runTurnToolPolicies(input: TurnToolPolicyInput): Promise<T
           });
         }
       }
-      if (input.turn.policy.shell?.security) {
-        const exec = checkTurnExecPolicy(command, input.turn.policy.shell);
-        if (!exec.allowed) {
-          if (exec.needsApproval) {
-            return Object.freeze({
-              status: 'approval_required',
-              policy: 'exec-policy',
-              reason: exec.reason ?? 'shell command requires approval',
-              input: authorizedInput,
-              // Shell authority is the bot owner's (ADR 0056 §2); an admin never approves it.
-              requiresOwner: true,
-            });
-          }
-          return Object.freeze({
-            status: 'denied',
-            policy: 'exec-policy',
-            reason: exec.reason ?? 'shell command denied',
-          });
-        }
-      }
       const safety = checkBashCommandSafety(command);
       if (!safety.safe) {
         return Object.freeze({
@@ -279,6 +259,26 @@ export async function runTurnToolPolicies(input: TurnToolPolicyInput): Promise<T
           policy: 'workspace-access',
           reason: `Turn workspace is read-only; shell ${permission.fileOperation} is not allowed`,
         });
+      }
+      if (input.turn.policy.shell?.security) {
+        const exec = checkTurnExecPolicy(command, input.turn.policy.shell);
+        if (!exec.allowed) {
+          if (exec.needsApproval) {
+            return Object.freeze({
+              status: 'approval_required',
+              policy: 'exec-policy',
+              reason: exec.reason ?? 'shell command requires approval',
+              input: authorizedInput,
+              // Shell authority is the bot owner's (ADR 0056 §2); an admin never approves it.
+              requiresOwner: true,
+            });
+          }
+          return Object.freeze({
+            status: 'denied',
+            policy: 'exec-policy',
+            reason: exec.reason ?? 'shell command denied',
+          });
+        }
       }
     }
   }

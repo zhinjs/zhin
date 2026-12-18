@@ -409,7 +409,8 @@ export class TurnToolRuntime {
       });
       // ADR 0067 D2.1: `schedule_add` / `schedule_preview` read this turn's provenance while they run.
       const invocation = { ...toolInvocationFromTurn(this.turn), ...(effects ? { effects } : {}) };
-      const output = await runWithTurnProvenance(this.provenance, async () => tool.execute(effectiveInput, invocation));
+      const execution = runWithTurnProvenance(this.provenance, async () => tool.execute(effectiveInput, invocation));
+      const output = await racePromiseWithAbort(execution, this.turn.signal);
       // #1250: a tool that returned `{ error }` (or an MCP `isError` result) failed, even though it did not throw.
       const errorResult = toolErrorResultMessage(output);
       this.#observeOutput(tool, effectiveInput, output, errorResult !== undefined);
@@ -710,6 +711,31 @@ export class TurnToolExecutionAuthority implements ToolExecutionAuthority {
   ) {
     return this.#runtime.execute(tool.name, input, toolUseId, cause);
   }
+}
+
+function racePromiseWithAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    void work.catch(() => undefined);
+    return Promise.reject(signal.reason ?? new DOMException('Tool call was aborted.', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      // Prevent late unhandled rejections if a hung tool eventually fails after cancellation.
+      void work.catch(() => undefined);
+      reject(signal.reason ?? new DOMException('Tool call was aborted.', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
 }
 
 function freezeToolExecutionCause(cause?: ToolExecutionCause): ToolExecutionCause | undefined {

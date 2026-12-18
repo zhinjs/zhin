@@ -32,6 +32,8 @@ import { buildAgentPromptCacheStreamOptions } from '../config/index.js';
 import { ContextBudgetCoordinator, type AgentCompactionRuntime } from '../memory/compaction-runtime.js';
 import { projectAssistantHistoryPlainText } from '../context/history-window.js';
 import type { ZhinAgentPrivate } from '../internal/agent-host.js';
+import { getAgentTurnConfiguration } from '../turn/agent-turn-context.js';
+import type { ModelExecutionScope } from '../model-runtime/types.js';
 import { traceTurnId, type AgentLoopTurnInput, type AgentLoopTurnResult } from './agent-core-ports.js';
 import { userSetReplyLocale } from '../prompt/rules/reply-language.js';
 
@@ -230,28 +232,57 @@ export function createTurnContextCallbacks(params: {
       if (!persistentConversation) return;
       if (host.config.compaction?.enabled === false || host.config.compaction?.auto === false) return;
       if (typeof compactionRuntime.schedulePostTurnCompaction !== 'function') return;
-      compactionRuntime.schedulePostTurnCompaction(sessionId, async (bgSignal) => {
-        const current = await repo.loadContext(sessionId);
-        if (bgSignal.aborted || current.messages.length < 2) return;
-        const reservedTokens = await fixedPromptTokens();
-        if (bgSignal.aborted) return;
-        await compactionRuntime.transformContext(current.messages, bgSignal, {
-          host,
-          sessionId,
-          transport: completionPort,
-          model: llmModel,
-          resolveExecution: summaryExecution,
-          compactionConfig: host.config.compaction,
-          contextWindow,
-          reservedTokens,
-          ...alignedCompactionOptions(reservedTokens, current.messages, false),
-          toldLedger: host.toldLedger?.render(sessionId),
-          mode: 'text',
-          persistSummary: true,
-          loopHooks,
-          isPostTurnBackground: true,
-        });
+      // Retain a bounded delegation synchronously before the parent turn's inference scope releases.
+      let delegation: ReturnType<ModelExecutionScope['retainDelegation']> | undefined;
+      try {
+        delegation = getAgentTurnConfiguration()?.models?.retainDelegation();
+      } catch {
+        // Parent scope already closed or retired; fall back to next turn-boundary compaction.
+        return;
+      }
+      const scheduled = compactionRuntime.schedulePostTurnCompaction(sessionId, async (bgSignal) => {
+        let childScope: ModelExecutionScope | undefined;
+        try {
+          const current = await repo.loadContext(sessionId);
+          if (bgSignal.aborted || current.messages.length < 2) return;
+          const reservedTokens = await fixedPromptTokens();
+          if (bgSignal.aborted) return;
+          const resolveBackgroundExecution = delegation
+            ? async () => {
+                childScope ??= await delegation.acquire({
+                  operationId: `post-turn-compaction:${sessionId}:${Date.now()}`,
+                  sessionKey: sessionId,
+                  signal: bgSignal,
+                });
+                const summary = childScope.summary ? await childScope.summary.resolve() : childScope.chat;
+                return { model: summary.model, transport: summary.completion };
+              }
+            : async () => ({ model: llmModel, transport: host.completion });
+          await compactionRuntime.transformContext(current.messages, bgSignal, {
+            host,
+            sessionId,
+            // Never reuse the turn's ReplyStreamRun-wrapped completionPort after reply delivery.
+            transport: host.completion,
+            model: llmModel,
+            resolveExecution: resolveBackgroundExecution,
+            compactionConfig: host.config.compaction,
+            contextWindow,
+            reservedTokens,
+            ...alignedCompactionOptions(reservedTokens, current.messages, false),
+            toldLedger: host.toldLedger?.render(sessionId),
+            mode: 'text',
+            persistSummary: true,
+            loopHooks,
+            isPostTurnBackground: true,
+          });
+        } finally {
+          await childScope?.release().catch(() => undefined);
+          await delegation?.release().catch(() => undefined);
+        }
       });
+      if (!scheduled) {
+        void delegation?.release().catch(() => undefined);
+      }
     },
   };
 }

@@ -21,6 +21,8 @@ const CONTEXT_OVERFLOW_PATTERNS: readonly RegExp[] = [
   /input is too long/i,
   /too many tokens/i,
   /\btoken[_ ]limit\b/i,
+  // Anthropic: "input length and max_tokens exceed context limit: ..."
+  /\bcontext[_ ]limit\b/i,
   // Gemini API: "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576)."
   /input token count \(\d+\) exceeds the maximum number of tokens allowed/i,
   // Vertex AI: "Unable to submit request because the input token count is N but model only supports up to M."

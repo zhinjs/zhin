@@ -268,6 +268,7 @@ export async function considerAmbientEngagement(input: Readonly<{
   const decision = await ambientEngagement.consider({
     key,
     botName,
+    signal: lease.stopSignal,
     ...(judge ? { judge } : {}),
     readRecent: async () => (await im.readConversationContext(
       message.conversation,
