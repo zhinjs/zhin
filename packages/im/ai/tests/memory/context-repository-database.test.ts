@@ -367,6 +367,19 @@ describe('DatabaseContextRepository (sqlite)', () => {
     }
   }, 60_000);
 
+  it.each([0, 2.5])('matches a cold load for an odd tailMessageLimit (%s)', async limit => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const summaryModel = db.models.get('agent_summaries')!;
+    const createRepo = () => new DatabaseContextRepository(messageModel, summaryModel, sessionStore, { tailMessageLimit: limit });
+    const repository = createRepo();
+    await repository.loadContext(sessionId);
+    for (let i = 1; i <= 4; i += 1) {
+      await repository.appendMessages(sessionId, [createUserMessage(`u${i}`, undefined, i)]);
+      expect((await repository.loadContext(sessionId)).messages).toEqual((await createRepo().loadContext(sessionId)).messages);
+    }
+  });
+
   it('drops the hot context when an append does not continue its active path', async () => {
     const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
     const messageModel = db.models.get('agent_messages')!;

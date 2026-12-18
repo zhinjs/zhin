@@ -243,6 +243,7 @@ const MAX_HOT_CONTEXT_SESSIONS = 64;
 
 /** Newest rows a session read considers; older rows fall out of the tree and alias numbering. */
 const SESSION_ROW_READ_LIMIT = 10_000;
+const HOT_CONTEXT_ROW_MARGIN = 100;
 
 function isRowId(id: number | undefined): id is number {
   return typeof id === 'number';
@@ -421,7 +422,8 @@ export class DatabaseContextRepository implements ContextRepository {
     if (!cached || !extension || (extension.pathIds.at(-1) ?? null) !== parentId) return;
     if (!rows.every(row => isRowId(row.id)) || rows.some(hasTailOnlyAliasIdentity)) return;
     const sessionRows = extension.sessionRows + rows.length;
-    if (sessionRows >= SESSION_ROW_READ_LIMIT) return;
+    // Margin for rows this entry cannot see (another writer's, or one left by a failed append).
+    if (sessionRows >= SESSION_ROW_READ_LIMIT - HOT_CONTEXT_ROW_MARGIN) return;
     try {
       const aliases = extension.aliases.clone();
       const messages = [...cached.messages];
@@ -443,9 +445,13 @@ export class DatabaseContextRepository implements ContextRepository {
         ));
         anchors.push(id);
       }
-      if (tailIds.length > this.config.tailMessageLimit) {
-        const dropped = new Set(tailIds.slice(0, tailIds.length - this.config.tailMessageLimit));
-        tailIds = tailIds.slice(-this.config.tailMessageLimit);
+      const limit = this.config.tailMessageLimit;
+      if (tailIds.length > limit) {
+        // Same expression as the cold tail (`loadContextRows`), whatever the configured limit.
+        const kept = tailIds.slice(-limit);
+        const keptIds = new Set(kept);
+        const dropped = new Set(tailIds.filter(id => !keptIds.has(id)));
+        tailIds = kept;
         for (let index = anchors.length - 1; index >= 0; index -= 1) {
           const anchor = anchors[index];
           if (anchor !== undefined && dropped.has(anchor)) {
@@ -488,37 +494,47 @@ export class DatabaseContextRepository implements ContextRepository {
   ): Promise<void> {
     if (newMessages.length === 0) return;
     await this.writeLock.run(sessionId, async () => {
-      const session = await this.sessionStore.getBySessionId(sessionId);
-      let parentId = session?.active_leaf_message_id ?? (await this.selectLatestSessionMessageId(sessionId));
-      const previousLeafId = parentId;
-      let lastId: number | undefined;
-      const inserted: AgentMessageRow[] = [];
-      let guessedId = false;
-
-      for (let i = 0; i < newMessages.length; i += 1) {
-        const message = newMessages[i]!;
-        const row = serializeAgentMessage(message, options?.messageExtras?.[i]);
-        row.session_id = sessionId;
-        row.parent_id = parentId;
-        let id = await insertAgentMessageRow(this.messageModel, row);
-        // A guessed id (latest row of the session) may belong to another writer; do not cache it.
-        if (id == null) {
-          id = (await this.selectLatestSessionMessageId(sessionId)) ?? undefined;
-          guessedId = true;
-        }
-        inserted.push({ ...row, id });
-        if (id != null) {
-          parentId = id;
-          lastId = id;
-        }
+      try {
+        await this.appendLocked(sessionId, newMessages, options);
+      } catch (err) {
+        // A partial append leaves rows the entry does not know about.
+        this.hotContextCache.delete(sessionId);
+        throw err;
       }
-      if (lastId != null) {
-        await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
-      }
-      await this.sessionStore.touch(sessionId);
-      if (lastId != null && !guessedId) this.extendHotContext(sessionId, previousLeafId, inserted, lastId);
-      else this.hotContextCache.delete(sessionId);
     });
+  }
+
+  private async appendLocked(sessionId: string, newMessages: AgentMessage[], options?: AppendMessagesOptions): Promise<void> {
+    const session = await this.sessionStore.getBySessionId(sessionId);
+    let parentId = session?.active_leaf_message_id ?? (await this.selectLatestSessionMessageId(sessionId));
+    const previousLeafId = parentId;
+    let lastId: number | undefined;
+    const inserted: AgentMessageRow[] = [];
+    let guessedId = false;
+
+    for (let i = 0; i < newMessages.length; i += 1) {
+      const message = newMessages[i]!;
+      const row = serializeAgentMessage(message, options?.messageExtras?.[i]);
+      row.session_id = sessionId;
+      row.parent_id = parentId;
+      let id = await insertAgentMessageRow(this.messageModel, row);
+      // A guessed id (latest row of the session) may belong to another writer; do not cache it.
+      if (id == null) {
+        id = (await this.selectLatestSessionMessageId(sessionId)) ?? undefined;
+        guessedId = true;
+      }
+      inserted.push({ ...row, id });
+      if (id != null) {
+        parentId = id;
+        lastId = id;
+      }
+    }
+    if (lastId != null) {
+      await this.sessionStore.setActiveLeafMessageId(sessionId, lastId);
+    }
+    await this.sessionStore.touch(sessionId);
+    if (lastId != null && !guessedId) this.extendHotContext(sessionId, previousLeafId, inserted, lastId);
+    else this.hotContextCache.delete(sessionId);
   }
 
   async archiveSession(sessionKey: string): Promise<boolean> {
