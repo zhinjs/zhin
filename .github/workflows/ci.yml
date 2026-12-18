@@ -9,6 +9,10 @@ on:
       - main
   # Required checks must also report for merge queue entries, or the queue waits until it times out.
   merge_group:
+  # PRs opened by workflows with GITHUB_TOKEN (e.g. the plugin registry PR from
+  # update-plugins.yml) get no pull_request run; those workflows dispatch CI on
+  # the PR branch instead, so the required `checks` job reports on its head SHA.
+  workflow_dispatch:
 
 permissions:
   contents: read

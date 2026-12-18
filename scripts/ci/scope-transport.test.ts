@@ -112,6 +112,32 @@ describe('bounded PR scope transport', () => {
     ].sort());
   });
 
+  it('scopes a dispatched branch run from where it left main', () => {
+    const f = fixture();
+    f.git('update-ref', 'refs/remotes/origin/main', f.base);
+    // Two branch commits: the parent alone would miss the first one.
+    writeFileSync(join(f.root, 'packages/other/index.js'), 'export {};\n');
+    f.git('add', '-A'); f.git('commit', '-qm', 'second branch commit'); const head = f.git('rev-parse', 'HEAD');
+    writeFileSync(join(f.root, 'dispatch.json'), JSON.stringify({ inputs: {} }));
+    execFileSync(process.execPath, ['scripts/ci/affected-scope.mjs'], { cwd: f.root, env: {
+      ...f.env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_EVENT_PATH: join(f.root, 'dispatch.json'), GITHUB_SHA: head,
+    }, stdio: 'pipe' });
+    const outputs = Object.fromEntries(readFileSync(f.env.GITHUB_OUTPUT, 'utf8').trim().split('\n').map(line => line.split('=')));
+    expect(outputs).toMatchObject({ base: f.base, head });
+  });
+
+  it('lets GITHUB_TOKEN registry PRs report the required checks via dispatch', () => {
+    const ci = parse(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'));
+    expect(ci.on).toHaveProperty('workflow_dispatch');
+    const registry = parse(readFileSync(new URL('../../.github/workflows/update-plugins.yml', import.meta.url), 'utf8'));
+    expect(registry.permissions.actions).toBe('write');
+    const steps = registry.jobs.update.steps as { id?: string; with?: { branch?: string }; run?: string; if?: string }[];
+    const branch = steps.find(step => step.id === 'cpr')?.with?.branch;
+    const dispatch = steps.find(step => step.run?.startsWith('gh workflow run ci.yml'));
+    expect(dispatch?.run).toContain(`--ref ${branch}`);
+    expect(dispatch?.if).toContain("env.HAS_PR_TOKEN != 'true'");
+  });
+
   it('fails closed on missing, mutable, or mismatched scope commits', () => {
     const base = 'a'.repeat(40), head = 'b'.repeat(40);
     for (const env of [{}, { PR_SCOPE_BASE: base, PR_SCOPE_HEAD: 'main' },

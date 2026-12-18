@@ -110,7 +110,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const refs = comparison(process.env.GITHUB_EVENT_NAME, event, process.env.GITHUB_SHA);
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-  const base = /^[a-f0-9]{40}$/.test(refs.base ?? '') && !/^0+$/.test(refs.base) ? refs.base : git('rev-parse', `${process.env.GITHUB_SHA}^`);
+  // A manually dispatched branch run has no event base: compare against where it left main
+  // (a dispatch on main itself falls back to its parent like any other base-less event).
+  const parent = () => git('rev-parse', `${process.env.GITHUB_SHA}^`);
+  const forkPoint = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+    ? git('merge-base', 'origin/main', process.env.GITHUB_SHA) : undefined;
+  const fallback = forkPoint && forkPoint !== process.env.GITHUB_SHA ? forkPoint : parent();
+  const base = /^[a-f0-9]{40}$/.test(refs.base ?? '') && !/^0+$/.test(refs.base) ? refs.base : fallback;
   const scope = readScope(process.cwd(), base, process.env.GITHUB_SHA);
   writeOutputs(scopeOutputs(scope));
   console.log(`${scope.changed.length} changed files; ${scope.builds.length} affected packages; ${scope.tests.length} selected test files`);
