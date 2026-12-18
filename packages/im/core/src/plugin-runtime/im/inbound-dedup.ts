@@ -140,6 +140,7 @@ export class InboundDeduper {
   ): InboundArbitration {
     const key = this.#keyOf(conversation, senderId, messageId);
     if (key === undefined) return { kind: 'unkeyed' };
+    if (signal?.aborted) return { kind: 'duplicate' };
     const at = this.now();
     this.#prune(at);
     const endpointId = conversation.endpoint.id;
@@ -177,7 +178,6 @@ export class InboundDeduper {
       return entry.takenOverBy === endpointId ? { kind: 'handle', routed: true } : { kind: 'duplicate' };
     }
     if (entry.targetSeen) return { kind: 'duplicate' };
-    if (signal?.aborted) return { kind: 'duplicate' };
     const owned = entry;
     const settle = new Promise<'handle' | 'duplicate'>((resolve) => {
       let settled = false;

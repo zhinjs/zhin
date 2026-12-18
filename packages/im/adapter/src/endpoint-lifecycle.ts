@@ -383,16 +383,15 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
     if (this.#activeReconnectToken !== 0) return;
     const token = ++this.#nextReconnectToken;
     this.#activeReconnectToken = token;
-    void this.#reconnectLoop(token).finally(() => {
-      if (this.#activeReconnectToken === token) this.#activeReconnectToken = 0;
-    });
+    void this.#reconnectLoop(token);
   }
 
   async #reconnectLoop(token: number): Promise<void> {
     const config = this.#reconnect;
     const connect = this.#connect;
-    if (!config || !connect) return;
-    while (this.#state === 'reconnecting' && this.#activeReconnectToken === token) {
+    try {
+      if (!config || !connect) return;
+      while (this.#state === 'reconnecting' && this.#activeReconnectToken === token) {
       if (this.#attempt >= config.maxAttempts) {
         this.#state = 'closed';
         logger.warn(formatCompact({
@@ -417,7 +416,7 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
         attempt: this.#attempt + 1,
       }));
       const elapsed = await this.#sleep(delay);
-      if (!elapsed || this.#currentState() !== 'reconnecting') return;
+      if (!elapsed || this.#currentState() !== 'reconnecting' || this.#activeReconnectToken !== token) return;
       const generation = this.#generation + 1;
       try {
         await this.#runConnect(connect);
@@ -446,10 +445,14 @@ class EndpointLifecycleImpl implements EndpointLifecycle {
         }));
         continue;
       }
+      if (this.#activeReconnectToken === token) this.#activeReconnectToken = 0;
       this.#state = 'open';
       this.#attempt = 0;
       logger.info(formatCompact({ op: 'reconnect', endpoint: this.#name, ok: true }));
       return;
+    }
+    } finally {
+      if (this.#activeReconnectToken === token) this.#activeReconnectToken = 0;
     }
   }
 

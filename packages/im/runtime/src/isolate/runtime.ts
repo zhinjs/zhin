@@ -288,7 +288,7 @@ class IsolatedInstance implements IsolatedPluginHandle {
         if (!method) throw new Error(`Host RPC method is not allowed: ${message.method}`);
         const value = await method(message.input, { owner: this.owner });
         assertCloneable(value, `Host RPC result for ${message.method}`);
-        if (this.#closed) return;
+        if (this.#closed || this.#status === 'failed') return;
         this.transport.send({ type: 'host-result', id: message.id, ok: true, value });
       });
       if (!handled) {
@@ -296,7 +296,7 @@ class IsolatedInstance implements IsolatedPluginHandle {
       }
       await handled;
     } catch (error) {
-      if (this.#closed) return;
+      if (this.#closed || this.#status === 'failed') return;
       try {
         this.transport.send({
           type: 'host-result',
