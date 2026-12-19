@@ -289,6 +289,8 @@ zhin onboard [--quick] [--flow quickstart|full]
 zhin migrate [--dry-run] [--no-install] [--include-pinned]
 ```
 
+只在项目根目录运行，规则同 `zhin start`：在非项目目录或项目子目录（如本地插件包 `plugins/foo/`）运行时说明原因（子目录给出项目根和带原参数的重跑命令）并以退出码 1 结束，不改 `package.json`、不建目录、不运行包管理器。
+
 正在运行的 CLI 若落后于 registry 上最新的 `@zhin.js/cli`，`--dry-run` 和正式执行都只打印醒目的黄色提示，然后按当前 CLI 的规则继续，不会中断，也没有跳过这次检查的选项。它还会清理旧版多写的内容，并在 `--dry-run` 里列出：去掉首尾空白、把连续空白压成一个空格后，与旧 CLI 写入的 `zhin start --mode production --no-watch` 相同的 `scripts.daemon`（命令文字有别的保留），以及不受 `minimumReleaseAge` 限制的项目里 zhin 包的 `name@version` 排除条目（其他条目保留）。预演和正式执行用同一个 CLI：先 `npx @zhin.js/cli@latest migrate --dry-run`，确认后再运行 `npx @zhin.js/cli@latest migrate`（pnpm 项目把这两次调用换成 `pnpm dlx @zhin.js/cli@latest`）。详见下文与[版本兼容与迁移](../operations/upgrades.md)。
 
 把旧版本 Zhin 项目升级到最新：依赖、scripts 与目录结构。已并入或停更的 `@zhin.js` 包（见[已并入或停更的包](../migrations/retired-packages.md)）不升级；「已停更的 Zhin 包」一步列出声明它们的 `package.json`、替代包，以及项目源码里要改写的 import（文件与行号，如 `src/config.ts:2 '@zhin.js/config-yaml' → '@zhin.js/runtime'`；已删除的子路径 `@zhin.js/agent/tools` 同样列出，改为 `@zhin.js/tool`）。`zhin migrate` 不自动改写源码，也不删除这些依赖：停更包导出的内容不一定全部搬进了替代包，改完 import 后自己删除依赖再运行 `pnpm install`。源码扫描跳过隐藏目录与 `node_modules`、`dist`、`build`、`out`、`coverage` 等依赖与构建产物目录；`lib` 也跳过，除非所在包的 `package.json`（`main` / `module` / `exports`）指向 `lib` 里的 `.js` 文件、且没有 `src` 目录（用纯 JavaScript 写的包，`lib` 就是源码）。最多读 5000 个源文件、访问 20000 个目录条目，达到上限时 `zhin migrate` 与 `zhin doctor` 都会提示「仅扫描了前 N 个源文件」；检查本身出错（如工作区文件读不了）时只打印警告，迁移照常继续。`--dry-run` 只打印计划，结束时提示「dry-run 结束：未写入任何文件，也未安装依赖。」；`--no-install` 跳过最后的 `pnpm install`。依赖升级到 registry（按项目 npm 配置，含镜像）上的最新发布：范围写成 `^x.y.z`，精确版本保持精确，`package.json#pnpm.overrides` 与 `pnpm-workspace.yaml` 的 `overrides:` 中的 `@zhin.js/*` 按目标 `zhin.js` 的依赖对齐。pnpm 工作区（`pnpm-workspace.yaml` 的 `packages`）里的每个包也一并升级 zhin 依赖：精确版本同样升级（保持精确），`workspace:`、`link:`、`file:` 等本地来源不动；scripts、engines 只改根目录。精确版本（如 `1.1.6`）默认保留，`--include-pinned` 才会一并升级；`npm:` 别名、`link:`、`file:`、git 等非 registry 来源即使加 `--include-pinned` 也保留（改写成 `^x.y.z` 会丢掉别名或来源）。完整升级流程见 [版本兼容与迁移](../operations/upgrades.md)。
@@ -374,6 +376,8 @@ zhin create tool lookup
 zhin install <插件名或 git 地址> [--no-enable] [--dry-run]
 ```
 
+只在项目根目录运行（`-g` 全局安装除外），规则同 `zhin start`：在非项目目录或项目子目录运行时说明原因（子目录给出项目根和带原参数的重跑命令）并以退出码 1 结束，不运行包管理器、不写任何文件（包括 `.zhin/`）。
+
 默认会用 pnpm 安装，再把包引用写进 `zhin.config.yml` 的 `plugins.<instanceKey>`；业务参数写在顶层同名实例块，启停由 `disable_plugins` 控制（用 [`zhin enable` / `zhin disable`](#enable-disable) 修改）。插件 Schema 有无默认值的必填字段（例如适配器的 `endpoints` 账号）时，只安装依赖、不写声明，并提示缺少的配置项：在 Console 填写后声明（`gateway.plugins.declare`），或运行 `zhin setup --adapters`，或手动在配置文件中添加 `plugins.<instanceKey>` 与实例块后重启。
 
 | 选项 | 说明 |
@@ -394,6 +398,8 @@ zhin uninstall <name> [--remove-pkg] [--remove-dir]
 zhin uninstall plugin <name> [--remove-pkg] [--remove-dir]
 zhin uninstall adapter <name> [--remove-pkg]
 ```
+
+只在项目根目录运行，规则同 `zhin install`：在非项目目录或项目子目录（如 `plugins/foo/`）运行时说明原因并以退出码 1 结束，不写任何文件。
 
 `zhin uninstall <name>` 与 `zhin install <name>` 对称，自动判断类型：`name` 是本项目的依赖或已声明的插件实例时按写法卸载（包名含 `adapter-` 的按适配器处理），否则按官方适配器的简称（`icqq` → `@zhin.js/adapter-icqq`）查找；都不是时报「`<name> 没有安装`」并以非零状态退出，提示 `zhin uninstall plugin` / `adapter` 的写法。按写法的名字和它代表的官方适配器在项目里都有、又是不同的包时（例如同时依赖库 `icqq` 和 `@zhin.js/adapter-icqq`），报歧义、什么也不卸载并以非零状态退出，请改用 `zhin uninstall plugin icqq` 或 `zhin uninstall adapter icqq` 写明。「已安装」指 `package.json`（含工作区成员）的依赖里有这个包、已在 `plugins` 声明了实例，或配置里有它的段；只是能从 `node_modules` 解析到（例如被提升的间接依赖）不算。`zhin uninstall help` 显示本命令的帮助。`plugin` / `adapter` 子命令照旧可用。`name` 可以是 npm 包名或 instanceKey；没有安装的名字（不是依赖、也不是已声明的插件实例）会被拒绝（退出码非零），不会停启实例；`--remove-pkg` 同时从 `package.json` 移除依赖。卸载插件时若存在本地插件目录 `./plugins/<name>`：加 `--remove-dir` 直接删除、不再询问（交互终端也一样）；不加时在交互终端里询问（默认保留），非交互环境（管道、CI）保留目录。`package.json` 仍依赖这个本地包（没加 `--remove-pkg`，或还有其他实例在用）时，目录一律保留并给出提示，以免留下指向已删目录的依赖。网关在运行时经网关执行（停启实例、失败回滚）。系统服务用 `zhin service uninstall` 卸载。
 

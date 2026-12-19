@@ -12,6 +12,7 @@ import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/pl
 import { ignoredBuildsHint, PackageNotFoundError } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
+import { locateProjectRoot, requireProjectRoot } from '../utils/project-root.js';
 import {
   applyProjectConfigPlan,
   createProjectConfigPlan,
@@ -39,6 +40,16 @@ interface EnablePluginResult {
  * 安装插件的核心逻辑
  */
 async function installPluginAction(plugin: string, options: InstallOptions) {
+  // #1250 cli-install-no-project-check: outside a project (or from a sub-directory) the package
+  // transaction failed after creating a stray `.zhin/`; refuse first. `-g` needs no project.
+  if (!options.global) {
+    const project = requireProjectRoot(process.cwd(), { command: installRerunCommand(plugin, options) });
+    if (!project.ok) {
+      logger.error(project.message);
+      process.exitCode = 1;
+      return;
+    }
+  }
   try {
     let pluginToInstall = plugin;
 
@@ -160,6 +171,30 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
     logger.error(`安装插件失败: ${reason instanceof Error ? reason.message : String(reason)}`);
     process.exit(1);
   }
+}
+
+/**
+ * `zhin install …` with the arguments given, for re-running it at the project root. A relative
+ * local path (`./foo`, `file:../foo`) is rewritten relative to that root so it names the same directory.
+ */
+export function installRerunCommand(plugin: string | undefined, options: InstallOptions, cwd = process.cwd()): string[] {
+  return [
+    'zhin', 'install',
+    ...(plugin ? [rebaseLocalSpec(plugin, cwd, locateProjectRoot(cwd))] : []),
+    ...(options.saveDev ? ['--save-dev'] : []),
+    ...(options.enable === false ? ['--no-enable'] : []),
+    ...(options.dryRun ? ['--dry-run'] : []),
+  ];
+}
+
+/** A relative local path spec (`.`, `./x`, `../x`, `file:./x`) as seen from `root` instead of `cwd`. */
+function rebaseLocalSpec(spec: string, cwd: string, root: string | undefined): string {
+  if (!root) return spec;
+  const prefix = spec.startsWith('file:') ? 'file:' : '';
+  const target = spec.slice(prefix.length);
+  if (target !== '.' && target !== '..' && !/^\.\.?[\\/]/u.test(target)) return spec;
+  const relative = path.relative(root, path.resolve(cwd, target)).split(path.sep).join('/');
+  return `${prefix}${relative === '' ? '.' : relative === '..' || relative.startsWith('../') ? relative : `./${relative}`}`;
 }
 
 export const installCommand = new Command('install')
