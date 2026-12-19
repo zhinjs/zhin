@@ -54,6 +54,7 @@ describe('CLI commands outside a Zhin project', () => {
     const log = { success: () => undefined, info: () => undefined, error: (message: string) => { errors.push(message); } };
     expect(await runPluginEnablement('foo', true, { cwd: tmp, log })).toBe(1);
     expect(await runPluginEnablement('foo', false, { cwd: tmp, log })).toBe(1);
+    expect(errors).toHaveLength(2);
     for (const message of errors) {
       expect(message).toContain('不是 Zhin 项目');
       expect(message).toContain(CREATE_PROJECT_COMMAND);
