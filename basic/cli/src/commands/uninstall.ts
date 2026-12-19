@@ -4,6 +4,7 @@ import { stdinIsInteractive } from '../utils/interactive.js';
 import fs from 'fs-extra';
 import path from 'path';
 import { logger } from '../utils/logger.js';
+import { requireProjectRoot } from '../utils/project-root.js';
 import { probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
 import type { UninstallPresence } from '@zhin.js/gateway/plugin-management';
 
@@ -82,7 +83,8 @@ interface UninstallOptions { removePkg?: boolean; removeDir?: boolean }
 
 function requireProject(cwd: string): void {
   if (!fs.existsSync(path.join(cwd, 'package.json'))) {
-    logger.error('当前目录不是有效的项目');
+    const project = requireProjectRoot(cwd);
+    logger.error(project.ok ? '当前目录不是有效的项目（缺少 package.json）' : project.message);
     process.exit(1);
   }
 }

@@ -77,7 +77,7 @@ describe('zhin enable / disable without a gateway', () => {
     const empty = await mkdtemp(path.join(tmpdir(), 'zen-empty-'));
     dirs.push(empty);
     expect(await runPluginEnablement('reminder', true, { cwd: empty, log })).toBe(1);
-    expect(log.text()).toContain('当前目录不是有效的项目');
+    expect(log.text()).toContain('不是 Zhin 项目');
   });
 });
 
