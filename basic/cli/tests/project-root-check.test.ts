@@ -1,5 +1,5 @@
 // #1250 start-no-project-check / console-cli-store-in-cwd: `zhin start`, `zhin runtime start`,
-// `zhin restart` and `zhin console …` locate the project root before touching `.zhin/`.
+// `zhin restart`, `zhin update` and `zhin console …` locate the project root before touching `.zhin/`.
 import fs from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,12 +12,22 @@ vi.mock('@zhin.js/gateway/server', async importOriginal => ({
   runGateway: gateway.runGateway,
 }));
 
-const daemon = vi.hoisted(() => ({ start: vi.fn(), probe: vi.fn(async () => undefined) }));
+const daemon = vi.hoisted(() => ({
+  start: vi.fn(),
+  probe: vi.fn(async () => undefined),
+  direct: vi.fn(async () => ({ ok: true })),
+  viaGateway: vi.fn(async () => ({ ok: true })),
+}));
 vi.mock('../src/utils/gateway.js', async importOriginal => ({
   ...await importOriginal<typeof import('../src/utils/gateway.js')>(),
   probeGateway: daemon.probe,
   startGatewayDaemon: daemon.start,
+  runPackageOperationDirect: daemon.direct,
+  runPackageOperationViaGateway: daemon.viaGateway,
 }));
+
+const preview = vi.hoisted(() => ({ previewUpdate: vi.fn(async () => ({})), renderUpdatePreview: vi.fn(() => [] as string[]) }));
+vi.mock('../src/utils/update-preview.js', () => preview);
 
 const instance = vi.hoisted(() => ({ run: vi.fn(async () => undefined) }));
 vi.mock('../src/commands/runtime-instance.js', () => ({ runProjectInstance: instance.run }));
@@ -29,6 +39,10 @@ afterEach(async () => {
   gateway.runGateway.mockClear();
   daemon.start.mockClear();
   daemon.probe.mockClear();
+  daemon.direct.mockClear();
+  daemon.viaGateway.mockClear();
+  preview.previewUpdate.mockClear();
+  preview.renderUpdatePreview.mockClear();
   instance.run.mockClear();
   vi.unstubAllEnvs();
   process.exitCode = undefined;
@@ -274,6 +288,47 @@ describe('zhin start outside a project (#1250 start-no-project-check)', () => {
     expect(process.exitCode).toBe(1);
     expect(io.stderr()).toContain(`项目根在 ${root}`);
     expect(io.stdout()).not.toContain('网关未运行');
+  });
+});
+
+describe('zhin update outside the project root (#1250 cli-update-no-project-check)', () => {
+  function expectNothingRan(): void {
+    expect(daemon.probe).not.toHaveBeenCalled();
+    expect(daemon.direct).not.toHaveBeenCalled();
+    expect(daemon.viaGateway).not.toHaveBeenCalled();
+    expect(preview.previewUpdate).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  }
+
+  it.each([[[]], [['--dry-run']]])('refuses an unrelated directory without running the package manager or writing .zhin/ (%j)', async args => {
+    const empty = await tempDir();
+    const io = inDirectory(empty);
+    const { updateCommand } = await import('../src/commands/lifecycle.js');
+    await updateCommand.parseAsync(args, { from: 'user' });
+    expectNothingRan();
+    expect(io.stderr()).toContain('npm create zhin-app');
+    // The package transaction (mocked here) is what created `.zhin/`; the check itself writes nothing.
+    expect(fs.existsSync(path.join(empty, '.zhin'))).toBe(false);
+  });
+
+  it.each([[[]], [['--dry-run']]])('from a sub-directory names the project root and keeps the arguments (%j)', async args => {
+    const { root, member } = await projectWithMember();
+    const io = inDirectory(member);
+    const { updateCommand } = await import('../src/commands/lifecycle.js');
+    await updateCommand.parseAsync(['zhin.js', ...args], { from: 'user' });
+    expectNothingRan();
+    expect(io.stderr()).toContain(`项目根在 ${root}`);
+    expect(io.stderr()).toContain(`zhin update zhin.js${args.length ? ' --dry-run' : ''}`);
+    expect(fs.existsSync(path.join(member, '.zhin'))).toBe(false);
+  });
+
+  it('at the project root still runs the update transaction', async () => {
+    const { root } = await projectWithMember();
+    inDirectory(root);
+    const { updateCommand } = await import('../src/commands/lifecycle.js');
+    await updateCommand.parseAsync([], { from: 'user' });
+    expect(daemon.direct).toHaveBeenCalledWith({ root }, { operation: 'update', packages: 'all' }, undefined, undefined, expect.anything());
+    expect(process.exitCode).toBeUndefined();
   });
 });
 

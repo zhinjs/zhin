@@ -58,7 +58,7 @@ export const STATUS_NOT_RUNNING_EXIT_CODE = 3;
 const target = (): GatewayTarget => ({ root: resolve(process.cwd()) });
 
 /**
- * #1250 `start-no-project-check`: `start` / `restart` run at the project root only. Outside a
+ * #1250 `start-no-project-check`: `start` / `restart` / `update` run at the project root only. Outside a
  * project, or from one of its sub-directories, reports where to run instead (exit 1) before
  * anything is probed, spawned or written.
  */
@@ -407,7 +407,11 @@ export const updateCommand = new Command('update')
   .argument('[packages...]', '包名，或 name@精确版本；省略时更新全部依赖')
   .option('--dry-run', '只列出会升级的包与版本（Zhin 包在前，含 pnpm 工作区成员）及 pnpm overrides 的同步，另列已锁定精确版本、registry latest 更新的 Zhin 包（根项目用 zhin migrate --include-pinned 升级，工作区成员随 zhin migrate 升级），不写任何文件，也不停止或重启实例')
   .action(async (packages: string[], options: { dryRun?: boolean }) => {
-    const { root } = target();
+    // #1250 cli-update-no-project-check: outside a project (or from a sub-directory) the package
+    // transaction would back up, fail, roll back and leave a stray `.zhin/` behind; refuse first.
+    const project = projectTarget(['zhin', 'update', ...packages, ...(options.dryRun ? ['--dry-run'] : [])]);
+    if (!project) return;
+    const { root } = project;
     if (options.dryRun) {
       try {
         const running = await probeGateway({ root }).catch(() => undefined);
