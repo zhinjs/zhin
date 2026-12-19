@@ -1,6 +1,7 @@
 import { normalizeSourcePath } from './source-path.js';
 import {
   existsSync,
+  lstatSync,
   readdirSync,
   statSync,
   watch as watchDirectory,
@@ -717,10 +718,14 @@ class DirectoryTreeWatcher implements SourceTreeWatch {
   #closed = false;
 
   constructor(
-    root: string,
+    private readonly root: string,
     private readonly onSource: (source: string) => void,
     private readonly onError: () => void,
   ) {
+    // Like a recursive watch of a missing root: refuse, so polling takes over.
+    if (directoryIdentity(root) === undefined) {
+      throw Object.assign(new Error(`watch root is not a directory: ${root}`), { code: 'ENOENT' });
+    }
     try {
       this.#watchTree(root);
     } catch (error) {
@@ -770,11 +775,16 @@ class DirectoryTreeWatcher implements SourceTreeWatch {
     if (this.#closed || this.#handles.get(directory)?.handle !== handle) return;
     const source = resolve(directory, name);
     // A removed or moved directory's own handle reports it as a rename of the directory's
-    // name. The handle is dead from then on, even if a directory of that name (which may even
-    // reuse the inode) is back already: attach to whatever is there now.
-    if (event === 'rename' && name === basename(directory) && !existsSync(source)) {
+    // name. The handle is dead from then on, even if a directory of that name is back already:
+    // attach to whatever is there now. A same-named child leaves the identity unchanged.
+    if (
+      event === 'rename' && name === basename(directory) && !existsSync(source)
+      && directoryIdentity(directory) !== this.#handles.get(directory)?.identity
+    ) {
       this.#unwatchTree(directory);
-      this.#rewatch(directory);
+      // A vanished root is the platform's business again: polling retries it.
+      if (directory === this.root && !isExistingDirectory(directory)) this.onError();
+      else this.#rewatch(directory);
       return;
     }
     const identity = directoryIdentity(source);
@@ -822,18 +832,22 @@ class DirectoryTreeWatcher implements SourceTreeWatch {
   }
 }
 
-/** `dev:ino` of a directory, undefined when the path is not a directory (any more). */
+/**
+ * Identity of a directory (not followed through a symlink, like sourceSnapshot), undefined when
+ * the path is not one (any more). The birth time tells a directory created again on a reused
+ * inode apart; file systems without one report 0.
+ */
 function directoryIdentity(path: string): string | undefined {
   try {
-    const stats = statSync(path);
-    return stats.isDirectory() ? `${stats.dev}:${stats.ino}` : undefined;
+    const stats = lstatSync(path);
+    return stats.isDirectory() ? `${stats.dev}:${stats.ino}:${stats.birthtimeMs}` : undefined;
   } catch {
     return undefined;
   }
 }
 
 function isExistingDirectory(path: string): boolean {
-  try { return statSync(path).isDirectory(); }
+  try { return lstatSync(path).isDirectory(); }
   catch { return false; }
 }
 

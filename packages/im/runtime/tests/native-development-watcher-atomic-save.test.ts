@@ -38,7 +38,8 @@ describe('source watcher after atomic saves', { timeout: 30_000 }, () => {
   afterEach(async () => {
     dispose();
     await runtime.close();
-    rmSync(root, { force: true, recursive: true });
+    // Windows may release the watch handles a moment after close.
+    rmSync(root, { force: true, recursive: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('keeps reporting a nested file after it was replaced by rename', async () => {
@@ -85,5 +86,17 @@ describe('source watcher after atomic saves', { timeout: 30_000 }, () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     await expectReported(source, () => appendFileSync(source, '// in place\n'));
     await expectReported(source, () => atomicSave(source, 'export default 2;\n'));
+  });
+
+  it('does not report a whole directory when a child of the same name is removed', async () => {
+    const directory = join(root, 'commands', 'hello');
+    const source = join(directory, 'index.ts');
+    mkdirSync(join(directory, 'hello'));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    changed.clear();
+    rmSync(join(directory, 'hello'), { recursive: true });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(changed.has(source)).toBe(false);
+    await expectReported(source, () => appendFileSync(source, '// in place\n'));
   });
 });
