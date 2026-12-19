@@ -70,6 +70,8 @@ describe('getGitStatusLine', () => {
   it('TTL 内复用同一结果，并发调用共享一次读取', async () => {
     const dir = mkTmp();
     git(dir, ['init', '-b', 'main']);
+    // 冻结时钟，避免慢机器上第一次 git status 超过 TTL
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     const first = getGitStatusLine(dir);
     const concurrent = getGitStatusLine(dir);
     expect(concurrent).toBe(first);
