@@ -226,6 +226,13 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
   readonly #denyAttach: boolean;
   /** An ATTACH-denying authorizer is installed (Node with `setAuthorizer`). */
   #authorizer = false;
+  /**
+   * Statements that could ATTACH and whose after-check has not run yet. `execute()` awaits between
+   * running a statement and checking after it, so a concurrent statement (e.g. inside a
+   * transaction, which bypasses the connection queue) could otherwise read an attached schema in
+   * that gap; while this is non-zero every statement checks before it runs.
+   */
+  #attachChecksPending = 0;
 
   constructor(config: SQLiteDialectConfig) {
     super('sqlite', config);
@@ -446,7 +453,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
     // statement here goes through `prepare()` (first statement only), and trigger bodies cannot
     // ATTACH. Statements without the word skip the `PRAGMA database_list` round trip, so the check
     // runs around the few statements that could attach instead of twice around every query.
-    if (!mayAttach(sql)) return;
+    if (!mayAttach(sql) && this.#attachChecksPending === 0) return;
     const extra = attachedSchemas(this.#db);
     if (!extra.length) return;
     this.refuseAttach(extra);
@@ -477,6 +484,8 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
     if (!this.#db) throw new Error('SQLite 未连接');
     this.assertTransactionUsable();
     this.assertNotAttached(sql);
+    const watched = mayAttach(sql);
+    if (watched) this.#attachChecksPending++;
     try {
       return await this.executeUnchecked<U>(sql, params);
     } catch (error) {
@@ -486,7 +495,11 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
       if (this.#authorizer && isAuthorizerDenial(error)) this.refuseAttach([], ['(refused by the SQLite authorizer)']);
       throw error;
     } finally {
-      this.assertNotAttached(sql);
+      try {
+        this.assertNotAttached(sql);
+      } finally {
+        if (watched) this.#attachChecksPending--;
+      }
     }
   }
 

@@ -119,6 +119,24 @@ describe('SQLite denyAttach', () => {
 });
 
 describe('SQLite denyAttach check cost', () => {
+  it('refuses a concurrent statement while an ATTACH is awaiting its after-check', async () => {
+    const { db, gateway } = await open(true);
+    try {
+      let results: PromiseSettledResult<unknown>[] = [];
+      // Inside a transaction queries bypass the connection queue, so both start in the same tick.
+      await db.transaction(async () => {
+        results = await Promise.allSettled([
+          db.query(`ATTACH DATABASE '${gateway}' AS g`),
+          db.query('SELECT password_hash FROM g.console_users'),
+        ]);
+      }).catch(() => undefined);
+      expect(results[1]).toMatchObject({ status: 'rejected', reason: expect.any(SqliteAttachRefusedError) });
+      expect(await schemas(db)).toEqual(['main']);
+    } finally {
+      await db.stop();
+    }
+  });
+
   it('reads PRAGMA database_list only around statements that could ATTACH', async () => {
     const { db, gateway } = await open(true);
     try {
