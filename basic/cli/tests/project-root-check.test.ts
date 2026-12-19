@@ -319,6 +319,7 @@ describe('zhin update outside the project root (#1250 cli-update-no-project-chec
     expectNothingRan();
     expect(io.stderr()).toContain(`项目根在 ${root}`);
     expect(io.stderr()).toContain(`zhin update zhin.js${args.length ? ' --dry-run' : ''}`);
+    // As above: `.zhin/` came from the (mocked) transaction; the check itself writes nothing.
     expect(fs.existsSync(path.join(member, '.zhin'))).toBe(false);
   });
 
