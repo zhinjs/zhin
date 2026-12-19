@@ -73,6 +73,12 @@ describe('zhin setup (non-interactive)', () => {
     expect(fs.existsSync(path.join(tmp, 'SOUL.md'))).toBe(false);
   });
 
+  it('-y --adapter sandbox --adapter kook marks adapters done once a real chat channel is configured', async () => {
+    const { setupCommand } = await load([]);
+    await setupCommand.parseAsync(['node', 'zhin', '-y', '--adapter', 'sandbox', '--adapter', 'kook', '--skip-ai']);
+    expect(readState().steps).toMatchObject({ adapters: 'done' });
+  });
+
   it('--enable-ai --skip-adapters --install installs allowlisted AI packages through the service', async () => {
     const calls: string[][] = [];
     const { setupCommand, output } = await load(calls);
