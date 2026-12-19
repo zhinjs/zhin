@@ -296,6 +296,108 @@ describe('DatabaseContextRepository (sqlite)', () => {
     expect(selectMsgSpy).toHaveBeenCalledWith('id', 'parent_id', 'role', 'timestamp');
   });
 
+  it('keeps the hot context across appends: the next turn loads with one id probe and matches a cold load', async () => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const summaryModel = db.models.get('agent_summaries')!;
+    const createRepo = () => new DatabaseContextRepository(messageModel, summaryModel, sessionStore, { tailMessageLimit: 5 });
+    const repository = createRepo();
+    const turn = (i: number) => [
+      { ...createUserMessage(`question ${i}`, undefined, i * 10, { subjectId: 'user' }), messageId: `u-${i}` },
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: `answer ${i}` }], api: 'test', provider: 'test', model: 'test',
+        usage: EMPTY_TOKEN_USAGE, stopReason: 'stop' as const, timestamp: i * 10 + 1, assistantActor: { subjectId: 'bot' },
+        messageId: `a-${i}`, messageIds: [`a-${i}`, `a-${i}-2`] },
+      { role: 'toolResult' as const, toolCallId: `call-${i}`, toolName: 'read_file', content: [{ type: 'text' as const, text: `tool ${i}` }],
+        isError: false, timestamp: i * 10 + 2 },
+    ];
+    const selectSpy = vi.spyOn(messageModel, 'select');
+    const sumSpy = vi.spyOn(summaryModel, 'select');
+
+    // Empty session first, as the first turn does.
+    expect((await repository.loadContext(sessionId)).messages).toEqual([]);
+    for (let i = 1; i <= 6; i += 1) {
+      await repository.appendMessages(sessionId, turn(i));
+      if (i === 3) {
+        const rows = await repository.loadMessageRows(sessionId);
+        await repository.saveSummary(sessionId, 'early turns', rows[2]!.id!);
+        await repository.saveSummary(sessionId, 'side branch', { branchAnchorMessageId: rows[4]!.id! });
+        await repository.loadContext(sessionId); // summary writes drop the entry; reload it
+      }
+      selectSpy.mockClear();
+      const hot = await repository.loadContext(sessionId);
+      // A hit reads only the latest id; no tree metadata, no payloads.
+      expect(selectSpy.mock.calls).toEqual([['id']]);
+      const cold = await createRepo().loadContext(sessionId);
+      expect(hot.messages).toEqual(cold.messages);
+    }
+    // Every cache hit stays usable as a compaction checkpoint.
+    const loaded = await repository.loadContext(sessionId);
+    expect(await repository.saveCompactionSummary(sessionId, 'compacted', loaded.messages.slice(0, 2))).toBe(true);
+    selectSpy.mockRestore();
+    sumSpy.mockRestore();
+  });
+
+  it('stops extending the hot context where a cold load would see a different window', async () => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const summaryModel = db.models.get('agent_summaries')!;
+    const createRepo = () => new DatabaseContextRepository(messageModel, summaryModel, sessionStore, { tailMessageLimit: 2 });
+    const repository = createRepo();
+    const user = (i: number) => ({ ...createUserMessage(`u${i}`, undefined, i, { subjectId: 'user' }), messageId: `u-${i}` });
+
+    // A non-chat row with a platform id counts for aliases only while it sits in the tail.
+    await repository.loadContext(sessionId);
+    await repository.appendMessages(sessionId, [{ role: 'note', messageId: 'n-1', timestamp: 1 } as never]);
+    await repository.loadContext(sessionId);
+    for (let i = 2; i <= 5; i += 1) {
+      await repository.appendMessages(sessionId, [user(i)]);
+      const hot = await repository.loadContext(sessionId);
+      expect(hot.messages).toEqual((await createRepo().loadContext(sessionId)).messages);
+    }
+
+    // Near the session read limit the cold window slides; the entry must not outgrow it.
+    await repository.appendMessages(sessionId, Array.from({ length: 9_994 }, (_, index) => user(index + 6)));
+    await repository.loadContext(sessionId);
+    for (let i = 0; i < 3; i += 1) {
+      await repository.appendMessages(sessionId, [user(20_000 + i)]);
+      const hot = await repository.loadContext(sessionId);
+      expect(hot.messages).toEqual((await createRepo().loadContext(sessionId)).messages);
+      expect(await repository.saveCompactionSummary(sessionId, `s${i}`, hot.messages.slice(0, 1))).toBe(true);
+      await repository.loadContext(sessionId);
+    }
+  }, 60_000);
+
+  it.each([0, 2.5])('matches a cold load for an odd tailMessageLimit (%s)', async limit => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const summaryModel = db.models.get('agent_summaries')!;
+    const createRepo = () => new DatabaseContextRepository(messageModel, summaryModel, sessionStore, { tailMessageLimit: limit });
+    const repository = createRepo();
+    await repository.loadContext(sessionId);
+    for (let i = 1; i <= 4; i += 1) {
+      await repository.appendMessages(sessionId, [createUserMessage(`u${i}`, undefined, i)]);
+      expect((await repository.loadContext(sessionId)).messages).toEqual((await createRepo().loadContext(sessionId)).messages);
+    }
+  });
+
+  it('drops the hot context when an append does not continue its active path', async () => {
+    const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
+    const messageModel = db.models.get('agent_messages')!;
+    const summaryModel = db.models.get('agent_summaries')!;
+    const repository = new DatabaseContextRepository(messageModel, summaryModel, sessionStore);
+    const other = new DatabaseContextRepository(messageModel, summaryModel, sessionStore);
+    await repository.appendMessages(sessionId, [createUserMessage('root', undefined, 1)]);
+    await repository.loadContext(sessionId);
+    // Another writer moves the leaf; this repository's entry no longer ends at the parent.
+    await other.appendMessages(sessionId, [createUserMessage('elsewhere', undefined, 2)]);
+    await repository.appendMessages(sessionId, [createUserMessage('next', undefined, 3)]);
+    const selectSpy = vi.spyOn(messageModel, 'select');
+    const loaded = await repository.loadContext(sessionId);
+    expect(selectSpy).toHaveBeenCalledWith('id', 'parent_id', 'role', 'timestamp');
+    selectSpy.mockRestore();
+    expect(loaded.messages.map(m => (m as { content: Array<{ text?: string }> }).content[0]!.text)).toEqual(['root', 'elsewhere', 'next']);
+  });
+
   it('loads full payloads only for the context tail and keeps whole-path aliases (#1250)', async () => {
     const sessionStore = new AgentSessionStore(db.models.get('agent_sessions')!);
     const messageModel = db.models.get('agent_messages')!;
