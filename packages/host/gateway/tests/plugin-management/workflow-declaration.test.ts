@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sandboxSeedConfig } from '@zhin.js/scaffold-wizard';
 import { PluginDeclarationError, PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
 import { PluginNotInstalledError } from '../../src/plugin-management/not-installed.js';
 import { installSavesExact, isRegistryPackageRequest, projectPinsExactZhinVersions } from '../../src/plugin-management/exact-pins.js';
@@ -64,7 +65,7 @@ describe('installing with enable: declaration follows the plugin schema', () => 
     expect(config.reminder).toEqual({});
   });
 
-  it('auto-enables @zhin.js/adapter-sandbox with a default sandbox-bot endpoint on install', async () => {
+  it('auto-enables @zhin.js/adapter-sandbox with the scaffold seed (commandPrefix "/" for /hello) on install', async () => {
     schemas.set('@zhin.js/adapter-sandbox', ADAPTER_SCHEMA);
     const result = await workflow().install('@zhin.js/adapter-sandbox');
     expect(result.needsConfiguration).toBeUndefined();
@@ -72,7 +73,9 @@ describe('installing with enable: declaration follows the plugin schema', () => 
     expect(result.state).toMatchObject({ installed: true, plugin: true, declared: true });
     const config = await readConfig();
     expect(config.plugins).toEqual({ sandbox: '@zhin.js/adapter-sandbox' });
-    expect(config.sandbox).toEqual({ endpoints: [{ id: 'sandbox-bot' }] });
+    // Same seed as create-zhin-app: without commandPrefix the documented `/hello` is not_addressed / no_command.
+    expect(config.sandbox).toEqual({ commandPrefix: '/', endpoints: [{ id: 'sandbox-bot', owner: 'sandbox-user' }] });
+    expect(config.sandbox).toEqual(sandboxSeedConfig());
   });
 
   it('installs but leaves undeclared a plugin whose schema requires fields without defaults', async () => {

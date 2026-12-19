@@ -34,7 +34,7 @@ import {
   type GenerationAdmissionBindable,
 } from '@zhin.js/plugin-runtime';
 import { setLevel, getLogger, formatCompact, type LogLevelInput } from '@zhin.js/logger';
-import { describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from './hmr-log.js';
+import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from './hmr-log.js';
 import { CommandConflictLog } from './command-conflict-log.js';
 import {
   ConfigValidationError,
@@ -594,6 +594,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
     },
     onError(error) {
       selfChangeApply.noteError();
+      getLogger('runtime').error(formatCompact(describeHmrFailureLog(options.root, error)));
       options.writeError(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
     },
   });

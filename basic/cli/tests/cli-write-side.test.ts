@@ -129,6 +129,8 @@ describe('doctor createDefaultConfig', () => {
 
     const config = yaml.parse(raw) as Record<string, unknown>;
     expect(config.plugins).toEqual({sandbox: '@zhin.js/adapter-sandbox'});
+    // `/hello` (docs) needs the same commandPrefix the scaffold seeds, or it is not_addressed / no_command.
+    expect(config.sandbox).toEqual({ commandPrefix: '/' });
     const diagnosis = diagnoseConsoleConfig(config);
     expect(diagnosis).toEqual({
       missingSandboxPlugin: false,

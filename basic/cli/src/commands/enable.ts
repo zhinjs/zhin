@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Command } from 'commander';
 import { logger } from '../utils/logger.js';
+import { requireProjectRoot } from '../utils/project-root.js';
 import { describeGatewayError, probeGateway, processOutput, runPluginEnablementViaGateway, type Output } from '../utils/gateway.js';
 
 export interface PluginEnablementLog {
@@ -30,7 +31,8 @@ export async function runPluginEnablement(plugin: string, enabled: boolean, opti
   const log = options.log ?? logger;
   const verb = enabled ? '启用' : '停用';
   if (!existsSync(path.join(cwd, 'package.json'))) {
-    log.error('当前目录不是有效的项目（缺少 package.json）');
+    const project = requireProjectRoot(cwd, { command: ['zhin', enabled ? 'enable' : 'disable', plugin] });
+    log.error(project.ok ? '当前目录不是有效的项目（缺少 package.json）' : project.message);
     return 1;
   }
   try {

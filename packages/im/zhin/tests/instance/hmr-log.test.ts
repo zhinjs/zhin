@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatCompact } from '@zhin.js/logger';
-import type { GenerationInvalidationPlan, HmrReloadReport, ProcessInvalidationPlan } from '@zhin.js/runtime';
-import { describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from '../../src/instance/hmr-log.js';
+import { ConfigValidationError, type GenerationInvalidationPlan, type HmrReloadReport, type ProcessInvalidationPlan } from '@zhin.js/runtime';
+import { describeHmrFailureLog, describeHmrReloadLog, describeManifestIgnoredLog, describeRestartLog } from '../../src/instance/hmr-log.js';
 
 const root = '/srv/bot';
 
@@ -116,5 +116,22 @@ describe('instance_restart log (#1250)', () => {
   it('describes an ignored manifest edit for the debug log', () => {
     expect(formatCompact(describeManifestIgnoredLog(root, { source: '/srv/bot/package.json', fields: ['scripts'], runtimeFields: [] })))
       .toBe('manifest_change_ignored | file: package.json | fields: scripts | reason: no runtime-relevant field changed');
+  });
+});
+
+describe('hmr_failed log', () => {
+  it('names the error and its first message line for a syntax error', () => {
+    const error = new SyntaxError('Unexpected token (3:5)\n  1 | export default\n    ^');
+    expect(formatCompact(describeHmrFailureLog(root, error))).toBe(
+      'hmr_failed | error: SyntaxError | message: Unexpected token (3:5)',
+    );
+  });
+
+  it('lists the issues and the file of an invalid config', () => {
+    const error = new ConfigValidationError(['/http/port must be number'], '/srv/bot/zhin.config.yml');
+    expect(formatCompact(describeHmrFailureLog(root, error))).toBe(
+      'hmr_failed | error: ConfigValidationError | message: Invalid Plugin config in /srv/bot/zhin.config.yml:'
+      + ' | file: zhin.config.yml | issues: /http/port must be number',
+    );
   });
 });

@@ -256,15 +256,45 @@ export function payloadMessageId(payload: unknown): string | undefined {
   return typeof id === 'string' && id.trim() ? id : undefined;
 }
 
-/** Alias metadata derives once from the entire active path, including repeated physical parts. */
-export function assignRowAliasMetadata<T extends { payload: unknown }>(pathRows: readonly T[]): Map<T, { aliasSeq: number; aliasParts: readonly (string | null)[] }> {
-  const state: AliasState = { counter: 0, byId: new Map(), byAlias: new Map() };
-  const out = new Map<T, { aliasSeq: number; aliasParts: readonly (string | null)[] }>();
-  for (const row of pathRows) {
-    const identity = payloadIdentity(row.payload);
-    const parts = assignParts(messageParts(identity.messageId, identity.messageIds), state);
+export interface RowAliasMetadata {
+  aliasSeq: number;
+  aliasParts: readonly (string | null)[];
+}
+
+/**
+ * Assigns alias metadata to stored rows one at a time, oldest first along the active path. Rows are
+ * only ever appended, so a caller that keeps the assigner can continue the count for new rows and
+ * get exactly what {@link assignRowAliasMetadata} would give over the longer path.
+ */
+export class RowAliasAssigner {
+  readonly #state: AliasState = { counter: 0, byId: new Map(), byAlias: new Map() };
+
+  /** Independent copy: assigning on one never changes the other. */
+  clone(): RowAliasAssigner {
+    const copy = new RowAliasAssigner();
+    copy.#state.counter = this.#state.counter;
+    for (const [id, alias] of this.#state.byId) copy.#state.byId.set(id, alias);
+    for (const [alias, id] of this.#state.byAlias) copy.#state.byAlias.set(alias, id);
+    return copy;
+  }
+
+  assign(payload: unknown): RowAliasMetadata | undefined {
+    const identity = payloadIdentity(payload);
+    const parts = assignParts(messageParts(identity.messageId, identity.messageIds), this.#state);
     const first = parts.find((alias): alias is string => alias !== null);
-    if (first) out.set(row, { aliasSeq: Number(ALIAS.exec(first)![1]), aliasParts: parts });
+    return first ? { aliasSeq: Number(ALIAS.exec(first)![1]), aliasParts: parts } : undefined;
+  }
+}
+
+/** Alias metadata derives once from the entire active path, including repeated physical parts. */
+export function assignRowAliasMetadata<T extends { payload: unknown }>(
+  pathRows: readonly T[],
+  assigner: RowAliasAssigner = new RowAliasAssigner(),
+): Map<T, RowAliasMetadata> {
+  const out = new Map<T, RowAliasMetadata>();
+  for (const row of pathRows) {
+    const metadata = assigner.assign(row.payload);
+    if (metadata) out.set(row, metadata);
   }
   return out;
 }

@@ -841,7 +841,8 @@ describe('GatewayPackageService plugin configuration (ADR 0053 §2 step 4)', () 
 
 describe('GatewayPackageService enable / disable', () => {
   const SANDBOX = '@zhin.js/adapter-sandbox';
-  const schema = { type: 'object', required: ['endpoints'], properties: { endpoints: { type: 'array', items: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } } } };
+  // Mirrors the published Sandbox schema (1.1.0+): the install seed sets commandPrefix and endpoint owner.
+  const schema = { type: 'object', required: ['endpoints'], properties: { commandPrefix: { type: 'string' }, endpoints: { type: 'array', items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, owner: { type: 'string' } } } } } };
   const readConfig = () => readJson(join(root, 'zhin.config.json'));
   const phases = (events: GatewayPackageEvent[]) => events.filter(event => event.type === 'phase').map(event => (event as { phase: string }).phase);
 
