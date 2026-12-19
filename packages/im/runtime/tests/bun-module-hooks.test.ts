@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   installBunModuleHooks,
+  maskNonCode,
   routeDynamicImports,
   tagLocalImportSpecifiers,
   type BunModuleHookRuntime,
@@ -78,7 +79,7 @@ function fakeBun(resolveSync: (specifier: string, parent: string) => string = ()
 }
 
 describe('tagLocalImportSpecifiers', () => {
-  it('tags local static, re-export and side-effect imports, not package imports or dynamic imports', () => {
+  it('tags local static, re-export, side-effect and string-literal dynamic imports, not package imports', () => {
     const source = [
       "import { a } from './a.js';",
       "export * from \"../b.js\";",
@@ -92,8 +93,7 @@ describe('tagLocalImportSpecifiers', () => {
       "import { a } from './a.js?zhin-generation=7';",
       "export * from \"../b.js?zhin-generation=7\";",
       "import './side.js?zhin-generation=7';",
-      // Dynamic imports go through routeDynamicImports.
-      "const c = await import('./c.js');",
+      "const c = await import('./c.js?zhin-generation=7');",
       "import { d } from 'pkg/d';",
       // A string that is not an import specifier keeps its text.
       "const text = './a.js';",
@@ -107,6 +107,17 @@ describe('tagLocalImportSpecifiers', () => {
     expect(tagged).toBe("import { e } from 'file:///project/src/e.ts?zhin-generation=4';\nimport { f } from '#missing';\n");
   });
 
+  it('leaves the same text in strings and comments alone', () => {
+    const source = "// import x from './a.js';\nconst template = \"import x from './a.js'\";\nimport y from './a.js';\n";
+    expect(tagLocalImportSpecifiers(source, ['./a.js'], '2'))
+      .toBe("// import x from './a.js';\nconst template = \"import x from './a.js'\";\nimport y from './a.js?zhin-generation=2';\n");
+  });
+
+  it('tags . and .. like the Node hook (every specifier starting with a dot is local)', () => {
+    expect(tagLocalImportSpecifiers("import a from '.';\nimport b from '..';\n", ['.', '..'], '2'))
+      .toBe("import a from '.?zhin-generation=2';\nimport b from '..?zhin-generation=2';\n");
+  });
+
   it('keeps other query parameters and replaces an older revision, as the Node hook does', () => {
     expect(tagLocalImportSpecifiers("import x from './x.js?raw';", ['./x.js?raw'], '3'))
       .toBe("import x from './x.js?raw&zhin-generation=3';");
@@ -116,18 +127,48 @@ describe('tagLocalImportSpecifiers', () => {
 });
 
 describe('routeDynamicImports', () => {
-  it('routes every dynamic import through a hoisted helper appended to the module', () => {
-    const source = "const a = await import('./a.js');\nconst b = await import(`./${name}.js`, { with: {} });\nimport.meta.url;\nobj.import(x);\n";
+  it('routes computed dynamic imports through a hoisted helper appended to the module', () => {
+    const source = [
+      'const a = await import(`./${name}.js`, { with: {} });',
+      'const b = await import(path);',
+      "const c = await import('./c.js');",
+      'const d = await import(`./d.js`);',
+      "type T = typeof import('./t.js');",
+      'import.meta.url;',
+      'obj.import(x);',
+      'const o = { import(spec) { return spec; } };',
+      "const s = 'call import(x)';",
+      '// import(y)',
+      'const r = /import\\(z\\)/u;',
+    ].join('\n');
     const routed = routeDynamicImports(source, '5');
     const [body, helper] = routed.split('\n;function ');
-    expect(body).toBe("const a = await __zhinGenerationImport('./a.js');\nconst b = await __zhinGenerationImport(`./${name}.js`, { with: {} });\nimport.meta.url;\nobj.import(x);\n");
+    expect(body).toBe(source
+      .replace('await import(`./${name}', 'await __zhinGenerationImport(`./${name}')
+      .replace('await import(path)', 'await __zhinGenerationImport(path)'));
     expect(helper).toContain('url.searchParams.set("zhin-generation", "5")');
     // No line before the original code: stack traces keep their line numbers.
     expect(routed.startsWith('const a')).toBe(true);
   });
 
-  it('leaves a module without dynamic imports unchanged', () => {
-    expect(routeDynamicImports("import a from './a.js';\n", '5')).toBe("import a from './a.js';\n");
+  it('leaves a module without computed dynamic imports unchanged', () => {
+    const source = "import a from './a.js';\nconst b = await import('./b.js');\n";
+    expect(routeDynamicImports(source, '5')).toBe(source);
+  });
+
+  it('picks a helper name the module does not use', () => {
+    const routed = routeDynamicImports('const __zhinGenerationImport = 1;\nawait import(p);\n', '1');
+    expect(routed).toContain('await __zhinGenerationImport$(p)');
+    expect(routed).toContain(';function __zhinGenerationImport$(specifier, options)');
+  });
+});
+
+describe('maskNonCode', () => {
+  it('blanks strings, template text, comments and regular expressions, keeping offsets and template code', () => {
+    const source = "a('x') + `t${b('y')}u`; // c\n/* d */ x = /re/g.test(e)";
+    const masked = maskNonCode(source);
+    expect(masked).toHaveLength(source.length);
+    expect(masked).toBe("a(' ') + ` ${b(' ')} `;     \n        x = /  /g.test(e)");
   });
 });
 

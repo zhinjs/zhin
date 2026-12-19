@@ -102,7 +102,7 @@ Server convention entries also support `.tsx`. The CLI first delegates to the pr
 :::
 
 ::: details Running on Bun (experimental)
-Bun 1.5 or later can run the gateway and the instance: `bun --bun zhin start --foreground` (the gateway starts the instance with the same executable). Bun has no `module.registerHooks()` from Node, so the runtime applies the same loader hooks through `Bun.plugin()`: HMR reloads across files and packages (including `#` subpath imports and dynamic `import()`), and local `.tsx` JSX settings, behave as on Node. Differences: after a hot reload, a TypeScript module with a dynamic `import()` is stripped of its types by the hook before Bun loads it, so stack-trace line numbers can differ from the source; `import.meta.resolve()` results carry no reload revision. Node stays the supported runtime; Bun is covered by a nightly smoke job, and real platform adapters have not been verified on it one by one.
+Bun 1.5 or later can run the gateway and the instance: `bun --bun zhin start --foreground` (the gateway starts the instance with the same executable). Bun has no `module.registerHooks()` from Node, so the runtime applies the same loader hooks through `Bun.plugin()`: HMR reloads across files and packages (including `#` subpath imports and dynamic `import()`), and local `.tsx` JSX settings, behave as on Node. Difference: `import.meta.resolve()` results carry no reload revision. Node stays the supported runtime; the nightly validation runs the loader hook tests and a standalone test-bot smoke (start + one AI turn) on Bun, while gateway mode and real platform adapters have not been verified on Bun one by one.
 :::
 
 ## Startup Flow

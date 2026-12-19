@@ -102,7 +102,7 @@ CLI 通过本地控制套接字与网关通信：
 :::
 
 ::: details 在 Bun 上运行（实验性）
-Bun 1.5 及以上可以运行网关和实例：`bun --bun zhin start --foreground`（网关以同一个可执行文件拉起实例）。Bun 没有 Node 的 `module.registerHooks()`，运行时改用 `Bun.plugin()` 实现同样的加载钩子：HMR 的跨文件、跨包重载（含 `#` 子路径导入和动态 `import()`）以及本地 `.tsx` 的 JSX 设置与 Node 一致。差别：带动态 `import()` 的 TypeScript 模块在热重载后由钩子先去掉类型再交给 Bun，报错堆栈的行号可能与源码不同；`import.meta.resolve()` 的结果不带重载版本号。Node 仍是正式支持的运行时；Bun 由夜间验证的冒烟任务覆盖，真实平台适配器在 Bun 上未逐个验证。
+Bun 1.5 及以上可以运行网关和实例：`bun --bun zhin start --foreground`（网关以同一个可执行文件拉起实例）。Bun 没有 Node 的 `module.registerHooks()`，运行时改用 `Bun.plugin()` 实现同样的加载钩子：HMR 的跨文件、跨包重载（含 `#` 子路径导入和动态 `import()`）以及本地 `.tsx` 的 JSX 设置与 Node 一致。差别：`import.meta.resolve()` 的结果不带重载版本号。Node 仍是正式支持的运行时；夜间验证在 Bun 上跑加载钩子测试和 test-bot 的独立模式冒烟（启动 + 一个 AI 回合），网关模式和真实平台适配器在 Bun 上未逐个验证。
 :::
 
 ## 启动流程
