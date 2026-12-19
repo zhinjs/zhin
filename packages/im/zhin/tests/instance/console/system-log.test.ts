@@ -172,6 +172,19 @@ describe('SystemLogDatabaseTransport', () => {
     expect(transport.pendingRows).toBe(0);
   });
 
+  it('gives up on a batch once several rows in a row fail (database down)', async () => {
+    const { host } = fakeDatabaseHost();
+    const model = host.models.get(SYSTEM_LOG_TABLE)!;
+    const insert = vi.fn(async () => { throw new Error('connection lost'); });
+    model.insert = insert;
+    const transport = new SystemLogDatabaseTransport(host);
+    for (let i = 0; i < 10; i += 1) transport.write(`[07-22 02:03:44] [INF] [runtime]: ${i}`);
+    (host as { dialect: string }).dialect = 'memory';
+    await transport.flush();
+    expect(insert).toHaveBeenCalledTimes(3);
+    expect(transport.pendingRows).toBe(0);
+  });
+
   it('does not use the transaction on dialects whose host cannot run one', async () => {
     const { host, rows } = fakeDatabaseHost();
     (host as { dialect: string }).dialect = 'memory';

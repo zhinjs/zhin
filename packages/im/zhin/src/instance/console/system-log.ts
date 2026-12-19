@@ -39,6 +39,8 @@ export const DEFAULT_SYSTEM_LOG_CONFIG: SystemLogStoreConfig = Object.freeze({
 export const SYSTEM_LOG_FLUSH_DELAY_MS = 500;
 /** 一个事务最多写多少行；缓冲到这么多就立即写。 */
 export const SYSTEM_LOG_FLUSH_BATCH = 200;
+/** 逐行写时连续失败这么多行就丢掉这批剩下的行。 */
+const SYSTEM_LOG_MAX_ROW_FAILURES = 3;
 /** 库写不动时最多缓冲多少行，超出丢弃最旧的。 */
 export const SYSTEM_LOG_MAX_PENDING = 5_000;
 
@@ -166,12 +168,16 @@ export class SystemLogDatabaseTransport implements LogTransport {
         // 整批回滚（如某一行超长）：逐行重写，只丢写不进去的那一行，与逐行写时一致。
       }
     }
+    // 连续几行都写不进去说明库本身不可用（不是某一行的问题），丢掉这批，别让每行各等一次超时。
+    let failures = 0;
     for (const row of rows) {
       if (!this.host.started) return;
       try {
         if (!await insertSystemLogRow(this.host, row)) return;
+        failures = 0;
       } catch {
         // 写库失败静默降级，避免日志存储失败影响主流程
+        if (++failures >= SYSTEM_LOG_MAX_ROW_FAILURES) return;
       }
     }
   }
