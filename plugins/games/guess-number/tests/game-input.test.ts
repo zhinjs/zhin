@@ -101,3 +101,24 @@ describe('guess-number 「再来一局」 is bounded to a recent game (#1250 rev
     expect(replies).toHaveLength(0);
   });
 });
+
+describe('guess-number choice middleware skips the session lookup for plain chat', () => {
+  beforeEach(() => {
+    services = createMemoryGameServices(['guess_sessions'], createServices);
+    replies.length = 0;
+    nextCalls = 0;
+  });
+
+  it('does not query sessions for text that is not a button label', async () => {
+    const lookup = vi.spyOn(services, 'getLatestForUser');
+    for (const text of ['今天天气不错', 'ping', '1']) await choice.handle(makeCtx(makeInput(text)), next);
+    expect(nextCalls).toBe(3);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('still looks the session up for 「再来一局」', async () => {
+    const lookup = vi.spyOn(services, 'getLatestForUser');
+    await choice.handle(makeCtx(makeInput('🔄 再来一局')), next);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+});

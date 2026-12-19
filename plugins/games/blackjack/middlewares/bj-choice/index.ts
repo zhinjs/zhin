@@ -4,6 +4,7 @@ import {
   channelKey,
   gamePlayerFromInput,
   parseChoicePayload,
+  matchesGameTextFallback,
   resolveGameTextPayload,
 } from '@zhin.js/game-kit';
 import { defineMiddleware } from 'zhin.js/middleware';
@@ -13,6 +14,20 @@ import { BJ_PREFIX, handleChoice } from '../../src/game-flow.js';
 
 /** 终局后文字/序号重开的有效期：超过它，「再来一局」「1」按普通聊天放行。 */
 const TEXT_RESTART_WINDOW_MS = 10 * 60_000;
+
+const BJ_ACTIVE_CHOICES = [
+  { id: 'hit', label: '要牌' },
+  { id: 'stand', label: '停牌' },
+  { id: 'quit', label: '放弃' },
+];
+const BJ_TERMINAL_CHOICES = [
+  { id: 'restart', label: '再来一局', keepEnabledWhenTerminal: true },
+];
+/** 进行中与终局两份映射的键并集：普通聊天两份都命中不了，就不查会话表。 */
+const BJ_TEXT_PROBES = [
+  buildChoiceFallbackMap(BJ_PREFIX, 'probe', BJ_ACTIVE_CHOICES),
+  buildChoiceFallbackMap(BJ_PREFIX, 'probe', BJ_TERMINAL_CHOICES),
+];
 
 /**
  * 文本入口：按钮 payload（`bj:session:hit|stand|restart`）与数字 fallback
@@ -47,6 +62,11 @@ export default defineMiddleware<Message>({
       return;
     }
 
+    if (!BJ_TEXT_PROBES.some(probe => matchesGameTextFallback(raw, probe))) {
+      await next();
+      return;
+    }
+
     // 不按 status 过滤取本频道本人最近一局：终局 session 也要能命中 restart 分支
     const session = await services.getLatestForUser(ch, message.sender.id);
     if (!session) {
@@ -60,9 +80,7 @@ export default defineMiddleware<Message>({
         await next();
         return;
       }
-      const map = buildChoiceFallbackMap(BJ_PREFIX, session.id, [
-        { id: 'restart', label: '再来一局', keepEnabledWhenTerminal: true },
-      ]);
+      const map = buildChoiceFallbackMap(BJ_PREFIX, session.id, BJ_TERMINAL_CHOICES);
       const payload = resolveGameTextPayload(raw, map);
       const parsed = payload ? parseChoicePayload(payload, BJ_PREFIX) : null;
       if (parsed?.choiceId === 'restart') {
@@ -74,11 +92,7 @@ export default defineMiddleware<Message>({
       return;
     }
 
-    const map = buildChoiceFallbackMap(BJ_PREFIX, session.id, [
-      { id: 'hit', label: '要牌' },
-      { id: 'stand', label: '停牌' },
-      { id: 'quit', label: '放弃' },
-    ]);
+    const map = buildChoiceFallbackMap(BJ_PREFIX, session.id, BJ_ACTIVE_CHOICES);
     const payload = resolveGameTextPayload(raw, map);
     const parsed = payload ? parseChoicePayload(payload, BJ_PREFIX) : null;
     if (!parsed || parsed.sessionId !== session.id) {

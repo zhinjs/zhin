@@ -176,3 +176,31 @@ describe('blackjack bj-choice middleware does not hijack chat (#1250 review)', (
     expect((await services.getById(session.id))?.status).toBe('active');
   });
 });
+
+describe('plain chat skips the session lookup', () => {
+  beforeEach(() => {
+    services = createMemoryGameServices(['bj_sessions'], createServices);
+    replies.length = 0;
+    nextCalls = 0;
+  });
+
+  it('does not query sessions for text no choice can match', async () => {
+    const lookups = [
+      vi.spyOn(services, 'getActiveForUser'),
+      vi.spyOn(services, 'getLatestForUser'),
+      vi.spyOn(services, 'getActiveByChannel'),
+    ];
+    for (const text of ['今天天气不错', 'ping', '@bot 你好', '100']) {
+      await middleware.handle(makeCtx(makeInput(text)), next);
+    }
+    expect(nextCalls).toBe(4);
+    expect(replies).toHaveLength(0);
+    for (const lookup of lookups) expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('still looks the session up for a choice text (再来一局)', async () => {
+    const lookup = vi.spyOn(services, 'getLatestForUser');
+    await middleware.handle(makeCtx(makeInput('再来一局')), next);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+});

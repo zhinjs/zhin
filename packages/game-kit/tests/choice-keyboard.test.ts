@@ -4,7 +4,7 @@ import {
   buildChoiceFallbackMap,
   parseChoicePayload,
 } from '../src/choice-keyboard.js';
-import { resolveGameTextPayload } from '../src/game-interactive.js';
+import { matchesGameTextFallback, resolveGameTextPayload } from '../src/game-interactive.js';
 import { buildGridKeyboard, buildGridFallbackMap, type GridCell } from '../src/grid-keyboard.js';
 import { renderKeyboardAsText } from '@zhin.js/core';
 
@@ -112,5 +112,24 @@ describe('choice-keyboard', () => {
       const kb = (content as Array<{ type: string; data: { rows: unknown[][] } }>)[1]!;
       expect(kb.data.rows).toHaveLength(2);
     });
+  });
+});
+
+describe('matchesGameTextFallback', () => {
+  const map = buildChoiceFallbackMap('dice', 'probe', [
+    { id: 'roll', label: '🎲 掷骰' },
+    { id: 'quit', label: '放弃' },
+  ]);
+
+  it('matches ordinals and button text the same way resolveGameTextPayload does', () => {
+    for (const text of ['1', '2', ' 掷骰 ', '🎲掷骰', '放 弃', '@bot 1']) {
+      expect(matchesGameTextFallback(text, map), text).toBe(true);
+    }
+  });
+
+  it('rejects chat, out-of-range ordinals and payloads of other sessions', () => {
+    for (const text of ['ping', '3', '掷骰子', 'rps:abc:rock', '', 'constructor']) {
+      expect(matchesGameTextFallback(text, map), text).toBe(false);
+    }
   });
 });

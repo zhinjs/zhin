@@ -1,4 +1,4 @@
-import {  beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import middleware from '../middlewares/ttt-choice/index.ts';
 import { startBotGame } from '../src/game-flow.js';
 import { channelKey, createMemoryGameServices } from '@zhin.js/game-kit';
@@ -86,5 +86,33 @@ describe('tic-tac-toe ttt-choice middleware (digit fallback)', () => {
 
     expect(nextCalls).toBe(1);
     expect(replies.length).toBe(0);
+  });
+});
+
+describe('plain chat skips the session lookup', () => {
+  beforeEach(() => {
+    services = createMemoryGameServices(['ttt_sessions', 'ttt_queue', 'ttt_moves', 'ttt_spectators'], createServices);
+    replies.length = 0;
+    nextCalls = 0;
+  });
+
+  it('does not query sessions for text no choice can match', async () => {
+    const lookups = [
+      vi.spyOn(services.session, 'getActiveForUser'),
+      vi.spyOn(services.session, 'getLatestForUser'),
+      vi.spyOn(services.session, 'getActiveByChannel'),
+    ];
+    for (const text of ['今天天气不错', 'ping', '@bot 你好', '100']) {
+      await middleware.handle(makeCtx(makeInput(text)), next);
+    }
+    expect(nextCalls).toBe(4);
+    expect(replies).toHaveLength(0);
+    for (const lookup of lookups) expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('still looks the session up for a choice text (5)', async () => {
+    const lookup = vi.spyOn(services.session, 'getActiveForUser');
+    await middleware.handle(makeCtx(makeInput('5')), next);
+    expect(lookup).toHaveBeenCalledTimes(1);
   });
 });

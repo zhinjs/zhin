@@ -4,12 +4,22 @@ import {
   channelKey,
   gamePlayerFromInput,
   parseChoicePayload,
+  matchesGameTextFallback,
   resolveGameTextPayload,
 } from '@zhin.js/game-kit';
 import { defineMiddleware } from 'zhin.js/middleware';
 import type { Message } from '@zhin.js/core/runtime';
 import { resolveGameServices } from '../../src/runtime-store.js';
 import { handleChoice, RPS_PREFIX } from '../../src/game-flow.js';
+
+const RPS_CHOICES = [
+  { id: 'rock', label: '石头' },
+  { id: 'paper', label: '布' },
+  { id: 'scissors', label: '剪刀' },
+  { id: 'quit', label: '放弃' },
+];
+/** 只看键、不看会话的探测映射：普通聊天命中不了它，就不查会话表。 */
+const RPS_TEXT_PROBE = buildChoiceFallbackMap(RPS_PREFIX, 'probe', RPS_CHOICES);
 
 /**
  * 文本入口：按钮 payload（`rps:session:rock|paper|scissors|restart`）与数字 fallback
@@ -44,18 +54,18 @@ export default defineMiddleware<Message>({
       return;
     }
 
+    if (!matchesGameTextFallback(raw, RPS_TEXT_PROBE)) {
+      await next();
+      return;
+    }
+
     const session = await services.getActiveForUser(ch, message.sender.id);
     if (!session || session.status !== 'active') {
       await next();
       return;
     }
 
-    const map = buildChoiceFallbackMap(RPS_PREFIX, session.id, [
-      { id: 'rock', label: '石头' },
-      { id: 'paper', label: '布' },
-      { id: 'scissors', label: '剪刀' },
-      { id: 'quit', label: '放弃' },
-    ]);
+    const map = buildChoiceFallbackMap(RPS_PREFIX, session.id, RPS_CHOICES);
     const payload = resolveGameTextPayload(raw, map);
     const parsed = payload ? parseChoicePayload(payload, RPS_PREFIX) : null;
     if (!parsed || parsed.sessionId !== session.id) {
