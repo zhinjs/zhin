@@ -130,7 +130,14 @@ describe('SQLite denyAttach check cost', () => {
           db.query('SELECT password_hash FROM g.console_users'),
         ]);
       }).catch(() => undefined);
-      expect(results[1]).toMatchObject({ status: 'rejected', reason: expect.any(SqliteAttachRefusedError) });
+      // Node 22: the racing read is refused by the database_list check. Node 24+: the authorizer
+      // refused the ATTACH itself, so the schema never existed.
+      const { DatabaseSync } = await import('node:sqlite');
+      const hasAuthorizer = typeof (DatabaseSync.prototype as { setAuthorizer?: unknown }).setAuthorizer === 'function';
+      expect(results[1]).toMatchObject({
+        status: 'rejected',
+        reason: hasAuthorizer ? expect.objectContaining({ message: expect.stringMatching(/no such table/) }) : expect.any(SqliteAttachRefusedError),
+      });
       expect(await schemas(db)).toEqual(['main']);
     } finally {
       await db.stop();
