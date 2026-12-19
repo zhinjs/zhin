@@ -106,10 +106,106 @@ function foldClaimCode(code: string): string | undefined {
 }
 
 /**
+ * Non-ASCII characters that can never become a code symbol (an ASCII letter or digit): neither as
+ * written, nor upper-cased, nor after NFKC / NFKD (alone or upper-cased). Chinese, Japanese and Korean
+ * script, their punctuation (full-width `，！？：（）`, but not full-width letters or digits), general
+ * punctuation, arrows and shapes, Greek and Cyrillic, combining marks, variation selectors and emoji.
+ * Left out on purpose: Latin letters with marks (`Å` is `A` + a mark), `ß` / `ı` / `ſ` (upper case
+ * `SS` / `I` / `S`), superscripts, letterlike and number forms (`Ⅻ`, `℡`), enclosed alphanumerics
+ * (`①`, `㉑`, `🄰`), squared units (`㎏`), ligatures (`ﬀ`), full-width letters and digits, mathematical
+ * alphanumerics. The kernel test checks every character of this class against the running Node's
+ * Unicode data.
+ */
+const CLAIM_INERT_RANGES: readonly (readonly [number, number])[] = [
+  [0x80, 0xA9], [0xAB, 0xB1], [0xB4, 0xB8], [0xBB, 0xBB], [0xBF, 0xBF], [0xD7, 0xD7], [0xF7, 0xF7],
+  [0x300, 0x1CFF], [0x2000, 0x206F], [0x20A9, 0x20FF], [0x2190, 0x245F], [0x2500, 0x2BFF], [0x2E00, 0x324F],
+  [0x3400, 0x9FFF], [0xAC00, 0xD7FF], [0xE000, 0xFAFF], [0xFE00, 0xFF0F], [0xFF1A, 0xFF20], [0xFF3B, 0xFF40],
+  [0xFF5B, 0xFFFD], [0x1F000, 0x1F0FF], [0x1F191, 0x1FAFF], [0x20000, 0x3FFFF], [0xE0000, 0xE01EF],
+];
+function isInertCodePoint(codePoint: number): boolean {
+  return CLAIM_INERT_RANGES.some(([from, to]) => codePoint >= from && codePoint <= to);
+}
+/** Per UTF-16 code unit: 0 ASCII or inert, 1 foldable, 2 high surrogate (its code point decides). */
+const CLAIM_UNIT_KIND = (() => {
+  const kinds = new Uint8Array(0x10000).fill(1, 0x80);
+  for (const [from, to] of CLAIM_INERT_RANGES) if (from < 0x10000) kinds.fill(0, from, Math.min(to, 0xFFFF) + 1);
+  kinds.fill(2, 0xD800, 0xDC00);
+  // A lone surrogate folds to itself; a low one after a high one is read with it.
+  kinds.fill(0, 0xDC00, 0xE000);
+  return kinds;
+})();
+
+/**
+ * Characters the scan in {@link hasFoldableClaimChar} skips without a lookup: ASCII and the inert
+ * characters of everyday Chinese text (CJK punctuation, ideographs, full-width punctuation). A small
+ * class keeps the regular expression scan fast; a large one scans slower than NFKC itself.
+ */
+const CLAIM_UNCOMMON = /[^\x00-\x7F\u3000-\u303F\u4E00-\u9FFF\uFF01-\uFF0F\uFF1A-\uFF20]/g;
+
+/**
+ * Whether `text` holds a character that is neither ASCII nor inert: it may fold into a code symbol,
+ * so only the full fold decides. Characters outside {@link CLAIM_UNCOMMON}'s skip set are looked up
+ * code unit by code unit.
+ */
+function hasFoldableClaimChar(text: string): boolean {
+  const scan = CLAIM_UNCOMMON;
+  scan.lastIndex = 0;
+  try {
+    while (scan.test(text)) {
+      const index = scan.lastIndex - 1;
+      const kind = CLAIM_UNIT_KIND[text.charCodeAt(index)];
+      if (kind === 1) return true;
+      if (kind !== 2) continue;
+      const low = text.charCodeAt(index + 1);
+      if (!(low >= 0xDC00 && low <= 0xDFFF)) continue;
+      if (!isInertCodePoint(((text.charCodeAt(index) - 0xD800) << 10) + (low - 0xDC00) + 0x10000)) return true;
+      scan.lastIndex = index + 2;
+    }
+    return false;
+  } finally {
+    scan.lastIndex = 0;
+  }
+}
+
+/** @internal For the kernel test: whether `char` (one code point) is ASCII or inert, as the fast path reads it. */
+export function isClaimInertCharForTest(char: string): boolean {
+  return !hasFoldableClaimChar(char);
+}
+
+/**
+ * Per folded target of ASCII letters and digits: a necessary condition for {@link containsFolded} on
+ * text without foldable characters ({@link hasFoldableClaimChar}). In such text every code symbol of
+ * the fold comes from an ASCII letter or digit as written (NFKC never makes one, it may only compose
+ * one with a mark; upper case keeps it), and the symbols of one hit are separated only by gaps: ASCII
+ * whitespace or `-`, or non-ASCII characters (some fold to gaps). So a hit needs the target's symbols,
+ * letters in either case, in order, with only such characters between them. The class between the
+ * symbols never matches a symbol, so the match is linear.
+ */
+const claimPrechecks = new Map<string, RegExp | null>();
+function claimPrecheck(target: string): RegExp | null {
+  let precheck = claimPrechecks.get(target);
+  if (precheck !== undefined) return precheck;
+  precheck = /^[A-Z0-9]+$/.test(target)
+    ? new RegExp([...target].map(symbol => (/[A-Z]/.test(symbol) ? `[${symbol}${symbol.toLowerCase()}]` : symbol))
+      .join('[\\s\\-\\u0080-\\uFFFF]*'))
+    : null;
+  // A process normally has one open code; a stale entry costs nothing but memory.
+  if (claimPrechecks.size >= 16) claimPrechecks.clear();
+  claimPrechecks.set(target, precheck);
+  return precheck;
+}
+
+/**
  * Whether folded `text` contains `target`: as written (a combining mark after a code symbol is a gap)
  * and in its NFKC form (full-width letters). ASCII text is its own NFKC form: it is folded once.
+ * Fast path (the writer-side backstop runs on every written text while a claim is open, and the fold
+ * of a long non-ASCII text costs far more than two scans): text that fails the cheap
+ * {@link claimPrecheck} and has no character that could fold into a code symbol cannot contain the
+ * target, and is not folded at all.
  */
 function containsFolded(text: string, target: string): boolean {
+  const precheck = claimPrecheck(target);
+  if (precheck && !precheck.test(text) && !hasFoldableClaimChar(text)) return false;
   if (foldClaimText(text, false).includes(target)) return true;
   return NON_ASCII.test(text) && foldClaimText(text, true).includes(target);
 }

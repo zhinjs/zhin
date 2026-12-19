@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { containsChatOwnerClaimCode, createChatOwnerClaimCodeScanner, isChatIdentityBindText, isSecretLikeKey, matchChatOwnerClaimText, redactChatIdentityBindText, redactChatOwnerClaimText, registerChatOwnerClaimCode, redactApprovalDisplay, redactDecisionPayload, redactSecretText } from '../src/index.js';
+import { isClaimInertCharForTest } from '../src/redaction.js';
 
 describe('redaction (moved from @zhin.js/agent, ADR 0061 P1)', () => {
   it('masks secret keys, omits prompts and hides token-shaped text', () => {
@@ -145,6 +146,85 @@ describe('chat-owner claim text (ADR 0060 §3.3, zhinjs/zhin#1250)', () => {
     const scanner = createChatOwnerClaimCodeScanner('ABCD2345');
     expect(scanner.feed('ABCD2345')).toBe(true);
     expect(scanner.feed('nothing')).toBe(true);
+  });
+});
+
+describe('chat-owner claim code fast path (optimization queue 13)', () => {
+  const symbol = /[A-Za-z0-9]/;
+  /** The full fold the fast path may skip: as written and after NFKC, upper case, gaps dropped. */
+  const reference = (text: string, code: string) => {
+    const fold = (value: string) => value.toUpperCase().replace(/[\s\-\p{Cf}\p{M}]+/gu, '');
+    const target = fold(code.normalize('NFKC'));
+    return fold(text).includes(target) || fold(text.normalize('NFKC')).includes(target);
+  };
+
+  it('treats as inert only characters that never fold into a code symbol (every code point)', () => {
+    const wrong: string[] = [];
+    for (let codePoint = 0x80; codePoint <= 0x10FFFF; codePoint += 1) {
+      if (codePoint >= 0xD800 && codePoint <= 0xDFFF) continue;
+      const char = String.fromCodePoint(codePoint);
+      if (!isClaimInertCharForTest(char)) continue;
+      const forms = [char, char.normalize('NFKC'), char.normalize('NFKD')];
+      if (forms.some(form => symbol.test(form) || symbol.test(form.toUpperCase()))) wrong.push(codePoint.toString(16));
+    }
+    expect(wrong).toEqual([]);
+    // A lone surrogate folds to itself.
+    expect(isClaimInertCharForTest('\uD83D')).toBe(true);
+    expect(isClaimInertCharForTest('\uDE00')).toBe(true);
+    // What the fast path must hand to the full fold.
+    for (const char of ['Ａ', '２', '①', '㉑', 'Ⅻ', '℡', '㎏', 'ﬀ', 'ı', 'ſ', 'ß', 'Å', 'é', 'ª', '²', '🄰', '𝐀', 'ｋ']) {
+      expect(isClaimInertCharForTest(char), char).toBe(false);
+    }
+    for (const char of ['你', '，', '！', '（', '\u3000', '😀', '👍', '\uFE0F', '\u200D', '\u0301', 'я', 'α', '한', 'あ', '𠀀', '…']) {
+      expect(isClaimInertCharForTest(char), char).toBe(true);
+    }
+  });
+
+  it('cannot compose a code symbol out of inert characters', () => {
+    // NFKC may compose an ASCII letter with a mark (`j` + U+030C → `ǰ`, upper case `J` + U+030C); a
+    // composite whose upper case shows a code symbol always decomposes to one, so it needs one as written.
+    const wrong: string[] = [];
+    for (let codePoint = 0x80; codePoint <= 0x10FFFF; codePoint += 1) {
+      if (codePoint >= 0xD800 && codePoint <= 0xDFFF) continue;
+      const char = String.fromCodePoint(codePoint);
+      const decomposed = char.normalize('NFD');
+      if (decomposed !== char && symbol.test(char.toUpperCase()) && !symbol.test(decomposed)) wrong.push(codePoint.toString(16));
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('agrees with the full fold on random text', () => {
+    let seed = 0x2545F491;
+    const random = (limit: number) => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return (seed >>> 0) % limit;
+    };
+    const pieces = ['q', 'Q', 'w', 'W', 'e', 'r', 't', 'y', 'Y', '2', '3', '4', ' ', '-', '\n', '.', '你', '，', '！', '\u3000',
+      '\u200B', '\u2062', '\u0301', '\u030C', '\uFE0F', '😀', '🌀', '\uD83D', 'Ｑ', 'ｗ', '２', '③', 'ſ', 'ı', 'ﬀ', 'ǰ', 'j', 'é', 'я', 'ＱＷＥＲＴＹ２３', 'qwerty23'];
+    for (const code of ['QWERTY23', 'qwer-ty23', 'J2Q3', 'SS2', 'FFQ', 'IQ']) {
+      for (let round = 0; round < 4000; round += 1) {
+        let text = '';
+        const length = random(24);
+        for (let index = 0; index < length; index += 1) text += pieces[random(pieces.length)];
+        expect(containsChatOwnerClaimCode(text, code), `${code} in ${JSON.stringify(text)}`).toBe(reference(text, code));
+      }
+    }
+  });
+
+  it('still finds codes that only upper case or NFKC shows', () => {
+    expect(containsChatOwnerClaimCode('认领 qwertyſ2', 'QWERTYS2')).toBe(true);
+    expect(containsChatOwnerClaimCode('认领 ﬀq2', 'FFQ2')).toBe(true);
+    expect(containsChatOwnerClaimCode('认领 ıq2Z', 'IQ2Z')).toBe(true);
+    expect(containsChatOwnerClaimCode('认领 Ⅻ2Q', 'XII2Q')).toBe(true);
+    expect(containsChatOwnerClaimCode('认领 ㉑QQ', '21QQ')).toBe(true);
+    expect(containsChatOwnerClaimCode('你好 q\u3000w\uFE0Fe😀r', 'QWER')).toBe(false);
+    expect(containsChatOwnerClaimCode('你好 q\u3000w\uFE0Fe\u200Br', 'QWER')).toBe(true);
+    const unregister = registerChatOwnerClaimCode('QWERTY23');
+    try {
+      const long = '你好，这是一段普通的中文对话！😀 English words. '.repeat(500);
+      expect(redactChatOwnerClaimText(long)).toBe(long);
+      expect(redactChatOwnerClaimText(`${long}认领 qwer\u3000ty23`)).toBe(`${long}认领 ***`);
+    } finally { unregister(); }
   });
 });
 
