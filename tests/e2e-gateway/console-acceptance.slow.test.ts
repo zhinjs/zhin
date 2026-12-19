@@ -153,6 +153,7 @@ describe.skipIf(!enabled)('Console acceptance walk through the gateway (M7)', ()
     const configYaml = await project.read('zhin.config.yml');
     expect(configYaml).toContain(SANDBOX);
     expect(configYaml).toContain(SANDBOX_ENDPOINT);
+    expect(configYaml).toMatch(/commandPrefix: ['"]?\/['"]?/u);
     await running('instance with the sandbox adapter', before.instance!.pid);
 
     // Declaring a plugin instance with invalid config is rejected before touching the instance.
@@ -173,8 +174,9 @@ describe.skipIf(!enabled)('Console acceptance walk through the gateway (M7)', ()
     const chat = await openSandbox(project, token);
     try {
       await chat.waitForText('Sandbox');
-      // minimal-bot keeps the `/` prefix for its terminal only; other adapters use the core default (none).
-      chat.send({ type: 'group', id: 'e2e-group', senderId: 'alice', text: 'hello' });
+      // The gateway install seeds Sandbox with commandPrefix '/' (sandboxSeedConfig, #1613), so the
+      // documented `/hello` is the command a user sends.
+      chat.send({ type: 'group', id: 'e2e-group', senderId: 'alice', text: '/hello' });
       await chat.waitForText('Hello from minimal-bot.', 'outbound').catch(async (error) => {
         process.stderr.write(`diagnostics: ${JSON.stringify((await project.json('/api/messages/diagnostics', { token })).body).slice(0, 4000)}\n`);
         throw error;
