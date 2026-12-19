@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import inquirer from 'inquirer';
 import {
+  buildDefaultAdapterSetup,
   buildFieldBasedInstanceConfig,
   collectAdapterPluginConfigs,
+  configureAdapters,
   collectAdapterPluginManifest,
   getAdapterDependencies,
   getAdapterSetupNotes,
   ADAPTERS,
   type AdapterDefinition,
   type AdapterSetupResult,
+  sandboxSeedConfig,
 } from '../src/adapter.js';
 import {
   configureMilkyBot,
@@ -184,6 +187,30 @@ describe('buildFieldBasedInstanceConfig', () => {
         },
       }],
     });
+  });
+});
+
+describe('Sandbox seed config', () => {
+  // The docs say to send `/hello`; a Sandbox section without commandPrefix answers it with
+  // not_addressed / no_command. Every path that adds Sandbox writes the same seed.
+  const seed = { commandPrefix: '/', endpoints: [{ id: 'sandbox-bot', owner: 'sandbox-user' }] };
+
+  it('sets commandPrefix "/" and returns a fresh object each call', () => {
+    expect(sandboxSeedConfig()).toEqual(seed);
+    expect(sandboxSeedConfig()).not.toBe(sandboxSeedConfig());
+    expect(sandboxSeedConfig().endpoints).not.toBe(sandboxSeedConfig().endpoints);
+  });
+
+  it('is used by non-interactive scaffolding', async () => {
+    const result = await buildDefaultAdapterSetup(['sandbox']);
+    expect(result.instances).toEqual([{ package: '@zhin.js/adapter-sandbox', instanceKey: 'sandbox', config: seed }]);
+  });
+
+  it('is used by the interactive wizard', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    mockPrompt({ selectedAdapters: ['sandbox'] });
+    const result = await configureAdapters();
+    expect(result.instances).toEqual([{ package: '@zhin.js/adapter-sandbox', instanceKey: 'sandbox', config: seed }]);
   });
 });
 

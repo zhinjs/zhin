@@ -34,7 +34,8 @@ log_level: 1
 plugins:
   sandbox: '@zhin.js/adapter-sandbox'
 disable_plugins: []
-sandbox: {}
+sandbox:
+  commandPrefix: /
 
 ai:
   enabled: true

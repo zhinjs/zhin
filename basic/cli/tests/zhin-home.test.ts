@@ -73,6 +73,8 @@ describe('zhin-home', () => {
     const root = scaffoldGlobalHome({ homeDir: fakeHome });
     expect(root).toBe(globalZhinHome(fakeHome));
     expect(fs.existsSync(path.join(root, 'zhin.config.yml'))).toBe(true);
+    // `/hello` (docs) needs commandPrefix '/', like the scaffold seed.
+    expect(fs.readFileSync(path.join(root, 'zhin.config.yml'), 'utf8')).toContain('sandbox:\n  commandPrefix: /\n');
     expect(fs.existsSync(path.join(root, 'package.json'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'data'))).toBe(true);
     expect(fs.readFileSync(path.join(root, 'SOUL.md'), 'utf8')).toContain('我是一个能力出众');

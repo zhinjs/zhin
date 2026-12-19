@@ -69,6 +69,16 @@ export interface AdapterField {
   scope?: 'endpoint' | 'shared';
 }
 
+/**
+ * Seed config of the zero-secret Sandbox adapter, shared by every path that adds it to a project
+ * (interactive and non-interactive scaffolding, `zhin install` / Console plugin install). The docs
+ * tell users to send `/hello`, so the seed sets `commandPrefix: '/'`; without it the Runtime
+ * reports `not_addressed / no_command` for `/hello`. Returns a fresh object on each call.
+ */
+export function sandboxSeedConfig(): Record<string, unknown> {
+  return { commandPrefix: '/', endpoints: [{ id: 'sandbox-bot', owner: 'sandbox-user' }] };
+}
+
 export const ADAPTERS: AdapterDefinition[] = [
   {
     name: 'Sandbox (调试沙盒，默认)',
@@ -415,9 +425,7 @@ export async function configureAdapters(locale: Locale = 'zh-CN'): Promise<Adapt
       result.instances.push({
         package: adapterDef.package,
         instanceKey: 'sandbox',
-        config: {
-          endpoints: [{ id: 'sandbox-bot', owner: 'sandbox-user' }],
-        },
+        config: sandboxSeedConfig(),
       });
       continue;
     }
@@ -648,7 +656,7 @@ export async function buildDefaultAdapterSetup(values: readonly string[], locale
 
     let config: Record<string, unknown>;
     if (adapter.value === 'sandbox') {
-      config = { commandPrefix: '/', endpoints: [{ id: 'sandbox-bot', owner: 'sandbox-user' }] };
+      config = sandboxSeedConfig();
     } else if (adapter.configure) {
       config = await adapter.configure({
         envVars: result.envVars,
