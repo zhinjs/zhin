@@ -572,7 +572,7 @@ const nativeRetryInitialDelayMs = 5_000;
 const nativeRetryMaxDelayMs = 60_000;
 
 class PortableSourceWatcher {
-  #watchers = new Set<FSWatcher>();
+  #watchers = new Set<SourceTreeWatch>();
   #pollTimer?: NodeJS.Timeout;
   #retryTimer?: NodeJS.Timeout;
   #retryDelayMs = nativeRetryInitialDelayMs;
@@ -615,16 +615,16 @@ class PortableSourceWatcher {
   /** Replaces the native handles for the current roots; false when the platform refuses. */
   #attachNativeWatchers(): boolean {
     if (this.#closed) return false;
-    const next = new Set<FSWatcher>();
+    const next = new Set<SourceTreeWatch>();
     try {
       for (const root of this.#roots) {
-        const watcher = watchDirectory(root, { recursive: true }, (_event, name) => {
-          if (!name || !this.#roots.includes(root)) return;
-          const source = resolve(root, name.toString());
+        const watcher: SourceTreeWatch = watchSourceTree(root, (source) => {
+          if (!this.#roots.includes(root)) return;
           if (isWatchedSource(source) && !isIgnoredSource(root, source)) this.listener(source);
+        }, () => {
+          // A handle that was already replaced or closed must not degrade the live ones.
+          if (this.#watchers.has(watcher)) this.#startPolling();
         });
-        // A handle that was already replaced or closed must not degrade the live ones.
-        watcher.on('error', () => { if (this.#watchers.has(watcher)) this.#startPolling(); });
         next.add(watcher);
       }
     } catch {
@@ -681,6 +681,119 @@ class PortableSourceWatcher {
     for (const watcher of this.#watchers) watcher.close();
     this.#watchers.clear();
   }
+}
+
+interface SourceTreeWatch {
+  close(): void;
+}
+
+/**
+ * Node's recursive `fs.watch` on Linux follows each file by inode: after an
+ * editor saves by writing a temp file and renaming it over the source (vim,
+ * JetBrains safe write, `sed -i`), later edits to that file are never reported.
+ * A non-recursive watch on each directory reports its entries by name, so
+ * Linux watches the tree one directory at a time.
+ */
+const perDirectoryWatching = process.platform === 'linux';
+
+/** Reports absolute paths below root; onError fires once a handle fails. Throws when the platform refuses. */
+function watchSourceTree(
+  root: string,
+  onSource: (source: string) => void,
+  onError: () => void,
+): SourceTreeWatch {
+  if (perDirectoryWatching) return new DirectoryTreeWatcher(root, onSource, onError);
+  const watcher = watchDirectory(root, { recursive: true }, (_event, name) => {
+    if (name) onSource(resolve(root, name.toString()));
+  });
+  watcher.on('error', onError);
+  return watcher;
+}
+
+class DirectoryTreeWatcher implements SourceTreeWatch {
+  readonly #handles = new Map<string, FSWatcher>();
+  #closed = false;
+
+  constructor(
+    root: string,
+    private readonly onSource: (source: string) => void,
+    private readonly onError: () => void,
+  ) {
+    try {
+      this.#watchTree(root);
+    } catch (error) {
+      this.close();
+      throw error;
+    }
+  }
+
+  close(): void {
+    this.#closed = true;
+    for (const handle of this.#handles.values()) handle.close();
+    this.#handles.clear();
+  }
+
+  /** Attaches before listing, so entries created in between still raise an event. */
+  #watchTree(directory: string): void {
+    if (this.#closed || this.#handles.has(directory)) return;
+    const handle = watchDirectory(directory, { recursive: false }, (_event, name) => {
+      if (name) this.#onEntry(resolve(directory, name.toString()));
+    });
+    handle.on('error', () => this.#onHandleError(directory, handle));
+    this.#handles.set(directory, handle);
+    let entries;
+    try { entries = readdirSync(directory, { withFileTypes: true }); }
+    catch { return; }
+    for (const entry of entries) {
+      if (entry.isDirectory() && !ignoredDirectories.has(entry.name)) {
+        this.#watchTree(resolve(directory, entry.name));
+      }
+    }
+  }
+
+  #onEntry(source: string): void {
+    if (this.#closed) return;
+    const isDirectory = isExistingDirectory(source);
+    if (this.#handles.has(source)) {
+      // A watched directory was removed or renamed away.
+      if (!isDirectory) this.#unwatchTree(source);
+      return;
+    }
+    if (isDirectory) {
+      if (ignoredDirectories.has(basename(source))) return;
+      try {
+        this.#watchTree(source);
+      } catch {
+        this.onError();
+        return;
+      }
+      // Files moved in with the directory existed before its handle attached.
+      for (const file of sourceSnapshot([source]).keys()) this.onSource(file);
+      return;
+    }
+    this.onSource(source);
+  }
+
+  #onHandleError(directory: string, handle: FSWatcher): void {
+    if (this.#handles.get(directory) !== handle) return;
+    if (isExistingDirectory(directory)) this.onError();
+    else this.#unwatchTree(directory);
+  }
+
+  #unwatchTree(directory: string): void {
+    const prefix = directory + sep;
+    for (const [path, handle] of this.#handles) {
+      if (path === directory || path.startsWith(prefix)) {
+        handle.close();
+        this.#handles.delete(path);
+      }
+    }
+  }
+}
+
+function isExistingDirectory(path: string): boolean {
+  try { return statSync(path).isDirectory(); }
+  catch { return false; }
 }
 
 function sourceSnapshot(roots: readonly string[]): ReadonlyMap<string, number> {

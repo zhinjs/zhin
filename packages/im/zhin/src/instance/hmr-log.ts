@@ -129,3 +129,24 @@ export function describeManifestIgnoredLog(root: string, change: ManifestFieldCh
     reason: 'no runtime-relevant field changed',
   };
 }
+
+/**
+ * `hmr_failed` record for a reload that threw (syntax error, invalid config): one structured line
+ * next to the raw stack, so a failed save is visible in filtered logs too.
+ */
+export function describeHmrFailureLog(root: string, error: unknown): LogFields {
+  const failure = error instanceof Error ? error : undefined;
+  const message = failure?.message ?? String(error);
+  const source = failure && 'source' in failure && typeof failure.source === 'string' ? failure.source : undefined;
+  const issues = failure && 'issues' in failure && Array.isArray(failure.issues)
+    ? failure.issues.filter((issue): issue is string => typeof issue === 'string')
+    : [];
+  return {
+    op: 'hmr_failed',
+    error: failure?.name ?? typeof error,
+    message: message.split('\n').find((line) => line.trim())?.trim() ?? '',
+    file: source ? display(root, source) : undefined,
+    issues: issues.length > 0 ? issues.join('; ') : undefined,
+    hint: 'the running generation was kept; fix the file and save it again',
+  };
+}
