@@ -1,5 +1,7 @@
 import { normalizeSourcePath } from './source-path.js';
 import {
+  existsSync,
+  lstatSync,
   readdirSync,
   statSync,
   watch as watchDirectory,
@@ -572,7 +574,7 @@ const nativeRetryInitialDelayMs = 5_000;
 const nativeRetryMaxDelayMs = 60_000;
 
 class PortableSourceWatcher {
-  #watchers = new Set<FSWatcher>();
+  #watchers = new Set<SourceTreeWatch>();
   #pollTimer?: NodeJS.Timeout;
   #retryTimer?: NodeJS.Timeout;
   #retryDelayMs = nativeRetryInitialDelayMs;
@@ -615,16 +617,16 @@ class PortableSourceWatcher {
   /** Replaces the native handles for the current roots; false when the platform refuses. */
   #attachNativeWatchers(): boolean {
     if (this.#closed) return false;
-    const next = new Set<FSWatcher>();
+    const next = new Set<SourceTreeWatch>();
     try {
       for (const root of this.#roots) {
-        const watcher = watchDirectory(root, { recursive: true }, (_event, name) => {
-          if (!name || !this.#roots.includes(root)) return;
-          const source = resolve(root, name.toString());
+        const watcher: SourceTreeWatch = watchSourceTree(root, (source) => {
+          if (!this.#roots.includes(root)) return;
           if (isWatchedSource(source) && !isIgnoredSource(root, source)) this.listener(source);
+        }, () => {
+          // A handle that was already replaced or closed must not degrade the live ones.
+          if (this.#watchers.has(watcher)) this.#startPolling();
         });
-        // A handle that was already replaced or closed must not degrade the live ones.
-        watcher.on('error', () => { if (this.#watchers.has(watcher)) this.#startPolling(); });
         next.add(watcher);
       }
     } catch {
@@ -681,6 +683,172 @@ class PortableSourceWatcher {
     for (const watcher of this.#watchers) watcher.close();
     this.#watchers.clear();
   }
+}
+
+interface SourceTreeWatch {
+  close(): void;
+}
+
+/**
+ * Node's recursive `fs.watch` on Linux follows each file by inode: after an
+ * editor saves by writing a temp file and renaming it over the source (vim,
+ * JetBrains safe write, `sed -i`), later edits to that file are never reported.
+ * A non-recursive watch on each directory reports its entries by name, so
+ * Linux watches the tree one directory at a time.
+ */
+const perDirectoryWatching = process.platform === 'linux';
+
+/** Reports absolute paths below root; onError fires once a handle fails. Throws when the platform refuses. */
+function watchSourceTree(
+  root: string,
+  onSource: (source: string) => void,
+  onError: () => void,
+): SourceTreeWatch {
+  if (perDirectoryWatching) return new DirectoryTreeWatcher(root, onSource, onError);
+  const watcher = watchDirectory(root, { recursive: true }, (_event, name) => {
+    if (name) onSource(resolve(root, name.toString()));
+  });
+  watcher.on('error', onError);
+  return watcher;
+}
+
+class DirectoryTreeWatcher implements SourceTreeWatch {
+  /** Handle per watched directory, with the directory identity it was attached to. */
+  readonly #handles = new Map<string, { readonly handle: FSWatcher; readonly identity: string }>();
+  #closed = false;
+
+  constructor(
+    private readonly root: string,
+    private readonly onSource: (source: string) => void,
+    private readonly onError: () => void,
+  ) {
+    // Like a recursive watch of a missing root: refuse, so polling takes over.
+    if (directoryIdentity(root) === undefined) {
+      throw Object.assign(new Error(`watch root is not a directory: ${root}`), { code: 'ENOENT' });
+    }
+    try {
+      this.#watchTree(root);
+    } catch (error) {
+      this.close();
+      throw error;
+    }
+  }
+
+  close(): void {
+    this.#closed = true;
+    for (const { handle } of this.#handles.values()) handle.close();
+    this.#handles.clear();
+  }
+
+  /**
+   * Attaches before listing, so entries created in between still raise an event. A directory
+   * that vanished before its handle attached is skipped; other refusals (EMFILE, ENOSPC) throw.
+   */
+  #watchTree(directory: string): void {
+    if (this.#closed || this.#handles.has(directory)) return;
+    // Taken before attaching: a directory replaced in between is noticed at its next event.
+    const identity = directoryIdentity(directory);
+    if (identity === undefined) return;
+    let handle: FSWatcher;
+    try {
+      handle = watchDirectory(directory, { recursive: false }, (event, name) => {
+        if (name) this.#onEntry(directory, handle, event, name.toString());
+      });
+    } catch (error) {
+      if (!isExistingDirectory(directory)) return;
+      throw error;
+    }
+    handle.on('error', () => this.#onHandleError(directory, handle));
+    this.#handles.set(directory, { handle, identity });
+    let entries;
+    try { entries = readdirSync(directory, { withFileTypes: true }); }
+    catch { return; }
+    for (const entry of entries) {
+      if (entry.isDirectory() && !ignoredDirectories.has(entry.name)) {
+        this.#watchTree(resolve(directory, entry.name));
+      }
+    }
+  }
+
+  #onEntry(directory: string, handle: FSWatcher, event: string, name: string): void {
+    // A replaced handle may still deliver a last event for the directory it watched.
+    if (this.#closed || this.#handles.get(directory)?.handle !== handle) return;
+    const source = resolve(directory, name);
+    // A removed or moved directory's own handle reports it as a rename of the directory's
+    // name. The handle is dead from then on, even if a directory of that name is back already:
+    // attach to whatever is there now. A same-named child leaves the identity unchanged.
+    if (
+      event === 'rename' && name === basename(directory) && !existsSync(source)
+      && directoryIdentity(directory) !== this.#handles.get(directory)?.identity
+    ) {
+      this.#unwatchTree(directory);
+      // A vanished root is the platform's business again: polling retries it.
+      if (directory === this.root && !isExistingDirectory(directory)) this.onError();
+      else this.#rewatch(directory);
+      return;
+    }
+    const identity = directoryIdentity(source);
+    const watched = this.#handles.get(source);
+    if (watched) {
+      // Unchanged: an event about the directory entry itself (e.g. its mtime).
+      if (identity === watched.identity) return;
+      // Removed, renamed away, or replaced by a new directory of the same name.
+      this.#unwatchTree(source);
+    }
+    if (identity !== undefined) {
+      if (!ignoredDirectories.has(name)) this.#rewatch(source);
+      return;
+    }
+    this.onSource(source);
+  }
+
+  /** Watches a directory that (re)appeared and reports the files it brought along. */
+  #rewatch(directory: string): void {
+    if (!isExistingDirectory(directory)) return;
+    try {
+      this.#watchTree(directory);
+    } catch {
+      this.onError();
+      return;
+    }
+    // Files moved in with the directory existed before its handle attached.
+    for (const file of sourceSnapshot([directory]).keys()) this.onSource(file);
+  }
+
+  #onHandleError(directory: string, handle: FSWatcher): void {
+    if (this.#handles.get(directory)?.handle !== handle) return;
+    if (isExistingDirectory(directory)) this.onError();
+    else this.#unwatchTree(directory);
+  }
+
+  #unwatchTree(directory: string): void {
+    const prefix = directory + sep;
+    for (const [path, { handle }] of this.#handles) {
+      if (path === directory || path.startsWith(prefix)) {
+        handle.close();
+        this.#handles.delete(path);
+      }
+    }
+  }
+}
+
+/**
+ * Identity of a directory (not followed through a symlink, like sourceSnapshot), undefined when
+ * the path is not one (any more). The birth time tells a directory created again on a reused
+ * inode apart; file systems without one report 0.
+ */
+function directoryIdentity(path: string): string | undefined {
+  try {
+    const stats = lstatSync(path);
+    return stats.isDirectory() ? `${stats.dev}:${stats.ino}:${stats.birthtimeMs}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isExistingDirectory(path: string): boolean {
+  try { return lstatSync(path).isDirectory(); }
+  catch { return false; }
 }
 
 function sourceSnapshot(roots: readonly string[]): ReadonlyMap<string, number> {
