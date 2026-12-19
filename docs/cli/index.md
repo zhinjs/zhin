@@ -61,7 +61,7 @@ zhin logs [-f] [-n <N>] [--level debug|info|warn|error] [--since <时间>] [--un
           [--grep <文字>] [--name <日志来源>] [--interval <ms>]
 ```
 
-`zhin start` 启动管理网关（常驻，承载 HTTP 与 Console）并由它拉起 Zhin 实例；默认后台运行，`--foreground`（`-f`）前台运行（开发、systemd、容器、PM2）。只有 `--foreground`、`--once`、`--standalone` 会前台运行：单写 `--mode production` 仍在后台，进程管理器里必须带 `--foreground`。网关在运行时，其余命令经本地控制套接字 `.zhin/gateway.sock` 请求网关：`stop` 停止实例与网关，`restart` 只重启实例（`--gateway` 重启后台网关），`status` 显示两者状态（未运行时退出码 3），`logs` 读取实例日志。网关未运行时 `stop` / `restart` 无事可做，`logs` 读取 `.zhin/logs/instance.log`。管理命令必须以启动网关的同一个系统用户运行。`start` / `restart` 只在项目根目录运行（项目根：带 `package.json` 且有 `zhin.config.*`（当前目录也认 `config.*`）或 `package.json` 依赖 `zhin.js` 的目录；pnpm 工作区成员归属工作区根，上级目录里零散的 `config.json` 不算；只有配置文件、没有 `package.json` 的目录不是项目，会提示补 `package.json`）：在非项目目录会提示用 `npm create zhin-app` 新建项目，在项目子目录（如 `plugins/x/`）会给出项目根路径和带原参数的重跑命令（路径含空格时加引号），以上情况都以退出码 1 结束、不写任何文件；项目根同时有多个配置文件时也报错，提示只保留一个。选项、退出码与 systemd 示例见 [zhin start](./runtime.md)。
+`zhin start` 启动管理网关（常驻，承载 HTTP 与 Console）并由它拉起 Zhin 实例；默认后台运行，`--foreground`（`-f`）前台运行（开发、systemd、容器、PM2）。只有 `--foreground`、`--once`、`--standalone` 会前台运行：单写 `--mode production` 仍在后台，进程管理器里必须带 `--foreground`。网关在运行时，其余命令经本地控制套接字 `.zhin/gateway.sock` 请求网关：`stop` 停止实例与网关，`restart` 只重启实例（`--gateway` 重启后台网关），`status` 显示两者状态（未运行时退出码 3），`logs` 读取实例日志。网关未运行时 `stop` / `restart` 无事可做，`logs` 读取 `.zhin/logs/instance.log`。管理命令必须以启动网关的同一个系统用户运行。`start` / `restart` / `update` 只在项目根目录运行（项目根：带 `package.json` 且有 `zhin.config.*`（当前目录也认 `config.*`）或 `package.json` 依赖 `zhin.js` 的目录；pnpm 工作区成员归属工作区根，上级目录里零散的 `config.json` 不算；只有配置文件、没有 `package.json` 的目录不是项目，会提示补 `package.json`）：在非项目目录会提示用 `npm create zhin-app` 新建项目，在项目子目录（如 `plugins/x/`）会给出项目根路径和带原参数的重跑命令（路径含空格时加引号），以上情况都以退出码 1 结束、不写任何文件；项目根同时有多个配置文件时也报错，提示只保留一个。选项、退出码与 systemd 示例见 [zhin start](./runtime.md)。
 
 日志行的格式是 `[2026-11-15 09:00:01.234][WARN] [来源] 内容`：文件和管道里带日期，终端里只显示时间。键值统一写成 `动作 | 键: 值 | 标记`（如 `usage_persist | status: failed | detail: …`）。
 
@@ -423,6 +423,8 @@ zhin update [包名 | 包名@精确版本 ...] [--dry-run]
 ```
 
 不带包名时更新全部依赖（`pnpm update`；pnpm 工作区里是 `pnpm update -r`，工作区成员一起更新）。不带版本的包名必须是根项目或工作区成员已声明的依赖，否则报错「不是本项目的依赖」（安装请用 `zhin install <包名>`）并以退出码 1 结束，不停止实例、不改任何文件；`包名@精确版本` 对未声明的包仍按安装处理。网关在运行时经网关执行同一事务（停实例 → 更新 → 启实例，失败回滚），否则直接执行。
+
+`zhin update`（含 `--dry-run`）只在项目根目录运行，规则同 `zhin start`：在非项目目录或项目子目录运行时说明原因（子目录给出项目根和带原参数的重跑命令）并以退出码 1 结束，不探测网关、不运行包管理器、不写任何文件；项目根同时有多个配置文件时也报错。
 
 `--dry-run` 只列出会升级的包：按根项目和每个工作区成员分组，每组里 Zhin 包（`zhin.js`、`@zhin.js/*`）排在最前面，`@types/node` 等放在「其他依赖」；写出「当前 → 目标」版本和 `package.json` 里的范围，registry 的 `latest` 标签超出范围时一并说明（不会升级）。「最新」一律指 `latest` 标签，不是 registry 上版本号最大的版本：已废弃的旧版本线（例如 `latest` 是 1.1.38 时的 5.0.1）不会被当作最新，也不作为升级建议。目标版本按范围从 registry 查询，与 pnpm 相同：`latest` 落在范围内时就是它，否则取范围内最高的版本；不写任何文件，也不停止或重启实例。pnpm 的 `minimumReleaseAge` 可能让刚发布不满一天的版本暂缓。
 
