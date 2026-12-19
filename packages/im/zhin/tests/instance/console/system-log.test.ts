@@ -5,6 +5,9 @@ import {
   DEFAULT_SYSTEM_LOG_CONFIG,
   SystemLogDatabaseTransport,
   SystemLogStore,
+  SYSTEM_LOG_FLUSH_BATCH,
+  SYSTEM_LOG_FLUSH_DELAY_MS,
+  SYSTEM_LOG_MAX_PENDING,
   mapFormattedLevel,
 } from '../../../src/instance/console/system-log.js';
 
@@ -83,7 +86,7 @@ describe('SystemLogDatabaseTransport', () => {
         transport.write(formatter.format({ level, name, message: 'actual formatter\nsecond line', timestamp: new Date(), args: [] }));
       }
     }
-    await flush();
+    await transport.flush();
     expect(rows).toHaveLength(8);
     expect(rows.map(row => row.level)).toEqual(['debug', 'info', 'warn', 'error', 'debug', 'info', 'warn', 'error']);
     expect(rows.every(row => row.source === 'fixture' && row.message === 'actual formatter\nsecond line')).toBe(true);
@@ -93,7 +96,7 @@ describe('SystemLogDatabaseTransport', () => {
     const { host, rows } = fakeDatabaseHost(false);
     const transport = new SystemLogDatabaseTransport(host);
     transport.write('[07-22 02:03:44] [INF] [runtime]: hello');
-    await flush();
+    await transport.flush();
     expect(rows).toHaveLength(0);
   });
 
@@ -102,7 +105,7 @@ describe('SystemLogDatabaseTransport', () => {
     const transport = new SystemLogDatabaseTransport(host);
     transport.write('\x1b[90m[07-22 02:03:44]\x1b[39m \x1b[33m[WRN]\x1b[39m [AgentHost:sub]: something \x1b[31mred\x1b[39m');
     transport.write('not a log line');
-    await flush();
+    await transport.flush();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       level: 'warn',
@@ -111,6 +114,61 @@ describe('SystemLogDatabaseTransport', () => {
       source: 'AgentHost',
     });
     expect(rows[0]!.timestamp).toBeInstanceOf(Date);
+  });
+
+  it('buffers rows and stores them in one transaction per batch, in order', async () => {
+    vi.useFakeTimers();
+    try {
+      const { host, rows } = fakeDatabaseHost();
+      let transactions = 0;
+      (host as { transaction?: DatabaseHost['transaction'] }).transaction = async (callback) => {
+        transactions += 1;
+        return callback({ model: (name) => host.models.get(name)! });
+      };
+      const transport = new SystemLogDatabaseTransport(host);
+      for (let i = 0; i < 3; i += 1) transport.write(`[07-22 02:03:44] [INF] [runtime]: line ${i}`);
+      // Nothing reaches the table on the logging path itself.
+      await Promise.resolve();
+      expect(rows).toHaveLength(0);
+      expect(transport.pendingRows).toBe(3);
+      await vi.advanceTimersByTimeAsync(SYSTEM_LOG_FLUSH_DELAY_MS);
+      expect(rows.map(row => row.message)).toEqual(['line 0', 'line 1', 'line 2']);
+      expect(transactions).toBe(1);
+
+      // A full batch is written without waiting for the timer.
+      for (let i = 0; i < SYSTEM_LOG_FLUSH_BATCH; i += 1) transport.write(`[07-22 02:03:44] [INF] [runtime]: bulk ${i}`);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(rows).toHaveLength(3 + SYSTEM_LOG_FLUSH_BATCH);
+      expect(transactions).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('caps the buffer while the database cannot keep up, dropping the oldest rows', async () => {
+    const { host, rows } = fakeDatabaseHost();
+    const transport = new SystemLogDatabaseTransport(host);
+    // Writes happen synchronously, so the zero-delay flush has not run yet.
+    for (let i = 0; i < SYSTEM_LOG_MAX_PENDING + 10; i += 1) transport.write(`[07-22 02:03:44] [INF] [runtime]: row ${i}`);
+    expect(transport.pendingRows).toBe(SYSTEM_LOG_MAX_PENDING);
+    await transport.flush();
+    expect(rows).toHaveLength(SYSTEM_LOG_MAX_PENDING);
+    expect(rows[0]!.message).toBe('row 10');
+  });
+
+  it('drops a failed batch silently and keeps logging', async () => {
+    const { host, rows } = fakeDatabaseHost();
+    (host as { transaction?: DatabaseHost['transaction'] }).transaction = async () => { throw new Error('busy'); };
+    const transport = new SystemLogDatabaseTransport(host);
+    transport.write('[07-22 02:03:44] [INF] [runtime]: a');
+    transport.write('[07-22 02:03:44] [INF] [runtime]: b');
+    await expect(transport.flush()).resolves.toBeUndefined();
+    expect(rows).toHaveLength(0);
+    expect(transport.pendingRows).toBe(0);
+    delete (host as { transaction?: unknown }).transaction;
+    transport.write('[07-22 02:03:44] [INF] [runtime]: c');
+    await transport.flush();
+    expect(rows.map(row => row.message)).toEqual(['c']);
   });
 
   it('cleanup 按 maxDays 与 maxRecords 删除', async () => {
@@ -164,7 +222,7 @@ describe('SystemLogDatabaseTransport', () => {
 });
 
 describe('SystemLogStore', () => {
-  it('owns transport registration and releases it exactly once', () => {
+  it('owns transport registration and releases it exactly once', async () => {
     const { host } = fakeDatabaseHost();
     const added: unknown[] = [];
     const removed: unknown[] = [];
@@ -174,8 +232,8 @@ describe('SystemLogStore', () => {
     });
 
     expect(added).toHaveLength(1);
-    store.dispose();
-    store.dispose();
+    await store.dispose();
+    await store.dispose();
     expect(removed).toEqual(added);
   });
 
@@ -203,9 +261,22 @@ describe('SystemLogStore', () => {
     await store.prune();
     expect(select).not.toHaveBeenCalled();
 
-    store.dispose();
+    await store.dispose();
     rows.push({ id: 9, level: 'info', name: 'a', message: 'expired', source: 'a', timestamp: new Date(0) });
     await store.prune();
     expect(rows).toHaveLength(2);
+  });
+
+  it('stores buffered rows when disposed, before the database stops', async () => {
+    const { host, rows } = fakeDatabaseHost();
+    let transport: { write(line: string): void } | undefined;
+    const store = new SystemLogStore(host, DEFAULT_SYSTEM_LOG_CONFIG, {
+      add: (added) => { transport = added; },
+      remove: () => undefined,
+    });
+    transport!.write('[07-22 02:03:44] [INF] [runtime]: last words');
+    expect(rows).toHaveLength(0);
+    await store.dispose();
+    expect(rows.map(row => row.message)).toEqual(['last words']);
   });
 });

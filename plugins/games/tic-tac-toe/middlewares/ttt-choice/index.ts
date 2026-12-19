@@ -1,10 +1,13 @@
-import { replyGameOperation, channelKey, gamePlayerFromInput, parseChoicePayload, resolveGameTextPayload } from '@zhin.js/game-kit';
+import { replyGameOperation, channelKey, gamePlayerFromInput, matchesGameTextFallback, parseChoicePayload, resolveGameTextPayload } from '@zhin.js/game-kit';
 import { defineMiddleware } from 'zhin.js/middleware';
 import type { Message } from '@zhin.js/core/runtime';
 import { resolveGameServices } from '../../src/runtime-store.js';
 import { buildFallbackMap, TTT_PREFIX, parseTttPayload } from '../../src/board-view.js';
-import { parseBoard } from '../../src/engine.js';
+import { emptyBoard, parseBoard } from '../../src/engine.js';
 import { handleMove, restartFromTerminal } from '../../src/game-flow.js';
+
+/** 空棋盘的映射含全部格子号，是任何棋盘映射的键并集：命中不了它，就不查会话表。 */
+const TTT_TEXT_PROBE = buildFallbackMap('probe', emptyBoard());
 
 /**
  * 文本入口：按钮 payload（`ttt:session:0-8` 或 `ttt:session:restart`）
@@ -49,6 +52,10 @@ export default defineMiddleware<Message>({
     }
 
     // 裸数字：按当前棋盘空格编号映射落子
+    if (!matchesGameTextFallback(raw, TTT_TEXT_PROBE)) {
+      await next();
+      return;
+    }
     const session = await services.session.getActiveForUser(ch, message.sender.id);
     if (!session || session.channel_key !== ch) {
       await next();

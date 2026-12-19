@@ -11,11 +11,23 @@ export interface PendingStatsIncrement {
   flushed: number;
 }
 
+export interface TeachRulesEntry {
+  readonly rows: readonly Record<string, unknown>[];
+  readonly loadedAt: number;
+}
+
 /** All mutable state owned by one group-suite plugin instance. */
 export interface GroupSuiteRuntime {
   readonly db: GroupSuiteMemoryDb;
   readonly keywords: Map<string, Map<string, string>>;
   readonly teachCooldowns: Map<string, number>;
+  /**
+   * Teach rules per conversation, so the auto-reply on every message reads memory instead of the
+   * table. Cleared on every write through this plugin; the TTL bounds edits made elsewhere.
+   */
+  readonly teachRules: Map<string, TeachRulesEntry>;
+  /** Bumped on every teach write, so a load that raced a write does not repopulate the cache. */
+  teachRulesGeneration: number;
   readonly statsBuffer: Map<string, PendingStatsIncrement>;
   /** Serialized finite batches shared by admitted queries and scheduler calls. */
   statsFlush?: Promise<void>;
@@ -33,6 +45,8 @@ export function createGroupSuiteRuntime(db: GroupSuiteMemoryDb): GroupSuiteRunti
     db,
     keywords: new Map(),
     teachCooldowns: new Map(),
+    teachRules: new Map(),
+    teachRulesGeneration: 0,
     statsBuffer: new Map(),
     checkinChains: new Map(),
   };

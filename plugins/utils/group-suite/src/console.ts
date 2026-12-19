@@ -25,6 +25,7 @@ import {
   type GroupSuiteConfig,
 } from './config.js';
 import { getTeachModel } from './db-store.js';
+import { forgetTeachRules } from './teach-lib.js';
 import { groupSuiteRuntimeStore, groupSuiteRuntimeToken, type GroupSuiteRuntime } from './runtime-state.js';
 import { conversationKey } from './conversation-scope.js';
 import { KEYWORD_INDEX_KEY, KEYWORD_STORAGE_REQUIREMENT, keywords, readKeywordIndex } from './keywords.js';
@@ -434,12 +435,16 @@ export function createGroupSuiteConsoleRpc(
               context_id: ctxId,
             })) as GroupSuiteRow[];
             if (existing.length > 0) {
-              await QA.update({ answer: reply, updated_at: ts() }).where({
-                question: keyword,
-                context_type: ctxType,
-                context_id: ctxId,
-                is_regex: existing[0]?.is_regex ? 1 : 0,
-              });
+              try {
+                await QA.update({ answer: reply, updated_at: ts() }).where({
+                  question: keyword,
+                  context_type: ctxType,
+                  context_id: ctxId,
+                  is_regex: existing[0]?.is_regex ? 1 : 0,
+                });
+              } finally {
+                forgetTeachRules(runtime);
+              }
               return {
                 ok: true,
                 kind,
@@ -459,18 +464,22 @@ export function createGroupSuiteConsoleRpc(
                 );
               }
             }
-            await QA.insert({
-              question: keyword,
-              answer: reply,
-              is_regex: 0,
-              context_type: ctxType,
-              context_id: ctxId,
-              creator_id: 'console',
-              creator_name: 'Console',
-              hit_count: 0,
-              created_at: ts(),
-              updated_at: ts(),
-            });
+            try {
+              await QA.insert({
+                question: keyword,
+                answer: reply,
+                is_regex: 0,
+                context_type: ctxType,
+                context_id: ctxId,
+                creator_id: 'console',
+                creator_name: 'Console',
+                hit_count: 0,
+                created_at: ts(),
+                updated_at: ts(),
+              });
+            } finally {
+              forgetTeachRules(runtime);
+            }
             return {
               ok: true,
               kind,
@@ -557,7 +566,11 @@ export function createGroupSuiteConsoleRpc(
               : { question: keyword, context_id: groupId };
             const matched = (await QA.select().where(where)) as GroupSuiteRow[];
             if (matched.length > 0) {
-              await QA.delete().where(where);
+              try {
+                await QA.delete().where(where);
+              } finally {
+                forgetTeachRules(runtime);
+              }
               deleted = true;
             }
           } else {

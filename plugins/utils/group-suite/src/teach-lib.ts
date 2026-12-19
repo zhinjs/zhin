@@ -165,6 +165,49 @@ function qaWhereKey(row: {
 
 type MessageInput = ConversationInput;
 
+/** How long a conversation's cached rules stay valid when nothing in this plugin wrote them. */
+export const TEACH_RULES_TTL_MS = 30_000;
+/** Conversations whose rules stay cached at once (least recently loaded go first). */
+export const TEACH_RULES_MAX_CONTEXTS = 256;
+
+/** Drop every cached rule list; call after any write to the teach table. */
+export function forgetTeachRules(runtime: GroupSuiteRuntime): void {
+  runtime.teachRules.clear();
+  runtime.teachRulesGeneration += 1;
+}
+
+/**
+ * The conversation's rules, from memory when loaded within {@link TEACH_RULES_TTL_MS}.
+ * Most conversations have none, so the auto-reply stops querying the table on every message.
+ */
+async function teachRulesFor(
+  QA: NonNullable<ReturnType<typeof getTeachModel>>,
+  ctxType: string,
+  ctxId: string,
+  runtime: GroupSuiteRuntime,
+): Promise<readonly Record<string, unknown>[]> {
+  const key = JSON.stringify([ctxType, ctxId]);
+  const cache = runtime.teachRules;
+  const now = Date.now();
+  const cached = cache.get(key);
+  if (cached && now - cached.loadedAt < TEACH_RULES_TTL_MS) return cached.rows;
+  const generation = runtime.teachRulesGeneration;
+  const rows = (await QA.select().where({
+    context_type: ctxType, context_id: ctxId,
+  })) as Record<string, unknown>[];
+  // A write during the load cleared the cache; keep this (possibly older) read out of it.
+  if (runtime.teachRulesGeneration === generation) {
+    cache.delete(key);
+    cache.set(key, { rows, loadedAt: now });
+    while (cache.size > TEACH_RULES_MAX_CONTEXTS) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
+  }
+  return rows;
+}
+
 async function findMatch(
   content: string,
   ctxType: string,
@@ -174,18 +217,13 @@ async function findMatch(
 ): Promise<Record<string, unknown> | null> {
   const QA = getTeachModel(runtime.db);
   if (!QA) return null;
-  // Exact rules are a point lookup; the full rule list is only loaded when regex rules can apply.
-  const exact = (await QA.select().where({
-    question: content, context_type: ctxType, context_id: ctxId,
-  })) as Record<string, unknown>[];
-  for (const item of exact) {
-    if (!item.is_regex) return item;
+  const rules = await teachRulesFor(QA, ctxType, ctxId, runtime);
+  if (rules.length === 0) return null;
+  for (const item of rules) {
+    if (!item.is_regex && item.question === content) return item;
   }
   if (cfg.teachAllowRegex && content.length <= TEACH_REGEX_MAX_CONTENT) {
-    const candidates = (await QA.select().where({
-      context_type: ctxType, context_id: ctxId,
-    })) as Record<string, unknown>[];
-    for (const item of candidates) {
+    for (const item of rules) {
       if (!item.is_regex) continue;
       if (teachRegex(String(item.question))?.test(content)) return item;
     }
@@ -235,14 +273,18 @@ export async function teachAdd(
 
   if (duplicate.length > 0) {
     hintLegacyPlaceholders('teach', input.conversation?.endpoint.id ?? '', answer);
-    await QA.update({ answer, updated_at: ts() }).where(
-      qaWhereKey(duplicate[0] as {
-        question: string;
-        context_type: string;
-        context_id: string;
-        is_regex?: number | boolean;
-      }),
-    );
+    try {
+      await QA.update({ answer, updated_at: ts() }).where(
+        qaWhereKey(duplicate[0] as {
+          question: string;
+          context_type: string;
+          context_id: string;
+          is_regex?: number | boolean;
+        }),
+      );
+    } finally {
+      forgetTeachRules(runtime);
+    }
     // The stored answer is a template for the auto-reply, but quoted here it is shown as written.
     return echoReply(mark => t(input.locale, 'teachUpdated', { question: mark(question), answer: mark(answer) }));
   }
@@ -258,18 +300,22 @@ export async function teachAdd(
   }
 
   hintLegacyPlaceholders('teach', input.conversation?.endpoint.id ?? '', answer);
-  await QA.insert({
-    question,
-    answer,
-    is_regex: regex ? 1 : 0,
-    context_type: ctxType,
-    context_id: ctxId,
-    creator_id: sender.id,
-    creator_name: sender.name,
-    hit_count: 0,
-    created_at: ts(),
-    updated_at: ts(),
-  });
+  try {
+    await QA.insert({
+      question,
+      answer,
+      is_regex: regex ? 1 : 0,
+      context_type: ctxType,
+      context_id: ctxId,
+      creator_id: sender.id,
+      creator_name: sender.name,
+      hit_count: 0,
+      created_at: ts(),
+      updated_at: ts(),
+    });
+  } finally {
+    forgetTeachRules(runtime);
+  }
 
   return echoReply(mark => t(input.locale, regex ? 'regexLearned' : 'teachLearned',
     { question: mark(question), answer: mark(answer) }));
@@ -320,14 +366,18 @@ export async function teachForget(
     context_id: ctxId,
   })) as Record<string, unknown>[];
   if (items.length === 0) return echoReply(mark => t(input.locale, 'questionMissing', { question: mark(question) }));
-  await QA.delete().where(
-    qaWhereKey(items[0] as {
-      question: string;
-      context_type: string;
-      context_id: string;
-      is_regex?: number | boolean;
-    }),
-  );
+  try {
+    await QA.delete().where(
+      qaWhereKey(items[0] as {
+        question: string;
+        context_type: string;
+        context_id: string;
+        is_regex?: number | boolean;
+      }),
+    );
+  } finally {
+    forgetTeachRules(runtime);
+  }
   return echoReply(mark => t(input.locale, 'questionRemoved', { question: mark(question) }));
 }
 
@@ -359,9 +409,11 @@ export async function tryTeachReply(
   const QA = getTeachModel(runtime.db);
   if (QA) {
     try {
+      const hitCount = Number(matched.hit_count || 0) + 1;
+      const updatedAt = ts();
       await QA.update({
-        hit_count: Number(matched.hit_count || 0) + 1,
-        updated_at: ts(),
+        hit_count: hitCount,
+        updated_at: updatedAt,
       }).where(
         qaWhereKey(matched as {
           question: string;
@@ -370,6 +422,9 @@ export async function tryTeachReply(
           is_regex?: number | boolean;
         }),
       );
+      // `matched` is the cached row: keep its counter in step so the next hit counts from here.
+      matched.hit_count = hitCount;
+      matched.updated_at = updatedAt;
     } catch {
       /* ignore */
     }

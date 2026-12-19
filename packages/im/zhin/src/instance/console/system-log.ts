@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { addTransport, parseLogLine, removeTransport, type LogTransport } from '@zhin.js/logger';
 import {
   defineSystemLogTable,
@@ -14,7 +15,8 @@ import {
  * DatabaseHost 而非 legacy Plugin inject）。
  *
  * - 表在 host.start() 前 define（见 start-command）；
- * - write 只解析格式化行并 fire-and-forget 写库，host 未 started 时静默丢弃；
+ * - write 只解析格式化行并放进缓冲，攒一小段时间后在一个事务里批量写库（每条消息都会
+ *   产生日志，逐行自动提交的写库开销最大）；host 未 started 时静默丢弃；
  * - 写库失败静默降级，绝不阻塞/炸掉日志路径。
  */
 
@@ -32,6 +34,15 @@ export const DEFAULT_SYSTEM_LOG_CONFIG: SystemLogStoreConfig = Object.freeze({
   maxRecords: 10_000,
   cleanupInterval: 24,
 });
+
+/** 缓冲多久写一次库（ms）。 */
+export const SYSTEM_LOG_FLUSH_DELAY_MS = 500;
+/** 一个事务最多写多少行；缓冲到这么多就立即写。 */
+export const SYSTEM_LOG_FLUSH_BATCH = 200;
+/** 库写不动时最多缓冲多少行，超出丢弃最旧的。 */
+export const SYSTEM_LOG_MAX_PENDING = 5_000;
+
+type SystemLogRow = Record<string, unknown>;
 
 const ANSI_ESCAPE = String.fromCharCode(27);
 const ANSI_REGEX = new RegExp(`${ANSI_ESCAPE}\\[[0-9;]*[mGKHF]`, 'g');
@@ -56,9 +67,17 @@ export function mapFormattedLevel(raw: string): 'debug' | 'info' | 'warn' | 'err
 export class SystemLogDatabaseTransport implements LogTransport {
   private cleanupTimer?: NodeJS.Timeout;
   private readonly config: SystemLogStoreConfig;
+  #pending: SystemLogRow[] = [];
+  #flushTimer?: NodeJS.Timeout;
+  #flushChain: Promise<void> = Promise.resolve();
+  /**
+   * Flushes run in the context the transport was created in, never in the async context of the
+   * code that logged (which may be inside a database transaction that has closed by then).
+   */
+  readonly #scope = new AsyncResource('SystemLogFlush');
 
   constructor(
-    private readonly host: Pick<DatabaseHost, 'started' | 'models'>,
+    private readonly host: Pick<DatabaseHost, 'started' | 'models'> & Partial<Pick<DatabaseHost, 'transaction'>>,
     config: Partial<SystemLogStoreConfig> = DEFAULT_SYSTEM_LOG_CONFIG,
   ) {
     this.config = Object.freeze({
@@ -87,9 +106,66 @@ export class SystemLogDatabaseTransport implements LogTransport {
     };
     // host 未启动（或正在重启 generation）时模型不可用，静默丢弃。
     if (!this.host.started) return;
-    void insertSystemLogRow(this.host, row).catch(() => {
+    this.#pending.push(row);
+    if (this.#pending.length > SYSTEM_LOG_MAX_PENDING) {
+      this.#pending.splice(0, this.#pending.length - SYSTEM_LOG_MAX_PENDING);
+    }
+    this.#scheduleFlush(this.#pending.length >= SYSTEM_LOG_FLUSH_BATCH ? 0 : SYSTEM_LOG_FLUSH_DELAY_MS);
+  }
+
+  /** Rows written but not yet stored. */
+  get pendingRows(): number {
+    return this.#pending.length;
+  }
+
+  /** Writes every buffered row now; resolves once they are stored (or dropped on failure). */
+  flush(): Promise<void> {
+    if (this.#flushTimer) {
+      clearTimeout(this.#flushTimer);
+      this.#flushTimer = undefined;
+    }
+    // Chained, so batches reach the table in the order they were logged.
+    const run = this.#flushChain.then(() => this.#drain());
+    this.#flushChain = run;
+    return run;
+  }
+
+  async #drain(): Promise<void> {
+    while (this.#pending.length > 0) {
+      await this.#writeBatch(this.#pending.splice(0, SYSTEM_LOG_FLUSH_BATCH));
+    }
+  }
+
+  #scheduleFlush(delay: number): void {
+    if (this.#flushTimer) {
+      if (delay > 0) return;
+      clearTimeout(this.#flushTimer);
+    }
+    this.#flushTimer = setTimeout(() => {
+      this.#flushTimer = undefined;
+      this.#scope.runInAsyncScope(() => { void this.flush(); });
+    }, delay);
+    this.#flushTimer.unref();
+  }
+
+  async #writeBatch(rows: readonly SystemLogRow[]): Promise<void> {
+    // host 停止或重启 generation 时模型不可用，这批静默丢弃（与逐行写时一致）。
+    if (!this.host.started) return;
+    try {
+      const transaction = this.host.transaction?.bind(this.host);
+      if (transaction && rows.length > 1) {
+        await transaction(async tx => {
+          const model = tx.model(SYSTEM_LOG_TABLE);
+          for (const row of rows) await model.insert(row);
+        });
+        return;
+      }
+      for (const row of rows) {
+        if (!await insertSystemLogRow(this.host, row)) return;
+      }
+    } catch {
       // 写库失败静默降级，避免日志存储失败影响主流程
-    });
+    }
   }
 
   /** 启动定时清理（立即执行一次；host 未启动时当次跳过）。 */
@@ -107,6 +183,12 @@ export class SystemLogDatabaseTransport implements LogTransport {
       clearInterval(this.cleanupTimer);
       this.cleanupTimer = undefined;
     }
+  }
+
+  /** Stops the cleanup timer and stores what is still buffered. */
+  async close(): Promise<void> {
+    this.stopCleanup();
+    await this.flush();
   }
 
   async prune(): Promise<void> {
@@ -183,11 +265,12 @@ export class SystemLogStore {
     return this.#disposed ? Promise.resolve() : this.#transport.prune();
   }
 
-  dispose(): void {
+  /** Unhooks the transport, then stores the buffered rows (call before the database stops). */
+  async dispose(): Promise<void> {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.#transport.stopCleanup();
     this.#registry.remove(this.#transport);
+    await this.#transport.close();
   }
 }
 
