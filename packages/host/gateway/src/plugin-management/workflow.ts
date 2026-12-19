@@ -1329,7 +1329,7 @@ function npmSpec(value: string) {
 }
 /** Initial config seed validated and written when auto-enabling a newly installed plugin. */
 async function initialPluginInstallConfig(packageName: string): Promise<Record<string, unknown>> {
-  // @zhin.js/adapter-sandbox is a zero-secret, local-only adapter whose schema requires `endpoints`;
+  // @zhin.js/adapter-sandbox is a zero-secret, local-only adapter;
   // it gets the same seed as a scaffolded project (incl. `commandPrefix: '/'` for the documented `/hello`).
   if (packageName === '@zhin.js/adapter-sandbox') return (await loadScaffoldWizard()).sandboxSeedConfig();
   return {};

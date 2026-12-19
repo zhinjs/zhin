@@ -1141,7 +1141,8 @@ export async function createDefaultConfig(cwd: string): Promise<void> {
 plugins:
   sandbox: '@zhin.js/adapter-sandbox'
 disable_plugins: []
-sandbox: {}
+sandbox:
+  commandPrefix: /
 http:
   token: \${HTTP_TOKEN}
   corsOrigins:

@@ -134,7 +134,8 @@ function getMinimalConfig(): any {
     configVersion: 2,
     plugins: {sandbox: '@zhin.js/adapter-sandbox'},
     disable_plugins: [],
-    sandbox: {},
+    // Same prefix as the scaffold seed (sandboxSeedConfig): the docs say to send `/hello`.
+    sandbox: { commandPrefix: '/' },
     http: { port: DEFAULT_CREATE_BOT_HTTP_PORT, token: '${HTTP_TOKEN}', base: '/api' },
   };
 }
