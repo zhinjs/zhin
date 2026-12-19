@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
@@ -12,7 +12,8 @@ import { pathToFileURL } from 'node:url';
  *
  * - Bun drops the query from an importer, so a relative import cannot inherit
  *   `?zhin-generation=` at resolve time the way the Node hook does. `onLoad` of a module loaded
- *   at a revision therefore rewrites its own local import specifiers to carry that revision.
+ *   at a revision therefore rewrites its own local and `#` static import specifiers to carry that
+ *   revision, and routes its dynamic `import()` calls through a helper that adds it at run time.
  * - `onResolve` of a package-name import resolves the file and appends the revision its module
  *   runtime published for it, as `inheritGenerationRevision` does on Node.
  * - Local `.tsx` / `.jsx` go through the same transpiler as on Node, so the JSX settings
@@ -31,8 +32,9 @@ export interface BunModuleHookRuntime {
     setup(build: BunPluginBuild): void;
   }): unknown;
   resolveSync(specifier: string, parent: string): string;
-  Transpiler: new (options: { readonly loader: BunLoader }) => {
+  Transpiler: new (options: { readonly loader: BunLoader; readonly tsconfig?: string }) => {
     scanImports(source: string): ReadonlyArray<{ readonly path: string }>;
+    transformSync(source: string): string;
   };
 }
 
@@ -45,7 +47,7 @@ interface BunPluginBuild {
   ): void;
   onResolve(
     options: { readonly filter: RegExp },
-    callback: (args: { readonly path: string; readonly importer: string }) => { path: string } | undefined,
+    callback: (args: { readonly path: string; readonly importer: string; readonly kind?: string }) => { path: string } | undefined,
   ): void;
 }
 
@@ -83,15 +85,38 @@ export function installBunModuleHooks(bun: BunModuleHookRuntime, options: BunMod
         const localJsx = isJsx && !isInNodeModules(filePath);
         if (revision === null && !localJsx) return undefined;
         const raw = readFileSync(filePath, 'utf8');
-        const transpiled = localJsx ? options.transpileJsx(filePath, raw, loader) : undefined;
-        const contents = transpiled ?? raw;
-        const contentsLoader: BunLoader = transpiled === undefined ? loader : 'js';
-        if (revision === null) return { contents, loader: contentsLoader };
-        const specifiers = new bun.Transpiler({ loader: contentsLoader }).scanImports(contents).map((entry) => entry.path);
-        return { contents: tagLocalImportSpecifiers(contents, specifiers, revision), loader: contentsLoader };
+        const jsx = localJsx ? options.transpileJsx(filePath, raw, loader) : undefined;
+        if (revision === null) return jsx === undefined ? undefined : { contents: jsx, loader: 'js' };
+        // Dynamic imports are routed by rewriting `import(`; in TypeScript that text can also be
+        // a type (`typeof import('./x.js')`), so such a module is stripped of its types first.
+        // Others keep their source, so Bun keeps their line numbers.
+        // A hashbang line becomes a comment: Bun's transpiler API rejects it.
+        let contents = (jsx ?? raw).replace(/^#!/u, '//');
+        let contentsLoader: BunLoader = jsx === undefined ? loader : 'js';
+        if ((contentsLoader === 'ts' || contentsLoader === 'tsx') && DYNAMIC_IMPORT.test(contents)) {
+          const tsconfig = nearestTsconfig(filePath);
+          contents = new bun.Transpiler({ loader: contentsLoader, ...(tsconfig === undefined ? {} : { tsconfig }) })
+            .transformSync(contents);
+          contentsLoader = 'js';
+        }
+        const imports = new bun.Transpiler({ loader: contentsLoader }).scanImports(contents);
+        const resolveSubpath = (specifier: string): string | undefined => {
+          try {
+            const resolved = bun.resolveSync(specifier, dirname(filePath));
+            return isAbsolute(resolved) ? pathToFileURL(resolved).href : undefined;
+          } catch {
+            return undefined;
+          }
+        };
+        // `scanImports` does not report an `import()` whose specifier is computed, so every dynamic
+        // import is routed, whatever its specifier.
+        const tagged = tagLocalImportSpecifiers(contents, imports.map((entry) => entry.path), revision, resolveSubpath);
+        return { contents: routeDynamicImports(tagged, revision), loader: contentsLoader };
       });
       // Package-name imports of files a module runtime published a revision for.
-      build.onResolve({ filter: /^(?![./#]|[a-z]+:)/u }, (args) => {
+      build.onResolve({ filter: /^(?![./#]|[a-zA-Z]+:)/u }, (args) => {
+        // `require()` is left alone, as the Node hooks leave it alone.
+        if (args.kind === 'require-call' || args.kind === 'require-resolve') return undefined;
         if (!options.hasPackageFileRevisions()) return undefined;
         if (!args.importer || !isAbsolute(stripQuery(args.importer))) return undefined;
         let resolved: string;
@@ -109,19 +134,63 @@ export function installBunModuleHooks(bun: BunModuleHookRuntime, options: BunMod
 }
 
 /**
- * Appends `zhin-generation=<revision>` to every local import specifier in `source` (`./`, `../`,
- * absolute paths and `file:` URLs) that appears in `specifiers`, in static imports, re-exports
- * and dynamic `import()` with a string literal. Package-name and `#` imports are left alone.
+ * Gives the local static imports in `source` (`import … from`, `export … from`, side-effect
+ * `import '…'`) of the specifiers in `specifiers` the revision `revision`, as the Node resolve
+ * hook does for a module loaded at a revision: `./`, `../`, absolute paths and `file:` URLs get
+ * `zhin-generation=<revision>`; a `#` subpath import is replaced by the `file:` URL
+ * `resolveSubpath` returns for it, with the revision. Package-name imports are left alone, and so
+ * are dynamic imports ({@link routeDynamicImports}).
  */
-export function tagLocalImportSpecifiers(source: string, specifiers: readonly string[], revision: string): string {
+export function tagLocalImportSpecifiers(
+  source: string,
+  specifiers: readonly string[],
+  revision: string,
+  resolveSubpath: (specifier: string) => string | undefined = () => undefined,
+): string {
   let result = source;
   for (const specifier of new Set(specifiers)) {
-    if (!isLocalImportSpecifier(specifier) || hasRevision(specifier)) continue;
-    const pattern = new RegExp(`(\\bfrom\\s*|\\bimport\\s*(?:\\(\\s*)?)(['"])${escapeRegExp(specifier)}\\2`, 'gu');
-    const tagged = withRevision(specifier, revision);
+    let tagged: string | undefined;
+    if (isLocalImportSpecifier(specifier)) tagged = withRevision(specifier, revision);
+    else if (specifier.startsWith('#')) {
+      const url = resolveSubpath(specifier);
+      tagged = url?.startsWith('file:') ? withRevision(url, revision) : undefined;
+    }
+    if (tagged === undefined || tagged === specifier) continue;
+    const pattern = new RegExp(`(\\bfrom\\s*|\\bimport\\s*)(['"])${escapeRegExp(specifier)}\\2`, 'gu');
     result = result.replace(pattern, (_match, prefix: string, quote: string) => `${prefix}${quote}${tagged}${quote}`);
   }
   return result;
+}
+
+const DYNAMIC_IMPORT_HELPER = '__zhinGenerationImport';
+/** `import(` that is not a member call (`obj.import(`) or part of an identifier. */
+const DYNAMIC_IMPORT = /(?<![.\w$])import\s*\(/u;
+
+/**
+ * Sends every dynamic `import()` of a module loaded at `revision` through a helper appended to
+ * the module, which gives a local or `#` specifier the revision at run time. This covers template
+ * literals and computed specifiers, which cannot be rewritten in the source. The helper is a
+ * hoisted function declaration at the end, so line numbers do not move.
+ */
+export function routeDynamicImports(source: string, revision: string): string {
+  const routed = source.replace(new RegExp(DYNAMIC_IMPORT.source, 'gu'), `${DYNAMIC_IMPORT_HELPER}(`);
+  if (routed === source) return source;
+  const parameter = JSON.stringify(GENERATION_PARAMETER);
+  return `${routed}
+;function ${DYNAMIC_IMPORT_HELPER}(specifier, options) {
+  if (typeof specifier === 'string' && (specifier.startsWith('./') || specifier.startsWith('../')
+    || specifier.startsWith('/') || specifier.startsWith('file:') || specifier.startsWith('#') || specifier[1] === ':')) {
+    try {
+      const url = new URL(import.meta.resolve(specifier));
+      if (url.protocol === 'file:') {
+        url.searchParams.set(${parameter}, ${JSON.stringify(revision)});
+        specifier = url.href;
+      }
+    } catch {}
+  }
+  return options === undefined ? import(specifier) : import(specifier, options);
+}
+`;
 }
 
 function isLocalImportSpecifier(specifier: string): boolean {
@@ -131,15 +200,41 @@ function isLocalImportSpecifier(specifier: string): boolean {
     || isAbsolute(specifier);
 }
 
-function hasRevision(specifier: string): boolean {
-  return new RegExp(`[?&]${GENERATION_PARAMETER}=`, 'u').test(specifier);
-}
-
 function withRevision(specifier: string, revision: string): string {
-  const hashAt = specifier.indexOf('#');
+  const hashAt = specifier.indexOf('#', specifier.startsWith('file:') ? 0 : 1);
   const base = hashAt < 0 ? specifier : specifier.slice(0, hashAt);
   const hash = hashAt < 0 ? '' : specifier.slice(hashAt);
-  return `${base}${base.includes('?') ? '&' : '?'}${GENERATION_PARAMETER}=${encodeURIComponent(revision)}${hash}`;
+  const value = `${GENERATION_PARAMETER}=${encodeURIComponent(revision)}`;
+  const existing = new RegExp(`([?&])${GENERATION_PARAMETER}=[^&]*`, 'u');
+  if (existing.test(base)) return `${base.replace(existing, `$1${value}`)}${hash}`;
+  return `${base}${base.includes('?') ? '&' : '?'}${value}${hash}`;
+}
+
+const tsconfigByDirectory = new Map<string, string | undefined>();
+
+/** The text of the nearest `tsconfig.json` above `filePath` (Bun's transpiler reads it). */
+function nearestTsconfig(filePath: string): string | undefined {
+  const directories: string[] = [];
+  let directory = dirname(filePath);
+  let found: string | undefined;
+  for (;;) {
+    if (tsconfigByDirectory.has(directory)) {
+      found = tsconfigByDirectory.get(directory);
+      break;
+    }
+    directories.push(directory);
+    try {
+      found = readFileSync(join(directory, 'tsconfig.json'), 'utf8');
+      break;
+    } catch {
+      // No tsconfig.json here.
+    }
+    const parent = dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+  for (const visited of directories) tsconfigByDirectory.set(visited, found);
+  return found;
 }
 
 function stripQuery(path: string): string {

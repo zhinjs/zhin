@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   installBunModuleHooks,
+  routeDynamicImports,
   tagLocalImportSpecifiers,
   type BunModuleHookRuntime,
 } from '../src/bun-module-hooks.js';
@@ -29,14 +30,19 @@ async function fixture(): Promise<string> {
  * release with `node:sqlite`), or `undefined`: the real-Bun scenario is skipped then.
  */
 function bunExecutable(): string | undefined {
-  const executable = process.env.ZHIN_TEST_BUN || 'bun';
+  const explicit = process.env.ZHIN_TEST_BUN;
+  let version: string;
   try {
-    const version = execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim();
-    const [major = 0, minor = 0] = version.split('.').map(Number);
-    return major > 1 || (major === 1 && minor >= 5) ? executable : undefined;
-  } catch {
+    version = execFileSync(explicit || 'bun', ['--version'], { encoding: 'utf8' }).trim();
+  } catch (error) {
+    // CI sets ZHIN_TEST_BUN: a missing Bun there must fail, not skip.
+    if (explicit) throw error;
     return undefined;
   }
+  const [major = 0, minor = 0] = version.split('.').map(Number);
+  if (major > 1 || (major === 1 && minor >= 5)) return explicit || 'bun';
+  if (explicit) throw new Error(`ZHIN_TEST_BUN is Bun ${version}; the Bun scenario needs Bun 1.5 or later`);
+  return undefined;
 }
 
 type OnLoad = (args: { path: string }) => { contents: string; loader: string } | undefined;
@@ -63,7 +69,8 @@ function fakeBun(resolveSync: (specifier: string, parent: string) => string = ()
     resolveSync,
     Transpiler: class {
       scanImports(source: string) {
-        return [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)].map((match) => ({ path: match[1]! }));
+        return [...source.matchAll(/(?:from|import)\s*(\()?\s*['"]([^'"]+)['"]/gu)]
+          .map((match) => ({ path: match[2]!, kind: match[1] ? 'dynamic-import' : 'import-statement' }));
       }
     },
   } as unknown as BunModuleHookRuntime;
@@ -71,34 +78,56 @@ function fakeBun(resolveSync: (specifier: string, parent: string) => string = ()
 }
 
 describe('tagLocalImportSpecifiers', () => {
-  it('tags local static, re-export, side-effect and dynamic imports, not package or # imports', () => {
+  it('tags local static, re-export and side-effect imports, not package imports or dynamic imports', () => {
     const source = [
       "import { a } from './a.js';",
       "export * from \"../b.js\";",
       "import './side.js';",
       "const c = await import('./c.js');",
       "import { d } from 'pkg/d';",
-      "import { e } from '#e';",
       "const text = './a.js';",
     ].join('\n');
-    const tagged = tagLocalImportSpecifiers(source, ['./a.js', '../b.js', './side.js', './c.js', 'pkg/d', '#e'], '7');
+    const tagged = tagLocalImportSpecifiers(source, ['./a.js', '../b.js', './side.js', './c.js', 'pkg/d'], '7');
     expect(tagged).toBe([
       "import { a } from './a.js?zhin-generation=7';",
       "export * from \"../b.js?zhin-generation=7\";",
       "import './side.js?zhin-generation=7';",
-      "const c = await import('./c.js?zhin-generation=7');",
+      // Dynamic imports go through routeDynamicImports.
+      "const c = await import('./c.js');",
       "import { d } from 'pkg/d';",
-      "import { e } from '#e';",
       // A string that is not an import specifier keeps its text.
       "const text = './a.js';",
     ].join('\n'));
   });
 
-  it('keeps an existing query and does not tag a specifier twice', () => {
+  it('replaces a # subpath import by its resolved file URL at the revision', () => {
+    const source = "import { e } from '#e';\nimport { f } from '#missing';\n";
+    const tagged = tagLocalImportSpecifiers(source, ['#e', '#missing'], '4', (specifier) =>
+      specifier === '#e' ? 'file:///project/src/e.ts' : undefined);
+    expect(tagged).toBe("import { e } from 'file:///project/src/e.ts?zhin-generation=4';\nimport { f } from '#missing';\n");
+  });
+
+  it('keeps other query parameters and replaces an older revision, as the Node hook does', () => {
     expect(tagLocalImportSpecifiers("import x from './x.js?raw';", ['./x.js?raw'], '3'))
       .toBe("import x from './x.js?raw&zhin-generation=3';");
     expect(tagLocalImportSpecifiers("import x from './x.js?zhin-generation=2';", ['./x.js?zhin-generation=2'], '3'))
-      .toBe("import x from './x.js?zhin-generation=2';");
+      .toBe("import x from './x.js?zhin-generation=3';");
+  });
+});
+
+describe('routeDynamicImports', () => {
+  it('routes every dynamic import through a hoisted helper appended to the module', () => {
+    const source = "const a = await import('./a.js');\nconst b = await import(`./${name}.js`, { with: {} });\nimport.meta.url;\nobj.import(x);\n";
+    const routed = routeDynamicImports(source, '5');
+    const [body, helper] = routed.split('\n;function ');
+    expect(body).toBe("const a = await __zhinGenerationImport('./a.js');\nconst b = await __zhinGenerationImport(`./${name}.js`, { with: {} });\nimport.meta.url;\nobj.import(x);\n");
+    expect(helper).toContain('url.searchParams.set("zhin-generation", "5")');
+    // No line before the original code: stack traces keep their line numbers.
+    expect(routed.startsWith('const a')).toBe(true);
+  });
+
+  it('leaves a module without dynamic imports unchanged', () => {
+    expect(routeDynamicImports("import a from './a.js';\n", '5')).toBe("import a from './a.js';\n");
   });
 });
 
@@ -211,7 +240,7 @@ const entry = join(root, 'tools/lookup/index.ts');
 for (const directory of [join(weather, 'src'), shared, join(root, 'tools/lookup'), join(root, 'node_modules/@test')]) {
   await mkdir(directory, { recursive: true });
 }
-await writeFile(join(root, 'package.json'), JSON.stringify({ type: 'module' }));
+await writeFile(join(root, 'package.json'), JSON.stringify({ type: 'module', imports: { '#config': './tools/lookup/config.ts' } }));
 await writeFile(join(weather, 'package.json'), JSON.stringify({ name: '@test/weather', type: 'module', exports: { './wttr': './src/wttr.ts' } }));
 await writeFile(join(shared, 'package.json'), JSON.stringify({ name: '@test/shared', type: 'module', exports: { './value': './value.ts' } }));
 await symlink(weather, join(root, 'node_modules/@test/weather'), 'dir');
@@ -219,7 +248,20 @@ await symlink(shared, join(root, 'node_modules/@test/shared'), 'dir');
 await writeFile(wttr, "export const forecast = 'v1';\\n");
 await writeFile(join(shared, 'value.ts'), "export const value = 's1';\\n");
 await writeFile(helper, "export const suffix = 'h1';\\n");
-await writeFile(entry, "import { forecast } from '@test/weather/wttr';\\nimport { value } from '@test/shared/value';\\nimport { suffix } from './helper.js';\\nexport default forecast + ':' + value + ':' + suffix;\\n");
+const config = join(root, 'tools/lookup/config.ts');
+const lazy = join(root, 'tools/lookup/lazy.ts');
+await writeFile(config, "export const config = 'c1';\\n");
+await writeFile(lazy, "export const lazy = 'l1';\\n");
+await writeFile(entry, [
+  "import { forecast } from '@test/weather/wttr';",
+  "import { value } from '@test/shared/value';",
+  "import { suffix } from './helper.js';",
+  "import { config } from '#config';",
+  "export type Helper = typeof import('./helper.js');",
+  "const name = 'lazy';",
+  "const { lazy } = await import(\`./\${name}.js\`);",
+  "export default [forecast, value, suffix, config, lazy].join(':');",
+].join('\\n'));
 const runtime = new NativeDevelopmentModuleRuntime({ projectRoot: root, watch: false, dependencyTracking: 'eager' });
 const first = (await runtime.load(entry)).default;
 runtime.updateRevisionableRoots?.([weather]);
@@ -229,11 +271,21 @@ const second = (await runtime.load(entry)).default;
 await writeFile(helper, "export const suffix = 'h2';\\n");
 await runtime.invalidate(helper);
 const third = (await runtime.load(entry)).default;
+await writeFile(config, "export const config = 'c2';\\n");
+await runtime.invalidate(config);
+await writeFile(lazy, "export const lazy = 'l2';\\n");
+await runtime.invalidate(lazy);
+const fourth = (await runtime.load(entry)).default;
 await runtime.close();
-process.stdout.write(JSON.stringify({ first, second, third }));
+process.stdout.write(JSON.stringify({ first, second, third, fourth }));
 process.exit(0);
 `);
     const { stdout } = await execFileAsync(bun!, [scenario], { cwd: process.cwd() });
-    expect(JSON.parse(stdout)).toEqual({ first: 'v1:s1:h1', second: 'v2:s1:h1', third: 'v2:s1:h2' });
+    expect(JSON.parse(stdout)).toEqual({
+      first: 'v1:s1:h1:c1:l1',
+      second: 'v2:s1:h1:c1:l1',
+      third: 'v2:s1:h2:c1:l1',
+      fourth: 'v2:s1:h2:c2:l2',
+    });
   }, 30_000);
 });
