@@ -117,3 +117,34 @@ describe('SQLite denyAttach', () => {
     }
   });
 });
+
+describe('SQLite denyAttach check cost', () => {
+  it('reads PRAGMA database_list only around statements that could ATTACH', async () => {
+    const { db, gateway } = await open(true);
+    try {
+      // Count database_list reads by wrapping prepare() of node:sqlite connections.
+      const { DatabaseSync } = await import('node:sqlite');
+      const original = DatabaseSync.prototype.prepare;
+      let checks = 0;
+      DatabaseSync.prototype.prepare = function (this: InstanceType<typeof DatabaseSync>, sql: string) {
+        if (sql === 'PRAGMA database_list') checks++;
+        return original.call(this, sql);
+      } as typeof original;
+      try {
+        await db.query("INSERT INTO notes (id, body) VALUES (1, 'plain')");
+        await db.query('SELECT body FROM notes');
+        await db.transaction(async trx => { await trx.query("UPDATE notes SET body = 'x' WHERE id = 1"); });
+        expect(checks).toBe(0);
+        await expect(db.query(`ATTACH DATABASE '${gateway}' AS g`)).rejects.toBeInstanceOf(SqliteAttachRefusedError);
+        const hasAuthorizer = typeof (DatabaseSync.prototype as { setAuthorizer?: unknown }).setAuthorizer === 'function';
+        // Node 22 (no authorizer): checked before and after; Node 24+: SQLite refuses it itself.
+        expect(checks).toBe(hasAuthorizer ? 0 : 2);
+      } finally {
+        DatabaseSync.prototype.prepare = original;
+      }
+      expect(await schemas(db)).toEqual(['main']);
+    } finally {
+      await db.stop();
+    }
+  });
+});

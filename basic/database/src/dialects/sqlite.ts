@@ -59,7 +59,8 @@ export interface SQLiteDialectConfig {
   busyRetryMs?: number;
   /**
    * Refuse `ATTACH DATABASE` on this connection (ADR 0059 §2). Every raw statement — `query`,
-   * single statements of a transaction, the isolated read process — reads `PRAGMA database_list`
+   * single statements of a transaction, the isolated read process — whose text contains `attach`
+   * (the only statements that can attach; others skip the check) reads `PRAGMA database_list`
    * before and after it runs; any schema besides `main` / `temp` fails the statement. Inside a
    * transaction the transaction is rolled back and poisoned (later statements, `COMMIT` included,
    * are refused), then the extra schema is detached. Where Node provides `setAuthorizer`, an
@@ -82,6 +83,16 @@ export class SqliteAttachRefusedError extends Error {
 function attachedSchemas(db: { prepare(sql: string): any }): string[] {
   const rows = db.prepare('PRAGMA database_list').all() as Array<{ name?: unknown }>;
   return rows.map(row => String(row.name ?? '')).filter(name => name !== 'main' && name !== 'temp');
+}
+
+/**
+ * Whether `sql` could be (or start) an ATTACH statement. SQLite keywords are matched ASCII
+ * case-insensitively and cannot be split by comments or escapes, so a statement without the
+ * substring `attach` (any case) cannot attach a database. False positives (a column or string
+ * literal containing the word) only cost the `PRAGMA database_list` check.
+ */
+function mayAttach(sql: string): boolean {
+  return /attach/i.test(sql);
 }
 
 /** `SQLITE_ATTACH` / `SQLITE_DENY` / `SQLITE_OK` (sqlite3.h), for an authorizer where Node has one. */
@@ -426,11 +437,16 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
    * transaction is rolled back first and marked poisoned (DETACH is refused while it holds
    * locks); then every extra schema is detached.
    */
-  private assertNotAttached(): void {
+  private assertNotAttached(sql: string): void {
     // When SQLite's C-level authorizer is active (Node 24+), SQLITE_ATTACH is rejected
     // synchronously inside prepare/exec before any database can attach, so per-query
     // `PRAGMA database_list` polling is unnecessary.
     if (!this.#denyAttach || !this.#db || this.#authorizer) return;
+    // Without the authorizer (Node 22) only a statement spelling ATTACH can add a schema: every
+    // statement here goes through `prepare()` (first statement only), and trigger bodies cannot
+    // ATTACH. Statements without the word skip the `PRAGMA database_list` round trip, so the check
+    // runs around the few statements that could attach instead of twice around every query.
+    if (!mayAttach(sql)) return;
     const extra = attachedSchemas(this.#db);
     if (!extra.length) return;
     this.refuseAttach(extra);
@@ -460,7 +476,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
   private async execute<U = any>(sql: string, params?: any[]): Promise<U> {
     if (!this.#db) throw new Error('SQLite 未连接');
     this.assertTransactionUsable();
-    this.assertNotAttached();
+    this.assertNotAttached(sql);
     try {
       return await this.executeUnchecked<U>(sql, params);
     } catch (error) {
@@ -470,7 +486,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
       if (this.#authorizer && isAuthorizerDenial(error)) this.refuseAttach([], ['(refused by the SQLite authorizer)']);
       throw error;
     } finally {
-      this.assertNotAttached();
+      this.assertNotAttached(sql);
     }
   }
 
@@ -742,7 +758,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
         const maxRows = options?.maxRows;
         if (maxRows === undefined || !dialect.#db) return capRows(await dialect.query<T>(sql), maxRows);
         dialect.assertTransactionUsable();
-        dialect.assertNotAttached();
+        dialect.assertNotAttached(sql);
         const rows: unknown[] = [];
         let truncated = false;
         let statement: any;
@@ -756,7 +772,7 @@ export class SQLiteDialect<S extends Record<string, object> = Record<string, obj
           if (dialect.#authorizer && isAuthorizerDenial(error)) dialect.refuseAttach([], ['(refused by the SQLite authorizer)']);
           throw error;
         } finally {
-          dialect.assertNotAttached();
+          dialect.assertNotAttached(sql);
         }
         return markTruncated(dialect.processQueryResults(rows, statement.columns()) as unknown[], truncated) as T;
       }
