@@ -7,6 +7,7 @@ import { createConfigDocument } from '@zhin.js/runtime/config';
 import { findConfigFile, loadRuntimeEnvironmentLayers, projectIdentity } from '@zhin.js/gateway/project';
 import { createLocalGatewayFetch, probeLocalGateway, type LocalGatewayFetch } from '@zhin.js/gateway/local';
 import { isLoopbackUrl, resolvesToLocalMachine } from './loopback.js';
+import { requireProjectRoot } from './project-root.js';
 
 export { isLocalMachineUrl, isLocalhostSubdomain, isLoopbackHostname, isLoopbackUrl, resolvesToLocalMachine } from './loopback.js';
 
@@ -206,7 +207,11 @@ export async function requireHostHttpConfig(
     const http = await loadHostHttpConfig(cwd, undefined,
       options.host ? { host: options.host, allowUnverifiedHost: options.allowUnverifiedHost === true } : {});
     if (http) return http;
-    report('未找到 zhin 配置文件，无法确定 Host API 地址');
+    // Outside a project root (an unrelated directory or a sub-directory) say what to do next, as
+    // `zhin start` / `zhin doctor` do; `--host` needs the project directory too (it checks the
+    // target's project id against this project).
+    const project = requireProjectRoot(cwd);
+    report(project.ok ? '未找到 zhin 配置文件，无法确定 Host API 地址' : project.message);
   } catch (error) {
     if (!(error instanceof HostTargetError) && !(error instanceof HostConfigInvalidError)) throw error;
     report(error.message);
