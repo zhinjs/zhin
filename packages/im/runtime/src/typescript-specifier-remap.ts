@@ -532,5 +532,10 @@ function resolveAgainstParent(specifier: string, parentURL: string | undefined):
 }
 
 function fileMtimeMs(path: string): number | undefined {
-  return statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+  try {
+    return statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+  } catch {
+    // Unreadable candidates (EACCES, ELOOP, …) count as missing, so the original error stands.
+    return undefined;
+  }
 }
