@@ -1,5 +1,11 @@
 # @zhin.js/plugin-answers
 
+## 0.0.44
+
+### Patch Changes
+
+- @zhin.js/core@1.15.18
+
 ## 0.0.43
 
 ### Patch Changes

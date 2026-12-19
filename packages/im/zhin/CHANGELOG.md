@@ -1,5 +1,18 @@
 # zhin.js
 
+## 1.11.19
+
+### Patch Changes
+
+- cc616cf: 修复 Linux 上热重载跟丢文件：源文件被「写临时文件再 rename 覆盖」保存过一次（vim、JetBrains safe write、`sed -i`）后，Node 的递归 `fs.watch` 不再报告它的后续修改。Linux 上改为逐目录非递归监听，按文件名上报，新建或删除的子目录同步增减监听。热重载失败（语法错误、配置校验失败）时额外打一行结构化的 `hmr_failed` 日志。
+- ddbc69f: 每条消息少查几次库：猜数字、骰子对决、21 点、石头剪刀布、井字棋的文字入口先判断这条消息能不能对上某个选项（序号或按钮文字），对不上就直接放行，不再为普通聊天查一次会话表（game-kit 新增 `matchesGameTextFallback`）；group-suite 的问答自动回复按会话把规则缓存在内存里（本插件写入即失效，外部改动最多 30 秒生效），没有规则的群不再每条消息查 `teach_qa`，精确匹配仍由数据库比较；Console 日志页的 SystemLog 不再每行单独写库，改为缓冲 0.5 秒（或满 200 行）后批量写入：SQLite / MySQL / PostgreSQL 用一个事务，事务失败或其他方言逐行写，只丢写不进去的那一行；进程停止前写完缓冲。
+- Updated dependencies [c41801a]
+- Updated dependencies [3a30b74]
+  - @zhin.js/kernel@1.7.5
+  - @zhin.js/database@1.2.10
+  - @zhin.js/core@1.15.18
+  - @zhin.js/harness@1.1.5
+
 ## 1.11.18
 
 ### Patch Changes

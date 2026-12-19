@@ -1,5 +1,20 @@
 # @zhin.js/agent
 
+## 1.11.20
+
+### Patch Changes
+
+- a16f4f9: Agent 每回合的 git 状态摘要不再起两个 git 子进程：只跑一次 `git status --short --branch`，并按工作目录缓存 2 秒，同一时刻的并发回合共享同一次读取。
+- 3555eb1: Agent 拼系统提示（编排段、压缩段）时不再每轮同步读 prompt 文件：包内默认 prompts 首次读后常驻缓存；工作区 `prompts/*.md` 每轮只做一次不抛错的 `stat`，文件新建、修改、删除后下一轮即生效，未变化时复用缓存内容，也不再为缺失文件抛出并吞掉 ENOENT。
+- Updated dependencies [c41801a]
+- Updated dependencies [02d2f06]
+- Updated dependencies [3a30b74]
+  - @zhin.js/kernel@1.7.5
+  - @zhin.js/ai@1.9.18
+  - @zhin.js/database@1.2.10
+  - @zhin.js/core@1.15.18
+  - @zhin.js/harness@1.1.5
+
 ## 1.11.19
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @zhin.js/cli
 
+## 1.10.18
+
+### Patch Changes
+
+- c210db8: 非项目目录里运行 `zhin send` / `schedule` / `chat-roles` / `watch`、`zhin enable` / `disable` 和 `zhin uninstall` 时，报错改用与 `zhin start` / `zhin doctor` 相同的说明：说清本目录及上级都不是 Zhin 项目，并给出下一步（`npm create zhin-app` 新建，或先 cd 到项目根）；在项目子目录里运行（Host 命令；enable/disable、uninstall 限子目录本身没有 package.json 时）会指出项目根在哪。退出码仍为 1。
+- 72ca7ae: `zhin update`（含 `--dry-run`）先检查是否在项目根目录，规则同 `zhin start`：非 Zhin 项目或项目子目录里运行时说明原因（子目录给出项目根和重跑命令）并以 1 退出，不再备份、跑包管理器、回滚失败，也不再留下空 `.zhin/` 目录；项目根同时有多个配置文件时同样报错。
+- 8b263bd: fix: 给已有项目安装 Sandbox（`zhin install @zhin.js/adapter-sandbox` 或 Console 插件中心）以及交互式脚手架写入的种子配置补上 `commandPrefix: '/'`，与非交互脚手架一致，文档里的 `/hello` 不再 `not_addressed / no_command`。三条路径共用 `sandboxSeedConfig()`；CLI 的 `zhin onboard` 重置、`zhin doctor` 补建配置和全局 `~/.zhin` 配置也写上 `commandPrefix: /`。
+- Updated dependencies [cc616cf]
+- Updated dependencies [d1ccaa6]
+- Updated dependencies [8b263bd]
+  - @zhin.js/runtime@1.8.9
+  - @zhin.js/scaffold-wizard@1.4.17
+  - @zhin.js/gateway@1.9.18
+  - @zhin.js/pagemanager@1.3.16
+
 ## 1.10.17
 
 ### Patch Changes

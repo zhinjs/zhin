@@ -1,5 +1,13 @@
 # @zhin.js/ai
 
+## 1.9.18
+
+### Patch Changes
+
+- 02d2f06: Keep the Agent's hot context cache across appends: `DatabaseContextRepository.appendMessages` now extends the cached tail with the rows it just wrote instead of dropping it, so the next turn's `loadContext` is a single latest-id probe rather than a re-read of the session tree and tail payloads.
+- Updated dependencies [c41801a]
+  - @zhin.js/kernel@1.7.5
+
 ## 1.9.17
 
 ### Patch Changes

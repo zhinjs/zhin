@@ -1,5 +1,11 @@
 # @zhin.js/adapter-douyin-live
 
+## 0.1.36
+
+### Patch Changes
+
+- @zhin.js/core@1.15.18
+
 ## 0.1.35
 
 ### Patch Changes

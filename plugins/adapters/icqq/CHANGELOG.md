@@ -1,5 +1,12 @@
 # @zhin.js/adapter-icqq
 
+## 1.2.26
+
+### Patch Changes
+
+- @zhin.js/core@1.15.18
+- @zhin.js/adapter-onebot-events@0.0.35
+
 ## 1.2.25
 
 ### Patch Changes

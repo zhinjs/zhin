@@ -1,5 +1,11 @@
 # @zhin.js/adapter-satori
 
+## 1.1.59
+
+### Patch Changes
+
+- @zhin.js/core@1.15.18
+
 ## 1.1.58
 
 ### Patch Changes
