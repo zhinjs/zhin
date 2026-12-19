@@ -727,6 +727,32 @@ process.stdout.write(JSON.stringify(steps));
     }
   });
 
+  it('registers the loader hooks in-thread and leaves require() alone', async () => {
+    const root = await fixture();
+    await writeFile(join(root, 'helper.ts'), "export const helper = 'ts';\n");
+    const scenario = join(root, 'in-thread.mjs');
+    const runtimeEntryUrl = pathToFileURL(join(process.cwd(), 'packages/im/runtime/lib/index.js')).href;
+    await writeFile(scenario, [
+      `import module, { createRequire, syncBuiltinESMExports } from 'node:module';`,
+      `const registerHooks = module.registerHooks;`,
+      `let inThread = 0;`,
+      `module.registerHooks = (hooks) => { inThread++; return registerHooks(hooks); };`,
+      `syncBuiltinESMExports();`,
+      `const { ensureTypeScriptSpecifierRemap } = await import(${JSON.stringify(runtimeEntryUrl)});`,
+      `ensureTypeScriptSpecifierRemap();`,
+      `ensureTypeScriptSpecifierRemap();`,
+      `const { helper } = await import('./helper.js');`,
+      `let requireCode;`,
+      `try { createRequire(import.meta.url)('./helper.js'); } catch (error) { requireCode = error.code; }`,
+      `console.log(JSON.stringify({ inThread, helper, requireCode }));`,
+    ].join('\n'));
+
+    const { stdout } = await execFileAsync(process.execPath, [...inheritedStripTypeArguments, scenario], {
+      cwd: process.cwd(),
+    });
+    expect(JSON.parse(stdout.trim())).toEqual({ inThread: 1, helper: 'ts', requireCode: 'MODULE_NOT_FOUND' });
+  });
+
   it('loads local .tsx directly in the shared ESM graph without duplicating node_modules', async () => {
     const root = await fixture();
     const jsxPkg = join(root, 'node_modules/test-jsx');

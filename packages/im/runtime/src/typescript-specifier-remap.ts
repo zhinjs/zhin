@@ -1,13 +1,18 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFileSync, statSync } from 'node:fs';
+import * as nodeModule from 'node:module';
 import { createRequire, register } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { MessageChannel, type MessagePort } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 interface ResolveResult {
   readonly url: string;
   readonly shortCircuit?: boolean;
   readonly format?: string;
+}
+
+interface HookContext {
+  readonly parentURL?: string;
+  readonly conditions?: readonly string[];
 }
 
 /**
@@ -17,25 +22,53 @@ interface ResolveResult {
  * Needed for Plugin Runtime on Node 22.6–22.17 with `--experimental-strip-types`:
  * TypeScript authoring uses `.js` import suffixes, but strip-types does not
  * remap missing `.js` → `.ts` the way `tsc`/tsx do.
+ *
+ * This asynchronous form serves `module.register()` (fallback when `module.registerHooks()` is
+ * missing); {@link resolveSync} is the same hook for `module.registerHooks()`.
  */
 export async function resolve(
   specifier: string,
-  context: { parentURL?: string },
-  nextResolve: (
-    specifier: string,
-    context: { parentURL?: string },
-  ) => Promise<ResolveResult>,
+  context: HookContext,
+  nextResolve: (specifier: string, context: HookContext) => Promise<ResolveResult>,
 ): Promise<ResolveResult> {
   let resolved: ResolveResult;
   try {
     resolved = await nextResolve(specifier, context);
   } catch (error) {
     if (!shouldTryTypeScript(specifier, error)) throw error;
-    const candidate = await firstExistingTypeScript(specifier, context.parentURL);
+    const candidate = firstExistingTypeScript(specifier, context.parentURL);
     if (!candidate) throw error;
     resolved = await nextResolve(candidate, context);
   }
   return inheritGenerationRevision(specifier, context.parentURL, resolved);
+}
+
+/**
+ * Synchronous resolve hook for `module.registerHooks()`. It runs on the importing thread, so no
+ * import waits on a round trip to a loader thread. `require()` is left alone, as the
+ * `module.register()` hooks never saw it either.
+ */
+function resolveSync(
+  specifier: string,
+  context: HookContext,
+  nextResolve: (specifier: string, context?: HookContext) => ResolveResult,
+): ResolveResult {
+  if (!isImportContext(context)) return nextResolve(specifier, context);
+  let resolved: ResolveResult;
+  try {
+    resolved = nextResolve(specifier, context);
+  } catch (error) {
+    if (!shouldTryTypeScript(specifier, error)) throw error;
+    const candidate = firstExistingTypeScript(specifier, context.parentURL);
+    if (!candidate) throw error;
+    resolved = nextResolve(candidate, context);
+  }
+  return inheritGenerationRevision(specifier, context.parentURL, resolved);
+}
+
+/** Hooks without conditions (direct calls, tests) count as `import`. */
+function isImportContext(context: { readonly conditions?: readonly string[] }): boolean {
+  return !Array.isArray(context.conditions) || context.conditions.includes('import');
 }
 
 interface LoadResult {
@@ -44,43 +77,58 @@ interface LoadResult {
   readonly shortCircuit?: boolean;
 }
 
+interface LoadContext {
+  readonly format?: string | null;
+  readonly conditions?: readonly string[];
+  readonly importAttributes?: Record<string, string>;
+}
+
 /**
  * ESM load hook: transpiles local `.tsx` / `.jsx` modules outside `node_modules`
  * directly in the shared module graph, avoiding `tsx/esm/api` namespace cloning
  * (`?tsx-namespace=...`) that duplicates hundreds of `node_modules` scripts and
  * appends large inline base64 source maps to already-compiled `.js` files.
+ *
+ * Asynchronous form for `module.register()`; {@link loadSync} serves `module.registerHooks()`.
  */
 export async function load(
   url: string,
-  context: { readonly format?: string | null; readonly importAttributes?: Record<string, string> },
-  nextLoad: (
-    url: string,
-    context: { readonly format?: string | null; readonly importAttributes?: Record<string, string> },
-  ) => Promise<LoadResult>,
+  context: LoadContext,
+  nextLoad: (url: string, context: LoadContext) => Promise<LoadResult>,
 ): Promise<LoadResult> {
-  if (!url.startsWith('file:')) return nextLoad(url, context);
+  return transpiledJsxModule(url) ?? nextLoad(url, context);
+}
+
+function loadSync(
+  url: string,
+  context: LoadContext,
+  nextLoad: (url: string, context?: LoadContext) => LoadResult,
+): LoadResult {
+  if (!isImportContext(context)) return nextLoad(url, context);
+  return transpiledJsxModule(url) ?? nextLoad(url, context);
+}
+
+/** The transpiled module for a local `.tsx` / `.jsx` URL, or `undefined` to defer to the next hook. */
+function transpiledJsxModule(url: string): LoadResult | undefined {
+  if (!url.startsWith('file:')) return undefined;
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    return nextLoad(url, context);
+    return undefined;
   }
   const pathname = parsed.pathname;
-  if (!pathname.endsWith('.tsx') && !pathname.endsWith('.jsx')) {
-    return nextLoad(url, context);
-  }
+  if (!pathname.endsWith('.tsx') && !pathname.endsWith('.jsx')) return undefined;
   let filePath: string;
   try {
     filePath = fileURLToPath(parsed);
   } catch {
-    return nextLoad(url, context);
+    return undefined;
   }
-  if (filePath.split(/[\\/]/u).includes('node_modules')) {
-    return nextLoad(url, context);
-  }
-  const raw = await readFile(filePath, 'utf8');
-  const transpiled = await transpileJsxSource(filePath, raw, pathname.endsWith('.tsx') ? 'tsx' : 'jsx');
-  if (transpiled === undefined) return nextLoad(url, context);
+  if (filePath.split(/[\\/]/u).includes('node_modules')) return undefined;
+  const raw = readFileSync(filePath, 'utf8');
+  const transpiled = transpileJsxSource(filePath, raw, pathname.endsWith('.tsx') ? 'tsx' : 'jsx');
+  if (transpiled === undefined) return undefined;
   return {
     format: 'module',
     source: transpiled,
@@ -89,10 +137,10 @@ export async function load(
 }
 
 interface EsbuildTransformModule {
-  transform(
+  transformSync(
     input: string,
     options: Record<string, unknown>,
-  ): Promise<{ readonly code: string }>;
+  ): { readonly code: string };
 }
 
 interface JsxTranspileConfig {
@@ -102,27 +150,28 @@ interface JsxTranspileConfig {
   readonly jsxFragment?: string;
 }
 
-let cachedEsbuild: Promise<EsbuildTransformModule | null> | undefined;
+let cachedEsbuild: EsbuildTransformModule | null | undefined;
 const jsxConfigCache = new Map<string, JsxTranspileConfig>();
 
-async function loadEsbuildFor(filePath: string): Promise<EsbuildTransformModule | null> {
-  cachedEsbuild ??= (async () => {
-    const bases = [filePath, join(process.cwd(), 'package.json'), import.meta.url];
-    for (const base of bases) {
-      try {
-        const req = createRequire(base);
-        const resolved = req.resolve('esbuild');
-        return (await import(pathToFileURL(resolved).href)) as EsbuildTransformModule;
-      } catch {
-        // Try next resolution base.
+function loadEsbuildFor(filePath: string): EsbuildTransformModule | null {
+  if (cachedEsbuild !== undefined) return cachedEsbuild;
+  cachedEsbuild = null;
+  const bases = [filePath, join(process.cwd(), 'package.json'), import.meta.url];
+  for (const base of bases) {
+    try {
+      const esbuild = createRequire(base)('esbuild') as Partial<EsbuildTransformModule>;
+      if (typeof esbuild.transformSync === 'function') {
+        cachedEsbuild = esbuild as EsbuildTransformModule;
+        break;
       }
+    } catch {
+      // Try next resolution base.
     }
-    return null;
-  })();
+  }
   return cachedEsbuild;
 }
 
-async function resolveJsxConfig(filePath: string, source: string): Promise<JsxTranspileConfig> {
+function resolveJsxConfig(filePath: string, source: string): JsxTranspileConfig {
   const pragmaImport = source.match(/@jsxImportSource\s+([^\s*]+)/u)?.[1];
   const pragmaFactory = source.match(/@jsx\s+([^\s*]+)/u)?.[1];
   const pragmaFrag = source.match(/@jsxFrag\s+([^\s*]+)/u)?.[1];
@@ -142,7 +191,7 @@ async function resolveJsxConfig(filePath: string, source: string): Promise<JsxTr
   while (true) {
     const candidate = join(current, 'tsconfig.json');
     try {
-      const text = await readFile(candidate, 'utf8');
+      const text = readFileSync(candidate, 'utf8');
       const jsxMode = text.match(/"jsx"\s*:\s*"([^"]+)"/u)?.[1];
       const jsxImportSource = text.match(/"jsxImportSource"\s*:\s*"([^"]+)"/u)?.[1];
       const jsxFactory = text.match(/"jsxFactory"\s*:\s*"([^"]+)"/u)?.[1];
@@ -175,15 +224,15 @@ async function resolveJsxConfig(filePath: string, source: string): Promise<JsxTr
   return fallback;
 }
 
-async function transpileJsxSource(
+function transpileJsxSource(
   filePath: string,
   source: string,
   loader: 'tsx' | 'jsx',
-): Promise<string | undefined> {
-  const jsxConfig = await resolveJsxConfig(filePath, source);
-  const esbuild = await loadEsbuildFor(filePath);
+): string | undefined {
+  const jsxConfig = resolveJsxConfig(filePath, source);
+  const esbuild = loadEsbuildFor(filePath);
   if (esbuild) {
-    const result = await esbuild.transform(source, {
+    const result = esbuild.transformSync(source, {
       loader,
       format: 'esm',
       target: 'node22',
@@ -200,17 +249,13 @@ async function transpileJsxSource(
     return result.code;
   }
   try {
-    const req = createRequire(filePath);
-    const ts = (await import(pathToFileURL(req.resolve('typescript')).href)) as {
-      default?: {
-        transpileModule: (input: string, options: Record<string, unknown>) => { outputText: string };
-        ModuleKind: { ESNext: number };
-        ScriptTarget: { ES2022: number };
-        JsxEmit: { React: number; ReactJSX: number };
-      };
+    const compiler = createRequire(filePath)('typescript') as {
+      transpileModule?: (input: string, options: Record<string, unknown>) => { outputText: string };
+      ModuleKind: { ESNext: number };
+      ScriptTarget: { ES2022: number };
+      JsxEmit: { React: number; ReactJSX: number };
     };
-    const compiler = ts.default;
-    if (compiler) {
+    if (typeof compiler?.transpileModule === 'function') {
       return compiler.transpileModule(source, {
         fileName: filePath,
         compilerOptions: {
@@ -234,102 +279,67 @@ async function transpileJsxSource(
 
 let registered = false;
 
-/**
- * Main thread: the channel to the hooks thread. Package roots whose modules a package-name import
- * reloads with its importer (#1250 `hmr-stale-cross-package-import`) are sent over it.
- */
-let control: MessagePort | undefined;
-let messageSequence = 0;
-const pendingAcks = new Map<number, () => void>();
+/** `module.registerHooks()` (Node ≥ 22.15 / 23.5); absent on runtimes without in-thread hooks. */
+type RegisterHooks = (hooks: {
+  resolve: typeof resolveSync;
+  load: typeof loadSync;
+}) => unknown;
 
-/** Register once for the current process (safe to call from CLI / RootHost). */
+/**
+ * Register once for the current process (safe to call from CLI / RootHost).
+ *
+ * Prefers the synchronous in-thread `module.registerHooks()`: `module.register()` runs hooks on
+ * a separate loader thread and every import of the main thread then blocks on a cross-thread
+ * round trip, which cost about 0.5–0.6 s of startup. Falls back to `module.register()` where
+ * in-thread hooks are missing; the loader thread then cannot see revisions published here, so
+ * package-name imports keep one shared instance (#1250 HMR degrades, the TypeScript remap stays).
+ */
 export function ensureTypeScriptSpecifierRemap(): void {
   if (registered) return;
   registered = true;
+  const registerHooks = (nodeModule as { registerHooks?: RegisterHooks }).registerHooks;
+  if (typeof registerHooks === 'function') {
+    registerHooks({ resolve: resolveSync, load: loadSync });
+    return;
+  }
   const hookUrl = import.meta.url.includes('/_chunks/')
     ? new URL('../typescript-specifier-remap.js', import.meta.url).href
     : import.meta.url;
-  const channel = new MessageChannel();
-  try {
-    register(hookUrl, { data: { port: channel.port2 }, transferList: [channel.port2] });
-  } catch {
-    // Loaders without transferable data still get the TypeScript remap.
-    register(hookUrl);
-    channel.port1.close();
-    return;
-  }
-  control = channel.port1;
-  control.on('message', (message: { readonly ack?: number }) => {
-    if (typeof message?.ack !== 'number') return;
-    pendingAcks.get(message.ack)?.();
-  });
-  control.unref();
+  register(hookUrl);
 }
 
 /**
  * Records the revision at which files of revisionable packages were invalidated (#1250). A
  * package-name import of such a file loads it at that revision, so every importer shares one
- * instance per change; files that never changed keep their unrevisioned shared instance. Resolves
- * like {@link publishRevisionablePackageRoots}.
+ * instance per change; files that never changed keep their unrevisioned shared instance. The
+ * hooks run on this thread, so the revisions apply before the returned promise settles.
  */
 export function publishPackageFileRevisions(
   owner: string,
   revisions: ReadonlyArray<readonly [file: string, revision: string]>,
 ): Promise<void> {
-  return post(owner, { revisions: revisions.map(([file, revision]) => [file, revision]) });
+  applyControlMessage({ owner, revisions: revisions.map(([file, revision]) => [file, revision] as const) });
+  return Promise.resolve();
 }
 
-/**
- * Replaces the revisionable package roots one module runtime owns. Resolves once the hooks
- * thread applied them, or after a short grace period when it does not answer (the hook then
- * keeps the previous behaviour: package-name imports are not revisioned).
- */
+/** Replaces the revisionable package roots one module runtime owns. */
 export function publishRevisionablePackageRoots(owner: string, roots: readonly string[]): Promise<void> {
-  return post(owner, { roots: [...roots] });
+  applyControlMessage({ owner, roots: [...roots] });
+  return Promise.resolve();
 }
 
-function post(owner: string, payload: Record<string, unknown>): Promise<void> {
-  if (!control) return Promise.resolve();
-  const id = ++messageSequence;
-  const port = control;
-  return new Promise<void>((resolve) => {
-    // While an answer is due the port keeps the process alive; the bounded timer ends the wait.
-    const settle = () => {
-      clearTimeout(timer);
-      pendingAcks.delete(id);
-      if (pendingAcks.size === 0) port.unref();
-      resolve();
-    };
-    const timer = setTimeout(settle, 1000);
-    pendingAcks.set(id, settle);
-    port.ref();
-    port.postMessage({ id, owner, ...payload });
-  });
-}
-
-/** Hooks thread: revisionable package roots by owning module runtime. */
+/** Revisionable package roots by owning module runtime. */
 const revisionableRootsByOwner = new Map<string, readonly string[]>();
-/** Hooks thread: invalidated revisionable package files and their latest revision, by owner. */
+/** Invalidated revisionable package files and their latest revision, by owner. */
 const fileRevisionsByOwner = new Map<string, Map<string, string>>();
 
 interface ControlMessage {
-  readonly id?: number;
   readonly owner?: string;
   readonly roots?: readonly string[];
   readonly revisions?: ReadonlyArray<readonly [string, string]>;
 }
 
-export function initialize(data?: { readonly port?: MessagePort }): void {
-  const port = data?.port;
-  if (!port) return;
-  port.on('message', (message: ControlMessage) => {
-    applyControlMessage(message);
-    if (typeof message?.id === 'number') port.postMessage({ ack: message.id });
-  });
-  port.unref();
-}
-
-/** Applies a control message in the hooks thread. */
+/** Applies a revision update to the hook state. */
 function applyControlMessage(message: ControlMessage): void {
   if (typeof message?.owner !== 'string') return;
   if (Array.isArray(message.roots)) {
@@ -436,10 +446,10 @@ function isLocalSpecifier(specifier: string): boolean {
     || isAbsolute(specifier);
 }
 
-async function firstExistingTypeScript(
+function firstExistingTypeScript(
   specifier: string,
   parentURL: string | undefined,
-): Promise<string | undefined> {
+): string | undefined {
   const resolvedJs = resolveAgainstParent(specifier, parentURL);
   if (!resolvedJs) return undefined;
 
@@ -452,7 +462,7 @@ async function firstExistingTypeScript(
   for (const base of bases) {
     for (const ext of ['.ts', '.tsx', '.mts', '.cts'] as const) {
       const candidate = `${base}${ext}`;
-      const mtime = await fileMtimeMs(candidate);
+      const mtime = fileMtimeMs(candidate);
       if (mtime !== undefined) {
         tsCandidate = candidate;
         tsMtimeMs = mtime;
@@ -468,14 +478,14 @@ async function firstExistingTypeScript(
   // so development mode does not silently load stale build artifacts.
   const libCandidate = compiledLibPath(resolvedJs);
   if (libCandidate) {
-    const libMtimeMs = await fileMtimeMs(libCandidate);
+    const libMtimeMs = fileMtimeMs(libCandidate);
     if (libMtimeMs !== undefined) {
       if (
         !isCiEnvironment()
         && tsCandidate !== undefined
         && tsMtimeMs !== undefined
         && tsMtimeMs > libMtimeMs
-        && await isStripTypesCompatible(tsCandidate)
+        && isStripTypesCompatible(tsCandidate)
       ) {
         return pathToFileURL(tsCandidate).href;
       }
@@ -491,10 +501,10 @@ function isCiEnvironment(): boolean {
   return Boolean(ci && ci !== 'false' && ci !== '0');
 }
 
-async function isStripTypesCompatible(tsPath: string): Promise<boolean> {
+function isStripTypesCompatible(tsPath: string): boolean {
   if (tsPath.endsWith('.tsx') || tsPath.endsWith('.jsx')) return false;
   try {
-    const source = await readFile(tsPath, 'utf8');
+    const source = readFileSync(tsPath, 'utf8');
     if (/(?:^|[\s;{}])(?:export\s+)?(?:const\s+)?enum\s+[A-Za-z_$]/u.test(source)) return false;
     if (/(?:^|[\s;{}])(?:export\s+)?namespace\s+[A-Za-z_$]/u.test(source)) return false;
     if (/\bconstructor\s*\([^)]*\b(?:private|protected|public|readonly)\s+/u.test(source)) return false;
@@ -521,10 +531,6 @@ function resolveAgainstParent(specifier: string, parentURL: string | undefined):
   }
 }
 
-async function fileMtimeMs(path: string): Promise<number | undefined> {
-  try {
-    return (await stat(path)).mtimeMs;
-  } catch {
-    return undefined;
-  }
+function fileMtimeMs(path: string): number | undefined {
+  return statSync(path, { throwIfNoEntry: false })?.mtimeMs;
 }
