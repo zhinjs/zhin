@@ -187,4 +187,21 @@ describe('zhin migrate outside the project root', () => {
     expect(errors).toEqual([]);
     expect(process.exitCode ?? 0).toBe(0);
   });
+
+  it('refuses a local plugin package inside a legacy zhin project', async () => {
+    const root = await tempDir();
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'old-bot', dependencies: { zhin: '^0.9.0' } }));
+    await writeFile(path.join(root, 'zhin.config.ts'), 'export default {};\n');
+    const plugin = path.join(root, 'plugins', 'foo');
+    await mkdir(plugin, { recursive: true });
+    const manifest = JSON.stringify({ name: 'foo', devDependencies: { zhin: '^0.9.0' } });
+    await writeFile(path.join(plugin, 'package.json'), manifest);
+    process.chdir(plugin);
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['--no-install'], { from: 'user' });
+    expect(process.exitCode).toBe(1);
+    expectRefused(plugin, root, '&& zhin migrate --no-install');
+    expect(await readFile(path.join(plugin, 'package.json'), 'utf8')).toBe(manifest);
+    expect(fs.readdirSync(plugin)).toEqual(['package.json']);
+  });
 });

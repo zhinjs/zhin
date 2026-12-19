@@ -61,7 +61,7 @@ import { checkCliFreshness, formatOutdatedCliAdvice } from '../utils/cli-freshne
 import { semver } from '../plugin-check/semver.js';
 import { isMap, isScalar, parseDocument } from 'yaml';
 import { isSymbolicLink, listWorkspacePackageDirs, workspaceRelative } from '../utils/workspace-packages.js';
-import { locateProjectRoot, requireProjectRoot } from '../utils/project-root.js';
+import { locateProjectRoot, requireProjectRoot, rerunAtRoot } from '../utils/project-root.js';
 
 const cwd = process.cwd();
 
@@ -83,6 +83,14 @@ function isZhinProject(dir: string): boolean {
     return CORE_PACKAGE in deps || 'zhin' in deps;
   } catch {
     return false;
+  }
+}
+
+/** The nearest directory above `dir` whose package.json declares zhin / zhin.js. */
+function enclosingZhinPackage(dir: string): string | undefined {
+  for (let current = path.dirname(path.resolve(dir)); ; current = path.dirname(current)) {
+    if (isZhinProject(current)) return current;
+    if (path.dirname(current) === current) return undefined;
   }
 }
 
@@ -898,12 +906,17 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
 
     // #1250 cli-install-no-project-check: from a sub-directory (e.g. a local plugin package that
     // depends on zhin.js) migrate rewrote that package as a project; only the project root counts.
+    const command = migrateRerunCommand(options);
+    const project = requireProjectRoot(cwd, { command });
     // A legacy project that only declares the old `zhin` package (no project root by the shared
-    // rule anywhere up the tree) is still migrated from its own directory.
-    const project = requireProjectRoot(cwd, { command: migrateRerunCommand(options) });
-    const legacyRoot = !project.ok && isZhinProject(cwd) && locateProjectRoot(cwd) === undefined;
-    if (!project.ok && !legacyRoot) {
-      logger.error(project.message);
+    // rule anywhere up the tree) is still migrated, but only at its top: a package below another
+    // one that declares zhin / zhin.js (a local plugin) is refused like any sub-directory.
+    const legacyProject = !project.ok && isZhinProject(cwd) && locateProjectRoot(cwd) === undefined;
+    const legacyParent = legacyProject ? enclosingZhinPackage(cwd) : undefined;
+    if (!project.ok && (!legacyProject || legacyParent)) {
+      logger.error(legacyParent
+        ? `当前目录不是项目根：项目根在 ${legacyParent}，请在那里运行：${rerunAtRoot(legacyParent, command)}`
+        : project.message);
       process.exitCode = 1;
       return;
     }

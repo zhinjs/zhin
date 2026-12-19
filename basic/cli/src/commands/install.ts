@@ -194,7 +194,7 @@ function rebaseLocalSpec(spec: string, cwd: string, root: string | undefined): s
   const target = spec.slice(prefix.length);
   if (target !== '.' && target !== '..' && !/^\.\.?[\\/]/u.test(target)) return spec;
   const relative = path.relative(root, path.resolve(cwd, target)).split(path.sep).join('/');
-  return `${prefix}${relative === '' ? '.' : relative.startsWith('..') ? relative : `./${relative}`}`;
+  return `${prefix}${relative === '' ? '.' : relative === '..' || relative.startsWith('../') ? relative : `./${relative}`}`;
 }
 
 export const installCommand = new Command('install')
