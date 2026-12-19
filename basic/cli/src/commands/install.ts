@@ -12,6 +12,7 @@ import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/pl
 import { ignoredBuildsHint, PackageNotFoundError } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
+import { requireProjectRoot } from '../utils/project-root.js';
 import {
   applyProjectConfigPlan,
   createProjectConfigPlan,
@@ -39,6 +40,16 @@ interface EnablePluginResult {
  * 安装插件的核心逻辑
  */
 async function installPluginAction(plugin: string, options: InstallOptions) {
+  // #1250 cli-install-no-project-check: outside a project (or from a sub-directory) the package
+  // transaction failed after creating a stray `.zhin/`; refuse first. `-g` needs no project.
+  if (!options.global) {
+    const project = requireProjectRoot(process.cwd(), { command: installRerunCommand(plugin, options) });
+    if (!project.ok) {
+      logger.error(project.message);
+      process.exitCode = 1;
+      return;
+    }
+  }
   try {
     let pluginToInstall = plugin;
 
@@ -160,6 +171,17 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
     logger.error(`安装插件失败: ${reason instanceof Error ? reason.message : String(reason)}`);
     process.exit(1);
   }
+}
+
+/** `zhin install …` with the arguments given, for re-running it at the project root. */
+function installRerunCommand(plugin: string | undefined, options: InstallOptions): string[] {
+  return [
+    'zhin', 'install',
+    ...(plugin ? [plugin] : []),
+    ...(options.saveDev ? ['--save-dev'] : []),
+    ...(options.enable === false ? ['--no-enable'] : []),
+    ...(options.dryRun ? ['--dry-run'] : []),
+  ];
 }
 
 export const installCommand = new Command('install')

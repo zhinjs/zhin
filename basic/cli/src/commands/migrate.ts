@@ -61,6 +61,7 @@ import { checkCliFreshness, formatOutdatedCliAdvice } from '../utils/cli-freshne
 import { semver } from '../plugin-check/semver.js';
 import { isMap, isScalar, parseDocument } from 'yaml';
 import { isSymbolicLink, listWorkspacePackageDirs, workspaceRelative } from '../utils/workspace-packages.js';
+import { requireProjectRoot } from '../utils/project-root.js';
 
 const cwd = process.cwd();
 
@@ -866,6 +867,16 @@ export function reportRetiredPackages(
   return dependencies.length;
 }
 
+/** `zhin migrate …` with the options given, for re-running it at the project root. */
+function migrateRerunCommand(options: { dryRun?: boolean; install?: boolean; includePinned?: boolean }): string[] {
+  return [
+    'zhin', 'migrate',
+    ...(options.dryRun ? ['--dry-run'] : []),
+    ...(options.install === false ? ['--no-install'] : []),
+    ...(options.includePinned ? ['--include-pinned'] : []),
+  ];
+}
+
 export const migrateCommand = new Command('migrate')
   .description('升级项目依赖、scripts 与目录结构；v1 配置（缺少 configVersion: 2）请用 zhin migrate instances')
   .option('--dry-run', '仅打印将要执行的操作，不写入文件也不安装依赖', false)
@@ -884,6 +895,15 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
     console.log('');
     console.log(chalk.bold.cyan('  Zhin 项目升级 (migrate)'));
     console.log('');
+
+    // #1250 cli-install-no-project-check: from a sub-directory (e.g. a local plugin package that
+    // depends on zhin.js) migrate rewrote that package as a project; only the project root counts.
+    const project = requireProjectRoot(cwd, { command: migrateRerunCommand(options) });
+    if (!project.ok) {
+      logger.error(project.message);
+      process.exitCode = 1;
+      return;
+    }
 
     if (!isZhinProject(cwd)) {
       logger.error('当前目录不是 Zhin 项目（package.json 中未找到 zhin.js 依赖）');
