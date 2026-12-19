@@ -27,6 +27,23 @@ const PACKAGE_PROMPTS_DIR = resolvePackagePromptsDir();
 
 export type WorkspacePromptRole = 'orchestrator' | 'deferred-worker' | 'compaction';
 
+/**
+ * 读 prompt 文件，按文件缓存。每轮 Agent 回合都会拼系统提示（编排段、压缩段），
+ * 之前每次都 `readFileSync` 包内默认文件，并对工作区缺失的文件抛 ENOENT 再吞掉。
+ *
+ * - 包内默认 prompts 随包发布，运行中不会变：首次读后常驻缓存。
+ * - 工作区 `prompts/` 由用户编辑：每次只 `statSync`（不存在时不抛错），
+ *   mtime / ctime / size / inode 都没变就用缓存内容，变了才重读，所以改文件后下一轮即生效。
+ */
+interface PromptFileCacheEntry {
+  /** null：文件不存在或读失败 */
+  readonly signature: string | null;
+  readonly content: string | null;
+}
+
+const packagePromptCache = new Map<string, string | null>();
+const workspacePromptCache = new Map<string, PromptFileCacheEntry>();
+
 function readPromptFileSync(filePath: string): string | null {
   try {
     const content = fs.readFileSync(filePath, 'utf-8').trim();
@@ -36,16 +53,44 @@ function readPromptFileSync(filePath: string): string | null {
   }
 }
 
+function statSignature(filePath: string): string | null {
+  try {
+    const stat = fs.statSync(filePath, { throwIfNoEntry: false });
+    if (!stat?.isFile()) return null;
+    return `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+function readPackagePromptFile(filePath: string): string | null {
+  if (packagePromptCache.has(filePath)) return packagePromptCache.get(filePath) ?? null;
+  const content = readPromptFileSync(filePath);
+  packagePromptCache.set(filePath, content);
+  return content;
+}
+
+function readWorkspacePromptFile(filePath: string): string | null {
+  const signature = statSignature(filePath);
+  const cached = workspacePromptCache.get(filePath);
+  if (cached && cached.signature === signature) return cached.content;
+  const content = signature === null ? null : readPromptFileSync(filePath);
+  workspacePromptCache.set(filePath, { signature, content });
+  return content;
+}
+
+/** 测试用：清空 prompt 文件缓存 */
+export function clearWorkspacePromptCache(): void {
+  packagePromptCache.clear();
+  workspacePromptCache.clear();
+}
+
 function resolveFirstExisting(
-  dirs: string[],
+  workspacePromptsDir: string,
   filename: string,
 ): string | null {
-  for (const dir of dirs) {
-    const filePath = path.join(dir, filename);
-    const content = readPromptFileSync(filePath);
-    if (content) return content;
-  }
-  return null;
+  return readWorkspacePromptFile(path.join(workspacePromptsDir, filename))
+    ?? readPackagePromptFile(path.join(PACKAGE_PROMPTS_DIR, filename));
 }
 
 /**
@@ -57,12 +102,12 @@ export function resolveWorkspacePrompt(
   workspaceDir?: string,
 ): string {
   const cwd = workspaceDir || process.cwd();
-  const dirs = [path.join(cwd, 'prompts'), PACKAGE_PROMPTS_DIR];
+  const workspacePromptsDir = path.join(cwd, 'prompts');
 
-  const base = resolveFirstExisting(dirs, `${role}.md`) ?? '';
+  const base = resolveFirstExisting(workspacePromptsDir, `${role}.md`) ?? '';
   if (!sdk?.trim()) return base;
 
-  const sdkPart = resolveFirstExisting(dirs, `${role}.${sdk.trim()}.md`);
+  const sdkPart = resolveFirstExisting(workspacePromptsDir, `${role}.${sdk.trim()}.md`);
   if (!sdkPart) return base;
   if (!base) return sdkPart;
   return `${base}\n\n${sdkPart}`;
