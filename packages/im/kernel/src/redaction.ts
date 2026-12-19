@@ -122,13 +122,23 @@ const CLAIM_INERT_RANGES: readonly (readonly [number, number])[] = [
   [0x3400, 0x9FFF], [0xAC00, 0xD7FF], [0xE000, 0xFAFF], [0xFE00, 0xFF0F], [0xFF1A, 0xFF20], [0xFF3B, 0xFF40],
   [0xFF5B, 0xFFFD], [0x1F000, 0x1F0FF], [0x1F191, 0x1FAFF], [0x20000, 0x3FFFF], [0xE0000, 0xE01EF],
 ];
+/**
+ * An unassigned code point is never inert: a later Unicode version (the one this Node ships, in a
+ * deployment newer than the tests) may give it a decomposition to a letter or digit. Read from the
+ * same Unicode data as `normalize` and `toUpperCase`.
+ */
+const UNASSIGNED = /^\p{Cn}$/u;
 function isInertCodePoint(codePoint: number): boolean {
-  return CLAIM_INERT_RANGES.some(([from, to]) => codePoint >= from && codePoint <= to);
+  return CLAIM_INERT_RANGES.some(([from, to]) => codePoint >= from && codePoint <= to)
+    && !UNASSIGNED.test(String.fromCodePoint(codePoint));
 }
-/** Per UTF-16 code unit: 0 ASCII or inert, 1 foldable, 2 high surrogate (its code point decides). */
+/**
+ * Per UTF-16 code unit: 0 ASCII or inert, 1 foldable, 2 high surrogate (its code point decides),
+ * 3 in an inert range but not yet checked to be assigned (settled to 0 or 1 on first sight).
+ */
 const CLAIM_UNIT_KIND = (() => {
   const kinds = new Uint8Array(0x10000).fill(1, 0x80);
-  for (const [from, to] of CLAIM_INERT_RANGES) if (from < 0x10000) kinds.fill(0, from, Math.min(to, 0xFFFF) + 1);
+  for (const [from, to] of CLAIM_INERT_RANGES) if (from < 0x10000) kinds.fill(3, from, Math.min(to, 0xFFFF) + 1);
   kinds.fill(2, 0xD800, 0xDC00);
   // A lone surrogate folds to itself; a low one after a high one is read with it.
   kinds.fill(0, 0xDC00, 0xE000);
@@ -137,8 +147,9 @@ const CLAIM_UNIT_KIND = (() => {
 
 /**
  * Characters the scan in {@link hasFoldableClaimChar} skips without a lookup: ASCII and the inert
- * characters of everyday Chinese text (CJK punctuation, ideographs, full-width punctuation). A small
- * class keeps the regular expression scan fast; a large one scans slower than NFKC itself.
+ * characters of everyday Chinese text (CJK punctuation, ideographs, full-width punctuation; all of them
+ * assigned). A small class keeps the regular expression scan fast; a large one scans slower than NFKC
+ * itself.
  */
 const CLAIM_UNCOMMON = /[^\x00-\x7F\u3000-\u303F\u4E00-\u9FFF\uFF01-\uFF0F\uFF1A-\uFF20]/g;
 
@@ -153,7 +164,9 @@ function hasFoldableClaimChar(text: string): boolean {
   try {
     while (scan.test(text)) {
       const index = scan.lastIndex - 1;
-      const kind = CLAIM_UNIT_KIND[text.charCodeAt(index)];
+      const unit = text.charCodeAt(index);
+      let kind = CLAIM_UNIT_KIND[unit];
+      if (kind === 3) kind = CLAIM_UNIT_KIND[unit] = UNASSIGNED.test(text[index]!) ? 1 : 0;
       if (kind === 1) return true;
       if (kind !== 2) continue;
       const low = text.charCodeAt(index + 1);

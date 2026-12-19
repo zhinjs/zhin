@@ -168,6 +168,23 @@ describe('chat-owner claim code fast path (optimization queue 13)', () => {
       if (forms.some(form => symbol.test(form) || symbol.test(form.toUpperCase()))) wrong.push(codePoint.toString(16));
     }
     expect(wrong).toEqual([]);
+    // Unassigned code points may gain a decomposition in a later Unicode version.
+    // (Which ones are unassigned depends on the Node running the test: look them up.)
+    for (const [from, to] of [[0x300, 0x1CFF], [0x1F191, 0x1FAFF], [0x20000, 0x3FFFF]] as const) {
+      let unassigned = 0;
+      for (let codePoint = from; codePoint <= to; codePoint += 1) {
+        const char = String.fromCodePoint(codePoint);
+        if (!/^\p{Cn}$/u.test(char)) continue;
+        unassigned += 1;
+        // Twice: the first sight settles a lazily checked code unit.
+        expect(isClaimInertCharForTest(char), codePoint.toString(16)).toBe(false);
+        expect(isClaimInertCharForTest(char), codePoint.toString(16)).toBe(false);
+      }
+      expect(unassigned, from.toString(16)).toBeGreaterThan(0);
+    }
+    // The characters the scan skips without a lookup are all assigned.
+    expect(/\p{Cn}/u.test(Array.from({ length: 0x9FFF - 0x4E00 + 1 }, (_, index) => String.fromCharCode(0x4E00 + index)).join(''))).toBe(false);
+    expect(/\p{Cn}/u.test(Array.from({ length: 0x40 }, (_, index) => String.fromCharCode(0x3000 + index)).join('') + '！＂＃＄％＆＇（）＊＋，－．／：；＜＝＞？＠')).toBe(false);
     // A lone surrogate folds to itself.
     expect(isClaimInertCharForTest('\uD83D')).toBe(true);
     expect(isClaimInertCharForTest('\uDE00')).toBe(true);
