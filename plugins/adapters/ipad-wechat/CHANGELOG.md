@@ -1,5 +1,11 @@
 # @zhin.js/adapter-ipad-wechat
 
+## 0.0.25
+
+### Patch Changes
+
+- @zhin.js/core@1.15.18
+
 ## 0.0.24
 
 ### Patch Changes

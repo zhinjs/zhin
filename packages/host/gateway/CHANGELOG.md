@@ -1,5 +1,18 @@
 # @zhin.js/gateway
 
+## 1.9.18
+
+### Patch Changes
+
+- 8b263bd: fix: 给已有项目安装 Sandbox（`zhin install @zhin.js/adapter-sandbox` 或 Console 插件中心）以及交互式脚手架写入的种子配置补上 `commandPrefix: '/'`，与非交互脚手架一致，文档里的 `/hello` 不再 `not_addressed / no_command`。三条路径共用 `sandboxSeedConfig()`；CLI 的 `zhin onboard` 重置、`zhin doctor` 补建配置和全局 `~/.zhin` 配置也写上 `commandPrefix: /`。
+- Updated dependencies [cc616cf]
+- Updated dependencies [d1ccaa6]
+- Updated dependencies [8b263bd]
+- Updated dependencies [3a30b74]
+  - @zhin.js/runtime@1.8.9
+  - @zhin.js/scaffold-wizard@1.4.17
+  - @zhin.js/database@1.2.10
+
 ## 1.9.17
 
 ### Patch Changes

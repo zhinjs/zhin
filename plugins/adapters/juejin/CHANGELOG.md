@@ -1,5 +1,11 @@
 # @zhin.js/adapter-juejin
 
+## 0.1.35
+
+### Patch Changes
+
+- @zhin.js/core@1.15.18
+
 ## 0.1.34
 
 ### Patch Changes

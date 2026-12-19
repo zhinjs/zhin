@@ -1,5 +1,12 @@
 # @zhin.js/runtime
 
+## 1.8.9
+
+### Patch Changes
+
+- cc616cf: 修复 Linux 上热重载跟丢文件：源文件被「写临时文件再 rename 覆盖」保存过一次（vim、JetBrains safe write、`sed -i`）后，Node 的递归 `fs.watch` 不再报告它的后续修改。Linux 上改为逐目录非递归监听，按文件名上报，新建或删除的子目录同步增减监听。热重载失败（语法错误、配置校验失败）时额外打一行结构化的 `hmr_failed` 日志。
+- d1ccaa6: 启动提速：TypeScript 导入重映射改用同步的进程内 `module.registerHooks()` 注册，不再用 `module.register()`。主线程的每次 import 不再跨线程同步等待加载线程：test-bot 实测主线程启动 CPU 从约 2.3–2.7s 降到 1.6–1.8s，加载线程约 0.6s CPU 消失，RSS 少约 25MB。缺少 `registerHooks` 的运行时仍回退到 `module.register()`；`require()` 仍不经过这些钩子。
+
 ## 1.8.8
 
 ### Patch Changes
