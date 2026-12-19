@@ -61,7 +61,7 @@ import { checkCliFreshness, formatOutdatedCliAdvice } from '../utils/cli-freshne
 import { semver } from '../plugin-check/semver.js';
 import { isMap, isScalar, parseDocument } from 'yaml';
 import { isSymbolicLink, listWorkspacePackageDirs, workspaceRelative } from '../utils/workspace-packages.js';
-import { requireProjectRoot } from '../utils/project-root.js';
+import { locateProjectRoot, requireProjectRoot } from '../utils/project-root.js';
 
 const cwd = process.cwd();
 
@@ -898,8 +898,11 @@ Note: "zhin runtime migrate" migrates legacy plugin capability code, not the con
 
     // #1250 cli-install-no-project-check: from a sub-directory (e.g. a local plugin package that
     // depends on zhin.js) migrate rewrote that package as a project; only the project root counts.
+    // A legacy project that only declares the old `zhin` package (no project root by the shared
+    // rule anywhere up the tree) is still migrated from its own directory.
     const project = requireProjectRoot(cwd, { command: migrateRerunCommand(options) });
-    if (!project.ok) {
+    const legacyRoot = !project.ok && isZhinProject(cwd) && locateProjectRoot(cwd) === undefined;
+    if (!project.ok && !legacyRoot) {
       logger.error(project.message);
       process.exitCode = 1;
       return;

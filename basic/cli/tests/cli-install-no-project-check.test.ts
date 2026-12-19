@@ -122,6 +122,19 @@ describe('zhin install outside the project root', () => {
   });
 });
 
+describe('zhin install: the re-run command keeps a local path pointing at the same directory', () => {
+  it('rewrites relative paths relative to the project root and leaves other specs alone', async () => {
+    const { root, plugin } = await project();
+    const { installRerunCommand } = await import('../src/commands/install.js');
+    const plugins = path.dirname(plugin);
+    expect(installRerunCommand('.', {}, plugin)).toEqual(['zhin', 'install', './plugins/foo']);
+    expect(installRerunCommand('./foo', {}, plugins)).toEqual(['zhin', 'install', './plugins/foo']);
+    expect(installRerunCommand('file:../foo', { saveDev: true }, path.join(root, 'src'))).toEqual(['zhin', 'install', 'file:./foo', '--save-dev']);
+    expect(installRerunCommand('../..', {}, plugin)).toEqual(['zhin', 'install', '.']);
+    expect(installRerunCommand('zhin-plugin-x@1', { enable: false, dryRun: true }, plugin)).toEqual(['zhin', 'install', 'zhin-plugin-x@1', '--no-enable', '--dry-run']);
+  });
+});
+
 describe('zhin uninstall outside the project root', () => {
   it.each(places)('refuses (%s) without running the package transaction or creating .zhin/', async kind => {
     const { dir, root } = await where(kind);
@@ -140,6 +153,17 @@ describe('zhin uninstall outside the project root', () => {
   });
 });
 
+describe('zhin uninstall adapter re-run command', () => {
+  it('leaves out --remove-dir, which the adapter subcommand does not take', async () => {
+    const { root, plugin } = await project();
+    vi.spyOn(process, 'cwd').mockReturnValue(plugin);
+    const { uninstallCommand } = await import('../src/commands/uninstall.js');
+    await expect(uninstallCommand.parseAsync(['--remove-dir', 'adapter', 'icqq', '--remove-pkg'], { from: 'user' })).rejects.toThrow('process.exit(1)');
+    expectRefused(plugin, root, '&& zhin uninstall adapter icqq --remove-pkg');
+    expect(errors.join('\n')).not.toContain('--remove-dir');
+  });
+});
+
 describe('zhin migrate outside the project root', () => {
   it.each(places)('refuses (%s) without touching package.json, directories or the package manager', async kind => {
     const { dir, root } = await where(kind);
@@ -152,5 +176,15 @@ describe('zhin migrate outside the project root', () => {
     expectRefused(dir, root, '&& zhin migrate --no-install');
     expect(fs.existsSync(manifest) ? await readFile(manifest, 'utf8') : undefined).toBe(before);
     expect(fs.readdirSync(dir).filter(name => name !== 'package.json')).toEqual([]);
+  });
+
+  it('still migrates a legacy project that only declares the old zhin package', async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'old-bot', dependencies: { zhin: '^0.9.0' } }));
+    process.chdir(dir);
+    const { migrateCommand } = await import('../src/commands/migrate.js');
+    await migrateCommand.parseAsync(['--dry-run', '--no-install'], { from: 'user' });
+    expect(errors).toEqual([]);
+    expect(process.exitCode ?? 0).toBe(0);
   });
 });

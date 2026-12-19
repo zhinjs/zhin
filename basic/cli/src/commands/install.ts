@@ -12,7 +12,7 @@ import { PluginManagementWorkflow, installSavesExact } from '@zhin.js/gateway/pl
 import { ignoredBuildsHint, PackageNotFoundError } from '@zhin.js/gateway/onboarding';
 import { configurationHints, probeGateway, runPackageOperationViaGateway } from '../utils/gateway.js';
 import { projectReleaseCheck } from '../utils/release-shortfalls.js';
-import { requireProjectRoot } from '../utils/project-root.js';
+import { locateProjectRoot, requireProjectRoot } from '../utils/project-root.js';
 import {
   applyProjectConfigPlan,
   createProjectConfigPlan,
@@ -173,15 +173,28 @@ async function installPluginAction(plugin: string, options: InstallOptions) {
   }
 }
 
-/** `zhin install …` with the arguments given, for re-running it at the project root. */
-function installRerunCommand(plugin: string | undefined, options: InstallOptions): string[] {
+/**
+ * `zhin install …` with the arguments given, for re-running it at the project root. A relative
+ * local path (`./foo`, `file:../foo`) is rewritten relative to that root so it names the same directory.
+ */
+export function installRerunCommand(plugin: string | undefined, options: InstallOptions, cwd = process.cwd()): string[] {
   return [
     'zhin', 'install',
-    ...(plugin ? [plugin] : []),
+    ...(plugin ? [rebaseLocalSpec(plugin, cwd, locateProjectRoot(cwd))] : []),
     ...(options.saveDev ? ['--save-dev'] : []),
     ...(options.enable === false ? ['--no-enable'] : []),
     ...(options.dryRun ? ['--dry-run'] : []),
   ];
+}
+
+/** A relative local path spec (`.`, `./x`, `../x`, `file:./x`) as seen from `root` instead of `cwd`. */
+function rebaseLocalSpec(spec: string, cwd: string, root: string | undefined): string {
+  if (!root) return spec;
+  const prefix = spec.startsWith('file:') ? 'file:' : '';
+  const target = spec.slice(prefix.length);
+  if (target !== '.' && target !== '..' && !/^\.\.?[\\/]/u.test(target)) return spec;
+  const relative = path.relative(root, path.resolve(cwd, target)).split(path.sep).join('/');
+  return `${prefix}${relative === '' ? '.' : relative.startsWith('..') ? relative : `./${relative}`}`;
 }
 
 export const installCommand = new Command('install')

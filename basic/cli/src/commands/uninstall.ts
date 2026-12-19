@@ -228,7 +228,7 @@ const adapterCommand = new Command('adapter')
   .action(async (name: string, _options: UninstallOptions, command: Command) => {
     const cwd = process.cwd();
     const options = command.optsWithGlobals<UninstallOptions>();
-    requireProject(cwd, ['zhin', 'uninstall', 'adapter', name, ...uninstallFlags(options)]);
+    requireProject(cwd, ['zhin', 'uninstall', 'adapter', name, ...uninstallFlags({ removePkg: options.removePkg })]);
     const { PluginManagementWorkflow } = await import('@zhin.js/gateway/plugin-management');
     const direct = await new PluginManagementWorkflow(cwd).inspect(name);
     const target = adapterUninstallTarget(name, direct.declared);
