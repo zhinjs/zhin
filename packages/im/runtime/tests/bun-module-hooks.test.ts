@@ -113,6 +113,11 @@ describe('tagLocalImportSpecifiers', () => {
       .toBe("// import x from './a.js';\nconst template = \"import x from './a.js'\";\nimport y from './a.js?zhin-generation=2';\n");
   });
 
+  it('tags a literal import() with a comment before the string, but not loader.import()', () => {
+    expect(tagLocalImportSpecifiers("await import(/* lazy */ './a.js');\nloader.import('./a.js');\n", ['./a.js'], '2'))
+      .toBe("await import(/* lazy */ './a.js?zhin-generation=2');\nloader.import('./a.js');\n");
+  });
+
   it('tags . and .. like the Node hook (every specifier starting with a dot is local)', () => {
     expect(tagLocalImportSpecifiers("import a from '.';\nimport b from '..';\n", ['.', '..'], '2'))
       .toBe("import a from '.?zhin-generation=2';\nimport b from '..?zhin-generation=2';\n");
@@ -137,6 +142,9 @@ describe('routeDynamicImports', () => {
       'import.meta.url;',
       'obj.import(x);',
       'const o = { import(spec) { return spec; } };',
+      'class L { import(spec: string): string { return spec; } }',
+      'const e = ok ? import(p1) : import(p2);',
+      'loader.import(q);',
       "const s = 'call import(x)';",
       '// import(y)',
       'const r = /import\\(z\\)/u;',
@@ -145,7 +153,8 @@ describe('routeDynamicImports', () => {
     const [body, helper] = routed.split('\n;function ');
     expect(body).toBe(source
       .replace('await import(`./${name}', 'await __zhinGenerationImport(`./${name}')
-      .replace('await import(path)', 'await __zhinGenerationImport(path)'));
+      .replace('await import(path)', 'await __zhinGenerationImport(path)')
+      .replace('ok ? import(p1) : import(p2)', 'ok ? __zhinGenerationImport(p1) : __zhinGenerationImport(p2)'));
     expect(helper).toContain('url.searchParams.set("zhin-generation", "5")');
     // No line before the original code: stack traces keep their line numbers.
     expect(routed.startsWith('const a')).toBe(true);

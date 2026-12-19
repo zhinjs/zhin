@@ -98,6 +98,8 @@ export function installBunModuleHooks(bun: BunModuleHookRuntime, options: BunMod
           }
         };
         const tagged = tagLocalImportSpecifiers(contents, imports.map((entry) => entry.path), revision, resolveSubpath);
+        // The routing helper uses `import.meta`, which would turn a CommonJS file into ESM.
+        if (filePath.endsWith('.cjs')) return { contents: tagged, loader: contentsLoader };
         return { contents: routeDynamicImports(tagged, revision), loader: contentsLoader };
       });
       // Package-name imports of files a module runtime published a revision for.
@@ -145,7 +147,11 @@ export function tagLocalImportSpecifiers(
       tagged = url?.startsWith('file:') ? withRevision(url, revision) : undefined;
     }
     if (tagged === undefined || tagged === specifier) continue;
-    const pattern = new RegExp(`(\\bfrom\\s*|\\bimport\\s*(?:\\(\\s*)?)(['"\`])${escapeRegExp(specifier)}\\2`, 'gu');
+    // `(?<![.\\w$#])`: not `loader.import('./x')`; comments may sit between `(` and the string.
+    const pattern = new RegExp(
+      `(\\bfrom\\s*|(?<![.\\w$#])import\\s*(?:\\(\\s*(?:/\\*[\\s\\S]*?\\*/\\s*)*)?)(['"\`])${escapeRegExp(specifier)}\\2`,
+      'gu',
+    );
     // Matched on the original text, kept only where the `from` / `import` keyword is code.
     for (const match of source.matchAll(pattern)) {
       if (code[match.index] !== source[match.index]) continue;
@@ -173,8 +179,10 @@ export function routeDynamicImports(source: string, revision: string): string {
     const open = match.index + match[0].length - 1;
     const close = matchingParenthesis(code, open);
     if (close < 0) continue;
-    // `import(x) { … }`: a method named `import`, not a call.
-    if (/^\s*\{/u.test(code.slice(close + 1))) continue;
+    // `import(x) { … }` or, in TypeScript, `import(x): T { … }`: a method named `import`, not a
+    // call. A call followed by `:` is the true branch of a conditional (`c ? import(a) : b`).
+    const after = /^\s*([{:])/u.exec(code.slice(close + 1))?.[1];
+    if (after === '{' || (after === ':' && !/\?\s*$/u.test(code.slice(0, match.index)))) continue;
     if (isStringLiteralArgument(code, open + 1, close)) continue;
     calls.push(match.index);
   }
@@ -235,7 +243,7 @@ function applyReplacements(text: string, replacements: readonly Replacement[]): 
   return result;
 }
 
-const REGEX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
+const REGEX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default']);
 const IDENT_CHAR = /[\w$]/u;
 
 /**
