@@ -1,5 +1,6 @@
 import { normalizeSourcePath } from './source-path.js';
 import {
+  existsSync,
   readdirSync,
   statSync,
   watch as watchDirectory,
@@ -711,7 +712,8 @@ function watchSourceTree(
 }
 
 class DirectoryTreeWatcher implements SourceTreeWatch {
-  readonly #handles = new Map<string, FSWatcher>();
+  /** Handle per watched directory, with the directory identity it was attached to. */
+  readonly #handles = new Map<string, { readonly handle: FSWatcher; readonly identity: string }>();
   #closed = false;
 
   constructor(
@@ -729,18 +731,30 @@ class DirectoryTreeWatcher implements SourceTreeWatch {
 
   close(): void {
     this.#closed = true;
-    for (const handle of this.#handles.values()) handle.close();
+    for (const { handle } of this.#handles.values()) handle.close();
     this.#handles.clear();
   }
 
-  /** Attaches before listing, so entries created in between still raise an event. */
+  /**
+   * Attaches before listing, so entries created in between still raise an event. A directory
+   * that vanished before its handle attached is skipped; other refusals (EMFILE, ENOSPC) throw.
+   */
   #watchTree(directory: string): void {
     if (this.#closed || this.#handles.has(directory)) return;
-    const handle = watchDirectory(directory, { recursive: false }, (_event, name) => {
-      if (name) this.#onEntry(resolve(directory, name.toString()));
-    });
+    // Taken before attaching: a directory replaced in between is noticed at its next event.
+    const identity = directoryIdentity(directory);
+    if (identity === undefined) return;
+    let handle: FSWatcher;
+    try {
+      handle = watchDirectory(directory, { recursive: false }, (event, name) => {
+        if (name) this.#onEntry(directory, handle, event, name.toString());
+      });
+    } catch (error) {
+      if (!isExistingDirectory(directory)) return;
+      throw error;
+    }
     handle.on('error', () => this.#onHandleError(directory, handle));
-    this.#handles.set(directory, handle);
+    this.#handles.set(directory, { handle, identity });
     let entries;
     try { entries = readdirSync(directory, { withFileTypes: true }); }
     catch { return; }
@@ -751,43 +765,70 @@ class DirectoryTreeWatcher implements SourceTreeWatch {
     }
   }
 
-  #onEntry(source: string): void {
-    if (this.#closed) return;
-    const isDirectory = isExistingDirectory(source);
-    if (this.#handles.has(source)) {
-      // A watched directory was removed or renamed away.
-      if (!isDirectory) this.#unwatchTree(source);
+  #onEntry(directory: string, handle: FSWatcher, event: string, name: string): void {
+    // A replaced handle may still deliver a last event for the directory it watched.
+    if (this.#closed || this.#handles.get(directory)?.handle !== handle) return;
+    const source = resolve(directory, name);
+    // A removed or moved directory's own handle reports it as a rename of the directory's
+    // name. The handle is dead from then on, even if a directory of that name (which may even
+    // reuse the inode) is back already: attach to whatever is there now.
+    if (event === 'rename' && name === basename(directory) && !existsSync(source)) {
+      this.#unwatchTree(directory);
+      this.#rewatch(directory);
       return;
     }
-    if (isDirectory) {
-      if (ignoredDirectories.has(basename(source))) return;
-      try {
-        this.#watchTree(source);
-      } catch {
-        this.onError();
-        return;
-      }
-      // Files moved in with the directory existed before its handle attached.
-      for (const file of sourceSnapshot([source]).keys()) this.onSource(file);
+    const identity = directoryIdentity(source);
+    const watched = this.#handles.get(source);
+    if (watched) {
+      // Unchanged: an event about the directory entry itself (e.g. its mtime).
+      if (identity === watched.identity) return;
+      // Removed, renamed away, or replaced by a new directory of the same name.
+      this.#unwatchTree(source);
+    }
+    if (identity !== undefined) {
+      if (!ignoredDirectories.has(name)) this.#rewatch(source);
       return;
     }
     this.onSource(source);
   }
 
+  /** Watches a directory that (re)appeared and reports the files it brought along. */
+  #rewatch(directory: string): void {
+    if (!isExistingDirectory(directory)) return;
+    try {
+      this.#watchTree(directory);
+    } catch {
+      this.onError();
+      return;
+    }
+    // Files moved in with the directory existed before its handle attached.
+    for (const file of sourceSnapshot([directory]).keys()) this.onSource(file);
+  }
+
   #onHandleError(directory: string, handle: FSWatcher): void {
-    if (this.#handles.get(directory) !== handle) return;
+    if (this.#handles.get(directory)?.handle !== handle) return;
     if (isExistingDirectory(directory)) this.onError();
     else this.#unwatchTree(directory);
   }
 
   #unwatchTree(directory: string): void {
     const prefix = directory + sep;
-    for (const [path, handle] of this.#handles) {
+    for (const [path, { handle }] of this.#handles) {
       if (path === directory || path.startsWith(prefix)) {
         handle.close();
         this.#handles.delete(path);
       }
     }
+  }
+}
+
+/** `dev:ino` of a directory, undefined when the path is not a directory (any more). */
+function directoryIdentity(path: string): string | undefined {
+  try {
+    const stats = statSync(path);
+    return stats.isDirectory() ? `${stats.dev}:${stats.ino}` : undefined;
+  } catch {
+    return undefined;
   }
 }
 

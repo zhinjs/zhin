@@ -6,7 +6,8 @@ import { NativeDevelopmentModuleRuntime } from '../src/native-development-runtim
 
 // Real file system events: Node's recursive fs.watch on Linux lost a file once
 // it had been replaced by rename, so every later save of it went unreported.
-describe('source watcher after atomic saves', () => {
+// Several real event round trips per case: allow more than the 10s default.
+describe('source watcher after atomic saves', { timeout: 30_000 }, () => {
   let root: string;
   let runtime: NativeDevelopmentModuleRuntime;
   let dispose: () => void;
@@ -70,5 +71,19 @@ describe('source watcher after atomic saves', () => {
       writeFileSync(source, 'export default 1;\n');
     });
     await expectReported(source, () => appendFileSync(source, '// in place\n'));
+  });
+
+  it('watches a directory that was removed and created again right away', async () => {
+    const directory = join(root, 'commands', 'hello');
+    const source = join(directory, 'index.ts');
+    await expectReported(source, () => {
+      rmSync(directory, { recursive: true });
+      mkdirSync(directory);
+      writeFileSync(source, 'export default 1;\n');
+    });
+    // Let the removal and creation events arrive before editing the new directory.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expectReported(source, () => appendFileSync(source, '// in place\n'));
+    await expectReported(source, () => atomicSave(source, 'export default 2;\n'));
   });
 });

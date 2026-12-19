@@ -123,8 +123,7 @@ describe('hmr_failed log', () => {
   it('names the error and its first message line for a syntax error', () => {
     const error = new SyntaxError('Unexpected token (3:5)\n  1 | export default\n    ^');
     expect(formatCompact(describeHmrFailureLog(root, error))).toBe(
-      'hmr_failed | error: SyntaxError | message: Unexpected token (3:5)'
-      + ' | hint: the running generation was kept; fix the file and save it again',
+      'hmr_failed | error: SyntaxError | message: Unexpected token (3:5)',
     );
   });
 
@@ -132,8 +131,7 @@ describe('hmr_failed log', () => {
     const error = new ConfigValidationError(['/http/port must be number'], '/srv/bot/zhin.config.yml');
     expect(formatCompact(describeHmrFailureLog(root, error))).toBe(
       'hmr_failed | error: ConfigValidationError | message: Invalid Plugin config in /srv/bot/zhin.config.yml:'
-      + ' | file: zhin.config.yml | issues: /http/port must be number'
-      + ' | hint: the running generation was kept; fix the file and save it again',
+      + ' | file: zhin.config.yml | issues: /http/port must be number',
     );
   });
 });

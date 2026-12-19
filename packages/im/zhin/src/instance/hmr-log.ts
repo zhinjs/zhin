@@ -131,8 +131,9 @@ export function describeManifestIgnoredLog(root: string, change: ManifestFieldCh
 }
 
 /**
- * `hmr_failed` record for a reload that threw (syntax error, invalid config): one structured line
- * next to the raw stack, so a failed save is visible in filtered logs too.
+ * `hmr_failed` record for an error file watching reported (a reload that threw on a syntax error or
+ * an invalid config, or a failing reload observer): one structured line next to the raw stack, so
+ * a failed save is visible in filtered logs too.
  */
 export function describeHmrFailureLog(root: string, error: unknown): LogFields {
   const failure = error instanceof Error ? error : undefined;
@@ -147,6 +148,5 @@ export function describeHmrFailureLog(root: string, error: unknown): LogFields {
     message: message.split('\n').find((line) => line.trim())?.trim() ?? '',
     file: source ? display(root, source) : undefined,
     issues: issues.length > 0 ? issues.join('; ') : undefined,
-    hint: 'the running generation was kept; fix the file and save it again',
   };
 }
