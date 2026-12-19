@@ -101,6 +101,10 @@ Because it's "source as runtime," importing local TS files requires the `.js` ex
 Server convention entries also support `.tsx`. The CLI first delegates to the process's active loader and enables a scoped TSX loader only when Node does not recognize the extension, so development watch, `--no-watch`, foreground and background runs use the same command. Set `"jsx": "react-jsx"` and an appropriate `"jsxImportSource"` in `tsconfig.json`; new scaffolds default to `zhin.js`, and a file can override it with `/** @jsxImportSource zhin.js */`.
 :::
 
+::: details Running on Bun (experimental)
+Bun 1.5 or later can run the gateway and the instance: `bun --bun zhin start --foreground` (the gateway starts the instance with the same executable). Bun has no `module.registerHooks()` from Node, so the runtime applies the same loader hooks through `Bun.plugin()`: HMR reloads across files and packages, and local `.tsx` JSX settings, behave as on Node. Node stays the supported runtime; Bun is covered by a nightly smoke job, and real platform adapters have not been verified on it one by one.
+:::
+
 ## Startup Flow
 
 ```mermaid

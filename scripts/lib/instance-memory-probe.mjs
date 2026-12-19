@@ -9,7 +9,7 @@
  * `out.after-turn.heapsnapshot`). A snapshot is about 0.7–1.5 times the heap used after GC. The
  * phase's JSON is written only after its snapshot is complete, so a missing JSON marks a partial file.
  */
-import { registerHooks } from 'node:module';
+import * as nodeModule from 'node:module';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import v8 from 'node:v8';
@@ -18,7 +18,8 @@ import { afterTurnSnapshotPath, parseProcKeyValues, readProcessTree, summarizeSm
 const config = JSON.parse(process.env.ZHIN_MEMORY_PROBE ?? '{}');
 delete process.env.ZHIN_MEMORY_PROBE;
 const loaded = new Set();
-registerHooks({
+// Bun has no `module.registerHooks()`: there the loaded-module list stays empty.
+nodeModule.registerHooks?.({
   load(url, context, nextLoad) {
     if (url.startsWith('file:')) loaded.add(url);
     return nextLoad(url, context);
@@ -36,7 +37,8 @@ const proc = { list: () => { try { return readdirSync('/proc'); } catch { return
 
 async function fullGc() {
   for (let i = 0; i < 6; i += 1) {
-    globalThis.gc?.();
+    if (globalThis.gc) globalThis.gc();
+    else globalThis.Bun?.gc(true);
     await new Promise((resolve) => setImmediate(resolve));
   }
 }

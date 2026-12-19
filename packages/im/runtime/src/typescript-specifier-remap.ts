@@ -3,6 +3,7 @@ import * as nodeModule from 'node:module';
 import { createRequire, register } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { bunModuleHookRuntime, installBunModuleHooks } from './bun-module-hooks.js';
 
 interface ResolveResult {
   readonly url: string;
@@ -293,10 +294,21 @@ type RegisterHooks = (hooks: {
  * round trip, which cost about 0.5–0.6 s of startup. Falls back to `module.register()` where
  * in-thread hooks are missing; the loader thread then cannot see revisions published here, so
  * package-name imports keep one shared instance (#1250 HMR degrades, the TypeScript remap stays).
+ * On Bun the same revisions and JSX settings are applied by a `Bun.plugin()` (`bun-module-hooks.ts`).
  */
 export function ensureTypeScriptSpecifierRemap(): void {
   if (registered) return;
   registered = true;
+  const bun = bunModuleHookRuntime();
+  if (bun) {
+    // Bun: no `module.registerHooks()`, and `module.register()` does nothing there.
+    installBunModuleHooks(bun, {
+      hasPackageFileRevisions: () => fileRevisionsByOwner.size > 0,
+      packageFileRevision,
+      transpileJsx: transpileJsxSource,
+    });
+    return;
+  }
   const registerHooks = (nodeModule as { registerHooks?: RegisterHooks }).registerHooks;
   if (typeof registerHooks === 'function') {
     registerHooks({ resolve: resolveSync, load: loadSync });

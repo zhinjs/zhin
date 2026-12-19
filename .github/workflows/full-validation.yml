@@ -639,6 +639,38 @@ jobs:
       - name: verify scaffolded plugin against candidate packages
         run: node scripts/check-plugin-scaffold.mjs --no-build
 
+  # Bun is an experimental runtime (docs/cli/runtime.md): the Bun loader hooks against a real Bun,
+  # and test-bot started on Bun with one AI turn through the fake model.
+  bun-smoke:
+    if: inputs.mode != 'release'
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-workspace
+        with:
+          npm-token: ${{ secrets.PERSONAL_TOKEN }}
+
+      - name: install bun
+        run: npm install --global bun@1.5.0 && bun --version
+
+      - name: Bun loader hooks against a real Bun
+        run: pnpm vitest run packages/im/runtime/tests/bun-module-hooks.test.ts
+        env:
+          ZHIN_TEST_BUN: bun
+
+      - name: test-bot on Bun (start + one AI turn)
+        run: |
+          bun scripts/measure-instance-memory.mjs --project examples/test-bot --config examples/test-bot/zhin.config.example.yml --after-turn --turns 1 --idle 1 --json > bun-smoke.json
+          node -e "const r = JSON.parse(require('node:fs').readFileSync('bun-smoke.json', 'utf8')); const n = r.afterTurn?.fakeModel?.completions ?? 0; console.log('fake model completions on Bun:', n); if (n < 1) process.exit(1);"
+
   docs:
     if: ${{ inputs.mode != 'release' }}
     permissions:
