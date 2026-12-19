@@ -156,19 +156,32 @@ describe('SystemLogDatabaseTransport', () => {
     expect(rows[0]!.message).toBe('row 10');
   });
 
-  it('drops a failed batch silently and keeps logging', async () => {
+  it('falls back to one row at a time when the batch transaction fails, losing only the bad row', async () => {
     const { host, rows } = fakeDatabaseHost();
-    (host as { transaction?: DatabaseHost['transaction'] }).transaction = async () => { throw new Error('busy'); };
+    (host as { transaction?: DatabaseHost['transaction'] }).transaction = async () => { throw new Error('row too long'); };
+    const model = host.models.get(SYSTEM_LOG_TABLE)!;
+    const insert = model.insert.bind(model);
+    model.insert = async (row) => {
+      if (row.message === 'bad') throw new Error('row too long');
+      return insert(row);
+    };
     const transport = new SystemLogDatabaseTransport(host);
-    transport.write('[07-22 02:03:44] [INF] [runtime]: a');
-    transport.write('[07-22 02:03:44] [INF] [runtime]: b');
+    for (const message of ['a', 'bad', 'c']) transport.write(`[07-22 02:03:44] [INF] [runtime]: ${message}`);
     await expect(transport.flush()).resolves.toBeUndefined();
-    expect(rows).toHaveLength(0);
+    expect(rows.map(row => row.message)).toEqual(['a', 'c']);
     expect(transport.pendingRows).toBe(0);
-    delete (host as { transaction?: unknown }).transaction;
-    transport.write('[07-22 02:03:44] [INF] [runtime]: c');
+  });
+
+  it('does not use the transaction on dialects whose host cannot run one', async () => {
+    const { host, rows } = fakeDatabaseHost();
+    (host as { dialect: string }).dialect = 'memory';
+    const transaction = vi.fn(async () => { throw new Error("Transactions are not supported by 'memory'"); });
+    (host as { transaction?: unknown }).transaction = transaction;
+    const transport = new SystemLogDatabaseTransport(host);
+    for (const message of ['a', 'b', 'c']) transport.write(`[07-22 02:03:44] [INF] [runtime]: ${message}`);
     await transport.flush();
-    expect(rows.map(row => row.message)).toEqual(['c']);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(rows.map(row => row.message)).toEqual(['a', 'b', 'c']);
   });
 
   it('cleanup 按 maxDays 与 maxRecords 删除', async () => {

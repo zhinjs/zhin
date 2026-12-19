@@ -769,7 +769,7 @@ async function runProcessStartCommand(options: StartCommandOptions): Promise<'st
           await stage('schedule', () => scheduleHost.stop());
         } finally {
           try {
-            await systemLogStore.dispose();
+            await stage('system-log', () => systemLogStore.dispose());
           } finally {
             try {
               await stage('database', () => databaseHost.stop());

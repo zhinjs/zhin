@@ -217,10 +217,17 @@ async function findMatch(
 ): Promise<Record<string, unknown> | null> {
   const QA = getTeachModel(runtime.db);
   if (!QA) return null;
+  // Most conversations have no rules: answer those from memory without touching the table.
   const rules = await teachRulesFor(QA, ctxType, ctxId, runtime);
   if (rules.length === 0) return null;
-  for (const item of rules) {
-    if (!item.is_regex && item.question === content) return item;
+  // Exact rules stay a database lookup so the dialect's collation decides equality, as before.
+  if (rules.some(item => !item.is_regex)) {
+    const exact = (await QA.select().where({
+      question: content, context_type: ctxType, context_id: ctxId,
+    })) as Record<string, unknown>[];
+    for (const item of exact) {
+      if (!item.is_regex) return item;
+    }
   }
   if (cfg.teachAllowRegex && content.length <= TEACH_REGEX_MAX_CONTENT) {
     for (const item of rules) {

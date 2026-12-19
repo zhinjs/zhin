@@ -44,6 +44,9 @@ export const SYSTEM_LOG_MAX_PENDING = 5_000;
 
 type SystemLogRow = Record<string, unknown>;
 
+/** Dialects whose Database Host `transaction` works; the others throw, so their rows go one by one. */
+const TRANSACTIONAL_DIALECTS: ReadonlySet<string> = new Set(['sqlite', 'mysql', 'pg']);
+
 const ANSI_ESCAPE = String.fromCharCode(27);
 const ANSI_REGEX = new RegExp(`${ANSI_ESCAPE}\\[[0-9;]*[mGKHF]`, 'g');
 /** Accept persisted/older formatters without changing their existing contract (the current one goes through `parseLogLine`). */
@@ -77,7 +80,7 @@ export class SystemLogDatabaseTransport implements LogTransport {
   readonly #scope = new AsyncResource('SystemLogFlush');
 
   constructor(
-    private readonly host: Pick<DatabaseHost, 'started' | 'models'> & Partial<Pick<DatabaseHost, 'transaction'>>,
+    private readonly host: Pick<DatabaseHost, 'started' | 'models'> & Partial<Pick<DatabaseHost, 'transaction' | 'dialect'>>,
     config: Partial<SystemLogStoreConfig> = DEFAULT_SYSTEM_LOG_CONFIG,
   ) {
     this.config = Object.freeze({
@@ -151,20 +154,25 @@ export class SystemLogDatabaseTransport implements LogTransport {
   async #writeBatch(rows: readonly SystemLogRow[]): Promise<void> {
     // host 停止或重启 generation 时模型不可用，这批静默丢弃（与逐行写时一致）。
     if (!this.host.started) return;
-    try {
-      const transaction = this.host.transaction?.bind(this.host);
-      if (transaction && rows.length > 1) {
+    const transaction = this.host.transaction?.bind(this.host);
+    if (transaction && rows.length > 1 && TRANSACTIONAL_DIALECTS.has(this.host.dialect ?? '')) {
+      try {
         await transaction(async tx => {
           const model = tx.model(SYSTEM_LOG_TABLE);
           for (const row of rows) await model.insert(row);
         });
         return;
+      } catch {
+        // 整批回滚（如某一行超长）：逐行重写，只丢写不进去的那一行，与逐行写时一致。
       }
-      for (const row of rows) {
+    }
+    for (const row of rows) {
+      if (!this.host.started) return;
+      try {
         if (!await insertSystemLogRow(this.host, row)) return;
+      } catch {
+        // 写库失败静默降级，避免日志存储失败影响主流程
       }
-    } catch {
-      // 写库失败静默降级，避免日志存储失败影响主流程
     }
   }
 
