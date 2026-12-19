@@ -168,7 +168,8 @@
     "overrides": {
       "@discordjs/rest>undici": "^6.29.1",
       "discord.js>undici": "^6.29.1",
-      "utf7>semver": "^5.7.2",
+      "utf7>semver": "^5.7.3",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
       "hono": "^4.13.16",
       "nodemailer": "^10.1.4",
       "js-yaml@>=5.0.0 <5.4.1": "^5.4.1",
