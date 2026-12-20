@@ -107,7 +107,7 @@ export {
   SSE_HEADERS,
   type HttpResponseStream,
   type HttpResponseStreamOptions,
-} from '@zhin.js/host-http-contract';
+} from './contract/index.js';
 export { invalidLocaleResponse } from './locale-response.js';
 export { isRuntimeConsoleRpcType, RUNTIME_CONSOLE_RPC_TYPES } from './console-rpc-types.js';
 export { createUnknownRpcLog, unknownRpcLog, type UnknownRpcLog, type UnknownRpcLogEntry } from './unknown-rpc.js';

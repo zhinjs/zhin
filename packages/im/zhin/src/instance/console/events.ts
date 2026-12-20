@@ -5,7 +5,7 @@ import {
   SSE_HEADERS,
   type ConsoleEventHub,
   type HttpHost,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import { sseFrame } from '@zhin.js/gateway/http';
 import { listPages, requestConsoleAccess } from './entry-projection.js';

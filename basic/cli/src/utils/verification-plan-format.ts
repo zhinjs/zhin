@@ -6,7 +6,7 @@
 
 type LocalizedText = Readonly<Partial<Record<string, string>>>;
 
-/** The fields of `PluginVerificationPlan` (`@zhin.js/host-http`) this formatter reads. */
+/** The fields of `PluginVerificationPlan` (`@zhin.js/http`) this formatter reads. */
 export interface VerificationPlanView {
   readonly packageName: string;
   readonly instanceKey: string;

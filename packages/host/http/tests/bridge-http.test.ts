@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createResponseStream, jsonResponse, SSE_HEADERS } from '@zhin.js/host-http-contract';
+import { createResponseStream, jsonResponse, SSE_HEADERS } from '@zhin.js/http/contract';
 import type { ConsolePrincipal, WsConnection } from '../src/index.js';
 import {
   BridgeProtocolMismatchError,

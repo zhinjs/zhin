@@ -18,7 +18,7 @@ import {
   type Mail,
   type Principal,
 } from '@zhin.js/harness';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import type { AgentHostPort } from '@zhin.js/agent/runtime';
 import {
   A2A_CALL_LOOP_ERROR_CODE,

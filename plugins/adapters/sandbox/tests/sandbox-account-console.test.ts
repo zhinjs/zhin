@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdapterIndex, AdapterManagementError, adapterFeatureId, endpointEventGatewayToken,
   type EndpointDesiredSnapshot } from 'zhin.js/adapter';
 import { createCapabilitySlot, createSnapshotView, rootPluginId, type PluginConsoleRpcCall, type SnapshotState } from 'zhin.js';
-import { httpHostToken } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { httpHostToken } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import sandboxDefinition from '../adapters/sandbox/index.js';
 import { createSandboxConsoleRpc } from '../src/console.js';
 import sandboxPlugin from '../plugin.js';

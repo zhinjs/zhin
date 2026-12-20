@@ -11,7 +11,7 @@ const cliPath = path.resolve(__dirname, '../lib/cli.js');
 const hostHttp = path.resolve(__dirname, '../../../packages/host/http');
 
 const FAKE_INSTANCE = `
-import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/host-http/bridge';
+import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/http/bridge';
 export async function runStartCommand() {
   const channel = openInstanceControlChannel();
   if (!channel) throw new Error('expected a gateway control channel');

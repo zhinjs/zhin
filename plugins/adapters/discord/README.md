@@ -1,6 +1,6 @@
 # @zhin.js/adapter-discord
 
-Zhin.js Discord 适配器（Plugin Runtime），默认通过 **Gateway WebSocket**（discord.js）收发消息（无需 host-router / host-http）。
+Zhin.js Discord 适配器（Plugin Runtime），默认通过 **Gateway WebSocket**（discord.js）收发消息（无需 `@zhin.js/http`）。
 
 ## 功能
 
@@ -24,7 +24,7 @@ pnpm add @zhin.js/adapter-discord discord.js
 - `@zhin.js/core` — `endpoint[endpointSpec].events` 入站、`outboundMessageToken` 出站
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
-- **无需** `@zhin.js/host-http` / `@zhin.js/host-router`（Gateway 路径）
+- **无需** `@zhin.js/http` / `@zhin.js/host-router`（Gateway 路径）
 
 入站：`endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content: text, sender, metadata })`（`conversation` 为 `ConversationRef`，guild 频道带 `parent` guild 容器）
 
@@ -42,7 +42,7 @@ pnpm add @zhin.js/adapter-discord discord.js
 | **Bot Token** | [Discord Developer Portal](https://discord.com/developers/applications) 创建应用并获取 Token |
 | **MESSAGE CONTENT INTENT** | 需开启才能读取消息正文 |
 | **Gateway（默认）** | 本地/生产均可；discord.js 连接 Gateway，无需公网 HTTPS |
-| **host-http** | Gateway **不需要**；Interactions webhook 需要 |
+| **`@zhin.js/http`** | Gateway **不需要**；Interactions webhook 需要 |
 
 必填字段（`endpoints[i]`）：`id`、`token`。
 

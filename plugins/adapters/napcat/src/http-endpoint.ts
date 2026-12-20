@@ -11,7 +11,7 @@ import {
   type EndpointSendRequest,
   type EndpointTransportState,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import { createNapCatEndpointManagement } from './endpoint-management.js';
@@ -40,7 +40,7 @@ import {
 import { receiveNapCatSideEvent } from './side-event-dispatch.js';
 import { createNapCatContentPort } from './onebot-get-msg.js';
 import { NapcatClient } from './client.js';
-import { readTextBody } from '@zhin.js/host-http-contract';
+import { readTextBody } from '@zhin.js/http/contract';
 import { verifyNapCatAccessToken } from './wss-auth.js';
 
 export interface NapCatHttpEndpointOptions {

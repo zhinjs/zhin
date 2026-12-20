@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ScheduleJobStore, TimerScheduler, createNotificationRouter } from '@zhin.js/agent';
 import type { ConsolePermission } from '@zhin.js/console-protocol';
-import type { ConsoleUserPrincipal } from '@zhin.js/host-http';
+import type { ConsoleUserPrincipal } from '@zhin.js/http';
 import { testUser, withTestUsers } from '../utils/console-users.js';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import {
   MAX_SCHEDULE_AT_DELAY_MS,
   MAX_SCHEDULE_EVERY_MS,

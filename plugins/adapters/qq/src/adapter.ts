@@ -1,6 +1,6 @@
 import { Adapter, createAdapterOutageNotifier, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
 import { outboundHostToken } from 'zhin.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { QqHttpEndpoint, QqWebsocketEndpoint } from './endpoint.js';
 import { resolveQqConfig, type QqEndpointConfig } from './protocol.js';
 import type { QqClientEventMap } from './client.js';

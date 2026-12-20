@@ -1,4 +1,4 @@
-# @zhin.js/host-http
+# @zhin.js/http
 
 Minimal HTTP and WebSocket host for Plugin Runtime. Provides `httpHostToken` so Adapters and
 Console can register path-scoped WebSocket / HTTP routes without importing Koa or the legacy
@@ -12,9 +12,9 @@ The route contract is transport independent (ADR 0054 §2): HTTP routes take a W
 loads `node:http` or `ws`. The in-process Node listener (`createHttpHost`, `createHttpHostGroup`)
 the Node ↔ Web conversion (`createNodeRequest`, `writeNodeResponse`, `wrapNodeWebSocket`) and the
 bare listener both of them and the gateway run on (`createNodeHttpListener`) live in
-`@zhin.js/host-http/node`.
+`@zhin.js/http/node`.
 
-`@zhin.js/host-http/bridge` carries the same contract across the gateway ↔ instance IPC channel
+`@zhin.js/http/bridge` carries the same contract across the gateway ↔ instance IPC channel
 (ADR 0054 §3): `createBridgedHttpHost` is the instance's `HttpHost` (it announces a route table,
 serves forwarded requests with chunked, credit-based streaming bodies and bridged WebSocket
 frames, and never loads `node:http` / `ws`); `IpcInstanceTransport` implements the gateway-facing
@@ -30,6 +30,32 @@ until snapshot commit and retired routes stop matching immediately while their l
 `ProcessHttpHost.close()` is terminal and idempotent. It waits for a pending
 `listen()` operation to settle and releases its TCP listener. Concurrent `listen()`
 calls share one operation; calling `listen()` after close rejects.
+
+## Route and body contract (`@zhin.js/http/contract`)
+
+`@zhin.js/http/contract` is the zero-dependency boundary shared by the protocol hosts. It holds the
+transport-independent route contract (`HttpRouteHost`,
+`HttpRouteHandler = (request: Request, context: HttpRouteContext) => Response | Promise<Response>`),
+the bounded body readers (`readJsonBody()`, `readTextBody()`, `readBodyBytes()`), `jsonResponse()`
+and `createResponseStream()` (a streaming body with backpressure for SSE). It imports nothing
+outside itself and uses only Web standards (`Request`, `Response`, `ReadableStream`), so
+`@zhin.js/mcp`, `@zhin.js/a2a` and adapter webhooks share one body-limit and error policy without
+loading the HTTP Host itself.
+
+```ts
+import { HttpBodyError, jsonResponse, readJsonBody } from '@zhin.js/http/contract';
+
+try {
+  const body = await readJsonBody(request); // 1 MiB default limit
+  return jsonResponse(200, { ok: true, body });
+} catch (error) {
+  const status = error instanceof HttpBodyError ? error.statusCode : 400;
+  return new Response(null, { status });
+}
+```
+
+`readJsonBody()` and `readTextBody()` read oversized bodies to their end before throwing
+`HttpBodyError(413)`, so the transport can answer on the same keep-alive connection.
 
 ## Capabilities (this slice)
 
@@ -56,7 +82,7 @@ calls share one operation; calling `listen()` after close rejects.
 import {
   createResponseStream, httpHostToken, jsonResponse, readJsonBody, SSE_HEADERS,
   verifyProtocolAccessToken,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 
 const http = context.resources.use(httpHostToken);
 

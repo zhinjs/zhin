@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rootPluginId, tokenId, type RuntimeSnapshot, type SnapshotReader } from '@zhin.js/kernel';
-import { registerConsoleRestPages } from '@zhin.js/host-http';
-import { createHttpHost, type ProcessHttpHost } from '@zhin.js/host-http/node';
+import { registerConsoleRestPages } from '@zhin.js/http';
+import { createHttpHost, type ProcessHttpHost } from '@zhin.js/http/node';
 import { createAgentRuntimeLeaseResolver } from '../../../src/instance/console/agent-runtime-resolver.js';
 
 const hosts: ProcessHttpHost[] = [];

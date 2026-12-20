@@ -1,5 +1,5 @@
 import { Adapter, type AdapterContext, type EndpointCreationContext } from 'zhin.js/adapter';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 import { KookWebhookEndpoint, KookWebsocketEndpoint } from './endpoint.js';
 import { RuntimeKookClient, kookWebhookClientOptions, kookWebsocketClientOptions } from './ws.js';
 import { resolveKookConfig, type KookEndpointConfig } from './protocol.js';

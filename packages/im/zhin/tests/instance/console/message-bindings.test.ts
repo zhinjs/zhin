@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RuntimeMessageEvent, RuntimeSceneEventSignal } from '@zhin.js/core/runtime';
 import { INBOX_TABLE_REACTION, type DatabaseHost } from '@zhin.js/kernel';
-import { createConsoleEventHub } from '@zhin.js/host-http';
+import { createConsoleEventHub } from '@zhin.js/http';
 import {
   ConsoleMessageBindings,
   type ConsoleMessageRuntimePort,

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConsolePluginPermissionInfo } from '@zhin.js/console-protocol';
-import { TokenRegistry, type ConsoleUserPrincipal } from '@zhin.js/host-http';
+import { TokenRegistry, type ConsoleUserPrincipal } from '@zhin.js/http';
 import { ConsoleIamService, IamError } from '../../../../../../host/gateway/src/iam/service.js';
 import { dispatchIamRpc } from '../../../../../../host/gateway/src/iam/rpc.js';
 import { openGatewayStore } from '../../../../../../host/gateway/src/database/gateway-store.js';

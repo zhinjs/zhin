@@ -27,7 +27,7 @@ import {
   avatarField,
   type SenderProfile,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import { isOutboundMediaRefused, outboundMediaNotice, type OutboundMediaFetcher } from '@zhin.js/core';
 import type { CapabilityId } from 'zhin.js';

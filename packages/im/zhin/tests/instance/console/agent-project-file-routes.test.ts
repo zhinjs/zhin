@@ -3,8 +3,8 @@ import { withTestUsers } from '../utils/console-users.js';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type HttpHost } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { type HttpHost } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import { registerAgentConsoleRoutes } from '../../../src/instance/console/agent-routes.js';
 
 const state = vi.hoisted(() => ({ events: [] as Record<string, unknown>[] }));

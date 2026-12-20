@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/http';
 import { RootRuntime } from '@zhin.js/runtime';
 import { CONFIG_EXIT_CODES, createConfigCommand } from '../src/commands/config.js';
 import { createOfflineConfigurationStore } from '../src/utils/config-offline.js';

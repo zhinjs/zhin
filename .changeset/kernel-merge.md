@@ -39,7 +39,7 @@
 "@zhin.js/game-kit": patch
 "@zhin.js/gateway": patch
 "@zhin.js/handler": patch
-"@zhin.js/host-http": patch
+"@zhin.js/http": patch
 "@zhin.js/jsx": patch
 "@zhin.js/layout": patch
 "@zhin.js/mcp-feature": patch

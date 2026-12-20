@@ -3,8 +3,8 @@
  * Host account read a Host environment variable (a global owner for `*_API_KEY` names toward any
  * address; the local CLI for any name), through which route, and what leaves the Host (never a value).
  */
-import { createHttpHost } from '@zhin.js/host-http/node';
-import { LOCAL_SOCKET_CREDENTIAL_ID, LOCAL_SOCKET_USER_ID, type ConsoleUserPrincipal } from '@zhin.js/host-http';
+import { createHttpHost } from '@zhin.js/http/node';
+import { LOCAL_SOCKET_CREDENTIAL_ID, LOCAL_SOCKET_USER_ID, type ConsoleUserPrincipal } from '@zhin.js/http';
 import { CONSOLE_PERMISSION_LIST } from '@zhin.js/console-protocol';
 import { MemoryPersonalSessionRepository, PersonalSessionService } from '@zhin.js/agent/personal-session';
 import {

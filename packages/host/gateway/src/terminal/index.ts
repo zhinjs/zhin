@@ -1,4 +1,4 @@
-import { jsonResponse, readJsonBody, type ConsolePrincipal } from '@zhin.js/host-http';
+import { jsonResponse, readJsonBody, type ConsolePrincipal } from '@zhin.js/http';
 import { parseTerminalConfig, type TerminalConfig } from './config.js';
 import type { TerminalModuleLoaders } from './modules.js';
 import {
@@ -17,7 +17,7 @@ export * from './tickets.js';
 export * from './service.js';
 export type { TerminalModuleLoaders, PtyModule, SshModule } from './modules.js';
 
-/** Structural subset of `HttpHost` (`@zhin.js/host-http`). */
+/** Structural subset of `HttpHost` (`@zhin.js/http`). */
 export interface TerminalHttpHost {
   route(
     method: string,

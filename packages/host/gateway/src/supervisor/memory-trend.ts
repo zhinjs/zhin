@@ -3,7 +3,7 @@
  * channel (`memory`, every 30 s), a bounded history for the Console and the CLI, and the
  * `gateway.memoryAlert` threshold. The gateway only warns; it never restarts the instance for it.
  */
-import type { InstanceMemoryPayload } from '@zhin.js/host-http/bridge';
+import type { InstanceMemoryPayload } from '@zhin.js/http/bridge';
 
 /** One sample as the gateway keeps it; `at` is the gateway's receive time. */
 export interface InstanceMemorySample {

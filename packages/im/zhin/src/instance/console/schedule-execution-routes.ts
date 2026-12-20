@@ -1,5 +1,5 @@
-import { jsonResponse } from '@zhin.js/host-http';
-import type { HttpHost } from '@zhin.js/host-http';
+import { jsonResponse } from '@zhin.js/http';
+import type { HttpHost } from '@zhin.js/http';
 import type { SnapshotReader } from '@zhin.js/kernel';
 import type { ScheduleHistoryCursor, ScheduleExecutionHistoryPort } from '@zhin.js/agent/runtime';
 import { withGenerationAgentConsole } from './agent-console.js';

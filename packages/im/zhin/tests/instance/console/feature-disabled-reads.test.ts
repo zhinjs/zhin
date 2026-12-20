@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createHttpHost } from '@zhin.js/http/node';
 import { SnapshotStore, rootPluginId, type SnapshotState } from '@zhin.js/kernel';
 import { adapterFeatureId } from '@zhin.js/adapter';
 import { withTestUsers } from '../utils/console-users.js';

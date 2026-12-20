@@ -1,4 +1,4 @@
-import { isGlobalOwnerPrincipal, isLocalSocketPrincipal, type ConsoleUserPrincipal } from '@zhin.js/host-http';
+import { isGlobalOwnerPrincipal, isLocalSocketPrincipal, type ConsoleUserPrincipal } from '@zhin.js/http';
 import { LOCAL_OWNER_PRINCIPAL } from '../../src/http/local-principal.js';
 
 // #1250: CLI-only inference routes recognise the control-socket principal and nothing else.

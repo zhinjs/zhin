@@ -2,7 +2,7 @@ import { createEndpointSpecification, endpointSpec, type Endpoint, type Endpoint
 /**
  * GithubEndpoint — lifecycle, outbound send, inbound admit.
  */
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger } from '@zhin.js/logger';
 import type { CapabilityId, PluginDatabaseHost } from 'zhin.js';
 import { GhClient } from './gh-client.js';

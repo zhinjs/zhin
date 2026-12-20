@@ -1,4 +1,4 @@
-import { globalPermissions, isUserPrincipal, requestMeta, type ConsoleUserPrincipal, type TokenRegistry } from '@zhin.js/host-http';
+import { globalPermissions, isUserPrincipal, requestMeta, type ConsoleUserPrincipal, type TokenRegistry } from '@zhin.js/http';
 import type { ConsoleIamService } from '../iam/service.js';
 import { installConsoleTerminal, type ConsoleTerminalHandle, type InstallConsoleTerminalOptions, type TerminalHttpHost } from './index.js';
 import type { TerminalPrincipal } from './service.js';

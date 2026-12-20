@@ -21,7 +21,7 @@ import {
   type PluginId,
   type RuntimeSnapshot,
 } from '@zhin.js/kernel';
-import type { ConsoleAuditEntry } from '@zhin.js/host-http';
+import type { ConsoleAuditEntry } from '@zhin.js/http';
 import { readFeatureConversationDeclaration, type JsonSchema, type RootResourceInstaller } from '@zhin.js/runtime';
 import { containsEnvironmentReference, dispatchFeatureConsoleRpc, type FeatureRpcContext, type FeatureRpcReply } from './console/module.js';
 import { AMBIENT_FEATURE_ID, AMBIENT_FEATURE_WORDS } from '@zhin.js/core/runtime';

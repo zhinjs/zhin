@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_LOCK_FILE } from '@zhin.js/http';
 import { waitForDependencyTransaction } from '../../src/instance/dependency-transaction-wait.js';
 
 const roots: string[] = [];

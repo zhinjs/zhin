@@ -1,4 +1,4 @@
-import { verifyProtocolAccessToken, type ProtocolAuthRequest } from '@zhin.js/host-http';
+import { verifyProtocolAccessToken, type ProtocolAuthRequest } from '@zhin.js/http';
 
 export function verifyMilkyAccessToken(accessToken: string | undefined, request: ProtocolAuthRequest): boolean {
   // Webhook semantics: no configured token admits any caller (reverse sockets use verifyProtocolAccessToken).

@@ -1,4 +1,4 @@
-import { jsonResponse } from '@zhin.js/host-http';
+import { jsonResponse } from '@zhin.js/http';
 import {
   CONSOLE_INTERNAL_ERROR_MESSAGE,
   type ConsoleApiErrorBody,

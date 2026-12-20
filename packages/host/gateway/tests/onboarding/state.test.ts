@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ConsolePrincipal } from '@zhin.js/host-http';
+import type { ConsolePrincipal } from '@zhin.js/http';
 import {
   detectConfiguredSteps, OnboardingError, OnboardingService, OnboardingStateStore, emptyOnboardingState,
 } from '../../src/onboarding/index.js';

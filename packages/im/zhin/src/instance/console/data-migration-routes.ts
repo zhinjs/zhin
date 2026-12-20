@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { extractBearerToken, HttpBodyError, isExplicitConsolePrincipal, jsonResponse, readJsonBody, type HttpHost, type RouteContext } from '@zhin.js/host-http';
+import { extractBearerToken, HttpBodyError, isExplicitConsolePrincipal, jsonResponse, readJsonBody, type HttpHost, type RouteContext } from '@zhin.js/http';
 import { withNoStore } from './no-store.js';
 import { DataMigrationError, normalizeDeliveryTarget, type PluginId, type SnapshotReader } from '@zhin.js/kernel';
 import { DataMigrationController, DataMigrationPlanStore } from '@zhin.js/runtime';

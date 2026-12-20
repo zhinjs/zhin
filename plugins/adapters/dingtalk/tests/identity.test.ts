@@ -5,8 +5,8 @@ import { MemoryDesiredRepository } from '../../test-utils/desired-repository.js'
 import { DingTalkAdapter } from '../src/adapter.js';
 import { dingtalkFailureReason, type DingTalkFetch } from '../src/client.js';
 import type { DingTalkEndpointConfig } from '../src/protocol.js';
-import { httpHostToken } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { httpHostToken } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import definition from '../adapters/dingtalk/index.js';
 
 class ProbeAdapter extends DingTalkAdapter {

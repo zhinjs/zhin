@@ -33,10 +33,10 @@ pnpm add @zhin.js/adapter-kook
 
 - `@zhin.js/adapter` — 约定式 `adapters/kook/index.ts`（`defineAdapter`）
 - `@zhin.js/core` — `endpoint[endpointSpec].events` 入站、`outboundMessageToken` 出站
-- `@zhin.js/host-http` — Webhook 模式 POST 路由（WebSocket 不需要）
+- `@zhin.js/http` — Webhook 模式 POST 路由（WebSocket 不需要）
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
-- **WebSocket 路径无需** `@zhin.js/host-http` / `@zhin.js/host-router`
+- **WebSocket 路径无需** `@zhin.js/http` / `@zhin.js/host-router`
 
 入站：`endpoint[endpointSpec].events.emit('message.receive', { conversation, message, content, sender, metadata })`（ConversationRef：`channel` 频道消息带 guild `parent`，`private` 私聊）
 
@@ -50,7 +50,7 @@ pnpm add @zhin.js/adapter-kook
 | **邀请入服** | 将机器人邀请到目标服务器，并授予查看频道、发送消息等权限 |
 | **WebSocket（默认）** | `kook-client` 正向连接；无需公网 URL |
 | **Webhook** | 需公网 HTTPS + Host `httpHostToken`；与 WebSocket 互斥 |
-| **host-http** | 仅 Webhook 模式需要 |
+| **`@zhin.js/http`** | 仅 Webhook 模式需要 |
 
 必填字段（`endpoints[i]`）：`id`、`token`。
 

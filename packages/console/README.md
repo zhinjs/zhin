@@ -32,7 +32,7 @@ zhin-console（独立仓库）    壳层 UI、登录、内置页；依赖 @zhin.
 | [client](./client/) | `@zhin.js/client` | Remote Console 客户端 SDK（无 UI） |
 | [ui](./ui/) | `@zhin.js/console-ui` | Console 与插件页面共用的组件库、页面外壳与设计令牌，带编译好的 `styles.css`（ADR 0063，只给浏览器用） |
 
-Console Host（PageManager 与管理面 REST）由 `@zhin.js/cli` 作为 composition root 基于 `@zhin.js/host-http` + `@zhin.js/pagemanager` 自动装配，无需安装任何 Host 插件。
+Console Host（PageManager 与管理面 REST）由 `@zhin.js/cli` 作为 composition root 基于 `@zhin.js/http` + `@zhin.js/pagemanager` 自动装配，无需安装任何 Host 插件。
 
 ## Remote Console 快速路径
 

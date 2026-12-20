@@ -303,4 +303,4 @@ pnpm --filter @zhin.js/client build
 
 - [Remote Console 使用说明](../../../docs/console/index.md)
 - [Console 栈概览](../README.md)
-- [@zhin.js/host-http（Console/HTTP Host 传输）](../../host/http/README.md)
+- [@zhin.js/http（Console/HTTP Host 传输）](../../host/http/README.md)

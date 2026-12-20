@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jsonResponse } from '@zhin.js/host-http-contract';
+import { jsonResponse } from '@zhin.js/http/contract';
 import { createHttpRouter } from '../src/http-host.js';
 import type { ConsolePrincipal } from '../src/access-control.js';
 import { bindGenerationAdmission, createGenerationAdmissionGate } from '@zhin.js/kernel';

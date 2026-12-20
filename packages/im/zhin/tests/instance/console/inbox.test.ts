@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dispatchExtendedConsoleRpc } from '@zhin.js/host-http';
+import { dispatchExtendedConsoleRpc } from '@zhin.js/http';
 import type { RuntimeMessageEvent } from '@zhin.js/core/runtime';
 import {
   INBOX_TABLE_MESSAGE,

@@ -7,7 +7,7 @@
  * Like the task results route, only the live connection owner's messages are listed: a record whose
  * sender is neither the owner nor the owner's simulated id (ADR 0060 §5.4) is never returned.
  */
-import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/host-http';
+import { invalidLocaleResponse, jsonResponse, type HttpHost } from '@zhin.js/http';
 import { formatMessageOutcome, type MessageOutcomeReader, type MessageOutcomeRecord } from '@zhin.js/core/runtime';
 import { queryLocale, type Locale, type SnapshotReader } from '@zhin.js/kernel';
 import type { ConsoleConversationOutcome } from '@zhin.js/console-protocol';

@@ -3,7 +3,7 @@ import { PassThrough } from 'node:stream';
 import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ConsolePrincipal } from '@zhin.js/host-http';
+import type { ConsolePrincipal } from '@zhin.js/http';
 import { PluginManagementWorkflow } from '../../src/plugin-management/workflow.js';
 import {
   createStreamingPackageManager, detectPackageManager, installPackages, OnboardingError, OnboardingService,

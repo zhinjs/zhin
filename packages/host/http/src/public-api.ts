@@ -1,6 +1,6 @@
 /**
- * Plugin-facing HTTP Host contract exposed from `@zhin.js/host-http`.
- * @module @zhin.js/host-http
+ * Plugin-facing HTTP Host contract exposed from `@zhin.js/http`.
+ * @module @zhin.js/http
  */
 export {
   httpHostToken,

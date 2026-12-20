@@ -389,8 +389,8 @@ head before versioning. No npm registry state or real-provider capability was qu
 | `@zhin.js/feature-kit` | `1.1.9` | `1.1.10` | D |
 | `@zhin.js/game-kit` | `1.1.18` | `1.1.19` | D |
 | `@zhin.js/handler` | `1.1.9` | `1.1.10` | D |
-| `@zhin.js/host-http` | `1.1.11` | `1.1.12` | D |
-| `@zhin.js/host-http-contract` | `1.1.1` | `1.1.1` | — |
+| `@zhin.js/http` | `1.1.11` | `1.1.12` | D |
+| `@zhin.js/http/contract` | `1.1.1` | `1.1.1` | — |
 | `@zhin.js/html-renderer` | `1.1.3` | `1.1.3` | — |
 | `@zhin.js/im-contract` | `1.1.9` | `1.1.9` | — |
 | `@zhin.js/interaction` | `1.1.2` | `1.1.2` | — |

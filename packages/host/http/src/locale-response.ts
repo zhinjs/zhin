@@ -1,4 +1,4 @@
-import { jsonResponse } from '@zhin.js/host-http-contract';
+import { jsonResponse } from './contract/index.js';
 
 /**
  * 400 for a `?locale=` that `queryLocale` rejects (#1250 batch 77). Every Console route — the

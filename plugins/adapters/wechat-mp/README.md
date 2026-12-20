@@ -22,7 +22,7 @@ pnpm add @zhin.js/adapter-wechat-mp
 
 - `@zhin.js/adapter` — 约定式 `adapters/wechat-mp/index.ts`（`defineAdapter`）
 - `@zhin.js/core` — `endpointSpec.events` 入站、`outboundMessageToken` 出站
-- `@zhin.js/host-http` — `httpHostToken` 注册 Webhook 路由（**非** legacy host-router/Koa）
+- `@zhin.js/http` — `httpHostToken` 注册 Webhook 路由（**非** legacy host-router/Koa）
 - `zhin.js` — `plugin.ts`（`definePlugin`）
 - 配置经插件 `schema.json` 落到顶层 `<instanceKey>`
 
@@ -36,7 +36,7 @@ pnpm add @zhin.js/adapter-wechat-mp
 |------|------|
 | **公众号** | 已注册微信公众号，并在 [微信公众平台](https://mp.weixin.qq.com/) 获取 `AppID`、`AppSecret` |
 | **服务器配置** | 配置 Token（与 `token` 字段一致）；服务器 URL 须公网可访问 |
-| **host-http** | **必需** — Runtime Host 提供 HTTP；适配器在 `path` 上注册 GET/POST |
+| **`@zhin.js/http`** | **必需** — Runtime Host 提供 HTTP；适配器在 `path` 上注册 GET/POST |
 | **响应时限** | 微信要求 **5 秒内**响应；超时会导致接入失败 |
 | **回复模式** | 默认 `replyMode: passive`（订阅号被动回复）；服务号可设 `customer_service` |
 | **消息加密** | 可选；`encrypt: true` + `encodingAESKey`；`encryptMode: compatible`（默认）或 `secure` |

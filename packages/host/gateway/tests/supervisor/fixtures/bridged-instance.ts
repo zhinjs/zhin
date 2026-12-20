@@ -1,5 +1,5 @@
 // Bridged instance for InstanceSupervisor tests: serves HTTP / WS routes through the control channel only.
-import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/host-http/bridge';
+import { createBridgedHttpHost, openInstanceControlChannel } from '@zhin.js/http/bridge';
 
 const channel = openInstanceControlChannel();
 if (!channel) throw new Error('expected a gateway control channel');

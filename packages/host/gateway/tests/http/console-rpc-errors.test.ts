@@ -1,4 +1,4 @@
-import type { RouteContext, TokenRegistry } from '@zhin.js/host-http';
+import type { RouteContext, TokenRegistry } from '@zhin.js/http';
 import { GATEWAY_RPC, type GatewayRpcResponse } from '@zhin.js/console-protocol';
 import { createGatewayConsoleRpc } from '../../src/http/console-rpc.js';
 import { testUser } from '../utils/console-users.js';

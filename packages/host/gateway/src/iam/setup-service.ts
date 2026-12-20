@@ -8,7 +8,7 @@ import {
 } from '@zhin.js/database';
 import { expandEnvironmentValue, isWholeEnvironmentReference } from '@zhin.js/kernel';
 import type { DatabaseDialectDefinition } from '@zhin.js/scaffold-wizard';
-import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/http';
 import { ConfigCommitRefusedError } from '../config/configuration.js';
 import { loadScaffoldWizard } from '../scaffold-wizard-loader.js';
 import { IamError, type ConsoleIamService, type ConsoleUserView } from './service.js';

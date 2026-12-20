@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SnapshotStore, childPluginId, rootPluginId, type PluginId, type PluginNodeSnapshot, type SnapshotState } from '@zhin.js/kernel';
 import { adapterFeatureId, type EndpointConfigDriftEntry } from '@zhin.js/adapter';
-import type { PluginManagementState } from '@zhin.js/host-http';
+import type { PluginManagementState } from '@zhin.js/http';
 import { createAttentionSources } from '../../../src/instance/console/attention-sources.js';
 import { collectAttention } from '../../../src/instance/console/attention.js';
 import type { ConsoleRpcComposition } from '../../../src/instance/console/rpc-composition.js';

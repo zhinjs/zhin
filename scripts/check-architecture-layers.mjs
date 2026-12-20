@@ -28,7 +28,7 @@ const repoRoot = path.resolve(__dirname, '..');
 // kernel（插件模型、宿主 token、Feature provider 基座与通用原语，不依赖任何 IM 层）
 // → provider 包（adapter/command/component/middleware/handler/tool/skill/agent-feature/mcp-feature）
 // → runtime（RootHost 装配 + isolate / config-file）。
-// packages/host/http-contract 是协议 Host 的最小端口（路由 + body），零业务依赖。
+// packages/host/http/src/contract（@zhin.js/http/contract）是协议 Host 的最小端口（路由 + body），零依赖。
 // packages/host/http 是具体 HTTP / WebSocket Host，仅依赖 basic + kernel。
 /** `@zhin.js/cli` and `@zhin.js/gateway`: no IM layer (ADR 0054 §0). */
 export const managementLayerAllowed = Object.freeze([
@@ -40,7 +40,6 @@ export const managementLayerAllowed = Object.freeze([
   'packages/im/kernel',
   'packages/im/runtime',
   'packages/host/http',
-  'packages/host/http-contract',
 ]);
 function managementAllowed(extra) {
   return [...managementLayerAllowed, ...extra];
@@ -55,7 +54,8 @@ export const layers = {
   // Console wire SSOT must remain zero-dependency so browsers, both Hosts and
   // external Console builds can share it without pulling runtime packages.
   'packages/console/protocol': { level: 0, allowedImports: [] },
-  'packages/host/http-contract': { level: 0, allowedImports: [] },
+  // @zhin.js/http/contract: the protocol Hosts' narrow route + body port, zero dependencies.
+  'packages/host/http/src/contract': { level: 0, allowedImports: [] },
   'basic/cli': { level: 0, allowedImports: managementAllowed(['basic', 'packages/host/gateway', 'packages/console']) },
   'basic': { level: 0, allowedImports: ['basic'] },
   'packages/im/jsx': { level: 0, allowedImports: ['packages/im/im-contract'] },
@@ -77,7 +77,7 @@ export const layers = {
   'packages/im/runtime': { level: 1, allowedImports: [...providerLayerAllowed, 'packages/im/adapter', 'packages/im/command', 'packages/im/component', 'packages/im/middleware', 'packages/im/handler', 'packages/im/tool', 'packages/im/skill', 'packages/im/agent-feature', 'packages/im/mcp-feature', 'packages/im/prompt-section', 'packages/im/schedule-feature'] },
   // ADR 0054: the management gateway never loads zhin.js, IM layers or plugin code.
   'packages/host/gateway': { level: 1, allowedImports: managementAllowed(['packages/console/protocol']) },
-  'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/protocol', 'packages/host/http-contract'] },
+  'packages/host/http': { level: 1, allowedImports: ['basic', 'packages/im/kernel', 'packages/console/protocol', 'packages/host/http/src/contract'] },
   'packages/im/kernel': { level: 1, allowedImports: ['basic'] },
   'packages/im/ai': { level: 2, allowedImports: ['basic', 'packages/im/kernel'] },
   'packages/im/harness': { level: 3, allowedImports: ['basic', 'packages/im/im-contract', 'packages/im/kernel', 'packages/im/core'] },
@@ -93,8 +93,8 @@ export const layers = {
   'packages/im/zhin': { level: 5, allowedImports: ['packages/im/jsx', 'basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/im/runtime', 'packages/im/permission', 'packages/im/middleware', 'packages/im/schedule-feature'] },
   // Protocol Hosts consume only the narrow HTTP route contract; they must not
   // depend on the concrete HTTP Host implementation.
-  'packages/host/mcp': { level: 7, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/tool', 'packages/host/http-contract'] },
-  'packages/host/a2a': { level: 7, allowedImports: ['basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/host/http-contract'] },
+  'packages/host/mcp': { level: 7, allowedImports: ['basic', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/tool', 'packages/host/http/src/contract'] },
+  'packages/host/a2a': { level: 7, allowedImports: ['basic', 'packages/im/harness', 'packages/im/kernel', 'packages/im/ai', 'packages/im/core', 'packages/im/agent', 'packages/host/http/src/contract'] },
   'packages/console/contract': { level: 10, allowedImports: ['basic', 'packages/im/ai', 'packages/console/protocol'] },
   'packages/console/pagemanager': { level: 11, allowedImports: ['basic', 'packages/console/contract', 'packages/im/kernel', 'packages/im/runtime'] },
   'packages/console/client': { level: 12, allowedImports: ['basic', 'packages/console/protocol', 'packages/console/contract'] },
@@ -118,12 +118,12 @@ export const packageNameToPath = {
   '@zhin.js/agent': 'packages/im/agent',
   '@zhin.js/adapter-onebot-events': 'packages/im/adapter-onebot-events',
   'zhin.js': 'packages/im/zhin',
-  '@zhin.js/host-http': 'packages/host/http',
+  '@zhin.js/http': 'packages/host/http',
   '@zhin.js/gateway': 'packages/host/gateway',
   '@zhin.js/speech': 'packages/toolkit/speech',
   '@zhin.js/testing': 'packages/toolkit/testing',
   '@zhin.js/html-renderer': 'packages/toolkit/html-renderer',
-  '@zhin.js/host-http-contract': 'packages/host/http-contract',
+  '@zhin.js/http/contract': 'packages/host/http/src/contract',
   '@zhin.js/mcp': 'packages/host/mcp',
   '@zhin.js/a2a': 'packages/host/a2a',
   '@zhin.js/permission': 'packages/im/permission',
@@ -282,8 +282,8 @@ export function checkImport(sourceLayer, sourceFile, importPath) {
       packageName = importPath.split('/')[0];
     }
 
-    // 获取目标层级路径
-    targetLayerPath = packageNameToPath[packageName];
+    // 获取目标层级路径（子路径有自己的层级时优先，如 @zhin.js/http/contract）
+    targetLayerPath = packageNameToPath[importPath] ?? packageNameToPath[packageName];
     if (!targetLayerPath) {
       // 未知包，允许（可能是外部依赖）
       return { valid: true };
@@ -466,10 +466,6 @@ const zeroRuntimeDependencyContracts = [
     directory: 'packages/console/protocol',
     packageName: '@zhin.js/console-protocol',
   },
-  {
-    directory: 'packages/host/http-contract',
-    packageName: '@zhin.js/host-http-contract',
-  },
 ];
 for (const contract of zeroRuntimeDependencyContracts) {
   const manifestPath = `${contract.directory}/package.json`;
@@ -483,6 +479,28 @@ for (const contract of zeroRuntimeDependencyContracts) {
         file: manifestPath,
         import: dependency,
         reason: `${contract.packageName} must remain zero-runtime-dependency (${section})`,
+      });
+    }
+  }
+}
+
+// @zhin.js/http/contract ships inside @zhin.js/http, so its manifest cannot show its
+// dependencies: the subpath stays Web-standard only by importing nothing but its own files.
+const zeroDependencySubpaths = [
+  { directory: 'packages/host/http/src/contract', specifier: '@zhin.js/http/contract' },
+];
+for (const subpath of zeroDependencySubpaths) {
+  const root = path.join(repoRoot, subpath.directory);
+  const files = [];
+  walkTs(root, files);
+  for (const file of files) {
+    for (const importPath of parseImports(fs.readFileSync(file, 'utf8'), { includeTypeOnly: true })) {
+      const target = importPath.startsWith('.') ? path.resolve(path.dirname(file), importPath) : null;
+      if (target && (target === root || target.startsWith(`${root}${path.sep}`))) continue;
+      violations.push({
+        file: path.relative(repoRoot, file),
+        import: importPath,
+        reason: `${subpath.specifier} must remain zero-dependency (imports only files under ${subpath.directory})`,
       });
     }
   }

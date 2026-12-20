@@ -66,4 +66,4 @@ pnpm --filter @zhin.js/pagemanager build
 - [Console 页面与布局](../../../docs/authoring/console-pages.md)
 - [@zhin.js/console-protocol](../protocol/README.md)
 - [@zhin.js/client](../client/README.md)
-- [@zhin.js/host-http（Console/HTTP Host 传输）](../../host/http/README.md)
+- [@zhin.js/http（Console/HTTP Host 传输）](../../host/http/README.md)

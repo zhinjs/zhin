@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, DEPENDENCY_TRANSACTION_LOCK_FILE, jsonResponse, type ConsoleAuditEntry, type WsConnection } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE, DEPENDENCY_TRANSACTION_LOCK_FILE, jsonResponse, type ConsoleAuditEntry, type WsConnection } from '@zhin.js/http';
 import {
   EMPTY_ROUTE_TABLE,
   type BridgeRouteTable,
   type InstanceRequestContext,
   type InstanceWsOpenInfo,
-} from '@zhin.js/host-http/bridge';
+} from '@zhin.js/http/bridge';
 import type { ConsolePluginPermissionInfo, GatewayPackageEvent } from '@zhin.js/console-protocol';
 import { startGateway, type GatewayInstanceTransport, type RunningGateway } from '../../src/http/start-gateway.js';
 import { GatewayHttpServer } from '../../src/http/gateway-http-server.js';

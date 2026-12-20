@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getLogger } from '@zhin.js/logger';
-import { EMPTY_ROUTE_TABLE } from '@zhin.js/host-http/bridge';
+import { EMPTY_ROUTE_TABLE } from '@zhin.js/http/bridge';
 import { startGateway, type RunningGateway } from '../../src/http/start-gateway.js';
 
 const fixture = fileURLToPath(new URL('../supervisor/fixtures/fake-instance.mjs', import.meta.url));

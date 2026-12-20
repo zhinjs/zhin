@@ -11,7 +11,7 @@ import {
   ConsoleAuthenticationError, ConsoleConnectionError, ConsoleRequestUnconfirmedError, ConsoleRpcError, requestPluginConsole,
 } from '../plugin-management/console-client.js';
 import { ConfigCommitRefusedError, parseConfigurationPath, REDACTED_CONFIG_VALUE } from '@zhin.js/gateway/config';
-import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/http';
 import { isCliDebug } from '../utils/cli-flags.js';
 import { createOfflineConfigurationStore, ENVIRONMENT_NAME, requireConfigFile } from '../utils/config-offline.js';
 

@@ -1,8 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { HttpHandler } from '@zhin.js/host-http';
-import { authorizeConsoleHttp } from '@zhin.js/host-http';
+import type { HttpHandler } from '@zhin.js/http';
+import { authorizeConsoleHttp } from '@zhin.js/http';
 import { FileScheduleHistoryRepository, ScheduleExecutionHistory, type ScheduleRunContext, type ScheduleHistoryResult } from '@zhin.js/agent/runtime';
 import { registerScheduleExecutionRoutes } from '../../../src/instance/console/schedule-execution-routes.js';
 import { createScheduleExecutionFixture, createFixtureFileWriter, scheduleFixtureJob } from '../../../../agent/tests/helpers/schedule-execution-fixture.js';

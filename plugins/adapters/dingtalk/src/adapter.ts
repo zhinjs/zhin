@@ -2,7 +2,7 @@ import { Adapter, type AdapterContext, type ConfigurationIdentityContext, type E
 import { DingTalkEndpoint } from './endpoint.js';
 import { resolveDingTalkConfig, type DingTalkEndpointConfig } from './protocol.js';
 import { requestDingTalkAccessToken, type DingtalkClientEventMap, type DingTalkFetch } from './client.js';
-import { httpHostToken } from '@zhin.js/host-http';
+import { httpHostToken } from '@zhin.js/http';
 
 export class DingTalkAdapter extends Adapter<DingTalkEndpoint, DingTalkEndpointConfig, DingtalkClientEventMap> {
   readonly #context: AdapterContext<DingTalkEndpointConfig>;

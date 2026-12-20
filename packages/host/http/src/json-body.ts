@@ -4,4 +4,4 @@ export {
   readJsonBody,
   readTextBody,
   type HttpBodyReadOptions,
-} from '@zhin.js/host-http-contract';
+} from './contract/index.js';

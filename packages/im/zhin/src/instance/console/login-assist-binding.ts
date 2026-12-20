@@ -1,5 +1,5 @@
 import { withoutLoginMedia, type LoginAssist } from '@zhin.js/core';
-import type { ConsoleEventHub } from '@zhin.js/host-http';
+import type { ConsoleEventHub } from '@zhin.js/http';
 import { bindLoginAssistStdin } from './login-assist-stdin.js';
 
 interface LoginAssistBinding {

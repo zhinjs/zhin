@@ -6,7 +6,7 @@ import {
 } from '@zhin.js/kernel';
 import { CommandIndex, type CommandDefinition } from '@zhin.js/command';
 import type { ConsoleConfigPatchRequest, ConsoleConfigPatchResult } from '@zhin.js/console-protocol';
-import type { ConsoleAuditEntry } from '@zhin.js/host-http';
+import type { ConsoleAuditEntry } from '@zhin.js/http';
 import { FeatureOverrideStore } from '../../src/instance/console/feature-override-store.js';
 import { dispatchFeatureConsoleRpc } from '../../src/instance/console/console-feature-rpc.js';
 import { ChatPeople } from '../../src/instance/chat-people.js';

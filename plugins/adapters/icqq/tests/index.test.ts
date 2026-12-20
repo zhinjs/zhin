@@ -20,7 +20,7 @@ describe('@zhin.js/adapter-icqq package', () => {
     expect(pkg.dependencies['@zhin.js/tool']).toBe('workspace:*');
     expect(pkg.dependencies['@zhin.js/skill']).toBe('workspace:*');
     expect(pkg.dependencies['@zhin.js/agent-feature']).toBe('workspace:*');
-    expect(pkg.dependencies['@zhin.js/host-http']).toBeUndefined();
+    expect(pkg.dependencies['@zhin.js/http']).toBeUndefined();
     expect(pkg.zhin.features.map((f: { package: string }) => f.package)).toContain('@zhin.js/tool');
     expect(pkg.zhin.features.map((f: { package: string }) => f.package)).toContain('@zhin.js/skill');
     expect(pkg.zhin.features.map((f: { package: string }) => f.package)).toContain('@zhin.js/agent-feature');

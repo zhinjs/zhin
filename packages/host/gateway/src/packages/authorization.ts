@@ -1,4 +1,4 @@
-import type { ConsolePrincipal } from '@zhin.js/host-http';
+import type { ConsolePrincipal } from '@zhin.js/http';
 import {
   CONSOLE_PERMISSIONS,
   grantsAllow,

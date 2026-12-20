@@ -18,7 +18,7 @@ import {
   type ConsolePrincipal,
   type ConsoleRpcDecision,
   type HttpHost,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import {
   ConsoleRpcRequestScope,
 } from './rpc-context.js';

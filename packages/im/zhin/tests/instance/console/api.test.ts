@@ -10,8 +10,8 @@ import { createConfigDocument } from '@zhin.js/runtime';
 // source, which ran inside the first Agent test's 10 s budget and timed out under suite load.
 // The tests below still `await import()` it so the Console's lazy loader sees it cached.
 import '@zhin.js/agent/runtime';
-import { createConsoleEventHub, type ConsoleAuditEntry, type HttpHost } from '@zhin.js/host-http';
-import { createHttpHost } from '@zhin.js/host-http/node';
+import { createConsoleEventHub, type ConsoleAuditEntry, type HttpHost } from '@zhin.js/http';
+import { createHttpHost } from '@zhin.js/http/node';
 import type { ConsoleRuntime } from '@zhin.js/pagemanager/plugin-runtime';
 import type { ImRuntime, RuntimeMessageEvent } from '@zhin.js/core/runtime';
 import {

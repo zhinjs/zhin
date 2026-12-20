@@ -1,4 +1,4 @@
-import { HttpBodyError, readJsonBody, isProjectPathAllowed, type HttpHost, jsonResponse } from '@zhin.js/host-http';
+import { HttpBodyError, readJsonBody, isProjectPathAllowed, type HttpHost, jsonResponse } from '@zhin.js/http';
 import { realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { SnapshotReader } from '@zhin.js/kernel';

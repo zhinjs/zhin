@@ -29,7 +29,7 @@ import {
   createEndpointOperation,
   type EndpointGroupRequest,
 } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import {
   type ConversationRef,
   type ConversationReference,

@@ -33,7 +33,7 @@ The owning `Adapter` manages desired accounts and running incarnations. The actu
 
 - `@zhin.js/adapter` — convention-based `adapters/wecom/index.ts` (`defineAdapter`)
 - `@zhin.js/core` — `endpoint[endpointSpec].events.emit(...)` inbound, `outboundMessageToken` outbound
-- `@zhin.js/host-http` — `httpHostToken` registers Webhook route (**not** legacy host-router/Koa)
+- `@zhin.js/http` — `httpHostToken` registers Webhook route (**not** legacy host-router/Koa)
 - `zhin.js` — `plugin.ts` (`definePlugin`)
 - Configuration goes to the top-level `<instanceKey>` block via the plugin's `schema.json`
 

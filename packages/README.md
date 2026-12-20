@@ -28,9 +28,8 @@ packages/
   toolkit/      # 脚手架与独立库
     create-zhin/
     scaffold-wizard/   # 共享项目配置向导（create-zhin-app + zhin setup）
-  host/         # Host 运行时（http、http-contract、mcp、a2a）
+  host/         # Host 运行时（http 含 /contract 子路径、mcp、a2a）
     http/
-    http-contract/
     mcp/
     a2a/
 ```

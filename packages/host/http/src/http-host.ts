@@ -4,7 +4,7 @@
  * Routes take a Web standard `Request` and return a `Response`; WebSocket routes
  * receive a {@link WsConnection}. The router owns matching, CORS, Console
  * authentication and generation admission. A transport (the in-process Node
- * server in `@zhin.js/host-http/node`, later the gateway bridge) feeds it
+ * server in `@zhin.js/http/node`, later the gateway bridge) feeds it
  * `Request`s and upgrade requests. Nothing here imports `node:http` or `ws`.
  */
 import { formatCompact, getLogger } from '@zhin.js/logger';
@@ -14,7 +14,7 @@ import {
   type GenerationAdmissionBindable,
   type GenerationAdmissionGate,
 } from '@zhin.js/kernel';
-import { HttpBodyError, jsonResponse, type HttpRouteContext } from '@zhin.js/host-http-contract';
+import { HttpBodyError, jsonResponse, type HttpRouteContext } from './contract/index.js';
 import {
   TokenRegistry,
   extractBearerToken,

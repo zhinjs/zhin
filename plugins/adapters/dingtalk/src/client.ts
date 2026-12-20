@@ -6,7 +6,7 @@ import { EndpointDeliveryError } from '@zhin.js/im-contract';
  * DingTalkClient — lifecycle, outbound, admit, OpenAPI helpers for agent tools.
  */
 import { createEndpointOperation, Endpoint, type EndpointSendRequest } from 'zhin.js/adapter';
-import type { HttpHost, HttpRouteRegistration } from '@zhin.js/host-http';
+import type { HttpHost, HttpRouteRegistration } from '@zhin.js/http';
 import { formatCompact, getAdapterLogger, redactSecretText } from '@zhin.js/logger';
 import type { CapabilityId } from 'zhin.js';
 import {

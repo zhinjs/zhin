@@ -207,7 +207,7 @@ ai:
 |---|---|
 | 要改的文件 | `packages/console/protocol/src/status.ts`（`ConsoleMcpServerRow.permit`、新接口的行类型与路径常量）、`permissions.ts`（登记 `GET /introspection/mcp/tools` → `agent.view`）；`packages/im/agent/src/plugin-runtime/host-mcp-status.ts`（连接时记录每个工具的 `hints` 和定档、标注变化警告）、`agent-host-port.ts`（`AgentHostMcpSummary.permit`，新增可选 `listMcpTools(name)`）、`host/publication-coordinator.ts`；`packages/im/zhin/src/instance/console/agent-runtime-resolver.ts`（合并行）；`packages/host/http/src/console-rest-pages.ts`、`console-rest-pages-helpers.ts`（新接口）；`basic/cli/src/utils/runtime-state.ts`、`commands/lifecycle.ts`（显示计数）、`commands/doctor.ts`（未匹配规则提示）；`packages/im/agent/src/trace/turn-trace.ts`（`mcp_permit_withheld`）及 `zhin trace` 的格式化 |
 | 测试 | 协议权限映射测试（新路由已登记）；`host-mcp-status.test.ts`（计数、标注变化警告）；`publication-mcp-introspection.test.ts`；`basic/cli` 的 status 输出快照；trace 记录的上限与不记参数 |
-| 发布 | `@zhin.js/console-protocol` minor（新增类型字段与路径常量）；`@zhin.js/agent` minor（新增可选端口方法、trace 记录变体）；`@zhin.js/host-http` minor（新接口）；`@zhin.js/cli` minor（status 输出新增字段） |
+| 发布 | `@zhin.js/console-protocol` minor（新增类型字段与路径常量）；`@zhin.js/agent` minor（新增可选端口方法、trace 记录变体）；`@zhin.js/http` minor（新接口）；`@zhin.js/cli` minor（status 输出新增字段） |
 
 ### P3：定时任务按创建者算
 

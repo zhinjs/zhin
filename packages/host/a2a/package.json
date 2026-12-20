@@ -41,7 +41,7 @@
   "dependencies": {
     "@a2a-js/sdk": "1.0.0-beta.0",
     "@zhin.js/harness": "workspace:*",
-    "@zhin.js/host-http-contract": "workspace:*"
+    "@zhin.js/http": "workspace:*"
   },
   "peerDependencies": {
     "@zhin.js/agent": "workspace:^"
@@ -49,7 +49,6 @@
   "devDependencies": {
     "@types/node": "^26.1.2",
     "@zhin.js/agent": "workspace:*",
-    "@zhin.js/host-http": "workspace:*",
     "@zhin.js/permission": "workspace:*",
     "rimraf": "^6.1.4",
     "typescript": "^6.0.3"

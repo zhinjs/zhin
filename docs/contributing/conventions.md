@@ -93,7 +93,7 @@ flowchart LR
 
 ## Host token 模式
 
-HTTP Host（`@zhin.js/host-http`）统一用 Bearer 凭据鉴权：
+HTTP Host（`@zhin.js/http`）统一用 Bearer 凭据鉴权：
 
 - 客户端请求带 `Authorization: Bearer <token>`（会话令牌、API 令牌，或初始化前的 `http.token`）；服务端用 `TokenRegistry`（`packages/host/http/src/token-registry.ts`）解析，`extractBearerToken` 解析头。
 - token 比对走 `timingSafeEqualString`（常数时间比较），不要手写 `===` 比对。

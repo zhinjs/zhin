@@ -1,6 +1,6 @@
 import type { RuntimeMessageDiagnosticsReader } from '@zhin.js/core/runtime';
 import type { ConversationRef } from '@zhin.js/im-contract';
-import { isExplicitConsolePrincipal, jsonResponse, type HttpHost } from '@zhin.js/host-http';
+import { isExplicitConsolePrincipal, jsonResponse, type HttpHost } from '@zhin.js/http';
 import { withNoStore } from './no-store.js';
 import type { ConsoleMessageDiagnostic } from '@zhin.js/console-protocol';
 import { parseBoundedInteger } from '@zhin.js/gateway/http';

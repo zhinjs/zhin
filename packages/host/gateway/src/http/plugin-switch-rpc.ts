@@ -30,7 +30,7 @@ import {
   type ConsoleRpcDecision,
   type RouteContext,
   type TokenRegistry,
-} from '@zhin.js/host-http';
+} from '@zhin.js/http';
 import {
   CONSOLE_DENIAL_REASONS,
   FEATURE_RPC,

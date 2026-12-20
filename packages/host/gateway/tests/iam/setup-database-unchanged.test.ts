@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LOCAL_GATEWAY_RPC } from '../../src/local/protocol.js';
 import { createLocalConsoleAdmin } from '../../src/iam/local-admin.js';
-import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/host-http';
+import { DEPENDENCY_TRANSACTION_BUSY_MESSAGE } from '@zhin.js/http';
 import { ConfigCommitRefusedError } from '../../src/config/configuration.js';
 import { ConsoleSetupService, SETUP_NO_MIGRATION_NOTICE } from '../../src/iam/setup-service.js';
 
