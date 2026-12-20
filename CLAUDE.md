@@ -44,6 +44,7 @@ Custom lint checks:
 - `pnpm check:prod` — 检查生产环境配置（无 console.log/debugger/TODO/FIXME）
 - `pnpm check:plugin` — 检查插件是否符合标准规范（入口文件、测试、README）
 - `pnpm check:no-platform-branches` — 检测运行时代码是否出现平台名分支（应读适配器能力画像，ADR 0044；白名单 `scripts/no-platform-branches-allowlist.json`）
+- `pnpm check:runtime-branches` — 只有 `@zhin.js/js-runtime` 的适配器（`basic/js-runtime/src/adapters/`）能判断 Bun / Node、使用 `process.execPath` 和 `node:module` 钩子；其他代码用 `currentRuntime()`（白名单 `scripts/runtime-branches-allowlist.json`）
 - `pnpm check:no-removed-plugin-api` — 检测是否重新调用已从 public surface 删除的 Plugin lookup API
 - `pnpm check:plugin-capability-publish` — 带 agent/ 的插件发布清单（files、prepublishOnly）
 - `pnpm check:bundle-integrity` — esbuild 打包发布的官方包（ADR 0068，目前 `@zhin.js/agent`，构建脚本 `scripts/bundle-package.mjs`）：源文件不重复、不遗漏，exports 导出名与 `tsc` 一致；先构建再跑（`--build` 自动构建）
@@ -58,7 +59,7 @@ Build pipeline (`turbo.json`): `build` depends on `^build` (topological), output
 ### Dependency layers (bottom → top)
 
 ```
-basic/                      # @zhin.js/logger, schema, database, cli
+basic/                      # @zhin.js/logger, schema, database, js-runtime (Node/Bun adapters), cli
   ↓
 packages/im/kernel          # Scheduling, errors, identity, utilities
   ↓

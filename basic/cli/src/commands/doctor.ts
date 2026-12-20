@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { currentRuntime } from '@zhin.js/js-runtime';
 import chalk from 'chalk';
 import fs from 'fs-extra';
 import path from 'path';
@@ -41,7 +42,6 @@ import {
   findConfigFile,
   formatLegacyConfigHint,
   formatNodeRequirementMessage,
-  isNodeVersionSupported,
   loadRuntimeEnvironmentLayers,
   readConfig,
 } from '@zhin.js/gateway/project';
@@ -935,14 +935,20 @@ export const doctorCommand = new Command('doctor')
 /** Node.js and pnpm checks; they hold inside or outside a project. */
 async function diagnoseEnvironment(): Promise<CheckResult[]> {
   const checks: CheckResult[] = [];
-  // 1. 检查 Node.js 版本
-  const nodeVersion = process.version;
-  const nodeOk = isNodeVersionSupported(nodeVersion);
+  // 1. 检查运行时版本（Node.js；在 Bun 上运行时检查 Bun 自己的版本）
+  const runtime = currentRuntime();
+  const requirement = runtime.requirement();
   checks.push({
-    name: 'Node.js 版本',
-    status: nodeOk ? 'ok' : 'error',
-    message: formatNodeRequirementMessage(nodeVersion),
-    fix: nodeOk ? undefined : '请升级 Node.js（>=22.19.0）: https://nodejs.org 或 nvm install 22',
+    name: `${runtime.name} 版本`,
+    status: requirement.supported ? 'ok' : 'error',
+    message: runtime.id === 'node'
+      ? formatNodeRequirementMessage(requirement.found)
+      : requirement.supported ? `${requirement.found} (${requirement.range})` : `${requirement.found}（需要 ${requirement.range}）`,
+    fix: requirement.supported
+      ? undefined
+      : runtime.id === 'node'
+        ? '请升级 Node.js（>=22.19.0）: https://nodejs.org 或 nvm install 22'
+        : `请升级 ${runtime.name}（${requirement.range}），或改用 Node.js >=22.19.0`,
   });
 
   // 2. 检查 pnpm（可用性与版本，要求 >=9）

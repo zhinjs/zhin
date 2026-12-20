@@ -7,10 +7,12 @@
  * module hooks, TypeScript stripping, version requirements). Flagged, outside
  * `basic/js-runtime/src/adapters/`:
  *
- * - `globalThis.Bun` / `globalThis.Deno` and members of the `Bun` / `Deno` globals,
+ * - `globalThis.Bun` / `globalThis.Deno`, `typeof Bun`, `'Bun' in globalThis` and members of the
+ *   `Bun` / `Deno` globals,
  * - `process.versions.bun` / `process.versions.deno`,
  * - `process.execPath` (spawn through `currentRuntime().childCommand()`),
- * - `registerHooks`, `register` and `stripTypeScriptTypes` of `node:module`.
+ * - `registerHooks`, `register` and `stripTypeScriptTypes` of `node:module` (in a file that imports
+ *   it, or on an inline `require('node:module')`).
  *
  * Comments are ignored (shared string-aware stripper), and so are tests, `.d.ts` files, build
  * output, `scripts/` directories (development tooling that runs on Node) and browser bundles
@@ -30,11 +32,35 @@ const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'lib', 'dist', 'tests', 'test', '__tests__', 'scripts', 'client', 'fixtures', '.turbo']);
 const ALLOWLIST_FILE = path.join(repoRoot, 'scripts/runtime-branches-allowlist.json');
 
+/**
+ * `pattern` runs on code with comments removed and the text of quoted strings blanked (so a log
+ * message that mentions `Bun.version` passes); `quoted` runs on code with comments removed only,
+ * for forms that name the runtime in a string (`'Bun' in globalThis`, `process.versions['bun']`).
+ */
 const RULES = Object.freeze([
-  { id: 'runtime-global', pattern: /\bglobalThis\s*\.\s*(?:Bun|Deno)\b|(?<![.\w$])(?:Bun|Deno)\s*\.\s*[A-Za-z_$]/u },
-  { id: 'runtime-version', pattern: /\bprocess\s*\.\s*versions\s*\??\.\s*(?:bun|deno)\b|\bprocess\s*\.\s*versions\s*\[\s*['"](?:bun|deno)['"]\s*\]/u },
-  { id: 'exec-path', pattern: /\bprocess\s*\.\s*execPath\b/u },
+  {
+    id: 'runtime-global',
+    pattern: /\bglobalThis\s*\??\.\s*(?:Bun|Deno)\b|(?<![.\w$])(?:Bun|Deno)\s*\??\.\s*[A-Za-z_$]|\btypeof\s+(?:Bun|Deno)\b/u,
+    quoted: /\bglobalThis\s*\[\s*['"`](?:Bun|Deno)['"`]\s*\]|['"`](?:Bun|Deno)['"`]\s+in\s+globalThis\b/u,
+  },
+  {
+    id: 'runtime-version',
+    pattern: /\bprocess\s*\.\s*versions\s*\??\.\s*(?:bun|deno)\b/u,
+    quoted: /\bprocess\s*\.\s*versions\s*\??\.?\s*\[\s*['"`](?:bun|deno)['"`]\s*\]/u,
+  },
+  {
+    id: 'exec-path',
+    pattern: /\bprocess\s*\??\.\s*execPath\b|\{[^}]*\bexecPath\b[^}]*\}\s*=\s*process\b/u,
+    quoted: /\bprocess\s*\[\s*['"`]execPath['"`]\s*\]|\{[^}]*\bexecPath\b[^}]*\}\s*from\s*['"](?:node:)?process['"]/u,
+  },
 ]);
+/** `require('node:module').register…` / `getBuiltinModule('node:module').registerHooks…` in one expression. */
+const INLINE_MODULE_HOOK = /\(\s*['"](?:node:)?module['"]\s*\)\s*\??\.\s*(?:register|registerHooks|stripTypeScriptTypes)\b/u;
+
+/** Blanks the text of single-line `'…'` / `"…"` strings (quotes and length kept). */
+export function blankQuotedText(line) {
+  return line.replace(/(['"])((?:\\.|(?!\1)[^\\])*)\1/gu, (_match, quote, body) => `${quote}${' '.repeat(body.length)}${quote}`);
+}
 const NODE_MODULE_IMPORT = /\bfrom\s*['"](?:node:)?module['"]|\bimport\s*\(\s*['"](?:node:)?module['"]\s*\)|\bgetBuiltinModule\s*\(\s*['"](?:node:)?module['"]\s*\)/u;
 const MODULE_HOOK_API = /\b(?:registerHooks|stripTypeScriptTypes)\b|\.\s*register\s*\(/u;
 
@@ -83,10 +109,15 @@ export function findRuntimeBranches(source) {
     }
   }
   lines.forEach((line, index) => {
+    const unquoted = blankQuotedText(line);
     for (const rule of RULES) {
-      if (rule.pattern.test(line)) findings.push({ rule: rule.id, line: index + 1, text: original[index].trim() });
+      if (rule.pattern.test(unquoted) || rule.quoted.test(line)) findings.push({ rule: rule.id, line: index + 1, text: original[index].trim() });
     }
-    if (importsNodeModule && !importLines.has(index + 1) && MODULE_HOOK_API.test(line)) {
+    if (INLINE_MODULE_HOOK.test(line)) {
+      findings.push({ rule: 'node-module-hooks', line: index + 1, text: original[index].trim() });
+      return;
+    }
+    if (importsNodeModule && !importLines.has(index + 1) && MODULE_HOOK_API.test(unquoted)) {
       findings.push({ rule: 'node-module-hooks', line: index + 1, text: original[index].trim() });
     }
   });
