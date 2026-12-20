@@ -2,7 +2,8 @@
 
 Zhin Plugin-first 架构的零生产依赖底座。它定义 Plugin tree、Scope、Capability Slot、
 不可变 RuntimeSnapshot、generation lease、handoff 与 RootController，不理解 IM、Agent、
-配置格式、文件发现或构建工具。唯一例外是下文的「发布冷却读取」：一个只读、零依赖的小工具。
+配置格式、文件发现或构建工具。例外有两个：下文的「发布冷却读取」（一个只读、零依赖的小工具），以及子路径
+`@zhin.js/plugin-runtime/js-runtime`：Zhin 适配 JavaScript 运行时（Node.js、Bun）的唯一位置，见下文「运行时适配」。
 
 ```ts
 import {
@@ -53,3 +54,20 @@ generation 或任何运行时状态，也不引入生产依赖；不要在此基
 验证：`pnpm --filter @zhin.js/plugin-runtime test && pnpm --filter @zhin.js/plugin-runtime build`。
 
 详细契约见 [Generation 生命周期](../../../docs/concepts/generation-lifecycle.md)。
+
+## 运行时适配（`@zhin.js/plugin-runtime/js-runtime`）
+
+其他包通过 `currentRuntime()` 拿到运行时画像，不自己判断 `globalThis.Bun`、`process.versions.*`、`process.execPath`
+或 `node:module` 的钩子 API；`pnpm check:runtime-branches` 检查这一点。主入口不引用它，浏览器打包不受影响。
+
+```ts
+import { currentRuntime } from '@zhin.js/plugin-runtime/js-runtime';
+
+const runtime = currentRuntime();
+runtime.assertSupported('zhin start');   // Node >=22.19.0 / Bun >=1.5.0
+runtime.installModuleHooks(hooks);       // Node registerHooks / register，Bun.plugin
+runtime.childCommand({ entry, args });   // 子进程命令，Bun 上丢掉 Node 专有参数
+runtime.stripTypeScriptTypes(source);    // 按运行时自己的方式剥离类型，语法错误时抛出
+```
+
+新增运行时（如 Deno）时在 `src/js-runtime/adapters/` 加一个适配器，并在 `detectRuntime()` 里识别它。

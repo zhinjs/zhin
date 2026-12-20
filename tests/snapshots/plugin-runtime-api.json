@@ -449,6 +449,13 @@
     "export{createPluginEventChannel,type PluginEventChannel}from './plugin-events.js';",
     "export{formatPluginTableName,formatPluginScheduleId,legacyPluginTableName,parseLegacyPluginResourceName,}from './owner-scoped-resource-host.js';"
   ],
+  "plugin-runtime/js-runtime": [
+    "export function currentRuntime(): JsRuntimeProfile{current ??= detectRuntime();return current;}",
+    "export function detectRuntime(globals: object = globalThis): JsRuntimeProfile{const bun = bunGlobal(globals);return bun ? bunRuntime(bun) : nodeRuntime();}",
+    "export type{ChildCommand,ChildCommandOptions,ChildScript,JsRuntimeId,JsRuntimeProfile,JsRuntimeRequirement,ModuleHookMode,ModuleHookSet,NodeSyncModuleHooks,}from './types.js';",
+    "export{BUN_VERSION_RANGE,bunGlobal,bunRuntime,type BunGlobal}from './adapters/bun.js';",
+    "export{isNodeVersionSupported,NODE_VERSION_RANGE,nodeRuntime,type NodeModuleApi}from './adapters/node.js';"
+  ],
   "prompt-section": [
     "export * from './definition.js';",
     "export * from './prompt-section-index.js';",
