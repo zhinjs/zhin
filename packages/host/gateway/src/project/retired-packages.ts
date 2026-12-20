@@ -361,8 +361,8 @@ function classify(specifier: string, line: number): RetiredImportUse | undefined
  * Module specifiers of retired packages and deleted subpaths in one source text. A single linear
  * pass skips `//` line comments and `/* *\/` block comments and reads each string literal whole,
  * so a specifier inside a comment or inside another string is not reported. A literal counts when
- * it directly follows `from`, `import` or `import(` / `require(` (whitespace and comments between
- * them are allowed); a template literal counts only without `${`. A `/` where an expression starts
+ * it directly follows `from`, `import`, `declare module` (type augmentations) or `import(` / `require(`
+ * (whitespace and comments between them are allowed); a template literal counts only without `${`. A `/` where an expression starts
  * (at the start of the text, or after an operator, `(`, `,`, `=`, `:`, `[`, `{`, `}`, `;` or a
  * keyword such as `return` / `typeof`) is read as a regular expression literal up to its closing
  * `/` (escapes and `[...]` character classes included), so a quote, backtick or `/*` inside one
@@ -385,6 +385,7 @@ export function findRetiredImports(source: string): RetiredImportUse[] {
   let beforePrevious = '';
   const push = (token: string): void => { beforePrevious = previous; previous = token; };
   const takesSpecifier = (): boolean => previous === 'from' || previous === 'import'
+    || (previous === 'module' && beforePrevious === 'declare')
     || (previous === '(' && (beforePrevious === 'import' || beforePrevious === 'require'));
   // Set when a `/` read as a regular expression was not closed on its line: up to that line's end
   // no `/` is read as one again.
