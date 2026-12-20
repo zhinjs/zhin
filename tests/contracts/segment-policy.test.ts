@@ -63,7 +63,7 @@ const EXPECTED: Record<string, AdapterDefinition['segments']> = {
   kook: {
     unsupported: ['card', 'forward', 'dice', 'rps', 'qrcode', 'tts'], outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
   lark: {
-    unsupported: ['forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'],
+    unsupported: ['forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['url', 'upload'], interactive: 'native', markdown: 'native' },
   line: {
     unsupported: ['mention', 'file', 'share', 'card', 'forward', 'face', 'dice', 'rps', 'link', 'qrcode', 'tts'], outboundMedia: ['url'], interactive: 'text' },
   milky: {
